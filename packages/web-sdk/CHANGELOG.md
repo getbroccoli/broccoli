@@ -5,6 +5,7 @@
 ### Added
 
 - `Button.shownWhen` `{ recordType, recordId, field, values }` in the page catalog: the button shows only while the record's field holds one of `values`, as the viewer reads it.
+- `MAX_LISTED_RECORDS` (100) from `@getbroccoli/web-sdk/pages`: the most records a page param listing records takes; the browser refuses a navigate with more.
 
 ### Changed
 

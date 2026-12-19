@@ -1,9 +1,12 @@
 import { ApplicationError, invalidInput, type Logger } from "@getbroccoli/sdk";
 import { dateInLondon } from "@getbroccoli/sdk/dates";
 import type { Transact } from "@getbroccoli/sdk/db";
-import type { PageActionRegistration, PageActionResult } from "@getbroccoli/sdk/module";
 import { isFieldShown } from "@getbroccoli/sdk/customFields";
-import type { PageActionShownWhen } from "@getbroccoli/sdk/module";
+import type {
+  PageActionRegistration,
+  PageActionResult,
+  PageActionShownWhen,
+} from "@getbroccoli/sdk/module";
 import { authorOf, type RecordType } from "@getbroccoli/sdk/records";
 import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
 import type { PageSpec } from "@getbroccoli/web-sdk/pages";
@@ -21,6 +24,8 @@ import {
   recordPageRoute,
   trailOf,
 } from "../domain";
+
+type RecordReads = Pick<RecordPortService, "listRecords" | "readRecordsByIds">;
 
 /** Opens the app pages of the modules that run, lists their menu entries and runs their page actions. */
 export interface AppPageService {
@@ -207,8 +212,6 @@ export function createAppPageService({
     },
   };
 }
-
-type RecordReads = Pick<RecordPortService, "listRecords" | "readRecordsByIds">;
 
 /** The record a param names, as the viewer reads it; null when none or two. */
 async function routeRecord(

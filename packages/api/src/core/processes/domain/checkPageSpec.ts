@@ -18,6 +18,7 @@ import {
 import { MAX_RECORD_PORT_FIELDS } from "../../records";
 import { listQueryProblem } from "./listQueryProblem";
 import { saveFieldProblem } from "./saveFieldProblem";
+import { stateFieldProblem } from "./stateFieldProblem";
 
 /** A module as a page check reads it: its id, the modules it depends on, and its record types. */
 export interface PageModule {
@@ -193,7 +194,10 @@ function buttonProblem(
   if (requires && !portOf(requires.recordType)) {
     return `requires ${requires.access} of record type ${requires.recordType}, ${UNREACHED}`;
   }
-  return shownWhen ? recordFieldsProblem(shownWhen.recordType, [shownWhen.field], portOf) : null;
+  if (!shownWhen) return null;
+  const problem = recordFieldsProblem(shownWhen.recordType, [shownWhen.field], portOf);
+  const state = problem ? null : stateFieldProblem(portOf(shownWhen.recordType)!, shownWhen);
+  return problem ?? (state && `is ${state}`);
 }
 
 /** Why a record's shown fields cannot be read; who created the record counts as one it describes. */

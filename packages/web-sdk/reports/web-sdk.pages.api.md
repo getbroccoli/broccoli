@@ -44,6 +44,9 @@ export const MAX_INPUT_LENGTHS: {
 export const MAX_LIST_FILTERS = 20;
 
 // @public
+export const MAX_LISTED_RECORDS = 100;
+
+// @public
 export const MAX_MARKDOWN_LENGTH = 20000;
 
 // @public

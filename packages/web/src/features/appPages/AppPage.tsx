@@ -24,7 +24,7 @@ import {
   type TrackedCallOutcome,
   usePageForms,
 } from "@/features/processes";
-import { addressOf, renamedAddress, withResult } from "./addressOf";
+import { addressOf, renamedAddress, tooManyListedReason, withResult } from "./addressOf";
 import { refreshPage } from "./refreshPage";
 import { savedToastOf } from "./savedToastOf";
 import { partitionFieldErrors, refusalOf, refusedOutcome } from "./refusalOf";
@@ -299,6 +299,8 @@ function usePageMoves() {
   /** Opens the page the params address; false when they address none. */
   const moveTo = (params: Record<string, unknown>, beforeMoving?: () => void) => {
     const address = addressOf(String(params.page), params.params as Record<string, unknown>);
+    const tooMany = !address && tooManyListedReason(params.params as Record<string, unknown>);
+    if (tooMany) toast.error(tooMany);
     if (address) {
       beforeMoving?.();
       void navigate({ href: address });

@@ -1,8 +1,12 @@
+import { MAX_LISTED_RECORDS } from "@getbroccoli/web-sdk/pages";
+
+import { t } from "@/i18n";
+
 /**
  * The address of an app page of the same module: each `:name` segment of the path takes its
  * param's value, encoded, or a list of ids, each encoded, joined with commas; null when a param is
  * missing, empty, "." or "..", which the browser would read as a step in the path, or a list is
- * empty or holds an id that is not such text or holds a comma, so nothing moves.
+ * empty, longer than a page takes, or holds an id that is not such text or holds a comma, so nothing moves.
  */
 export function addressOf(
   page: string,
@@ -36,8 +40,17 @@ function segmentOf(value: unknown): string | null {
   return ["", ".", ".."].includes(text) ? null : encodeURIComponent(text);
 }
 
-/** Ids as one segment, as a page param listing records reads them. */
+/** Why no address holds the params: one lists more records than a page takes; null otherwise. */
+export function tooManyListedReason(params: Readonly<Record<string, unknown>> = {}): string | null {
+  const tooMany = Object.values(params).some(
+    (value) => Array.isArray(value) && value.length > MAX_LISTED_RECORDS,
+  );
+  return tooMany ? t("appPages.tooManyListed", { count: String(MAX_LISTED_RECORDS) }) : null;
+}
+
+/** Ids as one segment, as a page param listing records reads them; null for more than a page takes. */
 function listSegmentOf(ids: readonly unknown[]): string | null {
+  if (ids.length > MAX_LISTED_RECORDS) return null;
   const segments = ids.map((id) =>
     typeof id === "string" && !id.includes(",") ? segmentOf(id) : null,
   );

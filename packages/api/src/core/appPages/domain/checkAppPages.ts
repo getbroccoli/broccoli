@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { AppPageDeclaration, PageActionRegistration } from "@getbroccoli/sdk/module";
 import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
 import type { ModulePermissions } from "@getbroccoli/sdk/security";
@@ -10,6 +11,7 @@ import {
   pageRecordChecks,
   type PageRecordChecks,
   type PortOf,
+  stateFieldProblem,
   UNREACHED,
 } from "../../processes";
 import { editableFieldsOf } from "../../records";
@@ -148,17 +150,23 @@ function checkedPage(
   };
 }
 
-/** Why an action's record state cannot be read: a record type its module does not reach, or a field it lacks. */
+/**
+ * Why an action's record state cannot be read: a record id param its params lack, a record type its
+ * module does not reach, or a field that is missing or cannot decide.
+ */
 function shownWhenProblem(
-  { shownWhen }: PageActionRegistration<unknown>,
+  { shownWhen, params }: PageActionRegistration<unknown>,
   portOf: PortOf,
 ): string | null {
   if (!shownWhen) return null;
-  const { recordType, field } = shownWhen;
+  const { recordType, recordIdParam, field } = shownWhen;
+  if (params instanceof z.ZodObject && !Object.hasOwn(params.shape, recordIdParam)) {
+    return `shown by the record its param ${recordIdParam} names, which its params lack`;
+  }
   const port = portOf(recordType);
   if (!port) return `shown by a record of type ${recordType}, ${UNREACHED}`;
   return port.fields.some(({ name }) => name === field)
-    ? null
+    ? stateFieldProblem(port, shownWhen)
     : `shown while field ${field} holds values, which ${recordType} does not describe`;
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addressOf, renamedAddress, withResult } from "./addressOf";
+import { addressOf, renamedAddress, tooManyListedReason, withResult } from "./addressOf";
 
 describe("addressOf", () => {
   it("keeps a page without params as it is", () => {
@@ -40,6 +40,29 @@ describe("addressOf", () => {
       expect(addressOf("/items/selected/:items", { items })).toBeNull();
     },
   );
+
+  it("moves nowhere with more ids than a page lists", () => {
+    const items = Array.from({ length: 101 }, (_, index) => `id-${index}`);
+
+    expect(addressOf("/items/selected/:items", { items })).toBeNull();
+    expect(addressOf("/items/selected/:items", { items: items.slice(1) })).not.toBeNull();
+  });
+});
+
+describe("tooManyListedReason", () => {
+  it("refuses a list of more records than a page takes", () => {
+    const items = Array.from({ length: 101 }, (_, index) => `id-${index}`);
+
+    expect(tooManyListedReason({ items })).toBe("Select at most 100 rows to open them on a page.");
+  });
+
+  it.each([
+    [{ items: Array.from({ length: 100 }, (_, index) => `id-${index}`) }],
+    [{ item: "a" }],
+    [undefined],
+  ])("refuses nothing else: %#", (params) => {
+    expect(tooManyListedReason(params)).toBeNull();
+  });
 });
 
 describe("renamedAddress", () => {

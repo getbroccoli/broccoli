@@ -97,10 +97,42 @@ it("refuses a button shown while a field its record type does not describe holds
   );
 });
 
+it("refuses a button shown while its field holds an option it does not offer", () => {
+  const start = job.spec.elements.start;
+  const shownWhen = { ...start.props.shownWhen, values: ["Planned"] };
+  const page = {
+    ...job,
+    spec: {
+      ...job.spec,
+      elements: { ...job.spec.elements, start: { ...start, props: { ...start.props, shownWhen } } },
+    },
+  };
+
+  expect(refusal(fleetPages([page]))).toBe(
+    "Module acme.fleet: page /jobs/:job element start is shown while field status holds Planned, which it does not offer.",
+  );
+});
+
 it.each([
   [
     { field: "missing" },
     "registers page action acme.fleet.startJob shown while field missing holds values, which acme.fleet.Job does not describe",
+  ],
+  [
+    { values: [] },
+    "registers page action acme.fleet.startJob shown while field status holds no values",
+  ],
+  [
+    { values: ["Planned"] },
+    "registers page action acme.fleet.startJob shown while field status holds Planned, which it does not offer",
+  ],
+  [
+    { field: "notes" },
+    "registers page action acme.fleet.startJob shown by field notes, which is no choice or link",
+  ],
+  [
+    { recordIdParam: "jobID" },
+    "registers page action acme.fleet.startJob shown by the record its param jobID names, which its params lack",
   ],
   [
     { recordType: "acme.garage.Truck" },

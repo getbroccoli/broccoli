@@ -4,7 +4,7 @@
 
 ### Added
 
-- `PageActionRegistration.shownWhen` and `PageActionShownWhen`: an action runs only while the record named by one of its params holds one of the listed values in a field. Broccoli refuses another call with `CONFLICT`, and one naming a record the caller cannot read with `NOT_FOUND`, before `run`.
+- `PageActionRegistration.shownWhen` and `PageActionShownWhen`: an action runs only while the record named by one of its params holds one of the listed values in a field. Broccoli refuses another call with `CONFLICT`, and one naming a record the caller cannot read with `NOT_FOUND`, before `run`. Broccoli refuses to start a module whose rule has no values, names a field that is no choice or link or an option its choice does not offer, or a `recordIdParam` the action's object params lack.
 - `many: true` on an `AppPageDeclaration` param: the param lists up to 100 records by id, comma-separated, and the page gets them as a list of `{ id, title }`. The page opens only when the viewer reads every one.
 
 ### What to change in your module

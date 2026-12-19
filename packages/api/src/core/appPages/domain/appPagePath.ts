@@ -1,11 +1,10 @@
+import { MAX_LISTED_RECORDS } from "@getbroccoli/web-sdk/pages";
+
 import type { PathSegment } from "../../../utils";
 
 /** The longest address a page opens at, and the longest text a param, or one id a param lists, takes. */
 const MAX_ADDRESS_LENGTH = 4_000;
 const MAX_PARAM_LENGTH = 200;
-
-/** The most records a param listing records names, as the rows ticked on a list. */
-export const MAX_LISTED_RECORDS = 100;
 
 /** A page as matching reads it: its path, and which params list records. */
 type MatchedPage = {
