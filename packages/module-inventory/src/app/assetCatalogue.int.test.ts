@@ -181,13 +181,15 @@ test("an empty tag is refused and the asset keeps its tag", async ({ orm, seed }
   });
   const asset = await call(manager, "inventory.addAsset", { model: model!.id, tag: "LAP-7" });
 
-  await expect(
-    call(manager, "inventory.setAssetTag", { assetId: asset!.id, tag: "" }),
-  ).rejects.toMatchObject({
-    code: "INVALID_INPUT",
-    message: "Tag can't be empty.",
-    fieldErrors: [{ field: "tag", code: "invalid", message: "Tag can't be empty." }],
-  });
+  for (const tag of ["", null]) {
+    await expect(
+      call(manager, "inventory.setAssetTag", { assetId: asset!.id, tag }),
+    ).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+      message: "Tag can't be empty.",
+      fieldErrors: [{ field: "tag", code: "invalid", message: "Tag can't be empty." }],
+    });
+  }
 
   const [row] = await ports.readRecordsByIds(manager, "inventory.Asset", [String(asset!.id)]);
   expect(row?.values).toMatchObject({ tag: "LAP-7" });

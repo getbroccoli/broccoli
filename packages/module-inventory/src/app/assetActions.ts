@@ -12,7 +12,13 @@ import { requireEvery } from "./access";
 import { nextFreeTag, savingTag } from "./assetTag";
 import { ASSET, ASSET_RECORD_TYPE } from "./names";
 
-const TAG = z.string().trim().max(40, "Tag can have at most 40 characters.");
+/** A tag as the page sends it. A cleared field arrives as null and is an empty tag. */
+const TAG = z
+  .string()
+  .trim()
+  .max(40, "Tag can have at most 40 characters.")
+  .nullish()
+  .transform((tag) => tag ?? "");
 
 export const ADD_ASSET_PARAMS = z.strictObject({
   model: z.uuid("Choose a model."),
