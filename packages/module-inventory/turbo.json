@@ -2,8 +2,14 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
-    "build": { "dependsOn": ["@getbroccoli/api#build", "@getbroccoli/sdk#build"] },
-    "test:integration": { "dependsOn": ["@getbroccoli/api#build", "@getbroccoli/sdk#build"] },
+    "build": {
+      "dependsOn": ["@getbroccoli/api#build", "@getbroccoli/sdk#build"],
+      "inputs": ["$TURBO_DEFAULT$", "!web/**", "!codegen.web.ts"]
+    },
+    "test:integration": {
+      "dependsOn": ["@getbroccoli/api#build", "@getbroccoli/sdk#build"],
+      "inputs": ["$TURBO_DEFAULT$", "!web/**", "!codegen.web.ts"]
+    },
     "codegen:web": { "inputs": ["codegen.web.ts", "web/**/*.graphql"] },
     "typecheck": { "dependsOn": ["^typecheck", "codegen:web"] },
     "lint": { "dependsOn": ["^typecheck", "codegen:web"] },

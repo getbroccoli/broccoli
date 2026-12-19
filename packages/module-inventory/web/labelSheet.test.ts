@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { labelSlots, slotBox } from "./labelSheet";
+import { committedStart, labelSlots, slotBox, startEntry } from "./labelSheet";
 
 const PER_SHEET = 21;
 
@@ -31,6 +31,18 @@ it("clamps the starting place to the sheet", () => {
   expect(labelSlots(1, 22, PER_SHEET)[0]?.[20]).toBe(0);
   expect(labelSlots(1, 22, PER_SHEET)[0]?.[0]).toBeNull();
   expect(labelSlots(1, Number.NaN, PER_SHEET)[0]?.[0]).toBe(0);
+});
+
+it("keeps an emptied start field empty so the next digit replaces it", () => {
+  expect(startEntry("")).toEqual({ text: "", startAt: 1 });
+  expect(startEntry("2")).toEqual({ text: "2", startAt: 2 });
+  expect(startEntry("20")).toEqual({ text: "20", startAt: 20 });
+});
+
+it("shows the clamped place once editing finishes", () => {
+  expect(committedStart("")).toBe("1");
+  expect(committedStart("22")).toBe("21");
+  expect(committedStart("20")).toBe("20");
 });
 
 it("places the first label of the second row under the first column", () => {

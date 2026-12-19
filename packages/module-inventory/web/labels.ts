@@ -1,3 +1,5 @@
+import type { LabelsQuery } from "./__generated__/graphql";
+
 /** The address a label's QR code opens: the asset's page on this Broccoli. */
 export function assetAddress(origin: string, id: string): string {
   return `${origin}/inventory/assets/${id}`;
@@ -16,11 +18,7 @@ export interface AssetLabel {
 }
 
 /** One row `recordsByIds` returned, enough to print its label. */
-export interface LabelRow {
-  id: string;
-  title: string;
-  valuesJson: unknown;
-}
+type LabelRow = LabelsQuery["recordsByIds"][number];
 
 /** Labels for `ids`, in that order, skipping a row the read did not return. */
 export function assetLabels(
@@ -49,7 +47,7 @@ export function assetLabels(
  * The model name on a label. A link comes back as an id, with no title, so the name is the
  * asset title without the " · " + tag suffix `titleSql` stores.
  */
-export function modelName(title: string, tag: string, model: unknown): string {
+function modelName(title: string, tag: string, model: unknown): string {
   const linked = linkTitle(model);
   if (linked) return linked;
   const suffix = ` · ${tag}`;

@@ -1,7 +1,6 @@
 /** Avery L7160: A4, 21 labels, 63.5 × 38.1 mm, top 15.15 mm, left 7.25 mm, 2.54 mm between columns. */
 export const LABEL_SHEET = {
   columns: 3,
-  rows: 7,
   perSheet: 21,
   labelWidthMm: 63.5,
   labelHeightMm: 38.1,
@@ -10,7 +9,6 @@ export const LABEL_SHEET = {
   columnGapMm: 2.54,
   rowGapMm: 0,
   pageWidthMm: 210,
-  pageHeightMm: 297,
 } as const;
 
 /** One place on a sheet: empty, or the index of the label that prints there. */
@@ -42,6 +40,20 @@ export function slotBox(slot: number): { left: string; top: string } {
   const left = LABEL_SHEET.leftMm + column * (LABEL_SHEET.labelWidthMm + LABEL_SHEET.columnGapMm);
   const top = LABEL_SHEET.topMm + row * (LABEL_SHEET.labelHeightMm + LABEL_SHEET.rowGapMm);
   return { left: `${left}mm`, top: `${top}mm` };
+}
+
+/**
+ * The start field while it is edited. An empty field stays empty and prints from the first place,
+ * so the next digit replaces the old one instead of being appended to it.
+ */
+export function startEntry(raw: string): { text: string; startAt: number } {
+  if (raw.trim() === "") return { text: "", startAt: 1 };
+  return { text: raw, startAt: sheetStart(Number(raw)) };
+}
+
+/** The start field after editing, showing the place the sheet kept. */
+export function committedStart(raw: string): string {
+  return String(startEntry(raw).startAt);
 }
 
 /** `startAt` kept inside 1..perSheet; anything that is not a number starts at the first place. */

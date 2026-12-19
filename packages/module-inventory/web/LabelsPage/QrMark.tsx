@@ -1,7 +1,9 @@
 import { qrMatrix } from "../qrMatrix";
 
+type Props = { value: string };
+
 /** The QR code of `value`, drawn as one rectangle per dark module. */
-export function QrMark({ value }: { value: string }) {
+export function QrMark({ value }: Props) {
   const matrix = qrMatrix(value);
   const size = matrix.length;
   return (

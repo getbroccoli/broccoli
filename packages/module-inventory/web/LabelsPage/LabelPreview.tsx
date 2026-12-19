@@ -6,8 +6,10 @@ import { LabelSheets, type SheetProps } from "./LabelSheets";
 
 const SHEET_WIDTH_PX = (LABEL_SHEET.pageWidthMm / 25.4) * 96;
 
+type Props = SheetProps;
+
 /** The sheets scaled to the width of the preview, still at A4 proportions. */
-export function LabelPreview(props: SheetProps) {
+export function LabelPreview(props: Props) {
   const { frame, zoom } = useSheetZoom();
   return (
     <div className="min-w-0 flex-1 rounded-xl bg-muted p-4 md:p-6">
