@@ -16,14 +16,18 @@ import type { Location } from "../domain";
  */
 export function locationRecordType(orm: Orm): RecordTypeRegistration {
   const repository = locationRepository(orm);
-  const readable = (ctx: SecurityContext, ids: readonly string[]) =>
-    readableLocations(orm, ctx, ids);
   return {
     graphqlType: "RecordRow",
     canonicalId: parseUuid,
     loadRecords: async (ids) =>
       new Map((await repository.findByIds(ids)).map((location) => [location.id, location])),
-    readableIds: async (ctx, ids) => new Set((await readable(ctx, ids)).map(({ id }) => id)),
+    // A deleted location stays readable, so history keeps the name it was linked under.
+    readableIds: async (ctx, ids) =>
+      new Set(
+        (await ctx.recordScope(EMPLOYEE, "read")) === "none"
+          ? []
+          : ids.filter((id) => parseUuid(id) === id),
+      ),
     // Settings history also records which terms new people start on there, an admin matter.
     hiddenFields: (ctx, ids) =>
       Promise.resolve(
@@ -49,7 +53,10 @@ export function locationRecordType(orm: Orm): RecordTypeRegistration {
         }),
       read: async (ctx, ids) =>
         new Map(
-          (await readable(ctx, ids)).map((location) => [location.id, locationRecord(location)]),
+          (await readableLocations(orm, ctx, ids)).map((location) => [
+            location.id,
+            locationRecord(location),
+          ]),
         ),
     },
   };

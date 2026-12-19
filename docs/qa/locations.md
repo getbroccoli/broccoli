@@ -58,4 +58,4 @@ With the example module loaded as in [module records](module-records.md#setup), 
 - [ ] On an item's page, Location offers every location by name; choosing "London office" saves it, and History reads "You set location to London office".
 - [ ] On All items (`/all-items`), the Location column shows "London office", and the filter "Location is any of London office" lists only the items there.
 - [ ] Renaming "London office" to "London HQ" here shows "London HQ" on the item's page and in its list; History keeps the name it had when set.
-- [ ] Deleting a location an item links to leaves the item with no location.
+- [ ] Deleting a location an item links to leaves the item with no location; its History still names the location as it was when set.
