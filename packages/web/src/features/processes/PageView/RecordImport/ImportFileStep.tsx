@@ -1,8 +1,9 @@
 import { UploadSimple } from "@phosphor-icons/react";
-import { type DragEvent, useRef, useState } from "react";
+import { useRef } from "react";
 import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
+import { useFileDrop } from "@/lib/useFileDrop";
 
 const ACCEPT =
   ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -18,22 +19,13 @@ type Props = {
 /** Drop or choose one CSV or Excel file. */
 export function ImportFileStep({ label, busy, onChoose }: Props) {
   const input = useRef<HTMLInputElement>(null);
-  const [dragging, setDragging] = useState(false);
   const take = (file: File | undefined) => {
     if (file && !busy) onChoose(file);
   };
+  const { dragging, dropHandlers } = useFileDrop(take);
   return (
     <div
-      onDragOver={(event: DragEvent) => {
-        event.preventDefault();
-        setDragging(true);
-      }}
-      onDragLeave={() => setDragging(false)}
-      onDrop={(event: DragEvent) => {
-        event.preventDefault();
-        setDragging(false);
-        take(event.dataTransfer.files[0]);
-      }}
+      {...dropHandlers}
       className={`flex flex-col items-center gap-2 rounded-xl border-[1.5px] border-dashed px-6 py-10 text-center transition-colors ${dragging ? "border-brand bg-brand-soft/40" : "border-border bg-app-backdrop"}`}
     >
       <input

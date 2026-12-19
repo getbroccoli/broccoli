@@ -1,5 +1,5 @@
 import { UploadSimple } from "@phosphor-icons/react";
-import { type DragEvent, type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Button,
@@ -15,6 +15,7 @@ import {
 } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
+import { useFileDrop } from "@/lib/useFileDrop";
 
 import { type DocumentCategoryChoice, type DocumentSubject } from "./cache";
 import { CategorySelect } from "./CategorySelect";
@@ -46,7 +47,6 @@ export function AddDocumentDialog({ open, onOpenChange, employee, categories, on
   const [categoryError, setCategoryError] = useState<string>();
   const [failure, setFailure] = useState<string>();
   const [uploading, setUploading] = useState(false);
-  const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   const choose = (chosen: File) => {
@@ -60,6 +60,7 @@ export function AddDocumentDialog({ open, onOpenChange, employee, categories, on
     setFile(chosen);
     setName(chosen.name);
   };
+  const { dragging, dropHandlers } = useFileDrop(choose);
 
   const clear = () => {
     setFile(null);
@@ -127,17 +128,7 @@ export function AddDocumentDialog({ open, onOpenChange, employee, categories, on
             />
             <div
               aria-describedby="document-file-error"
-              onDragOver={(event: DragEvent) => {
-                event.preventDefault();
-                setDragging(true);
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={(event: DragEvent) => {
-                event.preventDefault();
-                setDragging(false);
-                const chosen = event.dataTransfer.files[0];
-                if (chosen) choose(chosen);
-              }}
+              {...dropHandlers}
               className={`flex flex-col items-center gap-2 rounded-xl border-[1.5px] border-dashed px-6 py-8 text-center transition-colors ${dragging ? "border-brand bg-brand-soft/40" : "border-border bg-app-backdrop"}`}
             >
               <span className="flex size-10 items-center justify-center rounded-xl bg-card shadow-[0_1px_2px_rgba(33,30,23,0.06)] ring-1 ring-border">

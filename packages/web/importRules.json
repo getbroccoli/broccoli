@@ -105,7 +105,12 @@
       "src/lib/postJson",
       "src/lib/useSessionChange"
     ],
-    "src/features/documents": ["src/__generated__", "src/i18n", "src/lib/listPage"],
+    "src/features/documents": [
+      "src/__generated__",
+      "src/i18n",
+      "src/lib/listPage",
+      "src/lib/useFileDrop"
+    ],
     "src/features/employees": [
       "src/__generated__",
       "src/apollo",
@@ -205,6 +210,7 @@
     "src/lib/sameOriginPath": [],
     "src/lib/useCopyToClipboard": [],
     "src/lib/useDebouncedValue": [],
+    "src/lib/useFileDrop": [],
     "src/apollo": ["src/__generated__"],
     "src/i18n": [],
     "src/__generated__": [],
@@ -232,6 +238,7 @@
       "src/features/labels",
       "src/i18n",
       "src/lib/postJson",
+      "src/lib/useFileDrop",
       "src/shell"
     ]
   },
