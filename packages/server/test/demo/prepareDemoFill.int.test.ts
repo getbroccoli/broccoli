@@ -4,8 +4,10 @@ import {
   permissionProfileService,
   prepareDemoPeople,
 } from "@getbroccoli/api/testing";
-import { sql, type Tx } from "@getbroccoli/sdk/db";
+import { sql, type Orm, type Tx } from "@getbroccoli/sdk/db";
 import type { Employee } from "@getbroccoli/sdk/employees";
+
+import { inventoryParts } from "./inventoryParts";
 
 import {
   ADMIN,
@@ -228,4 +230,40 @@ test("ignores profiles returned by a live demo part", async ({ orm, seed, transa
   expect(rows).toEqual([]);
 });
 
+test("fills Inventory with models and assets, some handed out", async ({ orm, transact }) => {
+  const { demo } = await inventoryParts(orm);
+
+  await transact(await demoFillService(orm, { demoParts: [demo] }).prepareDemoFill(today));
+
+  expect(await inventoryFill(orm)).toEqual({
+    assets: 30,
+    openHoldings: 20,
+    places: "London,Manchester",
+  });
+  expect(await queuedNotificationJobs(orm)).toEqual([]);
+});
+
 const today = parseCalendarDate("2026-10-13")!;
+
+/** What only the server fill can prove: people and places committed in the same transaction. */
+async function inventoryFill(orm: Orm) {
+  const { rows } = await orm.execute<{ assets: number; openHoldings: number; places: string }>(sql`
+    select
+      (select count(*)::int from inventory_assets) as assets,
+      (select count(*)::int from inventory_holdings where until is null) as "openHoldings",
+      (select string_agg(distinct l.name, ',' order by l.name) from inventory_assets a
+        join locations l on l.id = a.location_id) as places
+  `);
+  return rows[0];
+}
+
+async function queuedNotificationJobs(orm: Orm) {
+  const present = await orm.execute<{ name: string | null }>(
+    sql`select to_regclass('pgboss.job')::text as name`,
+  );
+  if (present.rows[0]?.name == null) return [];
+  const jobs = await orm.execute(
+    sql`select name from pgboss.job where name = 'notifications.send'`,
+  );
+  return jobs.rows;
+}

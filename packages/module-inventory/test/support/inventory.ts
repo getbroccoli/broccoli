@@ -34,7 +34,14 @@ import {
 } from "@getbroccoli/api/testing";
 
 import { inventoryModule } from "../../src";
-import { ASSET, CATEGORY as CATEGORY_OBJECT, HOLDING, MODEL } from "../../src/app";
+import { createAssetAgentToolService } from "../../src/agent";
+import {
+  ASSET,
+  ASSET_RECORD_TYPE,
+  CATEGORY as CATEGORY_OBJECT,
+  HOLDING,
+  MODEL,
+} from "../../src/app";
 import { CATEGORY } from "../../src/domain";
 
 const OTHER = CATEGORY.OTHER;
@@ -57,13 +64,17 @@ export async function inventory(orm: Orm, seed: TestSeed) {
     trusted: (tx) => flow.notifications.trusted(tx),
     forPageAction: (ctx, tx) => flow.notifications.forPageAction(ctx, tx),
   };
+  const employees = employeesHandle(orm);
   const module = inventoryModule.create({
     orm,
     logger,
     records,
-    employees: employeesHandle(orm),
+    employees,
     notifications,
   });
+  const assets = module.recordTypes[ASSET_RECORD_TYPE].port;
+  if (!assets) throw new Error("The asset record type has no port.");
+  const agentTools = createAssetAgentToolService({ records, employees, assets });
   const customFields = customFieldsService(
     orm,
     [{ id: inventoryModule.id, fields: module.fields }],
@@ -161,6 +172,20 @@ export async function inventory(orm: Orm, seed: TestSeed) {
         },
       },
     });
+  /**
+   * That person, signed in through a connected agent. The connection's user id is the one
+   * `signedIn` uses, so the agent is the same person.
+   */
+  const agent = async (profile: "EMPLOYEE" | "inventory.MANAGER", employeeId?: string) => {
+    const id = employeeId ?? (await seed.employee()).id;
+    const scopes = ["broccoli:read"];
+    const { connectionId } = await seed.agentConnection({ userId: `test-${id}`, scopes });
+    return signedIn(orm, {
+      employeeId: id,
+      grants: grants(profile),
+      agentConnection: { id: connectionId, scopes },
+    });
+  };
   const call = (ctx: SecurityContext, action: string, values: Record<string, unknown>) =>
     service.call(ctx, { action, values });
   /** A new asset of a new model named `name`, added by `ctx`, with these values besides. */
@@ -186,6 +211,9 @@ export async function inventory(orm: Orm, seed: TestSeed) {
     as,
     asAdmin,
     holding,
+    agent,
+    agentTools,
+    employees,
     addAsset,
     customFields,
     pages,

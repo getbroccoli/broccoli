@@ -42,6 +42,12 @@ export interface AssetRepository {
   countByModel(modelIds: readonly string[]): Promise<Map<string, number>>;
   /** How many assets each of these categories has, through the assets' models. */
   countByCategory(categoryIds: readonly string[]): Promise<Map<string, number>>;
+  /** Every asset's id, for a workspace reset. */
+  ids(): Promise<string[]>;
+  /** Deletes every asset. Holdings must already be gone. */
+  deleteAll(): Promise<void>;
+  /** Puts the tag counter back to zero, so the next asset is 00001. */
+  resetTagCounter(): Promise<void>;
 }
 
 export function assetRepository(db: Orm | Tx): AssetRepository {
@@ -137,6 +143,14 @@ export function assetRepository(db: Orm | Tx): AssetRepository {
         .where(anyOf(inventoryModels.categoryId, categoryIds))
         .groupBy(inventoryModels.categoryId);
       return new Map(rows.map(({ categoryId, count }) => [categoryId, count]));
+    },
+    ids: async () =>
+      (await orm.select({ id: inventoryAssets.id }).from(inventoryAssets)).map(({ id }) => id),
+    deleteAll: async () => {
+      await orm.delete(inventoryAssets);
+    },
+    resetTagCounter: async () => {
+      await orm.update(inventoryTagCounter).set({ last: 0 });
     },
   };
 }

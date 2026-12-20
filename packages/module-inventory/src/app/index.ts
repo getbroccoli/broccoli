@@ -32,4 +32,6 @@ export {
   MODEL,
   MODEL_RECORD_TYPE,
 } from "./names";
+export { inventoryDemo } from "./inventoryDemo";
+export { inventoryReset } from "./inventoryReset";
 export { inventoryPermissions, MANAGER_PROFILE_KEY } from "./permissions";

@@ -11,6 +11,10 @@ export interface ModelRepository {
   findByIds(ids: readonly string[]): Promise<Model[]>;
   insert(model: NewModel): Promise<Model>;
   hasAssets(id: string): Promise<boolean>;
+  /** Every model's id, for a workspace reset. */
+  ids(): Promise<string[]>;
+  /** Deletes every model. Assets must already be gone. */
+  deleteAll(): Promise<void>;
 }
 
 export function modelRepository(db: Orm | Tx): ModelRepository {
@@ -29,5 +33,10 @@ export function modelRepository(db: Orm | Tx): ModelRepository {
           .where(eq(inventoryAssets.modelId, id))
           .limit(1)
       ).length > 0,
+    ids: async () =>
+      (await orm.select({ id: inventoryModels.id }).from(inventoryModels)).map(({ id }) => id),
+    deleteAll: async () => {
+      await orm.delete(inventoryModels);
+    },
   };
 }

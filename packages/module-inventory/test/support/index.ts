@@ -1,5 +1,6 @@
 export {
   ADMIN,
+  createLogger,
   createRecordHistoryReaderService,
   testTransactor,
   expect,
