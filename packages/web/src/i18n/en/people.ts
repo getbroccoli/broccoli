@@ -150,6 +150,7 @@ export const peopleEn = {
   "people.panel.history.details": "Details",
   "people.panel.history.document": "Document",
   "people.panel.history.documentCategory": "Document category",
+  "people.panel.history.documentFolder": "Document folder",
   "people.panel.section.job": "Job",
   "people.panel.section.personal": "Personal",
   "people.panel.field.signIn": "Sign-in",

@@ -7,6 +7,7 @@ export function documentOf(row: DocumentRow): Document {
     id: row.id,
     employeeId: row.employeeId,
     category: row.category,
+    folderId: row.folderId,
     name: row.name,
     sizeBytes: row.sizeBytes,
     mimeType: row.mimeType,

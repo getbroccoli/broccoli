@@ -26,8 +26,8 @@ test("Ben's list holds Ana's performance review and certificate only", async ({ 
   expect(new Set(nodeIds(page))).toEqual(new Set([ids.performance_review, ids.certificates]));
   expect(page.pageInfo.hasNextPage).toBe(false);
   expect(await documents.listCategories(asBen)).toEqual([
-    { key: "certificates", name: "Certificates and training" },
-    { key: "performance_review", name: "Performance review" },
+    { key: "certificates", name: "Certificates and training", sensitive: false },
+    { key: "performance_review", name: "Performance review", sensitive: false },
   ]);
 });
 

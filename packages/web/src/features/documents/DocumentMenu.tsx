@@ -10,7 +10,7 @@ import {
 
 import { t } from "@/i18n";
 
-import { type DocumentCategoryChoice, type DocumentSubject, type DocumentRow } from "./cache";
+import { type DocumentSubject, type DocumentRow } from "./cache";
 import { DeleteDocumentDialog } from "./DeleteDocumentDialog";
 import { MoveDocumentDialog } from "./MoveDocumentDialog";
 import { RenameDocumentDialog } from "./RenameDocumentDialog";
@@ -18,16 +18,19 @@ import { RenameDocumentDialog } from "./RenameDocumentDialog";
 type Props = {
   employee: DocumentSubject;
   document: DocumentRow;
-  categories: readonly DocumentCategoryChoice[];
+  /** Opens the preview; left out where the preview is already open. */
+  onOpen?: () => void;
 };
 
-/** A document's row menu: Rename and Move when the viewer may update it, Delete when it may go. */
-export function DocumentMenu({ employee, document, categories }: Props) {
+/**
+ * A document's menu: Open and Download, Rename and Move when the viewer may update it, Delete
+ * when it may go.
+ */
+export function DocumentMenu({ employee, document, onOpen }: Props) {
   const [renaming, setRenaming] = useState(false);
   const [moving, setMoving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const { canUpdate, canDelete } = document.access;
-  if (!canUpdate && !canDelete) return null;
 
   return (
     <>
@@ -45,6 +48,12 @@ export function DocumentMenu({ employee, document, categories }: Props) {
           <DotsThree weight="bold" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto max-w-80">
+          {onOpen && (
+            <DropdownMenuItem onClick={onOpen}>{t("documents.row.open")}</DropdownMenuItem>
+          )}
+          <DropdownMenuItem render={<a href={document.url} download={document.name} />}>
+            {t("documents.row.download")}
+          </DropdownMenuItem>
           {canUpdate && (
             <DropdownMenuItem onClick={() => setRenaming(true)}>
               {t("documents.row.rename")}
@@ -73,7 +82,6 @@ export function DocumentMenu({ employee, document, categories }: Props) {
         <MoveDocumentDialog
           employee={employee}
           document={document}
-          categories={categories}
           onClose={() => setMoving(false)}
         />
       )}

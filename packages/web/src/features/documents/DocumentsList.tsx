@@ -14,6 +14,7 @@ import { t } from "@/i18n";
 import { SEARCH_MAX_LENGTH, useListPage } from "@/lib/listPage";
 
 import { documentAddedOn } from "./documentAddedOn";
+import { PeopleViewSwitch } from "./DocumentPeople";
 import { DocumentPreview } from "./DocumentPreview";
 import type { DocumentsListSearch } from "./documentsListSearch";
 
@@ -36,7 +37,7 @@ type Props = {
   onRetry: () => void;
 };
 
-/** The People tab: other employees' documents the viewer reads, filtered and paged through the URL. */
+/** The People tab's All documents view: other employees' documents the viewer reads, filtered and paged through the URL. */
 export function DocumentsList({
   current,
   previous,
@@ -116,6 +117,7 @@ export function DocumentsList({
         isLoading={loading && current !== undefined}
         toolbar={
           <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <PeopleViewSwitch search={search} writeSearch={writeSearch} />
             <TableSearchField
               query={search.q}
               onQueryChange={list.changeQuery}
@@ -151,7 +153,6 @@ export function DocumentsList({
         <DocumentPreview
           employee={preview.employee}
           document={preview}
-          categories={categories}
           onClose={() => setPreviewId(null)}
         />
       )}

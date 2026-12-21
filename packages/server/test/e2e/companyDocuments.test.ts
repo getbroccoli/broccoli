@@ -51,6 +51,7 @@ test("the owner adds the handbook; Ana sees it under Company and downloads it in
     id: document.id,
     employeeId: null,
     category: "handbook",
+    folderId: null,
     name: "Employee handbook.pdf",
     sizeBytes: pdf.length,
     mimeType: "application/pdf",

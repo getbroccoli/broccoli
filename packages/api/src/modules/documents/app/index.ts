@@ -11,3 +11,5 @@ export {
   type DocumentService,
   type EmployeeDocuments,
 } from "./documentService";
+export { createDocumentFolderService, type DocumentFolderService } from "./documentFolderService";
+export type { DocumentPerson } from "./documentList";

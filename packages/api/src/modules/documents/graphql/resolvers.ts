@@ -6,18 +6,30 @@ import type { Employee, Employees } from "@getbroccoli/sdk/employees";
 import { opensInline } from "../../../core/files";
 import { perRequest, type Resolvers, type ResolversTypes } from "../../../core/graphql";
 import { createRecordHistoryReaderService } from "../../../core/records";
-import { documentRecordType, type DocumentCategoryService, type DocumentService } from "../app";
+import {
+  documentRecordType,
+  type DocumentCategoryService,
+  type DocumentFolderService,
+  type DocumentService,
+} from "../app";
 import { documentUrl } from "../http";
 import { documentCategoryResolvers } from "./categoryResolvers";
 
 const EXPECTED_ERRORS = ["INVALID_INPUT", "NOT_FOUND"] as const;
+const FOLDER_ERRORS = ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"] as const;
+/** The folder fields a caller who may update it changes, named as the inputs name them. */
+const FOLDER_FIELDS = ["name", "parentId"];
 
 export function createResolvers(
-  documents: DocumentService,
-  categoryService: DocumentCategoryService,
+  services: {
+    documents: DocumentService;
+    categories: DocumentCategoryService;
+    folders: DocumentFolderService;
+  },
   orm: Orm,
   employees: Employees,
 ): Resolvers {
+  const { documents, categories: categoryService, folders } = services;
   const categorySettings = documentCategoryResolvers(categoryService);
   const history = createRecordHistoryReaderService(orm, {
     document: documentRecordType(orm),
@@ -30,6 +42,8 @@ export function createResolvers(
   );
   // The categories and documents the caller reaches beyond their own; one read per request.
   const listed = perRequest((context) => documents.listCategories(context.getActor()));
+  // What the caller may do to folders; their grants read once per request.
+  const folderAccess = perRequest((context) => folders.accessOf(context.getActor()));
   // The people a document is about or was added by, among those the caller may read; one read per request.
   const people = perRequest(
     (context) =>
@@ -53,6 +67,17 @@ export function createResolvers(
           after,
           filter: filter ?? undefined,
         }),
+      people: (_parent, { first, after, search }, context) =>
+        documents.listPeople(context.getActor(), { first: first ?? undefined, after, search }),
+    },
+    DocumentPerson: {
+      employee: ({ employeeId }, _args, context) => people(context).load(employeeId),
+    },
+    DocumentFolder: {
+      access: async (folder, _args, context) => {
+        const { canUpdate, canDelete } = (await folderAccess(context))(folder);
+        return { canUpdate, canDelete, editableFields: canUpdate ? FOLDER_FIELDS : [] };
+      },
     },
     Mutation: {
       documents: () => ({}),
@@ -65,13 +90,51 @@ export function createResolvers(
         ),
       moveDocument: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["MoveDocumentPayload"]>(
-          async () => ({ document: await documents.move(context.getActor(), input) }),
+          async () => ({
+            document: await documents.move(context.getActor(), {
+              id: input.id,
+              category: input.category,
+              folderId: input.folderId ?? null,
+            }),
+          }),
           EXPECTED_ERRORS,
         ),
       deleteDocument: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["DeleteDocumentPayload"]>(
           async () => ({ deletedDocumentId: await documents.delete(context.getActor(), input.id) }),
           EXPECTED_ERRORS,
+        ),
+      createDocumentFolder: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["DocumentFolderPayload"]>(
+          async () => ({
+            folder: await folders.create(context.getActor(), {
+              employeeId: input.employeeId ?? null,
+              category: input.category,
+              parentId: input.parentId ?? null,
+              name: input.name,
+            }),
+          }),
+          FOLDER_ERRORS,
+        ),
+      renameDocumentFolder: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["DocumentFolderPayload"]>(
+          async () => ({ folder: await folders.rename(context.getActor(), input) }),
+          FOLDER_ERRORS,
+        ),
+      moveDocumentFolder: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["DocumentFolderPayload"]>(
+          async () => ({
+            folder: await folders.move(context.getActor(), {
+              id: input.id,
+              parentId: input.parentId ?? null,
+            }),
+          }),
+          FOLDER_ERRORS,
+        ),
+      deleteDocumentFolder: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["DeleteDocumentFolderPayload"]>(
+          async () => ({ deletedFolderId: await folders.delete(context.getActor(), input.id) }),
+          FOLDER_ERRORS,
         ),
       ...categorySettings.DocumentsMutation,
     },
@@ -81,7 +144,11 @@ export function createResolvers(
     },
     Document: {
       category: async ({ category }, _args, context) =>
-        (await categories(context)).get(category) ?? { key: category, name: category },
+        (await categories(context)).get(category) ?? {
+          key: category,
+          name: category,
+          sensitive: false,
+        },
       opensInline: ({ mimeType }) => opensInline(mimeType),
       url: ({ id }) => documentUrl(id),
       employee: ({ employeeId }, _args, context) =>

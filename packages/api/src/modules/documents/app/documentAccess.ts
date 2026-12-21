@@ -3,9 +3,21 @@ import type { Orm } from "@getbroccoli/sdk/db";
 import { recordPropertyReach } from "@getbroccoli/sdk/records";
 import { isInRecordScope, type SecurityContext, type Subject } from "@getbroccoli/sdk/security";
 
-import { documentRepository, type DocumentRepository, type DocumentRow } from "../db";
+import {
+  documentFolderRepository,
+  documentRepository,
+  type DocumentFolderRow,
+  type DocumentRepository,
+  type DocumentRow,
+} from "../db";
 import { COMPANY_DOCUMENT_SUBJECT } from "../domain";
-import { DOCUMENT_NOT_FOUND, logDocumentRefusal, refuseDocument } from "./documentRefusal";
+import {
+  DOCUMENT_NOT_FOUND,
+  FOLDER_NOT_FOUND,
+  logDocumentRefusal,
+  refuseDocument,
+  type DocumentRefusalIds,
+} from "./documentRefusal";
 import { documentProperty } from "./documentRecordType";
 
 const CHANGE_REFUSAL = "You cannot change this employee's documents.";
@@ -26,6 +38,24 @@ export interface DocumentAccess {
     row: DocumentRow,
     toCategory?: string,
   ): Promise<void>;
+  /** The folder when the caller may read it; null for a missing, malformed or unreadable one. */
+  findReadableFolder(ctx: SecurityContext, id: string): Promise<DocumentFolderRow | null>;
+  /** The folder, or the NOT_FOUND refusal that hides one the caller may not read. */
+  readableFolder(ctx: SecurityContext, id: string): Promise<DocumentFolderRow>;
+  /** What the caller may do to each folder; reads their grants once for many folders. */
+  folderAccess(ctx: SecurityContext): Promise<(folder: DocumentFolderRow) => FolderAccess>;
+  /** Refuses a folder change the caller's grants in its category do not reach. */
+  requireFolderChange(
+    ctx: SecurityContext,
+    action: "update" | "delete",
+    folder: DocumentFolderRow,
+  ): Promise<void>;
+}
+
+/** Whether the caller may rename or move a folder, and delete it. */
+export interface FolderAccess {
+  canUpdate: boolean;
+  canDelete: boolean;
 }
 
 export function createDocumentAccess({
@@ -43,7 +73,34 @@ export function createDocumentAccess({
     requireCreate: (ctx, employeeId, category) =>
       requireCreate(ctx, employeeId, category, property, logger),
     requireChange: (ctx, action, row, toCategory) =>
-      requireChange(ctx, action, row, toCategory, property, logger),
+      requireReach(ctx, action, subjectOf(row), [row.category, toCategory], property, logger, {
+        documentId: row.id,
+        employeeId: row.employeeId,
+      }),
+    findReadableFolder: (ctx, id) => findReadableFolder(ctx, id, orm, property),
+    readableFolder: async (ctx, id) => {
+      const folder = await findReadableFolder(ctx, id, orm, property);
+      if (folder) return folder;
+      throw refuseDocument(logger, "NOT_FOUND", FOLDER_NOT_FOUND, {
+        action: "read",
+        folderId: parseUuid(id) ?? undefined,
+      });
+    },
+    folderAccess: async (ctx) => {
+      const [update, remove] = await Promise.all([
+        recordPropertyReach(ctx, property, "document", "update"),
+        recordPropertyReach(ctx, property, "document", "delete"),
+      ]);
+      return (folder) => ({
+        canUpdate: isInRecordScope(update.scopeOf(folder.category), subjectOf(folder)),
+        canDelete: isInRecordScope(remove.scopeOf(folder.category), subjectOf(folder)),
+      });
+    },
+    requireFolderChange: (ctx, action, folder) =>
+      requireReach(ctx, action, subjectOf(folder), [folder.category], property, logger, {
+        folderId: folder.id,
+        employeeId: folder.employeeId,
+      }),
   };
 }
 
@@ -71,6 +128,19 @@ async function findReadable(
     logDocumentRefusal(logger, "NOT_FOUND", { action: "read", documentId: parsed ?? undefined });
   }
   return null;
+}
+
+async function findReadableFolder(
+  ctx: SecurityContext,
+  id: string,
+  orm: Orm,
+  property: ReturnType<typeof documentProperty>,
+): Promise<DocumentFolderRow | null> {
+  const parsed = parseUuid(id);
+  const folder = parsed ? await documentFolderRepository(orm).findById(parsed) : null;
+  if (!folder) return null;
+  const reach = await recordPropertyReach(ctx, property, "document", "read");
+  return isInRecordScope(reach.scopeOf(folder.category), subjectOf(folder)) ? folder : null;
 }
 
 async function readable(
@@ -108,22 +178,21 @@ async function requireCreate(
   }
 }
 
-async function requireChange(
+async function requireReach(
   ctx: SecurityContext,
   action: "update" | "delete",
-  row: DocumentRow,
-  toCategory: string | undefined,
+  subject: Subject,
+  categories: (string | undefined)[],
   property: ReturnType<typeof documentProperty>,
   logger: Logger,
+  ids: DocumentRefusalIds,
 ): Promise<void> {
-  const subject = subjectOf(row);
   const reach = await recordPropertyReach(ctx, property, "document", action);
-  for (const category of [row.category, toCategory]) {
+  for (const category of categories) {
     if (category !== undefined && !isInRecordScope(reach.scopeOf(category), subject)) {
       throw refuseDocument(logger, "FORBIDDEN", refusalOf(subject), {
         action,
-        documentId: row.id,
-        employeeId: row.employeeId,
+        ...ids,
         ...(reach.values.some(({ value }) => value === category)
           ? { category }
           : { valueStatus: "unregistered" }),
@@ -132,7 +201,7 @@ async function requireChange(
   }
 }
 
-function subjectOf(row: DocumentRow): Subject {
+function subjectOf(row: { employeeId: string | null }): Subject {
   return row.employeeId ?? COMPANY_DOCUMENT_SUBJECT;
 }
 

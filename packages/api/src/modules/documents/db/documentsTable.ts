@@ -4,6 +4,7 @@ import { check, index, integer, pgTable, text, timestamp, uuid } from "drizzle-o
 import { files } from "../../../core/files";
 import { employees } from "../../employees/db";
 import { documentCategories } from "./documentCategoriesTable";
+import { documentFolders } from "./documentFoldersTable";
 
 /** The states a document may wait in once a category requires approval; null once it counts. */
 export const DOCUMENT_STATUSES = ["PENDING_APPROVAL", "APPROVED", "REJECTED"] as const;
@@ -13,6 +14,9 @@ export const DOCUMENTS_EMPLOYEE_FOREIGN_KEY = "documents_employee_id_employees_i
 
 /** The foreign key that keeps a category holding documents from being deleted. */
 export const DOCUMENTS_CATEGORY_FOREIGN_KEY = "documents_category_document_categories_key_fk";
+
+/** The foreign key that keeps a folder holding documents from being deleted. */
+export const DOCUMENTS_FOLDER_FOREIGN_KEY = "documents_folder_id_document_folders_id_fk";
 
 export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
 
@@ -30,6 +34,8 @@ export const documents = pgTable(
     category: text("category")
       .notNull()
       .references(() => documentCategories.key),
+    /** Null at the category's top level; a folder holding documents cannot be deleted. */
+    folderId: uuid("folder_id").references(() => documentFolders.id),
     name: text("name").notNull(),
     fileId: uuid("file_id")
       .notNull()
@@ -46,6 +52,7 @@ export const documents = pgTable(
   },
   (table) => [
     index("documents_employee_category_idx").on(table.employeeId, table.category),
+    index("documents_folder_idx").on(table.folderId),
     check(
       "documents_status_known",
       sql`${table.status} is null or ${table.status} in ('PENDING_APPROVAL', 'APPROVED', 'REJECTED')`,

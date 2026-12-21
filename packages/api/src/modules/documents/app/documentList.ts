@@ -1,5 +1,6 @@
 import { parseUuid, type Logger } from "@getbroccoli/sdk";
 import { paginate, sql, type Connection, type Orm } from "@getbroccoli/sdk/db";
+import { or } from "drizzle-orm";
 import { type RecordProperty, recordPropertyReach } from "@getbroccoli/sdk/records";
 import {
   isInRecordScope,
@@ -10,8 +11,18 @@ import {
 } from "@getbroccoli/sdk/security";
 
 import { parseSearch } from "../../../core/pagination";
-import { DOCUMENT_SORT_VALUES, documentRepository, documents, type DocumentRow } from "../db";
-import type { Document, DocumentCategory } from "../domain";
+import {
+  DOCUMENT_PERSON_SORT_VALUES,
+  DOCUMENT_SORT_VALUES,
+  documentRepository,
+  documents,
+  findDocumentPeoplePage,
+  type DocumentFolderRow,
+  type DocumentPersonRow,
+  type DocumentRow,
+} from "../db";
+import { employees } from "../../employees/db";
+import type { Document, DocumentCategory, DocumentFolder } from "../domain";
 import { documentOf } from "./documentOf";
 import { documentProperty } from "./documentRecordType";
 
@@ -29,17 +40,42 @@ export interface ListDocumentsInput {
   filter?: ListDocumentsFilter | null;
 }
 
+/** A page of the people whose documents the caller reads. */
+export interface ListDocumentPeopleInput {
+  first?: number;
+  after?: string | null;
+  search?: string | null;
+}
+
+/** A person whose documents the caller reads, with the count and newest time of those they read. */
+export type DocumentPerson = DocumentPersonRow;
+
 /** The documents the caller reads beyond their own, and the categories they reach them in. */
 export interface DocumentListing {
   /** The employee categories the caller reads for someone other than themselves, by position; null when none. */
   listCategories(ctx: SecurityContext): Promise<DocumentCategory[] | null>;
   /** The documents of other employees the caller reads, newest first; empty when none. */
   list(ctx: SecurityContext, input: ListDocumentsInput): Promise<Connection<Document>>;
+  /**
+   * The people other than the caller whose documents the caller reads in some employee category,
+   * by name, those without documents included; empty when none.
+   */
+  listPeople(
+    ctx: SecurityContext,
+    input: ListDocumentPeopleInput,
+  ): Promise<Connection<DocumentPerson>>;
 }
 
 /** The documents of one subject by category, and whether the caller may add one. */
 export interface DocumentSections {
-  categories: { category: DocumentCategory; documents: Document[] }[];
+  categories: {
+    category: DocumentCategory;
+    documents: Document[];
+    /** The subject's folders in the category, by name. */
+    folders: DocumentFolder[];
+    /** Whether the caller may add a document or a folder here. */
+    canAdd: boolean;
+  }[];
   canAdd: boolean;
 }
 
@@ -100,6 +136,38 @@ export function createDocumentListing({
         pageInfo: page.pageInfo,
       };
     },
+
+    listPeople: async (ctx, { first, after, search }) => {
+      const [categories, reach] = await Promise.all([
+        employeeCategories(orm),
+        recordPropertyReach(ctx, property, "document", "read"),
+      ]);
+      const scopes = categories
+        .map(({ key }) => reach.scopeOf(key))
+        .filter((scope) => scope !== "none");
+      const page = await paginate(
+        { first, after },
+        {
+          order: { field: "NAME", direction: "ASC" },
+          keysetValues: { NAME: DOCUMENT_PERSON_SORT_VALUES },
+          fetch: ({ after: afterValues, limit }) =>
+            findDocumentPeoplePage(orm, {
+              after: afterValues,
+              limit,
+              peopleCondition:
+                or(...scopes.map((scope) => inRecordScope(scope, employees.id))) ?? sql`false`,
+              readableCondition: reach.condition(property.expression, documents.employeeId),
+              search: parseSearch(search),
+              excludedEmployeeId: ctx.user?.employeeId ?? null,
+            }),
+        },
+      );
+      logger.debug(
+        { count: page.edges.length, hasNextPage: page.pageInfo.hasNextPage },
+        "Document people listed",
+      );
+      return page;
+    },
   };
 }
 
@@ -135,6 +203,7 @@ export async function listDocumentSections(
   categories: DocumentCategory[],
   subject: Subject,
   findDocuments: (categories: string[]) => Promise<DocumentRow[]>,
+  findFolders: (categories: string[]) => Promise<DocumentFolderRow[]>,
 ): Promise<DocumentSections | null> {
   const [readReach, createReach] = await Promise.all([
     recordPropertyReach(ctx, property, "document", "read"),
@@ -142,15 +211,17 @@ export async function listDocumentSections(
   ]);
   const reached = categories.filter(({ key }) => isInRecordScope(readReach.scopeOf(key), subject));
   if (reached.length === 0) return null;
-  const rows = await findDocuments(reached.map(({ key }) => key));
-  const byCategory = new Map(reached.map((category) => [category.key, [] as Document[]]));
-  for (const row of rows) byCategory.get(row.category)?.push(documentOf(row));
+  const keys = reached.map(({ key }) => key);
+  const [rows, folders] = await Promise.all([findDocuments(keys), findFolders(keys)]);
+  const canAddIn = (key: string) => isInRecordScope(createReach.scopeOf(key), subject);
   return {
     categories: reached.map((category) => ({
       category,
-      documents: byCategory.get(category.key)!,
+      documents: rows.filter((row) => row.category === category.key).map(documentOf),
+      folders: folders.filter((folder) => folder.category === category.key),
+      canAdd: canAddIn(category.key),
     })),
-    canAdd: categories.some(({ key }) => isInRecordScope(createReach.scopeOf(key), subject)),
+    canAdd: categories.some(({ key }) => canAddIn(key)),
   };
 }
 
@@ -162,5 +233,5 @@ async function categoriesOfKind(
   const categories = await documentRepository(orm).findCategories();
   return categories
     .filter((category) => category.kind === kind)
-    .map(({ key, name }) => ({ key, name }));
+    .map(({ key, name, sensitive }) => ({ key, name, sensitive }));
 }

@@ -18,8 +18,14 @@ export type DocumentRow = EmployeeDocuments["categories"][number]["documents"][n
 /** A category a document may go in, by its key and name. */
 export type DocumentCategoryChoice = EmployeeDocuments["categories"][number]["category"];
 
-/** A category and the documents in it, as a section lists them. */
+/** A category with its folders and the documents in it, as a section lists them. */
 export type DocumentCategorySection = EmployeeDocuments["categories"][number];
+
+/** A folder as a section lists it, and as a folder change's payload returns it. */
+export type DocumentFolderRow = DocumentCategorySection["folders"][number];
+
+/** The sections a folder change reads again, as folders, counts and paths all move with it. */
+export const DOCUMENT_SECTIONS = [EmployeeDocumentsDocument, CompanyDocumentsDocument];
 
 /**
  * Puts a renamed or moved document where the server now lists it: out of its old category, and in
@@ -31,11 +37,12 @@ export function placeDocument(
   document: DocumentRow,
 ): void {
   updateDocuments(cache, subject, (sections) =>
-    sections.map(({ category, documents }) => {
+    sections.map((section) => {
+      const { category, documents } = section;
       const others = documents.filter(({ id }) => id !== document.id);
       return category.key === document.category.key
-        ? { category, documents: newestFirst([...others, document]) }
-        : { category, documents: others };
+        ? { ...section, documents: newestFirst([...others, document]) }
+        : { ...section, documents: others };
     }),
   );
 }
@@ -47,9 +54,9 @@ export function forgetDocument(
   documentId: string,
 ): void {
   updateDocuments(cache, subject, (sections) =>
-    sections.map(({ category, documents }) => ({
-      category,
-      documents: documents.filter(({ id }) => id !== documentId),
+    sections.map((section) => ({
+      ...section,
+      documents: section.documents.filter(({ id }) => id !== documentId),
     })),
   );
   evictRecord(cache, "Document", documentId);

@@ -1,18 +1,24 @@
 import { z } from "zod";
 
-import type { DocumentListQueryVariables } from "@/__generated__/graphql";
+import type {
+  DocumentListQueryVariables,
+  DocumentPeopleQueryVariables,
+} from "@/__generated__/graphql";
 import { listSearchSchema } from "@/lib/listPage";
 
 /** The API's default page size, so the People tab pages as the other lists do. */
 const PAGE_SIZE = 50;
 
 /**
- * The Documents page's search params: its tab, the list's text and cursor, and the category the
- * People tab narrows to. The server sorts the list newest first, so its sort has one choice.
+ * The Documents page's search params: its tab, the open category and folder, the People tab's
+ * view and the person it opened, and the list's text, cursor and category. The server sorts the
+ * lists, so their sort has one choice.
  */
 export const documentsListSearch = listSearchSchema(["added"]).extend({
   tab: z.enum(["company", "mine", "people"]).default("mine").catch("mine"),
   category: z.string().min(1).optional().catch(undefined),
+  folder: z.string().min(1).optional().catch(undefined),
+  peopleView: z.enum(["people", "documents"]).default("people").catch("people"),
   employeeId: z.string().min(1).optional().catch(undefined),
 });
 
@@ -22,19 +28,29 @@ export type DocumentsListSearch = z.infer<typeof documentsListSearch>;
 export type DocumentsTab = DocumentsListSearch["tab"];
 
 /** The defaults, left out of the URL. */
-export const DEFAULT_DOCUMENTS_LIST_SEARCH = { tab: "mine", sort: "added", dir: "asc" } as const;
+export const DEFAULT_DOCUMENTS_LIST_SEARCH = {
+  tab: "mine",
+  peopleView: "people",
+  sort: "added",
+  dir: "asc",
+} as const;
 
-/** The People tab's variables: its page, its cursor and the filters. */
-export function toDocumentListVariables({ q, after, category, employeeId }: DocumentsListSearch) {
+/** The All documents list's variables: its page, its cursor and the filters. */
+export function toDocumentListVariables({ q, after, category }: DocumentsListSearch) {
   return {
     first: PAGE_SIZE,
     ...(after && { after }),
-    ...((q || category || employeeId) && {
-      filter: {
-        ...(q && { search: q }),
-        ...(category && { category }),
-        ...(employeeId && { employeeId }),
-      },
+    ...((q || category) && {
+      filter: { ...(q && { search: q }), ...(category && { category }) },
     }),
   } satisfies DocumentListQueryVariables;
+}
+
+/** The By person list's variables: its page, its cursor and the name searched. */
+export function toDocumentPeopleVariables({ q, after }: DocumentsListSearch) {
+  return {
+    first: PAGE_SIZE,
+    ...(after && { after }),
+    ...(q && { search: q }),
+  } satisfies DocumentPeopleQueryVariables;
 }

@@ -25,8 +25,8 @@ const MAX_NAME_LENGTH = 100;
 
 const CONTROL_CHARACTER = /\p{Cc}/u;
 
-/** A name as stored: NFC, trimmed, 1 to 100 characters and no control characters; INVALID_INPUT otherwise. */
-export function parseDocumentCategoryName(raw: string): string {
+/** A category or folder name as stored: NFC, trimmed, 1 to 100 characters and no control characters; INVALID_INPUT otherwise. */
+export function parseFolderName(raw: string): string {
   const name = raw.normalize("NFC").trim();
   if (name.length === 0) throw invalidInput([{ field: "name", code: "required" }]);
   if (name.length > MAX_NAME_LENGTH) throw invalidInput([{ field: "name", code: "too_long" }]);

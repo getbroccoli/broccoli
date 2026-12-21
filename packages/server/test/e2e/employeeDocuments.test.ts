@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Keep the document e2e contracts on the shared staff fixtures. */
 import { sql } from "@getbroccoli/sdk/db";
 
 import {
@@ -41,6 +42,27 @@ const MOVE = `mutation($input: MoveDocumentInput!) {
 const DELETE = `mutation($input: DeleteDocumentInput!) {
   documents { deleteDocument(input: $input) { deletedDocumentId error { __typename } } }
 }`;
+const CREATE_FOLDER = `mutation($employeeId: ID!, $category: ID!, $parentId: ID, $name: String!) {
+  documents { createDocumentFolder(input: { employeeId: $employeeId, category: $category, parentId: $parentId, name: $name }) {
+    folder { id name parentId }
+    error { __typename ... on InvalidInputError { fields { field code } } }
+  } }
+}`;
+const DELETE_FOLDER = `mutation($id: ID!) {
+  documents { deleteDocumentFolder(input: { id: $id }) { error { __typename } } }
+}`;
+const DOCUMENTS_WITH_FOLDERS = `query($id: ID!) {
+  employee(id: $id) {
+    documents {
+      categories {
+        category { key }
+        folders { id name parentId }
+        documents { id folderId }
+        canAdd
+      }
+    }
+  }
+}`;
 const CREATE_AGENT_TOKEN = `mutation($input: CreateAgentTokenInput!) {
   mcpAgents { createAgentToken(input: $input) { secret } }
 }`;
@@ -62,6 +84,7 @@ test("Ben adds Ana Silva contract.pdf to Ana's Contract, it downloads inline wit
     id: document.id,
     employeeId: ana.id,
     category: "contract",
+    folderId: null,
     name: "Ana Silva contract.pdf",
     sizeBytes: pdf.length,
     mimeType: "application/pdf",
@@ -140,6 +163,82 @@ test("Ben adds Ana Silva contract.pdf to Ana's Contract, it downloads inline wit
         ].map((changes) => ({
           node: { operation: "UPDATED", author: { email: "ben@example.com" }, changes },
         })),
+      },
+    },
+  });
+});
+
+test("Ben creates a folder, uploads into it, sees it in Ana's categories, and cannot delete it while it holds the document", async ({
+  env,
+}) => {
+  const { ben, ana } = await staff(env);
+
+  const created = (await (
+    await ben.browser.graphql(CREATE_FOLDER, {
+      employeeId: ana.id,
+      category: "contract",
+      parentId: null,
+      name: "2026",
+    })
+  ).json()) as {
+    data: { documents: { createDocumentFolder: { folder: { id: string } } } };
+  };
+  const folder = created.data.documents.createDocumentFolder.folder;
+  expect(created).toEqual({
+    data: {
+      documents: {
+        createDocumentFolder: {
+          folder: { id: folder.id, name: "2026", parentId: null },
+          error: null,
+        },
+      },
+    },
+  });
+
+  const uploaded = await ben.browser.post(
+    `${uploadPath(ana.id, "Ana Silva contract.pdf")}&folderId=${folder.id}`,
+    pdf,
+  );
+  expect(uploaded.status).toBe(201);
+  const { document } = (await uploaded.json()) as {
+    document: { id: string; folderId: string | null };
+  };
+  expect(document).toEqual({
+    id: document.id,
+    employeeId: ana.id,
+    category: "contract",
+    folderId: folder.id,
+    name: "Ana Silva contract.pdf",
+    sizeBytes: pdf.length,
+    mimeType: "application/pdf",
+    addedAt: expect.any(String) as unknown,
+  });
+
+  const listed = (await (
+    await ben.browser.graphql(DOCUMENTS_WITH_FOLDERS, { id: ana.id })
+  ).json()) as {
+    data: { employee: { documents: { categories: unknown[] } } };
+  };
+  const { categories } = listed.data.employee.documents;
+  expect(categories).toHaveLength(9);
+  expect(categories[0]).toEqual({
+    category: { key: "contract" },
+    folders: [{ id: folder.id, name: "2026", parentId: null }],
+    documents: [{ id: document.id, folderId: folder.id }],
+    canAdd: true,
+  });
+  expect(categories[1]).toEqual({
+    category: { key: "right_to_work" },
+    folders: [],
+    documents: [],
+    canAdd: true,
+  });
+
+  const deleted = await ben.browser.graphql(DELETE_FOLDER, { id: folder.id });
+  expect(await deleted.json()).toEqual({
+    data: {
+      documents: {
+        deleteDocumentFolder: { error: { __typename: "ConflictError" } },
       },
     },
   });

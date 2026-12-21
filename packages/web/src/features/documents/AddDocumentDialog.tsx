@@ -17,16 +17,20 @@ import {
 import { t } from "@/i18n";
 import { useFileDrop } from "@/lib/useFileDrop";
 
-import { type DocumentCategoryChoice, type DocumentSubject } from "./cache";
-import { CategorySelect } from "./CategorySelect";
+import { type DocumentCategorySection, type DocumentSubject } from "./cache";
 import { documentRefusalOf, documentUploadErrorText } from "./documentRefusal";
+import { type DocumentPlace, placeKey, placeOptions } from "./folderTree";
+import { PlaceSelect } from "./PlacePicker";
 import { uploadDocument } from "./uploadDocument";
 
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   employee: DocumentSubject;
-  categories: readonly DocumentCategoryChoice[];
+  /** The categories the viewer may add to, with their folders. */
+  sections: readonly DocumentCategorySection[];
+  /** The place the section is open on, which the Folder field starts on when it is offered. */
+  place: DocumentPlace;
   /** Runs once the route stored the document, so the section reads the list again. */
   onAdded: () => void;
 };
@@ -35,12 +39,25 @@ type Props = {
 const ACCEPT = ".pdf,.png,.jpg,.jpeg,.heic,.docx,.xlsx,.txt";
 
 /**
- * Asks for a file, its category and its name, which starts as the file's; the size and extension
+ * Asks for a file, its category or folder and its name, which starts as the file's; the size and extension
  * are refused before sending, and the route's refusal shows under the field it names.
  */
-export function AddDocumentDialog({ open, onOpenChange, employee, categories, onAdded }: Props) {
+export function AddDocumentDialog({
+  open,
+  onOpenChange,
+  employee,
+  sections,
+  place,
+  onAdded,
+}: Props) {
+  const options = placeOptions(sections);
+  const opened = placeKey({ category: place.category ?? "", folderId: place.folder ?? null });
+  const startKey = options.some((option) => placeKey(option) === opened)
+    ? opened
+    : options[0] && placeKey(options[0]);
   const [file, setFile] = useState<File | null>(null);
-  const [category, setCategory] = useState(categories[0]?.key ?? "");
+  const [chosenKey, setChosenKey] = useState<string>();
+  const target = options.find((option) => placeKey(option) === (chosenKey ?? startKey));
   const [name, setName] = useState("");
   const [fileError, setFileError] = useState<string>();
   const [nameError, setNameError] = useState<string>();
@@ -64,7 +81,7 @@ export function AddDocumentDialog({ open, onOpenChange, employee, categories, on
 
   const clear = () => {
     setFile(null);
-    setCategory(categories[0]?.key ?? "");
+    setChosenKey(undefined);
     setName("");
     setFileError(undefined);
     setNameError(undefined);
@@ -74,10 +91,11 @@ export function AddDocumentDialog({ open, onOpenChange, employee, categories, on
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!file || uploading) return;
+    if (!file || !target || uploading) return;
     setUploading(true);
     try {
-      const refused = await uploadDocument({ employee, category, name, file });
+      const { category, folderId } = target;
+      const refused = await uploadDocument({ employee, category, folderId, name, file });
       if (!refused) {
         toast.success(t("documents.add.added"));
         onAdded();
@@ -87,8 +105,9 @@ export function AddDocumentDialog({ open, onOpenChange, employee, categories, on
       }
       const message = refusalText(refused.code, !employee);
       if (refused.field === "name") setNameError(message);
-      else if (refused.field === "category") setCategoryError(message);
-      else if (refused.field === "file") setFileError(message);
+      else if (refused.field === "category" || refused.field === "folderId") {
+        setCategoryError(message);
+      } else if (refused.field === "file") setFileError(message);
       else setFailure(message);
     } catch {
       setFailure(t("documents.error.uploadFailed"));
@@ -149,12 +168,12 @@ export function AddDocumentDialog({ open, onOpenChange, employee, categories, on
             <FieldError id="document-file-error" message={fileError} />
           </div>
           <div className="flex flex-col gap-2">
-            <CategorySelect
-              id="document-add-category"
-              value={category}
-              categories={categories}
+            <PlaceSelect
+              id="document-add-folder"
+              options={options}
+              value={target ? placeKey(target) : ""}
               error={categoryError}
-              onChange={setCategory}
+              onChange={(option) => setChosenKey(placeKey(option))}
             />
           </div>
           <div className="flex flex-col gap-2">

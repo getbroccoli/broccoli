@@ -5,17 +5,24 @@ import { useCallback, type ReactNode } from "react";
 import { useViewer } from "@getbroccoli/web-sdk/people";
 import { Tabs, TabsList, TabsPanel, TabsTab, TableState } from "@getbroccoli/web-sdk/ui";
 
-import { CompanyDocumentsDocument, DocumentListDocument } from "@/__generated__/graphql";
+import {
+  CompanyDocumentsDocument,
+  DocumentListDocument,
+  DocumentPeopleDocument,
+} from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { CompanyDocuments } from "./CompanyDocuments";
+import { DocumentPeople } from "./DocumentPeople";
 import { DocumentsList } from "./DocumentsList";
 import { EmployeeDocuments } from "./EmployeeDocuments";
 import {
   type DocumentsListSearch,
   type DocumentsTab,
   toDocumentListVariables,
+  toDocumentPeopleVariables,
 } from "./documentsListSearch";
+import type { DocumentPlace } from "./folderTree";
 
 /**
  * Documents: the company's, the viewer's own, and the other employees' their grants reach. The
@@ -30,19 +37,35 @@ export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNo
       void navigate({ search: (previous) => ({ ...previous, ...patch }), replace }),
     [navigate],
   );
-  // The cached answer shows at once, and the server's current one when it is back: an upload or a
-  // category saved in this tab changes them without a nudge.
-  const { data, previousData, error, loading, refetch } = useQuery(DocumentListDocument, {
+  // One of the People tab's views reads.
+  const byPerson = search.peopleView === "people";
+  const documentList = useQuery(DocumentListDocument, {
     variables: toDocumentListVariables(search),
+    // The cached answer shows at once, and the server's current one when it is back: an upload or
+    // a category saved in this tab changes it without a nudge.
     fetchPolicy: "cache-and-network",
+    skip: byPerson,
   });
+  const people = useQuery(DocumentPeopleDocument, {
+    variables: toDocumentPeopleVariables(search),
+    // An upload in a person's folders changes their count and last added without a nudge.
+    fetchPolicy: "cache-and-network",
+    skip: !byPerson,
+  });
+  const peopleAnswer = (people.data ?? people.previousData)?.documentList;
+  const listAnswer = (documentList.data ?? documentList.previousData)?.documentList;
+  const placeOf = ({ category, folder }: DocumentsListSearch): DocumentPlace => ({
+    category,
+    folder,
+  });
+  const changePlace = (place: DocumentPlace) => writeSearch({ ...place }, false);
   // A category saved in this tab changes it without a nudge.
   const company = useQuery(CompanyDocumentsDocument, { fetchPolicy: "cache-and-network" });
   // Until the answer is back, Company stays offered, so a reload on its tab does not fall back
   // to My documents.
   const listsCompany = (company.data ?? company.previousData)?.companyDocuments !== null;
   // Until the answer is back, People stays offered, so a reload on its tab does not flash My documents.
-  const listsPeople = (data ?? previousData)?.documentList !== null;
+  const listsPeople = (byPerson ? peopleAnswer : listAnswer) !== null;
   const available: DocumentsTab[] = [
     ...(listsCompany ? (["company"] as const) : []),
     ...(viewer.employee ? (["mine"] as const) : []),
@@ -55,7 +78,7 @@ export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNo
   return (
     <Tabs
       value={shown}
-      onValueChange={(tab: DocumentsTab) => writeSearch({ tab, after: undefined }, false)}
+      onValueChange={(tab: DocumentsTab) => writeSearch({ ...LEFT_ON_TAB_CHANGE, tab }, false)}
       className="gap-0"
     >
       {header(
@@ -80,28 +103,67 @@ export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNo
         ),
       )}
       {shown === null && <TableState icon={File} title={t("documents.list.empty")} />}
-      <TabsPanel value="company">{listsCompany && <CompanyDocuments />}</TabsPanel>
+      <TabsPanel value="company">
+        {listsCompany && <CompanyDocuments place={placeOf(search)} onPlaceChange={changePlace} />}
+      </TabsPanel>
       <TabsPanel value="mine">
         {viewer.employee && (
-          <EmployeeDocuments employeeId={viewer.employee.id} title={t("documents.section.title")} />
+          <EmployeeDocuments
+            employeeId={viewer.employee.id}
+            label={t("documents.page.mine")}
+            searchLabel={t("documents.folders.searchMine")}
+            place={placeOf(search)}
+            onPlaceChange={changePlace}
+          />
         )}
       </TabsPanel>
       <TabsPanel value="people">
-        {listsPeople && (
-          <DocumentsList
-            current={data?.documentList ?? undefined}
-            previous={previousData?.documentList ?? undefined}
-            error={error}
-            loading={loading}
-            search={search}
-            writeSearch={writeSearch}
-            onRetry={() => void refetch()}
-          />
-        )}
+        {listsPeople &&
+          (search.employeeId ? (
+            <EmployeeDocuments
+              key={search.employeeId}
+              employeeId={search.employeeId}
+              place={placeOf(search)}
+              onPlaceChange={changePlace}
+              parent={{
+                label: t("documents.page.people"),
+                onOpen: () => writeSearch({ ...LEFT_ON_TAB_CHANGE, tab: "people" }, false),
+              }}
+            />
+          ) : byPerson ? (
+            <DocumentPeople
+              current={people.data?.documentList?.people}
+              previous={people.previousData?.documentList?.people}
+              error={people.error}
+              loading={people.loading}
+              search={search}
+              writeSearch={writeSearch}
+              onRetry={() => void people.refetch()}
+            />
+          ) : (
+            <DocumentsList
+              current={documentList.data?.documentList ?? undefined}
+              previous={documentList.previousData?.documentList ?? undefined}
+              error={documentList.error}
+              loading={documentList.loading}
+              search={search}
+              writeSearch={writeSearch}
+              onRetry={() => void documentList.refetch()}
+            />
+          ))}
       </TabsPanel>
     </Tabs>
   );
 }
+
+/** What a tab change leaves behind: the open place, the person, the search and the page. */
+const LEFT_ON_TAB_CHANGE = {
+  category: undefined,
+  folder: undefined,
+  employeeId: undefined,
+  q: undefined,
+  after: undefined,
+} satisfies Partial<DocumentsListSearch>;
 
 /** The tab to show: the one the URL asks for when the viewer has it, else the first they have. */
 function shownDocumentsTab(asked: DocumentsTab, available: DocumentsTab[]): DocumentsTab | null {

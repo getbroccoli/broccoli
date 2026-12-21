@@ -5,6 +5,8 @@ export {
   categoryReach,
   DocumentCategoryNameTakenError,
   gainsIfOrdinary,
-  parseDocumentCategoryName,
+  parseFolderName,
 } from "./documentCategory";
 export type { DocumentCategoryReach } from "./documentCategory";
+export type { DocumentFolder } from "./documentFolder";
+export { DocumentFolderNameTakenError } from "./documentFolder";

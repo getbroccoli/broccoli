@@ -19,7 +19,7 @@ import {
   categoryReach,
   DocumentCategoryNameTakenError,
   gainsIfOrdinary,
-  parseDocumentCategoryName,
+  parseFolderName,
   type DocumentCategoryReach,
 } from "../domain";
 import { createDocumentCategoryHistory } from "./documentCategoryHistory";
@@ -115,7 +115,7 @@ export function createDocumentCategoryService({
 
     async create(ctx, input) {
       requireCategoryManager(ctx);
-      const name = parseDocumentCategoryName(input.name);
+      const name = parseFolderName(input.name);
       const key = `custom.${newId()}`;
       const position = (await highestPosition(orm, input.kind)) + 1;
       await refuseTakenName(logger, () =>
@@ -131,7 +131,7 @@ export function createDocumentCategoryService({
 
     async rename(ctx, { key, name: rawName }) {
       requireCategoryManager(ctx);
-      const name = parseDocumentCategoryName(rawName);
+      const name = parseFolderName(rawName);
       await refuseTakenName(logger, () =>
         transact(async (tx) => {
           const [category] = await documentRepository(tx).lockCategories({ key });

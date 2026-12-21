@@ -4,19 +4,20 @@ import { Button, Sheet, SheetClose, SheetContent, SheetTitle } from "@getbroccol
 
 import { t } from "@/i18n";
 
-import { type DocumentCategoryChoice, type DocumentSubject, type DocumentRow } from "./cache";
+import { type DocumentSubject, type DocumentRow } from "./cache";
 import { documentAddedOn } from "./documentAddedOn";
 import { DocumentMenu } from "./DocumentMenu";
 
 type Props = {
   employee: DocumentSubject;
   document: DocumentRow;
-  categories: readonly DocumentCategoryChoice[];
+  /** Where the document is: "Contract › Changes"; its category alone when left out. */
+  path?: string;
   onClose: () => void;
 };
 
 /** A document over the panel: PDF and images inline, other types a Download button; who added it and when. */
-export function DocumentPreview({ employee, document, categories, onClose }: Props) {
+export function DocumentPreview({ employee, document, path, onClose }: Props) {
   return (
     <Sheet
       open
@@ -29,7 +30,7 @@ export function DocumentPreview({ employee, document, categories, onClose }: Pro
           <div className="min-w-0 flex-1">
             <SheetTitle className="truncate">{document.name}</SheetTitle>
           </div>
-          <DocumentMenu employee={employee} document={document} categories={categories} />
+          <DocumentMenu employee={employee} document={document} />
           <SheetClose
             render={
               <Button variant="ghost" size="icon-sm" aria-label={t("documents.preview.close")} />
@@ -47,7 +48,7 @@ export function DocumentPreview({ employee, document, categories, onClose }: Pro
           />
         </div>
         <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border p-4 text-sm">
-          <p className="font-medium">{document.category.name}</p>
+          <p className="font-medium">{path ?? document.category.name}</p>
           <p className="text-muted-foreground">{addedText(document)}</p>
         </footer>
       </SheetContent>
