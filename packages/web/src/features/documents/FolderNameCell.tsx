@@ -1,12 +1,12 @@
-import { FileDoc, FileImage, FilePdf, FileText, FileXls, Folder } from "@phosphor-icons/react";
-import { byteSizeText } from "@getbroccoli/web-sdk/format";
+import { Folder, Lock } from "@phosphor-icons/react";
 import { Avatar } from "@getbroccoli/web-sdk/people";
 import { StatusPill } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 
 import { documentAddedOn } from "./documentAddedOn";
-import { categoryLastAdded, type FolderRow } from "./folderRows";
+import { DocumentFileIcon } from "./DocumentFileIcon";
+import { categoryLastAdded, documentsInFolder, documentsText, type FolderRow } from "./folderRows";
 
 /** The row's icon and name, which opens it; on a phone, the hidden columns as a line under it. */
 export function FolderNameCell({ row, open }: { row: FolderRow; open: (row: FolderRow) => void }) {
@@ -24,10 +24,13 @@ export function FolderNameCell({ row, open }: { row: FolderRow; open: (row: Fold
         >
           {label}
         </button>
-        {meta && <p className="truncate text-xs text-muted-foreground sm:hidden">{meta}</p>}
+        <p className="truncate text-xs text-muted-foreground sm:hidden">{meta}</p>
       </div>
       {row.kind === "category" && row.section.category.sensitive && (
-        <StatusPill tone="NEUTRAL">{t("documents.folders.sensitive")}</StatusPill>
+        <StatusPill tone="NEUTRAL" className="gap-1">
+          <Lock aria-hidden size={11} />
+          {t("documents.folders.sensitive")}
+        </StatusPill>
       )}
     </div>
   );
@@ -49,38 +52,32 @@ export function AddedBy({ row }: { row: Extract<FolderRow, { kind: "document" }>
   );
 }
 
-/** A folder, or a file's type mark in the colour file managers give it. */
+/** A value, greyed when it says there is nothing, such as 0 or "—". */
+export function Muted({ when, text }: { when: boolean; text: string }) {
+  return when ? <span className="text-muted-foreground">{text}</span> : text;
+}
+
+/** A folder, or a file's type mark. */
 function RowIcon({ row }: { row: FolderRow }) {
-  const className = "shrink-0";
-  if (row.kind !== "document") {
-    return <Folder aria-hidden size={18} className={`${className} text-muted-foreground`} />;
-  }
-  const { mimeType } = row.document;
-  if (mimeType === "application/pdf") {
-    return <FilePdf aria-hidden size={18} className={`${className} text-red-600`} />;
-  }
-  if (mimeType.includes("spreadsheet")) {
-    return <FileXls aria-hidden size={18} className={`${className} text-emerald-600`} />;
-  }
-  if (mimeType.includes("wordprocessing")) {
-    return <FileDoc aria-hidden size={18} className={`${className} text-blue-600`} />;
-  }
-  if (mimeType.startsWith("image/")) {
-    return <FileImage aria-hidden size={18} className={`${className} text-muted-foreground`} />;
-  }
-  return <FileText aria-hidden size={18} className={`${className} text-muted-foreground`} />;
+  if (row.kind === "document") return <DocumentFileIcon mimeType={row.document.mimeType} />;
+  return <Folder aria-hidden size={18} className="shrink-0 text-muted-foreground" />;
 }
 
 function nameOf(row: Exclude<FolderRow, { kind: "document" }>): string {
   return row.kind === "category" ? row.section.category.name : row.folder.name;
 }
 
-/** On a phone: when a file was added and its size, or how many documents a folder holds. */
-function metaOf(row: FolderRow): string | null {
+/**
+ * On a phone, the hidden columns: who added a file and when, or how many documents a folder holds
+ * and, for a category, when the last came.
+ */
+function metaOf(row: FolderRow): string {
   if (row.kind === "document") {
-    return [row.path, documentAddedOn(row.document.addedAt), byteSizeText(row.document.sizeBytes)]
-      .filter(Boolean)
-      .join(" · ");
+    const { addedBy, addedAt } = row.document;
+    const who = addedBy && `${addedBy.firstName} ${addedBy.lastName}`;
+    return [row.path, who, documentAddedOn(addedAt)].filter(Boolean).join(" · ");
   }
-  return row.kind === "category" ? categoryLastAdded(row.section) : null;
+  if (row.kind === "folder") return documentsText(documentsInFolder(row.section, row.folder.id));
+  const last = categoryLastAdded(row.section);
+  return [documentsText(row.section.documents.length), last].filter(Boolean).join(" · ");
 }

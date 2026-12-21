@@ -148,22 +148,11 @@ export function DocumentFolders(props: Props) {
               <SearchScope place={placeName} everywhere={everywhere} onChange={setEverywhere} />
             )}
             {actions}
-            {crumbs.length > 1 && (
-              <FolderBreadcrumb crumbs={crumbs} onBack={crumbs.at(-2)?.onOpen} />
-            )}
+            <FolderBreadcrumb crumbs={crumbs} onBack={crumbs.at(-2)?.onOpen} />
           </>
         )}
         toolbarEnd={
           <div className="flex items-center gap-1.5">
-            {mode === "folder" && (
-              <SortMenu
-                columns={columns.flatMap(({ sortKey, header }) =>
-                  sortKey ? [{ sortKey, header }] : [],
-                )}
-                sort={sort}
-                onSortChange={setSort}
-              />
-            )}
             {section?.canAdd && mode === "folder" && (
               <Button size="xs" variant="outline" onClick={() => setNaming(true)}>
                 <FolderPlus />
@@ -175,11 +164,22 @@ export function DocumentFolders(props: Props) {
                 {t("documents.section.add")}
               </Button>
             )}
+            {mode !== "root" && (
+              <SortMenu
+                columns={columns.flatMap(({ sortKey, header }) =>
+                  sortKey ? [{ sortKey, header }] : [],
+                )}
+                sort={sort}
+                onSortChange={setSort}
+              />
+            )}
           </div>
         }
         emptyState={emptyState}
         notice={props.failed ? <LoadFailed onRetry={props.onRetry} /> : undefined}
-        summary={sections && folderSummary(view)}
+        summary={
+          sections && view.rows.length > 0 && folderSummary(view, everywhere ? label : placeName)
+        }
       />
       <AddDocumentDialog
         open={adding}

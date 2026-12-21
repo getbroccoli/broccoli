@@ -1,4 +1,4 @@
-import { Folder, UsersThree, WarningCircle } from "@phosphor-icons/react";
+import { Folder, MagnifyingGlass, UsersThree, WarningCircle } from "@phosphor-icons/react";
 import { Avatar } from "@getbroccoli/web-sdk/people";
 import {
   Button,
@@ -46,6 +46,8 @@ export function DocumentPeople({
   const list = useListPage({ search, writeSearch, current, previous, error });
   const open = ({ employee }: DocumentPerson) =>
     employee && writeSearch({ employeeId: employee.id, q: undefined, after: undefined }, false);
+
+  const query = search.q?.trim();
 
   const columns: DataTableColumn<DocumentPerson>[] = [
     {
@@ -113,7 +115,21 @@ export function DocumentPeople({
           />
         </div>
       }
-      emptyState={<TableState icon={UsersThree} title={t("documents.list.noPeople")} />}
+      emptyState={
+        query ? (
+          <TableState
+            icon={MagnifyingGlass}
+            title={t("documents.list.noPeopleMatch", { query })}
+            action={
+              <Button variant="outline" size="sm" onClick={() => list.changeQuery("")}>
+                {t("documents.folders.clearSearch")}
+              </Button>
+            }
+          />
+        ) : (
+          <TableState icon={UsersThree} title={t("documents.list.noPeople")} />
+        )
+      }
       notice={
         list.error ? (
           <TableState

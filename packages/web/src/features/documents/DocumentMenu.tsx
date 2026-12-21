@@ -20,13 +20,15 @@ type Props = {
   document: DocumentRow;
   /** Opens the preview; left out where the preview is already open. */
   onOpen?: () => void;
+  /** The trigger's size; the preview's header matches its close button. */
+  triggerSize?: "icon-xs" | "icon-sm";
 };
 
 /**
  * A document's menu: Open and Download, Rename and Move when the viewer may update it, Delete
  * when it may go.
  */
-export function DocumentMenu({ employee, document, onOpen }: Props) {
+export function DocumentMenu({ employee, document, onOpen, triggerSize = "icon-xs" }: Props) {
   const [renaming, setRenaming] = useState(false);
   const [moving, setMoving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -39,7 +41,7 @@ export function DocumentMenu({ employee, document, onOpen }: Props) {
           render={
             <Button
               variant="ghost"
-              size="icon-xs"
+              size={triggerSize}
               className="ml-auto"
               aria-label={t("documents.row.menu")}
             />

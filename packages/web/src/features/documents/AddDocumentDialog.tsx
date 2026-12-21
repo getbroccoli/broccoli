@@ -1,6 +1,7 @@
-import { UploadSimple } from "@phosphor-icons/react";
+import { UploadSimple, X } from "@phosphor-icons/react";
 import { type FormEvent, useRef, useState } from "react";
 import { toast } from "sonner";
+import { byteSizeText } from "@getbroccoli/web-sdk/format";
 import {
   Button,
   Dialog,
@@ -18,6 +19,7 @@ import { t } from "@/i18n";
 import { useFileDrop } from "@/lib/useFileDrop";
 
 import { type DocumentCategorySection, type DocumentSubject } from "./cache";
+import { DocumentFileIcon } from "./DocumentFileIcon";
 import { documentRefusalOf, documentUploadErrorText } from "./documentRefusal";
 import { type DocumentPlace, placeKey, placeOptions, startPlaceKey } from "./folderTree";
 import { PlaceSelect } from "./PlacePicker";
@@ -53,6 +55,8 @@ export function AddDocumentDialog({
   const options = placeOptions(sections);
   const startKey = startPlaceKey(options, place);
   const [file, setFile] = useState<File | null>(null);
+  // The refused file stays on screen by name, so the user sees which one failed.
+  const [refusedName, setRefusedName] = useState<string>();
   const [chosenKey, setChosenKey] = useState<string>();
   const target = options.find((option) => placeKey(option) === (chosenKey ?? startKey));
   const [name, setName] = useState("");
@@ -61,11 +65,11 @@ export function AddDocumentDialog({
   const [categoryError, setCategoryError] = useState<string>();
   const [failure, setFailure] = useState<string>();
   const [uploading, setUploading] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
 
   const choose = (chosen: File) => {
     const refusal = documentRefusalOf(chosen);
     setFileError(refusal ? documentUploadErrorText(refusal) : undefined);
+    setRefusedName(refusal ? chosen.name : undefined);
     if (refusal) {
       setFile(null);
       setName("");
@@ -74,13 +78,17 @@ export function AddDocumentDialog({
     setFile(chosen);
     setName(chosen.name);
   };
-  const { dragging, dropHandlers } = useFileDrop(choose);
+
+  const removeFile = () => {
+    setFile(null);
+    setRefusedName(undefined);
+    setFileError(undefined);
+    setName("");
+  };
 
   const clear = () => {
-    setFile(null);
+    removeFile();
     setChosenKey(undefined);
-    setName("");
-    setFileError(undefined);
     setNameError(undefined);
     setCategoryError(undefined);
     setFailure(undefined);
@@ -126,44 +134,14 @@ export function AddDocumentDialog({
           <DialogHeader>
             <DialogTitle>{t("documents.add.title")}</DialogTitle>
           </DialogHeader>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="document-file">{t("documents.add.file")}</Label>
-            <input
-              ref={input}
-              id="document-file"
-              type="file"
-              accept={ACCEPT}
-              className="sr-only"
-              tabIndex={-1}
-              aria-label={t("documents.add.choose")}
-              onChange={(event) => {
-                const chosen = event.target.files?.[0];
-                event.target.value = "";
-                if (chosen) choose(chosen);
-              }}
-            />
-            <div
-              aria-describedby="document-file-error"
-              {...dropHandlers}
-              className={`flex flex-col items-center gap-2 rounded-xl border-[1.5px] border-dashed px-6 py-8 text-center transition-colors ${dragging ? "border-brand bg-brand-soft/40" : "border-border bg-app-backdrop"}`}
-            >
-              <span className="flex size-10 items-center justify-center rounded-xl bg-card shadow-[0_1px_2px_rgba(33,30,23,0.06)] ring-1 ring-border">
-                <UploadSimple size={20} aria-hidden />
-              </span>
-              <p className="text-sm font-medium">{file ? file.name : t("documents.add.drop")}</p>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={uploading}
-                onClick={() => input.current?.click()}
-              >
-                {t("documents.add.choose")}
-              </Button>
-              <p className="text-[13px] text-muted-foreground">{t("documents.add.hint")}</p>
-            </div>
-            <FieldError id="document-file-error" message={fileError} />
-          </div>
+          <FileField
+            file={file}
+            refusedName={refusedName}
+            error={fileError}
+            disabled={uploading}
+            onChoose={choose}
+            onRemove={removeFile}
+          />
           <div className="flex flex-col gap-2">
             <PlaceSelect
               id="document-add-folder"
@@ -184,6 +162,11 @@ export function AddDocumentDialog({
               onChange={(event) => setName(event.target.value)}
             />
             <FieldError id="document-add-name-error" message={nameError} />
+            {employee && (
+              <p className="text-[13px] text-muted-foreground">
+                {t("documents.add.for", { name: `${employee.firstName} ${employee.lastName}` })}
+              </p>
+            )}
           </div>
           {failure && (
             <p role="alert" className="text-sm text-destructive">
@@ -209,4 +192,122 @@ function refusalText(code: string, company: boolean): string {
   return code === "forbidden" && company
     ? t("documents.error.companyForbidden")
     : documentUploadErrorText(code);
+}
+
+/** The chosen file as a compact card with its size and a button that removes it; a refused file shows its reason in red. */
+function FileCard({
+  name,
+  mimeType,
+  sizeBytes,
+  error,
+  disabled,
+  onRemove,
+}: {
+  name: string;
+  mimeType: string;
+  sizeBytes?: number;
+  error?: string;
+  disabled: boolean;
+  onRemove: () => void;
+}) {
+  return (
+    <div
+      className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 ${error ? "border-destructive/40 bg-destructive/5" : "border-border bg-card"}`}
+    >
+      <DocumentFileIcon mimeType={mimeType} size={20} />
+      <div className="min-w-0 flex-1">
+        <p className={`truncate text-sm font-medium ${error ? "text-destructive" : ""}`}>{name}</p>
+        {error ? (
+          <p role="alert" className="text-xs text-destructive">
+            {error}
+          </p>
+        ) : (
+          sizeBytes !== undefined && (
+            <p className="text-xs text-muted-foreground">{byteSizeText(sizeBytes)}</p>
+          )
+        )}
+      </div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        disabled={disabled}
+        aria-label={t("documents.add.remove")}
+        onClick={onRemove}
+      >
+        <X />
+      </Button>
+    </div>
+  );
+}
+
+/** The File field: a dropzone with a Choose button, or once a file is picked (or refused) a card for it. */
+function FileField({
+  file,
+  refusedName,
+  error,
+  disabled,
+  onChoose,
+  onRemove,
+}: {
+  file: File | null;
+  refusedName: string | undefined;
+  error: string | undefined;
+  disabled: boolean;
+  onChoose: (file: File) => void;
+  onRemove: () => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const { dragging, dropHandlers } = useFileDrop(onChoose);
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor="document-file">{t("documents.add.file")}</Label>
+      <input
+        ref={input}
+        id="document-file"
+        type="file"
+        accept={ACCEPT}
+        className="sr-only"
+        tabIndex={-1}
+        aria-label={t("documents.add.choose")}
+        onChange={(event) => {
+          const chosen = event.target.files?.[0];
+          event.target.value = "";
+          if (chosen) onChoose(chosen);
+        }}
+      />
+      {file || refusedName ? (
+        <FileCard
+          name={file?.name ?? refusedName ?? ""}
+          mimeType={file?.type ?? ""}
+          sizeBytes={file?.size}
+          error={error}
+          disabled={disabled}
+          onRemove={onRemove}
+        />
+      ) : (
+        <div
+          aria-describedby="document-file-error"
+          {...dropHandlers}
+          className={`flex flex-col items-center gap-2 rounded-xl border-[1.5px] border-dashed px-6 py-8 text-center transition-colors ${dragging ? "border-brand bg-brand-soft/40" : "border-border bg-app-backdrop"}`}
+        >
+          <span className="flex size-10 items-center justify-center rounded-xl bg-card shadow-[0_1px_2px_rgba(33,30,23,0.06)] ring-1 ring-border">
+            <UploadSimple size={20} aria-hidden />
+          </span>
+          <p className="text-sm font-medium">{t("documents.add.drop")}</p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={disabled}
+            onClick={() => input.current?.click()}
+          >
+            {t("documents.add.choose")}
+          </Button>
+          <p className="text-[13px] text-muted-foreground">{t("documents.add.hint")}</p>
+        </div>
+      )}
+      {!file && !refusedName && <FieldError id="document-file-error" message={error} />}
+    </div>
+  );
 }

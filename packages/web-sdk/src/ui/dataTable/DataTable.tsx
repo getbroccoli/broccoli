@@ -17,6 +17,10 @@ import { useSavedWidths } from "./useSavedWidths";
 import { DataTableBar } from "./DataTableBar";
 import { DataTableHead } from "./DataTableHead";
 
+/** The footer under the rows; its padding, set by density, starts it where the cells' text does. */
+const FOOTER =
+  "flex min-h-11 items-center gap-3 border-t border-border/60 py-1.5 text-[13px] text-muted-foreground tabular-nums";
+
 /** Compact lists such as the directory, or comfortable ones with fewer, taller rows. */
 type DataTableDensity = "compact" | "comfortable";
 
@@ -279,7 +283,7 @@ export function DataTable<Row, SortKey extends string>({
         {placeholder}
       </div>
       {(summary || showPager) && (
-        <div className="flex min-h-11 items-center gap-3 border-t border-border/60 px-4 py-1.5 text-[13px] text-muted-foreground tabular-nums">
+        <div className={cn(FOOTER, comfortable ? "px-4" : "px-3")}>
           {summary}
           {showPager && <TablePager {...pager} />}
         </div>

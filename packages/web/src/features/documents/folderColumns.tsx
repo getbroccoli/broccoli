@@ -13,7 +13,7 @@ import {
   type FolderSortKey,
   type FolderView,
 } from "./folderRows";
-import { AddedBy, FolderNameCell } from "./FolderNameCell";
+import { AddedBy, FolderNameCell, Muted } from "./FolderNameCell";
 
 type Column = DataTableColumn<FolderRow, FolderSortKey>;
 
@@ -25,14 +25,23 @@ const CATEGORY_COLUMNS: Column[] = [
   {
     id: "documents",
     header: t("documents.folders.documents"),
-    className: "w-28 text-right tabular-nums",
-    cell: (row) => row.kind === "category" && row.section.documents.length,
+    className: `w-28 text-right tabular-nums ${WIDE_ONLY}`,
+    cell: (row) =>
+      row.kind === "category" && (
+        <Muted
+          when={row.section.documents.length === 0}
+          text={String(row.section.documents.length)}
+        />
+      ),
   },
   {
     id: "lastAdded",
     header: t("documents.folders.lastAdded"),
     className: `w-32 tabular-nums ${WIDE_ONLY}`,
-    cell: (row) => (row.kind === "category" && categoryLastAdded(row.section)) || "—",
+    cell: (row) => {
+      const last = row.kind === "category" && categoryLastAdded(row.section);
+      return <Muted when={!last} text={last || "—"} />;
+    },
   },
 ];
 
@@ -89,7 +98,7 @@ export function folderColumns(
       header: t("documents.folders.size"),
       sortKey: "size",
       className: `w-24 text-right tabular-nums ${WIDE_ONLY}`,
-      cell: (row) => <span className="text-muted-foreground">{sizeText(row)}</span>,
+      cell: sizeText,
     },
     { id: "actions", header: "", className: "w-10", cell: menu },
   ];

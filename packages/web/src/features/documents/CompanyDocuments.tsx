@@ -29,7 +29,7 @@ export function CompanyDocuments({ place, onPlaceChange }: Props) {
       sections={companyDocuments?.categories}
       failed={Boolean(error) && !companyDocuments}
       onRetry={() => void refetch()}
-      label={t("documents.page.company")}
+      label={t("documents.company.label")}
       searchLabel={t("documents.folders.searchCompany")}
       empty={t("documents.company.empty")}
       place={place}

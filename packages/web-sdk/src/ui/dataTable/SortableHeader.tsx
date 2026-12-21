@@ -92,6 +92,8 @@ export function SortableHeader<SortKey extends string>({
         {...drag}
         className={cn(
           "flex min-w-0 items-center gap-1",
+          // A right-aligned column's label ends over its numbers, as text-align moves no flex row.
+          className?.includes("text-right") && "justify-end",
           draggable && "cursor-grab active:cursor-grabbing",
         )}
       >

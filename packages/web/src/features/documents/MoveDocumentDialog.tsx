@@ -49,6 +49,7 @@ export function MoveDocumentDialog({ employee, document, onClose }: Props) {
       title={t("documents.move.title", { name: document.name })}
       submitLabel={t("documents.move.submit")}
       loading={loading}
+      unchanged={placeKey(target) === placeKey(current)}
       failure={payloadError && !code ? payloadError.message : null}
       onClose={close}
       onSubmit={submit}

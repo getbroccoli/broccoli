@@ -44,6 +44,7 @@ export function MoveFolderDialog({ section, folder, onClose }: Props) {
       title={t("documents.move.title", { name: folder.name })}
       submitLabel={t("documents.move.submit")}
       loading={loading}
+      unchanged={parentId === folder.parentId}
       failure={payloadError && !code ? payloadError.message : null}
       onClose={close}
       onSubmit={submit}

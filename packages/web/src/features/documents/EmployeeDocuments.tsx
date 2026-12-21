@@ -39,15 +39,17 @@ export function EmployeeDocuments({ employeeId, label, searchLabel, parent, ...p
 
   return (
     <DocumentFolders
-      employee={employee ? { id: employee.id, firstName: employee.firstName } : null}
+      employee={
+        employee
+          ? { id: employee.id, firstName: employee.firstName, lastName: employee.lastName }
+          : null
+      }
       sections={documents?.categories ?? (data ? [] : undefined)}
       failed={Boolean(error) && !documents}
       onRetry={() => void refetch()}
       label={
         label ??
-        (parent && employee
-          ? `${employee.firstName} ${employee.lastName}`
-          : t("documents.section.title"))
+        (employee ? `${employee.firstName} ${employee.lastName}` : t("documents.section.title"))
       }
       searchLabel={
         searchLabel ?? t("documents.folders.searchOf", { name: employee ? employee.firstName : "" })

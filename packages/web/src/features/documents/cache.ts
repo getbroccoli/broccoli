@@ -10,7 +10,7 @@ import {
 type EmployeeDocuments = NonNullable<NonNullable<EmployeeDocumentsQuery["employee"]>["documents"]>;
 
 /** The employee whose documents a section holds, as its dialogs name them; null for company documents. */
-export type DocumentSubject = { id: string; firstName: string } | null;
+export type DocumentSubject = { id: string; firstName: string; lastName: string } | null;
 
 /** A document as the section's query lists it, and as a change's payload returns it. */
 export type DocumentRow = EmployeeDocuments["categories"][number]["documents"][number];

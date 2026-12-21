@@ -101,8 +101,8 @@ export function contentsText(folders: number, documents: number): string {
   return parts.filter(Boolean).join(" · ");
 }
 
-/** The footer: how many categories, results, or folders and documents the table lists. */
-export function folderSummary({ mode, rows }: FolderView): string {
+/** The footer: how many categories, results and where they were looked for, or folders and documents the table lists. */
+export function folderSummary({ mode, rows }: FolderView, searched: string): string {
   const count = rows.length;
   if (mode === "root") {
     return count === 1
@@ -111,8 +111,8 @@ export function folderSummary({ mode, rows }: FolderView): string {
   }
   if (mode === "search") {
     return count === 1
-      ? t("documents.folders.resultsOne")
-      : t("documents.folders.results", { count: String(count) });
+      ? t("documents.folders.resultsOne", { place: searched })
+      : t("documents.folders.results", { count: String(count), place: searched });
   }
   const folders = rows.filter(({ kind }) => kind === "folder").length;
   return contentsText(folders, count - folders);
@@ -124,7 +124,7 @@ function foldersText(count: number): string {
     : t("documents.folders.folders", { count: String(count) });
 }
 
-function documentsText(count: number): string {
+export function documentsText(count: number): string {
   return count === 1
     ? t("documents.folders.documentsOne")
     : t("documents.folders.documentsCount", { count: String(count) });
