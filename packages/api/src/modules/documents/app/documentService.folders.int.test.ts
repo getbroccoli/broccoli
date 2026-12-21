@@ -128,6 +128,33 @@ test("moving with a null or omitted folderId puts a document at the top level wi
   }
 });
 
+test("moving to another category leaves the old folder's name out of history", async ({
+  orm,
+  seed,
+}) => {
+  const { ana, admin } = await documentReaders(orm, seed);
+  const folders = documentFolderService(orm);
+  const old = await make(folders, admin, ana, "other", "Final warning");
+  const target = await make(folders, admin, ana, "contract", "2026");
+  const documents = documentService(orm);
+  const added = await documents.add(admin, {
+    ...contractDocument(ana),
+    category: "other",
+    folderId: old.id,
+  });
+
+  await documents.move(admin, { id: added.id, category: "contract", folderId: target.id });
+
+  const [line] = await employeeHistoryOf(orm, ana);
+  expect(line!.changes).toContainEqual({
+    field: "documentFolder",
+    oldValue: added.id,
+    newValue: added.id,
+    oldLabel: null,
+    newLabel: "2026",
+  });
+});
+
 test("move refuses a folder of another category than the target", async ({ orm, seed }) => {
   const { ana, priya, admin } = await documentReaders(orm, seed);
   const folders = documentFolderService(orm);

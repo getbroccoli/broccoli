@@ -3,16 +3,16 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { createFileStorageService } from "../../../core/files";
 import { createRecordHistoryService } from "../../../core/records";
-import { documentRepository } from "../db";
+import { documentFolderRepository, documentRepository } from "../db";
 
 const files = createFileStorageService();
 const recordHistory = createRecordHistoryService();
 
-/** The documents a workspace reset clears before the people they are about go. */
+/** The documents and folders a workspace reset clears before the people they are about go. */
 export interface DocumentSetupService {
   /**
-   * Deletes every document and its bytes: a document keeps its employee from being removed, so it
-   * goes first, and its bytes would outlive it otherwise.
+   * Deletes every document, its bytes and every folder: a document keeps its employee from being
+   * removed, so it goes first, and its bytes would outlive it otherwise.
    */
   deleteAll: (ctx: SecurityContext, tx: Tx) => Promise<void>;
 }
@@ -22,6 +22,7 @@ export function createDocumentSetupService(): DocumentSetupService {
     async deleteAll(ctx, tx) {
       ctx.requireSetupAccess("MANAGE_WORKSPACE");
       await files.deleteFiles(tx, await documentRepository(tx).deleteAll());
+      await documentFolderRepository(tx).deleteAll();
       // After the rows go, so a line a concurrent update appends does not outlive them.
       await recordHistory.purge(tx, "document");
     },

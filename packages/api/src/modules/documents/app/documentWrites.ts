@@ -1,5 +1,7 @@
-import { invalidInput, type Logger } from "@getbroccoli/sdk";
+import { invalidInput, parseUuid, type Logger } from "@getbroccoli/sdk";
 import { isForeignKeyViolation, type Tx } from "@getbroccoli/sdk/db";
+import type { Employees } from "@getbroccoli/sdk/employees";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   DOCUMENTS_CATEGORY_FOREIGN_KEY,
@@ -13,7 +15,21 @@ import { unknownCategory } from "./documentCategoryOf";
 import { logDocumentRefusal, refuseDocument } from "./documentRefusal";
 
 /** The answer an add gives when its employee is missing or hidden. */
-export const EMPLOYEE_NOT_FOUND = "Employee not found.";
+const EMPLOYEE_NOT_FOUND = "Employee not found.";
+
+/** NOT_FOUND unless the employee exists and the caller may read them; a company place passes. */
+export async function requireEmployee(
+  ctx: SecurityContext,
+  employees: Employees,
+  employeeId: string | null,
+  logger: Logger,
+): Promise<void> {
+  if (employeeId === null) return;
+  const employee = parseUuid(employeeId);
+  if (!employee || (await employees.read(ctx, [employee])).size === 0) {
+    throw refuseDocument(logger, "NOT_FOUND", EMPLOYEE_NOT_FOUND, { employeeId });
+  }
+}
 
 /**
  * Inserts the checked document; an employee deleted between the checks and the insert answers the

@@ -1,11 +1,14 @@
 import type { SecurityContext } from "@getbroccoli/sdk/security";
+import { sql } from "drizzle-orm";
 
+import { createDocumentSetupService } from "./documentSetupService";
 import {
   contractDocument,
   documentFolderService,
   documentReaders,
   documentService,
   expect,
+  OWNER,
   test,
 } from "#test/support";
 
@@ -227,6 +230,36 @@ test("forbids renaming, moving or deleting a readable folder without update or d
     code: "FORBIDDEN",
   });
   await expect(folders.delete(asAna, folder.id)).rejects.toMatchObject({ code: "FORBIDDEN" });
+});
+
+test("refuses creating for an employee that does not exist", async ({ orm, seed }) => {
+  const { admin } = await documentReaders(orm, seed);
+  const folders = documentFolderService(orm);
+
+  for (const employeeId of ["nope", "00000000-0000-4000-8000-000000000001"]) {
+    await expect(make(folders, admin, employeeId, "contract", "2026")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+  }
+});
+
+test("a workspace reset deletes the company's and employees' folders", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { ana, admin } = await documentReaders(orm, seed);
+  const folders = documentFolderService(orm);
+  const company = await make(folders, admin, null, "handbook", "Old company");
+  await make(folders, admin, ana, "contract", "2026");
+
+  await transact((tx) => createDocumentSetupService().deleteAll(OWNER, tx));
+
+  await expect(folders.rename(admin, { id: company.id, name: "New" })).rejects.toMatchObject({
+    code: "NOT_FOUND",
+  });
+  const { rows } = await orm.execute(sql`select id from document_folders`);
+  expect(rows).toEqual([]);
 });
 
 function make(

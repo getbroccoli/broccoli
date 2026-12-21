@@ -30,6 +30,8 @@ export interface DocumentFolderRepository {
   /** Whether a document or a folder sits directly in the folder. */
   holdsAnything(id: string): Promise<boolean>;
   delete(id: string): Promise<DocumentFolderRow | null>;
+  /** Deletes every folder, for a workspace reset after its documents went. */
+  deleteAll(): Promise<void>;
 }
 
 export function documentFolderRepository(db: Orm | Tx): DocumentFolderRepository {
@@ -104,6 +106,11 @@ export function documentFolderRepository(db: Orm | Tx): DocumentFolderRepository
         .where(eq(documentFolders.id, id))
         .returning();
       return row ?? null;
+    },
+
+    deleteAll: async () => {
+      // One statement: a parent's foreign key is checked once its children went too.
+      await orm().delete(documentFolders);
     },
   };
 }

@@ -75,3 +75,17 @@ export function placeOptions(
 export function placeKey({ category, folderId }: Pick<PlaceOption, "category" | "folderId">) {
   return `${category}/${folderId ?? ""}`;
 }
+
+/**
+ * The place an add starts at: the open folder, else its category's top level (the folder may be
+ * gone), else the first place; undefined when there is none.
+ */
+export function startPlaceKey(
+  options: readonly PlaceOption[],
+  place: DocumentPlace,
+): string | undefined {
+  const keys = new Set(options.map(placeKey));
+  const opened = placeKey({ category: place.category ?? "", folderId: place.folder ?? null });
+  const top = placeKey({ category: place.category ?? "", folderId: null });
+  return [opened, top].find((key) => keys.has(key)) ?? (options[0] && placeKey(options[0]));
+}

@@ -11,7 +11,11 @@ import {
   AlertDialogTitle,
 } from "@getbroccoli/web-sdk/ui";
 
-import { DeleteDocumentDocument, DocumentListDocument } from "@/__generated__/graphql";
+import {
+  DeleteDocumentDocument,
+  DocumentListDocument,
+  DocumentPeopleDocument,
+} from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { type DocumentSubject, forgetDocument, type DocumentRow } from "./cache";
@@ -29,8 +33,8 @@ export function DeleteDocumentDialog({ employee, document, onClose }: Props) {
       const deletedId = data?.documents.deleteDocument.deletedDocumentId;
       if (deletedId) forgetDocument(cache, employee, deletedId);
     },
-    // The People tab's list sorts, filters and pages on the server, so it reads again.
-    refetch: [DocumentListDocument],
+    // The People tab's lists sort, filter, count and page on the server, so they read again.
+    refetch: [DocumentListDocument, DocumentPeopleDocument],
   });
 
   const close = () => {

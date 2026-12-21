@@ -25,6 +25,7 @@ const ERROR_KEYS: Record<string, MessageKey> = {
   not_found: "documents.error.notFound",
   required: "documents.error.nameRequired",
   too_long: "documents.error.folderNameTooLong",
+  invalid: "documents.error.folderNameInvalid",
   taken: "documents.error.folderNameTaken",
   invalid_folder: "documents.error.invalidFolder",
 };

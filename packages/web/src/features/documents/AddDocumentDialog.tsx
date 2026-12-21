@@ -19,7 +19,7 @@ import { useFileDrop } from "@/lib/useFileDrop";
 
 import { type DocumentCategorySection, type DocumentSubject } from "./cache";
 import { documentRefusalOf, documentUploadErrorText } from "./documentRefusal";
-import { type DocumentPlace, placeKey, placeOptions } from "./folderTree";
+import { type DocumentPlace, placeKey, placeOptions, startPlaceKey } from "./folderTree";
 import { PlaceSelect } from "./PlacePicker";
 import { uploadDocument } from "./uploadDocument";
 
@@ -51,10 +51,7 @@ export function AddDocumentDialog({
   onAdded,
 }: Props) {
   const options = placeOptions(sections);
-  const opened = placeKey({ category: place.category ?? "", folderId: place.folder ?? null });
-  const startKey = options.some((option) => placeKey(option) === opened)
-    ? opened
-    : options[0] && placeKey(options[0]);
+  const startKey = startPlaceKey(options, place);
   const [file, setFile] = useState<File | null>(null);
   const [chosenKey, setChosenKey] = useState<string>();
   const target = options.find((option) => placeKey(option) === (chosenKey ?? startKey));

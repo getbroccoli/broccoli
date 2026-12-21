@@ -15,9 +15,6 @@ export type DocumentSubject = { id: string; firstName: string } | null;
 /** A document as the section's query lists it, and as a change's payload returns it. */
 export type DocumentRow = EmployeeDocuments["categories"][number]["documents"][number];
 
-/** A category a document may go in, by its key and name. */
-export type DocumentCategoryChoice = EmployeeDocuments["categories"][number]["category"];
-
 /** A category with its folders and the documents in it, as a section lists them. */
 export type DocumentCategorySection = EmployeeDocuments["categories"][number];
 
@@ -111,4 +108,9 @@ function updateDocuments(
 /** The documents as the server lists them: newest added first. */
 function newestFirst(rows: DocumentRow[]): DocumentRow[] {
   return rows.toSorted((one, other) => other.addedAt.localeCompare(one.addedAt));
+}
+
+/** Drops the People tab's lists, so the one on screen reads its counts and pages again. */
+export function forgetDocumentList(cache: ApolloCache): void {
+  cache.evict({ id: "ROOT_QUERY", fieldName: "documentList" });
 }

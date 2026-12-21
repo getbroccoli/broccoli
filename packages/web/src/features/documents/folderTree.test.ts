@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { folderBranch, folderPath, placeOptions } from "./folderTree";
+import { folderBranch, folderPath, placeOptions, startPlaceKey } from "./folderTree";
 
 const folders = [
   { id: "2026", name: "2026", parentId: null },
@@ -27,4 +27,15 @@ it("lists each category, then its folders depth first by name", () => {
     "2:Q1",
     "3:January",
   ]);
+});
+
+it("starts at the open folder, else at its category's top level, else at the first place", () => {
+  const options = placeOptions([
+    { category: { key: "contract", name: "Contract" }, folders: [] },
+    { category: { key: "payslips", name: "Payslips" }, folders },
+  ]);
+
+  expect(startPlaceKey(options, { category: "payslips", folder: "q1" })).toBe("payslips/q1");
+  expect(startPlaceKey(options, { category: "payslips", folder: "deleted" })).toBe("payslips/");
+  expect(startPlaceKey(options, {})).toBe("contract/");
 });

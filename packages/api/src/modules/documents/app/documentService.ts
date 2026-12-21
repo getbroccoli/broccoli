@@ -1,4 +1,4 @@
-import { parseUuid, type Logger } from "@getbroccoli/sdk";
+import type { Logger } from "@getbroccoli/sdk";
 import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import { opensInline } from "../../../core/files";
@@ -34,7 +34,7 @@ import {
 import { categoryFor } from "./documentCategoryOf";
 import { requireDocumentFolder } from "./documentFolderService";
 import { documentOf } from "./documentOf";
-import { EMPLOYEE_NOT_FOUND, insertDocument, withoutVanishedPlace } from "./documentWrites";
+import { insertDocument, requireEmployee, withoutVanishedPlace } from "./documentWrites";
 import { documentProperty } from "./documentRecordType";
 import {
   checkedDocument,
@@ -135,12 +135,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
     folderId?: string | null,
   ): Promise<void> {
     await access.requireCreate(ctx, employeeId, category);
-    if (employeeId !== null) {
-      const employee = parseUuid(employeeId);
-      if (!employee || (await employees.read(ctx, [employee])).size === 0) {
-        throw refuseDocument(logger, "NOT_FOUND", EMPLOYEE_NOT_FOUND, { employeeId });
-      }
-    }
+    await requireEmployee(ctx, employees, employeeId, logger);
     await categoryFor(orm, category, employeeId, logger);
     if (folderId)
       await requireDocumentFolder(ctx, access, folderId, { category, employeeId }, logger);

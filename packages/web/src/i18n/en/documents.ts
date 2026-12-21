@@ -113,6 +113,7 @@ export const documentsEn = {
   "documents.error.notFound": "This document no longer exists.",
   "documents.error.folderNameTaken": "A folder with this name is already here.",
   "documents.error.folderNameTooLong": "Use 100 characters or fewer.",
+  "documents.error.folderNameInvalid": "Use a name without line breaks or control characters.",
   "documents.error.invalidFolder": "Choose a folder in this category.",
   "documents.error.uploadFailed": "The document could not be added.",
 } as const;

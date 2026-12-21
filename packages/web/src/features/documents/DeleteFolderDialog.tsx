@@ -34,7 +34,9 @@ export function DeleteFolderDialog({ section, folder, onClose }: Props) {
   );
   const folders = section.folders.filter(({ parentId }) => parentId === folder.id).length;
   const documents = documentsInFolder(section, folder.id);
-  const full = folders + documents > 0 || payloadError?.__typename === "ConflictError";
+  const holds = folders + documents > 0;
+  // Something landed in it after the list was read: the server's refusal says so.
+  const full = holds || payloadError?.__typename === "ConflictError";
 
   const close = () => {
     reset();
@@ -64,12 +66,14 @@ export function DeleteFolderDialog({ section, folder, onClose }: Props) {
             })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {full
-              ? t("documents.folders.cannotDeleteBody", {
-                  name: folder.name,
-                  contents: contentsText(folders, documents),
-                })
-              : t("documents.folders.deleteBody")}
+            {!full && t("documents.folders.deleteBody")}
+            {full &&
+              (holds
+                ? t("documents.folders.cannotDeleteBody", {
+                    name: folder.name,
+                    contents: contentsText(folders, documents),
+                  })
+                : payloadError?.message)}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {payloadError && !full && (

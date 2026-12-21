@@ -64,6 +64,7 @@ export function documentService(
 export function documentFolderService(orm: Orm, overrides: { clock?: () => Date } = {}) {
   return createDocumentFolderService({
     orm,
+    employees: createEmployeesHandle({ orm }),
     transact: testTransactor(orm),
     logger: createLogger("silent"),
     ...overrides,

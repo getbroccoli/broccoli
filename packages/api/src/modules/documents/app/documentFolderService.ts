@@ -1,5 +1,6 @@
 import { ApplicationError, invalidInput, type Logger } from "@getbroccoli/sdk";
 import { isForeignKeyViolation, type Orm, type Transact } from "@getbroccoli/sdk/db";
+import type { Employees } from "@getbroccoli/sdk/employees";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
@@ -12,6 +13,7 @@ import { DocumentFolderNameTakenError, parseFolderName, type DocumentFolder } fr
 import { createDocumentAccess, type DocumentAccess, type FolderAccess } from "./documentAccess";
 import { categoryFor } from "./documentCategoryOf";
 import { FOLDER_NOT_FOUND, logDocumentRefusal, refuseDocument } from "./documentRefusal";
+import { requireEmployee } from "./documentWrites";
 
 export interface CreateDocumentFolderInput {
   /** Null for a company folder. */
@@ -39,6 +41,8 @@ export interface DocumentFolderService {
 
 export interface DocumentFolderServiceDependencies {
   orm: Orm;
+  /** The employees handle: a folder is made for an employee the caller may read. */
+  employees: Employees;
   transact: Transact;
   logger: Logger;
   clock?: () => Date;
@@ -48,6 +52,7 @@ const NOT_EMPTY = "Move or delete what is in this folder first.";
 
 export function createDocumentFolderService({
   orm,
+  employees,
   transact,
   logger,
   clock = () => new Date(),
@@ -58,13 +63,14 @@ export function createDocumentFolderService({
   return {
     create: async (ctx, { employeeId, category, parentId, name }) => {
       await access.requireCreate(ctx, employeeId, category);
+      await requireEmployee(ctx, employees, employeeId, logger);
       await categoryFor(orm, category, employeeId, logger);
       const folderName = parseFolderName(name);
       if (parentId !== null) {
         await requireFolderOf(ctx, access, parentId, { category, employeeId }, logger);
       }
       const now = clock();
-      const created = await refuseTakenName(logger, () =>
+      const created = await refuseClash(logger, () =>
         folders.insert({
           category,
           employeeId,
@@ -85,7 +91,7 @@ export function createDocumentFolderService({
       const folder = await access.readableFolder(ctx, id);
       await access.requireFolderChange(ctx, "update", folder);
       const folderName = parseFolderName(name);
-      const renamed = await refuseTakenName(logger, () =>
+      const renamed = await refuseClash(logger, () =>
         folders.update(folder.id, { name: folderName, updatedAt: clock() }),
       );
       if (!renamed) throw gone(logger, folder.id);
@@ -102,7 +108,7 @@ export function createDocumentFolderService({
           throw invalidFolder(logger, "parentId", { folderId: folder.id });
         }
       }
-      const moved = await refuseTakenName(logger, () =>
+      const moved = await refuseClash(logger, () =>
         folders.update(folder.id, { parentId, updatedAt: clock() }),
       );
       if (!moved) throw gone(logger, folder.id);
@@ -180,11 +186,14 @@ function notEmpty(logger: Logger, folderId: string): ApplicationError {
   return refuseDocument(logger, "CONFLICT", NOT_EMPTY, { folderId });
 }
 
-/** Runs a write the sibling-name index may refuse, answering a taken name on the `name` field. */
-async function refuseTakenName<T>(logger: Logger, write: () => Promise<T>): Promise<T> {
+/** Runs the write; a taken name or a parent deleted since its check answers the refusal. */
+async function refuseClash<T>(logger: Logger, write: () => Promise<T>): Promise<T> {
   try {
     return await write();
   } catch (error) {
+    if (isForeignKeyViolation(error, DOCUMENT_FOLDERS_PARENT_FOREIGN_KEY)) {
+      throw invalidFolder(logger, "parentId", {});
+    }
     if (!(error instanceof DocumentFolderNameTakenError)) throw error;
     logDocumentRefusal(logger, "INVALID_INPUT", { field: "name" });
     throw invalidInput([{ field: "name", code: "taken" }]);

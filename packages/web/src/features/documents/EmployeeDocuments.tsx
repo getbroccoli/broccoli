@@ -4,7 +4,7 @@ import { useCache, useQuery } from "@getbroccoli/web-sdk/data";
 import { EmployeeDocumentsDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { forgetHistoryLines } from "./cache";
+import { forgetDocumentList, forgetHistoryLines } from "./cache";
 import { DocumentFolders } from "./DocumentFolders";
 import type { DocumentPlace } from "./folderTree";
 
@@ -33,13 +33,14 @@ export function EmployeeDocuments({ employeeId, label, searchLabel, parent, ...p
   });
   const employee = data?.employee;
   const documents = employee?.documents;
-  // A viewer who may read none of the employee's documents sees no section.
-  if (data && !documents) return null;
+  // A viewer who may read none of the employee's documents sees no section; on the People tab they
+  // see the empty list with the way back.
+  if (data && !documents && !parent) return null;
 
   return (
     <DocumentFolders
       employee={employee ? { id: employee.id, firstName: employee.firstName } : null}
-      sections={documents?.categories}
+      sections={documents?.categories ?? (data ? [] : undefined)}
       failed={Boolean(error) && !documents}
       onRetry={() => void refetch()}
       label={
@@ -58,6 +59,7 @@ export function EmployeeDocuments({ employeeId, label, searchLabel, parent, ...p
       onAdded={() => {
         // The route's answer lacks what a row needs, such as its access; the list reloads once.
         forgetHistoryLines(cache);
+        forgetDocumentList(cache);
         void refetch();
       }}
     />

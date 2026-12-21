@@ -48,7 +48,8 @@ export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNo
   });
   const people = useQuery(DocumentPeopleDocument, {
     variables: toDocumentPeopleVariables(search),
-    // An upload in a person's folders changes their count and last added without a nudge.
+    // The cached answer shows at once and the server's when it is back; an add or a delete in a
+    // person's folders drops it from the cache.
     fetchPolicy: "cache-and-network",
     skip: !byPerson,
   });
