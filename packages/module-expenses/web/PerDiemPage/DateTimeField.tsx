@@ -15,6 +15,7 @@ type Props = {
 /** The app's date picker beside a time field, kept as one local date-time. */
 export function DateTimeField({ id, label, value, fromDate, disabled, onChange }: Props) {
   const [date = "", time = ""] = value.split("T");
+  // A date alone gets a working-day start, so the quote shows before a time is typed.
   const join = (nextDate: string, nextTime: string) =>
     onChange(nextDate ? `${nextDate}T${nextTime || "09:00"}` : "");
   return (
