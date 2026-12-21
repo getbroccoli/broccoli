@@ -33,10 +33,11 @@ export function PerDiemDialog({ onClose }: { onClose: () => void }) {
           saving={loading}
           failure={saveFailureText(payloadError) ?? error?.message}
           onDirtyChange={setChanged}
-          onSave={async (values) => {
-            const input = perDiemInput(values);
-            if (input) await save(() => create({ variables: { input } })).catch(() => undefined);
-          }}
+          onSave={(values) =>
+            save(() => create({ variables: { input: perDiemInput(values) } })).catch(
+              () => undefined,
+            )
+          }
         />
       )}
     </NewExpenseDialog>

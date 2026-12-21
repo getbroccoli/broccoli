@@ -57,7 +57,6 @@ export function PerDiemExpense({ expense }: Props) {
         onDirtyChange={setDirty}
         onSave={async (values) => {
           const input = perDiemInput(values);
-          if (!input) return;
           try {
             await update({ variables: { input: { id: expense.id, ...input } } });
             setDirty(false);

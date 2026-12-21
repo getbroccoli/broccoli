@@ -56,9 +56,8 @@ export function withMeal(
   return PER_DIEM_MEALS.filter((each) => (each === meal ? provided : meals.includes(each)));
 }
 
-/** What the server takes for the trip, or null until both times are in. */
-export function perDiemInput(values: PerDiemValues): PerDiemInput | null {
-  if (values.leaveAt === "" || values.returnAt === "") return null;
+/** A draft keeps empty dates so saving it reports what still needs filling in. */
+export function perDiemInput(values: PerDiemValues): PerDiemInput {
   const days = perDiemDays(values);
   const asTrip = days.every(
     (day) => day.placeId === values.placeId && sameMeals(day.meals, values.meals),

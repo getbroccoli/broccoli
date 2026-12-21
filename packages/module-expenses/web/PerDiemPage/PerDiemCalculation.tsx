@@ -85,13 +85,12 @@ export function PerDiemCalculation({ values, stored, disabled, onDayChange }: Pr
 }
 
 function usePerDiemQuote(values: PerDiemValues, skip: boolean) {
-  const input = perDiemInput(values);
+  const asked = !skip && values.leaveAt !== "" && values.returnAt !== "";
   const { data, previousData, error } = useQuery(PerDiemQuoteDocument, {
     // The description doesn't change the price, so typing it asks for no new quote.
-    variables: { input: { ...input!, description: null } },
-    skip: skip || input === null,
+    variables: { input: { ...perDiemInput(values), description: null } },
+    skip: !asked,
   });
-  const asked = !skip && input !== null;
   return {
     asked,
     error: asked ? error : undefined,

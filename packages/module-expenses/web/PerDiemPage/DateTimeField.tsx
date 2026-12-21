@@ -9,11 +9,12 @@ type Props = {
   value: string;
   fromDate?: string;
   disabled: boolean;
+  invalid: boolean;
   onChange: (value: string) => void;
 };
 
 /** The app's date picker beside a time field, kept as one local date-time. */
-export function DateTimeField({ id, label, value, fromDate, disabled, onChange }: Props) {
+export function DateTimeField({ id, label, value, fromDate, disabled, invalid, onChange }: Props) {
   const [date = "", time = ""] = value.split("T");
   // A date alone gets a working-day start, so the quote shows before a time is typed.
   const join = (nextDate: string, nextTime: string) =>
@@ -24,6 +25,7 @@ export function DateTimeField({ id, label, value, fromDate, disabled, onChange }
         <DatePicker
           id={id}
           aria-label={label}
+          aria-invalid={invalid}
           value={date}
           placeholder={t("expense.pickDate")}
           fromDate={fromDate}

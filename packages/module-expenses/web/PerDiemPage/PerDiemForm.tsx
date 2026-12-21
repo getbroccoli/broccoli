@@ -74,6 +74,7 @@ export function PerDiemForm({
             id="per-diem-leave"
             label={t("perDiem.leave")}
             value={values.leaveAt}
+            invalid={!!failure && !values.leaveAt}
             onChange={(leaveAt) => set({ leaveAt })}
             disabled={disabled}
           />
@@ -83,6 +84,7 @@ export function PerDiemForm({
             id="per-diem-return"
             label={t("perDiem.return")}
             value={values.returnAt}
+            invalid={!!failure && !values.returnAt}
             fromDate={values.leaveAt.split("T")[0] || undefined}
             onChange={(returnAt) => set({ returnAt })}
             disabled={disabled}
