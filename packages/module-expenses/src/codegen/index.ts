@@ -15,6 +15,7 @@ export const codegenMappers = {
   PerDiemTrip: "../app#PerDiemTripView as PerDiemTripModel",
   PerDiemQuote: "../app#PerDiemQuoteView as PerDiemQuoteModel",
   PerDiemQuoteLine: "../app#PerDiemQuoteLineView as PerDiemQuoteLineModel",
+  PerDiemQuotePart: "../app#PerDiemQuotePartView as PerDiemQuotePartModel",
   PerDiemPlace: "../db#StoredPerDiemRate as PerDiemPlaceModel",
   PerDiemSettings: "../db#StoredPerDiemSettings as PerDiemSettingsModel",
   ExpenseReceiptHighlight: "../app#ReceiptHighlightView as ExpenseReceiptHighlightModel",

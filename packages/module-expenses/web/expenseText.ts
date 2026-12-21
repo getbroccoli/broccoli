@@ -81,7 +81,7 @@ export function categoryText(lines: readonly { category: { name: string } | null
 /** How often a list or an open expense refreshes while a receipt is still being read. */
 export const RECEIPT_POLL_MS = 3000;
 
-/** A receipt's merchant, "Reading receipt…" while that is still unknown, "Mileage · 38 miles" or "Per diem · Client visit". */
+/** A receipt's merchant, "Reading receipt…" while that is still unknown, "Receipt draft" once read without one, "Mileage · 38 miles" or "Per diem · Client visit". */
 export function expenseName(row: {
   kind: ExpenseKind;
   merchant: string | null;
@@ -96,7 +96,10 @@ export function expenseName(row: {
   }
   if (row.readingReceipt && row.merchant === null) return t("expenses.readingReceipt");
   if (row.merchant !== null) return row.merchant;
-  if (row.miles === null) return t("expenses.column.expense");
+  if (row.miles === null) {
+    // A saved expense by hand always has a merchant, so a receipt without one is still a draft.
+    return row.kind === "RECEIPT" ? t("newExpense.receiptDraft") : t("expenses.column.expense");
+  }
   const miles = row.miles;
   const shown = miles.endsWith(".0") ? miles.slice(0, -2) : miles;
   return t("expenses.mileageName", { miles: shown });
@@ -167,12 +170,18 @@ export function quoteFailureText(error: {
   message: string;
   errors?: readonly { extensions?: { fieldErrors?: unknown } }[];
 }): string {
-  const fields = (error.errors ?? [])
+  return saveFailureText({ message: error.message, fields: refusedFields(error) }) ?? error.message;
+}
+
+/** The refused fields an API error sends in `fieldErrors`. */
+export function refusedFields(error: {
+  errors?: readonly { extensions?: { fieldErrors?: unknown } }[];
+}): { field: string; code: string }[] {
+  return (error.errors ?? [])
     .flatMap(({ extensions }) =>
       Array.isArray(extensions?.fieldErrors) ? (extensions.fieldErrors as unknown[]) : [],
     )
     .filter(isRefusedField);
-  return saveFailureText({ message: error.message, fields }) ?? error.message;
 }
 
 function isRefusedField(value: unknown): value is { field: string; code: string } {

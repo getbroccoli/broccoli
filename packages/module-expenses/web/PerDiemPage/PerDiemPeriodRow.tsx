@@ -3,6 +3,7 @@ import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "../i18n";
 
+import { partsText, periodText } from "./perDiemText";
 import { PlacePicker } from "./PlacePicker";
 import { PER_DIEM_MEALS, type PerDiemDay, type PerDiemRow, withMeal } from "./perDiemValues";
 
@@ -17,11 +18,18 @@ type Props = {
 /** A 24-hour period of the calculation, changeable on its own. */
 export function PerDiemPeriodRow({ row, showPlace, disabled, onChange }: Props) {
   const { day, line } = row;
-  const period = t("perDiem.period", { start: shownTime(row.start), end: shownTime(row.end) });
+  const period = periodText(row.start, row.end);
   return (
     <li className="flex flex-col gap-2 border-b border-border pb-3 text-sm last:border-0 last:pb-0">
       <div className="flex items-start justify-between gap-3">
-        <span>{period}</span>
+        <span className="flex flex-col">
+          <span>{period}</span>
+          {line?.parts && (
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {partsText(line.parts)}
+            </span>
+          )}
+        </span>
         {line && (
           <span className="flex flex-col items-end tabular-nums">
             <span>{formatMoneyValue(line.amount)}</span>
@@ -65,8 +73,4 @@ export function PerDiemPeriodRow({ row, showPlace, disabled, onChange }: Props) 
       </div>
     </li>
   );
-}
-
-function shownTime(local: string): string {
-  return local.replace("T", " ");
 }

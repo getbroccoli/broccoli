@@ -101,6 +101,36 @@ test("the next abroad quote uses the saved meal percentages", async ({ orm, seed
   ]);
 });
 
+test("an abroad quote shows each period's parts and the exchange rate it used", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const paris = (await services.expenses.perDiemRates(employee.ctx, "Paris")).find(
+    ({ city }) => city === "Paris",
+  )!;
+  await orm.execute(sql`
+    insert into exchange_rates (currency, date, per_eur) values ('GBP', '2026-12-08', '0.8000000000')
+  `);
+
+  const quote = await services.expenses.perDiemQuote(employee.ctx, {
+    description: null,
+    leaveAt: "2026-12-08T06:10",
+    returnAt: "2026-12-09T06:10",
+    placeId: paris.id,
+    meals: ["breakfast"],
+  });
+
+  expect(quote.lines[0]!.parts).toEqual([
+    { rule: "abroad_full_day", meal: null, amount: { minor: 11700n, currency: "EUR" } },
+    { rule: "abroad_meal_provided", meal: "breakfast", amount: { minor: -2340n, currency: "EUR" } },
+  ]);
+  expect(quote.conversions).toEqual([
+    { currency: "EUR", rate: "0.8000000000", rateDate: "2026-12-08" },
+  ]);
+});
+
 test("an employee without MANAGE_SETTINGS cannot change overseas rates", async ({ orm, seed }) => {
   const services = expensesServices(orm);
   const employee = await expensesEmployee(orm, seed);

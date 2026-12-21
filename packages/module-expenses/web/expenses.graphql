@@ -554,9 +554,21 @@ query PerDiemQuote($input: PerDiemInput!) {
       original {
         ...ExpenseMoneyParts @unmask
       }
+      parts {
+        rule
+        meal
+        amount {
+          ...ExpenseMoneyParts @unmask
+        }
+      }
     }
     total {
       ...ExpenseMoneyParts @unmask
+    }
+    conversions {
+      currency
+      rate
+      rateDate
     }
   }
 }

@@ -27,6 +27,7 @@ export function travelResolvers(expenses: ExpenseService): {
     | "MileageRate"
     | "PerDiemTrip"
     | "PerDiemQuoteLine"
+    | "PerDiemQuotePart"
     | "PerDiemPlace"
     | "PerDiemSettings"
   >;
@@ -120,6 +121,10 @@ export function travelResolvers(expenses: ExpenseService): {
       },
       PerDiemQuoteLine: {
         meals: ({ meals }) => meals.map((meal) => toEnum(meal)),
+      },
+      PerDiemQuotePart: {
+        rule: ({ rule }) => toEnum(rule),
+        meal: ({ meal }) => (meal ? toEnum(meal) : null),
       },
       PerDiemPlace: {
         hmrcOver5h: (place) => ({ minor: place.hmrcOver5hMinor, currency: place.currency }),

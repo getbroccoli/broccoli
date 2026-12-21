@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react";
 import type { Money } from "../expenseText";
 import { t } from "../i18n";
 
+import { DateTimeField } from "./DateTimeField";
 import { PerDiemCalculation } from "./PerDiemCalculation";
 import {
   PER_DIEM_MEALS,
@@ -18,7 +19,7 @@ import { PlacePicker } from "./PlacePicker";
 
 type Props = {
   initial: PerDiemValues;
-  /** The saved trip's lines and total, shown while the form is locked or unchanged. */
+  /** The saved trip's lines and total, shown while the form is locked; otherwise the live quote shows. */
   stored?: { lines: readonly PerDiemLine[]; total: Money | null };
   locked: boolean;
   saving: boolean;
@@ -70,23 +71,21 @@ export function PerDiemForm({
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="per-diem-leave" label={t("perDiem.leave")}>
-            <Input
+            <DateTimeField
               id="per-diem-leave"
-              type="datetime-local"
-              required
+              label={t("perDiem.leave")}
               value={values.leaveAt}
-              onChange={(event) => set({ leaveAt: event.target.value })}
+              onChange={(leaveAt) => set({ leaveAt })}
               disabled={disabled}
             />
           </Field>
           <Field id="per-diem-return" label={t("perDiem.return")}>
-            <Input
+            <DateTimeField
               id="per-diem-return"
-              type="datetime-local"
-              required
-              min={values.leaveAt || undefined}
+              label={t("perDiem.return")}
               value={values.returnAt}
-              onChange={(event) => set({ returnAt: event.target.value })}
+              fromDate={values.leaveAt.split("T")[0] || undefined}
+              onChange={(returnAt) => set({ returnAt })}
               disabled={disabled}
             />
           </Field>
@@ -104,7 +103,9 @@ export function PerDiemForm({
         </Field>
         <fieldset className="flex flex-col gap-2">
           <legend className="text-sm font-medium">{t("perDiem.meals")}</legend>
-          <p className="text-xs text-muted-foreground">{t("perDiem.mealsHint")}</p>
+          <p className="text-xs text-muted-foreground">
+            {values.placeId ? t("perDiem.mealsHintAbroad") : t("perDiem.mealsHintUk")}
+          </p>
           <div className="flex flex-wrap gap-4 pt-1">
             {PER_DIEM_MEALS.map((meal) => (
               <Label key={meal} className="flex items-center gap-2 font-normal">
@@ -139,7 +140,7 @@ export function PerDiemForm({
       </form>
       <PerDiemCalculation
         values={values}
-        stored={stored && stored.lines.length > 0 && (locked || !dirty) ? stored : null}
+        stored={locked && stored && stored.lines.length > 0 ? stored : null}
         disabled={disabled}
         onDayChange={setDay}
       />
@@ -150,9 +151,7 @@ export function PerDiemForm({
 function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <Label htmlFor={id} className="text-muted-foreground">
-        {label}
-      </Label>
+      <Label htmlFor={id}>{label}</Label>
       {children}
     </div>
   );

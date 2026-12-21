@@ -108,10 +108,10 @@ it("says every expense is claimed only to someone who has expenses", () => {
     "Every expense is claimed.",
   );
   expect(emptyExpensesText({ showAll: false, hasExpenses: false })).toBe(
-    "No expenses yet. Add one with New.",
+    "No expenses yet. Add one with New expense.",
   );
   expect(emptyExpensesText({ showAll: true, hasExpenses: true })).toBe(
-    "No expenses yet. Add one with New.",
+    "No expenses yet. Add one with New expense.",
   );
 });
 
@@ -181,6 +181,10 @@ it("names a receipt by its merchant", () => {
 
 it("names an expense reading its receipt before a merchant appears", () => {
   expect(expenseName({ ...receipt, readingReceipt: true })).toBe("Reading receipt…");
+});
+
+it("names a receipt read without a merchant a receipt draft", () => {
+  expect(expenseName(receipt)).toBe("Receipt draft");
 });
 
 it("names a pending receipt by its merchant while it reads", () => {

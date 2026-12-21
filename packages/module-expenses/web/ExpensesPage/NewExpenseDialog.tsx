@@ -15,7 +15,9 @@ import { t } from "../i18n";
 import { closeOutcome } from "./newExpenseClose";
 
 /** New expense dialogs are full-screen sheets on a phone. */
-export const PHONE_SHEET = "max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-full max-sm:rounded-none";
+// A flex column, not the frame's grid, so the footer sinks to the bottom and no row stretches.
+export const PHONE_SHEET =
+  "max-sm:flex max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-full max-sm:flex-col max-sm:rounded-none max-sm:[&>[data-slot=dialog-footer]]:mt-auto";
 
 type Props = {
   title: string;
@@ -96,7 +98,7 @@ export function NewExpenseDialog({
     try {
       await onDiscard?.();
     } catch {
-      toast(t("expenses.scanClearFailed"));
+      toast(t("newExpense.discardFailed"));
       return;
     }
     if (drafted || changed) toast(t("newExpense.discarded"));
@@ -126,7 +128,13 @@ export function NewExpenseDialog({
             {title}
           </DialogTitle>
         </DialogHeader>
-        <div className="contents" onChange={() => setStay(false)}>
+        <div
+          // While the close is refused, every field it refused shows red.
+          className={
+            stay ? "contents [&_:is(input,textarea,select):invalid]:border-destructive" : "contents"
+          }
+          onChange={() => setStay(false)}
+        >
           {children({ formId, save })}
         </div>
         <DialogFooter className="items-center sm:justify-between">

@@ -63,46 +63,80 @@ export function perDiemPeriods(leaveAt: string, returnAt: string): PerDiemPeriod
   return periods;
 }
 
+/** What a period's amount is made of; a meal provided abroad takes away, so its part is negative. */
+export interface PerDiemPart {
+  rule: PerDiemRule;
+  meal: PerDiemMeal | null;
+  minor: bigint;
+}
+
+export type PerDiemRule =
+  | "uk_five_hours"
+  | "uk_ten_hours"
+  | "uk_fifteen_hours"
+  | "uk_late_supplement"
+  | "uk_every_meal_provided"
+  | "abroad_over_five_hours"
+  | "abroad_over_ten_hours"
+  | "abroad_full_day"
+  | "abroad_meal_provided";
+
+/** A period's amount: its parts added up, never below zero. */
+export function partsMinor(parts: readonly PerDiemPart[]): bigint {
+  const minor = parts.reduce((sum, part) => sum + part.minor, 0n);
+  return minor > 0n ? minor : 0n;
+}
+
 /**
  * 15 hours or more and still away at 8pm: the 15-hour rate. Otherwise 10 or 5 hours or more, plus
  * the late supplement when the period runs past 8pm. A period with every meal provided pays nothing.
  */
-export function ukPeriodMinor(
+export function ukPeriodParts(
   period: PerDiemPeriod,
   meals: readonly PerDiemMeal[],
   rates: UkPerDiemRates,
-): bigint {
-  if (PER_DIEM_MEALS.every((meal) => meals.includes(meal))) return 0n;
+): PerDiemPart[] {
+  const part = (rule: PerDiemRule, minor: bigint): PerDiemPart => ({ rule, meal: null, minor });
+  if (PER_DIEM_MEALS.every((meal) => meals.includes(meal))) {
+    return [part("uk_every_meal_provided", 0n)];
+  }
   const late = awayAtEightPm(period);
-  if (period.minutes >= 15 * 60 && late) return rates.fifteenHourMinor;
-  const supplement = late ? rates.lateMinor : 0n;
-  if (period.minutes >= 10 * 60) return rates.tenHourMinor + supplement;
-  if (period.minutes >= 5 * 60) return rates.fiveHourMinor + supplement;
-  return 0n;
+  if (period.minutes >= 15 * 60 && late) return [part("uk_fifteen_hours", rates.fifteenHourMinor)];
+  const base =
+    period.minutes >= 10 * 60
+      ? part("uk_ten_hours", rates.tenHourMinor)
+      : period.minutes >= 5 * 60
+        ? part("uk_five_hours", rates.fiveHourMinor)
+        : null;
+  if (!base) return [];
+  return late ? [base, part("uk_late_supplement", rates.lateMinor)] : [base];
 }
 
 /**
  * A full 24 hours pays the 24-hour rate, otherwise over 10 or over 5 hours. Each meal provided takes
- * its percent of the 24-hour rate, rounded half up; the result never goes below zero.
+ * its percent of the 24-hour rate, rounded half up; the amount never goes below zero.
  */
-export function abroadPeriodMinor(
+export function abroadPeriodParts(
   period: PerDiemPeriod,
   meals: readonly PerDiemMeal[],
   rates: PlaceDayRates,
   percents: MealPercents,
-): bigint {
-  const base =
+): PerDiemPart[] {
+  const base: PerDiemPart | null =
     period.minutes >= DAY_MINUTES
-      ? rates.fullDayMinor
+      ? { rule: "abroad_full_day", meal: null, minor: rates.fullDayMinor }
       : period.minutes > 10 * 60
-        ? rates.over10hMinor
+        ? { rule: "abroad_over_ten_hours", meal: null, minor: rates.over10hMinor }
         : period.minutes > 5 * 60
-          ? rates.over5hMinor
-          : 0n;
-  if (base === 0n) return 0n;
-  const percent = BigInt(meals.reduce((sum, meal) => sum + percents[meal], 0));
-  const off = (rates.fullDayMinor * percent + 50n) / 100n;
-  return base > off ? base - off : 0n;
+          ? { rule: "abroad_over_five_hours", meal: null, minor: rates.over5hMinor }
+          : null;
+  if (!base) return [];
+  const off = PER_DIEM_MEALS.filter((meal) => meals.includes(meal)).map((meal): PerDiemPart => ({
+    rule: "abroad_meal_provided",
+    meal,
+    minor: -((rates.fullDayMinor * BigInt(percents[meal]) + 50n) / 100n),
+  }));
+  return [base, ...off];
 }
 
 /** Whether some 8pm falls inside the period, before it ends. */

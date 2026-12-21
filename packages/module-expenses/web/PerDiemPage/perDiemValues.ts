@@ -1,5 +1,6 @@
 import type { ExpensePartsFragment, PerDiemInput, PerDiemMeal } from "../__generated__/graphql";
 import type { Money } from "../expenseText";
+import type { PerDiemPart } from "./perDiemText";
 
 /** A per diem trip as its form holds it. Times are `datetime-local` values; no place means the UK. */
 export type PerDiemValues = {
@@ -99,7 +100,13 @@ export type PerDiemRow = {
   line: PerDiemLine | undefined;
 };
 
-export type PerDiemLine = { amount: Money; taxable: Money; original?: Money | null };
+/** A priced period; `parts` come only with a live quote, not on saved lines. */
+export type PerDiemLine = {
+  amount: Money;
+  taxable: Money;
+  original?: Money | null;
+  parts?: readonly PerDiemPart[];
+};
 
 /** Every period of the trip, from the form's own values; `lines` fill in the amounts in order. */
 export function perDiemRows(values: PerDiemValues, lines: readonly PerDiemLine[]): PerDiemRow[] {

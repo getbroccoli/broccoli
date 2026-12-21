@@ -3,10 +3,11 @@ import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { Skeleton } from "@getbroccoli/web-sdk/ui";
 
 import { PerDiemQuoteDocument } from "../__generated__/graphql";
-import { type Money, quoteFailureText } from "../expenseText";
+import { type Money, quoteFailureText, refusedFields } from "../expenseText";
 import { t } from "../i18n";
 
 import { PerDiemPeriodRow } from "./PerDiemPeriodRow";
+import { conversionText } from "./perDiemText";
 import {
   type PerDiemDay,
   perDiemInput,
@@ -42,11 +43,7 @@ export function PerDiemCalculation({ values, stored, disabled, onDayChange }: Pr
       {!stored && !quote.asked && (
         <p className="text-sm text-muted-foreground">{t("perDiem.fillTimes")}</p>
       )}
-      {!stored && quote.error && (
-        <p role="alert" className="text-sm text-destructive">
-          {t("perDiem.quoteFailed", { message: quoteFailureText(quote.error) })}
-        </p>
-      )}
+      {!stored && quote.error && <QuoteFailure error={quote.error} />}
       {rows.length > 0 && (
         <ul className="flex flex-col gap-3">
           {rows.map((row, index) => (
@@ -67,14 +64,22 @@ export function PerDiemCalculation({ values, stored, disabled, onDayChange }: Pr
         <>
           <p className="flex justify-between border-t border-border pt-2 text-sm font-semibold tabular-nums">
             <span>{t("calculation.youGet")}</span>
-            <span>{formatMoneyValue(total)}</span>
+            <span className="text-lg">{formatMoneyValue(total)}</span>
           </p>
+          {!stored && quote.priced && quote.priced.conversions.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {conversionText(quote.priced.conversions, total.currency)}
+            </p>
+          )}
           <TaxCard lines={lines} total={total} />
         </>
       )}
-      <p className="text-xs text-muted-foreground">
-        {values.placeId ? t("perDiem.rulesAbroad") : t("perDiem.rulesUk")}
-      </p>
+      {/* Saved lines carry no parts, so the rules explain their amounts instead. */}
+      {!lines.some(({ parts }) => parts) && (
+        <p className="text-xs text-muted-foreground">
+          {values.placeId ? t("perDiem.rulesAbroad") : t("perDiem.rulesUk")}
+        </p>
+      )}
     </section>
   );
 }
@@ -95,11 +100,25 @@ function usePerDiemQuote(values: PerDiemValues, skip: boolean) {
   };
 }
 
+/** A trip that pays nothing is an answer, not a failure, so it is not shown as one. */
+function QuoteFailure({ error }: { error: Parameters<typeof quoteFailureText>[0] }) {
+  const paysNothing = refusedFields(error).some(
+    ({ field, code }) => field === "returnAt" && code === "amount",
+  );
+  if (paysNothing)
+    return <p className="text-sm text-muted-foreground">{t("perDiem.paysNothing")}</p>;
+  return (
+    <p role="alert" className="text-sm text-destructive">
+      {t("perDiem.quoteFailed", { message: quoteFailureText(error) })}
+    </p>
+  );
+}
+
 function TaxCard({ lines, total }: { lines: readonly PerDiemLine[]; total: Money }) {
   const taxable = lines.reduce((sum, line) => sum + BigInt(line.taxable.minor), 0n);
   const money = (minor: bigint) =>
     formatMoneyValue({ minor: `${minor}`, currency: total.currency });
-  const allowed = money(BigInt(total.minor) - taxable);
+  const taxFree = money(BigInt(total.minor) - taxable);
   return (
     <div className="flex flex-col gap-1 rounded-xl border border-border p-4 text-sm">
       <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
@@ -112,8 +131,8 @@ function TaxCard({ lines, total }: { lines: readonly PerDiemLine[]; total: Money
       </p>
       <p className="text-muted-foreground">
         {taxable === 0n
-          ? t("perDiem.withinHmrcBody", { amount: allowed })
-          : t("perDiem.taxableBody", { amount: allowed })}
+          ? t("perDiem.withinHmrcBody", { amount: formatMoneyValue(total) })
+          : t("perDiem.taxableBody", { amount: taxFree })}
       </p>
     </div>
   );

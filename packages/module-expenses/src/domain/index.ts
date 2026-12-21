@@ -77,15 +77,18 @@ export {
   taxYearStart,
 } from "./mileagePrice";
 export {
-  abroadPeriodMinor,
+  abroadPeriodParts,
   HMRC_UK_PER_DIEM,
   MAX_PER_DIEM_DAYS,
   type MealPercents,
   PER_DIEM_MEALS,
+  partsMinor,
   type PerDiemMeal,
+  type PerDiemPart,
   type PerDiemPeriod,
   perDiemPeriods,
+  type PerDiemRule,
   type PlaceDayRates,
-  ukPeriodMinor,
+  ukPeriodParts,
   type UkPerDiemRates,
 } from "./perDiem";

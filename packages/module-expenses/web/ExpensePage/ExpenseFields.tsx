@@ -1,6 +1,7 @@
 import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { Button, DatePicker, Input, Label } from "@getbroccoli/web-sdk/ui";
+import { CheckCircle } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 
 import type {
@@ -54,11 +55,7 @@ export function ExpenseFields({
 
   return (
     <div className="flex flex-col gap-4">
-      {notes.any && (
-        <p className="rounded-lg bg-primary/8 px-3 py-2 text-sm">
-          {t("expense.filledFromReceipt")}
-        </p>
-      )}
+      {notes.any && <FilledNote />}
       <Row id="expense-merchant" label={t("expense.merchant")} field="MERCHANT">
         <Input
           id="expense-merchant"
@@ -299,5 +296,18 @@ function Row({
       </Label>
       <div className="flex min-w-0 flex-col gap-1.5">{children}</div>
     </div>
+  );
+}
+
+/** The green note saying receipt values are in the fields. */
+function FilledNote() {
+  return (
+    <p
+      role="status"
+      className="flex gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-950"
+    >
+      <CheckCircle aria-hidden weight="fill" className="mt-0.5 size-4 shrink-0 text-emerald-700" />
+      {t("expense.filledFromReceipt")}
+    </p>
   );
 }

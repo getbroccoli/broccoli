@@ -52,6 +52,7 @@ export type {
   PerDiemDayInput,
   PerDiemInput,
   PerDiemQuoteLineView,
+  PerDiemQuotePartView,
   PerDiemQuoteView,
 } from "./perDiem";
 export type { ExpenseCategory } from "../db";

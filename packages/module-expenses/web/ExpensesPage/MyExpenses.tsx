@@ -6,6 +6,7 @@ import {
   Button,
   DataTable,
   type DataTableColumn,
+  StatusPill,
   TableState,
   TableViews,
 } from "@getbroccoli/web-sdk/ui";
@@ -87,7 +88,12 @@ const COLUMNS: DataTableColumn<Row>[] = [
   {
     id: "status",
     header: t("expenses.column.status"),
-    cell: (row) => <ExpenseStatusPill {...row} />,
+    cell: (row) =>
+      row.kind === "RECEIPT" && row.total === null && !row.readingReceipt ? (
+        <StatusPill tone="NEUTRAL">{t("newExpense.needsDetails")}</StatusPill>
+      ) : (
+        <ExpenseStatusPill {...row} />
+      ),
   },
   {
     id: "total",

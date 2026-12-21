@@ -9,6 +9,8 @@ import {
   DialogTitle,
   Skeleton,
 } from "@getbroccoli/web-sdk/ui";
+import { useRecordAttachments } from "@getbroccoli/web-sdk/records";
+import { CircleNotch, File as FileIcon } from "@phosphor-icons/react";
 import { type DragEvent, useRef, useState } from "react";
 
 import {
@@ -105,7 +107,7 @@ function DropZone({ busy, onFiles }: { busy: boolean; onFiles: (files: File[]) =
         }}
       />
       <p className="text-[15px] font-medium">
-        {busy ? t("expenses.readingReceipt") : t("newExpense.dropTitle")}
+        {busy ? t("newExpense.uploading") : t("newExpense.dropTitle")}
       </p>
       <p className="text-sm text-muted-foreground">{t("newExpense.dropHint")}</p>
       <Button
@@ -198,15 +200,22 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
     >
       {({ formId, save }) => (
         <div className="grid min-w-0 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-          <ReceiptPreview
-            expenseId={expenseId}
-            highlights={expense?.receiptHighlights ?? []}
-            focused={focused}
-            boxFields={boxFields}
-          />
+          <div className="flex min-w-0 flex-col gap-3">
+            <ReceiptPreview
+              expenseId={expenseId}
+              highlights={expense?.receiptHighlights ?? []}
+              focused={focused}
+              boxFields={boxFields}
+            />
+            <ReceiptFile expenseId={expenseId} />
+          </div>
           <div className="flex min-w-0 flex-col gap-4" onFocusCapture={onFocusCapture}>
             {reading && !failed && (
-              <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+              <p
+                role="status"
+                className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground"
+              >
+                <CircleNotch aria-hidden className="size-4 shrink-0 animate-spin" />
                 {t("newExpense.reading")}
               </p>
             )}
@@ -239,4 +248,15 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
       )}
     </NewExpenseDialog>
   );
+}
+
+/** The name of each file dropped on the draft, under its preview. */
+function ReceiptFile({ expenseId }: { expenseId: string }) {
+  const { attachments } = useRecordAttachments("expenses.Expense", expenseId);
+  return attachments.map(({ id, name }) => (
+    <p key={id} className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+      <FileIcon aria-hidden className="size-4 shrink-0" />
+      <span className="truncate">{name}</span>
+    </p>
+  ));
 }
