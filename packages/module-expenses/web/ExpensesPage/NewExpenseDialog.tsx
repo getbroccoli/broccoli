@@ -14,6 +14,9 @@ import { t } from "../i18n";
 
 import { closeOutcome } from "./newExpenseClose";
 
+/** New expense dialogs are full-screen sheets on a phone. */
+export const PHONE_SHEET = "max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-full max-sm:rounded-none";
+
 type Props = {
   title: string;
   /** l: fields beside a receipt or a calculation; m: fields alone. */
@@ -105,11 +108,7 @@ export function NewExpenseDialog({
       <DialogContent
         size={wide ? "l" : "m"}
         closeLabel={t("newExpense.close")}
-        className={
-          wide
-            ? "max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-full max-sm:rounded-none sm:max-w-[960px]"
-            : "max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-full max-sm:rounded-none"
-        }
+        className={wide ? `${PHONE_SHEET} sm:max-w-[960px]` : PHONE_SHEET}
       >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">

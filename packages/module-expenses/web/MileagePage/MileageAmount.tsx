@@ -149,7 +149,7 @@ function AmountTable({ lines, total }: TableProps) {
         <tfoot>
           <tr className="border-t border-border font-medium">
             <th scope="row" className="px-4 py-2.5 text-left">
-              {t("expense.total")}
+              {t("calculation.youGet")}
             </th>
             <td />
             <td className="px-4 py-2.5 text-right whitespace-nowrap tabular-nums">

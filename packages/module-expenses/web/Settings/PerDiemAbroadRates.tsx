@@ -72,9 +72,10 @@ export function PerDiemAbroadRates() {
         </label>
       </div>
       {places ? (
-        <div className="overflow-x-auto rounded-xl border border-border">
+        // 167 places: the table scrolls inside its card so Meals provided stays close.
+        <div className="max-h-[32rem] overflow-auto rounded-xl border border-border">
           <table className="w-full text-sm">
-            <thead className="text-left text-[11px] tracking-wide text-muted-foreground uppercase">
+            <thead className="sticky top-0 z-10 bg-background text-left text-[11px] tracking-wide text-muted-foreground uppercase">
               <tr className="border-b border-border">
                 <th scope="col" className="px-4 py-3 font-medium">
                   {t("settings.perDiem.abroad.place")}

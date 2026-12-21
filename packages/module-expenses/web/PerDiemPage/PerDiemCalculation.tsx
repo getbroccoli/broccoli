@@ -66,10 +66,10 @@ export function PerDiemCalculation({ values, stored, disabled, onDayChange }: Pr
       {lines.length > 0 && total && (
         <>
           <p className="flex justify-between border-t border-border pt-2 text-sm font-semibold tabular-nums">
-            <span>{t("perDiem.total")}</span>
+            <span>{t("calculation.youGet")}</span>
             <span>{formatMoneyValue(total)}</span>
           </p>
-          <p className="text-sm text-muted-foreground">{taxableText(lines, total.currency)}</p>
+          <TaxCard lines={lines} total={total} />
         </>
       )}
       <p className="text-xs text-muted-foreground">
@@ -95,8 +95,26 @@ function usePerDiemQuote(values: PerDiemValues, skip: boolean) {
   };
 }
 
-function taxableText(lines: readonly PerDiemLine[], currency: string): string {
-  const minor = lines.reduce((sum, line) => sum + BigInt(line.taxable.minor), 0n);
-  if (minor === 0n) return t("perDiem.withinHmrc");
-  return t("perDiem.taxable", { amount: formatMoneyValue({ minor: `${minor}`, currency }) });
+function TaxCard({ lines, total }: { lines: readonly PerDiemLine[]; total: Money }) {
+  const taxable = lines.reduce((sum, line) => sum + BigInt(line.taxable.minor), 0n);
+  const money = (minor: bigint) =>
+    formatMoneyValue({ minor: `${minor}`, currency: total.currency });
+  const allowed = money(BigInt(total.minor) - taxable);
+  return (
+    <div className="flex flex-col gap-1 rounded-xl border border-border p-4 text-sm">
+      <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+        {t("perDiem.tax")}
+      </p>
+      <p className="font-semibold">
+        {taxable === 0n
+          ? t("perDiem.withinHmrc")
+          : t("perDiem.taxableTitle", { amount: money(taxable) })}
+      </p>
+      <p className="text-muted-foreground">
+        {taxable === 0n
+          ? t("perDiem.withinHmrcBody", { amount: allowed })
+          : t("perDiem.taxableBody", { amount: allowed })}
+      </p>
+    </div>
+  );
 }

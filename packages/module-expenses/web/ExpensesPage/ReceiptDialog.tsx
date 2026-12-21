@@ -25,7 +25,7 @@ import { ReceiptPreview, useFocusedReceiptField } from "../ExpensePage/ReceiptPr
 import { RECEIPT_POLL_MS, saveFailureText } from "../expenseText";
 import { t } from "../i18n";
 
-import { NewExpenseDialog } from "./NewExpenseDialog";
+import { NewExpenseDialog, PHONE_SHEET } from "./NewExpenseDialog";
 
 type Props = {
   /** Turns dropped files into drafts, one per file, and gives the draft ids. */
@@ -51,9 +51,9 @@ export function ReceiptDialog({ scan, onClose }: Props) {
   if (step !== "drop") return <ReceiptDetails expenseId={step.expenseId} onClose={onClose} />;
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent size="m" closeLabel={t("newExpense.close")}>
+      <DialogContent size="m" closeLabel={t("newExpense.close")} className={PHONE_SHEET}>
         <DialogHeader>
-          <DialogTitle>{t("expenses.newReceipt")}</DialogTitle>
+          <DialogTitle>{t("newExpense.title")}</DialogTitle>
         </DialogHeader>
         <DropZone busy={busy} onFiles={(files) => void take(files)} />
         <Button
@@ -130,7 +130,7 @@ function HandEntry({ onBack, onClose }: { onBack: () => void; onClose: () => voi
   });
   return (
     <NewExpenseDialog
-      title={t("newExpense.byHandTitle")}
+      title={t("newExpense.title")}
       wide={false}
       drafted={false}
       changed={changed}
@@ -181,7 +181,7 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
 
   return (
     <NewExpenseDialog
-      title={expense?.merchant ?? t("expenses.newReceipt")}
+      title={t("newExpense.title")}
       wide
       drafted
       changed={changed && !gone}

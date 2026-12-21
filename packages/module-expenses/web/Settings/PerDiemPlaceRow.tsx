@@ -60,7 +60,7 @@ export function PerDiemPlaceRow({
   const name = placeName(place);
   return (
     <tr className="border-b border-border last:border-0">
-      <th scope="row" className="px-4 py-3 text-left font-medium whitespace-nowrap">
+      <th scope="row" className="min-w-40 px-4 py-3 text-left font-medium">
         {name}
       </th>
       {PERIODS.map(({ period, text, company, hmrc }) => (

@@ -18,7 +18,7 @@ export function MileageDialog({ onClose }: { onClose: () => void }) {
   });
   return (
     <NewExpenseDialog
-      title={t("mileage.new")}
+      title={t("expenses.newMileage")}
       wide
       drafted={false}
       changed={changed}
