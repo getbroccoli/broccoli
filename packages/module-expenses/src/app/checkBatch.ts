@@ -148,6 +148,7 @@ function candidates(
     return [
       {
         id: expense.id,
+        kind: expense.kind,
         merchant: expense.merchant,
         spendDate,
         totalMinor: expense.totalMinor,

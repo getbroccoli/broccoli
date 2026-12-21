@@ -81,26 +81,37 @@ export function categoryText(lines: readonly { category: { name: string } | null
 /** How often a list or an open expense refreshes while a receipt is still being read. */
 export const RECEIPT_POLL_MS = 3000;
 
-/** A receipt's merchant, "Reading receipt…" while that is still unknown, or "Mileage · 38 miles". */
+/** A receipt's merchant, "Reading receipt…" while that is still unknown, "Receipt draft" once read without one, "Mileage · 38 miles" or "Per diem · Client visit". */
 export function expenseName(row: {
+  kind: ExpenseKind;
   merchant: string | null;
+  description: string | null;
   miles: string | null;
   readingReceipt?: boolean;
 }): string {
+  if (row.kind === "PER_DIEM") {
+    return row.description
+      ? t("perDiem.title", { description: row.description })
+      : t("perDiem.new");
+  }
   if (row.readingReceipt && row.merchant === null) return t("expenses.readingReceipt");
   if (row.merchant !== null) return row.merchant;
-  if (row.miles === null) return t("expenses.column.expense");
+  if (row.miles === null) {
+    // A saved expense by hand always has a merchant, so a receipt without one is still a draft.
+    return row.kind === "RECEIPT" ? t("newExpense.receiptDraft") : t("expenses.column.expense");
+  }
   const miles = row.miles;
   const shown = miles.endsWith(".0") ? miles.slice(0, -2) : miles;
   return t("expenses.mileageName", { miles: shown });
 }
 
-/** Categories on a list row. Mileage has none; a receipt skips a line that has none yet. */
+/** Categories on a list row. Mileage and per diem have none; a receipt skips a line that has none yet. */
 export function expenseCategories(row: {
   kind: ExpenseKind;
   lines: readonly { category: { name: string } | null }[];
 }): string {
   if (row.kind === "MILEAGE") return categoryText(row.lines);
+  if (row.kind === "PER_DIEM") return t("perDiem.new");
   const names = row.lines.flatMap(({ category }) => (category ? [category.name] : []));
   return [...new Set(names)].join(", ");
 }
@@ -154,14 +165,43 @@ export function saveFailureText(
   return explained.size > 0 ? [...explained].join(" ") : error.message;
 }
 
+/** Why a per diem quote failed: the refused fields the API sends in `fieldErrors`, else the error's message. */
+export function quoteFailureText(error: {
+  message: string;
+  errors?: readonly { extensions?: { fieldErrors?: unknown } }[];
+}): string {
+  return saveFailureText({ message: error.message, fields: refusedFields(error) }) ?? error.message;
+}
+
+/** The refused fields an API error sends in `fieldErrors`. */
+export function refusedFields(error: {
+  errors?: readonly { extensions?: { fieldErrors?: unknown } }[];
+}): { field: string; code: string }[] {
+  return (error.errors ?? [])
+    .flatMap(({ extensions }) =>
+      Array.isArray(extensions?.fieldErrors) ? (extensions.fieldErrors as unknown[]) : [],
+    )
+    .filter(isRefusedField);
+}
+
+function isRefusedField(value: unknown): value is { field: string; code: string } {
+  const { field, code } = (value ?? {}) as { field?: unknown; code?: unknown };
+  return typeof field === "string" && typeof code === "string";
+}
+
 function fieldText(field: string, code: string): string[] {
+  const perDiem = perDiemFieldText(field, code);
+  if (perDiem) return [perDiem];
   if (field === "spendDate" && code === "in_future") return [t("expense.dateInFuture")];
   if (field === "spendDate" && code === "rates") return [t("mileage.noRates")];
   if (field === "origin" && code === "required") return [t("mileage.originRequired")];
   if (field === "destination" && code === "required") return [t("mileage.destinationRequired")];
   if (
     code === "too_long" &&
-    (field === "origin" || field === "destination" || field === "purpose")
+    (field === "origin" ||
+      field === "destination" ||
+      field === "purpose" ||
+      field === "description")
   ) {
     return [t("mileage.tooLong")];
   }
@@ -171,4 +211,19 @@ function fieldText(field: string, code: string): string[] {
   if (field === "rate" && code === "unavailable") return [t("expense.foreign.noRate")];
   if (/^lines\.\d+\.amount$/.test(field)) return [t("expense.linesInvalid")];
   return [];
+}
+
+function perDiemFieldText(field: string, code: string): string | null {
+  if ((field === "leaveAt" || field === "returnAt") && code === "invalid") {
+    return t("perDiem.timesInvalid");
+  }
+  if ((field === "leaveAt" || field === "returnAt") && code === "in_future") {
+    return t("perDiem.inFuture");
+  }
+  if (field === "returnAt" && code === "before_leave") return t("perDiem.beforeLeave");
+  if (field === "returnAt" && code === "too_long") return t("perDiem.tooLong");
+  if (field === "returnAt" && code === "amount") return t("perDiem.paysNothing");
+  if (field === "leaveAt" && code === "rate") return t("perDiem.noRate");
+  if (field === "placeId") return t("perDiem.placeInvalid");
+  return null;
 }

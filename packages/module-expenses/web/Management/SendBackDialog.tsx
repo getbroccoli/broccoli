@@ -56,7 +56,7 @@ export function SendBackDialog({
                 onChange={() => setPicked(toggle(picked, expense.id))}
               />
               <span className="flex-1">
-                {expenseName({ merchant: expense.merchant, miles: expense.mileage?.miles ?? null })}
+                {expenseName({ ...expense, miles: expense.mileage?.miles ?? null })}
               </span>
               <span className="tabular-nums">
                 {expense.total ? formatMoneyValue(expense.total) : ""}

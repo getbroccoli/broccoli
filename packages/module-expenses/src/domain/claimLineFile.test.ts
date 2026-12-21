@@ -34,7 +34,7 @@ const MILEAGE: ClaimLineRecord = {
   ...MEAL,
   merchant: null,
   description: "Client visit",
-  categoryName: null,
+  categoryName: "Mileage",
   ledgerCode: null,
   amountMinor: 6_600n,
   vatMinor: 0n,

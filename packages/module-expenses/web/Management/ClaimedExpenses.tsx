@@ -59,7 +59,7 @@ function columns(people: Map<string, PayPerson>): DataTableColumn<Row>[] {
           className="font-medium hover:underline"
           onClick={(event) => event.stopPropagation()}
         >
-          {expenseName({ merchant: row.merchant, miles: row.mileage?.miles ?? null })}
+          {expenseName({ ...row, miles: row.mileage?.miles ?? null })}
         </Link>
       ),
     },

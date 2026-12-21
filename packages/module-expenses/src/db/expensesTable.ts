@@ -15,6 +15,11 @@ import {
 import { expenseClaims } from "./expenseClaimsTable";
 import { EXPENSE_STATUSES } from "./statuses";
 
+/** What an expense records: a receipt, a mileage journey or a per diem trip. */
+export const EXPENSE_KINDS = ["receipt", "mileage", "per_diem"] as const;
+
+export type ExpenseKind = (typeof EXPENSE_KINDS)[number];
+
 /**
  * One thing a person paid for, with its lines in `expense_lines`. The migration adds the foreign
  * key to employees, which another module owns.
@@ -29,10 +34,8 @@ export const expenses = pgTable(
     /** The claim it waits or was approved in; null while not claimed and once rejected. */
     claimId: uuid("claim_id").references(() => expenseClaims.id),
     status: text("status", { enum: EXPENSE_STATUSES }).notNull(),
-    /** A receipt may start empty; a mileage journey has no merchant. */
-    kind: text("kind", { enum: ["receipt", "mileage"] })
-      .notNull()
-      .default("receipt"),
+    /** A receipt may start empty; a mileage journey and a per diem trip have no merchant. */
+    kind: text("kind", { enum: EXPENSE_KINDS }).notNull().default("receipt"),
     /** Empty until a receipt is filled or typed. A claimed expense always has one. */
     spendDate: date("spend_date", { mode: "string" }),
     merchant: text("merchant"),
@@ -78,7 +81,7 @@ export const expenses = pgTable(
       "expenses_status_known",
       sql`${table.status} in ('not_claimed', 'submitted', 'approved', 'rejected')`,
     ),
-    check("expenses_kind_known", sql`${table.kind} in ('receipt', 'mileage')`),
+    check("expenses_kind_known", sql`${table.kind} in ('receipt', 'mileage', 'per_diem')`),
     check(
       "expenses_receipt_has_merchant",
       sql`${table.kind} = 'receipt' or ${table.merchant} is null`,
@@ -87,7 +90,7 @@ export const expenses = pgTable(
       "expenses_claimed_complete",
       sql`${table.status} not in ('submitted', 'approved') or (
         ${table.spendDate} is not null and ${table.totalMinor} is not null
-        and (${table.kind} = 'mileage' or ${table.merchant} is not null)
+        and (${table.kind} <> 'receipt' or ${table.merchant} is not null)
       )`,
     ),
     check(

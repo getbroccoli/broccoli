@@ -75,10 +75,7 @@ export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowParts
                   params={{ expenseId: expense.id }}
                   className="break-words hover:underline"
                 >
-                  {expenseName({
-                    merchant: expense.merchant,
-                    miles: expense.mileage?.miles ?? null,
-                  })}
+                  {expenseName({ ...expense, miles: expense.mileage?.miles ?? null })}
                 </Link>
                 {expense.foreign?.flag === "DIFFERS_FROM_REFERENCE" && expense.spendDate && (
                   <ForeignWarning

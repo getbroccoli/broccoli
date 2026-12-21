@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 
-import { receiptMarksHeld } from "./receiptMarks";
+import type { ExpenseReceiptField } from "../__generated__/graphql";
+
+import { receiptBoxFieldsHeld, receiptMarksHeld } from "./receiptMarks";
 import { newValues } from "./expenseValues";
 
 function baseline() {
@@ -58,4 +60,31 @@ it("releases total, category and vat when the expense is split into two lines", 
   expect(marks.total).toBe(false);
   expect(marks.category).toBe(false);
   expect(marks.vat).toBe(false);
+});
+
+const ALL_MARKS: ExpenseReceiptField[] = ["MERCHANT", "SPEND_DATE", "TOTAL", "VAT", "CURRENCY"];
+
+it("keeps the boxes of fields nobody changed and drops the total's after an amount edit", () => {
+  const before = baseline();
+  const line = before.lines[0];
+  if (!line) throw new Error("missing line");
+  const after = { ...before, lines: [{ ...line, amount: "12.00" }] };
+
+  expect(receiptBoxFieldsHeld(before, after, ALL_MARKS)).toEqual(["MERCHANT", "DATE", "CURRENCY"]);
+});
+
+it("draws no total box once a corrected total was saved and its mark is gone", () => {
+  const saved = baseline();
+
+  const marks = ALL_MARKS.filter((mark) => mark !== "TOTAL");
+
+  expect(receiptBoxFieldsHeld(saved, saved, marks)).not.toContain("TOTAL");
+});
+
+it("draws no merchant box for a merchant typed before the reading", () => {
+  const typed = baseline();
+
+  const marks = ALL_MARKS.filter((mark) => mark !== "MERCHANT");
+
+  expect(receiptBoxFieldsHeld(typed, typed, marks)).not.toContain("MERCHANT");
 });

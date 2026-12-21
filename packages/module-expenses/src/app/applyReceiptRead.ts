@@ -75,7 +75,10 @@ export async function applyReceiptRead(
       filled.line ? lineOf(filled.line) : null,
     );
   }
-  await scans.setStatus(event.attachmentId, "read");
+  await scans.setRead(
+    event.attachmentId,
+    event.status === "read" ? (event.reading.highlights ?? []) : [],
+  );
   logScan(dependencies.logger, expense.id, event.attachmentId, filled.outcome, filled.fieldCount);
 }
 

@@ -12,6 +12,13 @@ export const codegenMappers = {
   MileageQuote: "../app#MileageQuoteView as MileageQuoteModel",
   MileageQuoteLine: "../app#MileageQuoteLineView as MileageQuoteLineModel",
   MileageRate: "../app#MileageRateView as MileageRateModel",
+  PerDiemTrip: "../app#PerDiemTripView as PerDiemTripModel",
+  PerDiemQuote: "../app#PerDiemQuoteView as PerDiemQuoteModel",
+  PerDiemQuoteLine: "../app#PerDiemQuoteLineView as PerDiemQuoteLineModel",
+  PerDiemQuotePart: "../app#PerDiemQuotePartView as PerDiemQuotePartModel",
+  PerDiemPlace: "../db#StoredPerDiemRate as PerDiemPlaceModel",
+  PerDiemSettings: "../db#StoredPerDiemSettings as PerDiemSettingsModel",
+  ExpenseReceiptHighlight: "../app#ReceiptHighlightView as ExpenseReceiptHighlightModel",
   // The history the records host returns, as the SDK describes it.
   RecordChange: "@getbroccoli/sdk/records#HistoryLine",
   RecordChangeAuthor: "@getbroccoli/sdk/records#HistoryAuthor",

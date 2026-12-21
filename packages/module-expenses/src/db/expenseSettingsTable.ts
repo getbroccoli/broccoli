@@ -23,6 +23,23 @@ export const expenseSettings = pgTable(
       .notNull()
       .default(sql`0`),
     maxSpendAgeDays: integer("max_spend_age_days").notNull().default(DEFAULT_MAX_SPEND_AGE_DAYS),
+    /** The company's UK per diem rates in pence; they start at HMRC's. */
+    perDiemUk5hMinor: bigint("per_diem_uk_5h_minor", { mode: "bigint" })
+      .notNull()
+      .default(sql`500`),
+    perDiemUk10hMinor: bigint("per_diem_uk_10h_minor", { mode: "bigint" })
+      .notNull()
+      .default(sql`1000`),
+    perDiemUk15hMinor: bigint("per_diem_uk_15h_minor", { mode: "bigint" })
+      .notNull()
+      .default(sql`2500`),
+    perDiemUkLateMinor: bigint("per_diem_uk_late_minor", { mode: "bigint" })
+      .notNull()
+      .default(sql`1000`),
+    /** How much of a place's 24-hour rate each provided meal takes away abroad. */
+    perDiemBreakfastPercent: integer("per_diem_breakfast_percent").notNull().default(20),
+    perDiemLunchPercent: integer("per_diem_lunch_percent").notNull().default(40),
+    perDiemDinnerPercent: integer("per_diem_dinner_percent").notNull().default(40),
   },
   (table) => [
     check("expense_settings_only", sql`${table.id} = 'only'`),
@@ -31,6 +48,14 @@ export const expenseSettings = pgTable(
       sql`${table.foreignRateTolerancePercent} between 0 and 100`,
     ),
     check("expense_settings_receipt_non_negative", sql`${table.receiptRequiredAboveMinor} >= 0`),
+    check(
+      "expense_settings_per_diem_uk",
+      sql`${table.perDiemUk5hMinor} >= 0 and ${table.perDiemUk10hMinor} >= 0 and ${table.perDiemUk15hMinor} >= 0 and ${table.perDiemUkLateMinor} >= 0`,
+    ),
+    check(
+      "expense_settings_per_diem_meals",
+      sql`${table.perDiemBreakfastPercent} between 0 and 100 and ${table.perDiemLunchPercent} between 0 and 100 and ${table.perDiemDinnerPercent} between 0 and 100`,
+    ),
     // 3650 is MAX_SPEND_AGE_DAYS. A bound value would be a query parameter, which a check cannot use.
     check("expense_settings_age_range", sql`${table.maxSpendAgeDays} between 0 and 3650`),
   ],

@@ -13,15 +13,13 @@ import type {
 } from "../app";
 import { selectionOf } from "./claimArgs";
 import { expenseLoaders } from "./expenseLoaders";
+import { travelResolvers } from "./travelResolvers";
 import type { Resolvers, ResolversTypes } from "./resolvers.gen";
 import {
   categoryLimit,
   categoryLimitField,
   expenseInput,
-  journeyInput,
   lower,
-  quoteInput,
-  rateInput,
   undoFromList,
 } from "./resolverInput";
 
@@ -49,6 +47,7 @@ export function createResolvers({
   perRequest,
 }: ExpensesResolverServices): Resolvers {
   const loaders = expenseLoaders({ categories, expenses, claims, checks, perRequest });
+  const travel = travelResolvers(expenses);
   const readSettings = async (context: {
     getActor: () => Parameters<SettingsService["read"]>[0];
   }): Promise<ExpenseSettingsModel> => {
@@ -77,9 +76,6 @@ export function createResolvers({
         claims.listOwnClaims(context.getActor(), { first: first ?? undefined, after }),
       expense: (_parent, { id }, context) => loaders(context).expenses.load(id),
       expenseClaim: (_parent, { id }, context) => loaders(context).claims.load(id),
-      mileageQuote: (_parent, { input }, context) =>
-        expenses.mileageQuote(context.getActor(), quoteInput(input)),
-      mileageRates: (_parent, _args, context) => expenses.listMileageRates(context.getActor()),
       expenseClaims: (_parent, args, context) =>
         claims.listClaims(context.getActor(), {
           first: args.first ?? undefined,
@@ -96,6 +92,7 @@ export function createResolvers({
         }),
       expenseExchangeRate: (_parent, { currency, on }, context) =>
         expenses.readExchangeRate(context.getActor(), { currency, on }),
+      ...travel.Query,
     },
     Mutation: { expenses: () => ({}) },
     ExpensesMutations: {
@@ -219,34 +216,12 @@ export function createResolvers({
             }),
           };
         }, ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"]),
-      createMileage: (_parent, { input }, context) =>
-        mutationPayload<ResolversTypes["ExpenseSavePayload"]>(
-          async () => ({
-            expense: await expenses.createMileage(context.getActor(), journeyInput(input)),
-          }),
-          ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
-        ),
-      updateMileage: (_parent, { input: { id, ...input } }, context) =>
-        mutationPayload<ResolversTypes["ExpenseSavePayload"]>(
-          async () => ({
-            expense: await expenses.updateMileage(context.getActor(), {
-              ...journeyInput(input),
-              expenseId: id,
-            }),
-          }),
-          ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
-        ),
       updateExpenseSettings: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["ExpenseSettingsSavePayload"]>(async () => {
           await expenses.updateExpenseSettings(context.getActor(), input);
           return { settings: await readSettings(context) };
         }, ["INVALID_INPUT"]),
-      updateMileageRates: (_parent, { input }, context) =>
-        mutationPayload<ResolversTypes["MileageRatesSavePayload"]>(async () => {
-          const actor = context.getActor();
-          await expenses.updateMileageRates(actor, input.rates.map(rateInput));
-          return { rates: await expenses.listMileageRates(actor) };
-        }, ["INVALID_INPUT"]),
+      ...travel.ExpensesMutations,
     },
     Expense: {
       kind: ({ kind }) => toEnum(kind),
@@ -275,15 +250,11 @@ export function createResolvers({
       category: ({ categoryId }, _args, context) =>
         categoryId ? loaders(context).categories.load(categoryId) : null,
       vatRate: ({ vatRate }) => toEnum(vatRate),
+      meals: ({ meals }) => meals?.map((meal) => toEnum(meal)) ?? null,
     },
-    MileageJourney: {
-      vehicle: ({ vehicle }) => toEnum(vehicle),
-    },
-    MileageQuoteLine: {
-      band: ({ band }) => toEnum(band),
-    },
-    MileageRate: {
-      vehicle: ({ vehicle }) => toEnum(vehicle),
+    ...travel.types,
+    ExpenseReceiptHighlight: {
+      field: ({ field }) => toEnum(field),
     },
     ExpenseClaim: {
       status: ({ status }) => toEnum(status),

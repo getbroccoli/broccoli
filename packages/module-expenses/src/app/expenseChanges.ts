@@ -30,9 +30,9 @@ export async function appendExpenseChanges(
         ? []
         : [{ field, oldValue: expense[field], newValue: fields[field] }],
     ),
-    ...[expenseLinesChange(before, fields.lines, expense.totalCurrency, names)].filter(
-      (change) => change !== null,
-    ),
+    ...[
+      expenseLinesChange(before, fields.lines, expense.totalCurrency, names, expense.kind),
+    ].filter((change) => change !== null),
   ];
   if (changes.length === 0) return;
   await records.trusted(tx).appendHistory(ctx, {

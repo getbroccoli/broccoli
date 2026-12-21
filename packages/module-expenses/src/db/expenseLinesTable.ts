@@ -14,6 +14,7 @@ import {
 
 import { VAT_RATES } from "../domain";
 import { expenseCategories } from "./expenseCategoriesTable";
+import { expensePerDiemRates } from "./expensePerDiemRatesTable";
 import { expenses } from "./expensesTable";
 
 /** An expense's lines, an embedded record: read, changed and deleted only with their expense. */
@@ -41,6 +42,10 @@ export const expenseLines = pgTable(
     taxableMinor: bigint("taxable_minor", { mode: "bigint" })
       .notNull()
       .default(sql`0`),
+    /** Set on a per diem line: the meals provided in its period. */
+    meals: text("meals").array(),
+    /** The place abroad a per diem line prices; null on a UK one and on every other line. */
+    perDiemPlaceId: uuid("per_diem_place_id").references(() => expensePerDiemRates.id),
     /** The amount as typed, when the expense was paid in another currency. */
     originalMinor: bigint("original_minor", { mode: "bigint" }),
     originalCurrency: char("original_currency", { length: 3 }),
@@ -52,10 +57,18 @@ export const expenseLines = pgTable(
       "expense_lines_vat_rate_known",
       sql`${table.vatRate} in ('standard_20', 'reduced_5', 'zero_rated', 'no_vat')`,
     ),
-    check("expense_lines_amount_positive", sql`${table.amountMinor} > 0`),
+    // A per diem period under 5 hours pays nothing but stays on the trip.
+    check(
+      "expense_lines_amount_positive",
+      sql`${table.amountMinor} > 0 or (${table.meals} is not null and ${table.amountMinor} = 0)`,
+    ),
     check(
       "expense_lines_one_shape",
-      sql`(${table.miles} is null and ${table.ratePence} is null) or (${table.categoryId} is null and ${table.miles} is not null and ${table.ratePence} is not null)`,
+      sql`(${table.miles} is null and ${table.ratePence} is null and ${table.meals} is null) or (${table.categoryId} is null and ${table.miles} is not null and ${table.ratePence} is not null and ${table.meals} is null) or (${table.categoryId} is null and ${table.miles} is null and ${table.ratePence} is null and ${table.meals} is not null)`,
+    ),
+    check(
+      "expense_lines_per_diem",
+      sql`(${table.perDiemPlaceId} is null or ${table.meals} is not null) and (${table.meals} is null or (${table.vatRate} = 'no_vat' and ${table.vatMinor} = 0 and ${table.meals} <@ ARRAY['breakfast', 'lunch', 'dinner']::text[]))`,
     ),
     check(
       "expense_lines_mileage_vat",

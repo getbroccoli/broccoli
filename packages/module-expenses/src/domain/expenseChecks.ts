@@ -1,6 +1,8 @@
 import { addDays, formatShortDay, type CalendarDate } from "@getbroccoli/sdk/dates";
 import { moneyText } from "@getbroccoli/sdk/money";
 
+import { expenseName } from "./expenseLines";
+
 /** How a category limit adds up lines of that category. */
 export type LimitBasis = "per_expense" | "per_day" | "per_month";
 
@@ -25,7 +27,7 @@ export interface CheckLine {
 /** One expense in the batch being checked. The batch is one claim, or one unclaimed expense. */
 export interface CheckExpense {
   id: string;
-  kind: "receipt" | "mileage";
+  kind: "receipt" | "mileage" | "per_diem";
   merchant: string | null;
   spendDate: CalendarDate;
   totalMinor: bigint;
@@ -43,6 +45,7 @@ export interface CheckExpense {
  */
 export interface DuplicateCandidate {
   id: string;
+  kind: CheckExpense["kind"];
   merchant: string | null;
   spendDate: CalendarDate;
   totalMinor: bigint;
@@ -215,6 +218,7 @@ function namedSiblings(
     .filter((other) => other.id !== expense.id)
     .map((other) => ({
       id: other.id,
+      kind: other.kind,
       merchant: other.merchant,
       spendDate: other.spendDate,
       totalMinor: other.totalMinor,
@@ -242,7 +246,7 @@ function sameFile(expense: CheckExpense, other: DuplicateCandidate): boolean {
 
 function duplicateText(other: DuplicateCandidate): string {
   if (!other.readable) return "Possible duplicate";
-  const who = other.merchant ?? "Mileage";
+  const who = expenseName(other.kind, other.merchant);
   const amount = moneyText({ minor: other.totalMinor, currency: other.currency });
   return `Maybe a duplicate of ${who} · ${amount} · ${formatShortDay(other.spendDate)}`;
 }
@@ -259,7 +263,7 @@ function samePeriod(date: CalendarDate, spendDate: CalendarDate, basis: LimitBas
 }
 
 function nameOf(expense: CheckExpense): string {
-  return expense.merchant ?? "Mileage";
+  return expenseName(expense.kind, expense.merchant);
 }
 
 function money(minor: bigint, context: SpendCheckContext): string {

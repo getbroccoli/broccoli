@@ -2,7 +2,7 @@ import { usePayloadMutation, useQuery } from "@getbroccoli/web-sdk/data";
 import { RecordAttachments, useRecordAttachments } from "@getbroccoli/web-sdk/records";
 import { useParams } from "@getbroccoli/web-sdk/router";
 import { companyToday } from "@getbroccoli/web-sdk/terms";
-import { Button, Skeleton } from "@getbroccoli/web-sdk/ui";
+import { Skeleton } from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -14,18 +14,19 @@ import {
   SyncReceiptDocument,
   UpdateExpenseDocument,
 } from "../__generated__/graphql";
-import { ClaimDialog } from "../ExpensesPage/ClaimDialog";
-import { expenseDay, RECEIPT_POLL_MS, saveFailureText } from "../expenseText";
+import { RECEIPT_POLL_MS, saveFailureText } from "../expenseText";
 import { t } from "../i18n";
 import { MileageExpense } from "../MileagePage/MileageExpense";
+import { PerDiemExpense } from "../PerDiemPage/PerDiemExpense";
 
 import { WarningChips } from "../WarningChips";
 
-import { ClaimLink } from "./ClaimLink";
-import { DeleteExpenseButton } from "./DeleteExpenseButton";
+import { ExpenseActions } from "./ExpenseActions";
+import { ExpenseClaimState } from "./ExpenseClaimState";
 import { ExpenseEditor } from "./ExpenseEditor";
 import { ExpenseLayout } from "./ExpenseLayout";
 import { ReceiptDrop } from "./ReceiptDrop";
+import { ReceiptPreview, useFocusedReceiptField } from "./ReceiptPreview";
 import { inputOf, valuesOf } from "./expenseValues";
 import { useReceiptSync } from "./useReceiptSync";
 
@@ -56,6 +57,13 @@ export function ExpensePage() {
       <p className="text-sm text-muted-foreground">{t("expense.notFound")}</p>
     );
   }
+  if (expense.kind === "PER_DIEM") {
+    return expense.perDiem ? (
+      <PerDiemExpense expense={{ ...expense, perDiem: expense.perDiem }} />
+    ) : (
+      <p className="text-sm text-muted-foreground">{t("expense.notFound")}</p>
+    );
+  }
   return <ExpenseView key={expense.id} expense={expense} />;
 }
 
@@ -63,7 +71,6 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
   const form = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
   const [dirty, setDirty] = useState(false);
   const [byHand, setByHand] = useState(false);
-  const [claiming, setClaiming] = useState(false);
   const [update, { loading, error, payloadError }] = usePayloadMutation(UpdateExpenseDocument, {
     refetch: [MyExpensesDocument],
   });
@@ -71,8 +78,8 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
     refetch: [ExpenseDocument, MyExpensesDocument],
   });
   const files = useRecordAttachments("expenses.Expense", expense.id);
+  const { focused, onFocusCapture, boxFields, setBoxFields } = useFocusedReceiptField();
   const claimable = expense.status === "NOT_CLAIMED" || expense.status === "REJECTED";
-  const date = expenseDay(expense.spendDate, expense.createdAt);
   const initial = valuesOf(expense, companyToday(), form.data?.expenseCurrency ?? "");
   const scanning = form.data?.expenseReceiptReading === true;
   const showDrop =
@@ -86,33 +93,10 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
   return (
     <ExpenseLayout
       title={title}
-      subtitle={
-        expense.claim ? (
-          <>
-            <ClaimLink claim={expense.claim} />
-            {` · ${date}`}
-          </>
-        ) : expense.rejectedFromClaim ? (
-          <>
-            {t("expense.rejectedFrom")}
-            <ClaimLink claim={expense.rejectedFromClaim} />
-            {t("expense.rejectedFor", { reason: expense.decisionComment ?? "", date })}
-          </>
-        ) : (
-          t("expense.notClaimed", { date })
-        )
-      }
+      subtitle={<ExpenseClaimState expense={expense} />}
       actions={
         claimable && (
-          <>
-            {expense.access.canDelete && <DeleteExpenseButton expenseId={expense.id} />}
-            <Button
-              disabled={dirty || expense.readingReceipt || expense.total === null}
-              onClick={() => setClaiming(true)}
-            >
-              {t("expenses.claim")}
-            </Button>
-          </>
+          <ExpenseActions expense={expense} claimBlocked={dirty || expense.readingReceipt} />
         )
       }
       attachments={
@@ -125,6 +109,14 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
               onSkip={() => setByHand(true)}
             />
           )}
+          {expense.receiptHighlights.length > 0 && (
+            <ReceiptPreview
+              expenseId={expense.id}
+              highlights={expense.receiptHighlights}
+              focused={focused}
+              boxFields={boxFields}
+            />
+          )}
           <RecordAttachments recordType="expenses.Expense" recordId={expense.id} />
         </div>
       }
@@ -134,27 +126,23 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
           <WarningChips warnings={expense.warnings} />
         </div>
       )}
-      <ExpenseEditor
-        initial={initial}
-        marks={expense.filledFromReceipt}
-        receiptTotal={expense.receiptTotal}
-        locked={!claimable || !expense.access.canUpdate}
-        saving={loading}
-        failure={saveFailureText(payloadError) ?? error?.message}
-        onDirtyChange={setDirty}
-        onSave={async (values) => {
-          await update({ variables: { input: { id: expense.id, ...inputOf(values) } } });
-          setDirty(false);
-          toast(t("expense.saved"));
-        }}
-      />
-      {claiming && expense.total && (
-        <ClaimDialog
-          expenseIds={[expense.id]}
-          total={expense.total}
-          onClose={() => setClaiming(false)}
+      <div onFocusCapture={onFocusCapture}>
+        <ExpenseEditor
+          initial={initial}
+          marks={expense.filledFromReceipt}
+          receiptTotal={expense.receiptTotal}
+          locked={!claimable || !expense.access.canUpdate}
+          saving={loading}
+          failure={saveFailureText(payloadError) ?? error?.message}
+          onDirtyChange={setDirty}
+          onBoxFieldsChange={setBoxFields}
+          onSave={async (values) => {
+            await update({ variables: { input: { id: expense.id, ...inputOf(values) } } });
+            setDirty(false);
+            toast(t("expense.saved"));
+          }}
         />
-      )}
+      </div>
     </ExpenseLayout>
   );
 }

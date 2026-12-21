@@ -7,6 +7,7 @@ import type {
 } from "@getbroccoli/sdk/notifications";
 
 import { expenseRepository } from "../db";
+import { expenseName } from "../domain";
 import { EXPENSE_RECORD_TYPE } from "./expenseRecordType";
 
 /** What the send-back email says about one action. */
@@ -28,7 +29,7 @@ export function expenseSentBackEmail(orm: Orm): NotificationEmailTemplate<SentBa
         values: {
           reason,
           expenses: expenses.map((expense) => ({
-            merchant: expense.merchant ?? "Mileage",
+            merchant: expenseName(expense.kind, expense.merchant),
             total:
               expense.totalMinor === null
                 ? ""

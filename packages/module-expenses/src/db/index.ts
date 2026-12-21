@@ -23,6 +23,7 @@ export {
 export {
   type SettingsRepository,
   type StoredExpenseSettings,
+  type StoredPerDiemSettings,
   settingsRepository,
 } from "./settingsRepository";
 export { expenseClaims } from "./expenseClaimsTable";
@@ -38,13 +39,12 @@ export {
   type CountedLine,
   type ExpenseDecision,
   type ExpenseSortValues,
-  type ExpenseFields,
-  type ExpenseLineWrite,
   type ExpenseRepository,
   expenseRepository,
   type StoredExpense,
   type StoredLine,
 } from "./expenseRepository";
+export type { ExpenseFields, ExpenseLineWrite } from "./expenseFields";
 export {
   mileageRepository,
   type MileageRepository,
@@ -53,14 +53,25 @@ export {
   type StoredMileageRate,
   tenthsOf,
 } from "./mileageRepository";
-export { expenses } from "./expensesTable";
+export { EXPENSE_KINDS, type ExpenseKind, expenses } from "./expensesTable";
 export { expenseReceiptScans } from "./expenseReceiptScansTable";
 export {
   type ReceiptScanRepository,
   receiptScanRepository,
   type ScanStatus,
+  type StoredHighlights,
   type StoredScan,
 } from "./receiptScanRepository";
 export { type ReceiptColumnPatch, type ReceiptStore, receiptStore } from "./receiptStore";
 export { expenseSettingsRepository } from "./expenseSettingsRepository";
 export { CLAIM_STATUSES, type ClaimStatus, EXPENSE_STATUSES, type ExpenseStatus } from "./statuses";
+export { expensePerDiem } from "./expensePerDiemTable";
+export { expensePerDiemRates } from "./expensePerDiemRatesTable";
+export {
+  type PerDiemRateChange,
+  type PerDiemRepository,
+  perDiemRepository,
+  type PerDiemWrite,
+  type StoredPerDiem,
+  type StoredPerDiemRate,
+} from "./perDiemRepository";

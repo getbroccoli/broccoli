@@ -112,6 +112,18 @@ test("puts the long journey on the person who can sign in", async ({ orm, seed, 
   expect(otherRows.some(({ kind }) => kind === "mileage")).toBe(false);
 });
 
+test("gives the person who can sign in a UK per diem trip", async ({ orm, seed, transact }) => {
+  const services = expensesServices(orm);
+  const people = await demoPeople(seed);
+  const owner = { ...people[2]!, userId: "user-owner" };
+  await fill(services, transact, [people[0]!, people[1]!, owner, people[3]!, people[4]!]);
+
+  const trip = (await ownExpenses(services, orm, owner.id)).find(({ kind }) => kind === "per_diem");
+
+  expect(trip?.perDiem?.placeId).toBeNull();
+  expect(trip?.total?.minor).toBeGreaterThan(0n);
+});
+
 type Services = ReturnType<typeof expensesServices>;
 
 async function demoPeople(seed: TestSeed): Promise<Employee[]> {

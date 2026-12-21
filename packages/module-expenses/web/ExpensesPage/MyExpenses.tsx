@@ -6,6 +6,7 @@ import {
   Button,
   DataTable,
   type DataTableColumn,
+  StatusPill,
   TableState,
   TableViews,
 } from "@getbroccoli/web-sdk/ui";
@@ -60,11 +61,7 @@ const COLUMNS: DataTableColumn<Row>[] = [
           className="font-medium hover:underline"
           onClick={(event) => event.stopPropagation()}
         >
-          {expenseName({
-            merchant: row.merchant,
-            miles: row.mileage?.miles ?? null,
-            readingReceipt: row.readingReceipt,
-          })}
+          {expenseName({ ...row, miles: row.mileage?.miles ?? null })}
         </Link>
         <WarningChips warnings={row.warnings} />
       </div>
@@ -91,7 +88,12 @@ const COLUMNS: DataTableColumn<Row>[] = [
   {
     id: "status",
     header: t("expenses.column.status"),
-    cell: (row) => <ExpenseStatusPill {...row} />,
+    cell: (row) =>
+      row.kind === "RECEIPT" && row.total === null && !row.readingReceipt ? (
+        <StatusPill tone="NEUTRAL">{t("newExpense.needsDetails")}</StatusPill>
+      ) : (
+        <ExpenseStatusPill {...row} />
+      ),
   },
   {
     id: "total",
@@ -181,12 +183,7 @@ export function MyExpenses({ showAll }: { showAll: boolean }) {
         selection={{
           selectedIds,
           onChange: setSelectedIds,
-          rowLabel: (row) =>
-            expenseName({
-              merchant: row.merchant,
-              miles: row.mileage?.miles ?? null,
-              readingReceipt: row.readingReceipt,
-            }),
+          rowLabel: (row) => expenseName({ ...row, miles: row.mileage?.miles ?? null }),
           canSelect: (row) =>
             CLAIMABLE.includes(row.status) && !row.readingReceipt && row.total !== null,
         }}

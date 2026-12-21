@@ -153,6 +153,7 @@ export function fieldsOf(
       passengers: journey.passengers,
       purpose: journey.purpose,
     },
+    perDiem: null,
     lines: quote.lines.map((line, index) => ({
       position: index + 1,
       categoryId: null,

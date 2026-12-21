@@ -57,6 +57,13 @@
       "when": 1797628335681,
       "tag": "0007_receipt_scan",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797881521212,
+      "tag": "0008_per_diem",
+      "breakpoints": true
     }
   ]
 }

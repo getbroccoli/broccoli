@@ -29,16 +29,6 @@ const expensesPages = [
   },
   {
     frame: "app",
-    path: "/expenses/new",
-    component: lazyRouteComponent(() => import("./ExpensePage/NewExpensePage"), "NewExpensePage"),
-  },
-  {
-    frame: "app",
-    path: "/expenses/mileage/new",
-    component: lazyRouteComponent(() => import("./MileagePage/NewMileagePage"), "NewMileagePage"),
-  },
-  {
-    frame: "app",
     path: "/expenses/$expenseId",
     component: lazyRouteComponent(() => import("./ExpensePage/ExpensePage"), "ExpensePage"),
   },

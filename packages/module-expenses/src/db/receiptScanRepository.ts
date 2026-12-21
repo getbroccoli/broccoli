@@ -1,9 +1,16 @@
-import { and, eq, inArray, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
+import { and, eq, inArray, isNotNull, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
+
+import type { ReceiptHighlight } from "@getbroccoli/sdk/files";
 
 import { expenseReceiptScans } from "./expenseReceiptScansTable";
 
 export type ScanStatus = "pending" | "read" | "failed";
 export type StoredScan = typeof expenseReceiptScans.$inferSelect;
+export interface StoredHighlights {
+  expenseId: string;
+  attachmentId: string;
+  highlights: ReceiptHighlight[];
+}
 
 /** The one receipt reading queued for an expense. */
 export interface ReceiptScanRepository {
@@ -15,6 +22,10 @@ export interface ReceiptScanRepository {
   insertPending(expenseId: string, attachmentId: string): Promise<void>;
   /** Marks this attachment's reading. Another attachment on the expense is left alone. */
   setStatus(attachmentId: string, status: ScanStatus): Promise<void>;
+  /** Marks this attachment read, keeping where each field sits on the receipt. */
+  setRead(attachmentId: string, highlights: readonly ReceiptHighlight[]): Promise<void>;
+  /** The read highlights of these expenses' receipts. */
+  highlightsOf(expenseIds: readonly string[]): Promise<StoredHighlights[]>;
   delete(expenseId: string): Promise<void>;
 }
 
@@ -59,6 +70,30 @@ export function receiptScanRepository(db: Orm | Tx): ReceiptScanRepository {
         .update(expenseReceiptScans)
         .set({ status })
         .where(eq(expenseReceiptScans.attachmentId, attachmentId));
+    },
+    async setRead(attachmentId, highlights) {
+      await orm()
+        .update(expenseReceiptScans)
+        .set({ status: "read", highlights: highlights.length > 0 ? [...highlights] : null })
+        .where(eq(expenseReceiptScans.attachmentId, attachmentId));
+    },
+    async highlightsOf(expenseIds) {
+      if (expenseIds.length === 0) return [];
+      const rows = await orm()
+        .select({
+          expenseId: expenseReceiptScans.expenseId,
+          attachmentId: expenseReceiptScans.attachmentId,
+          highlights: expenseReceiptScans.highlights,
+        })
+        .from(expenseReceiptScans)
+        .where(
+          and(
+            inArray(expenseReceiptScans.expenseId, [...expenseIds]),
+            eq(expenseReceiptScans.status, "read"),
+            isNotNull(expenseReceiptScans.highlights),
+          ),
+        );
+      return rows.map((row) => ({ ...row, highlights: row.highlights ?? [] }));
     },
     async delete(expenseId) {
       await orm().delete(expenseReceiptScans).where(eq(expenseReceiptScans.expenseId, expenseId));

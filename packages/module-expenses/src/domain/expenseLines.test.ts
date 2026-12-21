@@ -83,7 +83,7 @@ describe("expenseLinesChange", () => {
       { categoryId: TRAVEL, amountMinor: 1_250n },
     ];
 
-    expect(expenseLinesChange(before, after, "GBP", names)).toEqual({
+    expect(expenseLinesChange(before, after, "GBP", names, "receipt")).toEqual({
       field: "lines",
       oldValue: "Meals £30.00",
       newValue: "Meals £35.00, Travel £12.50",
@@ -93,7 +93,7 @@ describe("expenseLinesChange", () => {
   it("is no change when the lines read the same", () => {
     const lines = [{ categoryId: MEALS, amountMinor: 3_000n }];
 
-    expect(expenseLinesChange(lines, lines, "GBP", names)).toBeNull();
+    expect(expenseLinesChange(lines, lines, "GBP", names, "receipt")).toBeNull();
   });
 
   it("reads a line without a category as Mileage", () => {
@@ -103,6 +103,7 @@ describe("expenseLinesChange", () => {
         [{ categoryId: null, amountMinor: 7_375n }],
         "GBP",
         new Map<string, string>(),
+        "mileage",
       ),
     ).toEqual({
       field: "lines",
@@ -115,7 +116,7 @@ describe("expenseLinesChange", () => {
 describe("accountsLineCells", () => {
   it("shows a mileage line's net, VAT, gross, miles, rate and taxable excess", () => {
     const cells = accountsLineCells({
-      categoryName: null,
+      categoryName: "Mileage",
       amountMinor: 6_600n,
       vatMinor: 0n,
       vatRate: "no_vat",

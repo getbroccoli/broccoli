@@ -22,55 +22,31 @@ type StoredLine = {
   amount: Money;
 };
 
-type Props = {
+type FormProps = {
   initial: MileageValues;
   expenseId: string | null;
   claimed: boolean;
   locked: boolean;
-  claim: ClaimLink | null;
   stored: readonly StoredLine[];
   storedTotal: Money | null;
   saving: boolean;
   failure: string | undefined;
-  actions?: ReactNode;
   warnings?: readonly { text: string }[];
   onSave: (values: MileageValues) => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
+  /** Names the form for buttons outside it, such as a dialog's footer; its own Save then hides. */
+  formId?: string;
+};
+
+type Props = FormProps & {
+  claim: ClaimLink | null;
+  actions?: ReactNode;
 };
 
 /** A mileage journey: its places on the left, the priced bands on the right, no receipt. */
-export function MileageScreen({
-  initial,
-  expenseId,
-  claimed,
-  locked,
-  claim,
-  stored,
-  storedTotal,
-  saving,
-  failure,
-  actions,
-  warnings = [],
-  onSave,
-  onDirtyChange,
-}: Props) {
-  const [values, setValues] = useState(initial);
-  const title = mileageTitle(values);
-  const date = spendDay(values.spendDate);
-  const quote: ReturnType<typeof quoteVariables> = quoteVariables(
-    values,
-    expenseId,
-    companyToday(),
-  );
-  const change = (next: MileageValues) => {
-    setValues(next);
-    onDirtyChange?.(JSON.stringify(next) !== JSON.stringify(initial));
-  };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    void onSave(values);
-  };
-
+export function MileageScreen({ claim, actions, ...form }: Props) {
+  const [title, setTitle] = useState(() => mileageTitle(form.initial));
+  const [date, setDate] = useState(() => spendDay(form.initial.spendDate));
   return (
     <>
       <header className="flex flex-wrap items-start justify-between gap-3 pb-6">
@@ -86,35 +62,73 @@ export function MileageScreen({
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </header>
-      <div className={quote || stored.length > 0 ? "grid min-w-0 gap-8 lg:grid-cols-2" : "min-w-0"}>
-        <form onSubmit={submit} className="flex min-w-0 flex-col gap-4">
-          <WarningChips warnings={warnings} />
-          <MileageFields values={values} onChange={change} disabled={locked || saving} />
-          {locked && <p className="text-sm text-muted-foreground">{t("expense.lockedHint")}</p>}
-          {failure && (
-            <p role="alert" className="text-sm text-destructive">
-              {t("expense.saveFailed", { message: failure })}
-            </p>
-          )}
-          {!locked && JSON.stringify(values) !== JSON.stringify(initial) && (
-            <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={saving}
-                onClick={() => change(initial)}
-              >
-                {t("settings.expenses.cancel")}
-              </Button>
-              <Button type="submit" disabled={saving}>
-                {t("expense.save")}
-              </Button>
-            </div>
-          )}
-        </form>
-        <MileageAmount input={quote} claimed={claimed} stored={stored} storedTotal={storedTotal} />
-      </div>
+      <MileageForm
+        {...form}
+        onValues={(values) => {
+          setTitle(mileageTitle(values));
+          setDate(spendDay(values.spendDate));
+        }}
+      />
     </>
+  );
+}
+
+/** A journey's fields beside its priced bands. */
+export function MileageForm({
+  initial,
+  expenseId,
+  claimed,
+  locked,
+  stored,
+  storedTotal,
+  saving,
+  failure,
+  warnings = [],
+  onSave,
+  onDirtyChange,
+  formId,
+  onValues,
+}: FormProps & { onValues?: (values: MileageValues) => void }) {
+  const [values, setValues] = useState(initial);
+  const quote: ReturnType<typeof quoteVariables> = quoteVariables(
+    values,
+    expenseId,
+    companyToday(),
+  );
+  const change = (next: MileageValues) => {
+    setValues(next);
+    onValues?.(next);
+    onDirtyChange?.(JSON.stringify(next) !== JSON.stringify(initial));
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void onSave(values);
+  };
+
+  return (
+    <div className={quote || stored.length > 0 ? "grid min-w-0 gap-8 lg:grid-cols-2" : "min-w-0"}>
+      <form id={formId} onSubmit={submit} className="flex min-w-0 flex-col gap-4">
+        <WarningChips warnings={warnings} />
+        <MileageFields values={values} onChange={change} disabled={locked || saving} />
+        {locked && <p className="text-sm text-muted-foreground">{t("expense.lockedHint")}</p>}
+        {failure && (
+          <p role="alert" className="text-sm text-destructive">
+            {t("expense.saveFailed", { message: failure })}
+          </p>
+        )}
+        {!locked && !formId && JSON.stringify(values) !== JSON.stringify(initial) && (
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" disabled={saving} onClick={() => change(initial)}>
+              {t("settings.expenses.cancel")}
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {t("expense.save")}
+            </Button>
+          </div>
+        )}
+      </form>
+      <MileageAmount input={quote} claimed={claimed} stored={stored} storedTotal={storedTotal} />
+    </div>
   );
 }
 

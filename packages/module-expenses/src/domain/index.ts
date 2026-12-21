@@ -52,6 +52,7 @@ export {
 export {
   accountsLineCells,
   expenseLinesChange,
+  expenseName,
   type LineInput,
   MAX_LINES,
   type PricedLine,
@@ -75,3 +76,19 @@ export {
   taxYearEnd,
   taxYearStart,
 } from "./mileagePrice";
+export {
+  abroadPeriodParts,
+  HMRC_UK_PER_DIEM,
+  MAX_PER_DIEM_DAYS,
+  type MealPercents,
+  PER_DIEM_MEALS,
+  partsMinor,
+  type PerDiemMeal,
+  type PerDiemPart,
+  type PerDiemPeriod,
+  perDiemPeriods,
+  type PerDiemRule,
+  type PlaceDayRates,
+  ukPeriodParts,
+  type UkPerDiemRates,
+} from "./perDiem";

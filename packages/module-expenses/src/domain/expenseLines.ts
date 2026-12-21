@@ -65,6 +65,13 @@ export function priceLines(lines: readonly LineInput[]): {
 /** One line as history shows it. A mileage line has no category, so it reads as Mileage. */
 type HistoryLine = { categoryId: string | null; amountMinor: bigint };
 
+const KIND_NAMES = { receipt: "Expense", mileage: "Mileage", per_diem: "Per diem" } as const;
+
+/** An expense in text: its merchant, else its kind ("Mileage", "Per diem"). */
+export function expenseName(kind: keyof typeof KIND_NAMES, merchant: string | null): string {
+  return merchant ?? KIND_NAMES[kind];
+}
+
 /**
  * The expense's lines before and after as one history change, each line as its category and
  * amount ("Meals £30.00"); null when they read the same.
@@ -75,11 +82,13 @@ export function expenseLinesChange(
   after: readonly HistoryLine[],
   currency: string,
   categoryNames: ReadonlyMap<string, string>,
+  kind: keyof typeof KIND_NAMES,
 ): FieldChange | null {
   const text = (lines: readonly HistoryLine[]) =>
     lines
       .map(({ categoryId, amountMinor }) => {
-        const name = categoryId === null ? "Mileage" : (categoryNames.get(categoryId) ?? "");
+        const name =
+          categoryId === null ? expenseName(kind, null) : (categoryNames.get(categoryId) ?? "");
         return `${name} ${moneyText({ minor: amountMinor, currency })}`;
       })
       .join(", ");
@@ -116,7 +125,7 @@ export function accountsLineCells(line: {
       ? ""
       : moneyAmountText({ minor: line.originalMinor, currency: line.originalCurrency });
   return [
-    line.categoryName ?? "Mileage",
+    line.categoryName ?? "",
     money(line.amountMinor - line.vatMinor),
     money(line.vatMinor),
     money(line.amountMinor),

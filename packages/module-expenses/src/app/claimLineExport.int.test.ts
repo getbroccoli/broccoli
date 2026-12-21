@@ -246,6 +246,29 @@ test("refuses an export over 10,000 lines", async ({ orm, seed }) => {
   });
 });
 
+test("exports a per diem line with the Per diem category", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const finance = await financeEmployee(orm, seed);
+  const employee = await expensesEmployee(orm, seed);
+  const expense = await services.expenses.createPerDiem(employee.ctx, {
+    description: "Client visit",
+    leaveAt: "2026-12-08T07:30",
+    returnAt: "2026-12-08T21:15",
+    placeId: null,
+    meals: [],
+  });
+  await services.claims.claimExpenses(employee.ctx, {
+    expenseIds: [expense.id],
+    title: "Client visit",
+  });
+
+  const file = await services.lines.exportLines(finance.ctx, { employeeIds: [employee.id] });
+
+  const table = rows(file.text);
+  expect(file.rowCount).toBe(1);
+  expect(table[1]![index(table, "Category")]).toBe("Per diem");
+});
+
 /** These claims have no receipt. The default £0 rule would refuse them. */
 async function allowClaimsWithoutAReceipt(services: Services) {
   await services.settings.update(ADMIN, {

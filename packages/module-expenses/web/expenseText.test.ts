@@ -5,8 +5,10 @@ import {
   claimMoney,
   claimTitle,
   emptyExpensesText,
+  expenseCategories,
   expenseName,
   linesSum,
+  quoteFailureText,
   receiptMismatchText,
   saveFailureText,
   selectedTotal,
@@ -106,10 +108,10 @@ it("says every expense is claimed only to someone who has expenses", () => {
     "Every expense is claimed.",
   );
   expect(emptyExpensesText({ showAll: false, hasExpenses: false })).toBe(
-    "No expenses yet. Add one with New.",
+    "No expenses yet. Add one with New expense.",
   );
   expect(emptyExpensesText({ showAll: true, hasExpenses: true })).toBe(
-    "No expenses yet. Add one with New.",
+    "No expenses yet. Add one with New expense.",
   );
 });
 
@@ -125,6 +127,35 @@ it("explains a refused amount or date by its field", () => {
   expect(saveFailureText(refused("spendDate", "in_future"))).toBe("The date can’t be after today.");
 });
 
+it.each([
+  ["returnAt", "before_leave", "Return has to be after Leave."],
+  ["returnAt", "too_long", "A trip lasts at most 31 days."],
+  ["returnAt", "amount", "This trip pays nothing. Check the times and meals."],
+  ["returnAt", "in_future", "Leave and Return can’t be after today."],
+  ["leaveAt", "rate", "There is no exchange rate for the Leave date yet."],
+])("explains a refused per diem %s (%s)", (field, code, text) => {
+  expect(saveFailureText({ message: "The input is invalid.", fields: [{ field, code }] })).toBe(
+    text,
+  );
+});
+
+it("explains a refused per diem quote by its field", () => {
+  const error = {
+    message: "The input is invalid.",
+    errors: [
+      {
+        extensions: {
+          code: "INVALID_INPUT",
+          fieldErrors: [{ field: "returnAt", code: "before_leave" }],
+        },
+      },
+    ],
+  };
+
+  expect(quoteFailureText(error)).toBe("Return has to be after Leave.");
+  expect(quoteFailureText({ message: "Failed to fetch" })).toBe("Failed to fetch");
+});
+
 it("falls back to the error's message for any other refusal", () => {
   expect(saveFailureText({ message: "This expense waits in a claim; withdraw it first." })).toBe(
     "This expense waits in a claim; withdraw it first.",
@@ -137,25 +168,38 @@ it("calls a line without a category Mileage", () => {
 });
 
 it("names a mileage expense by its whole miles", () => {
-  expect(expenseName({ merchant: null, miles: "38.0" })).toBe("Mileage · 38 miles");
+  expect(expenseName({ ...receipt, kind: "MILEAGE", miles: "38.0" })).toBe("Mileage · 38 miles");
 });
 
 it("keeps a decimal of a mileage expense's miles", () => {
-  expect(expenseName({ merchant: null, miles: "38.5" })).toBe("Mileage · 38.5 miles");
+  expect(expenseName({ ...receipt, kind: "MILEAGE", miles: "38.5" })).toBe("Mileage · 38.5 miles");
 });
 
 it("names a receipt by its merchant", () => {
-  expect(expenseName({ merchant: "Pret", miles: null })).toBe("Pret");
+  expect(expenseName({ ...receipt, merchant: "Pret" })).toBe("Pret");
 });
 
 it("names an expense reading its receipt before a merchant appears", () => {
-  expect(expenseName({ merchant: null, miles: null, readingReceipt: true })).toBe(
-    "Reading receipt…",
-  );
+  expect(expenseName({ ...receipt, readingReceipt: true })).toBe("Reading receipt…");
+});
+
+it("names a receipt read without a merchant a receipt draft", () => {
+  expect(expenseName(receipt)).toBe("Receipt draft");
 });
 
 it("names a pending receipt by its merchant while it reads", () => {
-  expect(expenseName({ merchant: "Pret", miles: null, readingReceipt: true })).toBe("Pret");
+  expect(expenseName({ ...receipt, merchant: "Pret", readingReceipt: true })).toBe("Pret");
+});
+
+it("names a per diem by its description", () => {
+  const perDiem = { ...receipt, kind: "PER_DIEM" } as const;
+
+  expect(expenseName({ ...perDiem, description: "Client visit" })).toBe("Per diem · Client visit");
+  expect(expenseName(perDiem)).toBe("Per diem");
+});
+
+it("gives a per diem the category Per diem", () => {
+  expect(expenseCategories({ kind: "PER_DIEM", lines: [{ category: null }] })).toBe("Per diem");
 });
 
 it("warns when the receipt total differs from the expense total", () => {
@@ -178,3 +222,10 @@ it.each([
 ] as const)("has no receipt mismatch for %s", (_case, receipt, total) => {
   expect(receiptMismatchText(receipt, total)).toBeNull();
 });
+
+const receipt = {
+  kind: "RECEIPT",
+  merchant: null,
+  description: null,
+  miles: null,
+} as const;

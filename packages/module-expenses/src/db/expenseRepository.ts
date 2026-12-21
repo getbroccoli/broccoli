@@ -15,11 +15,12 @@ import {
 } from "@getbroccoli/sdk/db";
 import { z } from "zod";
 
-import type { VatRate } from "../domain";
 import { countedCategoryLines, type CountedLine } from "./countedLines";
 import { expenseLines } from "./expenseLinesTable";
+import type { ExpenseFields, ExpenseLineWrite } from "./expenseFields";
 import { expenses } from "./expensesTable";
 import { mileageRepository, type MileageWrite } from "./mileageRepository";
+import { perDiemRepository, type PerDiemWrite } from "./perDiemRepository";
 import type { ExpenseStatus } from "./statuses";
 
 /** A SQL condition, such as the readable condition of a records list. */
@@ -27,39 +28,6 @@ type Condition = ReturnType<typeof sql>;
 
 export type StoredExpense = typeof expenses.$inferSelect;
 export type StoredLine = typeof expenseLines.$inferSelect;
-
-/** A line ready to store. A receipt line may have no category yet; a mileage line has miles and a rate. */
-export interface ExpenseLineWrite {
-  position: number;
-  categoryId: string | null;
-  description: string | null;
-  amountMinor: bigint;
-  vatRate: VatRate;
-  vatMinor: bigint;
-  miles: string | null;
-  ratePence: number | null;
-  taxableMinor: bigint;
-  originalMinor: bigint | null;
-  originalCurrency: string | null;
-}
-
-/** An expense's own fields as its employee enters them, with its lines priced. */
-export interface ExpenseFields {
-  spendDate: string;
-  merchant: string | null;
-  description: string | null;
-  totalMinor: bigint;
-  totalCurrency: string;
-  kind: "receipt" | "mileage";
-  lines: readonly ExpenseLineWrite[];
-  mileage: MileageWrite | null;
-  foreignCurrency: string | null;
-  foreignTotalMinor: bigint | null;
-  foreignRate: string | null;
-  foreignSource: "ecb_daily" | "entered_rate" | "card_statement" | null;
-  foreignRateDate: string | null;
-  foreignFlag: "differs_from_reference" | null;
-}
 
 /** How a claim's approver decided one of its expenses. */
 export interface ExpenseDecision {
@@ -179,14 +147,18 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
     if (replace) await journeys.replace(expenseId, mileage);
     else await journeys.insert(expenseId, mileage);
   };
+  const writePerDiem = async (expenseId: string, perDiem: PerDiemWrite | null) => {
+    if (perDiem) await perDiemRepository(db).save(expenseId, perDiem);
+  };
   return {
-    async insert(employeeId, { lines, mileage, ...fields }) {
+    async insert(employeeId, { lines, mileage, perDiem, ...fields }) {
       const [row] = await orm()
         .insert(expenses)
         .values({ ...fields, employeeId, status: "not_claimed" })
         .returning();
       await insertLines(row!.id, lines);
       await writeMileage(row!.id, mileage, false);
+      await writePerDiem(row!.id, perDiem);
       return row!;
     },
     findByIds: async (ids, readable) =>
@@ -230,11 +202,12 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
             .from(expenseLines)
             .where(inArray(expenseLines.expenseId, [...expenseIds]))
             .orderBy(asc(expenseLines.expenseId), asc(expenseLines.position)),
-    async replace(id, { lines, mileage, ...fields }) {
+    async replace(id, { lines, mileage, perDiem, ...fields }) {
       const [row] = await orm().update(expenses).set(fields).where(eq(expenses.id, id)).returning();
       await orm().delete(expenseLines).where(eq(expenseLines.expenseId, id));
       await insertLines(id, lines);
       await writeMileage(id, mileage, true);
+      await writePerDiem(id, perDiem);
       return row!;
     },
     async delete(id) {
