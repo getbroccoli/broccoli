@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.1.57
+
+### Added
+
+- The module guide links to a short introduction to modules, https://kb.getbroccoli.com/docs/develop/.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- Nothing required.
+
 ## 0.1.56
 
 ### Added
