@@ -43,14 +43,11 @@ export function documentRenamed(document: Document, newName: string): FieldChang
   ];
 }
 
-/**
- * A move's lines: its category when that changed, its folder (null at the top level) when that did.
- * A move to another category leaves the old folder's name out: its new readers may not see it.
- */
+/** A move's lines: its category when that changed, its place in the category when that did. */
 export function documentMoved(
   document: Document,
   category: { from: string; to: string } | null,
-  folder: { from: string | null; to: string | null } | null,
+  folder: { from: string; to: string } | null,
 ): FieldChange[] {
   const line = (field: string, from: string | null, to: string | null): FieldChange => ({
     field,
@@ -59,12 +56,9 @@ export function documentMoved(
     oldLabel: from,
     newLabel: to,
   });
-  const folderFrom = category ? null : (folder?.from ?? null);
   return [
     ...(category ? [line("documentCategory", category.from, category.to)] : []),
-    ...(folder && (folderFrom ?? folder.to) !== null
-      ? [line("documentFolder", folderFrom, folder.to)]
-      : []),
+    ...(folder ? [line("documentFolder", folder.from, folder.to)] : []),
   ];
 }
 

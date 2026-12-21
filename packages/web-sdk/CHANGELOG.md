@@ -1,5 +1,15 @@
 # @getbroccoli/web-sdk
 
+## 0.1.51
+
+### Changed
+
+- A `DataTable` row with `onRowClick` no longer opens when a click lands in a menu or dialog its cells opened, such as a row menu's Rename.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.50
 
 ### Added

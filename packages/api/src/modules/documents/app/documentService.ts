@@ -236,12 +236,16 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
       const folder = folderId
         ? await requireDocumentFolder(ctx, access, folderId, place, logger)
         : null;
+      const sameCategory = category === row.category;
+      // A place is its folder's name, or its category's at the top level; the old folder's name
+      // stays out after a category change, as the document's new readers may not see it.
+      const oldFolder = sameCategory ? await folderName(orm, row.folderId) : null;
       const changes = documentMoved(
         row,
-        category === row.category ? null : { from: oldCategoryName, to: newCategoryName },
+        sameCategory ? null : { from: oldCategoryName, to: newCategoryName },
         (folder?.id ?? null) === row.folderId
           ? null
-          : { from: await folderName(orm, row.folderId), to: folder?.name ?? null },
+          : { from: oldFolder ?? oldCategoryName, to: folder?.name ?? newCategoryName },
       );
       const updatedAt = clock();
       const moved = await transact(async (tx) => {

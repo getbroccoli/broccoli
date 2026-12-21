@@ -89,12 +89,12 @@ test("move puts a document in a folder and records the folder names in history",
     field: "documentFolder",
     oldValue: added.id,
     newValue: added.id,
-    oldLabel: null,
+    oldLabel: "Contract",
     newLabel: "2026",
   });
 });
 
-test("moving with a null or omitted folderId puts a document at the top level with a null label", async ({
+test("moving with a null or omitted folderId puts a document at the top level, named by its category", async ({
   orm,
   seed,
 }) => {
@@ -123,7 +123,7 @@ test("moving with a null or omitted folderId puts a document at the top level wi
       oldValue: added.id,
       newValue: added.id,
       oldLabel: "2026",
-      newLabel: null,
+      newLabel: "Contract",
     });
   }
 });
@@ -150,7 +150,7 @@ test("moving to another category leaves the old folder's name out of history", a
     field: "documentFolder",
     oldValue: added.id,
     newValue: added.id,
-    oldLabel: null,
+    oldLabel: "Other",
     newLabel: "2026",
   });
 });

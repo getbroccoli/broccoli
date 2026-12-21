@@ -114,15 +114,15 @@ Run this on Ana's panel after the section above.
 - [ ] Every user sees **Documents** in the sidebar, after People.
 - [ ] `/documents` shows only **My documents**. Its folder rows are Contract, Payslips, Fit notes, Performance review and Other with a count of her files, and Certificates and training with 0. No Disciplinary and grievance, Right to work or Identity category shows, and there is no Add document.
 - [ ] `/documents?tab=people` falls back to Company, the first tab: she has no People tab.
-- [ ] Previewing her payslip shows it; her rows have no menu, because she may not change a document.
-- [ ] Her own panel's Documents tab shows the same section, with no Add document and no row menu.
+- [ ] Previewing her payslip shows it; her rows' ⋯ menu offers only Open and Download, because she may not change a document.
+- [ ] Her own panel's Documents tab shows the same section, with no Add document and only Open and Download in a row's ⋯ menu.
 
 ## As Ben, Ana's manager
 
 - [ ] `/documents` shows My documents, empty, and People.
 - [ ] People, By person, lists Ana with 1 document and not Chris. All documents lists Ana's performance review and nothing of Chris; its Category filter offers only Certificates and training and Performance review, no Fit notes.
 - [ ] Searching "payslip" lists nothing.
-- [ ] Previewing Ana's performance review opens it; its row has no menu, because Ben may not change a document.
+- [ ] Previewing Ana's performance review opens it; its row's ⋯ menu offers only Open and Download, because Ben may not change a document.
 - [ ] On Ana's panel, Documents shows the Certificates and training (0) and Performance review folders only. Chris's panel has no Documents tab.
 - [ ] Ana's History tab shows the Fit notes and Disciplinary and grievance lines with Hidden values, and the Performance review line with its name.
 
@@ -143,7 +143,7 @@ Run this on Ana's panel after the section above.
 ## As Ana, the Company tab
 
 - [ ] `/documents` shows **Company** first, then My documents. The Handbook folder holds "Employee handbook.pdf"; Policies says "No documents in Policies yet.".
-- [ ] There is no Add document and no row menu, because she may only read it.
+- [ ] There is no Add document, and a row's ⋯ menu offers only Open and Download, because she may only read it.
 - [ ] Clicking the row opens the preview; the PDF shows inline. Download saves "Employee handbook.pdf".
 - [ ] Her own panel's Documents tab has no handbook.
 
