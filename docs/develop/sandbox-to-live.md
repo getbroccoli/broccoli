@@ -22,7 +22,7 @@ It starts with one of two sets of data:
 - **Demo data**: a made-up company, good for building and testing.
 - **A copy of your company's data**: good for the owner's last look. It holds real people, so treat it with the same care as live.
 
-You have one preview at a time. It stops after two hours without use; ask your agent to start it again. After a week unused it's deleted, with its test data.
+You have one preview at a time. It stops after two hours without use; ask your agent to start the same preview again and keep its test data. After a week unused it's deleted, with its test data.
 
 ## Test as different people
 
@@ -60,7 +60,7 @@ After that the module is live, and people get it as their access allows. Nothing
 
 **If publishing fails**, Broccoli goes back to how it was, and the agent can read why. Fix the module, raise its version, build it, update the preview and ask for review again.
 
-**If you change your mind afterwards**, the owner can use **Undo…** in Studio's **Published** tab. This also loses anything people changed since the publish, so use it soon or not at all.
+**If you change your mind afterwards**, the owner can try **Undo…** in Studio's **Published** tab. It isn't available if Broccoli itself was updated since this publish or the one before it, so don't rely on it. It also loses anything people changed since the publish.
 
 ## Release a new version
 
@@ -68,7 +68,7 @@ After that the module is live, and people get it as their access allows. Nothing
 2. For a new table or column, add a new migration. Never edit one that has already run, and don't drop or rename a table or column that a live version uses.
 3. Build it, update the preview, test, and ask for review as before.
 
-An update to the preview keeps its test data and runs only the new migrations. After a publish, or another change to live, the preview starts again on fresh data.
+An update to the preview keeps its test data and runs only the new migrations. After a publish, or another change to live, the preview starts again on fresh data. If your last review was on a copy of your company's data, that is a new copy; ask your agent for demo data to test with the demo people.
 
 ## Move to a newer SDK
 
