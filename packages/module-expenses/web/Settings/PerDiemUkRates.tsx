@@ -73,6 +73,9 @@ export function PerDiemUkRates({ settings }: Props) {
                       aria-label={t(ROW_TEXT[row])}
                       inputMode="decimal"
                       value={draft[row]}
+                      aria-invalid={
+                        invalid && typedMinor(draft[row], settings[row].currency) === null
+                      }
                       disabled={saving}
                       className="ml-auto h-9 w-24 text-right"
                       onChange={(event) => setDraft({ ...draft, [row]: event.target.value })}

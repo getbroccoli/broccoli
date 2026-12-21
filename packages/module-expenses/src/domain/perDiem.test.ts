@@ -1,6 +1,12 @@
 import { expect, it } from "vitest";
 
-import { abroadPeriodMinor, HMRC_UK_PER_DIEM, perDiemPeriods, ukPeriodMinor } from "./perDiem";
+import {
+  abroadPeriodMinor,
+  HMRC_UK_PER_DIEM,
+  MAX_PER_DIEM_DAYS,
+  perDiemPeriods,
+  ukPeriodMinor,
+} from "./perDiem";
 
 it("keeps a day trip in one period", () => {
   expect(perDiemPeriods("2027-01-04T07:30", "2027-01-04T21:15")).toEqual([
@@ -14,6 +20,12 @@ it("splits a trip into 24-hour periods from leaving and the remaining time", () 
     { start: "2027-01-05T06:10", end: "2027-01-06T06:10", minutes: 1440 },
     { start: "2027-01-06T06:10", end: "2027-01-06T22:40", minutes: 990 },
   ]);
+});
+
+it("stops splitting a trip one period past the longest one", () => {
+  expect(perDiemPeriods("0002-01-01T00:00", "2027-01-01T00:00")).toHaveLength(
+    MAX_PER_DIEM_DAYS + 1,
+  );
 });
 
 it("pays the UK ten-hour rate and late supplement even when lunch is provided", () => {

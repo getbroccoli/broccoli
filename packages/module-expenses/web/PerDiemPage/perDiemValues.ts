@@ -1,4 +1,5 @@
 import type { ExpensePartsFragment, PerDiemInput, PerDiemMeal } from "../__generated__/graphql";
+import type { Money } from "../expenseText";
 
 /** A per diem trip as its form holds it. Times are `datetime-local` values; no place means the UK. */
 export type PerDiemValues = {
@@ -73,12 +74,41 @@ export function perDiemInput(values: PerDiemValues): PerDiemInput | null {
   };
 }
 
+/** The trip with its destination or meals changed, carried to each period that still had the trip's. */
+export function withTripChange(
+  values: PerDiemValues,
+  change: Pick<PerDiemDay, "placeId"> | Pick<PerDiemDay, "meals">,
+): PerDiemValues {
+  const days = values.days.map((day) => ({
+    placeId: "placeId" in change && day.placeId === values.placeId ? change.placeId : day.placeId,
+    meals: "meals" in change && sameMeals(day.meals, values.meals) ? change.meals : day.meals,
+  }));
+  return { ...values, ...change, days };
+}
+
 /** Each period's place and meals: its own when set, else the trip's. */
 export function perDiemDays(values: PerDiemValues): PerDiemDay[] {
+  return perDiemRows(values, []).map(({ day }) => day);
+}
+
+/** One period of the trip with its place and meals, and what it pays once priced. */
+export type PerDiemRow = {
+  start: string;
+  end: string;
+  day: PerDiemDay;
+  line: PerDiemLine | undefined;
+};
+
+export type PerDiemLine = { amount: Money; taxable: Money; original?: Money | null };
+
+/** Every period of the trip, from the form's own values; `lines` fill in the amounts in order. */
+export function perDiemRows(values: PerDiemValues, lines: readonly PerDiemLine[]): PerDiemRow[] {
   const trip = { placeId: values.placeId, meals: values.meals };
-  return perDiemPeriods(values.leaveAt, values.returnAt).map(
-    (_period, index) => values.days[index] ?? trip,
-  );
+  return perDiemPeriods(values.leaveAt, values.returnAt).map((period, index) => ({
+    ...period,
+    day: values.days[index] ?? trip,
+    line: lines[index],
+  }));
 }
 
 // shortcut: repeats the server's 24-hour split (domain/perDiem.ts) for labels and per-period rows; move it to a shared package when a second client needs it.

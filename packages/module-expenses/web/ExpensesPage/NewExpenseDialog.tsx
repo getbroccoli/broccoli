@@ -127,7 +127,9 @@ export function NewExpenseDialog({
             {title}
           </DialogTitle>
         </DialogHeader>
-        {children({ formId, save })}
+        <div className="contents" onChange={() => setStay(false)}>
+          {children({ formId, save })}
+        </div>
         <DialogFooter className="items-center sm:justify-between">
           <p
             role={stay ? "alert" : undefined}

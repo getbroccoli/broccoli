@@ -21,9 +21,15 @@ const drawable = (mimeType: string) => mimeType.startsWith("image/") && !/hei[cf
 /** The image receipt the reading took values from, with a box round each value still held. */
 export function ReceiptPreview({ expenseId, highlights, focused, boxFields }: Props) {
   const { attachments } = useRecordAttachments("expenses.Expense", expenseId);
-  const svg = useRef<SVGSVGElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    svg.current?.querySelector(`[data-box="${focused}"]`)?.scrollIntoView({ block: "nearest" });
+    const pane = scroller.current;
+    const box = pane?.querySelector(`[data-box="${focused}"]`);
+    if (!pane || !box) return;
+    // Scroll only the preview: scrollIntoView would also scroll the dialog or page off the field.
+    const [inner, outer] = [box.getBoundingClientRect(), pane.getBoundingClientRect()];
+    if (inner.top < outer.top) pane.scrollTop += inner.top - outer.top;
+    else if (inner.bottom > outer.bottom) pane.scrollTop += inner.bottom - outer.bottom;
   }, [focused]);
   const images = attachments.filter(({ mimeType }) => drawable(mimeType));
   const image =
@@ -42,32 +48,36 @@ export function ReceiptPreview({ expenseId, highlights, focused, boxFields }: Pr
       attachmentId === image.id && page === 0 && (boxFields?.includes(field) ?? true),
   );
   return (
-    <div className="relative overflow-hidden rounded-xl border border-border bg-muted">
-      <img src={image.url} alt={image.name} className="block w-full" />
-      <svg
-        ref={svg}
-        aria-hidden
-        viewBox="0 0 1 1"
-        preserveAspectRatio="none"
-        className="pointer-events-none absolute inset-0 size-full"
-      >
-        {boxes.map(({ field, box: [x = 0, y = 0, width = 0, height = 0] }) => (
-          <rect
-            key={field}
-            data-box={field}
-            x={x}
-            y={y}
-            width={width}
-            height={height}
-            vectorEffect="non-scaling-stroke"
-            className={
-              field === focused
-                ? "fill-primary/25 stroke-primary stroke-2"
-                : "fill-primary/10 stroke-primary/60 stroke-1"
-            }
-          />
-        ))}
-      </svg>
+    <div
+      ref={scroller}
+      className="max-h-[60vh] overflow-auto rounded-xl border border-border bg-muted md:sticky md:top-0 md:max-h-[80vh] md:self-start"
+    >
+      <div className="relative">
+        <img src={image.url} alt={image.name} className="block w-full" />
+        <svg
+          aria-hidden
+          viewBox="0 0 1 1"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-0 size-full"
+        >
+          {boxes.map(({ field, box: [x = 0, y = 0, width = 0, height = 0] }) => (
+            <rect
+              key={field}
+              data-box={field}
+              x={x}
+              y={y}
+              width={width}
+              height={height}
+              vectorEffect="non-scaling-stroke"
+              className={
+                field === focused
+                  ? "fill-primary/25 stroke-primary stroke-2"
+                  : "fill-primary/10 stroke-primary/60 stroke-1"
+              }
+            />
+          ))}
+        </svg>
+      </div>
     </div>
   );
 }

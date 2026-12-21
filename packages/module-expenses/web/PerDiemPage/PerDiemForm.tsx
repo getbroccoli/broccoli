@@ -4,20 +4,22 @@ import { type FormEvent, useState } from "react";
 import type { Money } from "../expenseText";
 import { t } from "../i18n";
 
-import { PerDiemCalculation, type StoredLine } from "./PerDiemCalculation";
+import { PerDiemCalculation } from "./PerDiemCalculation";
 import {
   PER_DIEM_MEALS,
   type PerDiemDay,
   perDiemDays,
+  type PerDiemLine,
   type PerDiemValues,
   withMeal,
+  withTripChange,
 } from "./perDiemValues";
 import { PlacePicker } from "./PlacePicker";
 
 type Props = {
   initial: PerDiemValues;
   /** The saved trip's lines and total, shown while the form is locked or unchanged. */
-  stored?: { lines: readonly StoredLine[]; total: Money | null };
+  stored?: { lines: readonly PerDiemLine[]; total: Money | null };
   locked: boolean;
   saving: boolean;
   failure: string | undefined;
@@ -93,7 +95,7 @@ export function PerDiemForm({
           <PlacePicker
             id="per-diem-destination"
             placeId={values.placeId}
-            onPick={(placeId) => set({ placeId, days: [] })}
+            onPick={(placeId) => set(withTripChange(values, { placeId }))}
             disabled={disabled}
           />
           {values.placeId && (
@@ -110,7 +112,7 @@ export function PerDiemForm({
                   checked={values.meals.includes(meal)}
                   disabled={disabled}
                   onCheckedChange={(checked) =>
-                    set({ meals: withMeal(values.meals, meal, checked), days: [] })
+                    set(withTripChange(values, { meals: withMeal(values.meals, meal, checked) }))
                   }
                 />
                 {t(`perDiem.meal.${meal}`)}

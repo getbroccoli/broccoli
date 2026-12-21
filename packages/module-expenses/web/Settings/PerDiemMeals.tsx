@@ -63,6 +63,7 @@ export function PerDiemMeals({ settings }: Props) {
                   id={`per-diem-${meal}`}
                   inputMode="numeric"
                   value={draft[meal]}
+                  aria-invalid={invalid && typedPercent(draft[meal]) === null}
                   disabled={saving}
                   className="h-9 w-20 text-right"
                   onChange={(event) => setDraft({ ...draft, [meal]: event.target.value })}

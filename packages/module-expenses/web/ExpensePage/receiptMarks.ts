@@ -27,20 +27,21 @@ export function receiptMarksHeld(
   };
 }
 
-/** The receipt boxes still true of the values: one per field whose mark is held. */
+/** The receipt boxes still true of the values: one per field the reading filled and nobody changed since. */
 export function receiptBoxFieldsHeld(
   baseline: ExpenseValues,
   values: ExpenseValues,
+  marks: readonly ExpenseReceiptField[],
 ): ExpenseReceiptHighlightField[] {
   const held = receiptMarksHeld(baseline, values);
-  const boxes: [ExpenseReceiptHighlightField, boolean][] = [
-    ["MERCHANT", held.merchant],
-    ["DATE", held.date],
-    ["TOTAL", held.total],
-    ["VAT", held.vat],
-    ["CURRENCY", held.currency],
+  const boxes: [ExpenseReceiptHighlightField, ExpenseReceiptField, boolean][] = [
+    ["MERCHANT", "MERCHANT", held.merchant],
+    ["DATE", "SPEND_DATE", held.date],
+    ["TOTAL", "TOTAL", held.total],
+    ["VAT", "VAT", held.vat],
+    ["CURRENCY", "CURRENCY", held.currency],
   ];
-  return boxes.filter(([, kept]) => kept).map(([field]) => field);
+  return boxes.filter(([, mark, kept]) => kept && marks.includes(mark)).map(([field]) => field);
 }
 
 /** A change to the amount, the category, the VAT rate, the split, or the number of lines. Description text is not one. */

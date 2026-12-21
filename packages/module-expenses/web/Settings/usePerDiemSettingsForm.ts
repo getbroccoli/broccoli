@@ -25,14 +25,18 @@ export function usePerDiemSettingsForm<Draft>(
 ) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [invalid, setInvalid] = useState(false);
-  const [save, { loading, error, payloadError }] = usePayloadMutation(SavePerDiemSettingsDocument, {
-    // The settings have no id, so the payload cannot update the cached query.
-    refetch: [PerDiemSettingsDocument],
-  });
+  const [save, { loading, error, payloadError, reset }] = usePayloadMutation(
+    SavePerDiemSettingsDocument,
+    {
+      // The settings have no id, so the payload cannot update the cached query.
+      refetch: [PerDiemSettingsDocument],
+    },
+  );
 
   const cancel = () => {
     setDraft(null);
     setInvalid(false);
+    reset();
   };
   const submit = async (event: FormEvent) => {
     event.preventDefault();

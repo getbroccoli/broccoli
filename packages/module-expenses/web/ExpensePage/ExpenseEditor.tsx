@@ -73,7 +73,7 @@ export function ExpenseEditor({
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
-  const boxFields = receiptBoxFieldsHeld(initial, values).join();
+  const boxFields = receiptBoxFieldsHeld(initial, values, marks).join();
   useEffect(() => {
     onBoxFieldsChange?.(
       boxFields === "" ? [] : (boxFields.split(",") as ExpenseReceiptHighlightField[]),

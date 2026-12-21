@@ -31,6 +31,7 @@ export function PerDiemAbroadRates() {
   const stopEditing = () => {
     setEditing(null);
     setInvalid(false);
+    saved.reset();
   };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -99,8 +100,10 @@ export function PerDiemAbroadRates() {
                   place={place}
                   draft={editing?.id === place.id ? editing.draft : null}
                   saving={saved.loading}
+                  invalid={invalid}
                   onEdit={() => {
                     setInvalid(false);
+                    saved.reset();
                     setEditing({ id: place.id, draft: draftOf(place) });
                   }}
                   onCancel={stopEditing}

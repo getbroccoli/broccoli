@@ -1,6 +1,12 @@
 import { expect, it } from "vitest";
 
-import { perDiemInput, perDiemPeriods, perDiemValuesOf } from "./perDiemValues";
+import {
+  perDiemInput,
+  perDiemPeriods,
+  perDiemRows,
+  perDiemValuesOf,
+  withTripChange,
+} from "./perDiemValues";
 
 it("splits a trip into 24 hours from leaving, the last period being what is left", () => {
   expect(perDiemPeriods("2027-01-04T06:10", "2027-01-05T22:40")).toEqual([
@@ -44,8 +50,33 @@ it("gives a period added by a later return the trip's place and meals", () => {
   expect(perDiemInput(values)?.days?.[2]).toEqual({ placeId: PARIS, meals: [] });
 });
 
+it("keeps each period's row, with its place and meals, when no price came back", () => {
+  const rows = perDiemRows(perDiemValuesOf(savedTrip), []);
+
+  expect(rows.map(({ day, line }) => ({ day, line }))).toEqual([
+    { day: { placeId: PARIS, meals: [] }, line: undefined },
+    { day: { placeId: BERLIN, meals: ["BREAKFAST"] }, line: undefined },
+  ]);
+});
+
+it("moves only the periods that had the trip's destination to the new one", () => {
+  const values = withTripChange(perDiemValuesOf(savedTrip), { placeId: ROME });
+
+  expect(values.days.map(({ placeId }) => placeId)).toEqual([ROME, BERLIN]);
+});
+
+it("ticks a trip meal only on the periods that had the trip's meals", () => {
+  const values = withTripChange(perDiemValuesOf(savedTrip), { meals: ["LUNCH"] });
+
+  expect(values.days).toEqual([
+    { placeId: PARIS, meals: ["LUNCH"] },
+    { placeId: BERLIN, meals: ["BREAKFAST"] },
+  ]);
+});
+
 const PARIS = "0193a000-0000-7000-8000-000000000001";
 const BERLIN = "0193a000-0000-7000-8000-000000000002";
+const ROME = "0193a000-0000-7000-8000-000000000003";
 
 const savedTrip: Parameters<typeof perDiemValuesOf>[0] = {
   description: null,

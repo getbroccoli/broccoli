@@ -164,8 +164,10 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
   });
   const expense = data?.expense;
   const reading = expense?.readingReceipt ?? true;
-  // Polling stops once the read is done, and when the draft can't be loaded or is gone.
-  const failed = loadError !== undefined || form.error !== undefined || data?.expense === null;
+  const gone = data?.expense === null;
+  // A poll that fails after a load keeps the expense; the next poll may succeed, so keep polling.
+  const failed = (loadError !== undefined && !expense) || form.error !== undefined || gone;
+  // Polling stops once the read is done, and when nothing loaded or the draft is gone.
   const polling = reading && !failed;
   if (polling !== poll) setPoll(polling);
   const [changed, setChanged] = useState(false);
@@ -182,12 +184,16 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
       title={expense?.merchant ?? t("expenses.newReceipt")}
       wide
       drafted
-      changed={changed}
+      changed={changed && !gone}
       note={t("newExpense.draftNote")}
       saving={loading || removing.loading}
-      onDiscard={async () => {
-        await remove({ variables: { input: { id: expenseId } } });
-      }}
+      onDiscard={
+        gone
+          ? undefined
+          : async () => {
+              await remove({ variables: { input: { id: expenseId } } });
+            }
+      }
       onClose={onClose}
     >
       {({ formId, save }) => (
@@ -223,7 +229,7 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
               />
             ) : failed ? (
               <p role="alert" className="text-sm text-destructive">
-                {data?.expense === null ? t("expense.notFound") : t("expenses.loadFailed")}
+                {gone ? t("expense.notFound") : t("expenses.loadFailed")}
               </p>
             ) : (
               <Skeleton className="h-[320px] rounded-xl" />

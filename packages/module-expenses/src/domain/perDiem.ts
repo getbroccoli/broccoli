@@ -51,7 +51,12 @@ export function perDiemPeriods(leaveAt: string, returnAt: string): PerDiemPeriod
   const leave = wallClock(leaveAt);
   const back = wallClock(returnAt);
   const periods: PerDiemPeriod[] = [];
-  for (let start = leave; start < back; start += DAY_MINUTES * MINUTE) {
+  // One period past the longest trip is enough to refuse it; a half-typed year would split for ages.
+  for (
+    let start = leave;
+    start < back && periods.length <= MAX_PER_DIEM_DAYS;
+    start += DAY_MINUTES * MINUTE
+  ) {
     const end = Math.min(start + DAY_MINUTES * MINUTE, back);
     periods.push({ start: localText(start), end: localText(end), minutes: (end - start) / MINUTE });
   }

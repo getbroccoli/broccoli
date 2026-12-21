@@ -4,6 +4,7 @@ import { Input } from "@getbroccoli/web-sdk/ui";
 import type { PerDiemRatesQuery } from "../__generated__/graphql";
 import { t } from "../i18n";
 
+import { typedMinor } from "./perDiemValues";
 import { RateEditButtons } from "./RateEditButtons";
 
 /** One place abroad with its rates, as the settings list reads it. */
@@ -39,13 +40,23 @@ type Props = {
   /** Null unless this row is being edited. */
   draft: PlaceDraft | null;
   saving: boolean;
+  /** The last save was refused for an amount; the amounts that can't be read are marked. */
+  invalid: boolean;
   onEdit: () => void;
   onCancel: () => void;
   onChange: (draft: PlaceDraft) => void;
 };
 
 /** A place's row: each period shows the company's rate, or its input while editing, above HMRC's. */
-export function PerDiemPlaceRow({ place, draft, saving, onEdit, onCancel, onChange }: Props) {
+export function PerDiemPlaceRow({
+  place,
+  draft,
+  saving,
+  invalid,
+  onEdit,
+  onCancel,
+  onChange,
+}: Props) {
   const name = placeName(place);
   return (
     <tr className="border-b border-border last:border-0">
@@ -59,6 +70,7 @@ export function PerDiemPlaceRow({ place, draft, saving, onEdit, onCancel, onChan
               aria-label={t("settings.perDiem.abroad.input", { period: t(text), place: name })}
               inputMode="decimal"
               value={draft[period]}
+              aria-invalid={invalid && typedMinor(draft[period], place.currency) === null}
               disabled={saving}
               className="ml-auto h-9 w-24 text-right"
               onChange={(event) => onChange({ ...draft, [period]: event.target.value })}
