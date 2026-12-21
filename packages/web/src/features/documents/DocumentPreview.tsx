@@ -62,13 +62,16 @@ export function DocumentPreview({ employee, document, path, onClose }: Props) {
           <p className="text-muted-foreground">
             {`${addedText(document)} · ${byteSizeText(document.sizeBytes)}`}
           </p>
-          <a
-            href={document.url}
-            download={document.name}
-            className={buttonVariants({ size: "sm", variant: "outline", className: "ml-auto" })}
-          >
-            {t("documents.row.download")}
-          </a>
+          {/* A file that cannot open inline offers Download in the preview area instead. */}
+          {document.opensInline && (
+            <a
+              href={document.url}
+              download={document.name}
+              className={buttonVariants({ size: "sm", variant: "outline", className: "ml-auto" })}
+            >
+              {t("documents.row.download")}
+            </a>
+          )}
         </footer>
       </SheetContent>
     </Sheet>

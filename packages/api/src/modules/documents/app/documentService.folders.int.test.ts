@@ -155,6 +155,21 @@ test("moving to another category leaves the old folder's name out of history", a
   });
 });
 
+test("moving out of a folder to another category's top level writes the category change alone", async ({
+  orm,
+  seed,
+}) => {
+  const { ana, admin } = await documentReaders(orm, seed);
+  const folder = await make(documentFolderService(orm), admin, ana, "contract", "2026");
+  const documents = documentService(orm);
+  const added = await documents.add(admin, { ...contractDocument(ana), folderId: folder.id });
+
+  await documents.move(admin, { id: added.id, category: "other", folderId: null });
+
+  const [line] = await employeeHistoryOf(orm, ana);
+  expect(line!.changes.map((change) => change.field)).toEqual(["documentCategory"]);
+});
+
 test("move refuses a folder of another category than the target", async ({ orm, seed }) => {
   const { ana, priya, admin } = await documentReaders(orm, seed);
   const folders = documentFolderService(orm);

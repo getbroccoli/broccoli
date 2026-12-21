@@ -4,6 +4,8 @@ import type { Employees } from "@getbroccoli/sdk/employees";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
+  DOCUMENT_FOLDERS_CATEGORY_FOREIGN_KEY,
+  DOCUMENT_FOLDERS_EMPLOYEE_FOREIGN_KEY,
   DOCUMENT_FOLDERS_PARENT_FOREIGN_KEY,
   DOCUMENTS_FOLDER_FOREIGN_KEY,
   documentFolderRepository,
@@ -11,9 +13,9 @@ import {
 } from "../db";
 import { DocumentFolderNameTakenError, parseFolderName, type DocumentFolder } from "../domain";
 import { createDocumentAccess, type DocumentAccess, type FolderAccess } from "./documentAccess";
-import { categoryFor } from "./documentCategoryOf";
+import { categoryFor, unknownCategory } from "./documentCategoryOf";
 import { FOLDER_NOT_FOUND, logDocumentRefusal, refuseDocument } from "./documentRefusal";
-import { requireEmployee } from "./documentWrites";
+import { employeeNotFound, requireEmployee } from "./documentWrites";
 
 export interface CreateDocumentFolderInput {
   /** Null for a company folder. */
@@ -71,14 +73,18 @@ export function createDocumentFolderService({
       }
       const now = clock();
       const created = await refuseClash(logger, () =>
-        folders.insert({
-          category,
-          employeeId,
-          parentId,
-          name: folderName,
-          createdAt: now,
-          updatedAt: now,
-        }),
+        withoutVanishedPlace(logger, employeeId, () =>
+          transact((tx) =>
+            documentFolderRepository(tx).insert({
+              category,
+              employeeId,
+              parentId,
+              name: folderName,
+              createdAt: now,
+              updatedAt: now,
+            }),
+          ),
+        ),
       );
       logger.info(
         { folderId: created.id, employeeId, category, parentId },
@@ -197,6 +203,25 @@ async function refuseClash<T>(logger: Logger, write: () => Promise<T>): Promise<
     if (!(error instanceof DocumentFolderNameTakenError)) throw error;
     logDocumentRefusal(logger, "INVALID_INPUT", { field: "name" });
     throw invalidInput([{ field: "name", code: "taken" }]);
+  }
+}
+
+/** A category or employee deleted between the checks and the insert answers as missing. */
+async function withoutVanishedPlace<T>(
+  logger: Logger,
+  employeeId: string | null,
+  write: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    if (isForeignKeyViolation(error, DOCUMENT_FOLDERS_CATEGORY_FOREIGN_KEY)) {
+      throw unknownCategory(logger);
+    }
+    if (isForeignKeyViolation(error, DOCUMENT_FOLDERS_EMPLOYEE_FOREIGN_KEY)) {
+      throw employeeNotFound(logger, employeeId);
+    }
+    throw error;
   }
 }
 

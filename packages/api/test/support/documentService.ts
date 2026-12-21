@@ -60,8 +60,11 @@ export function documentService(
   });
 }
 
-/** The document folder service with test defaults; pass `clock` to fix its timestamps. */
-export function documentFolderService(orm: Orm, overrides: { clock?: () => Date } = {}) {
+/** The document folder service with test defaults; pass `clock` to fix its timestamps or `transact` to wrap its transactions. */
+export function documentFolderService(
+  orm: Orm,
+  overrides: { clock?: () => Date; transact?: Transact } = {},
+) {
   return createDocumentFolderService({
     orm,
     employees: createEmployeesHandle({ orm }),

@@ -10,10 +10,7 @@ import type { DocumentPlace } from "./folderTree";
 
 type Props = {
   employeeId: string;
-  /**
-   * The section's name and first breadcrumb step. Left out: the person's name after a parent step,
-   * as on People, and "Documents" otherwise, as in the panel.
-   */
+  /** The section's name and first breadcrumb step. Left out: the person's name. */
   label?: string;
   /** The root search field's placeholder. */
   searchLabel?: string;

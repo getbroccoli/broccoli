@@ -17,6 +17,7 @@ import { SEARCH_MAX_LENGTH, useListPage } from "@/lib/listPage";
 
 import { documentAddedOn } from "./documentAddedOn";
 import type { DocumentsListSearch } from "./documentsListSearch";
+import { WIDE_ONLY } from "./folderColumns";
 
 type PeopleConnection = NonNullable<DocumentPeopleQuery["documentList"]>["people"];
 
@@ -75,7 +76,7 @@ export function DocumentPeople({
     {
       id: "jobTitle",
       header: t("documents.list.jobTitle"),
-      className: "w-48 hidden sm:table-cell",
+      className: `w-48 ${WIDE_ONLY}`,
       cell: ({ employee }) => (
         <span className="block truncate text-muted-foreground">{employee?.jobTitle}</span>
       ),
@@ -89,7 +90,7 @@ export function DocumentPeople({
     {
       id: "lastAdded",
       header: t("documents.folders.lastAdded"),
-      className: "w-32 tabular-nums hidden sm:table-cell",
+      className: `w-32 tabular-nums ${WIDE_ONLY}`,
       cell: ({ lastAddedAt }) => (lastAddedAt && documentAddedOn(lastAddedAt)) || "—",
     },
   ];
@@ -150,7 +151,7 @@ export function DocumentPeople({
 }
 
 /** The server lists people by name, so no column sorts. */
-const BY_NAME = { key: "added", direction: "asc" } as const;
+const BY_NAME = { key: "person", direction: "asc" } as const;
 
 /** By person or All documents, the People tab's two views. */
 export function PeopleViewSwitch({ search, writeSearch }: Pick<Props, "search" | "writeSearch">) {

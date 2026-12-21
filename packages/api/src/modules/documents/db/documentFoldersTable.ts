@@ -15,6 +15,11 @@ import { documentCategories } from "./documentCategoriesTable";
 /** The index that keeps two sibling folders from sharing a name, ignoring case and outer spaces. */
 export const DOCUMENT_FOLDER_NAME_UNIQUE = "document_folders_sibling_name_unique";
 
+/** The foreign keys a folder written into a category or for an employee deleted meanwhile breaks. */
+export const DOCUMENT_FOLDERS_CATEGORY_FOREIGN_KEY =
+  "document_folders_category_document_categories_key_fk";
+export const DOCUMENT_FOLDERS_EMPLOYEE_FOREIGN_KEY = "document_folders_employee_id_employees_id_fk";
+
 /** The foreign key that keeps a folder holding folders from being deleted. */
 export const DOCUMENT_FOLDERS_PARENT_FOREIGN_KEY =
   "document_folders_parent_id_document_folders_id_fk";

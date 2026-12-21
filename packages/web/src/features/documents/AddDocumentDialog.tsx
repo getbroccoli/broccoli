@@ -259,8 +259,9 @@ function FileField({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const { dragging, dropHandlers } = useFileDrop(onChoose);
+  // The whole field takes a drop, so a file dropped on the card replaces the chosen one.
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2" {...dropHandlers}>
       <Label htmlFor="document-file">{t("documents.add.file")}</Label>
       <input
         ref={input}
@@ -288,7 +289,6 @@ function FileField({
       ) : (
         <div
           aria-describedby="document-file-error"
-          {...dropHandlers}
           className={`flex flex-col items-center gap-2 rounded-xl border-[1.5px] border-dashed px-6 py-8 text-center transition-colors ${dragging ? "border-brand bg-brand-soft/40" : "border-border bg-app-backdrop"}`}
         >
           <span className="flex size-10 items-center justify-center rounded-xl bg-card shadow-[0_1px_2px_rgba(33,30,23,0.06)] ring-1 ring-border">

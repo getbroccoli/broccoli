@@ -18,6 +18,7 @@ import { DocumentFileIcon } from "./DocumentFileIcon";
 import { DocumentMenu } from "./DocumentMenu";
 import { PeopleViewSwitch } from "./DocumentPeople";
 import { DocumentPreview } from "./DocumentPreview";
+import { WIDE_ONLY } from "./folderColumns";
 import type { DocumentsListSearch } from "./documentsListSearch";
 
 /** The People tab's answer: null when the viewer's grants reach no employee's documents but their own. */
@@ -200,9 +201,6 @@ function errorNotice(retry: () => void) {
     />
   );
 }
-
-/** Columns that leave room for the name on a phone, where the name's second line says them. */
-const WIDE_ONLY = "hidden sm:table-cell";
 
 /**
  * The file's icon and name, which opens the preview. A document named without its employee can still

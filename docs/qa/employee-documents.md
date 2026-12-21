@@ -97,10 +97,10 @@ Add one document to each of Ana's Contract, Payslips, Fit notes, Performance rev
 
 Run this on Ana's panel after the section above.
 
-- [ ] Open Payslips: the toolbar shows "Search in Payslips", New folder, Add document and Sort, and the breadcrumb "Documents › Payslips" sits on its own row below.
+- [ ] Open Payslips: the toolbar shows "Search in Payslips", New folder, Add document and Sort, and the breadcrumb "Ana Silva › Payslips" sits on its own row below.
 - [ ] New folder: the dialog reads "In Payslips. Who can see it follows Payslips."; name it "2026"; it lists first, before the documents, with "0 docs".
 - [ ] New folder named " 2026 " again: "A folder with this name is already here." under Name; nothing is added. A name of 101 characters cannot be typed past 100.
-- [ ] Open 2026, make "Q1" inside it, then Add document: Folder defaults to "Q1"; add `payslip.pdf` named "January payslip". The breadcrumb reads "Documents › Payslips › 2026 › Q1"; the back arrow goes up one step.
+- [ ] Open 2026, make "Q1" inside it, then Add document: Folder defaults to "Q1"; add `payslip.pdf` named "January payslip". The breadcrumb reads "Ana Silva › Payslips › 2026 › Q1"; the back arrow goes up one step.
 - [ ] Move `payslip.pdf` from Payslips into 2026 with Move to…; the tree shows 2026 and Q1 indented below Payslips.
 - [ ] In Payslips, search "payslip": both results list with a Folder column ("Payslips › 2026", "Payslips › 2026 › Q1") and the footer "2 results in Payslips"; the scope switch reads "In Payslips | All folders". Searching "contract" with All folders finds `contract.pdf` in Contract.
 - [ ] Searching "zzz" shows "No documents match “zzz”." and Clear search.

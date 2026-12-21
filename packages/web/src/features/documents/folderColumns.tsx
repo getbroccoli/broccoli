@@ -18,7 +18,7 @@ import { AddedBy, FolderNameCell, Muted } from "./FolderNameCell";
 type Column = DataTableColumn<FolderRow, FolderSortKey>;
 
 /** Columns that leave room for the name on a phone, where the row's meta line says them. */
-const WIDE_ONLY = "hidden sm:table-cell";
+export const WIDE_ONLY = "hidden sm:table-cell";
 
 /** What the root says of each category: how many documents, and when the last came. */
 const CATEGORY_COLUMNS: Column[] = [

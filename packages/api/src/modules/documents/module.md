@@ -102,7 +102,7 @@ The fields go on the employee's record, or the company document's own record, on
 
 - add sets `document` and `documentCategory` from null, their labels the name and the category's name;
 - rename sets `document`'s labels to the old and new name;
-- move sets `documentCategory`'s labels to the old and new category when it changes, and `documentFolder`'s to the old and new folder's name, null at the top level, when that changes;
+- move sets `documentCategory`'s labels to the old and new category when it changes, and `documentFolder`'s to the old and new folder's name when that changes; the top level is named by its category, the old folder's name is left out after a category change, and a move to another category's top level writes the category change alone;
 - delete clears both, their old labels kept, and the line names the signed-in user as author.
 
 A reader without read on the document sees the line with both values hidden; after a delete, only the owner and Broccoli itself see them.

@@ -4,6 +4,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 import {
   contractDocument,
   documentCategoryService,
+  documentFolderService,
   documentPeople,
   documentService,
   employeeHistoryOf,
@@ -52,10 +53,34 @@ test("a move into a category deleted after its check is refused as an unknown ca
   expect(await employeeHistoryOf(orm, ana)).toHaveLength(1);
 });
 
+test("a folder made in a category deleted after its check is refused as an unknown category", async ({
+  orm,
+  seed,
+}) => {
+  const hr = await hrHolder(orm, seed);
+  const { ana, admin } = await documentPeople(orm, seed);
+  const categories = await addVisa(orm, hr);
+  const transact = testTransactor(orm);
+  const folders = documentFolderService(orm, {
+    transact: async (work) => {
+      await categories.delete(hr, VISA_CATEGORY_KEY);
+      return transact(work);
+    },
+  });
+
+  await expect(
+    folders.create(admin, {
+      employeeId: ana,
+      category: VISA_CATEGORY_KEY,
+      parentId: null,
+      name: "2026",
+    }),
+  ).rejects.toMatchObject(unknownCategory);
+});
+
 /** Adds the empty "Visa letters" category; the service deletes it just before its write transaction. */
 async function serviceDeletingVisaBeforeWrite(orm: Orm, hr: SecurityContext) {
-  const categories = documentCategoryService(orm, () => VISA_CATEGORY_ID);
-  await categories.create(hr, { name: "Visa letters", kind: "EMPLOYEE_DOCUMENTS" });
+  const categories = await addVisa(orm, hr);
   const transact = testTransactor(orm);
   return documentService(orm, {
     transact: async (work) => {
@@ -63,4 +88,10 @@ async function serviceDeletingVisaBeforeWrite(orm: Orm, hr: SecurityContext) {
       return transact(work);
     },
   });
+}
+
+async function addVisa(orm: Orm, hr: SecurityContext) {
+  const categories = documentCategoryService(orm, () => VISA_CATEGORY_ID);
+  await categories.create(hr, { name: "Visa letters", kind: "EMPLOYEE_DOCUMENTS" });
+  return categories;
 }

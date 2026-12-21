@@ -20,7 +20,12 @@ export {
   type DocumentFolderRepository,
   type DocumentFolderRow,
 } from "./documentFolderRepository";
-export { DOCUMENT_FOLDERS_PARENT_FOREIGN_KEY, documentFolders } from "./documentFoldersTable";
+export {
+  DOCUMENT_FOLDERS_CATEGORY_FOREIGN_KEY,
+  DOCUMENT_FOLDERS_EMPLOYEE_FOREIGN_KEY,
+  DOCUMENT_FOLDERS_PARENT_FOREIGN_KEY,
+  documentFolders,
+} from "./documentFoldersTable";
 export {
   DOCUMENT_PERSON_SORT_VALUES,
   findDocumentPeoplePage,
