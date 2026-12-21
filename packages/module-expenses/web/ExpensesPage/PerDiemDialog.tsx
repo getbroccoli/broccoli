@@ -41,7 +41,8 @@ export function PerDiemDialog({ onClose }: { onClose: () => void }) {
           invalidTimes={invalidTimes}
           onDirtyChange={(dirty, values) => {
             setChanged(dirty);
-            if (invalidTimes && (!dirty || (values.leaveAt && values.returnAt))) reset();
+            if (payloadError?.__typename !== "InvalidInputError") return;
+            if (!invalidTimes || !dirty || (values.leaveAt && values.returnAt)) reset();
           }}
           onSave={(values) =>
             save(() => create({ variables: { input: perDiemInput(values) } })).catch(
