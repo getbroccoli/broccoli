@@ -21,7 +21,7 @@ export function FolderBreadcrumb({ crumbs, onBack }: Props) {
   return (
     <nav
       aria-label={t("documents.folders.path")}
-      className="-mx-3 flex min-h-11 basis-full items-center border-t px-3 pt-2"
+      className="-mx-3 flex min-h-11 basis-[calc(100%+1.5rem)] items-center border-t px-3 pt-2"
     >
       <ol className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 text-[13px]">
         {onBack && (

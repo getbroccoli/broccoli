@@ -59,7 +59,9 @@ export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNo
     category,
     folder,
   });
-  const changePlace = (place: DocumentPlace) => writeSearch({ ...place }, false);
+  // Both keys, so a place higher up clears what it leaves out.
+  const changePlace = ({ category, folder }: DocumentPlace) =>
+    writeSearch({ category, folder }, false);
   // A category saved in this tab changes it without a nudge.
   const company = useQuery(CompanyDocumentsDocument, { fetchPolicy: "cache-and-network" });
   // Until the answer is back, Company stays offered, so a reload on its tab does not fall back
