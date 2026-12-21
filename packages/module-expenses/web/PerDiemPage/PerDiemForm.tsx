@@ -69,27 +69,25 @@ export function PerDiemForm({
             disabled={disabled}
           />
         </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="per-diem-leave" label={t("perDiem.leave")}>
-            <DateTimeField
-              id="per-diem-leave"
-              label={t("perDiem.leave")}
-              value={values.leaveAt}
-              onChange={(leaveAt) => set({ leaveAt })}
-              disabled={disabled}
-            />
-          </Field>
-          <Field id="per-diem-return" label={t("perDiem.return")}>
-            <DateTimeField
-              id="per-diem-return"
-              label={t("perDiem.return")}
-              value={values.returnAt}
-              fromDate={values.leaveAt.split("T")[0] || undefined}
-              onChange={(returnAt) => set({ returnAt })}
-              disabled={disabled}
-            />
-          </Field>
-        </div>
+        <Field id="per-diem-leave" label={t("perDiem.leave")}>
+          <DateTimeField
+            id="per-diem-leave"
+            label={t("perDiem.leave")}
+            value={values.leaveAt}
+            onChange={(leaveAt) => set({ leaveAt })}
+            disabled={disabled}
+          />
+        </Field>
+        <Field id="per-diem-return" label={t("perDiem.return")}>
+          <DateTimeField
+            id="per-diem-return"
+            label={t("perDiem.return")}
+            value={values.returnAt}
+            fromDate={values.leaveAt.split("T")[0] || undefined}
+            onChange={(returnAt) => set({ returnAt })}
+            disabled={disabled}
+          />
+        </Field>
         <Field id="per-diem-destination" label={t("perDiem.destination")}>
           <PlacePicker
             id="per-diem-destination"

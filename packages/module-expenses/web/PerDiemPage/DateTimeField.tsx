@@ -19,20 +19,22 @@ export function DateTimeField({ id, label, value, fromDate, disabled, onChange }
     onChange(nextDate ? `${nextDate}T${nextTime || "09:00"}` : "");
   return (
     <div className="flex gap-2">
-      <DatePicker
-        id={id}
-        aria-label={label}
-        value={date}
-        placeholder={t("expense.pickDate")}
-        fromDate={fromDate}
-        disabled={disabled}
-        onChange={(next) => join(next, time)}
-      />
+      <div className="min-w-0 flex-1 [&>button]:w-full">
+        <DatePicker
+          id={id}
+          aria-label={label}
+          value={date}
+          placeholder={t("expense.pickDate")}
+          fromDate={fromDate}
+          disabled={disabled}
+          onChange={(next) => join(next, time)}
+        />
+      </div>
       <Input
         type="time"
         required
         aria-label={t("perDiem.time", { label })}
-        className="w-28"
+        className="w-32 shrink-0"
         value={time}
         disabled={disabled || !date}
         onChange={(event) => join(date, event.target.value)}
