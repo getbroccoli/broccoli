@@ -10,7 +10,7 @@ import {
 import { ExpenseActions } from "../ExpensePage/ExpenseActions";
 import { ExpenseClaimState } from "../ExpensePage/ExpenseClaimState";
 import { ExpenseLayoutHeader } from "../ExpensePage/ExpenseLayout";
-import { saveFailureText } from "../expenseText";
+import { invalidPerDiemTimes, saveFailureText } from "../expenseText";
 import { t } from "../i18n";
 import { WarningChips } from "../WarningChips";
 
@@ -54,6 +54,7 @@ export function PerDiemExpense({ expense }: Props) {
         locked={!claimable || !expense.access.canUpdate}
         saving={loading}
         failure={saveFailureText(payloadError) ?? error?.message}
+        invalidTimes={invalidPerDiemTimes(payloadError)}
         onDirtyChange={setDirty}
         onSave={async (values) => {
           const input = perDiemInput(values);

@@ -153,11 +153,15 @@ export function emptyExpensesText({
   return !showAll && hasExpenses ? t("expenses.emptyNotClaimed") : t("expenses.empty");
 }
 
+type SaveFailure = { message: string; fields?: readonly { field: string; code: string }[] };
+
+/** Only an invalid date pair calls for marking the empty trip dates. */
+export function invalidPerDiemTimes(error: SaveFailure | null | undefined): boolean {
+  return error?.fields?.some(({ field, code }) => invalidTripTime(field, code)) ?? false;
+}
+
 /** Why a save failed: the refused fields this form explains, else the error's message. */
-export function saveFailureText(
-  error:
-    { message: string; fields?: readonly { field: string; code: string }[] } | null | undefined,
-): string | undefined {
+export function saveFailureText(error: SaveFailure | null | undefined): string | undefined {
   if (!error) return undefined;
   const explained = new Set(
     (error.fields ?? []).flatMap(({ field, code }) => fieldText(field, code)),
@@ -213,10 +217,12 @@ function fieldText(field: string, code: string): string[] {
   return [];
 }
 
+function invalidTripTime(field: string, code: string): boolean {
+  return (field === "leaveAt" || field === "returnAt") && code === "invalid";
+}
+
 function perDiemFieldText(field: string, code: string): string | null {
-  if ((field === "leaveAt" || field === "returnAt") && code === "invalid") {
-    return t("perDiem.timesInvalid");
-  }
+  if (invalidTripTime(field, code)) return t("perDiem.timesInvalid");
   if ((field === "leaveAt" || field === "returnAt") && code === "in_future") {
     return t("perDiem.inFuture");
   }
