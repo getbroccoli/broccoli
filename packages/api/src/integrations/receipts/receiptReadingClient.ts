@@ -155,6 +155,8 @@ async function sendReceipt({
       headers: {
         ...BROCCOLI_CLIENT_HEADERS,
         authorization: `Bearer ${credential}`,
+        // The relay returns the boxes of the values it read only when asked.
+        "x-broccoli-receipt-highlights": "1",
         "content-type": mimeType,
         "x-broccoli-receipt-categories": Buffer.from(
           JSON.stringify(categoryNames),

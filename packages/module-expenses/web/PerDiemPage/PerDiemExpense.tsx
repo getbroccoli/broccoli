@@ -8,6 +8,7 @@ import {
   UpdatePerDiemDocument,
 } from "../__generated__/graphql";
 import { ExpenseActions } from "../ExpensePage/ExpenseActions";
+import { ExpenseClaimState } from "../ExpensePage/ExpenseClaimState";
 import { ExpenseLayoutHeader } from "../ExpensePage/ExpenseLayout";
 import { saveFailureText } from "../expenseText";
 import { t } from "../i18n";
@@ -33,7 +34,12 @@ export function PerDiemExpense({ expense }: Props) {
     <>
       <ExpenseLayoutHeader
         title={expense.description ?? t("perDiem.new")}
-        subtitle={t("perDiem.new")}
+        subtitle={
+          <>
+            {expense.description && `${t("perDiem.new")} · `}
+            <ExpenseClaimState expense={expense} />
+          </>
+        }
         actions={claimable && <ExpenseActions expense={expense} claimBlocked={dirty} />}
       />
       {expense.warnings.length > 0 && (
@@ -44,6 +50,7 @@ export function PerDiemExpense({ expense }: Props) {
       <PerDiemForm
         key={JSON.stringify(initial)}
         initial={initial}
+        stored={{ lines: expense.lines, total: expense.total }}
         locked={!claimable || !expense.access.canUpdate}
         saving={loading}
         failure={saveFailureText(payloadError) ?? error?.message}

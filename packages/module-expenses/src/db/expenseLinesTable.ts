@@ -57,7 +57,11 @@ export const expenseLines = pgTable(
       "expense_lines_vat_rate_known",
       sql`${table.vatRate} in ('standard_20', 'reduced_5', 'zero_rated', 'no_vat')`,
     ),
-    check("expense_lines_amount_positive", sql`${table.amountMinor} > 0`),
+    // A per diem period under 5 hours pays nothing but stays on the trip.
+    check(
+      "expense_lines_amount_positive",
+      sql`${table.amountMinor} > 0 or (${table.meals} is not null and ${table.amountMinor} = 0)`,
+    ),
     check(
       "expense_lines_one_shape",
       sql`(${table.miles} is null and ${table.ratePence} is null and ${table.meals} is null) or (${table.categoryId} is null and ${table.miles} is not null and ${table.ratePence} is not null and ${table.meals} is null) or (${table.categoryId} is null and ${table.miles} is null and ${table.ratePence} is null and ${table.meals} is not null)`,

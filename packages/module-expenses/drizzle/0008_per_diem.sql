@@ -41,6 +41,8 @@ ALTER TABLE "expense_per_diem" ADD CONSTRAINT "expense_per_diem_expense_id_expen
 ALTER TABLE "expense_per_diem" ADD CONSTRAINT "expense_per_diem_place_id_expense_per_diem_rates_id_fk" FOREIGN KEY ("place_id") REFERENCES "public"."expense_per_diem_rates"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "expense_lines" ADD CONSTRAINT "expense_lines_per_diem_place_id_expense_per_diem_rates_id_fk" FOREIGN KEY ("per_diem_place_id") REFERENCES "public"."expense_per_diem_rates"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "expense_lines" ADD CONSTRAINT "expense_lines_per_diem" CHECK (("expense_lines"."per_diem_place_id" is null or "expense_lines"."meals" is not null) and ("expense_lines"."meals" is null or ("expense_lines"."vat_rate" = 'no_vat' and "expense_lines"."vat_minor" = 0 and "expense_lines"."meals" <@ ARRAY['breakfast', 'lunch', 'dinner']::text[])));--> statement-breakpoint
+ALTER TABLE "expense_lines" DROP CONSTRAINT "expense_lines_amount_positive";--> statement-breakpoint
+ALTER TABLE "expense_lines" ADD CONSTRAINT "expense_lines_amount_positive" CHECK ("expense_lines"."amount_minor" > 0 or ("expense_lines"."meals" is not null and "expense_lines"."amount_minor" = 0));--> statement-breakpoint
 ALTER TABLE "expense_lines" ADD CONSTRAINT "expense_lines_one_shape" CHECK (("expense_lines"."miles" is null and "expense_lines"."rate_pence" is null and "expense_lines"."meals" is null) or ("expense_lines"."category_id" is null and "expense_lines"."miles" is not null and "expense_lines"."rate_pence" is not null and "expense_lines"."meals" is null) or ("expense_lines"."category_id" is null and "expense_lines"."miles" is null and "expense_lines"."rate_pence" is null and "expense_lines"."meals" is not null));--> statement-breakpoint
 ALTER TABLE "expense_settings" ADD CONSTRAINT "expense_settings_per_diem_uk" CHECK ("expense_settings"."per_diem_uk_5h_minor" >= 0 and "expense_settings"."per_diem_uk_10h_minor" >= 0 and "expense_settings"."per_diem_uk_15h_minor" >= 0 and "expense_settings"."per_diem_uk_late_minor" >= 0);--> statement-breakpoint
 ALTER TABLE "expense_settings" ADD CONSTRAINT "expense_settings_per_diem_meals" CHECK ("expense_settings"."per_diem_breakfast_percent" between 0 and 100 and "expense_settings"."per_diem_lunch_percent" between 0 and 100 and "expense_settings"."per_diem_dinner_percent" between 0 and 100);--> statement-breakpoint
@@ -68,13 +70,13 @@ INSERT INTO "expense_per_diem_rates" ("country", "city", "currency", "hmrc_over5
 	('Brazil', 'Brasilia', 'BRL', 6100, 15500, 17750, 6100, 15500, 17750),
 	('Brazil', 'Rio de Janeiro', 'BRL', 10250, 24250, 26850, 10250, 24250, 26850),
 	('Brazil', 'Sao Paulo', 'BRL', 10150, 27200, 30050, 10150, 27200, 30050),
-	('British Virgin Islands', 'Tortola, British Virgin Island', 'USD', 2850, 8000, 10450, 2850, 8000, 10450),
+	('British Virgin Islands', 'Tortola', 'USD', 2850, 8000, 10450, 2850, 8000, 10450),
 	('Bulgaria', 'Sofia', 'EUR', 2173, 5036, 5548, 2173, 5036, 5548),
 	('Cambodia', 'Phnom Penh', 'USD', 3150, 7400, 8700, 3150, 7400, 8700),
 	('Canada', 'Calgary, Alberta', 'CAD', 6150, 14200, 17950, 6150, 14200, 17950),
 	('Canada', 'Edmonton, Alberta', 'CAD', 2850, 7250, 9950, 2850, 7250, 9950),
 	('Canada', 'Halifax, Nova Scotia', 'CAD', 3650, 9800, 12300, 3650, 9800, 12300),
-	('Canada', 'Montreal, Qubec', 'CAD', 4700, 11900, 15650, 4700, 11900, 15650),
+	('Canada', 'Montreal', 'CAD', 4700, 11900, 15650, 4700, 11900, 15650),
 	('Canada', 'Ottawa, Ontario', 'CAD', 4700, 12400, 15650, 4700, 12400, 15650),
 	('Canada', 'Quebec City, Quebec', 'CAD', 5350, 12700, 16450, 5350, 12700, 16450),
 	('Canada', 'Regina, Saskatchewan', 'CAD', 3950, 9850, 10700, 3950, 9850, 10700),
@@ -89,7 +91,7 @@ INSERT INTO "expense_per_diem_rates" ("country", "city", "currency", "hmrc_over5
 	('China', 'Chongqing', 'CNY', 23200, 56300, 60550, 23200, 56300, 60550),
 	('China', 'Guangzhou', 'CNY', 23200, 56300, 60550, 23200, 56300, 60550),
 	('China', 'Shanghai', 'CNY', 23200, 56300, 60550, 23200, 56300, 60550),
-	('Congo, Democratic Republic', 'Kinshasa, Democratic Republic of Congo', 'USD', 3600, 8950, 10700, 3600, 8950, 10700),
+	('Democratic Republic of the Congo', 'Kinshasa', 'USD', 3600, 8950, 10700, 3600, 8950, 10700),
 	('Cook Islands', 'Rarotonga, Cook Island', 'NZD', 4550, 11900, 13550, 4550, 11900, 13550),
 	('Costa Rica', 'San Jose', 'USD', 3100, 7400, 8850, 3100, 7400, 8850),
 	('Croatia', 'Dubrovnik', 'EUR', 3199, 6835, 7333, 3199, 6835, 7333),
@@ -142,7 +144,7 @@ INSERT INTO "expense_per_diem_rates" ("country", "city", "currency", "hmrc_over5
 	('Indonesia', 'Jakarta', 'IDR', 34713950, 72346950, 98682700, 34713950, 72346950, 98682700),
 	('Indonesia', 'Semarang', 'IDR', 18303700, 47652750, 58547650, 18303700, 47652750, 58547650),
 	('Ireland', 'Dublin', 'EUR', 3850, 9400, 9900, 3850, 9400, 9900),
-	('Israel (also see occupied territories)', 'Tel Aviv, Israel', 'USD', 3300, 7950, 9500, 3300, 7950, 9500),
+	('Israel', 'Tel Aviv', 'USD', 3300, 7950, 9500, 3300, 7950, 9500),
 	('Italy', 'Bologna, Florence, Genoa, Milan, Turin and Venice', 'EUR', 3400, 8450, 9650, 3400, 8450, 9650),
 	('Italy', 'Rome and Naples', 'EUR', 3550, 8150, 9000, 3550, 8150, 9000),
 	('Jamaica', 'Kingston', 'USD', 3150, 9450, 11450, 3150, 9450, 11450),
@@ -154,7 +156,7 @@ INSERT INTO "expense_per_diem_rates" ("country", "city", "currency", "hmrc_over5
 	('Kosovo', 'Pristina', 'EUR', 1500, 3750, 4450, 1500, 3750, 4450),
 	('Kyrgyzstan', 'Bishkek', 'USD', 2800, 7550, 8250, 2800, 7550, 8250),
 	('Latvia', 'Riga', 'EUR', 2250, 5500, 6000, 2250, 5500, 6000),
-	('Lithuania', 'Vilinius', 'EUR', 2850, 6500, 7400, 2850, 6500, 7400),
+	('Lithuania', 'Vilnius', 'EUR', 2850, 6500, 7400, 2850, 6500, 7400),
 	('Luxembourg', 'Luxembourg', 'EUR', 3300, 8900, 12300, 3300, 8900, 12300),
 	('Macau Sar', 'Macao', 'HKD', 35000, 83200, 108950, 35000, 83200, 108950),
 	('Malaysia', 'Kuala Lumpur', 'MYR', 11650, 27900, 33400, 11650, 27900, 33400),

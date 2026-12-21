@@ -48,7 +48,6 @@ export const expenseSettings = pgTable(
       sql`${table.foreignRateTolerancePercent} between 0 and 100`,
     ),
     check("expense_settings_receipt_non_negative", sql`${table.receiptRequiredAboveMinor} >= 0`),
-    // 3650 is MAX_SPEND_AGE_DAYS. A bound value would be a query parameter, which a check cannot use.
     check(
       "expense_settings_per_diem_uk",
       sql`${table.perDiemUk5hMinor} >= 0 and ${table.perDiemUk10hMinor} >= 0 and ${table.perDiemUk15hMinor} >= 0 and ${table.perDiemUkLateMinor} >= 0`,
@@ -57,6 +56,7 @@ export const expenseSettings = pgTable(
       "expense_settings_per_diem_meals",
       sql`${table.perDiemBreakfastPercent} between 0 and 100 and ${table.perDiemLunchPercent} between 0 and 100 and ${table.perDiemDinnerPercent} between 0 and 100`,
     ),
+    // 3650 is MAX_SPEND_AGE_DAYS. A bound value would be a query parameter, which a check cannot use.
     check("expense_settings_age_range", sql`${table.maxSpendAgeDays} between 0 and 3650`),
   ],
 );

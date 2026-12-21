@@ -3,6 +3,7 @@ import { Input, Label } from "@getbroccoli/web-sdk/ui";
 import type { PerDiemSettingsQuery } from "../__generated__/graphql";
 import { t } from "../i18n";
 
+import { PerDiemFormErrors } from "./PerDiemFormErrors";
 import { typedPercent } from "./perDiemValues";
 import { RateEditButtons } from "./RateEditButtons";
 import { usePerDiemSettingsForm } from "./usePerDiemSettingsForm";
@@ -72,12 +73,10 @@ export function PerDiemMeals({ settings }: Props) {
           ))}
         </div>
       )}
-      {invalid && <p className="text-destructive">{t("settings.perDiem.meals.invalid")}</p>}
-      {failure && (
-        <p role="alert" className="text-destructive">
-          {t("settings.perDiem.saveFailed", { message: failure })}
-        </p>
-      )}
+      <PerDiemFormErrors
+        invalidText={invalid ? t("settings.perDiem.meals.invalid") : null}
+        failure={failure}
+      />
     </form>
   );
 }

@@ -14,15 +14,15 @@ import {
   SyncReceiptDocument,
   UpdateExpenseDocument,
 } from "../__generated__/graphql";
-import { expenseDay, RECEIPT_POLL_MS, saveFailureText } from "../expenseText";
+import { RECEIPT_POLL_MS, saveFailureText } from "../expenseText";
 import { t } from "../i18n";
 import { MileageExpense } from "../MileagePage/MileageExpense";
 import { PerDiemExpense } from "../PerDiemPage/PerDiemExpense";
 
 import { WarningChips } from "../WarningChips";
 
-import { ClaimLink } from "./ClaimLink";
 import { ExpenseActions } from "./ExpenseActions";
+import { ExpenseClaimState } from "./ExpenseClaimState";
 import { ExpenseEditor } from "./ExpenseEditor";
 import { ExpenseLayout } from "./ExpenseLayout";
 import { ReceiptDrop } from "./ReceiptDrop";
@@ -78,9 +78,8 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
     refetch: [ExpenseDocument, MyExpensesDocument],
   });
   const files = useRecordAttachments("expenses.Expense", expense.id);
-  const { focused, onFocusCapture } = useFocusedReceiptField();
+  const { focused, onFocusCapture, boxFields, setBoxFields } = useFocusedReceiptField();
   const claimable = expense.status === "NOT_CLAIMED" || expense.status === "REJECTED";
-  const date = expenseDay(expense.spendDate, expense.createdAt);
   const initial = valuesOf(expense, companyToday(), form.data?.expenseCurrency ?? "");
   const scanning = form.data?.expenseReceiptReading === true;
   const showDrop =
@@ -94,22 +93,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
   return (
     <ExpenseLayout
       title={title}
-      subtitle={
-        expense.claim ? (
-          <>
-            <ClaimLink claim={expense.claim} />
-            {` · ${date}`}
-          </>
-        ) : expense.rejectedFromClaim ? (
-          <>
-            {t("expense.rejectedFrom")}
-            <ClaimLink claim={expense.rejectedFromClaim} />
-            {t("expense.rejectedFor", { reason: expense.decisionComment ?? "", date })}
-          </>
-        ) : (
-          t("expense.notClaimed", { date })
-        )
-      }
+      subtitle={<ExpenseClaimState expense={expense} />}
       actions={
         claimable && (
           <ExpenseActions expense={expense} claimBlocked={dirty || expense.readingReceipt} />
@@ -130,6 +114,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
               expenseId={expense.id}
               highlights={expense.receiptHighlights}
               focused={focused}
+              boxFields={boxFields}
             />
           )}
           <RecordAttachments recordType="expenses.Expense" recordId={expense.id} />
@@ -150,6 +135,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
           saving={loading}
           failure={saveFailureText(payloadError) ?? error?.message}
           onDirtyChange={setDirty}
+          onBoxFieldsChange={setBoxFields}
           onSave={async (values) => {
             await update({ variables: { input: { id: expense.id, ...inputOf(values) } } });
             setDirty(false);

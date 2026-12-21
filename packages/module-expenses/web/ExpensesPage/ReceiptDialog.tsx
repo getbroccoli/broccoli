@@ -158,15 +158,18 @@ function HandEntry({ onBack, onClose }: { onBack: () => void; onClose: () => voi
 function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: () => void }) {
   const form = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
   const [poll, setPoll] = useState(true);
-  const { data } = useQuery(ExpenseDocument, {
+  const { data, error: loadError } = useQuery(ExpenseDocument, {
     variables: { id: expenseId },
     pollInterval: poll ? RECEIPT_POLL_MS : 0,
   });
   const expense = data?.expense;
   const reading = expense?.readingReceipt ?? true;
-  if (expense && reading !== poll) setPoll(reading);
+  // Polling stops once the read is done, and when the draft can't be loaded or is gone.
+  const failed = loadError !== undefined || form.error !== undefined || data?.expense === null;
+  const polling = reading && !failed;
+  if (polling !== poll) setPoll(polling);
   const [changed, setChanged] = useState(false);
-  const { focused, onFocusCapture } = useFocusedReceiptField();
+  const { focused, onFocusCapture, boxFields, setBoxFields } = useFocusedReceiptField();
   const [update, { loading, error, payloadError }] = usePayloadMutation(UpdateExpenseDocument, {
     refetch: [MyExpensesDocument],
   });
@@ -193,9 +196,10 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
             expenseId={expenseId}
             highlights={expense?.receiptHighlights ?? []}
             focused={focused}
+            boxFields={boxFields}
           />
           <div className="flex min-w-0 flex-col gap-4" onFocusCapture={onFocusCapture}>
-            {reading && (
+            {reading && !failed && (
               <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
                 {t("newExpense.reading")}
               </p>
@@ -210,12 +214,17 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
                 saving={loading}
                 failure={saveFailureText(payloadError) ?? error?.message}
                 onDirtyChange={setChanged}
+                onBoxFieldsChange={setBoxFields}
                 onSave={(values) =>
                   save(() =>
                     update({ variables: { input: { id: expenseId, ...inputOf(values) } } }),
                   )
                 }
               />
+            ) : failed ? (
+              <p role="alert" className="text-sm text-destructive">
+                {data?.expense === null ? t("expense.notFound") : t("expenses.loadFailed")}
+              </p>
             ) : (
               <Skeleton className="h-[320px] rounded-xl" />
             )}

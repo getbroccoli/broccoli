@@ -9,6 +9,7 @@ import { amountText } from "../ExpensePage/expenseValues";
 import { saveFailureText } from "../expenseText";
 import { t } from "../i18n";
 
+import { PerDiemFormErrors } from "./PerDiemFormErrors";
 import { PerDiemPlaceRow, placeName, type Place, type PlaceDraft } from "./PerDiemPlaceRow";
 import { typedMinor } from "./perDiemValues";
 
@@ -64,6 +65,8 @@ export function PerDiemAbroadRates() {
             placeholder={t("settings.perDiem.abroad.search")}
             className="rounded-full pl-9"
             onChange={(event) => setText(event.target.value)}
+            // The search sits in the rates form; Enter would save the row being edited.
+            onKeyDown={(event) => event.key === "Enter" && event.preventDefault()}
           />
         </label>
       </div>
@@ -119,12 +122,10 @@ export function PerDiemAbroadRates() {
       ) : (
         <Skeleton className="h-64 rounded-xl" />
       )}
-      {invalid && <p className="text-sm text-destructive">{t("settings.perDiem.amountInvalid")}</p>}
-      {failure && (
-        <p role="alert" className="text-sm text-destructive">
-          {t("settings.perDiem.saveFailed", { message: failure })}
-        </p>
-      )}
+      <PerDiemFormErrors
+        invalidText={invalid ? t("settings.perDiem.amountInvalid") : null}
+        failure={failure}
+      />
       <p className="text-sm text-muted-foreground">{t("settings.perDiem.abroad.hint")}</p>
     </form>
   );

@@ -60,11 +60,7 @@ const COLUMNS: DataTableColumn<Row>[] = [
           className="font-medium hover:underline"
           onClick={(event) => event.stopPropagation()}
         >
-          {expenseName({
-            merchant: row.merchant,
-            miles: row.mileage?.miles ?? null,
-            readingReceipt: row.readingReceipt,
-          })}
+          {expenseName({ ...row, miles: row.mileage?.miles ?? null })}
         </Link>
         <WarningChips warnings={row.warnings} />
       </div>
@@ -181,12 +177,7 @@ export function MyExpenses({ showAll }: { showAll: boolean }) {
         selection={{
           selectedIds,
           onChange: setSelectedIds,
-          rowLabel: (row) =>
-            expenseName({
-              merchant: row.merchant,
-              miles: row.mileage?.miles ?? null,
-              readingReceipt: row.readingReceipt,
-            }),
+          rowLabel: (row) => expenseName({ ...row, miles: row.mileage?.miles ?? null }),
           canSelect: (row) =>
             CLAIMABLE.includes(row.status) && !row.readingReceipt && row.total !== null,
         }}

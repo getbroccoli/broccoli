@@ -386,7 +386,7 @@
         },
         "expense_lines_amount_positive": {
           "name": "expense_lines_amount_positive",
-          "value": "\"expense_lines\".\"amount_minor\" > 0"
+          "value": "\"expense_lines\".\"amount_minor\" > 0 or (\"expense_lines\".\"meals\" is not null and \"expense_lines\".\"amount_minor\" = 0)"
         },
         "expense_lines_one_shape": {
           "name": "expense_lines_one_shape",

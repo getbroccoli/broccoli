@@ -122,6 +122,42 @@ test("a days override changes one period's place and meals", async ({ orm, seed 
   });
 });
 
+test("keeps a period under 5 hours at £0 inside a longer trip", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+
+  const expense = await services.expenses.createPerDiem(employee.ctx, {
+    description: null,
+    leaveAt: "2026-12-07T09:00",
+    returnAt: "2026-12-08T12:00",
+    placeId: null,
+    meals: [],
+  });
+
+  expect((await expenseOf(services, employee.ctx, expense.id)).lines).toMatchObject([
+    { amount: { minor: 2500n, currency: "GBP" } },
+    { amount: { minor: 0n, currency: "GBP" } },
+  ]);
+});
+
+test("refuses a trip that pays nothing", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+
+  await expect(
+    services.expenses.createPerDiem(employee.ctx, {
+      description: null,
+      leaveAt: "2026-12-08T09:00",
+      returnAt: "2026-12-08T12:00",
+      placeId: null,
+      meals: [],
+    }),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "returnAt", code: "amount" }],
+  });
+});
+
 test("stores the amount above HMRC as taxable", async ({ orm, seed }) => {
   const services = expensesServices(orm);
   const employee = await expensesEmployee(orm, seed);
@@ -162,9 +198,27 @@ test.for(["2026-12-08T07:30", "2026-12-08T07:29"])(
         placeId: null,
         meals: [],
       }),
-    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    ).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+      fieldErrors: [{ field: "returnAt", code: "before_leave" }],
+    });
   },
 );
+
+test("refuses a leave time on a day the calendar does not have", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+
+  await expect(
+    services.expenses.createPerDiem(employee.ctx, {
+      description: null,
+      leaveAt: "2026-02-30T07:30",
+      returnAt: "2026-03-02T21:00",
+      placeId: null,
+      meals: [],
+    }),
+  ).rejects.toMatchObject({ code: "INVALID_INPUT", fieldErrors: [{ field: "leaveAt" }] });
+});
 
 test("refuses a trip longer than 31 days", async ({ orm, seed }) => {
   const services = expensesServices(orm);
@@ -178,7 +232,10 @@ test("refuses a trip longer than 31 days", async ({ orm, seed }) => {
       placeId: null,
       meals: [],
     }),
-  ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "returnAt", code: "too_long" }],
+  });
 });
 
 test("refuses a days override with fewer entries than periods", async ({ orm, seed }) => {
@@ -194,5 +251,8 @@ test("refuses a days override with fewer entries than periods", async ({ orm, se
       meals: [],
       days: [{ placeId: null, meals: [] }],
     }),
-  ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "days", code: "count" }],
+  });
 });

@@ -2,11 +2,16 @@ import { useQuery } from "@getbroccoli/web-sdk/data";
 import { Button, Skeleton } from "@getbroccoli/web-sdk/ui";
 import { type FormEvent, useEffect, useState } from "react";
 
-import { ExpenseFormDocument, type ExpenseReceiptField } from "../__generated__/graphql";
+import {
+  ExpenseFormDocument,
+  type ExpenseReceiptField,
+  type ExpenseReceiptHighlightField,
+} from "../__generated__/graphql";
 import type { Money } from "../expenseText";
 import { t } from "../i18n";
 
 import { ExpenseFields } from "./ExpenseFields";
+import { receiptBoxFieldsHeld } from "./receiptMarks";
 import {
   type ExpenseValues,
   type TouchedField,
@@ -24,6 +29,8 @@ type Props = {
   onSave: (values: ExpenseValues) => Promise<void>;
   /** Told whether the fields differ from `initial`, such as to hold Claim back. */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Told which receipt boxes still fit the fields, so a corrected value loses its box. */
+  onBoxFieldsChange?: (fields: readonly ExpenseReceiptHighlightField[]) => void;
   /** Fields the last reading wrote. Empty on a hand entry. */
   marks?: readonly ExpenseReceiptField[];
   /** The receipt's own total, when a reading stored one. */
@@ -40,6 +47,7 @@ export function ExpenseEditor({
   failure,
   onSave,
   onDirtyChange,
+  onBoxFieldsChange,
   marks = [],
   receiptTotal = null,
   formId,
@@ -65,6 +73,12 @@ export function ExpenseEditor({
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
+  const boxFields = receiptBoxFieldsHeld(initial, values).join();
+  useEffect(() => {
+    onBoxFieldsChange?.(
+      boxFields === "" ? [] : (boxFields.split(",") as ExpenseReceiptHighlightField[]),
+    );
+  }, [boxFields, onBoxFieldsChange]);
 
   if (!data) return <Skeleton className="h-[320px] rounded-xl" />;
   const change = (next: ExpenseValues) => {

@@ -97,6 +97,30 @@ it("floors the amount at zero when provided meals cost more than the period rate
   ).toBe(0n);
 });
 
+it("adds no UK late supplement for a return at exactly 8pm", () => {
+  expect(
+    ukPeriodMinor(
+      { start: "2027-01-04T09:00", end: "2027-01-04T20:00", minutes: 660 },
+      [],
+      HMRC_UK_PER_DIEM,
+    ),
+  ).toBe(1000n);
+});
+
+it.for([
+  [300, 0n],
+  [600, 4000n],
+] as const)("pays %i minutes abroad at the rate below it", ([minutes, minor]) => {
+  expect(
+    abroadPeriodMinor(
+      { start: "2027-01-04T06:00", end: "2027-01-04T16:00", minutes },
+      [],
+      PARIS,
+      MEAL_PERCENTS,
+    ),
+  ).toBe(minor);
+});
+
 const FULL_DAY = { start: "2027-01-04T06:10", end: "2027-01-05T06:10", minutes: 1440 };
 const PARIS = { over5hMinor: 4000n, over10hMinor: 8650n, fullDayMinor: 11700n };
 const BERLIN = { over5hMinor: 2200n, over10hMinor: 6550n, fullDayMinor: 7200n };

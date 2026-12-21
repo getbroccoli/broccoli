@@ -24,6 +24,7 @@ fragment ExpenseRowParts on Expense {
   status
   spendDate
   merchant
+  description
   total {
     ...ExpenseMoneyParts @unmask
   }
@@ -69,7 +70,6 @@ fragment ExpenseRowParts on Expense {
 
 fragment ExpenseParts on Expense {
   ...ExpenseRowParts @unmask
-  description
   access {
     canUpdate
     canDelete

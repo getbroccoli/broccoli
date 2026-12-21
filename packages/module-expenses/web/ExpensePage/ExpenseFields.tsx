@@ -187,14 +187,16 @@ export function ExpenseFields({
               </Button>
             )}
           </div>
-          <LinesEditor
-            lines={values.lines}
-            onChange={(lines) => set({ lines })}
-            categories={categories}
-            currency={moneyCurrency}
-            disabled={disabled}
-            showVat={showVat}
-          />
+          <div data-receipt-field="TOTAL">
+            <LinesEditor
+              lines={values.lines}
+              onChange={(lines) => set({ lines })}
+              categories={categories}
+              currency={moneyCurrency}
+              disabled={disabled}
+              showVat={showVat}
+            />
+          </div>
           {!disabled && !values.foreign && (
             <ForeignButton values={values} currency={currency} onChange={onChange} />
           )}

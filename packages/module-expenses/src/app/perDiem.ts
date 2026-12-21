@@ -169,8 +169,8 @@ async function pricePeriods(
       original: placeCurrency === currency ? null : { minor: own.company, currency: placeCurrency },
     };
   });
-  // A line amount has to be above zero, so a trip that pays nothing cannot be stored.
-  if (priced.some(({ amountMinor }) => amountMinor <= 0n)) {
+  // A period under 5 hours pays nothing, but a trip that pays nothing is not an expense.
+  if (priced.every(({ amountMinor }) => amountMinor === 0n)) {
     throw invalidInput([{ field: "returnAt", code: "amount" }]);
   }
   return priced;
@@ -302,7 +302,9 @@ function dateRefusals({ leaveAt, returnAt }: PerDiemInput) {
 }
 
 function isLocalMinute(value: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}Z`));
+  // Date rolls 30 February over to 2 March, so the parsed text has to match.
+  const parsed = new Date(`${value}Z`).toJSON();
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) && !!parsed?.startsWith(value);
 }
 
 /** Undefined when the id is not a uuid. */

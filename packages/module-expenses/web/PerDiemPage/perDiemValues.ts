@@ -7,7 +7,14 @@ export type PerDiemValues = {
   returnAt: string;
   placeId: string | null;
   meals: readonly PerDiemMeal[];
+  /** Each period's place and meals, in order; a period past the end takes the trip's. */
+  days: readonly PerDiemDay[];
 };
+
+export type PerDiemDay = { placeId: string | null; meals: readonly PerDiemMeal[] };
+
+/** Breakfast, lunch and dinner, in the order the form shows them. */
+export const PER_DIEM_MEALS: readonly PerDiemMeal[] = ["BREAKFAST", "LUNCH", "DINNER"];
 
 export const NEW_PER_DIEM: PerDiemValues = {
   description: "",
@@ -15,12 +22,14 @@ export const NEW_PER_DIEM: PerDiemValues = {
   returnAt: "",
   placeId: null,
   meals: [],
+  days: [],
 };
 
-/** The saved trip's values, for its form. */
+/** The saved trip's values, for its form, with each saved line's place and meals. */
 export function perDiemValuesOf(
   expense: Pick<ExpensePartsFragment, "description"> & {
     perDiem: NonNullable<ExpensePartsFragment["perDiem"]>;
+    lines: readonly Pick<ExpensePartsFragment["lines"][number], "perDiemPlaceId" | "meals">[];
   },
 ): PerDiemValues {
   return {
@@ -29,17 +38,72 @@ export function perDiemValuesOf(
     returnAt: expense.perDiem.returnAt,
     placeId: expense.perDiem.placeId ?? null,
     meals: expense.perDiem.meals,
+    days: expense.lines.map((line) => ({
+      placeId: line.perDiemPlaceId ?? null,
+      meals: line.meals ?? [],
+    })),
   };
+}
+
+/** The meals with one ticked or unticked, kept in breakfast, lunch, dinner order. */
+export function withMeal(
+  meals: readonly PerDiemMeal[],
+  meal: PerDiemMeal,
+  provided: boolean,
+): PerDiemMeal[] {
+  return PER_DIEM_MEALS.filter((each) => (each === meal ? provided : meals.includes(each)));
 }
 
 /** What the server takes for the trip, or null until both times are in. */
 export function perDiemInput(values: PerDiemValues): PerDiemInput | null {
   if (values.leaveAt === "" || values.returnAt === "") return null;
+  const days = perDiemDays(values);
+  const asTrip = days.every(
+    (day) => day.placeId === values.placeId && sameMeals(day.meals, values.meals),
+  );
   return {
     description: values.description.trim() || null,
     leaveAt: values.leaveAt,
     returnAt: values.returnAt,
     placeId: values.placeId,
     meals: [...values.meals],
+    ...(asTrip
+      ? {}
+      : { days: days.map((day) => ({ placeId: day.placeId, meals: [...day.meals] })) }),
   };
+}
+
+/** Each period's place and meals: its own when set, else the trip's. */
+export function perDiemDays(values: PerDiemValues): PerDiemDay[] {
+  const trip = { placeId: values.placeId, meals: values.meals };
+  return perDiemPeriods(values.leaveAt, values.returnAt).map(
+    (_period, index) => values.days[index] ?? trip,
+  );
+}
+
+// shortcut: repeats the server's 24-hour split (domain/perDiem.ts) for labels and per-period rows; move it to a shared package when a second client needs it.
+/** The trip's 24-hour periods from leaving, the last one what is left; none until Return is after Leave. */
+export function perDiemPeriods(
+  leaveAt: string,
+  returnAt: string,
+): { start: string; end: string }[] {
+  const leave = Date.parse(`${leaveAt}Z`);
+  const back = Date.parse(`${returnAt}Z`);
+  const periods: { start: string; end: string }[] = [];
+  for (let start = leave; start < back && periods.length <= MAX_DAYS; start += DAY_MS) {
+    periods.push({ start: localText(start), end: localText(Math.min(start + DAY_MS, back)) });
+  }
+  return periods;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** The server refuses a longer trip, so splitting a mistyped year stops one period past it. */
+const MAX_DAYS = 31;
+
+function localText(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 16);
+}
+
+function sameMeals(a: readonly PerDiemMeal[], b: readonly PerDiemMeal[]): boolean {
+  return a.length === b.length && a.every((meal) => b.includes(meal));
 }

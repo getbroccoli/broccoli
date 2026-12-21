@@ -1,4 +1,4 @@
-import type { ExpenseReceiptField } from "../__generated__/graphql";
+import type { ExpenseReceiptField, ExpenseReceiptHighlightField } from "../__generated__/graphql";
 import { linesSum, receiptMismatchText, type Money } from "../expenseText";
 import { t } from "../i18n";
 
@@ -25,6 +25,22 @@ export function receiptMarksHeld(
     vat: !line,
     currency: JSON.stringify(values.foreign) === JSON.stringify(baseline.foreign),
   };
+}
+
+/** The receipt boxes still true of the values: one per field whose mark is held. */
+export function receiptBoxFieldsHeld(
+  baseline: ExpenseValues,
+  values: ExpenseValues,
+): ExpenseReceiptHighlightField[] {
+  const held = receiptMarksHeld(baseline, values);
+  const boxes: [ExpenseReceiptHighlightField, boolean][] = [
+    ["MERCHANT", held.merchant],
+    ["DATE", held.date],
+    ["TOTAL", held.total],
+    ["VAT", held.vat],
+    ["CURRENCY", held.currency],
+  ];
+  return boxes.filter(([, kept]) => kept).map(([field]) => field);
 }
 
 /** A change to the amount, the category, the VAT rate, the split, or the number of lines. Description text is not one. */

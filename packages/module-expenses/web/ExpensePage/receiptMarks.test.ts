@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { receiptMarksHeld } from "./receiptMarks";
+import { receiptBoxFieldsHeld, receiptMarksHeld } from "./receiptMarks";
 import { newValues } from "./expenseValues";
 
 function baseline() {
@@ -58,4 +58,13 @@ it("releases total, category and vat when the expense is split into two lines", 
   expect(marks.total).toBe(false);
   expect(marks.category).toBe(false);
   expect(marks.vat).toBe(false);
+});
+
+it("keeps the boxes of fields nobody changed and drops the total's after an amount edit", () => {
+  const before = baseline();
+  const line = before.lines[0];
+  if (!line) throw new Error("missing line");
+  const after = { ...before, lines: [{ ...line, amount: "12.00" }] };
+
+  expect(receiptBoxFieldsHeld(before, after)).toEqual(["MERCHANT", "DATE", "CURRENCY"]);
 });

@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 
 import {
   type ExpenseForeignSource,
+  type ExpenseReceiptHighlightField,
   ExpenseExchangeRateDocument,
   ExpenseSettingsDocument,
 } from "../__generated__/graphql";
@@ -70,7 +71,11 @@ export function ForeignSpend({ values, onChange, companyCurrency, disabled }: Pr
         )}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={t("expense.foreign.currency")} id="expense-foreign-currency">
+        <Field
+          label={t("expense.foreign.currency")}
+          id="expense-foreign-currency"
+          receiptField="CURRENCY"
+        >
           <select
             id="expense-foreign-currency"
             value={foreign.currency}
@@ -87,7 +92,7 @@ export function ForeignSpend({ values, onChange, companyCurrency, disabled }: Pr
             ))}
           </select>
         </Field>
-        <Field label={t("expense.foreign.total")} id="expense-foreign-total">
+        <Field label={t("expense.foreign.total")} id="expense-foreign-total" receiptField="TOTAL">
           <Input
             id="expense-foreign-total"
             inputMode="decimal"
@@ -203,9 +208,20 @@ function RateCopy({
   );
 }
 
-function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+function Field({
+  id,
+  label,
+  receiptField,
+  children,
+}: {
+  id: string;
+  label: string;
+  /** The receipt box this field stands for, see `data-receipt-field` in ExpenseFields. */
+  receiptField?: ExpenseReceiptHighlightField;
+  children: ReactNode;
+}) {
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
+    <div data-receipt-field={receiptField} className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor={id} className="text-sm text-muted-foreground">
         {label}
       </label>

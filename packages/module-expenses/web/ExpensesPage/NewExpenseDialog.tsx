@@ -59,25 +59,25 @@ export function NewExpenseDialog({
   const [stay, setStay] = useState(false);
   const form = () => document.getElementById(formId) as HTMLFormElement | null;
 
-  const close = () => {
+  // Back follows the close rule: nothing typed goes back, valid input is kept as a draft first.
+  const close = (back = false) => {
     if (saving) return;
     const shown = form();
     const outcome = closeOutcome({ changed, valid: shown?.checkValidity() ?? false });
-    if (outcome === "nothing") {
-      if (drafted) toast(t("newExpense.savedDraft"));
-      onClose();
-    } else if (outcome === "stay") {
+    if (outcome === "nothing") (back ? onBack : onClose)?.();
+    else if (outcome === "stay") {
       shown?.reportValidity();
       setStay(true);
     } else {
       // requestSubmit runs the form's submit handler, and so save, before it returns.
-      if (shown) shown.dataset.closing = "true";
+      if (shown) shown.dataset.closing = back ? "back" : "close";
       shown?.requestSubmit();
     }
   };
   const save: DraftForm["save"] = async (write) => {
     const shown = form();
-    const asDraft = shown?.dataset.closing === "true";
+    const closing = shown?.dataset.closing;
+    const asDraft = closing !== undefined;
     delete shown?.dataset.closing;
     try {
       await write();
@@ -87,7 +87,7 @@ export function NewExpenseDialog({
       throw error;
     }
     toast(asDraft ? t("newExpense.savedDraft") : t("newExpense.saved"));
-    onClose();
+    (closing === "back" ? onBack : onClose)?.();
   };
   const discard = async () => {
     try {
@@ -119,7 +119,7 @@ export function NewExpenseDialog({
                 variant="ghost"
                 size="icon-sm"
                 aria-label={t("newExpense.back")}
-                onClick={onBack}
+                onClick={() => close(true)}
               >
                 <ArrowLeft aria-hidden />
               </Button>

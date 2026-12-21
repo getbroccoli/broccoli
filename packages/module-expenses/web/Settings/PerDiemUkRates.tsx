@@ -5,6 +5,7 @@ import type { PerDiemSettingsQuery } from "../__generated__/graphql";
 import { amountText } from "../ExpensePage/expenseValues";
 import { t } from "../i18n";
 
+import { PerDiemFormErrors } from "./PerDiemFormErrors";
 import { HMRC_UK_MINOR, typedMinor } from "./perDiemValues";
 import { RateEditButtons } from "./RateEditButtons";
 import { usePerDiemSettingsForm } from "./usePerDiemSettingsForm";
@@ -91,12 +92,10 @@ export function PerDiemUkRates({ settings }: Props) {
           </tbody>
         </table>
       </div>
-      {invalid && <p className="text-sm text-destructive">{t("settings.perDiem.amountInvalid")}</p>}
-      {failure && (
-        <p role="alert" className="text-sm text-destructive">
-          {t("settings.perDiem.saveFailed", { message: failure })}
-        </p>
-      )}
+      <PerDiemFormErrors
+        invalidText={invalid ? t("settings.perDiem.amountInvalid") : null}
+        failure={failure}
+      />
       <p className="text-sm text-muted-foreground">{t("settings.perDiem.uk.hint")}</p>
     </form>
   );

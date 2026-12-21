@@ -36,6 +36,7 @@ test("reads a receipt, sends it to the service and publishes its reading", async
     "x-broccoli-client": "broccoli/0.0.0",
     "content-type": "image/png",
     "content-length": String(PNG.length),
+    "x-broccoli-receipt-highlights": "1",
     "x-broccoli-receipt-categories": Buffer.from(JSON.stringify(["Meals"])).toString("base64url"),
   });
   expect(request.body).toEqual(PNG);

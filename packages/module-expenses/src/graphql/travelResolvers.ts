@@ -88,7 +88,8 @@ export function travelResolvers(expenses: ExpenseService): {
           const actor = context.getActor();
           const changes = input.rates.map(perDiemRateInput);
           await expenses.savePerDiemRates(actor, changes);
-          const changed = new Set(changes.map(({ id }) => id));
+          // Stored ids are lowercase; an uppercase id in the input still names its row.
+          const changed = new Set(changes.map(({ id }) => id.toLowerCase()));
           return {
             rates: (await expenses.perDiemRates(actor)).filter(({ id }) => changed.has(id)),
           };
