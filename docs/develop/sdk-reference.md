@@ -10,7 +10,7 @@ Broccoli has two npm packages for modules:
 - `@getbroccoli/sdk` for code on the server. Every module uses it.
 - `@getbroccoli/web-sdk` for React screens. Every module names it in `web/index.ts`, but you only need the rest of it for screens of your own.
 
-Each import path below links to its **API report**: a list of everything you can import from it, with its types.
+Each import path below links to its **API report**: a list of everything you can import from it, with its types. The two without a report link to their code.
 
 The reports follow the newest Broccoli. For the exact types of the version you installed, look in your project's `node_modules/@getbroccoli/sdk/src` and `node_modules/@getbroccoli/web-sdk/src`.
 
@@ -33,7 +33,7 @@ The reports follow the newest Broccoli. For the exact types of the version you i
 
 ### People and permissions
 
-- [`@getbroccoli/sdk/employees`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.employees.api.md): look up employees, their managers and their terms.
+- [`@getbroccoli/sdk/employees`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.employees.api.md): look up employees, where they work and their terms.
 - [`@getbroccoli/sdk/security`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.security.api.md): who is asking, and what they may see and change.
 - [`@getbroccoli/sdk/bankHolidays`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.bankHolidays.api.md): bank holidays by calendar.
 - [`@getbroccoli/sdk/bankAccounts`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.bankAccounts.api.md): people's saved UK bank details, for paying them.
@@ -79,15 +79,15 @@ The reports follow the newest Broccoli. For the exact types of the version you i
 ### Adding to Broccoli's own screens
 
 - [`@getbroccoli/web-sdk/today`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.today.api.md): cards on the Today page.
-- [`@getbroccoli/web-sdk/tasks`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.tasks.api.md): how a task and its buttons look.
-- [`@getbroccoli/web-sdk/terms`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.terms.api.md): rows in a person's employment terms.
+- [`@getbroccoli/web-sdk/tasks`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.tasks.api.md): show a task and let people answer it.
+- [`@getbroccoli/web-sdk/terms`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.terms.api.md): add your own terms to a person's employment and to Settings.
 - [`@getbroccoli/web-sdk/setup`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.setup.api.md): a step in Broccoli's setup.
 - [`@getbroccoli/web-sdk/agents`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.agents.api.md): what the Your agent page says about your module: example prompts and what an agent may do.
 
 ### Checks and builds
 
 - [`@getbroccoli/web-sdk/pages`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.pages.api.md): the page catalog: every part a page made of data can use, and a check that a page is valid.
-- [`@getbroccoli/web-sdk/codegen`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/codegen/index.ts): settings for generating types from your GraphQL queries. It has no report, so this links to its code.
+- [`@getbroccoli/web-sdk/codegen`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/codegen/index.ts): settings for generating types from your GraphQL queries.
 
 ## Recipes
 

@@ -22,7 +22,7 @@ parking/
     └── styles.css
 ```
 
-You can browse the [whole starter on GitHub](https://github.com/getbroccoli/broccoli/tree/main/packages/create-module/template). Its README says what each file does.
+You can browse the [whole starter on GitHub](https://github.com/getbroccoli/broccoli/tree/main/packages/create-module/template). Its README says what the main files do.
 
 ## The manifest
 
@@ -78,11 +78,11 @@ export const parkingModule = defineModule({
 
 ## The web folder
 
-`web/index.ts` is nearly empty in the starter, because its pages are data on the server. You only add to it for a screen of your own in React.
+`web/index.ts` is nearly empty in the starter, because its pages are data on the server. You add to it when you want React: a page of your own, or a card or tab on one of Broccoli's pages.
 
 ## Demo data
 
-`src/demo.ts` fills a preview with sample rows, so pages open with something on them. The starter adds three parking spaces and two bookings.
+`src/demo.ts` fills a preview with sample rows, so pages open with something on them. It also fills Broccoli's demo company, if someone starts one. The starter adds three parking spaces and two bookings.
 
 ## The package
 

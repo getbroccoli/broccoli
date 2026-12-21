@@ -7,7 +7,7 @@ description: Follow one parking space from a click to an email, and meet every m
 
 Laura looks after the office. She gives parking space B1 to Sophie, and Sophie is asked to confirm it. If something is wrong with the space, Laura gets an email.
 
-That small story uses every main part of a module. The code is from the [starter project](https://github.com/getbroccoli/broccoli/tree/main/packages/create-module/template/src), shortened where you see `…`.
+That small story uses most parts of a module, and you'll meet the others on the way. The code is from the [starter project](https://github.com/getbroccoli/broccoli/tree/main/packages/create-module/template/src), shortened where you see `…`.
 
 ## Record type: what a space is
 
@@ -68,7 +68,7 @@ Laura opens B1 from this list. Its own page has a form with the holder field. Sh
 
 ## Page action: when a button does something
 
-Saving a field is built in. For anything else, a button calls a **page action**, a function on the server. Laura added a space with this one earlier:
+Saving a field is built in. For anything else, a button calls a **page action**, a function on the server. The **New space** button calls this one:
 
 ```ts
 "acme.parking.addSpace": {
@@ -144,7 +144,7 @@ render: ({ holderName, label }) => ({
 }),
 ```
 
-Broccoli adds the layout, the link back to the space, and the delivery. In a preview no email leaves Broccoli; it's kept for you or your agent to read.
+Broccoli adds the layout and delivers it. The part left out here is the `action`: the button that opens the space. In a preview no email leaves Broccoli; it's kept for you or your agent to read.
 
 [spaceProblemEmail.ts](https://github.com/getbroccoli/broccoli/blob/main/packages/create-module/template/src/spaceProblemEmail.ts)
 

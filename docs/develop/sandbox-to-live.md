@@ -22,7 +22,7 @@ It starts with one of two sets of data:
 - **Demo data**: a made-up company, good for building and testing.
 - **A copy of your company's data**: good for the owner's last look. It holds real people, so treat it with the same care as live.
 
-You have one preview at a time. It stops after two hours without use; ask your agent to start it again.
+You have one preview at a time. It stops after two hours without use; ask your agent to start it again. After a week unused it's deleted, with its test data.
 
 ## Test as different people
 
@@ -70,7 +70,7 @@ An update to the preview keeps its test data and runs only the new migrations, m
 
 ## Move to a newer SDK
 
-Broccoli's SDKs change over time. Before you raise `sdk` or `webSdk` in the manifest, read what changed. Each entry has a section called "What to change in your module".
+Broccoli's SDKs change over time. Before you raise `sdk` or `webSdk` in the manifest, read what changed. Look for "What to change in your module"; some older entries don't have it.
 
 - [Server SDK changelog](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/CHANGELOG.md)
 - [Web SDK changelog](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/CHANGELOG.md)
