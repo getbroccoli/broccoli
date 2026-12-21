@@ -15,7 +15,7 @@ A module reaches your team in five steps. The agent does the first four, and the
 
 ## The preview
 
-A preview runs in a **sandbox**: a second Broccoli with its own database and its own people. You can break things there without touching your company's data, and its emails are never sent.
+A preview runs in a **sandbox**: a second Broccoli with its own database. You can break things there without touching your company's data, and its emails are never sent.
 
 It starts with one of two sets of data:
 
@@ -38,6 +38,8 @@ Your agent can give you a sign-in link for each of them. It can also read the em
 
 When the module works, the agent asks for review with a short release note. This marks that exact build as ready and gives the owner a task.
 
+If the preview was on demo data, Broccoli restarts it on a fresh copy of your company's data, where it can make one. Your test data doesn't come along, and the preview now holds real people. To go back to the demo company, ask your agent to start the preview on demo data.
+
 The owner opens **Settings › Studio**, reads what the module adds, and presses **Preview**:
 
 <!-- @screenshot {"output":"preview.png","description":"The parking module in the owner's preview, with the Preview banner and its person picker."} -->
@@ -56,7 +58,7 @@ The owner presses **Publish…** in Studio and confirms. Broccoli then:
 
 After that the module is live, and people get it as their access allows. Nothing made in the preview comes along: test spaces and bookings stay behind.
 
-**If publishing fails**, Broccoli goes back to how it was, and the agent can read why. Fix the module, raise its version and ask for review again.
+**If publishing fails**, Broccoli goes back to how it was, and the agent can read why. Fix the module, raise its version, build it, update the preview and ask for review again.
 
 **If you change your mind afterwards**, the owner can use **Undo…** in Studio's **Published** tab. This also loses anything people changed since the publish, so use it soon or not at all.
 
@@ -66,15 +68,15 @@ After that the module is live, and people get it as their access allows. Nothing
 2. For a new table or column, add a new migration. Never edit one that has already run, and don't drop or rename a table or column that a live version uses.
 3. Build it, update the preview, test, and ask for review as before.
 
-An update to the preview keeps its test data and runs only the new migrations, much as publishing will.
+An update to the preview keeps its test data and runs only the new migrations. After a publish, or another change to live, the preview starts again on fresh data.
 
 ## Move to a newer SDK
 
-Broccoli's SDKs change over time. Before you raise `sdk` or `webSdk` in the manifest, read what changed. Look for "What to change in your module"; some older entries don't have it.
+Broccoli's SDKs change over time. To move a module to the versions your Broccoli runs:
 
-- [Server SDK changelog](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/CHANGELOG.md)
-- [Web SDK changelog](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/CHANGELOG.md)
-
-Don't go past the versions your Broccoli runs, which `/api/module-guide` on your Broccoli shows.
+1. Open `/api/module-guide` on your Broccoli to see those versions.
+2. Open `/api/sdk-changelog` there, and follow each "What to change in your module" since the versions you use now.
+3. Raise `sdk` and `webSdk` in `broccoli-module.json`, and the same two packages in `package.json`.
+4. Run `pnpm install`, then release a new version as above.
 
 For every sandbox tool and rule, see [the module guide](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/moduleGuide.md).

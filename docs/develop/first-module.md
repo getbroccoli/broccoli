@@ -20,7 +20,7 @@ You need this for both ways. In Broccoli, open **Settings › Studio** and copy 
 For Claude Code, run this with your address, then type `/mcp` in Claude Code and choose **Allow** in Broccoli:
 
 ```sh
-claude mcp add --transport http broccoli <your Broccoli address>
+claude mcp add --scope user --transport http broccoli <your Broccoli address>
 ```
 
 For Codex, run these, choose **Allow** in Broccoli, then start a new Codex session:

@@ -68,7 +68,7 @@ Laura opens B1 from this list. Its own page has a form with the holder field. Sh
 
 ## Page action: when a button does something
 
-Saving a field is built in. For anything else, a button calls a **page action**, a function on the server. The **New space** button calls this one:
+Saving a field is built in. For anything else, a button calls a **page action**, a function on the server. **New space** opens a dialog, and its **Add space** button calls this one:
 
 ```ts
 "acme.parking.addSpace": {
