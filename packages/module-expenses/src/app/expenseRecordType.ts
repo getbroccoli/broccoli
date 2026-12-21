@@ -10,6 +10,7 @@ import {
 import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { expenseRepository, expenses, type StoredExpense } from "../db";
+import { expenseName } from "../domain";
 
 /** Expenses' permission object; an expense's subject is its employee. */
 export const EXPENSE = "expenses.expense";
@@ -88,7 +89,7 @@ export function requireNotClaimed(expense: StoredExpense): void {
 
 /** An expense as its record reads, titled "Taxi · £28.20", as a claim's approval lists it. */
 function withTitle(row: StoredExpense) {
-  const name = row.kind === "mileage" ? "Mileage" : (row.merchant ?? "Expense");
+  const name = expenseName(row.kind, row.merchant);
   const amount =
     row.totalMinor === null
       ? ""

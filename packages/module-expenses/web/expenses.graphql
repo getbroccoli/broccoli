@@ -99,6 +99,20 @@ fragment ExpenseParts on Expense {
     taxable {
       ...ExpenseMoneyParts @unmask
     }
+    meals
+    perDiemPlaceId
+  }
+  perDiem {
+    leaveAt
+    returnAt
+    placeId
+    meals
+  }
+  receiptHighlights {
+    attachmentId
+    field
+    page
+    box
   }
   mileage {
     origin
@@ -524,6 +538,82 @@ mutation UpdateMileage($input: MileageUpdateInput!) {
   }
 }
 
+query PerDiemQuote($input: PerDiemInput!) {
+  perDiemQuote(input: $input) {
+    lines {
+      start
+      end
+      placeId
+      meals
+      amount {
+        ...ExpenseMoneyParts @unmask
+      }
+      taxable {
+        ...ExpenseMoneyParts @unmask
+      }
+      original {
+        ...ExpenseMoneyParts @unmask
+      }
+    }
+    total {
+      ...ExpenseMoneyParts @unmask
+    }
+  }
+}
+
+query PerDiemPlaces($search: String) {
+  perDiemRates(search: $search) {
+    id
+    country
+    city
+    currency
+  }
+}
+
+mutation CreatePerDiem($input: PerDiemInput!) {
+  expenses {
+    createPerDiem(input: $input) {
+      expense {
+        ...ExpenseParts @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation UpdatePerDiem($input: PerDiemUpdateInput!) {
+  expenses {
+    updatePerDiem(input: $input) {
+      expense {
+        ...ExpenseParts @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
 mutation UpdateMileageRates($input: MileageRatesInput!) {
   expenses {
     updateMileageRates(input: $input) {
@@ -684,6 +774,122 @@ mutation SendExpensesBack($input: SendExpensesBackInput!) {
         __typename
         ... on Error {
           message
+        }
+      }
+    }
+  }
+}
+
+query PerDiemRates($search: String) {
+  perDiemRates(search: $search) {
+    id
+    country
+    city
+    currency
+    hmrcOver5h {
+      minor
+      currency
+    }
+    hmrcOver10h {
+      minor
+      currency
+    }
+    hmrcFullDay {
+      minor
+      currency
+    }
+    companyOver5h {
+      minor
+      currency
+    }
+    companyOver10h {
+      minor
+      currency
+    }
+    companyFullDay {
+      minor
+      currency
+    }
+  }
+}
+
+query PerDiemSettings {
+  perDiemSettings {
+    ukFiveHour {
+      minor
+      currency
+    }
+    ukTenHour {
+      minor
+      currency
+    }
+    ukFifteenHour {
+      minor
+      currency
+    }
+    ukLate {
+      minor
+      currency
+    }
+    breakfastPercent
+    lunchPercent
+    dinnerPercent
+  }
+}
+
+mutation SavePerDiemRates($input: PerDiemRatesInput!) {
+  expenses {
+    savePerDiemRates(input: $input) {
+      rates {
+        id
+        companyOver5h {
+          minor
+          currency
+        }
+        companyOver10h {
+          minor
+          currency
+        }
+        companyFullDay {
+          minor
+          currency
+        }
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation SavePerDiemSettings($input: PerDiemSettingsInput!) {
+  expenses {
+    savePerDiemSettings(input: $input) {
+      settings {
+        ukFiveHour {
+          minor
+          currency
+        }
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
         }
       }
     }

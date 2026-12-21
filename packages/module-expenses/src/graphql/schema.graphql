@@ -110,12 +110,97 @@ type ExpenseLine {
   taxable: ExpenseMoney!
   "The amount as typed, when the expense was paid in another currency."
   original: ExpenseMoney
+  "On a per diem line: the meals provided in its 24 hours."
+  meals: [PerDiemMeal!]
+  "On a per diem line abroad: the place priced. Null in the UK."
+  perDiemPlaceId: ID
 }
 
-"Whether an expense is a receipt or a mileage journey."
+"Whether an expense is a receipt, a mileage journey or a per diem trip."
 enum ExpenseKind {
   RECEIPT
   MILEAGE
+  PER_DIEM
+}
+
+"A meal provided on a per diem trip, which lowers the day's amount."
+enum PerDiemMeal {
+  BREAKFAST
+  LUNCH
+  DINNER
+}
+
+"The trip stored for a per diem expense. Times are local, such as 2027-01-04T06:10."
+type PerDiemTrip {
+  leaveAt: String!
+  returnAt: String!
+  "Null for a trip in the UK."
+  placeId: ID
+  meals: [PerDiemMeal!]!
+}
+
+"One priced 24-hour period of a per diem quote."
+type PerDiemQuoteLine {
+  start: String!
+  end: String!
+  placeId: ID
+  meals: [PerDiemMeal!]!
+  amount: ExpenseMoney!
+  "The part above HMRC's rate."
+  taxable: ExpenseMoney!
+  "The amount in the place's currency, when it is not the company currency."
+  original: ExpenseMoney
+}
+
+"What a trip would pay now, one line per 24 hours from leaving."
+type PerDiemQuote {
+  lines: [PerDiemQuoteLine!]!
+  total: ExpenseMoney!
+}
+
+"A place abroad with HMRC's and the company's day rates, in the place's currency."
+type PerDiemPlace {
+  id: ID!
+  country: String!
+  "Null when one rate covers the whole country."
+  city: String
+  currency: String!
+  hmrcOver5h: ExpenseMoney!
+  hmrcOver10h: ExpenseMoney!
+  hmrcFullDay: ExpenseMoney!
+  companyOver5h: ExpenseMoney!
+  companyOver10h: ExpenseMoney!
+  companyFullDay: ExpenseMoney!
+}
+
+"The company's UK per diem rates, in pounds, and what each provided meal takes off a day abroad."
+type PerDiemSettings {
+  ukFiveHour: ExpenseMoney!
+  ukTenHour: ExpenseMoney!
+  ukFifteenHour: ExpenseMoney!
+  "Added to the 5 or 10 hour rate when the trip runs past 8pm."
+  ukLate: ExpenseMoney!
+  breakfastPercent: Int!
+  lunchPercent: Int!
+  dinnerPercent: Int!
+}
+
+"A receipt field a reading found, for drawing a box on the receipt image."
+enum ExpenseReceiptHighlightField {
+  MERCHANT
+  DATE
+  TOTAL
+  VAT
+  CURRENCY
+}
+
+"Where a reading found one field, as fractions of the page: x, y, width, height."
+type ExpenseReceiptHighlight {
+  attachmentId: ID!
+  field: ExpenseReceiptHighlightField!
+  "From 0."
+  page: Int!
+  box: [Float!]!
 }
 
 "The vehicle a mileage journey was made in."
@@ -223,6 +308,10 @@ type Expense implements AnyRecord {
   lines: [ExpenseLine!]!
   "The journey, when this expense is mileage."
   mileage: MileageJourney
+  "The trip, when this expense is per diem."
+  perDiem: PerDiemTrip
+  "Where the last reading found each field on the receipt. Empty when it found none."
+  receiptHighlights: [ExpenseReceiptHighlight!]!
   "Set when the receipt was paid in another currency. The paid total stays `total`."
   foreign: ExpenseForeign
   "The claim it waits in or was approved in; null while not claimed or once rejected."
@@ -326,6 +415,12 @@ type Query {
   mileageQuote(input: MileageQuoteInput!): MileageQuote!
   "The mileage rates in force today, HMRC and company pence. Any signed-in person."
   mileageRates: [MileageRate!]!
+  "What a per diem trip would pay now."
+  perDiemQuote(input: PerDiemInput!): PerDiemQuote!
+  "Places abroad by country, then city. `search` matches either. Any signed-in person."
+  perDiemRates(search: String): [PerDiemPlace!]!
+  "The UK rates and meal percents. Any signed-in person."
+  perDiemSettings: PerDiemSettings!
   "The claims the caller may read, newest first. Statuses, people, submitted days and labels narrow it."
   expenseClaims(
     statuses: [ExpenseClaimStatus!]
@@ -505,6 +600,58 @@ input MileageQuoteInput {
   purpose: String
 }
 
+"One 24-hour period's place and meals, to override the trip's own."
+input PerDiemDayInput {
+  "Null for the UK."
+  placeId: ID
+  meals: [PerDiemMeal!]!
+}
+
+input PerDiemInput {
+  description: String
+  "Local time, such as 2027-01-04T06:10."
+  leaveAt: String!
+  returnAt: String!
+  "Null for a trip in the UK."
+  placeId: ID
+  meals: [PerDiemMeal!]!
+  "One entry per 24 hours from leaving, when the days differ."
+  days: [PerDiemDayInput!]
+}
+
+input PerDiemUpdateInput {
+  id: ID!
+  description: String
+  leaveAt: String!
+  returnAt: String!
+  placeId: ID
+  meals: [PerDiemMeal!]!
+  days: [PerDiemDayInput!]
+}
+
+"Company day rates of one place, in its currency's minor units as digits, such as 4000."
+input PerDiemRateInput {
+  id: ID!
+  over5hMinor: String!
+  over10hMinor: String!
+  fullDayMinor: String!
+}
+
+input PerDiemRatesInput {
+  rates: [PerDiemRateInput!]!
+}
+
+"UK rates in pence as digits, such as 500, and meal percents from 0 to 100."
+input PerDiemSettingsInput {
+  ukFiveHourMinor: String!
+  ukTenHourMinor: String!
+  ukFifteenHourMinor: String!
+  ukLateMinor: String!
+  breakfastPercent: Int!
+  lunchPercent: Int!
+  dinnerPercent: Int!
+}
+
 input MileageRateInput {
   vehicle: MileageRateVehicle!
   companyFirstPence: Int!
@@ -590,6 +737,18 @@ type ExpenseClaimPayload {
 
 union MileageRatesSaveError = InvalidInputError
 
+union PerDiemSaveError = InvalidInputError
+
+type PerDiemRatesSavePayload {
+  rates: [PerDiemPlace!]
+  error: PerDiemSaveError
+}
+
+type PerDiemSettingsSavePayload {
+  settings: PerDiemSettings
+  error: PerDiemSaveError
+}
+
 type MileageRatesSavePayload {
   rates: [MileageRate!]
   error: MileageRatesSaveError
@@ -660,6 +819,14 @@ type ExpensesMutations {
   updateMileage(input: MileageUpdateInput!): ExpenseSavePayload!
   "Admins: sets the company pence of the mileage rates in force today. HMRC pence stay as they are."
   updateMileageRates(input: MileageRatesInput!): MileageRatesSavePayload!
+  "Records a per diem trip of the caller, priced at the leave day's rates."
+  createPerDiem(input: PerDiemInput!): ExpenseSavePayload!
+  "Replaces a not-claimed per diem trip."
+  updatePerDiem(input: PerDiemUpdateInput!): ExpenseSavePayload!
+  "Sets company day rates of places. Needs expenses settings."
+  savePerDiemRates(input: PerDiemRatesInput!): PerDiemRatesSavePayload!
+  "Sets the UK rates and meal percents. Needs expenses settings."
+  savePerDiemSettings(input: PerDiemSettingsInput!): PerDiemSettingsSavePayload!
   "Admins: sets how far a card rate may differ from the ECB rate before a warning."
   updateExpenseSettings(input: ExpenseSettingsInput!): ExpenseSettingsSavePayload!
 }

@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.1.56
+
+### Added
+
+- `ReceiptReading.highlights`: where the merchant, date, total, VAT and currency are printed on the receipt, as `{ field, page, box }` with the box in fractions of the page. `ReceiptHighlight` and `ReceiptHighlightField` name them.
+
+### Changed
+
+- Nothing breaks: `highlights` is optional and missing when the reading found none.
+
+### What to change in your module
+
+- Nothing required. A module that shows receipts can draw the boxes and sets `"sdk": "^0.1.56"`.
+
 ## 0.1.55
 
 ### Added

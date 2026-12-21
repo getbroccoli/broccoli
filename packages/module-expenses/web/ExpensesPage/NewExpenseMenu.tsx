@@ -1,22 +1,17 @@
-import { usePayloadMutation, useQuery } from "@getbroccoli/web-sdk/data";
-import { Link, useNavigate } from "@getbroccoli/web-sdk/router";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   Button,
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@getbroccoli/web-sdk/ui";
-import { Plus } from "@phosphor-icons/react";
-import { useRef } from "react";
+import { Car, ForkKnife, Plus, Receipt } from "@phosphor-icons/react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import {
   DeleteExpenseDocument,
-  ExpenseFormDocument,
   MyExpensesDocument,
   PrepareReceiptDocument,
   SyncReceiptDocument,
@@ -24,98 +19,89 @@ import {
 import { t } from "../i18n";
 import { postReceiptAttachment } from "../receiptUpload";
 
-/** New expense. Scanning on offers a receipt drop; off, the hand form and miles stay as buttons. */
+import { MileageDialog } from "./MileageDialog";
+import { PerDiemDialog } from "./PerDiemDialog";
+import { ReceiptDialog } from "./ReceiptDialog";
+
+/** New expense: a receipt, a mileage journey or a per diem trip, each in its dialog. */
 export function NewExpenseMenu() {
-  const { data } = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
-  if (!data?.expenseReceiptReading) return <HandActions />;
-  return <ScanMenu />;
-}
-
-function HandActions() {
-  return (
-    <>
-      <Button
-        size="sm"
-        variant="outline"
-        nativeButton={false}
-        render={<Link to="/expenses/mileage/new" />}
-      >
-        {t("expenses.enterMiles")}
-      </Button>
-      <Button size="sm" nativeButton={false} render={<Link to="/expenses/new" />}>
-        <Plus aria-hidden />
-        {t("expenses.new")}
-      </Button>
-    </>
-  );
-}
-
-function ScanMenu() {
-  const navigate = useNavigate();
-  const input = useRef<HTMLInputElement>(null);
+  const [opened, setOpened] = useState<"receipt" | "mileage" | "per_diem" | null>(null);
   const [prepare] = usePayloadMutation(PrepareReceiptDocument, { refetch: [MyExpensesDocument] });
   const [sync] = usePayloadMutation(SyncReceiptDocument, { refetch: [MyExpensesDocument] });
   const [remove] = usePayloadMutation(DeleteExpenseDocument, { refetch: [MyExpensesDocument] });
+  const close = () => setOpened(null);
 
-  const scan = async (list: FileList | null) => {
-    const files = [...(list ?? [])];
-    if (files.length === 0) return;
-    const opened: string[] = [];
-    let failed = false;
+  const scan = async (files: readonly File[]) => {
+    const drafts: string[] = [];
     for (const file of files) {
       const expenseId = await scanFile(file, prepare, sync, remove);
-      if (expenseId) opened.push(expenseId);
-      else failed = true;
+      if (expenseId) drafts.push(expenseId);
     }
-    if (failed) toast(t("expenses.scanFailed"));
-    const only = opened.length === 1 && files.length === 1 ? opened[0] : undefined;
-    if (only) void navigate({ to: "/expenses/$expenseId", params: { expenseId: only } });
+    if (drafts.length < files.length) toast(t("expenses.scanFailed"));
+    if (files.length > 1 && drafts.length > 0) {
+      toast(
+        drafts.length === 1
+          ? t("expenses.receiptDrafted")
+          : t("expenses.receiptsDrafted", { count: String(drafts.length) }),
+      );
+    }
+    return drafts;
   };
 
   return (
     <>
-      <input
-        ref={input}
-        type="file"
-        multiple
-        className="sr-only"
-        aria-label={t("expenses.scanReceipts")}
-        onChange={(event) => {
-          void scan(event.target.files);
-          event.target.value = "";
-        }}
-      />
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button size="sm" />}>
           <Plus aria-hidden />
           {t("expenses.new")}
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-52">
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>{t("expenses.newExpense")}</DropdownMenuLabel>
-            <DropdownMenuItem
-              onClick={() => input.current?.click()}
-              className="flex flex-col items-start gap-0.5"
-            >
-              <span>{t("expenses.scanReceipts")}</span>
-              <span className="text-xs text-muted-foreground">
-                {t("expenses.scanReceiptsHint")}
-              </span>
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => void navigate({ to: "/expenses/new" })}>
-              {t("expenses.enterByHand")}
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
-          <DropdownMenuSeparator />
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>{t("expenses.newDistance")}</DropdownMenuLabel>
-            <DropdownMenuItem onClick={() => void navigate({ to: "/expenses/mileage/new" })}>
-              {t("expenses.enterMiles")}
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
+        <DropdownMenuContent align="end" className="min-w-60">
+          <MenuChoice
+            icon={<Receipt aria-hidden />}
+            label={t("expenses.newReceipt")}
+            hint={t("expenses.newReceiptHint")}
+            onClick={() => setOpened("receipt")}
+          />
+          <MenuChoice
+            icon={<Car aria-hidden />}
+            label={t("expenses.newMileage")}
+            hint={t("expenses.newMileageHint")}
+            onClick={() => setOpened("mileage")}
+          />
+          <MenuChoice
+            icon={<ForkKnife aria-hidden />}
+            label={t("expenses.newPerDiem")}
+            hint={t("expenses.newPerDiemHint")}
+            onClick={() => setOpened("per_diem")}
+          />
         </DropdownMenuContent>
       </DropdownMenu>
+      {opened === "receipt" && <ReceiptDialog scan={scan} onClose={close} />}
+      {opened === "mileage" && <MileageDialog onClose={close} />}
+      {opened === "per_diem" && <PerDiemDialog onClose={close} />}
     </>
+  );
+}
+
+function MenuChoice({
+  icon,
+  label,
+  hint,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  hint: string;
+  onClick: () => void;
+}) {
+  return (
+    <DropdownMenuItem onClick={onClick} className="items-start gap-2.5">
+      <span className="pt-0.5 text-muted-foreground">{icon}</span>
+      <span className="flex flex-col gap-0.5">
+        <span>{label}</span>
+        <span className="text-xs text-muted-foreground">{hint}</span>
+      </span>
+    </DropdownMenuItem>
   );
 }
 

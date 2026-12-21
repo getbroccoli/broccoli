@@ -1,4 +1,5 @@
-import { check, pgTable, sql, text, unique, uuid } from "@getbroccoli/sdk/db";
+import { check, jsonb, pgTable, sql, text, unique, uuid } from "@getbroccoli/sdk/db";
+import type { ReceiptHighlight } from "@getbroccoli/sdk/files";
 
 import { expenses } from "./expensesTable";
 
@@ -11,6 +12,8 @@ export const expenseReceiptScans = pgTable(
       .references(() => expenses.id, { onDelete: "cascade" }),
     attachmentId: uuid("attachment_id").notNull(),
     status: text("status", { enum: ["pending", "read", "failed"] }).notNull(),
+    /** Where the reading found each field on the receipt; null when it found none. */
+    highlights: jsonb("highlights").$type<ReceiptHighlight[]>(),
   },
   (table) => [
     unique("expense_receipt_scans_attachment_unique").on(table.attachmentId),

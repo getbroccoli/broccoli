@@ -57,6 +57,7 @@ export async function expenseFields(
     description: shortText(input.description, "description"),
     kind: "receipt",
     mileage: null,
+    perDiem: null,
     ...priced,
   };
 }

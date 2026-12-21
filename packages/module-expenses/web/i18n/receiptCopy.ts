@@ -1,10 +1,5 @@
 /** Copy for scanning a receipt into an expense. */
 export const receiptCopy = {
-  "expenses.newExpense": "Expense",
-  "expenses.newDistance": "Distance",
-  "expenses.scanReceipts": "Scan receipts",
-  "expenses.scanReceiptsHint": "drop several",
-  "expenses.enterByHand": "Enter by hand",
   "expenses.readingReceipt": "Reading receipt…",
   "expenses.scanFailed": "That receipt couldn’t be added.",
   "expenses.scanClearFailed": "That receipt couldn’t be cleared.",

@@ -26,6 +26,8 @@ import { appendExpenseChanges } from "./expenseChanges";
 import { type ExpenseInput, expenseFields } from "./expenseInput";
 import type { MileageInput, MileageQuoteRequest, MileageQuoteView } from "./mileage";
 import { mileageOperations } from "./mileageOperations";
+import { perDiemOperations, type PerDiemOperations } from "./perDiemOperations";
+import type { AppendChanges } from "./pricedExpenseWrites";
 import { refreshOpenMileage } from "./mileageReprice";
 import type { MileageRateInput, MileageRateView } from "./mileageRates";
 import {
@@ -42,7 +44,7 @@ import { keptMarks } from "./receiptMarks";
 import { receiptOperations, type SyncReceiptInput } from "./receiptOperations";
 
 /** An employee's own expenses: recorded, changed and deleted until claimed. */
-export interface ExpenseService {
+export interface ExpenseService extends PerDiemOperations {
   /** Records an unshared, not-claimed expense of the caller in the company currency. */
   createExpense(ctx: SecurityContext, input: ExpenseInput): Promise<ExpenseView>;
   /** Replaces a not-claimed expense's fields and lines; CONFLICT once it waits in a claim. */
@@ -120,6 +122,11 @@ export function createExpenseService(dependencies: ExpensesDependencies): Expens
   const withLines = (rows: readonly StoredExpense[]) => expenseViews(orm, rows);
   const readOne = async (id: string) =>
     (await withLines(await expenseRepository(orm).findByIds([id])))[0]!;
+  const pricedWrites = {
+    ...dependencies,
+    readOne,
+    appendChanges: (...args: Parameters<AppendChanges>) => appendExpenseChanges(records, ...args),
+  };
   return {
     readCurrency: (ctx) => companyCurrency.read(ctx),
     readHistory: (ctx, expenseId, args) =>
@@ -254,16 +261,8 @@ export function createExpenseService(dependencies: ExpensesDependencies): Expens
       return transact((tx) => exchangeRates.rateFor(tx, { from: currency, to, on }));
     },
     ...receiptOperations(dependencies, readOne),
-    ...mileageOperations({
-      orm,
-      transact,
-      logger,
-      records,
-      companyCurrency,
-      readOne,
-      appendChanges: (tx, ctx, expense, fields, before) =>
-        appendExpenseChanges(records, tx, ctx, expense, fields, before),
-    }),
+    ...mileageOperations(pricedWrites),
+    ...perDiemOperations(pricedWrites),
   };
 }
 

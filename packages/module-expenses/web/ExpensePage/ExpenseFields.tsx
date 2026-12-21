@@ -3,13 +3,18 @@ import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { Button, DatePicker, Input, Label } from "@getbroccoli/web-sdk/ui";
 import type { ReactNode } from "react";
 
-import type { ExpenseCategoryPartsFragment, ExpenseReceiptField } from "../__generated__/graphql";
-import { linesSum, receiptMismatchText, type Money } from "../expenseText";
+import type {
+  ExpenseCategoryPartsFragment,
+  ExpenseReceiptField,
+  ExpenseReceiptHighlightField,
+} from "../__generated__/graphql";
+import { linesSum, type Money } from "../expenseText";
 import { t } from "../i18n";
 
 import { CategorySelect } from "./CategorySelect";
 import { type ExpenseValues, type LineValues, NEW_LINE, withoutSplit } from "./expenseValues";
-import { receiptMarksHeld } from "./receiptMarks";
+import { Mark, Note } from "./ReceiptMark";
+import { receiptNotes } from "./receiptMarks";
 import { ForeignSpend, startForeign } from "./ForeignSpend";
 import { LinesEditor } from "./LinesEditor";
 import { VatRateSelect } from "./VatRateSelect";
@@ -49,7 +54,12 @@ export function ExpenseFields({
 
   return (
     <div className="flex flex-col gap-4">
-      <Row id="expense-merchant" label={t("expense.merchant")}>
+      {notes.any && (
+        <p className="rounded-lg bg-primary/8 px-3 py-2 text-sm">
+          {t("expense.filledFromReceipt")}
+        </p>
+      )}
+      <Row id="expense-merchant" label={t("expense.merchant")} field="MERCHANT">
         <Input
           id="expense-merchant"
           required
@@ -60,7 +70,7 @@ export function ExpenseFields({
         />
         <Mark text={notes.merchant} />
       </Row>
-      <Row id="expense-date" label={t("expense.date")}>
+      <Row id="expense-date" label={t("expense.date")} field="DATE">
         {/* A row, so the picker's flex-1 widens it instead of squashing its height. */}
         <div className="flex">
           <DatePicker
@@ -97,7 +107,7 @@ export function ExpenseFields({
               />
               <Mark text={notes.currency} />
               <Mark text={notes.total} />
-              <Mark text={notes.mismatch} />
+              <Note text={notes.mismatch} />
               {!disabled && (
                 <Button
                   type="button"
@@ -111,7 +121,7 @@ export function ExpenseFields({
               )}
             </>
           ) : (
-            <Row id="expense-total" label={t("expense.total")}>
+            <Row id="expense-total" label={t("expense.total")} field="TOTAL">
               <Input
                 id="expense-total"
                 inputMode="decimal"
@@ -121,7 +131,7 @@ export function ExpenseFields({
                 disabled={disabled}
               />
               <Mark text={notes.total} />
-              <Mark text={notes.mismatch} />
+              <Note text={notes.mismatch} />
               {!disabled && (
                 <LineActions values={values} currency={currency} onChange={onChange} line={line} />
               )}
@@ -161,7 +171,7 @@ export function ExpenseFields({
           )}
           {values.foreign && <Mark text={notes.currency} />}
           <Mark text={notes.total} />
-          <Mark text={notes.mismatch} />
+          <Note text={notes.mismatch} />
           <div className="flex items-center justify-between">
             <h2 id="expense-lines" className="text-[15px] font-semibold">
               {t("expense.lines")}
@@ -208,11 +218,9 @@ function VatRow({
   onRate: (vatRate: LineValues["vatRate"]) => void;
 }) {
   return (
-    <Row id="expense-vat" label={t("expense.vat")}>
+    <Row id="expense-vat" label={t("expense.vat")} field="VAT">
       <VatRateSelect id="expense-vat" value={rate} onChange={onRate} disabled={disabled} />
-      {fromReceipt && (
-        <p className="text-xs text-muted-foreground">{t("expense.fromReceiptVat")}</p>
-      )}
+      <Mark text={fromReceipt ? t("expense.fromReceiptVat") : null} />
       {vat && <p className="text-xs text-muted-foreground tabular-nums">{formatMoneyValue(vat)}</p>}
     </Row>
   );
@@ -267,37 +275,23 @@ function ForeignButton({
   );
 }
 
-function receiptNotes(
-  values: ExpenseValues,
-  baseline: ExpenseValues,
-  marks: readonly ExpenseReceiptField[],
-  receiptTotal: Money | null,
-  currency: string,
-) {
-  const held = receiptMarksHeld(baseline, values);
-  const fromReceipt = (field: ExpenseReceiptField, same: boolean) =>
-    same && marks.includes(field) ? t("expense.fromReceipt") : null;
-  const live = linesSum(values.lines, currency)?.total ?? null;
-  return {
-    merchant: fromReceipt("MERCHANT", held.merchant),
-    date: fromReceipt("SPEND_DATE", held.date),
-    total: fromReceipt("TOTAL", held.total),
-    category: fromReceipt("CATEGORY", held.category),
-    vat: held.vat && marks.includes("VAT"),
-    currency: fromReceipt("CURRENCY", held.currency),
-    mismatch: receiptMismatchText(receiptTotal, live),
-  };
-}
-
-function Mark({ text }: { text: string | null }) {
-  if (!text) return null;
-  return <p className="text-xs text-muted-foreground">{text}</p>;
-}
-
-/** A field's label beside its value on wide screens, above it on a phone. */
-function Row({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+/**
+ * A field's label beside its value on wide screens, above it on a phone. `field` names its box on
+ * the receipt, so focusing the field can show where it was read.
+ */
+function Row({
+  id,
+  label,
+  field,
+  children,
+}: {
+  id: string;
+  label: string;
+  field?: ExpenseReceiptHighlightField;
+  children: ReactNode;
+}) {
   return (
-    <div className="grid gap-1.5 sm:grid-cols-[9rem_1fr] sm:items-start">
+    <div data-receipt-field={field} className="grid gap-1.5 sm:grid-cols-[9rem_1fr] sm:items-start">
       <Label htmlFor={id} className="text-muted-foreground sm:pt-2">
         {label}
       </Label>

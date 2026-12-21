@@ -19,6 +19,19 @@ export type ReceiptField = {
 };
 
 // @public
+export interface ReceiptHighlight {
+    // (undocumented)
+    box: [number, number, number, number];
+    // (undocumented)
+    field: ReceiptHighlightField;
+    // (undocumented)
+    page: number;
+}
+
+// @public
+export type ReceiptHighlightField = "merchant" | "date" | "total" | "vat" | "currency";
+
+// @public
 export interface ReceiptItem {
     // (undocumented)
     amount: string;
@@ -49,6 +62,7 @@ export interface ReceiptReading {
     date: ReceiptField;
     // (undocumented)
     discount: ReceiptField;
+    highlights?: ReceiptHighlight[];
     // (undocumented)
     items: ReceiptItems;
     // (undocumented)

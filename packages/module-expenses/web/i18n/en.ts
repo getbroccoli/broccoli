@@ -1,9 +1,13 @@
 import { filtersEn } from "./filtersEn";
+import { newExpenseCopy } from "./newExpenseCopy";
+import { ratesSettingsCopy } from "./ratesSettingsCopy";
 import { receiptCopy } from "./receiptCopy";
 
 /** English copy of the expenses module, which it brings with it. */
 export const expensesEn = {
   ...receiptCopy,
+  ...ratesSettingsCopy,
+  ...newExpenseCopy,
   "nav.expenses": "Expenses",
   "expenses.title": "Expenses",
   "expenses.subtitle": "What you spent, and the claims you sent to be paid back.",
@@ -12,7 +16,6 @@ export const expensesEn = {
   "expenses.view.notClaimed": "Not claimed · {count}",
   "expenses.view.all": "All",
   "expenses.new": "New",
-  "expenses.enterMiles": "Enter miles",
   "expenses.mileage": "Mileage",
   "expenses.mileageName": "Mileage · {miles} miles",
   "expenses.column.expense": "Expense",
@@ -66,7 +69,6 @@ export const expensesEn = {
   "expense.save": "Save",
   "expense.saved": "Expense saved",
   "expense.saveFailed": "The expense couldn’t be saved. {message}",
-  "expense.attachments.later": "Save the expense to attach its receipt.",
   "expense.merchant": "Merchant",
   "expense.date": "Date",
   "expense.pickDate": "Pick a date",
@@ -180,22 +182,6 @@ export const expensesEn = {
   "settings.expenses.options.days": "days",
   "settings.expenses.checks.saved": "Options saved",
   "settings.expenses.checks.saveFailed": "The options couldn’t be saved. {message}",
-  "settings.expenses.rates.title": "Rates a mile",
-  "settings.expenses.rates.edit": "Edit rates",
-  "settings.expenses.rates.vehicle": "Vehicle",
-  "settings.expenses.rates.first": "First 10,000 miles",
-  "settings.expenses.rates.above": "After 10,000",
-  "settings.expenses.rates.hmrc": "HMRC rate",
-  "settings.expenses.rates.hmrcThen": "{first}p, then {above}p",
-  "settings.expenses.rates.hmrcOne": "{first}p",
-  "settings.expenses.rates.warnFirst":
-    "Your car rate is {gap}p above HMRC's {hmrc}p. The extra is taxable: it shows in the lines export as taxable excess, for payroll.",
-  "settings.expenses.rates.warnAbove":
-    "Your car rate after 10,000 miles is {gap}p above HMRC's {hmrc}p. The extra is taxable: it shows in the lines export as taxable excess, for payroll.",
-  "settings.expenses.rates.saved": "Mileage rates saved",
-  "settings.expenses.rates.saveFailed": "The rates couldn’t be saved. {message}",
-  "settings.expenses.rates.loadFailed": "Mileage rates couldn’t load.",
-  "settings.expenses.rates.pence": "Whole pence from 0 to 999.",
   "mileage.new": "Enter miles",
   "mileage.route": "{origin} → {destination}",
   "mileage.from": "From",

@@ -4,7 +4,15 @@ import { toEnum } from "@getbroccoli/sdk/graphql";
 import { parseMoneyAmount } from "@getbroccoli/sdk/money";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import type { ExpenseInput, ExpenseService, MileageInput, MileageRateInput } from "../app";
+import type {
+  ExpenseInput,
+  ExpenseService,
+  MileageInput,
+  MileageRateInput,
+  PerDiemInput,
+  PerDiemRateChange,
+  StoredPerDiemSettings,
+} from "../app";
 import { canUndoFromList, type VatRate } from "../domain";
 import type {
   ExpenseForeignInput,
@@ -13,6 +21,9 @@ import type {
   MileageQuoteInput,
   MileageRateInput as MileageRateGraphInput,
   MileageUpdateInput,
+  PerDiemInput as PerDiemGraphInput,
+  PerDiemRateInput,
+  PerDiemSettingsInput,
 } from "./resolvers.gen";
 
 export function journeyInput(
@@ -40,6 +51,43 @@ export function rateInput(input: MileageRateGraphInput): MileageRateInput {
     companyFirstPence: input.companyFirstPence,
     companyAbovePence: input.companyAbovePence,
   };
+}
+
+export function perDiemInput(input: Omit<PerDiemGraphInput, "id">): PerDiemInput {
+  return {
+    description: input.description ?? null,
+    leaveAt: input.leaveAt,
+    returnAt: input.returnAt,
+    placeId: input.placeId ?? null,
+    meals: lower(input.meals) ?? [],
+    days:
+      input.days?.map((day) => ({ placeId: day.placeId ?? null, meals: lower(day.meals) ?? [] })) ??
+      null,
+  };
+}
+
+export function perDiemRateInput(input: PerDiemRateInput): PerDiemRateChange {
+  return {
+    id: input.id,
+    over5hMinor: minorInput("over5hMinor", input.over5hMinor),
+    over10hMinor: minorInput("over10hMinor", input.over10hMinor),
+    fullDayMinor: minorInput("fullDayMinor", input.fullDayMinor),
+  };
+}
+
+export function perDiemSettingsInput(input: PerDiemSettingsInput): StoredPerDiemSettings {
+  return {
+    ...input,
+    ukFiveHourMinor: minorInput("ukFiveHourMinor", input.ukFiveHourMinor),
+    ukTenHourMinor: minorInput("ukTenHourMinor", input.ukTenHourMinor),
+    ukFifteenHourMinor: minorInput("ukFifteenHourMinor", input.ukFifteenHourMinor),
+    ukLateMinor: minorInput("ukLateMinor", input.ukLateMinor),
+  };
+}
+
+function minorInput(field: string, digits: string): bigint {
+  if (!/^\d{1,12}$/.test(digits)) throw invalidInput([{ field, code: "invalid" }]);
+  return BigInt(digits);
 }
 
 export function lower<Status extends string>(

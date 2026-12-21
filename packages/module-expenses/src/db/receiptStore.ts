@@ -1,6 +1,7 @@
 import { eq, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 
-import { type ExpenseLineWrite, type StoredExpense } from "./expenseRepository";
+import type { ExpenseLineWrite } from "./expenseFields";
+import type { StoredExpense } from "./expenseRepository";
 import { expenseLines } from "./expenseLinesTable";
 import { expenses } from "./expensesTable";
 

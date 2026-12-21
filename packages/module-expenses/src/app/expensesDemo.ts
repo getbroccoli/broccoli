@@ -18,6 +18,7 @@ import type { ExpensesDependencies } from "./dependencies";
 import { expenseFields, type ExpenseInput } from "./expenseInput";
 import { EXPENSE_RECORD_TYPE } from "./expenseRecordType";
 import { mileageFields } from "./mileage";
+import { perDiemFields } from "./perDiem";
 
 /** What filling the demo company needs from Expenses. */
 type DemoDeps = Pick<
@@ -104,8 +105,8 @@ async function baseExpenses(book: Book, employeeId: string, index: number): Prom
 }
 
 /**
- * Claims in the statuses the base rows do not cover, a split hotel receipt, and one journey
- * past 10,000 miles. Claims spread across the people. The journey belongs to the person who
+ * Claims in the statuses the base rows do not cover, a split hotel receipt, one journey
+ * past 10,000 miles and a UK per diem trip. Claims spread across the people. The journey belongs to the person who
  * can sign in: acting as someone else cannot open their unshared expenses.
  */
 async function showcases(book: Book, people: readonly Employee[]): Promise<void> {
@@ -115,7 +116,9 @@ async function showcases(book: Book, people: readonly Employee[]): Promise<void>
   await withdrawOne(book, at(1));
   await approveToPay(book, at(2), approverFor(people, at(2)));
   await approvePaid(book, at(3), approverFor(people, at(3)));
-  await addLongMileage(book, people.find((person) => person.userId !== null)?.id ?? at(0));
+  const signsIn = people.find((person) => person.userId !== null)?.id ?? at(0);
+  await addLongMileage(book, signsIn);
+  await addUkPerDiem(book, signsIn);
 }
 
 async function submitHotel(book: Book, employeeId: string): Promise<void> {
@@ -193,6 +196,24 @@ async function addLongMileage(book: Book, employeeId: string): Promise<void> {
     },
     book.currency,
     null,
+  );
+  const expense = await expenseRepository(book.tx).insert(employeeId, fields);
+  book.expenseIds.push(expense.id);
+}
+
+/** A day trip in the UK long enough for the 10-hour rate, lunch provided. */
+async function addUkPerDiem(book: Book, employeeId: string): Promise<void> {
+  const fields = await perDiemFields(
+    book.tx,
+    book.exchangeRates,
+    {
+      description: "Client workshop in Manchester",
+      leaveAt: `${daysAgo(4)}T06:30`,
+      returnAt: `${daysAgo(4)}T19:15`,
+      placeId: null,
+      meals: ["lunch"],
+    },
+    book.currency,
   );
   const expense = await expenseRepository(book.tx).insert(employeeId, fields);
   book.expenseIds.push(expense.id);

@@ -41,6 +41,19 @@ export { applyReceiptReads } from "./applyReceiptRead";
 export { expensesDemo } from "./expensesDemo";
 export { finishClaimApprovals } from "./finishClaimApproval";
 export { expensesRecordTypes } from "./expensesRecordTypes";
-export type { ExpenseView, LineView, MileageJourneyView } from "./expenseView";
+export type {
+  ExpenseView,
+  LineView,
+  MileageJourneyView,
+  PerDiemTripView,
+  ReceiptHighlightView,
+} from "./expenseView";
+export type {
+  PerDiemDayInput,
+  PerDiemInput,
+  PerDiemQuoteLineView,
+  PerDiemQuoteView,
+} from "./perDiem";
 export type { ExpenseCategory } from "../db";
 export { EXPENSE_STATUSES, type ExpenseStatus } from "../db";
+export type { PerDiemRateChange, StoredPerDiemSettings } from "../db";

@@ -1,0 +1,227 @@
+import { usePayloadMutation, useQuery } from "@getbroccoli/web-sdk/data";
+import { companyToday } from "@getbroccoli/web-sdk/terms";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Skeleton,
+} from "@getbroccoli/web-sdk/ui";
+import { type DragEvent, useRef, useState } from "react";
+
+import {
+  CreateExpenseDocument,
+  DeleteExpenseDocument,
+  ExpenseDocument,
+  ExpenseFormDocument,
+  MyExpensesDocument,
+  UpdateExpenseDocument,
+} from "../__generated__/graphql";
+import { ExpenseEditor } from "../ExpensePage/ExpenseEditor";
+import { inputOf, newValues, valuesOf } from "../ExpensePage/expenseValues";
+import { ReceiptPreview, useFocusedReceiptField } from "../ExpensePage/ReceiptPreview";
+import { RECEIPT_POLL_MS, saveFailureText } from "../expenseText";
+import { t } from "../i18n";
+
+import { NewExpenseDialog } from "./NewExpenseDialog";
+
+type Props = {
+  /** Turns dropped files into drafts, one per file, and gives the draft ids. */
+  scan: (files: readonly File[]) => Promise<string[]>;
+  onClose: () => void;
+};
+
+/** New expense from a receipt: drop it to start a draft, or enter one by hand. */
+export function ReceiptDialog({ scan, onClose }: Props) {
+  const [step, setStep] = useState<"drop" | "hand" | { expenseId: string }>("drop");
+  const [busy, setBusy] = useState(false);
+
+  const take = async (files: readonly File[]) => {
+    if (files.length === 0 || busy) return;
+    setBusy(true);
+    const drafts = await scan(files);
+    setBusy(false);
+    if (files.length === 1 && drafts[0]) setStep({ expenseId: drafts[0] });
+    else if (drafts.length > 0) onClose();
+  };
+
+  if (step === "hand") return <HandEntry onBack={() => setStep("drop")} onClose={onClose} />;
+  if (step !== "drop") return <ReceiptDetails expenseId={step.expenseId} onClose={onClose} />;
+  return (
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+      <DialogContent size="m" closeLabel={t("newExpense.close")}>
+        <DialogHeader>
+          <DialogTitle>{t("expenses.newReceipt")}</DialogTitle>
+        </DialogHeader>
+        <DropZone busy={busy} onFiles={(files) => void take(files)} />
+        <Button
+          type="button"
+          variant="link"
+          className="w-fit px-0"
+          disabled={busy}
+          onClick={() => setStep("hand")}
+        >
+          {t("newExpense.byHand")}
+        </Button>
+        <DialogFooter>
+          <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
+            {t("newExpense.cancel")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DropZone({ busy, onFiles }: { busy: boolean; onFiles: (files: File[]) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  return (
+    <div
+      onDragOver={(event: DragEvent) => {
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(event: DragEvent) => {
+        event.preventDefault();
+        setDragging(false);
+        onFiles([...event.dataTransfer.files]);
+      }}
+      className={`flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-12 text-center ${dragging ? "border-foreground bg-muted/60" : "border-border bg-muted/40"}`}
+    >
+      <input
+        ref={input}
+        type="file"
+        multiple
+        accept="application/pdf,image/jpeg,image/png,image/heic,image/heif"
+        className="sr-only"
+        aria-label={t("expense.chooseFile")}
+        onChange={(event) => {
+          onFiles([...(event.target.files ?? [])]);
+          event.target.value = "";
+        }}
+      />
+      <p className="text-[15px] font-medium">
+        {busy ? t("expenses.readingReceipt") : t("newExpense.dropTitle")}
+      </p>
+      <p className="text-sm text-muted-foreground">{t("newExpense.dropHint")}</p>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={busy}
+        onClick={() => input.current?.click()}
+      >
+        {t("expense.chooseFile")}
+      </Button>
+    </div>
+  );
+}
+
+/** An expense typed in without a receipt; nothing is stored until it is saved or closed. */
+function HandEntry({ onBack, onClose }: { onBack: () => void; onClose: () => void }) {
+  const [changed, setChanged] = useState(false);
+  const [initial] = useState(() => newValues(companyToday()));
+  const [create, { loading, error, payloadError }] = usePayloadMutation(CreateExpenseDocument, {
+    refetch: [MyExpensesDocument],
+  });
+  return (
+    <NewExpenseDialog
+      title={t("newExpense.byHandTitle")}
+      wide={false}
+      drafted={false}
+      changed={changed}
+      note={changed ? t("newExpense.closeKeeps") : t("newExpense.nothingSaved")}
+      saving={loading}
+      onBack={onBack}
+      onClose={onClose}
+    >
+      {({ formId, save }) => (
+        <ExpenseEditor
+          formId={formId}
+          initial={initial}
+          locked={false}
+          saving={loading}
+          failure={saveFailureText(payloadError) ?? error?.message}
+          onDirtyChange={setChanged}
+          onSave={(values) => save(() => create({ variables: { input: inputOf(values) } }))}
+        />
+      )}
+    </NewExpenseDialog>
+  );
+}
+
+/** The draft a dropped receipt made: its receipt beside its fields, filling in as it is read. */
+function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: () => void }) {
+  const form = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
+  const [poll, setPoll] = useState(true);
+  const { data } = useQuery(ExpenseDocument, {
+    variables: { id: expenseId },
+    pollInterval: poll ? RECEIPT_POLL_MS : 0,
+  });
+  const expense = data?.expense;
+  const reading = expense?.readingReceipt ?? true;
+  if (expense && reading !== poll) setPoll(reading);
+  const [changed, setChanged] = useState(false);
+  const { focused, onFocusCapture } = useFocusedReceiptField();
+  const [update, { loading, error, payloadError }] = usePayloadMutation(UpdateExpenseDocument, {
+    refetch: [MyExpensesDocument],
+  });
+  const [remove, removing] = usePayloadMutation(DeleteExpenseDocument, {
+    refetch: [MyExpensesDocument],
+  });
+
+  return (
+    <NewExpenseDialog
+      title={expense?.merchant ?? t("expenses.newReceipt")}
+      wide
+      drafted
+      changed={changed}
+      note={t("newExpense.draftNote")}
+      saving={loading || removing.loading}
+      onDiscard={async () => {
+        await remove({ variables: { input: { id: expenseId } } });
+      }}
+      onClose={onClose}
+    >
+      {({ formId, save }) => (
+        <div className="grid min-w-0 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+          <ReceiptPreview
+            expenseId={expenseId}
+            highlights={expense?.receiptHighlights ?? []}
+            focused={focused}
+          />
+          <div className="flex min-w-0 flex-col gap-4" onFocusCapture={onFocusCapture}>
+            {reading && (
+              <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+                {t("newExpense.reading")}
+              </p>
+            )}
+            {expense && form.data ? (
+              <ExpenseEditor
+                formId={formId}
+                initial={valuesOf(expense, companyToday(), form.data.expenseCurrency)}
+                marks={expense.filledFromReceipt}
+                receiptTotal={expense.receiptTotal}
+                locked={!expense.access.canUpdate}
+                saving={loading}
+                failure={saveFailureText(payloadError) ?? error?.message}
+                onDirtyChange={setChanged}
+                onSave={(values) =>
+                  save(() =>
+                    update({ variables: { input: { id: expenseId, ...inputOf(values) } } }),
+                  )
+                }
+              />
+            ) : (
+              <Skeleton className="h-[320px] rounded-xl" />
+            )}
+          </div>
+        </div>
+      )}
+    </NewExpenseDialog>
+  );
+}

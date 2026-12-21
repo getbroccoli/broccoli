@@ -28,6 +28,8 @@ type Props = {
   marks?: readonly ExpenseReceiptField[];
   /** The receipt's own total, when a reading stored one. */
   receiptTotal?: Money | null;
+  /** Names the form for buttons outside it, such as a dialog's footer; its own Save then hides. */
+  formId?: string;
 };
 
 /** An expense's fields with Save, which shows once something changed. A refetch keeps what was typed. */
@@ -40,6 +42,7 @@ export function ExpenseEditor({
   onDirtyChange,
   marks = [],
   receiptTotal = null,
+  formId,
 }: Props) {
   const { data } = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
   const [values, setValues] = useState(initial);
@@ -79,7 +82,7 @@ export function ExpenseEditor({
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
+    <form id={formId} onSubmit={submit} className="flex flex-col gap-4">
       <ExpenseFields
         values={values}
         baseline={initial}
@@ -97,7 +100,7 @@ export function ExpenseEditor({
           {t("expense.saveFailed", { message: failure })}
         </p>
       )}
-      {!locked && dirty && (
+      {!locked && dirty && !formId && (
         <div className="flex justify-end gap-2">
           <Button
             type="button"

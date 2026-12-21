@@ -217,6 +217,27 @@ const receiptItemsSchema = z.union([
   z.object({ unread: unreadReasonSchema }).strict(),
 ]);
 
+const fractionSchema = z.number().finite().min(0).max(1);
+
+const receiptHighlightSchema = z
+  .object({
+    field: z.enum(["merchant", "date", "total", "vat", "currency"]),
+    page: z.number().int().min(0),
+    box: z.tuple([fractionSchema, fractionSchema, fractionSchema, fractionSchema]),
+  })
+  .strict();
+
+/** A wrong box only loses that box: the reading itself stays usable. */
+const receiptHighlightsSchema = z
+  .array(z.unknown())
+  .optional()
+  .transform((entries) =>
+    entries?.flatMap((entry) => {
+      const parsed = receiptHighlightSchema.safeParse(entry);
+      return parsed.success ? [parsed.data] : [];
+    }),
+  );
+
 const receiptReadingSchema = z
   .object({
     merchant: receiptFieldSchema,
@@ -232,5 +253,6 @@ const receiptReadingSchema = z
     country: receiptFieldSchema,
     categoryName: receiptFieldSchema,
     items: receiptItemsSchema,
+    highlights: receiptHighlightsSchema,
   })
   .strict();

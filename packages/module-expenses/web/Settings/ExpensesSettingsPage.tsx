@@ -16,11 +16,12 @@ import { CategorySheet } from "./CategorySheet";
 import { ExpenseOptions } from "./ExpenseOptions";
 import { ForeignTolerance } from "./ForeignTolerance";
 import { MileageRates } from "./MileageRates";
+import { PerDiemRates } from "./PerDiemRates";
 
 /** Null: a new category. */
 type Editing = { category: ExpenseCategoryPartsFragment | null } | null;
 
-/** The Expenses settings: categories, and the mileage rates the company pays. */
+/** The Expenses settings: options, categories, and the mileage and per diem rates the company pays. */
 export function ExpensesSettingsPage() {
   // Typed here, not by the app's router, so the module also checks on its own.
   const search: ExpensesSettingsSearch = useSearch({ from: "/_authenticated/settings/expenses" });
@@ -66,6 +67,13 @@ export function ExpensesSettingsPage() {
           >
             {t("settings.expenses.tab.rates")}
           </TabsTab>
+          <TabsTab
+            value="perDiem"
+            nativeButton={false}
+            render={<Link to="/settings/expenses" search={{ tab: "perDiem" }} />}
+          >
+            {t("settings.perDiem.tab")}
+          </TabsTab>
         </TabsList>
       </Tabs>
       {tab === "options" ? (
@@ -75,6 +83,8 @@ export function ExpensesSettingsPage() {
         </div>
       ) : tab === "mileage" ? (
         <MileageRates />
+      ) : tab === "perDiem" ? (
+        <PerDiemRates />
       ) : (
         <section aria-labelledby="expense-categories" className="flex max-w-3xl flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
@@ -166,6 +176,7 @@ function CategoryList({ categories, onOpen }: ListProps) {
 function searchOf(tab: string): ExpensesSettingsSearch {
   if (tab === "mileage") return { tab: "mileage" };
   if (tab === "options") return { tab: "options" };
+  if (tab === "perDiem") return { tab: "perDiem" };
   return {};
 }
 

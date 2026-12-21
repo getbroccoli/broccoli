@@ -13,11 +13,24 @@ export interface StoredExpenseSettings {
   maxSpendAgeDays: number;
 }
 
+/** The company's per diem rates in the UK and the meal percents abroad. */
+export interface StoredPerDiemSettings {
+  ukFiveHourMinor: bigint;
+  ukTenHourMinor: bigint;
+  ukFifteenHourMinor: bigint;
+  ukLateMinor: bigint;
+  breakfastPercent: number;
+  lunchPercent: number;
+  dinnerPercent: number;
+}
+
 export interface SettingsRepository {
   /** The saved options, or the defaults when nobody has saved any. */
   read(): Promise<StoredExpenseSettings>;
   /** Replaces the one row. */
   update(settings: StoredExpenseSettings): Promise<StoredExpenseSettings>;
+  readPerDiem(): Promise<StoredPerDiemSettings>;
+  updatePerDiem(settings: StoredPerDiemSettings): Promise<StoredPerDiemSettings>;
 }
 
 const DEFAULTS: StoredExpenseSettings = {
@@ -41,6 +54,53 @@ export function settingsRepository(db: Orm | Tx): SettingsRepository {
         .returning();
       return settingsOf(row!);
     },
+    async readPerDiem() {
+      const [row] = await orm().select().from(expenseSettings);
+      return row ? perDiemOf(row) : PER_DIEM_DEFAULTS;
+    },
+    async updatePerDiem(settings) {
+      const columns = perDiemColumns(settings);
+      const [row] = await orm()
+        .insert(expenseSettings)
+        .values({ id: "only", ...columns })
+        .onConflictDoUpdate({ target: expenseSettings.id, set: columns })
+        .returning();
+      return perDiemOf(row!);
+    },
+  };
+}
+
+const PER_DIEM_DEFAULTS: StoredPerDiemSettings = {
+  ukFiveHourMinor: 500n,
+  ukTenHourMinor: 1000n,
+  ukFifteenHourMinor: 2500n,
+  ukLateMinor: 1000n,
+  breakfastPercent: 20,
+  lunchPercent: 40,
+  dinnerPercent: 40,
+};
+
+function perDiemOf(row: typeof expenseSettings.$inferSelect): StoredPerDiemSettings {
+  return {
+    ukFiveHourMinor: row.perDiemUk5hMinor,
+    ukTenHourMinor: row.perDiemUk10hMinor,
+    ukFifteenHourMinor: row.perDiemUk15hMinor,
+    ukLateMinor: row.perDiemUkLateMinor,
+    breakfastPercent: row.perDiemBreakfastPercent,
+    lunchPercent: row.perDiemLunchPercent,
+    dinnerPercent: row.perDiemDinnerPercent,
+  };
+}
+
+function perDiemColumns(settings: StoredPerDiemSettings) {
+  return {
+    perDiemUk5hMinor: settings.ukFiveHourMinor,
+    perDiemUk10hMinor: settings.ukTenHourMinor,
+    perDiemUk15hMinor: settings.ukFifteenHourMinor,
+    perDiemUkLateMinor: settings.ukLateMinor,
+    perDiemBreakfastPercent: settings.breakfastPercent,
+    perDiemLunchPercent: settings.lunchPercent,
+    perDiemDinnerPercent: settings.dinnerPercent,
   };
 }
 

@@ -1,3 +1,7 @@
+import type { ExpenseReceiptField } from "../__generated__/graphql";
+import { linesSum, receiptMismatchText, type Money } from "../expenseText";
+import { t } from "../i18n";
+
 import type { ExpenseValues } from "./expenseValues";
 
 /** Which filled fields still match the stored expense. A line edit or a split drops the three line marks together. */
@@ -35,4 +39,31 @@ function lineEdited(baseline: ExpenseValues, values: ExpenseValues): boolean {
       line.vatRate !== before.vatRate
     );
   });
+}
+
+/** The "From receipt" notes of the fields a reading filled and nobody changed since. */
+export function receiptNotes(
+  values: ExpenseValues,
+  baseline: ExpenseValues,
+  marks: readonly ExpenseReceiptField[],
+  receiptTotal: Money | null,
+  currency: string,
+) {
+  const held = receiptMarksHeld(baseline, values);
+  const fromReceipt = (field: ExpenseReceiptField, same: boolean) =>
+    same && marks.includes(field) ? t("expense.fromReceipt") : null;
+  const live = linesSum(values.lines, currency)?.total ?? null;
+  const notes = {
+    merchant: fromReceipt("MERCHANT", held.merchant),
+    date: fromReceipt("SPEND_DATE", held.date),
+    total: fromReceipt("TOTAL", held.total),
+    category: fromReceipt("CATEGORY", held.category),
+    vat: held.vat && marks.includes("VAT"),
+    currency: fromReceipt("CURRENCY", held.currency),
+  };
+  return {
+    ...notes,
+    any: Object.values(notes).some(Boolean),
+    mismatch: receiptMismatchText(receiptTotal, live),
+  };
 }

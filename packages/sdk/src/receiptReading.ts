@@ -14,6 +14,16 @@ export interface ReceiptItem {
 export type ReceiptItems =
   { value: ReceiptItem[]; confidence: number } | { unread: ReceiptUnreadReason };
 
+/** A receipt field a reading can point at on the page. */
+export type ReceiptHighlightField = "merchant" | "date" | "total" | "vat" | "currency";
+
+/** Where a read value is printed: a page from 0, and `[x, y, width, height]` as fractions of it. */
+export interface ReceiptHighlight {
+  field: ReceiptHighlightField;
+  page: number;
+  box: [number, number, number, number];
+}
+
 /** What Broccoli AI read from one receipt: every field is present, unread ones say why. */
 export interface ReceiptReading {
   merchant: ReceiptField;
@@ -29,6 +39,8 @@ export interface ReceiptReading {
   country: ReceiptField;
   categoryName: ReceiptField;
   items: ReceiptItems;
+  /** Where some values are printed, when the reading found them. */
+  highlights?: ReceiptHighlight[];
 }
 
 /** Why receipt reading produced no reading. */

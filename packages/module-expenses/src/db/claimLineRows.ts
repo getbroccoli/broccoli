@@ -4,7 +4,7 @@ import { claimWhere, type ClaimFilter } from "./claimFilter";
 import { expenseCategories } from "./expenseCategoriesTable";
 import { expenseClaims } from "./expenseClaimsTable";
 import { expenseLines } from "./expenseLinesTable";
-import { expenses } from "./expensesTable";
+import { type ExpenseKind, expenses } from "./expensesTable";
 import type { ExpenseStatus, PaymentMethod } from "./statuses";
 import type { ForeignRateSource, VatRate } from "../domain";
 
@@ -17,6 +17,7 @@ export interface AccountLineRow {
   paymentMethod: PaymentMethod | null;
   employeeId: string;
   expenseStatus: ExpenseStatus;
+  kind: ExpenseKind;
   spendDate: string;
   merchant: string | null;
   expenseDescription: string | null;
@@ -65,6 +66,7 @@ export async function findAccountLines(
       paymentMethod: expenseClaims.paymentMethod,
       employeeId: expenseClaims.employeeId,
       expenseStatus: expenses.status,
+      kind: expenses.kind,
       spendDate: expenses.spendDate,
       merchant: expenses.merchant,
       expenseDescription: expenses.description,

@@ -11,6 +11,7 @@ import {
   claimLinesFile,
   type ClaimLineFile,
   type ClaimLineRecord,
+  expenseName,
 } from "../domain";
 import { CLAIM, CLAIM_RECORD_TYPE } from "./claimRecordType";
 import { claimFilterOf, type ClaimSelection } from "./claimSelection";
@@ -104,7 +105,7 @@ function lineRecord(row: AccountLineRow, employee: Employee | undefined): ClaimL
     spendDate: row.spendDate,
     merchant: row.merchant,
     description: row.lineDescription ?? row.expenseDescription,
-    categoryName: row.categoryName,
+    categoryName: row.categoryName ?? expenseName(row.kind, null),
     ledgerCode: row.ledgerCode,
     amountMinor: row.amountMinor,
     vatMinor: row.vatMinor,

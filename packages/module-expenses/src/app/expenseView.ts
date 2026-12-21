@@ -4,13 +4,24 @@ import type { Money } from "@getbroccoli/sdk/money";
 import {
   expenseRepository,
   mileageRepository,
+  perDiemRepository,
   receiptScanRepository,
+  type StoredHighlights,
   type StoredExpense,
   type StoredLine,
   type StoredMileage,
+  type StoredPerDiem,
   tenthsOf,
 } from "../db";
-import { type MileageVehicle, RECEIPT_MARKS, type ReceiptMark, type VatRate } from "../domain";
+import type { ReceiptHighlight } from "@getbroccoli/sdk/files";
+
+import {
+  type MileageVehicle,
+  type PerDiemMeal,
+  RECEIPT_MARKS,
+  type ReceiptMark,
+  type VatRate,
+} from "../domain";
 import { milesText } from "../domain";
 
 /** An expense line as screens show it. A receipt line may have no category yet. A mileage line has miles instead. */
@@ -28,6 +39,9 @@ export interface LineView {
   taxable: Money;
   /** The amount as typed, when the expense was paid in another currency. */
   original: Money | null;
+  /** Per diem lines only: the meals provided and the place priced, null in the UK. */
+  meals: PerDiemMeal[] | null;
+  perDiemPlaceId: string | null;
 }
 
 /** The journey stored for a mileage expense. Miles are one decimal, such as "151.0". */
@@ -40,6 +54,18 @@ export interface MileageJourneyView {
   passengers: number;
   purpose: string | null;
 }
+
+/** The trip stored for a per diem expense. Times are local "YYYY-MM-DDTHH:mm". */
+export interface PerDiemTripView {
+  leaveAt: string;
+  returnAt: string;
+  /** Null for a trip in the UK. */
+  placeId: string | null;
+  meals: PerDiemMeal[];
+}
+
+/** Where one field was read on one receipt, as fractions of its page. */
+export type ReceiptHighlightView = ReceiptHighlight & { attachmentId: string };
 
 /** The foreign amount an expense was paid in. Null when it was paid in the company currency. */
 export interface ForeignView {
@@ -75,7 +101,9 @@ export interface ExpenseView extends Omit<
   foreign: ForeignView | null;
   lines: LineView[];
   mileage: MileageJourneyView | null;
+  perDiem: PerDiemTripView | null;
   filledFromReceipt: ReceiptMark[];
+  receiptHighlights: ReceiptHighlightView[];
 }
 
 /** The expenses as views, each with its lines and, for mileage, its journey. */
@@ -88,18 +116,35 @@ export async function expenseViews(
   const journeys = new Map(
     (await mileageRepository(db).findByExpenseIds(ids)).map((row) => [row.expenseId, row]),
   );
-  const pending = await receiptScanRepository(db).pendingIds(ids);
-  return rows.map((row) =>
-    expenseView(row, lines.get(row.id) ?? [], journeys.get(row.id) ?? null, pending.has(row.id)),
+  const trips = new Map(
+    (await perDiemRepository(db).findByExpenseIds(ids)).map((row) => [row.expenseId, row]),
   );
+  const scans = receiptScanRepository(db);
+  const pending = await scans.pendingIds(ids);
+  const highlights = new Map((await scans.highlightsOf(ids)).map((row) => [row.expenseId, row]));
+  return rows.map((row) =>
+    expenseView(row, lines.get(row.id) ?? [], {
+      journey: journeys.get(row.id) ?? null,
+      trip: trips.get(row.id) ?? null,
+      highlights: highlights.get(row.id) ?? null,
+      readingReceipt: pending.has(row.id),
+    }),
+  );
+}
+
+/** What an expense view adds from the rows around the expense. */
+export interface ExpenseExtras {
+  journey: StoredMileage | null;
+  trip: StoredPerDiem | null;
+  highlights: StoredHighlights | null;
+  readingReceipt: boolean;
 }
 
 /** The expense with these of its lines, in their stored order. */
 export function expenseView(
   expense: StoredExpense,
   lines: readonly StoredLine[],
-  journey: StoredMileage | null,
-  readingReceipt: boolean,
+  { journey, trip, highlights, readingReceipt }: ExpenseExtras,
 ): ExpenseView {
   const {
     totalMinor,
@@ -132,7 +177,21 @@ export function expenseView(
     }),
     lines: lineViews(lines, currency),
     mileage: journey ? journeyView(journey) : null,
+    perDiem: trip ? tripView(trip) : null,
+    receiptHighlights: highlightViews(highlights),
   };
+}
+
+function tripView({ leaveAt, returnAt, placeId, meals }: StoredPerDiem): PerDiemTripView {
+  return { leaveAt, returnAt, placeId, meals };
+}
+
+function highlightViews(stored: StoredHighlights | null): ReceiptHighlightView[] {
+  if (!stored) return [];
+  return stored.highlights.map((highlight) => ({
+    ...highlight,
+    attachmentId: stored.attachmentId,
+  }));
 }
 
 function vatOf(lines: readonly StoredLine[], currency: string): Money | null {
@@ -154,8 +213,9 @@ function storedMarks(marks: readonly string[]): ReceiptMark[] {
 function lineViews(lines: readonly StoredLine[], currency: string): LineView[] {
   const money = (minor: bigint): Money => ({ minor, currency });
   return lines.map(
-    ({ amountMinor, vatMinor, taxableMinor, originalMinor, originalCurrency, ...line }) => ({
+    ({ amountMinor, vatMinor, taxableMinor, originalMinor, originalCurrency, meals, ...line }) => ({
       ...line,
+      meals: meals as PerDiemMeal[] | null,
       amount: money(amountMinor),
       vat: money(vatMinor),
       taxable: money(taxableMinor),

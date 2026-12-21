@@ -1,0 +1,103 @@
+import { expect, it } from "vitest";
+
+import { abroadPeriodMinor, HMRC_UK_PER_DIEM, perDiemPeriods, ukPeriodMinor } from "./perDiem";
+
+it("keeps a day trip in one period", () => {
+  expect(perDiemPeriods("2027-01-04T07:30", "2027-01-04T21:15")).toEqual([
+    { start: "2027-01-04T07:30", end: "2027-01-04T21:15", minutes: 825 },
+  ]);
+});
+
+it("splits a trip into 24-hour periods from leaving and the remaining time", () => {
+  expect(perDiemPeriods("2027-01-04T06:10", "2027-01-06T22:40")).toEqual([
+    { start: "2027-01-04T06:10", end: "2027-01-05T06:10", minutes: 1440 },
+    { start: "2027-01-05T06:10", end: "2027-01-06T06:10", minutes: 1440 },
+    { start: "2027-01-06T06:10", end: "2027-01-06T22:40", minutes: 990 },
+  ]);
+});
+
+it("pays the UK ten-hour rate and late supplement even when lunch is provided", () => {
+  expect(
+    ukPeriodMinor(
+      { start: "2027-01-04T07:30", end: "2027-01-04T21:15", minutes: 825 },
+      ["lunch"],
+      HMRC_UK_PER_DIEM,
+    ),
+  ).toBe(2000n);
+});
+
+it("pays nothing for a UK trip shorter than five hours", () => {
+  expect(
+    ukPeriodMinor(
+      { start: "2027-01-04T16:30", end: "2027-01-04T21:29", minutes: 299 },
+      [],
+      HMRC_UK_PER_DIEM,
+    ),
+  ).toBe(0n);
+});
+
+it("pays the UK fifteen-hour rate without adding a late supplement", () => {
+  expect(
+    ukPeriodMinor(
+      { start: "2027-01-04T06:00", end: "2027-01-04T21:00", minutes: 900 },
+      [],
+      HMRC_UK_PER_DIEM,
+    ),
+  ).toBe(2500n);
+});
+
+it("pays nothing in the UK when all three meals are provided", () => {
+  expect(
+    ukPeriodMinor(
+      { start: "2027-01-04T06:00", end: "2027-01-04T21:00", minutes: 900 },
+      ["breakfast", "lunch", "dinner"],
+      HMRC_UK_PER_DIEM,
+    ),
+  ).toBe(0n);
+});
+
+it("pays the Paris full-day rate for 24 hours with no meals provided", () => {
+  expect(abroadPeriodMinor(FULL_DAY, [], PARIS, MEAL_PERCENTS)).toBe(11700n);
+});
+
+it("deducts breakfast from the Paris full-day rate", () => {
+  expect(abroadPeriodMinor(FULL_DAY, ["breakfast"], PARIS, MEAL_PERCENTS)).toBe(9360n);
+});
+
+it("deducts Berlin breakfast and lunch from the full-day rate on an over-ten-hour trip", () => {
+  expect(
+    abroadPeriodMinor(
+      { start: "2027-01-04T06:10", end: "2027-01-04T22:40", minutes: 990 },
+      ["breakfast", "lunch"],
+      BERLIN,
+      MEAL_PERCENTS,
+    ),
+  ).toBe(2230n);
+});
+
+it("pays nothing abroad for a trip shorter than five hours", () => {
+  expect(
+    abroadPeriodMinor(
+      { start: "2027-01-04T06:10", end: "2027-01-04T11:09", minutes: 299 },
+      [],
+      PARIS,
+      MEAL_PERCENTS,
+    ),
+  ).toBe(0n);
+});
+
+it("floors the amount at zero when provided meals cost more than the period rate", () => {
+  expect(
+    abroadPeriodMinor(
+      { start: "2027-01-04T06:10", end: "2027-01-04T12:10", minutes: 360 },
+      ["lunch", "dinner"],
+      PARIS,
+      MEAL_PERCENTS,
+    ),
+  ).toBe(0n);
+});
+
+const FULL_DAY = { start: "2027-01-04T06:10", end: "2027-01-05T06:10", minutes: 1440 };
+const PARIS = { over5hMinor: 4000n, over10hMinor: 8650n, fullDayMinor: 11700n };
+const BERLIN = { over5hMinor: 2200n, over10hMinor: 6550n, fullDayMinor: 7200n };
+const MEAL_PERCENTS = { breakfast: 20, lunch: 40, dinner: 40 };
