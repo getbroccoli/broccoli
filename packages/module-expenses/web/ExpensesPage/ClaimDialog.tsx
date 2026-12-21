@@ -1,4 +1,4 @@
-import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { useNavigate } from "@getbroccoli/web-sdk/router";
 import {
@@ -14,12 +14,8 @@ import {
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
-import {
-  ClaimExpensesDocument,
-  ExpenseDocument,
-  MyExpenseClaimsDocument,
-  MyExpensesDocument,
-} from "../__generated__/graphql";
+import { ClaimExpensesDocument } from "../__generated__/graphql";
+import { forgetExpenseLists } from "../cache";
 import type { Money } from "../expenseText";
 import { t } from "../i18n";
 
@@ -34,10 +30,9 @@ type Props = {
 /** Claims the picked expenses as one claim with an optional title, then opens My claims. */
 export function ClaimDialog({ expenseIds, total, onClose, onClaimed }: Props) {
   const navigate = useNavigate();
+  const cache = useCache();
   const [title, setTitle] = useState("");
-  const [claim, { loading, error, payloadError }] = usePayloadMutation(ClaimExpensesDocument, {
-    refetch: [MyExpensesDocument, MyExpenseClaimsDocument, ExpenseDocument],
-  });
+  const [claim, { loading, error, payloadError }] = usePayloadMutation(ClaimExpensesDocument);
   const failure = payloadError?.message ?? error?.message;
   const count = expenseIds.length;
 
@@ -45,6 +40,7 @@ export function ClaimDialog({ expenseIds, total, onClose, onClaimed }: Props) {
     event.preventDefault();
     try {
       await claim({ variables: { input: { expenseIds, title: title.trim() || null } } });
+      forgetExpenseLists(cache, "approval");
       toast(t("expenses.claim.done"));
       onClaimed?.();
       onClose();

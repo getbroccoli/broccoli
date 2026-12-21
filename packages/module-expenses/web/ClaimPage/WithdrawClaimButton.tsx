@@ -1,4 +1,4 @@
-import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,26 +13,23 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 
-import {
-  ExpenseDocument,
-  MyExpenseClaimsDocument,
-  MyExpensesDocument,
-  WithdrawExpenseClaimDocument,
-} from "../__generated__/graphql";
+import { WithdrawExpenseClaimDocument } from "../__generated__/graphql";
+import { forgetExpenseLists } from "../cache";
 import { t } from "../i18n";
 
 /** Withdraws a submitted claim once confirmed; its expenses go back to not claimed. */
 export function WithdrawClaimButton({ claimId }: { claimId: string }) {
+  const cache = useCache();
   const [open, setOpen] = useState(false);
   const [withdraw, { loading, error, payloadError }] = usePayloadMutation(
     WithdrawExpenseClaimDocument,
-    { refetch: [MyExpensesDocument, MyExpenseClaimsDocument, ExpenseDocument] },
   );
   const failure = payloadError?.message ?? error?.message;
 
   const confirm = async () => {
     try {
       await withdraw({ variables: { input: { claimId } } });
+      forgetExpenseLists(cache, "approval");
       toast(t("claim.withdrawn"));
       setOpen(false);
     } catch {
