@@ -167,6 +167,44 @@ it("refuses a misspelt parts key beside a valid one", () => {
   ).returns.toExtend<{ id: string }>();
 });
 
+it("refuses a misspelt parts key on its own", () => {
+  expectTypeOf(() =>
+    defineModule({
+      id: "acme.probe",
+      version: "0.0.0",
+      sdkRange: "^0.1.0",
+      dependsOn: ["records"],
+      create: () => ({
+        name: "acme.probe",
+        parts: {
+          // @ts-expect-error `demoo` is not a parts key.
+          demoo: setup,
+        },
+      }),
+    }),
+  ).returns.toExtend<{ id: string }>();
+});
+
+it("refuses an unknown key beside a misspelt parts key", () => {
+  expectTypeOf(() =>
+    defineModule({
+      id: "acme.probe",
+      version: "0.0.0",
+      sdkRange: "^0.1.0",
+      dependsOn: ["records"],
+      // @ts-expect-error The contribution has an unknown key.
+      create: () => {
+        const contribution = {
+          name: "acme.probe",
+          parts: { demoo: setup },
+          appPgaes: [],
+        };
+        return contribution;
+      },
+    }),
+  ).returns.toExtend<{ id: string }>();
+});
+
 it("refuses a contribution value of the wrong type", () => {
   expectTypeOf(() =>
     defineModule({

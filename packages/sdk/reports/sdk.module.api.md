@@ -35,7 +35,7 @@ export interface AppPageDeclaration {
 }
 
 // @public
-export function defineModule<const DependencyId extends string, Contribution extends ModuleContribution, Dependencies extends Partial<ModuleCreateDependencies> = ModuleCreateDependencies & Record<ProviderIds<DependencyId>, unknown>>(definition: ModuleDefinition<Dependencies, CheckedContribution<Contribution>> & {
+export function defineModule<const DependencyId extends string, Contribution extends InferableContribution, Dependencies extends Partial<ModuleCreateDependencies> = ModuleCreateDependencies & Record<ProviderIds<DependencyId>, unknown>>(definition: ModuleDefinition<Dependencies, CheckedContribution<Contribution>> & {
     dependsOn: readonly DependencyId[] & (Exclude<keyof NoInfer<Dependencies>, keyof ModuleCreateDependencies | ProviderIds<NoInfer<DependencyId>>> extends never ? unknown : never);
 }): ModuleDefinition<Dependencies, Contribution>;
 

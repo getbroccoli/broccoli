@@ -33,7 +33,7 @@ export interface ModuleDefinition<Dependencies, Contribution> {
 /** Declares a module; the composition calls its `create` when Broccoli starts. */
 export function defineModule<
   const DependencyId extends string,
-  Contribution extends ModuleContribution,
+  Contribution extends InferableContribution,
   Dependencies extends Partial<ModuleCreateDependencies> = ModuleCreateDependencies &
     Record<ProviderIds<DependencyId>, unknown>,
 >(
@@ -50,16 +50,20 @@ export function defineModule<
   return definition;
 }
 
+/** `ModuleContribution`, with `parts` left open so a misspelt part name still infers. */
+type InferableContribution = Omit<ModuleContribution, "parts"> & { parts?: object };
+
 /** Provider ids named by a literal `dependsOn`; a widened `string` list names none. */
 type ProviderIds<DependencyId extends string> = string extends DependencyId
   ? never
   : Exclude<DependencyId, keyof ModuleCreateDependencies>;
 
+/** `Contribution`, with `never` on any key it adds that the module contract does not have. */
+type CheckedContribution<Contribution extends InferableContribution> = Contribution &
+  Record<Exclude<KeysOf<Contribution>, keyof ModuleContribution>, never> & {
+    parts?: Partial<ModuleParts> &
+      Record<Exclude<KeysOf<Contribution["parts"]>, keyof ModuleParts>, never>;
+  };
+
 /** Keys of every object in a union, so a key in one returned alternative is still checked. */
 type KeysOf<Value> = Value extends unknown ? keyof Value : never;
-
-/** `Contribution`, with `never` on any key it adds that `ModuleContribution` does not have. */
-type CheckedContribution<Contribution extends ModuleContribution> = Contribution &
-  Record<Exclude<KeysOf<Contribution>, keyof ModuleContribution>, never> & {
-    parts?: Record<Exclude<KeysOf<Contribution["parts"]>, keyof ModuleParts>, never>;
-  };
