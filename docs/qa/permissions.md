@@ -16,22 +16,23 @@ A manual check of permission profiles in Settings, built-in and custom, and of g
 - [ ] The page reads "Permissions" over "What each profile lets people do, and who holds it. Everyone has Employee.", with "New profile", and the tabs "Profiles" and "Test permissions".
 - [ ] "Profiles" is one table, PROFILE, WHAT IT COVERS and PEOPLE, with the built-in profiles first and then the custom ones. Employee reads "Built-in", "People, Time off" and "Everyone (N)"; Admin reads "Everything, and workspace settings" and 1; Owner reads "Everything, and Reset workspace" and 1. Employee and Admin open; Owner and a module profile do not.
 - [ ] A custom profile's row reads "Custom", then the groups its grants reach and its operations, such as "People · Workspace settings", with its description under them; a profile with no grants reads "No permissions".
-- [ ] The footnote under the table reads "Owner and module profiles can't be edited. Employee and Admin are edited by switching their built-in grants off or adding grants. A custom profile can be deleted once nobody holds it."
+- [ ] The footnote under the table reads "You can change Employee, Admin and your own profiles. Owner and the profiles that come with modules stay as they are. Delete a profile once nobody has it."
 - [ ] At desktop width, Tab reaches each row's "More actions for …" button and Enter opens its menu.
 - [ ] At phone width the table scrolls sideways inside its box, and the page itself does not scroll sideways.
 
 ## The editor
 
 - [ ] "New profile" opens a page at `/settings/permissions/new` in place of the list, with "‹ Permissions" above it, the name "New profile" beside a "Custom" badge, and Cancel (outline) and "Save changes" (primary) at the top right.
-- [ ] The page shows Name and Description ("What this profile is for. Shown where admins give it.") from the start, then "Shown: what this profile adds. Holders keep Employee's grants too. Rows are whose records, measured from the person holding the profile."
+- [ ] The page shows Name and Description ("What this profile is for. Shown where admins give it.") from the start, then "Choose what people with this profile can do, on top of what Employee gives everyone. Each row says whose records they reach."
 - [ ] Its tabs read "Permissions" only, because a new profile has no holders; a stored custom profile adds "Who has it N", such as "Who has it 2", and its description shows under the name on one muted line. Its "Rename" button shows the Name and Description inputs and keeps them.
-- [ ] "Hide no access" sits above the left list, off by default. The list is grouped WORKSPACE (Workspace settings, Permissions), PEOPLE (Profiles, Employment terms) and TIME OFF (Time off, Working patterns, Time off settings), each item with a dot and a summary such as "Everyone +2", "Allowed" or "No access", and Profiles is selected.
-- [ ] The panel captions its group and titles the selected item, here "People" and "Profiles". Its grid has a CHANGE header over ADD, EDIT and DELETE, then the row WHO, VIEW, ADD, EDIT, DELETE, ACT AS and FIELDS.
+- [ ] "Hide no access" sits above the left list, off by default. The list is grouped WORKSPACE (Workspace settings, Permissions), PEOPLE (People, Employment terms) and TIME OFF (Time off, Working patterns, Time off settings), each item with a dot and a summary such as "Everyone +2", "Allowed" or "No access", and Profiles is selected.
+- [ ] With Inventory on, its records sit in an INVENTORY group as Asset, Model, Category and Holding, never as "Inventory.asset"; Test permissions titles their grids "Inventory · Asset".
+- [ ] The panel captions its group and titles the selected item, here "People" and "People". Its grid has a CHANGE header over ADD, EDIT and DELETE, then the row WHO, VIEW, ADD, EDIT, DELETE, ACT AS and FIELDS.
 - [ ] Each row has a dot, its name and the line under it: "The holder", "Every person in the workspace", "People they manage directly", "Their whole reporting line" and "Their managers, up to the top".
 - [ ] Add is enabled on Everyone only; every other row's Add cell stays disabled and empty.
 - [ ] Ticking Direct reports › View then All reports › View greys Direct reports › View: it keeps its tick and is disabled; unticking All reports › View enables it again.
 - [ ] Ticking Everyone › View greys View on every other row, ticked or not; unticking it enables every other row's View again.
-- [ ] Picking another item swaps the panel and keeps the draft; the line under the grid reads "Greyed ticks are already covered by a wider scope in the same column. Each row with a tick saves as one grant."
+- [ ] Picking another item swaps the panel and keeps the draft; the line under the grid reads "A grey tick is already covered by a wider row in the same column."
 - [ ] A stored operation no module offers any more reads "<key>: no longer available" below the list.
 - [ ] Ticking Hide no access keeps the selected item in the panel while the list hides it: select Employment terms ("No access"), tick Hide no access, and the panel keeps Employment terms while the list drops it and any group left with no items.
 - [ ] At phone width the header wraps with Cancel and "Save changes" on their own line, the tabs fit, the list sits above the panel at most 16rem tall with its own scroll, picking an item scrolls the panel into view, and the grid scrolls sideways inside its box, never the page.
@@ -39,7 +40,7 @@ A manual check of permission profiles in Settings, built-in and custom, and of g
 ## Saving
 
 - [ ] Saving a new profile with a blank name says "Enter a name." and adds nothing.
-- [ ] With the new profile still open, name it "HR", describe it "Hires and manages people.", tick Direct reports › View, Edit and Delete on Profiles, then Everyone › View (which greys Direct reports › View), then "Save changes" toasts "HR added" and returns to the list, where HR sits in the custom rows with "Custom", its description, the coverage "People" and People 1.
+- [ ] With the new profile still open, name it "HR", describe it "Hires and manages people.", tick Direct reports › View, Edit and Delete on People, then Everyone › View (which greys Direct reports › View), then "Save changes" toasts "HR added" and returns to the list, where HR sits in the custom rows with "Custom", its description, the coverage "People" and People 1.
 - [ ] Reopening HR at `/settings/permissions/custom.<id>` shows Everyone › View ticked and Direct reports › View grey, checked and disabled, so the covered tick was not saved (the History line names only the wider scope), while Direct reports › Edit and Delete stay ticked; the Profiles item in the left list reads "Everyone +1", and the History below the panel reads "You added HR with 1 field: Name".
 - [ ] A second profile called "hr" says "There is already a profile called hr."
 - [ ] "‹ Permissions" or Cancel after a change asks "Discard N unsaved changes?"; "Keep editing" stays on the page, "Discard" leaves without saving.
@@ -57,11 +58,11 @@ A manual check of permission profiles in Settings, built-in and custom, and of g
 
 ## Who has it
 
-Create a second custom profile "Reviewers" with Everyone › View on Profiles, open it at `/settings/permissions/custom.<id>` and choose "Who has it":
+Create a second custom profile "Reviewers" with Everyone › View on People, open it at `/settings/permissions/custom.<id>` and choose "Who has it":
 
 - [ ] A new profile's page has no "Who has it" tab; a saved custom one shows "Permissions" and "Who has it 0", and Rename, Cancel and "Save changes" sit on the Permissions tab only.
 - [ ] "Who has it" reads "Nobody has this profile yet.", with the search and the primary "Give to people" above it, and the footnote "Giving or removing a profile writes a line in each person's History, as the Permissions field on their panel does. The owner's profiles never change." below it.
-- [ ] "Give to people" opens a person search; picking Ana toasts "Reviewers given to Ana Lopez.", lists her in the table with her job title, "Employee" under OTHER PROFILES and "<today> by You" under GIVEN, and the list shows People 1 when next opened.
+- [ ] "Give to people" opens a person search; picking Ana toasts "Reviewers given to Ana Lopez.", lists her in the table with her job title, "Employee" under OTHER PROFILES and "<today> · You" under GIVEN, and the list shows People 1 when next opened.
 - [ ] Giving it the same way to Priya lists both rows; searching "pri" leaves Priya, a search without matches reads "No one matches “…”.", and clearing it brings both back.
 - [ ] Picking Carl, who has no invite, toasts "Carl Mendes hasn’t been invited yet, so nothing changed." and lists nobody new.
 - [ ] Remove on Priya toasts "Reviewers removed from Priya Nair.", drops her row, and Priya's History reads "changed permissions Employee, Reviewers → Employee".
@@ -92,12 +93,12 @@ Create a second custom profile "Reviewers" with Everyone › View on Profiles, o
 
 Run this after Renaming and history, where HR is gone, so its name is free. Setup declares the sensitive National Insurance number, which no module grant reaches.
 
-- [ ] New profile "HR" on the object labelled Profiles: ticking All reports › View shows **Fields** reading "View only"; the Time off grid has no Fields button on any row.
+- [ ] New profile "HR" on the object labelled People: ticking All reports › View shows **Fields** reading "View only"; the Time off grid has no Fields button on any row.
 - [ ] Opening Fields opens its list inline under that row, headed "FIELD, FOR ALL REPORTS", VIEW and EDIT. Each ordinary employee field has a disabled, ticked View checkbox while the row's View is ticked, and an Edit checkbox, unchecked because the row has no Edit tick yet; National Insurance number and Salary follow with a "Sensitive" badge after their names, each with its own View and Edit.
 - [ ] The list ends with "Ordinary fields follow View on this row. A sensitive field opens only when ticked here.", and × at the row's right closes it, as Escape does; opening another row's Fields closes the first.
 - [ ] A field made sensitive in Settings shows in the field list with its badge, ticked on the profiles chosen there.
 - [ ] Ticking Self › View shows Fields too, but its list leaves out Manager and Work email, which a `"*"` withholds there, and so does the count; Everyone above them does the same. Untick Self › View again.
-- [ ] Each checkbox's accessible name names the object, the row, the field and the column, such as "Profiles: All reports, Job title, Edit", and Tab reaches every one.
+- [ ] Each checkbox's accessible name names the object, the row, the field and the column, such as "People: All reports, Job title, Edit", and Tab reaches every one.
 - [ ] Ticking Job title's Edit ticks the row's Edit with only Job title, so the button reads "1 of N fields", then Location's Edit and National Insurance number's Edit tick too, NI's View ticks itself, and the button reads "2 of N fields + 1 sensitive", N being the ordinary fields listed. Save, reopen HR and Fields: the same ticks and words.
 - [ ] Unticking Location's Edit and saving adds a History line naming the ordinary and sensitive fields as `jobTitle` and `example.nationalInsuranceNumber`; ticking Location's Edit again and saving adds another naming `jobTitle, locationId` and the sensitive field.
 - [ ] On Everyone, ticking View and then National Insurance number's View under Fields reads "All fields + 1 sensitive", and the list shows the "Sensitive" badge beside the number.
@@ -116,7 +117,7 @@ Run this after Fields, where Ana holds HR. Remove it first, so the checks below 
 - [ ] On Ana's panel, untick HR and save, so she holds Employee only.
 - [ ] As the owner, open Settings › Permissions: Employee and Admin open, while Owner and any module profile the build loads do not.
 - [ ] Open Employee: the badge reads "Built-in", there is no "Shown:" line, no Rename and no Name or Description input, and the only tab is Permissions, with no "Who has it"; no row shows "Edited".
-- [ ] Untick All reports › Edit on Profiles: All reports shows "Edited" with "Reset to built-in". Save changes, which toasts "Employee saved"; reloading Employee still shows Edited on All reports.
+- [ ] Untick All reports › Edit on People: All reports shows "Edited" with "Reset to built-in". Save changes, which toasts "Employee saved"; reloading Employee still shows Edited on All reports.
 - [ ] As Ana, open Carl and then Ben: Job title and name can't be changed; her own name still can.
 - [ ] As the owner, press "Reset to built-in" on All reports and Save changes: Edited is gone, and as Ana Carl's Job title can be changed again.
 - [ ] Narrow instead: keep All reports › Edit ticked, open its Fields, untick every ordinary field but Job title, and save. As Ana, Carl's Job title can be changed while his first name can't.
@@ -169,12 +170,12 @@ Run this after Deactivating, where Ana holds Employee and HR. Signed in as the o
 
 Run this after Access, as the owner, where Ana holds HR and Reviewers, and HR has its All reports row. Give HR to Priya too, so that two people hold it.
 
-- [ ] Open HR. Tick Profiles › Everyone › Act as and press "Save changes": the dialog "Give HR more than most profiles have?" reads "2 people hold HR. This save lets them:", then "**Act as everyone**: use Broccoli as any person who holds no profile they lack.", the note "Asked for: Manage permissions, Act as beyond direct reports, Delete on people, and any sensitive field.", Cancel and "Save and give to HR". Press Cancel: the page stays open with the tick, and the network record shows no save request. Discard, then reopen HR: no Act as, and History has no new line.
+- [ ] Open HR. Tick People › Everyone › Act as and press "Save changes": the dialog "Give HR more than most profiles have?" reads "2 people hold HR. This save lets them:", then "**Act as everyone**: use Broccoli as anyone whose profiles they also have.", the note "Broccoli asks before a profile gets Manage permissions, Act as beyond direct reports, Delete on people or any sensitive field.", Cancel and "Save and give to HR". Press Cancel: the page stays open with the tick, and the network record shows no save request. Discard, then reopen HR: no Act as, and History has no new line.
 - [ ] Tick Everyone › Act as again, choose Rename and press Enter in the Name field: the same dialog. Confirm "Save and give to HR": HR saves with its toast and History adds one line. Saving again with nothing changed asks nothing.
 - [ ] Untick Everyone › Act as and "Save changes": no dialog.
-- [ ] Tick Direct reports › Delete on Profiles and, in All reports' Fields, View on Salary. "Save changes" lists "Profiles: Delete · Direct reports" and "Profiles: Salary (sensitive) · View · All reports". Confirm both.
+- [ ] Tick Direct reports › Delete on People and, in All reports' Fields, View on Salary. "Save changes" lists "People: Delete · Direct reports" and "People: Salary (sensitive) · View · All reports". Confirm both.
 - [ ] Tick Permissions under Workspace and "Save changes": the dialog lists "Manage permissions: edit every profile and give profiles to anyone, themselves included.". Confirm, then reopen HR, untick it and save, which asks nothing.
-- [ ] "New profile" named "Line managers" with Direct reports › Delete on Profiles: Save asks before it is added, opening with "Nobody holds Line managers yet. This save lets its holders:", and confirming adds it.
+- [ ] "New profile" named "Line managers" with Direct reports › Delete on People: Save asks before it is added, opening with "Nobody holds Line managers yet. This save lets its holders:", and confirming adds it.
 - [ ] Deactivate HR from its ⋯ menu: the dialog "Deactivate HR?" says "2 people hold HR; they get nothing from it while it is deactivated." Cancel leaves HR active; Deactivate again and confirm shows "Deactivated". Activate asks nothing.
 - [ ] Deactivate Admin: the dialog says "Admin's holders get only what Employee gives, without Manage permissions." Cancel leaves it active. Reviewers, held by one person, deactivates without asking; activate it again.
 - [ ] In two tabs on HR, tab 2 ticks Everyone › Edit and saves. Tab 1 ticks Everyone › Act as, saves and confirms: it says "Someone changed this profile; reload to see their changes", and tab 2's change is kept.
@@ -184,17 +185,17 @@ Run this after Access, as the owner, where Ana holds HR and Reviewers, and HR ha
 
 ## Test permissions
 
-Run this after Risky changes, where Ana and Priya hold HR. In HR's Who has it, remove Ana and Priya, then delete HR from its row menu, then create HR as Saving does: on Profiles, Direct reports View, Edit and Delete, then Everyone View, Save, where the dialog lists "Profiles: Delete · Direct reports" and "Save anyway" adds it, and give it to Ana. Set Priya's manager to Ana, so Ana has two direct reports, Ben and Priya. The owner, Ana, Priya, Ben and Carl make five people.
+Run this after Risky changes, where Ana and Priya hold HR. In HR's Who has it, remove Ana and Priya, then delete HR from its row menu, then create HR as Saving does: on People, Direct reports View, Edit and Delete, then Everyone View, Save, where the dialog lists "People: Delete · Direct reports" and "Save anyway" adds it, and give it to Ana. Set Priya's manager to Ana, so Ana has two direct reports, Ben and Priya. The owner, Ana, Priya, Ben and Carl make five people.
 
 - [ ] Settings → Permissions shows the tabs Profiles and Test permissions; Test permissions opens "Test as" with a "Pick a person" picker, the hint "Pick a person to see what their profiles let them see and do." and no grid.
 - [ ] Picking Ana in the picker shows "Ana Lopez" in it, "Employee, HR" beside it, and on the right Act as Ana Lopez disabled with "They hold a profile you don’t.", because Ana holds the custom HR and the owner doesn't.
-- [ ] The Profiles grid reads "via Employee" under Self, "5 people · via Employee, HR" under Everyone, "2 people · via HR, Employee" under Direct reports and "3 people · via Employee, HR" under All reports.
+- [ ] The People grid reads "via Employee" under Self, "5 people · via Employee, HR" under Everyone, "2 people · via HR, Employee" under Direct reports and "3 people · via Employee, HR" under All reports.
 - [ ] Everyone View is a dark tick through Employee and HR; Direct reports Edit, Delete and Act as are dark ticks, Edit through Employee and HR, Delete through HR and Act as through Employee; Everyone Add, Edit and Delete are empty.
 - [ ] Everyone View greys Self View, Direct reports View and Everyone above them View. All reports View is a dark tick reading "via Employee, HR": HR through Everyone View, and Employee because it also reads Salary on All reports.
 - [ ] Pointing at the Everyone View tick reads "via Employee, HR"; the same words are in its accessible name, and tapping it on a phone opens them. Pointing at the grey Direct reports View tick also reads "via Employee, HR".
-- [ ] Hide no access is on and shows the grids for Profiles, Working Pattern and Time Off; each grid lists only the rows with a tick. Turning it off adds Terms and Process Run with no ticks and only people counts under their rows, and every grid lists all five rows.
-- [ ] The Field limits list under the Profiles grid has a line per row with Edit, such as "Edit · Direct reports (Employee, HR): every field", and "View · All reports (Employee): Salary", with no value.
-- [ ] Open HR from Profiles, tick National Insurance number's View under Everyone's Fields and Save: the dialog lists "Profiles: National Insurance number (sensitive) · View · Everyone", and "Save anyway" saves it. Then open Test permissions on Ana: the Field limits list adds "View · Everyone (Employee, HR): National Insurance number", with no value.
+- [ ] Hide no access is on and shows the grids for People, Working patterns and Time off; each grid lists only the rows with a tick. Turning it off adds Terms and Process Run with no ticks and only people counts under their rows, and every grid lists all five rows.
+- [ ] The Field limits list under the People grid has a line per row with Edit, such as "Edit · Direct reports (Employee, HR): every field", and "View · All reports (Employee): Salary", with no value.
+- [ ] Open HR from Profiles, tick National Insurance number's View under Everyone's Fields and Save: the dialog lists "People: National Insurance number (sensitive) · View · Everyone", and "Save anyway" saves it. Then open Test permissions on Ana: the Field limits list adds "View · Everyone (Employee, HR): National Insurance number", with no value.
 - [ ] Picking the owner shows "Profiles: Employee, Owner", Act as disabled with "You can’t act as yourself.", and Operations listing Manage workspace, Manage permissions, Module options, Terms and working weeks, Time off settings, Reset the workspace and Develop modules, each "Allowed via Owner".
 - [ ] Picking Ana shows no Operations list, as Employee and HR hold none. Turning Hide no access off lists every catalog operation as "Not allowed", Terms and working weeks and Time off settings included.
 - [ ] Picking Ben after Ana keeps the question in the check; until Ben loads, Ana stays in it faded, and Act as is disabled. Clearing the picker, then picking Ben, shows nobody faded in between.
@@ -217,14 +218,14 @@ Setup:
 
 Journey at 1440 px:
 
-- [ ] Settings → Permissions → Test permissions, pick Ana: the check below the picker reads "Can Ana", the action "View", the object "Profiles", "Any field", "of", the button "Ana Lopez", "?" and the answer, tinted green for yes and grey for no, each change answering in place.
-- [ ] Ask Ana · Edit · Profiles · Job title · of Carl: the answer reads "Yes, via Employee · All reports."
+- [ ] Settings → Permissions → Test permissions, pick Ana: the check below the picker reads "Can Ana", the action "View", the object "People", "Any field", "of", the button "Ana Lopez", "?" and the answer, tinted green for yes and grey for no, each change answering in place.
+- [ ] Ask Ana · Edit · People · Job title · of Carl: the answer reads "Yes, via Employee · All reports."
 - [ ] Ask Ana · Delete · Time off · of Ana: the answer reads "No. Employee's built-in grant "Cancel their own time off" is switched off in this workspace."
-- [ ] Ask Ana · View · Profiles · National Insurance number · of the owner: the answer reads "No. Their grants to view the National Insurance number reach direct reports; the owner reports to nobody.", naming whoever the owner's employee is.
-- [ ] Pick the owner in Who to test, then ask the owner · Delete · Profiles · of the owner: the answer reads "No. Nobody can delete the owner."
+- [ ] Ask Ana · View · People · National Insurance number · of the owner: the answer reads "No. Their grants to view the National Insurance number reach direct reports; the owner reports to nobody.", naming whoever the owner's employee is.
+- [ ] Pick the owner in Who to test, then ask the owner · Delete · People · of the owner: the answer reads "No. Nobody can delete the owner."
 - [ ] Ask Ana · Add · Time off · of Ana: the answer reads "Yes, as a request that needs approval."
-- [ ] Ask Priya · View · Profiles · National Insurance number · of Carl: the answer reads "No: it's sensitive, so only a grant naming it opens it."
-- [ ] Ask Ana · Act as · Profiles · of Ana: the answer reads "No. Nobody can act as themselves."
+- [ ] Ask Priya · View · People · National Insurance number · of Carl: the answer reads "No: it's sensitive, so only a grant naming it opens it."
+- [ ] Ask Ana · Act as · People · of Ana: the answer reads "No. Nobody can act as themselves."
 - [ ] No answer shows a field's value.
 
 Journey at 390 px:

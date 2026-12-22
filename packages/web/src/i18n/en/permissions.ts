@@ -6,7 +6,7 @@ export const permissionsEn = {
     "What each profile lets people do, and who holds it. Everyone has Employee.",
   "settings.permissions.new": "New profile",
   "settings.permissions.builtInHint":
-    "Owner and module profiles can't be edited. Employee and Admin are edited by switching their built-in grants off or adding grants. A custom profile can be deleted once nobody holds it.",
+    "You can change Employee, Admin and your own profiles. Owner and the profiles that come with modules stay as they are. Delete a profile once nobody has it.",
   "settings.permissions.column.profile": "Profile",
   "settings.permissions.column.whatItCovers": "What it covers",
   "settings.permissions.column.people": "People",
@@ -45,7 +45,7 @@ export const permissionsEn = {
   "settings.permissions.section.workspace": "Workspace",
   "settings.permissions.section.employees": "People",
   "settings.permissions.shownNote":
-    "Shown: what {name} adds. Holders keep Employee's grants too. Rows are whose records, measured from the person holding the profile.",
+    "Choose what people with {name} can do, on top of what Employee gives everyone. Each row says whose records they reach.",
   "settings.permissions.thisProfile": "this profile",
   "settings.permissions.allowedCheckbox": "{operation}: Allowed",
   "settings.permissions.allowed": "Allowed",
@@ -91,7 +91,7 @@ export const permissionsEn = {
   "settings.permissions.who.column.jobTitle": "Job title",
   "settings.permissions.who.column.otherProfiles": "Other profiles",
   "settings.permissions.who.column.given": "Given",
-  "settings.permissions.who.givenOn": "{date} by {author}",
+  "settings.permissions.who.givenOn": "{date} · {author}",
   "settings.permissions.who.note":
     "Giving or removing a profile writes a line in each person's History, as the Permissions field on their panel does. The owner's profiles never change.",
   "settings.permissions.who.test": "Test permissions",
@@ -136,7 +136,7 @@ export const permissionsEn = {
   "settings.permissions.rowDescription.allReports": "Their whole reporting line",
   "settings.permissions.rowDescription.managers": "Their managers, up to the top",
   "settings.permissions.gridNote":
-    "Greyed ticks are already covered by a wider scope in the same column. Each row with a tick saves as one grant.",
+    "A grey tick is already covered by a wider row in the same column.",
   "settings.permissions.recordRestrictions.title": "Record restrictions",
   "settings.permissions.recordRestrictions.note":
     "These grants only reach the records listed. Remove one to stop it giving access.",
@@ -151,7 +151,7 @@ export const permissionsEn = {
   "settings.permissions.coreGrants.note":
     "These grants come from the module. Remove one to stop it giving access.",
   "settings.permissions.coreGrants.from": "from {module}",
-  "settings.permissions.object.employee": "Profiles",
+  "settings.permissions.object.employee": "People",
   "settings.permissions.object.document": "Documents",
   "settings.permissions.object.bank_account": "Bank details",
   "settings.permissions.object.time_off": "Time off",
@@ -184,12 +184,11 @@ export const permissionsEn = {
   "settings.permissions.risk.managePermissionsWhy":
     "edit every profile and give profiles to anyone, themselves included.",
   "settings.permissions.risk.actAsEveryone": "Act as everyone",
-  "settings.permissions.risk.actAsWhy":
-    "use Broccoli as any person who holds no profile they lack.",
+  "settings.permissions.risk.actAsWhy": "use Broccoli as anyone whose profiles they also have.",
   "settings.permissions.risk.grant": "{object}: {action} · {scope}",
   "settings.permissions.risk.sensitiveField": "{object}: {field} (sensitive) · {action} · {scope}",
   "settings.permissions.risk.askedFor":
-    "Asked for: Manage permissions, Act as beyond direct reports, Delete on people, and any sensitive field.",
+    "Broccoli asks before a profile gets Manage permissions, Act as beyond direct reports, Delete on people or any sensitive field.",
   "settings.permissions.risk.save": "Save and give to {name}",
   "settings.permissions.save": "Save changes",
   "settings.permissions.cancel": "Cancel",

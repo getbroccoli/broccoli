@@ -15,7 +15,7 @@ A manual check of the "Company defaults" setup page and turning time off on as s
 - [ ] 2 "What is a usual working week?" offers four weeks with their hours a week and working days marked; Mon–Fri, 7.5 h a day is selected.
 - [ ] 3 "Which bank holidays are days off?" lists Glasgow (2 people), Leeds and Remote (1 person each). While the AI answers it says "Checking your locations…" and "Use these defaults" is disabled; then Glasgow is Scotland · 10, Leeds England and Wales · 8, and Remote has "Please choose" and "Choose a nation"; a "No location" row shows 1 person on England and Wales · 8.
 - [ ] "Also ready from day one" shows Sickness, Family leave and Other.
-- [ ] "Use these defaults" with Remote unset stays on the page and says "Choose a nation for every location first."; choosing one clears the message and the button goes on. "Skip, turn on later" works without choosing.
+- [ ] "Use these defaults" with Remote unset stays on the page, scrolls to Remote and focuses it, and says "Choose a nation for every location first."; choosing one clears the message and the button goes on. "Skip, turn on later" works without choosing.
 - [ ] On another run, with the fallback source, every location starts on "Choose a nation" with "Please choose"; none is England and Wales until the owner picks it.
 - [ ] On another run, a staff file without locations says "Your file had no locations, so everyone gets one calendar." and offers England and Wales (selected), Scotland and Northern Ireland with this year's counts.
 - [ ] Below 640px wide the cards and the location rows stack and nothing scrolls sideways.

@@ -6,7 +6,7 @@ import { t, type MessageKey } from "@/i18n";
 
 import type { PermissionProfile } from "../../cache";
 import { fieldLabel, type CatalogField } from "../fieldsLabel";
-import { objectLabel } from "../objectLabel";
+import { fullObjectLabel } from "../objectLabel";
 import { PermissionGrid } from "../PermissionGrid";
 import { operationNameOf } from "../operationLabels";
 import { LIST, SCOPE_LABELS } from "../profileCoverage";
@@ -116,7 +116,7 @@ function ObjectTest({
   const scopes = hideNoAccess ? test.shown : SCOPES;
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="text-sm font-semibold">{objectLabel(entry.object)}</h3>
+      <h3 className="text-sm font-semibold">{fullObjectLabel(entry.object)}</h3>
       <PermissionGrid
         object={entry}
         readOnly={{

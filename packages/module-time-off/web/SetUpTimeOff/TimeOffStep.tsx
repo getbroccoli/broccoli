@@ -1,6 +1,6 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
 import { ArrowRight, Lightbulb } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   BackToReview,
   type SetupInviteSearch,
@@ -43,6 +43,7 @@ export function TimeOffStep({ search }: Props) {
   // Kept in the tab on every change, so a reload or Back to the review keeps the owner's choices.
   const [state, setState] = useState(readTimeOffSetup);
   const [nationMissing, setNationMissing] = useState(false);
+  const questions = useRef<HTMLDivElement>(null);
   const { picked } = state;
   const change = (next: Partial<TimeOffSetupState>) => {
     const changed = { ...state, ...next };
@@ -92,6 +93,8 @@ export function TimeOffStep({ search }: Props) {
     });
     if (chosen.length < locations.length) {
       setNationMissing(true);
+      // The locations sit below the fold; focus scrolls the first one still to choose into view.
+      questions.current?.querySelector<HTMLSelectElement>("select:invalid")?.focus();
       return;
     }
     go({
@@ -143,7 +146,7 @@ export function TimeOffStep({ search }: Props) {
             <Lightbulb size={16} aria-hidden className="mt-px shrink-0" />
             {t("setup.timeOff.tip")}
           </p>
-          <div className="@container flex min-w-0 flex-1 flex-col gap-7">
+          <div ref={questions} className="@container flex min-w-0 flex-1 flex-col gap-7">
             <Question
               number={1}
               title={t("setup.timeOff.allowanceTitle")}

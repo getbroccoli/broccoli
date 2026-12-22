@@ -45,6 +45,7 @@ export function LocationCalendars({
           <select
             aria-label={t("setup.timeOff.locationCalendar", { location: name })}
             className="h-9 min-w-[170px] rounded-lg border border-input bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            required
             value={nationOf(name) ?? ""}
             onChange={(event) => onPick(name, event.target.value as BankHolidayCalendar)}
           >
