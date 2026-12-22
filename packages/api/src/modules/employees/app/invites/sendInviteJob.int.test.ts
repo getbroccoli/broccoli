@@ -236,3 +236,20 @@ test("offers email delivery while mail is chosen", async ({ orm, seed }) => {
 
   expect(await employeeInviteService(orm).delivery(owner)).toBe("sent_by_email");
 });
+
+test("invites link to the address in use now while no mail is chosen", async ({ orm, seed }) => {
+  const owner = await seed.owner();
+
+  expect(await employeeInviteService(orm).linkOrigin(owner, "https://here.example.com")).toBe(
+    "https://here.example.com",
+  );
+});
+
+test("emailed invites link to the address saved with the mail choice", async ({ orm, seed }) => {
+  const owner = await seed.owner();
+  await seed.mailSettings({ linkOrigin: "https://saved.example.com" });
+
+  expect(await employeeInviteService(orm).linkOrigin(owner, "https://here.example.com")).toBe(
+    "https://saved.example.com",
+  );
+});

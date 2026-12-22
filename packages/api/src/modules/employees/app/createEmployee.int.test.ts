@@ -5,6 +5,7 @@ import {
   expectHistoryReplaysTo,
   expect,
   OWNER,
+  signedIn,
   test,
   workingPatternService,
 } from "#test/support";
@@ -120,7 +121,23 @@ test("starts an employee on their location's default terms", async ({ orm, seed 
     employeeIds: [employee.id],
   });
   expect(terms.get(employee.id)).toMatchObject({ periods: [{ termsId }] });
+  await expectHistoryReplaysTo(orm, employee.id);
 });
+
+test.for([
+  ["every person", "all", true],
+  ["only their direct reports", "direct_reports", false],
+] as const)(
+  "says who may add people: a create grant on %s",
+  async ([, scope, allowed], { orm }) => {
+    const ctx = signedIn(orm, {
+      employeeId: null,
+      grants: [{ key: "add", object: "employee", actions: ["create"], scope }],
+    });
+
+    expect(await employeeServices(orm).canCreateEmployee(ctx)).toBe(allowed);
+  },
+);
 
 test("refuses a location that does not exist and adds nobody", async ({ orm }) => {
   const { createEmployee } = employeeServices(orm);

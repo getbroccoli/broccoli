@@ -15,6 +15,10 @@ docker compose up --build
 
 Broccoli sends no email until you choose how in **Settings → Email**: your own mail server with an SMTP URL such as `smtps://user:password@smtp.example.com:465`, or a [Resend](https://resend.com) API key, each with the address emails come from. "Send me a test email" checks the choice. While email is chosen, people with a password can reset a forgotten one from the sign-in page; set `SELF_HOSTED_PUBLIC_URL` so the links in emails use your domain.
 
+# An address others can open
+
+At `http://localhost`, only the computer Broccoli runs on can open it, so invites and agents elsewhere can't reach it. Point a name such as `broccoli.example.com` at that computer, set `SELF_HOSTED_PUBLIC_URL=https://broccoli.example.com` in `.env`, then apply it with `docker compose up -d`.
+
 # Sandbox run hosts
 
 Sandboxes run with no setup: the agent slot, where a person's agent starts their preview, on port 8082. To give each run its own HTTPS site, so a run's page can't read or act on another run's or live's session:

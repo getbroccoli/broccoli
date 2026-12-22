@@ -9,6 +9,7 @@ query Session {
     hasPassword
     permissionProfiles
     operations
+    canAddPeople
     employee {
       id
       ...ProfileMenu_employee

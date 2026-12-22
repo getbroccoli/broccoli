@@ -161,6 +161,8 @@ enum InviteDelivery {
 type Setup {
   "How invites reach people now: SENT_BY_EMAIL while mail is chosen, else COPIED_BY_OWNER. Null for callers who may not manage invites; the setup holder sees it for setup's invites."
   inviteDelivery: InviteDelivery
+  "The address invite links open at now, such as https://hr.example.com. Null as inviteDelivery is."
+  inviteOrigin: String
 }
 
 # Adds the employee's causes to the shared list; the server merges them.
@@ -631,6 +633,8 @@ type User {
   employee: Employee
   "The employee the signed-in user acts as, whose rights, records and tasks apply meanwhile; null when not acting."
   actingAs: Employee
+  "Whether the signed-in user, or the employee they act as, may add people."
+  canAddPeople: Boolean!
 }
 
 # Each module declares its own root fields; the server merges them into one type.

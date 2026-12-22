@@ -20,12 +20,12 @@ test("an emailed invite signs the person in as their employee and records who jo
   expect(
     await (
       await owner.graphql(
-        "query { me { employee { firstName lastName } } setup { inviteDelivery } }",
+        "query { me { canAddPeople employee { firstName lastName } } setup { inviteDelivery } }",
       )
     ).json(),
   ).toEqual({
     data: {
-      me: { employee: { firstName: "First", lastName: "Last" } },
+      me: { canAddPeople: true, employee: { firstName: "First", lastName: "Last" } },
       setup: { inviteDelivery: "SENT_BY_EMAIL" },
     },
   });

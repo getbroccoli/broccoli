@@ -16,7 +16,7 @@ A manual check of permission profiles in Settings, built-in and custom, and of g
 - [ ] The page reads "Permissions" over "What each profile lets people do, and who holds it. Everyone has Employee.", with "New profile", and the tabs "Profiles" and "Test permissions".
 - [ ] "Profiles" is one table, PROFILE, WHAT IT COVERS and PEOPLE, with the built-in profiles first and then the custom ones. Employee reads "Built-in", "People, Time off" and "Everyone (N)"; Admin reads "Everything, and workspace settings" and 1; Owner reads "Everything, and Reset workspace" and 1. Employee and Admin open; Owner and a module profile do not.
 - [ ] A custom profile's row reads "Custom", then the groups its grants reach and its operations, such as "People · Workspace settings", with its description under them; a profile with no grants reads "No permissions".
-- [ ] The footnote under the table reads "You can change Employee, Admin and your own profiles. Owner and the profiles that come with modules stay as they are. Delete a profile once nobody has it."
+- [ ] The footnote under the table reads "You can change Employee, Admin and your own profiles. Owner and the profiles that come with modules stay as they are. You can delete your own profiles once nobody has them."
 - [ ] At desktop width, Tab reaches each row's "More actions for …" button and Enter opens its menu.
 - [ ] At phone width the table scrolls sideways inside its box, and the page itself does not scroll sideways.
 
@@ -25,7 +25,7 @@ A manual check of permission profiles in Settings, built-in and custom, and of g
 - [ ] "New profile" opens a page at `/settings/permissions/new` in place of the list, with "‹ Permissions" above it, the name "New profile" beside a "Custom" badge, and Cancel (outline) and "Save changes" (primary) at the top right.
 - [ ] The page shows Name and Description ("What this profile is for. Shown where admins give it.") from the start, then "Choose what people with this profile can do, on top of what Employee gives everyone. Each row says whose records they reach."
 - [ ] Its tabs read "Permissions" only, because a new profile has no holders; a stored custom profile adds "Who has it N", such as "Who has it 2", and its description shows under the name on one muted line. Its "Rename" button shows the Name and Description inputs and keeps them.
-- [ ] "Hide no access" sits above the left list, off by default. The list is grouped WORKSPACE (Workspace settings, Permissions), PEOPLE (People, Employment terms) and TIME OFF (Time off, Working patterns, Time off settings), each item with a dot and a summary such as "Everyone +2", "Allowed" or "No access", and Profiles is selected.
+- [ ] "Hide no access" sits above the left list, off by default. The list is grouped WORKSPACE (Workspace settings, Permissions), PEOPLE (People, Employment terms) and TIME OFF (Time off, Working patterns, Time off settings), each item with a dot and a summary such as "Everyone +2", "Allowed" or "No access", and People is selected.
 - [ ] With Inventory on, its records sit in an INVENTORY group as Asset, Model, Category and Holding, never as "Inventory.asset"; Test permissions titles their grids "Inventory · Asset".
 - [ ] The panel captions its group and titles the selected item, here "People" and "People". Its grid has a CHANGE header over ADD, EDIT and DELETE, then the row WHO, VIEW, ADD, EDIT, DELETE, ACT AS and FIELDS.
 - [ ] Each row has a dot, its name and the line under it: "The holder", "Every person in the workspace", "People they manage directly", "Their whole reporting line" and "Their managers, up to the top".
@@ -41,7 +41,7 @@ A manual check of permission profiles in Settings, built-in and custom, and of g
 
 - [ ] Saving a new profile with a blank name says "Enter a name." and adds nothing.
 - [ ] With the new profile still open, name it "HR", describe it "Hires and manages people.", tick Direct reports › View, Edit and Delete on People, then Everyone › View (which greys Direct reports › View), then "Save changes" toasts "HR added" and returns to the list, where HR sits in the custom rows with "Custom", its description, the coverage "People" and People 1.
-- [ ] Reopening HR at `/settings/permissions/custom.<id>` shows Everyone › View ticked and Direct reports › View grey, checked and disabled, so the covered tick was not saved (the History line names only the wider scope), while Direct reports › Edit and Delete stay ticked; the Profiles item in the left list reads "Everyone +1", and the History below the panel reads "You added HR with 1 field: Name".
+- [ ] Reopening HR at `/settings/permissions/custom.<id>` shows Everyone › View ticked and Direct reports › View grey, checked and disabled, so the covered tick was not saved (the History line names only the wider scope), while Direct reports › Edit and Delete stay ticked; the People item in the left list reads "Everyone +1", and the History below the panel reads "You added HR with 1 field: Name".
 - [ ] A second profile called "hr" says "There is already a profile called hr."
 - [ ] "‹ Permissions" or Cancel after a change asks "Discard N unsaved changes?"; "Keep editing" stays on the page, "Discard" leaves without saving.
 - [ ] Editing HR in two tabs, saving the later one, then saving the first says "Someone changed this profile; reload to see their changes" and keeps the later change; so does deactivating a profile in one tab and then saving, deactivating or activating it from the other.
@@ -116,7 +116,7 @@ Run this after Fields, where Ana holds HR. Remove it first, so the checks below 
 
 - [ ] On Ana's panel, untick HR and save, so she holds Employee only.
 - [ ] As the owner, open Settings › Permissions: Employee and Admin open, while Owner and any module profile the build loads do not.
-- [ ] Open Employee: the badge reads "Built-in", there is no "Shown:" line, no Rename and no Name or Description input, and the only tab is Permissions, with no "Who has it"; no row shows "Edited".
+- [ ] Open Employee: the badge reads "Built-in", there is no Rename and no Name or Description input, and the only tab is Permissions, with no "Who has it"; no row shows "Edited".
 - [ ] Untick All reports › Edit on People: All reports shows "Edited" with "Reset to built-in". Save changes, which toasts "Employee saved"; reloading Employee still shows Edited on All reports.
 - [ ] As Ana, open Carl and then Ben: Job title and name can't be changed; her own name still can.
 - [ ] As the owner, press "Reset to built-in" on All reports and Save changes: Edited is gone, and as Ana Carl's Job title can be changed again.

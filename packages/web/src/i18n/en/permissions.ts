@@ -5,8 +5,9 @@ export const permissionsEn = {
   "settings.permissions.description":
     "What each profile lets people do, and who holds it. Everyone has Employee.",
   "settings.permissions.new": "New profile",
+  "settings.permissions.objectInModule": "{object} in {module}",
   "settings.permissions.builtInHint":
-    "You can change Employee, Admin and your own profiles. Owner and the profiles that come with modules stay as they are. Delete a profile once nobody has it.",
+    "You can change Employee, Admin and your own profiles. Owner and the profiles that come with modules stay as they are. You can delete your own profiles once nobody has them.",
   "settings.permissions.column.profile": "Profile",
   "settings.permissions.column.whatItCovers": "What it covers",
   "settings.permissions.column.people": "People",

@@ -38,8 +38,8 @@ A manual check of inviting people from People, by email and by copied link, and 
 
 ## Address only this computer can open
 
-- [ ] At `http://localhost:…`, the invite dialog, every dialog that shows links to copy (from People, a person's panel and setup) and setup's invite page warn that nobody can open an invite anywhere else and link to setting SELF_HOSTED_PUBLIC_URL. Inviting still works.
-- [ ] At any other address, the warning is absent.
+- [ ] At `http://localhost:…` without `SELF_HOSTED_PUBLIC_URL`, the invite dialog, every dialog that shows links to copy (from People, a person's panel and setup) and setup's invite page say that invites open at that address, which only works on this computer, and link to setting SELF_HOSTED_PUBLIC_URL. In the invite dialog and setup's page the warning comes before the people and choices. Inviting still works.
+- [ ] With an address others can open in `SELF_HOSTED_PUBLIC_URL`, the warning is absent, also in a browser at `localhost`.
 
 ## By email (SMTP to Mailpit in Settings)
 

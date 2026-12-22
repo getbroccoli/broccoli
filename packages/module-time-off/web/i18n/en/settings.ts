@@ -64,9 +64,8 @@ export const settingsEn = {
   "settings.timeOff.colourPink": "Pink",
   "settings.timeOff.colourRed": "Red",
   "settings.timeOff.showReason": "Show the reason to colleagues",
-  "settings.timeOff.showReasonOn": "Colleagues see “{name}”. When off, they only see “Off”.",
-  "settings.timeOff.showReasonUnnamed":
-    "Colleagues see the type's name. When off, they only see “Off”.",
+  "settings.timeOff.showReasonOn": "Colleagues see “{name}” instead of just “Off”.",
+  "settings.timeOff.showReasonUnnamed": "Colleagues see the type's name instead of just “Off”.",
   "settings.timeOff.showReasonOff": "Colleagues only see “Off”.",
   "settings.timeOff.approval": "Who approves",
   "settings.timeOff.approvalHint":

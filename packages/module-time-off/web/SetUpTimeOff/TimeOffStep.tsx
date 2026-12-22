@@ -56,7 +56,7 @@ export function TimeOffStep({ search }: Props) {
 
   const locations = data?.import.readyLocations ?? [];
   const hasLocations = locations.length > 0;
-  const { nationOf, checking } = useLocationNations(locations, picked);
+  const { nationOf, checking, suggested } = useLocationNations(locations, picked);
 
   const policies = data?.timeOffSetup.annualLeavePolicies ?? [];
   const policyKey =
@@ -81,6 +81,8 @@ export function TimeOffStep({ search }: Props) {
   const calendarsInUse = hasLocations
     ? NATIONS.filter((calendar) => peopleIn(calendar) > 0)
     : [nation];
+
+  const nationsKnown = locations.every(({ name }) => nationOf(name));
 
   const go = (next: Partial<TimeOffSetupState>) => {
     change(next);
@@ -155,7 +157,11 @@ export function TimeOffStep({ search }: Props) {
               <AllowanceCards
                 policies={policies}
                 selectedKey={policyKey}
-                bankHolidays={calendarsInUse.length === 1 ? holidaysOf(calendarsInUse[0]!) : null}
+                bankHolidays={
+                  nationsKnown && calendarsInUse.length === 1
+                    ? holidaysOf(calendarsInUse[0]!)
+                    : null
+                }
                 onSelect={(key) => change({ policyKey: key })}
               />
             </Question>
@@ -174,7 +180,9 @@ export function TimeOffStep({ search }: Props) {
                   ? t("setup.timeOff.oneCalendarHint")
                   : checking
                     ? t("setup.timeOff.checking")
-                    : t("setup.timeOff.locationsHint")
+                    : suggested
+                      ? t("setup.timeOff.locationsHintSuggested")
+                      : t("setup.timeOff.locationsHint")
               }
             >
               {hasLocations ? (

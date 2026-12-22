@@ -28,6 +28,8 @@ export interface SetupInvites {
   invitees: SetupPersonFragment[];
   company: string;
   byEmail: boolean;
+  /** Where the invites open; null until known. */
+  origin: string | null;
   /** Whether the invitees are known, or nobody is invited. */
   loaded: boolean;
   /** Whether reading the invitees failed; finishing waits until they are known. */
@@ -85,6 +87,7 @@ export function useSetupInvites(
     invitees: data?.import.setupInvitees ?? [],
     company: data?.company.name ?? "",
     byEmail,
+    origin: data?.setup.inviteOrigin ?? null,
     loaded: !inviting || (data !== undefined && !loading),
     failed: error !== undefined,
     note,

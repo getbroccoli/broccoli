@@ -36,7 +36,7 @@ export function CopyLinks({ links, onDone }: Props) {
           <DialogTitle>{t("invites.links.titleOne", { name: only.name })}</DialogTitle>
           <DialogDescription>{t("invites.links.detailOne", { date })}</DialogDescription>
         </DialogHeader>
-        <LocalAddressNote />
+        <LocalAddressNote url={only.link} />
         <DialogFooter>
           <CopyButton text={only.link} label={t("invites.links.copy")} />
           <Button onClick={onDone}>{t("invites.links.done")}</Button>
@@ -58,7 +58,7 @@ export function CopyLinks({ links, onDone }: Props) {
           </li>
         ))}
       </ul>
-      <LocalAddressNote />
+      <LocalAddressNote url={links[0]!.link} />
       <DialogFooter>
         <CopyButton
           text={links.map(({ name, link }) => `${name}: ${link}`).join("\n")}

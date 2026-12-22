@@ -214,6 +214,7 @@ const admin: NonNullable<SessionQuery["me"]> = {
   hasPassword: true,
   permissionProfiles: ["ADMIN"],
   operations: ["MANAGE_WORKSPACE"],
+  canAddPeople: false,
   employee: null,
   actingAs: null,
 };

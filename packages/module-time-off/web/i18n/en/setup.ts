@@ -22,6 +22,8 @@ export const setupEn = {
   "setup.timeOff.bankHolidaysTitle": "Which bank holidays are days off?",
   "setup.timeOff.oneCalendarHint": "Your file had no locations, so everyone gets one calendar.",
   "setup.timeOff.locationsHint":
+    "Each location gets its nation’s calendar, and so do people added there later.",
+  "setup.timeOff.locationsHintSuggested":
     "Each location gets its nation’s calendar, and so do people added there later. Check the ones Broccoli filled in from the names.",
   "setup.timeOff.checking": "Checking your locations…",
   "setup.timeOff.countThisYear": "{count} in {year}",

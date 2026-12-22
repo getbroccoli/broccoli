@@ -2,6 +2,7 @@ query InviteDelivery {
   setup {
     id
     inviteDelivery
+    inviteOrigin
     mail {
       id
       from

@@ -19,7 +19,7 @@ type Props = {
  */
 export function SetupInviteSection({ invites, noteHasLink }: Props) {
   const { mode } = useRouteContext({ from: "__root__" });
-  const { invitees, byEmail, company, note, setNote } = invites;
+  const { invitees, byEmail, company, origin, note, setNote } = invites;
   if (invites.failed) {
     return (
       <p role="alert" className="text-sm text-destructive">
@@ -43,6 +43,7 @@ export function SetupInviteSection({ invites, noteHasLink }: Props) {
         </h2>
         <PeopleNames people={names} />
       </div>
+      {invitees.length > 0 && <LocalAddressNote url={origin} />}
       {invitees.length > 0 && (
         <figure
           aria-label={t("setup.invites.previewLabel")}
@@ -88,7 +89,6 @@ export function SetupInviteSection({ invites, noteHasLink }: Props) {
               : t("setup.invites.byEmail")}
         </p>
       )}
-      {invitees.length > 0 && <LocalAddressNote />}
     </section>
   );
 }

@@ -252,6 +252,33 @@ test("gives the yearly allowance for the person's own working week", async ({
   ]);
 });
 
+test("rounds the yearly allowance up to the half day, as balances are", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const employee = await seed.employee({ startDate: "2025-01-01" });
+  await giveTermsPolicies(orm, transact, {
+    termsId: await seed.defaultTermsId(),
+    policies: [{ key: "uk_statutory_minimum" }],
+  });
+  const threeDays = await seedWorkingPattern(orm, { minutes: [450, 450, 450, 0, 0, 0, 0] });
+  await seedOwnWeek(orm, {
+    employeeId: employee.id,
+    versionId: threeDays.versionId,
+    startDate: "2026-01-01",
+  });
+
+  const result = await timeOffService(orm, { today: "2026-06-01" }).readPersonTimeOff(OWNER, {
+    employeeIds: [employee.id],
+  });
+
+  // 28 days × 3 ÷ 5 is 16.8.
+  expect(result.get(employee.id)?.[0]?.versions).toMatchObject([
+    { yearlyEntitlement: { days: 17, daysPerWeek: 3 } },
+  ]);
+});
+
 test("gives a previewed move's yearly allowance for the week on the new terms", async ({
   orm,
   seed,

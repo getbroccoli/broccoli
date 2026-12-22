@@ -3,8 +3,8 @@ export function isLoopbackHost(hostname: string): boolean {
   return LOOPBACK_HOSTS.has(hostname);
 }
 
-/** The guide to setting up a self-hosted instance. */
+/** How to give a self-hosted instance an address other people and services can open. */
 export const SETUP_GUIDE_URL =
-  "https://github.com/getbroccoli/broccoli/blob/main/docs/guides/setup-guide.md";
+  "https://github.com/getbroccoli/broccoli/blob/main/docs/guides/setup-guide.md#an-address-others-can-open";
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);

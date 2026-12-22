@@ -135,6 +135,7 @@ export function InviteDialog({ people, open, onOpenChange, onInvited }: Props) {
                   : t("invites.dialog.title", { count: String(people.length) })}
               </DialogTitle>
             </DialogHeader>
+            {invited.length > 0 && <LocalAddressNote url={data?.setup.inviteOrigin} />}
             <div className="subtle-scrollbar flex max-h-[40vh] flex-col gap-3 overflow-y-auto">
               {invited.length > 0 && (
                 <PeopleList title={t("invites.dialog.getsInvite")}>
@@ -194,7 +195,6 @@ export function InviteDialog({ people, open, onOpenChange, onInvited }: Props) {
                 )}
               </div>
             )}
-            {invited.length > 0 && <LocalAddressNote />}
             {tooMany && (
               <p role="alert" className="text-sm text-destructive">
                 {t("invites.dialog.tooMany", { max: MAX_PEOPLE.toLocaleString("en-GB") })}

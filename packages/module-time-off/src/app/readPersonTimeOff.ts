@@ -11,7 +11,7 @@ import {
 } from "@getbroccoli/sdk/employees";
 
 import { type OfferStop, timeOffPolicyRepository } from "../db";
-import { type PolicyVersion, type TimeOffType, yearlyDays } from "../domain";
+import { type PolicyVersion, type TimeOffType, upToHalfDay, yearlyDays } from "../domain";
 import { type AllowanceEngineDependencies } from "./allowanceEngine";
 import { readPeople } from "./readPeople";
 import { byTypeOrder } from "./readTimeOffTypes";
@@ -98,7 +98,7 @@ function yearlyEntitlementOf(
   const minutes = weeks.findLast((week) => week.startDate <= startDate)?.minutes;
   if (!yearly || !minutes) return null;
   const daysPerWeek = minutes.filter((day) => day > 0).length;
-  return { days: yearlyDays(yearly, Big(daysPerWeek)).round(2).toNumber(), daysPerWeek };
+  return { days: upToHalfDay(yearlyDays(yearly, Big(daysPerWeek))).toNumber(), daysPerWeek };
 }
 
 /** The versions with the person's stops from `date` on, as their own null versions, by date. */

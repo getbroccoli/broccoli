@@ -15,3 +15,15 @@ export function fullObjectLabel(object: string): string {
   const label = objectLabel(object);
   return module === null ? label : `${moduleSectionLabel(module)} · ${label}`;
 }
+
+/** What an object is called inside a sentence: "Category in Inventory", or a core object's own label. */
+export function objectInWords(object: string): string {
+  const module = moduleOfId(object);
+  const label = objectLabel(object);
+  return module === null
+    ? label
+    : t("settings.permissions.objectInModule", {
+        object: label,
+        module: moduleSectionLabel(module),
+      });
+}
