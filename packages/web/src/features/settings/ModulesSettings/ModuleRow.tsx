@@ -1,6 +1,7 @@
 import { Button, StatusPill, Switch } from "@getbroccoli/web-sdk/ui";
 
 import { type MessageKey, t } from "@/i18n";
+import { isWebModuleLeftOut } from "@/lib/modules";
 
 import type { OptionalModule } from "./cache";
 
@@ -35,6 +36,9 @@ export function ModuleRow({ module, nameOf, onSwitch, onWhy }: Props) {
           </span>
           {stopped && (
             <StatusPill tone="NEGATIVE">{t("settings.modules.stoppedWorking")}</StatusPill>
+          )}
+          {module.off === null && isWebModuleLeftOut(module.moduleId) && (
+            <StatusPill tone="NEGATIVE">{t("settings.modules.screensFailed")}</StatusPill>
           )}
         </span>
         {needs && (

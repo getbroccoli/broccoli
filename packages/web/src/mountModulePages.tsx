@@ -21,13 +21,44 @@ import { Route as settingsFrame } from "./routes/_authenticated/settings";
 export function mountModulePages<const TDefinitions extends readonly WebModuleDefinition[]>(
   definitions: TDefinitions,
 ) {
+  const pagesByFrame = framePages(definitions);
+  // The frames are the generated routes themselves, so a second call would mount pages twice.
+  if (mounted) throw new Error("Module pages are mounted once");
+  addToFrames(pagesByFrame);
+  mounted = true;
+  return routeTree._addFileTypes<WithModulePages<PageRoutes<TDefinitions[number]>>>();
+}
+
+/** Refuses pages the router would not take, leaving the route tree as it was. */
+export function checkModulePages(definitions: readonly WebModuleDefinition[]): void {
+  const frames = Object.values(FRAMES) as AnyRoute[];
+  const childrenBefore = frames.map(({ children }) => children as unknown);
+  try {
+    addToFrames(framePages(definitions));
+    refuseRepeatedRoutes(routeTree, new Set());
+  } finally {
+    frames.forEach((frame, index) => {
+      frame.children = childrenBefore[index];
+    });
+  }
+}
+
+/** The route each frame's pages go under. */
+const FRAMES = { app: appFrame, settings: settingsFrame, setup: rootRoute };
+
+let mounted = false;
+
+type FramePages = { parent: AnyRoute; pages: AnyRoute[] };
+
+/** Each frame's route with the pages the definitions put under it. */
+function framePages(definitions: readonly WebModuleDefinition[]): FramePages[] {
   for (const { id, pages } of definitions) {
     // A packaged module is plain JavaScript, so its page may name a frame its types would refuse.
     const unknown = pages?.find(({ frame }) => !Object.hasOwn(FRAMES, frame));
     if (unknown)
       throw new Error(`The web module ${id} has a page in the unknown frame ${unknown.frame}`);
   }
-  const pagesByFrame = (Object.keys(FRAMES) as PageFrame[]).map((frame) => ({
+  return (Object.keys(FRAMES) as PageFrame[]).map((frame) => ({
     parent: FRAMES[frame] as AnyRoute,
     pages: definitions.flatMap((definition) =>
       (definition.pages ?? [])
@@ -35,20 +66,26 @@ export function mountModulePages<const TDefinitions extends readonly WebModuleDe
         .map((page) => mountedPage(definition, page)),
     ),
   }));
-  // The frames are the generated routes themselves, so a second call would mount pages twice.
-  if (mounted) throw new Error("Module pages are mounted once");
-  mounted = true;
+}
+
+function addToFrames(pagesByFrame: readonly FramePages[]): void {
   for (const { parent, pages } of pagesByFrame) {
     // The generated tree has already given each frame its file children, as an array.
     parent.addChildren([...(parent.children as AnyRoute[]), ...pages]);
   }
-  return routeTree._addFileTypes<WithModulePages<PageRoutes<TDefinitions[number]>>>();
 }
 
-/** The route each frame's pages go under. */
-const FRAMES = { app: appFrame, settings: settingsFrame, setup: rootRoute };
-
-let mounted = false;
+/** The router throws on two routes with one id, which stops the whole app from opening. */
+function refuseRepeatedRoutes(route: AnyRoute, ids: Set<string>): void {
+  // Gives the route its id, as creating the router does again.
+  route.init(ids.size);
+  const id = route.id as string;
+  if (ids.has(id)) throw new Error(`The app already has the route ${id}`);
+  ids.add(id);
+  for (const child of Object.values((route.children ?? {}) as Record<string, AnyRoute>)) {
+    refuseRepeatedRoutes(child, ids);
+  }
+}
 
 function mountedPage(definition: WebModuleDefinition, page: WebModulePage): AnyRoute {
   if (page.frame === "setup") requireSetupStep(definition, page);

@@ -10,8 +10,8 @@
       "src/styles.css"
     ],
     "src/parseAppSearch": [],
-    "src/modulePackages": [],
-    "src/modules": ["src/addWebModules", "src/mountModulePages"],
+    "src/modulePackages": ["src/lib/modules"],
+    "src/modules": ["src/addWebModules", "src/lib/modules", "src/mountModulePages"],
     "src/mountModulePages": [
       "src/features/sandbox",
       "src/features/setup",
@@ -244,9 +244,13 @@
   },
   "deepImports": ["src/__generated__", "src/routes"],
   "testsMayImport": {
+    "src/modules": ["src/shell"],
     "src/mountModulePages": ["src/addWebModules", "src/__generated__"]
   },
   "allowedPackages": {
     "src/modules": ["@getbroccoli/module-*", "@getbroccoli/web-sdk"]
+  },
+  "allowedTestPackages": {
+    "src/modules": ["@tanstack/react-router", "vitest"]
   }
 }

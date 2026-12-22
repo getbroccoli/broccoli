@@ -1,6 +1,8 @@
 import type { WebModuleDefinition } from "@getbroccoli/web-sdk/module";
 import { z } from "zod";
 
+import { leaveOutWebModule } from "@/lib/modules";
+
 /** A module package's web files, as the server names them in the shell's startup metadata. */
 export type ModulePackage = z.infer<typeof metadataSchema>[number];
 
@@ -44,7 +46,7 @@ export function parseModulePackages(content: string | null): ModulePackage[] {
   }
 }
 
-/** Adds each package's stylesheet, then imports its entry, in order; refuses an entry without its web module. */
+/** Adds each package's stylesheet, then imports its entry, in order; leaves out a package that fails. */
 export async function loadModulePackages(
   packages: readonly ModulePackage[],
   {
@@ -57,8 +59,12 @@ export async function loadModulePackages(
 ): Promise<WebModuleDefinition[]> {
   const definitions: WebModuleDefinition[] = [];
   for (const { id, entry, stylesheet } of packages) {
-    if (stylesheet !== undefined) await addStylesheet(stylesheet);
-    definitions.push(webModuleOf(id, await importEntry(entry)));
+    try {
+      if (stylesheet !== undefined) await addStylesheet(stylesheet);
+      definitions.push(webModuleOf(id, await importEntry(entry)));
+    } catch (error) {
+      leaveOutWebModule(id, error);
+    }
   }
   return definitions;
 }
@@ -71,12 +77,19 @@ function webModuleOf(id: string, entry: unknown): WebModuleDefinition {
         webSdkRange: z.string(),
         parts: z.looseObject({}),
         pages: z.array(z.looseObject({})).optional(),
+        cache: z
+          .looseObject({
+            possibleTypes: z.record(z.string(), z.array(z.string())),
+            typePolicies: z.looseObject({}),
+            connectionTypes: z.array(z.string()),
+          })
+          .optional(),
       }),
     })
     .safeParse(entry);
   if (!definition.success)
     throw new Error(`The module package ${id} has no valid web module of that id.`);
-  // Checked in shape only; addWebModules and the router check the parts and pages they use.
+  // Checked in shape only; composeWebModules checks the parts and pages.
   return definition.data.default as WebModuleDefinition;
 }
 

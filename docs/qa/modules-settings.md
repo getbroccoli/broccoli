@@ -28,6 +28,14 @@ A manual check that an admin turns optional modules off and on, that a module th
 - [ ] Mailpit has one "<Module> stopped working" email to the owner with a link to Settings › Modules; a later restart sends no second one.
 - [ ] Try again, confirm: Broccoli restarts, tries the module again and shows it stopped working again.
 
+## A module whose screens do not load
+
+1. With a module package that adds a menu entry on live, block its web entry in the browser (`/module-packages/…/index.js`, such as with DevTools' request blocking) and reload.
+
+- [ ] The app opens with every other module's screens, and without this module's menu entry. The console names the module as left out.
+- [ ] Settings › Modules shows **Screens didn't load** beside its name, and its switch still works.
+- [ ] Unblock the entry and reload: its menu entry is back and the pill is gone.
+
 ## At 390×844
 
 - [ ] Each row shows its name, its Needs line under it and its switch or See why; the dialogs fit the screen.

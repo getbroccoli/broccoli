@@ -84,24 +84,41 @@ it("waits for each stylesheet and entry in metadata order", async () => {
   expect(loaded).toEqual(definitions);
 });
 
-it("refuses a default web module whose id differs from the package id", async () => {
-  const definition = defineWebModule({ id: fleet.id, webSdkRange: "^0.1.4", parts: {} });
+it.each([
+  ["whose entry does not load", () => Promise.reject(new Error("Unexpected token"))],
+  ["whose web module has another id", () => Promise.resolve({ default: webModule("acme.other") })],
+  [
+    "whose pages is a string",
+    () => Promise.resolve({ default: { ...webModule(fleet.id), pages: "/fleet" } }),
+  ],
+  [
+    "whose cache has no type policies",
+    () => Promise.resolve({ default: { ...webModule(fleet.id), cache: {} } }),
+  ],
+])("leaves out a package %s and loads the next one", async (_, importFleet) => {
+  const definition = webModule(jobs.id);
 
-  await expect(
-    loadModulePackages([jobs], {
-      importEntry: () => Promise.resolve({ default: definition }),
-      addStylesheet: () => Promise.resolve(),
-    }),
-  ).rejects.toThrow(new Error("The module package acme.jobs has no valid web module of that id."));
+  const loaded = await loadModulePackages([fleet, jobs], {
+    importEntry: (url) =>
+      url === fleet.entry ? importFleet() : Promise.resolve({ default: definition }),
+    addStylesheet: () => Promise.resolve(),
+  });
+
+  expect(loaded).toEqual([definition]);
 });
 
-it("refuses a matching web module whose pages is a string", async () => {
-  const definition = { id: fleet.id, webSdkRange: "^0.1.4", parts: {}, pages: "/fleet" };
+it("leaves out a package whose stylesheet does not load", async () => {
+  const definition = webModule(jobs.id);
 
-  await expect(
-    loadModulePackages([fleet], {
-      importEntry: () => Promise.resolve({ default: definition }),
-      addStylesheet: () => Promise.resolve(),
-    }),
-  ).rejects.toThrow(new Error("The module package acme.fleet has no valid web module of that id."));
+  const loaded = await loadModulePackages([fleet, jobs], {
+    importEntry: (url) =>
+      Promise.resolve({ default: webModule(url === jobs.entry ? jobs.id : fleet.id) }),
+    addStylesheet: () => Promise.reject(new Error("The module stylesheet did not load.")),
+  });
+
+  expect(loaded).toEqual([definition]);
 });
+
+function webModule(id: string) {
+  return defineWebModule({ id, webSdkRange: "^0.1.4", parts: {} });
+}
