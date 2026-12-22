@@ -11,7 +11,6 @@ A manual check that an admin adds, opens, renames, moves and deletes an employee
 
    ```js
    const body = new TextEncoder().encode("%PDF-1.7\n");
-   // The server takes 30 uploads per person per minute, so this pauses after each batch of 30.
    for (let i = 1; i <= 51; i += 1) {
      const query = new URLSearchParams({
        employeeId: "<Chris id>",
@@ -20,7 +19,6 @@ A manual check that an admin adds, opens, renames, moves and deletes an employee
      });
      const response = await fetch(`/api/documents?${query}`, { method: "POST", body });
      if (!response.ok) throw new Error(`note ${i}: ${response.status}`);
-     if (i % 30 === 0) await new Promise((resolve) => setTimeout(resolve, 60_000));
    }
    ```
 
@@ -93,6 +91,21 @@ printf 'PK\003\004' > notes.docx
 
 Add one document to each of Ana's Contract, Payslips, Fit notes, Performance review and Disciplinary and grievance, naming them `contract.pdf`, `payslip.pdf`, `fit note.pdf`, `review.pdf` and `warning.pdf`, and the same five to Chris's, each from `plan.pdf`.
 
+## As Priya, several files
+
+Run this in Documents → Company › Policies, with "New folder" named "Several" open. Make the files with `for i in $(seq -w 1 12); do cp plan.pdf "policy $i.pdf"; done` in a folder of their own, and delete the folder's documents between checks.
+
+- [ ] Add document, Choose files: the system picker takes several files at once. Pick the 12 policies: the title reads "Add documents", each file is a card with its size, the list scrolls, there is no Name, Folder reads "Several" and the button reads "Add 12 documents".
+- [ ] Add more files appends to the list, and so does a drop on the dialog, also when one file is chosen. × takes a file off, and the button's count follows.
+- [ ] Slow the network down in DevTools, then Add: the cards read Added, Adding… and Waiting, the button counts "Adding 2 of 12…", and Folder is disabled. The dialog closes with the toast "12 documents added", the folder lists all 12, and the Network tab shows the list read once after the last upload.
+- [ ] Add again and press Stop: the current file finishes, the rest stay listed and the other button reads Close. Add sends the rest.
+- [ ] Add again and close the dialog with Escape while a file is sent: that file is added, no other is sent, and the folder shows the added ones.
+- [ ] Choose `plan.pdf`, `scan.pdf`, `large.pdf` and `tool.exe`: the last two are red with their reason, and the button reads "Add 2 documents". Add: `plan.pdf` is added, `scan.pdf` stays with "The file content does not match its type.", and the dialog says "1 of 2 documents was not added." and offers Close.
+- [ ] Hold files over the table: a dashed area reads "Drop files to add them to Several"; at the top level it reads "Drop files to add them". Dropping opens the dialog with the files listed and that folder chosen, and adds nothing yet. Dragging selected text shows nothing.
+- [ ] As Ana, hold a file over the same table: nothing lights up, and dropping it does nothing.
+- [ ] With the dialog open, take Priya's right to add company documents away as the owner, then Add several files: one request is sent, "You cannot change company documents." shows under Folder, and every file stays. Give the right back.
+- [ ] More than 120 uploads in a minute: the file that hits the limit says "Too many uploads. Try again later.", no more are sent, and the rest stay listed.
+
 ## As Priya, folders
 
 Run this on Ana's panel after the section above.
@@ -158,7 +171,7 @@ Run this on Ana's panel after the section above.
 
 - [ ] The Documents page's tabs, filters and table fit without sideways scrolling, and the preview sheet is full width.
 - [ ] On an employee's panel at 390 px, the tab strip scrolls to reveal Documents, and its categories, row menu and Add document fit without sideways scrolling.
-- [ ] The dialog's file picker opens the system picker; Category and Name fit; field errors wrap.
+- [ ] The dialog's file picker opens the system picker and takes several files; the list, its progress and both buttons fit; Category and Name fit; field errors wrap.
 - [ ] The preview sheet fills the width; the PDF shows (iOS Safari may show the first page only: note it) and Download is reachable.
 - [ ] Repeat the Company tab's add, open and delete at 390 px: the tabs fit or scroll, Added on and Size hide, and a line under each name shows them instead.
 - [ ] On the Company tab at 390 px, Add document and the row menu stay reachable, and the preview opens full width.

@@ -1,0 +1,212 @@
+import { type FormEvent, useRef, useState } from "react";
+import { toast } from "sonner";
+import {
+  Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  FieldError,
+  Input,
+  Label,
+} from "@getbroccoli/web-sdk/ui";
+
+import { t } from "@/i18n";
+import { useFileDrop } from "@/lib/useFileDrop";
+
+import type { DocumentCategorySection, DocumentSubject } from "../cache";
+import { documentRefusalOf, documentUploadErrorText } from "../documentRefusal";
+import { type DocumentPlace, placeKey, placeOptions, startPlaceKey } from "../folderTree";
+import { PlaceSelect } from "../PlacePicker";
+import { uploadDocument } from "../uploadDocument";
+
+import { addFiles, chosenFile } from "./addFiles";
+import { addedText, notAddedText, submitText } from "./addText";
+import { FilesField } from "./FilesField";
+
+type Props = {
+  employee: DocumentSubject;
+  /** The categories the viewer may add to, with their folders. */
+  sections: readonly DocumentCategorySection[];
+  /** The place the section is open on, which the Folder field starts on when it is offered. */
+  place: DocumentPlace;
+  /** The files dropped on the section, listed when the dialog opens. */
+  dropped: readonly File[];
+  /** Runs once when an add stored at least one document, so the section reads the list again. */
+  onAdded: () => void;
+  onClose: () => void;
+};
+
+/**
+ * Asks for files and the category or folder they go to; one file also gets a name, which starts as
+ * the file's. Files are sent one at a time, and those the browser or the route refused stay listed
+ * with the reason.
+ */
+export function AddDocumentDialog({ employee, sections, place, dropped, onAdded, onClose }: Props) {
+  const options = placeOptions(sections);
+  const startKey = startPlaceKey(options, place);
+  const [files, setFiles] = useState(() => dropped.map(chosenFile));
+  const [chosenKey, setChosenKey] = useState<string>();
+  const target = options.find((option) => placeKey(option) === (chosenKey ?? startKey));
+  const [typedName, setTypedName] = useState<string>();
+  const [placeError, setPlaceError] = useState<string>();
+  // The last add of several files, which keeps the dialog on several when one is left.
+  const [batch, setBatch] = useState<{ total: number; left: number }>();
+  const [stopping, setStopping] = useState(false);
+  const stop = useRef<AbortController>(null);
+
+  const several = files.length > 1 || batch !== undefined;
+  const sendable = files.filter(({ file }) => !documentRefusalOf(file));
+  const position = files.findIndex(({ status }) => status === "adding") + 1;
+  const adding = position > 0;
+  const name = typedName ?? sendable[0]?.file.name ?? "";
+  // One file's refusal shows where it belongs: on its card, under Name, or above the buttons.
+  const refusal = several ? undefined : files[0]?.refusal;
+  const nameError = refusal?.field === "name" ? documentUploadErrorText(refusal.code) : undefined;
+  const failure = several
+    ? batch && files.some((file) => file.refusal && !documentRefusalOf(file.file))
+      ? notAddedText(batch)
+      : undefined
+    : refusal && !refusal.field && documentUploadErrorText(refusal.code);
+
+  const choose = (chosen: File[]) => {
+    if (adding || chosen.length === 0) return;
+    setFiles([...files, ...chosen.map(chosenFile)]);
+    setTypedName(undefined);
+  };
+  const { dragging, dropHandlers } = useFileDrop(choose);
+
+  const remove = (index: number) => {
+    const left = files.filter((_, at) => at !== index);
+    setFiles(left);
+    setTypedName(undefined);
+    if (left.length === 0) setBatch(undefined);
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (sendable.length === 0 || !target || adding) return;
+    const total = sendable.length;
+    const { signal } = (stop.current = new AbortController());
+    setPlaceError(undefined);
+    if (several) setBatch({ total, left: total });
+    const { category, folderId } = target;
+    const { left, placeRefusal } = await addFiles({
+      files: sendable,
+      signal,
+      onProgress: setFiles,
+      upload: (file) =>
+        uploadDocument({ employee, category, folderId, name: several ? file.name : name, file }),
+    });
+    if (left.length < total) onAdded();
+    if (left.length === 0) {
+      toast.success(addedText(total));
+      // A dialog closed meanwhile may have been opened again, which this must not close.
+      if (!signal.aborted) onClose();
+      return;
+    }
+    setFiles(left);
+    setStopping(false);
+    if (several) setBatch({ total, left: left.length });
+    if (placeRefusal) setPlaceError(refusalText(placeRefusal.code, !employee));
+  };
+
+  return (
+    <Dialog
+      open
+      onOpenChange={() => {
+        stop.current?.abort();
+        onClose();
+      }}
+    >
+      <DialogContent size="m" {...dropHandlers}>
+        <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
+          <DialogHeader>
+            <DialogTitle>
+              {several ? t("documents.add.titleSeveral") : t("documents.add.title")}
+            </DialogTitle>
+          </DialogHeader>
+          <FilesField
+            files={files}
+            several={several}
+            dragging={dragging}
+            adding={adding}
+            onChoose={choose}
+            onRemove={remove}
+          />
+          <div className="flex flex-col gap-2">
+            <PlaceSelect
+              id="document-add-folder"
+              options={options}
+              value={target ? placeKey(target) : ""}
+              error={placeError}
+              disabled={adding}
+              onChange={(option) => {
+                setChosenKey(placeKey(option));
+                setPlaceError(undefined);
+              }}
+            />
+          </div>
+          {!several && (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="document-add-name">{t("documents.add.name")}</Label>
+              <Input
+                id="document-add-name"
+                value={name}
+                maxLength={255}
+                aria-invalid={Boolean(nameError)}
+                aria-describedby="document-add-name-error"
+                onChange={(event) => setTypedName(event.target.value)}
+              />
+              <FieldError id="document-add-name-error" message={nameError} />
+            </div>
+          )}
+          {employee && (
+            <p className="-mt-2 text-[13px] text-muted-foreground">
+              {t("documents.add.for", { name: `${employee.firstName} ${employee.lastName}` })}
+            </p>
+          )}
+          {failure && !adding && (
+            <p role="alert" className="text-sm text-destructive">
+              {failure}
+            </p>
+          )}
+          <DialogFooter>
+            {several && adding ? (
+              <Button
+                type="button"
+                variant="ghost"
+                // The last file finishes either way, so there is nothing left to stop.
+                disabled={stopping || position === files.length}
+                onClick={() => {
+                  stop.current?.abort();
+                  setStopping(true);
+                }}
+              >
+                {t("documents.add.stop")}
+              </Button>
+            ) : (
+              <DialogClose render={<Button type="button" variant="ghost" disabled={adding} />}>
+                {batch && batch.left < batch.total
+                  ? t("documents.dialog.close")
+                  : t("documents.add.cancel")}
+              </DialogClose>
+            )}
+            <Button type="submit" disabled={sendable.length === 0 || adding}>
+              {several ? submitText(sendable.length, position) : t("documents.add.submit")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The sentence for a refusal, which says the company's documents when the add targets them. */
+function refusalText(code: string, company: boolean): string {
+  return code === "forbidden" && company
+    ? t("documents.error.companyForbidden")
+    : documentUploadErrorText(code);
+}

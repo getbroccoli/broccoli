@@ -5,8 +5,8 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { MAX_UPLOADED_FILE_BYTES } from "../domain";
 
-/** Far more than one person adds by hand in a minute. */
-const UPLOADS_PER_PERSON_PER_MINUTE = 30;
+/** Enough for a large batch of small files added at once, one request each. */
+const UPLOADS_PER_PERSON_PER_MINUTE = 120;
 
 /** How a refused upload answers: its status and its sentence. */
 const REFUSALS = {
