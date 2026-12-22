@@ -1,3 +1,5 @@
+import { queryCounter } from "@getbroccoli/sdk/testing";
+
 import { expect, handOut, inventory, test } from "#test/support";
 import { CATEGORY } from "../domain";
 import { OVERDUE } from "./inventoryPage";
@@ -115,4 +117,88 @@ test("counts a model's assets and lists categories in their order", async ({ orm
     "Keys and access cards",
     "Other",
   ]);
+});
+
+test("lists the same models to a manager and an employee with asset counts only for the manager", async ({
+  orm,
+  seed,
+}) => {
+  const { as, addAsset, ports } = await inventory(orm, seed);
+  const manager = await as("inventory.MANAGER");
+  const employee = await as("EMPLOYEE");
+  await addAsset(manager, { name: "Chair" });
+  await addAsset(manager, { name: "Desk" });
+
+  const managerPage = await ports.listRecords(manager, "inventory.Model", {});
+  const employeePage = await ports.listRecords(employee, "inventory.Model", {});
+  const managerIds = managerPage.edges.map(({ node }) => node.id);
+  const employeeIds = employeePage.edges.map(({ node }) => node.id);
+
+  expect(managerIds).toEqual(employeeIds);
+  expect(await managerPage.totalCount()).toBe(managerPage.edges.length);
+  expect(await employeePage.totalCount()).toBe(employeePage.edges.length);
+  expect(managerPage.edges.map(({ node }) => node.values.assets)).toEqual([1, 1]);
+  expect(employeePage.edges.map(({ node }) => node.values.assets)).toEqual([null, null]);
+});
+
+test("reads models by id, including an uppercase uuid, and omits malformed and missing ids", async ({
+  orm,
+  seed,
+}) => {
+  const { as, addAsset, ports, records } = await inventory(orm, seed);
+  const manager = await as("inventory.MANAGER");
+  await addAsset(manager, { name: "Chair" });
+  await addAsset(manager, { name: "Desk" });
+  const [chair, desk] = (await ports.listRecords(manager, "inventory.Model", {})).edges.map(
+    ({ node }) => node,
+  );
+  const missing = "00000000-0000-4000-8000-000000000001";
+
+  const found = await records.read(manager, "inventory.Model", [
+    chair!.id.toUpperCase(),
+    "not-a-uuid",
+    missing,
+    desk!.id,
+  ]);
+
+  expect(found.get(chair!.id.toUpperCase())).toMatchObject({ id: chair!.id, title: "Chair" });
+  expect(found.get(desk!.id)).toMatchObject({ id: desk!.id, title: "Desk" });
+  expect(found.has("not-a-uuid")).toBe(false);
+  expect(found.has(missing)).toBe(false);
+  expect(found.size).toBe(2);
+});
+
+test("reads no model rows for empty and malformed ids without querying", async ({ orm, seed }) => {
+  const counter = queryCounter(orm);
+  const { as, records } = await inventory(counter.orm, seed);
+  const manager = await as("inventory.MANAGER");
+
+  const { result, queries } = await counter.count(() =>
+    records.read(manager, "inventory.Model", ["", "not-a-uuid"]),
+  );
+
+  expect(result.size).toBe(0);
+  expect(queries).toBe(0);
+});
+
+test("reads several models with the same query count as one", async ({ orm, seed }) => {
+  const counter = queryCounter(orm);
+  const { as, addAsset, ports, records } = await inventory(counter.orm, seed);
+  const manager = await as("inventory.MANAGER");
+  await addAsset(manager, { name: "Chair" });
+  await addAsset(manager, { name: "Desk" });
+  await addAsset(manager, { name: "Lamp" });
+  const ids = (await ports.listRecords(manager, "inventory.Model", {})).edges.map(
+    ({ node }) => node.id,
+  );
+
+  const one = await counter.count(() => records.read(manager, "inventory.Model", ids.slice(0, 1)));
+  const three = await counter.count(() =>
+    records.read(manager, "inventory.Model", ids.slice(0, 3)),
+  );
+
+  expect(one.result.size).toBe(1);
+  expect(three.result.size).toBe(3);
+  expect(one.queries).toBeGreaterThan(0);
+  expect(three.queries).toBe(one.queries);
 });

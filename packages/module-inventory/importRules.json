@@ -17,7 +17,7 @@
     ]
   },
   "allowedTestPackages": {
-    "src": ["vitest"],
+    "src": ["@getbroccoli/api", "vitest"],
     "web": ["vitest"]
   },
   "layers": {

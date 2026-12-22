@@ -208,6 +208,8 @@ export function readableConditionOf(ctx: SecurityContext, source: {
         subject?: AnyPgColumn;
     };
     property?: RecordProperty;
+}, reading?: {
+    emptyOnNoGrant?: boolean;
 }): Promise<SQL>;
 
 // @public
@@ -266,6 +268,9 @@ export interface RecordAttachmentUploadLinkInput {
     // (undocumented)
     recordType: RecordType;
 }
+
+// @public
+export type RecordCompletion = (records: readonly PortRecord[], ctx?: SecurityContext) => readonly PortRecord[] | Promise<readonly PortRecord[]>;
 
 // @public
 export type RecordCondition = {
@@ -544,6 +549,70 @@ export interface RecordTypes {}
 
 // @public
 export function recordValueOf(property: Pick<RecordProperty, "name">, values: readonly RecordPropertyValue[], value: string | null | undefined): RecordValue;
+
+// @public
+export interface StoredRecordInput<Table extends PgTable = PgTable> {
+    complete?: RecordCompletion;
+    count?: true;
+    permissions: {
+        object: PermissionObject;
+        editableFields: readonly string[];
+        sensitiveFields?: readonly string[];
+        updateFieldsByAction?: true;
+    };
+    port: Pick<RecordPort, "label" | "labelPlural" | "title" | "fields">;
+    processes?: Omit<RecordProcessCapabilities, "readSubjects">;
+    storage: RecordStorage<Table>;
+    subject?: AnyPgColumn;
+}
+
+// @public
+export function storedRecordType<Table extends PgTable>(db: Orm, input: StoredRecordInput<Table>): {
+    port: {
+        read: (ctx: SecurityContext, ids: readonly string[]) => Promise<Map<string, PortRecord>>;
+        count?: ((ctx: SecurityContext, args: RecordCountArgs) => Promise<number>) | undefined;
+        groups?: ((ctx: SecurityContext, args: RecordGroupArgs) => Promise<RecordGroup[]>) | undefined;
+        label: string;
+        labelPlural: string;
+        title: string;
+        fields: readonly FieldDescription[];
+        storage: RecordStorage<Table>;
+        list: (ctx: SecurityContext, args: RecordListArgs) => Promise<{
+            edges: {
+                node: PortRecord;
+                cursor: string;
+            }[];
+            pageInfo: {
+                hasNextPage: boolean;
+                endCursor: string | null;
+            };
+        }>;
+    };
+    processes?: {
+        readSubjects: (tx: Tx, ids: readonly string[]) => Promise<Map<string, string | null>>;
+        dateFields?: readonly string[] | undefined;
+        findByDateBetween?: ((tx: Tx, input: {
+            field: string;
+            from: CalendarDate;
+            until: CalendarDate;
+            recordIds?: readonly string[];
+        }) => Promise<Map<string, CalendarDate>>) | undefined;
+        employeeFields?: readonly string[] | undefined;
+        readEmployees?: ((tx: Tx, id: string, fields?: readonly string[]) => Promise<Record<string, string | null> | null>) | undefined;
+        employeeListFields?: readonly string[] | undefined;
+        readEmployeeLists?: ((tx: Tx, id: string, fields?: readonly string[]) => Promise<Record<string, readonly string[]> | null>) | undefined;
+    } | undefined;
+    graphqlType: string;
+    canonicalId: typeof parseUuid;
+    loadRecords: (ids: readonly string[]) => Promise<Map<string, PortRecord>>;
+    subjectsOf: (ids: readonly string[]) => Promise<Map<string, string>>;
+    permissions: {
+        object: PermissionObject;
+        editableFields: readonly string[];
+        sensitiveFields?: readonly string[];
+        updateFieldsByAction?: true;
+    };
+};
 
 // @public
 export interface TrustedRecords {

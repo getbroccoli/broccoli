@@ -1,5 +1,19 @@
 # @getbroccoli/create-module
 
+## 0.1.11
+
+### Added
+
+- Automatic checked reads in the parking template.
+
+### Changed
+
+- Space, Booking and Rules use the SDK factory.
+
+### What to change in your module
+
+- The template's server SDK minimum has risen. Regenerate, or update the two ranges, to use the factory in an existing starter.
+
 ## 0.1.10
 
 ### Changed

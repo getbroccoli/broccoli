@@ -14,6 +14,7 @@ export { optionPosition } from "./optionPosition";
 export { parseRecordType, publicRecordType } from "./publicRecordType";
 export { customFieldsColumn, recordCustomFields } from "./recordCustomFields";
 export { recordStorage } from "./recordStorage";
+export { storedRecordType } from "./storedRecordType";
 export { authorOf } from "./recordHistory";
 
 // Public types.
@@ -48,6 +49,7 @@ export type {
 export type { RecordListSource } from "./listRecords";
 export type { RecordPropertyReach } from "./recordProperty";
 export type { RecordStorage } from "./recordStorage";
+export type { RecordCompletion, StoredRecordInput } from "./storedRecordType";
 export type {
   FieldDescription,
   FieldKind,

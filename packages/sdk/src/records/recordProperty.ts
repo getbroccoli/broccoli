@@ -84,13 +84,17 @@ export async function recordPropertyReach(
   };
 }
 
-/** The readable condition a list, count or group query adds before paging. */
+/**
+ * The readable condition a list, count or group query adds before paging. A checked id read passes
+ * `emptyOnNoGrant` so a caller with no grant gets no rows; a list still refuses that caller.
+ */
 export async function readableConditionOf(
   ctx: SecurityContext,
   source: {
     scope: { object: PermissionObject; subject?: AnyPgColumn };
     property?: RecordProperty;
   },
+  reading?: { emptyOnNoGrant?: boolean },
 ): Promise<SQL> {
   // Without a subject column every record is about nobody, which every read grant reaches.
   const subject = source.scope.subject ?? sql`null::uuid`;
@@ -98,7 +102,9 @@ export async function readableConditionOf(
     const reach = await recordPropertyReach(ctx, source.property, source.scope.object, "read");
     return reach.condition(source.property.expression, subject);
   }
-  return inRecordScope(await ctx.recordScope(source.scope.object, "read"), subject);
+  const scope = await ctx.recordScope(source.scope.object, "read");
+  if (reading?.emptyOnNoGrant && scope === "none") return sql`false`;
+  return inRecordScope(scope, subject);
 }
 
 /** OR over each reached value and the unnamed sensitive scope for null or unregistered values. */

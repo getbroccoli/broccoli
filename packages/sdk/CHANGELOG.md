@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.1.64
+
+### Added
+
+- `storedRecordType` derives records, checked reads and subjects from storage and scope.
+
+### Changed
+
+- The module guide uses the factory for ordinary records.
+
+### What to change in your module
+
+- Adopt the helper for UUID-backed plain records and keep special policy in custom ports.
+
 ## 0.1.63
 
 ### Added
