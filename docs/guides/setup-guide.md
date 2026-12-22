@@ -17,7 +17,11 @@ Broccoli sends no email until you choose how in **Settings → Email**: your own
 
 # An address others can open
 
-At `http://localhost`, only the computer Broccoli runs on can open it, so invites and agents elsewhere can't reach it. Point a name such as `broccoli.example.com` at that computer, set `SELF_HOSTED_PUBLIC_URL=https://broccoli.example.com` in `.env`, then apply it with `docker compose up -d`.
+At `http://localhost`, only the computer Broccoli runs on can open it, so invites and agents elsewhere can't reach it. To give it an address others can open:
+
+- Point a name such as `broccoli.example.com` at that computer.
+- Put a [reverse proxy](#reverse-proxy) with an HTTPS certificate for the name in front, passing it to Broccoli's port, 8080 by default. Broccoli itself serves plain HTTP.
+- Set `SELF_HOSTED_PUBLIC_URL=https://broccoli.example.com` in `.env`, then apply it with `docker compose up -d`. Sign in at that address from then on; Broccoli refuses sign-ins from any other.
 
 # Sandbox run hosts
 
