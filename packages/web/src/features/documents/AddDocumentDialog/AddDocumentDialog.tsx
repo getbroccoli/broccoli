@@ -87,7 +87,12 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (sendable.length === 0 || !target || adding) return;
+    if (sendable.length === 0 || adding) return;
+    if (!target) {
+      // The list reloads live: the folder is gone, or the right to add anywhere is.
+      setPlaceError(refusalText(options.length > 0 ? "invalid_folder" : "forbidden", !employee));
+      return;
+    }
     const total = sendable.length;
     const { signal } = (stop.current = new AbortController());
     setPlaceError(undefined);

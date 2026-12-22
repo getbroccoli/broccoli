@@ -103,7 +103,7 @@ Run this in Documents → Company › Policies, with "New folder" named "Several
 - [ ] Choose `plan.pdf`, `scan.pdf`, `large.pdf` and `tool.exe`: the last two are red with their reason, and the button reads "Add 2 documents". Add: `plan.pdf` is added, `scan.pdf` stays with "The file content does not match its type.", and the dialog says "1 of 2 documents was not added." and offers Close.
 - [ ] Hold files over the table: a dashed area reads "Drop files to add them to Several"; at the top level it reads "Drop files to add them". Dropping opens the dialog with the files listed and that folder chosen, and adds nothing yet. Dragging selected text shows nothing.
 - [ ] As Ana, hold a file over the same table: nothing lights up, and dropping it does nothing.
-- [ ] With the dialog open, take Priya's right to add company documents away as the owner, then Add several files: one request is sent, "You cannot change company documents." shows under Folder, and every file stays. Give the right back.
+- [ ] With the dialog open, take Priya's right to add company documents away as the owner, then Add several files: "You cannot change company documents." shows under Folder, nothing is added, and every file stays. Give the right back.
 - [ ] More than 120 uploads in a minute: the file that hits the limit says "Too many uploads. Try again later.", no more are sent, and the rest stay listed.
 
 ## As Priya, folders
