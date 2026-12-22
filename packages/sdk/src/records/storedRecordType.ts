@@ -274,7 +274,7 @@ function wireValue(kind: FieldKind | undefined, column: AnyPgColumn, value: unkn
   if (value instanceof Date) return value.toISOString();
   if (typeof value !== "string") return value;
   // A timestamp with no zone is UTC. `new Date` would read it in the server's zone.
-  const text = value.trim().replace(" ", "T");
+  const text = value.trim();
   const zoned = /(?:Z|[+-]\d{2}(?::?\d{2})?)$/i.test(text);
   const instant = new Date(zoned ? text : `${text}Z`);
   return Number.isNaN(instant.getTime()) ? value : instant.toISOString();

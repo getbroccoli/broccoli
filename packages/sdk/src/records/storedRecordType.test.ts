@@ -171,10 +171,12 @@ it("refuses a date field stored in a timestamp column", () => {
   expect(create).toThrow(/timestamp/i);
 });
 
-it("reads numeric and bigint columns as numbers and a zoneless timestamp as UTC", async () => {
+it("reads numeric and bigint columns as numbers and timestamps as UTC", async () => {
   const id = "00000000-0000-4000-8000-000000000001";
   const db = drizzle(() =>
-    Promise.resolve({ rows: [[id, "A", "7.50", "12", "2026-01-05 10:00:00"]] }),
+    Promise.resolve({
+      rows: [[id, "A", "7.50", "12", "2026-01-05 10:00:00", "2026-01-05 10:00:00+00"]],
+    }),
   );
   const registration = storedRecordType(db as never, {
     storage: recordStorage({
@@ -185,6 +187,7 @@ it("reads numeric and bigint columns as numbers and a zoneless timestamp as UTC"
         hours: measures.hours,
         big: measures.big,
         at: measures.at,
+        zoned: measures.zoned,
       },
     }),
     permissions: PERMISSIONS,
@@ -195,6 +198,7 @@ it("reads numeric and bigint columns as numbers and a zoneless timestamp as UTC"
         { name: "hours", label: "Hours", kind: "number" },
         { name: "big", label: "Big", kind: "number" },
         { name: "at", label: "At", kind: "datetime" },
+        { name: "zoned", label: "Zoned", kind: "datetime" },
       ],
     },
   });
@@ -208,6 +212,7 @@ it("reads numeric and bigint columns as numbers and a zoneless timestamp as UTC"
     hours: 7.5,
     big: 12,
     at: "2026-01-05T10:00:00.000Z",
+    zoned: "2026-01-05T10:00:00.000Z",
   });
 });
 
@@ -245,6 +250,7 @@ const measures = pgTable("test_measures", {
   hours: numeric("hours"),
   big: bigint("big", { mode: "bigint" }),
   at: timestamp("at", { mode: "string" }),
+  zoned: timestamp("zoned", { mode: "string", withTimezone: true }),
 });
 
 const departments = pgTable("test_departments", {
