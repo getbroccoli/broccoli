@@ -26,7 +26,7 @@ export const IMPORT_REVIEW_COLUMNS: DataTableColumn<ImportReviewRow, SortKey>[] 
     id: "person",
     header: t("setup.review.column.person"),
     sortKey: "name",
-    className: "w-44 max-w-48 px-3 sm:max-w-72",
+    className: "w-48 max-w-48 px-3 sm:w-60 sm:max-w-72",
     cell: (employee) => (
       <LeftOutCell leftOut={employee.leftOut}>
         <ImportPersonCell employee={employee} />
