@@ -799,8 +799,10 @@ When Broccoli starts with a module, it refuses one that breaks these rules, with
 - Modules do not depend on each other in a cycle: "Modules depend on each other in a cycle: `<a>` → `<b>` → `<a>`."
 - Its journal table, as Postgres names it (the first 63 bytes), is neither core's, `__drizzle_migrations`, nor another module's: "Module `<id>` records its migrations in `<table>`, which `<owner>` already uses.", where the owner is `core` or `module <other id>`.
 
-The web app refuses a web entry the same way at its start:
+The web app checks each package's web entry when a page loads. It leaves out an entry it refuses and opens without the screens, menu items and styles that entry adds: the browser console gives the reason after "Web module left out", and Settings › Modules says "Some screens didn't load". The module's server side keeps running.
 
 - Its id is unique: "The web module `<id>` is defined twice"
 - Its `webSdkRange` includes this web SDK: "The web module `<id>` was built for web SDK `<range>`, but this app has web SDK `<version>`."
 - A package's web entry exports a valid web module of the package's id: "The module package `<id>` has no valid web module of that id."
+- Its stylesheet and web entry load within 30 seconds: "The module package `<id>` took too long to load."
+- Its pages take no address of the app or another module, whatever the letter case and parameter names; a page with an optional parameter also takes the address without it: "The app already has a page at `<path>`"
