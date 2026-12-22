@@ -52,6 +52,8 @@ function columns(people: Map<string, PayPerson>): DataTableColumn<Row>[] {
     {
       id: "expense",
       header: t("expenses.column.expense"),
+      // A pinned name can cover the rejection reason on narrow screens.
+      className: "min-w-32 whitespace-normal max-lg:left-auto max-lg:shadow-none",
       cell: (row) => (
         <Link
           to="/expenses/$expenseId"
@@ -104,7 +106,7 @@ function columns(people: Map<string, PayPerson>): DataTableColumn<Row>[] {
       id: "status",
       header: t("expenses.column.status"),
       cell: (row) => (
-        <ExpenseStatusPill status={row.status} decisionComment={row.decisionComment} />
+        <ExpenseStatusPill status={row.status} decisionComment={row.decisionComment} inList />
       ),
     },
     {

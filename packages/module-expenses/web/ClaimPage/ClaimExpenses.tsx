@@ -45,20 +45,20 @@ function ForeignWarning({
 /** A claim's expenses and where each stands, each opening its page. */
 export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowPartsFragment[] }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-border">
-      <table className="w-full text-sm max-sm:table-fixed">
+    <div className="@container overflow-x-auto rounded-xl border border-border">
+      <table className="w-full text-sm">
         <thead className="text-left text-[11px] tracking-wide text-muted-foreground uppercase">
           <tr className="border-b border-border">
-            <th scope="col" className="px-4 py-3 font-medium max-sm:w-[58%]">
+            <th scope="col" className="px-4 py-3 font-medium">
               {t("expenses.column.expense")}
             </th>
-            <th scope="col" className="px-4 py-3 font-medium max-sm:hidden">
+            <th scope="col" className="px-4 py-3 font-medium @max-md:hidden">
               {t("expenses.column.date")}
             </th>
-            <th scope="col" className="px-4 py-3 font-medium max-sm:hidden">
+            <th scope="col" className="px-4 py-3 font-medium @max-md:hidden">
               {t("expenses.column.category")}
             </th>
-            <th scope="col" className="px-4 py-3 font-medium">
+            <th scope="col" className="px-4 py-3 font-medium @max-xl:hidden">
               {t("expenses.column.status")}
             </th>
             <th scope="col" className="px-4 py-3 text-right font-medium">
@@ -69,11 +69,11 @@ export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowParts
         <tbody>
           {expenses.map((expense) => (
             <tr key={expense.id} className="border-b border-border last:border-0">
-              <th scope="row" className="px-4 py-3 text-left font-medium max-sm:w-[58%]">
+              <th scope="row" className="px-4 py-3 text-left font-medium">
                 <Link
                   to="/expenses/$expenseId"
                   params={{ expenseId: expense.id }}
-                  className="break-words hover:underline"
+                  className="wrap-anywhere hover:underline"
                 >
                   {expenseName({ ...expense, miles: expense.mileage?.miles ?? null })}
                 </Link>
@@ -90,12 +90,15 @@ export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowParts
                     {t("claim.backUnderNotClaimed")}
                   </span>
                 )}
+                <div className="mt-1 @xl:hidden">
+                  <ExpenseStatusPill {...expense} />
+                </div>
               </th>
-              <td className="px-4 py-3 whitespace-nowrap max-sm:hidden">
+              <td className="px-4 py-3 whitespace-nowrap @max-md:hidden">
                 {expenseDay(expense.spendDate, expense.createdAt)}
               </td>
-              <td className="px-4 py-3 max-sm:hidden">{expenseCategories(expense)}</td>
-              <td className="px-4 py-3">
+              <td className="px-4 py-3 @max-md:hidden">{expenseCategories(expense)}</td>
+              <td className="px-4 py-3 @max-xl:hidden">
                 <ExpenseStatusPill {...expense} />
               </td>
               <td className="px-4 py-3 text-right tabular-nums">

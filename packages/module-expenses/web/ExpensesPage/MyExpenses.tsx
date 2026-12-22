@@ -51,8 +51,8 @@ const COLUMNS: DataTableColumn<Row>[] = [
   {
     id: "expense",
     header: t("expenses.column.expense"),
-    // A long warning needs a column wider than its longest word, or the chip becomes a tall oval.
-    className: "max-sm:min-w-[14rem]",
+    // Give warnings room to wrap, but let the name scroll away so it can't cover a rejection reason.
+    className: "max-lg:left-auto max-lg:shadow-none max-sm:min-w-[14rem]",
     cell: (row) => (
       <div className="flex min-w-0 max-w-full flex-col items-start gap-1">
         <Link
@@ -92,7 +92,7 @@ const COLUMNS: DataTableColumn<Row>[] = [
       row.kind === "RECEIPT" && row.total === null && !row.readingReceipt ? (
         <StatusPill tone="NEUTRAL">{t("newExpense.needsDetails")}</StatusPill>
       ) : (
-        <ExpenseStatusPill {...row} />
+        <ExpenseStatusPill {...row} inList />
       ),
   },
   {
