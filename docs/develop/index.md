@@ -34,7 +34,7 @@ This page comes from the starter project. It is about 90 lines of data, with no 
 ## How it runs
 
 - Your server code runs inside Broccoli and talks to it through one npm package, `@getbroccoli/sdk`.
-- Most pages are data: you name the parts, such as a list or a button, and Broccoli draws them. For a screen those parts can't show, write React with `@getbroccoli/web-sdk`.
+- Most pages are data: you name the parts, such as a list or a button, and Broccoli draws them. [Build a page without React](custom-pages.md) shows how. For a screen those parts can't show, write React with `@getbroccoli/web-sdk`.
 - You build the module into one file, a **package**.
 - The package first runs in a **preview**, a separate Broccoli with its own database. Nothing there touches your company's data.
 - When it's ready, the owner publishes it. The owner is the person who set up Broccoli for your company.
@@ -46,8 +46,10 @@ You don't need a copy of Broccoli's own source code for any of this.
 1. [Build your first module](first-module.md): get one running in a preview.
 2. [What's in a module](anatomy.md): the files, and what each one is for.
 3. [How the parts work together](concepts.md): follow one parking space from a click to an email.
-4. [From preview to live](sandbox-to-live.md): test, review, publish and upgrade.
-5. [SDK reference](sdk-reference.md): everything you can import.
+4. [Build a page without React](custom-pages.md): a list, a dialog and a button that does something.
+5. [From preview to live](sandbox-to-live.md): test, review, publish and upgrade.
+6. [Page reference](page-reference.md): every part a page can use.
+7. [SDK reference](sdk-reference.md): everything you can import.
 
 ## The full guide
 

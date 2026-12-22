@@ -1,5 +1,5 @@
 ---
-sidebar_position: 6
+sidebar_position: 8
 description: Every import path of the Broccoli server and web SDKs, what it is for, and where to read its exact types.
 ---
 
@@ -86,7 +86,7 @@ The reports follow the newest Broccoli. For the exact types of the version you i
 
 ### Checks and builds
 
-- [`@getbroccoli/web-sdk/pages`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.pages.api.md): the page catalog: every part a page made of data can use, and a check that a page is valid.
+- [`@getbroccoli/web-sdk/pages`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.pages.api.md): the page catalog: every part a page made of data can use, and a check that a page is valid. The [page reference](page-reference.md) explains them.
 - [`@getbroccoli/web-sdk/codegen`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/codegen/index.ts): settings for generating types from your GraphQL queries.
 
 ## Recipes

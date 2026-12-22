@@ -1,5 +1,5 @@
 ---
-sidebar_position: 5
+sidebar_position: 6
 description: Try a module in a preview, have the owner publish it, and release new versions safely.
 ---
 
