@@ -62,7 +62,7 @@ spaces: {
 },
 ```
 
-Laura opens B1 from this list. Its own page has a form with the holder field. She picks Sophie, and Broccoli saves the change, checks that Laura may make it, and adds it to the space's history. The module has no code for any of that.
+Laura opens B1 from this list. Its own page has a form with the holder field. She picks Sophie, and Broccoli saves the change, checks that Laura may make it, and adds it to the space's history. The module has no code for any of that. [Build a page without React](custom-pages.md) makes another page step by step.
 
 [spacesPages.ts](https://github.com/getbroccoli/broccoli/blob/main/packages/create-module/template/src/spacesPages.ts)
 
@@ -169,4 +169,4 @@ Now anyone can ask their agent "which parking spaces are free?". The tool runs a
 
 Modules can also ask a manager to approve something, attach files, use labels, number their records and add React screens. The [module guide](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/moduleGuide.md) covers those, and the [SDK reference](sdk-reference.md) shows where each one lives.
 
-Next: [take a module from preview to live](sandbox-to-live.md).
+Next: [build a page without React](custom-pages.md).
