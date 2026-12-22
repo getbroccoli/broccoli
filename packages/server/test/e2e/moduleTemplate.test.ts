@@ -9,6 +9,7 @@ import {
   buildTemplatePackage,
   databaseFor,
   expect,
+  generateWithPackedCodegen,
   signInEmployee,
   test,
   TestEnv,
@@ -41,6 +42,15 @@ test("runs the module that npm create scaffolds", async () => {
   );
   expect(result.rows).toEqual([{ count: 1 }]);
 });
+
+test("generates typed documents and cache policies with the packed web SDK", () => {
+  using generated = generateWithPackedCodegen(built.webSdkPack);
+
+  expect(generated.documents).toContain("ItemsDocument");
+  expect(generated.schemaTypes).toContain("export type Item");
+  expect(generated.policies).toContain("ItemConnection");
+  expect(generated.policies).toContain("Desk");
+}, 180_000);
 
 test("refuses a label change from an employee who may edit only the space's description", async () => {
   const { env, orm } = await startParking();

@@ -1,5 +1,5 @@
 import type { CodegenConfig } from "@graphql-codegen/cli";
-import { cacheOutputs, documentsOutput, schemaTypesOutput } from "@getbroccoli/web-sdk/codegen";
+import { cacheOutputs, documentsOutput, schemaTypesOutput } from "../web-sdk/codegen/index";
 
 const config: CodegenConfig = {
   // Inventory adds no SDL of its own: the labels screen reads the API's core schema.

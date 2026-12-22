@@ -79,4 +79,6 @@ Broccoli's SDKs change over time. To move a module to the versions your Broccoli
 3. Raise `sdk` and `webSdk` in `broccoli-module.json`, and the same two packages in `package.json`.
 4. Run `pnpm install`, then release a new version as above.
 
+A caret that begins `0.1`, such as `^0.1.51`, does not include `0.2.0`. When the SDK's minor changes, the module is incompatible until you rebuild it this way, including the `catalog` on a page that uses a changed part.
+
 For every sandbox tool and rule, see [the module guide](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/moduleGuide.md).

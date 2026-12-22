@@ -9,5 +9,6 @@
     // Where the shadcn CLI writes the aliases in components.json; lint refuses these imports in code.
     "paths": { "@getbroccoli/web-sdk/*": ["./src/*"] }
   },
-  "include": ["src", "codegen", "*.ts"]
+  "include": ["src", "codegen", "*.ts"],
+  "exclude": ["codegen/dist"]
 }

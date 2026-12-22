@@ -214,7 +214,7 @@ export {
   streamUpload,
   WEB_SDK_VERSION,
 } from "./modulePackageFiles";
-export { buildTemplatePackage } from "./moduleTemplate";
+export { buildTemplatePackage, generateWithPackedCodegen } from "./moduleTemplate";
 export {
   claimedDatabase,
   prepare as prepareSandbox,

@@ -13,7 +13,7 @@
       ]
     },
     // These need the generated core types, not the API's own build or typecheck.
-    "build": { "dependsOn": ["codegen"] },
+    "build": { "dependsOn": ["codegen"], "outputs": ["dist/**", "codegen/dist/**"] },
     "typecheck": { "dependsOn": ["codegen"] },
     "lint": { "dependsOn": ["codegen"] },
     "test": { "dependsOn": ["codegen"] }

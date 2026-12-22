@@ -782,6 +782,9 @@ importers:
       '@dnd-kit/sortable':
         specifier: ^10.0.0
         version: 10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)
+      '@graphql-codegen/plugin-helpers':
+        specifier: 7.4.2
+        version: 7.4.2(graphql@16.14.2)
       '@json-render/core':
         specifier: 0.23.0
         version: 0.23.0(zod@4.6.5)
@@ -831,9 +834,6 @@ importers:
       '@graphql-codegen/client-preset':
         specifier: 6.2.2
         version: 6.2.2(graphql@16.14.2)
-      '@graphql-codegen/plugin-helpers':
-        specifier: 7.4.2
-        version: 7.4.2(graphql@16.14.2)
       '@graphql-codegen/typescript':
         specifier: 6.1.0
         version: 6.1.0(graphql@16.14.2)
