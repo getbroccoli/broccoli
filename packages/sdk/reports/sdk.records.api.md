@@ -208,8 +208,6 @@ export function readableConditionOf(ctx: SecurityContext, source: {
         subject?: AnyPgColumn;
     };
     property?: RecordProperty;
-}, reading?: {
-    emptyOnNoGrant?: boolean;
 }): Promise<SQL>;
 
 // @public
@@ -269,7 +267,7 @@ export interface RecordAttachmentUploadLinkInput {
     recordType: RecordType;
 }
 
-// @public
+// @public (undocumented)
 export type RecordCompletion = (records: readonly PortRecord[], ctx?: SecurityContext) => readonly PortRecord[] | Promise<readonly PortRecord[]>;
 
 // @public
@@ -572,10 +570,6 @@ export function storedRecordType<Table extends PgTable>(db: Orm, input: StoredRe
         read: (ctx: SecurityContext, ids: readonly string[]) => Promise<Map<string, PortRecord>>;
         count?: ((ctx: SecurityContext, args: RecordCountArgs) => Promise<number>) | undefined;
         groups?: ((ctx: SecurityContext, args: RecordGroupArgs) => Promise<RecordGroup[]>) | undefined;
-        label: string;
-        labelPlural: string;
-        title: string;
-        fields: readonly FieldDescription[];
         storage: RecordStorage<Table>;
         list: (ctx: SecurityContext, args: RecordListArgs) => Promise<{
             edges: {
@@ -587,6 +581,10 @@ export function storedRecordType<Table extends PgTable>(db: Orm, input: StoredRe
                 endCursor: string | null;
             };
         }>;
+        title: string;
+        fields: readonly FieldDescription[];
+        label: string;
+        labelPlural: string;
     };
     processes?: {
         readSubjects: (tx: Tx, ids: readonly string[]) => Promise<Map<string, string | null>>;
