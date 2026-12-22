@@ -7,6 +7,8 @@ description: Every part, event, action and condition you can use in a page built
 
 Everything a page can use when you [build it without React](custom-pages.md). It describes the newest Broccoli. The guide at `/api/module-guide` on your own Broccoli matches the version you run, and says which version added what.
 
+Pages are drawn with an open-source library, [json-render](#what-comes-from-json-render).
+
 ## The page
 
 An app page is one entry in your module's `appPages`:
@@ -55,7 +57,7 @@ Broccoli fills some paths, and a page can't write to them:
 
 ### How state works
 
-If you know React: state isn't in `useState`. It's a small store, one plain object in the browser's memory, that comes from the [json-render](https://json-render.dev) library. Broccoli makes a new one each time a page opens, and React listens to it.
+If you know React: state isn't in `useState`. It's a small store, one plain object in the browser's memory, that comes from [json-render](#what-comes-from-json-render). Broccoli makes a new one each time a page opens, and React listens to it.
 
 Take a list with `bulkSelection: { $bindState: "/picked" }`:
 
@@ -306,3 +308,28 @@ A step of a process can show a page too, built from the same parts. [confirmSpac
 - To check a page in your own tests, use `parsePageSpec(spec, { kind: "app" })` from `@getbroccoli/web-sdk/pages`. It returns `{ spec, problem }`, and `problem` is `null` when the page is valid. Only the start checks the page against your record types.
 
 The [page catalog](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/src/pages/pageCatalog.ts) in the source has the exact types.
+
+## What comes from json-render
+
+[json-render](https://json-render.dev/docs) is an open-source library that draws a React page from JSON. Broccoli uses these parts of it:
+
+- **The shape of a page**: `root` and `elements`, each with a `type`, `props` and `children`. See its [specs](https://json-render.dev/docs/specs).
+- **State**: the store, and `$state`, `$bindState`, `$item` and `$index`. See its [data binding](https://json-render.dev/docs/data-binding).
+- **Conditions**: what `visible` accepts. See its [visibility](https://json-render.dev/docs/visibility).
+- **State actions**: `setState`, `pushState`, `removeState` and `validateForm`.
+- **Drawing**: it goes through the elements, fills in values from state and draws the React component for each `type`.
+
+Broccoli adds the rest:
+
+- Every component on this page, such as `RecordList` and `Dialog`, with its props and events.
+- The actions `call`, `navigate`, `saveField` and `result`.
+- `/route`, `/me`, `/run` and `/steps` in state.
+- The checks on your page when the module starts, and people's rights to see and change records.
+
+So its documentation helps with state and conditions, but not everything in it works here. Broccoli refuses a page that uses:
+
+- a component or action that isn't on this page
+- computed values (`$computed`)
+- watchers (`watch`)
+
+You don't install json-render. The web SDK and Broccoli bring the version they need.
