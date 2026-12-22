@@ -35,7 +35,9 @@ export interface AppPageDeclaration {
 }
 
 // @public
-export function defineModule<Dependencies, Contribution>(definition: ModuleDefinition<Dependencies, Contribution>): ModuleDefinition<Dependencies, Contribution>;
+export function defineModule<const DependencyId extends string, Contribution extends ModuleContribution, Dependencies extends Partial<ModuleCreateDependencies> = ModuleCreateDependencies & Record<ProviderIds<DependencyId>, unknown>>(definition: ModuleDefinition<Dependencies, CheckedContribution<Contribution>> & {
+    dependsOn: readonly DependencyId[] & (Exclude<keyof NoInfer<Dependencies>, keyof ModuleCreateDependencies | ProviderIds<NoInfer<DependencyId>>> extends never ? unknown : never);
+}): ModuleDefinition<Dependencies, Contribution>;
 
 // @public
 export interface DemoPart {
@@ -81,6 +83,34 @@ export interface ModuleContribution extends ModuleManifest {
     // (undocumented)
     recordTypes?: RecordTypeRegistry;
     triggeringEvents?: Readonly<Record<string, TriggeringEventRegistration>>;
+}
+
+// @public
+export interface ModuleCreateDependencies extends ModuleDependencies {
+    // (undocumented)
+    approvals: Approvals;
+    bankAccounts: BankAccounts;
+    // (undocumented)
+    bankHolidays: BankHolidays;
+    // (undocumented)
+    companyCurrency: CompanyCurrency;
+    // (undocumented)
+    decisions: Decisions;
+    // (undocumented)
+    employees: Employees;
+    // (undocumented)
+    exchangeRates: ExchangeRates;
+    // (undocumented)
+    files: Files;
+    notifications: Notifications;
+    options: ModuleOptionsReader;
+    // (undocumented)
+    perRequest: PerRequest;
+    readSdl: (moduleUrl: string, path: string) => string;
+    // (undocumented)
+    records: Records;
+    // (undocumented)
+    tasks: Tasks;
 }
 
 // @public

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Orm } from "@getbroccoli/sdk/db";
+import { SDK_VERSION } from "@getbroccoli/sdk/module";
 
 import { fileStorage } from "./statelessServices";
 import { modulePackages } from "../../src/modules/modulePackages";
@@ -38,7 +39,7 @@ export async function storeExamplePackage(
     id: packageId,
     submittedBy: userId,
     fileId,
-    manifest: { sdk: "^0.1.0", webSdk: "^0.1.4", dependsOn: [] },
+    manifest: { sdk: SDK_VERSION, webSdk: "^0.1.4", dependsOn: [] },
   });
   return { ...fields, packageId, submittedBy: { userId, displayName: "User" } };
 }

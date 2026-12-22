@@ -1,13 +1,6 @@
 import "./registrations";
 
-import type { Logger } from "@getbroccoli/sdk";
-import {
-  defineModule,
-  type ModuleContribution,
-  type ModuleDependencies,
-} from "@getbroccoli/sdk/module";
-import type { Employees } from "@getbroccoli/sdk/employees";
-import type { Records } from "@getbroccoli/sdk/records";
+import { defineModule } from "@getbroccoli/sdk/module";
 import type { ModuleGrant } from "@getbroccoli/sdk/security";
 
 import manifest from "../broccoli-module.json" with { type: "json" };
@@ -48,20 +41,13 @@ const parkingGrants = [
   },
 ] satisfies readonly ModuleGrant[];
 
-/** What the module takes from Broccoli: only the handles it uses. */
-type ParkingDependencies = Pick<ModuleDependencies, "orm"> & {
-  employees: Employees;
-  records: Records;
-  logger?: Logger;
-};
-
 /** Parking: spaces, their bookings, the module's rules, its three pages, the holder's confirmation, its email, an agent tool and demo rows. */
 export const parkingModule = defineModule({
   id: manifest.id,
   version: manifest.version,
   sdkRange: manifest.sdk,
   dependsOn: manifest.dependsOn,
-  create: ({ orm, employees, records, logger }: ParkingDependencies): ModuleContribution => ({
+  create: ({ orm, employees, records, logger }) => ({
     name: manifest.id,
     recordTypes: {
       [PARKING_SPACE_TYPE]: parkingSpaceRecordType(orm),

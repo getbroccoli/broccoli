@@ -15,8 +15,7 @@ import type { ModuleManifest } from "./moduleManifest";
 
 /**
  * Everything a module's `create` may return: its manifest, its record types, its pages and
- * processes, and its parts of the modules it extends. Give `create` this return type so the
- * compiler checks the whole contribution.
+ * processes, and its parts of the modules it extends. `defineModule` checks these keys.
  */
 export interface ModuleContribution extends ModuleManifest {
   recordTypes?: RecordTypeRegistry;

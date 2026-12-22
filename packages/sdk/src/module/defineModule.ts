@@ -1,6 +1,9 @@
 // eslint-disable-next-line broccoliImports/import-rules -- the package's own metadata, outside its source folders.
 import packageJson from "../../package.json" with { type: "json" };
 
+import type { ModuleContribution, ModuleParts } from "./moduleContribution";
+import type { ModuleCreateDependencies } from "./moduleCreateDependencies";
+
 /** The version of `@getbroccoli/sdk` this build has, which a module's `sdkRange` must include. */
 export const SDK_VERSION: string = packageJson.version;
 
@@ -28,8 +31,35 @@ export interface ModuleDefinition<Dependencies, Contribution> {
 }
 
 /** Declares a module; the composition calls its `create` when Broccoli starts. */
-export function defineModule<Dependencies, Contribution>(
-  definition: ModuleDefinition<Dependencies, Contribution>,
+export function defineModule<
+  const DependencyId extends string,
+  Contribution extends ModuleContribution,
+  Dependencies extends Partial<ModuleCreateDependencies> = ModuleCreateDependencies &
+    Record<ProviderIds<DependencyId>, unknown>,
+>(
+  definition: ModuleDefinition<Dependencies, CheckedContribution<Contribution>> & {
+    dependsOn: readonly DependencyId[] &
+      (Exclude<
+        keyof NoInfer<Dependencies>,
+        keyof ModuleCreateDependencies | ProviderIds<NoInfer<DependencyId>>
+      > extends never
+        ? unknown
+        : never);
+  },
 ): ModuleDefinition<Dependencies, Contribution> {
   return definition;
 }
+
+/** Provider ids named by a literal `dependsOn`; a widened `string` list names none. */
+type ProviderIds<DependencyId extends string> = string extends DependencyId
+  ? never
+  : Exclude<DependencyId, keyof ModuleCreateDependencies>;
+
+/** Keys of every object in a union, so a key in one returned alternative is still checked. */
+type KeysOf<Value> = Value extends unknown ? keyof Value : never;
+
+/** `Contribution`, with `never` on any key it adds that `ModuleContribution` does not have. */
+type CheckedContribution<Contribution extends ModuleContribution> = Contribution &
+  Record<Exclude<KeysOf<Contribution>, keyof ModuleContribution>, never> & {
+    parts?: Record<Exclude<KeysOf<Contribution["parts"]>, keyof ModuleParts>, never>;
+  };

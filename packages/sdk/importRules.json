@@ -29,7 +29,15 @@
       "src/notifications",
       "src/processes",
       "src/records",
-      "src/security"
+      "src/security",
+      "src/ai",
+      "src/approvals",
+      "src/bankAccounts",
+      "src/bankHolidays",
+      "src/exchangeRates",
+      "src/files",
+      "src/money",
+      "src/tasks"
     ],
     "src/module/menuIcons": [],
     "src/fieldErrors": ["src/applicationError"],

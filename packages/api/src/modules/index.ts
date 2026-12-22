@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { readSdl } from "@getbroccoli/sdk/graphql";
 import type { Tx } from "@getbroccoli/sdk/db";
-import type { ModuleDependencies, ModuleParts } from "@getbroccoli/sdk/module";
+import type {
+  ModuleCreateDependencies,
+  ModuleDependencies,
+  ModuleParts,
+} from "@getbroccoli/sdk/module";
 import {
   type ProfileDefinitions,
   PERMISSION_PROFILES,
@@ -105,12 +109,7 @@ import { liveBuildApprovals, sandboxesModule } from "./sandboxes";
 import { createTaskApprovalRecords } from "./taskApprovalRecords";
 import { createApprovalReadOrm } from "./approvalReadOrm";
 import { systemModule } from "./system";
-import {
-  moduleFiles,
-  orderOptionalModules,
-  type OptionalModule,
-  type OptionalModuleDependencies,
-} from "./optionalModule";
+import { moduleFiles, orderOptionalModules, type OptionalModule } from "./optionalModule";
 import {
   createTaskDecisionItemsLoader,
   createTaskService,
@@ -127,7 +126,7 @@ import type { ModuleSettings } from "./moduleSettings";
 
 export type { ModuleSettings } from "./moduleSettings";
 
-export type { OptionalModule, OptionalModuleDependencies };
+export type { OptionalModule };
 export { createOptionalModules };
 
 // Both setup services hold no dependency; a workspace reset and the sandbox lookup use them.
@@ -216,7 +215,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     fetchDailyRates: (url) => fetchBytes(url, { timeoutMs: 20_000, maxBytes: ECB_HISTORY_BYTES }),
   });
   // What every optional module gets, beside the built-in modules it may depend on by id.
-  const shared: Omit<OptionalModuleDependencies, "options"> = {
+  const shared: Omit<ModuleCreateDependencies, "options"> = {
     ...core,
     ...{ employees, bankHolidays, approvals, tasks, companyCurrency },
     records,
