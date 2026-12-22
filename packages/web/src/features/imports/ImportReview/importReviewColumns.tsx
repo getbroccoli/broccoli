@@ -20,13 +20,13 @@ import { SourceStack } from "./SourceStack";
 /** A row of the review: one import employee, from one source or more. */
 export type ImportReviewRow = ImportReviewColumns_ImportEmployeeFragment;
 
-/** Columns fit their values, up to a limit. The email takes the room left and shortens first, except on small screens, where the table scrolls sideways anyway. */
+/** Columns fit their values, up to a limit. The email takes the room left and shortens first, except on small screens, where the table scrolls sideways anyway. Resizing a column fixes the layout, which ignores limits, so the email then needs a width of its own. */
 export const IMPORT_REVIEW_COLUMNS: DataTableColumn<ImportReviewRow, SortKey>[] = [
   {
     id: "person",
     header: t("setup.review.column.person"),
     sortKey: "name",
-    className: "max-w-48 px-3 sm:max-w-72",
+    className: "w-44 max-w-48 px-3 sm:max-w-72",
     cell: (employee) => (
       <LeftOutCell leftOut={employee.leftOut}>
         <ImportPersonCell employee={employee} />
@@ -37,7 +37,7 @@ export const IMPORT_REVIEW_COLUMNS: DataTableColumn<ImportReviewRow, SortKey>[] 
     id: "email",
     header: t("setup.review.column.email"),
     sortKey: "email",
-    className: "w-full max-w-0 min-w-64 px-3 xl:min-w-44",
+    className: "w-full max-w-0 min-w-64 px-3 in-[.table-fixed]:w-64 xl:min-w-44",
     cell: (employee) => (
       <LeftOutCell leftOut={employee.leftOut}>
         <EmployeeValueCell
@@ -53,7 +53,7 @@ export const IMPORT_REVIEW_COLUMNS: DataTableColumn<ImportReviewRow, SortKey>[] 
   {
     id: "jobTitle",
     header: t("setup.review.column.jobTitle"),
-    className: "max-w-60 px-3",
+    className: "w-36 max-w-60 px-3",
     cell: (employee) => (
       <LeftOutCell leftOut={employee.leftOut}>
         <EmployeeValueCell
@@ -68,7 +68,7 @@ export const IMPORT_REVIEW_COLUMNS: DataTableColumn<ImportReviewRow, SortKey>[] 
   {
     id: "location",
     header: t("setup.review.column.location"),
-    className: "max-w-52 px-3",
+    className: "w-20 max-w-52 px-3",
     cell: (employee) => (
       <LeftOutCell leftOut={employee.leftOut}>
         <EmployeeValueCell
@@ -83,7 +83,7 @@ export const IMPORT_REVIEW_COLUMNS: DataTableColumn<ImportReviewRow, SortKey>[] 
   {
     id: "manager",
     header: t("setup.review.column.manager"),
-    className: "max-w-52 px-3",
+    className: "w-28 max-w-52 px-3",
     cell: (employee) => (
       <LeftOutCell leftOut={employee.leftOut}>
         <ManagerCell
@@ -98,7 +98,7 @@ export const IMPORT_REVIEW_COLUMNS: DataTableColumn<ImportReviewRow, SortKey>[] 
     id: "startDate",
     header: t("setup.review.column.startDate"),
     sortKey: "startDate",
-    className: "px-3",
+    className: "w-24 px-3",
     cell: (employee) => (
       <LeftOutCell leftOut={employee.leftOut}>
         <EmployeeValueCell
@@ -113,7 +113,7 @@ export const IMPORT_REVIEW_COLUMNS: DataTableColumn<ImportReviewRow, SortKey>[] 
   {
     id: "sources",
     header: t("setup.review.column.sources"),
-    className: "px-3",
+    className: "w-18 px-3",
     cell: (employee) => (
       <LeftOutCell leftOut={employee.leftOut}>
         <SourceStack sources={sourcesOf(employee)} />
