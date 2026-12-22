@@ -54,7 +54,7 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
   const [batch, setBatch] = useState<{ total: number; left: number }>();
   const [added, setAdded] = useState(false);
   const [stopping, setStopping] = useState(false);
-  // Stops the add that runs; null once the dialog is gone, which sends no more files either.
+  // Stops the add that runs; null once the dialog is gone or its panel tab hidden, which stops it too.
   const stop = useRef<AbortController>(null);
   useEffect(
     () => () => {
@@ -112,21 +112,17 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
       upload: (file) =>
         uploadDocument({ employee, category, folderId, name: several ? file.name : name, file }),
     });
-    const closed = stop.current === null;
     if (left.length < total) {
       setAdded(true);
       onAdded();
     }
     if (left.length === 0) {
       toast.success(addedText(total));
-      // A dialog closed meanwhile may have been opened again, which this must not close.
-      if (!closed) onClose();
+      onClose();
       return;
     }
-    if (closed) {
-      const refused = placeRefusal ?? left.some(({ refusal }) => refusal);
-      if (refused) toast.error(notAddedText({ total, left: left.length }));
-      return;
+    if (stop.current === null && (placeRefusal || left.some(({ refusal }) => refusal))) {
+      toast.error(notAddedText({ total, left: left.length }));
     }
     setFiles(left);
     setStopping(false);

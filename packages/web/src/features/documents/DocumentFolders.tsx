@@ -196,7 +196,8 @@ export function DocumentFolders(props: Props) {
           place={place}
           dropped={adding}
           onAdded={props.onAdded}
-          onClose={() => setAdding(null)}
+          // An add that finishes late must not close a dialog opened after it.
+          onClose={() => setAdding((current) => (current === adding ? null : current))}
         />
       )}
       {naming && section && (

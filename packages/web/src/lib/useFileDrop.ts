@@ -1,10 +1,5 @@
 import { type DragEvent, useState } from "react";
 
-/** Whether files are dragged over the zone itself, not text and not a dialog opened from inside it. */
-function carriesFiles({ currentTarget, target, dataTransfer }: DragEvent) {
-  return currentTarget.contains(target as Node) && dataTransfer.types.includes("Files");
-}
-
 /** A drop zone for files: whether files are held over it, and the handlers that hand them on. */
 export function useFileDrop(onFiles: (files: File[]) => void) {
   const [dragging, setDragging] = useState(false);
@@ -27,4 +22,9 @@ export function useFileDrop(onFiles: (files: File[]) => void) {
     },
   };
   return { dragging, dropHandlers };
+}
+
+/** Whether files are dragged over the zone itself, not text and not a dialog opened from inside it. */
+function carriesFiles({ currentTarget, target, dataTransfer }: DragEvent) {
+  return currentTarget.contains(target as Node) && dataTransfer.types.includes("Files");
 }
