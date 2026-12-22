@@ -81,13 +81,30 @@ function extract(archive, destination) {
 function diffNames(left, right) {
   const result = spawnSync(
     "git",
-    ["diff", "--no-index", "--no-ext-diff", "--name-only", "--", left, right],
+    ["diff", "--no-index", "--no-ext-diff", "--name-status", "--", left, right],
     { encoding: "utf8" },
   );
   if (result.status === null || result.status > 1) {
     throw new Error(result.stderr || `Could not compare ${left} and ${right}.`);
   }
-  return result.stdout.split("\n").filter(Boolean);
+  // A file that exists on only one side is /dev/null in --name-only. The status line keeps its path.
+  return result.stdout
+    .split("\n")
+    .filter(Boolean)
+    .flatMap((line) => packedPaths(line, left, right));
+}
+
+function packedPaths(line, left, right) {
+  return line
+    .split("\t")
+    .slice(1)
+    .map((path) => {
+      for (const root of [left, right]) {
+        const prefix = `${root}/`;
+        if (path.startsWith(prefix)) return path.slice(prefix.length);
+      }
+      return path;
+    });
 }
 
 function git(...args) {
