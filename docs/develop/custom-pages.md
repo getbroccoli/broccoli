@@ -113,7 +113,7 @@ When she unticks B1, the list writes again:
 - `{ $bindState: "/picked" }`: read and write. Use it on the part that people change, here the list.
 - `{ $state: "/picked" }`: only read. In step 3, the **Give spaces** button uses it to send the ticked ids to the server.
 
-The state lives in the browser and goes when the page is closed. Nothing is saved until a button sends it to the server.
+The state lives in the browser and goes when the page is closed. Nothing is saved until a button sends it to the server. The reference explains [how state works](page-reference.md#how-state-works) underneath.
 
 ### What the button does
 

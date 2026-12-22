@@ -53,6 +53,19 @@ Broccoli fills some paths, and a page can't write to them:
 - `/me`: the employee id of the person looking at the page.
 - `/run` and `/steps`: what a process page is about, and what earlier steps were given.
 
+### How state works
+
+If you know React: state isn't in `useState`. It's a small store, one plain object in the browser's memory, that comes from the [json-render](https://json-render.dev) library. Broccoli makes a new one each time a page opens, and React listens to it.
+
+Take a list with `bulkSelection: { $bindState: "/picked" }`:
+
+1. Laura ticks B1.
+2. The list writes the ticked ids to `/picked` in the store.
+3. The store tells React that something changed, and React draws the page again.
+4. The list gets the new value of `/picked` and shows the tick. Anything else that reads `/picked` gets it too.
+
+Broccoli doesn't save state on the server, in the address or in the browser's storage, so a refresh clears it. To keep something, save it to a record or send it with `call`.
+
 ## Conditions
 
 `visible` takes one condition, or a list that must all be true. For example:
