@@ -69,17 +69,31 @@ A company document is a row with no `employee_id`, in a `COMPANY_DOCUMENTS` cate
 - Never in a person's lists: `Query.documentList` and `Employee.documents` hold no company document, and the People tab's pages and category filter skip it, whatever the caller's grants.
 - History: the fields go on the document's own record (`record_type document`, `record_id` its id), the same `document` and `documentCategory` fields, so `Document.history` shows them and no person's history holds them.
 
+## Folders
+
+A category holds folders, and a folder holds documents and other folders, to any depth. Ana's Training folders are hers alone; a company category's folders are everyone's who reads it.
+
+- **Access**: a folder takes its category's access for its subject, the employee or `"public"`: read to see it, create to make one, update to rename or move it, delete to delete it. A folder the caller may not read answers `NOT_FOUND`, as a document does. No permission is new.
+- **Names**: 1 to 100 characters, unique among the folders beside it ignoring case and outer spaces (`INVALID_INPUT` on `name`, `taken`).
+- **Place**: a parent, a document's folder or a move's target must be a folder of the same category and subject (`INVALID_INPUT` on `parentId` or `folderId`, `invalid_folder`); a folder never moves into itself or below itself.
+- **Delete**: only an empty folder; one holding a document or a folder answers `CONFLICT`, the foreign keys the backstop. Deleting a category with only empty folders deletes them with it.
+- **Documents**: `documents.folder_id` is null at the category's top level. An upload names its folder with `folderId`, checked before the body; `moveDocument` takes `folderId` with its category.
+- **Lists**: each category of `Employee.documents` and `Query.companyDocuments` holds every document and every folder in it, nested ones too, with the caller's `canAdd`; `DocumentList.people` lists the people whose documents the caller reads, their counts and newest time, those without documents too.
+
+Making, renaming, moving and deleting a folder is one info line with its id, category and employee, and changes no record's history.
+
 ## What it owns
 
 - **`document_categories`**: a key, which stays stable because grants name it later; a unique name; `kind`, `EMPLOYEE_DOCUMENTS` or `COMPANY_DOCUMENTS`; `sensitive`; `approval_process_key`, null, `manager_approval` or `owner_approval`; and a `position`. The migration seeds nine employee categories (`contract` through `other`) and two company ones (`policies`, `handbook`).
-- **`documents`**: the employee it is about, nothing for a company document, its category, its name, its `file_id` into core's `files`, its size and MIME type, its status, who added it, and its added and updated times. `employee_id` is null for company documents; `on delete restrict` refuses deleting an employee who still has documents. `name` and `mime_type` stay on the row, so lists never read the bytes.
+- **`document_folders`**: a category, the employee or nothing for a company folder, a parent or nothing at the top level, a name, and created and updated times. A category's delete cascades to its folders, an employee's to theirs; a parent with children or documents refuses its delete.
+- **`documents`**: the employee it is about, nothing for a company document, its category, its folder, its name, its `file_id` into core's `files`, its size and MIME type, its status, who added it, and its added and updated times. `employee_id` is null for company documents; `on delete restrict` refuses deleting an employee who still has documents. `name` and `mime_type` stay on the row, so lists never read the bytes.
 - **The `document` record type**: its subject is the employee it is about, or `"public"` for a company document; only `name` and `category` are editable.
 - **The `document` permission object**: Admin holds `document.manage.all` on every category and `document.manage.sensitive` on the sensitive ones; Employee holds `document.read.self` and `document.read.reports`, each narrowed to the categories it names. It is kept out of the permission catalog, so no custom profile can hold it. Every read and write asks the document's category and its subject together, an employee or `"public"`.
 - **The file rules**: PDF, PNG, JPEG, HEIC, DOCX, XLSX and TXT, up to 10 MB, with the extension and, for PDF, PNG and JPEG, the first bytes checked. Only PDF, PNG and JPEG open inline; HEIC and the rest download. Files are stored and read through `core/files`.
 
 ## Routes
 
-- `POST /api/documents?employeeId=<uuid>&category=<key>&fileName=<file name>&name=<document name>`: signed in, 30 uploads a minute, the create grant in scope of the employee, the employee's existence, an employee category, then the size, the body, the file checks and the name, and one transaction. Without `employeeId` it adds a company document, which must name a company category and passes the create check for `"public"` instead. `name` defaults to the file's own. Refusals are `{ error, code, field? }`; nothing is cached.
+- `POST /api/documents?employeeId=<uuid>&category=<key>&fileName=<file name>&name=<document name>&folderId=<uuid>`: signed in, 30 uploads a minute, the create grant in scope of the employee, the employee's existence, an employee category, the folder of that category and employee when named, then the size, the body, the file checks and the name, and one transaction. Without `employeeId` it adds a company document, which must name a company category and passes the create check for `"public"` instead. `name` defaults to the file's own. Refusals are `{ error, code, field? }`; nothing is cached.
 - `GET /api/documents/:documentId`: signed in, read reach for the category and the subject stored on the document, an employee or `"public"`, never an employee id from the URL. A PDF, PNG or JPEG is served `inline` under `default-src 'none'; sandbox; frame-ancestors 'self'`; everything else is an attachment. Every header is `private, no-store`. An unknown, malformed, deleted or unreadable document answers the same 404.
 
 ## History
@@ -88,7 +102,7 @@ The fields go on the employee's record, or the company document's own record, on
 
 - add sets `document` and `documentCategory` from null, their labels the name and the category's name;
 - rename sets `document`'s labels to the old and new name;
-- move sets `documentCategory`'s labels to the old and new category;
+- move sets `documentCategory`'s labels to the old and new category when it changes, and `documentFolder`'s to the old and new folder's name when that changes; the top level is named by its category, the old folder's name is left out after a category change, and a move to another category's top level writes the category change alone;
 - delete clears both, their old labels kept, and the line names the signed-in user as author.
 
 A reader without read on the document sees the line with both values hidden; after a delete, only the owner and Broccoli itself see them.

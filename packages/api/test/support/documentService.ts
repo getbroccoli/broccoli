@@ -2,7 +2,11 @@ import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { createLogger } from "../../src/core/logger";
-import { createDocumentService, documentRecordType } from "../../src/modules/documents";
+import {
+  createDocumentFolderService,
+  createDocumentService,
+  documentRecordType,
+} from "../../src/modules/documents";
 import { createEmployeesHandle } from "../../src/modules/employees";
 import { signedIn } from "./signedIn";
 import { fileStorage } from "./statelessServices";
@@ -52,6 +56,20 @@ export function documentService(
     logger: createLogger("silent"),
     employees: createEmployeesHandle({ orm }),
     files: fileStorage,
+    ...overrides,
+  });
+}
+
+/** The document folder service with test defaults; pass `clock` to fix its timestamps or `transact` to wrap its transactions. */
+export function documentFolderService(
+  orm: Orm,
+  overrides: { clock?: () => Date; transact?: Transact } = {},
+) {
+  return createDocumentFolderService({
+    orm,
+    employees: createEmployeesHandle({ orm }),
+    transact: testTransactor(orm),
+    logger: createLogger("silent"),
     ...overrides,
   });
 }

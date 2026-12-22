@@ -1,6 +1,6 @@
 # QA: an employee's documents
 
-A manual check that an admin adds, opens, renames, moves and deletes an employee's documents and the company's, that a person reads their own and the company's, that a manager reads only the categories their grants name, that a file over 10 MB and a refused type come back as a field error, and that nobody reaches a document their grants do not name, and that a profile holding only the categories operation manages document categories. It runs on an employee's panel, on the Documents page and in Settings → Documents. Check at 1280 px, repeat the page and panel steps at 390 px, and save evidence for both.
+A manual check that an admin adds, opens, renames, moves and deletes an employee's documents and the company's, browses them as folders and makes subfolders, that a person reads their own and the company's, that a manager reads only the categories their grants name, that a file over 10 MB and a refused type come back as a field error, and that nobody reaches a document their grants do not name, and that a profile holding only the categories operation manages document categories. It runs on an employee's panel, on the Documents page and in Settings → Documents. Check at 1280 px, repeat the page and panel steps at 390 px, and save evidence for both.
 
 ## Setup
 
@@ -75,8 +75,8 @@ printf 'PK\003\004' > notes.docx
 
 ## As Priya, an admin
 
-- [ ] On Ana's panel, the Documents tab shows "Add document" and every employee category, each "None".
-- [ ] Add document: drop `Ana Silva contract.pdf`; Name fills with "Ana Silva contract.pdf"; choose Contract; Add. Toast "Document added."; it lists under Contract with size and date.
+- [ ] On Ana's panel, the Documents tab shows "Add document" and every employee category as a folder row, each with 0 documents and "—" for last added; the footer reads "9 categories".
+- [ ] Add document: drop `Ana Silva contract.pdf`; Name fills with "Ana Silva contract.pdf"; choose Contract under Folder; Add. Toast "Document added."; Contract shows 1 document, and opening it lists the file with Added by, Added on and Size.
 - [ ] Clicking the row opens the preview sheet; the PDF shows inline; below it "Contract" and "Added by Priya Shah on <today>".
 - [ ] DevTools Network: the PDF response has `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox; frame-ancestors 'self'`, `Content-Disposition: inline; …`.
 - [ ] Add `large.pdf`: a field error "This file is larger than 10 MB." under File, before upload; nothing listed.
@@ -85,7 +85,7 @@ printf 'PK\003\004' > notes.docx
 - [ ] Add `diagram.png` to Other; it shows inline in the preview.
 - [ ] Add `notes.docx`; the preview shows "This type cannot be shown here. Download it to open it." and a Download button that saves `notes.docx`.
 - [ ] Rename the contract to "Contract 2026"; the row and preview update; Download of it saves "Contract 2026.pdf".
-- [ ] Move it to Other; it lists under Other.
+- [ ] Its ⋯ menu offers Open, Download, Rename, Move to… and Delete. Move to… opens "Move “Contract 2026” to…" with a tree of the categories, Contract marked "Current folder" and the hint "Moving to another category changes who can see it."; choose Other; it lists in Other.
 - [ ] Delete it; the confirmation names it and Ana; toast "Document deleted"; it is gone.
 - [ ] Ana's History tab: lines "set Document … Document category …", "changed Document", "changed Document category", and the delete line keep "Contract 2026", "Other" and Priya as author.
 - [ ] Opening the deleted document's old URL in a new tab answers 404.
@@ -93,40 +93,57 @@ printf 'PK\003\004' > notes.docx
 
 Add one document to each of Ana's Contract, Payslips, Fit notes, Performance review and Disciplinary and grievance, naming them `contract.pdf`, `payslip.pdf`, `fit note.pdf`, `review.pdf` and `warning.pdf`, and the same five to Chris's, each from `plan.pdf`.
 
+## As Priya, folders
+
+Run this on Ana's panel after the section above.
+
+- [ ] Open Payslips: the toolbar shows "Search in Payslips", New folder, Add document and Sort, and the breadcrumb "Ana Silva › Payslips" sits on its own row below.
+- [ ] New folder: the dialog reads "In Payslips. Who can see it follows Payslips."; name it "2026"; it lists first, before the documents, with "0 docs".
+- [ ] New folder named " 2026 " again: "A folder with this name is already here." under Name; nothing is added. A name of 101 characters cannot be typed past 100.
+- [ ] Open 2026, make "Q1" inside it, then Add document: Folder defaults to "Q1"; add `payslip.pdf` named "January payslip". The breadcrumb reads "Ana Silva › Payslips › 2026 › Q1"; the back arrow goes up one step.
+- [ ] Move `payslip.pdf` from Payslips into 2026 with Move to…; the tree shows 2026 and Q1 indented below Payslips.
+- [ ] In Payslips, search "payslip": both results list with a Folder column ("Payslips › 2026", "Payslips › 2026 › Q1") and the footer "2 results in Payslips"; the scope switch reads "In Payslips | All folders". Searching "contract" with All folders finds `contract.pdf` in Contract.
+- [ ] Searching "zzz" shows "No documents match “zzz”." and Clear search.
+- [ ] 2026's ⋯ menu: Rename to "Year 2026"; Move… shows Payslips's tree with 2026 and Q1 disabled; Delete shows "Can’t delete Year 2026" with "Year 2026 holds 1 folder · 1 document. Move or delete them first." and OK.
+- [ ] Empty Q1 (move January payslip to Payslips), then Delete Q1: "Delete Q1?" confirms and toasts; it is gone.
+- [ ] Ana's History tab shows a "Document folder" line for each move between folders.
+- [ ] As Ana, her Payslips folder shows Year 2026 and its document; she has no New folder and no folder menu.
+
 ## As Ana, whose grants read her own file
 
 - [ ] Every user sees **Documents** in the sidebar, after People.
-- [ ] `/documents` shows only **My documents**. It lists Contract, Payslips, Fit notes, Performance review and Other with her files, and Certificates and training with "None". No Disciplinary and grievance, Right to work or Identity category shows, and there is no Add document.
+- [ ] `/documents` shows only **My documents**. Its folder rows are Contract, Payslips, Fit notes, Performance review and Other with a count of her files, and Certificates and training with 0. No Disciplinary and grievance, Right to work or Identity category shows, and there is no Add document.
 - [ ] `/documents?tab=people` falls back to Company, the first tab: she has no People tab.
-- [ ] Previewing her payslip shows it; her rows have no menu, because she may not change a document.
-- [ ] Her own panel's Documents tab shows the same section, with no Add document and no row menu.
+- [ ] Previewing her payslip shows it; her rows' ⋯ menu offers only Open and Download, because she may not change a document.
+- [ ] Her own panel's Documents tab shows the same section, with no Add document and only Open and Download in a row's ⋯ menu.
 
 ## As Ben, Ana's manager
 
 - [ ] `/documents` shows My documents, empty, and People.
-- [ ] People lists Ana's performance review and nothing of Chris. The Category filter offers only Certificates and training and Performance review, no Fit notes.
+- [ ] People, By person, lists Ana with 1 document and not Chris. All documents lists Ana's performance review and nothing of Chris; its Category filter offers only Certificates and training and Performance review, no Fit notes.
 - [ ] Searching "payslip" lists nothing.
-- [ ] Previewing Ana's performance review opens it; its row has no menu, because Ben may not change a document.
-- [ ] On Ana's panel, Documents shows Certificates and training ("None") and Performance review only. Chris's panel has no Documents tab.
+- [ ] Previewing Ana's performance review opens it; its row's ⋯ menu offers only Open and Download, because Ben may not change a document.
+- [ ] On Ana's panel, Documents shows the Certificates and training (0) and Performance review folders only. Chris's panel has no Documents tab.
 - [ ] Ana's History tab shows the Fit notes and Disciplinary and grievance lines with Hidden values, and the Performance review line with its name.
 
 ## As Priya, the People tab
 
-- [ ] People lists every document, Fit notes and Disciplinary and grievance included; filtering by Fit notes and searching "contract" narrow the list.
-- [ ] Next page and First page page through Chris's 51 notes.
+- [ ] People opens on By person: Person (avatar and name), Job title, Documents and Last added for Ana and Chris; searching "chris" narrows it. Clicking Ana opens her folders with the breadcrumb "People › Ana Silva" on its own row; the back arrow and "People" return to the list.
+- [ ] All documents lists every document, Fit notes and Disciplinary and grievance included; filtering by Fit notes and searching "contract" narrow the list; searching "zzz" says "No documents match “zzz”." with Clear search.
+- [ ] In All documents, Next page and First page page through Chris's 51 notes.
 - [ ] Previewing, renaming, moving and deleting from People work: rename Chris's performance review, move it to Other and delete one of his notes; the list updates each time.
 
 ## As Priya, the Company tab
 
-- [ ] Documents shows **Company** first, with Policies and Handbook, both "None", and Add document.
-- [ ] Add document: drop `Employee handbook.pdf`; Name fills with "Employee handbook.pdf"; choose Handbook; Add. Toast "Document added"; it lists at the top of Handbook with size and date.
+- [ ] Documents shows **Company** first, with the Policies and Handbook folders, both 0, and Add document.
+- [ ] Add document: drop `Employee handbook.pdf`; Name fills with "Employee handbook.pdf"; choose Handbook under Folder; Add. Toast "Document added"; Handbook shows 1 document and lists it with size and date.
 - [ ] Previewing it shows the PDF inline, with "Handbook" and "Added by Priya Shah on <today>".
 - [ ] DevTools Network: the file's response has `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and `Content-Disposition: inline; …`.
 
 ## As Ana, the Company tab
 
-- [ ] `/documents` shows **Company** first, then My documents. Handbook lists "Employee handbook.pdf"; Policies is empty.
-- [ ] There is no Add document and no row menu, because she may only read it.
+- [ ] `/documents` shows **Company** first, then My documents. The Handbook folder holds "Employee handbook.pdf"; Policies says "No documents in Policies yet.".
+- [ ] There is no Add document, and a row's ⋯ menu offers only Open and Download, because she may only read it.
 - [ ] Clicking the row opens the preview; the PDF shows inline. Download saves "Employee handbook.pdf".
 - [ ] Her own panel's Documents tab has no handbook.
 
@@ -143,7 +160,7 @@ Add one document to each of Ana's Contract, Payslips, Fit notes, Performance rev
 - [ ] On an employee's panel at 390 px, the tab strip scrolls to reveal Documents, and its categories, row menu and Add document fit without sideways scrolling.
 - [ ] The dialog's file picker opens the system picker; Category and Name fit; field errors wrap.
 - [ ] The preview sheet fills the width; the PDF shows (iOS Safari may show the first page only: note it) and Download is reachable.
-- [ ] Repeat the Company tab's add, open and delete at 390 px: the tabs fit or scroll and the category cards stack.
+- [ ] Repeat the Company tab's add, open and delete at 390 px: the tabs fit or scroll, Added on and Size hide, and a line under each name shows them instead.
 - [ ] On the Company tab at 390 px, Add document and the row menu stay reachable, and the preview opens full width.
 
 ## Boundary checks over HTTP

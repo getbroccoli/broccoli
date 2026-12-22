@@ -55,7 +55,12 @@ export function employeeRecordType(orm: Orm): RecordTypeRegistration {
       return new Map(employees.map((employee) => [employee.id, employee]));
     },
     permissions: { object: "employee", editableFields: EDITABLE_FIELDS },
-    references: { manager: "employee", document: "document", documentCategory: "document" },
+    references: {
+      manager: "employee",
+      document: "document",
+      documentCategory: "document",
+      documentFolder: "document",
+    },
     // A person's working week and terms name are both read under the working_pattern scope.
     hiddenFields: async (ctx, recordIds, subjects) => {
       const workingPattern = await ctx.recordScope("working_pattern", "read");

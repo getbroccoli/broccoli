@@ -4,6 +4,8 @@ import type { Subject } from "@getbroccoli/sdk/security";
 export interface DocumentCategory {
   key: string;
   name: string;
+  /** Reached only by grants naming it, and by the owner. */
+  sensitive: boolean;
 }
 
 /** A document as the product knows it: the row's facts, never its bytes. */
@@ -12,6 +14,8 @@ export interface Document {
   /** Null for a company document. */
   employeeId: string | null;
   category: string;
+  /** Null at the category's top level. */
+  folderId: string | null;
   name: string;
   sizeBytes: number;
   mimeType: string;

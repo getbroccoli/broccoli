@@ -151,6 +151,7 @@ test("a company upload without employeeId answers 201 with employeeId null", asy
       id: expect.any(String) as unknown,
       employeeId: null,
       category: "handbook",
+      folderId: null,
       name: "Employee handbook.pdf",
       sizeBytes: PDF.length,
       mimeType: "application/pdf",

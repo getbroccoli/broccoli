@@ -8,7 +8,12 @@ import type { ProfileDefinitions } from "@getbroccoli/sdk/security";
 
 import { createFileStorageService } from "../../core/files";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
-import { createDocumentCategoryService, createDocumentService, documentRecordType } from "./app";
+import {
+  createDocumentCategoryService,
+  createDocumentFolderService,
+  createDocumentService,
+  documentRecordType,
+} from "./app";
 import { createResolvers } from "./graphql";
 import { documentsRouter } from "./http";
 
@@ -17,6 +22,7 @@ export {
   createDocumentCategoryService,
   type DocumentCategoryService,
   type DocumentCategorySetting,
+  createDocumentFolderService,
   createDocumentService,
   createDocumentSetupService,
   documentRecordType,
@@ -35,10 +41,15 @@ export function documentsModule(
     files: createFileStorageService(),
   });
   const categories = createDocumentCategoryService({ ...dependencies, newId: randomUUID });
+  const folders = createDocumentFolderService(dependencies);
   return {
     name: "documents",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
-    resolvers: createResolvers(documents, categories, dependencies.orm, dependencies.employees),
+    resolvers: createResolvers(
+      { documents, categories, folders },
+      dependencies.orm,
+      dependencies.employees,
+    ),
     recordTypes: { document: documentRecordType(dependencies.orm) },
     router: (resolveSecurity) => documentsRouter(documents, resolveSecurity, dependencies.logger),
   };

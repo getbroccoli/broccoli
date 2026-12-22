@@ -7,6 +7,7 @@ fragment DocumentRow on Document {
     key
     name
   }
+  folderId
   sizeBytes
   mimeType
   opensInline
@@ -23,6 +24,18 @@ fragment DocumentRow on Document {
   }
 }
 
+# A folder as the Documents section lists it; every folder change's payload selects it too.
+fragment DocumentFolderRow on DocumentFolder {
+  id
+  name
+  parentId
+  createdAt
+  access {
+    canUpdate
+    canDelete
+  }
+}
+
 query CompanyDocuments {
   companyDocuments {
     canAdd
@@ -30,6 +43,11 @@ query CompanyDocuments {
       category {
         key
         name
+        sensitive
+      }
+      canAdd
+      folders {
+        ...DocumentFolderRow @unmask
       }
       documents {
         ...DocumentRow @unmask
@@ -42,12 +60,18 @@ query EmployeeDocuments($id: ID!) {
   employee(id: $id) {
     id
     firstName
+    lastName
     documents {
       canAdd
       categories {
         category {
           key
           name
+          sensitive
+        }
+        canAdd
+        folders {
+          ...DocumentFolderRow @unmask
         }
         documents {
           ...DocumentRow @unmask
@@ -109,6 +133,92 @@ mutation DeleteDocument($input: DeleteDocumentInput!) {
         __typename
         ... on Error {
           message
+        }
+      }
+    }
+  }
+}
+
+mutation CreateDocumentFolder($input: CreateDocumentFolderInput!) {
+  documents {
+    createDocumentFolder(input: $input) {
+      folder {
+        ...DocumentFolderRow @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation RenameDocumentFolder($input: RenameDocumentFolderInput!) {
+  documents {
+    renameDocumentFolder(input: $input) {
+      folder {
+        ...DocumentFolderRow @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation MoveDocumentFolder($input: MoveDocumentFolderInput!) {
+  documents {
+    moveDocumentFolder(input: $input) {
+      folder {
+        ...DocumentFolderRow @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation DeleteDocumentFolder($input: DeleteDocumentFolderInput!) {
+  documents {
+    deleteDocumentFolder(input: $input) {
+      deletedFolderId
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
         }
       }
     }

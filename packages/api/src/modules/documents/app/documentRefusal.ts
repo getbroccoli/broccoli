@@ -7,13 +7,17 @@ import { checkDocumentType } from "../domain";
 /** The answer a document request gives when the document is missing, malformed or hidden. */
 export const DOCUMENT_NOT_FOUND = "Document not found.";
 
+/** The answer a folder request gives when the folder is missing, malformed or hidden. */
+export const FOLDER_NOT_FOUND = "Folder not found.";
+
 /** Why a document request was refused. */
-export type DocumentRefusalCode = "FORBIDDEN" | "INVALID_INPUT" | "NOT_FOUND";
+export type DocumentRefusalCode = "CONFLICT" | "FORBIDDEN" | "INVALID_INPUT" | "NOT_FOUND";
 
 /** The identifiers a refusal names: ids, keys and outcomes only, never a name or a document's content (RULE31). */
 export interface DocumentRefusalIds {
   action?: RecordAction;
   documentId?: string;
+  folderId?: string;
   /** The employee it is about, or null for a company document. */
   employeeId?: string | null;
   /** A category key, never its name. */

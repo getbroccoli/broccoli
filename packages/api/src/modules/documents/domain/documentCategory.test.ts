@@ -6,17 +6,17 @@ import {
   type ProfileDefinitions,
 } from "@getbroccoli/sdk/security";
 
-import { categoryReach, gainsIfOrdinary, parseDocumentCategoryName } from "./documentCategory";
+import { categoryReach, gainsIfOrdinary, parseFolderName } from "./documentCategory";
 
 it("trims and normalises a name and refuses an empty, long or control-character one", () => {
-  expect(parseDocumentCategoryName("  Visa letters  ")).toBe("Visa letters");
-  expect(parseDocumentCategoryName("Cafe\u0301 receipts")).toBe("Caf\u00e9 receipts");
-  expect(parseDocumentCategoryName("x".repeat(100))).toBe("x".repeat(100));
+  expect(parseFolderName("  Visa letters  ")).toBe("Visa letters");
+  expect(parseFolderName("Cafe\u0301 receipts")).toBe("Caf\u00e9 receipts");
+  expect(parseFolderName("x".repeat(100))).toBe("x".repeat(100));
 
-  expect(() => parseDocumentCategoryName("   ")).toThrowError(nameError("required"));
-  expect(() => parseDocumentCategoryName("x".repeat(101))).toThrowError(nameError("too_long"));
-  expect(() => parseDocumentCategoryName("Visa\u0007letters")).toThrowError(nameError("invalid"));
-  expect(() => parseDocumentCategoryName("Visa\nletters")).toThrowError(nameError("invalid"));
+  expect(() => parseFolderName("   ")).toThrowError(nameError("required"));
+  expect(() => parseFolderName("x".repeat(101))).toThrowError(nameError("too_long"));
+  expect(() => parseFolderName("Visa\u0007letters")).toThrowError(nameError("invalid"));
+  expect(() => parseFolderName("Visa\nletters")).toThrowError(nameError("invalid"));
 });
 
 it("lists Admin on all and Employee on self as reaching Contract", () => {

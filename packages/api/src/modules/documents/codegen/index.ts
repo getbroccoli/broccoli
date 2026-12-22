@@ -6,6 +6,8 @@ export const codegenMappers = {
   DocumentList: "Record<PropertyKey, never>",
   Document: "./modules/documents/domain#Document as DocumentModel",
   DocumentCategory: "./modules/documents/domain#DocumentCategory as DocumentCategoryModel",
+  DocumentFolder: "./modules/documents/domain#DocumentFolder as DocumentFolderModel",
+  DocumentPerson: "./modules/documents/app#DocumentPerson as DocumentPersonModel",
   DocumentCategorySetting:
     "./modules/documents/app#DocumentCategorySetting as DocumentCategorySettingModel",
   EmployeeDocuments: "./modules/documents/app#EmployeeDocuments as EmployeeDocumentsModel",

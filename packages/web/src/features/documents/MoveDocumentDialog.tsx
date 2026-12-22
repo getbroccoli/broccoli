@@ -1,66 +1,71 @@
 import { useState } from "react";
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { FieldError } from "@getbroccoli/web-sdk/ui";
 
 import { DocumentListDocument, MoveDocumentDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import {
-  type DocumentCategoryChoice,
-  type DocumentSubject,
-  placeDocument,
-  type DocumentRow,
-} from "./cache";
-import { CategorySelect } from "./CategorySelect";
+import { DOCUMENT_SECTIONS, type DocumentRow, type DocumentSubject, placeDocument } from "./cache";
 import { documentUploadErrorText } from "./documentRefusal";
 import { DocumentFieldDialog } from "./DocumentFieldDialog";
+import { placeKey, placeOptions } from "./folderTree";
+import { PlacePicker } from "./PlacePicker";
+import { useDocumentSections } from "./useDocumentSections";
 
 type Props = {
   employee: DocumentSubject;
   document: DocumentRow;
-  categories: readonly DocumentCategoryChoice[];
   onClose: () => void;
 };
 
-/** Asks which category a document belongs in; a refused category shows under the field. */
-export function MoveDocumentDialog({ employee, document, categories, onClose }: Props) {
-  const [category, setCategory] = useState(document.category.key);
+/** Asks which category or folder a document goes to; a refused place shows under the tree. */
+export function MoveDocumentDialog({ employee, document, onClose }: Props) {
+  const current = { category: document.category.key, folderId: document.folderId ?? null };
+  const [target, setTarget] = useState(current);
+  const sections = useDocumentSections(employee);
   const [move, { loading, payloadError, reset }] = usePayloadMutation(MoveDocumentDocument, {
     update: (cache, { data }) => {
       const changed = data?.documents.moveDocument.document;
       if (changed) placeDocument(cache, employee, changed);
     },
-    // The People tab's list sorts, filters and pages on the server, so it reads again.
-    refetch: [DocumentListDocument],
+    // The People tab's list pages on the server, and folders count their documents.
+    refetch: [DocumentListDocument, ...DOCUMENT_SECTIONS],
   });
   const fields = payloadError?.__typename === "InvalidInputError" ? payloadError.fields : [];
-  const code = fields.find(({ field }) => field === "category")?.code;
+  const code = fields.find(({ field }) => field === "category" || field === "folderId")?.code;
 
   const close = () => {
     reset();
     onClose();
   };
   const submit = () =>
-    void move({ variables: { input: { id: document.id, category } } }).then(
+    void move({ variables: { input: { id: document.id, ...target } } }).then(
       () => onClose(),
       () => undefined,
     );
 
   return (
     <DocumentFieldDialog
-      title={t("documents.move.title")}
+      title={t("documents.move.title", { name: document.name })}
       submitLabel={t("documents.move.submit")}
       loading={loading}
+      unchanged={placeKey(target) === placeKey(current)}
       failure={payloadError && !code ? payloadError.message : null}
       onClose={close}
       onSubmit={submit}
     >
       <div className="flex flex-col gap-2">
-        <CategorySelect
-          id="document-category"
-          value={category}
-          categories={categories}
-          error={code ? documentUploadErrorText(code) : undefined}
-          onChange={setCategory}
+        <PlacePicker
+          label={t("documents.add.folder")}
+          options={placeOptions(sections ?? [])}
+          value={placeKey(target)}
+          current={placeKey(current)}
+          onChange={({ category, folderId }) => setTarget({ category, folderId })}
+        />
+        <p className="text-[13px] text-muted-foreground">{t("documents.move.hint")}</p>
+        <FieldError
+          id="document-move-error"
+          message={code ? documentUploadErrorText(code) : undefined}
         />
       </div>
     </DocumentFieldDialog>

@@ -21,6 +21,34 @@ type DocumentList {
     after: String
     filter: DocumentFilter
   ): DocumentConnection!
+  "The people other than the caller whose documents the caller reads, by first then last name; those without documents too."
+  people(
+    "Page size, 1 to 10000."
+    first: Int = 50
+    after: String
+    "Matches the first or last name containing it, ignoring case; at most 100 characters."
+    search: String
+  ): DocumentPersonConnection!
+}
+
+"A person whose documents the caller reads."
+type DocumentPerson {
+  "Null when the caller may read their documents but not them."
+  employee: Employee
+  "The documents of theirs the caller reads."
+  documentCount: Int!
+  "When the newest of those was added; null when there are none."
+  lastAddedAt: DateTime
+}
+
+type DocumentPersonEdge {
+  cursor: String!
+  node: DocumentPerson!
+}
+
+type DocumentPersonConnection {
+  edges: [DocumentPersonEdge!]!
+  pageInfo: PageInfo!
 }
 
 "Which of the documents the caller may read to list."
@@ -55,7 +83,12 @@ type EmployeeDocuments {
 "One employee document category and the documents in it."
 type EmployeeDocumentCategory {
   category: DocumentCategory!
+  "Every document in the category, its folders' too."
   documents: [Document!]!
+  "Every folder in the category, nested ones too, by name."
+  folders: [DocumentFolder!]!
+  "Whether the caller may add a document or a folder here."
+  canAdd: Boolean!
 }
 
 "The company's documents by category, and whether the caller may add one."
@@ -69,13 +102,31 @@ type CompanyDocuments {
 "One company document category and the documents in it."
 type CompanyDocumentCategory {
   category: DocumentCategory!
+  "Every document in the category, its folders' too."
   documents: [Document!]!
+  "Every folder in the category, nested ones too, by name."
+  folders: [DocumentFolder!]!
+  "Whether the caller may add a document or a folder here."
+  canAdd: Boolean!
 }
 
 "A place a document belongs, such as Contract."
 type DocumentCategory {
   key: ID!
   name: String!
+  "Reached only by grants naming it, and by the owner."
+  sensitive: Boolean!
+}
+
+"A folder inside a category, for one employee's documents or the company's; it takes its category's access."
+type DocumentFolder {
+  id: ID!
+  name: String!
+  "Null at the category's top level."
+  parentId: ID
+  createdAt: DateTime!
+  "What the signed-in user may do to this folder: rename and move it (name, parentId), delete it."
+  access: RecordAccess!
 }
 
 "A file kept about an employee or the company."
@@ -83,6 +134,8 @@ type Document implements AnyRecord {
   id: ID!
   name: String!
   category: DocumentCategory!
+  "The folder it is in; null at its category's top level."
+  folderId: ID
   sizeBytes: Int!
   mimeType: String!
   "True for PDF, PNG and JPEG, which the preview shows inline; the rest download."
@@ -104,6 +157,11 @@ type DocumentsMutation {
   renameDocument(input: RenameDocumentInput!): RenameDocumentPayload!
   moveDocument(input: MoveDocumentInput!): MoveDocumentPayload!
   deleteDocument(input: DeleteDocumentInput!): DeleteDocumentPayload!
+  createDocumentFolder(input: CreateDocumentFolderInput!): DocumentFolderPayload!
+  renameDocumentFolder(input: RenameDocumentFolderInput!): DocumentFolderPayload!
+  moveDocumentFolder(input: MoveDocumentFolderInput!): DocumentFolderPayload!
+  "Deletes an empty folder; a folder holding documents or folders answers ConflictError."
+  deleteDocumentFolder(input: DeleteDocumentFolderInput!): DeleteDocumentFolderPayload!
 }
 
 extend type Mutation {
@@ -118,7 +176,48 @@ input RenameDocumentInput {
 input MoveDocumentInput {
   id: ID!
   category: ID!
+  "A folder of that category for the same person; null or absent is the category's top level."
+  folderId: ID
 }
+
+input CreateDocumentFolderInput {
+  "Null for a company folder."
+  employeeId: ID
+  category: ID!
+  "A folder of the same category and person; null at the category's top level."
+  parentId: ID
+  "1 to 100 characters, unique among the folders beside it ignoring case."
+  name: String!
+}
+
+input RenameDocumentFolderInput {
+  id: ID!
+  name: String!
+}
+
+input MoveDocumentFolderInput {
+  id: ID!
+  "A folder of the same category and person, not inside this one; null for the top level."
+  parentId: ID
+}
+
+input DeleteDocumentFolderInput {
+  id: ID!
+}
+
+"The folder after a change, or why it was refused."
+type DocumentFolderPayload {
+  folder: DocumentFolder
+  error: DocumentFolderError
+}
+
+"The deleted folder's id, or why it was refused."
+type DeleteDocumentFolderPayload {
+  deletedFolderId: ID
+  error: DocumentFolderError
+}
+
+union DocumentFolderError = InvalidInputError | NotFoundError | ConflictError
 
 input DeleteDocumentInput {
   id: ID!

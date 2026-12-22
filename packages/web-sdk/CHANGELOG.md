@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.51
+
+### Changed
+
+- A `DataTable` row with `onRowClick` no longer opens when a click lands in a menu or dialog its cells opened, such as a row menu's Rename.
+- A right-aligned `DataTable` column's header ends over its values; a sortable one shows its sort arrow before the label.
+- A row with an open menu is highlighted whole, its pinned first cell too.
+- A compact table's footer starts where its cells' text does.
+- A dialog or alert dialog opened over a panel or another dialog fades what sits under it.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.50
 
 ### Added

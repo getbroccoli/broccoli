@@ -109,6 +109,13 @@ export const EMPLOYEE_DESCRIPTION = {
       format: (value) => value,
       historyOnly: true,
     },
+    {
+      key: "documentFolder",
+      label: t("people.panel.history.documentFolder"),
+      editor: "text",
+      format: (value) => value,
+      historyOnly: true,
+    },
   ],
 } satisfies RecordDescription;
 

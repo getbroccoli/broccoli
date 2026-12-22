@@ -14,16 +14,20 @@ export interface DocumentUploadRefusal {
 export async function uploadDocument({
   employee,
   category,
+  folderId,
   name,
   file,
 }: {
   employee: DocumentSubject;
   category: string;
+  /** Null for the category's top level. */
+  folderId: string | null;
   name: string;
   file: File;
 }): Promise<DocumentUploadRefusal | null> {
   const query = new URLSearchParams({ category, fileName: file.name, name });
   if (employee) query.set("employeeId", employee.id);
+  if (folderId) query.set("folderId", folderId);
   const response = await fetch(`/api/documents?${query.toString()}`, {
     method: "POST",
     body: file,

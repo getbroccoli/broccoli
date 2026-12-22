@@ -62,6 +62,7 @@ The words Broccoli's code and docs use, and what each one means. Only Broccoli's
 - **Sensitive records**: the records of a type whose registered property, such as a document's category, is marked sensitive. A grant reaches one only when `onlyRecords` names its value; without it, it reaches every ordinary record and no sensitive one. See [permissions](permissions.md#sensitive-records).
 - **Document**: a file kept about an employee or the company in a document category, opened and changed by the `document` grants, which decide who may change it; a sensitive category's files only by grants naming the category. Not "file", which is the stored bytes.
 - **Document category**: where a document belongs, such as Contract; seeded with stable keys, each an employee's or the company's, the sensitive ones reached only through a grant naming them.
+- **Document folder**: a folder inside a document category, for one employee's documents or the company's, nested through its parent; it takes its category's access. Code: `document_folders`.
 - **Company document**: a document about nobody, such as the handbook; every read grant reaching its category reads it, only grants on `all` change it.
 - **Record attachment**: a file attached to a module's record, which the record's read right opens and its update right adds and deletes; its history keeps the name after the file is deleted. Not "document", which belongs to Employee documents.
 - **Primitive**: one of the four building blocks every HR feature is made of: records, tasks, calendar and processes.

@@ -10,16 +10,19 @@ import {
 type EmployeeDocuments = NonNullable<NonNullable<EmployeeDocumentsQuery["employee"]>["documents"]>;
 
 /** The employee whose documents a section holds, as its dialogs name them; null for company documents. */
-export type DocumentSubject = { id: string; firstName: string } | null;
+export type DocumentSubject = { id: string; firstName: string; lastName: string } | null;
 
 /** A document as the section's query lists it, and as a change's payload returns it. */
 export type DocumentRow = EmployeeDocuments["categories"][number]["documents"][number];
 
-/** A category a document may go in, by its key and name. */
-export type DocumentCategoryChoice = EmployeeDocuments["categories"][number]["category"];
-
-/** A category and the documents in it, as a section lists them. */
+/** A category with its folders and the documents in it, as a section lists them. */
 export type DocumentCategorySection = EmployeeDocuments["categories"][number];
+
+/** A folder as a section lists it, and as a folder change's payload returns it. */
+export type DocumentFolderRow = DocumentCategorySection["folders"][number];
+
+/** The sections a folder change reads again, as folders, counts and paths all move with it. */
+export const DOCUMENT_SECTIONS = [EmployeeDocumentsDocument, CompanyDocumentsDocument];
 
 /**
  * Puts a renamed or moved document where the server now lists it: out of its old category, and in
@@ -31,11 +34,12 @@ export function placeDocument(
   document: DocumentRow,
 ): void {
   updateDocuments(cache, subject, (sections) =>
-    sections.map(({ category, documents }) => {
+    sections.map((section) => {
+      const { category, documents } = section;
       const others = documents.filter(({ id }) => id !== document.id);
       return category.key === document.category.key
-        ? { category, documents: newestFirst([...others, document]) }
-        : { category, documents: others };
+        ? { ...section, documents: newestFirst([...others, document]) }
+        : { ...section, documents: others };
     }),
   );
 }
@@ -47,9 +51,9 @@ export function forgetDocument(
   documentId: string,
 ): void {
   updateDocuments(cache, subject, (sections) =>
-    sections.map(({ category, documents }) => ({
-      category,
-      documents: documents.filter(({ id }) => id !== documentId),
+    sections.map((section) => ({
+      ...section,
+      documents: section.documents.filter(({ id }) => id !== documentId),
     })),
   );
   evictRecord(cache, "Document", documentId);
@@ -104,4 +108,9 @@ function updateDocuments(
 /** The documents as the server lists them: newest added first. */
 function newestFirst(rows: DocumentRow[]): DocumentRow[] {
   return rows.toSorted((one, other) => other.addedAt.localeCompare(one.addedAt));
+}
+
+/** Drops the People tab's lists, so the one on screen reads its counts and pages again. */
+export function forgetDocumentList(cache: ApolloCache): void {
+  cache.evict({ id: "ROOT_QUERY", fieldName: "documentList" });
 }

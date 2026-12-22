@@ -39,12 +39,12 @@ export {
   selectedJob,
 } from "./manualProcessFixtures";
 export { addDocuments, CONTRACT_PDF, contractDocument, documentPeople } from "./documentService";
-export { documentRecordTypeFor, documentReaders, documentService } from "./documentService";
+export { documentFolderService, documentRecordTypeFor, documentReaders } from "./documentService";
+export { documentService, handbookDocument } from "./documentService";
 export { documentCategoryService, hrHolder } from "./documentCategory";
 export { VISA_CATEGORY_ID, VISA_CATEGORY_KEY } from "./documentCategory";
 export { taskRecordType } from "../../src/core/tasks";
 export { employeeRecordType, securityForWrite, termsRecordType } from "../../src/modules/employees";
-export { handbookDocument } from "./documentService";
 export { acquireJobOwner, createJobRunner } from "../../src/core/jobs";
 export {
   jobAdmissionState,

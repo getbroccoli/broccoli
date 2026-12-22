@@ -44,6 +44,8 @@ export interface NewDocument {
   /** Null for a company document. */
   employeeId: string | null;
   category: string;
+  /** Null at the category's top level. */
+  folderId: string | null;
   name: string;
   fileId: string;
   sizeBytes: number;
@@ -98,7 +100,7 @@ export interface DocumentRepository {
   /** Changes the document's name or category and its update time; null when it is gone. */
   update(
     id: string,
-    changes: { name?: string; category?: string; updatedAt: Date },
+    changes: { name?: string; category?: string; folderId?: string | null; updatedAt: Date },
   ): Promise<DocumentRow | null>;
   /** Deletes the row and returns it as it was; null when it is gone. */
   delete(id: string): Promise<DocumentRow | null>;

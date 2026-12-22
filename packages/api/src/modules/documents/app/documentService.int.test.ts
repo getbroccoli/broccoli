@@ -74,7 +74,7 @@ test("lists every employee category in order, newest document first, and whether
   const listed = await documents.listFor(admin, ana);
 
   expect(listed!.canAdd).toBe(true);
-  expect(listed!.categories.map(({ category }) => category)).toEqual([
+  expect(listed!.categories.map(({ category: { key, name } }) => ({ key, name }))).toEqual([
     { key: "contract", name: "Contract" },
     { key: "right_to_work", name: "Right to work" },
     { key: "identity", name: "Identity" },
