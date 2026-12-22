@@ -1,6 +1,6 @@
 # Modules in this repository
 
-For agents and people working in a Broccoli checkout. An agent that builds a module for a Broccoli installation, outside this repository, follows the module guide, [`packages/sdk/moduleGuide.md`](../../packages/sdk/moduleGuide.md). Broccoli serves it through the MCP tool `sandbox_module_guide` and at `/api/module-guide`. Its rules hold here too; this guide adds what differs in a checkout.
+For agents and people working in a Broccoli checkout. An agent that builds a module for a Broccoli installation, outside this repository, follows the module guide, [`packages/sdk/moduleGuide.md`](../../packages/sdk/moduleGuide.md). Broccoli serves it through the MCP tool `sandbox_module_guide` and at `/api/module-guide`. For the ideas behind modules, start with [What is a module?](../develop/index.md). The module guide's rules hold here too; this guide adds what differs in a checkout.
 
 ## A built-in module
 

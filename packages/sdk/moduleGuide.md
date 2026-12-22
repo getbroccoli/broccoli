@@ -6,7 +6,7 @@ description: Use when building, changing, debugging or packing a Broccoli module
 
 # Build a Broccoli module
 
-A module adds to Broccoli through the server SDK, `@getbroccoli/sdk`, and the web SDK, `@getbroccoli/web-sdk`, both on npm. You build it in a folder of your own, pack it into one package file and run it in your sandbox with the `sandbox_` tools. You need no Broccoli checkout. Broccoli serves this whole guide at `/api/module-guide`, with the versions it runs filled in: download it into a local file, read it whole and keep it as a skill. `sandbox_module_guide` gives only its start. Prefer the served guide to the copy in `node_modules/@getbroccoli/sdk`, which may be for a newer SDK than this Broccoli runs and leaves the versions below as placeholders.
+A module adds to Broccoli through the server SDK, `@getbroccoli/sdk`, and the web SDK, `@getbroccoli/web-sdk`, both on npm. You build it in a folder of your own, pack it into one package file and run it in your sandbox with the `sandbox_` tools. You need no Broccoli checkout. For a short introduction to modules, read https://kb.getbroccoli.com/docs/develop/; where it differs from this guide, follow this guide. Broccoli serves this whole guide at `/api/module-guide`, with the versions it runs filled in: download it into a local file, read it whole and keep it as a skill. `sandbox_module_guide` gives only its start. Prefer the served guide to the copy in `node_modules/@getbroccoli/sdk`, which may be for a newer SDK than this Broccoli runs and leaves the versions below as placeholders.
 
 ## The versions this Broccoli runs
 
