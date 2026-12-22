@@ -90,12 +90,14 @@ if ! git merge-base --is-ancestor "$base" HEAD; then
   echo "Base $base is not an ancestor of $head; comparing every package still at the same version."
   mark_all
 else
-  json=$(TURBO_SCM_BASE="$base" TURBO_SCM_HEAD="$head" pnpm exec turbo ls --affected --output=json 2>/dev/null) || json=""
+  # The binary, not `pnpm exec`: pnpm can install before exec and print that log on stdout.
+  json=$(TURBO_SCM_BASE="$base" TURBO_SCM_HEAD="$head" node_modules/.bin/turbo ls --affected --output=json 2>/dev/null) || json=""
   if [ -z "$json" ] || ! names=$(printf '%s' "$json" | node -e '
     let raw = "";
     process.stdin.on("data", (chunk) => { raw += chunk; });
     process.stdin.on("end", () => {
-      const data = JSON.parse(raw);
+      const start = raw.search(/^\{$/m);
+      const data = JSON.parse(start < 0 ? raw : raw.slice(start));
       const items = data && data.packages && data.packages.items;
       if (!Array.isArray(items)) process.exit(1);
       for (const item of items) if (item && item.name) console.log(item.name);
