@@ -1,4 +1,5 @@
 import { defineWebModule } from "@getbroccoli/web-sdk/module";
+import { createElement, forwardRef } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
 import { loadModulePackages, parseModulePackages } from "./modulePackages";
@@ -90,6 +91,12 @@ it.each([
   ["whose web module has another id", entryWith({ id: "acme.other" })],
   ["whose pages is a string", entryWith({ pages: "/fleet" })],
   ["whose app menu has an empty item", entryWith({ parts: { appMenu: [null] } })],
+  [
+    "whose app menu has a rendered icon",
+    entryWith({
+      parts: { appMenu: [{ to: "/fleet", label: "Fleet", icon: createElement("svg") }] },
+    }),
+  ],
   ["whose setup part has no page", entryWith({ parts: { setup: {} } })],
   ["whose cache has no type policies", entryWith({ cache: {} })],
   [
@@ -149,7 +156,7 @@ function webModule(id: string) {
     id,
     webSdkRange: "^0.1.4",
     parts: {
-      appMenu: [{ to: "/time-off", label: id }],
+      appMenu: [{ to: "/time-off", label: id, icon: forwardRef(() => null) }],
       setup: {
         page: { id, title: id, path: "/setup/time-off" },
         finishInput: () => ({}),

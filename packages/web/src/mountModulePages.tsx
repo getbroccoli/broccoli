@@ -35,7 +35,7 @@ export function checkModulePages(definitions: readonly WebModuleDefinition[]): v
   const childrenBefore = frames.map(({ children }) => children as unknown);
   try {
     addToFrames(framePages(definitions));
-    refuseRepeatedAddresses(routeTree);
+    refuseTakenAddresses(routeTree);
   } finally {
     frames.forEach((frame, index) => {
       frame.children = childrenBefore[index];
@@ -76,34 +76,52 @@ function addToFrames(pagesByFrame: readonly FramePages[]): void {
 }
 
 /**
- * Refuses two routes at one address: the router throws on two with one id, and otherwise opens
- * only one of them. A layout and the routes inside it may share theirs.
+ * Refuses a module's page at an address the app or another module has, which would take it over,
+ * and two routes with one id, on which the router throws. A module may share its own addresses.
  */
-function refuseRepeatedAddresses(
+function refuseTakenAddresses(
   route: AnyRoute,
-  taken = new Map<string, AnyRoute>(),
-  layouts: readonly AnyRoute[] = [],
+  owners = new Map<string, string>(),
+  ids = new Set<string>(),
+  owner = CORE,
 ): void {
-  // Gives the route its full path, as creating the router does again.
-  route.init(taken.size);
-  const address = addressOf(route.fullPath as string);
-  const holder = taken.get(address);
-  if (holder && !layouts.includes(holder))
-    throw new Error(`The app already has a page at ${route.fullPath as string}`);
-  taken.set(address, route);
+  // Gives the route its id and full path, as creating the router does again.
+  route.init(ids.size);
+  const { id, fullPath } = route as { id: string; fullPath: string };
+  const addresses = addressesOf(fullPath);
+  if (ids.has(id) || addresses.some((address) => (owners.get(address) ?? owner) !== owner))
+    throw new Error(`The app already has a page at ${fullPath}`);
+  ids.add(id);
+  for (const address of addresses) owners.set(address, owner);
   for (const child of Object.values((route.children ?? {}) as Record<string, AnyRoute>)) {
-    refuseRepeatedAddresses(child, taken, [...layouts, route]);
+    refuseTakenAddresses(child, owners, ids, pageOwners.get(child) ?? owner);
   }
 }
 
-/** The path as the router matches it, whatever its case, closing slash and parameter names. */
-function addressOf(fullPath: string): string {
-  return fullPath.toLowerCase().replace(/\/$/, "").replaceAll(/\$\w+/g, "$param");
+/** The owner of the app's own routes; no module has an empty id. */
+const CORE = "";
+
+/** The module each page's route belongs to. */
+const pageOwners = new WeakMap<AnyRoute, string>();
+
+/**
+ * The addresses the router opens a path at, whatever its case, closing slash and parameter names:
+ * a path with an optional parameter opens both with and without it.
+ */
+function addressesOf(fullPath: string): string[] {
+  let addresses = [""];
+  for (const segment of fullPath.toLowerCase().split("/").filter(Boolean)) {
+    const address = segment.replace(/^\$.+/, "{$param}").replace(/\{-?\$[^}]+\}/, "{$param}");
+    const longer = addresses.map((start) => `${start}/${address}`);
+    addresses = /^[^$]*\{-\$/.test(segment) ? [...addresses, ...longer] : longer;
+  }
+  return addresses;
 }
 
 function mountedPage(definition: WebModuleDefinition, page: WebModulePage): AnyRoute {
   if (page.frame === "setup") requireSetupStep(definition, page);
   const route: AnyRoute = pageRoute(FRAMES[page.frame], page, definition.id);
+  pageOwners.set(route, definition.id);
   const children = (page.children ?? []).map((child) => childRoute(route, child));
   return children.length > 0 ? route.addChildren(children) : route;
 }

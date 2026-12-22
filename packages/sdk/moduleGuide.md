@@ -805,4 +805,4 @@ The web app checks each package's web entry when a page loads. It leaves out an 
 - Its `webSdkRange` includes this web SDK: "The web module `<id>` was built for web SDK `<range>`, but this app has web SDK `<version>`."
 - A package's web entry exports a valid web module of the package's id: "The module package `<id>` has no valid web module of that id."
 - Its stylesheet and web entry load within 30 seconds: "The module package `<id>` took too long to load."
-- Its pages have addresses of their own, whatever the letter case and parameter names: "The app already has a page at `<path>`"
+- Its pages take no address of the app or another module, whatever the letter case and parameter names; a page with an optional parameter also takes the address without it: "The app already has a page at `<path>`"

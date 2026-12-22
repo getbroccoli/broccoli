@@ -15,6 +15,9 @@ it.each([
   ["with a page at an earlier module's address", "acme.taken"],
   ["with a page at a core page's address in another frame", "acme.login"],
   ["with a page at a core page's address under another parameter name", "acme.param"],
+  ["with a page that opens at a core page's address without its parameter", "acme.optional"],
+  ["with a page at a core page's address under a hyphenated parameter name", "acme.hyphen"],
+  ["with two pages of one path", "acme.twice"],
 ])("leaves out a packaged module %s", (_, id) => {
   expect(appMenuItems.partsOf(new Set([id]))).toEqual([]);
   expect(isWebModuleLeftOut(id)).toBe(true);
@@ -32,7 +35,19 @@ it("adds the packaged modules around the ones it leaves out", () => {
 
 // Extension points and pages take modules once per page load, so the tests share one composition.
 const first = menuModule("acme.first");
-const last = menuModule("acme.last");
+const last = defineWebModule({
+  ...menuModule("acme.last"),
+  // A list beside the layout its items open in, at one address.
+  pages: [
+    {
+      frame: "app",
+      path: "/acme.last",
+      component: () => null,
+      children: [{ path: "/$item", component: () => null }],
+    },
+    { frame: "app", path: "/acme.last/", component: () => null },
+  ],
+});
 const { routeTree } = composeWebModules([
   first,
   faultyModule("acme.range", { webSdkRange: "^9.0.0" }),
@@ -42,6 +57,14 @@ const { routeTree } = composeWebModules([
   faultyModule("acme.taken", { pages: [{ frame: "app", path: "/acme.first" }] }),
   faultyModule("acme.login", { pages: [{ frame: "app", path: "/login" }] }),
   faultyModule("acme.param", { pages: [{ frame: "app", path: "/People/$person" }] }),
+  faultyModule("acme.optional", { pages: [{ frame: "app", path: "/login/{-$step}" }] }),
+  faultyModule("acme.hyphen", { pages: [{ frame: "app", path: "/people/$person-id" }] }),
+  faultyModule("acme.twice", {
+    pages: [
+      { frame: "app", path: "/twice" },
+      { frame: "app", path: "/twice" },
+    ],
+  }),
   last,
 ]);
 const router = createRouter({

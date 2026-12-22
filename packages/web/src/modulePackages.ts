@@ -1,4 +1,5 @@
 import type { WebModuleDefinition } from "@getbroccoli/web-sdk/module";
+import { isValidElement } from "react";
 import { z } from "zod";
 
 import { isWebModuleLeftOut, leaveOutWebModule } from "@/lib/modules";
@@ -82,6 +83,7 @@ export async function loadModulePackages(
   return definitions;
 }
 
+/** Long enough for a slow phone connection, as nobody sees the app until it passes. */
 const LOAD_TIMEOUT_MS = 30_000;
 
 function loadTimeout(id: string): Promise<never> {
@@ -93,10 +95,20 @@ function loadTimeout(id: string): Promise<never> {
   });
 }
 
+/** A component, or none; React components may be objects, as a rendered element is. */
+const iconSchema = z.custom(
+  (value) =>
+    value == null ||
+    typeof value === "function" ||
+    (typeof value === "object" && "$$typeof" in value && !isValidElement(value)),
+);
+const functionSchema = z.custom((value) => typeof value === "function");
+
 // The parts every page reads, and the cache settings Apollo takes at start, so a fault in them
 // would stop the whole app; composeWebModules checks the other parts and the pages.
-const menuSchema = z.array(z.looseObject({ to: z.string(), label: z.string() }));
-const functionSchema = z.custom((value) => typeof value === "function");
+const menuSchema = z.array(
+  z.looseObject({ to: z.string(), label: z.string(), icon: iconSchema.optional() }),
+);
 const partsSchema = z.looseObject({
   appMenu: menuSchema.optional(),
   settingsMenu: menuSchema.optional(),

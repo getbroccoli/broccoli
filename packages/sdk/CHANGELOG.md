@@ -12,7 +12,7 @@
 
 ### What to change in your module
 
-- Nothing required.
+- Nothing, unless a page of yours has an address that the app or another module has: give it its own.
 
 ## 0.1.58
 
