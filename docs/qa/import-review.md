@@ -100,7 +100,8 @@ Upload a CSV with a manager column: `Employee #,First Name,Last Name,Supervisor,
 
 ## Layout
 
-- [ ] At 375 px wide the table scrolls sideways inside its frame with the Person column pinned; the footer's buttons wrap without scrolling the page.
+- [ ] At 1360 px wide each person's full name shows, "No valid work email" stays on one line and the table fits without scrolling sideways; only a long email is shortened. At 1440 px the emails show in full too. Very long names and job titles shorten with "…".
+- [ ] At 375 px wide the table scrolls sideways inside its frame with the Person column pinned, without photos or initials, and emails in full; the footer's buttons wrap without scrolling the page.
 - [ ] Screenshots of the review (desktop and narrow, with incomplete people) go in the pull request description.
 
 ## Changes during review
