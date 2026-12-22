@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.1.58
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- The module guide's introduction to modules moved to https://docs.getbroccoli.com/docs/extend/. The old address no longer works.
+
+### What to change in your module
+
+- Nothing required.
+
 ## 0.1.57
 
 ### Added
