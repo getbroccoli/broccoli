@@ -98,7 +98,7 @@ export const IMPORT_REVIEW_COLUMNS: DataTableColumn<ImportReviewRow, SortKey>[] 
     id: "startDate",
     header: t("setup.review.column.startDate"),
     sortKey: "startDate",
-    className: "w-24 px-3",
+    className: "w-26 px-3",
     cell: (employee) => (
       <LeftOutCell leftOut={employee.leftOut}>
         <EmployeeValueCell
@@ -113,7 +113,7 @@ export const IMPORT_REVIEW_COLUMNS: DataTableColumn<ImportReviewRow, SortKey>[] 
   {
     id: "sources",
     header: t("setup.review.column.sources"),
-    className: "w-18 px-3",
+    className: "w-20 px-3",
     cell: (employee) => (
       <LeftOutCell leftOut={employee.leftOut}>
         <SourceStack sources={sourcesOf(employee)} />
@@ -123,7 +123,7 @@ export const IMPORT_REVIEW_COLUMNS: DataTableColumn<ImportReviewRow, SortKey>[] 
   {
     id: "menu",
     header: "",
-    className: "w-12 px-3",
+    className: "w-14 px-3",
     cell: (employee) => (
       <EmployeeMenu
         employeeId={employee.id}
