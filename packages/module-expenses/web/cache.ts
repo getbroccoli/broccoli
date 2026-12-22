@@ -1,10 +1,7 @@
 import type { ApolloCache } from "@getbroccoli/web-sdk/data";
 
-/**
- * Claim and expense reads. Mark paid, Undo paid and Send back change which rows belong in each
- * list. Those lists are often unmounted, and Apollo refetches only mounted queries, so the next
- * visit would show the old cache. Dropping the fields makes that visit read them again.
- */
+// Claim changes move rows between lists. Apollo refetches only mounted queries.
+// Evicting the fields also refreshes closed lists when they next open.
 const EXPENSE_READS = [
   "expenseClaims",
   "expenses",
@@ -14,13 +11,17 @@ const EXPENSE_READS = [
   "myExpenseClaims",
 ] as const;
 
-/** Drops cached claim and expense lists and pages after Finance changes one. */
-export function forgetExpenseLists(cache: ApolloCache): void {
+/** Submitting or withdrawing a claim also opens or cancels an approval task. */
+export function forgetExpenseLists(
+  cache: ApolloCache,
+  change: "approval" | "finance" = "finance",
+): void {
   cache.batch({
     update(current) {
       for (const fieldName of EXPENSE_READS) {
         current.evict({ id: "ROOT_QUERY", fieldName });
       }
+      if (change === "approval") current.evict({ id: "ROOT_QUERY", fieldName: "myTasks" });
       current.gc();
     },
   });
