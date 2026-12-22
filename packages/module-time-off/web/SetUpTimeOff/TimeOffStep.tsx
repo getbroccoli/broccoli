@@ -9,11 +9,8 @@ import {
 } from "@getbroccoli/web-sdk/setup";
 import { Button } from "@getbroccoli/web-sdk/ui";
 
-import {
-  type BankHolidayCalendar,
-  LocationCalendarSuggestionsDocument,
-  TimeOffStepDocument,
-} from "../__generated__/graphql";
+import { type BankHolidayCalendar, TimeOffStepDocument } from "../__generated__/graphql";
+import type { TurnOnTimeOffInput } from "../__generated__/schema";
 
 import { AllowanceCards } from "./AllowanceCards";
 import { AlsoReady } from "./AlsoReady";
@@ -27,6 +24,7 @@ import {
   DEFAULT_WEEK,
   NATIONS,
 } from "./timeOffOptions";
+import { useLocationNations } from "./useLocationNations";
 import { WeekCards } from "./WeekCards";
 import { t } from "../i18n";
 
@@ -44,6 +42,7 @@ type Props = {
 export function TimeOffStep({ search }: Props) {
   // Kept in the tab on every change, so a reload or Back to the review keeps the owner's choices.
   const [state, setState] = useState(readTimeOffSetup);
+  const [nationMissing, setNationMissing] = useState(false);
   const { picked } = state;
   const change = (next: Partial<TimeOffSetupState>) => {
     const changed = { ...state, ...next };
@@ -56,19 +55,7 @@ export function TimeOffStep({ search }: Props) {
 
   const locations = data?.import.readyLocations ?? [];
   const hasLocations = locations.length > 0;
-  const suggested = useQuery(LocationCalendarSuggestionsDocument, {
-    variables: { locationNames: locations.map(({ name }) => name) },
-    skip: !hasLocations,
-  });
-  const suggestions = suggested.data?.locationCalendarSuggestions ?? [];
-  const suggestionOf = (name: string) => suggestions.find((s) => s.locationName === name);
-  // Own keys only: a location may be named like an object's built-in property, such as "constructor".
-  const isPicked = (name: string) => Object.hasOwn(picked, name);
-  const nationOf = (name: string): BankHolidayCalendar =>
-    (isPicked(name) ? picked[name] : suggestionOf(name)?.bankHolidayCalendar) ?? DEFAULT_NATION;
-  // Without the model's answer, a location is England and Wales until the owner says otherwise.
-  const unsure = (name: string) =>
-    !isPicked(name) && !suggested.loading && (suggestionOf(name)?.unsure ?? true);
+  const { nationOf, checking } = useLocationNations(locations, picked);
 
   const policies = data?.timeOffSetup.annualLeavePolicies ?? [];
   const policyKey =
@@ -98,26 +85,24 @@ export function TimeOffStep({ search }: Props) {
     change(next);
     goNext(search);
   };
-  const turnOn = () =>
+  const turnOn = () => {
+    const chosen = locations.flatMap(({ name }) => {
+      const calendar = nationOf(name);
+      return calendar ? [{ name, calendar }] : [];
+    });
+    if (chosen.length < locations.length) {
+      setNationMissing(true);
+      return;
+    }
     go({
       // The nations on screen become the owner's, so a later visit keeps them whatever the model says then.
-      picked: Object.fromEntries(locations.map(({ name }) => [name, nationOf(name)])),
-      timeOff: {
-        terms: NATIONS.filter(
-          (calendar) =>
-            calendar === defaultNation || locations.some(({ name }) => nationOf(name) === calendar),
-        ).map((calendar) => ({
-          bankHolidayCalendar: calendar,
-          workingWeek: week,
-          annualLeavePolicyKey: policyKey,
-        })),
-        locationTerms: locations.map(({ name }) => ({
-          locationName: name,
-          bankHolidayCalendar: nationOf(name),
-        })),
-        defaultBankHolidayCalendar: defaultNation,
-      },
+      picked: Object.fromEntries(chosen.map(({ name, calendar }) => [name, calendar])),
+      timeOff: choiceOf(chosen, defaultNation, {
+        workingWeek: week,
+        annualLeavePolicyKey: policyKey,
+      }),
     });
+  };
 
   return (
     <Layout
@@ -144,7 +129,7 @@ export function TimeOffStep({ search }: Props) {
                 type="submit"
                 size="lg"
                 className="h-10 gap-2 px-4"
-                disabled={!data || suggested.loading}
+                disabled={!data || checking}
               >
                 {t("setup.timeOff.useDefaults")}
                 <ArrowRight weight="bold" aria-hidden />
@@ -184,7 +169,7 @@ export function TimeOffStep({ search }: Props) {
               hint={
                 !hasLocations
                   ? t("setup.timeOff.oneCalendarHint")
-                  : suggested.loading
+                  : checking
                     ? t("setup.timeOff.checking")
                     : t("setup.timeOff.locationsHint")
               }
@@ -193,7 +178,7 @@ export function TimeOffStep({ search }: Props) {
                 <LocationCalendars
                   locations={locations}
                   nationOf={nationOf}
-                  unsure={unsure}
+                  checking={checking}
                   holidaysOf={holidaysOf}
                   onPick={(name, next) => change({ picked: { ...picked, [name]: next } })}
                   withoutLocation={withoutLocation}
@@ -206,6 +191,11 @@ export function TimeOffStep({ search }: Props) {
                 />
               )}
             </Question>
+            {nationMissing && locations.some(({ name }) => !nationOf(name)) && (
+              <p role="alert" className="text-sm text-destructive">
+                {t("setup.timeOff.nationMissing")}
+              </p>
+            )}
             <AlsoReady />
             {error && (
               <p role="alert" className="text-sm text-destructive">
@@ -217,4 +207,24 @@ export function TimeOffStep({ search }: Props) {
       </SetupStepForm>
     </Layout>
   );
+}
+
+/** What setup's last page sends: terms for each nation in use, and each location's nation. */
+function choiceOf(
+  locations: readonly { name: string; calendar: BankHolidayCalendar }[],
+  defaultNation: BankHolidayCalendar,
+  defaults: Pick<TurnOnTimeOffInput["terms"][number], "workingWeek" | "annualLeavePolicyKey">,
+): TurnOnTimeOffInput {
+  const inUse = new Set([defaultNation, ...locations.map(({ calendar }) => calendar)]);
+  return {
+    terms: NATIONS.filter((nation) => inUse.has(nation)).map((nation) => ({
+      bankHolidayCalendar: nation,
+      ...defaults,
+    })),
+    locationTerms: locations.map(({ name, calendar }) => ({
+      locationName: name,
+      bankHolidayCalendar: calendar,
+    })),
+    defaultBankHolidayCalendar: defaultNation,
+  };
 }

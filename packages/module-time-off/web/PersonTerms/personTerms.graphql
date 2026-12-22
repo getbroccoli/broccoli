@@ -40,6 +40,10 @@ fragment PersonTerms_timeOff on EmployeeEmploymentTerms {
           daysPerWeek
         }
       }
+      yearlyEntitlement {
+        days
+        daysPerWeek
+      }
     }
   }
 }

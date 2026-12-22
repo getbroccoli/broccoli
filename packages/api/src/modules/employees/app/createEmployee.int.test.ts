@@ -1,6 +1,13 @@
 import { assert } from "vitest";
 
-import { employeeServices, expectHistoryReplaysTo, expect, OWNER, test } from "#test/support";
+import {
+  employeeServices,
+  expectHistoryReplaysTo,
+  expect,
+  OWNER,
+  test,
+  workingPatternService,
+} from "#test/support";
 
 test("creates an employee and returns it normalised", async ({ orm }) => {
   const { createEmployee, readStartDates } = employeeServices(orm);
@@ -93,4 +100,38 @@ test("creation records each populated field in a history line", async ({ orm }) 
     ],
   });
   await expectHistoryReplaysTo(orm, employee.id);
+});
+
+test("starts an employee on their location's default terms", async ({ orm, seed }) => {
+  const { createLocation, createEmployee } = employeeServices(orm);
+  const termsId = await seed.terms("Scotland");
+  const { id: locationId } = await createLocation(OWNER, { name: "Edinburgh", termsId });
+
+  const employee = await createEmployee(OWNER, {
+    firstName: "Employee",
+    lastName: "One",
+    email: "employee.one@example.com",
+    locationId,
+  });
+  assert(employee);
+
+  expect(employee.locationId).toBe(locationId);
+  const terms = await workingPatternService(orm).readEmploymentTerms(OWNER, {
+    employeeIds: [employee.id],
+  });
+  expect(terms.get(employee.id)).toMatchObject({ periods: [{ termsId }] });
+});
+
+test("refuses a location that does not exist and adds nobody", async ({ orm }) => {
+  const { createEmployee } = employeeServices(orm);
+  const input = { firstName: "Employee", lastName: "One", email: "employee.one@example.com" };
+
+  await expect(
+    createEmployee(OWNER, { ...input, locationId: "00000000-0000-4000-8000-000000000000" }),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "locationId", code: "not_found" }],
+  });
+
+  expect(await createEmployee(OWNER, input)).toMatchObject({ locationId: null });
 });

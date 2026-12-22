@@ -21,6 +21,7 @@ import {
 import { t, type MessageKey } from "@/i18n";
 
 import { addInviteHistoryLines } from "../cache";
+import { LocalAddressNote } from "../LocalAddressNote";
 import { groupInvitees, type SkipReason } from "../signInStatus";
 import { type CopiedLink, CopyLinks } from "./CopyLinks";
 import { PeopleList } from "./PeopleList";
@@ -193,6 +194,7 @@ export function InviteDialog({ people, open, onOpenChange, onInvited }: Props) {
                 )}
               </div>
             )}
+            {invited.length > 0 && <LocalAddressNote />}
             {tooMany && (
               <p role="alert" className="text-sm text-destructive">
                 {t("invites.dialog.tooMany", { max: MAX_PEOPLE.toLocaleString("en-GB") })}

@@ -6,6 +6,7 @@ import {
   termsRulesSavedToast,
   termsRulesSaveLine,
   allowanceNote,
+  describeRules,
 } from "./ownRulesText";
 
 it("explains giving a person their own rules from a future date", () => {
@@ -160,4 +161,19 @@ it("says nothing of the allowance for a change still to come", () => {
   expect(
     allowanceNote({ firstName: "Sam", startDate: "2026-12-01", today: "2026-11-09" }),
   ).toBeNull();
+});
+
+it("reads an allowance in days for the person's own working week", () => {
+  const rules = {
+    balance: "BALANCE_FROM_ALLOWANCE",
+    bankHolidays: "BANK_HOLIDAYS_ON_TOP_OF_ALLOWANCE",
+    yearlyEntitlement: { days: 20, daysPerWeek: 5 },
+  } as const;
+
+  expect(
+    describeRules({ rules, yearlyEntitlement: { days: 16, daysPerWeek: 4 } }, "Not offered").text,
+  ).toBe("16 days a year for a 4-day week, bank holidays on top");
+  expect(describeRules({ rules, yearlyEntitlement: null }, "Not offered").text).toBe(
+    "20 days a year, bank holidays on top",
+  );
 });

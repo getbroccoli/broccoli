@@ -73,17 +73,23 @@ export function createEmployeeWorkingPatternService({
   };
 }
 
-/** Each employee's working weeks from `from` to `until`, in `tx`, which sees people it created; assumes every id names an employee. */
+/** Each employee's working weeks from `from` to `until`, in `tx`, which sees people it created, as if after `move`; assumes every id names an employee. */
 export async function readWorkingWeeksIn(
   tx: Tx,
   {
     employeeIds,
     from,
     until,
-  }: { employeeIds: readonly string[]; from: CalendarDate; until: CalendarDate },
+    move,
+  }: {
+    employeeIds: readonly string[];
+    from: CalendarDate;
+    until: CalendarDate;
+    move?: TermsMovePreview;
+  },
 ): Promise<Map<string, WorkingWeek[]>> {
   await workingPatternRepository(tx).lockForReads();
-  const { timelines } = await readTimelines(tx, employeeIds);
+  const { timelines } = await readTimelines(tx, employeeIds, move);
   return new Map(employeeIds.map((id) => [id, workingWeeksOf(timelines.get(id)!, from, until)]));
 }
 

@@ -222,6 +222,8 @@ input EmployeeCreateInput {
   email: String!
   jobTitle: String
   startDate: Date
+  "They start on this location's default terms, if it has any."
+  locationId: ID
 }
 
 "The fields to change; a field left out stays as it is, and null clears a field that may be empty."

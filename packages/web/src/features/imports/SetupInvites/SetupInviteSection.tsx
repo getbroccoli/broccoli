@@ -1,5 +1,6 @@
 import { useRouteContext } from "@tanstack/react-router";
 
+import { LocalAddressNote } from "@/features/invites";
 import { t } from "@/i18n";
 
 import { PeopleNames } from "./PeopleNames";
@@ -87,6 +88,7 @@ export function SetupInviteSection({ invites, noteHasLink }: Props) {
               : t("setup.invites.byEmail")}
         </p>
       )}
+      {invitees.length > 0 && <LocalAddressNote />}
     </section>
   );
 }

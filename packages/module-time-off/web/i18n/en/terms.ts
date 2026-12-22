@@ -16,6 +16,8 @@ export const termsEn = {
   "terms.rule.recordedLower": "recorded, doesn't count",
   "terms.rule.daysOnTop": "{days} days a year, bank holidays on top",
   "terms.rule.daysIncluded": "{days} days a year, bank holidays included",
+  "terms.rule.weekDaysOnTop": "{days} days a year for a {week}-day week, bank holidays on top",
+  "terms.rule.weekDaysIncluded": "{days} days a year for a {week}-day week, bank holidays included",
   "terms.rule.leaveYearFrom": "Leave year from {date}",
   "terms.rule.leaveYearFromStart": "Leave year from each person's start date",
   "terms.edit.offer": "Offer",

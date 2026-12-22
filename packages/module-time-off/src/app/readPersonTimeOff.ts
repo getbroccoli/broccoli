@@ -1,15 +1,17 @@
+import Big from "big.js";
 import { parseUuid } from "@getbroccoli/sdk";
-import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import { type CalendarDate, laterOf } from "@getbroccoli/sdk/dates";
 import type { Transact } from "@getbroccoli/sdk/db";
 import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
 import {
   type PersonVersion,
   personVersionsFrom,
   type TermsMovePreview,
+  type WorkingWeek,
 } from "@getbroccoli/sdk/employees";
 
 import { type OfferStop, timeOffPolicyRepository } from "../db";
-import type { PolicyVersion, TimeOffType } from "../domain";
+import { type PolicyVersion, type TimeOffType, yearlyDays } from "../domain";
 import { type AllowanceEngineDependencies } from "./allowanceEngine";
 import { readPeople } from "./readPeople";
 import { byTypeOrder } from "./readTimeOffTypes";
@@ -21,7 +23,12 @@ export interface PersonTimeOff {
    * Today's rules first, if any, then later changes; a null version is the person's own stop.
    * Empty: not offered to the person.
    */
-  versions: PersonVersion<PolicyVersion | null>[];
+  versions: PersonTimeOffVersion[];
+}
+
+export interface PersonTimeOffVersion extends PersonVersion<PolicyVersion | null> {
+  /** Days a year for the person's own working week when the version starts; null without either. */
+  yearlyEntitlement: { days: number; daysPerWeek: number } | null;
 }
 
 type Dependencies = Pick<AllowanceEngineDependencies, "employees" | "today"> & {
@@ -47,7 +54,7 @@ export async function readPersonTimeOff(
     const types = (await timeOffPolicyRepository(tx).findAllTypes()).sort(byTypeOrder);
     const { people, stopsOf } = await readPeople(employees, tx, ids, { move: input.move });
     const date: CalendarDate = input.from ?? today();
-    return new Map(
+    const rows = new Map(
       people.map((person) => [
         person.employeeId,
         types.map((timeOffType) => ({
@@ -60,7 +67,38 @@ export async function readPersonTimeOff(
         })),
       ]),
     );
+    const allVersions = [...rows.values()].flat().flatMap(({ versions }) => versions);
+    const weeks = await employees.trusted(tx).readWorkingWeeks({
+      employeeIds: ids,
+      from: date,
+      until: allVersions.reduce((last, { startDate }) => laterOf(last, startDate), date),
+      move: input.move,
+    });
+    return new Map(
+      [...rows].map(([employeeId, timeOff]) => [
+        employeeId,
+        timeOff.map(({ timeOffType, versions }) => ({
+          timeOffType,
+          versions: versions.map((version) => ({
+            ...version,
+            yearlyEntitlement: yearlyEntitlementOf(version, weeks.get(employeeId) ?? []),
+          })),
+        })),
+      ]),
+    );
   });
+}
+
+/** Days a year for the working week the person has when the version starts. */
+function yearlyEntitlementOf(
+  { version, startDate }: PersonVersion<PolicyVersion | null>,
+  weeks: readonly WorkingWeek[],
+): PersonTimeOffVersion["yearlyEntitlement"] {
+  const yearly = version?.rules.find((rule) => rule.kind === "yearly_entitlement");
+  const minutes = weeks.findLast((week) => week.startDate <= startDate)?.minutes;
+  if (!yearly || !minutes) return null;
+  const daysPerWeek = minutes.filter((day) => day > 0).length;
+  return { days: yearlyDays(yearly, Big(daysPerWeek)).round(2).toNumber(), daysPerWeek };
 }
 
 /** The versions with the person's stops from `date` on, as their own null versions, by date. */

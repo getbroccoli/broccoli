@@ -4,9 +4,12 @@ import {
   giveTermsPolicies,
   OWNER,
   readTermsPolicies,
+  seedOwnWeek,
+  seedTermsWeek,
   seedTimeOffAssignment,
   seedTimeOffPolicy,
   seedTimeOffType,
+  seedWorkingPattern,
   signedIn,
   termsService,
   test,
@@ -221,4 +224,58 @@ test("reads a type's rules from a past date when asked", async ({ orm, seed, tra
     startDate: "2026-03-01",
     source: "from_their_terms",
   });
+});
+
+test("gives the yearly allowance for the person's own working week", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const employee = await seed.employee({ startDate: "2025-01-01" });
+  await giveTermsPolicies(orm, transact, {
+    termsId: await seed.defaultTermsId(),
+    policies: [{ key: "uk_20_days_plus_bank_holidays" }],
+  });
+  const fourDays = await seedWorkingPattern(orm, { minutes: [450, 450, 450, 450, 0, 0, 0] });
+  await seedOwnWeek(orm, {
+    employeeId: employee.id,
+    versionId: fourDays.versionId,
+    startDate: "2026-01-01",
+  });
+
+  const result = await timeOffService(orm, { today: "2026-06-01" }).readPersonTimeOff(OWNER, {
+    employeeIds: [employee.id],
+  });
+
+  expect(result.get(employee.id)?.[0]?.versions).toMatchObject([
+    { yearlyEntitlement: { days: 16, daysPerWeek: 4 } },
+  ]);
+});
+
+test("gives a previewed move's yearly allowance for the week on the new terms", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const employee = await seed.employee({ startDate: "2025-01-01" });
+  const termsId = await seed.terms("Three days");
+  await giveTermsPolicies(orm, transact, {
+    termsId,
+    policies: [{ key: "uk_20_days_plus_bank_holidays" }],
+  });
+  await seedTermsWeek(orm, {
+    termsId,
+    minutes: [450, 450, 450, 0, 0, 0, 0],
+    startDate: "2025-01-01",
+  });
+
+  const result = await timeOffService(orm, { today: "2026-06-01" }).readPersonTimeOff(OWNER, {
+    employeeIds: [employee.id],
+    move: { termsId, startDate: calendarDate("2026-07-01") },
+    from: calendarDate("2026-07-01"),
+  });
+
+  expect(result.get(employee.id)?.[0]?.versions).toMatchObject([
+    { yearlyEntitlement: { days: 12, daysPerWeek: 3 } },
+  ]);
 });

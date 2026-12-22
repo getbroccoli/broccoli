@@ -64,10 +64,10 @@ export const settingsEn = {
   "settings.timeOff.colourPink": "Pink",
   "settings.timeOff.colourRed": "Red",
   "settings.timeOff.showReason": "Show the reason to colleagues",
-  "settings.timeOff.showReasonOn": "Colleagues see “{name}”. When off, they only see “Away”.",
+  "settings.timeOff.showReasonOn": "Colleagues see “{name}”. When off, they only see “Off”.",
   "settings.timeOff.showReasonUnnamed":
-    "Colleagues see the type's name. When off, they only see “Away”.",
-  "settings.timeOff.showReasonOff": "Colleagues only see “Away”.",
+    "Colleagues see the type's name. When off, they only see “Off”.",
+  "settings.timeOff.showReasonOff": "Colleagues only see “Off”.",
   "settings.timeOff.approval": "Who approves",
   "settings.timeOff.approvalHint":
     "Applies to new time off. Requests already waiting keep their approver.",
@@ -80,7 +80,7 @@ export const settingsEn = {
   "settings.timeOff.defaultRules": "Default rules",
   "settings.timeOff.defaultRulesHint":
     "A starting point for offering this type on terms. Changing them doesn't change anyone's time off; terms that already offer it keep their rules.",
-  "settings.timeOff.sicknessPrivate": "Sickness is private by law. Colleagues only see “Away”.",
+  "settings.timeOff.sicknessPrivate": "Sickness is private by law. Colleagues only see “Off”.",
   "settings.timeOff.addsNamed":
     "Adds {name} for the whole company. Every set of terms shows it as not offered until you offer it.",
   "settings.timeOff.adds":

@@ -125,7 +125,12 @@
       "src/lib/tenure",
       "src/lib/useDebouncedValue"
     ],
-    "src/features/externalAgents": ["src/__generated__", "src/apollo", "src/i18n"],
+    "src/features/externalAgents": [
+      "src/__generated__",
+      "src/apollo",
+      "src/i18n",
+      "src/lib/selfHosting"
+    ],
     "src/features/today": [
       "src/__generated__",
       "src/features/employees",
@@ -142,6 +147,7 @@
       "src/i18n",
       "src/lib/modules",
       "src/lib/postJson",
+      "src/lib/selfHosting",
       "src/lib/useCopyToClipboard",
       "src/shell"
     ],
@@ -163,6 +169,7 @@
       "src/features/setup",
       "src/i18n",
       "src/lib/postJson",
+      "src/lib/selfHosting",
       "src/lib/useCopyToClipboard",
       "src/lib/useFragmentToken",
       "src/lib/useSessionChange"
@@ -208,6 +215,7 @@
     "src/lib/listPage": ["src/apollo"],
     "src/lib/postJson": [],
     "src/lib/sameOriginPath": [],
+    "src/lib/selfHosting": [],
     "src/lib/useCopyToClipboard": [],
     "src/lib/useDebouncedValue": [],
     "src/lib/useFileDrop": [],

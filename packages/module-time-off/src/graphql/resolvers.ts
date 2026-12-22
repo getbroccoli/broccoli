@@ -184,10 +184,11 @@ export function createResolvers({
     PersonTimeOff: {
       timeOffType: ({ timeOffType }) => toGraphqlType(timeOffType),
       versions: ({ versions }) =>
-        versions.map(({ source, startDate, endDate, version }) => ({
+        versions.map(({ source, startDate, endDate, version, yearlyEntitlement }) => ({
           source: toEnum(source),
           startDate,
           endDate,
+          yearlyEntitlement,
           rules: version && { ...toGraphqlRules(version), id: version.id, startDate, endDate },
         })),
     },

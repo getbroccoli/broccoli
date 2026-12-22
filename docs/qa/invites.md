@@ -36,6 +36,11 @@ A manual check of inviting people from People, by email and by copied link, and 
 - [ ] The Sign-in column shows "Pending · expires in 7 days" for both.
 - [ ] Inviting a pending person again shows "gets a new link; the old one stops working"; afterwards the old link shows "This invite link no longer works".
 
+## Address only this computer can open
+
+- [ ] At `http://localhost:…`, the invite dialog, the link copied from a person's panel and setup's invite page warn that nobody can open an invite anywhere else and link to setting SELF_HOSTED_PUBLIC_URL. Inviting still works.
+- [ ] At any other address, the warning is absent.
+
 ## By email (SMTP to Mailpit in Settings)
 
 - [ ] On a fresh `pnpm dev` instance, Invite offers email delivery without first visiting Settings.

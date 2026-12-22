@@ -42,8 +42,11 @@ const recordHistory = createRecordHistoryService();
 
 /** Adds, changes and removes employees, each in one transaction with its history lines. */
 export interface EmployeeService {
-  /** Adds an employee; returns null when the caller may not read them. */
-  createEmployee: (ctx: SecurityContext, input: NewEmployeeInput) => Promise<Employee | null>;
+  /** Adds an employee, on their location's default terms if it has any; returns null when the caller may not read them. */
+  createEmployee: (
+    ctx: SecurityContext,
+    input: NewEmployeeInput & { locationId?: string | null },
+  ) => Promise<Employee | null>;
   /**
    * Changes the fields an update sends and records the change in the employee's history, and
    * returns the line. A save that changes nothing records nothing; the last save of a field wins.
@@ -79,10 +82,14 @@ export function createEmployeeService({
       const newEmployee = parseNewEmployee(input);
       try {
         const employee = await transact(async (tx) => {
-          const employee = await employeeRepository(tx).insert(newEmployee);
+          // Before the location, in the order an update takes them, so they cannot deadlock.
+          await employmentRepository(tx).lockForWrites();
+          const locationId = (await holdLocation(tx, input.locationId ?? null))?.id ?? null;
+          const employee = await employeeRepository(tx).insert({ ...newEmployee, locationId });
           await recordCreatedEmployees(ctx, tx, [employee], { kind: "EDITED_DIRECTLY" });
           return employee;
         });
+        logger.info({ employeeId: employee.id }, "Added an employee");
         return (await readableResult(ctx, employee, null)).employee;
       } catch (error) {
         if (error instanceof EmailTakenError) {

@@ -24,6 +24,7 @@ export {
   recordsHandle,
   seedOwnWeek,
   seedTermsPeriods,
+  seedTermsWeek,
   seedWorkingPattern,
   SETUP_HOLDER,
   signedIn,

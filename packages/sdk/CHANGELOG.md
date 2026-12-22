@@ -1,5 +1,20 @@
 # @getbroccoli/sdk
 
+## 0.1.61
+
+### Added
+
+- `TrustedEmployees.readWorkingWeeks` accepts `move`, a planned move to other terms, and answers with the weeks people would have after it.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- Nothing required.
+
+
 ## 0.1.60
 
 ### Added

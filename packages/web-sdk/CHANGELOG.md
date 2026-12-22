@@ -1,5 +1,21 @@
 # @getbroccoli/web-sdk
 
+## 0.1.53
+
+### Added
+
+- The generated core GraphQL schema includes `EmployeeCreateInput.locationId`; the person starts on that location's default terms.
+- It also includes `Setup.inviteOrigin`, the address invite links open at, and `User.canAddPeople`, whether the signed-in user may add people.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- Nothing.
+
+
 ## 0.1.52
 
 ### Added
