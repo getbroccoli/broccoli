@@ -170,12 +170,12 @@ test("reads models by id, including an uppercase uuid, and omits malformed and m
 
 test("reads no model rows for empty and malformed ids without querying", async ({ orm, seed }) => {
   const counter = queryCounter(orm);
-  const { as, records } = await inventory(counter.orm, seed);
+  const { as, registry } = await inventory(counter.orm, seed);
   const manager = await as("inventory.MANAGER");
+  const port = registry["inventory.Model"]?.port;
+  if (!port) throw new Error("The model record type has no port.");
 
-  const { result, queries } = await counter.count(() =>
-    records.read(manager, "inventory.Model", ["", "not-a-uuid"]),
-  );
+  const { result, queries } = await counter.count(() => port.read(manager, ["", "not-a-uuid"]));
 
   expect(result.size).toBe(0);
   expect(queries).toBe(0);

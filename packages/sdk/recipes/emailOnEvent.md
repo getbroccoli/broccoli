@@ -22,6 +22,7 @@ import type {
   EventProcessDeclaration,
   TriggeringEventRegistration,
 } from "@getbroccoli/sdk/processes";
+import type { RecordProcessCapabilities } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { ISSUE_TYPE, issuesByIds } from "./issueRecordType";
@@ -65,7 +66,7 @@ export const issueProcesses = {
     const [issue] = await issuesByIds(tx, [id]);
     return issue ? { assignee: issue.assigneeId } : null;
   },
-};
+} satisfies Omit<RecordProcessCapabilities, "readSubjects">;
 
 // In `create`'s return:
 //   triggeringEvents: { "acme.issues.issue_assigned": issueAssigned },

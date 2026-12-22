@@ -1,4 +1,5 @@
-import { integer, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { drizzle } from "drizzle-orm/pg-proxy";
+import { bigint, integer, numeric, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { expect, it } from "vitest";
 
 import { type RecordStorage, recordStorage, storedRecordType } from "./index";
@@ -147,6 +148,69 @@ it("refuses money columns", () => {
   expect(create).toThrow(/not supported|unsupported/i);
 });
 
+it("refuses a date field stored in a timestamp column", () => {
+  const create = () =>
+    storedRecordType({} as never, {
+      storage: recordStorage({
+        table: measures,
+        id: measures.id,
+        columns: { title: measures.title, due: measures.at },
+      }),
+      permissions: PERMISSIONS,
+      port: {
+        ...TITLE_PORT,
+        fields: [
+          { name: "title", label: "Title", kind: "text" },
+          { name: "due", label: "Due", kind: "date", sortable: true },
+        ],
+      },
+    });
+
+  expect(create).toThrow(/employee/i);
+  expect(create).toThrow(/date/i);
+  expect(create).toThrow(/timestamp/i);
+});
+
+it("reads numeric and bigint columns as numbers and a zoneless timestamp as UTC", async () => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  const db = drizzle(() =>
+    Promise.resolve({ rows: [[id, "A", "7.50", "12", "2026-01-05 10:00:00"]] }),
+  );
+  const registration = storedRecordType(db as never, {
+    storage: recordStorage({
+      table: measures,
+      id: measures.id,
+      columns: {
+        title: measures.title,
+        hours: measures.hours,
+        big: measures.big,
+        at: measures.at,
+      },
+    }),
+    permissions: PERMISSIONS,
+    port: {
+      ...TITLE_PORT,
+      fields: [
+        { name: "title", label: "Title", kind: "text" },
+        { name: "hours", label: "Hours", kind: "number" },
+        { name: "big", label: "Big", kind: "number" },
+        { name: "at", label: "At", kind: "datetime" },
+      ],
+    },
+  });
+
+  const found = await registration.port.read(
+    { recordScope: () => Promise.resolve("all") } as never,
+    [id],
+  );
+
+  expect(found.get(id)?.values).toMatchObject({
+    hours: 7.5,
+    big: 12,
+    at: "2026-01-05T10:00:00.000Z",
+  });
+});
+
 const PERMISSIONS = { object: "employee", editableFields: [] } as const;
 
 const TITLE_PORT = {
@@ -173,6 +237,14 @@ const looseTitles = pgTable("test_loose_titles", {
 const textIds = pgTable("test_text_ids", {
   id: text("id").primaryKey(),
   title: text("title").notNull(),
+});
+
+const measures = pgTable("test_measures", {
+  id: uuid("id").primaryKey(),
+  title: text("title").notNull(),
+  hours: numeric("hours"),
+  big: bigint("big", { mode: "bigint" }),
+  at: timestamp("at", { mode: "string" }),
 });
 
 const departments = pgTable("test_departments", {

@@ -154,7 +154,13 @@ function mapStorage<Table extends PgTable>(input: StoredRecordInput<Table>): Map
   for (const [field, column] of Object.entries(storage.columns)) {
     const key = keyOf(column);
     if (!key) refuse(object, `column "${field}" is not on the table`);
-    columns.set(field, { key, column, kind: kinds.get(field) });
+    const kind = kinds.get(field);
+    const columnType = column.columnType;
+    if (kind === "date" && columnType !== "PgDate" && columnType !== "PgDateString")
+      refuse(object, `date field "${field}" needs a date column, not ${columnType}`);
+    if (kind === "datetime" && columnType !== "PgTimestamp" && columnType !== "PgTimestampString")
+      refuse(object, `datetime field "${field}" needs a timestamp column`);
+    columns.set(field, { key, column, kind });
   }
   return {
     object,
@@ -251,20 +257,27 @@ function toRecord(mapped: MappedStorage, row: Record<string, unknown>): PortReco
 
 function wireValue(kind: FieldKind | undefined, column: AnyPgColumn, value: unknown): unknown {
   if (value == null) return null;
+  if (kind === "number") {
+    if (typeof value === "number" || typeof value === "bigint") return Number(value);
+    if (typeof value !== "string" || value.trim() === "") return value;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : value;
+  }
   const columnType = column.columnType;
-  if (kind === "date" || columnType === "PgDate" || columnType === "PgDateString") {
+  if (columnType === "PgDate" || columnType === "PgDateString") {
     const day = value instanceof Date ? value.toISOString().slice(0, 10) : value;
     if (typeof day !== "string") return value;
     const date = /^\d{4}-\d{2}-\d{2}/.test(day) ? day.slice(0, 10) : day;
     return parseCalendarDate(date) ?? value;
   }
-  if (kind === "datetime" || columnType === "PgTimestamp" || columnType === "PgTimestampString") {
-    if (value instanceof Date) return value.toISOString();
-    if (typeof value !== "string") return value;
-    const instant = new Date(value);
-    return Number.isNaN(instant.getTime()) ? value : instant.toISOString();
-  }
-  return value;
+  if (columnType !== "PgTimestamp" && columnType !== "PgTimestampString") return value;
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value !== "string") return value;
+  // A timestamp with no zone is UTC. `new Date` would read it in the server's zone.
+  const text = value.trim().replace(" ", "T");
+  const zoned = /(?:Z|[+-]\d{2}(?::?\d{2})?)$/i.test(text);
+  const instant = new Date(zoned ? text : `${text}Z`);
+  return Number.isNaN(instant.getTime()) ? value : instant.toISOString();
 }
 
 function rowId(mapped: MappedStorage, row: Record<string, unknown>): string {
