@@ -92,10 +92,38 @@ give: {
 },
 ```
 
-Two ideas do most of the work here:
+### What `$bindState: "/picked"` does
 
-- **State** is the page's memory. `$bindState` ties a part to a place in it, so `/picked` always holds the ids of the ticked spaces. You choose the names.
-- **Events** say what happens. When the button is pressed, `setState` writes `true` to `/give/open`. The next step makes a dialog that opens on it.
+A page has a memory while it's open, called its **state**. Think of it as one JSON object. `/picked` is the address of a place in it, and you make that name up. You don't have to declare it first.
+
+When Laura ticks B1 and B2, the list writes their ids there:
+
+```json
+{ "picked": ["id of B1", "id of B2"] }
+```
+
+When she unticks B1, the list writes again:
+
+```json
+{ "picked": ["id of B2"] }
+```
+
+`$bindState` works both ways: the list writes its ticks to `/picked`, and draws its checkboxes from what is there. Other parts of the page can use the same place. To only read it, they use `$state`:
+
+- `{ $bindState: "/picked" }`: read and write. Use it on the part that people change, here the list.
+- `{ $state: "/picked" }`: only read. In step 3, the **Give spaces** button uses it to send the ticked ids to the server.
+
+The state lives in the browser and goes when the page is closed. Nothing is saved until a button sends it to the server.
+
+### What the button does
+
+`on.press` says what happens when someone presses the button. `setState` writes `true` to another place, `/give/open`:
+
+```json
+{ "picked": ["id of B1", "id of B2"], "give": { "open": true } }
+```
+
+Nothing shows yet. The next step adds a dialog that opens when `/give/open` is `true`.
 
 `requires` hides the button from anyone who can't add spaces. In the starter, that leaves the owner and admins.
 
