@@ -24,8 +24,9 @@ type Props = {
   locked: boolean;
   saving: boolean;
   failure: string | undefined;
+  invalidTimes: boolean;
   onSave: (values: PerDiemValues) => Promise<void>;
-  onDirtyChange?: (dirty: boolean) => void;
+  onDirtyChange?: (dirty: boolean, values: PerDiemValues) => void;
   /** Names the form for buttons outside it, such as a dialog's footer; its own Save then hides. */
   formId?: string;
 };
@@ -37,6 +38,7 @@ export function PerDiemForm({
   locked,
   saving,
   failure,
+  invalidTimes,
   onSave,
   onDirtyChange,
   formId,
@@ -47,7 +49,7 @@ export function PerDiemForm({
   const set = (change: Partial<PerDiemValues>) => {
     const next = { ...values, ...change };
     setValues(next);
-    onDirtyChange?.(JSON.stringify(next) !== JSON.stringify(initial));
+    onDirtyChange?.(JSON.stringify(next) !== JSON.stringify(initial), next);
   };
   const setDay = (index: number, day: PerDiemDay) =>
     set({ days: perDiemDays(values).map((each, at) => (at === index ? day : each)) });
@@ -74,6 +76,7 @@ export function PerDiemForm({
             id="per-diem-leave"
             label={t("perDiem.leave")}
             value={values.leaveAt}
+            invalid={invalidTimes && !values.leaveAt}
             onChange={(leaveAt) => set({ leaveAt })}
             disabled={disabled}
           />
@@ -83,6 +86,7 @@ export function PerDiemForm({
             id="per-diem-return"
             label={t("perDiem.return")}
             value={values.returnAt}
+            invalid={invalidTimes && !values.returnAt}
             fromDate={values.leaveAt.split("T")[0] || undefined}
             onChange={(returnAt) => set({ returnAt })}
             disabled={disabled}

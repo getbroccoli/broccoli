@@ -7,6 +7,7 @@ import {
   emptyExpensesText,
   expenseCategories,
   expenseName,
+  invalidPerDiemTimes,
   linesSum,
   quoteFailureText,
   receiptMismatchText,
@@ -138,6 +139,19 @@ it.each([
     text,
   );
 });
+
+it.each([
+  ["leaveAt", "invalid", true],
+  ["leaveAt", "rate", false],
+  ["placeId", "invalid", false],
+] as const)(
+  "marks missing trip dates for %s (%s) only when times are invalid",
+  (field, code, marked) => {
+    const refusal = { message: "Invalid input", fields: [{ field, code }] };
+
+    expect(invalidPerDiemTimes(refusal)).toBe(marked);
+  },
+);
 
 it("explains a refused per diem quote by its field", () => {
   const error = {

@@ -27,6 +27,8 @@ type Props = {
   drafted: boolean;
   /** Whether the fields differ from what is saved. */
   changed: boolean;
+  /** A form with its own validation tells us when it has marked fields to fix. */
+  invalid?: boolean;
   /** The footer's note while nothing is wrong. */
   note: string;
   saving: boolean;
@@ -53,6 +55,7 @@ export function NewExpenseDialog({
   wide,
   drafted,
   changed,
+  invalid,
   note,
   saving,
   onBack,
@@ -61,7 +64,8 @@ export function NewExpenseDialog({
   children,
 }: Props) {
   const formId = useId();
-  const [stay, setStay] = useState(false);
+  const [refusedClose, setRefusedClose] = useState(false);
+  const showInvalid = invalid ?? refusedClose;
   const form = () => document.getElementById(formId) as HTMLFormElement | null;
 
   // Back follows the close rule: nothing typed goes back, valid input is kept as a draft first.
@@ -72,7 +76,7 @@ export function NewExpenseDialog({
     if (outcome === "nothing") (back ? onBack : onClose)?.();
     else if (outcome === "stay") {
       shown?.reportValidity();
-      setStay(true);
+      setRefusedClose(true);
     } else {
       // requestSubmit runs the form's submit handler, and so save, before it returns.
       if (shown) shown.dataset.closing = back ? "back" : "close";
@@ -88,7 +92,7 @@ export function NewExpenseDialog({
       await write();
     } catch (error) {
       // The form shows why; a close stays open so nothing typed is lost.
-      if (asDraft) setStay(true);
+      if (asDraft) setRefusedClose(true);
       throw error;
     }
     toast(asDraft ? t("newExpense.savedDraft") : t("newExpense.saved"));
@@ -131,21 +135,23 @@ export function NewExpenseDialog({
         <div
           // While the close is refused, every field it refused shows red.
           className={
-            stay ? "contents [&_:is(input,textarea,select):invalid]:border-destructive" : "contents"
+            showInvalid
+              ? "contents [&_:is(input,textarea,select):invalid]:border-destructive"
+              : "contents"
           }
-          onChange={() => setStay(false)}
+          onChange={() => setRefusedClose(false)}
         >
           {children({ formId, save })}
         </div>
         <DialogFooter className="items-center sm:justify-between">
           <p
-            role={stay ? "alert" : undefined}
-            className={stay ? "text-sm text-destructive" : "text-sm text-muted-foreground"}
+            role={showInvalid ? "alert" : undefined}
+            className={showInvalid ? "text-sm text-destructive" : "text-sm text-muted-foreground"}
           >
-            {stay ? t("newExpense.fixToKeep") : note}
+            {showInvalid ? t("newExpense.fixToKeep") : note}
           </p>
           <div className="flex gap-2">
-            {(drafted || stay) && (
+            {(drafted || refusedClose || showInvalid) && (
               <Button
                 type="button"
                 variant="ghost"
