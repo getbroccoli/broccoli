@@ -1,12 +1,16 @@
 import { type DragEvent, useState } from "react";
 
+/** Whether files are dragged over the zone itself, not text and not a dialog opened from inside it. */
+function carriesFiles({ currentTarget, target, dataTransfer }: DragEvent) {
+  return currentTarget.contains(target as Node) && dataTransfer.types.includes("Files");
+}
+
 /** A drop zone for files: whether files are held over it, and the handlers that hand them on. */
 export function useFileDrop(onFiles: (files: File[]) => void) {
   const [dragging, setDragging] = useState(false);
   const dropHandlers = {
     onDragOver: (event: DragEvent) => {
-      // Dragged text or a link is not for this zone.
-      if (!event.dataTransfer.types.includes("Files")) return;
+      if (!carriesFiles(event)) return;
       event.preventDefault();
       setDragging(true);
     },
@@ -15,7 +19,7 @@ export function useFileDrop(onFiles: (files: File[]) => void) {
       if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
     },
     onDrop: (event: DragEvent) => {
-      if (!event.dataTransfer.types.includes("Files")) return;
+      if (!carriesFiles(event)) return;
       event.preventDefault();
       setDragging(false);
       const files = Array.from(event.dataTransfer.files);

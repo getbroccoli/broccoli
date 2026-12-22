@@ -6,30 +6,6 @@ import { addFiles, chosenFile, type ChosenFile } from "./addFiles";
 
 const FILES = ["a.pdf", "b.pdf", "c.pdf"].map((name) => chosenFile(new File(["x"], name)));
 
-/** Adds the three files against a route that refuses the named ones. */
-async function add(
-  refusals: Record<string, DocumentUploadRefusal> = {},
-  { stopAt }: { stopAt?: string } = {},
-) {
-  const stop = new AbortController();
-  const sent: string[] = [];
-  const result = await addFiles({
-    files: FILES,
-    signal: stop.signal,
-    onProgress: () => {},
-    upload: ({ name }) => {
-      sent.push(name);
-      if (name === stopAt) stop.abort();
-      return Promise.resolve(refusals[name] ?? null);
-    },
-  });
-  return { sent, left: result.left.map(codeByName), placeRefusal: result.placeRefusal };
-}
-
-function codeByName({ file, refusal }: ChosenFile) {
-  return [file.name, refusal?.code];
-}
-
 it("adds every file in order, one at a time", async () => {
   const progress: string[] = [];
 
@@ -102,3 +78,27 @@ it.each([
   ]);
   expect(placeRefusal).toEqual(refusal);
 });
+
+/** Adds the three files against a route that refuses the named ones. */
+async function add(
+  refusals: Record<string, DocumentUploadRefusal> = {},
+  { stopAt }: { stopAt?: string } = {},
+) {
+  const stop = new AbortController();
+  const sent: string[] = [];
+  const result = await addFiles({
+    files: FILES,
+    signal: stop.signal,
+    onProgress: () => {},
+    upload: ({ name }) => {
+      sent.push(name);
+      if (name === stopAt) stop.abort();
+      return Promise.resolve(refusals[name] ?? null);
+    },
+  });
+  return { sent, left: result.left.map(codeByName), placeRefusal: result.placeRefusal };
+}
+
+function codeByName({ file, refusal }: ChosenFile) {
+  return [file.name, refusal?.code];
+}

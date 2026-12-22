@@ -21,7 +21,7 @@ export function PlaceSelect({ id, options, value, error, disabled, onChange }: S
       <Label htmlFor={id}>{t("documents.add.folder")}</Label>
       <select
         id={id}
-        className="h-9 rounded-lg border border-input bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+        className="h-9 rounded-lg border border-input bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 aria-invalid:border-destructive"
         value={value}
         disabled={disabled}
         aria-invalid={Boolean(error)}
@@ -31,6 +31,7 @@ export function PlaceSelect({ id, options, value, error, disabled, onChange }: S
           if (chosen) onChange(chosen);
         }}
       >
+        {value === "" && <option value="" hidden />}
         {options.map((option) => (
           <option key={placeKey(option)} value={placeKey(option)}>
             {`${"\u00a0\u00a0\u00a0".repeat(option.depth)}${option.name}`}
@@ -40,7 +41,11 @@ export function PlaceSelect({ id, options, value, error, disabled, onChange }: S
       <p id={`${id}-hint`} className="text-[13px] text-muted-foreground">
         {t("documents.add.folderHint")}
       </p>
-      <FieldError id={`${id}-error`} message={error} />
+      {error && (
+        <div role="alert">
+          <FieldError id={`${id}-error`} message={error} />
+        </div>
+      )}
     </>
   );
 }

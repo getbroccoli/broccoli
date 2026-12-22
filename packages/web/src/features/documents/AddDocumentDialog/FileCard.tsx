@@ -1,4 +1,4 @@
-import { CheckCircle, CircleNotch, X } from "@phosphor-icons/react";
+import { X } from "@phosphor-icons/react";
 import { byteSizeText } from "@getbroccoli/web-sdk/format";
 import { Button } from "@getbroccoli/web-sdk/ui";
 
@@ -7,6 +7,7 @@ import { t } from "@/i18n";
 import { DocumentFileIcon } from "../DocumentFileIcon";
 
 import type { ChosenFile } from "./addFiles";
+import { FileStatus } from "./FileStatus";
 
 type Props = {
   file: File;
@@ -50,22 +51,5 @@ export function FileCard({ file, error, status, onRemove }: Props) {
         </Button>
       )}
     </div>
-  );
-}
-
-function FileStatus({ status }: { status: ChosenFile["status"] }) {
-  if (status === "adding") {
-    return (
-      <span className="flex shrink-0 items-center gap-1.5 text-[13px]">
-        <CircleNotch size={16} aria-hidden className="motion-safe:animate-spin" />
-        {t("documents.add.adding")}
-      </span>
-    );
-  }
-  return (
-    <span className="flex shrink-0 items-center gap-1.5 text-[13px] text-muted-foreground">
-      {status === "added" && <CheckCircle size={16} aria-hidden className="text-brand" />}
-      {status === "added" ? t("documents.add.fileAdded") : t("documents.add.waiting")}
-    </span>
   );
 }

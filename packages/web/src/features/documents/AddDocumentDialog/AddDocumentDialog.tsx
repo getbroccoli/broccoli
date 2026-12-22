@@ -1,11 +1,8 @@
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
-  Button,
   Dialog,
-  DialogClose,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   FieldError,
@@ -23,6 +20,7 @@ import { PlaceSelect } from "../PlacePicker";
 import { uploadDocument } from "../uploadDocument";
 
 import { addFiles, chosenFile } from "./addFiles";
+import { AddFooter } from "./AddFooter";
 import { addedText, notAddedText, submitText } from "./addText";
 import { FilesField } from "./FilesField";
 
@@ -46,16 +44,25 @@ type Props = {
  */
 export function AddDocumentDialog({ employee, sections, place, dropped, onAdded, onClose }: Props) {
   const options = placeOptions(sections);
-  const startKey = startPlaceKey(options, place);
   const [files, setFiles] = useState(() => dropped.map(chosenFile));
-  const [chosenKey, setChosenKey] = useState<string>();
-  const target = options.find((option) => placeKey(option) === (chosenKey ?? startKey));
+  // Kept from the opening: the list reloads live, and another folder must not take its place.
+  const [chosenKey, setChosenKey] = useState(() => startPlaceKey(options, place));
+  const target = options.find((option) => placeKey(option) === chosenKey);
   const [typedName, setTypedName] = useState<string>();
   const [placeError, setPlaceError] = useState<string>();
   // The last add of several files, which keeps the dialog on several when one is left.
   const [batch, setBatch] = useState<{ total: number; left: number }>();
+  const [added, setAdded] = useState(false);
   const [stopping, setStopping] = useState(false);
+  // Stops the add that runs; null once the dialog is gone, which sends no more files either.
   const stop = useRef<AbortController>(null);
+  useEffect(
+    () => () => {
+      stop.current?.abort();
+      stop.current = null;
+    },
+    [],
+  );
 
   const several = files.length > 1 || batch !== undefined;
   const sendable = files.filter(({ file }) => !documentRefusalOf(file));
@@ -105,11 +112,20 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
       upload: (file) =>
         uploadDocument({ employee, category, folderId, name: several ? file.name : name, file }),
     });
-    if (left.length < total) onAdded();
+    const closed = stop.current === null;
+    if (left.length < total) {
+      setAdded(true);
+      onAdded();
+    }
     if (left.length === 0) {
       toast.success(addedText(total));
       // A dialog closed meanwhile may have been opened again, which this must not close.
-      if (!signal.aborted) onClose();
+      if (!closed) onClose();
+      return;
+    }
+    if (closed) {
+      const refused = placeRefusal ?? left.some(({ refusal }) => refusal);
+      if (refused) toast.error(notAddedText({ total, left: left.length }));
       return;
     }
     setFiles(left);
@@ -119,13 +135,7 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
   };
 
   return (
-    <Dialog
-      open
-      onOpenChange={() => {
-        stop.current?.abort();
-        onClose();
-      }}
-    >
+    <Dialog open onOpenChange={onClose}>
       <DialogContent size="m" {...dropHandlers}>
         <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
           <DialogHeader>
@@ -173,36 +183,28 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
               {t("documents.add.for", { name: `${employee.firstName} ${employee.lastName}` })}
             </p>
           )}
+          <p role="status" className="sr-only">
+            {adding && several
+              ? submitText(sendable.length, position)
+              : batch && !failure && notAddedText(batch)}
+          </p>
           {failure && !adding && (
             <p role="alert" className="text-sm text-destructive">
               {failure}
             </p>
           )}
-          <DialogFooter>
-            {several && adding ? (
-              <Button
-                type="button"
-                variant="ghost"
-                // The last file finishes either way, so there is nothing left to stop.
-                disabled={stopping || position === files.length}
-                onClick={() => {
-                  stop.current?.abort();
-                  setStopping(true);
-                }}
-              >
-                {t("documents.add.stop")}
-              </Button>
-            ) : (
-              <DialogClose render={<Button type="button" variant="ghost" disabled={adding} />}>
-                {batch && batch.left < batch.total
-                  ? t("documents.dialog.close")
-                  : t("documents.add.cancel")}
-              </DialogClose>
-            )}
-            <Button type="submit" disabled={sendable.length === 0 || adding}>
-              {several ? submitText(sendable.length, position) : t("documents.add.submit")}
-            </Button>
-          </DialogFooter>
+          <AddFooter
+            several={several}
+            sendable={sendable.length}
+            position={position}
+            added={added}
+            // The last file finishes either way, so there is nothing left to stop.
+            canStop={!stopping && position < files.length}
+            onStop={() => {
+              stop.current?.abort();
+              setStopping(true);
+            }}
+          />
         </form>
       </DialogContent>
     </Dialog>

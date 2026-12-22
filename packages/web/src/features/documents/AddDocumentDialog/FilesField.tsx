@@ -49,9 +49,11 @@ export function FilesField({ files, several, dragging, adding, onChoose, onRemov
         }}
       />
       {files.length > 0 ? (
-        <ul className="subtle-scrollbar flex max-h-[300px] flex-col gap-2 overflow-y-auto">
+        <ul
+          className={`subtle-scrollbar flex max-h-[300px] flex-col gap-2 overflow-y-auto rounded-xl ${dragging && !adding ? "outline-2 outline-offset-4 outline-brand" : ""}`}
+        >
           {files.map(({ file, status, refusal }, index) => (
-            <li key={index}>
+            <li key={index} ref={status === "adding" ? scrollIntoView : undefined}>
               <FileCard
                 file={file}
                 error={
@@ -92,4 +94,9 @@ export function FilesField({ files, several, dragging, adding, onChoose, onRemov
       )}
     </div>
   );
+}
+
+/** Keeps the file being added in the visible part of a long list. */
+function scrollIntoView(item: HTMLElement | null) {
+  item?.scrollIntoView({ block: "nearest" });
 }
