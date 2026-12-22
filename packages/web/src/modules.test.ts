@@ -13,6 +13,8 @@ it.each([
   ["with a page in an unknown frame", "acme.frame"],
   ["with a page at a core page's address", "acme.core"],
   ["with a page at an earlier module's address", "acme.taken"],
+  ["with a page at a core page's address in another frame", "acme.login"],
+  ["with a page at a core page's address under another parameter name", "acme.param"],
 ])("leaves out a packaged module %s", (_, id) => {
   expect(appMenuItems.partsOf(new Set([id]))).toEqual([]);
   expect(isWebModuleLeftOut(id)).toBe(true);
@@ -38,6 +40,8 @@ const { routeTree } = composeWebModules([
   faultyModule("acme.frame", { pages: [{ frame: "side", path: "/side" }] }),
   faultyModule("acme.core", { pages: [{ frame: "app", path: "/people" }] }),
   faultyModule("acme.taken", { pages: [{ frame: "app", path: "/acme.first" }] }),
+  faultyModule("acme.login", { pages: [{ frame: "app", path: "/login" }] }),
+  faultyModule("acme.param", { pages: [{ frame: "app", path: "/People/$person" }] }),
   last,
 ]);
 const router = createRouter({

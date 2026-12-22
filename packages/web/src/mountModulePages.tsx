@@ -35,7 +35,7 @@ export function checkModulePages(definitions: readonly WebModuleDefinition[]): v
   const childrenBefore = frames.map(({ children }) => children as unknown);
   try {
     addToFrames(framePages(definitions));
-    refuseRepeatedRoutes(routeTree, new Set());
+    refuseRepeatedAddresses(routeTree);
   } finally {
     frames.forEach((frame, index) => {
       frame.children = childrenBefore[index];
@@ -75,16 +75,30 @@ function addToFrames(pagesByFrame: readonly FramePages[]): void {
   }
 }
 
-/** The router throws on two routes with one id, which stops the whole app from opening. */
-function refuseRepeatedRoutes(route: AnyRoute, ids: Set<string>): void {
-  // Gives the route its id, as creating the router does again.
-  route.init(ids.size);
-  const id = route.id as string;
-  if (ids.has(id)) throw new Error(`The app already has the route ${id}`);
-  ids.add(id);
+/**
+ * Refuses two routes at one address: the router throws on two with one id, and otherwise opens
+ * only one of them. A layout and the routes inside it may share theirs.
+ */
+function refuseRepeatedAddresses(
+  route: AnyRoute,
+  taken = new Map<string, AnyRoute>(),
+  layouts: readonly AnyRoute[] = [],
+): void {
+  // Gives the route its full path, as creating the router does again.
+  route.init(taken.size);
+  const address = addressOf(route.fullPath as string);
+  const holder = taken.get(address);
+  if (holder && !layouts.includes(holder))
+    throw new Error(`The app already has a page at ${route.fullPath as string}`);
+  taken.set(address, route);
   for (const child of Object.values((route.children ?? {}) as Record<string, AnyRoute>)) {
-    refuseRepeatedRoutes(child, ids);
+    refuseRepeatedAddresses(child, taken, [...layouts, route]);
   }
+}
+
+/** The path as the router matches it, whatever its case, closing slash and parameter names. */
+function addressOf(fullPath: string): string {
+  return fullPath.toLowerCase().replace(/\/$/, "").replaceAll(/\$\w+/g, "$param");
 }
 
 function mountedPage(definition: WebModuleDefinition, page: WebModulePage): AnyRoute {

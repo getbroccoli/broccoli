@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.1.59
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- The module guide says what happens to a web entry the app refuses: the app opens without the screens that entry adds, and the browser console gives the reason. It also refuses a page at an address another page has, such as `/login`, and an entry that takes longer than 30 seconds to load.
+
+### What to change in your module
+
+- Nothing required.
+
 ## 0.1.58
 
 ### Added

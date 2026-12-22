@@ -1,5 +1,5 @@
 import { defineWebModule } from "@getbroccoli/web-sdk/module";
-import { expect, it, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 
 import { loadModulePackages, parseModulePackages } from "./modulePackages";
 
@@ -10,6 +10,7 @@ const fleet = {
   stylesheet: "/module-packages/fleet/web/styles.css",
 };
 const jobs = { id: "acme.jobs", version: "1.0.0", entry: "/module-packages/jobs/web/index.js" };
+const emptyCache = { possibleTypes: {}, typePolicies: {}, connectionTypes: [] };
 
 it("reads an absent metadata element as an empty selection", () => {
   expect(parseModulePackages(null)).toEqual([]);
@@ -86,14 +87,18 @@ it("waits for each stylesheet and entry in metadata order", async () => {
 
 it.each([
   ["whose entry does not load", () => Promise.reject(new Error("Unexpected token"))],
-  ["whose web module has another id", () => Promise.resolve({ default: webModule("acme.other") })],
+  ["whose web module has another id", entryWith({ id: "acme.other" })],
+  ["whose pages is a string", entryWith({ pages: "/fleet" })],
+  ["whose app menu has an empty item", entryWith({ parts: { appMenu: [null] } })],
+  ["whose setup part has no page", entryWith({ parts: { setup: {} } })],
+  ["whose cache has no type policies", entryWith({ cache: {} })],
   [
-    "whose pages is a string",
-    () => Promise.resolve({ default: { ...webModule(fleet.id), pages: "/fleet" } }),
+    "with an empty type policy",
+    entryWith({ cache: { ...emptyCache, typePolicies: { AcmeMutations: null } } }),
   ],
   [
-    "whose cache has no type policies",
-    () => Promise.resolve({ default: { ...webModule(fleet.id), cache: {} } }),
+    "with a possible type that is no GraphQL name",
+    entryWith({ cache: { ...emptyCache, possibleTypes: { AcmeNode: ["("] } } }),
   ],
 ])("leaves out a package %s and loads the next one", async (_, importFleet) => {
   const definition = webModule(jobs.id);
@@ -112,13 +117,44 @@ it("leaves out a package whose stylesheet does not load", async () => {
 
   const loaded = await loadModulePackages([fleet, jobs], {
     importEntry: (url) =>
-      Promise.resolve({ default: webModule(url === jobs.entry ? jobs.id : fleet.id) }),
+      Promise.resolve({ default: url === jobs.entry ? definition : webModule(fleet.id) }),
     addStylesheet: () => Promise.reject(new Error("The module stylesheet did not load.")),
   });
 
   expect(loaded).toEqual([definition]);
 });
 
+it("leaves out a package that never finishes loading", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
+  const definition = webModule(jobs.id);
+  const loading = loadModulePackages([fleet, jobs], {
+    importEntry: (url) =>
+      url === fleet.entry ? new Promise(() => {}) : Promise.resolve({ default: definition }),
+    addStylesheet: () => Promise.resolve(),
+  });
+
+  await vi.advanceTimersByTimeAsync(30_000);
+
+  expect(await loading).toEqual([definition]);
+});
+
+/** The fleet package's entry with one fault. */
+function entryWith(fault: Record<string, unknown>) {
+  return () => Promise.resolve({ default: { ...webModule(fleet.id), ...fault } });
+}
+
 function webModule(id: string) {
-  return defineWebModule({ id, webSdkRange: "^0.1.4", parts: {} });
+  return defineWebModule({
+    id,
+    webSdkRange: "^0.1.4",
+    parts: {
+      appMenu: [{ to: "/time-off", label: id }],
+      setup: {
+        page: { id, title: id, path: "/setup/time-off" },
+        finishInput: () => ({}),
+        forget: () => {},
+      },
+    },
+  });
 }

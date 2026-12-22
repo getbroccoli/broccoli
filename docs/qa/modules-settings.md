@@ -33,7 +33,8 @@ A manual check that an admin turns optional modules off and on, that a module th
 1. With a module package that adds a menu entry on live, block its web entry in the browser (`/module-packages/…/index.js`, such as with DevTools' request blocking) and reload.
 
 - [ ] The app opens with every other module's screens, and without this module's menu entry. The console names the module as left out.
-- [ ] Settings › Modules shows **Screens didn't load** beside its name, and its switch still works.
+- [ ] Settings › Modules shows **Some screens didn't load** beside its name, what to do about it below, and its switch still works.
+- [ ] The page has no stylesheet of this module left (`link[data-web-module]`).
 - [ ] Unblock the entry and reload: its menu entry is back and the pill is gone.
 
 ## At 390×844

@@ -22,6 +22,7 @@ type Props = {
 /** One optional module: a switch, or why a module that stopped working is off; its needs beside it. */
 export function ModuleRow({ module, nameOf, onSwitch, onWhy }: Props) {
   const stopped = module.off?.cause === "STOPPED_WORKING";
+  const screensFailed = module.off === null && isWebModuleLeftOut(module.moduleId);
   const needs = module.needs.map(nameOf).join(", ");
   return (
     <tr className="border-b border-border last:border-0 max-md:flex max-md:items-center max-md:gap-3 max-md:px-4 max-md:py-3">
@@ -37,10 +38,15 @@ export function ModuleRow({ module, nameOf, onSwitch, onWhy }: Props) {
           {stopped && (
             <StatusPill tone="NEGATIVE">{t("settings.modules.stoppedWorking")}</StatusPill>
           )}
-          {module.off === null && isWebModuleLeftOut(module.moduleId) && (
+          {screensFailed && (
             <StatusPill tone="NEGATIVE">{t("settings.modules.screensFailed")}</StatusPill>
           )}
         </span>
+        {screensFailed && (
+          <span className="block text-[13px] text-muted-foreground">
+            {t("settings.modules.screensFailedHelp")}
+          </span>
+        )}
         {needs && (
           <span className="block text-[13px] text-muted-foreground md:hidden">
             {t("settings.modules.needsLine", { needs })}

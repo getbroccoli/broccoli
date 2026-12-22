@@ -9,7 +9,9 @@ export const settingsModulesEn = {
   "settings.modules.origin.builtIn": "Built-in",
   "settings.modules.origin.agent": "Agent",
   "settings.modules.stoppedWorking": "Stopped working",
-  "settings.modules.screensFailed": "Screens didn't load",
+  "settings.modules.screensFailed": "Some screens didn't load",
+  "settings.modules.screensFailedHelp":
+    "Reload the page. If this stays, ask whoever built the module to update it.",
   "settings.modules.seeWhy": "See why",
   "settings.modules.alwaysOn": "People, Tasks and Settings are always on.",
   "settings.modules.empty": "There are no optional modules.",
