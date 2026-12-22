@@ -7,6 +7,7 @@
       "inputs": [
         "codegen.ts",
         "codegen/**",
+        "!codegen/dist/**",
         "!codegen/**/*.test.ts",
         "src/**/*.graphql",
         "$TURBO_ROOT$/packages/api/src/**/*.graphql"
