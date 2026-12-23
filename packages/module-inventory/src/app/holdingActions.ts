@@ -117,7 +117,7 @@ export async function handOut(
   const names = await namesOf(employees, ctx, [holder], [asset.locationId]);
   const holderName = names.get(holder);
   if (!holderName) throw new ApplicationError("NOT_FOUND", "There is no such person.");
-  if (holder === callerId) {
+  if (isCaller(ctx, holder)) {
     throw fieldRefusal("holder", "You can't hand an asset to yourself.");
   }
   const since = from ?? todayInLondon();
@@ -164,7 +164,7 @@ async function takeBack(
   const asset = await lockedAsset(ctx, tx, params.assetId);
   const holding = await holdingRepository(tx).findOpen(asset.id);
   if (!holding) throw new ApplicationError("CONFLICT", "This asset isn't handed out.");
-  if (holding.employeeId === ctx.user?.employeeId) {
+  if (isCaller(ctx, holding.employeeId)) {
     throw new ApplicationError("CONFLICT", "You can't take an asset back from yourself.");
   }
   const until = params.until ?? todayInLondon();
@@ -208,6 +208,11 @@ async function takeBack(
     record: { recordType: HOLDING_RECORD_TYPE, recordId: holding.id },
     key: `inventory.takeBack:${holding.id}`,
   });
+}
+
+/** Whether this is the caller, or whoever acts as them. */
+function isCaller(ctx: SecurityContext, employeeId: string): boolean {
+  return employeeId === ctx.user?.employeeId || employeeId === ctx.actor?.employeeId;
 }
 
 async function requireAfterLastHolder(tx: Tx, assetId: string, from: string): Promise<void> {

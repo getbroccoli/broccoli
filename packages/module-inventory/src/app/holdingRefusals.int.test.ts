@@ -71,6 +71,32 @@ test("refuses handing an asset to yourself or taking it back from yourself", asy
   });
 });
 
+test("refuses both for your own asset while acting as an inventory manager", async ({
+  orm,
+  seed,
+}) => {
+  const { call, asAdmin, actingAsManager, manager, laptop } = await laptopForSam(orm, seed);
+  const admin = await asAdmin();
+  const acting = await actingAsManager(admin);
+  const handToAdmin = {
+    assetId: laptop.id,
+    holder: admin.user!.employeeId!,
+    conditionOut: "GOOD",
+  };
+
+  await expect(call(acting, "inventory.handOut", handToAdmin)).rejects.toMatchObject(
+    refused("holder", "You can't hand an asset to yourself."),
+  );
+
+  await call(manager, "inventory.handOut", handToAdmin);
+  await expect(
+    call(acting, "inventory.takeBack", { assetId: laptop.id, outcome: "LOST" }),
+  ).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: "You can't take an asset back from yourself.",
+  });
+});
+
 test("hands out only an asset in stock, and takes back only an assigned one", async ({
   orm,
   seed,
