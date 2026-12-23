@@ -50,7 +50,14 @@ export function usePageRecord(
   if (!type) return { status: "refused" };
   if (!recordId)
     return blankWithoutId
-      ? { status: "ready", type, fields, values: defaultsOf(fields), labels, canUpdate: false }
+      ? {
+          status: "ready",
+          type,
+          fields,
+          values: defaultsOf(fields, type),
+          labels,
+          canUpdate: false,
+        }
       : { status: "missing" };
   if (records.error && !records.data) {
     return { status: "failed", retry: () => void records.refetch() };
@@ -73,9 +80,17 @@ export function withCreatedBy(record: { valuesJson: unknown; createdBy?: unknown
   return record.createdBy === undefined ? values : { ...values, createdBy: record.createdBy };
 }
 
-/** What a blank form starts with: each field's default, where it has one. */
-function defaultsOf(fields: readonly ListField[]): Record<string, unknown> {
+/**
+ * What a blank form starts with: the default of each field that has one, and of each field that
+ * decides whether another shows, as the new record will hold it.
+ */
+function defaultsOf(fields: readonly ListField[], type: ListRecordType): Record<string, unknown> {
+  const deciding = fieldsOf(type).filter(({ name }) =>
+    fields.some((field) => field.shownWhen?.field === name),
+  );
   return Object.fromEntries(
-    fields.flatMap((field) => (field.default ? [[field.name, field.default]] : [])),
+    [...fields, ...deciding].flatMap((field) =>
+      field.default ? [[field.name, field.default]] : [],
+    ),
   );
 }

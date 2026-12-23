@@ -62,7 +62,7 @@ test("deletes an asset nobody has held, and refuses one with holders", async ({ 
   expect(await ports.readRecordsByIds(manager, "inventory.Asset", [unused.id])).toEqual([]);
   await expect(call(manager, "inventory.deleteAsset", { assetId: held.id })).rejects.toMatchObject({
     code: "CONFLICT",
-    message: "This asset has holders, so it can't be deleted.",
+    message: "This asset has holders, so it can't be deleted. Retire it instead.",
   });
 });
 

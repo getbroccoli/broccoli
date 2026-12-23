@@ -12,6 +12,54 @@ export function openDialogButton(label: string, recordType: string, statePath: s
 }
 
 /**
+ * A Delete button for `record` and the dialog it opens, whose own Delete calls `action` and goes
+ * back to the inventory: elements `delete` and `deleteDialog`.
+ */
+export function deleteWithDialog(options: {
+  record: { recordType: string; recordId: unknown };
+  title: string;
+  text: string;
+  action: string;
+  values: Record<string, unknown>;
+}) {
+  return {
+    delete: {
+      type: "Button",
+      props: {
+        label: "Delete",
+        icon: "Trash",
+        variant: "destructive",
+        requires: { ...options.record, access: "delete" },
+      },
+      on: { press: { action: "setState", params: { statePath: "/dialog/delete", value: true } } },
+      children: [],
+    },
+    deleteDialog: {
+      type: "Dialog",
+      props: { title: options.title, open: { $bindState: "/dialog/delete" } },
+      slots: { actions: ["deleteConfirmed"] },
+      children: ["deleteText"],
+    },
+    deleteText: { type: "Text", props: { text: options.text }, children: [] },
+    deleteConfirmed: {
+      type: "Button",
+      props: { label: "Delete", variant: "destructive" },
+      on: {
+        press: {
+          action: "call",
+          params: {
+            name: options.action,
+            values: options.values,
+            then: { navigate: { page: "/inventory" } },
+          },
+        },
+      },
+      children: [],
+    },
+  };
+}
+
+/**
  * A dialog with a blank form of `fields` written to `/form/<key>`; Save calls `action` with the
  * form and opens the new record's page, whose param `param` takes the result's `id`.
  */

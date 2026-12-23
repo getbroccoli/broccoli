@@ -1,4 +1,5 @@
 import { CaretDown, CaretRight } from "@phosphor-icons/react";
+import { isFieldShown } from "@getbroccoli/sdk/customFields";
 import {
   Button,
   cn,
@@ -12,7 +13,7 @@ import type { ReactNode } from "react";
 import { t } from "@/i18n";
 
 import { FieldValue } from "./FieldValue";
-import type { ListField } from "./listField";
+import { hasValue, type ListField } from "./listField";
 import { PickButton } from "./PickButton";
 import type { LinkedLabels } from "./useLinkedLabels";
 
@@ -81,6 +82,9 @@ export function RecordListRows({
       titleField={titleField}
     />
   );
+  // A card has no column to keep, so it leaves out the label of a field without a value.
+  const shownRest = (row: ListRow) =>
+    rest.filter((field) => hasValue(row.values[field.name]) && isFieldShown(field, row.values));
   const rowItem = (row: ListRow) => (
     <li key={row.id} className="relative flex min-h-11 items-start gap-3 px-3 py-2.5">
       {/* Above the row's pick, so a tap on the read-only check picks nothing. */}
@@ -99,9 +103,9 @@ export function RecordListRows({
           ) : (
             <div className="min-h-6 min-w-0 font-medium">{value(first, row)}</div>
           ))}
-        {rest.length > 0 && (
+        {shownRest(row).length > 0 && (
           <dl className="flex flex-wrap gap-x-4 gap-y-1">
-            {rest.map((field) => (
+            {shownRest(row).map((field) => (
               <div key={field.name} className="flex min-w-0 items-center gap-1.5">
                 <dt className="text-muted-foreground">{field.label}</dt>
                 <dd className="min-w-0">{value(field, row)}</dd>

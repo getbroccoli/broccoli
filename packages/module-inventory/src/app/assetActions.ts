@@ -111,7 +111,10 @@ export function assetActions(records: Records, logger?: Logger) {
       run: async (ctx, tx, { assetId }) => {
         await requireEvery(ctx, ASSET, "delete");
         if (await assetRepository(tx).hasHoldings(assetId)) {
-          throw new ApplicationError("CONFLICT", "This asset has holders, so it can't be deleted.");
+          throw new ApplicationError(
+            "CONFLICT",
+            "This asset has holders, so it can't be deleted. Retire it instead.",
+          );
         }
         await records.delete(ctx, tx, { recordType: ASSET_RECORD_TYPE, recordId: assetId });
         logger?.info({ assetId }, "Asset deleted");

@@ -1,7 +1,7 @@
 import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
 
 import { ASSET_RECORD_TYPE, MODEL_RECORD_TYPE } from "./names";
-import { CATALOG } from "./pageParts";
+import { CATALOG, deleteWithDialog } from "./pageParts";
 
 const MODEL_ID = { $state: "/route/model/id" };
 const THIS_MODEL = { recordType: MODEL_RECORD_TYPE, recordId: MODEL_ID };
@@ -19,29 +19,16 @@ export const modelPage: AppPageDeclaration = {
         type: "Page",
         props: { title: { $state: "/route/model/title" } },
         slots: { actions: ["menu"] },
-        children: ["tabs"],
+        children: ["tabs", "deleteDialog"],
       },
       menu: { type: "Menu", props: { label: "Model actions" }, children: ["delete"] },
-      delete: {
-        type: "Button",
-        props: {
-          label: "Delete",
-          icon: "Trash",
-          variant: "destructive",
-          requires: { ...THIS_MODEL, access: "delete" },
-        },
-        on: {
-          press: {
-            action: "call",
-            params: {
-              name: "inventory.deleteModel",
-              values: { modelId: MODEL_ID },
-              then: { navigate: { page: "/inventory" } },
-            },
-          },
-        },
-        children: [],
-      },
+      ...deleteWithDialog({
+        record: THIS_MODEL,
+        title: "Delete this model?",
+        text: "Its files are deleted with it. This can't be undone.",
+        action: "inventory.deleteModel",
+        values: { modelId: MODEL_ID },
+      }),
       tabs: { type: "Tabs", props: {}, children: ["detailsTab", "assetsTab", "historyTab"] },
       detailsTab: {
         type: "Tab",
@@ -58,6 +45,7 @@ export const modelPage: AppPageDeclaration = {
           recordType: ASSET_RECORD_TYPE,
           columns: ["title", "status", "holder", "returnBy", "location"],
           filter: [{ field: "model", equals: MODEL_ID }],
+          empty: "No assets of this model yet.",
           selection: { $bindState: "/selected/asset" },
         },
         on: {

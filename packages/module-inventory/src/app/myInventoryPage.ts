@@ -31,7 +31,7 @@ export const myInventoryPage: AppPageDeclaration = {
         children: ["team"],
       },
       mine: assetList({
-        columns: ["title"],
+        columns: ["title", "holderSince", "returnBy", "condition"],
         filter: [{ field: "holder", isMe: true }],
         empty: "Nothing is in your name yet.",
         selected: "/selected/mine",

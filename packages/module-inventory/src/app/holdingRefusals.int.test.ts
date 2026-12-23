@@ -186,6 +186,20 @@ test("refuses days after today, and a take back before the hand out", async ({ o
   ]);
 });
 
+test("refuses a return day before the hand out", async ({ orm, seed }) => {
+  const { call, manager, sam, laptop, readAsset } = await laptopForSam(orm, seed);
+
+  await expect(
+    call(manager, "inventory.handOut", {
+      assetId: laptop.id,
+      holder: sam.id,
+      returnBy: YESTERDAY,
+      conditionOut: "GOOD",
+    }),
+  ).rejects.toMatchObject(refused("returnBy", `Return by can't be before ${shortDay(TODAY)}.`));
+  expect(await readAsset()).toMatchObject({ status: "IN_STOCK" });
+});
+
 test("hands out again from the day the last holder gave it back, never before", async ({
   orm,
   seed,
@@ -247,6 +261,23 @@ test("asks for the condition when handing out, and the place too when taking bac
     fieldErrors: [{ field: "conditionIn" }, { field: "location" }],
   });
   expect(await readAsset()).toMatchObject({ status: "ASSIGNED" });
+  await expect(
+    call(manager, "inventory.takeBack", {
+      assetId: laptop.id,
+      outcome: "RETURNED",
+      conditionIn: "GOOD",
+      location: crypto.randomUUID(),
+    }),
+  ).rejects.toMatchObject(refused("location", "Choose a location from the list."));
+  expect(await readAsset()).toMatchObject({ status: "ASSIGNED" });
+});
+
+test("asks for a known place when the holder was removed", async ({ orm, seed }) => {
+  const { call, manager, laptop, readAsset } = await laptopForSam(orm, seed);
+  const holder = await seed.employee();
+  await handOut(orm, laptop.id, holder.id);
+  await orm.execute(sql`delete from employees where id = ${holder.id}`);
+
   await expect(
     call(manager, "inventory.takeBack", {
       assetId: laptop.id,

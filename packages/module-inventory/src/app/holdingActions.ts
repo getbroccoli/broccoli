@@ -47,7 +47,10 @@ const TAKE_BACK_PARAMS = z.discriminatedUnion("outcome", [
 ]);
 type TakeBackParams = z.infer<typeof TAKE_BACK_PARAMS>;
 
-const HOLDING_LOCATION_FOREIGN_KEY = "inventory_holdings_location_id_locations_id_fk";
+const LOCATION_FOREIGN_KEYS = [
+  "inventory_holdings_location_id_locations_id_fk",
+  "inventory_assets_location_id_locations_id_fk",
+];
 
 /** The asset's port field each holding column shows as, for its history line. */
 const ASSET_HOLDING_FIELDS: Record<keyof AssetHolding, string> = {
@@ -123,6 +126,9 @@ export async function handOut(
   const since = from ?? todayInLondon();
   requireNotLater(since, "from");
   await requireAfterLastHolder(tx, assetId, since);
+  if (returnBy && returnBy < since) {
+    throw fieldRefusal("returnBy", `Return by can't be before ${shortDay(since)}.`);
+  }
   const holding = await openingHolding(() =>
     holdingRepository(tx).insert({
       assetId,
@@ -163,26 +169,33 @@ async function takeBack(
 ): Promise<void> {
   const asset = await lockedAsset(ctx, tx, params.assetId);
   const holding = await holdingRepository(tx).findOpen(asset.id);
-  if (!holding) throw new ApplicationError("CONFLICT", "This asset isn't handed out.");
-  if (isCaller(ctx, holding.employeeId)) {
+  // Removing a person deletes their holdings, which leaves their asset assigned with none to close.
+  if (!holding && asset.status !== "ASSIGNED") {
+    throw new ApplicationError("CONFLICT", "This asset isn't handed out.");
+  }
+  if (holding && isCaller(ctx, holding.employeeId)) {
     throw new ApplicationError("CONFLICT", "You can't take an asset back from yourself.");
   }
   const until = params.until ?? todayInLondon();
   requireNotLater(until, "until");
-  if (until < holding.from) {
+  if (holding && until < holding.from) {
     throw fieldRefusal("until", `Until can't be before ${shortDay(holding.from)}.`);
   }
   const returned = params.outcome === "RETURNED" ? params : null;
-  const names = await namesOf(employees, ctx, [holding.employeeId], [returned?.location ?? null]);
-  const holderName = names.get(holding.employeeId) ?? "someone";
+  const names = await namesOf(employees, ctx, holding ? [holding.employeeId] : [], [
+    returned?.location ?? null,
+  ]);
+  const holderName = holding ? (names.get(holding.employeeId) ?? "someone") : "a removed person";
   await keptAtKnownLocation(async () => {
-    await holdingRepository(tx).close(holding.id, {
-      until,
-      outcome: params.outcome,
-      conditionIn: returned?.conditionIn ?? null,
-      locationId: returned?.location ?? null,
-      takenBackById: ctx.user?.employeeId ?? null,
-    });
+    if (holding) {
+      await holdingRepository(tx).close(holding.id, {
+        until,
+        outcome: params.outcome,
+        conditionIn: returned?.conditionIn ?? null,
+        locationId: returned?.location ?? null,
+        takenBackById: ctx.user?.employeeId ?? null,
+      });
+    }
     await setHolding(records, ctx, tx, asset, names, {
       cause: returned ? "inventory.taken_back" : "inventory.marked_lost",
       reason: returned
@@ -199,9 +212,10 @@ async function takeBack(
     });
   });
   logger?.info(
-    { assetId: asset.id, holdingId: holding.id, outcome: params.outcome },
+    { assetId: asset.id, holdingId: holding?.id, outcome: params.outcome },
     "Asset taken back",
   );
+  if (!holding) return;
   await notifyHolder(notifications, logger, ctx, tx, asset.id, {
     recipient: { kind: "employee", employeeId: holding.employeeId },
     emailTemplateKey: TAKEN_BACK_EMAIL,
@@ -255,7 +269,7 @@ async function keptAtKnownLocation(write: () => Promise<void>): Promise<void> {
   try {
     await write();
   } catch (error) {
-    if (!isForeignKeyViolation(error, HOLDING_LOCATION_FOREIGN_KEY)) throw error;
+    if (!LOCATION_FOREIGN_KEYS.some((key) => isForeignKeyViolation(error, key))) throw error;
     throw fieldRefusal("location", "Choose a location from the list.");
   }
 }

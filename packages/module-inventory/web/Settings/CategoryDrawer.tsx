@@ -41,7 +41,9 @@ export function CategoryDrawer({ category, onClose }: Props) {
   });
   const failure = called.payloadError
     ? actionMessage(new PayloadFailure(called.payloadError), t("settings.inventory.saveFailed"))
-    : (called.error?.message ?? null);
+    : called.error
+      ? t("settings.inventory.saveFailed")
+      : null;
   const nameInput = useRef<HTMLInputElement>(null);
   const close = () => !called.loading && onClose();
 

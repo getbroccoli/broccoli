@@ -94,7 +94,7 @@ export function ImportReviewStep({ file, mapping, reviews, newRecords, fields, c
                     {label}
                   </th>
                 ))}
-                <th scope="col" className={`px-4 py-3 font-medium ${CHECK_ON_PHONES}`}>
+                <th scope="col" className={`px-4 py-3 font-medium ${CHECK_IN_VIEW}`}>
                   {t("records.import.review.check")}
                 </th>
               </tr>
@@ -108,7 +108,7 @@ export function ImportReviewStep({ file, mapping, reviews, newRecords, fields, c
                       {cell}
                     </td>
                   ))}
-                  <td className={`px-4 py-2.5 ${CHECK_ON_PHONES}`}>
+                  <td className={`px-4 py-2.5 ${CHECK_IN_VIEW}`}>
                     <span className="flex flex-wrap gap-1.5">
                       {problems.length === 0 ? (
                         <StatusPill tone="POSITIVE">{t("records.import.review.ready")}</StatusPill>
@@ -143,6 +143,5 @@ export function ImportReviewStep({ file, mapping, reviews, newRecords, fields, c
   );
 }
 
-// Phones scroll the row's values under the check, so why a row is skipped stays in view.
-const CHECK_ON_PHONES =
-  "max-md:sticky max-md:right-0 max-md:border-l max-md:border-border max-md:bg-background";
+// A wide file scrolls the row's values under the check, so why a row is skipped stays in view.
+const CHECK_IN_VIEW = "sticky right-0 border-l border-border bg-background";

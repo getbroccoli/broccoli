@@ -62,17 +62,19 @@ The manager then saves the vehicle's details on the asset page (mutation `record
 - Tags count up from 00001 in one transaction with the add, skipping any tag already taken, so a failed add takes no number. A manager may set any tag; a taken one is refused with "Tag 00042 is taken.".
 - An asset's title is its model's name and its tag, kept in step when either changes.
 - Status: an asset in stock goes to In repair, Lost or Retired, and from those back to In stock. Only handing it out makes it Assigned, and an assigned asset changes status only once it is taken back.
-- An asset with holders, or a model with assets, can't be deleted.
+- An asset with holders can't be deleted, only retired. A model with assets can't be deleted.
 - Overdue means the return-by date is before today.
 - Categories start as eight seeded ones, with fixed ids: Electronic device, Office equipment, Furniture, Uniform and workwear, Vehicle, Software licence, Keys and access cards, Other. An admin renames, reorders, adds and makes them inactive in Settings › Inventory. A category with models is made inactive, never deleted. The custom fields of each show only on assets of that category.
-- A holding records one person's time with an asset; the module reads holdings and the asset's holder, and hands assets out and takes them back in a later change.
+- Handing out an asset in stock opens a holding, which records one person's time with it; its return-by date can't be before the day it starts. Taking the asset back, or marking it lost, closes the holding. Nobody hands an asset to themselves or takes one back from themselves.
+- An assigned asset is with its holder, so it has no location.
+- Removing a person deletes their holdings. An asset they still held stays assigned with no holder until it is taken back or marked lost.
 
 ## Data model
 
 - `inventory_categories`: the categories, seeded with fixed ids, then renamed, reordered and made inactive. Each has a name, whether it is active, and a position.
 - `inventory_models`: name, manufacturer, category, support contact and instructions.
 - `inventory_assets`: tag (unique), title, model, serial number, status, condition, holder, holder since, return by, location, purchase date and price, warranty end, notes and the custom `fields`.
-- `inventory_holdings`: asset, employee, title, from, until, return by, condition out and in, notes.
+- `inventory_holdings`: asset, employee, title, from, until, return by, condition out and in, outcome, the location it came back to, notes.
 - `inventory_tag_counter`: one row, the last tag number handed out.
 
 ## Access

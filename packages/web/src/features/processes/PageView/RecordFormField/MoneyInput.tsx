@@ -90,7 +90,7 @@ export function MoneyInput({
   });
 
   return (
-    <div className="grid gap-1.5">
+    <div className="grid grid-cols-1 gap-1.5">
       <FieldLabel htmlFor={id} label={field.label} hint={hint} />
       <div
         className="flex flex-wrap items-center gap-2"

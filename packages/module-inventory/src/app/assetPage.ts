@@ -4,7 +4,7 @@ import type { AssetStatus } from "../domain";
 import { ASSET_CUSTOM_FIELDS } from "./assetCustomFields";
 import { STATUS_SETTABLE_ASSET } from "./assetActions";
 import { ASSET_RECORD_TYPE, HOLDING_RECORD_TYPE } from "./names";
-import { CATALOG } from "./pageParts";
+import { CATALOG, deleteWithDialog } from "./pageParts";
 
 const ASSET_ID = { $state: "/route/asset/id" };
 const THIS_ASSET = { recordType: ASSET_RECORD_TYPE, recordId: ASSET_ID };
@@ -26,7 +26,14 @@ export const assetPage: AppPageDeclaration = {
           actions: ["handOut", "takeBack", "menu"],
           side: ["state", "tag", "details", "labels", "notes"],
         },
-        children: ["holdersSection", "files", "history", "handOutDialog", "takeBackDialog"],
+        children: [
+          "holdersSection",
+          "files",
+          "history",
+          "handOutDialog",
+          "takeBackDialog",
+          "deleteDialog",
+        ],
       },
       handOut: openWhen("Hand out", "handOut", "IN_STOCK"),
       takeBack: openWhen("Take back", "takeBack", "ASSIGNED"),
@@ -37,7 +44,7 @@ export const assetPage: AppPageDeclaration = {
         returnBy: "For a loan. Empty: theirs until taken back.",
         conditionOut: "",
       }),
-      handOutNote: note("They get an email that this asset was handed to them."),
+      handOutNote: note("They get an email about it, once they have joined Broccoli."),
       handOutSave: callButton("Hand out", "primary", "inventory.handOut", {
         holder: { $state: "/form/handOut/holder" },
         from: { $state: "/form/handOut/from" },
@@ -92,26 +99,13 @@ export const assetPage: AppPageDeclaration = {
         },
         children: [],
       },
-      delete: {
-        type: "Button",
-        props: {
-          label: "Delete",
-          icon: "Trash",
-          variant: "destructive",
-          requires: { ...THIS_ASSET, access: "delete" },
-        },
-        on: {
-          press: {
-            action: "call",
-            params: {
-              name: "inventory.deleteAsset",
-              values: { assetId: ASSET_ID },
-              then: { navigate: { page: "/inventory" } },
-            },
-          },
-        },
-        children: [],
-      },
+      ...deleteWithDialog({
+        record: THIS_ASSET,
+        title: "Delete this asset?",
+        text: "Its files are deleted with it. This can't be undone.",
+        action: "inventory.deleteAsset",
+        values: { assetId: ASSET_ID },
+      }),
       state: {
         type: "RecordDetail",
         props: {

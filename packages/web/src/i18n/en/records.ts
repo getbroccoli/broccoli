@@ -44,6 +44,7 @@ export const recordsEn = {
   "records.history.createdOne": "added {title} with 1 field:",
   "records.history.setUp": "set up {title}",
   "records.history.createdAs": "created {title}",
+  "records.history.createdPlain": "added this record",
   "records.history.createdUntitled": "added this record with {count} fields:",
   "records.history.deleted": "removed {title}",
   "records.history.deletedUntitled": "removed this record",
