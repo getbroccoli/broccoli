@@ -1,6 +1,6 @@
 import { Plus } from "@phosphor-icons/react";
 import { useRouteContext } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
@@ -11,14 +11,15 @@ import { AddPersonDialog } from "./AddPersonDialog";
 export function AddPersonButton() {
   const me = useRouteContext({ from: "/_authenticated", select: (context) => context.me });
   const [adding, setAdding] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   if (!me.canAddPeople || me.actingAs) return null;
   return (
     <>
-      <Button onClick={() => setAdding(true)}>
+      <Button ref={buttonRef} onClick={() => setAdding(true)}>
         <Plus aria-hidden />
         {t("people.add.open")}
       </Button>
-      {adding && <AddPersonDialog onClose={() => setAdding(false)} />}
+      {adding && <AddPersonDialog returnFocusRef={buttonRef} onClose={() => setAdding(false)} />}
     </>
   );
 }

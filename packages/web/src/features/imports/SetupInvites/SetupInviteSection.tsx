@@ -35,15 +35,13 @@ export function SetupInviteSection({ invites, noteHasLink }: Props) {
 
   return (
     <section className="flex flex-col gap-4 rounded-xl border p-4">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-sm font-medium">
-          {invitees.length === 1
-            ? t("setup.invites.whoOne")
-            : t("setup.invites.who", { count: String(invitees.length) })}
-        </h2>
-        <PeopleNames people={names} />
-      </div>
+      <h2 className="text-sm font-medium">
+        {invitees.length === 1
+          ? t("setup.invites.whoOne")
+          : t("setup.invites.who", { count: String(invitees.length) })}
+      </h2>
       {invitees.length > 0 && <LocalAddressNote url={origin} />}
+      <PeopleNames people={names} />
       {invitees.length > 0 && (
         <figure
           aria-label={t("setup.invites.previewLabel")}

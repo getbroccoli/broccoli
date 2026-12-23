@@ -1,6 +1,6 @@
 import { useQuery } from "@apollo/client/react";
 import { useNavigate } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type RefObject, useState } from "react";
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   Button,
@@ -22,11 +22,13 @@ import { fieldMessage } from "../EmployeePanel";
 import { AddPersonField } from "./AddPersonField";
 
 type Props = {
+  /** Takes focus when the dialog closes. */
+  returnFocusRef: RefObject<HTMLElement | null>;
   onClose: () => void;
 };
 
 /** Adds a person with the basics, then opens their panel for the rest. */
-export function AddPersonDialog({ onClose }: Props) {
+export function AddPersonDialog({ returnFocusRef, onClose }: Props) {
   const navigate = useNavigate();
   const [startDate, setStartDate] = useState("");
   const { data, error: locationsError } = useQuery(LocationPickerDocument);
@@ -69,7 +71,7 @@ export function AddPersonDialog({ onClose }: Props) {
 
   return (
     <Dialog open onOpenChange={(open) => !open && !loading && onClose()}>
-      <DialogContent size="m" closeLabel={t("people.add.close")}>
+      <DialogContent size="m" closeLabel={t("people.add.close")} finalFocus={returnFocusRef}>
         <form onSubmit={(event) => void add(event)} className="flex flex-col gap-5">
           <DialogHeader>
             <DialogTitle>{t("people.add.title")}</DialogTitle>
