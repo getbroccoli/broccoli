@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import { PerDiemRatesDocument, SavePerDiemRatesDocument } from "../__generated__/graphql";
 import { amountText } from "../ExpensePage/expenseValues";
-import { saveFailureText } from "../expenseText";
+import { failureText } from "../failureText";
 import { t } from "../i18n";
 
 import { PerDiemFormErrors } from "./PerDiemFormErrors";
@@ -26,7 +26,7 @@ export function PerDiemAbroadRates() {
   const [editing, setEditing] = useState<Editing>(null);
   const [invalid, setInvalid] = useState(false);
   const [save, saved] = usePayloadMutation(SavePerDiemRatesDocument);
-  const failure = saveFailureText(saved.payloadError) ?? saved.error?.message;
+  const failure = failureText(saved);
 
   const stopEditing = () => {
     setEditing(null);

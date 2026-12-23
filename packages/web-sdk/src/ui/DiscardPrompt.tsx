@@ -1,4 +1,6 @@
 import { useBlocker } from "@tanstack/react-router";
+
+import { t } from "../copy";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -8,9 +10,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@getbroccoli/web-sdk/ui";
-
-import { t } from "@/i18n";
+} from "./alert-dialog";
 
 type Props = { unsaved: boolean };
 
@@ -28,13 +28,13 @@ export function DiscardPrompt({ unsaved }: Props) {
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("appPages.discard.title")}</AlertDialogTitle>
-          <AlertDialogDescription>{t("appPages.discard.detail")}</AlertDialogDescription>
+          <AlertDialogTitle>{t("discard.title")}</AlertDialogTitle>
+          <AlertDialogDescription>{t("discard.detail")}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{t("appPages.discard.keepEditing")}</AlertDialogCancel>
+          <AlertDialogCancel>{t("discard.keepEditing")}</AlertDialogCancel>
           <AlertDialogAction variant="destructive" onClick={() => blocker.proceed?.()}>
-            {t("appPages.discard.confirm")}
+            {t("discard.confirm")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -8,10 +8,10 @@ import { ExpenseClaimsDocument, type ExpenseClaimPartsFragment } from "../__gene
 import { claimColumn } from "../ExpensePage/ClaimLink";
 import { claimTitle, submittedDay } from "../expenseText";
 import { t } from "../i18n";
-import type { ManagementSearch } from "../managementSearch";
+import type { ClaimFilterSearch, ManagementSearch } from "../managementSearch";
 import { ClaimStatusPill } from "../ClaimStatusPill";
 import { paidSummary } from "../payText";
-import { countLabel, loadFailedNotice } from "../tableNotes";
+import { countLabel, cursorPager, loadFailedNotice } from "../tableNotes";
 
 import { claimQueryOf } from "./claimFilters";
 import { ClaimEmpty } from "./ClaimEmpty";
@@ -24,7 +24,6 @@ import { UndoPaidDialog } from "./UndoPaidDialog";
 type Row = ExpenseClaimPartsFragment;
 type View = "all" | "paid";
 
-// shortcut: claimQueryOf asks for the first 200 claims; add the table pager when a company has more.
 const SORT = { key: "submitted", direction: "desc" } as const;
 
 /** Every claim, or the paid ones, with Undo paid for a payment from the last 30 days. */
@@ -34,19 +33,22 @@ export function ClaimList({
   toPayCount,
   onView,
   onSearch,
+  onAfter,
 }: {
   view: View;
   search: ManagementSearch;
   toPayCount: number | undefined;
   onView: (next: "to_pay" | "all" | "paid") => void;
-  onSearch: (filters: Omit<ManagementSearch, "tab" | "view">) => void;
+  onSearch: (filters: ClaimFilterSearch) => void;
+  onAfter: (after: string | undefined) => void;
 }) {
   const navigate = useNavigate();
   const { data, loading, error, refetch } = useQuery(ExpenseClaimsDocument, {
-    variables: claimQueryOf(search, view),
+    variables: { ...claimQueryOf(search, view), after: search.after },
   });
   const rows = data?.expenseClaims.edges.map(({ node }) => node);
   const { people } = usePayPeople((rows ?? []).map((row) => row.employeeId));
+  const pager = cursorPager(data?.expenseClaims.pageInfo, search.after, onAfter);
   const [undoing, setUndoing] = useState<Row | null>(null);
 
   return (
@@ -81,9 +83,13 @@ export function ClaimList({
           />
         }
         notice={loadFailedNotice(error, refetch)}
-        summary={countLabel(rows, t("management.claimsCountOne"), (count) =>
-          t("management.claimsCount", { count }),
+        summary={countLabel(
+          rows,
+          t("management.claimsCountOne"),
+          (count) => t("management.claimsCount", { count }),
+          pager,
         )}
+        pager={pager}
       />
       {undoing && (
         <UndoPaidDialog

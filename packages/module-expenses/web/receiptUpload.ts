@@ -1,3 +1,11 @@
+/** The files a receipt can be, as a file input takes them. */
+export const RECEIPT_TYPES = "application/pdf,image/jpeg,image/png,image/heic,image/heif";
+
+/** Whether a dropped file can be a receipt. Some browsers give a HEIC photo no type, so its name counts too. */
+export function isReceiptFile({ name, type }: Pick<File, "name" | "type">): boolean {
+  return RECEIPT_TYPES.split(",").includes(type) || (type === "" && /\.hei[cf]$/i.test(name));
+}
+
 /** Posts one file on the record attachment route. Returns its id, or null when the upload fails. */
 export async function postReceiptAttachment(file: File, expenseId: string): Promise<string | null> {
   const query = new URLSearchParams({

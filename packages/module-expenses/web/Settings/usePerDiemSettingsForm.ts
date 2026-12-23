@@ -8,7 +8,7 @@ import {
   type PerDiemSettingsQuery,
   SavePerDiemSettingsDocument,
 } from "../__generated__/graphql";
-import { saveFailureText } from "../expenseText";
+import { failureText } from "../failureText";
 
 import { perDiemSettingsInput } from "./perDiemValues";
 
@@ -59,7 +59,7 @@ export function usePerDiemSettingsForm<Draft>(
     setDraft,
     invalid,
     saving: loading,
-    failure: saveFailureText(payloadError) ?? error?.message,
+    failure: failureText({ payloadError, error }),
     cancel,
     submit,
   };

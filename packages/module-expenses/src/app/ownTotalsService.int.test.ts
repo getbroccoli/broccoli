@@ -1,5 +1,7 @@
 import { parseCalendarDate } from "@getbroccoli/sdk/dates";
 import {
+  actingAs,
+  ADMIN,
   allowOldSpends,
   decideAll,
   expect,
@@ -8,6 +10,7 @@ import {
   expensesTeam,
   financeEmployee,
   recordMeal,
+  registeredProfiles,
   rejectLast,
   test,
 } from "#test/support";
@@ -40,6 +43,25 @@ test("adds up what is to claim, on its way and paid this year", async ({ orm, se
     toClaim: { total: { minor: 1200n, currency: "GBP" }, count: 2 },
     onItsWay: { total: { minor: 9000n, currency: "GBP" }, count: 2 },
     paid: { total: { minor: 1000n, currency: "GBP" }, count: 1 },
+  });
+});
+
+test("leaves private expenses out for someone acting as the employee", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const { employee, manager } = await expensesTeam(orm, seed);
+  await allowOldSpends(services);
+  await recordMeal(services, employee.ctx, { amount: "5.00", merchant: "Greggs" });
+  await claimMeal(services, employee, { amount: "7.00", merchant: "Itsu" });
+  await approve(services, manager, rejectLast(1, "Paid by card"));
+  const acting = actingAs(orm, {
+    actor: ADMIN,
+    employeeId: employee.id,
+    definitions: registeredProfiles(),
+  });
+
+  expect((await services.totals.readOwnTotals(acting)).toClaim).toEqual({
+    total: { minor: 700n, currency: "GBP" },
+    count: 1,
   });
 });
 

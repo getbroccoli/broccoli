@@ -88,7 +88,7 @@ test("exports every line of the filtered claims with net, VAT, gross and the led
   expect(table[1]![index(table, "Claim id")]).toBe(claim.id);
 });
 
-test("keeps a mileage line's miles and an empty ledger code, and a paid claim's date and method", async ({
+test("keeps a mileage line's miles and an empty ledger code, and a paid claim's date, method and reference", async ({
   orm,
   seed,
 }) => {
@@ -109,7 +109,7 @@ test("keeps a mileage line's miles and an empty ledger code, and a paid claim's 
   const today = todayInLondon();
   await services.payouts.markPaid(
     finance.ctx,
-    { claimIds: [claim.id], paidOn: today, method: "payroll", reference: null },
+    { claimIds: [claim.id], paidOn: today, method: "payroll", reference: "DEC-26" },
     parseCalendarDate(today)!,
   );
 
@@ -124,6 +124,7 @@ test("keeps a mileage line's miles and an empty ledger code, and a paid claim's 
   expect(line[header.indexOf("Original currency")]).toBe("");
   expect(line[header.indexOf("Paid date")]).toBe(today);
   expect(line[header.indexOf("Payment method")]).toBe("Payroll");
+  expect(line[header.indexOf("Payment reference")]).toBe("DEC-26");
   expect(line[header.indexOf("Employee")]).toBe("Aisha Begum");
 });
 

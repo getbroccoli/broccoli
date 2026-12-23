@@ -9,6 +9,7 @@ import {
   DialogTitle,
   Skeleton,
 } from "@getbroccoli/web-sdk/ui";
+import { useViewer } from "@getbroccoli/web-sdk/people";
 import { useRecordAttachments } from "@getbroccoli/web-sdk/records";
 import { CircleNotch, File as FileIcon } from "@phosphor-icons/react";
 import { type DragEvent, useRef, useState } from "react";
@@ -23,9 +24,12 @@ import {
 } from "../__generated__/graphql";
 import { ExpenseEditor } from "../ExpensePage/ExpenseEditor";
 import { inputOf, newValues, valuesOf } from "../ExpensePage/expenseValues";
+import { lockedReason } from "../ExpensePage/lockedReason";
 import { ReceiptPreview, useFocusedReceiptField } from "../ExpensePage/ReceiptPreview";
-import { RECEIPT_POLL_MS, saveFailureText } from "../expenseText";
+import { RECEIPT_POLL_MS } from "../expenseText";
+import { failureText } from "../failureText";
 import { t } from "../i18n";
+import { RECEIPT_TYPES } from "../receiptUpload";
 
 import { NewExpenseDialog, PHONE_SHEET } from "./NewExpenseDialog";
 
@@ -98,7 +102,7 @@ function DropZone({ busy, onFiles }: { busy: boolean; onFiles: (files: File[]) =
         ref={input}
         type="file"
         multiple
-        accept="application/pdf,image/jpeg,image/png,image/heic,image/heif"
+        accept={RECEIPT_TYPES}
         className="sr-only"
         aria-label={t("expense.chooseFile")}
         onChange={(event) => {
@@ -145,9 +149,8 @@ function HandEntry({ onBack, onClose }: { onBack: () => void; onClose: () => voi
         <ExpenseEditor
           formId={formId}
           initial={initial}
-          locked={false}
           saving={loading}
-          failure={saveFailureText(payloadError) ?? error?.message}
+          failure={failureText({ payloadError, error })}
           onDirtyChange={setChanged}
           onSave={(values) =>
             save(async () => (await create({ variables: { input: inputOf(values) } })).expense)
@@ -161,6 +164,7 @@ function HandEntry({ onBack, onClose }: { onBack: () => void; onClose: () => voi
 /** The draft a dropped receipt made: its receipt beside its fields, filling in as it is read. */
 function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: () => void }) {
   const form = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
+  const viewer = useViewer();
   const [poll, setPoll] = useState(true);
   const { data, error: loadError } = useQuery(ExpenseDocument, {
     variables: { id: expenseId },
@@ -229,9 +233,9 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
                 marks={expense.filledFromReceipt}
                 receiptTotal={expense.receiptTotal}
                 warnings={expense.warnings}
-                locked={!expense.access.canUpdate}
+                lockedReason={lockedReason(expense, viewer.employee?.id)}
                 saving={loading}
-                failure={saveFailureText(payloadError) ?? error?.message}
+                failure={failureText({ payloadError, error })}
                 onDirtyChange={setChanged}
                 onBoxFieldsChange={setBoxFields}
                 onSave={(values) =>

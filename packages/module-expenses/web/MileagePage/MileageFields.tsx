@@ -51,7 +51,10 @@ export function MileageFields({ values, onChange, disabled }: Props) {
         />
         <Label htmlFor="mileage-return">{t("mileage.return")}</Label>
       </div>
-      <Field id="mileage-miles" label={t("mileage.distance")}>
+      <Field
+        id="mileage-miles"
+        label={values.returnJourney ? t("mileage.distanceReturn") : t("mileage.distance")}
+      >
         <div className="relative">
           <Input
             id="mileage-miles"

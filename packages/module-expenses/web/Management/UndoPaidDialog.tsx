@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { UndoClaimPaidDocument } from "../__generated__/graphql";
 import { forgetExpenseLists } from "../cache";
+import { failureText } from "../failureText";
 import { t } from "../i18n";
 import { dialogActions, ManagementDialog } from "./actionDialog";
 
@@ -20,7 +21,7 @@ export function UndoPaidDialog({ claimId, title, employeeName, onClose }: Props)
   const [reason, setReason] = useState("");
   const cache = useCache();
   const [undo, { loading, error, payloadError }] = usePayloadMutation(UndoClaimPaidDocument);
-  const failure = payloadError?.message ?? error?.message;
+  const failure = failureText({ payloadError, error });
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();

@@ -11,7 +11,8 @@ import {
 import { t } from "../i18n";
 import type { ManagementSearch } from "../managementSearch";
 
-import { claimExportOf, linesQueryOf, type ClaimViewName } from "./claimFilters";
+import { claimExportOf } from "./claimExport";
+import { linesQueryOf, type ClaimViewName } from "./claimFilters";
 import { downloadClaims, downloadLines } from "./downloadClaimFile";
 
 type Props = {

@@ -425,6 +425,10 @@ const sharedEn: {
     readonly "filePreview.csvUnavailable": "This CSV cannot be shown here. Download it to open it.";
     readonly "filePreview.csvTruncated": "Showing the first {rows} rows. Download the file to see all rows.";
     readonly "filePreview.download": "Download";
+    readonly "discard.title": "Discard your changes?";
+    readonly "discard.detail": "Your changes won't be saved.";
+    readonly "discard.confirm": "Discard";
+    readonly "discard.keepEditing": "Keep editing";
     readonly "attachments.title": "Attachments";
     readonly "attachments.close": "Close";
     readonly "attachments.empty": "No attachments yet";

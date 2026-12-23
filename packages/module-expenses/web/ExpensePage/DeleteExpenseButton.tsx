@@ -15,6 +15,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { DeleteExpenseDocument, MyExpensesDocument } from "../__generated__/graphql";
+import { failureText } from "../failureText";
 import { t } from "../i18n";
 
 /** Deletes a not-claimed expense with its receipts once confirmed, then goes back to the list. */
@@ -24,13 +25,14 @@ export function DeleteExpenseButton({ expenseId }: { expenseId: string }) {
   const [remove, { loading, error, payloadError }] = usePayloadMutation(DeleteExpenseDocument, {
     refetch: [MyExpensesDocument],
   });
-  const failure = payloadError?.message ?? error?.message;
+  const failure = failureText({ payloadError, error });
 
   const confirm = async () => {
     try {
       await remove({ variables: { input: { id: expenseId } } });
       toast(t("expense.deleted"));
-      void navigate({ to: "/expenses" });
+      // What was typed goes with the expense, so the page does not ask about it.
+      void navigate({ to: "/expenses", ignoreBlocker: true });
     } catch {
       // The dialog shows the failure.
     }

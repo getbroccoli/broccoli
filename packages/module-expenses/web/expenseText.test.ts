@@ -61,6 +61,20 @@ it("splits a decided claim into what was submitted, rejected and is to pay", () 
   });
 });
 
+it("shows what a paid claim paid, not that it is still to pay", () => {
+  const claim = {
+    status: "PAID",
+    submittedTotal: { minor: "15671", currency: "GBP" },
+    total: { minor: "14200", currency: "GBP" },
+  };
+
+  expect(claimMoney(claim)).toEqual({
+    submitted: { minor: "15671", currency: "GBP" },
+    rejected: { minor: "1471", currency: "GBP" },
+    paid: { minor: "14200", currency: "GBP" },
+  });
+});
+
 it("has only the submitted total before a claim is decided", () => {
   const total = { minor: "2140", currency: "GBP" };
 

@@ -1,3 +1,4 @@
+import { ExpenseOwner } from "../ExpenseOwner";
 import { expenseDay } from "../expenseText";
 import { t } from "../i18n";
 
@@ -7,6 +8,7 @@ type ClaimRef = { id: string; title?: string | null; submittedAt: string };
 
 type Props = {
   expense: {
+    employeeId: string;
     spendDate: string | null;
     createdAt: string;
     claim: ClaimRef | null;
@@ -15,8 +17,17 @@ type Props = {
   };
 };
 
-/** Where an expense stands on its page: in a claim, rejected from one, or not claimed yet, with its day. */
+/** Whose expense it is and where it stands: in a claim, rejected from one, or not claimed yet, with its day. */
 export function ExpenseClaimState({ expense }: Props) {
+  return (
+    <>
+      <ExpenseOwner employeeId={expense.employeeId} />
+      <Standing expense={expense} />
+    </>
+  );
+}
+
+function Standing({ expense }: Props) {
   const date = expenseDay(expense.spendDate, expense.createdAt);
   if (expense.claim) {
     return (

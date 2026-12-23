@@ -2,7 +2,7 @@ import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { useState } from "react";
 
 import { CreateMileageDocument, MyExpensesDocument } from "../__generated__/graphql";
-import { saveFailureText } from "../expenseText";
+import { failureText } from "../failureText";
 import { t } from "../i18n";
 import { MileageForm } from "../MileagePage/MileageScreen";
 import { mileageInput, newMileageValues } from "../MileagePage/mileageValues";
@@ -32,11 +32,10 @@ export function MileageDialog({ onClose }: { onClose: () => void }) {
           initial={initial}
           expenseId={null}
           claimed={false}
-          locked={false}
           stored={[]}
           storedTotal={null}
           saving={loading}
-          failure={saveFailureText(payloadError) ?? error?.message}
+          failure={failureText({ payloadError, error })}
           onDirtyChange={setChanged}
           onSave={(values) =>
             save(

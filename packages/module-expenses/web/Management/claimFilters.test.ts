@@ -1,12 +1,7 @@
 import { expect, test } from "vitest";
 
-import {
-  chipsOf,
-  claimExportOf,
-  claimQueryOf,
-  filterSearchOf,
-  pendingChipsOf,
-} from "./claimFilters";
+import { claimExportOf } from "./claimExport";
+import { chipsOf, claimQueryOf, filterSearchOf, pendingChipsOf } from "./claimFilters";
 
 const AISHA = "019b0000-0000-7000-8000-000000000001";
 const SAM = "019b0000-0000-7000-8000-000000000002";

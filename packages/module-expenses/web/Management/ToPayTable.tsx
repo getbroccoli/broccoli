@@ -15,7 +15,7 @@ import { ExpenseClaimsDocument, type ExpenseClaimPartsFragment } from "../__gene
 import { claimColumn } from "../ExpensePage/ClaimLink";
 import { claimTitle, selectedTotal, submittedDay } from "../expenseText";
 import { t } from "../i18n";
-import type { ManagementSearch } from "../managementSearch";
+import type { ClaimFilterSearch, ManagementSearch } from "../managementSearch";
 import { countLabel, loadFailedNotice } from "../tableNotes";
 
 import { claimQueryOf } from "./claimFilters";
@@ -41,7 +41,7 @@ export function ToPayTable({
   search: ManagementSearch;
   toPayCount: number | undefined;
   onView: (view: "to_pay" | "all" | "paid") => void;
-  onSearch: (filters: Omit<ManagementSearch, "tab" | "view">) => void;
+  onSearch: (filters: ClaimFilterSearch) => void;
 }) {
   const navigate = useNavigate();
   const { data, loading, error, refetch } = useQuery(ExpenseClaimsDocument, {

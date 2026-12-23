@@ -122,6 +122,10 @@ export function ForeignSpend({ values, onChange, companyCurrency, disabled }: Pr
         reference={reference}
         loaded={quote !== undefined}
         rateShown={rateShown}
+        rateLabel={t("expense.foreign.rate", {
+          company: domesticName(companyCurrency),
+          foreign: foreign.currency,
+        })}
         disabled={disabled}
         onRate={(rate) => apply(rateDraft(foreign, reference?.rate ?? "", rate))}
       />
@@ -163,6 +167,7 @@ function RateCopy({
   reference,
   loaded,
   rateShown,
+  rateLabel,
   disabled,
   onRate,
 }: {
@@ -171,6 +176,8 @@ function RateCopy({
   reference: { rate: string; rateDate: string } | null;
   loaded: boolean;
   rateShown: string;
+  /** Says which way the rate goes, such as "How many pounds for 1 EUR". */
+  rateLabel: string;
   disabled: boolean;
   onRate: (rate: string) => void;
 }) {
@@ -179,7 +186,7 @@ function RateCopy({
     return (
       <div className="flex flex-col gap-3">
         <p className="text-xs text-muted-foreground">{t("expense.foreign.noRate")}</p>
-        <Field label={t("expense.foreign.rate")} id="expense-foreign-rate">
+        <Field label={rateLabel} id="expense-foreign-rate">
           <Input
             id="expense-foreign-rate"
             inputMode="decimal"
@@ -196,7 +203,7 @@ function RateCopy({
       {t("expense.foreign.ecbBefore", { foreign: moneyText(values, foreign.currency) })}{" "}
       <input
         id="expense-foreign-rate"
-        aria-label={t("expense.foreign.rate")}
+        aria-label={rateLabel}
         inputMode="decimal"
         value={rateShown}
         disabled={disabled}

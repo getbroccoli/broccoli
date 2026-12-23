@@ -1,8 +1,9 @@
 import { usePayloadMutation, useQuery } from "@getbroccoli/web-sdk/data";
+import { useViewer } from "@getbroccoli/web-sdk/people";
 import { RecordAttachments, useRecordAttachments } from "@getbroccoli/web-sdk/records";
 import { useParams } from "@getbroccoli/web-sdk/router";
 import { companyToday } from "@getbroccoli/web-sdk/terms";
-import { Skeleton } from "@getbroccoli/web-sdk/ui";
+import { DiscardPrompt, Skeleton } from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -14,19 +15,23 @@ import {
   SyncReceiptDocument,
   UpdateExpenseDocument,
 } from "../__generated__/graphql";
-import { RECEIPT_POLL_MS, saveFailureText } from "../expenseText";
+import { RECEIPT_POLL_MS } from "../expenseText";
+import { failureText } from "../failureText";
 import { t } from "../i18n";
 import { MileageExpense } from "../MileagePage/MileageExpense";
 import { PerDiemExpense } from "../PerDiemPage/PerDiemExpense";
 
+import { NotFound } from "../NotFound";
+import { loadFailedNotice } from "../tableNotes";
 import { WarningChips } from "../WarningChips";
 
 import { ExpenseActions } from "./ExpenseActions";
 import { ExpenseClaimState } from "./ExpenseClaimState";
 import { ExpenseEditor } from "./ExpenseEditor";
 import { ExpenseLayout } from "./ExpenseLayout";
+import { isClaimable, lockedReason } from "./lockedReason";
 import { ReceiptDrop } from "./ReceiptDrop";
-import { ReceiptPreview, useFocusedReceiptField } from "./ReceiptPreview";
+import { drawable, ReceiptPreview, useFocusedReceiptField } from "./ReceiptPreview";
 import { inputOf, valuesOf } from "./expenseValues";
 import { useReceiptSync } from "./useReceiptSync";
 
@@ -36,7 +41,7 @@ export function ExpensePage() {
     from: "/_authenticated/expenses/$expenseId",
   });
   const [poll, setPoll] = useState(false);
-  const { data, loading } = useQuery(ExpenseDocument, {
+  const { data, loading, error, refetch } = useQuery(ExpenseDocument, {
     variables: { id: expenseId },
     pollInterval: poll ? RECEIPT_POLL_MS : 0,
   });
@@ -47,7 +52,7 @@ export function ExpensePage() {
     return loading ? (
       <Skeleton className="h-[400px] rounded-xl" />
     ) : (
-      <p className="text-sm text-muted-foreground">{t("expense.notFound")}</p>
+      (loadFailedNotice(error, refetch) ?? <NotFound text={t("expense.notFound")} />)
     );
   }
   if (expense.kind === "MILEAGE") {
@@ -79,7 +84,8 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
   });
   const files = useRecordAttachments("expenses.Expense", expense.id);
   const { focused, onFocusCapture, boxFields, setBoxFields } = useFocusedReceiptField();
-  const claimable = expense.status === "NOT_CLAIMED" || expense.status === "REJECTED";
+  const claimable = isClaimable(expense);
+  const viewer = useViewer();
   const initial = valuesOf(expense, companyToday(), form.data?.expenseCurrency ?? "");
   const scanning = form.data?.expenseReceiptReading === true;
   const showDrop =
@@ -113,7 +119,8 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
               onSkip={() => setByHand(true)}
             />
           )}
-          {expense.receiptHighlights.length > 0 && (
+          {(expense.receiptHighlights.length > 0 ||
+            files.attachments.some(({ mimeType }) => drawable(mimeType))) && (
             <ReceiptPreview
               expenseId={expense.id}
               highlights={expense.receiptHighlights}
@@ -125,6 +132,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
         </div>
       }
     >
+      <DiscardPrompt unsaved={dirty} />
       {chips.length > 0 && (
         <div className="mb-6">
           <WarningChips warnings={chips} />
@@ -136,9 +144,9 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
           marks={expense.filledFromReceipt}
           receiptTotal={expense.receiptTotal}
           warnings={expense.warnings}
-          locked={!claimable || !expense.access.canUpdate}
+          lockedReason={lockedReason(expense, viewer.employee?.id)}
           saving={loading}
-          failure={saveFailureText(payloadError) ?? error?.message}
+          failure={failureText({ payloadError, error })}
           onDirtyChange={setDirty}
           onBoxFieldsChange={setBoxFields}
           onSave={async (values) => {

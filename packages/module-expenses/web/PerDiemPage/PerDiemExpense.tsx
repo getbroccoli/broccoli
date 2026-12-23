@@ -1,4 +1,6 @@
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { useViewer } from "@getbroccoli/web-sdk/people";
+import { DiscardPrompt } from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -10,7 +12,9 @@ import {
 import { ExpenseActions } from "../ExpensePage/ExpenseActions";
 import { ExpenseClaimState } from "../ExpensePage/ExpenseClaimState";
 import { ExpenseLayoutHeader } from "../ExpensePage/ExpenseLayout";
-import { invalidPerDiemTimes, saveFailureText } from "../expenseText";
+import { isClaimable, lockedReason } from "../ExpensePage/lockedReason";
+import { invalidPerDiemTimes } from "../expenseText";
+import { failureText } from "../failureText";
 import { t } from "../i18n";
 import { WarningChips } from "../WarningChips";
 
@@ -21,17 +25,19 @@ type Props = {
   expense: ExpensePartsFragment & { perDiem: NonNullable<ExpensePartsFragment["perDiem"]> };
 };
 
-/** A saved per diem trip: changed while it is not claimed, then deleted or claimed. */
+/** A saved per diem trip: changed while it is not claimed or rejected, then deleted or claimed. */
 export function PerDiemExpense({ expense }: Props) {
   const [dirty, setDirty] = useState(false);
   const [update, { loading, error, payloadError }] = usePayloadMutation(UpdatePerDiemDocument, {
     refetch: [MyExpensesDocument],
   });
-  const claimable = expense.status === "NOT_CLAIMED" || expense.status === "REJECTED";
+  const claimable = isClaimable(expense);
+  const viewer = useViewer();
   const initial = perDiemValuesOf(expense);
 
   return (
     <>
+      <DiscardPrompt unsaved={dirty} />
       <ExpenseLayoutHeader
         title={expense.description ?? t("perDiem.new")}
         subtitle={
@@ -51,9 +57,9 @@ export function PerDiemExpense({ expense }: Props) {
         key={JSON.stringify(initial)}
         initial={initial}
         stored={{ lines: expense.lines, total: expense.total }}
-        locked={!claimable || !expense.access.canUpdate}
+        lockedReason={lockedReason(expense, viewer.employee?.id)}
         saving={loading}
-        failure={saveFailureText(payloadError) ?? error?.message}
+        failure={failureText({ payloadError, error })}
         invalidTimes={invalidPerDiemTimes(payloadError)}
         onDirtyChange={setDirty}
         onSave={async (values) => {

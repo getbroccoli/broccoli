@@ -9,6 +9,7 @@ import { MarkClaimsPaidDocument } from "../__generated__/graphql";
 import { forgetExpenseLists } from "../cache";
 import { SELECT_CLASS } from "../ExpensePage/fieldStyles";
 import { type Money, selectedTotal } from "../expenseText";
+import { failureText } from "../failureText";
 import { t } from "../i18n";
 
 import { dialogActions, ManagementDialog } from "./actionDialog";
@@ -44,7 +45,7 @@ export function MarkPaidDialog({
   const missing = method === "BANK_TRANSFER" ? claims.find((claim) => !claim.hasBank) : undefined;
   const failure = missing
     ? t("management.missingBank", { name: missing.employeeName || t("management.column.employee") })
-    : (payloadError?.message ?? error?.message);
+    : failureText({ payloadError, error });
   const count = claims.length;
 
   const submit = async (event: FormEvent) => {
@@ -84,14 +85,16 @@ export function MarkPaidDialog({
       <PaidClaimTable claims={claims} total={total} />
       <div className="flex flex-col gap-2">
         <Label htmlFor="paid-on">{t("management.paidOn")}</Label>
-        <DatePicker
-          id="paid-on"
-          aria-label={t("management.paidOn")}
-          value={paidOn}
-          placeholder={t("management.paidOn")}
-          toDate={today}
-          onChange={setPaidOn}
-        />
+        <div className="flex">
+          <DatePicker
+            id="paid-on"
+            aria-label={t("management.paidOn")}
+            value={paidOn}
+            placeholder={t("management.paidOn")}
+            toDate={today}
+            onChange={setPaidOn}
+          />
+        </div>
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="paid-method">{t("management.method")}</Label>
@@ -99,7 +102,6 @@ export function MarkPaidDialog({
           id="paid-method"
           className={SELECT_CLASS}
           value={method}
-          aria-describedby="paid-method-hint"
           onChange={(event) => setMethod(event.target.value as (typeof METHODS)[number])}
         >
           {METHODS.map((each) => (
@@ -108,9 +110,6 @@ export function MarkPaidDialog({
             </option>
           ))}
         </select>
-        <p id="paid-method-hint" className="text-xs text-muted-foreground">
-          {t("management.methodHint")}
-        </p>
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="paid-reference">{t("management.reference")}</Label>

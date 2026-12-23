@@ -102,6 +102,7 @@ function lineRecord(row: AccountLineRow, employee: Employee | undefined): ClaimL
     submittedOn: dateInLondon(row.submittedAt),
     paidOn: row.paidOn,
     paymentMethod: row.paymentMethod,
+    paymentReference: row.paymentReference,
     expenseStatus: row.expenseStatus === "approved" ? "approved" : "submitted",
     spendDate: row.spendDate,
     merchant: row.merchant,

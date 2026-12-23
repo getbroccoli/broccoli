@@ -18,15 +18,20 @@ export type ManagementSearch = {
   hasDate?: "1";
   /** Every claim has an employee. The chip stays; the query adds no condition. */
   hasEmployee?: "1";
+  /** The cursor the shown page starts after; a changed filter, view or tab drops it. */
+  after?: string;
 };
+
+/** The parts of the address that narrow the claims. */
+export type ClaimFilterSearch = Omit<ManagementSearch, "tab" | "view" | "after">;
 
 /** True when the address is narrowing the claims, so an empty table is the filter's doing. */
 export function claimsAreFiltered(search: ManagementSearch): boolean {
   return Object.keys(claimFiltersOf(search)).length > 0;
 }
 
-/** The filters in the address, without the tab or the claims view. */
-export function claimFiltersOf(search: ManagementSearch): Omit<ManagementSearch, "tab" | "view"> {
+/** The filters in the address, without the tab, the claims view or the page. */
+export function claimFiltersOf(search: ManagementSearch): ClaimFilterSearch {
   return {
     ...(search.employee ? { employee: search.employee } : {}),
     ...(search.excludeEmployee ? { excludeEmployee: search.excludeEmployee } : {}),
@@ -66,6 +71,7 @@ export function managementSearch(search: Record<string, unknown>): ManagementSea
     ...(search.noDate === "1" ? { noDate: "1" } : {}),
     ...(search.hasDate === "1" ? { hasDate: "1" } : {}),
     ...(search.hasEmployee === "1" ? { hasEmployee: "1" } : {}),
+    ...(typeof search.after === "string" && search.after ? { after: search.after } : {}),
   };
 }
 

@@ -65,6 +65,7 @@ export {
   DialogHeader,
   DialogTitle,
 } from "./dialog";
+export { DiscardPrompt } from "./DiscardPrompt";
 export {
   DropdownMenu,
   DropdownMenuCheckboxItem,

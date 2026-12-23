@@ -28,6 +28,7 @@ export interface ClaimLineRecord {
   submittedOn: string;
   paidOn: string | null;
   paymentMethod: PaymentMethod | null;
+  paymentReference: string | null;
   expenseStatus: "submitted" | "approved";
   spendDate: string;
   merchant: string | null;
@@ -93,6 +94,7 @@ const FIXED_HEADERS = [
   "Submitted",
   "Paid date",
   "Payment method",
+  "Payment reference",
   "Expense status",
   "Spend date",
   "Merchant",
@@ -151,6 +153,7 @@ function lineCells(
     line.submittedOn,
     line.paidOn ?? "",
     line.paymentMethod ? PAYMENT_LABEL[line.paymentMethod] : "",
+    line.paymentReference ?? "",
     STATUS_LABEL[line.expenseStatus],
     line.spendDate,
     line.merchant ?? "",

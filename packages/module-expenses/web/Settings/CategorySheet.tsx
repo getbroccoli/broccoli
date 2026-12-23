@@ -23,6 +23,7 @@ import {
 } from "../__generated__/graphql";
 import { amountText } from "../ExpensePage/expenseValues";
 import { SELECT_CLASS } from "../ExpensePage/fieldStyles";
+import { failureText } from "../failureText";
 import { t } from "../i18n";
 
 import { LIMIT_ACTION_TEXT } from "./limitActionText";
@@ -48,7 +49,7 @@ export function CategorySheet({ category, onClose }: Props) {
   const [update, updated] = usePayloadMutation(UpdateExpenseCategoryDocument, REFETCH);
   const busy = created.loading || updated.loading;
   const failed = category ? updated : created;
-  const failure = failed.payloadError?.message ?? failed.error?.message;
+  const failure = failureText(failed);
   const limitRefused = refusesLimit(failed.payloadError);
   // A save in flight keeps the drawer open, so its refusal still shows.
   const close = () => !busy && onClose();

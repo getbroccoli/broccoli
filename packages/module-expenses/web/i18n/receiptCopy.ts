@@ -2,10 +2,12 @@
 export const receiptCopy = {
   "expenses.readingReceipt": "Reading receipt…",
   "expenses.scanFailed": "That receipt couldn’t be added.",
+  "expenses.notReceiptFile": "A receipt has to be a PDF, JPG, PNG or HEIC file.",
   "expenses.scanClearFailed": "That receipt couldn’t be cleared.",
   "expense.dropReceipt": "Drop a receipt here or choose one",
   "expense.chooseFile": "Choose file",
   "expense.noReceipt": "No receipt",
+  "expense.receiptNotNeeded": "Mileage and per diem need no receipt.",
   "expense.receiptFailed": "The receipt couldn’t load. Reload the page to try again.",
   "expense.scanHelp":
     "Broccoli reads the merchant, date, total and VAT. It never overwrites what you typed.",

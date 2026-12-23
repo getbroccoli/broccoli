@@ -5,7 +5,7 @@ import { DataTable, type DataTableColumn } from "@getbroccoli/web-sdk/ui";
 import { ClaimedExpensesDocument, type ExpenseRowPartsFragment } from "../__generated__/graphql";
 import { claimTitle, expenseCategories, expenseDay, expenseName } from "../expenseText";
 import { t } from "../i18n";
-import { countLabel, loadFailedNotice } from "../tableNotes";
+import { countLabel, cursorPager, loadFailedNotice } from "../tableNotes";
 import { ExpenseStatusPill } from "../ExpenseStatusPill";
 import { PaidAmount } from "../PaidAmount";
 
@@ -14,19 +14,25 @@ import { type PayPerson, usePayPeople } from "./payPeople";
 
 type Row = ExpenseRowPartsFragment;
 
-// shortcut: the first 200 claimed expenses; add the pager when a company has more.
+type Props = {
+  after: string | undefined;
+  onAfter: (after: string | undefined) => void;
+};
+
 const PAGE = 200;
 const SORT = { key: "date", direction: "desc" } as const;
 const CLAIMED = ["SUBMITTED", "APPROVED", "REJECTED"] as const;
 
 /** Every claimed expense, newest spend first. */
-export function ClaimedExpenses() {
+export function ClaimedExpenses({ after, onAfter }: Props) {
   const navigate = useNavigate();
   const { data, loading, error, refetch } = useQuery(ClaimedExpensesDocument, {
-    variables: { statuses: [...CLAIMED], first: PAGE },
+    variables: { statuses: [...CLAIMED], first: PAGE, after },
   });
   const rows = data?.expenses.edges.map(({ node }) => node);
   const { people } = usePayPeople((rows ?? []).map((row) => row.employeeId));
+
+  const pager = cursorPager(data?.expenses.pageInfo, after, onAfter);
 
   return (
     <DataTable
@@ -42,7 +48,13 @@ export function ClaimedExpenses() {
       }
       emptyState={t("management.emptyExpenses")}
       notice={loadFailedNotice(error, refetch)}
-      summary={countLabel(rows, t("expenses.countOne"), (count) => t("expenses.count", { count }))}
+      summary={countLabel(
+        rows,
+        t("expenses.countOne"),
+        (count) => t("expenses.count", { count }),
+        pager,
+      )}
+      pager={pager}
     />
   );
 }

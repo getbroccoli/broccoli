@@ -12,6 +12,9 @@ import { personName, usePayPeople } from "../Management/payPeople";
 import { paidClaimFacts } from "../payText";
 import { t } from "../i18n";
 import { ClaimStatusPill } from "../ClaimStatusPill";
+import { ExpenseOwner } from "../ExpenseOwner";
+import { NotFound } from "../NotFound";
+import { loadFailedNotice } from "../tableNotes";
 
 import { ClaimExpenses } from "./ClaimExpenses";
 import { FinanceClaimActions } from "./FinanceClaimActions";
@@ -27,7 +30,7 @@ export function ClaimPage() {
     from: "/_authenticated/expenses/claims/$claimId",
   });
   const viewer = useViewer();
-  const { data, loading } = useQuery(ExpenseClaimDocument, {
+  const { data, loading, error, refetch } = useQuery(ExpenseClaimDocument, {
     variables: { id: claimId },
   });
   const claim = data?.expenseClaim;
@@ -37,7 +40,7 @@ export function ClaimPage() {
     return loading ? (
       <Skeleton className="h-[400px] rounded-xl" />
     ) : (
-      <p className="text-sm text-muted-foreground">{t("claim.notFound")}</p>
+      (loadFailedNotice(error, refetch) ?? <NotFound text={t("claim.notFound")} />)
     );
   }
   const title = claimTitle(claim);
@@ -58,6 +61,7 @@ export function ClaimPage() {
             {title}
           </h1>
           <p className="text-sm text-muted-foreground">
+            <ExpenseOwner employeeId={claim.employeeId} />
             {t("claim.subtitle", { date: submitted })}
           </p>
         </div>
@@ -102,6 +106,7 @@ export function ClaimPage() {
           {money.rejected && (
             <Fact label={t("claim.rejected")}>{formatMoneyValue(money.rejected)}</Fact>
           )}
+          {money.paid && <Fact label={t("claim.paid")}>{formatMoneyValue(money.paid)}</Fact>}
           {money.toPay && <Fact label={t("claim.toPay")}>{formatMoneyValue(money.toPay)}</Fact>}
         </dl>
       </div>
