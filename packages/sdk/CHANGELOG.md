@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.1.60
+
+### Added
+
+- The module guide explains which versions a module's caret range accepts, and that an incompatible SDK is a new minor the module rebuilds for.
+
+### Changed
+
+- Nothing in the API.
+
+### What to change in your module
+
+- Nothing for this release.
+
 ## 0.1.59
 
 ### Added

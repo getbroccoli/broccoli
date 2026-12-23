@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.52
+
+### Added
+
+- `@getbroccoli/web-sdk/codegen` is published with its types. A GraphQL Code Generator config imports `documentsOutput`, `schemaTypesOutput` and `cacheOutputs` from it.
+
+### Changed
+
+- That import now resolves from the npm package. The helpers are unchanged.
+
+### What to change in your module
+
+- Nothing. An existing import of `@getbroccoli/web-sdk/codegen` stays as it is.
+
 ## 0.1.51
 
 ### Changed

@@ -1,10 +1,17 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
 import { sql } from "drizzle-orm";
 import { loadLiveBuildPackages, type OptionalModule } from "@getbroccoli/api";
 import { migrationPackage, storedCandidate } from "@getbroccoli/api/testing";
+import { SDK_VERSION } from "@getbroccoli/sdk/module";
 import { onTestFinished } from "vitest";
 
 import {
   confirmedBuild,
+  createBrowser,
+  digestOf,
   expect,
   type SandboxLive,
   sandboxTest as test,
@@ -12,7 +19,10 @@ import {
   startTestBroccoliServer,
   tempSandboxFolder,
   testLiveImage,
+  TestSeed,
+  TEST_OWNER,
   waitForStartup,
+  WEB_SDK_VERSION,
 } from "#test/support";
 
 test("records an unmet SDK range and starts with the other package", async ({
@@ -110,6 +120,97 @@ test("leaves out a package that needs a refused package", async ({ live, orm }) 
   ]);
 });
 
+test("runs the frozen Example package whose ranges admit this host", async ({
+  live,
+  orm,
+  databaseUrl,
+}) => {
+  const example = frozenExample("example-compatible.tgz");
+  await storedCandidate(live, {
+    moduleId: example.moduleId,
+    version: example.version,
+    digest: example.digest,
+    bytes: example.bytes,
+    manifest: { sdk: example.sdk, webSdk: example.webSdk, dependsOn: [] },
+  });
+  await seedBuildApproval(orm, [example.digest], confirmedBuild());
+  const { modules } = await loadLive(live);
+  expect(modules.map(({ definition }) => definition.id)).toContain(example.moduleId);
+  await new TestSeed(orm).passwordFor(live.owner.user!.userId, TEST_OWNER.password);
+
+  const server = await startTestBroccoliServer(databaseUrl, { modules });
+  try {
+    expect(await waitForStartup(server)).toMatchObject({ status: "ready" });
+    const browser = createBrowser(server.url);
+    expect((await browser.post("/api/auth/sign-in/email", TEST_OWNER)).status).toBe(200);
+    const response = await browser.graphql("{ recordTypes { recordType } appMenu { path } }");
+    expect(await response.json()).toMatchObject({
+      data: {
+        recordTypes: expect.arrayContaining([{ recordType: "acme.example.Item" }]) as unknown,
+        appMenu: expect.arrayContaining([{ path: "/assets" }]) as unknown,
+      },
+    });
+    const asset = await fetch(
+      `${server.url}/module-packages/${example.digest.slice("sha256:".length)}/web/index.js`,
+    );
+    expect(asset.status).toBe(200);
+    expect(asset.headers.get("content-type")).toBe("text/javascript; charset=utf-8");
+    expect(Buffer.from(await asset.arrayBuffer())).toEqual(
+      execFileSync("tar", ["-xOzf", example.path, "web/index.js"]),
+    );
+  } finally {
+    await server.stop();
+  }
+});
+
+test("leaves out the frozen Example package pinned to an older web SDK", async ({
+  live,
+  orm,
+  databaseUrl,
+}) => {
+  const example = frozenExample("example-web-sdk-pinned.tgz");
+  const healthy = migrationPackage("acme.healthy");
+  await storedCandidate(live, {
+    moduleId: example.moduleId,
+    version: example.version,
+    digest: example.digest,
+    bytes: example.bytes,
+    manifest: { sdk: example.sdk, webSdk: example.webSdk, dependsOn: [] },
+  });
+  await storedCandidate(live, healthy);
+  await seedBuildApproval(orm, [example.digest, healthy.digest], confirmedBuild());
+  await new TestSeed(orm).passwordFor(live.owner.user!.userId, TEST_OWNER.password);
+
+  const { modules, refused } = await loadLive(live);
+
+  expect(modules.map(({ definition }) => definition.id)).toEqual([healthy.moduleId]);
+  expect(refused).toHaveLength(1);
+  expect(refused[0]).toMatchObject({
+    moduleId: example.moduleId,
+    reason: "WEB_SDK_RANGE_UNMET",
+  });
+  expect(refused[0]!.message).toContain(WEB_SDK_VERSION);
+  expect((await orm.execute(sql`select * from module_off`)).rows).toMatchObject([
+    {
+      module_id: example.moduleId,
+      cause: "stopped_working",
+      reason: "sdk_range_unmet",
+      detail: "WEB_SDK_RANGE_UNMET",
+      digest: example.digest,
+    },
+  ]);
+  const server = await startTestBroccoliServer(databaseUrl, { modules });
+  try {
+    expect(await waitForStartup(server)).toMatchObject({ status: "ready" });
+    const browser = createBrowser(server.url);
+    expect((await browser.post("/api/auth/sign-in/email", TEST_OWNER)).status).toBe(200);
+    const response = await browser.graphql("{ __typename }");
+    expect(await response.json()).toEqual({ data: { __typename: "Query" } });
+  } finally {
+    await server.stop();
+  }
+});
+
 async function loadLive({ dependencies: { orm, logger } }: SandboxLive) {
   const loaded = await loadLiveBuildPackages({
     orm,
@@ -128,4 +229,80 @@ async function expectReady(databaseUrl: string, modules: OptionalModule[]) {
   } finally {
     await server.stop();
   }
+}
+
+type FrozenExample = {
+  path: string;
+  moduleId: string;
+  version: string;
+  digest: string;
+  sdk: string;
+  webSdk: string;
+  bytes: Buffer;
+};
+
+const fixtures = new URL("../fixtures/sdkCompatibility/", import.meta.url);
+
+/** Reads the named frozen Example archive and checks the fixtures against this host. */
+function frozenExample(file: string): FrozenExample {
+  const provenance = /```provenance\n([\s\S]*?)```/.exec(
+    readFileSync(new URL("README.md", fixtures), "utf8"),
+  )?.[1];
+  if (!provenance) throw new Error("Missing provenance block in the frozen Example fixtures");
+  const examples = new Map<string, FrozenExample>();
+  let builtSdk: string | undefined;
+  let builtWebSdk: string | undefined;
+  for (const line of provenance.trim().split("\n")) {
+    const [name, ...fields] = line.split(/\s+/);
+    if (name === "base") {
+      expect(fields[0]).toMatch(/^[0-9a-f]{40}$/);
+      continue;
+    }
+    if (name === "builtSdk") {
+      builtSdk = fields[0];
+      continue;
+    }
+    if (name === "builtWebSdk") {
+      builtWebSdk = fields[0];
+      continue;
+    }
+    const [digest, sdk, webSdk, moduleId, version] = fields;
+    if (!name || !digest || !sdk || !webSdk || !moduleId || !version) {
+      throw new Error(`Invalid provenance line: ${line}`);
+    }
+    const path = fileURLToPath(new URL(name, fixtures));
+    const bytes = readFileSync(path);
+    expect(digestOf(bytes)).toBe(digest);
+    const manifest = JSON.parse(
+      execFileSync("tar", ["-xOzf", path, "broccoli-module.json"], { encoding: "utf8" }),
+    ) as { id: string; version: string; sdk: string; webSdk: string };
+    expect(manifest).toMatchObject({ id: moduleId, version, sdk, webSdk });
+    examples.set(name, { path, moduleId, version, digest, sdk, webSdk, bytes });
+  }
+  if (!builtSdk || !builtWebSdk) {
+    throw new Error("Missing built SDK versions in the provenance block");
+  }
+  expect(builtSdk).not.toBe(SDK_VERSION);
+  expect(builtWebSdk).not.toBe(WEB_SDK_VERSION);
+  const compatible = examples.get("example-compatible.tgz");
+  const pinned = examples.get("example-web-sdk-pinned.tgz");
+  if (!compatible || !pinned) {
+    throw new Error("Missing frozen Example archives in the provenance block");
+  }
+  expect(admits(compatible.sdk, SDK_VERSION)).toBe(true);
+  expect(admits(compatible.webSdk, WEB_SDK_VERSION)).toBe(true);
+  expect(admits(pinned.webSdk, WEB_SDK_VERSION)).toBe(false);
+  const selected = examples.get(file);
+  if (!selected) throw new Error(`Missing frozen Example archive ${file}`);
+  return selected;
+}
+
+function admits(range: string, version: string): boolean {
+  const caret = /^\^0\.1\.(\d+)$/.exec(range);
+  if (caret) {
+    const running = /^0\.1\.(\d+)$/.exec(version);
+    return running !== null && Number(running[1]) >= Number(caret[1]);
+  }
+  if (/^\d+\.\d+\.\d+$/.test(range)) return range === version;
+  throw new Error(`Unsupported version range: ${range}`);
 }

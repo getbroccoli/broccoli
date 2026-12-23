@@ -1,5 +1,5 @@
 import type { CodegenConfig } from "@graphql-codegen/cli";
-import { cacheOutputs, documentsOutput, schemaTypesOutput } from "@getbroccoli/web-sdk/codegen";
+import { cacheOutputs, documentsOutput, schemaTypesOutput } from "../web-sdk/codegen/index";
 
 const config: CodegenConfig = {
   // Time off's SDL on the schema it extends: the API's own, without optional modules.

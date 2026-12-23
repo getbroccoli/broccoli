@@ -1,8 +1,13 @@
+/* eslint-disable max-lines -- Keep the shared seed methods in one place. */
+import { randomUUID } from "node:crypto";
+
+import { hashPassword } from "better-auth/crypto";
 import { todayInUtc } from "@getbroccoli/sdk/dates";
 import type { Orm } from "@getbroccoli/sdk/db";
 import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 import type { Employee } from "@getbroccoli/sdk/employees";
 
+import { account } from "../../src/core/auth";
 import { instanceRepository } from "../../src/core/instance/db";
 import type { AiSource, MailSource, SetupStep } from "../../src/core/instance/domain";
 import { hashSetupToken } from "../../src/core/instance/helpers";
@@ -64,6 +69,17 @@ export class TestSeed {
       employeeDirectory(this.orm),
       { profiles: registeredProfiles() },
     );
+  }
+
+  /** Gives an existing user a password, as `seedUser` does when it creates one. */
+  async passwordFor(userId: string, password: string): Promise<void> {
+    await this.orm.insert(account).values({
+      id: randomUUID(),
+      accountId: userId,
+      providerId: "credential",
+      userId,
+      password: await hashPassword(password),
+    });
   }
 
   user = (options: Parameters<typeof seedUser>[1]) => seedUser(this.orm, options);

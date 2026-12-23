@@ -52,6 +52,7 @@ jobs:
           standalone: true
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo build --filter @getbroccoli/sdk --filter @getbroccoli/web-sdk
+      - run: node .github/scripts/checkPackedExports.mjs
       # npm logs each package's provenance in Sigstore's transparency log, which sometimes answers
       # 500. A retry is safe: packages already published are skipped.
       - run: |

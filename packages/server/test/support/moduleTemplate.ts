@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync, mkdtempDisposableSync } from "node:fs";
+import { appendFileSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,6 +14,7 @@ const packages = fileURLToPath(new URL("../../../", import.meta.url));
 export function buildTemplatePackage(): {
   path: string;
   digest: string;
+  webSdkPack: string;
   [Symbol.dispose](): void;
 } {
   const folder = mkdtempDisposableSync(join(tmpdir(), "broccoli-template-"));
@@ -34,7 +35,114 @@ export function buildTemplatePackage(): {
     const output = execFileSync("pnpm", ["--silent", "package"], { cwd, encoding: "utf8" });
     const result = /^(\/[^\n]+) (sha256:[0-9a-f]{64})\n$/.exec(output);
     if (!result) throw new Error("Template packaging did not print the archive path and digest.");
-    return { path: result[1]!, digest: result[2]!, [Symbol.dispose]: () => folder.remove() };
+    return {
+      path: result[1]!,
+      digest: result[2]!,
+      webSdkPack: webSdk,
+      [Symbol.dispose]: () => folder.remove(),
+    };
+  } catch (error) {
+    folder.remove();
+    throw error;
+  }
+}
+
+/**
+ * Generates documents, schema types and cache policies with the codegen CLI installed beside the
+ * packed web SDK, as an outside author would, in a scratch directory owned by the caller.
+ */
+export function generateWithPackedCodegen(webSdkPack: string): {
+  documents: string;
+  schemaTypes: string;
+  policies: string;
+  [Symbol.dispose](): void;
+} {
+  const folder = mkdtempDisposableSync(join(tmpdir(), "broccoli-codegen-"));
+  try {
+    writeFileSync(
+      join(folder.path, "package.json"),
+      JSON.stringify({
+        name: "packed-codegen-smoke",
+        private: true,
+        type: "module",
+        dependencies: {
+          "@getbroccoli/web-sdk": `file:${webSdkPack}`,
+          graphql: "16.14.2",
+          "@graphql-codegen/cli": "7.4.3",
+          "@graphql-codegen/client-preset": "6.2.2",
+          "@graphql-codegen/typescript": "6.1.0",
+          "@graphql-codegen/fragment-matcher": "7.1.0",
+          "@graphql-codegen/plugin-helpers": "7.4.2",
+          "@graphql-typed-document-node/core": "3.2.0",
+        },
+      }),
+    );
+    writeFileSync(
+      join(folder.path, "schema.graphql"),
+      `type Query {
+  items: ItemConnection!
+  desk: Desk!
+}
+
+type ItemConnection {
+  edges: [ItemEdge!]!
+}
+
+type ItemEdge {
+  node: Item!
+}
+
+type Item {
+  id: ID!
+}
+
+type Desk {
+  label: String!
+}
+`,
+    );
+    writeFileSync(
+      join(folder.path, "query.graphql"),
+      `query Items {
+  items {
+    edges {
+      node {
+        id
+      }
+    }
+  }
+}
+`,
+    );
+    writeFileSync(
+      join(folder.path, "codegen.ts"),
+      `import type { CodegenConfig } from "@graphql-codegen/cli";
+import { cacheOutputs, documentsOutput, schemaTypesOutput } from "@getbroccoli/web-sdk/codegen";
+
+const config: CodegenConfig = {
+  schema: "schema.graphql",
+  documents: "query.graphql",
+  generates: {
+    ...documentsOutput("out/"),
+    ...schemaTypesOutput("out/schema.ts"),
+    ...cacheOutputs("out/"),
+  },
+};
+
+export default config;
+`,
+    );
+    execFileSync("pnpm", ["install"], { cwd: folder.path, stdio: ["ignore", "ignore", "inherit"] });
+    execFileSync("pnpm", ["exec", "graphql-codegen", "--config", "codegen.ts"], {
+      cwd: folder.path,
+      stdio: ["ignore", "ignore", "inherit"],
+    });
+    return {
+      documents: readFileSync(join(folder.path, "out/graphql.ts"), "utf8"),
+      schemaTypes: readFileSync(join(folder.path, "out/schema.ts"), "utf8"),
+      policies: readFileSync(join(folder.path, "out/type-policies.ts"), "utf8"),
+      [Symbol.dispose]: () => folder.remove(),
+    };
   } catch (error) {
     folder.remove();
     throw error;

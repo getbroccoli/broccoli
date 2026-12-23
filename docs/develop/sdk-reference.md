@@ -87,7 +87,7 @@ The reports follow the newest Broccoli. For the exact types of the version you i
 ### Checks and builds
 
 - [`@getbroccoli/web-sdk/pages`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.pages.api.md): the page catalog: every part a page made of data can use, and a check that a page is valid. The [page reference](page-reference.md) explains them.
-- [`@getbroccoli/web-sdk/codegen`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/codegen/index.ts): settings for generating types from your GraphQL queries.
+- [`@getbroccoli/web-sdk/codegen`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.codegen.api.md): settings for an author's GraphQL Code Generator config. Import `documentsOutput`, `schemaTypesOutput` and `cacheOutputs` from `@getbroccoli/web-sdk/codegen`.
 
 ## Recipes
 

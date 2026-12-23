@@ -1,6 +1,6 @@
 {
   "name": "@getbroccoli/web-sdk",
-  "version": "0.1.51",
+  "version": "0.1.52",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
@@ -22,7 +22,10 @@
       "types": "./dist/agents/index.d.ts",
       "default": "./dist/agents/index.js"
     },
-    "./codegen": "./codegen/index.ts",
+    "./codegen": {
+      "types": "./codegen/dist/index.d.ts",
+      "default": "./codegen/dist/index.js"
+    },
     "./data": {
       "development": "./src/data/index.ts",
       "types": "./dist/data/index.d.ts",
@@ -103,6 +106,7 @@
   },
   "files": [
     "dist",
+    "codegen/dist",
     "src",
     "!src/**/*.test.ts",
     "!src/**/*.test.tsx",
@@ -120,6 +124,7 @@
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
+    "@graphql-codegen/plugin-helpers": "7.4.2",
     "@json-render/core": "0.23.0",
     "@milkdown/core": "7.24.0",
     "@milkdown/plugin-clipboard": "7.24.0",
@@ -155,7 +160,6 @@
     "@getbroccoli/config": "workspace:*",
     "@graphql-codegen/cli": "7.4.3",
     "@graphql-codegen/client-preset": "6.2.2",
-    "@graphql-codegen/plugin-helpers": "7.4.2",
     "@graphql-codegen/typescript": "6.1.0",
     "@graphql-typed-document-node/core": "3.2.0",
     "@phosphor-icons/react": "2.1.10",

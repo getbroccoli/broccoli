@@ -15,6 +15,8 @@ A module adds to Broccoli through the server SDK, `@getbroccoli/sdk`, and the we
 
 A module states the versions it accepts as semver ranges in its manifest: `sdk` for the SDK, `webSdk` for the web SDK. Use caret ranges of the versions above, `^{{sdkVersion}}` and `^{{webSdkVersion}}`, and the same ranges for the two packages in `package.json`. A feature marked with a version, such as catalog `^0.1.16` (the page catalog's version is the web SDK's), needs at least that version.
 
+A caret that begins `0.1`, such as `^0.1.51`, accepts later `0.1` patches and does not accept `0.2.0`. An incompatible SDK is published as the next minor. Rebuild the module for it: follow the changelogs, update `sdk` and `webSdk` in `broccoli-module.json` and the same two dependencies in `package.json`, and raise the `catalog` of any page whose parts changed.
+
 To upgrade a module, read what changed at `/api/sdk-changelog` on this Broccoli: each version lists what it adds, what it changes and what to change in your module. Raise both ranges to the versions above, apply "What to change in your module" of every version since yours, then raise the module's version, build, upload and `sandbox_update` with the new package, and check the preview.
 
 ## The workflow
