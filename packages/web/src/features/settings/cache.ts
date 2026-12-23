@@ -7,7 +7,7 @@ import {
   type PermissionProfileFieldsFragment,
 } from "@/__generated__/graphql";
 import { forgetSession } from "@/apollo";
-import { forgetProfileAssignments } from "@/features/employees";
+import { forgetProfileAssignments, isCustomProfileKey } from "@/features/employees";
 import { forgetRecordTypes } from "@/features/records";
 
 /** Removes a deleted department from every cached list. */
@@ -134,11 +134,4 @@ function rememberModuleProfile(cache: ApolloCache, profile: PermissionProfile): 
 /** The server's label order for custom profiles, which the list shows until it next loads. */
 function byLabel(left: { label: string }, right: { label: string }): number {
   return left.label.toLowerCase() < right.label.toLowerCase() ? -1 : 1;
-}
-
-/** A workspace custom profile's key: `custom.` and a UUID, never a module's longer namespace. */
-const CUSTOM_PROFILE_KEY = /^custom\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-function isCustomProfileKey(key: string): boolean {
-  return CUSTOM_PROFILE_KEY.test(key);
 }

@@ -5,7 +5,7 @@ import { ModuleProfilesDocument, type ModuleProfilesQuery } from "@/__generated_
 /** A permission profile a module declares, which admins give beside Admin. */
 export type ModuleProfile = ModuleProfilesQuery["moduleProfiles"][number];
 
-/** The profiles the build's modules declare, in load order; empty until they load. */
-export function useModuleProfiles(): readonly ModuleProfile[] {
-  return useQuery(ModuleProfilesDocument).data?.moduleProfiles ?? [];
+/** The profiles the build's modules declare, in load order; undefined until they load. */
+export function useModuleProfiles(): readonly ModuleProfile[] | undefined {
+  return useQuery(ModuleProfilesDocument).data?.moduleProfiles;
 }

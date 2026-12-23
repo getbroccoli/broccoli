@@ -26,7 +26,7 @@ type Props = {
   onRemoved: () => void;
 };
 
-/** Confirms removing an employee, with an optional reason; their history stays. No undo. */
+/** Confirms removing an employee, with an optional reason. No undo. */
 export function RemoveEmployeeDialog({ open, onOpenChange, employee, onRemoved }: Props) {
   const [reason, setReason] = useState("");
   const [deleteEmployee, { loading, error, payloadError, reset }] = usePayloadMutation(
@@ -78,7 +78,9 @@ export function RemoveEmployeeDialog({ open, onOpenChange, employee, onRemoved }
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t("people.panel.remove.title", { name: fullName })}</AlertDialogTitle>
-          <AlertDialogDescription>{t("people.panel.remove.detail")}</AlertDialogDescription>
+          <AlertDialogDescription>
+            {t("people.panel.remove.detail", { firstName: employee.firstName })}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <Input
           value={reason}

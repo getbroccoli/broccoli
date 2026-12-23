@@ -198,6 +198,7 @@ export const peopleEn = {
   "people.panel.permissionProfile.employee": "Employee",
   "people.panel.permissionProfile.admin": "Admin",
   "people.panel.permissionProfile.owner": "Owner",
+  "people.panel.permissionProfile.deleted": "Deleted profile",
   "people.panel.employeePicker.search": "Find a person…",
   "people.panel.employeePicker.none": "None",
   "people.panel.employeePicker.noMatches": "No one found.",
@@ -250,7 +251,8 @@ export const peopleEn = {
   "people.panel.discard.cancel": "Keep editing",
   "people.panel.remove.menu": "Remove {name}",
   "people.panel.remove.title": "Remove {name}?",
-  "people.panel.remove.detail": "They leave People. Their history is kept.",
+  "people.panel.remove.detail":
+    "This deletes {firstName}’s record and sign-in, with their time off, expenses and bank details. The log of changes to their record is kept. You can’t undo it.",
   "people.panel.remove.reason": "Why? (optional)",
   "people.panel.remove.confirm": "Remove",
   "people.panel.remove.pending": "Removing…",

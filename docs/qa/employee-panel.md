@@ -165,7 +165,8 @@ Seed as `docs/qa/setup.md` says, with the example module on: Lena holds Finance 
 
 ## Remove
 
-- [ ] ⋯ → "Remove <name>" asks "Remove <name>?" with an optional reason; Cancel keeps them.
+- [ ] ⋯ → "Remove <name>" asks "Remove <name>?", says "This deletes <first name>’s record and sign-in, with their time off, expenses and bank details. The log of changes to their record is kept. You can’t undo it." and takes an optional reason; Cancel keeps them.
+- [ ] Removing a person who has documents is refused with "Delete this employee's documents first." and the dialog stays open.
 - [ ] Remove closes the panel, shows "<name> removed" and the person leaves People; browser Back then shows "This person doesn’t exist."
 - [ ] Pressing Back while a removal is still pending and opening another person keeps that person's panel open when the removal ends.
 

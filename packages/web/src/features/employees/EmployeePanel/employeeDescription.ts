@@ -7,6 +7,7 @@ import { t } from "@/i18n";
 import { type CustomField, customRecordFields } from "./customFieldDescription";
 import type { EmployeeFieldKey } from "./employeeDraft";
 import { employeeChangeSentence } from "./employeeHistoryText";
+import { isCustomProfileKey } from "../customProfileKey";
 import { DepartmentPicker } from "../DepartmentPicker";
 import { EmployeePicker } from "../EmployeePicker";
 import { LocationPicker } from "../LocationPicker";
@@ -76,7 +77,7 @@ export const EMPLOYEE_DESCRIPTION = {
       label: t("people.panel.field.permissionProfiles"),
       section: t("people.panel.section.access"),
       editor: PermissionProfilePicker,
-      format: (value) => formatProfiles(value, []),
+      format: (value) => formatProfiles(value, undefined),
     },
     {
       key: "signIn",
@@ -129,7 +130,7 @@ export const EMPLOYEE_DESCRIPTION = {
 /** The employee's description in history, their custom fields by the keys history gives them. */
 export function employeeHistoryDescription(
   customFields: readonly CustomField[],
-  moduleProfiles: readonly ModuleProfile[],
+  moduleProfiles: readonly ModuleProfile[] | undefined,
 ): RecordDescription {
   const { fields } = employeeDescriptionWith(customFields, moduleProfiles);
   const custom = new Set(customFields.map(({ id }) => id));
@@ -147,7 +148,7 @@ export function employeeHistoryDescription(
  */
 export function employeeDescriptionWith(
   customFields: readonly CustomField[],
-  moduleProfiles: readonly ModuleProfile[],
+  moduleProfiles: readonly ModuleProfile[] | undefined,
 ): RecordDescription {
   const fields = EMPLOYEE_DESCRIPTION.fields.map((field) =>
     field.key === "permissionProfiles"
@@ -158,14 +159,23 @@ export function employeeDescriptionWith(
 }
 
 /** Profiles by their labels; the panel holds "EMPLOYEE,ADMIN", history "EMPLOYEE, ADMIN". */
-function formatProfiles(value: string, moduleProfiles: readonly ModuleProfile[]): string {
+function formatProfiles(
+  value: string,
+  moduleProfiles: readonly ModuleProfile[] | undefined,
+): string {
   return value
     .split(",")
-    .map((name) => {
-      const key = name.trim();
-      return PROFILE_LABELS[key] ?? moduleProfiles.find(({ id }) => id === key)?.label ?? key;
-    })
+    .map((key) => profileLabel(key.trim(), moduleProfiles))
     .join(", ");
+}
+
+/** History outlives a custom profile, so one missing from the loaded profiles was deleted. */
+function profileLabel(key: string, moduleProfiles: readonly ModuleProfile[] | undefined): string {
+  return (
+    PROFILE_LABELS[key] ??
+    moduleProfiles?.find(({ id }) => id === key)?.label ??
+    (moduleProfiles && isCustomProfileKey(key) ? t("people.panel.permissionProfile.deleted") : key)
+  );
 }
 
 function textField(

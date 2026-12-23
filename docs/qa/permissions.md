@@ -86,7 +86,7 @@ Create a second custom profile "Reviewers" with Everyone › View on People, ope
 - [ ] Renaming HR to "People ops" with Rename in the header and saving toasts "People ops saved"; the list and the picker show People ops, Ana still holds it with People 1, and its URL keeps the same `custom.<id>`.
 - [ ] People ops' History shows "You changed name HR → People ops" under Today, and no permissions line.
 - [ ] Removing People ops from Ana, then reloading the list, makes its People 0, and Ana's own History records "changed permissions Employee, People ops → Employee".
-- [ ] Delete on People ops at 0 toasts "People ops deleted" and removes it from the list and the picker.
+- [ ] Delete on People ops at 0 toasts "People ops deleted" and removes it from the list and the picker; after a reload, Ana's own History reads "changed permissions Employee, Deleted profile → Employee".
 - [ ] At desktop width, History sits below the panel; at phone width the header, panel and History are usable.
 
 ## Fields
