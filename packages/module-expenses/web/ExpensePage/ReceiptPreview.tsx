@@ -16,7 +16,8 @@ type Props = {
 };
 
 /** Types browsers draw in an img; HEIC and HEIF upload fine but stay blank. */
-const drawable = (mimeType: string) => mimeType.startsWith("image/") && !/hei[cf]/i.test(mimeType);
+export const drawable = (mimeType: string) =>
+  mimeType.startsWith("image/") && !/hei[cf]/i.test(mimeType);
 
 /** The image receipt the reading took values from, with a box round each value still held. */
 export function ReceiptPreview({ expenseId, highlights, focused, boxFields }: Props) {

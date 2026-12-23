@@ -102,7 +102,12 @@ export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowParts
                 <ExpenseStatusPill {...expense} />
               </td>
               <td className="px-4 py-3 text-right tabular-nums">
-                {expense.total ? formatMoneyValue(expense.total) : ""}
+                {expense.total && formatMoneyValue(expense.pays ?? expense.total)}
+                {expense.total && expense.pays && (
+                  <span className="block text-xs whitespace-nowrap text-muted-foreground">
+                    {t("claim.paidOf", { total: formatMoneyValue(expense.total) })}
+                  </span>
+                )}
               </td>
             </tr>
           ))}

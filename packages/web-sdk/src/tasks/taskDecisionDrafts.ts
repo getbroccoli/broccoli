@@ -5,7 +5,10 @@ export interface TaskDecisionDraft {
   comment: string;
 }
 
-const DRAFT_PREFIX = "broccoli:task-decision-draft:";
+/** Every draft's key starts with this, so signing out clears the older ones too. */
+const ALL_DRAFTS_PREFIX = "broccoli:task-decision-draft:";
+/** Version 2: older drafts hold approvals nobody chose, which must not come back. */
+const DRAFT_PREFIX = `${ALL_DRAFTS_PREFIX}v2:`;
 
 /** Reasons and comments stay in this page's memory only: a reload clears them, choices stay. */
 const draftTexts = new Map<string, Pick<TaskDecisionDraft, "reasons" | "comment">>();
@@ -39,10 +42,6 @@ export function readTaskDecisionDraft(key: string | null | undefined): TaskDecis
     const parsed = JSON.parse(raw) as Partial<TaskDecisionDraft> | null;
     if (!parsed || typeof parsed !== "object") return null;
     const choices = validChoicesOf(parsed.choices ?? {});
-    // An older version stored text too; keep only the choices.
-    if ("reasons" in parsed || "comment" in parsed) {
-      window.localStorage.setItem(key, JSON.stringify({ choices }));
-    }
     return { choices, ...(draftTexts.get(key) ?? { reasons: {}, comment: "" }) };
   } catch {
     return null;
@@ -81,7 +80,7 @@ export function clearTaskDecisionDrafts(): void {
     const keys: string[] = [];
     for (let index = 0; index < storage.length; index++) {
       const key = storage.key(index);
-      if (key?.startsWith(DRAFT_PREFIX)) keys.push(key);
+      if (key?.startsWith(ALL_DRAFTS_PREFIX)) keys.push(key);
     }
     for (const key of keys) storage.removeItem(key);
   } catch {

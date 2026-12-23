@@ -23,6 +23,14 @@ export interface ItemsTaskResultForm {
 export const MAX_RESULT_COMMENT_LENGTH = 2000;
 
 // @public
+export interface OpenTaskHolder {
+    // (undocumented)
+    assigneeEmployeeId: string;
+    // (undocumented)
+    since: Date;
+}
+
+// @public
 export interface Task {
     // (undocumented)
     askedByEmployeeId: string | null;
@@ -107,6 +115,7 @@ export interface TaskResultOption {
 // @public
 export interface Tasks {
     listMyOpenTasksOnRecords(ctx: SecurityContext, recordType: string, recordIds: readonly string[]): Promise<Map<string, Task[]>>;
+    listOpenTaskHolders(ctx: SecurityContext, recordType: string, recordIds: readonly string[]): Promise<Map<string, OpenTaskHolder>>;
 }
 
 // @public (undocumented)

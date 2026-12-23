@@ -367,6 +367,17 @@ const sharedEn: {
     readonly "tasks.decision.submitFor": "Submit decision for {name}";
     readonly "tasks.decision.cancel": "Cancel";
     readonly "tasks.decision.counts": "{approved} approved · {rejected} rejected";
+    readonly "tasks.decision.items": "{count} items";
+    readonly "tasks.decision.itemsOne": "1 item";
+    readonly "tasks.decision.toDecide": "To decide";
+    readonly "tasks.decision.approved": "Approved";
+    readonly "tasks.decision.rejected": "Rejected";
+    readonly "tasks.decision.reasonNeeded": "Reason needed";
+    readonly "tasks.decision.yours": "Your decision";
+    readonly "tasks.decision.decided": "{decided} of {total} decided";
+    readonly "tasks.decision.itemOf": "Item {position} of {total}";
+    readonly "tasks.decision.previous": "Previous item";
+    readonly "tasks.decision.next": "Next item";
     readonly "tasks.decision.unreadableItem": "You can't open this item";
     readonly "tasks.decision.itemsUnreadable": "You need access to every item to submit a decision.";
     readonly "tasks.decision.approveFor": "Approve for {name}";

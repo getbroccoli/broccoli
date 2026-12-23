@@ -39,9 +39,9 @@ export function MileageDialog({ onClose }: { onClose: () => void }) {
           failure={saveFailureText(payloadError) ?? error?.message}
           onDirtyChange={setChanged}
           onSave={(values) =>
-            save(() => create({ variables: { input: mileageInput(values) } })).catch(
-              () => undefined,
-            )
+            save(
+              async () => (await create({ variables: { input: mileageInput(values) } })).expense,
+            ).catch(() => undefined)
           }
         />
       )}

@@ -6,7 +6,9 @@ import { Skeleton } from "@getbroccoli/web-sdk/ui";
 import type { ReactNode } from "react";
 
 import { ExpenseClaimDocument } from "../__generated__/graphql";
+import { claimWait } from "../claimWait";
 import { claimMoney, claimTitle, submittedDay } from "../expenseText";
+import { personName, usePayPeople } from "../Management/payPeople";
 import { paidClaimFacts } from "../payText";
 import { t } from "../i18n";
 import { ClaimStatusPill } from "../ClaimStatusPill";
@@ -29,6 +31,8 @@ export function ClaimPage() {
     variables: { id: claimId },
   });
   const claim = data?.expenseClaim;
+  const holderId = claim?.approvalHolder?.employeeId;
+  const { people } = usePayPeople([holderId]);
   if (!claim) {
     return loading ? (
       <Skeleton className="h-[400px] rounded-xl" />
@@ -40,6 +44,7 @@ export function ClaimPage() {
   const submitted = submittedDay(claim.submittedAt);
   const money = claimMoney(claim);
   const paid = paidClaimFacts(claim);
+  const wait = claimWait(claim, personName(people.get(holderId ?? "")));
 
   return (
     <>
@@ -80,6 +85,11 @@ export function ClaimPage() {
           <Fact label={t("claim.status")}>
             <ClaimStatusPill status={claim.status} />
           </Fact>
+          {wait && !paid && (
+            <Fact label={t("claim.waitingFor")}>
+              {[wait.who, wait.when].filter(Boolean).join(", ")}
+            </Fact>
+          )}
           <Fact label={t("claim.submitted")}>{submitted}</Fact>
           {paid && (
             <>

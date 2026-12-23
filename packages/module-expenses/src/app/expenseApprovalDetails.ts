@@ -1,0 +1,66 @@
+import { formatShortDay, parseCalendarDate } from "@getbroccoli/sdk/dates";
+import type { Orm } from "@getbroccoli/sdk/db";
+import { moneyText } from "@getbroccoli/sdk/money";
+import type { ApprovalDetail } from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
+
+import { categoryRepository, expenseRepository } from "../db";
+import { expenseProperty, readableExpenses } from "./expenseRecordType";
+import { type ExpenseView, expenseViews } from "./expenseView";
+
+/** What an approver reads about each of these expenses they may read, by expense id. */
+export function expenseApprovalDetails(orm: Orm) {
+  return async (
+    ctx: SecurityContext,
+    ids: readonly string[],
+  ): Promise<Map<string, readonly ApprovalDetail[]>> => {
+    const readable = await readableExpenses(ctx, expenseProperty(orm));
+    const rows = await expenseRepository(orm).findByIds(ids, readable);
+    const views = await expenseViews(orm, rows);
+    const categoryIds = new Set(
+      views.flatMap(({ lines }) => lines.flatMap(({ categoryId }) => categoryId ?? [])),
+    );
+    const categories = await categoryRepository(orm).findByIds([...categoryIds]);
+    const names = new Map(categories.map(({ id, name }) => [id, name]));
+    return new Map(views.map((view) => [view.id, detailsOf(view, names)]));
+  };
+}
+
+function detailsOf(view: ExpenseView, categories: ReadonlyMap<string, string>): ApprovalDetail[] {
+  const { mileage, perDiem, foreign } = view;
+  const names = new Set(
+    view.lines.flatMap(({ categoryId }) => categories.get(categoryId ?? "") ?? []),
+  );
+  return [
+    ...detail("Merchant", view.merchant),
+    ...detail("Total", view.total && moneyText(view.total)),
+    ...detail("Paid in", foreign && moneyText(foreign.total)),
+    ...detail("Date", view.spendDate && dayText(view.spendDate)),
+    ...detail("Category", [...names].join(", ")),
+    ...detail("Journey", mileage && journeyText(mileage)),
+    ...detail("Purpose", mileage && mileage.purpose),
+    ...detail("Trip", perDiem && tripText(perDiem)),
+    ...detail("Description", view.description),
+  ];
+}
+
+function detail(label: string, value: string | null): ApprovalDetail[] {
+  return value ? [{ label, value }] : [];
+}
+
+function journeyText(journey: NonNullable<ExpenseView["mileage"]>): string {
+  const { origin, destination, returnJourney, miles } = journey;
+  return `${origin} to ${destination}${returnJourney ? " and back" : ""}, ${miles} miles`;
+}
+
+/** Local "YYYY-MM-DDTHH:mm" times as "Mon 7 Dec 08:00 to Tue 8 Dec 18:00". */
+function tripText({ leaveAt, returnAt }: NonNullable<ExpenseView["perDiem"]>): string {
+  return [leaveAt, returnAt]
+    .map((at) => `${dayText(at.slice(0, 10))} ${at.slice(11, 16)}`)
+    .join(" to ");
+}
+
+function dayText(day: string): string {
+  const date = parseCalendarDate(day);
+  return date ? formatShortDay(date) : day;
+}

@@ -52,6 +52,9 @@ fragment ExpenseRowParts on Expense {
   decisionComment
   createdAt
   readingReceipt
+  pays {
+    ...ExpenseMoneyParts @unmask
+  }
   filledFromReceipt
   receiptTotal {
     ...ExpenseMoneyParts @unmask
@@ -64,6 +67,7 @@ fragment ExpenseRowParts on Expense {
     flag
   }
   warnings {
+    code
     text
   }
 }
@@ -146,6 +150,11 @@ fragment ExpenseClaimParts on ExpenseClaim {
   paymentReference
   paidTo
   approvedByEmployeeId
+  approvedAt
+  approvalHolder {
+    employeeId
+    since
+  }
   canUndoFromList
   submittedTotal {
     ...ExpenseMoneyParts @unmask
@@ -164,6 +173,27 @@ query ExpenseCategories {
   }
 }
 
+fragment MyExpenseTotalsParts on MyExpenseTotals {
+  toClaim {
+    total {
+      ...ExpenseMoneyParts @unmask
+    }
+    count
+  }
+  onItsWay {
+    total {
+      ...ExpenseMoneyParts @unmask
+    }
+    count
+  }
+  paid {
+    total {
+      ...ExpenseMoneyParts @unmask
+    }
+    count
+  }
+}
+
 query MyExpenses($statuses: [ExpenseStatus!], $first: Int, $after: String) {
   myExpenses(statuses: $statuses, first: $first, after: $after) {
     edges {
@@ -174,6 +204,29 @@ query MyExpenses($statuses: [ExpenseStatus!], $first: Int, $after: String) {
     pageInfo {
       hasNextPage
       endCursor
+    }
+  }
+  # Every change to an expense refreshes this list, so the totals above it refresh too.
+  myExpenseTotals {
+    ...MyExpenseTotalsParts @unmask
+  }
+}
+
+query MyExpenseTotals {
+  myExpenseTotals {
+    ...MyExpenseTotalsParts @unmask
+  }
+}
+
+query ExpenseClaimQuote($expenseIds: [ID!]!) {
+  expenseClaimQuote(expenseIds: $expenseIds) {
+    total {
+      ...ExpenseMoneyParts @unmask
+    }
+    cuts {
+      expenseId
+      name
+      text
     }
   }
 }
@@ -195,6 +248,19 @@ query MyExpenseClaims($first: Int, $after: String) {
 query Expense($id: ID!) {
   expense(id: $id) {
     ...ExpenseParts @unmask
+  }
+}
+
+# What the receipt reading took from an expense's receipt, for its preview in an approval.
+query ExpenseReceiptHighlights($id: ID!) {
+  expense(id: $id) {
+    id
+    receiptHighlights {
+      field
+      attachmentId
+      page
+      box
+    }
   }
 }
 

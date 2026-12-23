@@ -5,6 +5,7 @@ import {
 } from "@getbroccoli/web-sdk/module";
 import { lazyRouteComponent } from "@getbroccoli/web-sdk/router";
 import { Receipt } from "@phosphor-icons/react";
+import { lazy } from "react";
 
 // eslint-disable-next-line broccoliImports/import-rules -- the package's own metadata, outside its source folders.
 import { broccoli } from "../package.json";
@@ -79,6 +80,14 @@ export const expensesWebModule: WebModuleDefinition<typeof expensesPages> = defi
         to: "/settings/expenses",
         label: t("settings.expenses.title"),
         operation: `${EXPENSES}.MANAGE_SETTINGS`,
+      },
+    ],
+    approvalPreviews: [
+      {
+        recordType: "expenses.Expense",
+        component: lazy(async () => ({
+          default: (await import("./ExpensePage/ExpenseApprovalPreview")).ExpenseApprovalPreview,
+        })),
       },
     ],
   },

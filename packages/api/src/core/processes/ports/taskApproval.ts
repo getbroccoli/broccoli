@@ -26,10 +26,10 @@ export interface TaskApprovalRecord extends TaskApprovalSubjectKey {
 }
 
 /**
- * How much of each record a read fills: the whole subject, an item row's title and page link, or
- * the title alone.
+ * How much of each record a read fills: the whole subject, an item without its attachments, or the
+ * title alone.
  */
-export type TaskApprovalRecordView = "WHOLE_SUBJECT" | "ITEM_TITLE_AND_PAGE" | "TITLE_ONLY";
+export type TaskApprovalRecordView = "WHOLE_SUBJECT" | "ITEM" | "TITLE_ONLY";
 
 /** The approval subject of each of a record type's records `ctx` may read, by record id. */
 export type ReadTaskApprovalRecords = (

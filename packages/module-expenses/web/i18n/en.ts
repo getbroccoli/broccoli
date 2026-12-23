@@ -1,11 +1,15 @@
+import { categoryLimitCopy } from "./categoryLimitCopy";
 import { filtersEn } from "./filtersEn";
 import { newExpenseCopy } from "./newExpenseCopy";
+import { ownMoneyCopy } from "./ownMoneyCopy";
 import { ratesSettingsCopy } from "./ratesSettingsCopy";
 import { receiptCopy } from "./receiptCopy";
 
 /** English copy of the expenses module, which it brings with it. */
 export const expensesEn = {
   ...receiptCopy,
+  ...categoryLimitCopy,
+  ...ownMoneyCopy,
   ...ratesSettingsCopy,
   ...newExpenseCopy,
   "nav.expenses": "Expenses",
@@ -160,19 +164,7 @@ export const expensesEn = {
   "settings.expenses.options.invalid": "Enter a whole percent from 0 to 100.",
   "settings.expenses.options.loadFailed": "Expense settings couldn’t load.",
   "settings.expenses.options.saveFailed": "The tolerance couldn’t be saved. {message}",
-  "settings.expenses.limit": "Limit",
   "settings.expenses.per": "Per",
-  "settings.expenses.overLimit": "Over the limit",
-  "settings.expenses.limitHint": "Warn: the approver sees it. Block: the employee can't claim it.",
-  "settings.expenses.limit.per.PER_EXPENSE": "Expense",
-  "settings.expenses.limit.per.PER_DAY": "Day",
-  "settings.expenses.limit.per.PER_MONTH": "Month",
-  "settings.expenses.limit.basis.PER_EXPENSE": "an expense",
-  "settings.expenses.limit.basis.PER_DAY": "a day",
-  "settings.expenses.limit.basis.PER_MONTH": "a month",
-  "settings.expenses.limit.summary": "{amount} {basis}",
-  "settings.expenses.limit.action.WARN": "Warn",
-  "settings.expenses.limit.action.BLOCK": "Block",
   "settings.expenses.options.vat": "VAT registered",
   "settings.expenses.options.vatHint": "Off hides the VAT fields.",
   "settings.expenses.options.receipt": "Receipt required above",

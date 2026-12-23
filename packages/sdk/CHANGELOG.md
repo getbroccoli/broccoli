@@ -1,5 +1,21 @@
 # @getbroccoli/sdk
 
+## 0.2.2
+
+### Added
+
+- A record type's `approvalDetails` gives the "Label: value" lines an approver reads about each record beside its Approve and Reject.
+- `Tasks.listOpenTaskHolders` says who holds the open task on each record, and since when.
+
+### Changed
+
+- An approval's items carry their record's type, id and description.
+- The module guide lists the web part `approvalPreviews`.
+
+### What to change in your module
+
+- Nothing required. Add `approvalDetails` when core's own description of the record is too little to decide on.
+
 ## 0.2.1
 
 ### Added

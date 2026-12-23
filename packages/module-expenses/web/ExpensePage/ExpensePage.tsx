@@ -86,6 +86,10 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
     scanning && claimable && (expense.readingReceipt || (emptyReceipt(expense) && !byHand));
   const title =
     expense.merchant ?? (expense.readingReceipt ? t("expense.readingReceipt") : t("expense.new"));
+  // The fields show these two beside the total they are about.
+  const chips = expense.warnings.filter(
+    ({ code }) => code !== "CUT_TO_LIMIT" && code !== "RECEIPT_TOTAL_DIFFERS",
+  );
   useReceiptSync(expense.id, (call) =>
     sync({ variables: { input: { expenseId: expense.id, ...call } } }),
   );
@@ -121,9 +125,9 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
         </div>
       }
     >
-      {expense.warnings.length > 0 && (
+      {chips.length > 0 && (
         <div className="mb-6">
-          <WarningChips warnings={expense.warnings} />
+          <WarningChips warnings={chips} />
         </div>
       )}
       <div onFocusCapture={onFocusCapture}>
@@ -131,6 +135,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
           initial={initial}
           marks={expense.filledFromReceipt}
           receiptTotal={expense.receiptTotal}
+          warnings={expense.warnings}
           locked={!claimable || !expense.access.canUpdate}
           saving={loading}
           failure={saveFailureText(payloadError) ?? error?.message}

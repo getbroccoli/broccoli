@@ -40,6 +40,7 @@ export {
   createRecordPortService,
   createRecordsHandle,
   createWriteModeService,
+  describeDetails,
   MAX_RECORD_READ_IDS,
   recordProcessActions,
   withFormulaFields,

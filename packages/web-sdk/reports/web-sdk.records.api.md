@@ -104,6 +104,7 @@ export function useRecordAttachments(recordType: string, recordId: string, attac
         id: string;
         name: string;
         mimeType: string;
+        opensInline: boolean;
         sizeBytes: number;
         url: string;
     }[];

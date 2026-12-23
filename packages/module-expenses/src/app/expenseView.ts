@@ -93,6 +93,8 @@ export interface ExpenseView extends Omit<
   | "filledFromReceipt"
 > {
   total: Money | null;
+  /** What its claim pays when a category limit cut it. Null when it pays the total. */
+  pays: Money | null;
   vat: Money | null;
   /** The total printed on the receipt, when a reading stored one. */
   receiptTotal: Money | null;
@@ -163,6 +165,7 @@ export function expenseView(
   return {
     ...fields,
     total: totalMinor === null ? null : { minor: totalMinor, currency },
+    pays: paysOf(lines, currency),
     vat: vatOf(lines, currency),
     receiptTotal: moneyOrNull(receiptTotalMinor, receiptTotalCurrency),
     readingReceipt,
@@ -192,6 +195,12 @@ function highlightViews(stored: StoredHighlights | null): ReceiptHighlightView[]
     ...highlight,
     attachmentId: stored.attachmentId,
   }));
+}
+
+function paysOf(lines: readonly StoredLine[], currency: string): Money | null {
+  if (lines.every(({ paysMinor }) => paysMinor === null)) return null;
+  const minor = lines.reduce((sum, line) => sum + (line.paysMinor ?? line.amountMinor), 0n);
+  return { minor, currency };
 }
 
 function vatOf(lines: readonly StoredLine[], currency: string): Money | null {

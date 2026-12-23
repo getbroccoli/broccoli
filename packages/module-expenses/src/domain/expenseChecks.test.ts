@@ -1,8 +1,8 @@
 import { addDays, parseCalendarDate } from "@getbroccoli/sdk/dates";
 import { describe, expect, it } from "vitest";
 
-import { checkExpenses, refusalMessage } from "./expenseChecks";
-import { context, meal, mealsLimit, MEALS, TODAY } from "./expenseCheckSamples";
+import { checkExpenses, type ExpenseCheck, refusalMessage } from "./expenseChecks";
+import { context, line, meal, mealsLimit, MEALS, TODAY } from "./expenseCheckSamples";
 
 describe("checkExpenses", () => {
   it("refuses a receipt over the threshold with no file", () => {
@@ -12,7 +12,7 @@ describe("checkExpenses", () => {
           receiptCount: 0,
           receiptHashes: [],
           totalMinor: 1n,
-          lines: [{ categoryId: MEALS, amountMinor: 1n }],
+          lines: [line({ amountMinor: 1n })],
         }),
       ],
       context(),
@@ -34,7 +34,7 @@ describe("checkExpenses", () => {
       receiptCount: 0,
       receiptHashes: [],
       totalMinor: 1000n,
-      lines: [{ categoryId: MEALS, amountMinor: 1000n }],
+      lines: [line({ amountMinor: 1000n })],
     });
 
     expect(checkExpenses([atThreshold], context({ receiptRequiredAboveMinor: 1000n }))).toEqual([]);
@@ -98,7 +98,7 @@ describe("checkExpenses", () => {
   });
 
   it("refuses a meals line over a blocking per-expense limit", () => {
-    const over = meal({ totalMinor: 2600n, lines: [{ categoryId: MEALS, amountMinor: 2600n }] });
+    const over = meal({ totalMinor: 2600n, lines: [line({ amountMinor: 2600n })] });
     const checks = checkExpenses([over], context({ limits: [mealsLimit()] }));
 
     expect(checks).toEqual([
@@ -112,7 +112,7 @@ describe("checkExpenses", () => {
   });
 
   it("warns, and still allows submit, when the limit only warns", () => {
-    const over = meal({ totalMinor: 2600n, lines: [{ categoryId: MEALS, amountMinor: 2600n }] });
+    const over = meal({ totalMinor: 2600n, lines: [line({ amountMinor: 2600n })] });
     const checks = checkExpenses([over], context({ limits: [mealsLimit({ action: "warn" })] }));
 
     expect(checks).toEqual([
@@ -127,12 +127,12 @@ describe("checkExpenses", () => {
   });
 
   it("counts submitted meals on that day plus this claim", () => {
-    const claim = meal({ totalMinor: 1000n, lines: [{ categoryId: MEALS, amountMinor: 1000n }] });
+    const claim = meal({ totalMinor: 1000n, lines: [line({ amountMinor: 1000n })] });
     const checks = checkExpenses(
       [claim],
       context({
         limits: [mealsLimit({ basis: "per_day" })],
-        used: [{ categoryId: MEALS, spendDate: TODAY, amountMinor: 2000n }],
+        used: [{ categoryId: MEALS, spendDate: TODAY, amountMinor: 2000n, paysMinor: 2000n }],
       }),
     );
 
@@ -140,14 +140,24 @@ describe("checkExpenses", () => {
   });
 
   it("counts a calendar month and ignores the month before", () => {
-    const claim = meal({ totalMinor: 500n, lines: [{ categoryId: MEALS, amountMinor: 500n }] });
+    const claim = meal({ totalMinor: 500n, lines: [line({ amountMinor: 500n })] });
     const checks = checkExpenses(
       [claim],
       context({
         limits: [mealsLimit({ basis: "per_month", amountMinor: 20000n })],
         used: [
-          { categoryId: MEALS, spendDate: parseCalendarDate("2026-12-01")!, amountMinor: 19800n },
-          { categoryId: MEALS, spendDate: parseCalendarDate("2026-11-30")!, amountMinor: 50000n },
+          {
+            categoryId: MEALS,
+            spendDate: parseCalendarDate("2026-12-01")!,
+            amountMinor: 19800n,
+            paysMinor: 19800n,
+          },
+          {
+            categoryId: MEALS,
+            spendDate: parseCalendarDate("2026-11-30")!,
+            amountMinor: 50000n,
+            paysMinor: 50000n,
+          },
         ],
       }),
     );
@@ -156,7 +166,7 @@ describe("checkExpenses", () => {
   });
 
   it("allows a line equal to the limit", () => {
-    const exact = meal({ totalMinor: 2500n, lines: [{ categoryId: MEALS, amountMinor: 2500n }] });
+    const exact = meal({ totalMinor: 2500n, lines: [line({ amountMinor: 2500n })] });
 
     expect(checkExpenses([exact], context({ limits: [mealsLimit()] }))).toEqual([]);
   });
@@ -164,21 +174,21 @@ describe("checkExpenses", () => {
   it("judges a per-expense limit on that expense alone", () => {
     const mine = meal({
       totalMinor: 1000n,
-      lines: [{ categoryId: MEALS, amountMinor: 1000n }],
+      lines: [line({ amountMinor: 1000n })],
       receiptHashes: ["mine"],
     });
     const sibling = meal({
       id: "sibling",
       merchant: "Lunch",
       totalMinor: 3000n,
-      lines: [{ categoryId: MEALS, amountMinor: 3000n }],
+      lines: [line({ amountMinor: 3000n })],
       receiptHashes: ["sibling"],
     });
     const checks = checkExpenses(
       [mine, sibling],
       context({
         limits: [mealsLimit()],
-        used: [{ categoryId: MEALS, spendDate: TODAY, amountMinor: 100000n }],
+        used: [{ categoryId: MEALS, spendDate: TODAY, amountMinor: 100000n, paysMinor: 100000n }],
       }),
     );
 
@@ -189,14 +199,14 @@ describe("checkExpenses", () => {
     const first = meal({
       id: "a",
       totalMinor: 1500n,
-      lines: [{ categoryId: MEALS, amountMinor: 1500n }],
+      lines: [line({ amountMinor: 1500n })],
       receiptHashes: ["a"],
     });
     const second = meal({
       id: "b",
       merchant: "Lunch",
       totalMinor: 1500n,
-      lines: [{ categoryId: MEALS, amountMinor: 1500n }],
+      lines: [line({ amountMinor: 1500n })],
       receiptHashes: ["b"],
     });
     const checks = checkExpenses(
@@ -209,4 +219,38 @@ describe("checkExpenses", () => {
       "Meals is over its £25.00 a day limit (£30.00 used).",
     ]);
   });
+
+  it("tells the employee what they get when a limit pays only part", () => {
+    const parking = meal({ totalMinor: 3150n, lines: [line({ amountMinor: 3150n })] });
+    const limit = mealsLimit({ action: "pay_up_to_limit", amountMinor: 2000n, basis: "per_day" });
+
+    expect(textsOf(checkExpenses([parking], context({ limits: [limit] })))).toEqual([
+      "You get £20.00 of £31.50. Meals pays up to £20.00 a day.",
+    ]);
+  });
+
+  it("tells the approver what a claimed expense pays", () => {
+    const lines = [line({ amountMinor: 3150n, paysMinor: 2000n })];
+    const parking = meal({ totalMinor: 3150n, lines, claimable: false });
+
+    expect(textsOf(checkExpenses([parking], context()))).toEqual(["Pays £20.00 of £31.50"]);
+  });
+
+  it("warns when the receipt says another total", () => {
+    const typo = meal({ totalMinor: 4120n, receiptTotal: { minor: 1420n, currency: "GBP" } });
+
+    expect(textsOf(checkExpenses([typo], context()))).toEqual([
+      "The receipt says £14.20, the total is £41.20.",
+    ]);
+  });
+
+  it("does not compare a receipt in another currency", () => {
+    const abroad = meal({ receiptTotal: { minor: 1420n, currency: "EUR" } });
+
+    expect(checkExpenses([abroad], context())).toEqual([]);
+  });
 });
+
+function textsOf(checks: ExpenseCheck[]): string[] {
+  return checks.map((check) => check.text);
+}

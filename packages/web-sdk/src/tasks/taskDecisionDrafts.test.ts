@@ -64,21 +64,16 @@ it("stores only approved or rejected choices", async () => {
   expect(JSON.parse(stored.get(KEY)!)).toEqual({ choices: { 0: "approved", 2: "rejected" } });
 });
 
-it("scrubs text from a draft saved by an older version", async () => {
-  stored.set(
-    KEY,
-    JSON.stringify({
-      choices: { 0: "rejected" },
-      reasons: { 0: "Receipt is missing" },
-      comment: "Please resubmit",
-    }),
-  );
+it("ignores an older version's draft, and clears it with the others", async () => {
+  const oldKey = "broccoli:task-decision-draft:user:task";
+  stored.set(oldKey, JSON.stringify({ choices: { 0: "approved" } }));
   const drafts = await import("./taskDecisionDrafts");
 
-  const draft = drafts.readTaskDecisionDraft(KEY);
+  const key = drafts.taskDecisionDraftKey({ userId: "user", taskId: "task" });
+  expect(drafts.readTaskDecisionDraft(key)).toBeNull();
 
-  expect(draft).toEqual({ choices: { 0: "rejected" }, reasons: {}, comment: "" });
-  expect(JSON.parse(stored.get(KEY)!)).toEqual({ choices: { 0: "rejected" } });
+  drafts.clearTaskDecisionDrafts();
+  expect(stored.size).toBe(0);
 });
 
 it("forgets text and choices when every draft is cleared", async () => {

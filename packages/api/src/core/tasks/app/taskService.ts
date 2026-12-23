@@ -160,12 +160,19 @@ export function createTaskService({
   outcomeLabels,
   isRecordTypeComposed = () => true,
   decideApproval,
+  readableRecords,
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
   outcomeLabels: ReadOutcomeLabels;
   /** False for the record types of a module that is off, whose tasks wait until it is on again. */
   isRecordTypeComposed?: (recordType: string) => boolean;
   /** Decides approval tasks through processes; null lets plain tasks through. */
   decideApproval?: DecideApprovalTask;
+  /** Which of these records of one type the caller may read. */
+  readableRecords: (
+    ctx: SecurityContext,
+    recordType: string,
+    ids: readonly string[],
+  ) => Promise<(id: string) => boolean>;
 }): TaskService {
   const historyReader = createRecordHistoryReaderService(orm, { task: taskRecordType(orm) });
   const cancelInTransaction: TaskService["cancelInTransaction"] = async (
@@ -253,6 +260,16 @@ export function createTaskService({
         byRecord.set(recordId, [...(byRecord.get(recordId) ?? []), task]);
       }
       return byRecord;
+    },
+
+    async listOpenTaskHolders(ctx, recordType, recordIds) {
+      const isReadable = await readableRecords(ctx, recordType, recordIds);
+      const open = await taskRepository(orm).listOpenHoldersOnRecords(
+        recordType,
+        recordIds.filter(isReadable),
+      );
+      // The first asked wins, so a later task on the same record goes in before it.
+      return new Map(open.toReversed().map(({ recordId, ...holder }) => [recordId, holder]));
     },
 
     readTaskHistory: (ctx, taskId, args) => historyReader.readHistory(ctx, "task", taskId, args),

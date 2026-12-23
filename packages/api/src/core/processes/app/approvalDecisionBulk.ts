@@ -7,6 +7,7 @@ import type {
   ApproveTasksInput,
   ApproveTasksResult,
   ApprovalDecisionOutcome,
+  ReadTaskDecisionItems,
   Task,
 } from "../../tasks";
 import { normalizeComment } from "./approvalDecisionHistory";
@@ -14,11 +15,12 @@ import type { ApprovalDecisionDeps } from "./approvalDecisionService";
 import { decideApprovalTask } from "./approvalDecisionTarget";
 
 const MAX_BULK_TASKS = 50;
+const HAS_WARNINGS = "Not approved: has warnings. Open it to decide.";
 const BULK_CHANGED = "This request changed. Reload and try again.";
 
-/** Approves up to 50 open approval tasks, each in its own transaction, reporting failures. */
+/** Approves up to 50 open approval tasks, each in its own transaction, reporting failures and the ones with warnings. */
 export async function approveTasksOf(
-  deps: ApprovalDecisionDeps,
+  deps: ApprovalDecisionDeps & { readTaskDecisionItems: ReadTaskDecisionItems },
   transact: Transact,
   ctx: SecurityContext,
   input: ApproveTasksInput,
@@ -29,7 +31,16 @@ export async function approveTasksOf(
   const decided: Task[] = [];
   const decidedIds: string[] = [];
   const failed: { taskId: string; message: string }[] = [];
+  const items = await deps.readTaskDecisionItems(ctx, input.ids);
   for (const taskId of input.ids) {
+    if (items.get(taskId)?.items.some(({ notes }) => notes.length > 0)) {
+      deps.logger.info(
+        { taskId, outcome: "skipped", code: "HAS_WARNINGS" },
+        "Bulk approval request skipped",
+      );
+      failed.push({ taskId, message: HAS_WARNINGS });
+      continue;
+    }
     const result = await approveOne(deps, transact, ctx, taskId, validation);
     if ("failed" in result) {
       failed.push(result.failed);

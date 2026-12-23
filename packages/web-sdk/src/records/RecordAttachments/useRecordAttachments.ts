@@ -33,10 +33,11 @@ export function useRecordAttachments(
   const canChange = byId ? matched?.canChange === true : listed.canChange;
   const query = byId ? images : page;
   return {
-    attachments: attachments.map(({ id, name, mimeType, sizeBytes, url }) => ({
+    attachments: attachments.map(({ id, name, mimeType, opensInline, sizeBytes, url }) => ({
       id,
       name,
       mimeType,
+      opensInline,
       sizeBytes,
       url,
     })),

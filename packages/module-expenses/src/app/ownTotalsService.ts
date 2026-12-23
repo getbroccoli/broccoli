@@ -1,0 +1,48 @@
+import { type CalendarDate, parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { Money } from "@getbroccoli/sdk/money";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
+
+import { ownTotals, type TotalRow } from "../db";
+import type { ExpensesDependencies } from "./dependencies";
+
+export interface OwnTotal {
+  total: Money;
+  /** How many expenses or claims make up the total. */
+  count: number;
+}
+
+/** What the caller still has to claim, what is on its way to them, and what was paid this year. */
+export interface OwnTotals {
+  toClaim: OwnTotal;
+  onItsWay: OwnTotal;
+  paid: OwnTotal;
+}
+
+export interface OwnTotalsService {
+  readOwnTotals(ctx: SecurityContext): Promise<OwnTotals>;
+}
+
+export function createOwnTotalsService({
+  orm,
+  companyCurrency,
+  today = todayInLondon,
+}: Pick<ExpensesDependencies, "orm" | "companyCurrency"> & {
+  today?: () => CalendarDate;
+}): OwnTotalsService {
+  return {
+    async readOwnTotals(ctx) {
+      const employeeId = ctx.user?.employeeId;
+      if (!employeeId) throw new ApplicationError("FORBIDDEN", "Only an employee claims expenses.");
+      const currency = await companyCurrency.read(ctx);
+      const paidFrom = parseCalendarDate(`${today().slice(0, 4)}-01-01`)!;
+      const totals = await ownTotals(orm, employeeId, { currency, paidFrom });
+      const money = ({ minor, count }: TotalRow) => ({ total: { minor, currency }, count });
+      return {
+        toClaim: money(totals.toClaim),
+        onItsWay: money(totals.onItsWay),
+        paid: money(totals.paid),
+      };
+    },
+  };
+}

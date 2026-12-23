@@ -14,11 +14,13 @@ import {
   createClaimService,
   createExpenseCheckService,
   createExpenseService,
+  createOwnTotalsService,
   createPayoutService,
   createSettingsService,
   EXPENSE,
   EXPENSE_RECORD_TYPE,
   expenseRecordType,
+  expenseApprovalDetails,
   expenseSentBackEmail,
   expensesDemo,
   expensesRecordTypes,
@@ -84,7 +86,7 @@ export const expensesModule = defineModule({
   id: EXPENSES,
   version: "0.1.0",
   sdkRange: packageJson.peerDependencies["@getbroccoli/sdk"],
-  dependsOn: ["employees", "records", "approvals"],
+  dependsOn: ["employees", "records", "approvals", "tasks"],
   create: ({ readSdl, perRequest, orm, employees, records, ...dependencies }) => {
     const checks = createExpenseCheckService({ orm, records, ...dependencies });
     const categories = createCategoryService({ orm, logger: dependencies.logger });
@@ -103,6 +105,8 @@ export const expensesModule = defineModule({
         checks,
         lines: createClaimLineExport({ orm, employees, logger: dependencies.logger }),
         payouts,
+        totals: createOwnTotalsService({ orm, companyCurrency: dependencies.companyCurrency }),
+        tasks: dependencies.tasks,
         perRequest,
       }),
       emailTemplates: {
@@ -116,6 +120,7 @@ export const expensesModule = defineModule({
           ...expenseRecordType(orm),
           approvalNotes: (ctx: SecurityContext, ids: readonly string[]) =>
             checks.approvalNotes(ctx, ids),
+          approvalDetails: expenseApprovalDetails(orm),
         },
       },
       // A claim's expenses are decided, and a receipt reading is applied, before that transaction commits.

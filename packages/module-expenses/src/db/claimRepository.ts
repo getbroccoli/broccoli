@@ -40,6 +40,12 @@ const NEWEST_FIRST = keysetOrder(
   true,
 );
 
+/** Who approved a claim's expenses, and when. */
+export interface ClaimApproval {
+  employeeId: string | null;
+  at: Date | null;
+}
+
 export interface ClaimRepository {
   insert(
     claim: Pick<
@@ -58,7 +64,7 @@ export interface ClaimRepository {
   /** How many expenses wait in each of these claims, by claim id; absent when none. */
   countExpenses(claimIds: readonly string[]): Promise<Map<string, number>>;
   /** The employee who approved one expense of each claim, by claim id; absent when none did. */
-  approversOf(claimIds: readonly string[]): Promise<Map<string, string | null>>;
+  approvalsOf(claimIds: readonly string[]): Promise<Map<string, ClaimApproval>>;
   /** Stores a claim as paid, with the account snapshot only for a bank transfer. */
   markPaid(id: string, payment: ClaimPayment): Promise<StoredClaim>;
   /** Puts a paid claim back to to pay and clears what the payment stored. */
@@ -122,23 +128,22 @@ export function claimRepository(db: Orm | Tx): ClaimRepository {
     async decide(id, status, totalMinor) {
       await orm().update(expenseClaims).set({ status, totalMinor }).where(eq(expenseClaims.id, id));
     },
-    async approversOf(claimIds) {
+    async approvalsOf(claimIds) {
       if (claimIds.length === 0) return new Map();
       const rows = await orm()
         .select({
           claimId: expenses.claimId,
-          decidedByEmployeeId: expenses.decidedByEmployeeId,
+          employeeId: expenses.decidedByEmployeeId,
+          at: expenses.decidedAt,
         })
         .from(expenses)
         .where(and(inArray(expenses.claimId, [...claimIds]), eq(expenses.status, "approved")))
         .orderBy(asc(expenses.claimId), asc(expenses.id));
-      const approvers = new Map<string, string | null>();
-      for (const row of rows) {
-        if (row.claimId && !approvers.has(row.claimId)) {
-          approvers.set(row.claimId, row.decidedByEmployeeId);
-        }
+      const approvals = new Map<string, ClaimApproval>();
+      for (const { claimId, ...approval } of rows) {
+        if (claimId && !approvals.has(claimId)) approvals.set(claimId, approval);
       }
-      return approvers;
+      return approvals;
     },
     async markPaid(id, payment) {
       const [row] = await orm()

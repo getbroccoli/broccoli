@@ -22,6 +22,8 @@ import { resultLine } from "./taskDetailsText";
 type Props = {
   task: TaskRow;
   hasApproval: boolean;
+  /** How many items an item approval asks about, and who asked; its details are folded away. */
+  itemLine: string | null;
   canFinish: boolean;
   canDelete: boolean;
   chosenCode: string | null;
@@ -34,6 +36,7 @@ type Props = {
 export function TaskDetailsHeader({
   task,
   hasApproval,
+  itemLine,
   canFinish,
   canDelete,
   chosenCode,
@@ -66,6 +69,7 @@ export function TaskDetailsHeader({
             {t("tasks.panel.about", { name: personName(task.subject) })}
           </p>
         )}
+        {itemLine && <p className="text-[13px] text-muted-foreground">{itemLine}</p>}
         {/* Clamped so a long comment never pushes the body away; history keeps it whole. */}
         {task.result && !hasApproval && (
           <p className="line-clamp-2 text-[13px] break-words">

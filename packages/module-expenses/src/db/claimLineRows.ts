@@ -25,6 +25,8 @@ export interface AccountLineRow {
   categoryName: string | null;
   ledgerCode: string | null;
   amountMinor: bigint;
+  /** What the line pays when a limit cut it, else null. */
+  paysMinor: bigint | null;
   vatMinor: bigint;
   vatRate: VatRate;
   currency: string;
@@ -74,6 +76,7 @@ export async function findAccountLines(
       categoryName: expenseCategories.name,
       ledgerCode: expenseCategories.ledgerCode,
       amountMinor: expenseLines.amountMinor,
+      paysMinor: expenseLines.paysMinor,
       vatMinor: expenseLines.vatMinor,
       vatRate: expenseLines.vatRate,
       currency: expenses.totalCurrency,

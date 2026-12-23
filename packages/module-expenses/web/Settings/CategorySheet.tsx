@@ -25,6 +25,8 @@ import { amountText } from "../ExpensePage/expenseValues";
 import { SELECT_CLASS } from "../ExpensePage/fieldStyles";
 import { t } from "../i18n";
 
+import { LIMIT_ACTION_TEXT } from "./limitActionText";
+
 /** Full screen on a phone, as the other Settings drawers are. */
 const SHEET =
   "max-w-md max-md:inset-0 max-md:w-full max-md:max-w-none max-md:rounded-none max-md:border-0";
@@ -145,7 +147,7 @@ export function CategorySheet({ category, onClose }: Props) {
 }
 
 const BASES: readonly ExpenseLimitBasis[] = ["PER_EXPENSE", "PER_DAY", "PER_MONTH"];
-const ACTIONS: readonly ExpenseLimitAction[] = ["WARN", "BLOCK"];
+const ACTIONS: readonly ExpenseLimitAction[] = ["WARN", "PAY_UP_TO_LIMIT", "BLOCK"];
 
 type LimitDraft = {
   amount: string;
@@ -178,12 +180,6 @@ function perLabel(basis: ExpenseLimitBasis): string {
   if (basis === "PER_DAY") return t("settings.expenses.limit.per.PER_DAY");
   if (basis === "PER_MONTH") return t("settings.expenses.limit.per.PER_MONTH");
   return t("settings.expenses.limit.per.PER_EXPENSE");
-}
-
-function actionLabel(action: ExpenseLimitAction): string {
-  return action === "BLOCK"
-    ? t("settings.expenses.limit.action.BLOCK")
-    : t("settings.expenses.limit.action.WARN");
 }
 
 function LimitFields({
@@ -241,12 +237,12 @@ function LimitFields({
         >
           {ACTIONS.map((action) => (
             <option key={action} value={action}>
-              {actionLabel(action)}
+              {LIMIT_ACTION_TEXT[action].label}
             </option>
           ))}
         </select>
         <p id="category-action-hint" className="text-xs text-muted-foreground">
-          {t("settings.expenses.limitHint")}
+          {LIMIT_ACTION_TEXT[limit.action].hint}
         </p>
       </div>
     </>

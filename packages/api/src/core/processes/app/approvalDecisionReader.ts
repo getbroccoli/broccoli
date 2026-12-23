@@ -41,7 +41,7 @@ export async function readTaskDecisionItemsOf(
     ctx,
     requested,
     readTaskApprovalRecords,
-    email ? "TITLE_ONLY" : "ITEM_TITLE_AND_PAGE",
+    email ? "TITLE_ONLY" : "ITEM",
   );
   return new Map(
     [...sources].map(([taskId, source]) => [
@@ -125,6 +125,9 @@ function rowsOf(
             position: item.position,
             readable: true,
             title: record.title ?? null,
+            recordType: record.recordType,
+            recordId: record.recordId,
+            descriptionMarkdown: record.descriptionMarkdown,
             openPage: record.openPage ?? null,
             code: outcome?.code ?? null,
             comment: outcome?.comment ?? null,
@@ -136,6 +139,9 @@ function rowsOf(
             position: item.position,
             readable: false,
             title: null,
+            recordType: null,
+            recordId: null,
+            descriptionMarkdown: null,
             openPage: null,
             code: null,
             comment: null,

@@ -22,6 +22,18 @@ interface AgentPart {
 }
 
 // @public
+interface ApprovalPreviewPart {
+    component: ComponentType<ApprovalPreviewProps>;
+    recordType: string;
+}
+
+// @public (undocumented)
+interface ApprovalPreviewProps {
+    // (undocumented)
+    recordId: string;
+}
+
+// @public
 export function defineWebModule<const TPages extends readonly WebModulePage[] = []>(definition: WebModuleDefinition<TPages>): WebModuleDefinition<TPages>;
 
 // @public
@@ -319,6 +331,7 @@ export interface WebModuleParts {
     // (undocumented)
     agent?: AgentPart;
     appMenu?: MenuItem[];
+    approvalPreviews?: readonly ApprovalPreviewPart[];
     // (undocumented)
     employmentTerms?: EmploymentTermsPart;
     historyCauses?: HistoryCausesPart;

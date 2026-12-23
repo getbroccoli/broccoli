@@ -4,6 +4,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { createExpenseAgentToolService } from "../../src/agent";
 import { EXPENSE_RECORD_TYPE, type ExpenseInput } from "../../src/app";
+import type { LimitAction, LimitBasis } from "../../src/domain";
 import { ADMIN } from "./securityContexts";
 import { expensesServices } from "./services";
 
@@ -168,4 +169,20 @@ export async function recordMileage(
   input: Partial<MileageInput> = {},
 ) {
   return services.expenses.createMileage(ctx, { ...MILEAGE_DEFAULTS, ...input });
+}
+
+/** Sets the seeded Meals category's limit, in minor units of the company currency. */
+export async function setMealsLimit(
+  services: Services,
+  { amountMinor, basis, action }: { amountMinor: bigint; basis: LimitBasis; action: LimitAction },
+) {
+  const meals = (await services.categories.listCategories(ADMIN)).find(
+    (category) => category.name === "Meals",
+  )!;
+  await services.categories.changeCategory(ADMIN, {
+    ...meals,
+    limitAmountMinor: amountMinor,
+    limitBasis: basis,
+    limitAction: action,
+  });
 }

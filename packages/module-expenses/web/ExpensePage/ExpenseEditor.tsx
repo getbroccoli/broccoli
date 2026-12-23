@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useState } from "react";
 
 import {
   ExpenseFormDocument,
+  type ExpensePartsFragment,
   type ExpenseReceiptField,
   type ExpenseReceiptHighlightField,
 } from "../__generated__/graphql";
@@ -35,6 +36,8 @@ type Props = {
   marks?: readonly ExpenseReceiptField[];
   /** The receipt's own total, when a reading stored one. */
   receiptTotal?: Money | null;
+  /** The saved expense's warnings: a limit's cut shows here until something changes. */
+  warnings?: ExpensePartsFragment["warnings"];
   /** Names the form for buttons outside it, such as a dialog's footer; its own Save then hides. */
   formId?: string;
 };
@@ -50,6 +53,7 @@ export function ExpenseEditor({
   onBoxFieldsChange,
   marks = [],
   receiptTotal = null,
+  warnings = [],
   formId,
 }: Props) {
   const { data } = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
@@ -102,6 +106,7 @@ export function ExpenseEditor({
         baseline={initial}
         marks={marks}
         receiptTotal={receiptTotal}
+        limitCut={dirty ? null : limitCutText(warnings)}
         onChange={change}
         categories={data.expenseCategories}
         currency={data.expenseCurrency}
@@ -135,6 +140,10 @@ export function ExpenseEditor({
       )}
     </form>
   );
+}
+
+function limitCutText(warnings: ExpensePartsFragment["warnings"]): string | null {
+  return warnings.find(({ code }) => code === "CUT_TO_LIMIT")?.text ?? null;
 }
 
 function addTouched(

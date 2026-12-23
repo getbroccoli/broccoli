@@ -16,6 +16,7 @@ import { agentParts } from "@/features/mcpAgents";
 import { historyCauses } from "@/features/records";
 import { termsSettingsParts } from "@/features/settings";
 import { setupParts } from "@/features/setup";
+import { approvalPreviews } from "@/features/tasks";
 import { todayCards } from "@/features/today";
 import { appMenuItems, settingsMenuItems } from "@/shell";
 
@@ -100,6 +101,7 @@ const EXTENSION_POINTS: {
   today: todayCards,
   setup: setupParts,
   agent: agentParts,
+  approvalPreviews,
 };
 
 function addPart<Key extends keyof Parts>(key: Key, moduleId: string, part: Parts[Key]): void {

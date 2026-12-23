@@ -1,6 +1,12 @@
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
 import type { Orm } from "@getbroccoli/sdk/db";
-import type { RecordType, RecordTypeRegistry, Records } from "@getbroccoli/sdk/records";
+import type {
+  ApprovalDetail,
+  RecordType,
+  RecordTypeRegistration,
+  RecordTypeRegistry,
+  Records,
+} from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import type { AppPageService } from "../core/appPages";
@@ -9,7 +15,7 @@ import type {
   ReadTaskApprovalRecords,
   TaskApprovalRecordView,
 } from "../core/processes";
-import { createRecordHistoryReaderService, registrationOf } from "../core/records";
+import { createRecordHistoryReaderService, describeDetails, registrationOf } from "../core/records";
 import type { createApprovalReadOrm } from "./approvalReadOrm";
 
 type TaskApprovalRecordsDependencies = {
@@ -50,7 +56,7 @@ export function createTaskApprovalRecords({
     const foundIds = [...found.keys()];
     const whole = view === "WHOLE_SUBJECT";
     const [[descriptions, links], notes] = await Promise.all([
-      readDetails({ records, pages }, ctx, recordType, foundIds, view),
+      readDetails({ records, pages }, registration, ctx, recordType, foundIds, view),
       // A title-only read is the rejection email. It names the item and skips its notes.
       approvalNotesOf(registration, ctx, foundIds, view),
     ]);
@@ -81,9 +87,10 @@ export function createTaskApprovalRecords({
   };
 }
 
-/** The descriptions a whole subject shows and the page links of all but titles-only reads. */
+/** The descriptions and page links of all but titles-only reads. */
 async function readDetails(
   { records, pages }: Pick<TaskApprovalRecordsDependencies, "records" | "pages">,
+  registration: RecordTypeRegistration,
   ctx: SecurityContext,
   recordType: RecordType,
   ids: string[],
@@ -91,13 +98,19 @@ async function readDetails(
 ) {
   if (view === "TITLE_ONLY" || ids.length === 0) return [];
   return Promise.all([
-    view === "WHOLE_SUBJECT" ? records.describe(ctx, recordType, ids) : undefined,
+    registration.approvalDetails
+      ? registration.approvalDetails(ctx, ids).then(detailsOf)
+      : records.describe(ctx, recordType, ids),
     pages.openRecordPage(
       ctx,
       recordType,
       ids.map((id) => ({ id })),
     ),
   ]);
+}
+
+function detailsOf(details: Map<string, readonly ApprovalDetail[]>): Map<string, string> {
+  return new Map([...details].map(([id, lines]) => [id, describeDetails(lines)]));
 }
 
 /** The records among these whose records exist and `ctx` may read, by id. */
@@ -127,7 +140,7 @@ function titleOf(record: Record<string, unknown> | undefined): string | null {
 
 /** Notes the type offers an approver. A title-only read does not ask. */
 async function approvalNotesOf(
-  registration: NonNullable<ReturnType<typeof registrationOf>>,
+  registration: RecordTypeRegistration,
   ctx: SecurityContext,
   ids: string[],
   view: TaskApprovalRecordView,

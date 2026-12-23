@@ -149,7 +149,9 @@ function HandEntry({ onBack, onClose }: { onBack: () => void; onClose: () => voi
           saving={loading}
           failure={saveFailureText(payloadError) ?? error?.message}
           onDirtyChange={setChanged}
-          onSave={(values) => save(() => create({ variables: { input: inputOf(values) } }))}
+          onSave={(values) =>
+            save(async () => (await create({ variables: { input: inputOf(values) } })).expense)
+          }
         />
       )}
     </NewExpenseDialog>
@@ -189,6 +191,7 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
       changed={changed && !gone}
       note={t("newExpense.draftNote")}
       saving={loading || removing.loading}
+      claimBlocked={reading || !expense}
       onDiscard={
         gone
           ? undefined
@@ -225,15 +228,17 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
                 initial={valuesOf(expense, companyToday(), form.data.expenseCurrency)}
                 marks={expense.filledFromReceipt}
                 receiptTotal={expense.receiptTotal}
+                warnings={expense.warnings}
                 locked={!expense.access.canUpdate}
                 saving={loading}
                 failure={saveFailureText(payloadError) ?? error?.message}
                 onDirtyChange={setChanged}
                 onBoxFieldsChange={setBoxFields}
                 onSave={(values) =>
-                  save(() =>
-                    update({ variables: { input: { id: expenseId, ...inputOf(values) } } }),
-                  )
+                  save(async () => {
+                    const input = { id: expenseId, ...inputOf(values) };
+                    return (await update({ variables: { input } })).expense;
+                  })
                 }
               />
             ) : failed ? (

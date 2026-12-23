@@ -1,15 +1,29 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { t } from "../copy";
 import type { TaskResultInput } from "../graphql";
-import { Button } from "../ui";
+import { Button, cn } from "../ui";
+import {
+  approveUndecided,
+  canSubmitItems,
+  decidedCount,
+  type DecisionRules,
+  type ItemChoice,
+  itemResults,
+  startDecision,
+} from "./itemDecisions";
 import type { MarkDoneOutcome, TaskDecisionItem } from "./taskActions";
-import { TaskItemDecisionRow } from "./TaskItemDecisionRow";
+import { TaskDecisionComment } from "./TaskDecisionComment";
 import {
   readTaskDecisionDraft,
   saveTaskDecisionDraft,
   type TaskDecisionDraft,
 } from "./taskDecisionDrafts";
+import { TaskItemChoice } from "./TaskItemChoice";
+import { TaskItemDetails } from "./TaskItemDetails";
+import { TaskItemList } from "./TaskItemList";
+import { TaskItemNotes } from "./TaskItemNotes";
+import { TaskItemStep } from "./TaskItemStep";
 
 type Props = {
   items: TaskDecisionItem[];
@@ -18,11 +32,16 @@ type Props = {
   forAssignee: string | null;
   draftKey: string | null;
   isPending: boolean;
+  itemPreview?: (item: TaskDecisionItem) => ReactNode;
+  about?: ReactNode;
   onSubmit: (result: TaskResultInput) => Promise<MarkDoneOutcome>;
   onCancel: () => void;
 };
 
-/** The item list and footer of an approval that asks one decision per item. */
+/**
+ * An approval that asks one decision per item: the items, the selected one's preview, and its
+ * details with Approve and Reject. A phone shows one item at a time in place of the list.
+ */
 export function TaskItemDecision({
   items,
   requireRejectReason,
@@ -30,138 +49,134 @@ export function TaskItemDecision({
   forAssignee,
   draftKey,
   isPending,
+  itemPreview,
+  about,
   onSubmit,
   onCancel,
 }: Props) {
   const [draft, setDraft] = useState<TaskDecisionDraft>(() =>
-    normalizeDraft(items, readTaskDecisionDraft(draftKey)),
+    startDecision(items, readTaskDecisionDraft(draftKey)),
   );
+  const [selected, setSelected] = useState(0);
+  const index = Math.min(selected, items.length - 1);
+  const item = items[index];
+  if (!item) return null;
+  const { position } = item;
+  const rules: DecisionRules = { requireRejectReason, commentRequired: Boolean(forAssignee) };
+  const unreadable = items.some(({ readable }) => readable === false);
+  const canSubmit = !isPending && canSubmitItems(items, draft, rules);
   const update = (next: TaskDecisionDraft) => {
     setDraft(next);
     saveTaskDecisionDraft(draftKey, next);
   };
-  const choose = (position: number, choice: "approved" | "rejected") =>
+  const choose = (choice: ItemChoice) =>
     update({ ...draft, choices: { ...draft.choices, [position]: choice } });
-  const reason = (position: number, value: string) =>
-    update({ ...draft, reasons: { ...draft.reasons, [position]: value } });
-  const approveAll = () =>
-    update({
-      ...draft,
-      choices: Object.fromEntries(items.map(({ position }) => [position, "approved" as const])),
-    });
-  const approved = items.filter(({ position }) => draft.choices[position] !== "rejected").length;
-  const rejected = items.length - approved;
-  const unreadable = items.some(({ readable }) => readable === false);
-  const canSubmit =
-    !isPending &&
-    !unreadable &&
-    (!forAssignee || draft.comment.trim() !== "") &&
-    items.every(
-      ({ position }) =>
-        draft.choices[position] !== "rejected" ||
-        !requireRejectReason ||
-        (draft.reasons[position]?.trim() ?? "") !== "",
-    );
-  const submit = () => {
-    if (!canSubmit) return;
-    void onSubmit({
-      items: items.map(({ position }) => {
-        const code = draft.choices[position] ?? "approved";
-        const comment = code === "rejected" ? draft.reasons[position]?.trim() || null : null;
-        return { position, code, ...(comment ? { comment } : {}) };
-      }),
-      comment: draft.comment.trim() || null,
-    });
-  };
   const cancel = () => {
-    update(normalizeDraft(items, null));
+    setDraft(startDecision(items, null));
     onCancel();
   };
   return (
-    <div className="flex flex-col gap-4">
-      <div className="overflow-hidden rounded-xl border border-border">
-        <div className="flex items-center justify-end border-b border-border px-3 py-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={isPending || unreadable}
-            onClick={approveAll}
-          >
-            {t("tasks.decision.approveAll")}
-          </Button>
+    <div className="flex min-h-0 flex-1 flex-col">
+      {items.length > 1 && <TaskItemStep index={index} total={items.length} onStep={setSelected} />}
+      <div className="subtle-scrollbar flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pt-4 md:gap-8 md:px-6 md:py-6">
+        <div
+          className={cn(
+            "flex flex-1 flex-col gap-5 md:grid md:flex-none md:items-start md:gap-7",
+            itemPreview
+              ? "md:grid-cols-[17rem_minmax(0,1fr)_minmax(0,1.1fr)]"
+              : "md:grid-cols-[19rem_minmax(0,1fr)]",
+          )}
+        >
+          <div className="flex flex-col gap-3 max-md:hidden">
+            <div className="flex h-7 items-center justify-between gap-2">
+              <h3 className="text-sm font-medium">
+                {items.length === 1
+                  ? t("tasks.decision.itemsOne")
+                  : t("tasks.decision.items", { count: String(items.length) })}
+              </h3>
+              {items.length > 1 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={isPending || unreadable}
+                  onClick={() => update(approveUndecided(items, draft))}
+                >
+                  {t("tasks.decision.approveAll")}
+                </Button>
+              )}
+            </div>
+            <TaskItemList
+              items={items}
+              draft={draft}
+              rules={rules}
+              selected={position}
+              onSelect={(chosen) =>
+                setSelected(items.findIndex((candidate) => candidate.position === chosen))
+              }
+            />
+          </div>
+          {/* A phone lays these parts out as one column; a wide screen keeps the last two together. */}
+          {itemPreview && (
+            <div key={position} className="max-md:order-2">
+              {itemPreview(item)}
+            </div>
+          )}
+          <div className="contents md:flex md:flex-col md:gap-5">
+            <TaskItemNotes item={item} />
+            <div className="max-md:order-3">
+              <TaskItemDetails item={item} />
+            </div>
+            <div className="max-md:sticky max-md:bottom-0 max-md:order-5 max-md:-mx-4 max-md:mt-auto max-md:bg-background max-md:px-4 max-md:py-3">
+              <TaskItemChoice
+                item={item}
+                choice={draft.choices[position] ?? null}
+                reason={draft.reasons[position] ?? ""}
+                requireRejectReason={requireRejectReason}
+                isPending={isPending}
+                onChoose={choose}
+                onReason={(reason) =>
+                  update({ ...draft, reasons: { ...draft.reasons, [position]: reason } })
+                }
+              />
+            </div>
+            <div className={cn("max-md:order-4", index < items.length - 1 && "max-md:hidden")}>
+              <TaskDecisionComment
+                value={draft.comment}
+                forName={commentForName}
+                required={rules.commentRequired}
+                disabled={isPending}
+                onChange={(comment) => update({ ...draft, comment })}
+              />
+            </div>
+          </div>
+          {about && <div className="max-md:order-4 md:col-span-full">{about}</div>}
         </div>
-        {items.map((item) => (
-          <TaskItemDecisionRow
-            key={item.position}
-            item={item}
-            choice={draft.choices[item.position] ?? "approved"}
-            reason={draft.reasons[item.position] ?? ""}
-            requireRejectReason={requireRejectReason}
-            isPending={isPending}
-            onChoose={(choice) => choose(item.position, choice)}
-            onReason={(value) => reason(item.position, value)}
-          />
-        ))}
       </div>
-      <label className="flex flex-col gap-1.5">
-        <span className="text-[13px] font-medium">{t("tasks.decision.comment")}</span>
-        <textarea
-          value={draft.comment}
-          maxLength={MAX_COMMENT_LENGTH}
-          required={Boolean(forAssignee)}
-          disabled={isPending}
-          onChange={(event) => update({ ...draft, comment: event.target.value })}
-          placeholder={
-            forAssignee
-              ? t("tasks.decision.commentRequired")
-              : commentForName
-                ? t("tasks.decision.commentPlaceholder", { name: commentForName })
-                : t("tasks.decision.commentOptional")
-          }
-          rows={3}
-          className="min-h-20 resize-none rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-        />
-      </label>
-      {unreadable && (
-        <p className="text-sm text-muted-foreground" role="status">
-          {t("tasks.decision.itemsUnreadable")}
-        </p>
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-        <span className="text-[13px] text-muted-foreground tabular-nums">
-          {t("tasks.decision.counts", {
-            approved: String(approved),
-            rejected: String(rejected),
-          })}
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 md:px-6 md:py-4">
+        <span role="status" className="text-[13px] text-muted-foreground tabular-nums">
+          {unreadable
+            ? t("tasks.decision.itemsUnreadable")
+            : t("tasks.decision.decided", {
+                decided: String(decidedCount(items, draft, rules)),
+                total: String(items.length),
+              })}
         </span>
         <div className="flex items-center gap-2">
-          <Button type="button" variant="ghost" size="sm" disabled={isPending} onClick={cancel}>
+          <Button type="button" variant="ghost" disabled={isPending} onClick={cancel}>
             {t("tasks.decision.cancel")}
           </Button>
-          <Button type="button" size="sm" disabled={!canSubmit} onClick={submit}>
+          <Button
+            type="button"
+            disabled={!canSubmit}
+            onClick={() => void onSubmit(itemResults(items, draft))}
+          >
             {forAssignee
               ? t("tasks.decision.submitFor", { name: forAssignee })
               : t("tasks.decision.submit")}
           </Button>
         </div>
-      </div>
+      </footer>
     </div>
   );
 }
-
-function normalizeDraft(
-  items: TaskDecisionItem[],
-  saved: TaskDecisionDraft | null,
-): TaskDecisionDraft {
-  const choices: Record<number, "approved" | "rejected"> = {};
-  const reasons: Record<number, string> = {};
-  for (const { position } of items) {
-    choices[position] = saved?.choices[position] === "rejected" ? "rejected" : "approved";
-    reasons[position] = saved?.reasons[position] ?? "";
-  }
-  return { choices, reasons, comment: saved?.comment ?? "" };
-}
-
-/** The API's limit on a result's comment or an item's reason. */
-const MAX_COMMENT_LENGTH = 2000;

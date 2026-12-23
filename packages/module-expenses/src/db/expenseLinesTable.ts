@@ -34,6 +34,8 @@ export const expenseLines = pgTable(
     description: text("description"),
     /** Gross, in the expense's currency. */
     amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
+    /** What the claim pays when the category's limit cut this line. Null pays the full amount. */
+    paysMinor: bigint("pays_minor", { mode: "bigint" }),
     vatRate: text("vat_rate", { enum: VAT_RATES }).notNull(),
     vatMinor: bigint("vat_minor", { mode: "bigint" }).notNull(),
     /** Set on a mileage line, with its rate. One decimal. */
@@ -61,6 +63,10 @@ export const expenseLines = pgTable(
     check(
       "expense_lines_amount_positive",
       sql`${table.amountMinor} > 0 or (${table.meals} is not null and ${table.amountMinor} = 0)`,
+    ),
+    check(
+      "expense_lines_pays_less",
+      sql`${table.paysMinor} >= 0 and ${table.paysMinor} < ${table.amountMinor}`,
     ),
     check(
       "expense_lines_one_shape",

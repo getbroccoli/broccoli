@@ -49,7 +49,7 @@ async function finishClaimApproval(
   );
 }
 
-/** Each expense becomes approved or rejected; the claim is to pay for the approved ones, or closed. */
+/** Each expense becomes approved or rejected; the claim is to pay for the approved ones, or closed when they pay nothing. */
 async function decideClaim(
   records: ExpensesDependencies["records"],
   tx: Tx,
@@ -64,15 +64,10 @@ async function decideClaim(
     comment: comment ?? null,
   }));
   const expenses = expenseRepository(tx);
-  const decided = await expenses.findByIds(decisions.map(({ id }) => id));
   await expenses.decide(claim.id, decisions, byEmployeeId);
-  const approvedIds = new Set(
-    decisions.filter(({ status }) => status === "approved").map(({ id }) => id),
-  );
-  const totalMinor = decided
-    .filter(({ id }) => approvedIds.has(id))
-    .reduce((sum, { totalMinor }) => sum + (totalMinor ?? 0n), 0n);
-  const status = approvedIds.size > 0 ? "to_pay" : "closed";
+  const approvedCount = decisions.filter(({ status }) => status === "approved").length;
+  const totalMinor = await expenses.approvedTotal(claim.id);
+  const status = totalMinor > 0n ? "to_pay" : "closed";
   await claimRepository(tx).decide(claim.id, status, totalMinor);
   await records.trusted(tx).appendHistory(SYSTEM, {
     recordType: EXPENSE_RECORD_TYPE,
@@ -90,7 +85,7 @@ async function decideClaim(
   await appendClaimStatus(records, tx, claim, status, ref, [
     { field: "total", oldValue: String(claim.totalMinor), newValue: String(totalMinor) },
   ]);
-  return { approvedCount: approvedIds.size, rejectedCount: decisions.length - approvedIds.size };
+  return { approvedCount, rejectedCount: decisions.length - approvedCount };
 }
 
 /** An approval that ended with nobody deciding gives the expenses back to their employee. */
