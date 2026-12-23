@@ -12,6 +12,7 @@ import {
   type ClaimLineFile,
   type ClaimLineRecord,
   expenseName,
+  vatShare,
 } from "../domain";
 import { CLAIM, CLAIM_RECORD_TYPE } from "./claimRecordType";
 import { claimFilterOf, type ClaimSelection } from "./claimSelection";
@@ -107,8 +108,12 @@ function lineRecord(row: AccountLineRow, employee: Employee | undefined): ClaimL
     description: row.lineDescription ?? row.expenseDescription,
     categoryName: row.categoryName ?? expenseName(row.kind, null),
     ledgerCode: row.ledgerCode,
-    amountMinor: row.amountMinor,
-    vatMinor: row.vatMinor,
+    amountMinor: row.paysMinor ?? row.amountMinor,
+    vatMinor:
+      row.paysMinor === null
+        ? row.vatMinor
+        : vatShare(row.vatMinor, row.amountMinor, row.paysMinor),
+    receiptAmountMinor: row.amountMinor,
     vatRate: row.vatRate,
     currency: row.currency,
     miles: row.miles,

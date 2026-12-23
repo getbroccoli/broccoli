@@ -25,6 +25,8 @@ import { amountText } from "../ExpensePage/expenseValues";
 import { SELECT_CLASS } from "../ExpensePage/fieldStyles";
 import { t } from "../i18n";
 
+import { LIMIT_ACTION_TEXT } from "./limitActionText";
+
 /** Full screen on a phone, as the other Settings drawers are. */
 const SHEET =
   "max-w-md max-md:inset-0 max-md:w-full max-md:max-w-none max-md:rounded-none max-md:border-0";
@@ -47,6 +49,7 @@ export function CategorySheet({ category, onClose }: Props) {
   const busy = created.loading || updated.loading;
   const failed = category ? updated : created;
   const failure = failed.payloadError?.message ?? failed.error?.message;
+  const limitRefused = refusesLimit(failed.payloadError);
   // A save in flight keeps the drawer open, so its refusal still shows.
   const close = () => !busy && onClose();
 
@@ -112,7 +115,7 @@ export function CategorySheet({ category, onClose }: Props) {
                 {t("settings.expenses.ledgerHint")}
               </p>
             </div>
-            <LimitFields limit={limit} disabled={busy} onChange={setLimit} />
+            <LimitFields limit={limit} refused={limitRefused} disabled={busy} onChange={setLimit} />
             {category && (
               <div className="flex items-center justify-between gap-3">
                 <Label htmlFor="category-active">{t("settings.expenses.active")}</Label>
@@ -124,7 +127,7 @@ export function CategorySheet({ category, onClose }: Props) {
                 />
               </div>
             )}
-            {failure && (
+            {failure && !limitRefused && (
               <p role="alert" className="text-sm text-destructive">
                 {t("settings.expenses.saveFailed", { message: failure })}
               </p>
@@ -145,7 +148,7 @@ export function CategorySheet({ category, onClose }: Props) {
 }
 
 const BASES: readonly ExpenseLimitBasis[] = ["PER_EXPENSE", "PER_DAY", "PER_MONTH"];
-const ACTIONS: readonly ExpenseLimitAction[] = ["WARN", "BLOCK"];
+const ACTIONS: readonly ExpenseLimitAction[] = ["WARN", "PAY_UP_TO_LIMIT", "BLOCK"];
 
 type LimitDraft = {
   amount: string;
@@ -174,24 +177,27 @@ function limitInput(draft: LimitDraft): LimitDraft | null {
   return { amount, basis: draft.basis, action: draft.action };
 }
 
+type SaveRefusal = { __typename: string; fields?: readonly { field: string }[] };
+
+function refusesLimit(error: SaveRefusal | null): boolean {
+  return error?.fields?.some(({ field }) => field === "limit") ?? false;
+}
+
 function perLabel(basis: ExpenseLimitBasis): string {
   if (basis === "PER_DAY") return t("settings.expenses.limit.per.PER_DAY");
   if (basis === "PER_MONTH") return t("settings.expenses.limit.per.PER_MONTH");
   return t("settings.expenses.limit.per.PER_EXPENSE");
 }
 
-function actionLabel(action: ExpenseLimitAction): string {
-  return action === "BLOCK"
-    ? t("settings.expenses.limit.action.BLOCK")
-    : t("settings.expenses.limit.action.WARN");
-}
-
 function LimitFields({
   limit,
+  refused,
   disabled,
   onChange,
 }: {
   limit: LimitDraft;
+  /** The save refused the amount. */
+  refused: boolean;
   disabled: boolean;
   onChange: (limit: LimitDraft) => void;
 }) {
@@ -205,6 +211,8 @@ function LimitFields({
             inputMode="decimal"
             value={limit.amount}
             disabled={disabled}
+            aria-invalid={refused}
+            aria-describedby={refused ? "category-limit-error" : undefined}
             onChange={(event) => onChange({ ...limit, amount: event.target.value })}
           />
         </div>
@@ -227,6 +235,11 @@ function LimitFields({
           </select>
         </div>
       </div>
+      {refused && (
+        <p id="category-limit-error" role="alert" className="-mt-4 text-sm text-destructive">
+          {t("settings.expenses.limit.invalid")}
+        </p>
+      )}
       <div className="flex flex-col gap-2">
         <Label htmlFor="category-action">{t("settings.expenses.overLimit")}</Label>
         <select
@@ -241,12 +254,12 @@ function LimitFields({
         >
           {ACTIONS.map((action) => (
             <option key={action} value={action}>
-              {actionLabel(action)}
+              {LIMIT_ACTION_TEXT[action].label}
             </option>
           ))}
         </select>
         <p id="category-action-hint" className="text-xs text-muted-foreground">
-          {t("settings.expenses.limitHint")}
+          {LIMIT_ACTION_TEXT[limit.action].hint}
         </p>
       </div>
     </>

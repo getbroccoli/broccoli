@@ -15,6 +15,7 @@ import { t } from "../i18n";
 import { CategorySheet } from "./CategorySheet";
 import { ExpenseOptions } from "./ExpenseOptions";
 import { ForeignTolerance } from "./ForeignTolerance";
+import { LIMIT_ACTION_TEXT } from "./limitActionText";
 import { MileageRates } from "./MileageRates";
 import { PerDiemRates } from "./PerDiemRates";
 
@@ -156,9 +157,7 @@ function CategoryList({ categories, onOpen }: ListProps) {
                 )}
                 {category.limit && (
                   <StatusPill tone={category.limit.action === "BLOCK" ? "NEGATIVE" : "PENDING"}>
-                    {category.limit.action === "BLOCK"
-                      ? t("settings.expenses.limit.action.BLOCK")
-                      : t("settings.expenses.limit.action.WARN")}
+                    {LIMIT_ACTION_TEXT[category.limit.action].label}
                   </StatusPill>
                 )}
                 {!category.active && (

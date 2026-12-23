@@ -13,6 +13,7 @@ const packages = fileURLToPath(new URL("../../../", import.meta.url));
  */
 export function buildTemplatePackage(): {
   path: string;
+  cwd: string;
   digest: string;
   webSdkPack: string;
   [Symbol.dispose](): void;
@@ -37,6 +38,7 @@ export function buildTemplatePackage(): {
     if (!result) throw new Error("Template packaging did not print the archive path and digest.");
     return {
       path: result[1]!,
+      cwd,
       digest: result[2]!,
       webSdkPack: webSdk,
       [Symbol.dispose]: () => folder.remove(),

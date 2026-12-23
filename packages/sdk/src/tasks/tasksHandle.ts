@@ -12,4 +12,20 @@ export interface Tasks {
     recordType: string,
     recordIds: readonly string[],
   ): Promise<Map<string, Task[]>>;
+  /**
+   * Who holds the open task on each of these records of one type, by record id: the one asked
+   * first when several people are. Leaves out records the caller may not read, and those with no
+   * open task.
+   */
+  listOpenTaskHolders(
+    ctx: SecurityContext,
+    recordType: string,
+    recordIds: readonly string[],
+  ): Promise<Map<string, OpenTaskHolder>>;
+}
+
+/** The employee an open task waits for, and since when. */
+export interface OpenTaskHolder {
+  assigneeEmployeeId: string;
+  since: Date;
 }

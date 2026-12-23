@@ -10,6 +10,7 @@ export {
   CLAIM_SORT_VALUES,
   type ClaimRepository,
   type ClaimSortValues,
+  type ClaimApproval,
   claimRepository,
   type StoredClaim,
 } from "./claimRepository";
@@ -75,3 +76,4 @@ export {
   type StoredPerDiem,
   type StoredPerDiemRate,
 } from "./perDiemRepository";
+export { ownTotals, type TotalRow } from "./ownTotals";

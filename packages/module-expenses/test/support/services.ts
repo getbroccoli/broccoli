@@ -26,6 +26,7 @@ import {
   createClaimService,
   createExpenseCheckService,
   createExpenseService,
+  createOwnTotalsService,
   createPayoutService,
   createSettingsService,
   EXPENSE_RECORD_TYPE,
@@ -67,8 +68,14 @@ export function expensesServices(
     finishClaims(tx, events),
   );
   const processes = processService(orm, { today, transact, recordTypes });
+  const tasks = taskService(orm, {
+    transact,
+    recordTypes,
+    decideApproval: (ctx, tx, input) => processes.decideApproval(ctx, tx, input),
+  });
   const deps = {
     orm,
+    tasks,
     transact,
     logger: createLogger("silent"),
     records: recordsHandle(orm, recordTypes),
@@ -109,10 +116,8 @@ export function expensesServices(
     lines: createClaimLineExport(deps),
     payouts: createPayoutService(deps),
     notices,
-    tasks: taskService(orm, {
-      transact,
-      decideApproval: (ctx, tx, input) => processes.decideApproval(ctx, tx, input),
-    }),
+    tasks,
+    totals: createOwnTotalsService({ ...deps, today: () => parseCalendarDate("2026-12-18")! }),
   };
 }
 

@@ -37,6 +37,17 @@ export function needsYou(task: TaskRow, viewerId: string | null): boolean {
   return isOpen(task) && task.assignee.id === viewerId;
 }
 
+/** The next approval the viewer holds after `taskId`, in Tasks' own order, soonest due first. */
+export function nextApproval<Task extends TaskRow & { approval: object | null }>(
+  tasks: readonly Task[],
+  taskId: string,
+  viewerId: string | null,
+): Task | null {
+  return (
+    tasks.find((task) => task.approval && task.id !== taskId && needsYou(task, viewerId)) ?? null
+  );
+}
+
 /** Whether a task still open was due before `today`. */
 export function isLate(task: TaskRow, today: string): boolean {
   return isOpen(task) && task.dueDate !== null && task.dueDate < today;

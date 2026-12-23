@@ -216,6 +216,18 @@ export {
 } from "./modulePackageFiles";
 export { buildTemplatePackage, generateWithPackedCodegen } from "./moduleTemplate";
 export {
+  callCheck,
+  callParking,
+  expectCheckDenied,
+  saveSpaceField,
+  seedSpace,
+  signInDescriptionEditor,
+  signInFixturePerson,
+  spaceValues,
+  startParking,
+  type ParkingRulesCheck,
+} from "./packedParking";
+export {
   claimedDatabase,
   prepare as prepareSandbox,
   preparedSandboxTest,

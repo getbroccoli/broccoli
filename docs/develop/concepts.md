@@ -99,7 +99,7 @@ if (holder && rules?.askToConfirm) tx.publish("acme.parking.space_assigned", { s
 
 It goes out only once the change is safely saved. The code that saves the holder doesn't know what happens next, so you can add more later without touching it.
 
-`askToConfirm` is a setting on the starter's own **Parking rules** page. It's on to begin with.
+`askToConfirm` is an admin-only setting on the starter's own **Parking rules** page. It's on to begin with.
 
 [parkingRecordType.ts](https://github.com/getbroccoli/broccoli/blob/main/packages/create-module/template/src/parkingRecordType.ts)
 

@@ -2,6 +2,7 @@
 export { coreJournalHasPending } from "./coreJournalPending";
 export { connectDatabase, readOnlySnapshot } from "./database";
 export { databaseFailureOf } from "./databaseFailure";
+export { retryOnDeadlock } from "./deadlockRetry";
 export { migrateBeforeServing } from "./migrateBeforeServing";
 export { APPLIED_MIGRATION_DIFFERS_EXIT_CODE, migrationExitCode } from "./migrationExitCode";
 export { sqlStateOf } from "./migrationFailure";

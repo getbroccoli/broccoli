@@ -1,16 +1,16 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { t } from "../copy";
 import type { RefetchQuery } from "../data";
 import type { TaskResultInput } from "../graphql";
-import { useAppTaskActions, type TaskDecisionForm, type MarkDoneOutcome } from "./taskActions";
 import {
-  clearTaskDecisionDraft,
-  readTaskDecisionDraft,
-  saveTaskDecisionDraft,
-} from "./taskDecisionDrafts";
+  type MarkDoneOutcome,
+  type TaskDecisionForm,
+  type TaskDecisionItem,
+  useAppTaskActions,
+} from "./taskActions";
+import { clearTaskDecisionDraft } from "./taskDecisionDrafts";
 import { TaskItemDecision } from "./TaskItemDecision";
-import { TaskItemTitle } from "./TaskItemDecisionRow";
 import { TaskResultButtons } from "./TaskResultButtons";
 import { TaskResultForm } from "./TaskResultForm";
 
@@ -37,11 +37,15 @@ type Props = {
   inTaskPanel?: boolean;
   /** Runs when the person cancels an item decision, after its draft is cleared. */
   onCancel?: () => void;
+  /** What an item decision shows of the selected item beside its details, such as its file. */
+  itemPreview?: (item: TaskDecisionItem) => ReactNode;
+  /** What an item decision shows under its items, such as the request itself. */
+  about?: ReactNode;
 };
 
 /**
  * A task's result form outside its panel, such as its decision in Tasks or on a record's dialog:
- * choice buttons or choices, or one decision per item, with comments when they are needed.
+ * choice buttons or choices, or one decision per item, which fills the panel it is in.
  */
 export function TaskDecision({
   task,
@@ -52,30 +56,13 @@ export function TaskDecision({
   forAssignee = null,
   inTaskPanel = false,
   onCancel,
+  itemPreview,
+  about,
 }: Props) {
   const actions = useAppTaskActions({ refetch });
   const form = task.resultForm;
-  const items = form.items ?? [];
-  const singleItem = form.kind === "ITEMS" && items.length === 1 ? items[0] : null;
-  const singleDraftKey = singleItem ? draftKey : null;
-  const [singleDraft] = useState(() => readTaskDecisionDraft(singleDraftKey));
-  const [chosenCode, setChosenCode] = useState<string | null>(
-    singleItem ? (singleDraft?.choices[singleItem.position] ?? null) : null,
-  );
-  // A single item's choice and reason form its draft, as a list of items does.
-  const keepSingle = (code: string | null, comment: string) => {
-    if (!singleItem || !singleDraftKey) return;
-    const { position } = singleItem;
-    saveTaskDecisionDraft(singleDraftKey, {
-      choices: code === "approved" || code === "rejected" ? { [position]: code } : {},
-      reasons: comment ? { [position]: comment } : {},
-      comment: "",
-    });
-  };
-  const [singleComment, setSingleComment] = useState(
-    singleItem ? (singleDraft?.reasons[singleItem.position] ?? "") : "",
-  );
-  const choice = choiceFormOf(form, forAssignee, singleItem ?? null);
+  const [chosenCode, setChosenCode] = useState<string | null>(null);
+  const choice = choiceFormOf(form, forAssignee);
   const finish = async (result: TaskResultInput) => {
     const outcome = await actions.markDone(task.id, result, {
       forAssignee: Boolean(forAssignee),
@@ -85,31 +72,18 @@ export function TaskDecision({
     if (outcome !== "FAILED") onSettled(outcome);
     return outcome;
   };
-  const finishChoice = (result: TaskResultInput) => {
-    if (!singleItem) return finish({ code: result.code, comment: result.comment ?? null });
-    const code = result.code ?? "approved";
-    const comment = result.comment?.trim() || null;
-    return finish({
-      items: [
-        {
-          position: singleItem.position,
-          code,
-          ...(code === "rejected" && comment ? { comment } : {}),
-        },
-      ],
-      comment: forAssignee ? comment : null,
-    });
-  };
-  if (form.kind === "ITEMS" && items.length > 1) {
+  if (form.kind === "ITEMS") {
     return (
       <TaskItemDecision
         key={JSON.stringify([task.id, draftKey])}
-        items={items}
+        items={form.items ?? []}
         requireRejectReason={Boolean(form.requireRejectReason)}
         commentForName={commentForName}
         forAssignee={forAssignee}
         draftKey={draftKey}
         isPending={actions.isPending}
+        itemPreview={itemPreview}
+        about={about}
         onSubmit={finish}
         onCancel={() => {
           if (draftKey) clearTaskDecisionDraft(draftKey);
@@ -118,73 +92,32 @@ export function TaskDecision({
       />
     );
   }
-  if (singleItem?.readable === false) {
-    return (
-      <p className="text-sm text-muted-foreground" role="status">
-        {t("tasks.decision.itemsUnreadable")}
-      </p>
-    );
-  }
+  const finishChoice = ({ code, comment }: TaskResultInput) =>
+    void finish({ code, comment: comment ?? null });
   return (
     <div className="flex flex-col gap-3">
-      {singleItem && <TaskItemTitle item={singleItem} />}
       {choice.display === "BUTTONS" && (
         <TaskResultButtons
           options={choice.options}
           chosenCode={chosenCode}
           isPending={actions.isPending}
-          onChoose={(option) =>
-            option.commentRequired
-              ? (setChosenCode(option.code), keepSingle(option.code, singleComment))
-              : void finishChoice({ code: option.code, comment: null })
+          onChoose={({ code, commentRequired }) =>
+            commentRequired ? setChosenCode(code) : finishChoice({ code })
           }
         />
       )}
       <TaskResultForm
         form={{ kind: "CHOICE", display: choice.display, options: choice.options }}
         chosenCode={chosenCode}
-        onChoose={(code) => {
-          setChosenCode(code);
-          keepSingle(code, singleComment);
-        }}
-        initialComment={singleComment}
-        onCommentChange={(comment) => {
-          setSingleComment(comment);
-          keepSingle(chosenCode, comment);
-        }}
+        onChoose={setChosenCode}
         isPending={actions.isPending}
-        onSend={(result) => void finishChoice(result)}
+        onSend={finishChoice}
       />
     </div>
   );
 }
 
-function choiceFormOf(
-  form: TaskDecisionForm,
-  forAssignee: string | null,
-  singleItem: { position: number } | null,
-) {
-  if (singleItem) {
-    return {
-      display: "BUTTONS" as const,
-      options: [
-        {
-          code: "approved",
-          label: forAssignee
-            ? t("tasks.decision.approveFor", { name: forAssignee })
-            : t("tasks.decision.approve"),
-          commentRequired: Boolean(forAssignee),
-        },
-        {
-          code: "rejected",
-          label: forAssignee
-            ? t("tasks.decision.rejectFor", { name: forAssignee })
-            : t("tasks.decision.reject"),
-          commentRequired: Boolean(forAssignee) || Boolean(form.requireRejectReason),
-        },
-      ],
-    };
-  }
+function choiceFormOf(form: TaskDecisionForm, forAssignee: string | null) {
   return {
     display: form.display ?? "BUTTONS",
     options: (form.options ?? []).map((option) => ({

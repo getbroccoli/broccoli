@@ -1,38 +1,26 @@
 import { addDays, formatShortDay, type CalendarDate } from "@getbroccoli/sdk/dates";
-import { moneyText } from "@getbroccoli/sdk/money";
+import { type Money, moneyText } from "@getbroccoli/sdk/money";
 
+import {
+  BASIS_PHRASE,
+  categoryAmount,
+  type CategoryLimit,
+  cutLines,
+  type LimitedExpense,
+  spentOn,
+  sum,
+  type UsedAmount,
+} from "./categoryLimits";
 import { expenseName } from "./expenseLines";
 
-/** How a category limit adds up lines of that category. */
-export type LimitBasis = "per_expense" | "per_day" | "per_month";
-
-/** Warn leaves the claim possible; block stops submit. */
-export type LimitAction = "warn" | "block";
-
-/** One category's limit. Amounts are minor units of the company currency. */
-export interface CategoryLimit {
-  categoryId: string;
-  categoryName: string;
-  amountMinor: bigint;
-  basis: LimitBasis;
-  action: LimitAction;
-}
-
-/** A line that counts toward its category. Mileage lines have no category. */
-export interface CheckLine {
-  categoryId: string | null;
-  amountMinor: bigint;
-}
-
 /** One expense in the batch being checked. The batch is one claim, or one unclaimed expense. */
-export interface CheckExpense {
-  id: string;
+export interface CheckExpense extends LimitedExpense {
   kind: "receipt" | "mileage" | "per_diem";
   merchant: string | null;
-  spendDate: CalendarDate;
   totalMinor: bigint;
   currency: string;
-  lines: readonly CheckLine[];
+  /** The total read from the receipt. Null when nothing was read. */
+  receiptTotal: Money | null;
   receiptCount: number;
   receiptHashes: readonly string[];
   /** False once it sits in a claim. Age is a submit check, not a note on history. */
@@ -54,13 +42,6 @@ export interface DuplicateCandidate {
   readable: boolean;
 }
 
-/** Submitted and approved lines outside the batch, one row per category and day. */
-export interface UsedAmount {
-  categoryId: string;
-  spendDate: CalendarDate;
-  amountMinor: bigint;
-}
-
 /** Facts the pure check needs. The batch's own lines are the expenses, not `used`. */
 export interface SpendCheckContext {
   today: CalendarDate;
@@ -73,7 +54,13 @@ export interface SpendCheckContext {
 }
 
 export type ExpenseCheckCode =
-  "missing_receipt" | "too_old" | "in_future" | "over_limit" | "possible_duplicate";
+  | "missing_receipt"
+  | "receipt_total_differs"
+  | "too_old"
+  | "in_future"
+  | "over_limit"
+  | "cut_to_limit"
+  | "possible_duplicate";
 
 /** A warning. `reason` is set only when the check stops a submit. */
 export interface ExpenseCheck {
@@ -83,18 +70,16 @@ export interface ExpenseCheck {
   reason: string | null;
 }
 
-const BASIS_PHRASE: Record<LimitBasis, string> = {
-  per_expense: "an expense",
-  per_day: "a day",
-  per_month: "a month",
-};
-
 /** Warnings for each expense. A blocking `reason` is what submit refuses with. */
 export function checkExpenses(
   expenses: readonly CheckExpense[],
   context: SpendCheckContext,
 ): ExpenseCheck[] {
-  return expenses.flatMap((expense) => checksFor(expense, expenses, context));
+  const pays = paidAmounts(expenses, context);
+  return expenses.flatMap((expense) => [
+    ...checksFor(expense, expenses, context),
+    ...cutCheck(expense, pays, context),
+  ]);
 }
 
 /** The sentences that stop a submit, each once, in check order. */
@@ -105,6 +90,21 @@ export function refusalMessage(checks: readonly ExpenseCheck[]): string | null {
   return reasons.length === 0 ? null : reasons.join(" ");
 }
 
+/** What each cut line pays: fixed once claimed, worked out for the batch before that. */
+export function paidAmounts(
+  expenses: readonly CheckExpense[],
+  context: Pick<SpendCheckContext, "limits" | "used">,
+): Map<string, bigint> {
+  const claimed = expenses
+    .filter((expense) => !expense.claimable)
+    .flatMap((expense) => expense.lines)
+    .flatMap(({ id, paysMinor }): [string, bigint][] =>
+      paysMinor === null ? [] : [[id, paysMinor]],
+    );
+  const unclaimed = expenses.filter((expense) => expense.claimable);
+  return new Map([...claimed, ...cutLines(unclaimed, context.limits, context.used)]);
+}
+
 function checksFor(
   expense: CheckExpense,
   batch: readonly CheckExpense[],
@@ -112,6 +112,7 @@ function checksFor(
 ): ExpenseCheck[] {
   return [
     receiptCheck(expense, context),
+    receiptTotalCheck(expense),
     ageCheck(expense, context),
     futureCheck(expense, context),
     ...limitChecks(expense, batch, context),
@@ -125,6 +126,15 @@ function receiptCheck(expense: CheckExpense, context: SpendCheckContext): Expens
   const threshold = money(context.receiptRequiredAboveMinor, context);
   const reason = `${nameOf(expense)} needs a receipt: it's over ${threshold}.`;
   return found(expense, "missing_receipt", "Missing receipt", reason);
+}
+
+function receiptTotalCheck(expense: CheckExpense): ExpenseCheck | null {
+  const { receiptTotal, totalMinor, currency } = expense;
+  if (receiptTotal === null || receiptTotal.currency !== currency) return null;
+  if (receiptTotal.minor === totalMinor) return null;
+  const total = moneyText({ minor: totalMinor, currency });
+  const text = `The receipt says ${moneyText(receiptTotal)}, the total is ${total}.`;
+  return found(expense, "receipt_total_differs", text, null);
 }
 
 function ageCheck(expense: CheckExpense, context: SpendCheckContext): ExpenseCheck | null {
@@ -150,7 +160,8 @@ function limitChecks(
   batch: readonly CheckExpense[],
   context: SpendCheckContext,
 ): ExpenseCheck[] {
-  return [...context.limits]
+  return context.limits
+    .filter((limit) => limit.action !== "pay_up_to_limit")
     .sort((left, right) => left.categoryName.localeCompare(right.categoryName))
     .flatMap((limit) => {
       const over = overLimit(expense, batch, context, limit);
@@ -165,7 +176,7 @@ function overLimit(
   limit: CategoryLimit,
 ): ExpenseCheck | null {
   if (categoryAmount(expense, limit.categoryId) === 0n) return null;
-  const spent = spentOn(limit, expense, batch, context);
+  const spent = spentOn(limit, expense, batch, context.used);
   if (spent <= limit.amountMinor) return null;
   const phrase = `${BASIS_PHRASE[limit.basis]} limit (${money(spent, context)} used)`;
   const reason =
@@ -175,25 +186,24 @@ function overLimit(
   return found(expense, "over_limit", `Over the ${limit.categoryName} limit`, reason);
 }
 
-function spentOn(
-  limit: CategoryLimit,
+/** Tells the employee what they get before claiming, and the approver what the claim pays. */
+function cutCheck(
   expense: CheckExpense,
-  batch: readonly CheckExpense[],
+  pays: ReadonlyMap<string, bigint>,
   context: SpendCheckContext,
-): bigint {
-  if (limit.basis === "per_expense") return categoryAmount(expense, limit.categoryId);
-  const counts = (date: CalendarDate) => samePeriod(date, expense.spendDate, limit.basis);
-  const prior = sum(
-    context.used
-      .filter((row) => row.categoryId === limit.categoryId && counts(row.spendDate))
-      .map((row) => row.amountMinor),
-  );
-  const claim = sum(
-    batch
-      .filter((item) => counts(item.spendDate))
-      .map((item) => categoryAmount(item, limit.categoryId)),
-  );
-  return prior + claim;
+): ExpenseCheck[] {
+  const cut = expense.lines.filter((line) => pays.has(line.id));
+  if (cut.length === 0) return [];
+  const paid = sum(expense.lines.map((line) => pays.get(line.id) ?? line.amountMinor));
+  const amounts = `${money(paid, context)} of ${money(expense.totalMinor, context)}`;
+  if (!expense.claimable) return [found(expense, "cut_to_limit", `Pays ${amounts}`, null)];
+  const rules = context.limits
+    .filter((limit) => cut.some((line) => line.categoryId === limit.categoryId))
+    .map(
+      (limit) =>
+        `${limit.categoryName} pays up to ${money(limit.amountMinor, context)} ${BASIS_PHRASE[limit.basis]}.`,
+    );
+  return [found(expense, "cut_to_limit", [`You get ${amounts}.`, ...rules].join(" "), null)];
 }
 
 function duplicateCheck(
@@ -251,27 +261,12 @@ function duplicateText(other: DuplicateCandidate): string {
   return `Maybe a duplicate of ${who} · ${amount} · ${formatShortDay(other.spendDate)}`;
 }
 
-function categoryAmount(expense: CheckExpense, categoryId: string): bigint {
-  return sum(
-    expense.lines.filter((line) => line.categoryId === categoryId).map((line) => line.amountMinor),
-  );
-}
-
-function samePeriod(date: CalendarDate, spendDate: CalendarDate, basis: LimitBasis): boolean {
-  if (basis === "per_day") return date === spendDate;
-  return date.slice(0, 7) === spendDate.slice(0, 7);
-}
-
 function nameOf(expense: CheckExpense): string {
   return expenseName(expense.kind, expense.merchant);
 }
 
 function money(minor: bigint, context: SpendCheckContext): string {
   return moneyText({ minor, currency: context.currency });
-}
-
-function sum(amounts: readonly bigint[]): bigint {
-  return amounts.reduce((total, amount) => total + amount, 0n);
 }
 
 function found(

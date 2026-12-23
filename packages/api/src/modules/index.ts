@@ -54,6 +54,7 @@ import {
   createReceiptReadService,
   createRecordsHandle,
   historyCausesOf,
+  readableAmong,
   recordProcessActions,
   registrationOf,
 } from "../core/records";
@@ -164,6 +165,8 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     decideApproval: (ctx, tx, input) => decideApproval(ctx, tx, input),
     isRecordTypeComposed: (recordType) =>
       Object.hasOwn(allRecordTypes, recordType) || CORE_TASK_SUBJECTS.has(recordType),
+    readableRecords: (ctx, recordType, ids) =>
+      readableAmong(ctx, registrationOf(allRecordTypes, recordType as RecordType), ids),
   });
   // Built below, once the start has the app pages and the record types they open; a task reads it
   // only once the start finished.

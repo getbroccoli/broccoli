@@ -26,7 +26,7 @@ export const expenseClaims = pgTable(
     /** Optional; screens show the dates of its expenses without one. */
     title: text("title"),
     status: text("status", { enum: CLAIM_STATUSES }).notNull(),
-    /** The sum of its expenses' totals when submitted. */
+    /** What its expenses pay together, after any limit, when submitted. */
     submittedTotalMinor: bigint("submitted_total_minor", { mode: "bigint" }).notNull(),
     /** What gets paid: the submitted total, then of the approved expenses once decided. */
     totalMinor: bigint("total_minor", { mode: "bigint" }).notNull(),

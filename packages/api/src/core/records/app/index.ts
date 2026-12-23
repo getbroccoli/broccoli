@@ -1,3 +1,4 @@
+export { createCommitFieldSave, type CommitFieldSave } from "./commitFieldSave";
 export {
   createRecordFieldSaveService,
   type RecordFieldSaveService,
@@ -41,6 +42,7 @@ export {
   type ReadEmployeesByUser,
   type RecordAttachmentHandleDependencies,
 } from "./recordsHandle";
+export { describeDetails } from "./recordDescriptions";
 export { createWriteModeService, type WriteModeService } from "./writeModeService";
 export { withFormulaFields } from "./withFormulaFields";
 export {

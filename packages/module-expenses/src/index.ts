@@ -14,11 +14,13 @@ import {
   createClaimService,
   createExpenseCheckService,
   createExpenseService,
+  createOwnTotalsService,
   createPayoutService,
   createSettingsService,
   EXPENSE,
   EXPENSE_RECORD_TYPE,
   expenseRecordType,
+  expenseApprovalDetails,
   expenseSentBackEmail,
   expensesDemo,
   expensesRecordTypes,
@@ -76,6 +78,14 @@ export const expensesPermissions: ModulePermissions = {
   profiles: [FINANCE_PROFILE],
 };
 
+const historyCauses = {
+  [`${EXPENSES}.claimed`]: "Claimed",
+  [`${EXPENSES}.withdrawn`]: "Claim withdrawn",
+  [`${EXPENSES}.marked_paid`]: "Marked paid",
+  [`${EXPENSES}.payment_undone`]: "Payment undone",
+  [`${EXPENSES}.sent_back`]: "Sent back",
+};
+
 /**
  * Expenses: people record what they paid for, split into lines with VAT, and claim it back once
  * their manager approves.
@@ -84,7 +94,7 @@ export const expensesModule = defineModule({
   id: EXPENSES,
   version: "0.1.0",
   sdkRange: packageJson.peerDependencies["@getbroccoli/sdk"],
-  dependsOn: ["employees", "records", "approvals"],
+  dependsOn: ["employees", "records", "approvals", "tasks"],
   create: ({ readSdl, perRequest, orm, employees, records, ...dependencies }) => {
     const checks = createExpenseCheckService({ orm, records, ...dependencies });
     const categories = createCategoryService({ orm, logger: dependencies.logger });
@@ -103,6 +113,8 @@ export const expensesModule = defineModule({
         checks,
         lines: createClaimLineExport({ orm, employees, logger: dependencies.logger }),
         payouts,
+        totals: createOwnTotalsService({ orm, companyCurrency: dependencies.companyCurrency }),
+        tasks: dependencies.tasks,
         perRequest,
       }),
       emailTemplates: {
@@ -116,6 +128,7 @@ export const expensesModule = defineModule({
           ...expenseRecordType(orm),
           approvalNotes: (ctx: SecurityContext, ids: readonly string[]) =>
             checks.approvalNotes(ctx, ids),
+          approvalDetails: expenseApprovalDetails(orm),
         },
       },
       // A claim's expenses are decided, and a receipt reading is applied, before that transaction commits.
@@ -124,13 +137,7 @@ export const expensesModule = defineModule({
         await applyReceiptReads(dependencies)(tx, events);
       }) satisfies BeforeCommitHandler,
       permissions: expensesPermissions,
-      historyCauses: {
-        [`${EXPENSES}.claimed`]: "Claimed",
-        [`${EXPENSES}.withdrawn`]: "Claim withdrawn",
-        [`${EXPENSES}.marked_paid`]: "Marked paid",
-        [`${EXPENSES}.payment_undone`]: "Payment undone",
-        [`${EXPENSES}.sent_back`]: "Sent back",
-      },
+      historyCauses,
       parts: {
         demo: expensesDemo({
           records,

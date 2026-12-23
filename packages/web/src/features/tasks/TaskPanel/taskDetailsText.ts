@@ -27,3 +27,35 @@ export function originLine(task: TaskRow, asked: boolean): string {
   if (asked) return t("tasks.panel.youAsked", { name: task.assignee.firstName, date });
   return t("tasks.panel.askedBy", { name: personName(task.askedBy), date });
 }
+
+/** "Decision sent to James. 2 approved · 1 rejected", without the counts until the answers are read. */
+export function decisionSentText(
+  name: string | null,
+  items: readonly { code: string | null }[],
+): string {
+  const count = (code: string) => items.filter((item) => item.code === code).length;
+  const [approved, rejected] = [count("approved"), count("rejected")];
+  const counts = [
+    approved > 0 && t("tasks.approval.countApproved", { count: String(approved) }),
+    rejected > 0 && t("tasks.approval.countRejected", { count: String(rejected) }),
+  ].filter(Boolean);
+  const sent = name ? t("tasks.approval.sentTo", { name }) : t("tasks.approval.sent");
+  return [sent, counts.join(" · ")].filter(Boolean).join(" ");
+}
+
+/** "3 items · asked by James Whitfield on Mon 21 Dec · Due Thu 24 Dec", under an item approval's title. */
+export function itemApprovalLine(task: TaskRow, itemCount: number): string {
+  return [
+    itemCount === 1
+      ? t("tasks.approval.itemsOne")
+      : t("tasks.approval.items", { count: String(itemCount) }),
+    task.askedBy &&
+      t("tasks.approval.askedByShort", {
+        name: personName(task.askedBy),
+        date: formatTaskDay(task.createdAt),
+      }),
+    task.dueDate && t("tasks.panel.due", { date: formatTaskDay(task.dueDate) }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}

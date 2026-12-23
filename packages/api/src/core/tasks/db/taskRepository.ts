@@ -40,6 +40,11 @@ export interface TaskRepository {
     recordType: string,
     recordIds: readonly string[],
   ): Promise<Task[]>;
+  /** Who holds each open task on these records, the first asked first. */
+  listOpenHoldersOnRecords(
+    recordType: string,
+    recordIds: readonly string[],
+  ): Promise<{ recordId: string; assigneeEmployeeId: string; since: Date }[]>;
   /** The open tasks of one type on one record, whoever holds them. */
   listOpenOnRecord(type: string, recordType: string, recordId: string): Promise<Task[]>;
 }
@@ -166,6 +171,26 @@ export function taskRepository(db: Orm | Tx): TaskRepository {
         )
         .orderBy(asc(tasks.dueDate), asc(tasks.id));
       return rows.map(toTask);
+    },
+
+    async listOpenHoldersOnRecords(recordType, recordIds) {
+      if (recordIds.length === 0) return [];
+      const rows = await orm
+        .select({
+          recordId: tasks.recordId,
+          assigneeEmployeeId: tasks.assigneeEmployeeId,
+          since: tasks.createdAt,
+        })
+        .from(tasks)
+        .where(
+          and(
+            eq(tasks.recordType, recordType),
+            inArray(tasks.recordId, [...recordIds]),
+            eq(tasks.status, "to_do"),
+          ),
+        )
+        .orderBy(asc(tasks.createdAt), asc(tasks.id));
+      return rows.flatMap(({ recordId, ...holder }) => (recordId ? [{ recordId, ...holder }] : []));
     },
 
     async listOpenOnRecord(type, recordType, recordId) {

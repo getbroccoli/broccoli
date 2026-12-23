@@ -20,6 +20,10 @@ export interface TaskDecisionItem {
   openPage: { label: string; path: string } | null;
   /** Short notes under the title. Absent on queries that predate them. */
   notes?: readonly string[];
+  /** The record the item decides and its description; null when the reader may not read it. */
+  recordType?: string | null;
+  recordId?: string | null;
+  descriptionMarkdown?: string | null;
 }
 
 /** A task's result form, as its decision shows it. */

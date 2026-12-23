@@ -9,6 +9,7 @@ import {
   financeEmployee,
   recordMeal,
   recordMileage,
+  setMealsLimit,
   test,
 } from "#test/support";
 
@@ -270,22 +271,3 @@ test("a paid claim does not count toward the next day's limit", async ({ orm, se
   });
   expect(again.status).toBe("submitted");
 });
-
-async function setMealsLimit(
-  services: ReturnType<typeof expensesServices>,
-  limit: {
-    amountMinor: bigint;
-    basis: "per_expense" | "per_day" | "per_month";
-    action: "warn" | "block";
-  },
-) {
-  const meals = (await services.categories.listCategories(ADMIN)).find(
-    (category) => category.name === "Meals",
-  )!;
-  await services.categories.changeCategory(ADMIN, {
-    ...meals,
-    limitAmountMinor: limit.amountMinor,
-    limitBasis: limit.basis,
-    limitAction: limit.action,
-  });
-}

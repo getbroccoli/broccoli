@@ -36,6 +36,14 @@ interface RecordTypeBasics {
     ctx: SecurityContext,
     ids: readonly string[],
   ): Promise<Map<string, readonly string[]>>;
+  /**
+   * What an approver reads about each of these records beside the decision, by record id, as this
+   * reader may see it. Absent when core's own description of the record is enough.
+   */
+  approvalDetails?(
+    ctx: SecurityContext,
+    ids: readonly string[],
+  ): Promise<Map<string, readonly ApprovalDetail[]>>;
   /** True when people may label these records with the instance's shared labels. */
   labels?: boolean;
   /**
@@ -67,6 +75,12 @@ interface RecordTypeBasics {
   fieldSaved?(ctx: SecurityContext, tx: Tx, change: FieldSavedChange): Promise<void>;
   /** Where its records keep custom field values; absent when modules may not add fields to it. */
   customFields?: RecordCustomFields;
+}
+
+/** One plain-text line an approver reads about a record, such as "Category" and "Meals". */
+export interface ApprovalDetail {
+  label: string;
+  value: string;
 }
 
 /** How core reads a record type's custom field values and describes it to Settings; its own update writes them. */

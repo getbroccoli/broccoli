@@ -1,5 +1,4 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
-import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { Link } from "@getbroccoli/web-sdk/router";
 
 import {
@@ -11,6 +10,7 @@ import { expenseCategories, expenseDay, expenseName } from "../expenseText";
 import { differencePercentText, shownRate } from "../foreignText";
 import { t } from "../i18n";
 import { ExpenseStatusPill } from "../ExpenseStatusPill";
+import { PaidAmount } from "../PaidAmount";
 import { WarningChips } from "../WarningChips";
 
 /** The card-rate warning under a flagged expense, with the live percent and the saved tolerance. */
@@ -84,7 +84,7 @@ export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowParts
                     spendDate={expense.spendDate}
                   />
                 )}
-                <WarningChips warnings={expense.warnings} />
+                <WarningChips warnings={claimWarnings(expense)} />
                 {expense.status === "REJECTED" && (
                   <span className="block text-xs font-normal text-muted-foreground">
                     {t("claim.backUnderNotClaimed")}
@@ -102,7 +102,7 @@ export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowParts
                 <ExpenseStatusPill {...expense} />
               </td>
               <td className="px-4 py-3 text-right tabular-nums">
-                {expense.total ? formatMoneyValue(expense.total) : ""}
+                <PaidAmount expense={expense} />
               </td>
             </tr>
           ))}
@@ -115,4 +115,9 @@ export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowParts
       </p>
     </div>
   );
+}
+
+/** A rejected expense pays nothing here, so what its limit leaves to pay is not shown. */
+function claimWarnings({ status, warnings }: ExpenseRowPartsFragment) {
+  return status === "REJECTED" ? warnings.filter(({ code }) => code !== "CUT_TO_LIMIT") : warnings;
 }

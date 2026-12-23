@@ -55,10 +55,12 @@ export function createApprovalDecisionService(
   },
 ): ApprovalDecisionService {
   const { transact } = dependencies;
+  const readTaskDecisionItems: ReadTaskDecisionItems = (ctx, taskIds, read) =>
+    readTaskDecisionItemsOf(transact, ctx, taskIds, dependencies.readTaskApprovalRecords, read);
   return {
     decide: (ctx, tx, decision) => decideApprovalTask(dependencies, ctx, tx, decision),
-    approveTasks: (ctx, input) => approveTasksOf(dependencies, transact, ctx, input),
-    readTaskDecisionItems: (ctx, taskIds, read) =>
-      readTaskDecisionItemsOf(transact, ctx, taskIds, dependencies.readTaskApprovalRecords, read),
+    approveTasks: (ctx, input) =>
+      approveTasksOf({ ...dependencies, readTaskDecisionItems }, transact, ctx, input),
+    readTaskDecisionItems,
   };
 }

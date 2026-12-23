@@ -1,7 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 
 import { PublicProcessPage, startPublicScreenRun } from "@/features/processes";
-import { FullScreenFrame } from "@/shell";
+import { FullScreenFrame, NotFoundPage } from "@/shell";
 
 /**
  * A public process's link, for anyone, signed in or not: the company's full-screen frame without a
@@ -16,6 +16,9 @@ export const Route = createFileRoute("/f/$moduleId/$processKey")({
     if (start.outcome === "refused" && start.status === 404) throw notFound();
     return start;
   },
+  // This match owns the not-found page, so a missing process is not a successful
+  // match with no loader data. The screen reads that data.
+  notFoundComponent: NotFoundPage,
   component: function PublicProcessRoute() {
     const start = Route.useLoaderData();
     const { moduleId, processKey } = Route.useParams();

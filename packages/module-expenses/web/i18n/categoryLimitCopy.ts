@@ -1,0 +1,21 @@
+/** Copy for category limits in Settings and what they leave to pay. */
+export const categoryLimitCopy = {
+  "settings.expenses.limit": "Limit",
+  "settings.expenses.limit.invalid": "Enter the limit as an amount above 0, such as 20.00.",
+  "settings.expenses.overLimit": "Over the limit",
+  "settings.expenses.limit.per.PER_EXPENSE": "Expense",
+  "settings.expenses.limit.per.PER_DAY": "Day",
+  "settings.expenses.limit.per.PER_MONTH": "Month",
+  "settings.expenses.limit.basis.PER_EXPENSE": "an expense",
+  "settings.expenses.limit.basis.PER_DAY": "a day",
+  "settings.expenses.limit.basis.PER_MONTH": "a month",
+  "settings.expenses.limit.summary": "{amount} {basis}",
+  "settings.expenses.limit.action.WARN": "Warn",
+  "settings.expenses.limit.action.PAY_UP_TO_LIMIT": "Pay up to the limit",
+  "settings.expenses.limit.action.BLOCK": "Block",
+  "settings.expenses.limit.hint.WARN": "The approver sees it and decides.",
+  "settings.expenses.limit.hint.PAY_UP_TO_LIMIT": "The employee gets the limit, not the rest.",
+  "settings.expenses.limit.hint.BLOCK": "The employee can't claim it.",
+  "expense.totalHint": "Keep the receipt's total. We work out what you get.",
+  "claim.paidOf": "of {total}",
+};

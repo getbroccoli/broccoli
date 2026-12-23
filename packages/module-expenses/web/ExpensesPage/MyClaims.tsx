@@ -5,9 +5,11 @@ import { DataTable, type DataTableColumn, TableState } from "@getbroccoli/web-sd
 import { Receipt } from "@phosphor-icons/react";
 
 import { type ExpenseClaimPartsFragment, MyExpenseClaimsDocument } from "../__generated__/graphql";
+import { claimWait } from "../claimWait";
 import { claimColumn } from "../ExpensePage/ClaimLink";
 import { submittedDay } from "../expenseText";
 import { t } from "../i18n";
+import { type PayPeopleRead, personName, usePayPeople } from "../Management/payPeople";
 import { countLabel, loadFailedNotice } from "../tableNotes";
 import { ClaimStatusPill } from "../ClaimStatusPill";
 
@@ -18,24 +20,36 @@ const PAGE = 200;
 
 const SORT = { key: "submitted", direction: "desc" } as const;
 
-const COLUMNS: DataTableColumn<Row>[] = [
+const columns = (holders: PayPeopleRead): DataTableColumn<Row>[] => [
   claimColumn(),
   {
     id: "expenses",
     header: t("expenses.column.expenses"),
     cell: (row) => row.expenses.length,
-    // Hidden on a phone, so the status fits; the claim's page lists its expenses.
-    className: "text-right tabular-nums max-sm:hidden",
+    // Hidden on a phone, with the submitted day, so the status and total fit; the claim's page has both.
+    className: "tabular-nums max-sm:hidden",
   },
   {
     id: "submitted",
     header: t("expenses.column.submitted"),
     cell: (row) => submittedDay(row.submittedAt),
+    className: "max-sm:hidden",
   },
   {
     id: "status",
     header: t("expenses.column.status"),
-    cell: (row) => <ClaimStatusPill status={row.status} />,
+    cell: (row) => (
+      <div className="flex flex-col items-start gap-1">
+        <ClaimStatusPill status={row.status} />
+        <ClaimWait claim={row} holders={holders} phone />
+      </div>
+    ),
+  },
+  {
+    id: "waitingFor",
+    header: t("claim.waitingFor"),
+    cell: (row) => <ClaimWait claim={row} holders={holders} />,
+    className: "max-sm:hidden",
   },
   {
     id: "total",
@@ -52,10 +66,11 @@ export function MyClaims() {
     variables: { first: PAGE },
   });
   const rows = data?.myExpenseClaims.edges.map(({ node }) => node);
+  const holders = usePayPeople((rows ?? []).map((row) => row.approvalHolder?.employeeId));
 
   return (
     <DataTable
-      columns={COLUMNS}
+      columns={columns(holders)}
       rows={rows}
       getRowId={({ id }) => id}
       sort={SORT}
@@ -70,5 +85,28 @@ export function MyClaims() {
         t("expenses.claimCount", { count }),
       )}
     />
+  );
+}
+
+function ClaimWait({
+  claim,
+  holders: { people, namesReady },
+  phone = false,
+}: {
+  claim: Row;
+  holders: PayPeopleRead;
+  /** Under the status on a phone, where no column heading says what the name means. */
+  phone?: boolean;
+}) {
+  const wait = claimWait(
+    claim,
+    namesReady ? personName(people.get(claim.approvalHolder?.employeeId ?? "")) : null,
+  );
+  if (!wait) return null;
+  return (
+    <div className={phone ? "sm:hidden" : undefined}>
+      <span className="block">{phone ? wait.withWho : wait.who}</span>
+      <span className="block text-xs text-muted-foreground">{wait.when}</span>
+    </div>
   );
 }

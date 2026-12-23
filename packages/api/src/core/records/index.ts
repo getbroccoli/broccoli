@@ -12,6 +12,7 @@ import type { AgentSecurityResolver } from "../agentAccess";
 import type { Resolvers } from "../graphql";
 import type { SecurityResolver } from "../security";
 import {
+  createCommitFieldSave,
   createRecordAttachmentService,
   createRecordCloneService,
   createRecordFieldSaveOfManyService,
@@ -30,6 +31,7 @@ import { recordAttachmentsRouter, recordExportRouter, recordImportRouter } from 
 // Public values.
 export {
   AttachmentLinkRefused,
+  createCommitFieldSave,
   createRecordAttachmentLinkService,
   createRecordAttachmentService,
   createRecordCloneService,
@@ -40,6 +42,7 @@ export {
   createRecordPortService,
   createRecordsHandle,
   createWriteModeService,
+  describeDetails,
   MAX_RECORD_READ_IDS,
   recordProcessActions,
   withFormulaFields,
@@ -134,6 +137,7 @@ export function recordsManifest(
     readEmployeeNames,
     exportRecords: { readEmployeesByUser, readLabels, reader, logger },
   });
+  const commitFieldSave = createCommitFieldSave({ saveField, transact, logger });
   return {
     name: "records",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
@@ -152,9 +156,8 @@ export function recordsManifest(
         port,
         attachments: attachmentService,
         readEmployeesByUser,
-        saveField,
-        transact,
-        fieldSavesOfMany: createRecordFieldSaveOfManyService({ saveField, transact, port, logger }),
+        commitFieldSave,
+        fieldSavesOfMany: createRecordFieldSaveOfManyService({ commitFieldSave, port, logger }),
         companyCurrency,
       }),
       ...causeResolvers(historyCauseLabels),

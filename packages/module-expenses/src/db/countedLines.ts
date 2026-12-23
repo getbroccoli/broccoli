@@ -1,18 +1,21 @@
-import { and, eq, inArray, isNotNull, ne, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
+import { and, eq, inArray, isNotNull, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 
 import { expenseClaims } from "./expenseClaimsTable";
 import { expenseLines } from "./expenseLinesTable";
 import { expenses } from "./expensesTable";
 
-/** A submitted or approved line on a claim that is not yet paid. */
+/** A submitted or approved line on a claim, paid ones included. */
 export interface CountedLine {
   expenseId: string;
   categoryId: string;
   spendDate: string;
   amountMinor: bigint;
+  /** What the line pays when its limit cut it, else null. */
+  paysMinor: bigint | null;
+  claimPaid: boolean;
 }
 
-/** Category lines that still count toward a limit: submitted or approved, and not on a paid claim. */
+/** Category lines that count toward a limit: submitted or approved, in a claim. */
 export async function countedCategoryLines(
   db: Orm | Tx,
   employeeId: string,
@@ -23,6 +26,8 @@ export async function countedCategoryLines(
       categoryId: expenseLines.categoryId,
       spendDate: expenses.spendDate,
       amountMinor: expenseLines.amountMinor,
+      paysMinor: expenseLines.paysMinor,
+      claimStatus: expenseClaims.status,
     })
     .from(expenseLines)
     .innerJoin(expenses, eq(expenseLines.expenseId, expenses.id))
@@ -31,21 +36,13 @@ export async function countedCategoryLines(
       and(
         eq(expenses.employeeId, employeeId),
         inArray(expenses.status, ["submitted", "approved"]),
-        ne(expenseClaims.status, "paid"),
         isNotNull(expenseLines.categoryId),
         isNotNull(expenses.spendDate),
       ),
     );
-  return rows.flatMap((row) =>
-    row.categoryId === null || row.spendDate === null
+  return rows.flatMap(({ claimStatus, categoryId, spendDate, ...row }) =>
+    categoryId === null || spendDate === null
       ? []
-      : [
-          {
-            expenseId: row.expenseId,
-            categoryId: row.categoryId,
-            spendDate: row.spendDate,
-            amountMinor: row.amountMinor,
-          },
-        ],
+      : [{ ...row, categoryId, spendDate, claimPaid: claimStatus === "paid" }],
   );
 }

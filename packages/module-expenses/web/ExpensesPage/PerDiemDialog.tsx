@@ -45,9 +45,9 @@ export function PerDiemDialog({ onClose }: { onClose: () => void }) {
             if (!invalidTimes || !dirty || (values.leaveAt && values.returnAt)) reset();
           }}
           onSave={(values) =>
-            save(() => create({ variables: { input: perDiemInput(values) } })).catch(
-              () => undefined,
-            )
+            save(
+              async () => (await create({ variables: { input: perDiemInput(values) } })).expense,
+            ).catch(() => undefined)
           }
         />
       )}

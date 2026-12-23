@@ -1,0 +1,177 @@
+import { parseCalendarDate } from "@getbroccoli/sdk/dates";
+import {
+  decideAll,
+  expect,
+  expensesEmployee,
+  expensesServices,
+  expensesTeam,
+  financeEmployee,
+  recordMeal,
+  rejectLast,
+  setMealsLimit,
+  test,
+} from "#test/support";
+
+type Services = ReturnType<typeof expensesServices>;
+type Person = Awaited<ReturnType<typeof expensesEmployee>>;
+
+const DAILY_20 = { amountMinor: 2000n, basis: "per_day", action: "pay_up_to_limit" } as const;
+const TODAY = parseCalendarDate("2026-12-18")!;
+const POUNDS_20 = { minor: 2000n, currency: "GBP" };
+
+test("a claim over the limit goes in and pays the limit", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const { employee, manager } = await expensesTeam(orm, seed);
+  await setMealsLimit(services, DAILY_20);
+  const lunch = await recordMeal(services, employee.ctx, { amount: "31.50" });
+
+  const claim = await claimMeals(services, employee, [lunch.id]);
+
+  expect(claim).toMatchObject({ submittedTotal: POUNDS_20, total: POUNDS_20 });
+  expect(await readExpense(services, employee, lunch.id)).toMatchObject({
+    total: { minor: 3150n },
+    pays: POUNDS_20,
+  });
+  expect((await services.checks.approvalNotes(manager.ctx, [lunch.id])).get(lunch.id)).toEqual([
+    "Pays £20.00 of £31.50",
+  ]);
+});
+
+test("the quote says what the selected expenses pay before the claim", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  await setMealsLimit(services, DAILY_20);
+  const lunch = await recordMeal(services, employee.ctx, { amount: "15.00" });
+  const dinner = await recordMeal(services, employee.ctx, { amount: "31.50", merchant: "Nando's" });
+
+  expect(await services.checks.quoteClaim(employee.ctx, [lunch.id, dinner.id])).toEqual({
+    total: POUNDS_20,
+    cuts: [
+      {
+        expenseId: dinner.id,
+        name: "Nando's",
+        text: "You get £5.00 of £31.50. Meals pays up to £20.00 a day.",
+      },
+    ],
+  });
+});
+
+test("a quote leaves out another person's expense", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const { employee, manager } = await expensesTeam(orm, seed);
+  const lunch = await recordMeal(services, employee.ctx);
+
+  expect(await services.checks.quoteClaim(manager.ctx, [lunch.id])).toMatchObject({
+    total: { minor: 0n },
+    cuts: [],
+  });
+});
+
+test("a paid claim uses up the day, and a claim that pays nothing is refused", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const finance = await financeEmployee(orm, seed);
+  const { employee, manager } = await expensesTeam(orm, seed);
+  await setMealsLimit(services, DAILY_20);
+  const lunch = await recordMeal(services, employee.ctx, { amount: "20.00" });
+  const claim = await claimMeals(services, employee, [lunch.id]);
+  await decide(services, manager, decideAll(1, "approved"));
+  await services.payouts.markPaid(
+    finance.ctx,
+    {
+      claimIds: [claim.id],
+      paidOn: "2026-12-16",
+      method: "payroll",
+      reference: null,
+    },
+    TODAY,
+  );
+  const dinner = await recordMeal(services, employee.ctx, { merchant: "Nando's" });
+
+  await expect(claimMeals(services, employee, [dinner.id])).rejects.toThrow(
+    "This claim pays nothing: its limits are used up.",
+  );
+});
+
+test("rejecting and withdrawing give an expense its full amount back", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const { employee, manager } = await expensesTeam(orm, seed);
+  await setMealsLimit(services, { ...DAILY_20, basis: "per_expense" });
+  const lunch = await recordMeal(services, employee.ctx, { amount: "31.50" });
+  const dinner = await recordMeal(services, employee.ctx, { amount: "40.00", merchant: "Nando's" });
+  const claim = await claimMeals(services, employee, [lunch.id, dinner.id]);
+
+  await decide(services, manager, rejectLast(2, "Not a work dinner"));
+
+  expect((await services.claims.readClaims(employee.ctx, [claim.id])).get(claim.id)).toMatchObject({
+    status: "to_pay",
+    total: POUNDS_20,
+  });
+  const views = await services.expenses.readExpenses(employee.ctx, [lunch.id, dinner.id]);
+  const rejected = [...views.values()].find(({ status }) => status === "rejected")!;
+  expect(rejected.pays).toBeNull();
+
+  const again = await claimMeals(services, employee, [rejected.id]);
+  await services.claims.withdrawClaim(employee.ctx, again.id);
+  expect((await readExpense(services, employee, rejected.id)).pays).toBeNull();
+});
+
+test("approving only an expense that pays nothing closes the claim", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const { employee, manager } = await expensesTeam(orm, seed);
+  await setMealsLimit(services, { ...DAILY_20, basis: "per_month" });
+  const lunch = await recordMeal(services, employee.ctx, {
+    amount: "20.00",
+    spendDate: "2026-12-09",
+  });
+  const dinner = await recordMeal(services, employee.ctx, { amount: "9.00", merchant: "Nando's" });
+  const claim = await claimMeals(services, employee, [lunch.id, dinner.id]);
+
+  await decide(services, manager, [
+    { position: 1, code: "rejected", comment: "Paid by card" },
+    { position: 2, code: "approved", comment: undefined },
+  ]);
+
+  expect((await services.claims.readClaims(employee.ctx, [claim.id])).get(claim.id)).toMatchObject({
+    status: "closed",
+    total: { minor: 0n },
+  });
+});
+
+test("the accounts file books what is paid, with VAT cut by the same share", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const finance = await financeEmployee(orm, seed);
+  const employee = await expensesEmployee(orm, seed);
+  await setMealsLimit(services, DAILY_20);
+  const lunch = await recordMeal(services, employee.ctx, { amount: "31.50" });
+  await claimMeals(services, employee, [lunch.id]);
+
+  const file = await services.lines.exportLines(finance.ctx, { employeeIds: [employee.id] });
+
+  const [header, line] = file.text.split("\r\n").map((row) => row.split(","));
+  const cell = (name: string) => line![header!.indexOf(name)];
+  expect(["Net", "VAT", "Gross", "Receipt amount"].map(cell)).toEqual([
+    "16.67",
+    "3.33",
+    "20.00",
+    "31.50",
+  ]);
+});
+
+function claimMeals(services: Services, employee: Person, expenseIds: string[]) {
+  return services.claims.claimExpenses(employee.ctx, { expenseIds, title: null });
+}
+
+async function readExpense(services: Services, person: Person, id: string) {
+  return (await services.expenses.readExpenses(person.ctx, [id])).get(id)!;
+}
+
+async function decide(services: Services, manager: Person, items: ReturnType<typeof decideAll>) {
+  const [task] = (await services.tasks.listMyTasks(manager.ctx)).needsYou;
+  await services.tasks.markDone(manager.ctx, task!.id, { result: { items, comment: null } });
+}

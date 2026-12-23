@@ -45,6 +45,9 @@ export type ExpenseSortValues = z.infer<typeof EXPENSE_SORT_VALUES>;
 /** A draft has no spend date, so the list uses the London day it was created. */
 const LIST_SPEND_DAY = sql<string>`coalesce(${expenses.spendDate}, (${expenses.createdAt} at time zone 'Europe/London')::date)::text`;
 
+/** What a line pays: its full amount unless a limit cut it. */
+const PAYS = sql<string>`coalesce(${expenseLines.paysMinor}, ${expenseLines.amountMinor})::text`;
+
 const NEWEST_SPEND_FIRST = keysetOrder(
   [{ expression: LIST_SPEND_DAY, descending: true }],
   sql`${expenses.id}`,
@@ -79,26 +82,33 @@ export interface ExpenseRepository {
    */
   findAllByEmployee(employeeId: string): Promise<StoredExpense[]>;
   /**
-   * Submitted and approved lines of this employee on a claim that is not yet paid, one row per
-   * line, so a check can leave a claim's own lines out of the sum.
+   * Submitted and approved lines of this employee, paid claims included, one row per line, so a
+   * check can leave a claim's own lines out of the sum.
    */
   countedLines(employeeId: string): Promise<CountedLine[]>;
   /** Replaces an expense's fields and all its lines. */
   replace(id: string, fields: ExpenseFields): Promise<StoredExpense>;
   delete(id: string): Promise<void>;
-  /** Puts these expenses in a claim, shared from now on, forgetting any earlier decision. */
-  markClaimed(ids: readonly string[], claimId: string): Promise<void>;
-  /** Stores each decision: approved ones stay in their claim, rejected ones leave it. */
+  /**
+   * Puts these expenses in a claim, shared from now on, forgetting any earlier decision. `pays`
+   * holds the lines a limit cut and what each one pays.
+   */
+  markClaimed(
+    ids: readonly string[],
+    claimId: string,
+    pays: ReadonlyMap<string, bigint>,
+  ): Promise<void>;
+  /** Stores each decision: approved ones stay in their claim, rejected ones leave it uncut. */
   decide(
     claimId: string,
     decisions: readonly ExpenseDecision[],
     byEmployeeId: string | null,
   ): Promise<void>;
-  /** Takes every expense out of a claim, back to not claimed; returns their ids. */
+  /** Takes every expense out of a claim, back to not claimed and uncut; returns their ids. */
   releaseClaim(claimId: string): Promise<string[]>;
   /** An employee's mileage expenses that are still not claimed. */
   findOpenMileage(employeeId: string): Promise<StoredExpense[]>;
-  /** The sum of the approved expenses still in the claim. */
+  /** What the approved expenses still in the claim pay. */
   approvedTotal(claimId: string): Promise<bigint>;
   /**
    * The expenses sent back with this one: the same employee, decision time and reason. Empty when
@@ -146,6 +156,13 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
     const journeys = mileageRepository(db);
     if (replace) await journeys.replace(expenseId, mileage);
     else await journeys.insert(expenseId, mileage);
+  };
+  const clearPays = async (expenseIds: readonly string[]) => {
+    if (expenseIds.length === 0) return;
+    await orm()
+      .update(expenseLines)
+      .set({ paysMinor: null })
+      .where(inArray(expenseLines.expenseId, [...expenseIds]));
   };
   const writePerDiem = async (expenseId: string, perDiem: PerDiemWrite | null) => {
     if (perDiem) await perDiemRepository(db).save(expenseId, perDiem);
@@ -213,7 +230,7 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
     async delete(id) {
       await orm().delete(expenses).where(eq(expenses.id, id));
     },
-    async markClaimed(ids, claimId) {
+    async markClaimed(ids, claimId, pays) {
       await orm()
         .update(expenses)
         .set({
@@ -226,6 +243,9 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
           rejectedFromClaimId: null,
         })
         .where(inArray(expenses.id, [...ids]));
+      for (const [lineId, paysMinor] of pays) {
+        await orm().update(expenseLines).set({ paysMinor }).where(eq(expenseLines.id, lineId));
+      }
     },
     async decide(claimId, decisions, byEmployeeId) {
       for (const { id, status, comment } of decisions) {
@@ -242,13 +262,15 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
           })
           .where(eq(expenses.id, id));
       }
+      await clearPays(decisions.filter(({ status }) => status === "rejected").map(({ id }) => id));
     },
     async approvedTotal(claimId) {
       const rows = await orm()
-        .select({ totalMinor: expenses.totalMinor })
-        .from(expenses)
+        .select({ paysMinor: PAYS })
+        .from(expenseLines)
+        .innerJoin(expenses, eq(expenseLines.expenseId, expenses.id))
         .where(and(eq(expenses.claimId, claimId), eq(expenses.status, "approved")));
-      return rows.reduce((sum, { totalMinor }) => sum + (totalMinor ?? 0n), 0n);
+      return rows.reduce((sum, { paysMinor }) => sum + BigInt(paysMinor), 0n);
     },
     async findSentBackWith(expenseId) {
       const [expense] = await orm().select().from(expenses).where(eq(expenses.id, expenseId));
@@ -281,7 +303,9 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
         .set({ claimId: null, status: "not_claimed" })
         .where(eq(expenses.claimId, claimId))
         .returning({ id: expenses.id });
-      return rows.map(({ id }) => id).sort();
+      const ids = rows.map(({ id }) => id).sort();
+      await clearPays(ids);
+      return ids;
     },
     findByEmployee: (employeeId, readable) =>
       orm()

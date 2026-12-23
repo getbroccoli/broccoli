@@ -78,6 +78,12 @@ type TaskResultItem {
   readable: Boolean!
   "The item's title; null when it has no visible title."
   title: String
+  "The type of the record it decides; null when the reader cannot open it."
+  recordType: String
+  "The id of the record it decides; null when the reader cannot open it."
+  recordId: ID
+  "Markdown describing the record; null when it has none or the reader cannot open it."
+  descriptionMarkdown: String
   "A link opening the item's own page; null when no single page opens it or the reader cannot open it."
   openPage: ApprovalRecordPage
   "Short notes for the approver, such as a warning. Empty when there are none."

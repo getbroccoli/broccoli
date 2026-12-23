@@ -14,6 +14,14 @@ import { PgTable } from 'drizzle-orm/pg-core';
 import { SQL } from 'drizzle-orm';
 
 // @public
+export interface ApprovalDetail {
+    // (undocumented)
+    label: string;
+    // (undocumented)
+    value: string;
+}
+
+// @public
 export type AuthorKind = "SIGNED_IN_USER" | "CONNECTED_AGENT" | "BROCCOLI_ITSELF" | "SETUP_HOLDER" | "EXTERNAL_AGENT" | "PUBLIC_VISITOR";
 
 // @public

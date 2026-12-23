@@ -25,6 +25,7 @@
       "src/features/records",
       "src/features/settings",
       "src/features/setup",
+      "src/features/tasks",
       "src/features/today",
       "src/shell"
     ],
@@ -96,7 +97,8 @@
       "src/features/employees",
       "src/features/records",
       "src/features/termsDisplay",
-      "src/i18n"
+      "src/i18n",
+      "src/lib/modules"
     ],
     "src/features/demo": [
       "src/__generated__",

@@ -65,7 +65,7 @@ export function useTaskActions({ refetch }: { refetch?: RefetchQuery[] } = {}) {
         (payload) => {
           // A decision ends as its outcome: the person reads what they decided, not "Marked done".
           const outcome = payload.task && taskOutcome(payload.task);
-          toast(outcome?.label ?? t("tasks.markedDone"));
+          toast(outcome?.label ?? t("tasks.markedDone"), { id });
           return "DONE";
         },
         (failure: unknown) => {

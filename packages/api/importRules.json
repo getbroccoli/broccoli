@@ -271,6 +271,7 @@
     "src/core/records": [
       "src/core/agentAccess",
       "src/core/auth",
+      "src/core/db",
       "src/core/files",
       "src/core/graphql",
       "src/core/instance",
@@ -357,6 +358,7 @@
       "src/utils"
     ],
     "src/core/processes": [
+      "src/core/db",
       "src/core/files",
       "src/core/graphql",
       "src/core/moduleManifest",
