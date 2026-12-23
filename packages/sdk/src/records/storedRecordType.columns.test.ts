@@ -154,28 +154,30 @@ it("refuses a text or choice field on an enum, bigint, timestamp or array column
   }
 });
 
-it("refuses a text field on a uuid or integer column", () => {
+it("refuses a text or markdown field on a uuid or integer column", () => {
   for (const column of [flags.token, flags.rank]) {
-    const create = () =>
-      storedRecordType({} as never, {
-        storage: recordStorage({
-          table: flags,
-          id: flags.id,
-          columns: { title: flags.title, note: column },
-        }),
-        permissions: PERMISSIONS,
-        port: {
-          ...TITLE_PORT,
-          fields: [
-            { name: "title", label: "Title", kind: "text" },
-            { name: "note", label: "Note", kind: "text" },
-          ],
-        },
-      });
+    for (const kind of ["text", "markdown"] as const) {
+      const create = () =>
+        storedRecordType({} as never, {
+          storage: recordStorage({
+            table: flags,
+            id: flags.id,
+            columns: { title: flags.title, note: column },
+          }),
+          permissions: PERMISSIONS,
+          port: {
+            ...TITLE_PORT,
+            fields: [
+              { name: "title", label: "Title", kind: "text" },
+              { name: "note", label: "Note", kind },
+            ],
+          },
+        });
 
-    expect(create).toThrow(/employee/i);
-    expect(create).toThrow(/note/i);
-    expect(create).toThrow(/custom record type/i);
+      expect(create).toThrow(/employee/i);
+      expect(create).toThrow(/note/i);
+      expect(create).toThrow(/custom record type/i);
+    }
   }
 });
 

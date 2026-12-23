@@ -172,7 +172,10 @@ function acceptColumn(
   if (kind === "number" && column.dataType !== "number") {
     refuse(object, `field "${field}" needs a number column; use a custom record type`);
   }
-  if ((kind === "text" || kind === "choice") && !TEXT_COLUMN.has(column.columnType)) {
+  if (
+    (kind === "text" || kind === "choice" || kind === "markdown") &&
+    !TEXT_COLUMN.has(column.columnType)
+  ) {
     refuse(object, `field "${field}" needs a text column; use a custom record type`);
   }
   if (kind === "boolean" && column.columnType !== "PgBoolean") {
