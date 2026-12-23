@@ -1,6 +1,6 @@
 import { useQuery } from "@apollo/client/react";
 import { useNavigate } from "@tanstack/react-router";
-import { type FormEvent, type RefObject, useEffect, useRef, useState } from "react";
+import { type FormEvent, type RefObject, useState } from "react";
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   Button,
@@ -22,6 +22,7 @@ import { forgetEmployeeLists } from "../cache";
 import { fieldMessage } from "../EmployeePanel";
 import { AddPersonField } from "./AddPersonField";
 import { InviteChoice } from "./InviteChoice";
+import { useAddPersonFocus } from "./useAddPersonFocus";
 import { useInviteOnAdd } from "./useInviteOnAdd";
 
 type Props = {
@@ -53,12 +54,11 @@ export function AddPersonDialog({ returnFocusRef, onClose }: Props) {
   };
   const failed = error || (payloadError && refused.length === 0);
 
-  // On a phone the refused field may be scrolled out of sight.
-  const formRef = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    if (payloadError && !saving)
-      formRef.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
-  }, [payloadError, saving]);
+  const dialogRef = useAddPersonFocus({
+    saving,
+    failed: Boolean(error || payloadError),
+    linkShown: link !== null,
+  });
 
   const openPerson = (employeeId: string) => {
     onClose();
@@ -93,10 +93,16 @@ export function AddPersonDialog({ returnFocusRef, onClose }: Props) {
     else if (person) openPerson(person.id);
   };
 
+  const content = {
+    ref: dialogRef,
+    size: "m",
+    closeLabel: t("people.add.close"),
+    finalFocus: returnFocusRef,
+  } as const;
   if (link) {
     return (
       <Dialog open onOpenChange={(open) => !open && openPerson(link.id)}>
-        <DialogContent size="m" closeLabel={t("people.add.close")} finalFocus={returnFocusRef}>
+        <DialogContent {...content}>
           <CopyLinks links={[link]} onDone={() => openPerson(link.id)} />
         </DialogContent>
       </Dialog>
@@ -105,13 +111,8 @@ export function AddPersonDialog({ returnFocusRef, onClose }: Props) {
 
   return (
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
-      <DialogContent size="m" closeLabel={t("people.add.close")} finalFocus={returnFocusRef}>
-        <form
-          ref={formRef}
-          onSubmit={(event) => void add(event)}
-          inert={saving}
-          className="flex flex-col gap-5"
-        >
+      <DialogContent {...content}>
+        <form onSubmit={(event) => void add(event)} inert={saving} className="flex flex-col gap-5">
           <DialogHeader>
             <DialogTitle>{t("people.add.title")}</DialogTitle>
           </DialogHeader>
