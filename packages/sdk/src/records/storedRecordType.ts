@@ -23,11 +23,6 @@ import type {
   RecordTypeRegistration,
 } from "./recordTypeRegistration";
 
-export type RecordCompletion = (
-  records: readonly PortRecord[],
-  ctx?: SecurityContext,
-) => readonly PortRecord[] | Promise<readonly PortRecord[]>;
-
 /** What a plain uuid record type names once so the SDK can read it. */
 export interface StoredRecordInput<Table extends PgTable = PgTable> {
   /** The table and the column of each plain field. */
@@ -53,6 +48,11 @@ export interface StoredRecordInput<Table extends PgTable = PgTable> {
   complete?: RecordCompletion;
 }
 
+export type RecordCompletion = (
+  records: readonly PortRecord[],
+  ctx?: SecurityContext,
+) => readonly PortRecord[] | Promise<readonly PortRecord[]>;
+
 /**
  * Lists, reads and names the subject of a plain record stored in one table.
  * A direct read with no grant is empty; a list still refuses that caller.
@@ -74,14 +74,14 @@ export function storedRecordType<Table extends PgTable>(db: Orm, input: StoredRe
   return {
     graphqlType: "RecordRow",
     canonicalId: parseUuid,
-    loadRecords: async (ids) => reads.byId(await reads.rows(db, ids)),
-    subjectsOf: (ids) => reads.people(db, ids, "public"),
+    loadRecords: async (ids) => reads.byId(await reads.rows(db, canonicalIds(ids))),
+    subjectsOf: (ids) => reads.people(db, canonicalIds(ids), "public"),
     permissions: input.permissions,
     ...(input.property && { property: input.property }),
     ...(input.processes && {
       processes: {
         ...input.processes,
-        readSubjects: (tx, ids) => reads.people(tx, ids, null),
+        readSubjects: (tx, ids) => reads.people(tx, canonicalIds(ids), null),
       },
     }),
     port: {
@@ -101,7 +101,7 @@ export function storedRecordType<Table extends PgTable>(db: Orm, input: StoredRe
       ...(groupable && { groups: (ctx, args) => countRecordGroups(ctx, args, source) }),
       ...(input.count && { count: (ctx, args) => countRecords(ctx, args, source) }),
       read: async (ctx, ids) => {
-        const canonical = ids.flatMap((id) => parseUuid(id) ?? []);
+        const canonical = canonicalIds(ids);
         if (canonical.length === 0) return new Map<string, PortRecord>();
         const subject = input.subject ?? sql`null::uuid`;
         const readable = input.property
@@ -185,16 +185,19 @@ function columnKey(columns: object, column: AnyPgColumn): string | undefined {
   return Object.entries(columns).find(([, each]) => each === column)?.[0];
 }
 
+function canonicalIds(ids: readonly string[]): string[] {
+  return ids.flatMap((id) => parseUuid(id) ?? []);
+}
+
 /** The id reads of one stored record type. `input` and the select keys stay in this one place. */
 function readsOf(input: StoredRecordInput, keys: SelectKeys) {
   return {
     async rows(database: Orm | Tx, ids: readonly string[], readable?: SQL) {
-      const canonical = ids.flatMap((id) => parseUuid(id) ?? []);
-      if (canonical.length === 0) return [];
+      if (ids.length === 0) return [];
       return ormOf(database)
         .select()
         .from(input.storage.table)
-        .where(and(anyOf(input.storage.id, canonical), readable));
+        .where(and(anyOf(input.storage.id, ids), readable));
     },
     record(row: Record<string, unknown>): PortRecord {
       const values: Record<string, unknown> = {};
