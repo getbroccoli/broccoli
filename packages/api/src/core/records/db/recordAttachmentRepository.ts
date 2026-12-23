@@ -33,6 +33,8 @@ export interface RecordAttachmentRepository {
   ): Promise<StoredRecordAttachment[]>;
   /** The attachment with this id, or null. */
   findById(id: string): Promise<StoredRecordAttachment | null>;
+  /** The ids of this type's records that have attachments, each once. */
+  findRecordIds(recordType: RecordType): Promise<string[]>;
   /** Deletes the attachment and returns it, or null when it is already gone. */
   deleteById(id: string): Promise<StoredRecordAttachment | null>;
   /** Deletes these records' attachments and returns them, for deleting their files too. */
@@ -151,6 +153,14 @@ export function recordAttachmentRepository(db: Orm | Tx): RecordAttachmentReposi
         .from(recordAttachments)
         .where(eq(recordAttachments.id, id));
       return row ? toStored(row) : null;
+    },
+
+    findRecordIds: async (recordType) => {
+      const rows = await orm()
+        .selectDistinct({ recordId: recordAttachments.recordId })
+        .from(recordAttachments)
+        .where(eq(recordAttachments.recordType, recordType));
+      return rows.map(({ recordId }) => recordId);
     },
 
     deleteById: async (id) => {

@@ -1,4 +1,4 @@
-import { sql } from "@getbroccoli/sdk/db";
+import { eq, sql } from "@getbroccoli/sdk/db";
 import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
 import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 
@@ -333,4 +333,32 @@ test("a failed history append rolls back the attachment row and its bytes", asyn
   });
   expect(await storedFileIds(orm)).toEqual([]);
   expect((await service.list(coordinator, ITEM_TYPE, item, {})).edges).toEqual([]);
+});
+
+test("the clean-up deletes the files of a record that is gone and keeps the others", async ({
+  orm,
+  seed,
+}) => {
+  const { registry, coordinator, item, otherItem, input } = await attachmentItems(orm, seed);
+  const service = recordAttachmentService(orm, registry);
+  await service.add(coordinator, input);
+  const kept = await service.add(coordinator, { ...input, recordId: otherItem });
+  await orm.delete(exampleItems).where(eq(exampleItems.id, item));
+
+  await service.deleteLeftovers();
+
+  expect(await storedFileIds(orm)).toHaveLength(1);
+  expect((await service.list(coordinator, ITEM_TYPE, otherItem, {})).edges).toMatchObject([
+    { node: { id: kept.id } },
+  ]);
+});
+
+test("the clean-up keeps the files of a type whose module is off", async ({ orm, seed }) => {
+  const { registry, coordinator, item, input } = await attachmentItems(orm, seed);
+  await recordAttachmentService(orm, registry).add(coordinator, input);
+  await orm.delete(exampleItems).where(eq(exampleItems.id, item));
+
+  await recordAttachmentService(orm, {}).deleteLeftovers();
+
+  expect(await storedFileIds(orm)).toHaveLength(1);
 });

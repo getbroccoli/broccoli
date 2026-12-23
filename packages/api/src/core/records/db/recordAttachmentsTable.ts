@@ -7,7 +7,8 @@ import { files } from "../../files";
 /**
  * One file attached to one record of a module, of a type that turns attachments on. The bytes
  * live in `files`; a record's attachments leave with its type's `deleteAttachments`, never with a
- * cascade, so a module deletes them in its own transaction.
+ * cascade, so a module deletes them in its own transaction. A nightly job deletes those whose record
+ * is gone without that, as an expense that leaves with its person.
  */
 export const recordAttachments = pgTable(
   "record_attachments",

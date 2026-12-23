@@ -5,6 +5,7 @@ import type { Logger } from "@getbroccoli/sdk";
 import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type { EventHandlers } from "@getbroccoli/sdk/events";
 import { readSdl } from "@getbroccoli/sdk/graphql";
+import type { JobHandlers } from "@getbroccoli/sdk/jobs";
 import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 import type { Records, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
@@ -19,6 +20,7 @@ import {
   createRecordHistoryReaderService,
   createRecordImportService,
   createRecordPortService,
+  deleteLeftoverAttachmentsJob,
   type ReadEmployeeNames,
   type ReadEmployeesByUser,
   type ReadLabels,
@@ -125,6 +127,7 @@ export function recordsManifest(
   typeDefs: string;
   resolvers: Resolvers;
   events: EventHandlers;
+  jobs: JobHandlers;
   router: (
     resolveSecurity: SecurityResolver,
     publicOrigin: (request: express.Request) => Promise<string>,
@@ -149,6 +152,7 @@ export function recordsManifest(
         return Promise.resolve();
       },
     },
+    jobs: deleteLeftoverAttachmentsJob({ attachments: attachmentService, logger }),
     resolvers: {
       ...createResolvers(registry, {
         reader,

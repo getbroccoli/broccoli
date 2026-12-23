@@ -22,5 +22,6 @@ export interface ReceiptReadJob {
 declare module "@getbroccoli/sdk/jobs" {
   interface Jobs {
     "files.readReceipt": ReceiptReadJob;
+    "records.deleteLeftoverAttachments": Record<never, never>;
   }
 }
