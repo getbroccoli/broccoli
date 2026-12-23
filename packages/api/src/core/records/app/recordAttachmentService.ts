@@ -45,9 +45,6 @@ import { createRecordHistoryService } from "./recordHistoryService";
 /** A page of a record's attachments when the caller asks for none: the product's default. */
 const ATTACHMENT_PAGE_SIZE = 50;
 
-/** How many records one clean-up step loads. */
-const LEFTOVER_BATCH_SIZE = 1_000;
-
 /** The oldest-first order of a record's attachments, and the keyset of its cursor. */
 const OLDEST_FIRST = {
   order: { field: "OLDEST", direction: "ASC" },
@@ -100,11 +97,6 @@ export interface RecordAttachmentService extends RecordAttachmentLinkService {
   addTrusted(ctx: SecurityContext, tx: Tx, input: RecordAttachmentInput): Promise<RecordAttachment>;
   /** Deletes these records' attachments and bytes in the caller's transaction, without history: a module's reset. */
   deleteForRecords(tx: Tx, recordType: RecordType, recordIds: readonly string[]): Promise<void>;
-  /**
-   * Deletes the attachments and bytes of records that no longer exist, such as the expenses that
-   * leave with a deleted person. A type nobody registers now, as when its module is off, keeps its own.
-   */
-  deleteLeftovers(): Promise<void>;
 }
 
 /** The service's dependencies; the link dependencies are taken for the upload link's methods. */
@@ -132,29 +124,6 @@ export function createRecordAttachmentService(
       });
     }
     return canonicalId;
-  };
-  const deleteForRecords: RecordAttachmentService["deleteForRecords"] = async (
-    tx,
-    recordType,
-    recordIds,
-  ) => {
-    const registration = registrationOf(registry, recordType);
-    const canonicalIds = registration
-      ? [...new Set(recordIds.flatMap((id) => registration.canonicalId(id) ?? []))]
-      : [];
-    const deleted =
-      canonicalIds.length > 0
-        ? await recordAttachmentRepository(tx).deleteByRecords(recordType, canonicalIds)
-        : [];
-    if (deleted.length > 0)
-      await files.deleteFiles(
-        tx,
-        deleted.map(({ fileId }) => fileId),
-      );
-    logger.info(
-      { recordType, count: deleted.length },
-      "Record attachments deleted with their records",
-    );
   };
   return {
     ...link,
@@ -319,21 +288,24 @@ export function createRecordAttachmentService(
       });
     },
 
-    deleteForRecords,
-
-    deleteLeftovers: async () => {
-      for (const recordType of Object.keys(registry) as RecordType[]) {
-        const registration = enabledRegistration(registry, recordType);
-        if (!registration) continue;
-        // Attachments first: a record they belong to was committed no later than they were.
-        const attached = await recordAttachmentRepository(orm).findRecordIds(recordType);
-        for (let start = 0; start < attached.length; start += LEFTOVER_BATCH_SIZE) {
-          const batch = attached.slice(start, start + LEFTOVER_BATCH_SIZE);
-          const existing = await registration.loadRecords(batch);
-          const gone = batch.filter((id) => !existing.has(id));
-          if (gone.length > 0) await transact((tx) => deleteForRecords(tx, recordType, gone));
-        }
-      }
+    deleteForRecords: async (tx, recordType, recordIds) => {
+      const registration = registrationOf(registry, recordType);
+      const canonicalIds = registration
+        ? [...new Set(recordIds.flatMap((id) => registration.canonicalId(id) ?? []))]
+        : [];
+      const deleted =
+        canonicalIds.length > 0
+          ? await recordAttachmentRepository(tx).deleteByRecords(recordType, canonicalIds)
+          : [];
+      if (deleted.length > 0)
+        await files.deleteFiles(
+          tx,
+          deleted.map(({ fileId }) => fileId),
+        );
+      logger.info(
+        { recordType, count: deleted.length },
+        "Record attachments deleted with their records",
+      );
     },
   };
 }

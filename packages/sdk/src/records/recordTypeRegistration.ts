@@ -19,7 +19,11 @@ interface RecordTypeBasics {
   graphqlType: string;
   /** The id as history stores it, such as an employee's lowercase uuid; null when it names no record. */
   canonicalId(recordId: string): string | null;
-  /** The records that still exist among these canonical ids, by id; core keeps those the caller may read. */
+  /**
+   * The records that still exist among these canonical ids, by id; core keeps those the caller may
+   * read. Return archived records too, and throw when loading fails: a nightly job deletes the
+   * attachments of every record left out.
+   */
   loadRecords(ids: readonly string[]): Promise<Map<string, unknown>>;
   /** The change fields in its history whose values are ids of another record type, by field. */
   references?: Partial<Record<string, RecordType>>;

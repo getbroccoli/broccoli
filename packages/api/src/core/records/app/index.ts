@@ -21,6 +21,7 @@ export {
   type RecordAttachmentLinkService,
 } from "./recordAttachmentLinkService";
 export { deleteLeftoverAttachmentsJob } from "./deleteLeftoverAttachmentsJob";
+export { createLeftoverAttachmentService } from "./leftoverAttachmentService";
 export {
   type AttachmentDownload,
   createRecordAttachmentService,

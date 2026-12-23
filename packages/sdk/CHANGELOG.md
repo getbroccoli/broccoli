@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.2.5
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- Every night, core deletes the attachments of records that no longer exist, such as those a database cascade removed. It asks the record type's `loadRecords` which ones still do.
+
+### What to change in your module
+
+- If a record type has `attachments: true`, check that its `loadRecords` returns every stored record, archived ones included, and throws when loading fails. The files of a record it leaves out are deleted for good.
+
 ## 0.2.4
 
 ### Added

@@ -14,6 +14,7 @@ import type { Resolvers } from "../graphql";
 import type { SecurityResolver } from "../security";
 import {
   createCommitFieldSave,
+  createLeftoverAttachmentService,
   createRecordAttachmentService,
   createRecordCloneService,
   createRecordFieldSaveOfManyService,
@@ -34,6 +35,7 @@ import { recordAttachmentsRouter, recordExportRouter, recordImportRouter } from 
 export {
   AttachmentLinkRefused,
   createCommitFieldSave,
+  createLeftoverAttachmentService,
   createRecordAttachmentLinkService,
   createRecordAttachmentService,
   createRecordCloneService,
@@ -144,15 +146,8 @@ export function recordsManifest(
   return {
     name: "records",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
-    events: {
-      "records.changed": ({ recordType, recordId, checkedDelete }) => {
-        if (checkedDelete) {
-          logger.info({ recordType, recordId, outcome: "deleted" }, "Record deleted");
-        }
-        return Promise.resolve();
-      },
-    },
-    jobs: deleteLeftoverAttachmentsJob({ attachments: attachmentService, logger }),
+    events: logCheckedDeletes(logger),
+    jobs: leftoverJobs({ orm, registry, transact, attachments: attachmentService, logger }),
     resolvers: {
       ...createResolvers(registry, {
         reader,
@@ -180,4 +175,24 @@ export function recordsManifest(
           ),
         ),
   };
+}
+
+function logCheckedDeletes(logger: Logger): EventHandlers {
+  return {
+    "records.changed": ({ recordType, recordId, checkedDelete }) => {
+      if (checkedDelete) {
+        logger.info({ recordType, recordId, outcome: "deleted" }, "Record deleted");
+      }
+      return Promise.resolve();
+    },
+  };
+}
+
+function leftoverJobs(
+  dependencies: Parameters<typeof createLeftoverAttachmentService>[0],
+): JobHandlers {
+  return deleteLeftoverAttachmentsJob({
+    leftovers: createLeftoverAttachmentService(dependencies),
+    logger: dependencies.logger,
+  });
 }
