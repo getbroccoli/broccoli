@@ -19,6 +19,10 @@ test("who_am_i records an answered call with no result count", async ({ env }) =
   const response = await callMcpTool(env, accessToken, "who_am_i");
 
   expect(response.status).toBe(200);
+  const connection = await browser.graphql("{ myAgentConnection { lastAnsweredAt } }");
+  expect(await connection.json()).toEqual({
+    data: { myAgentConnection: { lastAnsweredAt: expect.any(String) as unknown } },
+  });
   expect(await readActivity(browser)).toEqual({
     data: {
       myAgentActivity: {
@@ -222,6 +226,10 @@ test("tools/list and a call after disconnect record no activity", async ({ env }
 
   expect(tools.status).toBe(200);
   expect(await tools.json()).toMatchObject({ result: { tools: expect.any(Array) as unknown } });
+  const connection = await browser.graphql("{ myAgentConnection { lastAnsweredAt } }");
+  expect(await connection.json()).toEqual({
+    data: { myAgentConnection: { lastAnsweredAt: null } },
+  });
   expect(await readActivity(browser)).toEqual({ data: { myAgentActivity: { edges: [] } } });
   const disconnected = await browser.graphql(
     "mutation { mcpAgents { disconnect { endedAgentConnection { id reason } } } }",

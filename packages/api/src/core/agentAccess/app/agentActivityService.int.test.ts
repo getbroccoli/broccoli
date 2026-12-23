@@ -135,6 +135,48 @@ test("a line of an agent that gave no name has no agent name", async ({ orm, see
   expect(activity.edges.map(({ node }) => node.clientName)).toEqual([null]);
 });
 
+test("only an answer to this person's agent since they allowed it counts as a successful call", async ({
+  orm,
+  seed,
+}) => {
+  const userId = OWNER.user!.userId;
+  const connectedAt = new Date();
+  const { clientId } = await seed.agentConnection({ userId, connectedAt });
+  const { id } = await seed.agentToken({ userId, name: "Factory" });
+  const service = agentActivityService(orm);
+  const connection = { clientId, connectedAt };
+  vi.setSystemTime(new Date("2026-11-11T12:00:00Z"));
+  await service.recordCall(OWNER, answeredCall(clientId));
+  vi.setSystemTime(connectedAt);
+  await service.recordCall(OWNER, answeredCall("another-client"));
+  await service.recordCall(OWNER, { ...answeredCall(AGENT_TOKEN_CLIENT_ID), agentTokenId: id });
+  await service.recordCall(OWNER, { ...answeredCall(clientId), outcome: "refused_by_broccoli" });
+  await service.recordCall(OWNER, { ...answeredCall(clientId), outcome: "failed_in_broccoli" });
+
+  expect(await service.lastAnsweredAt(OWNER, connection)).toBeNull();
+});
+
+test("the last answer belongs to the caller even when people use the same client", async ({
+  orm,
+  seed,
+}) => {
+  const connectedAt = new Date();
+  const { clientId } = await seed.agentConnection({ userId: OWNER.user!.userId, connectedAt });
+  await seed.user({ id: ADMIN.user!.userId, email: "admin@example.com" });
+  const service = agentActivityService(orm);
+  await service.recordCall(OWNER, answeredCall(clientId));
+  const lastAnswer = new Date("2026-11-12T12:01:00Z");
+  vi.setSystemTime(lastAnswer);
+  await service.recordCall(OWNER, answeredCall(clientId));
+  vi.setSystemTime(new Date("2026-11-12T12:02:00Z"));
+  await service.recordCall(ADMIN, answeredCall(clientId));
+
+  expect(await service.lastAnsweredAt(OWNER, { clientId, connectedAt })).toEqual(lastAnswer);
+
+  vi.setSystemTime(new Date("2026-12-13T12:02:00Z"));
+  expect(await service.lastAnsweredAt(OWNER, { clientId, connectedAt })).toBeNull();
+});
+
 test("a token's line names the token", async ({ orm, seed }) => {
   const { id } = await seed.agentToken({ userId: OWNER.user!.userId, name: "Factory" });
   const service = agentActivityService(orm);

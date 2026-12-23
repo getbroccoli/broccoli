@@ -1,4 +1,4 @@
-import { and, desc, eq, lt } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lt } from "drizzle-orm";
 import { z } from "zod";
 import { type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 
@@ -11,6 +11,8 @@ import { agentTokens } from "./agentTokensTable";
 /** People's agent activity: one line per tool call of their agent. */
 export interface AgentActivityRepository {
   insert(userId: string, line: NewAgentActivity): Promise<void>;
+  /** Latest successful OAuth tool call for this person and client since access was granted. */
+  findLastAnswer(userId: string, clientId: string, since: Date): Promise<Date | null>;
   /** Up to `limit` of the person's lines, newest first, older than the line `after`. */
   findPage(
     userId: string,
@@ -53,6 +55,23 @@ export function agentActivityRepository(db: Orm | Tx): AgentActivityRepository {
       await orm()
         .insert(agentActivity)
         .values({ userId, ...line });
+    },
+    async findLastAnswer(userId, clientId, since) {
+      const [answer] = await orm()
+        .select({ calledAt: agentActivity.calledAt })
+        .from(agentActivity)
+        .where(
+          and(
+            eq(agentActivity.userId, userId),
+            eq(agentActivity.clientId, clientId),
+            isNull(agentActivity.agentTokenId),
+            eq(agentActivity.outcome, "answered_by_broccoli"),
+            gte(agentActivity.calledAt, since),
+          ),
+        )
+        .orderBy(desc(agentActivity.id))
+        .limit(1);
+      return answer?.calledAt ?? null;
     },
     async findPage(userId, { after, limit }) {
       const rows = await orm()

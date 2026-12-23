@@ -51,7 +51,7 @@ Express and Apollo serve the app and API on one origin. HTTP handles bounded fil
 
 ## 3. MCP
 
-A person’s connected agent calls the same use cases as the web app over stateless MCP HTTP. OAuth with PKCE binds opaque tokens to the instance. Each call checks the connection, its read or write scope and the person’s current permissions. Connecting a new agent replaces the previous connection.
+A person’s connected agent calls the same use cases as the web app over stateless MCP HTTP. OAuth with PKCE binds opaque tokens to the instance. Each call checks the connection, its read or write scope and the person’s current permissions. Connecting a new agent replaces the previous connection. Your agent shows when access was granted and when Broccoli last answered a tool call for that person and client during the current connection in the last 30 days.
 
 A person may also create agent tokens on Your agent, for agents that run unattended. A token names the areas it reaches and whether it reads or also writes; it acts as its creator, with their live rights intersected with those areas, and is stored only as a hash. It never signs in or reaches GraphQL, setup or the external agent routes. Revoking it, resetting the password or deleting the person stops it at once.
 

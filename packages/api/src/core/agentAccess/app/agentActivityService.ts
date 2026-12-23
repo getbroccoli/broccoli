@@ -8,6 +8,7 @@ import {
   AGENT_ACTIVITY_SORT_VALUES,
   agentActivityRepository,
   type StoredAgentActivity,
+  type StoredAgentConnection,
 } from "../db";
 import type { AgentActivityOutcome } from "../domain";
 import { agentUserOf } from "./agentUserOf";
@@ -20,6 +21,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export interface AgentActivityService {
   /** Records one tool call of the caller's agent and nudges their open pages; a failure to save is logged, never thrown. */
   recordCall: (ctx: SecurityContext, call: AgentCall) => Promise<void>;
+  /** When Broccoli last answered this agent in the caller's recent activity. */
+  lastAnsweredAt: (
+    ctx: SecurityContext,
+    connection: Pick<StoredAgentConnection, "clientId" | "connectedAt">,
+  ) => Promise<Date | null>;
   /** The caller's agent activity, newest first, paged; empty for a caller who is no user. */
   listMyActivity: (
     ctx: SecurityContext,
@@ -66,6 +72,12 @@ export function createAgentActivityService({
         logger.warn({ tool: call.tool, userId }, "Agent activity not saved");
       }
     },
+    async lastAnsweredAt(ctx, { clientId, connectedAt }) {
+      const userId = agentUserOf(ctx);
+      if (!userId) return null;
+      const since = new Date(Math.max(connectedAt.getTime(), activityCutoff().getTime()));
+      return agentActivityRepository(orm).findLastAnswer(userId, clientId, since);
+    },
     async listMyActivity(ctx, page) {
       const userId = agentUserOf(ctx);
       return paginate(page, {
@@ -77,8 +89,11 @@ export function createAgentActivityService({
     },
     async deleteOldActivity(ctx) {
       ctx.requireSystem();
-      const cutoff = new Date(Date.now() - ACTIVITY_KEPT_DAYS * DAY_MS);
-      await agentActivityRepository(orm).deleteCalledBefore(cutoff);
+      await agentActivityRepository(orm).deleteCalledBefore(activityCutoff());
     },
   };
+}
+
+function activityCutoff(): Date {
+  return new Date(Date.now() - ACTIVITY_KEPT_DAYS * DAY_MS);
 }

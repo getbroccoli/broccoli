@@ -53,6 +53,7 @@ export function agentActivityShowsCallers(
   if (agentActivityHasMixedCallers(calls, person)) return true;
   const [first] = calls;
   if (!first) return false;
+  if (first.tokenName) return true;
   return agentActivityCaller(first, person).label !== identifiedCaller;
 }
 

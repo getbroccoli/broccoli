@@ -70,7 +70,7 @@ it("names a token caller from the first call", () => {
     "Sam",
   );
 
-  expect(rows[0]?.caller).toEqual({ key: "token:Factory", label: "Sam via Factory" });
+  expect(rows[0]?.caller).toEqual({ key: "token:Factory", label: "Token “Factory” acting as Sam" });
 });
 
 it("names an unnamed caller as your agent", () => {

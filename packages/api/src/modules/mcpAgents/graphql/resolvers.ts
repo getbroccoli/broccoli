@@ -46,6 +46,10 @@ export function createResolvers(
         maxDays: AGENT_TOKEN_MAX_DAYS,
       }),
     },
+    AgentConnection: {
+      lastAnsweredAt: (connection, _args, context) =>
+        activity.lastAnsweredAt(context.getActor(), connection),
+    },
     Mutation: {
       mcpAgents: () => ({}),
     },
