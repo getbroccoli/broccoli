@@ -22,7 +22,8 @@ Rename: change `acme.parking` and `acme_parking` everywhere, `__parking_migratio
 `src/migrations.ts`, and the Tailwind prefix in `web/styles.css`.
 
 Check Parking rules in a ready preview on fresh demo data. `sandbox_status` gives the `runId`. Run
-`checks/parkingRules.json` with `sandbox_call` in order: Laura Simmons reads the row (`read.allowed.body`), Sophie
-Turner is refused the read and the save (`data` null and one `FORBIDDEN` error), then Laura reads the same value
-again. A missing tool, wrong person, wrong build, unexpected error or different body fails the check. After a
-rename, point that file at one restricted record and keep the positive read and the readback.
+`checks/parkingRules.json` with `sandbox_call` in order and compare each `body` with the answer's `result`: Laura
+Simmons reads the row (`read.allowed`), Sophie Turner is refused the read and the save (`data` null and one
+`FORBIDDEN` error), then Laura reads the same value again. A missing tool, wrong person, wrong build, unexpected
+error or different body fails the check. After a rename, point that file at one restricted record and keep the
+positive read and the readback.
