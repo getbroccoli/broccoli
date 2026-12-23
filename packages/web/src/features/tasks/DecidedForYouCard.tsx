@@ -29,8 +29,10 @@ export function DecidedForYouCard() {
             >
               {task.title}
             </Link>
-            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-              <OutcomeDot tone={outcomeTone(outcome.code)} />
+            <p className="mt-0.5 flex items-start gap-1.5 text-xs text-muted-foreground">
+              <span className="flex h-4 items-center">
+                <OutcomeDot tone={outcomeTone(outcome.code)} />
+              </span>
               {taskFact(task, viewerId)}
             </p>
             {outcome.comment && <p className="mt-0.5">{outcome.comment}</p>}
