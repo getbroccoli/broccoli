@@ -1,0 +1,4 @@
+/* Panels open below the bar, so whom you act as stays in sight: its 2.5rem and the usual gap. */
+:root:has([data-slot="acting-as-banner"]) [data-slot="sheet-content"] {
+  top: 3rem;
+}

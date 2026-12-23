@@ -8,11 +8,12 @@ import { t } from "@/i18n";
 import { stopActing } from "./actingAsApi";
 import { useActingAsChange } from "./useActingAsChange";
 import { useReloadWhenActingChanges } from "./useReloadWhenActingChanges";
+import "./ActingAsBanner.css";
 
 /**
  * Across the top of every page while the session acts as another employee: whom, and the way
- * back; nothing otherwise. Outside the page's scroll, so it never leaves the screen. Every page
- * reloads when another tab starts or stops acting.
+ * back; nothing otherwise. Outside the page's scroll and above panels, so it stays in sight.
+ * Every page reloads when another tab starts or stops acting.
  */
 export function ActingAsBanner() {
   const { me } = useRouteContext({ from: "__root__" });
@@ -30,7 +31,8 @@ export function ActingAsBanner() {
   return (
     <div
       role="status"
-      className="flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-primary px-4 py-1.5 text-[12.5px] text-primary-foreground"
+      data-slot="acting-as-banner"
+      className="flex h-10 shrink-0 items-center justify-center gap-3 bg-primary px-4 text-[12.5px] text-primary-foreground"
     >
       <UserSwitch aria-hidden className="size-4 shrink-0" />
       <p className="min-w-0 truncate font-medium">{t("actingAs.banner", { name })}</p>
