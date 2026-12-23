@@ -1,0 +1,62 @@
+import { useState } from "react";
+
+import type { DocumentCategoryKind } from "@/__generated__/graphql";
+import { t } from "@/i18n";
+
+import { categoryNameMessage, NewCategoryDialog } from "../NewCategoryDialog";
+import type { CategoryDraft } from "../visibility";
+import { type CategoryChoice, ownNameRefusal } from "./categoryChoices";
+import { CategoryChecklist } from "./CategoryChecklist";
+
+type Props = {
+  choices: CategoryChoice[];
+  onChange: (choices: CategoryChoice[]) => void;
+};
+
+/** The wizard's second step: the company and employee categories to start with, side by side. */
+export function ChooseCategories({ choices, onChange }: Props) {
+  const [adding, setAdding] = useState<DocumentCategoryKind | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+
+  const add = (draft: CategoryDraft) => {
+    const refusal = ownNameRefusal(draft.name, choices);
+    if (refusal) {
+      setNameError(categoryNameMessage(refusal));
+      return;
+    }
+    onChange([...choices, { ...draft, suggestionKey: null, chosen: true }]);
+    close();
+  };
+  const close = () => {
+    setAdding(null);
+    setNameError(null);
+  };
+  const toggle = (toggled: CategoryChoice) =>
+    onChange(
+      choices.map((choice) =>
+        choice === toggled ? { ...choice, chosen: !choice.chosen } : choice,
+      ),
+    );
+
+  return (
+    <>
+      <div className="grid gap-3.5 lg:grid-cols-[2fr_3fr] lg:gap-5">
+        <CategoryChecklist
+          title={t("settings.documents.companyDocuments")}
+          hint={t("documents.setup.companyHint")}
+          choices={choices.filter(({ kind }) => kind === "COMPANY_DOCUMENTS")}
+          onToggle={toggle}
+          onAddOwn={() => setAdding("COMPANY_DOCUMENTS")}
+        />
+        <CategoryChecklist
+          title={t("settings.documents.employeeDocuments")}
+          hint={t("documents.setup.employeeHint")}
+          choices={choices.filter(({ kind }) => kind === "EMPLOYEE_DOCUMENTS")}
+          onToggle={toggle}
+          onAddOwn={() => setAdding("EMPLOYEE_DOCUMENTS")}
+        />
+      </div>
+      {adding && <NewCategoryDialog kind={adding} error={nameError} onAdd={add} onClose={close} />}
+    </>
+  );
+}

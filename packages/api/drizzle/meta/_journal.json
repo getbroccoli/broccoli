@@ -505,6 +505,13 @@
       "when": 1797940120787,
       "tag": "0072_list_view_layout",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798007367920,
+      "tag": "0073_document_visibility",
+      "breakpoints": true
     }
   ]
 }

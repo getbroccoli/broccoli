@@ -26,8 +26,8 @@ test("Ben's list holds Ana's performance review and certificate only", async ({ 
   expect(new Set(nodeIds(page))).toEqual(new Set([ids.performance_review, ids.certificates]));
   expect(page.pageInfo.hasNextPage).toBe(false);
   expect(await documents.listCategories(asBen)).toEqual([
-    { key: "certificates", name: "Certificates and training", sensitive: false },
-    { key: "performance_review", name: "Performance review", sensitive: false },
+    expect.objectContaining({ key: "certificates", name: "Certificates and training" }),
+    expect.objectContaining({ key: "performance_review", name: "Performance review" }),
   ]);
 });
 
@@ -68,6 +68,23 @@ test("Ben's filters and search never reach past his grants", async ({ orm, seed 
   expect(nodeIds(byCategory)).toEqual([]);
   expect(nodeIds(byEmployee)).toEqual([]);
   expect(nodeIds(bySearch)).toEqual([ids.certificates]);
+});
+
+test("a list keeps the chosen categories and leaves out the excluded ones", async ({
+  orm,
+  seed,
+}) => {
+  const { ana, admin } = await documentReaders(orm, seed);
+  const ids = await addDocuments(orm, admin, ana, ["payslips", "fit_notes", "certificates"]);
+  const documents = documentService(orm);
+
+  const chosen = await documents.list(admin, {
+    filter: { categories: ["payslips", "fit_notes"], excludedCategories: ["fit_notes"] },
+  });
+  const others = await documents.list(admin, { filter: { excludedCategories: ["payslips"] } });
+
+  expect(nodeIds(chosen)).toEqual([ids.payslips]);
+  expect(nodeIds(others).toSorted()).toEqual([ids.fit_notes, ids.certificates].toSorted());
 });
 
 test("a category filter the reader's grants do not reach lists none", async ({ orm, seed }) => {

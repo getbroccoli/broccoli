@@ -185,6 +185,9 @@ export const LABEL_COLOURS: readonly ["grey", "red", "orange", "yellow", "green"
 export type LabelColour = (typeof LABEL_COLOURS)[number];
 
 // @public
+export function labelConditions(id: AnyPgColumn, input: NonNullable<RecordListArgs["labels"]>): SQL<unknown> | undefined;
+
+// @public
 export function listRecords<Table extends PgTable>(ctx: SecurityContext, input: RecordListArgs, source: RecordListSource<Table>): Promise<Connection<PortRecord>>;
 
 // @public
@@ -468,6 +471,7 @@ export type RecordProperty = RecordPropertyBase & ({
 export interface RecordPropertyReach {
     condition(valueExpression: SQL, subjectExpression: SQL | AnyPgColumn): SQL;
     scopeOf(value: string | null | undefined): RecordScope;
+    sharedScopeOf(value: string | null | undefined, sharing: string | null | undefined): RecordScope;
     unnamedScope: RecordScope;
     values: readonly (RecordPropertyValue & {
         scope: RecordScope;
@@ -481,10 +485,17 @@ export function recordPropertyReach(ctx: SecurityContext, property: RecordProper
 export interface RecordPropertyRow {
     // (undocumented)
     record: unknown;
+    sharing?: string | null;
     // (undocumented)
     subject: Subject | null;
     // (undocumented)
     value: string | null;
+}
+
+// @public
+export interface RecordPropertySharing {
+    expression: SQL;
+    scopesOf(ctx: SecurityContext): Promise<ReadonlyMap<string, RecordScope>>;
 }
 
 // @public

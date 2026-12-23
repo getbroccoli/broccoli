@@ -26,7 +26,7 @@ export const DOCUMENT_PERSON_SORT_VALUES = z.tuple([keysetText, keysetText, z.uu
 export interface DocumentPeoplePageQuery {
   after: [string, string, string] | null;
   limit: number;
-  /** The people the caller reads documents of. */
+  /** The people the caller reads new documents of; anyone holding a document they read is listed too. */
   peopleCondition: SQL;
   /** The documents the caller reads, counted per person. */
   readableCondition: SQL;
@@ -63,7 +63,11 @@ export async function findDocumentPeoplePage(
     .leftJoin(documents, and(eq(documents.employeeId, employees.id), readableCondition))
     .where(
       and(
-        peopleCondition,
+        or(
+          peopleCondition,
+          sql`exists (select 1 from ${documents}
+            where ${documents.employeeId} = ${employees.id} and ${readableCondition})`,
+        ),
         ...(excludedEmployeeId ? [ne(employees.id, excludedEmployeeId)] : []),
         ...(pattern
           ? [

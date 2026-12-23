@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 
 import type { DocumentCategorySection } from "./cache";
+import { documentFilterOf } from "./documentFilter";
 import { folderView } from "./folderRows";
 
 const BY_NAME = { key: "name", direction: "asc" } as const;
@@ -10,7 +11,12 @@ function section(name: string, folders: object[], documents: object[]) {
     category: { key: name.toLowerCase(), name, sensitive: false },
     canAdd: true,
     folders,
-    documents: documents.map((document) => ({ sizeBytes: 1, addedAt: "2026-12-01", ...document })),
+    documents: documents.map((document) => ({
+      sizeBytes: 1,
+      addedAt: "2026-12-01",
+      labels: [],
+      ...document,
+    })),
   } as unknown as DocumentCategorySection;
 }
 
@@ -85,4 +91,44 @@ it("searches every category when asked to look everywhere", () => {
     "January payslip (Payslips › 2026 › Q1)",
     "Old payslip (Payslips)",
   ]);
+});
+
+it("opens on the folders when the company keeps documents without categories", () => {
+  const files = section(
+    "Employee files",
+    [{ id: "letters", name: "Letters", parentId: null }],
+    [
+      { id: "a", name: "Offer", folderId: null },
+      { id: "b", name: "Offer extension", folderId: "letters" },
+    ],
+  );
+  files.category.general = true;
+  const at = { sections: [files], place: {}, everywhere: false, sort: BY_NAME };
+
+  expect(names(folderView({ ...at, query: "" }))).toEqual(["Letters", "Offer ()"]);
+  expect(names(folderView({ ...at, query: "offer" }))).toEqual([
+    "Offer ()",
+    "Offer extension (Letters)",
+  ]);
+});
+
+it("finds the documents with a label in the open folder and below it", () => {
+  const letters = section(
+    "Letters",
+    [{ id: "2026", name: "2026", parentId: null }],
+    [
+      { id: "a", name: "Offer", folderId: null },
+      { id: "b", name: "Extension", folderId: "2026", labels: [{ id: "probation" }] },
+    ],
+  );
+  const view = folderView({
+    sections: [letters],
+    place: { category: "letters" },
+    query: "",
+    filter: documentFilterOf([{ field: "labels", operator: "isAnyOf", value: ["probation"] }]),
+    everywhere: false,
+    sort: BY_NAME,
+  });
+
+  expect(names(view)).toEqual(["Extension (Letters › 2026)"]);
 });

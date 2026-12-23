@@ -109,7 +109,10 @@
     ],
     "src/features/documents": [
       "src/__generated__",
+      "src/features/labels",
+      "src/features/setup",
       "src/i18n",
+      "src/lib/filterBarText",
       "src/lib/listPage",
       "src/lib/useFileDrop"
     ],
@@ -122,6 +125,7 @@
       "src/features/records",
       "src/features/termsDisplay",
       "src/i18n",
+      "src/lib/filterBarText",
       "src/lib/listPage",
       "src/lib/modules",
       "src/lib/tenure",
@@ -182,12 +186,18 @@
       "src/lib/modules",
       "src/lib/sentenceCase"
     ],
-    "src/features/labels": ["src/__generated__", "src/apollo", "src/i18n"],
+    "src/features/labels": [
+      "src/__generated__",
+      "src/apollo",
+      "src/i18n",
+      "src/lib/ChipFieldTrigger"
+    ],
     "src/features/settings": [
       "src/__generated__",
       "src/apollo",
       "src/features/actingAs",
       "src/features/demo",
+      "src/features/documents",
       "src/features/employees",
       "src/features/mcpAgents",
       "src/features/records",
@@ -214,6 +224,8 @@
       "src/lib/useFavicon",
       "src/lib/useSessionChange"
     ],
+    "src/lib/ChipFieldTrigger": [],
+    "src/lib/filterBarText": ["src/i18n"],
     "src/lib/listPage": ["src/apollo"],
     "src/lib/postJson": [],
     "src/lib/sameOriginPath": [],
@@ -239,7 +251,9 @@
       "src/i18n"
     ],
     "src/features/processes": [
+      "src/lib/ChipFieldTrigger",
       "src/lib/currencyLabel",
+      "src/lib/filterBarText",
       "src/lib/listPage",
       "src/__generated__",
       "src/apollo",

@@ -88,5 +88,10 @@ function readGrant(scope: Grant["scope"], categories: string[]): Grant {
 
 /** A company category's section as companyDocuments lists it, with no folders. */
 function section(key: string, name: string, documents: unknown[], canAdd: boolean) {
-  return { category: { key, name, sensitive: false }, documents, folders: [], canAdd };
+  return {
+    category: { key, name, sensitive: false, visibility: null, general: false },
+    documents,
+    folders: [],
+    canAdd,
+  };
 }

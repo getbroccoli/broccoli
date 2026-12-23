@@ -1,11 +1,14 @@
 import { randomUUID } from "node:crypto";
 
-import type { Orm } from "@getbroccoli/sdk/db";
+import { sql, type Orm } from "@getbroccoli/sdk/db";
 import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 
 import { createLogger } from "../../src/core/logger";
 import { readProfileDefinitions } from "../../src/core/security";
-import { createDocumentCategoryService } from "../../src/modules/documents";
+import {
+  createDocumentCategoryService,
+  createFirstDocumentCategoriesService,
+} from "../../src/modules/documents";
 import { signedIn } from "./signedIn";
 import { testTransactor } from "./testTransactor";
 import type { TestSeed } from "./testSeed";
@@ -23,6 +26,17 @@ export function documentCategoryService(orm: Orm, newId: () => string = randomUU
     transact: testTransactor(orm),
     logger: createLogger("silent"),
     profiles: PERMISSION_PROFILES,
+    newId,
+  });
+}
+
+/** Setting documents up in a company that has no category yet. */
+export async function firstDocumentCategories(orm: Orm, newId: () => string = randomUUID) {
+  await orm.execute(sql`delete from document_categories`);
+  return createFirstDocumentCategoriesService({
+    orm,
+    transact: testTransactor(orm),
+    logger: createLogger("silent"),
     newId,
   });
 }

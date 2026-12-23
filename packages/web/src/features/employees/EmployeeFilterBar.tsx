@@ -1,8 +1,9 @@
 import { FilterBar } from "@getbroccoli/web-sdk/ui";
 import type { ComponentProps } from "react";
 
+import { filterBarText } from "@/lib/filterBarText";
+
 import { EmployeeFilterPeople } from "./EmployeeFilterPeople";
-import { filterBarText } from "./filterBarText";
 import { useFilterPeopleNames } from "./useFilterPeopleNames";
 
 type Props = Omit<ComponentProps<typeof FilterBar>, "text" | "renderPersonPicker" | "personLabel">;

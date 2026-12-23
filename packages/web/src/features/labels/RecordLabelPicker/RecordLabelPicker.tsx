@@ -3,27 +3,29 @@ import { useViewer } from "@getbroccoli/web-sdk/people";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@getbroccoli/web-sdk/ui";
 import { useRef, useState } from "react";
 
-import { LabelChips } from "@/features/labels";
 import { t } from "@/i18n";
+import { ChipFieldTrigger } from "@/lib/ChipFieldTrigger";
 
-import { ChipFieldTrigger } from "../ChipFieldTrigger";
-import { LabelChoices } from "./LabelChoices";
+import { LabelChips } from "../LabelChips";
+import { LabelChoices, type LabelTarget } from "./LabelChoices";
 
 type Props = {
-  record: { recordType: string; recordId: string };
+  record: LabelTarget;
   /** The ids of the labels the record holds. */
   labelIds: readonly string[];
   /** Whether the viewer may change the record's labels, and so may create one here. */
   canChange: boolean;
   /** Reads the record's labels again after a change; a list cell's save reads its rows itself. */
   refetch?: () => Promise<unknown>;
+  /** Whether the button looks like a form field, for a dialog; a row or list cell shows it bare. */
+  bordered?: boolean;
 };
 
 /**
  * A record's labels as the button that changes them: a click opens a search over the shared
  * labels, with a new label named from it, and a way to manage labels.
  */
-export function RecordLabelPicker({ record, labelIds, canChange, refetch }: Props) {
+export function RecordLabelPicker({ record, labelIds, canChange, refetch, bordered }: Props) {
   const [open, setOpen] = useState(false);
   const [refresh, setRefresh] = useState<"loading" | "ready" | "failed">("ready");
   const latestRefresh = useRef<Promise<unknown> | null>(null);
@@ -67,11 +69,14 @@ export function RecordLabelPicker({ record, labelIds, canChange, refetch }: Prop
     >
       <PopoverTrigger
         render={
-          <ChipFieldTrigger label={t("labels.editRecord")}>
+          <ChipFieldTrigger
+            label={t("labels.editRecord")}
+            className={bordered ? BORDERED : undefined}
+          >
             {labelIds.length ? (
               <LabelChips ids={labelIds} />
             ) : (
-              <span className="text-sm text-muted-foreground">{t("labels.addRecord")}</span>
+              <span className="text-muted-foreground">{t("labels.addRecord")}</span>
             )}
           </ChipFieldTrigger>
         }
@@ -123,3 +128,5 @@ export function RecordLabelPicker({ record, labelIds, canChange, refetch }: Prop
     </Popover>
   );
 }
+
+const BORDERED = "ml-0 min-h-9 rounded-lg border border-input bg-background px-2.5";

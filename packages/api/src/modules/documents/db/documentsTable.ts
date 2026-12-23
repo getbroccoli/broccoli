@@ -3,6 +3,7 @@ import { check, index, integer, pgTable, text, timestamp, uuid } from "drizzle-o
 
 import { files } from "../../../core/files";
 import { employees } from "../../employees/db";
+import { EMPLOYEE_DOCUMENT_VISIBILITIES } from "../domain";
 import { documentCategories } from "./documentCategoriesTable";
 import { documentFolders } from "./documentFoldersTable";
 
@@ -44,6 +45,8 @@ export const documents = pgTable(
     sizeBytes: integer("size_bytes").notNull(),
     mimeType: text("mime_type").notNull(),
     status: text("status", { enum: DOCUMENT_STATUSES }),
+    /** Who sees this employee file; null leaves it to the permission profiles. */
+    visibility: text("visibility", { enum: EMPLOYEE_DOCUMENT_VISIBILITIES }),
     addedByEmployeeId: uuid("added_by_employee_id").references(() => employees.id, {
       onDelete: "set null",
     }),
@@ -53,6 +56,10 @@ export const documents = pgTable(
   (table) => [
     index("documents_employee_category_idx").on(table.employeeId, table.category),
     index("documents_folder_idx").on(table.folderId),
+    check(
+      "documents_visibility_known",
+      sql`${table.visibility} is null or (${table.employeeId} is not null and ${table.visibility} in ('VISIBLE_TO_HR_ONLY', 'VISIBLE_TO_HR_AND_EMPLOYEE', 'VISIBLE_TO_HR_AND_MANAGER', 'VISIBLE_TO_HR_EMPLOYEE_AND_MANAGER'))`,
+    ),
     check(
       "documents_status_known",
       sql`${table.status} is null or ${table.status} in ('PENDING_APPROVAL', 'APPROVED', 'REJECTED')`,

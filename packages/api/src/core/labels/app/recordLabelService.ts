@@ -85,6 +85,9 @@ export function createRecordLabelService({
           const record = canonicalRecord({ recordType, recordId }, registration);
           if ("permissions" in registration && registration.property) {
             const { object } = registration.permissions;
+            // A shared record is read by its sharing, which a read grant alone does not tell.
+            const { sharing } = registration.property;
+            const readable = !sharing || (await canRead(ctx, record));
             return transact(async (tx) => {
               const checked = securityForWrite(ctx, tx);
               const facts = await recordFacts(registration, record.recordId, tx);
@@ -98,9 +101,10 @@ export function createRecordLabelService({
                 };
                 return new ApplicationError("FORBIDDEN", CHANGE_REFUSAL);
               };
-              if (!facts) throw refuse("read");
+              if (!facts || !readable) throw refuse("read");
               try {
-                await checked.requireInScope(object, "read", facts.subject, facts.record);
+                if (!sharing)
+                  await checked.requireInScope(object, "read", facts.subject, facts.record);
               } catch (error) {
                 if (error instanceof ApplicationError && error.code === "FORBIDDEN")
                   throw refuse("read");

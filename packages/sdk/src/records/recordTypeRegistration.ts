@@ -4,7 +4,7 @@ import type { SQL } from "drizzle-orm";
 import type { CustomFieldValues, FieldShownWhen } from "../customFields";
 import type { CalendarDate } from "../dates";
 import type { Connection, Orm, PageArgs, Tx } from "../db";
-import type { PermissionObject, SecurityContext, Subject } from "../security";
+import type { PermissionObject, RecordScope, SecurityContext, Subject } from "../security";
 import type { RecordType } from "./recordHistory";
 import type { RecordStorage } from "./recordStorage";
 
@@ -217,6 +217,19 @@ interface RecordPropertyBase {
   readRecords(ids: readonly string[], tx?: Tx): Promise<Map<string, RecordPropertyRow>>;
   /** The SQL expression of the stored value, for list filters before paging. */
   expression: SQL;
+  /**
+   * Set when a record may say itself who reads it. One that does is read by grants on `all` and by
+   * the scope of its sharing, by no other grant; one that does not follows the grants.
+   */
+  sharing?: RecordPropertySharing;
+}
+
+/** How the records of a property are shared, each way named by a text the record stores. */
+export interface RecordPropertySharing {
+  /** The SQL expression of the stored way, null for a record that follows the grants. */
+  expression: SQL;
+  /** The scope each way reaches for this caller; a way left out reaches nobody. */
+  scopesOf(ctx: SecurityContext): Promise<ReadonlyMap<string, RecordScope>>;
 }
 
 /** A property-bearing record and the facts that authorize that same version of it. */
@@ -224,6 +237,8 @@ export interface RecordPropertyRow {
   subject: Subject | null;
   value: string | null;
   record: unknown;
+  /** How this record is shared, as the property's `sharing` names it; null or absent leaves reading to grants. */
+  sharing?: string | null;
 }
 
 interface OwnReading {

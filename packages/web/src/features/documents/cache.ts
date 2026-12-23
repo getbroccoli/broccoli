@@ -3,6 +3,8 @@ import { evictRecord } from "@getbroccoli/web-sdk/data";
 
 import {
   CompanyDocumentsDocument,
+  DocumentSetupDocument,
+  type DocumentSetupStateFragment,
   EmployeeDocumentsDocument,
   type EmployeeDocumentsQuery,
 } from "@/__generated__/graphql";
@@ -16,10 +18,24 @@ export type DocumentSubject = { id: string; firstName: string; lastName: string 
 export type DocumentRow = EmployeeDocuments["categories"][number]["documents"][number];
 
 /** A category with its folders and the documents in it, as a section lists them. */
-export type DocumentCategorySection = EmployeeDocuments["categories"][number];
+export type DocumentCategorySection = Omit<
+  EmployeeDocuments["categories"][number],
+  "canChooseVisibility"
+> & {
+  /** Whether the viewer may choose who sees each document here; company documents have no such choice. */
+  canChooseVisibility?: boolean;
+};
 
 /** A folder as a section lists it, and as a folder change's payload returns it. */
 export type DocumentFolderRow = DocumentCategorySection["folders"][number];
+
+/** Keeps the setup a mutation returned, so the documents open without asking again. */
+export function rememberDocumentSetup(
+  cache: ApolloCache,
+  documentSetup: DocumentSetupStateFragment,
+): void {
+  cache.writeQuery({ query: DocumentSetupDocument, data: { documentSetup } });
+}
 
 /** The sections a folder change reads again, as folders, counts and paths all move with it. */
 export const DOCUMENT_SECTIONS = [EmployeeDocumentsDocument, CompanyDocumentsDocument];
@@ -74,7 +90,7 @@ export function forgetHistoryLines(cache: ApolloCache): void {
 function updateDocuments(
   cache: ApolloCache,
   subject: DocumentSubject,
-  update: (sections: DocumentCategorySection[]) => DocumentCategorySection[],
+  update: <Section extends DocumentCategorySection>(sections: Section[]) => Section[],
 ): void {
   if (subject) {
     cache.updateQuery(

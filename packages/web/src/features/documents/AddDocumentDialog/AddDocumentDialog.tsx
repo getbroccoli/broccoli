@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   FieldError,
@@ -10,6 +11,7 @@ import {
   Label,
 } from "@getbroccoli/web-sdk/ui";
 
+import type { DocumentVisibility } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 import { useFileDrop } from "@/lib/useFileDrop";
 
@@ -22,7 +24,9 @@ import { uploadDocument } from "../uploadDocument";
 import { addFiles, chosenFile } from "./addFiles";
 import { AddFooter } from "./AddFooter";
 import { addedText, notAddedText, submitText } from "./addText";
+import { DocumentChoices } from "./DocumentChoices";
 import { FilesField } from "./FilesField";
+import { useAddLabels } from "./useAddLabels";
 
 type Props = {
   employee: DocumentSubject;
@@ -38,9 +42,8 @@ type Props = {
 };
 
 /**
- * Asks for files and the category or folder they go to; one file also gets a name, which starts as
- * the file's. Files are sent one at a time, and those the browser or the route refused stay listed
- * with the reason.
+ * Asks for files, where they go, who can see them and their labels; one file also gets a name.
+ * Files are sent one at a time, and the refused ones stay listed with the reason.
  */
 export function AddDocumentDialog({ employee, sections, place, dropped, onAdded, onClose }: Props) {
   const options = placeOptions(sections);
@@ -48,6 +51,13 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
   // Kept from the opening: the list reloads live, and another folder must not take its place.
   const [chosenKey, setChosenKey] = useState(() => startPlaceKey(options, place));
   const target = options.find((option) => placeKey(option) === chosenKey);
+  const section = sections.find(({ category }) => category.key === target?.category);
+  // Undefined while the files start with their category's own choice.
+  const [chosenVisibility, setChosenVisibility] = useState<DocumentVisibility>();
+  // Sent as shown, so a category changed meanwhile cannot give the files another access.
+  const shownVisibility = chosenVisibility ?? section?.category.visibility ?? null;
+  const [labelIds, setLabelIds] = useState<readonly string[]>([]);
+  const addLabels = useAddLabels(labelIds);
   const [typedName, setTypedName] = useState<string>();
   const [placeError, setPlaceError] = useState<string>();
   // The last add of several files, which keeps the dialog on several when one is left.
@@ -105,12 +115,24 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
     setPlaceError(undefined);
     if (several) setBatch({ total, left: total });
     const { category, folderId } = target;
+    const visibility = section?.canChooseVisibility ? (shownVisibility ?? undefined) : undefined;
     const { left, placeRefusal } = await addFiles({
       files: sendable,
       signal,
       onProgress: setFiles,
-      upload: (file) =>
-        uploadDocument({ employee, category, folderId, name: several ? file.name : name, file }),
+      upload: async (file) => {
+        const { documentId, refused } = await uploadDocument({
+          employee,
+          category,
+          folderId,
+          name: several ? file.name : name,
+          file,
+          visibility,
+        });
+        if (refused) return refused;
+        await addLabels(documentId);
+        return null;
+      },
     });
     if (left.length < total) {
       setAdded(true);
@@ -132,12 +154,27 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent size="m" {...dropHandlers}>
+      <DialogContent
+        size="m"
+        closeLabel={t("documents.dialog.close")}
+        // Dropped files need no choosing, so the keyboard starts on what is still asked.
+        initialFocus={
+          dropped.length > 0
+            ? () => document.getElementById(several ? "document-add-folder" : "document-add-name")
+            : undefined
+        }
+        {...dropHandlers}
+      >
         <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>
               {several ? t("documents.add.titleSeveral") : t("documents.add.title")}
             </DialogTitle>
+            {employee && (
+              <DialogDescription>
+                {t("documents.add.for", { name: `${employee.firstName} ${employee.lastName}` })}
+              </DialogDescription>
+            )}
           </DialogHeader>
           <FilesField
             files={files}
@@ -157,28 +194,21 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
               onChange={(option) => {
                 setChosenKey(placeKey(option));
                 setPlaceError(undefined);
+                if (option.category !== target?.category) setChosenVisibility(undefined);
               }}
             />
           </div>
-          {!several && (
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="document-add-name">{t("documents.add.name")}</Label>
-              <Input
-                id="document-add-name"
-                value={name}
-                maxLength={255}
-                aria-invalid={Boolean(nameError)}
-                aria-describedby="document-add-name-error"
-                onChange={(event) => setTypedName(event.target.value)}
-              />
-              <FieldError id="document-add-name-error" message={nameError} />
-            </div>
-          )}
-          {employee && (
-            <p className="-mt-2 text-[13px] text-muted-foreground">
-              {t("documents.add.for", { name: `${employee.firstName} ${employee.lastName}` })}
-            </p>
-          )}
+          {!several && <NameField name={name} error={nameError} onChange={setTypedName} />}
+          <DocumentChoices
+            employee={employee}
+            section={section}
+            several={several}
+            disabled={adding}
+            visibility={shownVisibility}
+            onVisibilityChange={setChosenVisibility}
+            labelIds={labelIds}
+            onLabelsChange={setLabelIds}
+          />
           <p role="status" className="sr-only">
             {adding && several
               ? submitText(sendable.length, position)
@@ -204,6 +234,30 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+type NameFieldProps = {
+  name: string;
+  error: string | undefined;
+  onChange: (name: string) => void;
+};
+
+/** The name one file is kept under. */
+function NameField({ name, error, onChange }: NameFieldProps) {
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor="document-add-name">{t("documents.add.name")}</Label>
+      <Input
+        id="document-add-name"
+        value={name}
+        maxLength={255}
+        aria-invalid={Boolean(error)}
+        aria-describedby="document-add-name-error"
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <FieldError id="document-add-name-error" message={error} />
+    </div>
   );
 }
 

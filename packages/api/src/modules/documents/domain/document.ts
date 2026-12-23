@@ -1,11 +1,20 @@
 import type { Subject } from "@getbroccoli/sdk/security";
 
+import type { DocumentVisibility, EmployeeDocumentVisibility } from "./documentVisibility";
+
 /** A place a document belongs, such as Contract or Handbook. */
 export interface DocumentCategory {
   key: string;
   name: string;
   /** Reached only by grants naming it, and by the owner. */
   sensitive: boolean;
+  /**
+   * Who sees its files: every file of a company category, and what a new file of an employee
+   * category starts with. Null leaves both to the permission profiles.
+   */
+  visibility: DocumentVisibility | null;
+  /** The one category a setup without categories keeps its files in. */
+  general: boolean;
 }
 
 /** A document as the product knows it: the row's facts, never its bytes. */
@@ -14,6 +23,8 @@ export interface Document {
   /** Null for a company document. */
   employeeId: string | null;
   category: string;
+  /** Who sees this file; null for a company document, or a file read by permission profile. */
+  visibility: EmployeeDocumentVisibility | null;
   /** Null at the category's top level. */
   folderId: string | null;
   name: string;

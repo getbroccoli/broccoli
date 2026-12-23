@@ -1,3 +1,5 @@
+import { t } from "@/i18n";
+
 /** A folder as the tree needs it: where it sits and what it is called. */
 type TreeFolder = { id: string; name: string; parentId: string | null };
 
@@ -54,9 +56,15 @@ export function folderPath<Folder extends TreeFolder>(
   return path;
 }
 
-/** Every category and its folders, depth first, as a picker lists the places to go. */
+/**
+ * Every category and its folders, depth first, as a picker lists the places to go; without
+ * categories the top level is "No folder".
+ */
 export function placeOptions(
-  sections: readonly { category: { key: string; name: string }; folders: readonly TreeFolder[] }[],
+  sections: readonly {
+    category: { key: string; name: string; general?: boolean };
+    folders: readonly TreeFolder[];
+  }[],
 ): PlaceOption[] {
   return sections.flatMap(({ category, folders }) => {
     const below = (parentId: string | null, depth: number): PlaceOption[] =>
@@ -65,7 +73,13 @@ export function placeOptions(
         ...below(folder.id, depth + 1),
       ]);
     return [
-      { category: category.key, folderId: null, name: category.name, depth: 0 },
+      {
+        category: category.key,
+        folderId: null,
+        name:
+          category.general && sections.length === 1 ? t("documents.folders.none") : category.name,
+        depth: 0,
+      },
       ...below(null, 1),
     ];
   });

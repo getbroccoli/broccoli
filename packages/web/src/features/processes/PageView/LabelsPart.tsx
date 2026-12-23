@@ -4,12 +4,11 @@ import { cn } from "@getbroccoli/web-sdk/ui";
 import { use } from "react";
 
 import { RecordLabelsDocument } from "@/__generated__/graphql";
-import { LabelChips } from "@/features/labels";
+import { LabelChips, RecordLabelPicker } from "@/features/labels";
 import { t } from "@/i18n";
 
 import { idOf } from "./idOf";
 import { PageSide, SIDE_ROW_CLASSES } from "./pageSide";
-import { RecordLabelPicker } from "./RecordLabelPicker";
 
 type Props = { recordType: string; recordId: unknown };
 

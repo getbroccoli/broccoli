@@ -4,7 +4,6 @@ export { profileChangeFailure } from "./givePermissionsText";
 export { AddPersonButton } from "./AddPerson";
 export { EmployeeDirectory } from "./EmployeeDirectory";
 export { EmployeeFilterBar } from "./EmployeeFilterBar";
-export { filterBarText } from "./filterBarText";
 export { useFilterPeopleNames } from "./useFilterPeopleNames";
 export {
   CORE_PERSON_TAB_IDS,

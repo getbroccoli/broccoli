@@ -17,6 +17,21 @@ export interface DocumentCategoryValue {
   sensitive: boolean;
 }
 
+/** The one category of each kind a setup without categories creates; the app shows no category there. */
+export const GENERAL_CATEGORY_KEYS = {
+  EMPLOYEE_DOCUMENTS: "general_employee",
+  COMPANY_DOCUMENTS: "general_company",
+} as const;
+
+export function isGeneralCategory(key: string): boolean {
+  return Object.values<string>(GENERAL_CATEGORY_KEYS).includes(key);
+}
+
+/** Whether one kind's files are kept in categories; without them they all share one access. */
+export function keepsCategories(categories: readonly { key: string }[]): boolean {
+  return categories.some(({ key }) => !isGeneralCategory(key));
+}
+
 /** A category name another category has, ignoring case and outer spaces. */
 export class DocumentCategoryNameTakenError extends Error {}
 

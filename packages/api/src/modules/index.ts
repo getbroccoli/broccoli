@@ -134,7 +134,7 @@ export { createOptionalModules };
 /** Task subjects that are no module's record type, so turning a module off never hides them. */
 const CORE_TASK_SUBJECTS = new Set([SANDBOX_REVIEW_RECORD_TYPE, "user", "public_visitor"]);
 
-const setup = { employee: createEmployeeSetupService(), document: createDocumentSetupService() };
+const setup = { employee: createEmployeeSetupService() };
 
 /** Every module of the API, each given only the dependencies it uses. */
 /* eslint-disable max-lines -- the composition root: one line per module's wiring. */
@@ -378,7 +378,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     // Then the tasks: a task change can create tasks for employees before it commits.
     await tasks.lockTasks(ctx, tx);
     // Then the documents: one keeps its employee from going, and its bytes go with its row.
-    await setup.document.deleteAll(ctx, tx);
+    await createDocumentSetupService({ records }).deleteAll(ctx, tx);
     // Employees next: their assignments, allowances and ledger lines point at the policies.
     await setup.employee.deleteAllEmployees(ctx, tx);
     for (const reset of resets) await reset.reset(ctx, tx);
@@ -435,7 +435,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
       profiles,
       recordTypes: () => allRecordTypes,
     }),
-    documentsModule({ ...core, employees, profiles }),
+    documentsModule({ ...core, employees, profiles, records }),
     companyModule(company),
     demoModule({ orm: core.orm, transact: core.transact, deleteAllEmployees }),
     slackModule(slackConnection),

@@ -10,8 +10,8 @@ import { useState } from "react";
 
 import { EmployeeSearch, type PersonOption, personName } from "@/features/employees";
 import { t } from "@/i18n";
+import { ChipFieldTrigger } from "@/lib/ChipFieldTrigger";
 
-import { ChipFieldTrigger } from "../ChipFieldTrigger";
 import { describedByOf } from "../describedByOf";
 import { FieldLabel } from "../FieldLabel";
 import type { ListField } from "../listField";
