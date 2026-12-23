@@ -4,6 +4,7 @@ import { ormOf, sql, type Orm } from "@getbroccoli/sdk/db";
 import {
   checkManualProcesses,
   createBeforeCommitBus,
+  createCommitFieldSave,
   createEventBus,
   createLogger,
   createManualProcessService,
@@ -53,7 +54,7 @@ test("reassigning an item commits when its assignee finishes the review at the s
   });
 });
 
-test("a generic field reassignment commits when the assignee finishes the review at the same time", async ({
+test("a generic field reassignment that loses a deadlock to the assignee's answer commits after it", async ({
   orm,
   seed,
 }) => {
@@ -72,17 +73,28 @@ test("a generic field reassignment commits when the assignee finishes the review
       { key: "employee.read.all", object: "employee", actions: ["read"], scope: "all" },
     ],
   });
-  await finishReviewDuringReassignment(orm, example, () =>
-    example.transact((tx) =>
-      example.records.saveField(reassigner, tx, {
-        recordType: "acme.example.Item",
-        recordId: example.itemId,
-        field: "assignee",
-        value: next.id,
-      }),
-    ),
+  const wait = lockWait(orm);
+  let attempts = 0;
+  subscribeProcesses(example, async (tx, events) => {
+    if (!events.some(reassignsItem) || (attempts += 1) > 1) return;
+    await wait.hold(tx);
+    // Have the save's backend detect the cycle, so Postgres rolls the save back and not the answer.
+    await ormOf(tx).execute(sql`set local deadlock_timeout = '1ms'`);
+  });
+  const commitFieldSave = createCommitFieldSave({
+    saveField: (ctx, tx, change) => example.records.saveField(ctx, tx, change),
+    transact: example.transact,
+    logger: createLogger("silent"),
+  });
+  const change = { recordId: example.itemId, field: "assignee", value: next.id };
+  const results = await wait.during(
+    commitFieldSave(reassigner, { recordType: "acme.example.Item", ...change }),
+    () => answerReview(example, "finished"),
   );
-  await expectItemReassigned(orm, example.itemId, next.id);
+  for (const result of results) if (result.status === "rejected") throw result.reason;
+  const [item] = await itemRepository(orm).findByIds([example.itemId]);
+  expect(item).toMatchObject({ assigneeId: next.id, status: "done" });
+  expect(attempts).toBe(2);
 });
 
 test("reassignment after an assignee's pending problem answer gives the new assignee one review task", async ({
@@ -96,14 +108,8 @@ test("reassignment after an assignee's pending problem answer gives the new assi
     if (events.some((e) => e.type === "tasks.task_status_changed" && e.payload.to === "done"))
       await wait.hold(tx);
   });
-  const results = await wait.during(
-    example.service.submitTaskPageResult(example.assignee, {
-      taskId: example.taskId,
-      visit: 1,
-      result: "problem",
-      state: {},
-    }),
-    () => example.giveResult(3, "save", { form: { assignee: next.id } }),
+  const results = await wait.during(answerReview(example, "problem"), () =>
+    example.giveResult(3, "save", { form: { assignee: next.id } }),
   );
   const runs = await orm.execute(
     sql`select status from process_runs where record_id = ${example.itemId} and start_cause = 'started_on_event' order by status`,
@@ -188,20 +194,9 @@ async function finishReviewDuringReassignment<A>(
   const wait = lockWait(orm);
   subscribeProcesses(example, async (tx, events) => {
     // Finished waits for the review process row before it can mark the original task done.
-    const reassigned = events.some(
-      (event) =>
-        event.type === "acme.example.item_updated" && event.payload.fields.includes("assignee"),
-    );
-    if (reassigned) await wait.hold(tx);
+    if (events.some(reassignsItem)) await wait.hold(tx);
   });
-  const [saved, answered] = await wait.during(reassign(), () =>
-    example.service.submitTaskPageResult(example.assignee, {
-      taskId: example.taskId,
-      visit: 1,
-      result: "finished",
-      state: {},
-    }),
-  );
+  const [saved, answered] = await wait.during(reassign(), () => answerReview(example, "finished"));
   if (saved.status === "rejected") throw saved.reason;
   assert(answered.status === "rejected");
   expect(answered.reason).toMatchObject({
@@ -209,6 +204,14 @@ async function finishReviewDuringReassignment<A>(
     message: "This page has already been answered.",
   });
   return saved.value;
+}
+
+function answerReview({ service, assignee, taskId }: OpenedReassignment, result: string) {
+  return service.submitTaskPageResult(assignee, { taskId, visit: 1, result, state: {} });
+}
+
+function reassignsItem(event: Parameters<CommitHandler>[1][number]) {
+  return event.type === "acme.example.item_updated" && event.payload.fields.includes("assignee");
 }
 
 async function expectItemReassigned(orm: Orm, itemId: string, assigneeId: string) {
