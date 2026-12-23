@@ -1,4 +1,5 @@
 export { addEmployeeHistoryLines, forgetModuleParts, forgetProfileAssignments } from "./cache";
+export { isCustomProfileKey } from "./customProfileKey";
 export { type DepartmentColour, departmentColours } from "./departmentColour";
 export { profileChangeFailure } from "./givePermissionsText";
 export { AddPersonButton } from "./AddPerson";

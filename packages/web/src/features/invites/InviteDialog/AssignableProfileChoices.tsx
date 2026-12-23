@@ -16,7 +16,7 @@ export function AssignableProfileChoices({ profiles, onProfilesChange }: Props) 
   const deactivated = useDeactivatedProfiles();
   const choices = [
     { id: "ADMIN", label: t("invites.dialog.admin"), description: t("invites.dialog.adminHint") },
-    ...useModuleProfiles(),
+    ...(useModuleProfiles() ?? []),
   ].filter(({ id }) => !deactivated.has(id));
   const toggle = (id: string, checked: boolean) =>
     onProfilesChange(
