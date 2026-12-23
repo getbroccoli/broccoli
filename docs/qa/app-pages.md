@@ -9,11 +9,11 @@ A manual check that a module's app pages open at their own addresses in the main
 
 ## Management section
 
-- [ ] At desktop width as Ben, "MANAGEMENT" follows "Your agent", with "All items" beneath it. The label's font size, weight, colour, letter spacing and text transform match the Settings "Areas" label. Click "All items".
+- [ ] At desktop width as Ben, "MANAGEMENT" follows "Your agent", with "All items" beneath it. The label's font size, weight, colour, letter spacing and text transform match the Settings "Modules" label. Click "All items".
 - [ ] At 390 px as Ben, the label is hidden. Scroll the menu past the main entries and tap "All items".
 - [ ] At both widths as Ben, the link opens `/all-items` in the main layout. Only "All items" is highlighted and announced as the current page.
 - [ ] At both widths as Samuel, check that the menu has neither "Management" nor "All items". Open `/all-items` by address. The list shows I-1, I-3 and I-5, omits I-2 and I-4, and shows no Asset name for I-1.
-- [ ] At both widths as the owner, verify this menu order: Today (house), Tasks (checked square), People (people), Documents (page), Time off (calendar), Example module (app window), Items (app window), Assets (app window), Your agent (robot). There is no "Management" label. In Settings, "Areas" and "System" show on desktop and their headings hide at 390 px.
+- [ ] At both widths as the owner, verify this menu order: Today (house), Tasks (checked square), People (people), Documents (page), Time off (calendar), Example module (app window), Items (app window), Assets (app window), Your agent (robot). There is no "Management" label. In Settings, the "Modules" label shows on desktop and hides at 390 px.
 - [ ] While the Example module is running, open Assets and the Items manual process from their main menu entries.
 - [ ] After completing the other Example checks on this page, [return to the ordinary server on the same database](module-packages.md#return-to-the-ordinary-server). At its published address, check that none of the three accounts sees "Management" or "All items".
 

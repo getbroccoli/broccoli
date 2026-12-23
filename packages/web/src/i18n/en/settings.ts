@@ -1,8 +1,10 @@
 /** English copy under `settings.*`. */
 export const settingsEn = {
   "settings.title": "Settings",
-  "settings.areas": "Areas",
-  "settings.system": "System",
+  "settings.group.people": "People",
+  "settings.group.fieldsAndLabels": "Fields & labels",
+  "settings.group.workspace": "Workspace",
+  "settings.group.modules": "Modules",
   "settings.locations.title": "Locations",
   "settings.locations.description":
     "Where people work. New people start on their location's terms.",
@@ -74,7 +76,7 @@ export const settingsEn = {
   "settings.departments.loadFailed": "Departments could not be loaded.",
   "settings.departments.notFound": "This department could not be found.",
   "settings.departments.retry": "Try again",
-  "settings.workspace.title": "Workspace",
+  "settings.workspace.title": "General",
   "settings.workspace.description": "Changes to your whole workspace.",
   "settings.workspace.currency.title": "Company currency",
   "settings.workspace.currency.description":

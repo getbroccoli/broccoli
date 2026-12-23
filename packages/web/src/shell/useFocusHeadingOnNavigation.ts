@@ -17,6 +17,10 @@ export function useFocusHeadingOnNavigation(container: RefObject<HTMLElement | n
       if (!fromLocation || !pathChanged || !main) {
         return;
       }
+      // A tab that opens a page of its own keeps focus, so the arrow keys go on along the tabs.
+      if (document.activeElement?.matches('[role="tab"]')) {
+        return;
+      }
       const focusHeading = () => {
         const heading = main.querySelector("h1");
         heading?.focus({ preventScroll: true });

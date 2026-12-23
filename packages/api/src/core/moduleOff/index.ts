@@ -20,7 +20,7 @@ export {
 export type { ModuleOffService, OptionalModuleView } from "./app";
 export type { CatalogueModule, ModuleOffRow } from "./domain";
 
-/** Settings › Modules in the API: which optional modules are off, the switches, and the owner's emails. */
+/** Settings › Manage modules in the API: which optional modules are off, the switches, and the owner's emails. */
 export function moduleOffManifest(
   service: ModuleOffService,
   jobs: JobHandlers,

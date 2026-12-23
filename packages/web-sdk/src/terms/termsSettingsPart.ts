@@ -3,9 +3,9 @@ import type { ComponentType } from "react";
 
 import type { HistoryChange } from "../people";
 
-/** A module's part of Settings › Employment terms: a section in each terms' record, a list column and Publish. */
+/** A module's part of Settings › People › Employment terms: a section in each terms' record, a list column and Publish. */
 export interface TermsSettingsPart {
-  /** The operation the person also needs to see the part, on top of the one Settings › Employment terms opens with. */
+  /** The operation the person also needs to see the part, on top of the one Settings › People › Employment terms opens with. */
   operation?: string;
   /** Its section's edit, open one at a time with the working week's; a hook, called each render. */
   useEdit: (terms: SettingsTerms) => TermsSectionEdit;

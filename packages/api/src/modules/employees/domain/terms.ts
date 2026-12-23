@@ -54,8 +54,8 @@ export function deleteRefusal(
       return "Terms people were on stay, so their history stays true.";
     case "location_starts_people_on_terms":
       return locationNames.length === 1
-        ? `${locationNames[0]} starts new people here. Choose other terms for it in Settings › Locations first.`
-        : `${listed(locationNames)} start new people here. Choose other terms for them in Settings › Locations first.`;
+        ? `${locationNames[0]} starts new people here. Choose other terms for it in Settings › People › Locations first.`
+        : `${listed(locationNames)} start new people here. Choose other terms for them in Settings › People › Locations first.`;
   }
 }
 

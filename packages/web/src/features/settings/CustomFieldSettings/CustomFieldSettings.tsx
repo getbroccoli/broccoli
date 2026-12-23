@@ -11,7 +11,7 @@ import { chosenRecord, type CustomFieldRecord, customCountText } from "./customF
 import { FieldTable } from "./FieldTable";
 import { RecordList } from "./RecordList";
 
-/** Settings › Custom fields: every record that takes custom fields, and each record's fields A–Z. */
+/** Settings › Fields & labels › Custom fields: every record that takes custom fields, and each record's fields A–Z. */
 export function CustomFieldSettings() {
   // Definitions change in Settings alone, but another admin may change them while this page is open.
   const { data, error, refetch } = useQuery(CustomFieldRecordsDocument, {});

@@ -8,7 +8,7 @@ import { t } from "@/i18n";
 import { CompanyCurrencySettings } from "./CompanyCurrencySettings";
 import { ResetSetupDialog } from "./ResetSetupDialog";
 
-/** The Settings page's Workspace section: company currency and the owner's danger zone. */
+/** The General tab of Settings › Workspace: company currency and the owner's danger zone. */
 export function WorkspaceSettings() {
   const me = useViewer();
   const canReset = me.operations.includes("RESET_WORKSPACE");

@@ -14,7 +14,7 @@ import {
   modulesOffOf,
 } from "../domain";
 
-/** An optional module as Settings › Modules shows it. */
+/** An optional module as Settings › Manage modules shows it. */
 export interface OptionalModuleView {
   moduleId: string;
   name: string;

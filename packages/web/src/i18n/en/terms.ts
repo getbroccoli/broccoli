@@ -1,4 +1,4 @@
-/** English copy under `terms.*`: Settings › Employment terms. */
+/** English copy under `terms.*`: Settings › People › Employment terms. */
 export const termsEn = {
   "terms.title": "Employment terms",
   "terms.description":
@@ -93,9 +93,9 @@ export const termsEn = {
     "The default terms stay, because people without a location start on them.",
   "terms.delete.hadPeople": "Terms people were on stay, so their history stays true.",
   "terms.delete.location":
-    "{locations} starts new people here. Choose other terms for it in Settings › Locations first.",
+    "{locations} starts new people here. Choose other terms for it in Settings › People › Locations first.",
   "terms.delete.locations":
-    "{locations} start new people here. Choose other terms for them in Settings › Locations first.",
+    "{locations} start new people here. Choose other terms for them in Settings › People › Locations first.",
   "terms.delete.done": "{name} deleted",
   "terms.delete.failed": "The terms could not be deleted. Try again.",
 } as const;

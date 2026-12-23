@@ -224,7 +224,7 @@ Setup:
 
 As Chris, who holds only the categories operation:
 
-- [ ] The workspace menu shows Settings, and Settings shows Documents alone under Areas, with no Workspace, System or Permissions entries.
+- [ ] The workspace menu shows Settings, and Settings shows Documents alone, with no Workspace, Permissions or Modules entries.
 - [ ] The page reads "Documents" over "The categories documents belong in, and who reaches each one.", with Employee documents and Company documents, a "New category" button each, and "Owner reaches every category." below them.
 - [ ] Employee documents lists Contract, Right to work, Identity, Payslips, Fit notes, Certificates and training, Performance review, Disciplinary and grievance and Other, each reading "No approval" but Certificates and training's "Manager approval".
 - [ ] Contract shows 1 document and "Admin · Employee: own"; Right to work shows the Sensitive badge and "Admin"; Certificates and training shows "Admin · Employee: own, all reports"; Company documents lists Policies and Handbook, each "Admin · Employee: own".

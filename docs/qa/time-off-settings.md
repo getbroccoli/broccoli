@@ -5,7 +5,7 @@ A manual check of the time off types list in Settings, adding a type, changing a
 ## Setup
 
 1. Start the stack and create the owner with the demo company as in [QA setup](setup.md).
-2. Sign in as `owner@example.com` and open Settings, then "Time off" under "Areas".
+2. Sign in as `owner@example.com` and open Settings, then "Time off" under "Modules".
 
 ## The list
 
@@ -19,7 +19,7 @@ A manual check of the time off types list in Settings, adding a type, changing a
 - [ ] The footer reads "Adds the type for the whole company. Every set of terms shows it as not offered until you offer it.", and names the type once one is typed.
 - [ ] Picking an icon and a colour changes the tile beside the name at once; each of the 30 icons and 10 colours can be picked.
 - [ ] Saving " Study leave " closes the dialog, shows "Study leave added." and lists Study leave after Other, by name.
-- [ ] Settings › Employment terms › any terms shows Study leave as "Not offered here".
+- [ ] Settings › People › Employment terms › any terms shows Study leave as "Not offered here".
 - [ ] Adding "Training" with "Unlimited" under "Default rules", then offering it on any terms, opens the form at "Unlimited".
 - [ ] Saving an empty name shows "Enter a name."; "annual LEAVE" shows "There's already a time off type called annual LEAVE."; 61 characters show "Use at most 60 characters." The dialog stays open.
 
@@ -43,7 +43,7 @@ A manual check of the time off types list in Settings, adding a type, changing a
 
 - [ ] The panel's "More actions" menu offers "Delete Study leave"; it asks "Delete Study leave?" with Cancel and Delete.
 - [ ] Delete shows "Study leave deleted.", closes the panel and drops it from the list and every terms stack.
-- [ ] Deleting Annual leave works the same; Settings › Employment terms then reads "Not offered" under Annual leave, and people's panels list no Annual leave.
+- [ ] Deleting Annual leave works the same; Settings › People › Employment terms then reads "Not offered" under Annual leave, and people's panels list no Annual leave.
 - [ ] Exit demo, or Reset setup, brings Annual leave back with its name, sun on green, "Doesn't count" as its default and rules on setup.
 
 ## States
@@ -55,5 +55,5 @@ A manual check of the time off types list in Settings, adding a type, changing a
 
 - [ ] Signed in as an employee who is not an admin, `/settings/time-off` redirects to People.
 - [ ] Signed in as a person holding a custom profile with only Time off settings allowed, created and given as [Permissions](permissions.md#allowed) shows: the workspace menu has Settings and it opens Time off; the settings menu lists only Time off, and `/settings/terms`, `/settings/email` and `/settings/locations` redirect to it.
-- [ ] Adding "Volunteering" as that person works as under Add a type, and the new type lists for everyone, Settings › Employment terms included.
+- [ ] Adding "Volunteering" as that person works as under Add a type, and the new type lists for everyone, Settings › People › Employment terms included.
 - [ ] The demo workspace: adding and changing a type works as above.

@@ -5,7 +5,7 @@ A manual check that Broccoli sets up and runs with the time off module turned of
 ## Setup
 
 1. Start the stack as in [QA setup](setup.md), choose "Demo data", then "Explore the demo".
-2. In Settings › Modules, turn Time off off and confirm; Broccoli restarts without it. Exit the demo to check setup.
+2. In Settings › Manage modules, turn Time off off and confirm; Broccoli restarts without it. Exit the demo to check setup.
 3. Afterwards, turn it on again there.
 
 ## Setup and demo
@@ -15,7 +15,7 @@ A manual check that Broccoli sets up and runs with the time off module turned of
 
 ## Menus and pages
 
-- [ ] The app menu has no Time off, and Settings' Areas menu has no Time off.
+- [ ] The app menu has no Time off, and the Settings menu has no Time off.
 - [ ] `/time-off`, `/settings/time-off` and `/setup/time-off` show not found.
 
 ## A person's panel
@@ -26,7 +26,7 @@ A manual check that Broccoli sets up and runs with the time off module turned of
 
 ## Terms settings
 
-- [ ] Settings › Employment terms lists the terms with no Annual leave column.
+- [ ] Settings › People › Employment terms lists the terms with no Annual leave column.
 - [ ] A record shows the working week only; edit it, save and Publish; the list and record show the new week.
 
 ## Today and Your agent

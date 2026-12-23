@@ -10,7 +10,7 @@ const REASON_LINES: Record<StoredStopReason, string> = {
   start_failed: "It failed when Broccoli started it.",
 };
 
-/** Tells the owner a module stopped working and was turned off, with a link to Settings › Modules. */
+/** Tells the owner a module stopped working and was turned off, with a link to Settings › Manage modules. */
 export const MODULE_STOPPED_TEMPLATE: EmailTemplate<{
   moduleName: string;
   reason: StoredStopReason;
@@ -28,7 +28,7 @@ export const MODULE_STOPPED_TEMPLATE: EmailTemplate<{
       },
       {
         type: "button",
-        label: "Open Settings › Modules",
+        label: "Open Settings › Manage modules",
         link: modulesLink,
         hint: "Try it again there once it is fixed.",
       },

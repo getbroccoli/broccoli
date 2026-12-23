@@ -1,11 +1,11 @@
 # QA: Employment terms
 
-A manual check of Settings › Employment terms, the list and one set of terms, against a development stack.
+A manual check of Settings › People › Employment terms, the list and one set of terms, against a development stack.
 
 ## Setup
 
 1. Start the stack and create the owner with the demo company as in [QA setup](setup.md).
-2. Sign in as `owner@example.com`, open Settings, then "Employment terms" under "Areas", above "Time off".
+2. Sign in as `owner@example.com`, open Settings; it opens on "People", on the "Employment terms" tab.
 
 ## The list
 
@@ -35,9 +35,9 @@ A manual check of Settings › Employment terms, the list and one set of terms, 
 - [ ] ⋯ › Rename to "Senior team" updates the header, the list and History; a taken name shows the same error as creating.
 - [ ] ⋯ › Clone on England and Wales, after planning Annual leave for next leave year, opens "Clone terms" with the name "Copy of England and Wales"; a taken name shows the same error as creating. Cloning opens the new terms: "0 people", no locations, a "Draft" pill, today's working week and each type's rules today as "Draft" lines (the planned change is not copied), and History "owner@example.com created Copy of England and Wales". England and Wales is unchanged. Publishing the clone suggests only the clone and changes nothing on England and Wales.
 - [ ] ⋯ › "Delete Senior team" reads "Nobody was ever on these terms."; choosing it closes the stack, shows "Senior team deleted." and the list no longer shows it.
-- [ ] Terms London starts people on, chosen in Settings › Locations, show Delete disabled with "London starts new people here. Choose other terms for it in Settings › Locations first."
+- [ ] Terms London starts people on, chosen in Settings › People › Locations, show Delete disabled with "London starts new people here. Choose other terms for it in Settings › People › Locations first."
 - [ ] Terms a person was ever on show Delete disabled with "Terms people were on stay, so their history stays true."
-- [ ] With the menu open on deletable terms, point London at them in Settings › Locations in another tab, then choose Delete: the server's reason shows as a toast and the menu then shows it too.
+- [ ] With the menu open on deletable terms, point London at them in Settings › People › Locations in another tab, then choose Delete: the server's reason shows as a toast and the menu then shows it too.
 - [ ] At 390 px wide, the dialogs fit the screen with a gutter and the ⋯ menu opens inside it.
 
 ## Change the working week

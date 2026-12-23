@@ -89,7 +89,7 @@ export interface WebModuleChildPage {
 export interface WebModuleParts {
   /** Items in the app menu, after the built-in ones. */
   appMenu?: MenuItem[];
-  /** Items in Settings' Areas menu, after Terms. */
+  /** Items in the Settings menu, under Modules, listed with the other modules' from A to Z. */
   settingsMenu?: MenuItem[];
   /** Tabs in a person's panel, after Overview; each shows for the people its hook says. */
   personTabs?: readonly PersonTabPart[];

@@ -4,14 +4,14 @@ A manual check that custom fields show, save and reach history on people and tas
 
 ## Settings
 
-Admins add, change and switch off a record's own custom fields in Settings › Custom fields, without a restart. These checks run on a plain stack with the example module off until the last parts, at desktop width unless a check says otherwise.
+Admins add, change and switch off a record's own custom fields in Settings › Fields & labels › Custom fields, without a restart. These checks run on a plain stack with the example module off until the last parts, at desktop width unless a check says otherwise.
 
 1. Start the stack on a fresh database with `pnpm dev --drop-db`. On "How to start" choose "Demo data" and "Explore the demo" to sign in as the demo's owner, as [QA setup](setup.md) describes.
 2. Open `/settings/custom-fields`.
 
 ### The page
 
-- [ ] The Settings menu lists Custom fields under Areas, after Employment terms and any module's settings, before Locations, not under System.
+- [ ] The Settings menu has "Fields & labels" after "People"; it opens on the Custom fields tab, before Labels.
 - [ ] The left pane lists People and Tasks, each "No custom", and the table beside it shows People's fields: the demo's eight built-in fields A–Z, each with the "Built-in" badge, under the line "8 built-in · 0 custom".
 - [ ] Typing "as" in the search leaves only Tasks; "zz" reads "No record matches “zz”.".
 - [ ] "Hide records without custom fields" leaves the left pane empty, with no message; untick it.
@@ -202,7 +202,7 @@ A field added in Settings can be sensitive: only the permission profiles ticked 
 
 1. Create Ana, Priya and Carl as [QA setup](setup.md) shows under Add employees, invite Ana and Priya and join as each in its own browser, as [Permissions](permissions.md) setup does; the owner stays signed in in its own.
 2. In Permissions, open New profile and call it HR; on People tick View and Edit on the Everyone row, and save. Then give HR to Ana from the Access section of her panel.
-3. As the owner, open Settings › Custom fields › People and add "Salary band" (Text). Turn Sensitive on: Who sees it lists Employee, Admin and HR under "The owner's own profile never changes, so the owner sees it only through a profile the owner holds."; tick HR's View and Edit, where ticking Edit ticks View too, and Save.
+3. As the owner, open Settings › Fields & labels › Custom fields › People and add "Salary band" (Text). Turn Sensitive on: Who sees it lists Employee, Admin and HR under "The owner's own profile never changes, so the owner sees it only through a profile the owner holds."; tick HR's View and Edit, where ticking Edit ticks View too, and Save.
 
 Desktop 1280 px:
 
@@ -251,7 +251,7 @@ A record type with a record port takes custom fields of its own, whose column th
 
 As the owner:
 
-- [ ] Settings › Custom fields shows Assets in the Record list, under the Example module's name or id, with Name, Points done and Points total as its built-in rows, A–Z.
+- [ ] Settings › Fields & labels › Custom fields shows Assets in the Record list, under the Example module's name or id, with Name, Points done and Points total as its built-in rows, A–Z.
 - [ ] Adding "Warranty end" (Date) saves with no list-column switch in the drawer, and the row reads Added by "Settings".
 - [ ] Adding "Purchased on" (Date) saves the same way.
 - [ ] Adding a field called Name is refused: Assets already has a field with that label.
