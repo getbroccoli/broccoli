@@ -16,7 +16,7 @@ import {
   settleRecordListTotals,
   TAB_ID,
 } from "@/apollo";
-import { TaskPanelDocument, type TaskPanelQuery } from "@/__generated__/graphql";
+import { AppPageDocument, TaskPanelDocument, type TaskPanelQuery } from "@/__generated__/graphql";
 
 import { queueLiveRead } from "./queueLiveRead";
 
@@ -126,10 +126,22 @@ function createAccessReset(apolloClient: ApolloClient, router: ReturnType<typeof
   };
 }
 
-function refreshOpenPage(router: ReturnType<typeof useRouter>, apolloClient: ApolloClient) {
-  // The page reads from the cache first, so the open one is dropped to read from the server.
-  evictRecord(apolloClient.cache, "AppPage", router.state.location.pathname);
-  return router.invalidate({
+/** Reads the open app page again, keeping it on screen when the server cannot answer, as during a deploy. */
+async function refreshOpenPage(router: ReturnType<typeof useRouter>, apolloClient: ApolloClient) {
+  const path = router.state.location.pathname;
+  if (!router.state.matches.some(({ routeId }) => routeId === APP_PAGE_ROUTE_ID)) return;
+  // The router shows a failed load instead of the page, so it only loads once the server answers.
+  // The answer is not cached: a save meanwhile may have read a newer page.
+  const answered = await apolloClient
+    .query({ query: AppPageDocument, variables: { path }, fetchPolicy: "no-cache" })
+    .then(
+      () => true,
+      () => false,
+    );
+  // The page reads from the cache first, so it is dropped to read from the server, now or when shown next.
+  evictRecord(apolloClient.cache, "AppPage", path);
+  if (!answered) return;
+  await router.invalidate({
     filter: ({ routeId }) => routeId === APP_PAGE_ROUTE_ID,
     // Keep the current page mounted while its new data loads.
     forcePending: false,

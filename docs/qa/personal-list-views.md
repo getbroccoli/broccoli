@@ -45,6 +45,7 @@ Check at 1440 and 390 px. Use generated demo data only.
 ## Live changes
 
 - [ ] Group a list, use a group's "Show more" and keep the page open while a second session changes a listed record's status: the rows stay on screen without a blank or dimmed table, the group keeps the rows "Show more" added, and the record moves to its new group. Let your agent call a tool that only reads: the open list sends no request.
+- [ ] Block only the `AppPage` GraphQL operation in devtools and change a listed record in a second session: the page and its rows stay on screen. Allow requests and change it again: the page updates.
 
 ## Shared project or parent pages
 
