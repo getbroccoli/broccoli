@@ -560,58 +560,18 @@ export interface StoredRecordInput<Table extends PgTable = PgTable> {
     };
     port: Pick<RecordPort, "label" | "labelPlural" | "title" | "fields">;
     processes?: Omit<RecordProcessCapabilities, "readSubjects">;
-    property?: RecordProperty;
+    property?: Extract<RecordProperty, {
+        values: readonly RecordPropertyValue[];
+    }>;
     storage: RecordStorage<Table>;
     subject?: AnyPgColumn;
 }
 
 // @public
-export function storedRecordType<Table extends PgTable>(db: Orm, input: StoredRecordInput<Table>): {
-    port: {
-        read: (ctx: SecurityContext, ids: readonly string[]) => Promise<Map<string, PortRecord>>;
-        count?: ((ctx: SecurityContext, args: RecordCountArgs) => Promise<number>) | undefined;
-        groups?: ((ctx: SecurityContext, args: RecordGroupArgs) => Promise<RecordGroup[]>) | undefined;
-        storage: RecordStorage<Table>;
-        list: (ctx: SecurityContext, args: RecordListArgs) => Promise<{
-            edges: {
-                node: PortRecord;
-                cursor: string;
-            }[];
-            pageInfo: {
-                hasNextPage: boolean;
-                endCursor: string | null;
-            };
-        }>;
-        title: string;
-        fields: readonly FieldDescription[];
-        label: string;
-        labelPlural: string;
-    };
-    processes?: {
-        readSubjects: (tx: Tx, ids: readonly string[]) => Promise<Map<string, string | null>>;
-        dateFields?: readonly string[] | undefined;
-        findByDateBetween?: ((tx: Tx, input: {
-            field: string;
-            from: CalendarDate;
-            until: CalendarDate;
-            recordIds?: readonly string[];
-        }) => Promise<Map<string, CalendarDate>>) | undefined;
-        employeeFields?: readonly string[] | undefined;
-        readEmployees?: ((tx: Tx, id: string, fields?: readonly string[]) => Promise<Record<string, string | null> | null>) | undefined;
-        employeeListFields?: readonly string[] | undefined;
-        readEmployeeLists?: ((tx: Tx, id: string, fields?: readonly string[]) => Promise<Record<string, readonly string[]> | null>) | undefined;
-    } | undefined;
-    property?: RecordProperty | undefined;
-    graphqlType: string;
-    canonicalId: typeof parseUuid;
-    loadRecords: (ids: readonly string[]) => Promise<Map<string, PortRecord>>;
-    subjectsOf: (ids: readonly string[]) => Promise<Map<string, string>>;
-    permissions: {
-        object: PermissionObject;
-        editableFields: readonly string[];
-        sensitiveFields?: readonly string[];
-        updateFieldsByAction?: true;
-    };
+export function storedRecordType<Table extends PgTable>(db: Orm, input: StoredRecordInput<Table>): Extract<RecordTypeRegistration, {
+    subjectsOf: unknown;
+}> & {
+    port: RecordPort;
 };
 
 // @public

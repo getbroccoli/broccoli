@@ -22,6 +22,15 @@ test("complete cannot change the order", async ({ orm }) => {
   await expect(port.list(reader, {})).rejects.toThrow(/order/i);
 });
 
+test("complete cannot drop a record by shortening the array", async ({ orm }) => {
+  const { port, reader } = await tasks(orm, (records) => {
+    (records as { length: number }).length = 1;
+    return records;
+  });
+
+  await expect(port.read(reader, [first, second])).rejects.toThrow(/order/i);
+});
+
 test("an id read passes the caller to complete", async ({ orm }) => {
   let seen: SecurityContext | undefined;
   const { port, reader } = await tasks(orm, (records, ctx) => {
@@ -49,8 +58,8 @@ const READ_ALL: Grant = {
 async function tasks(orm: Orm, complete: RecordCompletion) {
   await orm.execute(sql`create table stored_tasks (id uuid primary key, title text not null)`);
   await orm.insert(taskRows).values([
-    { id: first, title: "Alpha" },
-    { id: second, title: "Beta" },
+    { id: first, title: "Same" },
+    { id: second, title: "Same" },
   ]);
   const { port } = storedRecordType(orm, {
     storage: recordStorage({

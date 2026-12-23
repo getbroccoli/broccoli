@@ -1,7 +1,9 @@
 import {
   bigint,
+  boolean,
   char,
   date,
+  integer,
   numeric,
   pgEnum,
   pgTable,
@@ -152,6 +154,74 @@ it("refuses a text or choice field on an enum, bigint, timestamp or array column
   }
 });
 
+it("refuses a text field on a uuid or integer column", () => {
+  for (const column of [flags.token, flags.rank]) {
+    const create = () =>
+      storedRecordType({} as never, {
+        storage: recordStorage({
+          table: flags,
+          id: flags.id,
+          columns: { title: flags.title, note: column },
+        }),
+        permissions: PERMISSIONS,
+        port: {
+          ...TITLE_PORT,
+          fields: [
+            { name: "title", label: "Title", kind: "text" },
+            { name: "note", label: "Note", kind: "text" },
+          ],
+        },
+      });
+
+    expect(create).toThrow(/employee/i);
+    expect(create).toThrow(/note/i);
+    expect(create).toThrow(/custom record type/i);
+  }
+});
+
+it("refuses a boolean field that is not a boolean column", () => {
+  const create = () =>
+    storedRecordType({} as never, {
+      storage: recordStorage({
+        table: flags,
+        id: flags.id,
+        columns: { title: flags.title, on: flags.title },
+      }),
+      permissions: PERMISSIONS,
+      port: {
+        ...TITLE_PORT,
+        fields: [
+          { name: "title", label: "Title", kind: "text" },
+          { name: "on", label: "On", kind: "boolean" },
+        ],
+      },
+    });
+
+  expect(create).toThrow(/employee/i);
+  expect(create).toThrow(/on/i);
+  expect(create).toThrow(/custom record type/i);
+});
+
+it("accepts a boolean field on a boolean column", () => {
+  expect(() =>
+    storedRecordType({} as never, {
+      storage: recordStorage({
+        table: flags,
+        id: flags.id,
+        columns: { title: flags.title, on: flags.on },
+      }),
+      permissions: PERMISSIONS,
+      port: {
+        ...TITLE_PORT,
+        fields: [
+          { name: "title", label: "Title", kind: "text" },
+          { name: "on", label: "On", kind: "boolean" },
+        ],
+      },
+    }),
+  ).not.toThrow();
+});
+
 it("accepts a number field on a bigint column", () => {
   expect(() =>
     storedRecordType({} as never, {
@@ -203,6 +273,14 @@ const TITLE_PORT = {
   title: "title",
   fields: [{ name: "title", label: "Title", kind: "text" }],
 } as const;
+
+const flags = pgTable("test_flags", {
+  id: uuid("id").primaryKey(),
+  title: text("title").notNull(),
+  on: boolean("on").notNull(),
+  token: uuid("token"),
+  rank: integer("rank"),
+});
 
 const looseTitles = pgTable("test_loose_titles", {
   id: uuid("id").primaryKey(),

@@ -20,6 +20,7 @@ import type {
   RecordPort,
   RecordProcessCapabilities,
   RecordProperty,
+  RecordPropertyValue,
   RecordTypeRegistration,
 } from "./recordTypeRegistration";
 
@@ -42,8 +43,8 @@ export interface StoredRecordInput<Table extends PgTable = PgTable> {
   count?: true;
   /** Process hooks other than `readSubjects`, which the factory supplies. */
   processes?: Omit<RecordProcessCapabilities, "readSubjects">;
-  /** Grants narrow list, total, groups and id read by this property. */
-  property?: RecordProperty;
+  /** Grants narrow list, total, groups and id read by this property. Its values are static. */
+  property?: Extract<RecordProperty, { values: readonly RecordPropertyValue[] }>;
   /** Fills computed values after a page or an id read. No caller means a raw load. */
   complete?: RecordCompletion;
 }
@@ -57,16 +58,20 @@ export type RecordCompletion = (
  * Lists, reads and names the subject of a plain record stored in one table.
  * A direct read with no grant is empty; a list still refuses that caller.
  */
-export function storedRecordType<Table extends PgTable>(db: Orm, input: StoredRecordInput<Table>) {
+export function storedRecordType<Table extends PgTable>(
+  db: Orm,
+  input: StoredRecordInput<Table>,
+): Extract<RecordTypeRegistration, { subjectsOf: unknown }> & { port: RecordPort } {
   const keys = selectKeys(input);
   const reads = readsOf(input, keys);
+  const property = readingProperty(input);
   const source: RecordListSource<Table> = {
     db,
     storage: input.storage,
     title: input.storage.columns[input.port.title]!,
     titleField: input.port.title,
     scope: { object: input.permissions.object, ...(input.subject && { subject: input.subject }) },
-    ...(input.property && { property: input.property }),
+    ...(property && { property }),
     fields: input.port.fields,
     toRecord: (row) => reads.record(row),
   };
@@ -110,20 +115,10 @@ export function storedRecordType<Table extends PgTable>(db: Orm, input: StoredRe
         return reads.byId(await reads.rows(db, canonical, readable), ctx);
       },
     },
-  } satisfies RecordTypeRegistration & { port: RecordPort };
+  };
 }
 
 const TEXT_COLUMN = new Set(["PgText", "PgVarchar", "PgChar"]);
-
-/** Columns the shared sort compares as text or a choice id, which these are not. */
-const UNORDERED_COLUMN = new Set([
-  "PgEnumColumn",
-  "PgBigInt53",
-  "PgBigInt64",
-  "PgTimestamp",
-  "PgTimestampString",
-  "PgArray",
-]);
 
 interface SelectKeys {
   id: string;
@@ -150,6 +145,7 @@ function selectKeys(input: StoredRecordInput): SelectKeys {
   if (input.subject && !subject) refuse(object, "subject column is not on the table");
   if (input.subject && input.subject.columnType !== "PgUUID")
     refuse(object, "subject column must be a uuid");
+  if (input.property && !input.subject) refuse(object, "property needs a subject column");
   const kinds = new Map(input.port.fields.map((field) => [field.name, field.kind]));
   const fields = new Map<string, string>();
   for (const [field, column] of Object.entries(storage.columns)) {
@@ -176,13 +172,33 @@ function acceptColumn(
   if (kind === "number" && column.dataType !== "number") {
     refuse(object, `field "${field}" needs a number column; use a custom record type`);
   }
-  if ((kind === "text" || kind === "choice") && UNORDERED_COLUMN.has(column.columnType)) {
-    refuse(object, `field "${field}" cannot be ordered; use a custom record type`);
+  if ((kind === "text" || kind === "choice") && !TEXT_COLUMN.has(column.columnType)) {
+    refuse(object, `field "${field}" needs a text column; use a custom record type`);
+  }
+  if (kind === "boolean" && column.columnType !== "PgBoolean") {
+    refuse(object, `field "${field}" needs a boolean column; use a custom record type`);
   }
 }
 
 function columnKey(columns: object, column: AnyPgColumn): string | undefined {
   return Object.entries(columns).find(([, each]) => each === column)?.[0];
+}
+
+/** List and id read use this copy. A sensitive value with no subject is null; the registration keeps the caller's property. */
+function readingProperty(input: StoredRecordInput): StoredRecordInput["property"] {
+  const property = input.property;
+  const subject = input.subject;
+  if (!property || !subject) return property;
+  const sensitive = property.values.flatMap((value) => (value.sensitive ? [value.value] : []));
+  if (sensitive.length === 0) return property;
+  const stored = property.expression;
+  return {
+    ...property,
+    expression: sql`case when ${subject} is null and ${stored} in (${sql.join(
+      sensitive.map((value) => sql`${value}`),
+      sql`, `,
+    )}) then null else ${stored} end`,
+  };
 }
 
 function canonicalIds(ids: readonly string[]): string[] {
@@ -215,7 +231,7 @@ function readsOf(input: StoredRecordInput, keys: SelectKeys) {
       const kept = done.every(
         (record, index) => record.id === ids[index] && record.title === titles[index],
       );
-      if (done.length !== records.length || !kept) {
+      if (done.length !== ids.length || !kept) {
         refuse(input.permissions.object, "complete must keep each record's id, order and title");
       }
       return done;

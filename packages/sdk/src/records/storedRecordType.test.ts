@@ -1,7 +1,77 @@
 import { integer, pgTable, text, uuid } from "drizzle-orm/pg-core";
-import { expect, it } from "vitest";
+import { expect, expectTypeOf, it } from "vitest";
 
 import { type RecordStorage, recordStorage, storedRecordType } from "./index";
+
+it("puts the property on the registration", () => {
+  const property = {
+    name: "shared",
+    values: [
+      { value: "false", label: "Unshared", sensitive: true },
+      { value: "true", label: "Shared", sensitive: false },
+    ],
+    readRecords: () => Promise.resolve(new Map()),
+    expression: {} as never,
+  };
+  const registered = storedRecordType({} as never, {
+    storage: recordStorage({
+      table: employees,
+      id: employees.id,
+      columns: { title: employees.title },
+    }),
+    permissions: PERMISSIONS,
+    port: TITLE_PORT,
+    subject: employees.id,
+    property,
+  });
+
+  expect(registered.property).toBe(property);
+});
+
+it("refuses a property without a subject column", () => {
+  const create = () =>
+    storedRecordType({} as never, {
+      storage: recordStorage({
+        table: employees,
+        id: employees.id,
+        columns: { title: employees.title },
+      }),
+      permissions: PERMISSIONS,
+      port: TITLE_PORT,
+      property: {
+        name: "shared",
+        values: [{ value: "false", label: "Unshared", sensitive: true }],
+        readRecords: () => Promise.resolve(new Map()),
+        expression: {} as never,
+      },
+    });
+
+  expect(create).toThrow(/employee/i);
+  expect(create).toThrow(/property/i);
+  expect(create).toThrow(/subject/i);
+});
+
+it("refuses a property whose values load at runtime", () => {
+  expectTypeOf(() => {
+    storedRecordType({} as never, {
+      storage: recordStorage({
+        table: employees,
+        id: employees.id,
+        columns: { title: employees.title },
+      }),
+      permissions: PERMISSIONS,
+      port: TITLE_PORT,
+      subject: employees.id,
+      property: {
+        name: "shared",
+        // @ts-expect-error A stored record property names its values.
+        loadValues: () => Promise.resolve([]),
+        readRecords: () => Promise.resolve(new Map()),
+        expression: {} as never,
+      },
+    });
+  }).returns.toEqualTypeOf<void>();
+});
 
 it("refuses a port title missing from the storage columns", () => {
   const create = () =>
