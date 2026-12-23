@@ -1,19 +1,26 @@
 // @module-tag slow
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, onTestFinished, vi } from "vitest";
-import { fileStorage as files } from "@getbroccoli/api/testing";
 
 import {
   buildTemplatePackage,
-  databaseFor,
+  callCheck,
+  callParking,
   expect,
+  expectCheckDenied,
   generateWithPackedCodegen,
+  saveSpaceField,
+  seedSpace,
+  signInDescriptionEditor,
   signInEmployee,
+  signInFixturePerson,
+  spaceValues,
+  startParking,
   test,
-  TestEnv,
-  type Browser,
+  type ParkingRulesCheck,
 } from "#test/support";
 
 let built: ReturnType<typeof buildTemplatePackage>;
@@ -24,8 +31,8 @@ beforeAll(() => {
 afterAll(() => built?.[Symbol.dispose]());
 
 test("runs the module that npm create scaffolds", async () => {
-  const { env, orm } = await startParking();
-  const sam = await signInEmployee(env, "Sam");
+  const { env, orm } = await startParking(built);
+  const sam = await signInEmployee(env, "Sam", ["ADMIN"]);
   const response = await sam.browser.graphql("{ recordTypes { recordType } appMenu { path } }");
   expect(await response.json()).toMatchObject({
     data: {
@@ -43,6 +50,20 @@ test("runs the module that npm create scaffolds", async () => {
   expect(result.rows).toEqual([{ count: 1 }]);
 });
 
+test("refuses an employee the parking rules read and save, and the row stays unchanged", async () => {
+  const { env } = await startParking(built);
+  const check = JSON.parse(
+    readFileSync(join(built.cwd, "checks/parkingRules.json"), "utf8"),
+  ) as ParkingRulesCheck;
+  const laura = await signInFixturePerson(env, check.read.allowed.person, ["ADMIN"]);
+  const sophie = await signInFixturePerson(env, check.read.denied.person);
+
+  expect(await callCheck(laura.browser, check.read)).toEqual(check.read.allowed.body);
+  await expectCheckDenied(sophie.browser, check.read, check.read.denied.body);
+  await expectCheckDenied(sophie.browser, check.write, check.write.denied.body);
+  expect(await callCheck(laura.browser, check.read)).toEqual(check.read.allowed.body);
+});
+
 test("generates typed documents and cache policies with the packed web SDK", () => {
   using generated = generateWithPackedCodegen(built.webSdkPack);
 
@@ -53,7 +74,7 @@ test("generates typed documents and cache policies with the packed web SDK", () 
 }, 180_000);
 
 test("refuses a label change from an employee who may edit only the space's description", async () => {
-  const { env, orm } = await startParking();
+  const { env, orm } = await startParking(built);
   const spaceId = await seedSpace(orm);
   const { browser } = await signInDescriptionEditor(env);
 
@@ -67,7 +88,7 @@ test("refuses a label change from an employee who may edit only the space's desc
 });
 
 test("refuses to change whether holders confirm when the rules grant has no writable fields", async () => {
-  const { env, orm } = await startParking();
+  const { env, orm } = await startParking(built);
   const profile = await env.seed.permissionProfile({
     label: "Parking rules editor",
     grants: [{ object: "acme.parking.rules", actions: ["update"], scope: "all", fields: [] }],
@@ -87,7 +108,7 @@ test("refuses to change whether holders confirm when the rules grant has no writ
 });
 
 test("refuses to assign a holder when the employee may edit only the space's description", async () => {
-  const { env, orm } = await startParking();
+  const { env, orm } = await startParking(built);
   const spaceId = await seedSpace(orm);
   const { browser, id: holder } = await signInDescriptionEditor(env);
 
@@ -101,7 +122,7 @@ test("refuses to assign a holder when the employee may edit only the space's des
 });
 
 test("saves a space's holder with who assigned it and asks them to confirm", async () => {
-  const { env, orm } = await startParking();
+  const { env, orm } = await startParking(built);
   const spaceId = await seedSpace(orm);
   const sam = await signInEmployee(env, "Sam", ["ADMIN"]);
   const holder = await env.seed.employee();
@@ -120,7 +141,7 @@ test("saves a space's holder with who assigned it and asks them to confirm", asy
 });
 
 test("lists spaces and groups them by holder on the packed module", async () => {
-  const { env, orm } = await startParking();
+  const { env, orm } = await startParking(built);
   const sam = await signInEmployee(env, "Sam", ["ADMIN"]);
   const firstHolder = await env.seed.employee();
   const secondHolder = await env.seed.employee();
@@ -152,7 +173,7 @@ test("lists spaces and groups them by holder on the packed module", async () => 
 });
 
 test("clears a space's description for both blank and null values", async () => {
-  const { env, orm } = await startParking();
+  const { env, orm } = await startParking(built);
   const { browser } = await signInDescriptionEditor(env);
 
   for (const [label, value] of [
@@ -170,7 +191,7 @@ test("clears a space's description for both blank and null values", async () => 
 });
 
 test("refuses a space description longer than 4,000 characters", async () => {
-  const { env, orm } = await startParking();
+  const { env, orm } = await startParking(built);
   const spaceId = await seedSpace(orm);
   const { browser } = await signInEmployee(env, "Sam", ["ADMIN"]);
 
@@ -190,7 +211,7 @@ test("refuses a space description longer than 4,000 characters", async () => {
 });
 
 test("keeps a space's updated description when the next save renames it", async () => {
-  const { env, orm } = await startParking();
+  const { env, orm } = await startParking(built);
   const spaceId = await seedSpace(orm);
   const { browser } = await signInEmployee(env, "Sam", ["ADMIN"]);
 
@@ -216,7 +237,7 @@ test("booking a space a second time today returns a conflict naming the space", 
   onTestFinished(() => {
     vi.useRealTimers();
   });
-  const { env, orm } = await startParking();
+  const { env, orm } = await startParking(built);
   const spaceId = await seedSpace(orm);
   const { browser } = await signInEmployee(env, "Sam");
   expect(await callParking(browser, "acme.parking.bookSpace", { spaceId })).toEqual({
@@ -238,105 +259,3 @@ test("booking a space a second time today returns a conflict naming the space", 
     },
   });
 });
-
-async function startParking() {
-  const env = await TestEnv.start();
-  onTestFinished(() => env.stop());
-  await env.seed.owner();
-  const orm = databaseFor(env);
-  const content = readFileSync(built.path);
-  const fileId = await files.storeFile(orm, { content, mimeType: "application/gzip" });
-  const { version } = templateManifest();
-
-  await env.restart({
-    modulePackages: [{ moduleId: "acme.parking", version, digest: built.digest, fileId }],
-  });
-  return { env, orm };
-}
-
-async function seedSpace(
-  orm: ReturnType<typeof databaseFor>,
-  label = "A1",
-  holderId: string | null = null,
-): Promise<string> {
-  const { rows } = await orm.execute<{ id: string }>(
-    sql`insert into parking_spaces (label, description, holder_id)
-      values (${label}, 'Near the lift', ${holderId}) returning id`,
-  );
-  return rows[0]!.id;
-}
-
-async function signInDescriptionEditor(env: TestEnv) {
-  const profile = await env.seed.permissionProfile({
-    label: "Parking description editor",
-    grants: [
-      { object: "acme.parking.space", actions: ["read"], scope: "all" },
-      {
-        object: "acme.parking.space",
-        actions: ["update"],
-        scope: "all",
-        fields: ["description"],
-      },
-    ],
-  });
-  return signInEmployee(env, "Sam", [profile.key]);
-}
-
-async function callParking(
-  browser: Browser,
-  action: string,
-  valuesJson: Record<string, string | boolean>,
-) {
-  const response = await browser.graphql(
-    `mutation($input: AppPageCallInput!) {
-      appPages { call(input: $input) { error { __typename ... on Error { message } } } }
-    }`,
-    { input: { action, valuesJson } },
-  );
-  return response.json();
-}
-
-async function saveSpaceField(
-  browser: Browser,
-  recordId: string,
-  field: string,
-  valueJson: unknown,
-) {
-  const response = await browser.graphql(
-    `mutation($input: RecordSaveFieldInput!) {
-      records {
-        saveField(input: $input) {
-          record { id valuesJson }
-          error {
-            __typename
-            ... on Error { message }
-            ... on InvalidInputError { fields { field code message } }
-          }
-        }
-      }
-    }`,
-    { input: { recordType: "acme.parking.Space", recordId, field, valueJson } },
-  );
-  return response.json();
-}
-
-async function spaceValues(browser: Browser, id: string) {
-  const response = await browser.graphql(
-    `query($id: ID!) {
-      recordsByIds(recordType: "acme.parking.Space", ids: [$id], fields: ["label", "description"]) {
-        valuesJson
-      }
-    }`,
-    { id },
-  );
-  const body = (await response.json()) as {
-    data: { recordsByIds: { valuesJson: unknown }[] };
-  };
-  expect(body).not.toHaveProperty("errors");
-  return body.data.recordsByIds[0]?.valuesJson;
-}
-
-function templateManifest(): { version: string } {
-  const file = new URL("../../../create-module/template/broccoli-module.json", import.meta.url);
-  return JSON.parse(readFileSync(file, "utf8")) as { version: string };
-}

@@ -1,5 +1,19 @@
 # @getbroccoli/create-module
 
+## 0.1.13
+
+### Added
+
+- A preview permission check for Parking rules.
+
+### Changed
+
+- The starter gives employees read access to spaces and bookings. Parking rules now require a grant, which admins already have.
+
+### What to change in your module
+
+- New starters include the check. For existing modules, copy and adapt it to a record with restricted access.
+
 ## 0.1.12
 
 ### Added

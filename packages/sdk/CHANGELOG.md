@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.2.1
+
+### Added
+
+- The module guide shows how to verify record permissions in a preview.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- No SDK change required. Follow the preview check when testing restricted records.
+
 ## 0.2.0
 
 ### Added

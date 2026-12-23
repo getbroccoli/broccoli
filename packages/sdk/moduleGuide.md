@@ -39,7 +39,7 @@ To upgrade a module, read what changed at `/api/sdk-changelog` on this Broccoli:
    2. Test it by eye, and debug with the recipes in "Debugging".
    3. After each fix, raise the module's version, build, upload and `sandbox_update`.
    4. Commit each version that works.
-6. **Check the whole flow** as each kind of demo person: every page, button, process step and email in the design that a demo person reaches; see "Test by eye".
+6. **Check the whole flow** as each kind of demo person: every page, button, process step and email in the design that a demo person reaches; see "Test by eye". For a record only some people may read, run the template README's check before you ask for review: one allowed read, a refused read, a refused write, and the same read again.
 7. **Ask for review** with `sandbox_request_review`. It marks the running build ready: the mark, `readyDigest` in `sandbox_status`, stays through restarts with the same packages, and an update to new packages clears it. Its `note` is required and follows "The release note": a short summary, then its key pages and its tables. In your chat reply to the person, say what you checked and what is left for them to check. If your tools include `sandbox_publish` and they asked you to publish, wait until `run.state` is `READY` and publish it with that tool. Otherwise end with the `studioUrl` the tool returns: open it, press Preview, try it, then Publish. After a publish, read `lastPublish` in `sandbox_status`: on `PUBLISH_FAILED_AND_PUT_BACK`, fix the module and `sandbox_update` the preview, then ask for review again.
 
 ### Talking to the owner
@@ -102,7 +102,7 @@ Tests in your folder cannot show a page. Start the preview with `startingData: "
    - managers, such as Priya Shah and Daniel Okafor;
    - someone with no reports, such as Sophie Turner.
 6. Read the emails a flow sent with `sandbox_mail`: who got one, its subject and its link.
-7. Read what a person may read with `sandbox_call`: a GraphQL operation run as that person, such as `{ records(recordType: "acme.parking.Space") { edges { node { id title valuesJson } } } }`.
+7. Read what a person may read with `sandbox_call`, such as `{ records(recordType: "acme.parking.Space") { edges { node { id title valuesJson } } } }`. For a restricted record, an allowed person reads it, a denied person is refused the read and the write, and the allowed person reads the same value again. The template README's Parking rules check is that case.
 
 On a `FULL_SNAPSHOT` run, take no screenshots; it holds real people. Its people are your company's, not the demo people named here.
 

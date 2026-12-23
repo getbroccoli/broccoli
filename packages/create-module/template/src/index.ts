@@ -9,11 +9,7 @@ import { confirmSpacePage, confirmSpaceProcess } from "./confirmSpace";
 import { parkingDemo } from "./demo";
 import { parkingMigrations } from "./migrations";
 import { PARKING_BOOKING_TYPE, parkingBookingRecordType } from "./parkingBookingRecordType";
-import {
-  PARKING_RULES,
-  PARKING_RULES_TYPE,
-  parkingRulesRecordType,
-} from "./parkingRulesRecordType";
+import { PARKING_RULES_TYPE, parkingRulesRecordType } from "./parkingRulesRecordType";
 import { PARKING_SPACE, PARKING_SPACE_TYPE, parkingSpaceRecordType } from "./parkingRecordType";
 import { rulesPage } from "./rulesPage";
 import { saveRules } from "./saveRules";
@@ -23,19 +19,12 @@ import { spaceProblemEmail } from "./spaceProblemEmail";
 import { spacesAgentTool } from "./spacesAgentTool";
 import { spacesPages } from "./spacesPages";
 
-/** Everyone reads the spaces, which a space's bookings follow, and the rules; admins and the owner change them through their automatic grants. */
+/** Everyone reads the spaces, which a space's bookings follow. Parking rules need a grant, which admins and the owner already have. */
 const parkingGrants = [
   {
     profile: "EMPLOYEE",
     key: "acme.parking.space.read.all",
     object: PARKING_SPACE,
-    actions: ["read"],
-    scope: "all",
-  },
-  {
-    profile: "EMPLOYEE",
-    key: "acme.parking.rules.read.all",
-    object: PARKING_RULES,
     actions: ["read"],
     scope: "all",
   },
