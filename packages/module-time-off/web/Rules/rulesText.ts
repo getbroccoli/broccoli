@@ -72,12 +72,14 @@ export function storedRuleText({
 export type RuleText = Pick<PolicyVersionText, "balance" | "bankHolidays" | "yearlyEntitlement">;
 
 function allowanceText(version: RuleText): string {
-  return t(
-    version.bankHolidays === "BANK_HOLIDAYS_INCLUDED_IN_ALLOWANCE"
-      ? "terms.rule.daysIncluded"
-      : "terms.rule.daysOnTop",
-    { days: daysOf(version) },
-  );
+  const included = version.bankHolidays === "BANK_HOLIDAYS_INCLUDED_IN_ALLOWANCE";
+  const days = daysOf(version);
+  const week = version.yearlyEntitlement?.daysPerWeek ?? 5;
+  if (week === 5) return t(included ? "terms.rule.daysIncluded" : "terms.rule.daysOnTop", { days });
+  return t(included ? "terms.rule.weekDaysIncluded" : "terms.rule.weekDaysOnTop", {
+    days,
+    week: String(week),
+  });
 }
 
 function leaveYearText({ leaveYearStart }: PolicyVersionText): string {

@@ -816,6 +816,8 @@ type PersonTimeOffRules {
   endDate: Date
   "Null: not offered to the person, stopped for them alone (source THEIR_OWN)."
   rules: TimeOffPolicyVersion
+  "Days a year for the person's own working week on startDate; null without a yearly allowance or a working week."
+  yearlyEntitlement: YearlyEntitlement
 }
 
 # Time off is a record type.

@@ -253,7 +253,8 @@ function draftKey(field: string): string {
   return Object.entries(INPUT_KEYS).find(([, input]) => input === field)?.[0] ?? field;
 }
 
-function fieldMessage(field: string, code: string): string {
+/** Why a person's field was refused, by the field and the refusal's code. */
+export function fieldMessage(field: string, code: string): string {
   if (field === "locationId" && code === "not_found") {
     return t("people.panel.error.locationNotFound");
   }

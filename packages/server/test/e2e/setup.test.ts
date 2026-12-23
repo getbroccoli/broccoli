@@ -57,14 +57,14 @@ test("exposes no owner sign-in method on a self-hosted instance without a sessio
   expect(await response.json()).toEqual({ data: { setup: { ownerSignInMethod: null } } });
 });
 
-test("the setup holder can read invite delivery before the owner exists", async ({ env }) => {
+test("the setup holder can read how invites go out before the owner exists", async ({ env }) => {
   const browser = env.browser();
   await browser.post("/api/auth/setup/start", undefined);
 
-  const response = await browser.graphql("{ setup { inviteDelivery } }");
+  const response = await browser.graphql("{ setup { inviteDelivery inviteOrigin } }");
 
   expect(await response.json()).toEqual({
-    data: { setup: { inviteDelivery: "COPIED_BY_OWNER" } },
+    data: { setup: { inviteDelivery: "COPIED_BY_OWNER", inviteOrigin: env.url } },
   });
 });
 

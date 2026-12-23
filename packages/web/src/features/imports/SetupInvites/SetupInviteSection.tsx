@@ -1,5 +1,6 @@
 import { useRouteContext } from "@tanstack/react-router";
 
+import { LocalAddressNote } from "@/features/invites";
 import { t } from "@/i18n";
 
 import { PeopleNames } from "./PeopleNames";
@@ -18,7 +19,7 @@ type Props = {
  */
 export function SetupInviteSection({ invites, noteHasLink }: Props) {
   const { mode } = useRouteContext({ from: "__root__" });
-  const { invitees, byEmail, company, note, setNote } = invites;
+  const { invitees, byEmail, company, origin, note, setNote } = invites;
   if (invites.failed) {
     return (
       <p role="alert" className="text-sm text-destructive">
@@ -34,14 +35,13 @@ export function SetupInviteSection({ invites, noteHasLink }: Props) {
 
   return (
     <section className="flex flex-col gap-4 rounded-xl border p-4">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-sm font-medium">
-          {invitees.length === 1
-            ? t("setup.invites.whoOne")
-            : t("setup.invites.who", { count: String(invitees.length) })}
-        </h2>
-        <PeopleNames people={names} />
-      </div>
+      <h2 className="text-sm font-medium">
+        {invitees.length === 1
+          ? t("setup.invites.whoOne")
+          : t("setup.invites.who", { count: String(invitees.length) })}
+      </h2>
+      {invitees.length > 0 && <LocalAddressNote url={origin} />}
+      <PeopleNames people={names} />
       {invitees.length > 0 && (
         <figure
           aria-label={t("setup.invites.previewLabel")}

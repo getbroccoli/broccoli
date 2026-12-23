@@ -12,7 +12,7 @@ import { hasMessage, t } from "@/i18n";
 
 import type { PermissionProfile } from "../../cache";
 import { type CatalogField, fieldLabel, selectableFields } from "../fieldsLabel";
-import { objectLabel } from "../objectLabel";
+import { fullObjectLabel, objectInWords } from "../objectLabel";
 import { ACTION_LABELS, SCOPE_LABELS } from "../profileCoverage";
 import { ACTIONS, type RecordAction, type Scope } from "../profileGrid";
 import { checkAnswerText, type CheckAnswerWords, lowerFirst } from "./permissionCheckAnswer";
@@ -25,7 +25,7 @@ type Grant = PermissionProfile["codeGrants"][number];
 /** The action a newly picked object opens with; every object in the catalog supports viewing. */
 const DEFAULT_ACTION = "read";
 
-/** The line starts on Profiles, the object every person is about. */
+/** The line starts on People, the object every person is about. */
 const DEFAULT_OBJECT = "employee";
 
 /** A control's frame, the one the settings forms use. */
@@ -112,7 +112,7 @@ export function PermissionCheck({ person, objects, profiles }: Props) {
         >
           {objects.map((one) => (
             <option key={one.object} value={one.object}>
-              {objectLabel(one.object)}
+              {fullObjectLabel(one.object)}
             </option>
           ))}
         </select>
@@ -214,7 +214,7 @@ function wordsOf(
     profile: profileLabel(check.profile, profiles),
     scopes: check.scopes.map(scopeLabel),
     action: actionLabel(question.action).toLowerCase(),
-    object: objectLabel(question.object),
+    object: objectInWords(question.object),
     field: question.fieldChoice ? fieldWords(question.fieldChoice) : null,
     subject: about.firstName,
     manager: about.manager?.firstName ?? null,
@@ -284,7 +284,7 @@ function codeGrantOf(
 function grantPartsWords(grant: Grant): string {
   return t("settings.permissions.check.grantParts", {
     action: actionLabel(grant.actions[0] ?? ""),
-    object: lowerFirst(objectLabel(grant.object)),
+    object: lowerFirst(objectInWords(grant.object)),
     scope: scopeLabel(grant.scope),
   });
 }

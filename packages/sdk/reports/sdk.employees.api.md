@@ -366,6 +366,7 @@ export interface TrustedEmployees {
         employeeIds: readonly string[];
         from: CalendarDate;
         until: CalendarDate;
+        move?: TermsMovePreview;
     }): Promise<Map<string, WorkingWeek[]>>;
 }
 

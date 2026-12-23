@@ -272,6 +272,10 @@ export function createResolvers(
         security?.isSetupHolder || security?.can("MANAGE_WORKSPACE")
           ? DELIVERIES[await invites.delivery(security)]
           : null,
+      inviteOrigin: async (_setup, _args, { security, publicOrigin }) =>
+        security?.isSetupHolder || security?.can("MANAGE_WORKSPACE")
+          ? invites.linkOrigin(security, await publicOrigin())
+          : null,
     },
     User: {
       employee: (_user, _args, context) => services.readMyEmployee(context.getActor()),
@@ -279,6 +283,7 @@ export function createResolvers(
         const actor = context.getActor();
         return actor.actor ? services.readMyEmployee(actor) : null;
       },
+      canAddPeople: (_user, _args, context) => services.canCreateEmployee(context.getActor()),
     },
     Employee: employeeResolvers(services, loaders),
   };

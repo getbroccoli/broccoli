@@ -1,0 +1,172 @@
+import { useQuery } from "@apollo/client/react";
+import { useNavigate } from "@tanstack/react-router";
+import { type FormEvent, type RefObject, useState } from "react";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import {
+  Button,
+  DatePicker,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+} from "@getbroccoli/web-sdk/ui";
+
+import { AddPersonDocument, LocationPickerDocument } from "@/__generated__/graphql";
+import { t } from "@/i18n";
+
+import { forgetEmployeeLists } from "../cache";
+import { fieldMessage } from "../EmployeePanel";
+import { AddPersonField } from "./AddPersonField";
+
+type Props = {
+  /** Takes focus when the dialog closes. */
+  returnFocusRef: RefObject<HTMLElement | null>;
+  onClose: () => void;
+};
+
+/** Adds a person with the basics, then opens their panel for the rest. */
+export function AddPersonDialog({ returnFocusRef, onClose }: Props) {
+  const navigate = useNavigate();
+  const [startDate, setStartDate] = useState("");
+  const { data, error: locationsError } = useQuery(LocationPickerDocument);
+  const locations = data?.locations ?? [];
+  const [addPerson, { loading, error, payloadError }] = usePayloadMutation(AddPersonDocument, {
+    update: forgetEmployeeLists,
+  });
+  const refused = payloadError?.__typename === "InvalidInputError" ? payloadError.fields : [];
+  const errorOf = (name: string) => {
+    const found = refused.find(({ field }) => field === name);
+    return found && fieldMessage(found.field, found.code);
+  };
+  const failed = error || (payloadError && refused.length === 0);
+
+  const add = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const textOf = (name: string) => {
+      const value = form.get(name);
+      return typeof value === "string" ? value.trim() : "";
+    };
+    const added = await addPerson({
+      variables: {
+        input: {
+          firstName: textOf("firstName"),
+          lastName: textOf("lastName"),
+          email: textOf("email"),
+          jobTitle: textOf("jobTitle") || null,
+          startDate: startDate || null,
+          locationId: textOf("locationId") || null,
+        },
+      },
+    }).catch(() => undefined);
+    if (!added) return;
+    onClose();
+    if (added.employee) {
+      void navigate({ to: "/people/$employeeId", params: { employeeId: added.employee.id } });
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && !loading && onClose()}>
+      <DialogContent size="m" closeLabel={t("people.add.close")} finalFocus={returnFocusRef}>
+        <form onSubmit={(event) => void add(event)} className="flex flex-col gap-5">
+          <DialogHeader>
+            <DialogTitle>{t("people.add.title")}</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-5 sm:flex-row sm:gap-3">
+            <AddPersonField
+              name="firstName"
+              label={t("people.panel.field.firstName")}
+              error={errorOf("firstName")}
+            >
+              {(control) => <Input {...control} required autoFocus />}
+            </AddPersonField>
+            <AddPersonField
+              name="lastName"
+              label={t("people.panel.field.lastName")}
+              error={errorOf("lastName")}
+            >
+              {(control) => <Input {...control} required />}
+            </AddPersonField>
+          </div>
+          <AddPersonField
+            name="email"
+            label={t("people.panel.field.email")}
+            error={errorOf("email")}
+          >
+            {(control) => <Input {...control} type="email" required />}
+          </AddPersonField>
+          <AddPersonField
+            name="jobTitle"
+            label={t("people.add.jobTitle")}
+            error={errorOf("jobTitle")}
+          >
+            {(control) => <Input {...control} />}
+          </AddPersonField>
+          <AddPersonField
+            name="startDate"
+            label={t("people.add.startDate")}
+            error={errorOf("startDate")}
+          >
+            {(control) => (
+              // A row, so the picker's flex-1 widens it instead of squashing its height.
+              <div className="flex">
+                <DatePicker
+                  {...control}
+                  aria-label={t("people.add.startDate")}
+                  value={startDate}
+                  onChange={setStartDate}
+                  placeholder={t("people.add.pickDate")}
+                  clearLabel={t("people.add.clearStartDate")}
+                />
+              </div>
+            )}
+          </AddPersonField>
+          {locations.length > 0 && (
+            <AddPersonField
+              name="locationId"
+              label={t("people.add.location")}
+              error={errorOf("locationId")}
+            >
+              {(control) => (
+                <select
+                  {...control}
+                  className="h-9 rounded-lg border border-input bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <option value="">{t("people.panel.location.none")}</option>
+                  {locations.map(({ id, name }) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </AddPersonField>
+          )}
+          {locationsError && (
+            <p role="alert" className="text-sm text-destructive">
+              {t("people.add.locationsFailed")}
+            </p>
+          )}
+          {failed && (
+            <p role="alert" className="text-sm text-destructive">
+              {t("people.add.failed")}
+            </p>
+          )}
+          <DialogFooter>
+            <DialogClose render={<Button type="button" variant="ghost" disabled={loading} />}>
+              {t("people.add.cancel")}
+            </DialogClose>
+            {/* Not before the locations load, as they decide the person's terms. */}
+            <Button type="submit" disabled={loading || !data}>
+              {t("people.add.submit")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

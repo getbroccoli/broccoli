@@ -80,7 +80,7 @@ export function PermissionGrid(props: Props) {
               </th>
             ))}
             {editable && (
-              <th scope="col" className="w-40 px-3 py-3 text-left font-medium">
+              <th scope="col" className="w-32 px-3 py-3 text-left font-medium">
                 {t("settings.permissions.column.fields")}
               </th>
             )}

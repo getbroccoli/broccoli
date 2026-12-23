@@ -54,11 +54,12 @@ export interface TrustedEmployees {
   ): Promise<Map<string, TermsMembership[]>>;
   /** Everyone with a past, current or future membership of each of these terms, by terms id; ids that name no terms are left out. */
   readTermsMemberIds(termsIds: readonly string[]): Promise<Map<string, string[]>>;
-  /** Each employee's working weeks from `from` to `until`, by id: a new one wherever minutes or calendar change. */
+  /** Each employee's working weeks from `from` to `until`, by id: a new one wherever minutes or calendar change; with `move`, as they would be after it. */
   readWorkingWeeks(input: {
     employeeIds: readonly string[];
     from: CalendarDate;
     until: CalendarDate;
+    move?: TermsMovePreview;
   }): Promise<Map<string, WorkingWeek[]>>;
   /**
    * Locks the existing employees in id order until the transaction ends and returns their ids, so

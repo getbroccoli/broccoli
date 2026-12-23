@@ -31,8 +31,8 @@ A manual check of the time off types list in Settings, adding a type, changing a
 - [ ] On the demo, Annual leave's "Default rules", collapsed until opened, read From a balance, 28 days, bank holidays not on top: the policy picked when time off was turned on. Sickness, Family leave and Other read "Doesn't count".
 - [ ] Changing Annual leave's default to 25 days with bank holidays on top shows "Annual leave saved."; every terms stack still shows its own Annual leave rules.
 - [ ] Days of 367, 2.3 or none under "From a balance" show "Enter days from 0 to 366, in half days." and Save stays off.
-- [ ] Sickness's switch is off and disabled, with "Sickness is private by law. Colleagues only see “Away”."
-- [ ] Switching off "Show the reason to colleagues" on Annual leave changes the hint to "Colleagues only see “Away”.", and after saving its rule line on a terms stack ends with "· Private".
+- [ ] Sickness's switch is off and disabled, with "Sickness is private by law. Colleagues only see “Off”."
+- [ ] Switching off "Show the reason to colleagues" on Annual leave changes the hint to "Colleagues only see “Off”.", and after saving its rule line on a terms stack ends with "· Private".
 - [ ] Sickness's rule line on a terms stack ends with "· Private".
 - [ ] "Who approves" reads "Their manager" on Annual leave, Family leave and Other, and "No approval" on Sickness, with "Applies to new time off. Requests already waiting keep their approver." under it.
 - [ ] Choosing "The owner" on Other and saving shows "Other saved."; reopening it shows "The owner". Sickness can be switched too.

@@ -1,5 +1,6 @@
 import { t } from "@/i18n";
 
+import { moduleOfId } from "./idWords";
 import { moduleSectionLabel } from "./moduleSectionLabel";
 import { objectLabel } from "./objectLabel";
 import { operationLabel } from "./operationLabels";
@@ -36,7 +37,7 @@ type Draft = {
 // eslint-disable-next-line broccoli-modules/module-id -- the left list groups the catalog's objects by module, and the catalog sends none.
 const TIME_OFF_MODULE = "timeOff";
 
-/** The module each core object belongs to; an object missing here goes to Workspace. */
+/** The module each core object belongs to; a core object missing here goes to Workspace. */
 const OBJECT_MODULES: Readonly<Record<string, string>> = {
   employee: "employees",
   terms: "employees",
@@ -88,10 +89,9 @@ export function groupsOfCatalog(
   return [...new Set(modules)].map(groupOf);
 }
 
-/** Which group an object sits in: the module the core objects belong to, else Workspace. */
-// shortcut: objects carry no module; read it from the catalog once modules declare objects.
+/** Which group an object sits in: the module a core object belongs to or a module's own id names, else Workspace. */
 export function objectModule(object: string): string | null {
-  return OBJECT_MODULES[object] ?? null;
+  return OBJECT_MODULES[object] ?? moduleOfId(object);
 }
 
 function groupOf(module: string | null): EditorGroup {

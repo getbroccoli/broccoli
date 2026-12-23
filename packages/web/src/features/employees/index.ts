@@ -1,6 +1,7 @@
 export { addEmployeeHistoryLines, forgetModuleParts, forgetProfileAssignments } from "./cache";
 export { type DepartmentColour, departmentColours } from "./departmentColour";
 export { profileChangeFailure } from "./givePermissionsText";
+export { AddPersonButton } from "./AddPerson";
 export { EmployeeDirectory } from "./EmployeeDirectory";
 export { EmployeeFilterBar } from "./EmployeeFilterBar";
 export { filterBarText } from "./filterBarText";

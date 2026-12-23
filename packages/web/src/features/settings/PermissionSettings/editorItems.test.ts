@@ -39,7 +39,7 @@ it("labels an object by its object label and an operation by its catalog label",
     (group) => group.items,
   );
 
-  expect(items.find((item) => item.key === "employee")?.label).toBe("Profiles");
+  expect(items.find((item) => item.key === "employee")?.label).toBe("People");
   expect(items.find((item) => item.key === "timeOff.MANAGE_SETTINGS")?.label).toBe(
     "Time off settings",
   );
@@ -88,6 +88,16 @@ it("puts an object of no known module under Workspace", () => {
   expect(groups.map((group) => [group.label, group.items.map((item) => item.key)])).toEqual([
     ["Workspace", ["acme_example_item"]],
     ["People", ["employee"]],
+  ]);
+});
+
+it("puts a module's object and its operations in one group named after the module", () => {
+  const operation = { key: "acme.fleet.MANAGE_SETTINGS", module: "acme.fleet", label: "Settings" };
+
+  const groups = groupsOf([{ object: "acme.fleet.job" }], [operation], NOTHING_TICKED, false);
+
+  expect(groups.map((group) => [group.label, group.items.map((item) => item.label)])).toEqual([
+    ["Fleet", ["Job", "Settings"]],
   ]);
 });
 

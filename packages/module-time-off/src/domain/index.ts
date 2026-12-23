@@ -24,6 +24,7 @@ export {
   type CalculatedAllowanceLine,
   type DatedPolicy,
   type DatedWorkingWeek,
+  upToHalfDay,
   yearlyDays,
 } from "./allowanceCalculator";
 export { cancelRefusal, type CancelRefusal } from "./cancelRefusal";

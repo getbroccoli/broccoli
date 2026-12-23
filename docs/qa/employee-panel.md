@@ -90,6 +90,7 @@ Create a custom profile "HR" in Settings first, as [Permissions](permissions.md)
 - [ ] Details › Job ends with "Employment terms: England and Wales"; choosing it opens the Employment terms tab (`?tab=terms`).
 - [ ] The tab shows "England and Wales" (a link to its settings for the owner) and "since they started"; Working week "Mon–Fri, 7.5 hours" with "England and Wales bank holidays"; each time off type with its icon and rules, such as "28 days a year, bank holidays included" or "Recorded, doesn't count"; each row "from England and Wales"; and "Leave years start on 1 January."
 - [ ] Planning England and Wales's working week from next year in Settings adds "From 1 Jan <next year>: Mon–Thu, 8 hours" under the person's Working week.
+- [ ] Giving the person their own four-day week changes a 20-day Annual leave line to "16 days a year for a 4-day week, bank holidays on top"; a five-day week shows the terms' own days.
 - [ ] Signed in as an employee, their own panel reads "from your terms" and shows the terms' name without a link; a colleague who is not their report has no Employment terms tab.
 - [ ] At phone width each row stacks its name, rules and source.
 

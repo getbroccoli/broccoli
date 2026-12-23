@@ -21,6 +21,7 @@ import {
 import { t, type MessageKey } from "@/i18n";
 
 import { addInviteHistoryLines } from "../cache";
+import { LocalAddressNote } from "../LocalAddressNote";
 import { groupInvitees, type SkipReason } from "../signInStatus";
 import { type CopiedLink, CopyLinks } from "./CopyLinks";
 import { PeopleList } from "./PeopleList";
@@ -134,6 +135,7 @@ export function InviteDialog({ people, open, onOpenChange, onInvited }: Props) {
                   : t("invites.dialog.title", { count: String(people.length) })}
               </DialogTitle>
             </DialogHeader>
+            {invited.length > 0 && <LocalAddressNote url={data?.setup.inviteOrigin} />}
             <div className="subtle-scrollbar flex max-h-[40vh] flex-col gap-3 overflow-y-auto">
               {invited.length > 0 && (
                 <PeopleList title={t("invites.dialog.getsInvite")}>

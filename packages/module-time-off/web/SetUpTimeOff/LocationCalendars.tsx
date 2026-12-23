@@ -7,9 +7,10 @@ import { t } from "../i18n";
 
 type Props = {
   locations: readonly { name: string; peopleCount: number }[];
-  nationOf: (name: string) => BankHolidayCalendar;
-  /** True while the AI couldn't tell and the owner hasn't picked: "Please check". */
-  unsure: (name: string) => boolean;
+  /** Null until the AI could tell or the owner picked. */
+  nationOf: (name: string) => BankHolidayCalendar | null;
+  /** Whether Broccoli is still reading the names. */
+  checking: boolean;
   holidaysOf: (nation: BankHolidayCalendar) => number;
   onPick: (name: string, nation: BankHolidayCalendar) => void;
   /** People without a location, who get England and Wales. */
@@ -20,7 +21,7 @@ type Props = {
 export function LocationCalendars({
   locations,
   nationOf,
-  unsure,
+  checking,
   holidaysOf,
   onPick,
   withoutLocation,
@@ -33,9 +34,9 @@ export function LocationCalendars({
           <span className="flex min-w-0 flex-[1_1_120px] flex-col">
             <span className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
               {name}
-              {unsure(name) && (
+              {!checking && !nationOf(name) && (
                 <span className="rounded-full bg-amber-100 px-2 py-px text-[11px] font-semibold text-amber-800">
-                  {t("setup.timeOff.pleaseCheck")}
+                  {t("setup.timeOff.pleaseChoose")}
                 </span>
               )}
             </span>
@@ -44,9 +45,15 @@ export function LocationCalendars({
           <select
             aria-label={t("setup.timeOff.locationCalendar", { location: name })}
             className="h-9 min-w-[170px] rounded-lg border border-input bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            value={nationOf(name)}
+            required
+            value={nationOf(name) ?? ""}
             onChange={(event) => onPick(name, event.target.value as BankHolidayCalendar)}
           >
+            {!nationOf(name) && (
+              <option value="" disabled>
+                {t("setup.timeOff.chooseNation")}
+              </option>
+            )}
             {NATIONS.map((nation) => (
               <option key={nation} value={nation}>
                 {t("setup.timeOff.nationOption", {

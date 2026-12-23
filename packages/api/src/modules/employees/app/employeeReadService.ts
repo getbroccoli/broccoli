@@ -50,6 +50,8 @@ export interface EmployeeReadService {
   readEmployee: (ctx: SecurityContext, id: string) => Promise<Employee | null>;
   /** The signed-in user's own employee; null for a user without one, such as the owner. */
   readMyEmployee: (ctx: SecurityContext) => Promise<Employee | null>;
+  /** Whether the caller may add people, as `createEmployee` checks. */
+  canCreateEmployee: (ctx: SecurityContext) => Promise<boolean>;
   /** The employees the caller may read, sorted by name unless ordered otherwise and filtered, one page at a time. */
   listEmployees: (ctx: SecurityContext, args: EmployeeListArgs) => Promise<Connection<Employee>>;
   /** Each employee among these ids, by id; left out when there is none or the caller may not read them. */
@@ -141,6 +143,10 @@ export function createEmployeeReadService({
   }
 
   return {
+    async canCreateEmployee(ctx) {
+      return (await ctx.recordScope("employee", "create")) === "all";
+    },
+
     async readEmployee(ctx, id) {
       const employeeId = parseUuid(id);
       if (!employeeId) {

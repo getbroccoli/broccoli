@@ -11,7 +11,7 @@ it("giving HR Act as on Everyone lists one Act as risk named Act as everyone, wi
   expect(risks).toEqual([{ kind: "ACT_AS", object: "employee", scope: "all" }]);
   expect(riskLabel(risks[0]!, OBJECTS)).toEqual({
     name: "Act as everyone",
-    why: "use Broccoli as any person who holds no profile they lack.",
+    why: "use Broccoli as anyone whose profiles they also have.",
   });
 });
 
@@ -36,7 +36,7 @@ it("names Act as on All reports by its grant line, without why", () => {
   const risk = { kind: "ACT_AS" as const, object: "employee", scope: "all_reports" as const };
 
   expect(riskLabel(risk, OBJECTS)).toEqual({
-    name: "Profiles: Act as · All reports",
+    name: "People: Act as · All reports",
     why: null,
   });
 });
@@ -105,7 +105,7 @@ it("a sensitive field ticked for View at All reports is a risk", () => {
     },
   ]);
   expect(riskLabel(risks[0]!, OBJECTS)).toEqual({
-    name: "Profiles: National Insurance number (sensitive) · View · All reports",
+    name: "People: National Insurance number (sensitive) · View · All reports",
     why: null,
   });
 });
@@ -166,14 +166,14 @@ it("Reset to built-in on an Admin without Manage permissions is a risk", () => {
   expect(profileRisks(edited, reset)).toEqual([{ kind: "MANAGE_PERMISSIONS" }]);
 });
 
-it("a new profile with Delete on people lists it, named Profiles: Delete · Direct reports", () => {
+it("a new profile with Delete on people lists it, named People: Delete · Direct reports", () => {
   const draft = { grants: [grant(["delete"], "direct_reports")], operations: [] };
 
   const risks = profileRisks(NEW_PROFILE, draft);
 
   expect(risks).toEqual([{ kind: "DELETE_PEOPLE", scope: "direct_reports" }]);
   expect(riskLabel(risks[0]!, OBJECTS)).toEqual({
-    name: "Profiles: Delete · Direct reports",
+    name: "People: Delete · Direct reports",
     why: null,
   });
 });

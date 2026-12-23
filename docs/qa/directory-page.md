@@ -18,6 +18,14 @@ A manual check of the People page against a development stack.
 - [ ] Reload keeps the page; the browser Back button returns to the previous page.
 - [ ] With 50 people or fewer the footer is hidden.
 
+## Add person
+
+- [ ] As the owner, "Add person" is right of the title, also when nobody is listed. Someone whose profiles don't let them add people, and the owner while acting as someone, don't see it.
+- [ ] It asks for first name, last name, work email, job title and start date (picked from a calendar; both optional), and an optional location when Settings › Locations has any. Adding opens the new person's panel, and the list shows them.
+- [ ] Adding someone at a location with its own employment terms puts them on those terms from their start; without a location they get the default terms.
+- [ ] An email another person has says "Another person has this email." under Work email and keeps what was typed.
+- [ ] At 390px wide the names stack and the whole form can be reached.
+
 ## Sort and search
 
 - [ ] Clicking Name, Email or Start date sorts ascending, clicking again sorts descending; the caret shows the direction and the URL holds `sort` and `dir`. Job title, Department and Manager are not sortable.

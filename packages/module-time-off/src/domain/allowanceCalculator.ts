@@ -114,6 +114,10 @@ export function yearlyDays(
   return rule.maxDays === null || days.lte(rule.maxDays) ? days : Big(rule.maxDays);
 }
 
+export function upToHalfDay(days: Big): Big {
+  return days.times(2).round(0, Big.roundUp).div(2);
+}
+
 /** A stretch of the leave year in which nothing the target depends on changes. */
 interface Part {
   from: CalendarDate;
@@ -259,7 +263,7 @@ function roundingUpToHalfDay(
     (total, line) => total.plus(line.amount.round(DECIMALS)),
     Big(0),
   );
-  const roundedUp = exactSum.times(2).round(0, Big.roundUp).div(2);
+  const roundedUp = upToHalfDay(exactSum);
   return {
     kind: "rounding_up_to_half_day",
     allowanceRuleId: null,
