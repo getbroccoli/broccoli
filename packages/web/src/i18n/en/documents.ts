@@ -200,7 +200,7 @@ export const documentsEn = {
   "documents.visibility.hrAndEmployeeHint": "{name} can open it.",
   "documents.visibility.hrAndManagerHint": "{name} can’t see it.",
   "documents.visibility.hrEmployeeAndManagerHint": "{name} and their manager can open it.",
-  "documents.visibility.startsWith": "{category} files start with “{visibility}”.",
+  "documents.visibility.startsWith": "New files in {category} start with “{visibility}”.",
   "documents.visibility.changed": "You changed it for this file.",
   "documents.visibility.changedSeveral": "You changed it for these files.",
   "documents.visibility.everyone": "Everyone",
