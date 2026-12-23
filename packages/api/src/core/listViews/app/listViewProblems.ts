@@ -28,7 +28,7 @@ export function logSaved(
   logger: Logger,
   userId: string,
   listId: string,
-  existing: ListViewMeta & { chips?: unknown },
+  existing: ListViewMeta & Partial<StoredListView>,
   row: StoredListView,
 ): void {
   if (existing.name !== row.name) {
@@ -37,14 +37,14 @@ export function logSaved(
       "List view saved",
     );
   }
-  if (
-    logger.isLevelEnabled("debug") &&
-    "chips" in existing &&
-    JSON.stringify(existing.chips) !== JSON.stringify(row.chips)
-  ) {
+  if (!logger.isLevelEnabled("debug")) return;
+  for (const part of ["chips", "layout"] as const) {
+    if (!(part in existing) || JSON.stringify(existing[part]) === JSON.stringify(row[part])) {
+      continue;
+    }
     logger.debug(
-      { userId, listId, viewId: row.id, builtIn: row.builtIn, action: "chips" },
-      "List view chips saved",
+      { userId, listId, viewId: row.id, builtIn: row.builtIn, action: part },
+      `List view ${part} saved`,
     );
   }
 }

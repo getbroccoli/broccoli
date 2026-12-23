@@ -1,122 +1,73 @@
-import { CaretDown } from "@phosphor-icons/react";
-import { Button, cn, Popover, PopoverContent, PopoverTrigger } from "@getbroccoli/web-sdk/ui";
-import { type KeyboardEvent, useState } from "react";
+import { CaretDown, Plus } from "@phosphor-icons/react";
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@getbroccoli/web-sdk/ui";
+import { useRef } from "react";
 
 import { t } from "@/i18n";
 
+import type { ResolvedListView } from "../personalListViews";
 import type { usePersonalListViews } from "../usePersonalListViews";
-import { ListViewForm } from "./ListViewForm";
+import { ListViewChangedDot } from "./ListViewChangedDot";
+import { ListViewFormPopover } from "./ListViewFormPopover";
+import { ListViewMenu } from "./ListViewMenu";
 
-type Props = {
-  personal: ReturnType<typeof usePersonalListViews>;
-  activeSlug: string | null;
-};
+type Props = { personal: ReturnType<typeof usePersonalListViews> };
 
-/** The phone-width collapsed view row: a dropdown of every view followed by New view…. */
-export function ListViewPhoneMenu({ personal, activeSlug }: Props) {
-  const [open, setOpen] = useState(false);
-  const form = personal.form?.anchor === "phone" ? personal.form : null;
-  const active = personal.tabs.find(({ slug }) => slug === activeSlug);
+/** The views on a phone: a dropdown named by the open view, then that view's "…" menu. */
+export function ListViewPhoneMenu({ personal }: Props) {
+  const { openTab, tabs, changed, changeView } = personal;
+  const anchor = useRef<HTMLButtonElement>(null);
+  const builtIn = tabs.filter(({ own }) => !own);
+  const own = tabs.filter((tab) => tab.own);
   return (
-    <Popover
-      open={open || form !== null}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) personal.closeForm();
-      }}
-    >
-      <PopoverTrigger
-        render={
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="min-h-11 max-w-full min-w-0 md:min-h-7"
-            aria-label={`${t("processes.list.views")}: ${active?.name ?? ""}`}
-          />
-        }
-      >
-        <span className="max-w-48 truncate">{active?.name}</span>
-        <CaretDown aria-hidden />
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 max-w-[calc(100vw-2rem)] p-1">
-        {form ? (
-          <div className="p-1.5">
-            <ListViewForm
-              form={form}
-              onNameChange={personal.setFormName}
-              onSubmit={() => {
-                void personal.submitForm().then((saved) => {
-                  if (saved) setOpen(false);
-                });
-              }}
-              onCancel={() => {
-                personal.closeForm();
-                setOpen(false);
-              }}
-            />
-          </div>
-        ) : (
-          <div
-            role="menu"
-            className="flex max-h-72 flex-col overflow-y-auto"
-            onKeyDown={(event) => moveFocus(event)}
+    <ListViewFormPopover personal={personal} anchor={anchor}>
+      <div className="flex min-w-0 items-center gap-1">
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            ref={anchor}
+            render={<Button variant="secondary" className="h-11 min-w-0 shrink" />}
           >
-            {personal.tabs.map((tab) => (
-              <PhoneItem
-                key={tab.slug}
-                active={tab.slug === activeSlug}
-                onClick={() => {
-                  personal.changeView(tab.slug);
-                  setOpen(false);
-                }}
-              >
-                {tab.name}
-              </PhoneItem>
-            ))}
-            <div className="my-1 h-px bg-border" />
-            <PhoneItem onClick={() => personal.openNewView("phone")}>
-              {t("processes.list.newViewEllipsis")}
-            </PhoneItem>
-          </div>
+            <span className="sr-only">{t("processes.list.views")}: </span>
+            <span className="max-w-40 truncate">{openTab?.name}</span>
+            {changed && <ListViewChangedDot />}
+            <CaretDown aria-hidden />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-64 pb-0">
+            <DropdownMenuRadioGroup value={openTab?.slug ?? ""} onValueChange={changeView}>
+              {builtIn.map(phoneItem)}
+              {builtIn.length > 0 && own.length > 0 && <DropdownMenuSeparator />}
+              {own.map(phoneItem)}
+            </DropdownMenuRadioGroup>
+            {/* Stays at the bottom while a long list of views scrolls under it. */}
+            <div className="sticky bottom-0 bg-popover pb-1">
+              <DropdownMenuSeparator className="mt-0" />
+              <DropdownMenuItem className="min-h-11" onClick={personal.openNewView}>
+                <Plus aria-hidden />
+                {t("processes.list.newViewEllipsis")}
+              </DropdownMenuItem>
+            </div>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {openTab && (
+          <ListViewMenu personal={personal} view={openTab} vertical className="size-11" />
         )}
-      </PopoverContent>
-    </Popover>
+      </div>
+    </ListViewFormPopover>
   );
 }
 
-function PhoneItem({
-  active,
-  onClick,
-  children,
-}: {
-  active?: boolean;
-  onClick: () => void;
-  children: string;
-}) {
+function phoneItem({ slug, name }: ResolvedListView) {
   return (
-    <button
-      type="button"
-      role="menuitem"
-      aria-current={active ? "page" : undefined}
-      onClick={onClick}
-      className={cn(
-        "flex min-h-11 items-center rounded-md px-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
-        active && "bg-muted font-medium",
-      )}
-    >
-      <span className="min-w-0 truncate">{children}</span>
-    </button>
+    <DropdownMenuRadioItem key={slug} value={slug} className="min-h-11" closeOnClick>
+      <span className="truncate">{name}</span>
+    </DropdownMenuRadioItem>
   );
-}
-
-function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
-  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-  const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
-  if (items.length === 0) return;
-  event.preventDefault();
-  const at = items.indexOf(document.activeElement as HTMLButtonElement);
-  const step = event.key === "ArrowDown" ? 1 : -1;
-  const next = at < 0 ? 0 : (at + step + items.length) % items.length;
-  items[next]?.focus();
 }

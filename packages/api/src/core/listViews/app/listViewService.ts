@@ -5,6 +5,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 import {
   isListViewNameTaken,
   listViewRepository,
+  type ListViewLayout,
   type ListViewRepository,
   type StoredListView,
 } from "../db";
@@ -14,6 +15,7 @@ import {
   parseListId,
   parseListViewIds,
   parseListViewChips,
+  parseListViewLayout,
   parseListViewName,
 } from "./listViewInput";
 import {
@@ -34,6 +36,7 @@ export interface ListView {
   hidden: boolean;
   position: number;
   chips: unknown;
+  layout: ListViewLayout | null;
 }
 
 export interface SaveListViewInput {
@@ -42,6 +45,8 @@ export interface SaveListViewInput {
   builtIn?: string | null;
   name: string;
   chips: unknown;
+  /** Left out, the view keeps the layout it has. */
+  layout?: unknown;
 }
 
 export interface DeleteListViewInput {
@@ -162,6 +167,7 @@ async function saveListView(
 ): Promise<ListView> {
   const name = parseListViewName(input.name);
   const chips = parseListViewChips(input.chips);
+  const layout = parseListViewLayout(input.layout);
   if (input.id != null && input.builtIn != null) {
     throw invalidInput([{ field: "id", code: "invalid" }]);
   }
@@ -172,28 +178,21 @@ async function saveListView(
       id: uuidOf(input.id),
       name,
       chips,
+      layout,
     });
   }
   if (input.builtIn != null) {
-    return saveBuiltInView(
-      repository,
-      logger,
+    return saveBuiltInView(repository, logger, {
       userId,
       listId,
-      parseBuiltIn(input.builtIn),
+      builtIn: parseBuiltIn(input.builtIn),
       name,
       chips,
-    );
+      layout,
+    });
   }
   const row = await repository.insert(
-    {
-      userId,
-      listId,
-      builtIn: null,
-      name,
-      hidden: false,
-      chips,
-    },
+    { userId, listId, builtIn: null, name, hidden: false, chips, layout },
     MAX_LIST_VIEWS,
   );
   if (!row) throw tooManyViews();
@@ -201,12 +200,20 @@ async function saveListView(
   return present(row);
 }
 
+interface ViewValues {
+  userId: string;
+  listId: string;
+  name: string;
+  chips: unknown[];
+  layout?: ListViewLayout;
+}
+
 async function updateExistingView(
   repository: ListViewRepository,
   logger: Logger,
-  target: { userId: string; listId: string; id: string; name: string; chips: unknown[] },
+  target: ViewValues & { id: string },
 ): Promise<ListView> {
-  const { userId, listId, id, name, chips } = target;
+  const { userId, listId, id, name, chips, layout } = target;
   const existing = await repository.findMetaById(userId, listId, id);
   if (!existing) throw notFound();
   const previous = logger.isLevelEnabled("debug")
@@ -215,6 +222,7 @@ async function updateExistingView(
   const row = await repository.update(userId, listId, existing.id, {
     name,
     chips,
+    layout,
     hidden: false,
   });
   if (!row) throw notFound();
@@ -225,20 +233,14 @@ async function updateExistingView(
 async function saveBuiltInView(
   repository: ListViewRepository,
   logger: Logger,
-  userId: string,
-  listId: string,
-  builtIn: string,
-  name: string,
-  chips: unknown[],
+  view: ViewValues & { builtIn: string },
 ): Promise<ListView> {
+  const { userId, listId, builtIn } = view;
   const existing = await repository.findMetaByBuiltIn(userId, listId, builtIn);
   const previous = logger.isLevelEnabled("debug")
     ? await repository.findByBuiltIn(userId, listId, builtIn)
     : existing;
-  const row = await repository.upsertBuiltIn(
-    { userId, listId, builtIn, name, chips },
-    MAX_LIST_VIEWS,
-  );
+  const row = await repository.upsertBuiltIn(view, MAX_LIST_VIEWS);
   if (!row) throw tooManyViews();
   if (previous) logSaved(logger, userId, listId, previous, row);
   else logger.info({ userId, listId, viewId: row.id, action: "create" }, "List view saved");
@@ -308,5 +310,6 @@ function present(row: StoredListView): ListView {
     hidden: row.hidden,
     position: row.position,
     chips: row.chips ?? null,
+    layout: row.layout,
   };
 }

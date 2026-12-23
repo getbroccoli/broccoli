@@ -175,11 +175,13 @@ function toolbarQueryOf<F extends Field>(
   const hasToolbar = Boolean(list.toolbar);
   const hasToolbarFilters = hasToolbar && !list.filterBar;
   const hasColumnMenu = hasToolbar && Boolean(list.optionalColumns?.length);
-  const availableColumns = availableColumnsOf(list, defaultColumns, views);
+  // An own view may use what a built-in one offered, also after that one is hidden.
+  const offering = [...views, ...(list.views ?? [])];
+  const availableColumns = availableColumnsOf(list, defaultColumns, offering);
   const allowedFields = availableColumns.flatMap(
     (name) => fields.find((field) => field.name === name) ?? [],
   );
-  const sortFields = sortFieldsOf(fields, allowedFields, views);
+  const sortFields = sortFieldsOf(fields, allowedFields, offering);
   const viewerFilter =
     hasToolbarFilters && Array.isArray(search.filter)
       ? viewerFilterOf(search.filter, allowedFields).slice(0, filterSlots)
@@ -213,7 +215,7 @@ function toolbarQueryOf<F extends Field>(
 function sortFieldsOf<F extends Field>(
   fields: readonly F[],
   allowedFields: readonly F[],
-  views: readonly View[],
+  views: readonly Pick<View, "order">[],
 ): F[] {
   const viewOrderFields = new Set(views.flatMap((view) => (view.order ? [view.order.field] : [])));
   return [
@@ -253,7 +255,7 @@ function toolbarColumnsOf(
 function availableColumnsOf(
   list: List,
   defaultColumns: readonly string[],
-  views: readonly View[],
+  views: readonly Pick<View, "columns">[],
 ): string[] {
   const viewColumns = views.flatMap((view) => view.columns ?? []);
   return [...new Set([...defaultColumns, ...(list.optionalColumns ?? []), ...viewColumns])];

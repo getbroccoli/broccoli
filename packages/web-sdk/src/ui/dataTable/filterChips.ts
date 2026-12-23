@@ -22,9 +22,18 @@ export interface FilterField {
   name: string;
   label: string;
   kind: FilterKind;
-  options?: readonly { id: string; label: string; className?: string }[];
+  options?: readonly FilterFieldOption[];
   /** For a link field, the record type it links to, which its picker searches. */
   to?: string | null;
+}
+
+/** One value a field offers or a chip holds. */
+export interface FilterFieldOption {
+  id: string;
+  label: string;
+  className?: string;
+  /** The chip shows a placeholder bar; screen readers hear the label, such as "Loading…". */
+  loading?: boolean;
 }
 
 /** One chip, including incomplete chips the bar can show before sending a condition. */

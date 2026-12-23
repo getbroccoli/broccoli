@@ -17,6 +17,8 @@ import { useSavedWidths } from "./useSavedWidths";
 import { DataTableBar } from "./DataTableBar";
 import { DataTableHead } from "./DataTableHead";
 
+const ROWS_FADE = "transition-opacity duration-200 motion-reduce:transition-none";
+
 /** The footer under the rows; its padding, set by density, starts it where the cells' text does. */
 const FOOTER =
   "flex min-h-11 items-center gap-3 border-t border-border/60 py-1.5 text-[13px] text-muted-foreground tabular-nums";
@@ -241,7 +243,7 @@ export function DataTable<Row, SortKey extends string>({
             scrolled={scrolled}
           />
           {(groups || rows) && !placeholder && (
-            <TableBody className={cn("transition-opacity", isLoading && "opacity-60")}>
+            <TableBody className={cn(ROWS_FADE, isLoading && "opacity-60")}>
               {groups
                 ? groups.flatMap((group) => [
                     <GroupHeading

@@ -43,6 +43,7 @@ export const sharedEn = {
   "table.views": "Views",
   "table.moreViews": "More…",
   "table.sort": "Sort",
+  // table.sortedBy and table.groupedBy are unused here; modules can use the exported keys.
   "table.sortedBy": "Sort · {column}",
   "table.group": "Group",
   "table.groupedBy": "Group · {field}",

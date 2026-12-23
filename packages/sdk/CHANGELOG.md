@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.1.62
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- The module guide describes saved list views as they work now: a view's filters, sort, group and columns save together with Save view, and the views and the `actions` slot sit above the table.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.61
 
 ### Added

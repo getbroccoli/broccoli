@@ -1,4 +1,9 @@
-import { DownloadSimple, UploadSimple } from "@phosphor-icons/react";
+import {
+  ArrowCounterClockwise,
+  ClockCounterClockwise,
+  DownloadSimple,
+  UploadSimple,
+} from "@phosphor-icons/react";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
@@ -8,12 +13,11 @@ import { useRecordListExport } from "./useRecordListExport";
 
 type Props = { list: RecordListToolbarList; recordType?: string; onImport?: () => void };
 
-/** A record list's "…" menu items: Export CSV, Import, view actions, Move left/right, Reset columns and Reset view. */
+/** A record list's "…" menu: Export CSV, Import, Reset columns and Restore built-in views. */
 export function RecordListToolbarMenu({ list, recordType, onImport }: Props) {
   const { query, changeSearch, personal } = list;
   const { busy: exporting, exportList } = useRecordListExport({ recordType, list });
-  const moveState = personal.moveState;
-  const showMoves = personal.enabled && moveState.position > 0 && moveState.ownCount > 1;
+  const resets = query.hasColumnMenu || personal.canRestore;
   return (
     <>
       {recordType && (
@@ -33,59 +37,25 @@ export function RecordListToolbarMenu({ list, recordType, onImport }: Props) {
           {t("records.import.menu")}
         </DropdownMenuItem>
       )}
-      {personal.enabled && (
-        <>
-          <DropdownMenuItem className={MENU_ITEM_TOUCH_TARGET} onClick={personal.openRenameView}>
-            {t("processes.list.renameView")}
-          </DropdownMenuItem>
-          {personal.canDelete && (
-            <DropdownMenuItem className={MENU_ITEM_TOUCH_TARGET} onClick={personal.askDelete}>
-              {t("processes.list.deleteView")}
-            </DropdownMenuItem>
-          )}
-          {showMoves && (
-            <>
-              <DropdownMenuItem
-                className={MENU_ITEM_TOUCH_TARGET}
-                disabled={!moveState.canMoveLeft}
-                onClick={() => personal.moveOwnView(query.view ?? null, -1)}
-              >
-                {t("processes.list.moveViewLeft")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className={MENU_ITEM_TOUCH_TARGET}
-                disabled={!moveState.canMoveRight}
-                onClick={() => personal.moveOwnView(query.view ?? null, 1)}
-              >
-                {t("processes.list.moveViewRight")}
-              </DropdownMenuItem>
-            </>
-          )}
-          {personal.canRestore && (
-            <DropdownMenuItem
-              className={MENU_ITEM_TOUCH_TARGET}
-              onClick={() => void personal.restore()}
-            >
-              {t("processes.list.restoreBuiltIns")}
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuSeparator />
-        </>
-      )}
+      {(recordType || onImport) && resets && <DropdownMenuSeparator />}
       {query.hasColumnMenu && (
         <DropdownMenuItem
           className={MENU_ITEM_TOUCH_TARGET}
           onClick={() => changeSearch({ columns: undefined })}
         >
+          <ArrowCounterClockwise aria-hidden />
           {t("processes.list.resetColumns")}
         </DropdownMenuItem>
       )}
-      <DropdownMenuItem
-        className={MENU_ITEM_TOUCH_TARGET}
-        onClick={() => void personal.resetView()}
-      >
-        {t("processes.list.resetView")}
-      </DropdownMenuItem>
+      {personal.canRestore && (
+        <DropdownMenuItem
+          className={MENU_ITEM_TOUCH_TARGET}
+          onClick={() => void personal.restore()}
+        >
+          <ClockCounterClockwise aria-hidden />
+          {t("processes.list.restoreBuiltIns")}
+        </DropdownMenuItem>
+      )}
     </>
   );
 }

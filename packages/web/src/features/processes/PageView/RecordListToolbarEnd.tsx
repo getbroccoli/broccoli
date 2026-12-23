@@ -7,12 +7,11 @@ import type { RecordListToolbarProps } from "./recordListToolbar";
 
 type Props = RecordListToolbarProps & { sorts: boolean };
 
-/** The right of a record list's toolbar: its actions, Group, Sort and Columns. */
-export function RecordListToolbarEnd({ list, actions, sorts }: Props) {
+/** The right of a record list's toolbar: Group, Sort and Columns. */
+export function RecordListToolbarEnd({ list, sorts }: Props) {
   const { query, changeSearch } = list;
   return (
     <>
-      {actions && <div className="mr-1 flex flex-wrap gap-2 empty:hidden">{actions}</div>}
       {query.groupFields.length > 0 && (
         <GroupMenu
           fields={query.groupFields.map(({ name, label }) => ({

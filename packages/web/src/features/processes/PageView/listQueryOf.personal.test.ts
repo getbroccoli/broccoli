@@ -4,8 +4,8 @@ import type { RecordListFilter, RecordListProps } from "@getbroccoli/web-sdk/pag
 import type { FilterChip, FilterField } from "@getbroccoli/web-sdk/ui";
 
 import { listQueryOf } from "./listQueryOf";
-import { mergeListViewSearch } from "./listViewLayout";
 import { type DeclaredListView, type ListViewRow, resolveListViewTabs } from "./personalListViews";
+import { viewSearchOf } from "./unsavedListView";
 
 type Order = NonNullable<RecordListProps["order"]>;
 
@@ -76,6 +76,7 @@ it("uses an own view's saved chips when the address has none and lets the addres
     hidden: false,
     chips: ownChips,
     position: 1,
+    layout: null,
   };
   const tabs = resolveListViewTabs(personalDeclared, [row], chipFields, true);
 
@@ -90,6 +91,22 @@ it("uses an own view's saved chips when the address has none and lets the addres
 
   expect(saved.chips).toEqual(ownChips);
   expect(overridden.chips).toEqual([chips[0]]);
+});
+
+it("keeps an own view's sort and columns that only a hidden built-in view offers", () => {
+  const layout = { sort: "date", group: "", columns: ["reference", "date"] };
+  const row = { listId: "jobs", chips: [], hidden: false, layout: null };
+  const rows: ListViewRow[] = [
+    { ...row, id: "1", builtIn: "planned-jobs", name: null, hidden: true, position: 1 },
+    { ...row, id: "2", builtIn: null, name: "Mine", layout, position: 2 },
+  ];
+  const tabs = resolveListViewTabs(personalDeclared, rows, chipFields, true);
+
+  const search = viewSearchOf({ view: "saved-2" }, {}, layout);
+  const query = listQueryOf(search, filteredList, fields, chipFields, { tabs });
+
+  expect(query.order).toEqual({ field: "date", direction: "ASC" });
+  expect(query.columns).toEqual(["reference", "date"]);
 });
 
 it("keeps an edited module view's declared hidden conditions and uses its row chips", () => {
@@ -115,6 +132,7 @@ it("keeps an edited module view's declared hidden conditions and uses its row ch
     hidden: false,
     chips: rowChips,
     position: 1,
+    layout: null,
   };
   const tabs = resolveListViewTabs(declared, [row], chipFields, true);
 
@@ -126,42 +144,12 @@ it("keeps an edited module view's declared hidden conditions and uses its row ch
   expect(query.order).toEqual(viewOrder);
 });
 
-it("applies a browser layout's sort, columns and group", () => {
+it("drops unsaved fields the list does not have and falls back to a module view's declared order and columns", () => {
   const tabs = resolveListViewTabs(personalDeclared, [], chipFields, false);
-  const merged = mergeListViewSearch(
+  const merged = viewSearchOf(
     { view: "planned-jobs" },
-    { sort: "-date", columns: ["reference", "date", "notes"], group: "status" },
-    undefined,
-  );
-
-  const query = listQueryOf(merged, list, fields, chipFields, { tabs });
-
-  expect(query.order).toEqual({ field: "date", direction: "DESC" });
-  expect(query.columns).toEqual(["reference", "date", "notes"]);
-  expect(query.group?.name).toBe("status");
-});
-
-it("lets the address's sort, columns and group win over a browser layout", () => {
-  const tabs = resolveListViewTabs(personalDeclared, [], chipFields, false);
-  const merged = mergeListViewSearch(
-    { view: "planned-jobs", sort: "date", columns: ["reference", "notes"], group: "status" },
-    { sort: "-date", columns: ["reference", "date", "notes"], group: "notes" },
-    undefined,
-  );
-
-  const query = listQueryOf(merged, list, fields, chipFields, { tabs });
-
-  expect(query.order).toEqual({ field: "date", direction: "ASC" });
-  expect(query.columns).toEqual(["reference", "notes"]);
-  expect(query.group?.name).toBe("status");
-});
-
-it("drops invalid browser layout fields and falls back to a module view's declared order and columns", () => {
-  const tabs = resolveListViewTabs(personalDeclared, [], chipFields, false);
-  const merged = mergeListViewSearch(
-    { view: "planned-jobs" },
-    { sort: "-notes", columns: ["truck"], group: "notes" },
-    undefined,
+    { unsaved: { chips: null, sort: "-notes", columns: ["truck"], group: "notes" } },
+    null,
   );
 
   const query = listQueryOf(merged, list, fields, chipFields, { tabs });
@@ -171,45 +159,12 @@ it("drops invalid browser layout fields and falls back to a module view's declar
   expect(query.group).toBeUndefined();
 });
 
-it("falls back to the list's columns and order for an own view with an invalid browser layout", () => {
-  const row: ListViewRow = {
-    id: "view-1",
-    listId: "jobs",
-    builtIn: null,
-    name: "Mine",
-    hidden: false,
-    chips: [],
-    position: 1,
-  };
-  const tabs = resolveListViewTabs(personalDeclared, [row], chipFields, false);
-  const merged = mergeListViewSearch(
-    { view: "saved-view-1" },
-    { sort: "-notes", columns: ["truck"], group: "notes" },
-    undefined,
-  );
-
-  const query = listQueryOf(merged, list, fields, chipFields, { tabs });
-
-  expect(query.order).toEqual(listOrder);
-  expect(query.columns).toEqual(list.columns);
-  expect(query.group).toBeUndefined();
-});
-
-it("applies browser folded groups when the address has none", () => {
-  const tabs = resolveListViewTabs(personalDeclared, [], chipFields, false);
-  const merged = mergeListViewSearch({ view: "planned-jobs" }, undefined, ["status:planned"]);
-
-  const query = listQueryOf(merged, list, fields, chipFields, { tabs });
-
-  expect(query.folded).toEqual(["status:planned"]);
-});
-
 it("lets the address's folded groups win over the browser's", () => {
   const tabs = resolveListViewTabs(personalDeclared, [], chipFields, false);
-  const merged = mergeListViewSearch(
+  const merged = viewSearchOf(
     { view: "planned-jobs", folded: ["status:completed"] },
-    undefined,
-    ["status:planned"],
+    { folded: ["status:planned"] },
+    null,
   );
 
   const query = listQueryOf(merged, list, fields, chipFields, { tabs });
@@ -229,6 +184,7 @@ it("applies an own view's saved chips as conditions when the list has no filter 
       { field: "date", operator: "atLeast", value: "2026-01-01" },
     ],
     position: 1,
+    layout: null,
   };
   const tabs = resolveListViewTabs(personalDeclared, [row], chipFields, false);
 
@@ -251,6 +207,7 @@ it("opens a personal tab by slug, else its first tab, or null when there are no 
     hidden: false,
     chips: [],
     position: 1,
+    layout: null,
   };
   const tabs = resolveListViewTabs(personalDeclared, [row], chipFields, false);
   const withoutPlanned = resolveListViewTabs([{ name: "All jobs" }], [row], chipFields, false);
@@ -272,7 +229,7 @@ it("opens a personal tab by slug, else its first tab, or null when there are no 
   expect(listQueryOf({}, list, fields, chipFields, { tabs: [] }).view).toBeNull();
 });
 
-it("keeps an own view's browser layout column and sort declared only by a module view", () => {
+it("keeps an own view's unsaved column and sort declared only by a module view", () => {
   const row: ListViewRow = {
     id: "view-1",
     listId: "jobs",
@@ -281,12 +238,13 @@ it("keeps an own view's browser layout column and sort declared only by a module
     hidden: false,
     chips: [],
     position: 1,
+    layout: null,
   };
   const tabs = resolveListViewTabs(personalDeclared, [row], chipFields, true);
-  const merged = mergeListViewSearch(
+  const merged = viewSearchOf(
     { view: "saved-view-1" },
-    { sort: "date", columns: ["reference", "date"], group: null },
-    undefined,
+    { unsaved: { chips: null, sort: "date", columns: ["reference", "date"], group: null } },
+    null,
   );
 
   const query = listQueryOf(merged, filteredList, fields, chipFields, { tabs });
@@ -304,6 +262,7 @@ it("returns a renamed personal tab's current name", () => {
     hidden: false,
     chips: [],
     position: 1,
+    layout: null,
   };
   const tabs = resolveListViewTabs(personalDeclared, [row], chipFields, true);
 
@@ -336,6 +295,7 @@ it("treats a personal tab with only an incomplete saved chip as filter-free", ()
     hidden: false,
     chips: [{ field: "status", operator: "isAnyOf", value: [] }],
     position: 1,
+    layout: null,
   };
   const tabs = resolveListViewTabs(personalDeclared, [row], chipFields, true);
 

@@ -35,6 +35,7 @@ export function ColumnsPicker({ list: { query, changeSearch } }: Props) {
         {allowedFields.map(({ name, label }) => (
           <DropdownMenuCheckboxItem
             key={name}
+            className="min-h-11 md:min-h-0"
             checked={columns.includes(name)}
             disabled={columns.includes(name) && visibleCount === 1}
             onCheckedChange={() => toggleColumn(name)}

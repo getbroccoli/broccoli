@@ -1,15 +1,14 @@
 import { useQuery, useReactiveVar } from "@apollo/client/react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { portFilterOf, type RecordListProps } from "@getbroccoli/web-sdk/pages";
-import { useCache } from "@getbroccoli/web-sdk/data";
 import {
   fieldFilterOf,
   isAvailable,
   type FilterChip,
   type FilterField,
+  type FilterFieldOption,
   type FilterKind,
 } from "@getbroccoli/web-sdk/ui";
-import { type ApolloCache } from "@apollo/client";
 import { useState } from "react";
 
 import {
@@ -21,7 +20,6 @@ import { type LabelColour } from "@/__generated__/graphql";
 import { recordListsRevision } from "@/apollo";
 import { COLOUR_CLASSES, useLabels } from "@/features/labels";
 
-import { cachedRecordTitle } from "../cache";
 import { CREATED_BY, fieldsOf, type ListField } from "./listField";
 import { listQueryOf, totalMembershipOf, type ListSearch } from "./listQueryOf";
 import { useTooManyGroups } from "@/lib/listPage";
@@ -30,6 +28,7 @@ import { useRecordListTotal } from "./useRecordListTotal";
 import { useRefetchOnRevision } from "./useRefetchOnRevision";
 import { useReadIds } from "./useReadIds";
 import { useRecordListId, useSavedRecordListView } from "./useSavedRecordListView";
+import { usePickedRecords } from "./usePickedRecords";
 import { usePersonalListViews } from "./usePersonalListViews";
 
 /**
@@ -96,7 +95,6 @@ function useRecordListResources(props: RecordListProps) {
   const search: ListSearch = useSearch({ strict: false });
   const changeSearch = useChangeSearch();
   const fields = fieldsOf(type);
-  const cache = useCache();
   const hasViews = (props.views?.length ?? 0) > 0;
   const listId = useRecordListId(recordType);
   const labelOptions = useFilterLabels(fields, Boolean(props.filterBar) || hasViews);
@@ -104,7 +102,6 @@ function useRecordListResources(props: RecordListProps) {
   const viewFields = viewFieldsOf(
     Boolean(props.filterBar) || hasViews,
     type?.fields ?? [],
-    cache,
     labelOptions,
   );
   const personal = usePersonalListViews({
@@ -122,20 +119,19 @@ function useRecordListResources(props: RecordListProps) {
     !hasViews && Boolean(props.toolbar || props.filterBar),
     Boolean(props.filterBar),
   );
-  return { types, type, fields, cache, labelOptions, personal };
+  return { types, type, fields, labelOptions, personal };
 }
 
 /** Reads one page of a record list, starting again when its query changes. */
 export function useRecordList(props: RecordListProps, withAccess: boolean) {
   const { recordType, selectionField, checkField } = props;
-  const { types, type, fields, cache, labelOptions, personal } = useRecordListResources(props);
+  const { types, type, fields, labelOptions, personal } = useRecordListResources(props);
   const query = personal.query;
   const viewer = useRecordListChips({
     filterBar: props.filterBar,
     query,
     fields: type?.fields ?? [],
     labelOptions,
-    cache,
     setChips: personal.setChips,
   });
   const filter = [...query.filter.map(portFilterOf), ...viewer.chipFilters];
@@ -177,14 +173,13 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
   };
 }
 
-/** Reads the ids of the first `limit` records the list matches, in its order, a hundred at a time. */
+/** The fields a view's saved chips may filter by. */
 function viewFieldsOf(
   offersChips: boolean,
   fields: readonly ListField[],
-  cache: ApolloCache,
-  labels: readonly LabelOption[],
+  labels: readonly FilterFieldOption[],
 ) {
-  return offersChips ? recordFilterFields(fields, [], cache, labels) : [];
+  return offersChips ? recordFilterFields(fields, labels, () => []) : [];
 }
 
 /** The shared labels a labels chip picks from, read only for a filter bar that offers them. */
@@ -240,22 +235,15 @@ type ChipsInput = {
   filterBar: RecordListProps["filterBar"];
   query: ReturnType<typeof listQueryOf<ListField>>;
   fields: readonly ListField[];
-  labelOptions: readonly LabelOption[];
-  cache: ApolloCache;
+  labelOptions: readonly FilterFieldOption[];
   setChips: (chips: FilterChip[]) => void;
 };
 
 /** The filter bar's chips, the address's or the open view's, and where a change writes them. */
-function useRecordListChips({
-  filterBar,
-  query,
-  fields,
-  labelOptions,
-  cache,
-  setChips,
-}: ChipsInput) {
+function useRecordListChips({ filterBar, query, fields, labelOptions, setChips }: ChipsInput) {
   const { chips, filterSlots } = query;
-  const chipFields = filterBar ? recordFilterFields(fields, chips, cache, labelOptions) : [];
+  const pickedRecordsOf = usePickedRecords(filterBar ? fields : [], chips);
+  const chipFields = filterBar ? recordFilterFields(fields, labelOptions, pickedRecordsOf) : [];
   const chipFilters = chips.flatMap((chip) =>
     isAvailable(chip, chipFields) ? (fieldFilterOf(chip) ?? []) : [],
   );
@@ -280,48 +268,21 @@ const FILTER_KINDS: Partial<Record<ListField["kind"], FilterKind>> = {
   LINK: "link",
 };
 
-/** A label as its picked chip shows it: its name in its colour. */
-type LabelOption = NonNullable<FilterField["options"]>[number];
-
 /** The bar's fields, each with the labels or records it picks: a gone one is no option, so not applied. */
 function recordFilterFields(
   fields: readonly ListField[],
-  chips: readonly FilterChip[],
-  cache: ApolloCache,
-  labels: readonly LabelOption[],
+  labels: readonly FilterFieldOption[],
+  pickedRecordsOf: (field: ListField) => FilterFieldOption[],
 ): FilterField[] {
-  return fields.flatMap(({ filterable, name, label, kind, options, to }) => {
+  return fields.flatMap((field) => {
+    const { filterable, name, label, kind, options, to } = field;
     const filterKind = FILTER_KINDS[kind];
     if (!filterable || !filterKind) return [];
     if (kind === "LABELS") return [{ name, label, kind: filterKind, options: labels }];
     if (kind === "LINK") {
-      const picked = pickedRecordsOf(chips, name, to ?? null, cache);
-      return [{ name, label, kind: filterKind, to, options: picked }];
+      return [{ name, label, kind: filterKind, to, options: pickedRecordsOf(field) }];
     }
     return [{ name, label, kind: filterKind, options }];
-  });
-}
-
-/** The records this link field's chips name, each with the title its picker cached. */
-function pickedRecordsOf(
-  chips: readonly FilterChip[],
-  field: string,
-  recordType: string | null,
-  cache: ApolloCache,
-) {
-  if (!recordType) return [];
-  const ids = new Set(
-    chips.flatMap((chip) =>
-      chip.field === field &&
-      (chip.operator === "isAnyOf" || chip.operator === "notAnyOf") &&
-      Array.isArray(chip.value)
-        ? chip.value.filter((id): id is string => typeof id === "string")
-        : [],
-    ),
-  );
-  return [...ids].flatMap((id) => {
-    const title = cachedRecordTitle(cache, recordType, id);
-    return title === null ? [] : [{ id, label: title }];
   });
 }
 

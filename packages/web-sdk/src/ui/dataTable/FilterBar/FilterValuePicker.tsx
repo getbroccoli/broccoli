@@ -44,6 +44,7 @@ export function FilterValuePicker({
       id,
       label: filterOptionLabelOf(field, id, text.unavailable, personLabel),
       className: option?.className,
+      loading: option?.loading,
     };
   });
   const shown = filterChipValueText(field, operator, value, text, personLabel);
@@ -75,9 +76,16 @@ export function FilterValuePicker({
       >
         {takesList(operator)
           ? labels.length
-            ? labels.map(({ id, label, className }, index) => (
+            ? labels.map(({ id, label, className, loading }, index) => (
                 <span key={id}>
-                  <span className={className}>{label}</span>
+                  {loading ? (
+                    <span
+                      aria-hidden
+                      className="inline-block h-2.5 w-14 animate-pulse rounded bg-muted-foreground/25 align-middle motion-reduce:animate-none"
+                    />
+                  ) : (
+                    <span className={className}>{label}</span>
+                  )}
                   {index < labels.length - 1 && ", "}
                 </span>
               ))

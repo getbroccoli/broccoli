@@ -17,19 +17,14 @@ type Props = {
 };
 
 /**
- * One compact toolbar row: views and the filter field on the left; Sort, Columns, the caller's
- * own buttons, a divider and the "…" menu on the right; filter chips as the only second line.
+ * One compact toolbar row: the filter field on the left; Group, Sort, Columns and the "…" menu on
+ * the right; filter chips on the lines below.
  */
 export function TableToolbar({ start, end, menu, className }: Props) {
   const actions = (end || menu) && (
-    <div className="ml-auto flex items-center gap-0.5">
+    <div className="ml-auto flex items-center md:gap-0.5">
       {end}
-      {menu && (
-        <>
-          <span aria-hidden className="mx-1 h-5 w-px bg-border" />
-          <TableMenu>{menu}</TableMenu>
-        </>
-      )}
+      {menu && <TableMenu>{menu}</TableMenu>}
     </div>
   );
   return (

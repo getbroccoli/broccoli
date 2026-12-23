@@ -10,8 +10,8 @@ import { ListViewsDocument } from "@/__generated__/graphql";
 
 import { type ListField } from "./listField";
 import { listQueryOf, type ListSearch } from "./listQueryOf";
-import { mergeListViewSearch } from "./listViewLayout";
 import type { ListViewRow, ResolvedListView } from "./personalListViews";
+import { sameListViewSettings, viewSearchOf } from "./unsavedListView";
 import { useListViewBrowserState } from "./useListViewBrowserState";
 import { useListViewMemory } from "./useListViewMemory";
 import { useListViewReorder } from "./useListViewReorder";
@@ -38,12 +38,12 @@ type QueryInput = {
   fields: readonly ListField[];
   chipFields: readonly FilterField[];
   search: ListSearch;
-  openSlug: string | null;
+  openTab: ResolvedListView | undefined;
   tabs: readonly ResolvedListView[];
   browser: ReturnType<typeof useListViewBrowserState>;
 };
 
-/** The list views query, resolved tabs, browser layout and list query of a record list. */
+/** The list views query, resolved tabs, unsaved changes and list query of a record list. */
 export function useListViewState({ props, fields, chipFields, search, listId }: Input) {
   const userId = useContext(ViewerProvider)?.id;
   const cache = useCache();
@@ -58,16 +58,14 @@ export function useListViewState({ props, fields, chipFields, search, listId }: 
     failed: source.viewsFailed,
   });
   const openTab = source.tabs.find(({ slug }) => slug === openSlug);
-  const identity =
-    source.enabled && userId && openSlug ? `${userId}\u0000${listId}\u0000${openSlug}` : "";
   const browser = useListViewBrowserState(userId, listId, openSlug);
-  const query = listViewQueryFor({
+  const shown = listViewQueryFor({
     enabled: source.enabled,
     props,
     fields,
     chipFields,
     search,
-    openSlug,
+    openTab,
     tabs: source.tabs,
     browser,
   });
@@ -78,9 +76,8 @@ export function useListViewState({ props, fields, chipFields, search, listId }: 
     cache,
     openSlug,
     openTab,
-    identity,
     browser,
-    query,
+    ...shown,
     rememberRestoredView,
   };
 }
@@ -113,24 +110,28 @@ function useListViewSources({ props, userId, cache, listId, chipFields }: Source
   };
 }
 
+/** The list query of what the open view shows, and whether that differs from what is saved. */
 function listViewQueryFor({
   enabled,
   props,
   fields,
   chipFields,
   search,
-  openSlug,
+  openTab,
   tabs,
   browser,
 }: QueryInput) {
-  const mergedSearch = enabled
-    ? mergeListViewSearch(
-        { ...search, view: openSlug ?? undefined },
-        browser.layout,
-        browser.folded,
-      )
-    : search;
-  return listQueryOf(mergedSearch, props, fields, chipFields, enabled ? { tabs } : undefined);
+  if (!enabled) {
+    const query = listQueryOf(search, props, fields, chipFields);
+    return { query, shownSearch: search, changed: false };
+  }
+  const saved = openTab?.row?.layout ?? null;
+  const view = openTab?.slug;
+  const shownSearch = viewSearchOf({ ...search, view }, browser, saved);
+  const queryOf = (shown: ListSearch) => listQueryOf(shown, props, fields, chipFields, { tabs });
+  const query = queryOf(shownSearch);
+  const savedQuery = queryOf(viewSearchOf({ view }, {}, saved));
+  return { query, shownSearch, changed: !sameListViewSettings(query, savedQuery) };
 }
 
 function useListViewRows(

@@ -1,8 +1,14 @@
-import { type Browser, exampleTest as test, expect, signInEmployee } from "#test/support";
+import {
+  type Browser,
+  exampleTest as test,
+  expect,
+  signInEmployee,
+  TEST_OWNER,
+} from "#test/support";
 
 const LIST_ID = "list";
 
-const LIST_VIEW_FIELDS = "id listId builtIn name hidden chips";
+const LIST_VIEW_FIELDS = "id listId builtIn name hidden chips layout";
 
 const LIST_VIEWS = `query ListViews($listId: String!) {
   listViews(listId: $listId) { ${LIST_VIEW_FIELDS} }
@@ -53,6 +59,17 @@ test("creates an own list view with chips and lists it only for its person", asy
   expect(saved.listView?.id).toBeTypeOf("string");
   expect(await listViews(ada.browser, LIST_ID)).toEqual([saved.listView]);
   expect(await listViews(sam.browser, LIST_ID)).toEqual([]);
+});
+
+test("gives a person their saved sort, group and columns in another session", async ({ env }) => {
+  await env.seed.owner();
+  const ada = await signInEmployee(env, "Ada");
+  const layout = { sort: "-date", group: "status", columns: ["reference", "status"] };
+  await saveView(ada.browser, { listId: LIST_ID, name: "Mine", chips: [], layout });
+
+  const { browser } = await env.signIn({ ...TEST_OWNER, email: "ada@example.com" });
+
+  expect(await listViews(browser, LIST_ID)).toMatchObject([{ name: "Mine", layout }]);
 });
 
 test("refuses deleting another person's view with NotFound", async ({ env }) => {
@@ -275,6 +292,7 @@ type ListViewPayload = {
   name: string | null;
   hidden: boolean;
   chips: unknown;
+  layout: unknown;
 };
 type SavePayload = { listView: ListViewPayload | null; error: ErrorPayload | null };
 type DeletePayload = {
@@ -289,6 +307,7 @@ type SaveInput = {
   builtIn?: string;
   name: string;
   chips: unknown;
+  layout?: { sort: string; group: string; columns: string[] };
 };
 type DeleteInput = { listId: string; id?: string; builtIn?: string };
 

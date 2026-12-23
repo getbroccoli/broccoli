@@ -170,6 +170,11 @@ query ListViews($listId: String!) {
     name
     hidden
     chips
+    layout {
+      sort
+      group
+      columns
+    }
     position
   }
 }
@@ -183,6 +188,11 @@ mutation SaveListView($input: ListViewSaveInput!) {
       name
       hidden
       chips
+      layout {
+        sort
+        group
+        columns
+      }
       position
     }
     error {
@@ -210,6 +220,11 @@ mutation DeleteListView($input: ListViewDeleteInput!) {
       name
       hidden
       chips
+      layout {
+        sort
+        group
+        columns
+      }
       position
     }
     deletedListViewId

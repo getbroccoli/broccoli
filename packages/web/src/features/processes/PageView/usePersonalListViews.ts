@@ -1,22 +1,21 @@
-import { useEffect } from "react";
 import type { RecordListProps } from "@getbroccoli/web-sdk/pages";
 import type { FilterChip, FilterField } from "@getbroccoli/web-sdk/ui";
 
 import { type ListField } from "./listField";
 import type { ListSearch } from "./listQueryOf";
+import { withUnshownChips } from "./unsavedListView";
 import { useListViewActions } from "./useListViewActions";
-import { useListViewChipAutosave } from "./useListViewChipAutosave";
 import { useListViewForm } from "./useListViewForm";
 import { useListViewNavigation } from "./useListViewNavigation";
+import { useListViewSave } from "./useListViewSave";
 import { useListViewState } from "./useListViewState";
 import {
   canDeleteListView,
   canRestoreBuiltInListViews,
   listViewMoveState,
-  splitListViewTabs,
 } from "./personalListViews";
 
-export type { FormAnchor, ListViewFormState } from "./useListViewForm";
+export type { ListViewFormState } from "./useListViewForm";
 
 type Input = {
   props: RecordListProps;
@@ -37,33 +36,23 @@ export function usePersonalListViews({
   listId,
 }: Input) {
   const state = useListViewState({ props, fields, chipFields, search, listId });
-  const chips = useListViewChipAutosave(
-    state.enabled,
-    state.listId,
-    state.openTab,
-    state.cache,
-    state.refetchViews,
-  );
-  const { flush, schedule, cancelAndSettle, pause: pauseAutosave } = chips;
-  const writeInput = { ...state, navigate, beforeWrite: cancelAndSettle, pauseAutosave };
-  const navigation = useListViewNavigation({
+  const { showSaved, reset, ...navigation } = useListViewNavigation({
     ...state,
     search,
     navigate,
-    cancelPendingSaves: () => cancelAndSettle(),
   });
-  const form = useListViewForm({
-    ...writeInput,
-    declaredNames: state.declared.map(({ name }) => name),
+  const takenNames = [...state.declared, ...state.tabs].map(({ name }) => name);
+  const { createView, renameView, ...save } = useListViewSave({
+    ...state,
+    takenNames,
+    navigate,
+    showSaved,
   });
-  const actions = useListViewActions({ ...writeInput, chipFields });
-  useEffect(() => () => flush(), [state.identity, flush]);
-  const split = splitListViewTabs(state.tabs);
+  const form = useListViewForm({ openTab: state.openTab, takenNames, createView, renameView });
+  const actions = useListViewActions({ ...state, navigate, chipFields });
   return {
     enabled: state.enabled,
     tabs: state.tabs,
-    moreTabs: split.more,
-    shownTabs: split.shown,
     openTab: state.openTab,
     canDelete: canDeleteListView(state.tabs),
     canRestore: canRestoreBuiltInListViews(state.rows),
@@ -73,11 +62,12 @@ export function usePersonalListViews({
     viewsFailed: state.viewsFailed,
     refetchViews: state.refetchViews,
     browserRevision: state.browser.revision,
-    setChips: (next: FilterChip[]) => {
-      navigation.changeSearch({ chips: next });
-      schedule(next);
-    },
+    changed: state.changed,
+    setChips: (chips: FilterChip[]) =>
+      navigation.changeSearch({ chips: withUnshownChips(chips, state.openTab, state.shownSearch) }),
+    resetView: reset,
     ...navigation,
+    ...save,
     ...form,
     ...actions,
   };

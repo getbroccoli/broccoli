@@ -22,7 +22,9 @@ it("returns false when saving into a cache without list views", () => {
   expect(putSavedListView(cache, LIST_ID, cachedView({ id: "a", position: 1 }))).toBe(false);
 });
 
-it("updates only name, chips and hidden for an existing cached view", () => {
+const LAYOUT = { sort: "-date", group: "", columns: ["reference"] };
+
+it("updates only name, chips, hidden and layout for an existing cached view", () => {
   const first = cachedView({ id: "a", name: "First", position: 1 });
   const second = cachedView({
     id: "b",
@@ -41,6 +43,7 @@ it("updates only name, chips and hidden for an existing cached view", () => {
     hidden: false,
     chips: [CHIP_A],
     position: 99,
+    layout: LAYOUT,
   });
 
   expect(putSavedListView(cache, LIST_ID, saved)).toBe(true);
@@ -54,6 +57,7 @@ it("updates only name, chips and hidden for an existing cached view", () => {
       hidden: false,
       chips: [CHIP_A],
       position: 2,
+      layout: LAYOUT,
     },
   ]);
 });
@@ -235,5 +239,6 @@ function cachedView({
     hidden: rest.hidden ?? false,
     chips: rest.chips === undefined ? [] : rest.chips,
     position,
+    layout: rest.layout ?? null,
   };
 }

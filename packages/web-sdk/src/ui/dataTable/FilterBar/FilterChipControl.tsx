@@ -54,10 +54,8 @@ export function FilterChipControl({
 
   const label = field?.label ?? chip.field;
   return (
-    <span className="inline-flex max-w-full items-center rounded-[7px] border border-border text-xs">
-      <span className="truncate rounded-l-[7px] bg-muted/60 px-2 py-1 text-foreground/70">
-        {label}
-      </span>
+    <span className="inline-flex max-w-full items-center rounded-[7px] border border-border bg-muted/40 text-xs">
+      <span className="truncate px-2 py-1 text-foreground/70">{label}</span>
       {available && field ? (
         <>
           <DropdownMenu>

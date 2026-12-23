@@ -64,6 +64,7 @@ export function putSavedListView(
               name: listView.name,
               hidden: listView.hidden,
               chips: listView.chips,
+              layout: listView.layout,
             }
           : row,
       )

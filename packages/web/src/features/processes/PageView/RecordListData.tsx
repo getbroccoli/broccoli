@@ -4,6 +4,7 @@ import {
   type DataTableGroup,
   type DataTablePager,
   type DataTableSort,
+  TableToolbar,
 } from "@getbroccoli/web-sdk/ui";
 import type { ReactNode } from "react";
 
@@ -87,7 +88,7 @@ export function RecordListData({
           onRowClick={pick}
           selection={bulk}
           bulkBar={inCard && bulkBar}
-          toolbar={inCard && toolbar?.desktopStart}
+          toolbar={inCard && toolbar?.start}
           toolbarEnd={inCard && toolbar?.end}
           menu={inCard && toolbar?.menu}
           sort={sort}
@@ -102,6 +103,7 @@ export function RecordListData({
       </div>
       <RecordListRows
         className="md:hidden"
+        toolbar={inCard && toolbar && <TableToolbar {...toolbar} />}
         rows={shownRows}
         groups={groups}
         fields={fields}

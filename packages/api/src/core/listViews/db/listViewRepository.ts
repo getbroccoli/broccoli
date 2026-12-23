@@ -13,7 +13,7 @@ import {
   type Tx,
 } from "@getbroccoli/sdk/db";
 
-import { LIST_VIEW_NAME_UNIQUE, listViews } from "./listViewsTable";
+import { LIST_VIEW_NAME_UNIQUE, listViews, type ListViewLayout } from "./listViewsTable";
 
 /** Storage for each person's list views, scoped by person and list. */
 export interface ListViewRepository {
@@ -38,6 +38,7 @@ export interface ListViewRepository {
       builtIn: string;
       name: string;
       chips: unknown[];
+      layout?: ListViewLayout;
     },
     maxRows: number,
   ): Promise<StoredListView | null>;
@@ -62,9 +63,9 @@ export type StoredListView = typeof listViews.$inferSelect;
 export type ListViewMeta = Pick<StoredListView, "id" | "name" | "builtIn" | "hidden">;
 export type NewListView = Pick<
   typeof listViews.$inferInsert,
-  "userId" | "listId" | "builtIn" | "name" | "hidden" | "chips"
+  "userId" | "listId" | "builtIn" | "name" | "hidden" | "chips" | "layout"
 >;
-type ListViewChanges = Partial<Pick<StoredListView, "name" | "hidden" | "chips">>;
+type ListViewChanges = Partial<Pick<StoredListView, "name" | "hidden" | "chips" | "layout">>;
 
 export function listViewRepository(database: Orm | Tx): ListViewRepository {
   const db = ormOf(database);
@@ -127,7 +128,7 @@ export function listViewRepository(database: Orm | Tx): ListViewRepository {
         if (existing) {
           const [row] = await tx
             .update(listViews)
-            .set({ name: view.name, chips: view.chips, hidden: false })
+            .set({ name: view.name, chips: view.chips, layout: view.layout, hidden: false })
             .where(and(eq(listViews.id, existing), listScope(view.userId, view.listId)))
             .returning();
           return row!;
@@ -148,7 +149,7 @@ export function listViewRepository(database: Orm | Tx): ListViewRepository {
         if (existing) {
           const [row] = await tx
             .update(listViews)
-            .set({ hidden: true, chips: null })
+            .set({ hidden: true, chips: null, layout: null })
             .where(and(eq(listViews.id, existing), listScope(userId, listId)))
             .returning();
           return row!;

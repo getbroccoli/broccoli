@@ -18,6 +18,7 @@ export type RecordListToolbarProps = {
   recordType?: string;
   /** Opens the spreadsheet import, when the viewer may import the list's records. */
   onImport?: () => void;
+  /** The list's own buttons, when they have no row above the table. */
   actions?: ReactNode;
 };
 
@@ -27,69 +28,61 @@ export type RecordListToolbarList = Pick<
 >;
 
 /**
- * A record list's toolbar parts, its changes reopening a folded list first, for `DataTable` or
- * `TableToolbar`: views and filters on the left, their chips beside the actions' row; resets in
- * the "…" menu.
+ * A record list's toolbar parts for `DataTable` or `TableToolbar`: filters on the left, Group,
+ * Sort and Columns on the right, the table's own actions in the "…" menu.
  */
-export function recordListToolbar({
-  list,
-  reopen,
-  inCard,
-  ...props
-}: RecordListToolbarProps & { reopen?: () => void; inCard: boolean }) {
-  const personal = {
-    ...list.personal,
-    changeView: (slug: string) => {
-      reopen?.();
-      list.personal.changeView(slug);
-    },
-    resetView: () => {
-      reopen?.();
-      return list.personal.resetView();
-    },
-  };
-  const parts: RecordListToolbarProps = {
-    ...props,
-    list: {
-      ...list,
-      personal,
-      changeSearch: (patch) => {
-        reopen?.();
-        list.changeSearch(patch);
-      },
-      viewer: {
-        ...list.viewer,
-        setChips: (next) => {
-          reopen?.();
-          list.viewer.setChips(next);
-        },
-      },
-    },
-  };
-  const { hasToolbar, views, hasColumnMenu } = list.query;
-  const main = hasToolbar || views.length > 0 || list.personal.canRestore;
+export function recordListToolbar(props: RecordListToolbarProps) {
+  const { list, recordType, onImport, actions } = props;
+  const { hasToolbar, views, hasColumnMenu, allowedFields, groupFields } = list.query;
+  const { canRestore } = list.personal;
   // Every field the list may sort by, so hiding the sorted column never hides its sort.
-  const sorts = main && list.query.allowedFields.some(({ sortable }) => sortable);
+  const sorts =
+    (hasToolbar || views.length > 0 || canRestore) &&
+    allowedFields.some(({ sortable }) => sortable);
   return {
-    start: (actions: ReactNode) => (
-      <RecordListToolbarStart
-        {...parts}
-        visibility={inCard ? "mobile" : "always"}
-        trailing={actions}
-      />
+    start: (actions: ReactNode) => <RecordListToolbarStart {...props} trailing={actions} />,
+    end: (actions || sorts || hasColumnMenu || groupFields.length > 0) && (
+      <>
+        <RecordListToolbarEnd {...props} sorts={sorts} />
+        {actions}
+      </>
     ),
-    desktopStart: (actions: ReactNode) => (
-      <RecordListToolbarStart {...parts} visibility="desktop" trailing={actions} />
+    menu: (recordType || onImport || hasColumnMenu || canRestore) && (
+      <RecordListToolbarMenu list={list} recordType={recordType} onImport={onImport} />
     ),
-    end: (props.actions || sorts || hasColumnMenu || list.query.groupFields.length > 0) && (
-      <RecordListToolbarEnd {...parts} sorts={sorts} />
-    ),
-    menu: (main || props.recordType) && (
-      <RecordListToolbarMenu
-        list={parts.list}
-        recordType={parts.recordType}
-        onImport={parts.onImport}
-      />
-    ),
+  };
+}
+
+/** The list whose changes open it first, for a folded list that is empty. */
+export function reopeningList<List extends RecordListToolbarList>(
+  list: List,
+  reopen: (() => void) | undefined,
+): List {
+  if (!reopen) return list;
+  const { personal, viewer, changeSearch } = list;
+  return {
+    ...list,
+    personal: {
+      ...personal,
+      changeView: (slug: string) => {
+        reopen();
+        personal.changeView(slug);
+      },
+      resetView: () => {
+        reopen();
+        personal.resetView();
+      },
+    },
+    changeSearch: (patch: Parameters<List["changeSearch"]>[0]) => {
+      reopen();
+      changeSearch(patch);
+    },
+    viewer: {
+      ...viewer,
+      setChips: (next: Parameters<List["viewer"]["setChips"]>[0]) => {
+        reopen();
+        viewer.setChips(next);
+      },
+    },
   };
 }
