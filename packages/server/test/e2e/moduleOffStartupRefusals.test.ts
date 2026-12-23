@@ -120,12 +120,13 @@ test("leaves out a package that needs a refused package", async ({ live, orm }) 
   ]);
 });
 
-test("runs the frozen Example package whose ranges admit this host", async ({
+test("leaves out the frozen Example package built for SDK 0.1", async ({
   live,
   orm,
   databaseUrl,
 }) => {
   const example = frozenExample("example-compatible.tgz");
+  const healthy = migrationPackage("acme.healthy");
   await storedCandidate(live, {
     moduleId: example.moduleId,
     version: example.version,
@@ -133,31 +134,35 @@ test("runs the frozen Example package whose ranges admit this host", async ({
     bytes: example.bytes,
     manifest: { sdk: example.sdk, webSdk: example.webSdk, dependsOn: [] },
   });
-  await seedBuildApproval(orm, [example.digest], confirmedBuild());
-  const { modules } = await loadLive(live);
-  expect(modules.map(({ definition }) => definition.id)).toContain(example.moduleId);
+  await storedCandidate(live, healthy);
+  await seedBuildApproval(orm, [example.digest, healthy.digest], confirmedBuild());
   await new TestSeed(orm).passwordFor(live.owner.user!.userId, TEST_OWNER.password);
 
+  const { modules, refused } = await loadLive(live);
+
+  expect(modules.map(({ definition }) => definition.id)).toEqual([healthy.moduleId]);
+  expect(refused).toHaveLength(1);
+  expect(refused[0]).toMatchObject({
+    moduleId: example.moduleId,
+    reason: "SDK_RANGE_UNMET",
+  });
+  expect(refused[0]!.message).toContain("its SDK range doesn't include this server's SDK");
+  expect((await orm.execute(sql`select * from module_off`)).rows).toMatchObject([
+    {
+      module_id: example.moduleId,
+      cause: "stopped_working",
+      reason: "sdk_range_unmet",
+      detail: "SDK_RANGE_UNMET",
+      digest: example.digest,
+    },
+  ]);
   const server = await startTestBroccoliServer(databaseUrl, { modules });
   try {
     expect(await waitForStartup(server)).toMatchObject({ status: "ready" });
     const browser = createBrowser(server.url);
     expect((await browser.post("/api/auth/sign-in/email", TEST_OWNER)).status).toBe(200);
-    const response = await browser.graphql("{ recordTypes { recordType } appMenu { path } }");
-    expect(await response.json()).toMatchObject({
-      data: {
-        recordTypes: expect.arrayContaining([{ recordType: "acme.example.Item" }]) as unknown,
-        appMenu: expect.arrayContaining([{ path: "/assets" }]) as unknown,
-      },
-    });
-    const asset = await fetch(
-      `${server.url}/module-packages/${example.digest.slice("sha256:".length)}/web/index.js`,
-    );
-    expect(asset.status).toBe(200);
-    expect(asset.headers.get("content-type")).toBe("text/javascript; charset=utf-8");
-    expect(Buffer.from(await asset.arrayBuffer())).toEqual(
-      execFileSync("tar", ["-xOzf", example.path, "web/index.js"]),
-    );
+    const response = await browser.graphql("{ __typename }");
+    expect(await response.json()).toEqual({ data: { __typename: "Query" } });
   } finally {
     await server.stop();
   }
@@ -289,8 +294,9 @@ function frozenExample(file: string): FrozenExample {
   if (!compatible || !pinned) {
     throw new Error("Missing frozen Example archives in the provenance block");
   }
-  expect(admits(compatible.sdk, SDK_VERSION)).toBe(true);
+  expect(admits(compatible.sdk, SDK_VERSION)).toBe(false);
   expect(admits(compatible.webSdk, WEB_SDK_VERSION)).toBe(true);
+  expect(admits(pinned.sdk, SDK_VERSION)).toBe(false);
   expect(admits(pinned.webSdk, WEB_SDK_VERSION)).toBe(false);
   const selected = examples.get(file);
   if (!selected) throw new Error(`Missing frozen Example archive ${file}`);
