@@ -1,4 +1,15 @@
-import { integer, numeric, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  char,
+  date,
+  integer,
+  numeric,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+  varchar,
+} from "drizzle-orm/pg-core";
 import { expect, it } from "vitest";
 
 import { type RecordStorage, recordStorage, storedRecordType } from "./index";
@@ -25,6 +36,46 @@ it("refuses a port title missing from the storage columns", () => {
   expect(create).toThrow(/employee/i);
   expect(create).toThrow(/title/i);
   expect(create).toThrow(/label/i);
+});
+
+it("refuses a uuid, enum, numeric or date title column", () => {
+  for (const column of [
+    oddTitles.asUuid,
+    oddTitles.asEnum,
+    oddTitles.asNumeric,
+    oddTitles.asDate,
+  ]) {
+    const create = () =>
+      storedRecordType({} as never, {
+        storage: recordStorage({
+          table: oddTitles,
+          id: oddTitles.id,
+          columns: { title: column },
+        }),
+        permissions: PERMISSIONS,
+        port: TITLE_PORT,
+      });
+
+    expect(create).toThrow(/employee/i);
+    expect(create).toThrow(/title/i);
+    expect(create).toThrow(/text/i);
+  }
+});
+
+it("accepts a varchar or char title column", () => {
+  for (const column of [oddTitles.asVarchar, oddTitles.asChar]) {
+    expect(() =>
+      storedRecordType({} as never, {
+        storage: recordStorage({
+          table: oddTitles,
+          id: oddTitles.id,
+          columns: { title: column },
+        }),
+        permissions: PERMISSIONS,
+        port: TITLE_PORT,
+      }),
+    ).not.toThrow();
+  }
 });
 
 it("refuses a nullable title column", () => {
@@ -226,6 +277,18 @@ const measures = pgTable("test_measures", {
   title: text("title").notNull(),
   hours: numeric("hours"),
   at: timestamp("at", { mode: "string" }),
+});
+
+const titleMood = pgEnum("title_mood", ["ok", "bad"]);
+
+const oddTitles = pgTable("test_odd_titles", {
+  id: uuid("id").primaryKey(),
+  asUuid: uuid("as_uuid").notNull(),
+  asEnum: titleMood("as_enum").notNull(),
+  asNumeric: numeric("as_numeric").notNull(),
+  asDate: date("as_date", { mode: "string" }).notNull(),
+  asVarchar: varchar("as_varchar", { length: 20 }).notNull(),
+  asChar: char("as_char", { length: 8 }).notNull(),
 });
 
 const departments = pgTable("test_departments", {

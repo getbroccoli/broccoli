@@ -113,6 +113,8 @@ export function storedRecordType<Table extends PgTable>(db: Orm, input: StoredRe
   } satisfies RecordTypeRegistration & { port: RecordPort };
 }
 
+const TEXT_COLUMN = new Set(["PgText", "PgVarchar", "PgChar"]);
+
 interface SelectKeys {
   id: string;
   subject?: string;
@@ -132,7 +134,8 @@ function selectKeys(input: StoredRecordInput): SelectKeys {
   const title = storage.columns[input.port.title];
   if (!title) refuse(object, `title field "${input.port.title}" has no column`);
   if (!title.notNull) refuse(object, `title column "${title.name}" must not be null`);
-  if (title.dataType !== "string") refuse(object, `title column "${title.name}" is not text`);
+  if (!TEXT_COLUMN.has(title.columnType))
+    refuse(object, `title column "${title.name}" is not text`);
   const subject = input.subject ? columnKey(columns, input.subject) : undefined;
   if (input.subject && !subject) refuse(object, "subject column is not on the table");
   if (input.subject && input.subject.columnType !== "PgUUID")

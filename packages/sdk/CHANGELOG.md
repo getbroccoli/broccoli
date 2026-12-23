@@ -10,10 +10,11 @@
 
 - The module guide uses the factory for ordinary records.
 - `storedRecordType` applies a `property` from its input to the list, the total, groups and the id read.
+- A stored title must be a `text`, `varchar` or `char` column.
 
 ### What to change in your module
 
-- Adopt the helper for UUID-backed plain records and keep special policy in custom ports. Pass `property` into `storedRecordType`. Spreading it onto the result does not filter those reads.
+- Adopt the helper for UUID-backed plain records and keep special policy in custom ports. Pass `property` into `storedRecordType`. Spreading it onto the result does not filter those reads. Give the title a text column.
 
 ## 0.1.63
 
