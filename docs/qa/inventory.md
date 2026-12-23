@@ -25,7 +25,7 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 - [ ] Saving -1.00 as the Purchase price on the asset page is refused with "A purchase price can't be below zero." and the old price stays; 0.00 saves.
 - [ ] An electronic device shows Operating system and no vehicle fields; setting it to macOS adds "You set operating system to macOS" to History.
 - [ ] A Ford Transit Custom shows VIN, Registration, Model year, Fuel, Insurer, Insurer contact and Policy number and no Operating system; each saves as you go and appears in History by its label.
-- [ ] "…" › Delete opens "Delete this asset?" with "Its files are deleted with it. This can't be undone."; Cancel keeps the asset, Delete removes it and returns to the list. For an asset with holders the dialog says "This asset has holders, so it can't be deleted. Retire it instead." A model asks "Delete this model?" the same way.
+- [ ] "…" › Delete opens "Delete this asset?" with "Its files are deleted with it. This can't be undone."; Cancel keeps the asset, Delete removes it and returns to the list. For an assigned asset the dialog says "This asset is handed out, so it can't be deleted. Take it back, then retire it."; for one with earlier holders, "This asset has holders, so it can't be deleted. Retire it instead." A model asks "Delete this model?" the same way.
 - [ ] "…" › Set status (a cube icon) lists In repair, Lost and Retired for an asset in stock, each with its icon; In repair changes the status and History reads "changed status In stock → In repair"; from In repair it offers In stock.
 
 ## The list
@@ -43,14 +43,14 @@ Hold the "Inventory manager" profile yourself, and have a demo employee who has 
 - [ ] An asset in stock shows "Hand out" beside "…"; an assigned one shows "Take back" instead; a reader without update rights sees neither.
 - [ ] "Hand out" opens a dialog with Holder ("Anyone but you."), From ("Empty: today."), Return by ("For a loan. Empty: theirs until taken back."), Condition (Good), the note "They get an email about it, once they have joined Broccoli." and the button "Hand out".
 - [ ] Choosing yourself as the holder says "You can't hand an asset to yourself." under Holder; a From after today says "Pick today or an earlier day."; a Return by before From says "Return by can't be before <day>."
-- [ ] Handing it out from last week until yesterday closes the dialog: Status Assigned, the holder, Since last week and Return by yesterday in red; Location is gone; the asset is in Overdue; History reads "Handed out" with "Handed out to <name>".
+- [ ] Handing it out from last week until yesterday closes the dialog: Status Assigned, the holder, Since last week and Return by yesterday in red; Location is empty; the asset is in Overdue; History reads "Handed out" with "Handed out to <name>".
 - [ ] Mailpit has "<asset> was handed to you" for the holder, with "Return it by <day>." and "Open asset"; a holder who has not joined gets no email and the hand out still saves.
 - [ ] "Take back" opens a dialog with Until ("Empty: today."), Condition back, Kept at ("The asset goes back in stock there."), the note "Mark lost if it never came back: its history keeps the holder.", and the buttons "Mark lost" and "Take back".
 - [ ] Take back with no condition or place marks those fields; taking it back as Worn at London office makes it In stock, Worn, at London office, out of Overdue; History reads "Taken back" with "Taken back from <name>, worn, kept at London office"; Mailpit has "<asset> was taken back" with "It came back worn."
 - [ ] The Holders table lists each holding newest first with Holder, From, Until ("Now" while held), Condition ("Good → Worn" once back) and Returned (a Returned or Lost badge).
 - [ ] Hand out from before the last return marks From with "From can't be before <day>, when the last holder gave it back."
 - [ ] "Mark lost" makes it Lost with no location and keeps its condition; the holding's Returned reads Lost; Mailpit has "<asset> was marked lost" reading "It was marked lost."
-- [ ] An assigned asset shows no Location; taken back, it shows again.
+- [ ] On an assigned asset, choosing a Location says under the field "This asset is handed out. Take it back to set its location."; once it is taken back, the choice saves.
 - [ ] Remove a person who still holds an asset: the asset stays Assigned with no holder, and "Take back" or "Mark lost" frees it. History reads "Taken back from a removed person, worn, kept at London office".
 - [ ] In Settings › Permissions › Test permissions, Act as the holder: `/inventory` lists only their asset, and its page is read-only.
 - [ ] Only for whoever may update every asset: Purchase price is left out of the page, history and export for everyone else, holders and managers included. Acting as the holder, the page has no Purchase price row, nor any other empty field.

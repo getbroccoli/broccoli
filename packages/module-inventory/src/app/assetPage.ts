@@ -24,7 +24,7 @@ export const assetPage: AppPageDeclaration = {
         props: { title: { $state: "/route/asset/title" } },
         slots: {
           actions: ["handOut", "takeBack", "menu"],
-          side: ["state", "tag", "details", "labels", "notes"],
+          side: ["state", "tag", "details", "location", "moreDetails", "labels", "notes"],
         },
         children: [
           "holdersSection",
@@ -128,10 +128,22 @@ export const assetPage: AppPageDeclaration = {
         },
         children: [],
       },
-      details: savedFields("details", [
-        "model",
-        "serialNumber",
-        "location",
+      details: savedFields("details", ["model", "serialNumber"]),
+      location: {
+        type: "RecordForm",
+        props: { ...THIS_ASSET, fields: ["location"], state: { $bindState: "/edit/location" } },
+        on: {
+          change: {
+            action: "call",
+            params: {
+              name: "inventory.setAssetLocation",
+              values: { assetId: ASSET_ID, location: { $state: "/edit/location/location" } },
+            },
+          },
+        },
+        children: [],
+      },
+      moreDetails: savedFields("moreDetails", [
         "condition",
         ...ASSET_CUSTOM_FIELDS.map(({ id }) => id),
         "purchaseDate",

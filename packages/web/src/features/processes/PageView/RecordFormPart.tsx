@@ -91,7 +91,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   useLayoutEffect(() => () => setForm(undefined), [id, setForm]);
   // A blank form's state holds the defaults it shows, so a create action gets them without an edit.
   const defaults = blankWithoutId && record.status === "ready" ? record.values : {};
-  const seed = form === undefined && fields.some((name) => Object.hasOwn(defaults, name));
+  const seed = form === undefined && Object.keys(defaults).length > 0;
   useEffect(() => {
     if (seed && record.status === "ready") setForm(startValuesOf(record, fields, true));
   }, [seed, record, fields, setForm]);

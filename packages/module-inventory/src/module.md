@@ -66,7 +66,7 @@ The manager then saves the vehicle's details on the asset page (mutation `record
 - Overdue means the return-by date is before today.
 - Categories start as eight seeded ones, with fixed ids: Electronic device, Office equipment, Furniture, Uniform and workwear, Vehicle, Software licence, Keys and access cards, Other. An admin renames, reorders, adds and makes them inactive in Settings › Inventory. A category with models is made inactive, never deleted. The custom fields of each show only on assets of that category.
 - Handing out an asset in stock opens a holding, which records one person's time with it; its return-by date can't be before the day it starts. Taking the asset back, or marking it lost, closes the holding. Nobody hands an asset to themselves or takes one back from themselves.
-- An assigned asset is with its holder, so it has no location.
+- An assigned asset is with its holder, so it has no location, and setting one is refused until it is taken back.
 - Removing a person deletes their holdings. An asset they still held stays assigned with no holder until it is taken back or marked lost.
 
 ## Data model

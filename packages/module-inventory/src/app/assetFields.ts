@@ -111,15 +111,7 @@ export const ASSET_FIELDS: FieldDescription[] = [
     kind: "boolean",
     filterable: true,
   },
-  {
-    name: "location",
-    label: "Location",
-    kind: "link",
-    to: "location",
-    filterable: true,
-    // An assigned asset is with its holder, so it has no location to show or set.
-    shownWhen: { field: "status", values: ASSET_STATUSES.filter((id) => id !== "ASSIGNED") },
-  },
+  { name: "location", label: "Location", kind: "link", to: "location", filterable: true },
   { name: "purchaseDate", label: "Purchase date", kind: "date", filterable: true, sortable: true },
   { name: PURCHASE_PRICE, label: "Purchase price", kind: "money", currency: "company" },
   {
