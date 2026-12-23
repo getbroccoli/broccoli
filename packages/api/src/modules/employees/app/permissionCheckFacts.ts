@@ -20,6 +20,7 @@ import { createOwnerService, type ActingAsService } from "../../../core/instance
 import { createWriteModeService } from "../../../core/records";
 import {
   liveProfilesOf,
+  mayUseProfilesOf,
   permissionProfileRepository,
   readListedProfileDefinitions,
   readProfileDefinitions,
@@ -324,8 +325,5 @@ function fixedRuleOf(
   }
   if (question.action !== "act_as") return null;
   if (question.personId === question.subjectId) return "REFUSED_NEVER_ACTS_AS_THEMSELVES";
-  const held = new Set(person.profiles);
-  return subject.profiles.every((profile) => held.has(profile))
-    ? null
-    : "REFUSED_ACT_AS_NEEDS_THEIR_PROFILES";
+  return mayUseProfilesOf(person, subject.profiles) ? null : "REFUSED_ACT_AS_NEEDS_THEIR_PROFILES";
 }

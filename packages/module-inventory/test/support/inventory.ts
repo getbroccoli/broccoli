@@ -9,6 +9,7 @@ import {
   type SecurityContext,
 } from "@getbroccoli/sdk/security";
 import {
+  actingAs,
   assembleProfiles,
   checkAppPages,
   checkRecordPorts,
@@ -155,6 +156,14 @@ export async function inventory(orm: Orm, seed: TestSeed) {
       profiles: ["ADMIN"],
       definitions,
     });
+  /** `actor` acting as a new inventory manager. */
+  const actingAsManager = async (actor: SecurityContext) =>
+    actingAs(orm, {
+      actor,
+      employeeId: (await seed.employee()).id,
+      profiles: ["EMPLOYEE", "inventory.MANAGER"],
+      definitions,
+    });
   /**
    * An employee whose custom profile holds these operations and the employee grants, so a category
    * action can be allowed without the inventory manager profile.
@@ -210,6 +219,7 @@ export async function inventory(orm: Orm, seed: TestSeed) {
     imports,
     as,
     asAdmin,
+    actingAsManager,
     holding,
     agent,
     agentTools,

@@ -134,6 +134,26 @@ test("answers acting as oneself with the fixed rule, even for an admin", async (
   });
 });
 
+test("answers that the owner may act as someone holding a profile the owner lacks", async ({
+  orm,
+  seed,
+}) => {
+  const owner = await seed.owner();
+  const olivia = await seed.employee({ firstName: "Olivia", userId: owner.user!.userId });
+  const { key } = await seed.permissionProfile({ label: "HR" });
+  const benUser = await seed.user({ email: "ben@example.com", permissionProfiles: [key] });
+  const ben = await seed.employee({ firstName: "Ben", userId: benUser.id });
+
+  const check = await permissionCheckService(orm).checkPermission(ADMIN, {
+    personId: olivia.id,
+    action: "act_as",
+    object: "employee",
+    subjectId: ben.id,
+  });
+
+  expect(check).toMatchObject({ allowed: true, reason: "ALLOWED_BY_GRANT", profile: "OWNER" });
+});
+
 test("answers acting as a report holding a profile the person lacks with the fixed rule", async ({
   orm,
   seed,

@@ -113,7 +113,7 @@ enum PermissionCheckReason {
   REFUSED_OWNER_NEVER_DELETED
   "Nobody can act as themselves."
   REFUSED_NEVER_ACTS_AS_THEMSELVES
-  "Acting as someone needs every profile they hold."
+  "Anyone but the owner needs every profile someone holds to act as them."
   REFUSED_ACT_AS_NEEDS_THEIR_PROFILES
   "A built-in grant that would have allowed it is switched off in this workspace."
   REFUSED_BUILT_IN_GRANT_REMOVED

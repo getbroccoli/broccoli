@@ -200,7 +200,7 @@ function ActAsButton({
   );
 }
 
-/** Why Act as is off: it is oneself, the owner, or a person with a profile the caller doesn't hold. */
+/** Why Act as is off: it is oneself, the owner, or, unless the caller is the owner, a person with a profile they don't hold. */
 function refusalOf(person: TestedPerson, test: PermissionTest, viewerId: string): string {
   if (person.id === viewerId) return t("settings.permissions.test.actAsSelf");
   if (test.profiles.includes("OWNER")) return t("settings.permissions.test.actAsOwner");
