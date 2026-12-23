@@ -13,6 +13,7 @@
 ### What to change in your module
 
 - New starters include the check. For existing modules, copy and adapt it to a record with restricted access.
+- A module made from an earlier starter still lets every employee read its parking rules. Remove the EMPLOYEE grant `acme.parking.rules.read.all` from `src/index.ts` if that is not wanted. Once a workspace runs that version, Employee loses the grant unless it already stores its own copy.
 
 ## 0.1.12
 
