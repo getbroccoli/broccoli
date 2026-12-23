@@ -4,14 +4,11 @@
 
 ### Added
 
-- `storedRecordType` derives records, checked reads and subjects from storage and scope.
+- `storedRecordType` derives records, checked reads and subjects from storage and scope. Pass `property` on its input. A title is text, varchar or char, and a text or choice field cannot use an enum, bigint, timestamp or array column. `complete` must keep each record's id, order and title.
 
 ### Changed
 
 - The module guide uses the factory for ordinary records.
-- `storedRecordType` applies a `property` from its input to the list, the total, groups and the id read.
-- A stored title must be a `text`, `varchar` or `char` column. A text or choice field cannot use an enum, bigint, timestamp or array column.
-- `complete` is refused when it changes a title on the record it was given.
 
 ### What to change in your module
 
