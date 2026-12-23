@@ -124,7 +124,7 @@ export function PerDiemForm({
             ))}
           </div>
         </fieldset>
-        {!!lockedReason && <p className="text-sm text-muted-foreground">{!!lockedReason}</p>}
+        {lockedReason && <p className="text-sm text-muted-foreground">{lockedReason}</p>}
         {failure && (
           <p role="alert" className="text-sm text-destructive">
             {t("expense.saveFailed", { message: failure })}

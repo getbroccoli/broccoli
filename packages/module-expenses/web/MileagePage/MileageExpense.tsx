@@ -36,7 +36,7 @@ export function MileageExpense({ expense }: Props) {
 
   return (
     <>
-      <DiscardPrompt unsaved={dirty} />
+      <DiscardPrompt unsaved={dirty && !loading} />
       <MileageScreen
         key={JSON.stringify(initial)}
         initial={initial}

@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { ExpenseOwner } from "../ExpenseOwner";
 import { expenseDay } from "../expenseText";
 import { t } from "../i18n";
@@ -22,12 +24,12 @@ export function ExpenseClaimState({ expense }: Props) {
   return (
     <>
       <ExpenseOwner employeeId={expense.employeeId} />
-      <Standing expense={expense} />
+      {standing(expense)}
     </>
   );
 }
 
-function Standing({ expense }: Props) {
+function standing(expense: Props["expense"]): ReactNode {
   const date = expenseDay(expense.spendDate, expense.createdAt);
   if (expense.claim) {
     return (

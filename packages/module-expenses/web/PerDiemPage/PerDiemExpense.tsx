@@ -37,7 +37,7 @@ export function PerDiemExpense({ expense }: Props) {
 
   return (
     <>
-      <DiscardPrompt unsaved={dirty} />
+      <DiscardPrompt unsaved={dirty && !loading} />
       <ExpenseLayoutHeader
         title={expense.description ?? t("perDiem.new")}
         subtitle={

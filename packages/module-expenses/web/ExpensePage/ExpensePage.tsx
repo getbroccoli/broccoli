@@ -132,7 +132,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
         </div>
       }
     >
-      <DiscardPrompt unsaved={dirty} />
+      <DiscardPrompt unsaved={dirty && !loading} />
       {chips.length > 0 && (
         <div className="mb-6">
           <WarningChips warnings={chips} />

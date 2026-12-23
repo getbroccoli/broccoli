@@ -36,7 +36,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] The paid claim shows "Paid" for its total, the date, method and reference; the employee's "Paid" total grows.
 - [ ] Both files of Export CSV hold the reference. Offline, the export says there was no answer.
 - [ ] Undo paid puts the claim back under "To pay".
-- [ ] A list of more than 200 claims or expenses has "Next page" and "First page".
+- [ ] With more than 200 rows, All, Paid and the Expenses tab have "Next page" and "First page"; a changed filter starts again at the first page.
 
 ## Settings
 
