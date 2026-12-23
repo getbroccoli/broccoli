@@ -34,7 +34,10 @@ export function useListViewBrowserState(
   const clearUnsaved = () => {
     if (!userId || !slug) return;
     removeUnsavedListView(browserStorage(), userId, listId, slug);
-    setState((previous) => ({ ...previous, unsaved: undefined }));
+    // The next view may be open already, with unsaved changes of its own.
+    setState((previous) =>
+      previous.identity === identity ? { ...previous, unsaved: undefined } : previous,
+    );
   };
   const writeFolded = (folded: string[]) => {
     if (!userId || !slug) return;

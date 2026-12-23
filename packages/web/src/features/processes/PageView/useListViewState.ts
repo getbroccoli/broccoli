@@ -11,7 +11,7 @@ import { ListViewsDocument } from "@/__generated__/graphql";
 import { type ListField } from "./listField";
 import { listQueryOf, type ListSearch } from "./listQueryOf";
 import type { ListViewRow, ResolvedListView } from "./personalListViews";
-import { sameListViewSettings, viewSearchOf } from "./unsavedListView";
+import { viewSearchOf } from "./unsavedListView";
 import { useListViewBrowserState } from "./useListViewBrowserState";
 import { useListViewMemory } from "./useListViewMemory";
 import { useListViewReorder } from "./useListViewReorder";
@@ -74,6 +74,8 @@ export function useListViewState({ props, fields, chipFields, search, listId }: 
     listId,
     userId,
     cache,
+    /** Whether the saved views and the fields they name are read, so a save keeps all of a view. */
+    ready: !source.viewsPending && !source.viewsFailed && fields.length > 0,
     openSlug,
     openTab,
     browser,
@@ -110,7 +112,7 @@ function useListViewSources({ props, userId, cache, listId, chipFields }: Source
   };
 }
 
-/** The list query of what the open view shows, and whether that differs from what is saved. */
+/** The list query of what the open view shows, of the view without the address, and of what is saved. */
 function listViewQueryFor({
   enabled,
   props,
@@ -123,15 +125,26 @@ function listViewQueryFor({
 }: QueryInput) {
   if (!enabled) {
     const query = listQueryOf(search, props, fields, chipFields);
-    return { query, shownSearch: search, changed: false };
+    return {
+      query,
+      shownSearch: search,
+      draftSearch: search,
+      draftQuery: query,
+      savedQuery: query,
+    };
   }
   const saved = openTab?.row?.layout ?? null;
   const view = openTab?.slug;
   const shownSearch = viewSearchOf({ ...search, view }, browser, saved);
   const queryOf = (shown: ListSearch) => listQueryOf(shown, props, fields, chipFields, { tabs });
-  const query = queryOf(shownSearch);
-  const savedQuery = queryOf(viewSearchOf({ view }, {}, saved));
-  return { query, shownSearch, changed: !sameListViewSettings(query, savedQuery) };
+  const draftSearch = viewSearchOf({ view }, browser, saved);
+  return {
+    query: queryOf(shownSearch),
+    shownSearch,
+    draftSearch,
+    draftQuery: queryOf(draftSearch),
+    savedQuery: queryOf(viewSearchOf({ view }, {}, saved)),
+  };
 }
 
 function useListViewRows(

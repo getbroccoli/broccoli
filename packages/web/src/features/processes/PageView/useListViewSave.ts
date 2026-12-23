@@ -1,5 +1,5 @@
 import { type ApolloCache, PayloadFailure, usePayloadMutation } from "@getbroccoli/web-sdk/data";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
 import { type ListViewSaveInput, SaveListViewDocument } from "@/__generated__/graphql";
@@ -11,23 +11,28 @@ import {
   clearedListSearch,
   listViewMemoryAllowed,
   listViewTargetInput,
+  readListViewBrowser,
 } from "./listViewBrowser";
 import {
   copyListViewBrowserState,
   listViewLayoutKey,
   removeUnsavedListView,
   setLastSelectedListView,
+  type UnsavedListView,
 } from "./listViewLayout";
 import type { ListSearch } from "./listQueryOf";
 import { type ResolvedListView, savedListViewSlug } from "./personalListViews";
 import {
-  changedListView,
   copiedListViewName,
+  hasValue,
+  listViewSettingsOf,
   sameListViewSettings,
   savedListViewSettings,
   type ShownListView,
   storedChipsOf,
 } from "./unsavedListView";
+import { useListViewAutosave } from "./useListViewAutosave";
+import type { ListViewQueue } from "./useListViewQueue";
 
 export type ListViewSaveResult = { ok: true; id: string } | { ok: false; error: string };
 
@@ -35,6 +40,7 @@ type Input = {
   enabled: boolean;
   viewsPending: boolean;
   viewsFailed: boolean;
+  ready: boolean;
   userId: string | undefined;
   listId: string;
   cache: ApolloCache;
@@ -43,17 +49,56 @@ type Input = {
   /** Names no new view may take. */
   takenNames: readonly string[];
   query: ShownListView & { folded: readonly string[] };
-  /** The search the open view shows, its saved layout and unsaved changes included. */
+  /** The search the open view shows, the address included. */
   shownSearch: ListSearch;
+  /** The open view with its unsaved changes, without what the address adds. */
+  draftSearch: ListSearch;
+  draftQuery: ShownListView;
+  /** What the open view shows when nothing is unsaved. */
+  savedQuery: ShownListView;
+  browser: { unsaved?: UnsavedListView; clearUnsaved: () => void };
+  queue: ListViewQueue;
   navigate: (patch: ListSearch) => unknown;
-  showSaved: () => void;
   refetchViews: () => void;
+  /** Takes a built-in view back to what its module declares, by the id of the person's own row. */
+  resetView: (id: string) => Promise<void>;
 };
 
-/** Saving what the open view shows: into the view itself, or as a new one. */
+/** Saving the open view: its changes by themselves, with an undo, and its name; and copying it. */
 export function useListViewSave(input: Input) {
-  const [saving, setSaving] = useState(false);
-  const save = useSaveListView(input);
+  const { userId, listId, openTab, takenNames, browser, queue } = input;
+  const page: Page = { input, save: useSaveListView(input), stillOpen: useStillOpen(input) };
+  const view = `${listId}\u0000${openTab?.slug ?? ""}`;
+  const offerUndo = useUndoOffer(page, view);
+  useListViewAutosave({
+    view,
+    ready: input.ready,
+    busy: queue.busy,
+    unsaved: browser.unsaved,
+    isKept: () =>
+      Boolean(userId && openTab && readListViewBrowser(userId, listId, openTab.slug).unsaved),
+    save: () => void saveChanges(page, offerUndo),
+  });
+  return {
+    createView: (name: string) => createView(page, name),
+    renameView: (openView: ResolvedListView, name: string) => saveView(page, openView, name),
+    duplicateView: async () => {
+      if (!openTab) return;
+      const created = await createView(page, copiedListViewName(openTab.name, takenNames));
+      if (!created.ok) toast.error(created.error, { id: FAILED_TOAST });
+    },
+  };
+}
+
+/** One rendering of the open view, and what its saves need. */
+type Page = {
+  input: Input;
+  save: ReturnType<typeof useSaveListView>;
+  /** The page as it is now, if the view that was open still is. */
+  stillOpen: () => Input | null;
+};
+
+function useStillOpen(input: Input): Page["stillOpen"] {
   const latest = useRef<Input | null>(null);
   useEffect(() => {
     latest.current = input;
@@ -61,62 +106,107 @@ export function useListViewSave(input: Input) {
       latest.current = null;
     };
   });
-  /** What the page shows now, if it still shows what was sent: a change made meanwhile stays unsaved. */
-  const stillShown = () => {
+  return () => {
     const now = latest.current;
-    return now?.listId === input.listId &&
-      now.openTab?.slug === input.openTab?.slug &&
-      sameListViewSettings(now.query, input.query)
-      ? now
-      : null;
-  };
-  /** Runs one save at a time and says in a toast that it failed. */
-  const saveOnce = async (run: () => Promise<ListViewSaveResult>) => {
-    if (saving) return;
-    setSaving(true);
-    const result = await run();
-    setSaving(false);
-    if (!result.ok) toast.error(result.error, { id: "list-view-save-failed" });
-  };
-  const createView = async (name: string): Promise<ListViewSaveResult> => {
-    const origin = input.openTab?.slug;
-    const saved = await save({ listId: input.listId, name, ...savedListViewSettings(input) });
-    if (saved.ok && origin && stillShown()) {
-      openCreatedView(input, origin, savedListViewSlug(saved.id));
-    }
-    return saved;
-  };
-  const saveChanges = async (openTab: ResolvedListView): Promise<ListViewSaveResult> => {
-    const target = { listId: input.listId, ...listViewTargetInput(openTab.target) };
-    const settings = savedListViewSettings(input);
-    const saved = await save({ ...target, name: openTab.name, ...settings });
-    if (!saved.ok) return saved;
-    const now = stillShown();
-    if (now) now.showSaved();
-    else forgetSavedChanges(input, openTab.slug);
-    return saved;
-  };
-  return {
-    saving,
-    createView,
-    renameView: (view: ResolvedListView, name: string) =>
-      save({
-        listId: input.listId,
-        ...listViewTargetInput(view.target),
-        name,
-        // Renaming keeps the saved filters; the ones on screen may not be saved yet.
-        chips: storedChipsOf(view),
-      }),
-    saveView: () => {
-      const { openTab } = input;
-      if (openTab?.own) void saveOnce(() => saveChanges(openTab));
-    },
-    duplicateView: () => {
-      const { openTab, takenNames } = input;
-      if (openTab) void saveOnce(() => createView(copiedListViewName(openTab.name, takenNames)));
-    },
+    return now?.listId === input.listId && now.openTab?.slug === input.openTab?.slug ? now : null;
   };
 }
+
+/** Offers to undo the first save after a view opens, until another view does. */
+function useUndoOffer(page: Page, view: string) {
+  const offered = useRef(false);
+  useEffect(
+    () => () => {
+      offered.current = false;
+      toast.dismiss(UNDO_TOAST);
+    },
+    [view],
+  );
+  return (savedId: string) => {
+    if (!page.stillOpen() || offered.current) return;
+    offered.current = true;
+    const onClick = () => {
+      offered.current = false;
+      void undoChanges(page, savedId);
+    };
+    toast.success(t("processes.list.viewUpdated"), {
+      id: UNDO_TOAST,
+      action: { label: t("processes.list.undoViewUpdate"), onClick },
+    });
+  };
+}
+
+async function saveChanges(page: Page, offerUndo: (savedId: string) => void): Promise<void> {
+  const { input, stillOpen } = page;
+  const { openTab, browser, draftQuery, savedQuery } = input;
+  if (!openTab || !browser.unsaved) return;
+  if (sameListViewSettings(draftQuery, savedQuery)) {
+    forgetSaved(input, openTab.slug, browser.unsaved, stillOpen());
+    return;
+  }
+  const saved = await saveView(page, openTab, openTab.name);
+  if (!saved.ok) {
+    const onClick = () => void saveChanges(page, offerUndo);
+    const action = { label: t("processes.list.saveAgain"), onClick };
+    toast.error(saved.error, { id: FAILED_TOAST, action });
+    return;
+  }
+  offerUndo(saved.id);
+}
+
+/** Saves a view under a name, with its unsaved changes if it has any. */
+async function saveView(
+  { input, save, stillOpen }: Page,
+  view: ResolvedListView,
+  name: string,
+): Promise<ListViewSaveResult> {
+  const { listId, filterBar, draftQuery, draftSearch, browser, queue } = input;
+  const { unsaved } = browser;
+  const draft = { filterBar, openTab: view, query: draftQuery, shownSearch: draftSearch };
+  const settings = unsaved ? savedListViewSettings(draft) : { chips: storedChipsOf(view) };
+  const saved = await queue.run(() =>
+    save({ listId, ...listViewTargetInput(view.target), name, ...settings }),
+  );
+  if (saved.ok) toast.dismiss(FAILED_TOAST);
+  if (saved.ok && unsaved) forgetSaved(input, view.slug, unsaved, stillOpen());
+  return saved;
+}
+
+/** Puts the view back as it was before the save that this page made. */
+async function undoChanges({ input, save, stillOpen }: Page, savedId: string): Promise<void> {
+  const { listId, openTab, savedQuery, queue } = input;
+  const now = stillOpen();
+  if (!now?.openTab || !openTab) return;
+  if (!openTab.row) return now.resetView(savedId);
+  const { target, name } = now.openTab;
+  const { layout } = listViewSettingsOf(savedQuery);
+  const before = { name, chips: storedChipsOf(openTab), layout };
+  const saved = await queue.run(() => save({ listId, ...listViewTargetInput(target), ...before }));
+  if (saved.ok) stillOpen()?.browser.clearUnsaved();
+  else toast.error(saved.error, { id: FAILED_TOAST });
+}
+
+async function createView(
+  { input, save, stillOpen }: Page,
+  name: string,
+): Promise<ListViewSaveResult> {
+  const { listId, openTab, query, queue } = input;
+  const saved = await queue.run(() => save({ listId, name, ...savedListViewSettings(input) }));
+  const now = stillOpen();
+  if (saved.ok && openTab && now && sameListViewSettings(now.query, query)) {
+    openCreatedView(input, openTab.slug, savedListViewSlug(saved.id));
+  }
+  return saved;
+}
+
+/** Takes away offers to undo or repeat a save of a view that is reset, deleted or hidden. */
+export function dismissListViewSaveToasts(): void {
+  toast.dismiss(UNDO_TOAST);
+  toast.dismiss(FAILED_TOAST);
+}
+
+const FAILED_TOAST = "list-view-save-failed";
+const UNDO_TOAST = "list-view-updated";
 
 function useSaveListView({ cache, listId, refetchViews }: Input) {
   // The saved-view cache helpers merge this response, so Apollo must not normalize it.
@@ -137,14 +227,24 @@ function useSaveListView({ cache, listId, refetchViews }: Input) {
   };
 }
 
-/** Drops the unsaved changes of a view left while it saved, unless they changed since. */
-function forgetSavedChanges({ userId, listId, shownSearch }: Input, slug: string): void {
+/**
+ * Drops changes that are saved, unless the view changed since. A filter without a value yet stays
+ * on screen, but no longer in the browser, where it would hide changes from other devices.
+ */
+function forgetSaved(
+  { userId, listId }: Input,
+  slug: string,
+  saved: UnsavedListView,
+  now: Input | null,
+): void {
   if (!userId) return;
   const storage = browserStorage();
-  const sent = JSON.stringify(changedListView(shownSearch, {}));
+  const sent = JSON.stringify(saved);
   if (storage.getItem(listViewLayoutKey(userId, listId, slug)) === sent) {
     removeUnsavedListView(storage, userId, listId, slug);
   }
+  const unchanged = now && JSON.stringify(now.browser.unsaved) === sent;
+  if (unchanged && (saved.chips ?? []).every(hasValue)) now.browser.clearUnsaved();
 }
 
 /** Opens a new view with the folded groups and widths of the one it came from. */
@@ -153,7 +253,6 @@ function openCreatedView(input: Input, origin: string, created: string): void {
   if (userId) {
     const storage = browserStorage();
     copyListViewBrowserState(storage, userId, listId, origin, created, query.folded);
-    removeUnsavedListView(storage, userId, listId, origin);
     if (listViewMemoryAllowed(enabled, userId, viewsPending, viewsFailed)) {
       setLastSelectedListView(storage, userId, listId, created);
     }

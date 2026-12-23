@@ -123,7 +123,7 @@ export function RecordListPart({
     matching,
   );
   const selecting = bulk && bulk.selectedIds.size > 0;
-  const searchActions = recordListSearchActions(query, { setAfter, changeSearch });
+  const actions = recordListSearchActions(query, { setAfter, changeSearch: personal.showSearch });
   // A list with no rows on its first page says so in one line, without headers or an illustration.
   const noRows = hasNoRows(notice, after, listRead.data, tableGroups, rows);
   // A filter that matches nothing keeps the table, so the toolbar and the chip being typed stay put.
@@ -168,7 +168,7 @@ export function RecordListPart({
       actions={slots?.bulkActions}
     />
   );
-  const rowsNotice = recordListSearchNoticeOf(notice, noRows, listState, searchActions);
+  const rowsNotice = recordListSearchNoticeOf(notice, noRows, listState, actions);
   const list = (
     <RecordListData
       tableColumns={tableColumns}

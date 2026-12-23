@@ -68,10 +68,6 @@ export function reopeningList<List extends RecordListToolbarList>(
         reopen();
         personal.changeView(slug);
       },
-      resetView: () => {
-        reopen();
-        personal.resetView();
-      },
     },
     changeSearch: (patch: Parameters<List["changeSearch"]>[0]) => {
       reopen();

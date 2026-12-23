@@ -18,8 +18,10 @@ import { removeDeletedListView, removeRestoredListViews } from "../cache";
 import {
   browserStorage,
   clearedListSearch,
+  clearedViewSettings,
   listViewMemoryAllowed,
   listViewTargetInput,
+  pinnedViewSearch,
   removedListViewSearch,
 } from "./listViewBrowser";
 import {
@@ -36,6 +38,8 @@ import {
   type ResolvedListView,
   resolveListViewTabs,
 } from "./personalListViews";
+import type { ListViewQueue } from "./useListViewQueue";
+import { dismissListViewSaveToasts } from "./useListViewSave";
 
 type DeleteViewRun = ReturnType<
   typeof usePayloadMutation<DeleteListViewMutation, DeleteListViewMutationVariables>
@@ -61,15 +65,17 @@ type Input = {
   openSlug: string | null;
   openTab: ResolvedListView | undefined;
   tabs: readonly ResolvedListView[];
+  search: ListSearch;
   navigate: (patch: ListSearch) => unknown;
-  browser: { reset: () => void };
+  queue: ListViewQueue;
+  browser: { reset: () => void; clearUnsaved: () => void; clearFolded: () => void };
   refetchViews: () => void;
   rememberRestoredView: (slug: string | null) => void;
 };
 
-/** Deleting or hiding the open view, and restoring the module's built-in views. */
+/** Deleting, hiding or resetting the open view, and restoring the module's built-in views. */
 export function useListViewActions(input: Input) {
-  const { openTab, tabs } = input;
+  const { openTab, tabs, queue } = input;
   // The saved-view cache helpers merge these responses, so Apollo must not normalize them.
   const [deleteView] = usePayloadMutation(DeleteListViewDocument, { fetchPolicy: "no-cache" });
   const [restoreViews] = usePayloadMutation(RestoreBuiltInListViewsDocument, {
@@ -78,7 +84,7 @@ export function useListViewActions(input: Input) {
   });
   const [deleteTarget, setDeleteTarget] = useState<ResolvedListView | null>(null);
   const deleteListView = (target: ResolvedListView) =>
-    void performDelete({ ...input, target, deleteView });
+    void queue.run(() => performDelete({ ...input, target, deleteView }));
   return {
     deleteTarget,
     /** Hides an open built-in view, which can be restored; asks first before deleting an own one. */
@@ -92,7 +98,9 @@ export function useListViewActions(input: Input) {
       if (deleteTarget) deleteListView(deleteTarget);
       setDeleteTarget(null);
     },
-    restore: () => performRestore({ ...input, restoreViews }),
+    /** Takes an open built-in view back to what its module declares, its name included. */
+    resetView: (id: string) => queue.run(() => performReset({ ...input, id, deleteView })),
+    restore: () => queue.run(() => performRestore({ ...input, restoreViews })),
   };
 }
 
@@ -113,6 +121,7 @@ async function performDelete(
       input.refetchViews();
     }
     if (userId) removeListViewBrowserState(browserStorage(), userId, listId, target.slug);
+    dismissListViewSaveToasts();
     const nextSearch = removedListViewSearch(openSlug, target.slug, tabs);
     if (nextSearch) {
       rememberSelectedListView(input, nextSearch.view);
@@ -120,6 +129,27 @@ async function performDelete(
     }
   } catch {
     toast.error(t("processes.list.deleteFailed"));
+  }
+}
+
+async function performReset(
+  input: Input & { id: string; deleteView: DeleteViewRun },
+): Promise<void> {
+  const { id, listId, cache, openSlug, search, navigate, browser, deleteView } = input;
+  // Before the request: the person may have opened another view by the time it answers.
+  const shown = { ...clearedViewSettings(), folded: undefined };
+  void navigate(pinnedViewSearch(search, openSlug, shown));
+  try {
+    // Deleting the person's own row by its id, not the view by its slug, leaves the module's view.
+    const result = await deleteView({ variables: { input: { listId, id } } });
+    if (!removeDeletedListView(cache, listId, result.deletedListViewId, result.listView)) {
+      input.refetchViews();
+    }
+    browser.clearUnsaved();
+    browser.clearFolded();
+    dismissListViewSaveToasts();
+  } catch {
+    toast.error(t("processes.list.resetViewFailed"));
   }
 }
 

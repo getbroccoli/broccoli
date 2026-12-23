@@ -13,7 +13,6 @@ import { t } from "@/i18n";
 
 import type { usePersonalListViews } from "../usePersonalListViews";
 import type { ResolvedListView } from "../personalListViews";
-import { ListViewChangedDot } from "./ListViewChangedDot";
 import { ListViewMenu } from "./ListViewMenu";
 
 type Props = {
@@ -39,7 +38,6 @@ export function ListViewMoreMenu({ personal, views, ref }: Props) {
             !open && "text-foreground/70 hover:text-foreground",
           )}
         >
-          {open && personal.changed && <ListViewChangedDot />}
           <span className="max-w-40 truncate">
             {open?.name ?? t("processes.list.hiddenViews", { count: String(views.length) })}
           </span>

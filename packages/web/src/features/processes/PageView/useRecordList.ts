@@ -156,7 +156,7 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
     after,
     query,
     skip: !type || personal.viewsPending,
-    clearGroup: () => personal.changeSearch({ group: undefined, folded: undefined }),
+    clearGroup: personal.clearGroup,
     membership: totalMembershipOf(recordType, filter, query.search),
     queryKey,
   });
