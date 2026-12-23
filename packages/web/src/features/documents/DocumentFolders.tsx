@@ -1,4 +1,4 @@
-import { FolderOpen, FolderPlus, MagnifyingGlass, WarningCircle } from "@phosphor-icons/react";
+import { FolderOpen, FolderPlus, WarningCircle } from "@phosphor-icons/react";
 import { useState } from "react";
 import {
   Button,
@@ -31,6 +31,7 @@ import {
   placePath,
 } from "./folderRows";
 import type { DocumentPlace } from "./folderTree";
+import { NoMatches } from "./NoMatches";
 
 type Props = {
   /** The employee whose documents these are, or null for the company's. */
@@ -219,25 +220,6 @@ export function DocumentFolders(props: Props) {
         onClose={() => setPreviewId(null)}
       />
     </section>
-  );
-}
-
-type NoMatchesProps = { query: string; filtered: boolean; onClear: () => void };
-
-/** Says a search or its filters found nothing, and clears them. */
-function NoMatches({ query, filtered, onClear }: NoMatchesProps) {
-  return (
-    <TableState
-      icon={MagnifyingGlass}
-      title={
-        filtered ? t("documents.list.noFilterMatch") : t("documents.folders.noMatches", { query })
-      }
-      action={
-        <Button variant="outline" size="sm" onClick={onClear}>
-          {t(filtered ? "documents.list.clearFilters" : "documents.folders.clearSearch")}
-        </Button>
-      }
-    />
   );
 }
 

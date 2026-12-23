@@ -1,4 +1,4 @@
-import { File, MagnifyingGlass, WarningCircle } from "@phosphor-icons/react";
+import { File, WarningCircle } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Avatar } from "@getbroccoli/web-sdk/people";
 import { Button, DataTable, type DataTableColumn, TableState } from "@getbroccoli/web-sdk/ui";
@@ -17,6 +17,7 @@ import { PeopleViewSwitch } from "./DocumentPeople";
 import { DocumentPreview } from "./DocumentPreview";
 import { NAME_COLUMN, WIDE_ONLY } from "./folderColumns";
 import type { DocumentsListSearch } from "./documentsListSearch";
+import { NoMatches } from "./NoMatches";
 import { visibilityText } from "./visibility";
 
 /** The People tab's answer: null when the viewer's grants reach no employee's documents but their own. */
@@ -59,31 +60,19 @@ export function DocumentsList({
   const categories = (current ?? previous)?.categories ?? [];
   // Without categories there is none to name, and every file has the same readers.
   const categorized = !categories.every(({ general }) => general);
-  const query = search.q?.trim();
+  const query = search.q?.trim() ?? "";
   const clear = () => writeSearch({ q: undefined, filter: [], after: undefined }, true);
-  const emptyState = search.filter.length ? (
-    <TableState
-      icon={MagnifyingGlass}
-      title={t("documents.list.noFilterMatch")}
-      action={
-        <Button variant="outline" size="sm" onClick={clear}>
-          {t("documents.list.clearFilters")}
-        </Button>
-      }
-    />
-  ) : query ? (
-    <TableState
-      icon={MagnifyingGlass}
-      title={t("documents.folders.noMatches", { query })}
-      action={
-        <Button variant="outline" size="sm" onClick={() => list.changeQuery("")}>
-          {t("documents.folders.clearSearch")}
-        </Button>
-      }
-    />
-  ) : (
-    <TableState icon={File} title={t("documents.list.empty")} />
-  );
+  const filtered = search.filter.length > 0;
+  const emptyState =
+    filtered || query ? (
+      <NoMatches
+        query={query}
+        filtered={filtered}
+        onClear={filtered ? clear : () => list.changeQuery("")}
+      />
+    ) : (
+      <TableState icon={File} title={t("documents.list.empty")} />
+    );
   const preview = list.rows?.find(({ id }) => id === previewId);
 
   const columns: DataTableColumn<ListedDocument>[] = [
