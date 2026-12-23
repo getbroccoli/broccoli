@@ -40,12 +40,7 @@ export function PerDiemExpense({ expense }: Props) {
       <DiscardPrompt unsaved={dirty && !loading} />
       <ExpenseLayoutHeader
         title={expense.description ?? t("perDiem.new")}
-        subtitle={
-          <>
-            {expense.description && `${t("perDiem.new")} · `}
-            <ExpenseClaimState expense={expense} />
-          </>
-        }
+        subtitle={<ExpenseClaimState expense={expense} />}
         actions={claimable && <ExpenseActions expense={expense} claimBlocked={dirty} />}
       />
       {expense.warnings.length > 0 && (
