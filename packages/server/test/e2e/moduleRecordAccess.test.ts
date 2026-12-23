@@ -71,6 +71,13 @@ test("describes only the record types the caller may read", async ({ env }) => {
                 { id: "other", label: "Other" },
               ],
             },
+            {
+              ...fieldDefaults,
+              name: "paymentReference",
+              label: "Payment reference",
+              kind: "TEXT",
+              filterable: false,
+            },
             { ...fieldDefaults, name: "total", label: "Total", kind: "MONEY", filterable: false },
             { ...fieldDefaults, name: "labels", label: "Labels", kind: "LABELS" },
           ],
