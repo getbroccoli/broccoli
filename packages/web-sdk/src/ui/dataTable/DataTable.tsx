@@ -168,8 +168,10 @@ export function DataTable<Row, SortKey extends string>({
   const selectablePageRows = selection?.canSelect
     ? pageRows.filter((row) => selection.canSelect!(row))
     : pageRows;
-  // Without a row to pick, the checkboxes would only take up room.
-  const picking = selection?.canSelect && selectablePageRows.length === 0 ? undefined : selection;
+  // Without a row to pick or clear, the checkboxes would only take up room.
+  const nothingToPick =
+    selection?.canSelect && selectablePageRows.length === 0 && selection.selectedIds.size === 0;
+  const picking = nothingToPick ? undefined : selection;
   const pageSelected =
     selectablePageRows.length > 0 &&
     selectablePageRows.every((row) => selection!.selectedIds.has(getRowId(row)));
