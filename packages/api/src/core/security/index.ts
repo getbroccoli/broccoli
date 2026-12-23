@@ -29,6 +29,7 @@ export {
   isCustomProfileKey,
   isModuleCoreGrant,
   mayGrantAtScope,
+  mayUseProfilesOf,
   MODULE_GRANTABLE_CORE_OBJECTS,
   withoutRemovedCoreGrants,
   parseCustomGrants,

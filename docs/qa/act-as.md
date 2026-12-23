@@ -34,4 +34,5 @@ A manual check of acting as someone from their panel, the banner, and stopping, 
 ## Who may
 
 - [ ] A manager's ⋯ menu offers "Act as" for a direct report, never for someone further down, a colleague, their own manager, or a report who is an admin.
-- [ ] An admin's menu offers it for everyone but themselves and the owner's person.
+- [ ] An admin's menu offers it for everyone but themselves, the owner's person and anyone holding a profile the admin doesn't.
+- [ ] The owner's menu offers it for everyone but themselves, an admin and the holder of a custom profile included. Acting as the admin, Settings shows what the admin sees, without Reset.

@@ -12,6 +12,7 @@ import type { Orm } from "@getbroccoli/sdk/db";
 
 import {
   liveProfilesOf,
+  mayUseProfilesOf,
   permissionProfileRepository,
   readProfileDefinitions,
 } from "../../security";
@@ -25,8 +26,8 @@ import { actingSessionRepository, instanceRepository } from "../db";
 export interface ActingAsService {
   /**
    * The ids among `employeeIds` the caller may act as now: a signed-in user in their own browser
-   * session, whose `act_as` grant reaches the employee, never themselves, and only an employee whose
-   * profiles the caller holds too, so acting adds no right.
+   * session, whose `act_as` grant reaches the employee, never themselves. Anyone but the owner also
+   * needs to hold every profile the employee does, so acting adds no right.
    */
   actableEmployees: (ctx: SecurityContext, employeeIds: readonly string[]) => Promise<Set<string>>;
   /**
@@ -134,8 +135,8 @@ async function readActableProfiles(
   );
   if (reached.length === 0) return new Map();
   const profiles = await readProfilesOfEmployees(reading, reached);
-  const held = new Set(caller.permissionProfiles);
-  return new Map([...profiles].filter(([, theirs]) => theirs.every((one) => held.has(one))));
+  const holder = { isOwner: caller.isOwner, profiles: caller.permissionProfiles };
+  return new Map([...profiles].filter(([, theirs]) => mayUseProfilesOf(holder, theirs)));
 }
 
 /** Each existing employee's live, loaded profiles, by employee. */

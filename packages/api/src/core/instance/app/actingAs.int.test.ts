@@ -24,6 +24,14 @@ test("an admin may act as any other employee", async ({ orm, seed }) => {
   expect(await actingAs(orm).actableEmployees(ctx, ids)).toEqual(new Set(ids));
 });
 
+test("the owner may act as an admin", async ({ orm, seed }) => {
+  const admin = await seed.user({ email: "casey@example.com", permissionProfiles: ["ADMIN"] });
+  const employee = await seed.employee({ userId: admin.id });
+  const ctx = signedIn(orm, { employeeId: null, profiles: ["EMPLOYEE", "OWNER"] });
+
+  expect(await actingAs(orm).actableEmployees(ctx, [employee.id])).toEqual(new Set([employee.id]));
+});
+
 test("a manager may act as a direct report", async ({ orm, seed }) => {
   const manager = await seed.employee();
   const report = await seed.employee();
