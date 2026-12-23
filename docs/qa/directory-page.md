@@ -27,7 +27,7 @@ A manual check of the People page against a development stack.
 - [ ] With email set up, "Invite them to sign in" is on, Permissions lists the same choices as the invite dialog, and the button reads "Add and send invite". It adds the person, toasts "Invite sent" and opens their panel, which shows Pending; ticked permissions apply once they join.
 - [ ] With "No email" in Settings, the button reads "Add and create link". It shows "Invite link for <name>" with Copy link; Done or Close opens their panel.
 - [ ] Switching the invite off hides Permissions and the button reads "Add person"; the panel shows Not invited and Send invite.
-- [ ] When the invite request fails after the person was added, a toast says so, their panel opens and Send invite there works; adding them is not repeated.
+- [ ] When the invite request fails after the person was added, a toast says so (and to choose the permissions again, when any were ticked), their panel opens and Send invite there works; adding them is not repeated.
 - [ ] Adding someone whose email already has an account says no invite was created.
 - [ ] In the sample company, and for someone who may add people but not manage the workspace, there is no invite switch and the button reads "Add person".
 - [ ] At 390px wide the names stack and the whole form can be reached.

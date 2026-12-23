@@ -35,6 +35,8 @@ export const peopleEn = {
   "people.add.failed": "Couldn’t add this person. Try again.",
   "people.add.inviteFailed":
     "{name} was added, but the invite wasn’t created. Try again with Send invite.",
+  "people.add.inviteFailedPermissions":
+    "{name} was added, but the invite wasn’t created. Try again with Send invite and choose their permissions again.",
   "people.add.hasAccount":
     "{name} was added. Their email already has an account, so no invite was created.",
   "people.empty.title": "No people yet",

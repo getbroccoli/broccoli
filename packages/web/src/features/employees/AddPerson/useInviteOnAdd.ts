@@ -48,7 +48,11 @@ export function useInviteOnAdd() {
       if (sent.link) return { id, name, link: sent.link, expiresAt: sent.expiresAt };
       toastSentInvites(1);
     } catch {
-      toast.error(t("people.add.inviteFailed", { name }));
+      toast.error(
+        profiles.length > 0
+          ? t("people.add.inviteFailedPermissions", { name })
+          : t("people.add.inviteFailed", { name }),
+      );
     }
     return null;
   };

@@ -191,6 +191,7 @@ export function AddPersonDialog({ returnFocusRef, onClose }: Props) {
               profiles={invite.profiles}
               onProfilesChange={invite.setProfiles}
               inviteOrigin={invite.inviteOrigin}
+              saving={saving}
             />
           )}
           {failed && (
