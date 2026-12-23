@@ -9,12 +9,12 @@ import {
   type DocumentCategoryKind,
   ReorderDocumentCategoriesDocument,
 } from "@/__generated__/graphql";
+import { SensitiveTag, visibilityText } from "@/features/documents";
 import { type MessageKey, t } from "@/i18n";
 
 import { type DocumentCategorySetting, rememberReorderedCategories } from "./cache";
 import { DocumentCategoryMenu } from "./DocumentCategoryMenu";
-import { DocumentCategoryNameDialog } from "./DocumentCategoryNameDialog";
-import { SensitivePill } from "./SensitivePill";
+import { NewDocumentCategory } from "./NewDocumentCategory";
 import { reachLine } from "./reachLine";
 
 type Props = {
@@ -29,6 +29,8 @@ type Props = {
 export function DocumentCategoryList({ kind, title, categories, onStale }: Props) {
   const [creating, setCreating] = useState(false);
   const cache = useCache();
+  const [only] = categories;
+  const general = categories.length === 1 && only?.general ? only : null;
   const [reorderCategories, reordering] = usePayloadMutation(ReorderDocumentCategoriesDocument);
 
   const move = async (index: number, by: number) => {
@@ -60,21 +62,27 @@ export function DocumentCategoryList({ kind, title, categories, onStale }: Props
         <p className="rounded-xl border border-border px-4 py-3 text-sm text-muted-foreground">
           {t("settings.documents.empty")}
         </p>
+      ) : general ? (
+        <p className="rounded-xl border border-border px-4 py-3 text-sm text-muted-foreground">
+          {t("settings.documents.withoutCategories", {
+            visibility: visibilityText(general.visibility),
+          })}
+        </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full min-w-[44rem] text-sm">
+          <table className="w-full min-w-[56rem] table-fixed text-sm">
             <thead className="bg-muted/60 text-left">
               <tr className="border-b border-border">
                 <th scope="col" className="px-4 py-3 font-medium">
                   {t("settings.documents.column.category")}
                 </th>
-                <th scope="col" className="px-4 py-3 font-medium">
+                <th scope="col" className="w-40 px-4 py-3 font-medium">
                   {t("settings.documents.column.approval")}
                 </th>
                 <th scope="col" className="px-4 py-3 font-medium">
                   {t("settings.documents.column.reach")}
                 </th>
-                <th scope="col" className="w-24 px-4 py-3 text-right font-medium">
+                <th scope="col" className="w-28 px-4 py-3 text-right font-medium">
                   {t("settings.documents.column.documents")}
                 </th>
                 <th scope="col" className="w-32 px-4 py-3">
@@ -88,14 +96,16 @@ export function DocumentCategoryList({ kind, title, categories, onStale }: Props
                   <th scope="row" className="px-4 py-3 text-left font-normal">
                     <span className="flex items-center gap-2 font-semibold">
                       <span className="[overflow-wrap:anywhere]">{category.name}</span>
-                      {category.sensitive && <SensitivePill />}
+                      {category.sensitive && <SensitiveTag />}
                     </span>
                   </th>
                   <td className="px-4 py-3 text-muted-foreground">
                     {approvalWord(category.approval)}
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">
-                    {reachLine(category.reachedBy)}
+                    {category.visibility
+                      ? visibilityText(category.visibility)
+                      : reachLine(category.reachedBy)}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">{category.documentCount}</td>
                   <td className="px-4 py-3">
@@ -129,13 +139,7 @@ export function DocumentCategoryList({ kind, title, categories, onStale }: Props
           </table>
         </div>
       )}
-      {creating && (
-        <DocumentCategoryNameDialog
-          category={null}
-          kind={kind}
-          onClose={() => setCreating(false)}
-        />
-      )}
+      {creating && <NewDocumentCategory kind={kind} onClose={() => setCreating(false)} />}
     </div>
   );
 }

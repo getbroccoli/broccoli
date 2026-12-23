@@ -21,6 +21,8 @@ export interface RecordPropertyReach {
   unnamedScope: RecordScope;
   /** The scope for a record's current value; null, missing or unregistered values use `unnamedScope`. */
   scopeOf(value: string | null | undefined): RecordScope;
+  /** The scope of a record with this value shared this way; `scopeOf` when its sharing is null. */
+  sharedScopeOf(value: string | null | undefined, sharing: string | null | undefined): RecordScope;
   /** The SQL condition a listed row meets for the action, before paging. */
   condition(valueExpression: SQL, subjectExpression: SQL | AnyPgColumn): SQL;
 }
@@ -75,12 +77,31 @@ export async function recordPropertyReach(
   const scopeOf = (value: string | null | undefined): RecordScope =>
     (value == null ? undefined : values.find((each) => each.value === value)?.scope) ??
     unnamedScope;
+  // Sharing decides who reads a record; changing it stays with the grants.
+  const sharing = action === "read" ? property.sharing : undefined;
+  const sharedScopes = await sharing?.scopesOf(ctx);
   return {
     values,
     unnamedScope,
     scopeOf,
-    condition: (valueExpression, subjectExpression) =>
-      conditionOf(values, unnamedScope, valueExpression, subjectExpression),
+    sharedScopeOf: (value, way) => {
+      const scope = scopeOf(value);
+      if (scope === "all" || way == null || !sharedScopes) return scope;
+      return sharedScopes.get(way) ?? "none";
+    },
+    condition: (valueExpression, subjectExpression) => {
+      const conditionFor = (reached: typeof values, unnamed: RecordScope) =>
+        conditionOf(reached, unnamed, valueExpression, subjectExpression);
+      if (!sharing || !sharedScopes) return conditionFor(values, unnamedScope);
+      const ways = [...sharedScopes].filter(([, scope]) => scope !== "none");
+      return or(
+        and(sql`${sharing.expression} is null`, conditionFor(values, unnamedScope)),
+        conditionFor(values.map(onlyAll), onlyAll({ scope: unnamedScope }).scope),
+        ...ways.map(([way, scope]) =>
+          and(sql`${sharing.expression} = ${way}`, inRecordScope(scope, subjectExpression)),
+        ),
+      )!;
+    },
   };
 }
 
@@ -99,6 +120,11 @@ export async function readableConditionOf(
     return reach.condition(source.property.expression, subject);
   }
   return inRecordScope(await ctx.recordScope(source.scope.object, "read"), subject);
+}
+
+/** The same reach without the grants on fewer than all, which a shared record does not follow. */
+function onlyAll<T extends { scope: RecordScope }>(reached: T): T {
+  return reached.scope === "all" ? reached : { ...reached, scope: "none" };
 }
 
 /** OR over each reached value and the unnamed sensitive scope for null or unregistered values. */

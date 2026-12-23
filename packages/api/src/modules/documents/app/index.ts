@@ -12,4 +12,13 @@ export {
   type EmployeeDocuments,
 } from "./documentService";
 export { createDocumentFolderService, type DocumentFolderService } from "./documentFolderService";
+export {
+  createDocumentVisibilityService,
+  type DocumentVisibilityService,
+} from "./documentVisibilityService";
+export {
+  createFirstDocumentCategoriesService,
+  type DocumentSetup,
+  type FirstDocumentCategoriesService,
+} from "./firstDocumentCategoriesService";
 export type { DocumentPerson } from "./documentList";

@@ -1,7 +1,8 @@
 import DataLoader from "dataloader";
-import { mutationPayload } from "@getbroccoli/sdk/graphql";
+import { mutationPayload, toEnum } from "@getbroccoli/sdk/graphql";
 import type { Orm } from "@getbroccoli/sdk/db";
 import type { Employee, Employees } from "@getbroccoli/sdk/employees";
+import type { Label, Records } from "@getbroccoli/sdk/records";
 
 import { opensInline } from "../../../core/files";
 import { perRequest, type Resolvers, type ResolversTypes } from "../../../core/graphql";
@@ -11,49 +12,41 @@ import {
   type DocumentCategoryService,
   type DocumentFolderService,
   type DocumentService,
+  type DocumentVisibilityService,
+  type FirstDocumentCategoriesService,
 } from "../app";
 import { documentUrl } from "../http";
 import { documentCategoryResolvers } from "./categoryResolvers";
+import { documentFolderResolvers } from "./folderResolvers";
+import { documentVisibilityResolvers } from "./visibilityResolvers";
 
 const EXPECTED_ERRORS = ["INVALID_INPUT", "NOT_FOUND"] as const;
-const FOLDER_ERRORS = ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"] as const;
-/** The folder fields a caller who may update it changes, named as the inputs name them. */
-const FOLDER_FIELDS = ["name", "parentId"];
 
 export function createResolvers(
   services: {
     documents: DocumentService;
     categories: DocumentCategoryService;
     folders: DocumentFolderService;
+    visibility: DocumentVisibilityService;
+    firstCategories: FirstDocumentCategoriesService;
   },
-  orm: Orm,
-  employees: Employees,
+  {
+    orm,
+    employees,
+    records,
+  }: { orm: Orm; employees: Employees; records: Pick<Records, "listLabels"> },
 ): Resolvers {
-  const { documents, categories: categoryService, folders } = services;
+  const { documents, categories: categoryService } = services;
   const categorySettings = documentCategoryResolvers(categoryService);
+  const folderResolvers = documentFolderResolvers(services.folders);
+  const visibility = documentVisibilityResolvers(services.visibility, services.firstCategories);
   const history = createRecordHistoryReaderService(orm, {
     document: documentRecordType(orm),
   });
-  // The names of the document categories a document may name, both kinds; one read per request.
-  const categories = perRequest(() =>
-    documents
-      .listAllCategories()
-      .then((found) => new Map(found.map((category) => [category.key, category]))),
-  );
-  // The categories and documents the caller reaches beyond their own; one read per request.
-  const listed = perRequest((context) => documents.listCategories(context.getActor()));
-  // What the caller may do to folders; their grants read once per request.
-  const folderAccess = perRequest((context) => folders.accessOf(context.getActor()));
-  // The people a document is about or was added by, among those the caller may read; one read per request.
-  const people = perRequest(
-    (context) =>
-      new DataLoader<string, Employee | null>(async (employeeIds) => {
-        const found = await employees.read(context.getActor(), employeeIds);
-        return employeeIds.map((id) => found.get(id) ?? null);
-      }),
-  );
+  const { categories, listed, people, labels } = requestReads(documents, { employees, records });
   return {
     Query: {
+      ...visibility.Query,
       documentList: async (_parent, _args, context) => ((await listed(context)) ? {} : null),
       companyDocuments: (_parent, _args, context) =>
         documents.listCompanyDocuments(context.getActor()),
@@ -73,16 +66,14 @@ export function createResolvers(
     DocumentPerson: {
       employee: ({ employeeId }, _args, context) => people(context).load(employeeId),
     },
-    DocumentFolder: {
-      access: async (folder, _args, context) => {
-        const { canUpdate, canDelete } = (await folderAccess(context))(folder);
-        return { canUpdate, canDelete, editableFields: canUpdate ? FOLDER_FIELDS : [] };
-      },
-    },
+    DocumentFolder: folderResolvers.DocumentFolder,
     Mutation: {
       documents: () => ({}),
     },
+    DocumentSetup: visibility.DocumentSetup,
+    EmployeeDocumentCategory: visibility.EmployeeDocumentCategory,
     DocumentsMutation: {
+      ...visibility.DocumentsMutation,
       renameDocument: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["RenameDocumentPayload"]>(
           async () => ({ document: await documents.rename(context.getActor(), input) }),
@@ -104,38 +95,7 @@ export function createResolvers(
           async () => ({ deletedDocumentId: await documents.delete(context.getActor(), input.id) }),
           EXPECTED_ERRORS,
         ),
-      createDocumentFolder: (_parent, { input }, context) =>
-        mutationPayload<ResolversTypes["DocumentFolderPayload"]>(
-          async () => ({
-            folder: await folders.create(context.getActor(), {
-              employeeId: input.employeeId ?? null,
-              category: input.category,
-              parentId: input.parentId ?? null,
-              name: input.name,
-            }),
-          }),
-          FOLDER_ERRORS,
-        ),
-      renameDocumentFolder: (_parent, { input }, context) =>
-        mutationPayload<ResolversTypes["DocumentFolderPayload"]>(
-          async () => ({ folder: await folders.rename(context.getActor(), input) }),
-          FOLDER_ERRORS,
-        ),
-      moveDocumentFolder: (_parent, { input }, context) =>
-        mutationPayload<ResolversTypes["DocumentFolderPayload"]>(
-          async () => ({
-            folder: await folders.move(context.getActor(), {
-              id: input.id,
-              parentId: input.parentId ?? null,
-            }),
-          }),
-          FOLDER_ERRORS,
-        ),
-      deleteDocumentFolder: (_parent, { input }, context) =>
-        mutationPayload<ResolversTypes["DeleteDocumentFolderPayload"]>(
-          async () => ({ deletedFolderId: await folders.delete(context.getActor(), input.id) }),
-          FOLDER_ERRORS,
-        ),
+      ...folderResolvers.DocumentsMutation,
       ...categorySettings.DocumentsMutation,
     },
     DocumentCategorySetting: categorySettings.DocumentCategorySetting,
@@ -143,11 +103,19 @@ export function createResolvers(
       documents: ({ id }, _args, context) => documents.listFor(context.getActor(), id),
     },
     Document: {
+      ...visibility.Document,
+      labels: async ({ id }, _args, context) =>
+        (await labels(context).load(id)).map((label) => ({
+          ...label,
+          colour: toEnum(label.colour),
+        })),
       category: async ({ category }, _args, context) =>
         (await categories(context)).get(category) ?? {
           key: category,
           name: category,
           sensitive: false,
+          visibility: null,
+          general: false,
         },
       opensInline: ({ mimeType }) => opensInline(mimeType),
       url: ({ id }) => documentUrl(id),
@@ -162,4 +130,36 @@ export function createResolvers(
         }),
     },
   };
+}
+
+/** What several fields of one request need, each read once. */
+function requestReads(
+  documents: DocumentService,
+  { employees, records }: { employees: Employees; records: Pick<Records, "listLabels"> },
+) {
+  // The names of the document categories a document may name, both kinds; one read per request.
+  const categories = perRequest(() =>
+    documents
+      .listAllCategories()
+      .then((found) => new Map(found.map((category) => [category.key, category]))),
+  );
+  // The categories and documents the caller reaches beyond their own; one read per request.
+  const listed = perRequest((context) => documents.listCategories(context.getActor()));
+  // The people a document is about or was added by, among those the caller may read; one read per request.
+  const people = perRequest(
+    (context) =>
+      new DataLoader<string, Employee | null>(async (employeeIds) => {
+        const found = await employees.read(context.getActor(), employeeIds);
+        return employeeIds.map((id) => found.get(id) ?? null);
+      }),
+  );
+  // The labels of the documents on a page; one read per request.
+  const labels = perRequest(
+    (context) =>
+      new DataLoader<string, Label[]>(async (documentIds) => {
+        const found = await records.listLabels(context.getActor(), "document", documentIds);
+        return documentIds.map((id) => found.get(id) ?? []);
+      }),
+  );
+  return { categories, listed, people, labels };
 }

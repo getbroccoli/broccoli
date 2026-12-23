@@ -5,6 +5,7 @@ import { recordListsRevision } from "@/apollo";
 
 import {
   CreateLabelDocument,
+  DocumentListDocument,
   LabelRecordCountsDocument,
   LabelsDocument,
   PageRecordDocument,
@@ -49,6 +50,7 @@ export function useSetRecordLabels() {
       RecordListRowsDocument,
       RecordListGroupsDocument,
       RecordHistoryDocument,
+      DocumentListDocument,
       LabelRecordCountsDocument,
     ],
     awaitRefetch: false,

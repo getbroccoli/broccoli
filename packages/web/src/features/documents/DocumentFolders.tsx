@@ -4,17 +4,18 @@ import {
   Button,
   DataTable,
   type DataTableSort,
+  type FilterChip,
   SortMenu,
-  TableSearchField,
   TableState,
 } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
-import { SEARCH_MAX_LENGTH } from "@/lib/listPage";
 
 import { AddDocumentDialog } from "./AddDocumentDialog";
 import type { DocumentCategorySection, DocumentSubject } from "./cache";
 import { DocumentDropArea } from "./DocumentDropArea";
+import { documentFilterOf, isFiltering } from "./documentFilter";
+import { DocumentFilterBar } from "./DocumentFilterBar";
 import { DocumentMenu } from "./DocumentMenu";
 import { DocumentPreview } from "./DocumentPreview";
 import { type Crumb, FolderBreadcrumb, SearchScope } from "./FolderBreadcrumb";
@@ -40,8 +41,6 @@ type Props = {
   onRetry: () => void;
   /** The section's accessible name, and the breadcrumb's first step. */
   label: string;
-  /** The root search field's placeholder. */
-  searchLabel: string;
   /** What the root says when it lists no category. */
   empty: string;
   place: DocumentPlace;
@@ -61,23 +60,28 @@ const BY_NAME: DataTableSort<FolderSortKey> = { key: "name", direction: "asc" };
 export function DocumentFolders(props: Props) {
   const { employee, sections, place, label } = props;
   const [query, setQuery] = useState("");
+  const [chips, setChips] = useState<FilterChip[]>([]);
   const [everywhere, setEverywhere] = useState(false);
   const [sort, setSort] = useState(BY_NAME);
   // The files the open Add dialog starts with, none from its button; null while it is closed.
   const [adding, setAdding] = useState<readonly File[] | null>(null);
   const [naming, setNaming] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
-  const view = folderView({ sections: sections ?? [], place, query, everywhere, sort });
+  const filter = documentFilterOf(chips);
+  const view = folderView({ sections: sections ?? [], place, query, filter, everywhere, sort });
   const { mode, section } = view;
   const folder = view.path.at(-1);
-  const placeName = folder?.name ?? section?.category.name ?? label;
-  const searchLabel = section
-    ? t("documents.folders.searchIn", { place: placeName })
-    : props.searchLabel;
+  // Without categories the root is the top level of the folders, named as the section is.
+  const category = section?.category.general ? undefined : section?.category;
+  const placeName = folder?.name ?? category?.name ?? label;
   const addable = (sections ?? []).filter(({ canAdd }) => canAdd);
 
-  const go = (next: DocumentPlace) => {
+  const clearSearch = () => {
     setQuery("");
+    setChips([]);
+  };
+  const go = (next: DocumentPlace) => {
+    clearSearch();
     setEverywhere(false);
     props.onPlaceChange(next);
   };
@@ -90,23 +94,32 @@ export function DocumentFolders(props: Props) {
       });
   };
   const crumbs = breadcrumbOf(view, label, go, props.parent);
-  const columns = folderColumns(mode, open, (row) =>
+  const showsVisibility = (section ? [section] : (sections ?? [])).some(
+    ({ canChooseVisibility }) => canChooseVisibility,
+  );
+  const menu = (row: FolderRow) =>
     row.kind === "folder" ? (
       <FolderMenu section={row.section} folder={row.folder} onOpen={() => open(row)} />
     ) : (
       row.kind === "document" && (
         <DocumentMenu employee={employee} document={row.document} onOpen={() => open(row)} />
       )
-    ),
-  );
+    );
+  const columns = folderColumns(mode, open, menu, showsVisibility);
   const emptyState =
     mode === "search" ? (
       <TableState
         icon={MagnifyingGlass}
-        title={t("documents.folders.noMatches", { query: query.trim() })}
+        title={
+          isFiltering(filter)
+            ? t("documents.list.noFilterMatch")
+            : t("documents.folders.noMatches", { query: query.trim() })
+        }
         action={
-          <Button variant="outline" size="sm" onClick={() => setQuery("")}>
-            {t("documents.folders.clearSearch")}
+          <Button variant="outline" size="sm" onClick={clearSearch}>
+            {t(
+              isFiltering(filter) ? "documents.list.clearFilters" : "documents.folders.clearSearch",
+            )}
           </Button>
         }
       />
@@ -114,7 +127,9 @@ export function DocumentFolders(props: Props) {
       <TableState
         icon={FolderOpen}
         title={
-          mode === "root" ? props.empty : t("documents.folders.emptyFolder", { place: placeName })
+          mode === "root" || (!category && !folder)
+            ? props.empty
+            : t("documents.folders.emptyFolder", { place: placeName })
         }
         action={
           mode === "folder" &&
@@ -144,17 +159,16 @@ export function DocumentFolders(props: Props) {
           isLoading={!sections && !props.failed}
           toolbar={(actions) => (
             <>
-              <TableSearchField
-                query={query}
+              <DocumentFilterBar
+                query={query || undefined}
                 onQueryChange={(next) => setQuery(next ?? "")}
-                maxLength={SEARCH_MAX_LENGTH}
-                label={searchLabel}
-                placeholder={searchLabel}
+                chips={chips}
+                onChipsChange={setChips}
+                trailing={actions}
               />
-              {query.trim() && section && (
+              {mode === "search" && (category || folder) && (
                 <SearchScope place={placeName} everywhere={everywhere} onChange={setEverywhere} />
               )}
-              {actions}
               <FolderBreadcrumb crumbs={crumbs} onBack={crumbs.at(-2)?.onOpen} />
             </>
           )}
@@ -209,6 +223,7 @@ export function DocumentFolders(props: Props) {
       <Preview
         employee={employee}
         sections={sections}
+        label={label}
         documentId={previewId}
         onClose={() => setPreviewId(null)}
       />
@@ -227,7 +242,7 @@ function breadcrumbOf(
   return [
     ...(parent ? [{ key: "parent", name: parent.label, onOpen: parent.onOpen }] : []),
     { key: "root", name: label, onOpen: () => go({}) },
-    ...(category
+    ...(category && !category.general
       ? [{ key: "category", name: category.name, onOpen: () => go({ category: category.key }) }]
       : []),
     ...path.map(({ id, name }) => ({
@@ -246,12 +261,14 @@ function rowId(row: FolderRow): string {
 type PreviewProps = {
   employee: DocumentSubject;
   sections: readonly DocumentCategorySection[] | undefined;
+  /** The section's name, which a file at the top level is in when there are no categories. */
+  label: string;
   documentId: string | null;
   onClose: () => void;
 };
 
 /** The open document's preview with where it is; nothing when none is open or it is gone. */
-function Preview({ employee, sections, documentId, onClose }: PreviewProps) {
+function Preview({ employee, sections, label, documentId, onClose }: PreviewProps) {
   const section = sections?.find(({ documents }) => documents.some(({ id }) => id === documentId));
   const document = section?.documents.find(({ id }) => id === documentId);
   if (!section || !document) return null;
@@ -259,7 +276,7 @@ function Preview({ employee, sections, documentId, onClose }: PreviewProps) {
     <DocumentPreview
       employee={employee}
       document={document}
-      path={placePath(section, document.folderId)}
+      path={placePath(section, document.folderId) || label}
       onClose={onClose}
     />
   );

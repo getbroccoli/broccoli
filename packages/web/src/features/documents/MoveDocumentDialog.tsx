@@ -62,7 +62,11 @@ export function MoveDocumentDialog({ employee, document, onClose }: Props) {
           current={placeKey(current)}
           onChange={({ category, folderId }) => setTarget({ category, folderId })}
         />
-        <p className="text-[13px] text-muted-foreground">{t("documents.move.hint")}</p>
+        {sections && sections.length > 1 && (
+          <p className="text-[13px] text-muted-foreground">
+            {t(document.visibility ? "documents.move.hint" : "documents.move.categoryHint")}
+          </p>
+        )}
         <FieldError
           id="document-move-error"
           message={code ? documentUploadErrorText(code) : undefined}

@@ -3,8 +3,8 @@ import type { FieldChange } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 import { createRecordHistoryService } from "../../../core/records";
 
-import { documentFolderRepository, documentRepository } from "../db";
-import type { Document } from "../domain";
+import { documentFolderRepository, documentCategoryRepository } from "../db";
+import type { Document, EmployeeDocumentVisibility } from "../domain";
 
 const history = createRecordHistoryService();
 
@@ -62,6 +62,22 @@ export function documentMoved(
   ];
 }
 
+/** The labels hold the visibilities' own values, which the app words; null followed the permission profiles. */
+export function documentVisibilityChanged(
+  document: Document,
+  visibility: EmployeeDocumentVisibility,
+): FieldChange[] {
+  return [
+    {
+      field: "documentVisibility",
+      oldValue: document.id,
+      newValue: document.id,
+      oldLabel: document.visibility,
+      newLabel: visibility,
+    },
+  ];
+}
+
 export function documentDeleted(document: Document, categoryName: string): FieldChange[] {
   return [
     {
@@ -105,5 +121,5 @@ export async function folderName(orm: Orm, id: string | null): Promise<string | 
 
 /** A category's name for a history label; its key when it is gone. */
 export async function categoryName(orm: Orm, key: string): Promise<string> {
-  return (await documentRepository(orm).findCategory(key))?.name ?? key;
+  return (await documentCategoryRepository(orm).findCategory(key))?.name ?? key;
 }

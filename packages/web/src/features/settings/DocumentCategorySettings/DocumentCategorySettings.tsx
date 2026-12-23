@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 
 import { DocumentCategoryList } from "./DocumentCategoryList";
 
-/** Settings › Documents: the categories employee and company documents belong in, and who reaches each. */
+/** Settings › Documents: the categories company and employee documents belong in, and who reaches each. */
 export function DocumentCategorySettings() {
   // Who reaches a category and its document count change elsewhere, so the list reloads whenever shown.
   const { data, error, refetch } = useQuery(DocumentCategorySettingsDocument, {});
@@ -21,18 +21,18 @@ export function DocumentCategorySettings() {
       {data ? (
         <>
           <DocumentCategoryList
-            kind="EMPLOYEE_DOCUMENTS"
-            title={t("settings.documents.employeeDocuments")}
-            categories={data.documentCategorySettings.filter(
-              ({ kind }) => kind === "EMPLOYEE_DOCUMENTS",
-            )}
-            onStale={() => void refetch()}
-          />
-          <DocumentCategoryList
             kind="COMPANY_DOCUMENTS"
             title={t("settings.documents.companyDocuments")}
             categories={data.documentCategorySettings.filter(
               ({ kind }) => kind === "COMPANY_DOCUMENTS",
+            )}
+            onStale={() => void refetch()}
+          />
+          <DocumentCategoryList
+            kind="EMPLOYEE_DOCUMENTS"
+            title={t("settings.documents.employeeDocuments")}
+            categories={data.documentCategorySettings.filter(
+              ({ kind }) => kind === "EMPLOYEE_DOCUMENTS",
             )}
             onStale={() => void refetch()}
           />

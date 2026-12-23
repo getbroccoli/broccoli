@@ -162,6 +162,7 @@ export const peopleEn = {
   "people.panel.history.details": "Details",
   "people.panel.history.document": "Document",
   "people.panel.history.documentCategory": "Document category",
+  "people.panel.history.documentVisibility": "Who can see the document",
   "people.panel.history.documentFolder": "Document folder",
   "people.panel.section.job": "Job",
   "people.panel.section.personal": "Personal",
@@ -270,4 +271,6 @@ export const peopleEn = {
   "people.bankDetails.error.rollNumber": "Check the roll number.",
   "people.bankDetails.error.tooLong": "Use at most {max} characters.",
   "people.history.bankDetailsChanged": "changed bank details",
+  "people.history.documentVisibilityChanged":
+    "changed who can see a document from “{from}” to “{to}”",
 } as const;

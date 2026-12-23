@@ -1,25 +1,23 @@
 import { File, MagnifyingGlass, WarningCircle } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Avatar } from "@getbroccoli/web-sdk/people";
-import {
-  Button,
-  DataTable,
-  type DataTableColumn,
-  TableSearchField,
-  TableState,
-} from "@getbroccoli/web-sdk/ui";
+import { Button, DataTable, type DataTableColumn, TableState } from "@getbroccoli/web-sdk/ui";
 
 import type { DocumentListQuery } from "@/__generated__/graphql";
+import { LabelChips } from "@/features/labels";
 import { t } from "@/i18n";
-import { SEARCH_MAX_LENGTH, useListPage } from "@/lib/listPage";
+import { useListPage } from "@/lib/listPage";
 
 import { documentAddedOn } from "./documentAddedOn";
+import { DocumentFilterBar } from "./DocumentFilterBar";
 import { DocumentFileIcon } from "./DocumentFileIcon";
+import { DocumentLabels } from "./DocumentLabels";
 import { DocumentMenu } from "./DocumentMenu";
 import { PeopleViewSwitch } from "./DocumentPeople";
 import { DocumentPreview } from "./DocumentPreview";
-import { WIDE_ONLY } from "./folderColumns";
+import { NAME_COLUMN, WIDE_ONLY } from "./folderColumns";
 import type { DocumentsListSearch } from "./documentsListSearch";
+import { visibilityText } from "./visibility";
 
 /** The People tab's answer: null when the viewer's grants reach no employee's documents but their own. */
 type DocumentListAnswer = NonNullable<DocumentListQuery["documentList"]>;
@@ -59,8 +57,21 @@ export function DocumentsList({
     error,
   });
   const categories = (current ?? previous)?.categories ?? [];
+  // Without categories there is none to name, and every file has the same readers.
+  const categorized = !categories.every(({ general }) => general);
   const query = search.q?.trim();
-  const emptyState = query ? (
+  const clear = () => writeSearch({ q: undefined, filter: [], after: undefined }, true);
+  const emptyState = search.filter.length ? (
+    <TableState
+      icon={MagnifyingGlass}
+      title={t("documents.list.noFilterMatch")}
+      action={
+        <Button variant="outline" size="sm" onClick={clear}>
+          {t("documents.list.clearFilters")}
+        </Button>
+      }
+    />
+  ) : query ? (
     <TableState
       icon={MagnifyingGlass}
       title={t("documents.folders.noMatches", { query })}
@@ -71,10 +82,7 @@ export function DocumentsList({
       }
     />
   ) : (
-    <TableState
-      icon={File}
-      title={t(search.category ? "documents.list.emptyCategory" : "documents.list.empty")}
-    />
+    <TableState icon={File} title={t("documents.list.empty")} />
   );
   const preview = list.rows?.find(({ id }) => id === previewId);
 
@@ -82,8 +90,10 @@ export function DocumentsList({
     {
       id: "name",
       header: t("documents.list.name"),
-      className: "min-w-48",
-      cell: (document) => <NameCell document={document} onOpen={setPreviewId} />,
+      className: NAME_COLUMN,
+      cell: (document) => (
+        <NameCell document={document} categorized={categorized} onOpen={setPreviewId} />
+      ),
     },
     {
       id: "employee",
@@ -102,11 +112,12 @@ export function DocumentsList({
           </span>
         ),
     },
+    ...(categorized ? CATEGORY_COLUMNS : []),
     {
-      id: "category",
-      header: t("documents.list.category"),
-      className: `w-40 ${WIDE_ONLY}`,
-      cell: ({ category }) => category.name,
+      id: "labels",
+      header: t("documents.list.labels"),
+      className: `w-44 ${WIDE_ONLY}`,
+      cell: (document) => <DocumentLabels document={document} />,
     },
     {
       id: "added",
@@ -139,33 +150,15 @@ export function DocumentsList({
         onSortChange={() => {}}
         isLoading={loading && current !== undefined}
         toolbar={
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             <PeopleViewSwitch search={search} writeSearch={writeSearch} />
-            <TableSearchField
+            <DocumentFilterBar
               query={search.q}
-              onQueryChange={list.changeQuery}
-              label={t("documents.list.search")}
-              placeholder={t("documents.list.search")}
-              maxLength={SEARCH_MAX_LENGTH}
+              onQueryChange={(text) => list.changeQuery(text ?? "")}
+              chips={search.filter}
+              onChipsChange={(filter) => writeSearch({ filter, after: undefined }, true)}
+              categories={categorized ? categories : undefined}
             />
-            <label className="flex h-7 min-w-0 items-center gap-1.5 rounded-sm border border-input bg-background px-2 text-[12.5px] focus-within:ring-2 focus-within:ring-ring focus-within:outline-none">
-              <span className="shrink-0 text-muted-foreground">{t("documents.list.category")}</span>
-              <select
-                aria-label={t("documents.list.category")}
-                className="min-w-0 flex-1 truncate bg-transparent font-semibold focus-visible:outline-none"
-                value={search.category ?? ""}
-                onChange={(event) =>
-                  writeSearch({ category: event.target.value || undefined, after: undefined }, true)
-                }
-              >
-                <option value="">{t("documents.list.allCategories")}</option>
-                {categories.map(({ key, name }) => (
-                  <option key={key} value={key}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
           </div>
         }
         emptyState={emptyState}
@@ -182,6 +175,24 @@ export function DocumentsList({
     </>
   );
 }
+
+/** What categories add to the list: each document's own, and who can see it. */
+const CATEGORY_COLUMNS: DataTableColumn<ListedDocument>[] = [
+  {
+    id: "category",
+    header: t("documents.list.category"),
+    className: `w-40 ${WIDE_ONLY}`,
+    cell: ({ category }) => category.name,
+  },
+  {
+    id: "visibility",
+    header: t("documents.visibility.label"),
+    className: `w-48 ${WIDE_ONLY}`,
+    cell: ({ visibility }) => (
+      <span className="text-muted-foreground">{visibilityText(visibility)}</span>
+    ),
+  },
+];
 
 /** The People list sorts newest first on the server, so no column sorts. */
 const NEWEST_FIRST = { key: "added", direction: "desc" } as const;
@@ -208,15 +219,17 @@ function errorNotice(retry: () => void) {
  */
 function NameCell({
   document,
+  categorized,
   onOpen,
 }: {
   document: ListedDocument;
+  /** Whether the phone's line names the category. */
+  categorized: boolean;
   onOpen: (id: string) => void;
 }) {
   const { employee } = document;
-  const meta = [employee && `${employee.firstName} ${employee.lastName}`, document.category.name]
-    .filter(Boolean)
-    .join(" · ");
+  const person = employee && `${employee.firstName} ${employee.lastName}`;
+  const meta = [person, categorized && document.category.name].filter(Boolean).join(" · ");
   return (
     <div className="flex min-w-0 items-center gap-2.5">
       <DocumentFileIcon mimeType={document.mimeType} />
@@ -233,7 +246,12 @@ function NameCell({
         ) : (
           <span className="block truncate font-medium">{document.name}</span>
         )}
-        <p className="truncate text-xs text-muted-foreground sm:hidden">{meta}</p>
+        <p className="text-xs whitespace-normal text-muted-foreground sm:hidden">{meta}</p>
+        {document.labels.length > 0 && (
+          <div className="mt-1 sm:hidden">
+            <LabelChips ids={document.labels.map(({ id }) => id)} />
+          </div>
+        )}
       </div>
     </div>
   );

@@ -5,12 +5,12 @@ import { isInRecordScope, type SecurityContext, type Subject } from "@getbroccol
 
 import {
   documentFolderRepository,
+  documentCategoryRepository,
   documentRepository,
   type DocumentFolderRow,
-  type DocumentRepository,
   type DocumentRow,
 } from "../db";
-import { COMPANY_DOCUMENT_SUBJECT } from "../domain";
+import { COMPANY_DOCUMENT_SUBJECT, keepsCategories } from "../domain";
 import {
   DOCUMENT_NOT_FOUND,
   FOLDER_NOT_FOUND,
@@ -18,7 +18,9 @@ import {
   refuseDocument,
   type DocumentRefusalIds,
 } from "./documentRefusal";
+import { employeeCategories } from "./documentList";
 import { documentProperty } from "./documentRecordType";
+import { findVisibilities } from "./documentSharing";
 
 const CHANGE_REFUSAL = "You cannot change this employee's documents.";
 const COMPANY_CHANGE_REFUSAL = "You cannot change company documents.";
@@ -29,6 +31,17 @@ export interface DocumentAccess {
   findReadable(ctx: SecurityContext, id: string): Promise<DocumentRow | null>;
   /** The document, or the NOT_FOUND refusal that hides one the caller may not read. */
   readable(ctx: SecurityContext, id: string): Promise<DocumentRow>;
+  /**
+   * Whether the caller decides who sees each file of the category, as someone who changes all of
+   * them does; nobody does while the company keeps documents without categories.
+   */
+  choosesVisibility(ctx: SecurityContext): Promise<(category: string) => boolean>;
+  /** Refuses a choice of who sees a file by anyone else. */
+  requireVisibilityChoice(
+    ctx: SecurityContext,
+    category: string,
+    ids: DocumentRefusalIds,
+  ): Promise<void>;
   /** Refuses an add in this category the caller's create grants do not reach, nor any create. */
   requireCreate(ctx: SecurityContext, employeeId: string | null, category: string): Promise<void>;
   /** Refuses a change the caller's grants do not reach; a move also needs update in its new category. */
@@ -65,11 +78,24 @@ export function createDocumentAccess({
   orm: Orm;
   logger: Logger;
 }): DocumentAccess {
-  const documents = documentRepository(orm);
   const property = documentProperty(orm);
+  const choosesVisibility: DocumentAccess["choosesVisibility"] = async (ctx) => {
+    const [reach, categories] = await Promise.all([
+      recordPropertyReach(ctx, property, "document", "update"),
+      employeeCategories(orm),
+    ]);
+    // Without categories every employee file has the same access, so nobody chooses it per file.
+    const chosen = keepsCategories(categories);
+    return (category) => chosen && reach.scopeOf(category) === "all";
+  };
   return {
-    findReadable: (ctx, id) => findReadable(ctx, id, documents, property, logger),
-    readable: (ctx, id) => readable(ctx, id, documents, property, logger),
+    findReadable: (ctx, id) => findReadable(ctx, id, orm, property, logger),
+    readable: (ctx, id) => readable(ctx, id, orm, property, logger),
+    choosesVisibility,
+    requireVisibilityChoice: async (ctx, category, ids) => {
+      if ((await choosesVisibility(ctx))(category)) return;
+      throw refuseDocument(logger, "FORBIDDEN", CHANGE_REFUSAL, { action: "update", ...ids });
+    },
     requireCreate: (ctx, employeeId, category) =>
       requireCreate(ctx, employeeId, category, property, logger),
     requireChange: (ctx, action, row, toCategory) =>
@@ -87,13 +113,17 @@ export function createDocumentAccess({
       });
     },
     folderAccess: async (ctx) => {
-      const [update, remove] = await Promise.all([
+      const [mayRead, update, remove] = await Promise.all([
+        folderReader(ctx, orm, property),
         recordPropertyReach(ctx, property, "document", "update"),
         recordPropertyReach(ctx, property, "document", "delete"),
       ]);
+      // A folder can show only for a file shared inside it; its reader may not change it.
       return (folder) => ({
-        canUpdate: isInRecordScope(update.scopeOf(folder.category), subjectOf(folder)),
-        canDelete: isInRecordScope(remove.scopeOf(folder.category), subjectOf(folder)),
+        canUpdate:
+          mayRead(folder) && isInRecordScope(update.scopeOf(folder.category), subjectOf(folder)),
+        canDelete:
+          mayRead(folder) && isInRecordScope(remove.scopeOf(folder.category), subjectOf(folder)),
       });
     },
     requireFolderChange: (ctx, action, folder) =>
@@ -108,15 +138,16 @@ export function createDocumentAccess({
 async function findReadable(
   ctx: SecurityContext,
   id: string,
-  documents: DocumentRepository,
+  orm: Orm,
   property: ReturnType<typeof documentProperty>,
   logger: Logger,
 ): Promise<DocumentRow | null> {
   const parsed = parseUuid(id);
-  const row = parsed ? await documents.findById(parsed) : null;
+  const row = parsed ? await documentRepository(orm).findById(parsed) : null;
   if (row) {
     const reach = await recordPropertyReach(ctx, property, "document", "read");
-    if (isInRecordScope(reach.scopeOf(row.category), subjectOf(row))) return row;
+    const sharing = (await findVisibilities(orm, [row])).get(row.id);
+    if (isInRecordScope(reach.sharedScopeOf(row.category, sharing), subjectOf(row))) return row;
     logDocumentRefusal(logger, "NOT_FOUND", {
       action: "read",
       documentId: row.id,
@@ -139,18 +170,34 @@ async function findReadableFolder(
   const parsed = parseUuid(id);
   const folder = parsed ? await documentFolderRepository(orm).findById(parsed) : null;
   if (!folder) return null;
-  const reach = await recordPropertyReach(ctx, property, "document", "read");
-  return isInRecordScope(reach.scopeOf(folder.category), subjectOf(folder)) ? folder : null;
+  return (await folderReader(ctx, orm, property))(folder) ? folder : null;
+}
+
+/** Whether the caller reads a folder: as new files in its category are shared. */
+async function folderReader(
+  ctx: SecurityContext,
+  orm: Orm,
+  property: ReturnType<typeof documentProperty>,
+): Promise<(folder: DocumentFolderRow) => boolean> {
+  const [reach, categories] = await Promise.all([
+    recordPropertyReach(ctx, property, "document", "read"),
+    documentCategoryRepository(orm).findCategories(),
+  ]);
+  const visibilities = new Map(categories.map(({ key, visibility }) => [key, visibility]));
+  return (folder) => {
+    const scope = reach.sharedScopeOf(folder.category, visibilities.get(folder.category));
+    return isInRecordScope(scope, subjectOf(folder));
+  };
 }
 
 async function readable(
   ctx: SecurityContext,
   id: string,
-  documents: DocumentRepository,
+  orm: Orm,
   property: ReturnType<typeof documentProperty>,
   logger: Logger,
 ): Promise<DocumentRow> {
-  const row = await findReadable(ctx, id, documents, property, logger);
+  const row = await findReadable(ctx, id, orm, property, logger);
   // The refusal is logged once, with the category that hid the document.
   if (!row) throw new ApplicationError("NOT_FOUND", DOCUMENT_NOT_FOUND);
   return row;

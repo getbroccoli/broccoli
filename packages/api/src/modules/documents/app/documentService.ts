@@ -3,6 +3,7 @@ import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import { opensInline } from "../../../core/files";
 import type { FileStorageService, StoredFile } from "../../../core/files";
+import type { Records } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
@@ -11,8 +12,16 @@ import {
   downloadNameOf,
   type Document,
   type DocumentCategory,
+  type EmployeeDocumentVisibility,
+  isEmployeeDocumentVisibility,
 } from "../domain";
-import { documentFolderRepository, documentRepository, type DocumentRow } from "../db";
+import {
+  documentFolderRepository,
+  documentCategoryRepository,
+  documentRepository,
+  type DocumentRow,
+  type StoredDocumentCategory,
+} from "../db";
 import {
   appendDocumentChange,
   categoryName,
@@ -33,9 +42,14 @@ import {
 } from "./documentList";
 import { categoryFor } from "./documentCategoryOf";
 import { requireDocumentFolder } from "./documentFolderService";
-import { documentOf } from "./documentOf";
-import { insertDocument, requireEmployee, withoutVanishedPlace } from "./documentWrites";
-import { documentProperty } from "./documentRecordType";
+import { documentCategoryOf, documentOf } from "./documentOf";
+import {
+  insertDocument,
+  refuseVisibilityOfCompanyDocument,
+  requireEmployee,
+  withoutVanishedPlace,
+} from "./documentWrites";
+import { DOCUMENT_RECORD_TYPE, documentProperty } from "./documentRecordType";
 import {
   checkedDocument,
   DOCUMENT_NOT_FOUND,
@@ -49,6 +63,12 @@ export type EmployeeDocuments = DocumentSections;
 /** The company's documents by category, and whether the caller may add one. */
 export type CompanyDocuments = DocumentSections;
 
+/** Where a new document goes, and who sees it when the caller chose that. */
+export type DocumentPlaceInput = Pick<
+  AddDocumentInput,
+  "employeeId" | "category" | "folderId" | "visibility"
+>;
+
 export interface AddDocumentInput {
   /** Null for a company document. */
   employeeId: string | null;
@@ -58,6 +78,8 @@ export interface AddDocumentInput {
   name?: string;
   /** A folder of the category for the same person; null or absent puts it at the top level. */
   folderId?: string | null;
+  /** Who sees this file; absent, it starts with what its category says. Only for an employee's. */
+  visibility?: EmployeeDocumentVisibility;
   bytes: Buffer;
 }
 
@@ -78,14 +100,9 @@ export interface DocumentService extends DocumentListing {
   /**
    * The checks an add must pass before its body is read: the create grant there, the employee's
    * existence when it is about one, and a category of the right kind. FORBIDDEN, NOT_FOUND or
-   * INVALID_INPUT.
+   * INVALID_INPUT. Choosing who sees the file takes the right to change every one in the category.
    */
-  authorizeAdd(
-    ctx: SecurityContext,
-    employeeId: string | null,
-    category: string,
-    folderId?: string | null,
-  ): Promise<void>;
+  authorizeAdd(ctx: SecurityContext, place: DocumentPlaceInput): Promise<void>;
   /** Adds a checked file in one transaction with its row and its history line. */
   add(ctx: SecurityContext, input: AddDocumentInput): Promise<Document>;
   /** Every document category of both kinds in display order, empty ones included, the same for every caller. */
@@ -109,11 +126,14 @@ export interface DocumentServiceDependencies {
   /** The employees handle: an add is checked against an employee the caller may read. */
   employees: Employees;
   files: Pick<FileStorageService, "storeFile" | "deleteFiles" | "readFile">;
+  /** The records handle: a document's labels go with it. */
+  records: Pick<Records, "trusted">;
   clock?: () => Date;
 }
 
 export function createDocumentService(dependencies: DocumentServiceDependencies): DocumentService {
-  const { orm, transact, logger, employees, files, clock = () => new Date() } = dependencies;
+  const { orm, transact, logger, employees, files, records } = dependencies;
+  const { clock = () => new Date() } = dependencies;
   const access = createDocumentAccess({ orm, logger });
   const listing = createDocumentListing({ orm, logger });
   const property = documentProperty(orm);
@@ -130,36 +150,34 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
 
   async function authorizeAdd(
     ctx: SecurityContext,
-    employeeId: string | null,
-    category: string,
-    folderId?: string | null,
+    { employeeId, category, folderId, visibility }: DocumentPlaceInput,
   ): Promise<void> {
     await access.requireCreate(ctx, employeeId, category);
     await requireEmployee(ctx, employees, employeeId, logger);
     await categoryFor(orm, category, employeeId, logger);
     if (folderId)
       await requireDocumentFolder(ctx, access, folderId, { category, employeeId }, logger);
+    if (!visibility) return;
+    if (employeeId === null) throw refuseVisibilityOfCompanyDocument(logger, { category });
+    await access.requireVisibilityChoice(ctx, category, { employeeId, category });
   }
 
   const listAllCategories = async () =>
-    (await documentRepository(orm).findCategories()).map(({ key, name, sensitive }) => ({
-      key,
-      name,
-      sensitive,
-    }));
+    (await documentCategoryRepository(orm).findCategories()).map(documentCategoryOf);
 
   return {
     ...listing,
     authorizeAdd,
     listAllCategories,
 
-    add: async (ctx, { employeeId, category, fileName, name, folderId = null, bytes }) => {
-      await authorizeAdd(ctx, employeeId, category, folderId);
+    add: async (ctx, { fileName, name, bytes, ...place }) => {
+      const { employeeId, category, folderId = null } = place;
+      await authorizeAdd(ctx, place);
       // Reading a body takes time, so the right is checked again before the transaction opens; the
       // file's type and contents are checked before it too.
       const uploaded = checkedDocument(fileName, bytes, logger);
       const documentName = documentNameOf(name ?? uploaded.name);
-      const { name: categoryName } = await categoryFor(orm, category, employeeId, logger);
+      const stored = await categoryFor(orm, category, employeeId, logger);
       await access.requireCreate(ctx, employeeId, category);
       const now = clock();
       const added = await transact(async (tx) => {
@@ -169,6 +187,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
           {
             employeeId,
             category,
+            visibility: place.visibility ?? startingVisibility(stored),
             folderId,
             name: documentName,
             fileId,
@@ -181,7 +200,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
           logger,
         );
         const addedDocument = documentOf(row);
-        await appendDocumentChange(ctx, tx, row, documentAdded(addedDocument, categoryName));
+        await appendDocumentChange(ctx, tx, row, documentAdded(addedDocument, stored.name));
         return addedDocument;
       });
       logger.info(
@@ -286,6 +305,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
         if (!deleted)
           throw refuseDocument(logger, "NOT_FOUND", DOCUMENT_NOT_FOUND, { documentId: row.id });
         await files.deleteFiles(tx, [deleted.fileId]);
+        await records.trusted(tx).deleteLabels(DOCUMENT_RECORD_TYPE, [row.id]);
         await appendDocumentChange(ctx, tx, row, documentDeleted(row, categoryNameOfRow));
       });
       logger.info(
@@ -315,6 +335,13 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
       return { ...file, name: downloadNameOf(row.name, row.mimeType) };
     },
   };
+}
+
+/** What the category's new employee files start with; none for a company one, which follows it. */
+function startingVisibility({ kind, visibility }: StoredDocumentCategory) {
+  return kind === "EMPLOYEE_DOCUMENTS" && isEmployeeDocumentVisibility(visibility)
+    ? visibility
+    : null;
 }
 
 /** Who added the document: the signed-in user's employee, also when they act as someone else. */

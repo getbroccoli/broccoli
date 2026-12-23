@@ -3,19 +3,19 @@ import { Button, Checkbox, cn, Input } from "@getbroccoli/web-sdk/ui";
 import { useId, useState } from "react";
 
 import type { LabelColour } from "@/__generated__/graphql";
-import {
-  LabelChip,
-  LabelChipView,
-  labelColoursForNew,
-  SWATCH_CLASSES,
-  useCreateLabel,
-  useLabels,
-  useSetRecordLabels,
-} from "@/features/labels";
 import { t } from "@/i18n";
 
+import { LabelChip } from "../LabelChip";
+import { LabelChipView } from "../LabelChipView";
+import { labelColoursForNew, SWATCH_CLASSES } from "../labelColours";
+import { useCreateLabel, useLabels, useSetRecordLabels } from "../useLabels";
+
+/** The record whose labels change, or for one not created yet, what takes the chosen labels' ids. */
+export type LabelTarget =
+  { recordType: string; recordId: string } | { onChoose: (labelIds: string[]) => void };
+
 type Props = {
-  record: { recordType: string; recordId: string };
+  record: LabelTarget;
   /** The ids of the labels the record holds. */
   selectedIds: readonly string[];
   /** Whether the viewer may change the record, so may create a label from here too. */
@@ -49,12 +49,14 @@ export function LabelChoices({ record, selectedIds, canChange, busy, save }: Pro
     setting.payloadError?.message ??
     creation.payloadError?.message ??
     (setting.error || creation.error ? t("labels.saveFailed") : null);
-  const change = (labelIds: string[]) =>
-    setLabels({ variables: { input: { ...record, labelIds } } }).catch(() => undefined);
+  const change = async (labelIds: string[]) => {
+    if ("onChoose" in record) return record.onChoose(labelIds);
+    await setLabels({ variables: { input: { ...record, labelIds } } }).catch(() => undefined);
+  };
   const create = async () => {
     try {
       const { label } = await createLabel({
-        variables: { input: { ...record, name, colour: chosen } },
+        variables: { input: { ...("onChoose" in record ? {} : record), name, colour: chosen } },
       });
       if (label) {
         setSearch("");
@@ -69,7 +71,7 @@ export function LabelChoices({ record, selectedIds, canChange, busy, save }: Pro
     <div className="flex flex-col gap-2">
       <Input
         value={search}
-        disabled={busy}
+        readOnly={busy}
         placeholder={t("labels.searchOrCreate")}
         aria-label={t("labels.searchOrCreate")}
         onChange={(event) => {

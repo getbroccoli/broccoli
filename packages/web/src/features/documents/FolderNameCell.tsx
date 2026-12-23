@@ -1,17 +1,25 @@
-import { Folder, Lock } from "@phosphor-icons/react";
+import { Folder } from "@phosphor-icons/react";
 import { Avatar } from "@getbroccoli/web-sdk/people";
-import { StatusPill } from "@getbroccoli/web-sdk/ui";
 
-import { t } from "@/i18n";
+import { LabelChips } from "@/features/labels";
 
 import { documentAddedOn } from "./documentAddedOn";
 import { DocumentFileIcon } from "./DocumentFileIcon";
 import { categoryLastAdded, documentsInFolder, documentsText, type FolderRow } from "./folderRows";
+import { SensitiveTag } from "./SensitiveTag";
+import { visibilityText } from "./visibility";
+
+type Props = {
+  row: FolderRow;
+  open: (row: FolderRow) => void;
+  /** Whether the viewer chooses who can see each file. */
+  showsVisibility: boolean;
+};
 
 /** The row's icon and name, which opens it; on a phone, the hidden columns as a line under it. */
-export function FolderNameCell({ row, open }: { row: FolderRow; open: (row: FolderRow) => void }) {
+export function FolderNameCell({ row, open, showsVisibility }: Props) {
   const label = row.kind === "document" ? row.document.name : nameOf(row);
-  const meta = metaOf(row);
+  const meta = metaOf(row, showsVisibility);
   return (
     <div className="flex min-w-0 items-center gap-2.5">
       <RowIcon row={row} />
@@ -24,14 +32,14 @@ export function FolderNameCell({ row, open }: { row: FolderRow; open: (row: Fold
         >
           {label}
         </button>
-        <p className="truncate text-xs text-muted-foreground sm:hidden">{meta}</p>
+        <p className="text-xs whitespace-normal text-muted-foreground sm:hidden">{meta}</p>
+        {row.kind === "document" && row.document.labels.length > 0 && (
+          <div className="mt-1 sm:hidden">
+            <LabelChips ids={row.document.labels.map(({ id }) => id)} />
+          </div>
+        )}
       </div>
-      {row.kind === "category" && row.section.category.sensitive && (
-        <StatusPill tone="NEUTRAL" className="gap-1">
-          <Lock aria-hidden size={11} />
-          {t("documents.folders.sensitive")}
-        </StatusPill>
-      )}
+      {row.kind === "category" && row.section.category.sensitive && <SensitiveTag />}
     </div>
   );
 }
@@ -68,14 +76,15 @@ function nameOf(row: Exclude<FolderRow, { kind: "document" }>): string {
 }
 
 /**
- * On a phone, the hidden columns: who added a file and when, or how many documents a folder holds
- * and, for a category, when the last came.
+ * On a phone, the hidden columns: who added a file, when and who can see it, or how many documents a
+ * folder holds and, for a category, when the last came.
  */
-function metaOf(row: FolderRow): string {
+function metaOf(row: FolderRow, showsVisibility: boolean): string {
   if (row.kind === "document") {
-    const { addedBy, addedAt } = row.document;
+    const { addedBy, addedAt, visibility } = row.document;
     const who = addedBy && `${addedBy.firstName} ${addedBy.lastName}`;
-    return [row.path, who, documentAddedOn(addedAt)].filter(Boolean).join(" · ");
+    const readers = showsVisibility && visibilityText(visibility);
+    return [row.path, who, documentAddedOn(addedAt), readers].filter(Boolean).join(" · ");
   }
   if (row.kind === "folder") return documentsText(documentsInFolder(row.section, row.folder.id));
   const last = categoryLastAdded(row.section);

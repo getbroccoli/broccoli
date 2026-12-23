@@ -17,7 +17,11 @@ import {
 } from "../../../core/files";
 import { asBrowserUser, type SecurityResolver } from "../../../core/security";
 import type { DocumentService } from "../app";
-import type { Document } from "../domain";
+import {
+  type Document,
+  type EmployeeDocumentVisibility,
+  isEmployeeDocumentVisibility,
+} from "../domain";
 
 /** How a refused upload or download answers: its status and its sentence. */
 const REFUSALS = {
@@ -31,6 +35,7 @@ const REFUSALS = {
   invalid_name: [400, "Choose a file with a name."],
   unknown_category: [400, "Choose a category."],
   invalid_folder: [400, "Choose a folder in this category."],
+  invalid_visibility: [400, "Choose who can see this file."],
   name_required: [400, "Enter a name."],
   name_too_long: [400, "Use 255 characters or fewer."],
 } as const satisfies Record<string, readonly [number, string]>;
@@ -50,6 +55,8 @@ interface UploadQuery {
   name?: string;
   /** A folder of the category; absent at its top level. */
   folderId?: string;
+  /** Who sees an employee's file; absent, it starts with what its category says. */
+  visibility?: EmployeeDocumentVisibility;
 }
 
 interface UploadLocals {
@@ -100,12 +107,17 @@ const parseUploadQuery: express.RequestHandler = (request, response, next) => {
   }
   const name = queryTextOf(request.query.name);
   const folderId = queryTextOf(request.query.folderId);
+  const visibility = queryTextOf(request.query.visibility);
+  if (visibility !== undefined && !isEmployeeDocumentVisibility(visibility)) {
+    throw invalidInput([{ field: "visibility", code: "invalid_visibility" }]);
+  }
   const upload: UploadQuery = {
     employeeId: employeeId ?? null,
     category,
     fileName,
     ...(name !== undefined && { name }),
     ...(folderId !== undefined && { folderId }),
+    ...(visibility !== undefined && { visibility }),
   };
   Object.assign(response.locals as UploadLocals, { upload });
   next();
@@ -115,7 +127,7 @@ const parseUploadQuery: express.RequestHandler = (request, response, next) => {
 function authorizeUpload(documents: DocumentService): express.RequestHandler {
   return async (_request, response, next) => {
     const { ctx, upload } = response.locals as UploadLocals;
-    await documents.authorizeAdd(ctx, upload.employeeId, upload.category, upload.folderId);
+    await documents.authorizeAdd(ctx, upload);
     next();
   };
 }

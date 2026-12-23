@@ -1,0 +1,49 @@
+fragment DocumentSetupState on DocumentSetup {
+  isSetUp
+  canSetUp
+  suggestions {
+    key
+    name
+    kind
+    sensitive
+    visibility
+  }
+}
+
+query DocumentSetup {
+  documentSetup {
+    ...DocumentSetupState @unmask
+  }
+}
+
+mutation SetUpDocumentsWithoutCategories {
+  documents {
+    setUpWithoutCategories {
+      documentSetup {
+        ...DocumentSetupState @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation SetUpDocumentsWithCategories($input: SetUpDocumentCategoriesInput!) {
+  documents {
+    setUpWithCategories(input: $input) {
+      documentSetup {
+        ...DocumentSetupState @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}

@@ -1,36 +1,46 @@
-import {
-  ApplicationError,
-  invalidInput,
-  type ApplicationErrorCode,
-  type Logger,
-} from "@getbroccoli/sdk";
+import { ApplicationError, type Logger } from "@getbroccoli/sdk";
 import { isForeignKeyViolation, type Orm, type Transact, type Tx } from "@getbroccoli/sdk/db";
 import type { ProfileDefinitions, SecurityContext } from "@getbroccoli/sdk/security";
 
 import { readProfileDefinitions } from "../../../core/security";
 import {
   DOCUMENTS_CATEGORY_FOREIGN_KEY,
-  documentRepository,
+  documentCategoryRepository,
   type DocumentApprovalProcessKey,
   type DocumentCategoryKind,
   type StoredDocumentCategory,
 } from "../db";
 import {
   categoryReach,
-  DocumentCategoryNameTakenError,
   gainsIfOrdinary,
+  isGeneralCategory,
+  keepsCategories,
   parseFolderName,
   type DocumentCategoryReach,
+  type DocumentVisibility,
 } from "../domain";
 import { createDocumentCategoryHistory } from "./documentCategoryHistory";
+import { insertDocumentCategory, newDocumentCategory } from "./documentCategoryWrites";
+import {
+  CATEGORY_NOT_FOUND,
+  categoryNotFound,
+  refuseCategory,
+  refuseTakenName,
+  requireFittingVisibility,
+  requireCategoryManager,
+} from "./documentCategoryRefusal";
 
 /** A document category with what managing it needs. */
 export interface DocumentCategorySetting {
   key: string;
   name: string;
   kind: DocumentCategoryKind;
+  /** The one category of its kind in a company that keeps folders and labels only. */
+  general: boolean;
   /** Reached only by grants naming it, and by the owner. */
   sensitive: boolean;
+  /** Who sees its files; null leaves that to the permission profiles. */
+  visibility: DocumentVisibility | null;
   approvalProcessKey: DocumentApprovalProcessKey | null;
   /** Documents in it, in every status, whoever may read them. */
   documentCount: number;
@@ -40,10 +50,19 @@ export interface DocumentCategorySetting {
   gainsIfOrdinary: DocumentCategoryReach[];
 }
 
-/** A category to add: ordinary, at the end of its kind, under a key of its own. */
+/** A category to add at the end of its kind, under a key of its own. */
 export interface CreateDocumentCategoryInput {
   name: string;
   kind: DocumentCategoryKind;
+  /** Ordinary when absent. */
+  sensitive?: boolean | null;
+  /** Left to the permission profiles when absent. */
+  visibility?: DocumentVisibility | null;
+}
+
+export interface SetDocumentCategoryVisibilityInput {
+  key: string;
+  visibility: DocumentVisibility;
 }
 
 export interface RenameDocumentCategoryInput {
@@ -86,7 +105,18 @@ export interface DocumentCategoryService {
     ctx: SecurityContext,
     input: SetDocumentCategorySensitiveInput,
   ): Promise<DocumentCategorySetting>;
-  /** Deletes an empty category and returns its key. */
+  /**
+   * Changes who sees a company category's files, or what an employee category's new files start with.
+   * Refused for employees' files while the company has no categories for them: they share one access.
+   */
+  setVisibility(
+    ctx: SecurityContext,
+    input: SetDocumentCategoryVisibilityInput,
+  ): Promise<DocumentCategorySetting>;
+  /**
+   * Deletes an empty category and returns its key. Refused for the general category while the company
+   * has no other of its kind: files without a category are kept there.
+   */
   delete(ctx: SecurityContext, key: string): Promise<string>;
 }
 
@@ -115,18 +145,13 @@ export function createDocumentCategoryService({
 
     async create(ctx, input) {
       requireCategoryManager(ctx);
-      const name = parseFolderName(input.name);
-      const key = `custom.${newId()}`;
+      const category = newDocumentCategory(input, newId(), logger);
       const position = (await highestPosition(orm, input.kind)) + 1;
       await refuseTakenName(logger, () =>
-        transact(async (tx) => {
-          await documentRepository(tx).insertCategory({ key, name, kind: input.kind, position });
-          const edits = { name: [null, name], kind: [null, input.kind] } as const;
-          await categoryHistory.appendEdit(ctx, tx, "CREATED", key, edits);
-        }),
+        transact((tx) => insertDocumentCategory(ctx, tx, { ...category, position })),
       );
-      logger.info({ categoryKey: key, kind: input.kind }, "Document category created");
-      return settingOfKey(orm, profiles, key);
+      logger.info({ categoryKey: category.key, kind: input.kind }, "Document category created");
+      return settingOfKey(orm, profiles, category.key);
     },
 
     async rename(ctx, { key, name: rawName }) {
@@ -134,9 +159,9 @@ export function createDocumentCategoryService({
       const name = parseFolderName(rawName);
       await refuseTakenName(logger, () =>
         transact(async (tx) => {
-          const [category] = await documentRepository(tx).lockCategories({ key });
+          const [category] = await documentCategoryRepository(tx).lockCategories({ key });
           if (!category) throw categoryNotFound(logger, key);
-          await documentRepository(tx).updateCategory(key, { name });
+          await documentCategoryRepository(tx).updateCategory(key, { name });
           await categoryHistory.appendEdit(ctx, tx, "UPDATED", key, {
             name: [category.name, name],
           });
@@ -149,7 +174,7 @@ export function createDocumentCategoryService({
     async reorder(ctx, { kind, keys }) {
       requireCategoryManager(ctx);
       await transact(async (tx) => {
-        const categories = await documentRepository(tx).lockCategories({ kind });
+        const categories = await documentCategoryRepository(tx).lockCategories({ kind });
         if (
           !holdsSameKeys(
             categories.map(({ key }) => key),
@@ -158,7 +183,7 @@ export function createDocumentCategoryService({
         ) {
           throw refuseCategory(logger, "CONFLICT", ORDER_CHANGED, "order_changed", { kind });
         }
-        await documentRepository(tx).reorderCategories(kind, keys);
+        await documentCategoryRepository(tx).reorderCategories(kind, keys);
         await categoryHistory.appendReorder(ctx, tx, categories, keys);
       });
       logger.info({ kind, count: keys.length }, "Document categories reordered");
@@ -169,7 +194,7 @@ export function createDocumentCategoryService({
       requireCategoryManager(ctx);
       let gainingProfileCount = 0;
       await transact(async (tx) => {
-        const [category] = await documentRepository(tx).lockCategories({ key });
+        const [category] = await documentCategoryRepository(tx).lockCategories({ key });
         if (!category) throw categoryNotFound(logger, key);
         const gaining = sensitive
           ? []
@@ -186,7 +211,7 @@ export function createDocumentCategoryService({
             categoryKey: key,
           });
         }
-        await documentRepository(tx).updateCategory(key, { sensitive });
+        await documentCategoryRepository(tx).updateCategory(key, { sensitive });
         const edits = { sensitive: [String(category.sensitive), String(sensitive)] } as const;
         await categoryHistory.appendEdit(ctx, tx, "UPDATED", key, edits);
       });
@@ -197,12 +222,32 @@ export function createDocumentCategoryService({
       return settingOfKey(orm, profiles, key);
     },
 
+    async setVisibility(ctx, { key, visibility }) {
+      requireCategoryManager(ctx);
+      await transact(async (tx) => {
+        const [category] = await documentCategoryRepository(tx).lockCategories({ key });
+        if (!category) throw categoryNotFound(logger, key);
+        requireFittingVisibility(logger, visibility, category.kind);
+        if (category.kind === "EMPLOYEE_DOCUMENTS" && !(await sortsIntoCategories(tx, category))) {
+          throw refuseCategory(logger, "CONFLICT", ONE_ACCESS, "one_access", { categoryKey: key });
+        }
+        await documentCategoryRepository(tx).updateCategory(key, { visibility });
+        const edits = { visibility: [category.visibility, visibility] } as const;
+        await categoryHistory.appendEdit(ctx, tx, "UPDATED", key, edits);
+      });
+      logger.info({ categoryKey: key, visibility }, "Document category visibility changed");
+      return settingOfKey(orm, profiles, key);
+    },
+
     async delete(ctx, key) {
       requireCategoryManager(ctx);
       await transact(async (tx) => {
-        const [category] = await documentRepository(tx).lockCategories({ key });
+        const [category] = await documentCategoryRepository(tx).lockCategories({ key });
         if (!category) throw categoryNotFound(logger, key);
-        const counts = await documentRepository(tx).findDocumentCounts();
+        if (isGeneralCategory(key) && !(await sortsIntoCategories(tx, category))) {
+          throw refuseCategory(logger, "CONFLICT", ONLY_PLACE, "only_place", { categoryKey: key });
+        }
+        const counts = await documentCategoryRepository(tx).findDocumentCounts();
         if ((counts.get(key) ?? 0) > 0) throw hasDocuments(logger, key);
         await deleteWithoutDocuments(tx, logger, key);
         await categoryHistory.appendEdit(ctx, tx, "DELETED", key, { name: [category.name, null] });
@@ -220,7 +265,7 @@ async function readSettings(
   db: Orm | Tx,
   profiles: ProfileDefinitions,
 ): Promise<DocumentCategorySetting[]> {
-  const repository = documentRepository(db);
+  const repository = documentCategoryRepository(db);
   const [categories, counts, definitions] = await Promise.all([
     repository.findCategories(),
     repository.findDocumentCounts(),
@@ -249,7 +294,9 @@ function settingOf(
     key: category.key,
     name: category.name,
     kind: category.kind,
+    general: isGeneralCategory(category.key),
     sensitive: category.sensitive,
+    visibility: category.visibility,
     approvalProcessKey: category.approvalProcessKey,
     documentCount: counts.get(category.key) ?? 0,
     reachedBy: categoryReach(definitions, category),
@@ -269,9 +316,15 @@ function inDisplayOrder(categories: readonly StoredDocumentCategory[]): StoredDo
   );
 }
 
+/** Whether the company has categories of the same kind to sort files into, not only the general one. */
+async function sortsIntoCategories(tx: Tx, { kind }: StoredDocumentCategory): Promise<boolean> {
+  const categories = await documentCategoryRepository(tx).findCategories();
+  return keepsCategories(categories.filter((category) => category.kind === kind));
+}
+
 /** The highest position the kind's categories hold; 0 when it has none. */
 async function highestPosition(orm: Orm, kind: DocumentCategoryKind): Promise<number> {
-  const categories = await documentRepository(orm).findCategories();
+  const categories = await documentCategoryRepository(orm).findCategories();
   return categories
     .filter((category) => category.kind === kind)
     .reduce((highest, { position }) => Math.max(highest, position), 0);
@@ -287,20 +340,16 @@ function holdsSameKeys(current: readonly string[], wanted: readonly string[]): b
 /** Deletes the locked, empty category; the foreign key refuses one a document reached meanwhile. */
 async function deleteWithoutDocuments(tx: Tx, logger: Logger, key: string): Promise<void> {
   try {
-    await documentRepository(tx).deleteCategory(key);
+    await documentCategoryRepository(tx).deleteCategory(key);
   } catch (error) {
     if (!isForeignKeyViolation(error, DOCUMENTS_CATEGORY_FOREIGN_KEY)) throw error;
     throw hasDocuments(logger, key);
   }
 }
 
-/** Only the signed-in holder of the operation manages categories, never through someone else. */
-function requireCategoryManager(ctx: SecurityContext): void {
-  ctx.requireOwnIdentity();
-  ctx.require("documents.MANAGE_CATEGORIES");
-}
+const ONE_ACCESS = "Add a category first. Without categories, employees' files share one access.";
 
-const CATEGORY_NOT_FOUND = "No document category has this key.";
+const ONLY_PLACE = "Add a category first. Files without a category are kept here.";
 
 const ORDER_CHANGED = "The categories changed. Reload and try again.";
 
@@ -308,52 +357,6 @@ const HAS_DOCUMENTS = "Delete or move this category's documents first.";
 
 const GAINING_CHANGED = "Who gains this category changed. Check the list again.";
 
-/** Why a category request was refused, for its log line. */
-type DocumentCategoryRefusalReason =
-  "name_taken" | "has_documents" | "order_changed" | "gaining_profiles_changed" | "not_found";
-
-/** The identifiers a refusal names: keys and outcomes only, never a name (RULE31). */
-interface DocumentCategoryRefusalIds {
-  categoryKey?: string;
-  kind?: DocumentCategoryKind;
-}
-
-/** Logs a refusal the caller answers with an error; never a category name (RULE31). */
-function logCategoryRefusal(
-  logger: Logger,
-  reason: DocumentCategoryRefusalReason,
-  ids: DocumentCategoryRefusalIds = {},
-): void {
-  logger.warn({ ...ids, reason }, "Document category refused");
-}
-
-/** The refusal a caller sees, logged with the identifiers it named. */
-function refuseCategory(
-  logger: Logger,
-  code: ApplicationErrorCode,
-  message: string,
-  reason: DocumentCategoryRefusalReason,
-  ids: DocumentCategoryRefusalIds = {},
-): ApplicationError {
-  logCategoryRefusal(logger, reason, ids);
-  return new ApplicationError(code, message);
-}
-
-function categoryNotFound(logger: Logger, key: string): ApplicationError {
-  return refuseCategory(logger, "NOT_FOUND", CATEGORY_NOT_FOUND, "not_found", { categoryKey: key });
-}
-
 function hasDocuments(logger: Logger, key: string): ApplicationError {
   return refuseCategory(logger, "CONFLICT", HAS_DOCUMENTS, "has_documents", { categoryKey: key });
-}
-
-/** Runs a write that the name index may refuse, answering a taken name on the `name` field. */
-async function refuseTakenName<T>(logger: Logger, write: () => Promise<T>): Promise<T> {
-  try {
-    return await write();
-  } catch (error) {
-    if (!(error instanceof DocumentCategoryNameTakenError)) throw error;
-    logCategoryRefusal(logger, "name_taken");
-    throw invalidInput([{ field: "name", code: "taken" }]);
-  }
 }

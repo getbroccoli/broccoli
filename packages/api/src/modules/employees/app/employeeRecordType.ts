@@ -60,6 +60,7 @@ export function employeeRecordType(orm: Orm): RecordTypeRegistration {
       document: "document",
       documentCategory: "document",
       documentFolder: "document",
+      documentVisibility: "document",
     },
     // A person's working week and terms name are both read under the working_pattern scope.
     hiddenFields: async (ctx, recordIds, subjects) => {

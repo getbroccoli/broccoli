@@ -10,6 +10,7 @@ import {
   documentReaders,
   documentRecordTypeFor,
   documentService,
+  documentSetupService,
   employeeHistoryOf,
   employeeRecordType,
   expect,
@@ -22,7 +23,6 @@ import {
   VISA_CATEGORY_ID,
   VISA_CATEGORY_KEY,
 } from "#test/support";
-import { createDocumentSetupService } from "./documentSetupService";
 
 /** Admin's grant on every ordinary document category, without the sensitive one. */
 const MANAGE_ALL_ONLY = PERMISSION_PROFILES.ADMIN.grants.filter(
@@ -247,7 +247,7 @@ test("a workspace reset purges a company document's history", async ({ orm, seed
   const { id } = await documents.add(admin, handbookDocument());
   await documents.rename(admin, { id, name: "Handbook 2027" });
 
-  await transact((tx) => createDocumentSetupService().deleteAll(OWNER, tx));
+  await transact((tx) => documentSetupService(orm).deleteAll(OWNER, tx));
 
   expect((await recordHistory.read(orm, "document", id, {})).edges).toEqual([]);
 });

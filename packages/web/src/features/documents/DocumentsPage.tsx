@@ -114,7 +114,6 @@ export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNo
           <EmployeeDocuments
             employeeId={viewer.employee.id}
             label={t("documents.page.mine")}
-            searchLabel={t("documents.folders.searchMine")}
             place={placeOf(search)}
             onPlaceChange={changePlace}
           />
@@ -166,6 +165,7 @@ const LEFT_ON_TAB_CHANGE = {
   employeeId: undefined,
   q: undefined,
   after: undefined,
+  filter: [],
 } satisfies Partial<DocumentsListSearch>;
 
 /** The tab to show: the one the URL asks for when the viewer has it, else the first they have. */

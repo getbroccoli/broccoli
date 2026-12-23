@@ -2,19 +2,22 @@ import { parseUuid } from "@getbroccoli/sdk";
 import { type Orm, sql } from "@getbroccoli/sdk/db";
 import type { RecordProperty, RecordTypeRegistration } from "@getbroccoli/sdk/records";
 
-import { documentRepository, documents } from "../db";
+import { documentCategoryRepository, documentRepository, documents } from "../db";
 import { COMPANY_DOCUMENT_SUBJECT } from "../domain";
+import { documentSharing, findVisibilities } from "./documentSharing";
+
+export const DOCUMENT_RECORD_TYPE = "document";
 
 /**
  * The category property of documents: live categories from storage, whose sensitivity an admin
  * may change, and the category each existing document holds.
  */
 export function documentProperty(orm: Orm): RecordProperty {
-  const repository = documentRepository(orm);
+  const repository = documentCategoryRepository(orm);
   return {
     name: "category",
     loadValues: async (tx) =>
-      (await (tx ? documentRepository(tx) : repository).findCategories()).map(
+      (await (tx ? documentCategoryRepository(tx) : repository).findCategories()).map(
         ({ key, name, sensitive }) => ({
           value: key,
           label: name,
@@ -24,7 +27,8 @@ export function documentProperty(orm: Orm): RecordProperty {
     readRecords: async (ids, tx) => {
       const found = tx
         ? await documentRepository(tx).findByIds(ids, "update")
-        : await repository.findByIds(ids);
+        : await documentRepository(orm).findByIds(ids);
+      const visibilities = await findVisibilities(tx ?? orm, found);
       return new Map(
         found.map((record) => [
           record.id,
@@ -32,15 +36,17 @@ export function documentProperty(orm: Orm): RecordProperty {
             subject: record.employeeId ?? COMPANY_DOCUMENT_SUBJECT,
             value: record.category,
             record,
+            sharing: visibilities.get(record.id),
           },
         ]),
       );
     },
     expression: sql`${documents.category}`,
+    sharing: documentSharing(orm),
   };
 }
 
-/** A document as a record type: its subject is the employee or the company, and its category is its property. Only its name and category change. */
+/** A document as a record type: its subject is the employee or the company, and its category is its property. */
 export function documentRecordType(orm: Orm): RecordTypeRegistration {
   return {
     graphqlType: "Document",
@@ -62,5 +68,6 @@ export function documentRecordType(orm: Orm): RecordTypeRegistration {
       updateFieldsByAction: true,
     },
     property: documentProperty(orm),
+    labels: true,
   };
 }

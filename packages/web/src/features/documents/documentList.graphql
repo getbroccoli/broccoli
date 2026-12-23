@@ -4,6 +4,7 @@ query DocumentList($first: Int, $after: String, $filter: DocumentFilter) {
     categories {
       key
       name
+      general
     }
     documents(first: $first, after: $after, filter: $filter) {
       edges {

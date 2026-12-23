@@ -3,7 +3,9 @@ fragment DocumentCategorySettingFields on DocumentCategorySetting {
   key
   name
   kind
+  general
   sensitive
+  visibility
   approval
   documentCount
   reachedBy {
@@ -104,6 +106,22 @@ mutation DeleteDocumentCategory($input: DeleteDocumentCategoryInput!) {
   documents {
     deleteCategory(input: $input) {
       deletedDocumentCategoryKey
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation SetDocumentCategoryVisibility($input: SetDocumentCategoryVisibilityInput!) {
+  documents {
+    setCategoryVisibility(input: $input) {
+      documentCategorySetting {
+        ...DocumentCategorySettingFields @unmask
+      }
       error {
         __typename
         ... on Error {

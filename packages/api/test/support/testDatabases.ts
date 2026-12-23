@@ -33,6 +33,7 @@ export async function createTemplateDatabase(
   try {
     await database.migrate(journals);
     await silenceNotificationProcesses(database.orm);
+    await seedDocumentCategories(database.orm);
   } finally {
     await database.close();
   }
@@ -46,6 +47,27 @@ export async function silenceNotificationProcesses(orm: Orm): Promise<void> {
   await orm.execute(
     sql`update processes set turned_on_at = null where "key" in ('notifications.task_created', 'notifications.task_done')`,
   );
+}
+
+/**
+ * The categories of a company that kept documents before it could choose them: who sees their files
+ * is left to the permission profiles. Tests of the setup delete them first.
+ */
+async function seedDocumentCategories(orm: Orm): Promise<void> {
+  await orm.execute(sql`
+    insert into document_categories (key, name, kind, sensitive, approval_process_key, position)
+    values
+      ('contract', 'Contract', 'EMPLOYEE_DOCUMENTS', false, null, 1),
+      ('right_to_work', 'Right to work', 'EMPLOYEE_DOCUMENTS', true, null, 2),
+      ('identity', 'Identity', 'EMPLOYEE_DOCUMENTS', true, null, 3),
+      ('payslips', 'Payslips', 'EMPLOYEE_DOCUMENTS', false, null, 4),
+      ('fit_notes', 'Fit notes', 'EMPLOYEE_DOCUMENTS', true, null, 5),
+      ('certificates', 'Certificates and training', 'EMPLOYEE_DOCUMENTS', false, 'manager_approval', 6),
+      ('performance_review', 'Performance review', 'EMPLOYEE_DOCUMENTS', false, null, 7),
+      ('disciplinary', 'Disciplinary and grievance', 'EMPLOYEE_DOCUMENTS', true, null, 8),
+      ('other', 'Other', 'EMPLOYEE_DOCUMENTS', false, null, 9),
+      ('policies', 'Policies', 'COMPANY_DOCUMENTS', false, null, 10),
+      ('handbook', 'Handbook', 'COMPANY_DOCUMENTS', false, null, 11)`);
 }
 
 /** A fresh database cloned from the run's migrated template. */

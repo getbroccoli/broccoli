@@ -29,7 +29,11 @@ export async function readableAmong(
     if (reach.unnamedScope === "all" && reach.values.every(({ scope }) => scope === "all")) {
       return (id) => valid.has(id);
     }
-    if (reach.unnamedScope === "none" && reach.values.every(({ scope }) => scope === "none")) {
+    if (
+      !property.sharing &&
+      reach.unnamedScope === "none" &&
+      reach.values.every(({ scope }) => scope === "none")
+    ) {
       return () => false;
     }
     const rows = await property.readRecords(canonical);

@@ -7,6 +7,7 @@ const CREATE_ERRORS = ["INVALID_INPUT"] as const;
 const RENAME_ERRORS = ["INVALID_INPUT", "NOT_FOUND"] as const;
 const REORDER_ERRORS = ["CONFLICT"] as const;
 const SENSITIVE_ERRORS = ["CONFLICT", "NOT_FOUND"] as const;
+const VISIBILITY_ERRORS = ["INVALID_INPUT", "NOT_FOUND"] as const;
 const DELETE_ERRORS = ["CONFLICT", "NOT_FOUND"] as const;
 
 /** Settings → Documents: the categories, who reaches them, and the changes a holder may make. */
@@ -47,6 +48,13 @@ export function documentCategoryResolvers(categories: DocumentCategoryService) {
             }),
           }),
           SENSITIVE_ERRORS,
+        ),
+      setCategoryVisibility: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["DocumentCategoryVisibilityPayload"]>(
+          async () => ({
+            documentCategorySetting: await categories.setVisibility(context.getActor(), input),
+          }),
+          VISIBILITY_ERRORS,
         ),
       deleteCategory: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["DocumentCategoryDeletePayload"]>(

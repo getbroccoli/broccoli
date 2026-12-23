@@ -12,6 +12,8 @@ import { t } from "@/i18n";
 
 import { type DocumentSubject, type DocumentRow } from "./cache";
 import { DeleteDocumentDialog } from "./DeleteDocumentDialog";
+import { DocumentLabelsDialog } from "./DocumentLabelsDialog";
+import { DocumentVisibilityDialog } from "./DocumentVisibilityDialog";
 import { MoveDocumentDialog } from "./MoveDocumentDialog";
 import { RenameDocumentDialog } from "./RenameDocumentDialog";
 
@@ -25,12 +27,14 @@ type Props = {
 };
 
 /**
- * A document's menu: Open and Download, Rename and Move when the viewer may update it, Delete
- * when it may go.
+ * A document's menu: Open and Download, Rename, Move and Labels when the viewer may update it, Who can
+ * see it when they decide that, Delete when it may go.
  */
 export function DocumentMenu({ employee, document, onOpen, triggerSize = "icon-xs" }: Props) {
   const [renaming, setRenaming] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [labelling, setLabelling] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const { canUpdate, canDelete } = document.access;
 
@@ -66,6 +70,16 @@ export function DocumentMenu({ employee, document, onOpen, triggerSize = "icon-x
               {t("documents.row.move")}
             </DropdownMenuItem>
           )}
+          {canUpdate && (
+            <DropdownMenuItem onClick={() => setLabelling(true)}>
+              {t("documents.row.labels")}
+            </DropdownMenuItem>
+          )}
+          {employee && document.canChangeVisibility && (
+            <DropdownMenuItem onClick={() => setSharing(true)}>
+              {t("documents.row.visibility")}
+            </DropdownMenuItem>
+          )}
           {canDelete && (
             <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)}>
               {t("documents.row.delete")}
@@ -85,6 +99,16 @@ export function DocumentMenu({ employee, document, onOpen, triggerSize = "icon-x
           employee={employee}
           document={document}
           onClose={() => setMoving(false)}
+        />
+      )}
+      {labelling && (
+        <DocumentLabelsDialog document={document} onClose={() => setLabelling(false)} />
+      )}
+      {sharing && employee && (
+        <DocumentVisibilityDialog
+          employee={employee}
+          document={document}
+          onClose={() => setSharing(false)}
         />
       )}
       {deleting && (

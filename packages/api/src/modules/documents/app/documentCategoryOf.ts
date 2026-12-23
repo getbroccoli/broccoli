@@ -1,7 +1,7 @@
 import { ApplicationError, invalidInput, type Logger } from "@getbroccoli/sdk";
 import type { Orm } from "@getbroccoli/sdk/db";
 
-import { documentRepository } from "../db";
+import { documentCategoryRepository } from "../db";
 import { logDocumentRefusal } from "./documentRefusal";
 
 /** The category with this key and the kind its subject needs, or INVALID_INPUT on the `category` field. */
@@ -11,7 +11,7 @@ export async function categoryFor(
   employeeId: string | null,
   logger: Logger,
 ) {
-  const category = await documentRepository(orm).findCategory(key);
+  const category = await documentCategoryRepository(orm).findCategory(key);
   const kind = employeeId === null ? "COMPANY_DOCUMENTS" : "EMPLOYEE_DOCUMENTS";
   if (!category || category.kind !== kind) {
     // Only a stored key is logged; any other text is the caller's, not a category (RULE31).

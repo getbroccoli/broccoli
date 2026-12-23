@@ -4,14 +4,16 @@ import type {
   DocumentListQueryVariables,
   DocumentPeopleQueryVariables,
 } from "@/__generated__/graphql";
-import { listSearchSchema } from "@/lib/listPage";
+import { filterChipsSchema, listSearchSchema } from "@/lib/listPage";
+
+import { documentFilterOf, isFiltering } from "./documentFilter";
 
 /** The API's default page size, so the People tab pages as the other lists do. */
 const PAGE_SIZE = 50;
 
 /**
  * The Documents page's search params: its tab, the open category and folder, the People tab's
- * view and the person it opened, and the list's text, cursor and category. The server sorts the
+ * view and the person it opened, and the list's text, cursor and filter chips. The server sorts the
  * lists, so their sort has one choice.
  */
 export const documentsListSearch = listSearchSchema(["added"]).extend({
@@ -20,6 +22,7 @@ export const documentsListSearch = listSearchSchema(["added"]).extend({
   folder: z.string().min(1).optional().catch(undefined),
   peopleView: z.enum(["people", "documents"]).default("people").catch("people"),
   employeeId: z.string().min(1).optional().catch(undefined),
+  filter: filterChipsSchema,
 });
 
 export type DocumentsListSearch = z.infer<typeof documentsListSearch>;
@@ -36,13 +39,12 @@ export const DEFAULT_DOCUMENTS_LIST_SEARCH = {
 } as const;
 
 /** The All documents list's variables: its page, its cursor and the filters. */
-export function toDocumentListVariables({ q, after, category }: DocumentsListSearch) {
+export function toDocumentListVariables({ q, after, filter }: DocumentsListSearch) {
+  const chosen = documentFilterOf(filter);
   return {
     first: PAGE_SIZE,
     ...(after && { after }),
-    ...((q || category) && {
-      filter: { ...(q && { search: q }), ...(category && { category }) },
-    }),
+    ...((q || isFiltering(chosen)) && { filter: { ...(q && { search: q }), ...chosen } }),
   } satisfies DocumentListQueryVariables;
 }
 
