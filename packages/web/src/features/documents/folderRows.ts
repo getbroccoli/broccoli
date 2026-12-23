@@ -77,29 +77,11 @@ export function folderView({
   const folderId = path.at(-1)?.id ?? null;
   const needle = query.trim().toLowerCase();
   if (needle || isFiltering(filter)) {
-    const searched = section && !everywhere ? [section] : sections;
-    const branch = !everywhere && folderId ? folderBranch(section?.folders ?? [], folderId) : null;
-    // Categories and folders have no labels, so a filter leaves them out.
-    const byName = isFiltering(filter) ? [] : searched;
-    const matches = (name: string) => name.toLowerCase().includes(needle);
-    const categories = byName
-      .filter((each) => (everywhere || !section) && each !== unnamed && matches(each.category.name))
-      .map((each): FolderRow => ({ kind: "category", section: each }));
-    const folders = byName.flatMap((each) =>
-      each.folders
-        .filter(({ name }) => matches(name))
-        .filter(({ id }) => !branch || (id !== folderId && branch.has(id)))
-        .toSorted((one, other) => one.name.localeCompare(other.name))
-        .map((folder) => folderRow(folder, each, placePath(sections, each, folder.parentId))),
+    const rows = searchRows(
+      { sections, query: needle, filter, everywhere, sort },
+      section,
+      folderId,
     );
-    const documents = searched.flatMap((each) => {
-      return each.documents
-        .filter(({ name }) => matches(name))
-        .filter((document) => matchesLabels(document, filter))
-        .filter(({ folderId: inFolder }) => !branch || (inFolder !== null && branch.has(inFolder)))
-        .map((document) => documentRow(document, placePath(sections, each, document.folderId)));
-    });
-    const rows = [...categories, ...folders, ...sortDocuments(documents, sort)];
     return { mode: "search", section, category, path, rows };
   }
   if (!section) {
@@ -119,6 +101,38 @@ export function folderView({
     .map((document) => documentRow(document, ""));
   const rows = [...folders, ...sortDocuments(documents, sort)];
   return { mode: "folder", section, category, path, rows };
+}
+
+/** The categories and folders by name, then the documents, that a search from the open place finds. */
+function searchRows(
+  { sections, query, filter = {}, everywhere, sort }: Omit<ViewInput, "place">,
+  section: DocumentCategorySection | undefined,
+  folderId: string | null,
+): FolderRow[] {
+  const searched = section && !everywhere ? [section] : sections;
+  const branch = !everywhere && folderId ? folderBranch(section?.folders ?? [], folderId) : null;
+  const matches = ({ name }: { name: string }) => name.toLowerCase().includes(query);
+  // Categories and folders have no labels, so a filter leaves them out.
+  const byName = isFiltering(filter) ? [] : searched;
+  const unnamed = uncategorized(sections);
+  const categories = byName
+    .filter((each) => (everywhere || !section) && each !== unnamed && matches(each.category))
+    .map((each): FolderRow => ({ kind: "category", section: each }));
+  const folders = byName.flatMap((each) =>
+    each.folders
+      .filter(matches)
+      .filter(({ id }) => !branch || (id !== folderId && branch.has(id)))
+      .toSorted((one, other) => one.name.localeCompare(other.name))
+      .map((folder) => folderRow(folder, each, placePath(sections, each, folder.parentId))),
+  );
+  const documents = searched.flatMap((each) =>
+    each.documents
+      .filter(matches)
+      .filter((document) => matchesLabels(document, filter))
+      .filter(({ folderId: inFolder }) => !branch || (inFolder !== null && branch.has(inFolder)))
+      .map((document) => documentRow(document, placePath(sections, each, document.folderId))),
+  );
+  return [...categories, ...folders, ...sortDocuments(documents, sort)];
 }
 
 /** How many documents a folder and the folders below it hold. */
