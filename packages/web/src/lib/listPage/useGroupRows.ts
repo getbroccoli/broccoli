@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** How many rows a group shows at first, and how many more each "Show more" adds. */
 export const GROUP_PAGE_SIZE = 20;
@@ -27,6 +27,26 @@ export function outdated<Row>(current: LoadedGroups<Row>, queryKey: string): Loa
         ? current.byGroup
         : new Map<string, GroupRows<Row> & { epoch: number }>(),
   };
+}
+
+/** Reads a grouped list's counts again when a change gives its rows a new revision. */
+export function useCountsRefetch(revision: number, refetch: () => void) {
+  const countedAt = useRef(revision);
+  useEffect(() => {
+    if (countedAt.current === revision) return;
+    countedAt.current = revision;
+    refetch();
+    // Only a new revision reads the counts again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revision]);
+}
+
+/** What the counts were read for: the revision of the rows, and whether a read is underway. */
+export type CountsRead = { refetching: boolean; revision: number };
+
+/** Whether the counts started to read again, or a change arrived while they were. */
+export function countsReadAgain(previous: CountsRead, next: CountsRead): boolean {
+  return next.refetching && (!previous.refetching || previous.revision !== next.revision);
 }
 
 /** The open groups with no rows yet, or only out-of-date ones. */
@@ -78,6 +98,7 @@ export function useGroupRows<Row>({
   groupIds,
   folded,
   refetching,
+  revision,
   readPage,
 }: {
   queryKey: string;
@@ -86,9 +107,11 @@ export function useGroupRows<Row>({
   folded: readonly string[];
   /** Whether the counts are being read again, which reads every open group's rows again too. */
   refetching: boolean;
+  /** Grows with every change that makes the counts read again. */
+  revision: number;
   readPage: (groupId: string, after: string | null) => Promise<GroupPage<Row>>;
 }) {
-  const [shown, setLoaded] = useLoadedGroups<Row>(queryKey, refetching);
+  const [shown, setLoaded] = useLoadedGroups<Row>(queryKey, { refetching, revision });
   const { byGroup } = shown;
 
   const load = (groupId: string, after: string | null) => {
@@ -130,15 +153,15 @@ export function useGroupRows<Row>({
 }
 
 /** The loaded groups, out of date once the query changes or the counts start to read again. */
-function useLoadedGroups<Row>(queryKey: string, refetching: boolean) {
+function useLoadedGroups<Row>(queryKey: string, counts: CountsRead) {
   const [loaded, setLoaded] = useState<LoadedGroups<Row>>({
     queryKey,
     epoch: 0,
     byGroup: new Map(),
   });
-  const [wasRefetching, setWasRefetching] = useState(refetching);
-  if (refetching !== wasRefetching) setWasRefetching(refetching);
-  const isOutdated = loaded.queryKey !== queryKey || (refetching && !wasRefetching);
+  const [seen, setSeen] = useState(counts);
+  if (seen.refetching !== counts.refetching || seen.revision !== counts.revision) setSeen(counts);
+  const isOutdated = loaded.queryKey !== queryKey || countsReadAgain(seen, counts);
   const shown = isOutdated ? outdated(loaded, queryKey) : loaded;
   if (isOutdated) setLoaded(shown);
   return [shown, setLoaded] as const;

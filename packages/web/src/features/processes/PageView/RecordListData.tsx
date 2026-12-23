@@ -41,7 +41,6 @@ type Props = {
   toolbar: Toolbar | undefined;
   sort: DataTableSort;
   onSortChange: (next: DataTableSort) => void;
-  isLoading: boolean;
   notice: ReactNode;
   pager: DataTablePager | undefined;
   summary: ReactNode;
@@ -68,7 +67,6 @@ export function RecordListData({
   toolbar,
   sort,
   onSortChange,
-  isLoading,
   notice,
   pager,
   summary,
@@ -93,7 +91,6 @@ export function RecordListData({
           menu={inCard && toolbar?.menu}
           sort={sort}
           onSortChange={onSortChange}
-          isLoading={isLoading}
           // The empty line shows in place of the table, so the table has none of its own.
           emptyState={null}
           notice={notice}
@@ -116,7 +113,6 @@ export function RecordListData({
         }
         pick={pick}
         notice={notice}
-        isLoading={isLoading}
         pager={pager}
         summary={summary}
       />

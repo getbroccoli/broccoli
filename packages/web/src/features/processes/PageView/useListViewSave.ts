@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { type ListViewSaveInput, SaveListViewDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { putSavedListView, savedListViewName } from "../cache";
+import { putSavedListView, savedListView } from "../cache";
 import {
   browserStorage,
   clearedListSearch,
@@ -31,6 +31,7 @@ import {
 } from "./unsavedListView";
 import { useListViewAutosave } from "./useListViewAutosave";
 import type { ListViewQueue } from "./useListViewQueue";
+import { useStillOpen } from "./useStillOpen";
 
 export type ListViewSaveResult = { ok: true; id: string } | { ok: false; error: string };
 
@@ -68,7 +69,7 @@ type Input = {
 
 /** Saving the open view: its changes by themselves, with an undo, and its name; and copying it. */
 export function useListViewSave(input: Input) {
-  const { listId, openTab, takenNames, browser, queue } = input;
+  const { cache, listId, openTab, takenNames, browser, queue } = input;
   const page: Page = { input, save: useSaveListView(input), stillOpen: useStillOpen(input) };
   const view = `${listId}\u0000${openTab?.slug ?? ""}`;
   const offerUndo = useUndoOffer(page, view);
@@ -81,8 +82,14 @@ export function useListViewSave(input: Input) {
   });
   return {
     createView: (name: string) => createView(page, name),
-    renameView: (openView: ResolvedListView, name: string) =>
-      queue.run(() => saveView(page, openView, name)),
+    renameView: (openView: ResolvedListView, name: string) => {
+      // An undo offered before the rename would take the new name back too.
+      toast.dismiss(UNDO_TOAST);
+      return queue.run(() => {
+        const row = savedListView(cache, listId, openView.target) ?? openView.row;
+        return saveView(page, { ...openView, row }, name);
+      });
+    },
     duplicateView: async () => {
       if (!openTab) return;
       const created = await createView(page, copiedListViewName(openTab.name, takenNames));
@@ -98,20 +105,6 @@ type Page = {
   /** The page as it is now, if the view that was open still is. */
   stillOpen: () => Input | null;
 };
-
-function useStillOpen(input: Input): Page["stillOpen"] {
-  const latest = useRef<Input | null>(null);
-  useEffect(() => {
-    latest.current = input;
-    return () => {
-      latest.current = null;
-    };
-  });
-  return () => {
-    const now = latest.current;
-    return now?.listId === input.listId && now.openTab?.slug === input.openTab?.slug ? now : null;
-  };
-}
 
 /** Offers to undo the first save after a view opens, until another view does. */
 function useUndoOffer(page: Page, view: string) {
@@ -149,7 +142,7 @@ async function saveChanges(page: Page, offerUndo: (savedId: string) => void): Pr
   // Asked in turn: a reset or delete before it may drop the changes, and a rename the name.
   const saved = await queue.run(async () => {
     if (!isUnsavedKept(input, stillOpen())) return null;
-    const name = savedListViewName(cache, listId, openTab.target) ?? openTab.name;
+    const name = savedListView(cache, listId, openTab.target)?.name ?? openTab.name;
     return saveView(page, openTab, name);
   });
   if (!saved) return;
@@ -209,7 +202,7 @@ async function createView(
   const saved = await queue.run(() => save({ listId, name, ...savedListViewSettings(input) }));
   const now = stillOpen();
   if (saved.ok && openTab && now && sameListViewSettings(now.query, query)) {
-    openCreatedView(input, openTab.slug, savedListViewSlug(saved.id));
+    await openCreatedView(input, openTab.slug, savedListViewSlug(saved.id));
   }
   return saved;
 }
@@ -252,14 +245,13 @@ function forgetSaved({ browser }: Input, saved: UnsavedListView): void {
 }
 
 /** Opens a new view with the folded groups and widths of the one it came from. */
-function openCreatedView(input: Input, origin: string, created: string): void {
+async function openCreatedView(input: Input, origin: string, created: string): Promise<void> {
   const { enabled, userId, listId, query, viewsPending, viewsFailed, navigate } = input;
-  if (userId) {
-    const storage = browserStorage();
-    copyListViewBrowserState(storage, userId, listId, origin, created, query.folded);
-    if (listViewMemoryAllowed(enabled, userId, viewsPending, viewsFailed)) {
-      setLastSelectedListView(storage, userId, listId, created);
-    }
+  const storage = browserStorage();
+  if (userId) copyListViewBrowserState(storage, userId, listId, origin, created, query.folded);
+  await navigate({ view: created, ...clearedListSearch() });
+  // Once it is open: a plain address without the new tab yet would remember its first view instead.
+  if (userId && listViewMemoryAllowed(enabled, userId, viewsPending, viewsFailed)) {
+    setLastSelectedListView(storage, userId, listId, created);
   }
-  void navigate({ view: created, ...clearedListSearch() });
 }

@@ -2,7 +2,6 @@ import { NetworkStatus } from "@apollo/client";
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Each group reads its own pages on demand, which a rendered query cannot.
 import { useApolloClient, useQuery, useReactiveVar } from "@apollo/client/react";
 import type { DataTableGroup } from "@getbroccoli/web-sdk/ui";
-import { useEffect, useRef } from "react";
 
 import {
   EmployeesDocument,
@@ -11,13 +10,16 @@ import {
   PeopleDepartmentGroupsDocument,
 } from "@/__generated__/graphql";
 import { t } from "@/i18n";
-import { GROUP_PAGE_SIZE, groupMoreOf, useGroupRows } from "@/lib/listPage";
+import { GROUP_PAGE_SIZE, groupMoreOf, useCountsRefetch, useGroupRows } from "@/lib/listPage";
 
 import { employeeListsRevision } from "./cache";
 import type { EmployeeRow } from "./employeeColumns";
 import type { EmployeeListSearch } from "./employeeListSearch";
 
 type Node = EmployeesQuery["employees"]["edges"][number]["node"];
+
+/** A change during a read needs a new one, not the answer already on its way. */
+const FRESH_READ = { queryDeduplication: false };
 
 /** The id of the group of people in no department. */
 const NO_DEPARTMENT = "none";
@@ -41,23 +43,20 @@ function usePeopleGroups({
     skip: skip || !grouped,
     // Counts change with every person added or moved, which no live nudge reports.
     fetchPolicy: "network-only",
+    context: FRESH_READ,
   });
   // A saved person may have moved department: the counts, and so the open groups, read again.
   const revision = useReactiveVar(employeeListsRevision);
-  const countedAt = useRef(revision);
-  useEffect(() => {
-    if (countedAt.current === revision) return;
-    countedAt.current = revision;
+  useCountsRefetch(revision, () => {
     if (grouped) void groups.refetch();
-    // Only a new revision reads the counts again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [revision]);
+  });
   const counted = grouped ? groups.data?.employeeDepartmentGroups : undefined;
   const loaded = useGroupRows<Node>({
     queryKey: JSON.stringify([grouped, variables.filter, variables.orderBy]),
     groupIds: counted?.map(({ department }) => department?.id ?? NO_DEPARTMENT),
     folded,
     refetching: groups.networkStatus === NetworkStatus.refetch,
+    revision,
     readPage: async (groupId, after) => {
       const department =
         groupId === NO_DEPARTMENT
@@ -77,6 +76,7 @@ function usePeopleGroups({
         },
         // A group's page must match its count, read from the server just now.
         fetchPolicy: "network-only",
+        context: FRESH_READ,
       });
       const { edges, pageInfo } = data!.employees;
       return {

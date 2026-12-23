@@ -41,6 +41,7 @@ import {
 } from "./personalListViews";
 import type { ListViewQueue } from "./useListViewQueue";
 import { dismissListViewSaveToasts } from "./useListViewSave";
+import { useStillOpen } from "./useStillOpen";
 
 type DeleteViewRun = ReturnType<
   typeof usePayloadMutation<DeleteListViewMutation, DeleteListViewMutationVariables>
@@ -82,6 +83,7 @@ type Input = {
 /** Deleting, hiding or resetting the open view, and restoring the module's built-in views. */
 export function useListViewActions(input: Input) {
   const { openTab, tabs, queue } = input;
+  const stillOpen = useStillOpen(input);
   // The saved-view cache helpers merge these responses, so Apollo must not normalize them.
   const [deleteView] = usePayloadMutation(DeleteListViewDocument, { fetchPolicy: "no-cache" });
   const [restoreViews] = usePayloadMutation(RestoreBuiltInListViewsDocument, {
@@ -90,7 +92,7 @@ export function useListViewActions(input: Input) {
   });
   const [deleteTarget, setDeleteTarget] = useState<ResolvedListView | null>(null);
   const deleteListView = (target: ResolvedListView) =>
-    void queue.run(() => performDelete({ ...input, target, deleteView }));
+    void queue.run(() => performDelete({ ...input, target, deleteView, stillOpen }));
   return {
     deleteTarget,
     /** Hides an open built-in view, which can be restored; asks first before deleting an own one. */
@@ -106,14 +108,18 @@ export function useListViewActions(input: Input) {
     },
     /** Takes an open built-in view back to what its module declares, its name included. */
     resetView: (id: string) => queue.run(() => performReset({ ...input, id, deleteView })),
-    restore: () => queue.run(() => performRestore({ ...input, restoreViews })),
+    restore: () => queue.run(() => performRestore({ ...input, restoreViews, stillOpen })),
   };
 }
 
 async function performDelete(
-  input: Input & { target: ResolvedListView; deleteView: DeleteViewRun },
+  input: Input & {
+    target: ResolvedListView;
+    deleteView: DeleteViewRun;
+    stillOpen: () => Input | null;
+  },
 ): Promise<void> {
-  const { target, userId, listId, cache, tabs, openSlug, navigate, deleteView } = input;
+  const { target, userId, listId, cache, tabs, openSlug, navigate, deleteView, stillOpen } = input;
   try {
     const result = await deleteView({
       variables: {
@@ -123,12 +129,14 @@ async function performDelete(
         } satisfies ListViewDeleteInput,
       },
     });
+    // The person may have opened another view by the time it answers.
+    const isStillOpen = Boolean(stillOpen());
     if (!removeDeletedListView(cache, listId, result.deletedListViewId, result.listView)) {
       input.refetchViews();
     }
     if (userId) removeListViewBrowserState(browserStorage(), userId, listId, target.slug);
     dismissListViewSaveToasts();
-    const nextSearch = removedListViewSearch(openSlug, target.slug, tabs);
+    const nextSearch = isStillOpen && removedListViewSearch(openSlug, target.slug, tabs);
     if (nextSearch) {
       rememberSelectedListView(input, nextSearch.view);
       void navigate(nextSearch);
@@ -159,7 +167,9 @@ async function performReset(
   }
 }
 
-async function performRestore(input: Input & { restoreViews: RestoreViewsRun }): Promise<void> {
+async function performRestore(
+  input: Input & { restoreViews: RestoreViewsRun; stillOpen: () => Input | null },
+): Promise<void> {
   const {
     userId,
     listId,
@@ -173,13 +183,17 @@ async function performRestore(input: Input & { restoreViews: RestoreViewsRun }):
     restoreViews,
     browser,
     refetchViews,
+    stillOpen,
   } = input;
   const browserSlugs = builtInListViewSlugs(declared, rows);
   try {
     const result = await restoreViews({ variables: { listId } });
+    // The person may have opened another view by the time it answers.
+    const isStillOpen = Boolean(stillOpen());
     if (!removeRestoredListViews(cache, listId, result.deletedListViewIds ?? [])) refetchViews();
     if (userId) removeListViewBrowserStates(browserStorage(), userId, listId, browserSlugs);
     dismissListViewSaveToasts();
+    if (!isStillOpen) return;
     const remaining = resolveListViewTabs(
       declared,
       rows.filter(({ builtIn, hidden }) => builtIn === null && !hidden),

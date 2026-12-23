@@ -68,6 +68,7 @@ function useRecordRows({
     // showing different fields never overwrite each other's values.
     fetchPolicy: "no-cache",
   });
+  const data = useKeptRows(records.data, JSON.stringify([queryKey, after]));
   totalState.observe(records.data, records.loading ? undefined : records.data?.records.totalCount);
   useRefetchOnRevision(
     records.refetch,
@@ -79,13 +80,20 @@ function useRecordRows({
   const readIds = useReadIds(variables);
   const tooManyGroups = useTooManyGroups(grouped.error, query.group?.name, clearGroup);
   return {
-    records,
+    records: { ...records, data },
     grouped,
     readIds,
     tooManyGroups,
     total: totalState.total,
     resetPending: totalState.resetPending,
   };
+}
+
+/** The page's rows, kept while it reads again; asking for its total too would empty them. */
+function useKeptRows<Data>(data: Data | undefined, page: string): Data | undefined {
+  const [kept, setKept] = useState({ page, data });
+  if (data && (kept.data !== data || kept.page !== page)) setKept({ page, data });
+  return data ?? (kept.page === page ? kept.data : undefined);
 }
 
 function useRecordListResources(props: RecordListProps) {

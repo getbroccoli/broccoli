@@ -1,7 +1,6 @@
 import { NetworkStatus } from "@apollo/client";
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Each group reads its own pages on demand, which a rendered query cannot.
 import { useApolloClient, useQuery, useReactiveVar } from "@apollo/client/react";
-import { useEffect, useRef } from "react";
 
 import {
   type RecordFieldFilter,
@@ -11,7 +10,10 @@ import {
   type RecordListRowsQueryVariables,
 } from "@/__generated__/graphql";
 import { recordListsRevision } from "@/apollo";
-import { GROUP_PAGE_SIZE, type GroupRows, useGroupRows } from "@/lib/listPage";
+import { GROUP_PAGE_SIZE, type GroupRows, useCountsRefetch, useGroupRows } from "@/lib/listPage";
+
+/** A change during a read needs a new one, not the answer already on its way. */
+const FRESH_READ = { queryDeduplication: false };
 
 type Edge = RecordListRowsQuery["records"]["edges"][number];
 
@@ -49,17 +51,13 @@ export function useRecordGroups({
     skip: skip || !field,
     // Counts change with every record added or changed, which the cached rows do not show.
     fetchPolicy: variables.search ? "no-cache" : "network-only",
+    context: FRESH_READ,
   });
   // A record changed elsewhere may have moved group: the counts, and so the open groups, read again.
   const revision = useReactiveVar(recordListsRevision);
-  const countedAt = useRef(revision);
-  useEffect(() => {
-    if (countedAt.current === revision) return;
-    countedAt.current = revision;
+  useCountsRefetch(revision, () => {
     if (field && !skip) void groups.refetch();
-    // Only a new revision reads the counts again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [revision]);
+  });
   const counted = field ? groups.data?.recordGroups : undefined;
   const valueById = new Map(counted?.map(({ valueJson }) => [idOf(valueJson), valueJson ?? null]));
   const loaded = useGroupRows<Edge>({
@@ -67,27 +65,23 @@ export function useRecordGroups({
     groupIds: counted?.map(({ valueJson }) => idOf(valueJson)),
     folded,
     refetching: groups.networkStatus === NetworkStatus.refetch,
+    revision,
     readPage: async (groupId, after) => {
+      const group = groupFilterOf(field!, valueById.get(groupId));
+      const filter = [...[variables.filter ?? []].flat(), group];
       const { data } = await client.query({
         query: RecordListRowsDocument,
         variables: {
           ...variables,
-          filter: [
-            ...[variables.filter ?? []].flat(),
-            groupFilterOf(field!, valueById.get(groupId)),
-          ],
+          filter,
           first: GROUP_PAGE_SIZE,
           after,
         },
         // Rows hold only the fields asked for, so they stay out of the cache, as the list's own do.
         fetchPolicy: "no-cache",
+        context: FRESH_READ,
       });
-      const { edges, pageInfo } = data!.records;
-      return {
-        rows: edges,
-        endCursor: pageInfo.endCursor ?? null,
-        hasNextPage: pageInfo.hasNextPage,
-      };
+      return pageOf(data!.records);
     },
   });
   const states: RecordGroupState[] | undefined = counted?.map(({ valueJson, count, label }) => {
@@ -112,6 +106,14 @@ export function groupFilterOf(field: string, value: unknown): RecordFieldFilter 
   return value === null || value === undefined
     ? { field, isEmpty: true }
     : { field, equalsJson: value };
+}
+
+function pageOf({ edges, pageInfo }: RecordListRowsQuery["records"]) {
+  return {
+    rows: edges,
+    endCursor: pageInfo.endCursor ?? null,
+    hasNextPage: pageInfo.hasNextPage,
+  };
 }
 
 function idOf(value: unknown): string {

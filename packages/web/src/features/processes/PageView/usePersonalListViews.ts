@@ -65,10 +65,12 @@ export function usePersonalListViews({
     browserRevision: state.browser.revision,
     setChips: (chips: FilterChip[]) =>
       navigation.changeSearch({ chips: withUnshownChips(chips, state.openTab, state.shownSearch) }),
-    /** Ungroups a list with too many groups; a module's own view keeps its grouping. */
+    /** Ungroups a list with too many groups; a module's own view, and one a link changed, keep theirs. */
     clearGroup: () => {
       const picked = state.draftQuery.group?.name !== state.savedQuery.group?.name;
-      const change = picked || state.openTab?.row ? navigation.changeSearch : navigation.showSearch;
+      const linked = search.group !== undefined || (!picked && search.chips !== undefined);
+      const saves = !linked && (picked || state.openTab?.row);
+      const change = saves ? navigation.changeSearch : navigation.showSearch;
       change({ group: state.enabled ? "" : undefined, folded: undefined });
     },
     ...navigation,

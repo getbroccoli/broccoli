@@ -43,7 +43,6 @@ type Props = {
   pageCheck?: ReactNode;
   pick?: (row: ListRow) => void;
   notice?: ReactNode;
-  isLoading: boolean;
   pager?: DataTablePager;
   /** Shown at the left of the footer, such as the total record count. */
   summary?: ReactNode;
@@ -66,7 +65,6 @@ export function RecordListRows({
   pageCheck,
   pick,
   notice,
-  isLoading,
   pager,
   summary,
   className,
@@ -142,13 +140,7 @@ export function RecordListRows({
       {placeholder}
       {!placeholder && pageCheck}
       {rows && !placeholder && (
-        <ul
-          aria-busy={isLoading}
-          className={cn(
-            "divide-y divide-border/40 text-sm transition-opacity duration-200 motion-reduce:transition-none",
-            isLoading && "opacity-60",
-          )}
-        >
+        <ul className="divide-y divide-border/40 text-sm">
           {groups ? groups.flatMap(groupItems) : rows.map(rowItem)}
         </ul>
       )}

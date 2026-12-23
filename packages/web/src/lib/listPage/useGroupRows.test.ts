@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 
 import {
+  countsReadAgain,
   groupsToRead,
   type LoadedGroups,
   outdated,
@@ -48,6 +49,16 @@ it("keeps the shown rows while the same query reads again, and reads the open gr
 
   expect(next.byGroup.get("a")?.rows).toEqual(["kept"]);
   expect(groupsToRead(next, ["a", "b", "folded"], ["folded"])).toEqual(["a", "b"]);
+});
+
+it("reads the groups again when the counts do, and for a change during that", () => {
+  const idle = { refetching: false, revision: 1 };
+  const reading = { refetching: true, revision: 1 };
+
+  expect(countsReadAgain(idle, reading)).toBe(true);
+  expect(countsReadAgain(reading, reading)).toBe(false);
+  expect(countsReadAgain(reading, { refetching: true, revision: 2 })).toBe(true);
+  expect(countsReadAgain(reading, idle)).toBe(false);
 });
 
 it("reads a group once per change", () => {
