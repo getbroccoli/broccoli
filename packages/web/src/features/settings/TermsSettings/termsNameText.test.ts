@@ -16,13 +16,13 @@ it("explains why terms people were on cannot be deleted", () => {
 
 it("names the location that starts people on terms", () => {
   expect(deleteReason("LOCATION_STARTS_PEOPLE_ON_TERMS", ["Glasgow"])).toBe(
-    "Glasgow starts new people here. Choose other terms for it in Settings › Locations first.",
+    "Glasgow starts new people here. Choose other terms for it in Settings › People › Locations first.",
   );
 });
 
 it("names both locations that start people on terms", () => {
   expect(deleteReason("LOCATION_STARTS_PEOPLE_ON_TERMS", ["Glasgow", "Leeds"])).toBe(
-    "Glasgow and Leeds start new people here. Choose other terms for them in Settings › Locations first.",
+    "Glasgow and Leeds start new people here. Choose other terms for them in Settings › People › Locations first.",
   );
 });
 

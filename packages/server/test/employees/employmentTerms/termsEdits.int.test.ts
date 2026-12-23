@@ -305,7 +305,7 @@ test("refuses deleting terms a location starts people on, naming the location", 
   await expect(service.deleteTerms(ADMIN, { id })).rejects.toMatchObject({
     code: "CONFLICT",
     message:
-      "Glasgow starts new people here. Choose other terms for it in Settings › Locations first.",
+      "Glasgow starts new people here. Choose other terms for it in Settings › People › Locations first.",
   });
 
   const saved = await service.readTerms(ADMIN, id);

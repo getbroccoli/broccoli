@@ -12,7 +12,7 @@ A manual check of permission profiles in Settings, built-in and custom, and of g
 
 ## The Profiles list
 
-- [ ] The Settings menu lists Permissions under Areas, after Locations, not under System.
+- [ ] The Settings menu lists Permissions after Workspace, above the Modules label.
 - [ ] The page reads "Permissions" over "What each profile lets people do, and who holds it. Everyone has Employee.", with "New profile", and the tabs "Profiles" and "Test permissions".
 - [ ] "Profiles" is one table, PROFILE, WHAT IT COVERS and PEOPLE, with the built-in profiles first and then the custom ones. Employee reads "Built-in", "People, Time off" and "Everyone (N)"; Admin reads "Everything, and workspace settings" and 1; Owner reads "Everything, and Reset workspace" and 1. Employee and Admin open; Owner and a module profile do not.
 - [ ] A custom profile's row reads "Custom", then the groups its grants reach and its operations, such as "People · Workspace settings", with its description under them; a profile with no grants reads "No permissions".
@@ -154,16 +154,16 @@ Run this after Deactivating, where Ana holds Employee and HR. Signed in as the o
 - [ ] Selecting Permissions under Workspace shows the caption "Workspace" and the description "Edit profiles and give them to people. Holders can give themselves anything, so this asks for confirmation."
 - [ ] Giving it to Ana from her panel works as under Giving a profile.
 - [ ] Open Admin: every Allowed checkbox is ticked, Permissions included. Untick Permissions: its panel shows **Edited** with **Reset to built-in**. Reset to built-in and Save changes: reopening Admin ticks it again with no **Edited**, and its History shows no operations line.
-- [ ] In Settings › Modules, turn Time off off and wait for Broccoli to restart. Reopening Time off coordinator lists the Workspace and People items and, below them, "timeOff.MANAGE_SETTINGS: no longer available" with no Time off group and no ticked operation.
+- [ ] In Settings › Manage modules, turn Time off off and wait for Broccoli to restart. Reopening Time off coordinator lists the Workspace and People items and, below them, "timeOff.MANAGE_SETTINGS: no longer available" with no Time off group and no ticked operation.
 - [ ] Signed in as Ana meanwhile, the workspace menu has no Settings, and `/settings` opens Today.
-- [ ] Turn Time off on again in Settings › Modules: after the restart, Time off coordinator ticks Time off settings again, and Ana's Settings opens Time off.
+- [ ] Turn Time off on again in Settings › Manage modules: after the restart, Time off coordinator ticks Time off settings again, and Ana's Settings opens Time off.
 - [ ] At phone width (390 px) the Allowed rows and their checkboxes stay inside the screen, and "Save changes" stays reachable in the header.
 
 ## Access
 
 - [ ] Signed in as Ana, who holds Time off coordinator and does not hold `MANAGE_PERMISSIONS`: Settings has no Permissions entry, and no person's panel offers to edit Permissions.
 - [ ] Open `/settings/permissions`, `/settings/permissions/new`, `/settings/permissions/custom.<id>`, `/settings/email`, `/settings/terms` and `/settings/locations` by URL: each redirects to Time off.
-- [ ] The workspace menu has no Demo section, and Settings › Workspace, where Reset setup sits, is not reachable.
+- [ ] The workspace menu has no Demo section, and Settings › Workspace › General, where Reset setup sits, is not reachable.
 - [ ] At desktop and phone width the same holds.
 
 ## Risky changes

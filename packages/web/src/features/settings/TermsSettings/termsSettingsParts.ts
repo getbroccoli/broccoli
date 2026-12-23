@@ -5,8 +5,10 @@ import { extensionPoint } from "@/lib/modules";
 
 import type { Terms } from "./termsQueries";
 
-/** Modules' parts of Settings › Employment terms. */
-export const termsSettingsParts = extensionPoint<TermsSettingsPart>("Settings › Employment terms");
+/** Modules' parts of Settings › People › Employment terms. */
+export const termsSettingsParts = extensionPoint<TermsSettingsPart>(
+  "Settings › People › Employment terms",
+);
 
 /** Each enabled module's part the person holds the operation of, so a part they may not change does not show. */
 export function useTermsSettingsParts(): TermsSettingsPart[] {

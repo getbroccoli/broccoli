@@ -9,7 +9,7 @@ A manual check that admins change a module's settings in Settings, that a holder
 
 ## As the owner, at 1280×800
 
-- [ ] Settings' Areas menu has **Example** after the modules' own entries; it opens `/settings/modules/acme.example` with the heading **Example**, the fields **Key prefix** (`ISS`, with "2 to 5 capital letters." under it) and **Start number** (`1`), and **Save** disabled.
+- [ ] The Settings menu has **Example** under Modules, in A–Z order with the other modules; it opens `/settings/modules/acme.example` with the heading **Example**, the fields **Key prefix** (`ISS`, with "2 to 5 capital letters." under it) and **Start number** (`1`), and **Save** disabled.
 - [ ] Change the key prefix to `BRO` and the start number to `400`: **Save** turns on; Save shows the toast **Settings saved.** and turns off again.
 - [ ] Reload: the fields show `BRO` and `400`, and the history below the form shows one change by the owner from `ISS` to `BRO` and from `1` to `400`.
 - [ ] Key prefix `bro`, Save: **Enter a value in the format described.** under Key prefix, nothing saved, no history line.
@@ -24,7 +24,7 @@ A manual check that admins change a module's settings in Settings, that a holder
 
 ## As others
 
-- [ ] As the Coordinator, the profile menu leads to Settings, which opens on **Example** with no other Areas entry and no System entries; saving a change works and its history line names the Coordinator. `/settings/terms` sends them back to **Example**.
+- [ ] As the Coordinator, the profile menu leads to Settings, which opens on **Example** with no other entry; saving a change works and its history line names the Coordinator. `/settings/terms` sends them back to **Example**.
 - [ ] As the employee without the profile, `/settings` and `/settings/modules/acme.example` send them to Today.
 - [ ] As the owner, acting as the employee without the profile, `/settings/modules/acme.example` sends them to Today.
 

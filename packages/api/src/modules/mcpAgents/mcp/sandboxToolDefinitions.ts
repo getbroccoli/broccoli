@@ -234,7 +234,7 @@ export const SANDBOX_STATUS = {
         ),
       })
       .describe(
-        "Live's modules that are off. stopped_working ones stay off until a new version is published: fix the reason against these SDK versions, preview, and ask for review. turned_off_by_admin ones an admin turns on in Settings › Modules.",
+        "Live's modules that are off. stopped_working ones stay off until a new version is published: fix the reason against these SDK versions, preview, and ask for review. turned_off_by_admin ones an admin turns on in Settings › Manage modules.",
       ),
   },
   annotations: { readOnlyHint: true },

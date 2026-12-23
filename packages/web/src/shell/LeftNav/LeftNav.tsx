@@ -8,7 +8,7 @@ import {
   Robot,
   Users,
 } from "@phosphor-icons/react";
-import { Link, useRouteContext, useRouterState } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import type { MenuItem } from "@getbroccoli/web-sdk/module";
 import { useViewer } from "@getbroccoli/web-sdk/people";
 import { cn } from "@getbroccoli/web-sdk/ui";
@@ -17,35 +17,21 @@ import {
   AppMenuDocument,
   LeftNavAgentConnectionDocument,
   ManualProcessesDocument,
-  ModuleOptionsSettingsDocument,
 } from "@/__generated__/graphql";
 
 import { useTasksNeedingYou } from "@/features/tasks";
 import { t } from "@/i18n";
 
 import { visibleInSection } from "../appMenuSections";
-import { appMenuItems, settingsMenuItems } from "../moduleMenus";
+import { appMenuItems } from "../moduleMenus";
 import { ProfileMenu } from "../ProfileMenu";
+import { openSettingsEntry, type SettingsEntry } from "../settingsMenu";
 import { useInSettings } from "../useInSettings";
+import { useSettingsMenu } from "../useSettingsMenu";
 import { WorkspaceMenu } from "../WorkspaceMenu";
 import { activeIndexOf } from "./activeMenuPath";
 import { menuIconOf } from "./menuIconOf";
 import { NavList, type NavItem } from "./NavList";
-
-import {
-  AI_ITEM,
-  CUSTOM_FIELDS_ITEM,
-  DEPARTMENTS_ITEM,
-  DOCUMENTS_ITEM,
-  EMAIL_ITEM,
-  LABELS_ITEM,
-  LOCATIONS_ITEM,
-  MODULES_ITEM,
-  PERMISSIONS_ITEM,
-  STUDIO_ITEM,
-  TERMS_ITEM,
-  WORKSPACE_ITEM,
-} from "./settingsItems";
 
 /**
  * The app menu, or the Settings menu while a settings page is open. On wide screens both
@@ -53,7 +39,6 @@ import {
  */
 export function LeftNav() {
   const me = useViewer();
-  const { me: session, mode } = useRouteContext({ from: "__root__" });
   const inSettings = useInSettings();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const tasksNeedingYou = useTasksNeedingYou() ?? 0;
@@ -94,36 +79,13 @@ export function LeftNav() {
     },
   ];
   const activeIndex = activeIndexOf([...appItems, ...managementItems], pathname);
-  const moduleOptionsItems = useModuleOptionsItems(inSettings);
-  const managesWorkspace = me.operations.includes("MANAGE_WORKSPACE");
-  // Workspace settings open every part; without them, only the parts whose operation the person holds.
-  const heldSettingsParts = settingsMenuItems
-    .useParts()
-    .flat()
-    .filter(({ operation }) =>
-      operation === undefined ? managesWorkspace : me.operations.includes(operation),
-    );
-  const areaItems = [
-    ...(managesWorkspace || me.operations.includes("employees.MANAGE_TERMS") ? [TERMS_ITEM] : []),
-    ...heldSettingsParts,
-    ...moduleOptionsItems,
-    ...(managesWorkspace ? [CUSTOM_FIELDS_ITEM, LOCATIONS_ITEM, DEPARTMENTS_ITEM] : []),
-    ...(me.operations.includes("documents.MANAGE_CATEGORIES") && !session?.actingAs
-      ? [DOCUMENTS_ITEM]
-      : []),
-    ...(me.operations.includes("MANAGE_LABELS") ? [LABELS_ITEM] : []),
-    ...(me.operations.includes("MANAGE_PERMISSIONS") && !session?.actingAs
-      ? [PERMISSIONS_ITEM]
-      : []),
-  ];
-  const systemItems = [
-    ...(managesWorkspace ? [AI_ITEM, EMAIL_ITEM] : []),
-    ...(me.operations.includes("TURN_MODULES_ON_AND_OFF") && mode !== "SANDBOX"
-      ? [MODULES_ITEM]
-      : []),
-    ...(managesWorkspace && session?.isOwner && mode !== "SANDBOX" ? [STUDIO_ITEM] : []),
-    ...(managesWorkspace ? [WORKSPACE_ITEM] : []),
-  ];
+  const settingsMenu = useSettingsMenu();
+  const openEntry = openSettingsEntry(settingsMenu, pathname)?.entry;
+  // An entry opens its first page and stays highlighted on all of them.
+  const settingsList = (entries: SettingsEntry[]) => ({
+    items: entries.flatMap(({ label, pages: [first] }) => (first ? [{ ...first, label }] : [])),
+    activeIndex: entries.findIndex((entry) => entry === openEntry),
+  });
   return (
     <aside className="shrink-0 md:h-full md:w-56 md:overflow-hidden">
       <div
@@ -161,12 +123,18 @@ export function LeftNav() {
           <span className="px-2 pt-3 pb-4 text-lg font-bold tracking-tight max-md:hidden">
             {t("settings.title")}
           </span>
-          <span className={groupLabelClass}>{t("settings.areas")}</span>
-          <NavList label={t("settings.areas")} items={areaItems} />
-          {systemItems.length > 0 && (
+          {settingsMenu.company.length > 0 && (
+            <NavList label={t("settings.title")} {...settingsList(settingsMenu.company)} />
+          )}
+          {settingsMenu.modules.length > 0 && (
             <>
-              <span className={cn(groupLabelClass, "md:pt-4")}>{t("settings.system")}</span>
-              <NavList label={t("settings.system")} items={systemItems} />
+              <span className={cn(groupLabelClass, settingsMenu.company.length > 0 && "md:pt-4")}>
+                {t("settings.group.modules")}
+              </span>
+              <NavList
+                label={t("settings.group.modules")}
+                {...settingsList(settingsMenu.modules)}
+              />
             </>
           )}
           <ProfileMenu />
@@ -180,25 +148,11 @@ const menuClass =
   "flex items-center gap-3 px-3 py-2 max-md:overflow-x-auto md:h-full md:w-56 md:flex-col md:items-stretch md:gap-1 md:py-4";
 
 const groupLabelClass =
-  "px-2 pb-1 text-[10.5px] font-medium tracking-wide text-foreground/40 uppercase max-md:hidden";
+  "px-2 pb-1 text-[10.5px] font-medium tracking-wide text-foreground/70 uppercase max-md:hidden";
 
 /** A module menu item as a nav link, without the fields that say who sees it. */
 function moduleNavItem(item: MenuItem): NavItem {
   return { to: item.to, label: item.label, icon: item.icon ?? AppWindow };
-}
-
-/** One Settings entry per module whose settings the person may change, read once Settings opens. */
-function useModuleOptionsItems(inSettings: boolean): NavItem[] {
-  const modules = useQuery(ModuleOptionsSettingsDocument, {
-    fetchPolicy: "cache-first",
-    skip: !inSettings,
-  }).data?.moduleOptions;
-  return (modules ?? []).map(({ id, label }) => ({
-    id: `module-options-${id}`,
-    to: "/settings/modules/$moduleId",
-    params: { moduleId: id },
-    label,
-  }));
 }
 
 /** One entry per app page with a menu entry, of the modules that run, in menu order. */

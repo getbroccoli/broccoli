@@ -80,7 +80,7 @@ A manual check of the setup review step, between the import and Approve, on a de
 ## Locations
 
 - [ ] Give the CSV an `Office` column with "Leeds", "leeds " and "York" on three rows. Each row shows its value under Location; a person without one shows "Not set" and is still ready.
-- [ ] After Approve, Settings → Locations lists "Leeds" with 2 people and "York" with 1, and each person's panel shows their location.
+- [ ] After Approve, Settings → People → Locations lists "Leeds" with 2 people and "York" with 1, and each person's panel shows their location.
 
 ## Managers
 

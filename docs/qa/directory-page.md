@@ -7,7 +7,7 @@ A manual check of the People page against a development stack.
 1. Start the stack and create the owner as in [QA setup](setup.md).
 2. Setup always leaves people behind. For the empty state "No people yet", delete them with `docker compose exec postgres psql -U broccoli -c 'DELETE FROM employees'`.
 3. Add about 60 employees, including Ana, Ben and Carl, leaving some without a job title or start date.
-4. Add two departments in Settings › Departments, give a few people one on their panels, and give one of them a manager.
+4. Add two departments in Settings › People › Departments, give a few people one on their panels, and give one of them a manager.
 5. Add a custom profile HR in Settings › Permissions with Everyone › View on People. Invite Ana and Ben and copy their links, join as Ana in a private window, leave Ben pending and Carl without an invite.
 
 ## List and paging
@@ -21,7 +21,7 @@ A manual check of the People page against a development stack.
 ## Add person
 
 - [ ] As the owner, "Add person" is right of the title, also when nobody is listed. Someone whose profiles don't let them add people, and the owner while acting as someone, don't see it.
-- [ ] It asks for first name, last name, work email, job title and start date (picked from a calendar; both optional), and an optional location when Settings › Locations has any. Adding opens the new person's panel, and the list shows them.
+- [ ] It asks for first name, last name, work email, job title and start date (picked from a calendar; both optional), and an optional location when Settings › People › Locations has any. Adding opens the new person's panel, and the list shows them.
 - [ ] Adding someone at a location with its own employment terms puts them on those terms from their start; without a location they get the default terms.
 - [ ] An email another person has says "Another person has this email." under Work email and keeps what was typed.
 - [ ] At 390px wide the names stack and the whole form can be reached.
@@ -73,7 +73,7 @@ As an admin holding `MANAGE_PERMISSIONS`, with Ana joined, Ben invited and Carl 
 
 ## Change terms
 
-As an admin, with terms "Scotland" added in Settings › Employment terms (the demo works too; it shows no "Invite"):
+As an admin, with terms "Scotland" added in Settings › People › Employment terms (the demo works too; it shows no "Invite"):
 
 - [ ] Ticking three people shows "Change terms" beside "Set manager"; it opens "Change terms for 3 people" with Terms, Applies from (today; nothing before 1 January this year) and "Earlier days stay on their terms."
 - [ ] Picking Scotland reads "Saving moves 3 people to Scotland from <today>." with Cancel and "Change terms".
@@ -91,7 +91,7 @@ As an admin, with terms "Scotland" added in Settings › Employment terms (the d
 
 ## Reset setup
 
-1. On a finished setup, as the owner, open Settings, then "Workspace" under System, and choose "Reset setup" in "Danger zone", then "Cancel": nothing changes.
+1. On a finished setup, as the owner, open Settings, then "Workspace", and choose "Reset setup" in "Danger zone", then "Cancel": nothing changes.
 2. Choose "Reset setup" again and confirm.
 
 - [ ] The dialog reads "Reset setup?" and says everyone in the directory is deleted and setup starts again.

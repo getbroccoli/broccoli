@@ -1,4 +1,4 @@
-/** English copy under `settings.customFields.*`, the Settings › Custom fields page and drawers. */
+/** English copy under `settings.customFields.*`, the Settings › Fields & labels › Custom fields page and drawers. */
 export const settingsCustomFieldsEn = {
   "settings.customFields.title": "Custom fields",
   "settings.customFields.description":

@@ -16,6 +16,8 @@ interface PageHeaderProps {
   trail?: Crumb[];
   /** A tab list, under the title; it scrolls sideways when it does not fit. */
   tabs?: ReactNode;
+  /** The open tab, when it is a page of its own, so the browser's title names it before the heading. */
+  openTab?: string;
   /**
    * Receives the node the heading holds for an editable title; the plain title shows while that node
    * stays empty, so a page that draws nothing there keeps its own title.
@@ -37,6 +39,7 @@ export function PageHeader({
   actions,
   trail = [],
   tabs,
+  openTab,
   titleHost,
 }: PageHeaderProps) {
   const sentinel = useRef<HTMLDivElement>(null);
@@ -76,7 +79,7 @@ export function PageHeader({
           stuck && !tabs && "border-border",
         )}
       >
-        <title>{`${title} · ${t("app.name")}`}</title>
+        <title>{[openTab, title, t("app.name")].filter(Boolean).join(" · ")}</title>
         {parent && (
           <nav
             aria-label={t("shell.breadcrumb")}

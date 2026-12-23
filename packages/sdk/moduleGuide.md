@@ -438,7 +438,7 @@ Write your own update action, bound to `call`, only when a change is not a plain
                                             "points": { "$state": "/edit/points/points" } } } } } }
 ```
 
-An app page's form may also save a `people` field or a `link` field. A `people` field holds several employees: its value is an array of distinct employee ids, empty when nobody, which the page shows as a row per person with a remove button and adds through a people search. It is neither filterable nor sortable. One history line records each person added or removed. A `link` field holds one other record's id, which the page picks through a search of that record type and shows by its title. From SDK `^0.1.47`, a link field may also name `to: "location"`: the company's locations, which Settings › Locations adds and renames, so a renamed location shows its new name on every record. Whoever reads any person reads them. Store the location id in a `uuid` column, have the module's migration reference `public.locations(id) on delete set null`, and read names with `employees.readLocations(ctx, ids)`.
+An app page's form may also save a `people` field or a `link` field. A `people` field holds several employees: its value is an array of distinct employee ids, empty when nobody, which the page shows as a row per person with a remove button and adds through a people search. It is neither filterable nor sortable. One history line records each person added or removed. A `link` field holds one other record's id, which the page picks through a search of that record type and shows by its title. From SDK `^0.1.47`, a link field may also name `to: "location"`: the company's locations, which Settings › People › Locations adds and renames, so a renamed location shows its new name on every record. Whoever reads any person reads them. Store the location id in a `uuid` column, have the module's migration reference `public.locations(id) on delete set null`, and read names with `employees.readLocations(ctx, ids)`.
 
 A `RecordList` with `checkField` and a `checkState` path shows an editable checkbox before each row: a tick writes `{ "id", "value" }` there, then runs `on.check`, so the same page action can save the boolean:
 
@@ -801,7 +801,7 @@ When Broccoli starts with a module, it refuses one that breaks these rules, with
 - Modules do not depend on each other in a cycle: "Modules depend on each other in a cycle: `<a>` → `<b>` → `<a>`."
 - Its journal table, as Postgres names it (the first 63 bytes), is neither core's, `__drizzle_migrations`, nor another module's: "Module `<id>` records its migrations in `<table>`, which `<owner>` already uses.", where the owner is `core` or `module <other id>`.
 
-The web app checks each package's web entry when a page loads. It leaves out an entry it refuses and opens without the screens, menu items and styles that entry adds: the browser console gives the reason after "Web module left out", and Settings › Modules says "Some screens didn't load". The module's server side keeps running.
+The web app checks each package's web entry when a page loads. It leaves out an entry it refuses and opens without the screens, menu items and styles that entry adds: the browser console gives the reason after "Web module left out", and Settings › Manage modules says "Some screens didn't load". The module's server side keeps running.
 
 - Its id is unique: "The web module `<id>` is defined twice"
 - Its `webSdkRange` includes this web SDK: "The web module `<id>` was built for web SDK `<range>`, but this app has web SDK `<version>`."

@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 
 import { readAllowedSettingsPaths } from "@/features/settings";
-import { SettingsHeader, settingsMenuItems } from "@/shell";
+import { SettingsHeader } from "@/shell";
 
 /** Where Settings opens, which its index sends on to the first page the person may open. */
 const SETTINGS_INDEX = "/settings";
@@ -11,18 +11,12 @@ const SETTINGS_INDEX = "/settings";
  * person's operations open.
  */
 export const Route = createFileRoute("/_authenticated/settings")({
-  beforeLoad: async ({ context: { me, apolloClient, enabledModules, mode }, location }) => {
-    if (me.operations.includes("MANAGE_WORKSPACE")) return;
+  beforeLoad: async ({ context, location }) => {
+    if (context.me.operations.includes("MANAGE_WORKSPACE")) return;
     const pathname = location.pathname.replace(/\/+$/, "");
     // The index sends the person on to the first page they may open.
     if (pathname === SETTINGS_INDEX) return;
-    const allowed = await readAllowedSettingsPaths(
-      apolloClient,
-      me,
-      settingsMenuItems.partsOf(enabledModules).flat(),
-      Boolean(me.actingAs),
-      mode,
-    );
+    const allowed = await readAllowedSettingsPaths(context);
     if (allowed.some((path) => opensPath(pathname, path))) return;
     throw redirect({ to: allowed[0] ?? "/", replace: true });
   },

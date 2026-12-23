@@ -1,6 +1,6 @@
-/** English copy under `settings.modules.*`, the Settings › Modules page. */
+/** English copy under `settings.modules.*`, the Settings › Manage modules page. */
 export const settingsModulesEn = {
-  "settings.modules.title": "Modules",
+  "settings.modules.title": "Manage modules",
   "settings.modules.column.module": "Module",
   "settings.modules.column.needs": "Needs",
   "settings.modules.column.actions": "Actions",
@@ -13,7 +13,7 @@ export const settingsModulesEn = {
   "settings.modules.screensFailedHelp":
     "Reload the page. If this stays, ask whoever built the module to update it.",
   "settings.modules.seeWhy": "See why",
-  "settings.modules.alwaysOn": "People, Tasks and Settings are always on.",
+  "settings.modules.alwaysOn": "People, Tasks, Documents and Settings are always on.",
   "settings.modules.empty": "There are no optional modules.",
   "settings.modules.loadFailed": "Modules could not be loaded.",
   "settings.modules.loadRetry": "Try again",

@@ -14,7 +14,7 @@ import { NewTermsDialog } from "./NewTermsDialog";
 import { TermsRowCells } from "./TermsRowCells";
 import { useTermsSettingsParts } from "./termsSettingsParts";
 
-/** Settings › Employment terms: every set of terms with its week, Annual leave and people. */
+/** Settings › People › Employment terms: every set of terms with its week, Annual leave and people. */
 export function TermsSettings() {
   // People and versions change from elsewhere, so the list reloads whenever shown.
   const { data, error, refetch } = useQuery(EmploymentTermsDocument, {});

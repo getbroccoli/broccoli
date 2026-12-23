@@ -1,29 +1,39 @@
-import { useQuery } from "@apollo/client/react";
-import { useLocation } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
+import { Tabs, TabsList, TabsTab } from "@getbroccoli/web-sdk/ui";
 
-import { ModuleOptionsSettingsDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { BUILT_IN_SETTINGS_ITEMS } from "./LeftNav";
-import { settingsMenuItems } from "./moduleMenus";
 import { PageHeader } from "./PageHeader";
-
-const MODULES_PATH = "/settings/modules/";
+import { openSettingsEntry } from "./settingsMenu";
+import { useSettingsMenu } from "./useSettingsMenu";
 
 /**
- * The Settings header: the open section's name. An item page opens as a sheet over its section, so
- * it shows its section's header.
+ * The Settings header: the open menu entry's name, with its pages as tabs. An item page opens as a
+ * sheet over its section, so it shows its section's header.
  */
 export function SettingsHeader() {
-  const pathname = useLocation({ select: ({ pathname }) => pathname.replace(/\/+$/, "") });
-  const moduleItems = settingsMenuItems.useParts().flat();
-  const modules = useQuery(ModuleOptionsSettingsDocument, { fetchPolicy: "cache-first" }).data
-    ?.moduleOptions;
-  const inside = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
-  const section =
-    modules?.find(({ id }) => pathname.startsWith(`${MODULES_PATH}${id}`))?.label ??
-    [...BUILT_IN_SETTINGS_ITEMS, ...moduleItems].find(({ to }) => inside(String(to)))?.label;
+  const pathname = useLocation({ select: ({ pathname }) => pathname });
+  const open = openSettingsEntry(useSettingsMenu(), pathname);
   // A permission profile's page shows its own header, which carries its tabs.
   if (pathname.startsWith("/settings/permissions/")) return null;
-  return section ? <PageHeader title={section} /> : <PageHeader title={t("settings.title")} />;
+  if (!open) return <PageHeader title={t("settings.title")} />;
+  const { entry, page } = open;
+  if (entry.pages.length === 1) return <PageHeader title={entry.label} />;
+  return (
+    <PageHeader
+      title={entry.label}
+      openTab={page.label}
+      tabs={
+        <Tabs value={page.to}>
+          <TabsList aria-label={entry.label}>
+            {entry.pages.map(({ to, label }) => (
+              <TabsTab key={to} value={to} nativeButton={false} render={<Link to={to} />}>
+                {label}
+              </TabsTab>
+            ))}
+          </TabsList>
+        </Tabs>
+      }
+    />
+  );
 }

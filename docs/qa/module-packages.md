@@ -22,7 +22,7 @@ After building the package, run `HOST_WEB_PORT=0 docker compose -p package-qa up
 
 - [ ] Setup runs to Today as the demo's owner, and the app menu has Time off and neither Items nor Example module.
 - [ ] Time off opens and books a day off for the demo's owner.
-- [ ] Settings' Areas menu has Time off.
+- [ ] The Settings menu has Time off under Modules.
 - [ ] `recordTypes` and `moduleProfiles` have no entries for `acme.example`, and the shell has no `broccoli-module-packages` metadata.
 - [ ] In the running container, `find /app -name '*module-example*' -o -name broccoli-module.tgz -o -name 'ExamplePage-*.js'` prints nothing.
 - [ ] `docker compose -p package-qa exec postgres psql -U broccoli -c "select to_regclass('drizzle.__example_migrations')"` prints an empty value: the example module's migration journal is absent.

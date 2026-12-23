@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.1.63
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- The module guide names the new places in Settings: People › Locations, and Manage modules (was Modules).
+
+### What to change in your module
+
+- Nothing required.
+
 ## 0.1.62
 
 ### Added

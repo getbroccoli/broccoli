@@ -13,7 +13,7 @@ A manual check of the left menu, the workspace menu, Settings and the profile me
 - [ ] The left menu shows the workspace menu at the top, "Today", "Tasks" with the count of tasks that need you, then "People", "Time off" and "Your agent", and the profile button at the bottom.
 - [ ] The menu has no "Management" label unless the person holds a management entry's profile.
 - [ ] "Today" is highlighted only on Today, not on other pages.
-- [ ] The workspace menu opens with the company's logo and name, then "Settings"; with demo data, "Exit demo" under "Demo". It never shows "Reset setup", which is in Settings, "Workspace".
+- [ ] The workspace menu opens with the company's logo and name, then "Settings"; with demo data, "Exit demo" under "Demo". It never shows "Reset setup", which is in Settings, "Workspace", on the General tab.
 - [ ] Signed in as a person who holds no `MANAGE_WORKSPACE` but an operation that opens a settings page, such as Time off settings, the workspace menu has "Settings". With demo data and no `RESET_WORKSPACE`, it has no "Demo" section.
 - [ ] On a fresh load the workspace menu shows a placeholder bar in place of the company's name, never "Broccoli", and an employee's profile button shows one in place of their name, never an id, until their queries answer; the owner, who has no person record, still shows their initials and email.
 - [ ] Dropping the live connection and forming it again leaves the menu, the page and the profile in place: no flash of "Broccoli", an id, missing menu items or empty cards, and a change made while the connection was down shows once it is back.
@@ -21,13 +21,16 @@ A manual check of the left menu, the workspace menu, Settings and the profile me
 ## Settings
 
 - [ ] "Settings" in the workspace menu opens `/settings/terms`: the left menu slides to the settings menu, the backdrop turns a shade darker and the page card takes a deeper shadow.
-- [ ] The settings menu shows "Back to app", "Settings", then "Areas" with "Employment terms", "Time off", "Locations" and "Departments", then "System" with "Email" and "Studio", with the profile button at the bottom; the open section is highlighted.
-- [ ] `/settings` opens `/settings/terms`; "Locations" opens `/settings/locations`; "Departments" opens `/settings/departments`; "Time off" opens `/settings/time-off`.
+- [ ] The settings menu shows "Back to app", "Settings", then "People", "Fields & labels", "Documents", "Workspace" and "Permissions", then the label "Modules" with each module's settings A–Z, "Manage modules" and "Studio", with the profile button at the bottom.
+- [ ] `/settings` opens `/settings/terms`; "Time off" opens `/settings/time-off`.
+- [ ] "People" opens on the tabs "Employment terms", "Locations" and "Departments" under the heading "People"; "Fields & labels" on "Custom fields" and "Labels"; "Workspace" on "General", "AI" and "Email". Each tab opens its own address and names itself in the browser's title, such as "Locations · People · Broccoli".
+- [ ] The menu keeps "People" highlighted on each of its tabs and with one location open; `/settings/modules` highlights only "Manage modules".
+- [ ] "Documents" and "Manage modules" show no tabs; "Permissions" and "Studio" keep their own.
 - [ ] "Back to app" slides back and opens Today.
 - [ ] With the system's reduce motion setting on, the menus swap without sliding.
 - [ ] Tab never reaches the menu that is out of view.
-- [ ] Signed in as a person holding only Time off settings, "Settings" opens `/settings/time-off`, and the settings menu reads "Back to app", "Settings", then "Areas" with only "Time off", with no "System" section.
-- [ ] Signed in as a person holding only Terms and working weeks, "/settings" opens `/settings/terms`, and the settings menu lists only "Employment terms".
+- [ ] Signed in as a person holding only Time off settings, "Settings" opens `/settings/time-off`, and the settings menu reads "Back to app", "Settings", then "Modules" with only "Time off".
+- [ ] Signed in as a person holding only Terms and working weeks, "/settings" opens `/settings/terms`, and the settings menu lists only "Employment terms", which is also the page's heading, with no tabs.
 - [ ] Signed in as a person holding only Manage permissions, "/settings" opens `/settings/permissions`, and the settings menu lists only "Permissions"; while they act as someone, the menu drops it and `/settings` opens Today.
 - [ ] Signed in as an employee who is not an admin and holds none of those operations, the workspace menu has no "Settings", and `/settings` redirects to Today.
 
@@ -50,7 +53,7 @@ A manual check of the left menu, the workspace menu, Settings and the profile me
 
 ## Narrow screens
 
-- [ ] At 390 px wide, the menu sits above the page in one row with the profile button as an avatar only; Settings swaps the row to "Back to app", "Email", "Studio", "Locations", "Departments" and "Time off", which scrolls sideways when it does not fit.
+- [ ] At 390 px wide, the menu sits above the page in one row with the profile button as an avatar only; Settings swaps the row to "Back to app", "People", "Fields & labels", "Documents", "Workspace", "Permissions" and the module entries, which scrolls sideways when it does not fit.
 - [ ] At 390 px wide, both password dialogs fit within the viewport with a side margin, and their footer buttons wrap and stay reachable.
 
 ## Tab icon

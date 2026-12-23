@@ -74,7 +74,7 @@ export const permissionsEn = {
   "settings.permissions.operationDescription.approveForOthers":
     "Decide approval requests on behalf of another person, with a comment.",
   "settings.permissions.operationDescription.turnModulesOnAndOff":
-    "Turn optional modules on and off in Settings › Modules.",
+    "Turn optional modules on and off in Settings › Manage modules.",
   "settings.permissions.operationDescription.documentCategories":
     "Add, rename, reorder and delete document categories, and choose which are sensitive.",
   "settings.permissions.history.label": "Name",

@@ -142,7 +142,7 @@ Changing an item's assignee gives them a Review item task. Use the assignee's br
 The example module's review process emails the item's coordinator when its assignee reports a problem. On the `package-qa` stack from [Setup](#setup), run these checks at 1280×800.
 
 - [ ] Start Mailpit on the stack's network for this check only: `docker run -d --rm --name package-qa-mailpit --network package-qa_default -p 127.0.0.1::8025 axllent/mailpit:v1.31.4`. This is the image `pnpm dev` already uses; nothing is added to any Compose file.
-- [ ] As the owner, in Settings › Email, save `smtp://package-qa-mailpit:1025` as [Email settings](email-settings.md) shows.
+- [ ] As the owner, in Settings › Workspace › Email, save `smtp://package-qa-mailpit:1025` as [Email settings](email-settings.md) shows.
 - [ ] Set I-2's coordinator to Ben Abbott, then its reference to `<img src=x onerror=alert(1)>`, in the Compose database:
 
   ```sh

@@ -1,5 +1,15 @@
 # @getbroccoli/web-sdk
 
+## 0.1.55
+
+### Changed
+
+- A module's `settingsMenu` items show in the Settings menu under Modules, listed with the other modules' from A to Z.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.54
 
 ### Added
