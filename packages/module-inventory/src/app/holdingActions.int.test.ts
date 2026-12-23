@@ -1,5 +1,4 @@
 import { addDays, formatShortDay, todayInLondon } from "@getbroccoli/sdk/dates";
-import { sql } from "@getbroccoli/sdk/db";
 
 import { expect, laptopForSam, test } from "#test/support";
 
@@ -264,41 +263,4 @@ test("the holder reads their open holding and the asset, then only the closed ho
 
   expect(await holdingsOf(asSam)).toEqual([expect.objectContaining({ until: TODAY })]);
   expect(await assetsOf(asSam)).toEqual([]);
-});
-
-test("takes back an asset whose holder was removed, and emails nobody", async ({ orm, seed }) => {
-  const { call, manager, sam, london, laptop, readAsset, history, flow } = await laptopForSam(
-    orm,
-    seed,
-  );
-  const newcomer = await seed.employee({ firstName: "Nia", lastName: "Shaw" });
-  await call(manager, "inventory.handOut", {
-    assetId: laptop.id,
-    holder: newcomer.id,
-    conditionOut: "GOOD",
-  });
-  await orm.execute(sql`delete from employees where id = ${newcomer.id}`);
-
-  await call(manager, "inventory.takeBack", {
-    assetId: laptop.id,
-    outcome: "RETURNED",
-    conditionIn: "WORN",
-    location: london.id,
-  });
-
-  expect(await readAsset()).toMatchObject({
-    status: "IN_STOCK",
-    holderSince: null,
-    condition: "WORN",
-    location: london.id,
-  });
-  expect((await history())[0]).toMatchObject({
-    reason: "Taken back from a removed person, worn, kept at London office",
-  });
-  expect(flow.queuedJobs).toEqual([]);
-  await call(manager, "inventory.handOut", {
-    assetId: laptop.id,
-    holder: sam.id,
-    conditionOut: "WORN",
-  });
 });

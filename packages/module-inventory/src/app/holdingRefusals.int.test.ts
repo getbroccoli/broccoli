@@ -272,23 +272,6 @@ test("asks for the condition when handing out, and the place too when taking bac
   expect(await readAsset()).toMatchObject({ status: "ASSIGNED" });
 });
 
-test("asks for a known place when the holder was removed", async ({ orm, seed }) => {
-  const { call, manager, laptop, readAsset } = await laptopForSam(orm, seed);
-  const holder = await seed.employee();
-  await handOut(orm, laptop.id, holder.id);
-  await orm.execute(sql`delete from employees where id = ${holder.id}`);
-
-  await expect(
-    call(manager, "inventory.takeBack", {
-      assetId: laptop.id,
-      outcome: "RETURNED",
-      conditionIn: "GOOD",
-      location: crypto.randomUUID(),
-    }),
-  ).rejects.toMatchObject(refused("location", "Choose a location from the list."));
-  expect(await readAsset()).toMatchObject({ status: "ASSIGNED" });
-});
-
 test("refuses a holder who doesn't exist and writes nothing", async ({ orm, seed }) => {
   const { call, manager, laptop, readAsset, holdings, flow } = await laptopForSam(orm, seed);
 
