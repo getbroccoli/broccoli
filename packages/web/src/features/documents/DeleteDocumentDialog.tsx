@@ -19,6 +19,7 @@ import {
 import { t } from "@/i18n";
 
 import { type DocumentSubject, forgetDocument, type DocumentRow } from "./cache";
+import { changeFailureText } from "./documentRefusal";
 
 type Props = {
   employee: DocumentSubject;
@@ -28,14 +29,19 @@ type Props = {
 
 /** Confirms deleting a document and its file for good; its history keeps the line. */
 export function DeleteDocumentDialog({ employee, document, onClose }: Props) {
-  const [remove, { loading, payloadError, reset }] = usePayloadMutation(DeleteDocumentDocument, {
-    update: (cache, { data }) => {
-      const deletedId = data?.documents.deleteDocument.deletedDocumentId;
-      if (deletedId) forgetDocument(cache, employee, deletedId);
+  const [remove, { loading, error, payloadError, reset }] = usePayloadMutation(
+    DeleteDocumentDocument,
+    {
+      update: (cache, { data }) => {
+        const deletedId = data?.documents.deleteDocument.deletedDocumentId;
+        if (deletedId) forgetDocument(cache, employee, deletedId);
+      },
+      // The People tab's lists sort, filter, count and page on the server, so they read again.
+      refetch: [DocumentListDocument, DocumentPeopleDocument],
     },
-    // The People tab's lists sort, filter, count and page on the server, so they read again.
-    refetch: [DocumentListDocument, DocumentPeopleDocument],
-  });
+  );
+
+  const failure = changeFailureText({ error, payloadError });
 
   const close = () => {
     reset();
@@ -69,9 +75,9 @@ export function DeleteDocumentDialog({ employee, document, onClose }: Props) {
               : t("documents.delete.companyBody")}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {payloadError && (
+        {failure && (
           <p role="alert" className="text-sm text-destructive">
-            {payloadError.message}
+            {failure}
           </p>
         )}
         <AlertDialogFooter>

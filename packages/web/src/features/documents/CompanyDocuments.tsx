@@ -5,15 +5,15 @@ import { t } from "@/i18n";
 
 import { forgetHistoryLines } from "./cache";
 import { DocumentFolders } from "./DocumentFolders";
-import type { DocumentPlace } from "./folderTree";
+import type { FolderLocation } from "./folderTree";
 
 type Props = {
-  place: DocumentPlace;
-  onPlaceChange: (place: DocumentPlace) => void;
+  location: FolderLocation;
+  onLocationChange: (patch: Partial<FolderLocation>, replace: boolean) => void;
 };
 
 /** The Documents page's Company tab: every company category the viewer reads, as folders and files. */
-export function CompanyDocuments({ place, onPlaceChange }: Props) {
+export function CompanyDocuments({ location, onLocationChange }: Props) {
   const cache = useCache();
   // A category saved in Settings in this tab changes it without a nudge, so each visit reads it again.
   const { data, error, refetch } = useQuery(CompanyDocumentsDocument, {
@@ -31,8 +31,8 @@ export function CompanyDocuments({ place, onPlaceChange }: Props) {
       onRetry={() => void refetch()}
       label={t("documents.company.label")}
       empty={t("documents.company.empty")}
-      place={place}
-      onPlaceChange={onPlaceChange}
+      location={location}
+      onLocationChange={onLocationChange}
       onAdded={() => {
         // The route's answer lacks what a row needs, such as its access; the list reloads once.
         forgetHistoryLines(cache);

@@ -47,15 +47,3 @@ it("calls the top level No folder when the company keeps documents without categ
 
   expect(options.map(({ name }) => name)).toEqual(["No folder"]);
 });
-
-it("names the only place offered when the company has other categories", () => {
-  const files = {
-    category: { key: "general_employee", name: "Employee files", general: true },
-    folders: [],
-  };
-  const contracts = { category: { key: "contracts", name: "Contracts" }, folders: [] };
-
-  const options = placeOptions([files], [files, contracts]);
-
-  expect(options.map(({ name }) => name)).toEqual(["Employee files"]);
-});

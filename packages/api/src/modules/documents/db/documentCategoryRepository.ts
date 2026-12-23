@@ -1,4 +1,4 @@
-import { and, asc, count, eq } from "drizzle-orm";
+import { and, asc, count, eq, sql } from "drizzle-orm";
 import { isUniqueViolation, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 
 import { DocumentCategoryNameTakenError, type DocumentVisibility } from "../domain";
@@ -48,6 +48,8 @@ export interface DocumentCategoryRepository {
   ): Promise<StoredDocumentCategory[]>;
   /** How many documents each category holds, in every status, by category key. */
   findDocumentCounts(): Promise<Map<string, number>>;
+  /** Whether a document in the category is shared in another way than this one. */
+  holdsOtherVisibility(key: string, visibility: DocumentVisibility): Promise<boolean>;
 }
 
 export function documentCategoryRepository(db: Orm | Tx): DocumentCategoryRepository {
@@ -117,6 +119,20 @@ export function documentCategoryRepository(db: Orm | Tx): DocumentCategoryReposi
         .from(documents)
         .groupBy(documents.category);
       return new Map(rows.map(({ category, documentCount }) => [category, documentCount]));
+    },
+
+    holdsOtherVisibility: async (key, visibility) => {
+      const [row] = await orm()
+        .select({ id: documents.id })
+        .from(documents)
+        .where(
+          and(
+            eq(documents.category, key),
+            sql`${documents.visibility} is distinct from ${visibility}`,
+          ),
+        )
+        .limit(1);
+      return row !== undefined;
     },
   };
 }

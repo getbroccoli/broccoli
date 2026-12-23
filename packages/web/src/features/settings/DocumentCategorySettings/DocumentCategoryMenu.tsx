@@ -74,7 +74,11 @@ export function DocumentCategoryMenu({ category, onStale }: Props) {
             {t("settings.documents.rename")}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setOpen("visibility")}>
-            {t("settings.documents.changeVisibility")}
+            {t(
+              category.kind === "EMPLOYEE_DOCUMENTS"
+                ? "settings.documents.changeNewFiles"
+                : "settings.documents.changeVisibility",
+            )}
           </DropdownMenuItem>
           <DropdownMenuItem
             disabled={changing.loading}

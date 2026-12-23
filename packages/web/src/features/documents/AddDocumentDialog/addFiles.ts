@@ -18,9 +18,14 @@ export function chosenFile(file: File): ChosenFile {
   return { file, status: "waiting", ...(code && { refusal: { code, field: "file" } }) };
 }
 
+/** Whether sending a file can succeed: a refusal of the file itself stands, any other may pass. */
+export function isSendable({ refusal }: ChosenFile): boolean {
+  return refusal?.field !== "file";
+}
+
 /**
- * Uploads the files one at a time in order. A refused file does not stop the rest, except at the
- * upload limit; a refused place, or an aborted signal once the current file finished, does.
+ * Uploads the files one at a time in order, passing over those refused for what they are. One refused
+ * file does not stop the rest; the upload limit, a refused place and an aborted signal do.
  */
 export async function addFiles({
   files,
@@ -37,13 +42,14 @@ export async function addFiles({
   left: ChosenFile[];
   placeRefusal?: DocumentUploadRefusal;
 }> {
-  const steps = files.map(({ file }): ChosenFile => ({ file, status: "waiting" }));
+  const steps = files.map((each) => (isSendable(each) ? chosenFile(each.file) : each));
   const report = (index: number, step: Omit<ChosenFile, "file">) => {
     steps[index] = { file: files[index]!.file, ...step };
     onProgress([...steps]);
   };
   for (const [index, { file }] of files.entries()) {
     if (signal.aborted) break;
+    if (steps[index]!.refusal) continue;
     report(index, { status: "adding" });
     const refusal = await upload(file).catch(() => ({ code: "upload_failed" }));
     if (refusal && refusesPlace(refusal)) {

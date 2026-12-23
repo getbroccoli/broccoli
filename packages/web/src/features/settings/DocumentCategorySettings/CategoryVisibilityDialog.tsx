@@ -11,7 +11,7 @@ import {
 } from "@getbroccoli/web-sdk/ui";
 
 import { SetDocumentCategoryVisibilityDocument } from "@/__generated__/graphql";
-import { VisibilityChoice } from "@/features/documents";
+import { changeFailureText, VisibilityChoice } from "@/features/documents";
 import { t } from "@/i18n";
 
 import type { DocumentCategorySetting } from "./cache";
@@ -26,6 +26,9 @@ export function CategoryVisibilityDialog({ category, onClose }: Props) {
   const [change, { loading, error, payloadError }] = usePayloadMutation(
     SetDocumentCategoryVisibilityDocument,
   );
+
+  const failure = changeFailureText({ error, payloadError });
+  const forNewFiles = category.kind === "EMPLOYEE_DOCUMENTS";
 
   const save = async () => {
     if (!visibility) return;
@@ -47,7 +50,12 @@ export function CategoryVisibilityDialog({ category, onClose }: Props) {
         >
           <DialogHeader>
             <DialogTitle>
-              {t("settings.documents.visibilityTitle", { name: category.name })}
+              {t(
+                forNewFiles
+                  ? "settings.documents.newFilesTitle"
+                  : "settings.documents.visibilityTitle",
+                { name: category.name },
+              )}
             </DialogTitle>
           </DialogHeader>
           {category.visibility === null && (
@@ -56,14 +64,14 @@ export function CategoryVisibilityDialog({ category, onClose }: Props) {
             </p>
           )}
           <VisibilityChoice kind={category.kind} value={visibility} onChange={setVisibility} />
-          {category.kind === "EMPLOYEE_DOCUMENTS" && (
+          {forNewFiles && (
             <p className="text-[13px] text-muted-foreground">
-              {t("documents.visibility.startingChoice")}
+              {t("settings.documents.newFilesOnly")}
             </p>
           )}
-          {error && (
+          {failure && (
             <p role="alert" className="text-sm text-destructive">
-              {payloadError?.message ?? t("settings.documents.saveFailed")}
+              {failure}
             </p>
           )}
           <DialogFooter>

@@ -35,7 +35,7 @@ export function NewDocumentCategory({ kind, onClose }: Props) {
       error={
         code
           ? categoryNameMessage(code)
-          : (refusal?.message ?? (creation.error ? t("settings.documents.saveFailed") : null))
+          : (refusal?.message ?? (creation.error ? t("documents.error.changeFailed") : null))
       }
       onAdd={(draft) => void add(draft)}
       onClose={onClose}

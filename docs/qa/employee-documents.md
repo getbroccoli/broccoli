@@ -85,12 +85,13 @@ A new workspace has no document category. The Simple check needs a workspace of 
 - [ ] In that workspace, Settings → Documents: each kind says its files are kept in folders and who can see them, with no category to change until you add one.
 - [ ] There, Ana and her manager Ben open a file added to Ana, and Chris does not; everyone opens a company file.
 - [ ] There, add the category "Contracts" in Settings → Documents: Ana's folders and files stay, now under Employee files beside Contracts. Open Employee files: the breadcrumb ends with it, Back lists the categories, and a search names it under Folder.
+- [ ] There, set one of Ana's files to "Only HR", then delete Contracts: the dialog says why not and what to do first, and Contracts stays. Set the file back and delete it: the folders show at the top again.
 
 ## As Priya, who can see a file
 
 - [ ] Add document to Ana's Contract: "Who can see it" starts on "HR and the employee". Choose "Only HR"; the note adds "You changed it for this file.". Ana does not see the file.
 - [ ] Its ⋯ menu, Who can see it…: choose "HR, the employee and their manager"; Ana and Ben open it, Chris does not, and Ana's History has a "changed who can see a document from … to …" line with both choices in words.
-- [ ] In Settings → Documents, change Contract's "Who can see it"; the file above keeps its own, and a new one starts with the new choice.
+- [ ] In Settings → Documents, Contract's ⋯ menu, "Who can see new files…": the dialog says files already here keep their access. Change it; the file above keeps its own, and a new one starts with the new choice.
 - [ ] Ana's own ⋯ menu has no "Who can see it…", nor does a company document's.
 
 ## As Priya, labels
@@ -129,10 +130,10 @@ Run this in Documents → Company › Policies, with "New folder" named "Several
 - [ ] Slow the network down in DevTools, then Add: the cards read Added, Adding… and Waiting, the button counts "Adding 2 of 12…", and Folder is disabled. The dialog closes with the toast "12 documents added", the folder lists all 12, and the Network tab shows the list read once after the last upload.
 - [ ] Add again and press Stop: the current file finishes, the rest stay listed and the other button reads Close. Add sends the rest.
 - [ ] Add again and close the dialog with Escape while a file is sent: that file is added, no other is sent, and the folder shows the added ones. Going back to another page while files are sent does the same. On Ana's panel, going back from Documents to Overview stops too; opening Documents again lists only the files that were not added, or no dialog when all were.
-- [ ] Choose `plan.pdf`, `scan.pdf`, `large.pdf` and `tool.exe`: the last two are red with their reason, and the button reads "Add 2 documents". Add: `plan.pdf` is added, `scan.pdf` stays with "The file content does not match its type.", and the dialog says "1 of 2 documents was not added." and offers Close, also after × takes `scan.pdf` off. Add `scan.pdf` alone and press Escape while it is sent: a toast says "The document was not added."
+- [ ] Choose `plan.pdf`, `scan.pdf`, `large.pdf` and `tool.exe`: the last two are red with their reason, and the button reads "Add 2 documents". Add: `plan.pdf` is added, the other three stay with their reasons, and the dialog says "3 of 4 documents were not added.", offers Close and no longer offers to add them. Add `scan.pdf` alone and press Escape while it is sent: a toast says "The document was not added."
 - [ ] Hold files over the table: a dashed area reads "Drop files to add them to Several"; at the top level it reads "Drop files to add them". Dropping opens the dialog with the files listed and that folder chosen, and adds nothing yet. Dragging selected text shows nothing, and neither does a file held over a document's open Rename dialog.
 - [ ] As Ana, hold a file over the same table: nothing lights up, and dropping it does nothing.
-- [ ] With the dialog open, take Priya's right to add company documents away as the owner, then Add several files: "You cannot change company documents." shows under Folder, nothing is added, and every file stays. Give the right back. Delete the open folder in another tab while the dialog is open: Add says "Choose a folder in this category." and adds nothing.
+- [ ] With the dialog open, take Priya's right to add company documents away as the owner, then Add several files: "You can’t change company documents." shows under Folder, nothing is added, and every file stays. Give the right back. Delete the open folder in another tab while the dialog is open: Add says "Choose a folder in this category." and adds nothing.
 - [ ] More than 120 uploads in a minute: the file that hits the limit says "Too many uploads. Try again later.", no more are sent, and the rest stay listed.
 
 ## As Priya, folders
@@ -147,7 +148,9 @@ Run this on Ana's panel after the section above.
 - [ ] In Payslips, search "payslip": both results list with a Folder column ("Payslips › 2026", "Payslips › 2026 › Q1") and the footer "2 results in Payslips"; the scope switch reads "In Payslips | All folders". Searching "contract" with All folders finds `contract.pdf` in Contract.
 - [ ] Searching "2026" from the root lists the folder 2026 above any documents, with "Payslips" under Folder, and opens it on a click; "payslips" lists the category too. With a Labels filter on, only documents list.
 - [ ] Searching "zzz" shows "Nothing matches “zzz”." and Clear search.
-- [ ] 2026's ⋯ menu: Rename to "Year 2026"; Move… shows Payslips's tree with 2026 and Q1 disabled; Delete shows "Can’t delete Year 2026" with "Year 2026 holds 1 folder · 1 document. Move or delete what’s inside first." and OK.
+- [ ] In Documents, search, open a folder from the results and go Back: the search and its scope are there again, as after a reload. Another tab opens without them.
+- [ ] Offline in DevTools, rename, move and delete a folder: each dialog stays open and says "The change couldn’t be saved. Try again."
+- [ ] 2026's ⋯ menu: Rename to "Year 2026"; Move… shows Payslips's tree with 2026 and Q1 disabled, over the hint "A folder stays in its category."; Delete shows "Can’t delete Year 2026" with "Year 2026 holds 1 folder and 1 document. Move or delete what’s inside first." and OK.
 - [ ] Empty Q1 (move January payslip to Payslips), then Delete Q1: "Delete Q1?" confirms and toasts; it is gone.
 - [ ] Ana's History tab shows a "Document folder" line for each move between folders.
 - [ ] As Ana, her Payslips folder shows Year 2026 and its document; she has no New folder and no folder menu.
@@ -173,6 +176,7 @@ Run this on Ana's panel after the section above.
 ## As Priya, the People tab
 
 - [ ] People opens on By person: Person (avatar and name), Job title, Documents and Last added for Ana and Chris; searching "chris" narrows it. Clicking Ana opens her folders with the breadcrumb "People › Ana Silva" on its own row; the back arrow and "People" return to the list.
+- [ ] All documents shows each file's person, category and readers; from 1440 px also Added by and Size. At 1280 px the ⋯ menu is in view without scrolling.
 - [ ] All documents lists every document, Fit notes and Disciplinary and grievance included; filtering by Fit notes and searching "contract" narrow the list; searching "zzz" says "Nothing matches “zzz”." with Clear search.
 - [ ] Previewing a document from All documents names its person and category below it, such as "Ana Silva · Contract"; without categories, only the person.
 - [ ] In All documents, Next page and First page page through Chris's 51 notes.
@@ -257,16 +261,16 @@ Setup:
 As Chris, who holds only the categories operation:
 
 - [ ] The workspace menu shows Settings, and Settings shows Documents alone, with no Workspace, Permissions or Modules entries.
-- [ ] The page reads "Documents" over "The categories documents belong in, and who reaches each one.", with Employee documents and Company documents, a "New category" button each, and "Owner reaches every category." below them.
-- [ ] Employee documents lists Contract, Right to work, Identity, Payslips, Fit notes, Certificates and training, Performance review, Disciplinary and grievance and Other, each reading "No approval" but Certificates and training's "Manager approval".
+- [ ] The page reads "Documents" over "The categories documents belong in, and who can see each one.", with Employee documents and Company documents, a "New category" button each, and "Owner reaches every category." below them.
+- [ ] Employee documents lists Contract, Right to work, Identity, Payslips, Fit notes, Certificates and training, Performance review, Disciplinary and grievance and Other. The column reads "Who can see new files" there and "Who can see it" under Company documents.
 - [ ] Contract shows 1 document and "Admin · Employee: own"; Right to work shows the Sensitive badge and "Admin"; Certificates and training shows "Admin · Employee: own, all reports"; Company documents lists Policies and Handbook, each "Admin · Employee: own".
 - [ ] New category in Employee documents, named "Visa letters", Only HR: the toast reads "Visa letters added" and it lists last with 0 documents and "Admin".
 - [ ] New category named " payslips ": "Another category already has this name." shows under Name, and nothing is added.
 - [ ] Rename "Visa letters" from its ⋯ menu: the row reads "Visa and residence letters" and keeps its place.
 - [ ] Move it up until it sits above Payslips; reloading the page keeps the order.
 - [ ] As Priya, Ana's panel lists "Visa and residence letters" above Payslips.
-- [ ] Contract's ⋯ menu shows Delete disabled with "Delete or move this category's documents first.", where an empty category's Delete is enabled.
-- [ ] Delete "Visa and residence letters": the dialog "Delete Visa and residence letters?" reads "It has no documents. Deleting it cannot be undone.", Delete toasts "Visa and residence letters deleted" and the row is gone.
+- [ ] Contract's ⋯ menu shows Delete disabled with "Delete or move this category’s documents first.", where an empty category's Delete is enabled.
+- [ ] Delete "Visa and residence letters": the dialog "Delete Visa and residence letters?" reads "It has no documents. Any empty folders in it are deleted too. This can’t be undone.", Delete toasts "Visa and residence letters deleted" and the row is gone.
 - [ ] Make Payslips sensitive from its ⋯ menu: the toast reads "Payslips is now sensitive.", its badge shows, and its line reads "Employee: own".
 - [ ] As Priya, an admin and not the owner, Ana's panel no longer lists Payslips, the payslip's URL copied from its preview sheet answers 404 in a new tab, and Ana's History shows the payslip's lines with Hidden values.
 - [ ] As the owner, Ana's panel still lists the payslip, and as Ana her own payslip lists.

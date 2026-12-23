@@ -1,4 +1,5 @@
 export { DocumentSetupPage, DocumentsNotSetUp, readDocumentSetup } from "./DocumentSetup";
+export { changeFailureText } from "./documentRefusal";
 export { EmployeeDocuments } from "./EmployeeDocuments";
 export { DocumentsPage } from "./DocumentsPage";
 export { DEFAULT_DOCUMENTS_LIST_SEARCH, documentsListSearch } from "./documentsListSearch";

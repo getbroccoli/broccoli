@@ -39,7 +39,7 @@ export function RenameDocumentCategoryDialog({ category, onClose }: Props) {
       ? categoryNameMessage(fieldCode)
       : refusal.message
     : renaming.error
-      ? t("settings.documents.saveFailed")
+      ? t("documents.error.changeFailed")
       : null;
 
   const save = async (event: FormEvent) => {

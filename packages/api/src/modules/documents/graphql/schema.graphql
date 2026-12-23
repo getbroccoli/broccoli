@@ -160,7 +160,7 @@ type DocumentCategory {
   sensitive: Boolean!
   "Who sees a company category's files, or a new employee file to begin with; null leaves it to the permission profiles."
   visibility: DocumentVisibility
-  "The one category of its kind in a company that keeps folders and labels only; the app does not show it."
+  "The only category of its kind, in a company that keeps folders and labels only; the app does not show it. False once there are others, even ones the caller does not read."
   general: Boolean!
 }
 
@@ -339,7 +339,7 @@ type DocumentCategorySetting {
   key: ID!
   name: String!
   kind: DocumentCategoryKind!
-  "The one category of its kind in a company that keeps folders and labels only."
+  "The category a setup without categories starts with; stays true once others are added."
   general: Boolean!
   "Reached only by grants naming it, and by the owner."
   sensitive: Boolean!

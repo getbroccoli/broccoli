@@ -28,7 +28,7 @@ import {
 } from "../db";
 import { employees } from "../../employees/db";
 import type { Document, DocumentCategory, DocumentFolder, DocumentVisibility } from "../domain";
-import { documentCategoryOf, documentOf } from "./documentOf";
+import { documentCategoriesOf, documentOf } from "./documentOf";
 import { DOCUMENT_RECORD_TYPE, documentProperty } from "./documentRecordType";
 import { visibilityIn } from "./documentSharing";
 
@@ -292,5 +292,5 @@ async function categoriesOfKind(
   kind: "EMPLOYEE_DOCUMENTS" | "COMPANY_DOCUMENTS",
 ): Promise<DocumentCategory[]> {
   const categories = await documentCategoryRepository(orm).findCategories();
-  return categories.filter((category) => category.kind === kind).map(documentCategoryOf);
+  return documentCategoriesOf(categories.filter((category) => category.kind === kind));
 }

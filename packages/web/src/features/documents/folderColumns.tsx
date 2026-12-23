@@ -14,8 +14,8 @@ import {
   type FolderView,
 } from "./folderRows";
 import { DocumentLabels } from "./DocumentLabels";
-import { AddedBy, FolderNameCell, Muted } from "./FolderNameCell";
-import { visibilityText } from "./visibility";
+import { FolderNameCell, Muted, Person } from "./FolderNameCell";
+import type { VisibilityText } from "./visibility";
 
 type Column = DataTableColumn<FolderRow, FolderSortKey>;
 
@@ -68,7 +68,7 @@ const FOLDER_COLUMN: Column = {
 };
 
 /** Who can see each document; it wraps in a search, whose Folder column would push the menu away. */
-function visibilityColumn(mode: FolderView["mode"]): Column {
+function visibilityColumn(mode: FolderView["mode"], visibilityText: VisibilityText): Column {
   return {
     id: "visibility",
     header: t("documents.visibility.label"),
@@ -90,32 +90,32 @@ const LABELS_COLUMN: Column = {
 /**
  * The table's columns for what it shows: Documents and Last added for the categories, who added a
  * file, when and its size inside a folder, and the Folder too for search results. Who can see it
- * comes where the viewer chooses it per file.
+ * comes, in these words, where the viewer chooses it per file.
  */
 export function folderColumns(
   mode: FolderView["mode"],
   open: (row: FolderRow) => void,
   menu: (row: FolderRow) => ReactNode,
-  showsVisibility: boolean,
+  visibilityText: VisibilityText | undefined,
 ): Column[] {
   const name: Column = {
     id: "name",
     header: t("documents.folders.name"),
     sortKey: mode === "root" ? undefined : "name",
     className: NAME_COLUMN,
-    cell: (row) => <FolderNameCell row={row} open={open} showsVisibility={showsVisibility} />,
+    cell: (row) => <FolderNameCell row={row} open={open} visibilityText={visibilityText} />,
   };
   if (mode === "root") return [name, ...CATEGORY_COLUMNS];
   return [
     name,
     ...(mode === "search" ? [FOLDER_COLUMN] : []),
-    ...(showsVisibility ? [visibilityColumn(mode)] : []),
+    ...(visibilityText ? [visibilityColumn(mode, visibilityText)] : []),
     LABELS_COLUMN,
     {
       id: "addedBy",
       header: t("documents.folders.addedBy"),
       className: `w-44 ${WIDE_ONLY}`,
-      cell: (row) => row.kind === "document" && <AddedBy row={row} />,
+      cell: (row) => row.kind === "document" && <Person person={row.document.addedBy} />,
     },
     {
       id: "added",

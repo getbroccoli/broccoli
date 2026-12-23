@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import type { DocumentCategorySection } from "./cache";
 import { documentFilterOf } from "./documentFilter";
-import { folderView } from "./folderRows";
+import { contentsInWords, folderView } from "./folderRows";
 
 const BY_NAME = { key: "name", direction: "asc" } as const;
 
@@ -129,19 +129,6 @@ it("opens on the folders when the company keeps documents without categories", (
   ]);
 });
 
-it("names the first category like any other once there are more", () => {
-  const files = section("Employee files", [], [{ id: "a", name: "Offer", folderId: null }]);
-  files.category.general = true;
-  const at = { sections: [files, contracts], everywhere: false, sort: BY_NAME };
-
-  expect(names(folderView({ ...at, place: {}, query: "f" }))).toEqual([
-    "Employee files/",
-    "Offer (Employee files)",
-  ]);
-  const opened = folderView({ ...at, place: { category: "employee files" }, query: "" });
-  expect(opened.category?.name).toBe("Employee files");
-});
-
 it("finds the documents with a label in the open folder and below it", () => {
   const letters = section(
     "Letters",
@@ -161,4 +148,12 @@ it("finds the documents with a label in the open folder and below it", () => {
   });
 
   expect(names(view)).toEqual(["Extension (Letters › 2026)"]);
+});
+
+it.each([
+  [1, 1, "1 folder and 1 document"],
+  [2, 0, "2 folders"],
+  [0, 3, "3 documents"],
+])("says %i folders and %i documents in words", (folders, documents, words) => {
+  expect(contentsInWords(folders, documents)).toBe(words);
 });

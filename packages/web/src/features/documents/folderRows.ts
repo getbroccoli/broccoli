@@ -55,7 +55,7 @@ type ViewInput = {
 export function uncategorized(
   sections: readonly DocumentCategorySection[],
 ): DocumentCategorySection | undefined {
-  return sections.length === 1 && sections[0]?.category.general ? sections[0] : undefined;
+  return sections.find(({ category }) => category.general);
 }
 
 /**
@@ -152,12 +152,22 @@ export function categoryLastAdded(section: DocumentCategorySection): string | nu
 }
 
 /** "2 folders · 5 documents", leaving out a kind there is none of when the other is there. */
-export function contentsText(folders: number, documents: number): string {
-  const parts = [
-    folders > 0 || documents === 0 ? foldersText(folders) : null,
-    documents > 0 || folders === 0 ? documentsText(documents) : null,
+function contentsText(folders: number, documents: number): string {
+  return contents(folders, documents).join(" · ");
+}
+
+/** "2 folders and 5 documents", as a sentence says it. */
+export function contentsInWords(folders: number, documents: number): string {
+  return AND.format(contents(folders, documents));
+}
+
+const AND = new Intl.ListFormat("en-GB", { type: "conjunction" });
+
+function contents(folders: number, documents: number): string[] {
+  return [
+    ...(folders > 0 || documents === 0 ? [foldersText(folders)] : []),
+    ...(documents > 0 || folders === 0 ? [documentsText(documents)] : []),
   ];
-  return parts.filter(Boolean).join(" · ");
 }
 
 /** The footer: how many categories, results and where they were looked for, or folders and documents the table lists. */

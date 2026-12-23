@@ -137,7 +137,7 @@ test("refuses to delete a category holding a document in any status", async ({ o
 
   await expect(categories.delete(hr, "contract")).rejects.toMatchObject({
     code: "CONFLICT",
-    message: "Delete or move this category's documents first.",
+    message: "Delete or move this category’s documents first.",
   });
 
   expect(employeeKeys(await categories.listSettings(hr))).toContain("contract");

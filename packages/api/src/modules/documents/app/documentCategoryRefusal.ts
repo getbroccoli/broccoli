@@ -34,6 +34,7 @@ type DocumentCategoryRefusalReason =
   | "one_access"
   | "only_place"
   | "order_changed"
+  | "several_accesses"
   | "unknown_suggestion";
 
 /** The identifiers a refusal names: keys and outcomes only, never a name (RULE31). */
