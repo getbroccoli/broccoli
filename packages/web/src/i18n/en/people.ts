@@ -25,10 +25,18 @@ export const peopleEn = {
   "people.add.clearStartDate": "Clear start date",
   "people.add.location": "Location (optional)",
   "people.add.locationsFailed": "Couldn’t load your locations. Reload the page to try again.",
+  "people.add.invite": "Invite them to sign in",
   "people.add.submit": "Add person",
+  "people.add.submitSend": "Add and send invite",
+  "people.add.submitLink": "Add and create link",
+  "people.add.pending": "Adding…",
   "people.add.cancel": "Cancel",
   "people.add.close": "Close",
   "people.add.failed": "Couldn’t add this person. Try again.",
+  "people.add.inviteFailed":
+    "{name} was added, but the invite wasn’t created. Try again with Send invite.",
+  "people.add.hasAccount":
+    "{name} was added. Their email already has an account, so no invite was created.",
   "people.empty.title": "No people yet",
   "people.empty.detail": "People you add appear here.",
   "people.empty.filters.title": "Nobody matches these filters",

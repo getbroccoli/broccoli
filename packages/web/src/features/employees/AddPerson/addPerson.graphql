@@ -3,6 +3,11 @@ mutation AddPerson($input: EmployeeCreateInput!) {
     create(input: $input) {
       employee {
         id
+        firstName
+        lastName
+        signInStatus {
+          ...SignInStatus @unmask
+        }
       }
       error {
         __typename

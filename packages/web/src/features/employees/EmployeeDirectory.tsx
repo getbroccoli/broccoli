@@ -9,7 +9,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { Button, DataTable, TableState, type FilterChip } from "@getbroccoli/web-sdk/ui";
 
-import { InviteDialog } from "@/features/invites";
+import { InviteDialog, useCanInvite } from "@/features/invites";
 import { t } from "@/i18n";
 import { useListPage } from "@/lib/listPage";
 
@@ -39,13 +39,8 @@ import { employeeSelection, usePeopleSelectAll, usePeopleSelection } from "./use
 export function EmployeeDirectory() {
   // Each value on its own, as the route context is a new object on every navigation.
   const me = useRouteContext({ from: "/_authenticated", select: (context) => context.me });
-  const demoExpiresAt = useRouteContext({
-    from: "/_authenticated",
-    select: (context) => context.demoExpiresAt,
-  });
   const isAdmin = me.operations.includes("MANAGE_WORKSPACE");
-  // Nobody signs in as the sample company's people, and nobody invites while acting as someone.
-  const canInvite = isAdmin && !demoExpiresAt && !me.actingAs;
+  const canInvite = useCanInvite();
   const canGivePermissions = me.operations.includes("MANAGE_PERMISSIONS") && !me.actingAs;
   const [inviting, setInviting] = useState(false);
   const [changingTerms, setChangingTerms] = useState(false);
