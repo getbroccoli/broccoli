@@ -32,21 +32,26 @@ export function ConnectAgentSteps({ address }: Props) {
         />
         <p className={noteClass}>{t("mcpAgents.claude.note")}</p>
       </TabsPanel>
-      <TabsPanel value="chatgpt" className="flex flex-col gap-3">
+      <TabsPanel value="chatgpt" className="flex flex-col gap-4">
         {address.startsWith("https://") ? (
-          <OpenChatGPT address={address} />
+          <>
+            <OpenChatGPT address={address} />
+            <StepList
+              steps={[
+                "mcpAgents.chatgpt.step1",
+                "mcpAgents.chatgpt.step2",
+                "mcpAgents.chatgpt.step3",
+                "mcpAgents.chatgpt.step4",
+                "mcpAgents.chatgpt.step5",
+              ]}
+            />
+            <p className={noteClass}>{t("mcpAgents.chatgpt.note")}</p>
+          </>
         ) : (
-          <p className="text-sm font-medium">{t("mcpAgents.chatgpt.needsHttps")}</p>
+          <p className="rounded-lg bg-app-backdrop px-3 py-2 text-sm">
+            {t("mcpAgents.chatgpt.needsHttps")}
+          </p>
         )}
-        <StepList
-          steps={[
-            "mcpAgents.chatgpt.step1",
-            "mcpAgents.chatgpt.step2",
-            "mcpAgents.chatgpt.step3",
-            "mcpAgents.chatgpt.step4",
-          ]}
-        />
-        <p className={noteClass}>{t("mcpAgents.chatgpt.note")}</p>
       </TabsPanel>
       <TabsPanel value="cli" className="flex flex-col gap-4">
         <ClientCommand

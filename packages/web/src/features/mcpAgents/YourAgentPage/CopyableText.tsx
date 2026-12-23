@@ -16,16 +16,17 @@ export function CopyableText({ text, copyLabel }: Props) {
   return (
     <div className="flex min-w-0 gap-2">
       {copyFailed ? (
-        <input
+        <textarea
+          rows={2}
           readOnly
           value={text}
           aria-label={t("mcpAgents.address.copyByHand")}
           ref={(element) => element?.select()}
           onFocus={(event) => event.currentTarget.select()}
-          className="h-10 min-w-0 flex-1 rounded-lg border bg-app-backdrop px-3 font-mono text-[12.5px]"
+          className="field-sizing-content min-h-10 min-w-0 flex-1 resize-none rounded-lg border bg-app-backdrop px-2 py-2 font-mono text-xs wrap-anywhere"
         />
       ) : (
-        <code className="flex min-h-10 min-w-0 flex-1 items-center rounded-lg border bg-app-backdrop px-3 py-2 text-[12.5px] wrap-anywhere">
+        <code className="flex min-h-10 min-w-0 flex-1 items-center rounded-lg border bg-app-backdrop px-2 py-2 text-xs wrap-anywhere select-all">
           {text}
         </code>
       )}

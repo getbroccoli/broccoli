@@ -64,10 +64,10 @@ On a public address, as the manager. Each case below needs its own waiting reque
 
 - [ ] "Your agent" is in the menu for every signed-in person, and its page shows the address the browser is on plus `/api/mcp`, with Copy.
 - [ ] On a self-hosted instance, a line under the address says agents work only at the address they connected to, with a link to set `SELF_HOSTED_PUBLIC_URL`.
-- [ ] The Claude, ChatGPT and "Claude Code or Codex" tabs show their steps; each command's Copy copies it with this address.
-- [ ] On both Your agent and Studio, the ChatGPT tab explains how to choose OAuth and try @Broccoli in a new chat. On HTTP it asks for a public HTTPS address instead of offering to send you to ChatGPT.
-- [ ] On HTTPS, “Copy address and open ChatGPT” copies this site's full `/api/mcp` address and opens `https://chatgpt.com/plugins` in a new tab. If pop-ups are blocked, “Open ChatGPT Plugins” still works.
-- [ ] Block clipboard access. The button keeps you in Broccoli and explains how to copy by hand. Copy selects the address and “Open ChatGPT Plugins” opens the same page. At phone width the full address wraps and all controls fit.
+- [ ] The Claude and "Claude Code or Codex" tabs show their steps. Each command’s Copy copies it with this address.
+- [ ] On Your agent and Studio over HTTPS, the ChatGPT tab shows five steps from adding a custom MCP server with OAuth to trying @Broccoli in a new chat. On HTTP it shows only the public HTTPS requirement.
+- [ ] On HTTPS, “Copy address and open ChatGPT” copies this site's full `/api/mcp` address and opens `https://chatgpt.com/plugins` in a new tab. Block pop-ups and press Enter on the button. Focus stays on the button. “Address copied.” clears after two seconds, “Open ChatGPT Plugins” still works and Enter copies the address again.
+- [ ] Block clipboard access. The button keeps you in Broccoli and explains how to copy by hand. Copy selects the full address and “Open ChatGPT Plugins” opens the same page. At phone width the whole address stays visible before and after Copy, and all controls fit.
 - [ ] For a client named ChatGPT, the test prompt repeats the @ step after Allow.
 - [ ] Choose Allow for Claude Code. Within a second, Your agent (left open, not focused) shows "Access granted", the time allowed and "No recent successful calls". The menu item gains a dot labelled "Access granted". Listing tools, a refused call and a successful token call all leave that status unchanged.
 - [ ] After the first successful tool call by Claude Code, the card shows "Last successful call" with its date and time, and the test prompt disappears without a reload. Disconnect and allow the same client again. Its earlier calls stay in Recent activity and the new card starts with "No recent successful calls".
