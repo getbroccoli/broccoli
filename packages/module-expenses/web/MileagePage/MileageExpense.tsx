@@ -14,6 +14,7 @@ import { ExpenseClaimState } from "../ExpensePage/ExpenseClaimState";
 import { isClaimable, lockedReason } from "../ExpensePage/lockedReason";
 import { failureText } from "../failureText";
 import { t } from "../i18n";
+import { useClosedPageFailure } from "../useClosedPageFailure";
 
 import { MileageScreen } from "./MileageScreen";
 import { mileageInput, mileageValuesOf } from "./mileageValues";
@@ -27,6 +28,7 @@ type Props = {
 /** A saved mileage journey: changed while it is not claimed or rejected, then deleted or claimed. */
 export function MileageExpense({ expense }: Props) {
   const [dirty, setDirty] = useState(false);
+  const reportIfClosed = useClosedPageFailure();
   const [update, { loading, error, payloadError }] = usePayloadMutation(UpdateMileageDocument, {
     refetch: [MyExpensesDocument],
   });
@@ -36,7 +38,7 @@ export function MileageExpense({ expense }: Props) {
 
   return (
     <>
-      <DiscardPrompt unsaved={dirty && !loading} />
+      <DiscardPrompt unsaved={dirty} saving={loading} />
       <MileageScreen
         key={JSON.stringify(initial)}
         initial={initial}
@@ -55,8 +57,9 @@ export function MileageExpense({ expense }: Props) {
             await update({ variables: { input: { id: expense.id, ...mileageInput(values) } } });
             setDirty(false);
             toast(t("expense.saved"));
-          } catch {
-            // The form shows the failure.
+          } catch (failure) {
+            // The form shows the failure while it is open.
+            reportIfClosed(failure);
           }
         }}
         actions={claimable && <ExpenseActions expense={expense} claimBlocked={dirty} />}

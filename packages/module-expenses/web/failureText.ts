@@ -1,3 +1,5 @@
+import { PayloadFailure } from "@getbroccoli/web-sdk/data";
+
 import { saveFailureText } from "./expenseText";
 import { t } from "./i18n";
 
@@ -10,6 +12,13 @@ type Outcome = {
 /** Why a change failed: the refusal, or that no answer came back; undefined when it did not fail. */
 export function failureText({ payloadError, error }: Outcome): string | undefined {
   return saveFailureText(payloadError) ?? (error ? requestFailureText(error) : undefined);
+}
+
+/** Why a change failed, from what its run threw. */
+export function caughtFailureText(error: unknown): string {
+  const payloadError =
+    error instanceof PayloadFailure ? (error.payloadError as Outcome["payloadError"]) : null;
+  return saveFailureText(payloadError) ?? requestFailureText(error);
 }
 
 /** The API's sentence for a request it refused; a request with no answer has only a browser's words. */

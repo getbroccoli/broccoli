@@ -541,6 +541,7 @@ type Props_3 = {
 // @public (undocumented)
 type Props_4 = {
     unsaved: boolean;
+    saving?: boolean;
 };
 
 // @public (undocumented)

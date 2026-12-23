@@ -12,12 +12,16 @@ import {
   AlertDialogTitle,
 } from "./alert-dialog";
 
-type Props = { unsaved: boolean };
+type Props = {
+  unsaved: boolean;
+  /** The changes are on their way, so leaving asks nothing; the browser still asks on reload. */
+  saving?: boolean;
+};
 
 /** Asks "Discard your changes?" before leaving a page with unsaved changes; the browser asks on reload. */
-export function DiscardPrompt({ unsaved }: Props) {
+export function DiscardPrompt({ unsaved, saving = false }: Props) {
   const blocker = useBlocker({
-    shouldBlockFn: () => unsaved,
+    shouldBlockFn: () => unsaved && !saving,
     enableBeforeUnload: () => unsaved,
     withResolver: true,
   });

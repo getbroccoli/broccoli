@@ -191,6 +191,15 @@ it("falls back to the error's message for any other refusal", () => {
   expect(saveFailureText(null)).toBeUndefined();
 });
 
+it.each([
+  ["claimIds", "Mark at most 50 claims paid at a time."],
+  ["expenseIds", "Claim at most 100 expenses at a time."],
+])("names the limit when too many %s are picked", (field, text) => {
+  expect(
+    saveFailureText({ message: "The input is invalid.", fields: [{ field, code: "too_many" }] }),
+  ).toBe(text);
+});
+
 it("calls a line without a category Mileage", () => {
   expect(categoryText([{ category: null }])).toBe("Mileage");
 });

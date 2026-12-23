@@ -62,6 +62,7 @@ export const expensesEn = {
   "expenses.claim.done": "Claim submitted",
   "expenses.claim.quoteFailed":
     "What this claim pays couldn’t be worked out. Close this and try again.",
+  "expenses.claim.tooMany": "Claim at most 100 expenses at a time.",
   "expenses.claim.failed": "The claim couldn’t be submitted. {message}",
   "expense.new": "New expense",
   "expense.notClaimed": "Not claimed yet · {date}",
@@ -236,6 +237,7 @@ export const expensesEn = {
   "management.column.paid": "Paid",
   "management.noBankDetails": "No bank details",
   "management.markPaid": "Mark paid",
+  "management.tooManyPaid": "Mark at most 50 claims paid at a time.",
   "management.markPaidTitle": "Mark {count} claims paid",
   "management.markPaidTitleOne": "Mark 1 claim paid",
   "management.paidOn": "Paid on",

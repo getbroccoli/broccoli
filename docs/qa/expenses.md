@@ -19,6 +19,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] Switching on "Return journey" for mileage renames the field "Distance, there and back".
 - [ ] The expense page shows the receipt beside the form, and the size of a small file in KB.
 - [ ] Change the merchant, then follow a menu link: "Discard your changes?" keeps you on the page with "Keep editing" and leaves with "Discard".
+- [ ] Save a change offline and leave at once: a message says the expense couldn’t be saved.
 
 ## Claim and approve
 

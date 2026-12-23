@@ -16,6 +16,7 @@ import { isClaimable, lockedReason } from "../ExpensePage/lockedReason";
 import { invalidPerDiemTimes } from "../expenseText";
 import { failureText } from "../failureText";
 import { t } from "../i18n";
+import { useClosedPageFailure } from "../useClosedPageFailure";
 import { WarningChips } from "../WarningChips";
 
 import { PerDiemForm } from "./PerDiemForm";
@@ -28,6 +29,7 @@ type Props = {
 /** A saved per diem trip: changed while it is not claimed or rejected, then deleted or claimed. */
 export function PerDiemExpense({ expense }: Props) {
   const [dirty, setDirty] = useState(false);
+  const reportIfClosed = useClosedPageFailure();
   const [update, { loading, error, payloadError }] = usePayloadMutation(UpdatePerDiemDocument, {
     refetch: [MyExpensesDocument],
   });
@@ -37,7 +39,7 @@ export function PerDiemExpense({ expense }: Props) {
 
   return (
     <>
-      <DiscardPrompt unsaved={dirty && !loading} />
+      <DiscardPrompt unsaved={dirty} saving={loading} />
       <ExpenseLayoutHeader
         title={expense.description ?? t("perDiem.new")}
         subtitle={<ExpenseClaimState expense={expense} />}
@@ -63,8 +65,9 @@ export function PerDiemExpense({ expense }: Props) {
             await update({ variables: { input: { id: expense.id, ...input } } });
             setDirty(false);
             toast(t("expense.saved"));
-          } catch {
-            // The form shows the failure.
+          } catch (failure) {
+            // The form shows the failure while it is open.
+            reportIfClosed(failure);
           }
         }}
       />

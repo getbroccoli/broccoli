@@ -23,6 +23,7 @@ import { PerDiemExpense } from "../PerDiemPage/PerDiemExpense";
 
 import { NotFound } from "../NotFound";
 import { loadFailedNotice } from "../tableNotes";
+import { useClosedPageFailure } from "../useClosedPageFailure";
 import { WarningChips } from "../WarningChips";
 
 import { ExpenseActions } from "./ExpenseActions";
@@ -75,6 +76,7 @@ export function ExpensePage() {
 function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
   const form = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
   const [dirty, setDirty] = useState(false);
+  const reportIfClosed = useClosedPageFailure();
   const [byHand, setByHand] = useState(false);
   const [update, { loading, error, payloadError }] = usePayloadMutation(UpdateExpenseDocument, {
     refetch: [MyExpensesDocument],
@@ -132,7 +134,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
         </div>
       }
     >
-      <DiscardPrompt unsaved={dirty && !loading} />
+      <DiscardPrompt unsaved={dirty} saving={loading} />
       {chips.length > 0 && (
         <div className="mb-6">
           <WarningChips warnings={chips} />
@@ -150,7 +152,12 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
           onDirtyChange={setDirty}
           onBoxFieldsChange={setBoxFields}
           onSave={async (values) => {
-            await update({ variables: { input: { id: expense.id, ...inputOf(values) } } });
+            try {
+              await update({ variables: { input: { id: expense.id, ...inputOf(values) } } });
+            } catch (failure) {
+              reportIfClosed(failure);
+              throw failure;
+            }
             setDirty(false);
             toast(t("expense.saved"));
           }}

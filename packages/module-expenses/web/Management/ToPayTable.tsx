@@ -30,20 +30,16 @@ type Row = ExpenseClaimPartsFragment;
 
 const SORT = { key: "submitted", direction: "desc" } as const;
 
-/** Claims waiting to be paid, grouped by the person, so Finance can mark several paid. */
-export function ToPayTable({
-  search,
-  toPayCount,
-  onView,
-  onSearch,
-  onAfter,
-}: {
+type Props = {
   search: ManagementSearch;
   toPayCount: string | undefined;
   onView: (view: "to_pay" | "all" | "paid") => void;
   onSearch: (filters: ClaimFilterSearch) => void;
   onAfter: (after: string | undefined) => void;
-}) {
+};
+
+/** Claims waiting to be paid, grouped by the person, so Finance can mark several paid. */
+export function ToPayTable({ search, toPayCount, onView, onSearch, onAfter }: Props) {
   const navigate = useNavigate();
   const { data, loading, error, refetch } = useQuery(ExpenseClaimsDocument, {
     variables: { ...claimQueryOf(search, "to_pay"), after: search.after },
@@ -85,13 +81,14 @@ export function ToPayTable({
         )}
         toolbarEnd={<ClaimExportMenu search={search} view="to_pay" />}
         selection={{
-          selectedIds: selected,
+          // A tick on a claim that is no longer listed does not count.
+          selectedIds: new Set(picked.map(({ id }) => id)),
           onChange: setSelected,
           rowLabel: (row) => claimTitle(row),
         }}
         bulkBar={
           <BulkBar
-            count={selected.size}
+            count={picked.length}
             onClear={() => setSelected(new Set())}
             actions={
               <>
