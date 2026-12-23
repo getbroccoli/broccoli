@@ -62,6 +62,21 @@ test("updates the same built-in view row when saved again", async ({ orm, seed }
   expect(await views.list(OWNER, LIST_ID)).toEqual([second]);
 });
 
+test("brings back a changed built-in view when its row is deleted by id", async ({ orm, seed }) => {
+  await seedPeople(seed);
+  const views = listViewService(orm);
+  const changed = await views.save(OWNER, {
+    listId: LIST_ID,
+    builtIn: "planned-jobs",
+    name: "My planned",
+    chips: [OWN_CHIP],
+  });
+
+  await views.delete(OWNER, { listId: LIST_ID, id: changed.id });
+
+  expect(await views.list(OWNER, LIST_ID)).toEqual([]);
+});
+
 test("keeps an orphaned built-in slug and unhides the row when saving by id", async ({
   orm,
   seed,

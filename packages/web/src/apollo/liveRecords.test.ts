@@ -2,7 +2,7 @@ import { ApolloClient, ApolloLink, gql, InMemoryCache } from "@apollo/client";
 import { delay, of } from "rxjs";
 import { expect, it, vi } from "vitest";
 
-import { markRecordsStale, recordListsRevision } from "./liveRecords";
+import { agentActivityRevision, markRecordsStale, recordListsRevision } from "./liveRecords";
 
 const PANEL = gql(`query Panel { employee(id: "amira") { id jobTitle } }`);
 const LIST = gql(`query List { employees { id jobTitle } }`);
@@ -48,6 +48,31 @@ it("counts a new revision of the record lists, so grouped lists read their group
   await markRecordsStale(client, [{ type: "employee", id: "amira", operation: "UPDATED" }]);
 
   expect(recordListsRevision()).toBe(before + 1);
+});
+
+it("leaves the record lists alone when an agent calls a tool", async () => {
+  const { client } = clientAnswering();
+  const lists = recordListsRevision();
+  const activity = agentActivityRevision();
+
+  await markRecordsStale(client, [{ type: "agent_activity" }], { everyOpenQuery: false });
+
+  expect(recordListsRevision()).toBe(lists);
+  expect(agentActivityRevision()).toBe(activity + 1);
+});
+
+it("reads a query once when several parts of the page show it", async () => {
+  const { api, client } = clientAnswering();
+  const cells = [1, 2, 3].map(() =>
+    client.watchQuery({ query: LOCATIONS }).subscribe(() => undefined),
+  );
+  await vi.waitFor(() => expect(client.readQuery({ query: LOCATIONS })).not.toBeNull());
+  api.sent.length = 0;
+
+  await markRecordsStale(client, [{ type: "working_pattern" }]);
+
+  expect(api.sent).toEqual(["Locations"]);
+  cells.forEach((cell) => cell.unsubscribe());
 });
 
 it("reads a hidden list from the API when shown again, still holding the changed person", async () => {

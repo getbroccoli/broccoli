@@ -77,6 +77,18 @@ export function putSavedListView(
   return true;
 }
 
+/** A person's saved view as it is now, if the cached list holds it. */
+export function savedListView(
+  cache: ApolloCache,
+  listId: string,
+  target: { id: string } | { builtIn: string },
+): CachedListView | undefined {
+  const cached = cache.readQuery({ query: ListViewsDocument, variables: { listId } });
+  return cached?.listViews.find((row) =>
+    "id" in target ? row.id === target.id : row.builtIn === target.builtIn,
+  );
+}
+
 /** Replaces a cached list with a fresh snapshot from the server. */
 export function replaceSavedListViews(
   cache: ApolloCache,

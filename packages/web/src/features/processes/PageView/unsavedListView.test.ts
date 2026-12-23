@@ -37,6 +37,9 @@ const CHIP_FIELDS = [
 ];
 const TITLE_CHIP = { field: "title", operator: "contains" as const, value: "van" };
 const OWNER_CHIP = { field: "owner", operator: "contains" as const, value: "Ana" };
+const EMPTY_CHIP = { field: "owner", operator: "contains" as const, value: "" };
+/** Its field is not one the filter bar offers. */
+const LABELS_CHIP = { field: "labels", operator: "isAnyOf" as const, value: ["1"] };
 const LAYOUT = { sort: "-status", group: "status", columns: ["title", "owner"] };
 
 it("shows the saved layout of a view", () => {
@@ -61,6 +64,7 @@ it.for<{ reason: string; search: ListSearch }>([
   { reason: "the same values are repeated", search: { sort: "-status", chips: [TITLE_CHIP] } },
   { reason: "only groups are folded", search: { folded: ["status:open"] } },
   { reason: "only words are searched", search: { q: "van" } },
+  { reason: "a new filter has no value yet", search: { chips: [TITLE_CHIP, EMPTY_CHIP] } },
 ])("counts a view as saved when $reason", ({ search }) => {
   expect(sameListViewSettings(queryOf(LAYOUT, search), queryOf(LAYOUT, {}))).toBe(true);
 });
@@ -114,7 +118,7 @@ it("reads what is on screen as the settings to save", () => {
 });
 
 it("saves the stored filters when none changed, also one that cannot be shown now", () => {
-  const stored = [TITLE_CHIP, { field: "labels", operator: "isAnyOf" as const, value: ["1"] }];
+  const stored = [TITLE_CHIP, LABELS_CHIP];
   const { query, shownSearch, openTab } = openViewOf({ sort: "title" }, stored);
 
   expect(savedListViewSettings({ filterBar: true, openTab, query, shownSearch })).toEqual({
@@ -126,8 +130,19 @@ it("saves the stored filters when none changed, also one that cannot be shown no
 it.for([
   { reason: "changed", chips: [OWNER_CHIP] },
   { reason: "removed", chips: [] },
-])("saves the filters on screen when they were $reason", ({ chips }) => {
-  const { query, shownSearch, openTab } = openViewOf({ chips }, [TITLE_CHIP]);
+  { reason: "changed and one has no value yet", chips: [OWNER_CHIP], unfinished: [EMPTY_CHIP] },
+])("saves the filters on screen when they were $reason", ({ chips, unfinished = [] }) => {
+  const search = { chips: [...chips, ...unfinished] };
+  const { query, shownSearch, openTab } = openViewOf(search, [TITLE_CHIP]);
+
+  const saved = savedListViewSettings({ filterBar: true, openTab, query, shownSearch });
+
+  expect(saved.chips).toEqual(chips);
+});
+
+it("saves a filter that cannot be shown yet beside a changed one", () => {
+  const chips = [OWNER_CHIP, LABELS_CHIP];
+  const { query, shownSearch, openTab } = openViewOf({ chips }, [TITLE_CHIP, LABELS_CHIP]);
 
   const saved = savedListViewSettings({ filterBar: true, openTab, query, shownSearch });
 
@@ -135,10 +150,9 @@ it.for([
 });
 
 it("keeps a stored filter that cannot be shown yet when another one changes", () => {
-  const labels = { field: "labels", operator: "isAnyOf" as const, value: ["1"] };
-  const { shownSearch, openTab } = openViewOf({}, [TITLE_CHIP, labels]);
+  const { shownSearch, openTab } = openViewOf({}, [TITLE_CHIP, LABELS_CHIP]);
 
-  expect(withUnshownChips([OWNER_CHIP], openTab, shownSearch)).toEqual([OWNER_CHIP, labels]);
+  expect(withUnshownChips([OWNER_CHIP], openTab, shownSearch)).toEqual([OWNER_CHIP, LABELS_CHIP]);
 });
 
 it("does not bring back a stored filter once filters were changed", () => {

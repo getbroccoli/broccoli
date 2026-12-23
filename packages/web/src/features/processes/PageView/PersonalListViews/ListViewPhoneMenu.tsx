@@ -15,7 +15,6 @@ import { t } from "@/i18n";
 
 import type { ResolvedListView } from "../personalListViews";
 import type { usePersonalListViews } from "../usePersonalListViews";
-import { ListViewChangedDot } from "./ListViewChangedDot";
 import { ListViewFormPopover } from "./ListViewFormPopover";
 import { ListViewMenu } from "./ListViewMenu";
 
@@ -23,7 +22,7 @@ type Props = { personal: ReturnType<typeof usePersonalListViews> };
 
 /** The views on a phone: a dropdown named by the open view, then that view's "…" menu. */
 export function ListViewPhoneMenu({ personal }: Props) {
-  const { openTab, tabs, changed, changeView } = personal;
+  const { openTab, tabs, changeView } = personal;
   const anchor = useRef<HTMLButtonElement>(null);
   const builtIn = tabs.filter(({ own }) => !own);
   const own = tabs.filter((tab) => tab.own);
@@ -37,7 +36,6 @@ export function ListViewPhoneMenu({ personal }: Props) {
           >
             <span className="sr-only">{t("processes.list.views")}: </span>
             <span className="max-w-40 truncate">{openTab?.name}</span>
-            {changed && <ListViewChangedDot />}
             <CaretDown aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-64 pb-0">

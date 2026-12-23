@@ -1,4 +1,5 @@
 import {
+  ArrowCounterClockwise,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
@@ -32,9 +33,10 @@ type Props = {
   className: string;
 };
 
-/** The open view's "…" menu: rename, duplicate, move, and delete or hide. */
+/** The open view's "…" menu: rename, duplicate, reset, move, and delete or hide. */
 export function ListViewMenu({ personal, view, vertical = false, className }: Props) {
-  const { moveState, moveOwnView, canDelete, saving } = personal;
+  const { moveState, moveOwnView, canDelete, resetView } = personal;
+  const changedBuiltIn = view.own ? undefined : view.row;
   const moves = vertical ? VERTICAL_MOVES : HORIZONTAL_MOVES;
   return (
     <DropdownMenu>
@@ -51,22 +53,23 @@ export function ListViewMenu({ personal, view, vertical = false, className }: Pr
         <DotsThree weight="bold" aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-56" sideOffset={vertical ? 4 : 8}>
-        <DropdownMenuItem
-          className={TOUCH_TARGET}
-          disabled={saving}
-          onClick={personal.openRenameView}
-        >
+        <DropdownMenuItem className={TOUCH_TARGET} onClick={personal.openRenameView}>
           <PencilSimple aria-hidden />
           {t("processes.list.renameView")}
         </DropdownMenuItem>
-        <DropdownMenuItem
-          className={TOUCH_TARGET}
-          disabled={saving}
-          onClick={personal.duplicateView}
-        >
+        <DropdownMenuItem className={TOUCH_TARGET} onClick={() => void personal.duplicateView()}>
           <CopySimple aria-hidden />
           {t("processes.list.duplicateView")}
         </DropdownMenuItem>
+        {changedBuiltIn && (
+          <DropdownMenuItem
+            className={TOUCH_TARGET}
+            onClick={() => void resetView(changedBuiltIn.id)}
+          >
+            <ArrowCounterClockwise aria-hidden />
+            {t("processes.list.resetView")}
+          </DropdownMenuItem>
+        )}
         {view.own && moveState.ownCount > 1 && (
           <>
             <DropdownMenuSeparator />

@@ -1,4 +1,4 @@
-import { type FilterChip, filterChipSchema } from "@getbroccoli/web-sdk/ui";
+import { fieldFilterOf, type FilterChip, filterChipSchema } from "@getbroccoli/web-sdk/ui";
 
 import type { ListSearch } from "./listQueryOf";
 import type { ListViewLayout, UnsavedListView } from "./listViewLayout";
@@ -40,7 +40,7 @@ export function viewSearchOf(
   };
 }
 
-/** The unsaved state after a patch; it holds every value, so a removed group or sort stays removed. */
+/** The unsaved changes of a view after a patch; it holds every value, so a removed group or sort stays removed. */
 export function changedListView(shown: ListSearch, patch: ListSearch): UnsavedListView {
   const next = { ...shown, ...patch };
   return {
@@ -60,7 +60,10 @@ export function listViewSettingsOf({ chips, order, columns, group }: ShownListVi
   return { chips, layout: { sort, group: group?.name ?? "", columns: [...columns] } };
 }
 
-/** What saving the open view stores: filters nobody changed stay as stored, shown or not. */
+/**
+ * What saving a view stores: filters nobody changed stay as stored, shown or not, and a changed
+ * one waits until it has a value.
+ */
 export function savedListViewSettings({
   filterBar,
   openTab,
@@ -72,9 +75,11 @@ export function savedListViewSettings({
   query: ShownListView;
   shownSearch: ListSearch;
 }) {
-  const { chips, layout } = listViewSettingsOf(query);
-  const filtersChanged = filterBar && Array.isArray(shownSearch.chips);
-  return { chips: filtersChanged ? chips : storedChipsOf(openTab), layout };
+  const { layout } = listViewSettingsOf(query);
+  if (!filterBar || !Array.isArray(shownSearch.chips)) {
+    return { chips: storedChipsOf(openTab), layout };
+  }
+  return { chips: chipsOf(shownSearch.chips).filter(hasValue), layout };
 }
 
 /** The first filters changed in a view, with its stored ones the bar cannot show yet, as while labels load. */
@@ -86,11 +91,7 @@ export function withUnshownChips(
   const stored = storedChipsOf(openTab);
   if (Array.isArray(shownSearch.chips) || !Array.isArray(stored)) return [...chips];
   const shown = new Set(openTab?.chips.map(chipKey));
-  const unshown = stored.flatMap((input) => {
-    const { data } = filterChipSchema.safeParse(input);
-    return data && !shown.has(chipKey(data)) ? [data] : [];
-  });
-  return [...chips, ...unshown];
+  return [...chips, ...chipsOf(stored).filter((chip) => !shown.has(chipKey(chip)))];
 }
 
 /** The filters stored for a view, also those the list cannot show now. */
@@ -98,7 +99,7 @@ export function storedChipsOf(view: ResolvedListView | undefined): unknown {
   return view?.row?.chips ?? view?.chips ?? [];
 }
 
-/** Whether two queries show the same filters, sort, group and columns. */
+/** Whether two queries save the same filters, sort, group and columns. */
 export function sameListViewSettings(a: ShownListView, b: ShownListView): boolean {
   return settingsKey(a) === settingsKey(b);
 }
@@ -113,12 +114,21 @@ export function copiedListViewName(name: string, takenNames: readonly string[]):
   }
 }
 
+/** Whether a filter is complete; one still being added has no value and filters nothing. */
+export function hasValue(chip: FilterChip): boolean {
+  return fieldFilterOf(chip) !== null;
+}
+
 /** What cutting an emoji in two leaves. */
 const HALF_CHARACTER_AT_END = /[\uD800-\uDBFF]$/;
 
+function chipsOf(inputs: readonly unknown[]): FilterChip[] {
+  return inputs.flatMap((input) => filterChipSchema.safeParse(input).data ?? []);
+}
+
 function settingsKey(shown: ShownListView): string {
   const { chips, layout } = listViewSettingsOf(shown);
-  return JSON.stringify([chips.map(chipKey), layout]);
+  return JSON.stringify([chips.filter(hasValue).map(chipKey), layout]);
 }
 
 function chipKey({ field, operator, value }: FilterChip): string {

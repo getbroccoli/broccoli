@@ -124,7 +124,11 @@ async function drainReorderQueue(input: DrainInput) {
   }
 }
 
-async function queueResultFor(job: QueuedReorder, input: DrainInput): Promise<"stale" | "handled"> {
+async function queueResultFor(
+  job: QueuedReorder,
+  input: DrainInput,
+  retried = false,
+): Promise<"stale" | "handled"> {
   const { save, requestIdsFor, isCurrent, onSaved, onReconcile, onLatestSaved, onFailed } = input;
   const result = await save.current(requestIdsFor(job.ownOrder));
   if (!isCurrent()) return "stale";
@@ -140,6 +144,8 @@ async function queueResultFor(job: QueuedReorder, input: DrainInput): Promise<"s
   if (result.kind === "invalid-ids") {
     await onReconcile(isCurrent).catch(() => false);
     if (!isCurrent()) return "stale";
+    // Another change may have added a view meanwhile, such as a built-in's first save.
+    if (!retried) return queueResultFor(job, input, true);
   }
   onFailed();
   return "handled";

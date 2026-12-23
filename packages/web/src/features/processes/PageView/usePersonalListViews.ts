@@ -7,6 +7,7 @@ import { withUnshownChips } from "./unsavedListView";
 import { useListViewActions } from "./useListViewActions";
 import { useListViewForm } from "./useListViewForm";
 import { useListViewNavigation } from "./useListViewNavigation";
+import { useListViewQueue } from "./useListViewQueue";
 import { useListViewSave } from "./useListViewSave";
 import { useListViewState } from "./useListViewState";
 import {
@@ -21,6 +22,7 @@ type Input = {
   props: RecordListProps;
   fields: readonly ListField[];
   chipFields: readonly FilterField[];
+  labelsRead: boolean;
   search: ListSearch;
   changeSearch: (patch: ListSearch) => unknown;
   listId: string;
@@ -31,25 +33,24 @@ export function usePersonalListViews({
   props,
   fields,
   chipFields,
+  labelsRead,
   search,
   changeSearch: navigate,
   listId,
 }: Input) {
-  const state = useListViewState({ props, fields, chipFields, search, listId });
-  const { showSaved, reset, ...navigation } = useListViewNavigation({
-    ...state,
-    search,
-    navigate,
-  });
+  const state = useListViewState({ props, fields, chipFields, labelsRead, search, listId });
+  const queue = useListViewQueue();
+  const navigation = useListViewNavigation({ ...state, search, navigate });
   const takenNames = [...state.declared, ...state.tabs].map(({ name }) => name);
-  const { createView, renameView, ...save } = useListViewSave({
+  const actions = useListViewActions({ ...state, search, navigate, chipFields, queue });
+  const { createView, renameView, duplicateView } = useListViewSave({
     ...state,
     takenNames,
     navigate,
-    showSaved,
+    queue,
+    resetView: actions.resetView,
   });
   const form = useListViewForm({ openTab: state.openTab, takenNames, createView, renameView });
-  const actions = useListViewActions({ ...state, navigate, chipFields });
   return {
     enabled: state.enabled,
     tabs: state.tabs,
@@ -62,12 +63,18 @@ export function usePersonalListViews({
     viewsFailed: state.viewsFailed,
     refetchViews: state.refetchViews,
     browserRevision: state.browser.revision,
-    changed: state.changed,
     setChips: (chips: FilterChip[]) =>
       navigation.changeSearch({ chips: withUnshownChips(chips, state.openTab, state.shownSearch) }),
-    resetView: reset,
+    /** Ungroups a list with too many groups; a module's own view, and one a link changed, keep theirs. */
+    clearGroup: () => {
+      const picked = state.draftQuery.group?.name !== state.savedQuery.group?.name;
+      const linked = search.group !== undefined || (!picked && search.chips !== undefined);
+      const saves = !linked && (picked || state.openTab?.row);
+      const change = saves ? navigation.changeSearch : navigation.showSearch;
+      change({ group: state.enabled ? "" : undefined, folded: undefined });
+    },
     ...navigation,
-    ...save,
+    duplicateView,
     ...form,
     ...actions,
   };

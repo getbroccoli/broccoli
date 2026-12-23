@@ -68,6 +68,7 @@ function useRecordRows({
     // showing different fields never overwrite each other's values.
     fetchPolicy: "no-cache",
   });
+  const data = useKeptRows(records.data, JSON.stringify([queryKey, after]));
   totalState.observe(records.data, records.loading ? undefined : records.data?.records.totalCount);
   useRefetchOnRevision(
     records.refetch,
@@ -79,13 +80,20 @@ function useRecordRows({
   const readIds = useReadIds(variables);
   const tooManyGroups = useTooManyGroups(grouped.error, query.group?.name, clearGroup);
   return {
-    records,
+    records: { ...records, data },
     grouped,
     readIds,
     tooManyGroups,
     total: totalState.total,
     resetPending: totalState.resetPending,
   };
+}
+
+/** The page's rows, kept while it reads again; asking for its total too would empty them. */
+function useKeptRows<Data>(data: Data | undefined, page: string): Data | undefined {
+  const [kept, setKept] = useState({ page, data });
+  if (data && (kept.data !== data || kept.page !== page)) setKept({ page, data });
+  return data ?? (kept.page === page ? kept.data : undefined);
 }
 
 function useRecordListResources(props: RecordListProps) {
@@ -97,7 +105,10 @@ function useRecordListResources(props: RecordListProps) {
   const fields = fieldsOf(type);
   const hasViews = (props.views?.length ?? 0) > 0;
   const listId = useRecordListId(recordType);
-  const labelOptions = useFilterLabels(fields, Boolean(props.filterBar) || hasViews);
+  const { labelOptions, labelsRead } = useFilterLabels(
+    fields,
+    Boolean(props.filterBar) || hasViews,
+  );
   // A view's chips only need each field's kind and options, not the records a link chip names.
   const viewFields = viewFieldsOf(
     Boolean(props.filterBar) || hasViews,
@@ -108,6 +119,7 @@ function useRecordListResources(props: RecordListProps) {
     props,
     fields,
     chipFields: viewFields,
+    labelsRead,
     search,
     changeSearch,
     listId,
@@ -156,7 +168,7 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
     after,
     query,
     skip: !type || personal.viewsPending,
-    clearGroup: () => personal.changeSearch({ group: undefined, folded: undefined }),
+    clearGroup: personal.clearGroup,
     membership: totalMembershipOf(recordType, filter, query.search),
     queryKey,
   });
@@ -185,7 +197,11 @@ function viewFieldsOf(
 /** The shared labels a labels chip picks from, read only for a filter bar that offers them. */
 function useFilterLabels(fields: readonly ListField[], offersChips: boolean) {
   const offersLabels = offersChips && fields.some(({ kind }) => kind === "LABELS");
-  return labelOptionsOf(useLabels(!offersLabels).data?.labels ?? []);
+  const { data } = useLabels(!offersLabels);
+  return {
+    labelOptions: labelOptionsOf(data?.labels ?? []),
+    labelsRead: !offersLabels || Boolean(data),
+  };
 }
 
 /** Writes a list's view, chips, sort and columns into the page address, replacing the entry. */

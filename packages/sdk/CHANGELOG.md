@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.2.4
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- The module guide says that changes to a list view, a module's own included, save to the viewer's account by themselves, and that Reset to default brings a module view back.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.2.3
 
 ### Added

@@ -18,14 +18,17 @@ import { removeDeletedListView, removeRestoredListViews } from "../cache";
 import {
   browserStorage,
   clearedListSearch,
+  clearedViewSettings,
   listViewMemoryAllowed,
   listViewTargetInput,
+  pinnedViewSearch,
   removedListViewSearch,
 } from "./listViewBrowser";
 import {
   removeListViewBrowserState,
   removeListViewBrowserStates,
   setLastSelectedListView,
+  type UnsavedListView,
 } from "./listViewLayout";
 import type { ListSearch } from "./listQueryOf";
 import {
@@ -36,6 +39,9 @@ import {
   type ResolvedListView,
   resolveListViewTabs,
 } from "./personalListViews";
+import type { ListViewQueue } from "./useListViewQueue";
+import { dismissListViewSaveToasts } from "./useListViewSave";
+import { useStillOpen } from "./useStillOpen";
 
 type DeleteViewRun = ReturnType<
   typeof usePayloadMutation<DeleteListViewMutation, DeleteListViewMutationVariables>
@@ -61,15 +67,23 @@ type Input = {
   openSlug: string | null;
   openTab: ResolvedListView | undefined;
   tabs: readonly ResolvedListView[];
+  search: ListSearch;
   navigate: (patch: ListSearch) => unknown;
-  browser: { reset: () => void };
+  queue: ListViewQueue;
+  browser: {
+    unsaved?: UnsavedListView;
+    reset: () => void;
+    clearUnsaved: (held: UnsavedListView | undefined) => void;
+    clearFolded: () => void;
+  };
   refetchViews: () => void;
   rememberRestoredView: (slug: string | null) => void;
 };
 
-/** Deleting or hiding the open view, and restoring the module's built-in views. */
+/** Deleting, hiding or resetting the open view, and restoring the module's built-in views. */
 export function useListViewActions(input: Input) {
-  const { openTab, tabs } = input;
+  const { openTab, tabs, queue } = input;
+  const stillOpen = useStillOpen(input);
   // The saved-view cache helpers merge these responses, so Apollo must not normalize them.
   const [deleteView] = usePayloadMutation(DeleteListViewDocument, { fetchPolicy: "no-cache" });
   const [restoreViews] = usePayloadMutation(RestoreBuiltInListViewsDocument, {
@@ -78,7 +92,7 @@ export function useListViewActions(input: Input) {
   });
   const [deleteTarget, setDeleteTarget] = useState<ResolvedListView | null>(null);
   const deleteListView = (target: ResolvedListView) =>
-    void performDelete({ ...input, target, deleteView });
+    void queue.run(() => performDelete({ ...input, target, deleteView, stillOpen }));
   return {
     deleteTarget,
     /** Hides an open built-in view, which can be restored; asks first before deleting an own one. */
@@ -92,14 +106,20 @@ export function useListViewActions(input: Input) {
       if (deleteTarget) deleteListView(deleteTarget);
       setDeleteTarget(null);
     },
-    restore: () => performRestore({ ...input, restoreViews }),
+    /** Takes an open built-in view back to what its module declares, its name included. */
+    resetView: (id: string) => queue.run(() => performReset({ ...input, id, deleteView })),
+    restore: () => queue.run(() => performRestore({ ...input, restoreViews, stillOpen })),
   };
 }
 
 async function performDelete(
-  input: Input & { target: ResolvedListView; deleteView: DeleteViewRun },
+  input: Input & {
+    target: ResolvedListView;
+    deleteView: DeleteViewRun;
+    stillOpen: () => Input | null;
+  },
 ): Promise<void> {
-  const { target, userId, listId, cache, tabs, openSlug, navigate, deleteView } = input;
+  const { target, userId, listId, cache, tabs, openSlug, navigate, deleteView, stillOpen } = input;
   try {
     const result = await deleteView({
       variables: {
@@ -109,11 +129,14 @@ async function performDelete(
         } satisfies ListViewDeleteInput,
       },
     });
+    // The person may have opened another view by the time it answers.
+    const isStillOpen = Boolean(stillOpen());
     if (!removeDeletedListView(cache, listId, result.deletedListViewId, result.listView)) {
       input.refetchViews();
     }
     if (userId) removeListViewBrowserState(browserStorage(), userId, listId, target.slug);
-    const nextSearch = removedListViewSearch(openSlug, target.slug, tabs);
+    dismissListViewSaveToasts();
+    const nextSearch = isStillOpen && removedListViewSearch(openSlug, target.slug, tabs);
     if (nextSearch) {
       rememberSelectedListView(input, nextSearch.view);
       void navigate(nextSearch);
@@ -123,7 +146,30 @@ async function performDelete(
   }
 }
 
-async function performRestore(input: Input & { restoreViews: RestoreViewsRun }): Promise<void> {
+async function performReset(
+  input: Input & { id: string; deleteView: DeleteViewRun },
+): Promise<void> {
+  const { id, listId, cache, openSlug, search, navigate, browser, deleteView } = input;
+  // Before the request: the person may have opened another view by the time it answers.
+  const shown = { ...clearedViewSettings(), folded: undefined };
+  void navigate(pinnedViewSearch(search, openSlug, shown));
+  try {
+    // Deleting the person's own row by its id, not the view by its slug, leaves the module's view.
+    const result = await deleteView({ variables: { input: { listId, id } } });
+    if (!removeDeletedListView(cache, listId, result.deletedListViewId, result.listView)) {
+      input.refetchViews();
+    }
+    browser.clearUnsaved(browser.unsaved);
+    browser.clearFolded();
+    dismissListViewSaveToasts();
+  } catch {
+    toast.error(t("processes.list.resetViewFailed"));
+  }
+}
+
+async function performRestore(
+  input: Input & { restoreViews: RestoreViewsRun; stillOpen: () => Input | null },
+): Promise<void> {
   const {
     userId,
     listId,
@@ -137,12 +183,17 @@ async function performRestore(input: Input & { restoreViews: RestoreViewsRun }):
     restoreViews,
     browser,
     refetchViews,
+    stillOpen,
   } = input;
   const browserSlugs = builtInListViewSlugs(declared, rows);
   try {
     const result = await restoreViews({ variables: { listId } });
+    // The person may have opened another view by the time it answers.
+    const isStillOpen = Boolean(stillOpen());
     if (!removeRestoredListViews(cache, listId, result.deletedListViewIds ?? [])) refetchViews();
     if (userId) removeListViewBrowserStates(browserStorage(), userId, listId, browserSlugs);
+    dismissListViewSaveToasts();
+    if (!isStillOpen) return;
     const remaining = resolveListViewTabs(
       declared,
       rows.filter(({ builtIn, hidden }) => builtIn === null && !hidden),

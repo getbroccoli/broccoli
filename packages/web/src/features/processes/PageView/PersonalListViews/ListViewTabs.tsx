@@ -7,7 +7,6 @@ import { t } from "@/i18n";
 import { type ResolvedListView, splitListViewTabs } from "../personalListViews";
 import { useListViewDrag } from "../useListViewDrag";
 import type { usePersonalListViews } from "../usePersonalListViews";
-import { ListViewChangedDot } from "./ListViewChangedDot";
 import { ListViewFormPopover } from "./ListViewFormPopover";
 import { ListViewMenu } from "./ListViewMenu";
 import { ListViewMoreMenu } from "./ListViewMoreMenu";
@@ -16,7 +15,7 @@ type Props = { personal: ReturnType<typeof usePersonalListViews> };
 
 /** The views as a strip of tabs, the open one holding its "…" menu; own ones reorder by dragging. */
 export function ListViewTabs({ personal }: Props) {
-  const { tabs, openTab, changed, changeView, form, formOpen, moveState } = personal;
+  const { tabs, openTab, changeView, form, formOpen, moveState } = personal;
   const { stripRef, drag, moving, startDrag } = useListViewDrag(personal);
   const openTabRef = useRef<HTMLDivElement>(null);
   const { builtIn, own, more } = splitListViewTabs(tabs);
@@ -51,7 +50,6 @@ export function ListViewTabs({ personal }: Props) {
           onPointerDown={draggable ? (event) => startDrag(event, rowId) : undefined}
           onClick={open ? () => changeView(tab.slug) : undefined}
         >
-          {open && changed && <ListViewChangedDot />}
           <span className="max-w-60 truncate">{tab.name}</span>
         </TabsTab>
         {open && (

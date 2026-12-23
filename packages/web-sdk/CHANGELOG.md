@@ -1,5 +1,15 @@
 # @getbroccoli/web-sdk
 
+## 0.1.57
+
+### Changed
+
+- On a phone, a `Toaster` toast is a centred pill as wide as its text, as on a computer. It no longer runs to the right edge.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.56
 
 ### Added
