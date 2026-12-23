@@ -126,8 +126,9 @@ export async function handOut(
   const since = from ?? todayInLondon();
   requireNotLater(since, "from");
   await requireAfterLastHolder(tx, assetId, since);
-  if (returnBy && returnBy < since) {
-    throw fieldRefusal("returnBy", `Return by can't be before ${shortDay(since)}.`);
+  // Without a From, the day the loan began is unknown, as for an overdue one in an import.
+  if (from && returnBy && returnBy < from) {
+    throw fieldRefusal("returnBy", `Return by can't be before ${shortDay(from)}.`);
   }
   const holding = await openingHolding(() =>
     holdingRepository(tx).insert({

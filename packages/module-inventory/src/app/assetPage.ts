@@ -160,7 +160,7 @@ export const assetPage: AppPageDeclaration = {
           columns: ["holder", "from", "heldUntil", "conditionChange", "returned"],
           filter: [{ field: "asset", equals: ASSET_ID }],
           order: { field: "from", direction: "DESC" },
-          empty: "Nobody has held this asset yet.",
+          empty: "No holders to show.",
         },
         children: [],
       },

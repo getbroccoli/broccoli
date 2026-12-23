@@ -222,6 +222,24 @@ test("copies since and return by onto the asset and its holding", async ({ orm, 
   });
 });
 
+test("adds an overdue loan whose Since is empty", async ({ orm, seed }) => {
+  const { call, imports, as } = await inventory(orm, seed);
+  await seed.employee({ firstName: "Sam", lastName: "Carter", email: "sam@example.com" });
+  const manager = await as("inventory.MANAGER");
+  await call(manager, "inventory.addModel", { name: "Laptop", category: CATEGORY.OTHER });
+  const sheet = `Model,Holder,Return by\nLaptop,sam@example.com,${RETURN_BY}`;
+
+  const file = await imports.readFile(manager, ASSET_TYPE, bytes(sheet));
+
+  expect(await imports.create(manager, ASSET_TYPE, file)).toMatchObject({
+    created: 1,
+    problems: [],
+  });
+  expect(await orm.select().from(inventoryHoldings)).toEqual([
+    expect.objectContaining({ from: todayInLondon(), returnBy: RETURN_BY }),
+  ]);
+});
+
 function bytes(text: string): Uint8Array {
   return new TextEncoder().encode(text);
 }

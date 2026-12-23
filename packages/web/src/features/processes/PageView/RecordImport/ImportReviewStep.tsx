@@ -144,4 +144,4 @@ export function ImportReviewStep({ file, mapping, reviews, newRecords, fields, c
 }
 
 // A wide file scrolls the row's values under the check, so why a row is skipped stays in view.
-const CHECK_IN_VIEW = "sticky right-0 border-l border-border bg-background";
+const CHECK_IN_VIEW = "sticky right-0 bg-background shadow-[inset_1px_0_0_var(--color-border)]";

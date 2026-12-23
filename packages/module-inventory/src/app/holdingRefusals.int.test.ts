@@ -193,6 +193,7 @@ test("refuses a return day before the hand out", async ({ orm, seed }) => {
     call(manager, "inventory.handOut", {
       assetId: laptop.id,
       holder: sam.id,
+      from: TODAY,
       returnBy: YESTERDAY,
       conditionOut: "GOOD",
     }),

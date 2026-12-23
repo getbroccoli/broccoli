@@ -143,7 +143,7 @@ export function assetActions(records: Records, logger?: Logger) {
         if (await assetRepository(tx).hasHoldings(assetId)) {
           throw new ApplicationError(
             "CONFLICT",
-            "This asset has holders, so it can't be deleted. Retire it instead.",
+            "This asset has been handed out before, so it can't be deleted. Retire it instead.",
           );
         }
         await records.delete(ctx, tx, { recordType: ASSET_RECORD_TYPE, recordId: assetId });

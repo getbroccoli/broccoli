@@ -12,12 +12,14 @@ import {
   PopoverTrigger,
 } from "@getbroccoli/web-sdk/ui";
 
-import { RecordPickerOptionsDocument } from "@/__generated__/graphql";
+import {
+  RecordListLinkedTitlesDocument,
+  RecordPickerOptionsDocument,
+} from "@/__generated__/graphql";
 import { usePersonSearch } from "@/features/employees";
 import { PickerButton } from "@/features/records";
 import { t } from "@/i18n";
 
-import { LinkedTitle } from "../LinkedTitle";
 import { describedByOf } from "../describedByOf";
 import { FieldLabel } from "../FieldLabel";
 import { NO_RECORD_OPTION, recordOptionValueOf } from "../recordOptionValue";
@@ -76,7 +78,14 @@ export function RecordPicker({
   ];
   // New results replace the list, so the highlight falls back to its first row.
   const active = options.includes(highlighted) ? highlighted : (options[0] ?? "");
-  const pickedTitle = picked?.id === value ? picked.title : null;
+  const linked = useQuery(RecordListLinkedTitlesDocument, {
+    variables: { recordType, ids: value ? [value] : [] },
+    skip: !value,
+  });
+  const title =
+    picked?.id === value
+      ? picked.title
+      : linked.data?.recordsByIds.find((record) => record.id === value)?.title;
   const pick = (record: { id: string; title: string } | null) => {
     if (!settled) return;
     setPicked(record);
@@ -99,15 +108,7 @@ export function RecordPicker({
             <PickerButton
               id={id}
               label={label}
-              shown={
-                pickedTitle ??
-                (value ? (
-                  <LinkedTitle recordType={recordType} ids={[value]} id={value} />
-                ) : (
-                  t("processes.form.none")
-                ))
-              }
-              shownLabel={pickedTitle ?? undefined}
+              shown={title ?? (value ? "" : t("processes.form.none"))}
               empty={!value}
               disabled={disabled}
               aria-invalid={error !== undefined}

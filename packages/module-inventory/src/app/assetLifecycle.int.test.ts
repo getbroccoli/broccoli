@@ -68,7 +68,7 @@ test("deletes an asset nobody has held, and refuses one with holders", async ({ 
   expect(await ports.readRecordsByIds(manager, "inventory.Asset", [unused.id])).toEqual([]);
   await expect(call(manager, "inventory.deleteAsset", { assetId: held.id })).rejects.toMatchObject({
     code: "CONFLICT",
-    message: "This asset has holders, so it can't be deleted. Retire it instead.",
+    message: "This asset has been handed out before, so it can't be deleted. Retire it instead.",
   });
 });
 
@@ -111,7 +111,7 @@ test("deletes a model without assets, and refuses one with assets", async ({ orm
   await expect(call(manager, "inventory.deleteModel", { modelId: used!.id })).rejects.toMatchObject(
     {
       code: "CONFLICT",
-      message: "A model with assets can't be deleted.",
+      message: "This model has assets, so it can't be deleted. Move them to another model first.",
     },
   );
 });
