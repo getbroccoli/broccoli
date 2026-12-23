@@ -4,13 +4,13 @@ import type { Records } from "@getbroccoli/sdk/records";
 
 import { retryOnDeadlock } from "../../db";
 
-type SaveField = Records["saveField"];
-
 /** Saves one plain field of a record in a transaction of its own. */
 export type CommitFieldSave = (
   ctx: Parameters<SaveField>[0],
   change: Parameters<SaveField>[2],
 ) => Promise<void>;
+
+type SaveField = Records["saveField"];
 
 export function createCommitFieldSave({
   saveField,
