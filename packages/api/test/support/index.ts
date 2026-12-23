@@ -57,6 +57,7 @@ export { seedEmploymentEnd } from "./seedEmploymentEnd";
 export { checkRecordPorts, createRecordHistoryReaderService } from "../../src/core/records";
 export { createRecordHistoryService, createRecordPortService } from "../../src/core/records";
 export { recordProcessActions, withFormulaFields } from "../../src/core/records";
+export { createCommitFieldSave } from "../../src/core/records";
 export { createExchangeRatesService } from "../../src/core/exchangeRates";
 export { NO_SETUP_INVITES, type SetupChoices } from "../../src/core/instance";
 export { user } from "../../src/core/auth";

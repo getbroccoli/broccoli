@@ -1,7 +1,7 @@
 import DataLoader from "dataloader";
 import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import { type GraphqlContext, mutationPayload } from "@getbroccoli/sdk/graphql";
-import type { Connection, Transact } from "@getbroccoli/sdk/db";
+import type { Connection } from "@getbroccoli/sdk/db";
 import {
   type HistoryAuthor,
   type HistoryLine,
@@ -9,7 +9,6 @@ import {
   publicRecordType,
   type RecordType,
   type RecordTypeRegistry,
-  type Records,
 } from "@getbroccoli/sdk/records";
 
 import { opensInline } from "../../files";
@@ -20,6 +19,7 @@ import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 import { keyOf, perTypeLoader, type RecordKey } from "./perTypeLoader";
 import { saveFieldOfManyResolver, saveFieldResolver } from "./saveFieldResolver";
 import type {
+  CommitFieldSave,
   LoadedRecord,
   ReadEmployeesByUser,
   RecordAttachmentService,
@@ -46,8 +46,7 @@ export function createResolvers(
     port,
     attachments,
     readEmployeesByUser,
-    saveField,
-    transact,
+    commitFieldSave,
     fieldSavesOfMany,
     companyCurrency,
   }: {
@@ -56,8 +55,7 @@ export function createResolvers(
     port: RecordPortService;
     attachments: RecordAttachmentService;
     readEmployeesByUser: ReadEmployeesByUser;
-    saveField: Records["saveField"];
-    transact: Transact;
+    commitFieldSave: CommitFieldSave;
     fieldSavesOfMany: RecordFieldSaveOfManyService;
     companyCurrency: CompanyCurrency;
   },
@@ -123,7 +121,7 @@ export function createResolvers(
       records: () => ({}),
     },
     RecordsMutations: {
-      saveField: saveFieldResolver({ saveField, transact, port }),
+      saveField: saveFieldResolver({ commitFieldSave, port }),
       saveFieldOfMany: saveFieldOfManyResolver(fieldSavesOfMany),
       clone: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["RecordClonePayload"]>(async () => {

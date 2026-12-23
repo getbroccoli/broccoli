@@ -25,7 +25,7 @@ import {
   createRecordHistoryReaderService,
   createRecordPortService,
 } from ".";
-import { createRecordFieldSaveOfManyService } from "./app";
+import { createCommitFieldSave, createRecordFieldSaveOfManyService } from "./app";
 import { createResolvers } from "./graphql";
 
 test("names the signed-in user who created the record row", async ({ orm, seed, transact }) => {
@@ -112,6 +112,11 @@ function recordCreation(creator: SecurityContext, transact: Transact) {
 async function readRecordCreator(orm: Orm, transact: Transact, viewer: SecurityContext) {
   const logger = createLogger("silent");
   const records = recordsHandle(orm, registry);
+  const commitFieldSave = createCommitFieldSave({
+    saveField: (ctx, tx, change) => records.saveField(ctx, tx, change),
+    transact,
+    logger,
+  });
   const server = new ApolloServer<GraphqlContext>({
     typeDefs: readFileSync(new URL("../../../schema.gen.graphql", import.meta.url), "utf8"),
     resolvers: createResolvers(registry, {
@@ -128,11 +133,9 @@ async function readRecordCreator(orm: Orm, transact: Transact, viewer: SecurityC
           ]),
         );
       },
-      saveField: (ctx, tx, input) => records.saveField(ctx, tx, input),
-      transact,
+      commitFieldSave,
       fieldSavesOfMany: createRecordFieldSaveOfManyService({
-        saveField: (ctx, tx, input) => records.saveField(ctx, tx, input),
-        transact,
+        commitFieldSave,
         port: createRecordPortService(registry),
         logger,
       }),

@@ -13,6 +13,7 @@ export {
   connectDatabase,
   createAppPageService,
   createBeforeCommitBus,
+  createCommitFieldSave,
   createEventBus,
   createLogger,
   createManualProcessService,
