@@ -32,7 +32,7 @@ You can browse the [whole starter on GitHub](https://github.com/getbroccoli/broc
 {
   "id": "acme.parking",
   "version": "0.1.0",
-  "sdk": "^0.1.64",
+  "sdk": "^0.2.0",
   "webSdk": "^0.1.26",
   "dependsOn": [],
   "server": "server/index.mjs",
@@ -58,7 +58,7 @@ You can browse the [whole starter on GitHub](https://github.com/getbroccoli/broc
 export const parkingModule = defineModule({
   id: manifest.id,
   // …
-  create: ({ orm, employees, records, logger }: ParkingDependencies): ModuleContribution => ({
+  create: ({ orm, employees, records, logger }) => ({
     // …
     grants: parkingGrants,
     appPages: [...spacesPages, rulesPage],

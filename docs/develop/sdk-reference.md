@@ -18,7 +18,7 @@ The reports follow the newest Broccoli. For the exact types of the version you i
 
 ### Start here
 
-- [`@getbroccoli/sdk/module`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.module.api.md): define a module: `defineModule`, app pages, page actions, options and demo data.
+- [`@getbroccoli/sdk/module`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.module.api.md): define a module: `defineModule`, `ModuleCreateDependencies`, `ModuleContribution`, app pages, page actions, options and demo data.
 - [`@getbroccoli/sdk`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.api.md): the errors people see, such as `ApplicationError` and `invalidInput`, and `parseUuid`.
 
 ### Records and data

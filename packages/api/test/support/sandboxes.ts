@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { expect, inject, onTestFinished } from "vitest";
 import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 import { ApplicationError } from "@getbroccoli/sdk";
+import { SDK_VERSION } from "@getbroccoli/sdk/module";
 import type { Orm } from "@getbroccoli/sdk/db";
 
 import { createLiveSettingsExporter } from "../../src/sandboxSeed";
@@ -199,7 +200,7 @@ export async function storedCandidate(
     digest,
     module: moduleId,
     version,
-    manifest: candidate.manifest ?? { sdk: "^0.1.0", webSdk: "^0.1.4", dependsOn: [] },
+    manifest: candidate.manifest ?? { sdk: SDK_VERSION, webSdk: "^0.1.4", dependsOn: [] },
     submittedBy: live.owner.user!.userId,
     viaAgentConnection,
     submittedAt: new Date("2026-01-01T00:00:00Z"),

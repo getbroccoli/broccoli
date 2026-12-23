@@ -1,6 +1,6 @@
 # @getbroccoli/sdk
 
-## 0.1.65
+## 0.2.1
 
 ### Added
 
@@ -13,6 +13,20 @@
 ### What to change in your module
 
 - Nothing.
+
+## 0.2.0
+
+### Added
+
+- `ModuleCreateDependencies`: the core services and host handles a module's `create` receives.
+
+### Changed
+
+- `defineModule` infers those handles and checks the contribution's keys and value types. An unknown key, a misspelt handle, or a misspelt `parts` name is a compiler error, including when the contribution is held in a variable.
+
+### What to change in your module
+
+- Raise `sdk` to `^0.2.0` in `broccoli-module.json` and `@getbroccoli/sdk` to `^0.2.0` in `package.json`, then rebuild. Remove a repeated `create` annotation, or keep `Pick<ModuleCreateDependencies, ...>` for the handles you use. Correct unknown keys. A module that uses another module's exports keeps that provider's type and lists its id in `dependsOn` as a string literal, on a parameter that also includes `ModuleCreateDependencies`, such as `({ "acme.lookup": lookup }: ModuleCreateDependencies & { "acme.lookup": Lookup })`.
 
 ## 0.1.64
 

@@ -62,6 +62,6 @@ export function issuesDemo(records: Records) {
 - `operation` is `CREATED`, `UPDATED` or `DELETED`. A created line has `oldValue: null` for each field it sets.
 - `cause: { kind: "ADDED_WITH_DEMO" }` makes `History` show the line as "Added with demo", on a module's record and on an employee alike.
 - A line about the module's own act names the module's own lowercase namespaced cause, such as `acme.issues.submitted`, and gives it words in `create`'s `historyCauses`, which History shows; a cause without words reads "Changed".
-- From SDK `^0.1.18`, a package's `fill` may also return `{ employeeId, profile }` entries giving its sample people the module's profiles in a sandbox; only the people, profile keys and sandbox of that package count. See "Demo data" in the module guide.
+- From SDK 0.1.18, a package's `fill` may also return `{ employeeId, profile }` entries giving its sample people the module's profiles in a sandbox; only the people, profile keys and sandbox of that package count. See "Demo data" in the module guide.
 - `ISSUE_TYPE` must be in `RecordTypes`; the lines follow "Keeping history".
 - Pass the fill's own `ctx`; the fill follows "Demo data". `appendHistory` still publishes `records.changed` for its lines.

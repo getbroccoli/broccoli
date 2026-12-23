@@ -1,11 +1,10 @@
-import type { ModuleDependencies } from "@getbroccoli/sdk/module";
+import type { ModuleCreateDependencies } from "@getbroccoli/sdk/module";
 
 import { type OrderedModule, startOrder } from "../../core/moduleManifest";
-import type { OptionalModuleDependencies } from "./optionalModule";
 
 /** Modules built into the API that an optional module can name as a dependency. */
 export type BuiltInOptionalDependencies = Pick<
-  OptionalModuleDependencies,
+  ModuleCreateDependencies,
   "employees" | "bankHolidays" | "approvals" | "tasks" | "records"
 >;
 
@@ -34,11 +33,7 @@ const otherHandles = {
   options: true,
   readSdl: true,
 } satisfies Record<
-  | keyof ModuleDependencies
-  | Exclude<
-      keyof OptionalModuleDependencies,
-      keyof ModuleDependencies | keyof BuiltInOptionalDependencies
-    >,
+  Exclude<keyof ModuleCreateDependencies, keyof BuiltInOptionalDependencies>,
   true
 >;
 

@@ -2,6 +2,7 @@ import { mkdtempDisposableSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ormOf, sql } from "@getbroccoli/sdk/db";
+import { SDK_VERSION } from "@getbroccoli/sdk/module";
 import { onTestFinished } from "vitest";
 
 import {
@@ -120,7 +121,7 @@ function samplePackage(id: string, table: string, folder: string) {
     definition: {
       id,
       version: "0.1.0",
-      sdkRange: "^0.1.0",
+      sdkRange: SDK_VERSION,
       dependsOn: [],
       create: () => ({
         name: id,

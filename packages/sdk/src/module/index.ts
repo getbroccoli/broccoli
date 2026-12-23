@@ -10,6 +10,7 @@ export type {
   PageActionShownWhen,
 } from "./appPages";
 export type { ModuleDefinition } from "./defineModule";
+export type { ModuleCreateDependencies } from "./moduleCreateDependencies";
 export type {
   DemoPart,
   ModuleContribution,

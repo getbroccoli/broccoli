@@ -17,7 +17,7 @@ export { createLogger } from "./core/logger";
 export { checkModules } from "./core/checkModules";
 export { startServer } from "./core/server";
 export { ModuleDefinitionInvalid } from "./utils";
-export { createModules, type OptionalModule, type OptionalModuleDependencies } from "./modules";
+export { createModules, type OptionalModule } from "./modules";
 export {
   createModulePackageLoader,
   loadLiveBuildPackages,

@@ -1,4 +1,8 @@
-import type { ModuleContribution, ModuleDependencies } from "@getbroccoli/sdk/module";
+import type {
+  ModuleContribution,
+  ModuleCreateDependencies,
+  ModuleDependencies,
+} from "@getbroccoli/sdk/module";
 import {
   type ProfileDefinitions,
   PERMISSION_PROFILES,
@@ -15,7 +19,7 @@ import { ModuleDefinitionInvalid, moduleProblem } from "../utils";
 import { moduleScopedNotifications } from "./boundNotifications";
 import { createPackageDemoFill, type PackageDemoFillService } from "./demo";
 import { createEmployeeSetupService } from "./employees";
-import type { OptionalModule, OptionalModuleDependencies } from "./optionalModule";
+import type { OptionalModule } from "./optionalModule";
 
 /**
  * Creates the optional modules in start order, each with the exports of the modules it depends on
@@ -25,7 +29,7 @@ import type { OptionalModule, OptionalModuleDependencies } from "./optionalModul
 export function createOptionalModules(
   core: ModuleDependencies,
   ordered: readonly OptionalModule[],
-  shared: Omit<OptionalModuleDependencies, "options">,
+  shared: Omit<ModuleCreateDependencies, "options">,
   profileDefinitions: () => ProfileDefinitions = () => PERMISSION_PROFILES,
 ): {
   created: Map<string, ModuleContribution>;
@@ -71,7 +75,7 @@ export function createOptionalModules(
 function createdModule(
   definition: OptionalModule["definition"],
   created: ReadonlyMap<string, ModuleContribution>,
-  shared: Omit<OptionalModuleDependencies, "options">,
+  shared: Omit<ModuleCreateDependencies, "options">,
   moduleOptions: ModuleOptionsService,
 ): ModuleContribution {
   const providers = definition.dependsOn.flatMap((id) => {
