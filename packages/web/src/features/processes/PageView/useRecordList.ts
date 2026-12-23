@@ -97,7 +97,10 @@ function useRecordListResources(props: RecordListProps) {
   const fields = fieldsOf(type);
   const hasViews = (props.views?.length ?? 0) > 0;
   const listId = useRecordListId(recordType);
-  const labelOptions = useFilterLabels(fields, Boolean(props.filterBar) || hasViews);
+  const { labelOptions, labelsRead } = useFilterLabels(
+    fields,
+    Boolean(props.filterBar) || hasViews,
+  );
   // A view's chips only need each field's kind and options, not the records a link chip names.
   const viewFields = viewFieldsOf(
     Boolean(props.filterBar) || hasViews,
@@ -108,6 +111,7 @@ function useRecordListResources(props: RecordListProps) {
     props,
     fields,
     chipFields: viewFields,
+    labelsRead,
     search,
     changeSearch,
     listId,
@@ -185,7 +189,11 @@ function viewFieldsOf(
 /** The shared labels a labels chip picks from, read only for a filter bar that offers them. */
 function useFilterLabels(fields: readonly ListField[], offersChips: boolean) {
   const offersLabels = offersChips && fields.some(({ kind }) => kind === "LABELS");
-  return labelOptionsOf(useLabels(!offersLabels).data?.labels ?? []);
+  const { data } = useLabels(!offersLabels);
+  return {
+    labelOptions: labelOptionsOf(data?.labels ?? []),
+    labelsRead: !offersLabels || Boolean(data),
+  };
 }
 
 /** Writes a list's view, chips, sort and columns into the page address, replacing the entry. */

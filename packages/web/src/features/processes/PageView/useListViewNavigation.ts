@@ -16,6 +16,8 @@ type Input = {
   search: ListSearch;
   /** The open view's saved layout and unsaved changes, without what the address adds. */
   draftSearch: ListSearch;
+  /** Whether all a saved view holds is read, so its filters can change without losing one. */
+  ready: boolean;
   viewsPending: boolean;
   viewsFailed: boolean;
   browser: {
@@ -50,6 +52,9 @@ function changeListViewSearch(patch: ListSearch, input: Input): void {
     return;
   }
   const settings = VIEW_SETTINGS.filter((key) => key in patch);
+  // Until the saved view is read, a change would be made to something else and then replace it.
+  const unread = "chips" in patch ? !input.ready : input.viewsPending || input.viewsFailed;
+  if (settings.length > 0 && unread) return;
   if (settings.length > 0) browser.writeUnsaved(changedListView(draftSearch, patch));
   if ("group" in patch) browser.clearFolded();
   else if ("folded" in patch) browser.writeFolded([...(patch.folded ?? [])]);

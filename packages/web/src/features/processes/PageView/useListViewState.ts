@@ -20,6 +20,8 @@ type Input = {
   props: RecordListProps;
   fields: readonly ListField[];
   chipFields: readonly FilterField[];
+  /** Whether the labels a filter may name are read. */
+  labelsRead: boolean;
   search: ListSearch;
   listId: string;
 };
@@ -44,7 +46,8 @@ type QueryInput = {
 };
 
 /** The list views query, resolved tabs, unsaved changes and list query of a record list. */
-export function useListViewState({ props, fields, chipFields, search, listId }: Input) {
+export function useListViewState(input: Input) {
+  const { props, fields, chipFields, labelsRead, search, listId } = input;
   const userId = useContext(ViewerProvider)?.id;
   const cache = useCache();
   const source = useListViewSources({ props, userId, cache, listId, chipFields });
@@ -75,7 +78,12 @@ export function useListViewState({ props, fields, chipFields, search, listId }: 
     userId,
     cache,
     /** Whether the saved views and the fields they name are read, so a save keeps all of a view. */
-    ready: !source.viewsPending && !source.viewsFailed && fields.length > 0,
+    ready:
+      !source.viewsPending &&
+      !source.viewsFailed &&
+      fields.length > 0 &&
+      // A declared label filter counts as hidden until its label is read.
+      (labelsRead || !openTab?.hidden.length),
     openSlug,
     openTab,
     browser,

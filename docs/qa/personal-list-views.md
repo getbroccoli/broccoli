@@ -14,7 +14,7 @@ Check at 1440 and 390 px. Use generated demo data only.
 - [ ] "…" in the open tab is the view's menu. An own view has Rename…, Duplicate, Move left, Move right and Delete view…; a built-in one has Rename…, Duplicate, Reset to default (only once you have changed or renamed it) and Hide view. Arrow keys, Home and End in the menu don't switch tabs.
 - [ ] "…" in the card is the table's menu: Export CSV, Import… (for someone who may import), Reset columns and, only after changing or hiding a built-in view, Restore built-in views.
 - [ ] Open "+" ("New view"): a popover opens under it with a name field prefilled with the open view's name followed by " copy", text selected, and Cancel and Create. Empty/whitespace or 61-character names leave Create disabled; Enter creates a valid name.
-- [ ] On a built-in view, group by Status, sort by a column and set a recognizable column width, then open "+" and create `Dark Factory`. The new view opens with the grouping, sort and widths its address uses `view=saved-<id>`, and the built-in view keeps the grouping and sort you gave it.
+- [ ] On a built-in view, group by Status, sort by a column and set a recognizable column width, then open "+" and create `Dark Factory`. The new view opens with the grouping, sort and widths, its address uses `view=saved-<id>`, and the built-in view keeps the grouping and sort you gave it.
 - [ ] Change a chip, the sort, the group or the columns of `Dark Factory`: about a second after the last change one `SaveListView` request saves all four parts. Folding a group, resizing a column or searching sends none.
 - [ ] The first save after opening a view shows "View updated" with Undo; later ones are silent. Undo brings back the view as it was when that save was made, also on a built-in view. Opening another view takes the message away.
 - [ ] Change a view and open another one, or leave the page, within a second: the change is saved. Change a view and reload within a second: it is saved after the reload.
@@ -41,6 +41,10 @@ Check at 1440 and 390 px. Use generated demo data only.
 - [ ] Block only `ReorderListViews` and drag or use Move left/right: the UI keeps the new order and all views, one toast says exactly "Couldn't save this view. Try again.", and there is no automatic retry loop. Allow requests and move again: the order persists. An unsaved order survives New view, Delete view and Restore built-in views.
 - [ ] With `filterBar` off, open the Item list on an asset page and create a view from it; its sort, group and columns are saved with it. The same view on another asset page looks the same but lists only that asset's items.
 - [ ] Logs show identifiers and outcomes for create, rename, delete/hide, restore and reorder (with the ordered view ids), a debug line for each save of chips or layout, and warn lines for refused saves and reorders (with field and reason), with no view names, chip values or layout values.
+
+## Live changes
+
+- [ ] Group a list, use a group's "Show more" and keep the page open while a second session changes a listed record's status: the rows stay on screen without a blank or dimmed table, the group keeps the rows "Show more" added, and the record moves to its new group. Let your agent call a tool that only reads: the open list sends no request.
 
 ## Shared project or parent pages
 

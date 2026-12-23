@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { type ListViewSaveInput, SaveListViewDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { putSavedListView } from "../cache";
+import { putSavedListView, savedListViewName } from "../cache";
 import {
   browserStorage,
   clearedListSearch,
@@ -15,8 +15,6 @@ import {
 } from "./listViewBrowser";
 import {
   copyListViewBrowserState,
-  listViewLayoutKey,
-  removeUnsavedListView,
   setLastSelectedListView,
   type UnsavedListView,
 } from "./listViewLayout";
@@ -56,7 +54,11 @@ type Input = {
   draftQuery: ShownListView;
   /** What the open view shows when nothing is unsaved. */
   savedQuery: ShownListView;
-  browser: { unsaved?: UnsavedListView; clearUnsaved: () => void };
+  browser: {
+    unsaved?: UnsavedListView;
+    forgetUnsaved: (held: UnsavedListView | undefined) => void;
+    clearUnsaved: (held: UnsavedListView | undefined) => void;
+  };
   queue: ListViewQueue;
   navigate: (patch: ListSearch) => unknown;
   refetchViews: () => void;
@@ -66,7 +68,7 @@ type Input = {
 
 /** Saving the open view: its changes by themselves, with an undo, and its name; and copying it. */
 export function useListViewSave(input: Input) {
-  const { userId, listId, openTab, takenNames, browser, queue } = input;
+  const { listId, openTab, takenNames, browser, queue } = input;
   const page: Page = { input, save: useSaveListView(input), stillOpen: useStillOpen(input) };
   const view = `${listId}\u0000${openTab?.slug ?? ""}`;
   const offerUndo = useUndoOffer(page, view);
@@ -75,13 +77,12 @@ export function useListViewSave(input: Input) {
     ready: input.ready,
     busy: queue.busy,
     unsaved: browser.unsaved,
-    isKept: () =>
-      Boolean(userId && openTab && readListViewBrowser(userId, listId, openTab.slug).unsaved),
     save: () => void saveChanges(page, offerUndo),
   });
   return {
     createView: (name: string) => createView(page, name),
-    renameView: (openView: ResolvedListView, name: string) => saveView(page, openView, name),
+    renameView: (openView: ResolvedListView, name: string) =>
+      queue.run(() => saveView(page, openView, name)),
     duplicateView: async () => {
       if (!openTab) return;
       const created = await createView(page, copiedListViewName(openTab.name, takenNames));
@@ -138,13 +139,20 @@ function useUndoOffer(page: Page, view: string) {
 
 async function saveChanges(page: Page, offerUndo: (savedId: string) => void): Promise<void> {
   const { input, stillOpen } = page;
-  const { openTab, browser, draftQuery, savedQuery } = input;
+  const { cache, listId, openTab, browser, draftQuery, savedQuery, queue } = input;
   if (!openTab || !browser.unsaved) return;
-  if (sameListViewSettings(draftQuery, savedQuery)) {
-    forgetSaved(input, openTab.slug, browser.unsaved, stillOpen());
+  // A save on its way may be storing what this change takes back.
+  if (!queue.busy && sameListViewSettings(draftQuery, savedQuery)) {
+    forgetSaved(input, browser.unsaved);
     return;
   }
-  const saved = await saveView(page, openTab, openTab.name);
+  // Asked in turn: a reset or delete before it may drop the changes, and a rename the name.
+  const saved = await queue.run(async () => {
+    if (!isUnsavedKept(input, stillOpen())) return null;
+    const name = savedListViewName(cache, listId, openTab.target) ?? openTab.name;
+    return saveView(page, openTab, name);
+  });
+  if (!saved) return;
   if (!saved.ok) {
     const onClick = () => void saveChanges(page, offerUndo);
     const action = { label: t("processes.list.saveAgain"), onClick };
@@ -154,21 +162,25 @@ async function saveChanges(page: Page, offerUndo: (savedId: string) => void): Pr
   offerUndo(saved.id);
 }
 
+/** Whether the view still has unsaved changes, on screen or, once it closed, in the browser. */
+function isUnsavedKept({ userId, listId, openTab }: Input, now: Input | null): boolean {
+  const kept = now?.browser ?? readListViewBrowser(userId, listId, openTab?.slug ?? null);
+  return Boolean(kept.unsaved);
+}
+
 /** Saves a view under a name, with its unsaved changes if it has any. */
 async function saveView(
-  { input, save, stillOpen }: Page,
+  { input, save }: Page,
   view: ResolvedListView,
   name: string,
 ): Promise<ListViewSaveResult> {
-  const { listId, filterBar, draftQuery, draftSearch, browser, queue } = input;
+  const { listId, filterBar, draftQuery, draftSearch, browser } = input;
   const { unsaved } = browser;
   const draft = { filterBar, openTab: view, query: draftQuery, shownSearch: draftSearch };
   const settings = unsaved ? savedListViewSettings(draft) : { chips: storedChipsOf(view) };
-  const saved = await queue.run(() =>
-    save({ listId, ...listViewTargetInput(view.target), name, ...settings }),
-  );
+  const saved = await save({ listId, ...listViewTargetInput(view.target), name, ...settings });
   if (saved.ok) toast.dismiss(FAILED_TOAST);
-  if (saved.ok && unsaved) forgetSaved(input, view.slug, unsaved, stillOpen());
+  if (saved.ok && unsaved) forgetSaved(input, unsaved);
   return saved;
 }
 
@@ -181,9 +193,12 @@ async function undoChanges({ input, save, stillOpen }: Page, savedId: string): P
   const { target, name } = now.openTab;
   const { layout } = listViewSettingsOf(savedQuery);
   const before = { name, chips: storedChipsOf(openTab), layout };
-  const saved = await queue.run(() => save({ listId, ...listViewTargetInput(target), ...before }));
-  if (saved.ok) stillOpen()?.browser.clearUnsaved();
-  else toast.error(saved.error, { id: FAILED_TOAST });
+  const saved = await queue.run(async () => {
+    const result = await save({ listId, ...listViewTargetInput(target), ...before });
+    if (result.ok) now.browser.clearUnsaved(now.browser.unsaved);
+    return result;
+  });
+  if (!saved.ok) toast.error(saved.error, { id: FAILED_TOAST });
 }
 
 async function createView(
@@ -231,20 +246,9 @@ function useSaveListView({ cache, listId, refetchViews }: Input) {
  * Drops changes that are saved, unless the view changed since. A filter without a value yet stays
  * on screen, but no longer in the browser, where it would hide changes from other devices.
  */
-function forgetSaved(
-  { userId, listId }: Input,
-  slug: string,
-  saved: UnsavedListView,
-  now: Input | null,
-): void {
-  if (!userId) return;
-  const storage = browserStorage();
-  const sent = JSON.stringify(saved);
-  if (storage.getItem(listViewLayoutKey(userId, listId, slug)) === sent) {
-    removeUnsavedListView(storage, userId, listId, slug);
-  }
-  const unchanged = now && JSON.stringify(now.browser.unsaved) === sent;
-  if (unchanged && (saved.chips ?? []).every(hasValue)) now.browser.clearUnsaved();
+function forgetSaved({ browser }: Input, saved: UnsavedListView): void {
+  if ((saved.chips ?? []).every(hasValue)) browser.clearUnsaved(saved);
+  else browser.forgetUnsaved(saved);
 }
 
 /** Opens a new view with the folded groups and widths of the one it came from. */

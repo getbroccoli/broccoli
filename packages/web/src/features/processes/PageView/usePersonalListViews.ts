@@ -22,6 +22,7 @@ type Input = {
   props: RecordListProps;
   fields: readonly ListField[];
   chipFields: readonly FilterField[];
+  labelsRead: boolean;
   search: ListSearch;
   changeSearch: (patch: ListSearch) => unknown;
   listId: string;
@@ -32,11 +33,12 @@ export function usePersonalListViews({
   props,
   fields,
   chipFields,
+  labelsRead,
   search,
   changeSearch: navigate,
   listId,
 }: Input) {
-  const state = useListViewState({ props, fields, chipFields, search, listId });
+  const state = useListViewState({ props, fields, chipFields, labelsRead, search, listId });
   const queue = useListViewQueue();
   const navigation = useListViewNavigation({ ...state, search, navigate });
   const takenNames = [...state.declared, ...state.tabs].map(({ name }) => name);
@@ -63,10 +65,10 @@ export function usePersonalListViews({
     browserRevision: state.browser.revision,
     setChips: (chips: FilterChip[]) =>
       navigation.changeSearch({ chips: withUnshownChips(chips, state.openTab, state.shownSearch) }),
-    /** Ungroups a list with too many groups; a view saved with that grouping keeps it. */
+    /** Ungroups a list with too many groups; a module's own view keeps its grouping. */
     clearGroup: () => {
       const picked = state.draftQuery.group?.name !== state.savedQuery.group?.name;
-      const change = picked ? navigation.changeSearch : navigation.showSearch;
+      const change = picked || state.openTab?.row ? navigation.changeSearch : navigation.showSearch;
       change({ group: state.enabled ? "" : undefined, folded: undefined });
     },
     ...navigation,

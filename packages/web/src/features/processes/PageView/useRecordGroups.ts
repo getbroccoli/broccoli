@@ -98,6 +98,7 @@ export function useRecordGroups({
   return {
     groups: states,
     loading: groups.loading,
+    networkStatus: groups.networkStatus,
     error: groups.error,
     data: groups.data,
     showMore: (group: RecordGroupState) => loaded.showMore(group.id),

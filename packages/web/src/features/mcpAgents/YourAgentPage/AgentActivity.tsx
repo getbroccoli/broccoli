@@ -2,7 +2,7 @@ import { useLazyQuery, useQuery, useReactiveVar } from "@apollo/client/react";
 import { Robot } from "@phosphor-icons/react";
 import { useEffect, useReducer, useRef, useState } from "react";
 
-import { recordListsRevision } from "@/apollo";
+import { agentActivityRevision } from "@/apollo";
 import {
   AgentTokensDocument,
   YourAgentActivityDocument,
@@ -85,7 +85,7 @@ export function AgentActivity({ client, personName, tokenOnly = false }: Props) 
   const [older, setOlder] = useState<OlderState>(NO_OLDER);
   const [storedPage, setStoredPage] = useState<StoredPage>(NO_STORED_PAGE);
   const { freshCalls, arrival, announcement } = useAgentActivityLive(data);
-  const revision = useReactiveVar(recordListsRevision);
+  const revision = useReactiveVar(agentActivityRevision);
   const revisionSeen = useRef(revision);
   const olderRequestSeq = useRef(0);
   const now = new Date();

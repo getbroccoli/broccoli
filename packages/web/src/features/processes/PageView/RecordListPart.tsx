@@ -1,3 +1,4 @@
+import { NetworkStatus } from "@apollo/client";
 import { LockSimple, Tray, WarningCircle } from "@phosphor-icons/react";
 import { type ComponentRenderProps } from "@json-render/react";
 import { type RecordListProps } from "@getbroccoli/web-sdk/pages";
@@ -190,7 +191,8 @@ export function RecordListPart({
       toolbar={toolbar}
       sort={sort ?? NO_SORT}
       onSortChange={(next) => changeSearch({ sort: nextSortOf(sort, next) })}
-      isLoading={listRead.loading && Boolean(listRead.data)}
+      // Rows read again after a live change keep their place, so only another query dims them.
+      isLoading={listRead.networkStatus === NetworkStatus.setVariables && Boolean(listRead.data)}
       notice={rowsNotice}
       pager={pager}
       summary={summary}

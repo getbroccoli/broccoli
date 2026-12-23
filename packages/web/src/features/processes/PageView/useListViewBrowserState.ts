@@ -31,13 +31,13 @@ export function useListViewBrowserState(
     browserStorage().setItem(listViewLayoutKey(userId, listId, slug), JSON.stringify(unsaved));
     setState((previous) => ({ ...previous, unsaved }));
   };
-  const clearUnsaved = () => {
-    if (!userId || !slug) return;
-    removeUnsavedListView(browserStorage(), userId, listId, slug);
-    // The next view may be open already, with unsaved changes of its own.
-    setState((previous) =>
-      previous.identity === identity ? { ...previous, unsaved: undefined } : previous,
-    );
+  const forgetUnsaved = (held: UnsavedListView | undefined) => {
+    if (userId && slug) forgetStoredUnsaved(userId, listId, slug, held);
+  };
+  /** Drops changes from the storage and the screen, unless newer ones replaced them. */
+  const clearUnsaved = (held: UnsavedListView | undefined) => {
+    forgetUnsaved(held);
+    setState((previous) => withoutUnsaved(previous, identity, held));
   };
   const writeFolded = (folded: string[]) => {
     if (!userId || !slug) return;
@@ -47,7 +47,7 @@ export function useListViewBrowserState(
   const clearFolded = () => {
     if (!userId || !slug) return;
     browserStorage().removeItem(listViewFoldedKey(userId, listId, slug));
-    setState((previous) => ({ ...previous, folded: undefined }));
+    setState((previous) => withoutFolded(previous, identity));
   };
   const reset = () => {
     setState((previous) => ({ ...previous, unsaved: undefined, folded: undefined }));
@@ -58,9 +58,38 @@ export function useListViewBrowserState(
     folded: current.folded,
     revision,
     writeUnsaved,
+    forgetUnsaved,
     clearUnsaved,
     writeFolded,
     clearFolded,
     reset,
   };
+}
+
+/** Removes these changes from the browser's storage, unless newer ones replaced them there. */
+function forgetStoredUnsaved(
+  userId: string,
+  listId: string,
+  slug: string,
+  held: UnsavedListView | undefined,
+) {
+  const storage = browserStorage();
+  if (storage.getItem(listViewLayoutKey(userId, listId, slug)) !== JSON.stringify(held)) return;
+  removeUnsavedListView(storage, userId, listId, slug);
+}
+
+/** The state without these changes; the next view may be open already, with changes of its own. */
+function withoutUnsaved(
+  state: BrowserState,
+  identity: string,
+  held: UnsavedListView | undefined,
+): BrowserState {
+  const isHeld =
+    state.identity === identity && JSON.stringify(state.unsaved) === JSON.stringify(held);
+  return isHeld ? { ...state, unsaved: undefined } : state;
+}
+
+/** The state without folded groups, unless another view is open by now. */
+function withoutFolded(state: BrowserState, identity: string): BrowserState {
+  return state.identity === identity ? { ...state, folded: undefined } : state;
 }

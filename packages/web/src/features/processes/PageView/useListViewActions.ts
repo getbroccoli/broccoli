@@ -28,6 +28,7 @@ import {
   removeListViewBrowserState,
   removeListViewBrowserStates,
   setLastSelectedListView,
+  type UnsavedListView,
 } from "./listViewLayout";
 import type { ListSearch } from "./listQueryOf";
 import {
@@ -68,7 +69,12 @@ type Input = {
   search: ListSearch;
   navigate: (patch: ListSearch) => unknown;
   queue: ListViewQueue;
-  browser: { reset: () => void; clearUnsaved: () => void; clearFolded: () => void };
+  browser: {
+    unsaved?: UnsavedListView;
+    reset: () => void;
+    clearUnsaved: (held: UnsavedListView | undefined) => void;
+    clearFolded: () => void;
+  };
   refetchViews: () => void;
   rememberRestoredView: (slug: string | null) => void;
 };
@@ -145,7 +151,7 @@ async function performReset(
     if (!removeDeletedListView(cache, listId, result.deletedListViewId, result.listView)) {
       input.refetchViews();
     }
-    browser.clearUnsaved();
+    browser.clearUnsaved(browser.unsaved);
     browser.clearFolded();
     dismissListViewSaveToasts();
   } catch {
@@ -173,6 +179,7 @@ async function performRestore(input: Input & { restoreViews: RestoreViewsRun }):
     const result = await restoreViews({ variables: { listId } });
     if (!removeRestoredListViews(cache, listId, result.deletedListViewIds ?? [])) refetchViews();
     if (userId) removeListViewBrowserStates(browserStorage(), userId, listId, browserSlugs);
+    dismissListViewSaveToasts();
     const remaining = resolveListViewTabs(
       declared,
       rows.filter(({ builtIn, hidden }) => builtIn === null && !hidden),

@@ -28,8 +28,11 @@ export function hasBroadRecordChange(records: readonly ChangedRecord[]): boolean
   return records.some(({ type }) => type !== "agent_activity" && type !== "company.currency");
 }
 
-/** Grows with every live record change, for lists whose rows the cache does not hold, such as a grouped list's. */
+/** Grows with every live change a record list may show, for lists whose rows the cache does not hold, such as a grouped list's. */
 export const recordListsRevision = makeVar(0);
+
+/** Grows with every call the person's agents make, which no record list shows. */
+export const agentActivityRevision = makeVar(0);
 
 /** Matches the app's own record objects, by the interface they implement. */
 const ANY_RECORD = gql`
@@ -72,7 +75,10 @@ export async function markRecordsStale(
   }: { everyOpenQuery?: boolean; readElsewhere?: (queryName: string) => boolean } = {},
 ): Promise<void> {
   const recordChanges = records.filter(({ type }) => type !== "company.currency");
-  if (recordChanges.length > 0) recordListsRevision(recordListsRevision() + 1);
+  if (hasBroadRecordChange(records)) recordListsRevision(recordListsRevision() + 1);
+  if (records.some(({ type }) => type === "agent_activity")) {
+    agentActivityRevision(agentActivityRevision() + 1);
+  }
   const cache = client.cache as InMemoryCache;
   const placed = new Set(recordChanges.filter((record) => isPlaced(cache, record)));
   const listed = recordChanges.filter((record) => !placed.has(record) || changesLists(record));
@@ -80,6 +86,8 @@ export async function markRecordsStale(
     ? startCurrencyRefresh(client)
     : undefined;
   const currencyReads = new Set<Promise<void>>();
+  // Many cells may watch one query, such as a column's linked titles, which then reads once.
+  const reads = new Map<string, Promise<unknown>>();
   const refreshed = client.refetchQueries({
     updateCache: (cache) => {
       for (const record of records) {
@@ -106,13 +114,18 @@ export async function markRecordsStale(
         // Avoid a second read when this watcher sees the eviction.
         return false;
       }
-      return client.query({
-        query: query.query,
-        variables: query.variables,
-        // The cached fields may have changed, even if an earlier read is in flight.
-        fetchPolicy: "network-only",
-        context: { queryDeduplication: false },
-      });
+      const key = JSON.stringify([query.queryName, query.variables]);
+      const read =
+        reads.get(key) ??
+        client.query({
+          query: query.query,
+          variables: query.variables,
+          // The cached fields may have changed, even if an earlier read is in flight.
+          fetchPolicy: "network-only",
+          context: { queryDeduplication: false },
+        });
+      reads.set(key, read);
+      return read;
     },
   });
   await Promise.all([refreshed, ...currencyReads]);

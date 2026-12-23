@@ -13,6 +13,7 @@ export {
   hasBroadRecordChange,
   markRecordsStale,
   onRecordChanged,
+  agentActivityRevision,
   recordListsRevision,
   TAB_ID,
 } from "./liveRecords";
