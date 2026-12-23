@@ -16,7 +16,7 @@ import { claimColumn } from "../ExpensePage/ClaimLink";
 import { claimTitle, selectedTotal, submittedDay } from "../expenseText";
 import { t } from "../i18n";
 import type { ClaimFilterSearch, ManagementSearch } from "../managementSearch";
-import { countLabel, loadFailedNotice } from "../tableNotes";
+import { countLabel, cursorPager, loadFailedNotice } from "../tableNotes";
 
 import { claimQueryOf } from "./claimFilters";
 import { ClaimEmpty } from "./ClaimEmpty";
@@ -28,7 +28,6 @@ import { type PayPerson, personName, toPayGroupLabel, usePayPeople } from "./pay
 
 type Row = ExpenseClaimPartsFragment;
 
-// shortcut: claimQueryOf asks for the first 200 claims; add the table pager when a company pays more.
 const SORT = { key: "submitted", direction: "desc" } as const;
 
 /** Claims waiting to be paid, grouped by the person, so Finance can mark several paid. */
@@ -37,20 +36,23 @@ export function ToPayTable({
   toPayCount,
   onView,
   onSearch,
+  onAfter,
 }: {
   search: ManagementSearch;
-  toPayCount: number | undefined;
+  toPayCount: string | undefined;
   onView: (view: "to_pay" | "all" | "paid") => void;
   onSearch: (filters: ClaimFilterSearch) => void;
+  onAfter: (after: string | undefined) => void;
 }) {
   const navigate = useNavigate();
   const { data, loading, error, refetch } = useQuery(ExpenseClaimsDocument, {
-    variables: claimQueryOf(search, "to_pay"),
+    variables: { ...claimQueryOf(search, "to_pay"), after: search.after },
   });
   const rows = data?.expenseClaims.edges.map(({ node }) => node);
   const { people, namesReady } = usePayPeople(
     (rows ?? []).flatMap((row) => [row.employeeId, row.approvedByEmployeeId]),
   );
+  const pager = cursorPager(data?.expenseClaims.pageInfo, search.after, onAfter);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [paying, setPaying] = useState(false);
@@ -116,9 +118,13 @@ export function ToPayTable({
           />
         }
         notice={loadFailedNotice(error, refetch)}
-        summary={countLabel(rows, t("management.claimsCountOne"), (count) =>
-          t("management.claimsCount", { count }),
+        summary={countLabel(
+          rows,
+          t("management.claimsCountOne"),
+          (count) => t("management.claimsCount", { count }),
+          pager,
         )}
+        pager={pager}
       />
       {paying && (
         <MarkPaidDialog
@@ -129,7 +135,11 @@ export function ToPayTable({
             total: row.total,
             hasBank: !people.has(row.employeeId) || Boolean(people.get(row.employeeId)?.bank),
           }))}
-          onPaid={() => setSelected(new Set())}
+          onPaid={() => {
+            setSelected(new Set());
+            // A page paid in full has nothing left to show.
+            if (search.after && picked.length === rows?.length) onAfter(undefined);
+          }}
           onClose={() => setPaying(false)}
         />
       )}

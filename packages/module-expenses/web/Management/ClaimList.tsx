@@ -37,7 +37,7 @@ export function ClaimList({
 }: {
   view: View;
   search: ManagementSearch;
-  toPayCount: number | undefined;
+  toPayCount: string | undefined;
   onView: (next: "to_pay" | "all" | "paid") => void;
   onSearch: (filters: ClaimFilterSearch) => void;
   onAfter: (after: string | undefined) => void;

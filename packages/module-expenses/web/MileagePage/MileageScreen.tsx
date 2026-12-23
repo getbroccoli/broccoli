@@ -55,11 +55,7 @@ export function MileageScreen({ state, actions, ...form }: Props) {
           >
             {title}
           </h1>
-          <p className="text-sm text-muted-foreground">
-            {t("expenses.mileage")}
-            {" · "}
-            {state}
-          </p>
+          <p className="text-sm text-muted-foreground">{state}</p>
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </header>

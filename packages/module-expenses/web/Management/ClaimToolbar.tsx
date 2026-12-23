@@ -18,7 +18,7 @@ const MAX_CHIPS = 6;
 type Props = {
   search: ManagementSearch;
   view: ClaimViewName;
-  toPayCount: number | undefined;
+  toPayCount: string | undefined;
   onView: (view: ClaimViewName) => void;
   onSearch: (filters: ClaimFilterSearch) => void;
   actions: ReactNode;

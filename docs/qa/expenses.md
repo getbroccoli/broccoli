@@ -13,7 +13,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] With nothing recorded, `/expenses` invites a first expense and the three totals read £0.00.
 - [ ] "New expense" offers a receipt, mileage and per diem; without receipt reading, nothing promises that a receipt fills in the form.
 - [ ] A text file as the receipt is refused with "A receipt has to be a PDF, JPG, PNG or HEIC file."
-- [ ] Saving with no category or total marks both in red and saves nothing.
+- [ ] Saving with no category or total points at the first one missing and saves nothing.
 - [ ] Offline, Save keeps the dialog and everything typed, and says "No answer from Broccoli. Check your connection and try again."; closing it stays open and offers Discard. Online again, Save works.
 - [ ] "Paid in another currency" asks "How many pounds for 1 EUR" and works out the pounds.
 - [ ] Switching on "Return journey" for mileage renames the field "Distance, there and back".
@@ -36,7 +36,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] The paid claim shows "Paid" for its total, the date, method and reference; the employee's "Paid" total grows.
 - [ ] Both files of Export CSV hold the reference. Offline, the export says there was no answer.
 - [ ] Undo paid puts the claim back under "To pay".
-- [ ] With more than 200 rows, All, Paid and the Expenses tab have "Next page" and "First page"; a changed filter starts again at the first page.
+- [ ] With more than 200 rows, To pay, All, Paid and the Expenses tab have "Next page" and "First page"; a changed filter starts again at the first page.
 
 ## Settings
 

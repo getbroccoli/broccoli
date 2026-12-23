@@ -51,8 +51,8 @@ const COLUMNS: DataTableColumn<Row>[] = [
   {
     id: "expense",
     header: t("expenses.column.expense"),
-    // Give warnings room to wrap, but let the name scroll away so it can't cover a rejection reason.
-    className: "max-lg:left-auto max-lg:shadow-none max-sm:min-w-[14rem]",
+    // Let the name scroll away so it can't cover a rejection reason.
+    className: "max-lg:left-auto max-lg:shadow-none",
     cell: (row) => (
       <div className="flex min-w-0 max-w-full flex-col items-start gap-1">
         <Link
@@ -64,6 +64,7 @@ const COLUMNS: DataTableColumn<Row>[] = [
           {expenseName({ ...row, miles: row.mileage?.miles ?? null })}
         </Link>
         <WarningChips warnings={row.warnings} />
+        <div className="sm:hidden">{statusPill(row)}</div>
       </div>
     ),
   },
@@ -71,11 +72,14 @@ const COLUMNS: DataTableColumn<Row>[] = [
     id: "date",
     header: t("expenses.column.date"),
     cell: (row) => expenseDay(row.spendDate, row.createdAt),
+    // Hidden on a phone, as the two after it, so the total fits; the expense's page has them.
+    className: "max-sm:hidden",
   },
   {
     id: "category",
     header: t("expenses.column.category"),
     cell: (row) => expenseCategories(row),
+    className: "max-sm:hidden",
   },
   {
     id: "claim",
@@ -84,16 +88,14 @@ const COLUMNS: DataTableColumn<Row>[] = [
       const claim = row.claim ?? row.rejectedFromClaim;
       return claim ? claimTitle(claim) : "";
     },
+    className: "max-sm:hidden",
   },
   {
     id: "status",
     header: t("expenses.column.status"),
-    cell: (row) =>
-      row.kind === "RECEIPT" && row.total === null && !row.readingReceipt ? (
-        <StatusPill tone="NEUTRAL">{t("newExpense.needsDetails")}</StatusPill>
-      ) : (
-        <ExpenseStatusPill {...row} inList />
-      ),
+    cell: statusPill,
+    // On a phone it stands under the name.
+    className: "max-sm:hidden",
   },
   {
     id: "total",
@@ -215,6 +217,14 @@ export function MyExpenses({ showAll }: { showAll: boolean }) {
         />
       )}
     </>
+  );
+}
+
+function statusPill(row: Row) {
+  return row.kind === "RECEIPT" && row.total === null && !row.readingReceipt ? (
+    <StatusPill tone="NEUTRAL">{t("newExpense.needsDetails")}</StatusPill>
+  ) : (
+    <ExpenseStatusPill {...row} inList />
   );
 }
 
