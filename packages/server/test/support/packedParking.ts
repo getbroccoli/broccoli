@@ -21,7 +21,7 @@ export interface ParkingRulesCheck {
   };
 }
 
-export interface ParkingRulesErrorBody {
+interface ParkingRulesErrorBody {
   data: null;
   errors: Record<string, unknown>[];
 }

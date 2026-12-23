@@ -32,7 +32,7 @@ What people see depends on their permissions, so look at the module as more than
 - **Priya Shah**, a manager: does she see what a manager should?
 - **Sophie Turner**, an employee: does she see her own things, and nothing she shouldn't?
 
-Your agent can give you a sign-in link for each of them. It can also read the emails the preview kept and the module's logs when something goes wrong. The starter's README checks Parking rules the same way: one allowed read, a refused read, a refused write, and a readback.
+Your agent can give you a sign-in link for each of them. It can also read the emails the preview kept and the module's logs when something goes wrong. The starter's README has a permission check for Parking rules; run it before you ask for review.
 
 ## Ask for review
 

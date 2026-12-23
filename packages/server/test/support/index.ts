@@ -226,7 +226,6 @@ export {
   spaceValues,
   startParking,
   type ParkingRulesCheck,
-  type ParkingRulesErrorBody,
 } from "./packedParking";
 export {
   claimedDatabase,
