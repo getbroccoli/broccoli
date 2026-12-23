@@ -73,7 +73,7 @@ export function DocumentFolders(props: Props) {
   const folder = view.path.at(-1);
   // Without categories the root is the top level of the folders, named as the section is.
   const placeName = folder?.name ?? category?.name ?? label;
-  const addable = (sections ?? []).filter(({ canAdd }) => canAdd);
+  const canAdd = (sections ?? []).some((listed) => listed.canAdd);
 
   const clearSearch = () => {
     setQuery("");
@@ -98,7 +98,12 @@ export function DocumentFolders(props: Props) {
   );
   const menu = (row: FolderRow) =>
     row.kind === "folder" ? (
-      <FolderMenu section={row.section} folder={row.folder} onOpen={() => open(row)} />
+      <FolderMenu
+        sections={sections ?? []}
+        section={row.section}
+        folder={row.folder}
+        onOpen={() => open(row)}
+      />
     ) : (
       row.kind === "document" && (
         <DocumentMenu employee={employee} document={row.document} onOpen={() => open(row)} />
@@ -107,21 +112,7 @@ export function DocumentFolders(props: Props) {
   const columns = folderColumns(mode, open, menu, showsVisibility);
   const emptyState =
     mode === "search" ? (
-      <TableState
-        icon={MagnifyingGlass}
-        title={
-          isFiltering(filter)
-            ? t("documents.list.noFilterMatch")
-            : t("documents.folders.noMatches", { query: query.trim() })
-        }
-        action={
-          <Button variant="outline" size="sm" onClick={clearSearch}>
-            {t(
-              isFiltering(filter) ? "documents.list.clearFilters" : "documents.folders.clearSearch",
-            )}
-          </Button>
-        }
-      />
+      <NoMatches query={query.trim()} filtered={isFiltering(filter)} onClear={clearSearch} />
     ) : (
       <TableState
         icon={FolderOpen}
@@ -144,7 +135,7 @@ export function DocumentFolders(props: Props) {
   return (
     <section aria-label={label}>
       <DocumentDropArea
-        canAdd={addable.length > 0}
+        canAdd={canAdd}
         place={section?.canAdd ? placeName : undefined}
         onDrop={setAdding}
       >
@@ -179,7 +170,7 @@ export function DocumentFolders(props: Props) {
                   {t("documents.folders.new")}
                 </Button>
               )}
-              {addable.length > 0 && (
+              {canAdd && (
                 <Button size="xs" onClick={() => setAdding([])}>
                   {t("documents.section.add")}
                 </Button>
@@ -205,7 +196,7 @@ export function DocumentFolders(props: Props) {
       {adding && (
         <AddDocumentDialog
           employee={employee}
-          sections={addable}
+          sections={sections ?? []}
           place={place}
           dropped={adding}
           onAdded={props.onAdded}
@@ -228,6 +219,25 @@ export function DocumentFolders(props: Props) {
         onClose={() => setPreviewId(null)}
       />
     </section>
+  );
+}
+
+type NoMatchesProps = { query: string; filtered: boolean; onClear: () => void };
+
+/** Says a search or its filters found nothing, and clears them. */
+function NoMatches({ query, filtered, onClear }: NoMatchesProps) {
+  return (
+    <TableState
+      icon={MagnifyingGlass}
+      title={
+        filtered ? t("documents.list.noFilterMatch") : t("documents.folders.noMatches", { query })
+      }
+      action={
+        <Button variant="outline" size="sm" onClick={onClear}>
+          {t(filtered ? "documents.list.clearFilters" : "documents.folders.clearSearch")}
+        </Button>
+      }
+    />
   );
 }
 

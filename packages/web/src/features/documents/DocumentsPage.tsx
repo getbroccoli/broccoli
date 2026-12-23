@@ -118,7 +118,7 @@ export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNo
             unreadable={
               me?.actingAs
                 ? t("documents.page.mineWhileActing", { name: me.actingAs.firstName })
-                : t("documents.section.empty")
+                : t("documents.page.mineUnreadable")
             }
             place={placeOf(search)}
             onPlaceChange={changePlace}

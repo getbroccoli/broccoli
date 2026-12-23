@@ -56,17 +56,20 @@ export function folderPath<Folder extends TreeFolder>(
   return path;
 }
 
+type TreeSection = {
+  category: { key: string; name: string; general?: boolean };
+  folders: readonly TreeFolder[];
+};
+
 /**
- * Every category and its folders, depth first, as a picker lists the places to go; without
- * categories the top level is "No folder".
+ * Every category offered and its folders, depth first, as a picker lists the places to go; when
+ * all there is is the one category of a company without categories, its top level is "No folder".
  */
 export function placeOptions(
-  sections: readonly {
-    category: { key: string; name: string; general?: boolean };
-    folders: readonly TreeFolder[];
-  }[],
+  offered: readonly TreeSection[],
+  all: readonly TreeSection[] = offered,
 ): PlaceOption[] {
-  return sections.flatMap(({ category, folders }) => {
+  return offered.flatMap(({ category, folders }) => {
     const below = (parentId: string | null, depth: number): PlaceOption[] =>
       foldersIn(folders, parentId).flatMap((folder) => [
         { category: category.key, folderId: folder.id, name: folder.name, depth },
@@ -76,8 +79,7 @@ export function placeOptions(
       {
         category: category.key,
         folderId: null,
-        name:
-          category.general && sections.length === 1 ? t("documents.folders.none") : category.name,
+        name: category.general && all.length === 1 ? t("documents.folders.none") : category.name,
         depth: 0,
       },
       ...below(null, 1),
