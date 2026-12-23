@@ -115,6 +115,16 @@ export function storedRecordType<Table extends PgTable>(db: Orm, input: StoredRe
 
 const TEXT_COLUMN = new Set(["PgText", "PgVarchar", "PgChar"]);
 
+/** Columns the shared sort compares as text or a choice id, which these are not. */
+const UNORDERED_COLUMN = new Set([
+  "PgEnumColumn",
+  "PgBigInt53",
+  "PgBigInt64",
+  "PgTimestamp",
+  "PgTimestampString",
+  "PgArray",
+]);
+
 interface SelectKeys {
   id: string;
   subject?: string;
@@ -165,6 +175,9 @@ function acceptColumn(
   }
   if (kind === "number" && column.dataType !== "number") {
     refuse(object, `field "${field}" needs a number column; use a custom record type`);
+  }
+  if ((kind === "text" || kind === "choice") && UNORDERED_COLUMN.has(column.columnType)) {
+    refuse(object, `field "${field}" cannot be ordered; use a custom record type`);
   }
 }
 

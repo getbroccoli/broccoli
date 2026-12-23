@@ -1,4 +1,5 @@
 import {
+  bigint,
   char,
   date,
   integer,
@@ -221,6 +222,61 @@ it("refuses a date field stored in a timestamp column", () => {
   expect(create).toThrow(/custom record type/i);
 });
 
+it("refuses a text or choice field on an enum, bigint, timestamp or array column", () => {
+  const note = (kind: "text" | "choice") =>
+    kind === "text"
+      ? { name: "note", label: "Note", kind }
+      : { name: "note", label: "Note", kind, options: [{ id: "ok", label: "Ok" }] };
+  for (const column of [
+    unordered.mood,
+    unordered.big,
+    unordered.exact,
+    unordered.at,
+    unordered.when,
+    unordered.tags,
+  ]) {
+    for (const kind of ["text", "choice"] as const) {
+      const create = () =>
+        storedRecordType({} as never, {
+          storage: recordStorage({
+            table: unordered,
+            id: unordered.id,
+            columns: { title: unordered.title, note: column },
+          }),
+          permissions: PERMISSIONS,
+          port: {
+            ...TITLE_PORT,
+            fields: [{ name: "title", label: "Title", kind: "text" }, note(kind)],
+          },
+        });
+
+      expect(create).toThrow(/employee/i);
+      expect(create).toThrow(/note/i);
+      expect(create).toThrow(/custom record type/i);
+    }
+  }
+});
+
+it("accepts a number field on a bigint column", () => {
+  expect(() =>
+    storedRecordType({} as never, {
+      storage: recordStorage({
+        table: unordered,
+        id: unordered.id,
+        columns: { title: unordered.title, hours: unordered.big },
+      }),
+      permissions: PERMISSIONS,
+      port: {
+        ...TITLE_PORT,
+        fields: [
+          { name: "title", label: "Title", kind: "text" },
+          { name: "hours", label: "Hours", kind: "number" },
+        ],
+      },
+    }),
+  ).not.toThrow();
+});
+
 it("refuses a numeric column for a number field", () => {
   const create = () =>
     storedRecordType({} as never, {
@@ -277,6 +333,19 @@ const measures = pgTable("test_measures", {
   title: text("title").notNull(),
   hours: numeric("hours"),
   at: timestamp("at", { mode: "string" }),
+});
+
+const rowMood = pgEnum("row_mood", ["ok", "bad"]);
+
+const unordered = pgTable("test_unordered", {
+  id: uuid("id").primaryKey(),
+  title: text("title").notNull(),
+  mood: rowMood("mood"),
+  big: bigint("big", { mode: "number" }),
+  exact: bigint("exact", { mode: "bigint" }),
+  at: timestamp("at", { mode: "string" }),
+  when: timestamp("when", { mode: "date" }),
+  tags: text("tags").array(),
 });
 
 const titleMood = pgEnum("title_mood", ["ok", "bad"]);
