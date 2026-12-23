@@ -1,0 +1,49 @@
+import { ArrowSquareOut } from "@phosphor-icons/react";
+import { useState } from "react";
+import { Button } from "@getbroccoli/web-sdk/ui";
+
+import { t } from "@/i18n";
+import { useCopyToClipboard } from "@/lib/useCopyToClipboard";
+
+const PLUGINS_URL = "https://chatgpt.com/plugins";
+
+type Props = { address: string };
+
+/** Leave a direct link available if the browser blocks copying or opening a new tab. */
+export function OpenChatGPT({ address }: Props) {
+  const { copy, copyFailed } = useCopyToClipboard();
+  const [started, setStarted] = useState(false);
+
+  async function start() {
+    const copied = await copy(address);
+    setStarted(true);
+    if (copied) window.open(PLUGINS_URL, "_blank", "noopener,noreferrer");
+  }
+
+  if (started) {
+    return (
+      <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        {t(copyFailed ? "mcpAgents.chatgpt.copyByHand" : "mcpAgents.chatgpt.copied")}
+        <a
+          href={PLUGINS_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 font-medium underline underline-offset-2"
+        >
+          {t("mcpAgents.chatgpt.open")}
+          <ArrowSquareOut aria-hidden />
+        </a>
+      </div>
+    );
+  }
+
+  return (
+    <Button
+      className="min-h-11 max-w-full self-start whitespace-normal"
+      onClick={() => void start()}
+    >
+      {t("mcpAgents.chatgpt.start")}
+      <ArrowSquareOut aria-hidden />
+    </Button>
+  );
+}

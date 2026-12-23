@@ -3,6 +3,7 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "@getbroccoli/web-sdk/ui";
 import { t } from "@/i18n";
 
 import { ClientCommand } from "./ClientCommand";
+import { OpenChatGPT } from "./OpenChatGPT";
 import { StepList } from "./StepList";
 
 type Props = {
@@ -32,11 +33,16 @@ export function ConnectAgentSteps({ address }: Props) {
         <p className={noteClass}>{t("mcpAgents.claude.note")}</p>
       </TabsPanel>
       <TabsPanel value="chatgpt" className="flex flex-col gap-3">
+        {address.startsWith("https://") ? (
+          <OpenChatGPT address={address} />
+        ) : (
+          <p className="text-sm font-medium">{t("mcpAgents.chatgpt.needsHttps")}</p>
+        )}
         <StepList
           steps={[
             "mcpAgents.chatgpt.step1",
             "mcpAgents.chatgpt.step2",
-            "mcpAgents.allowInBroccoli",
+            "mcpAgents.chatgpt.step3",
             "mcpAgents.chatgpt.step4",
           ]}
         />

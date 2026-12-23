@@ -110,11 +110,19 @@ export const mcpAgentsEn = {
   "mcpAgents.allowInBroccoli": "Choose Allow in Broccoli",
   "mcpAgents.claude.note":
     "Needs a public HTTPS address. On Team and Enterprise plans, an owner adds the connector first.",
-  "mcpAgents.chatgpt.step1": "In ChatGPT on the web, open Plugins → + → Add custom MCP server",
-  "mcpAgents.chatgpt.step2": "Paste the address, choose OAuth and select Create as a plugin",
-  "mcpAgents.chatgpt.step4": "Install the plugin, then select it with @ in a new chat",
+  "mcpAgents.chatgpt.start": "Copy address and open ChatGPT",
+  "mcpAgents.chatgpt.needsHttps": "Open Broccoli at its public HTTPS address to connect ChatGPT.",
+  "mcpAgents.chatgpt.copied": "Address copied.",
+  "mcpAgents.chatgpt.copyByHand": "Copy the address above by hand, then open ChatGPT.",
+  "mcpAgents.chatgpt.open": "Open ChatGPT Plugins",
+  "mcpAgents.chatgpt.step1": "On ChatGPT’s website, choose Plugins → + → Add custom MCP server",
+  "mcpAgents.chatgpt.step2": "Name it Broccoli, paste the address and choose OAuth",
+  "mcpAgents.chatgpt.step3":
+    "Review the warning, select Create as a plugin, then Allow in Broccoli",
+  "mcpAgents.chatgpt.step4":
+    "Install the plugin. In a new chat, select @Broccoli and ask “Who am I?”",
   "mcpAgents.chatgpt.note":
-    "Needs a public HTTPS address and a workspace that allows custom MCP servers.",
+    "Your ChatGPT workspace must allow custom MCP servers. No personal token needed.",
   "mcpAgents.cli.claudeCode": "Claude Code",
   "mcpAgents.cli.claudeCodeThen": "Then run /mcp and choose Allow.",
   "mcpAgents.cli.codex": "Codex",

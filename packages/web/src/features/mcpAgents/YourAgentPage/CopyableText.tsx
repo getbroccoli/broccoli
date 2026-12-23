@@ -1,5 +1,5 @@
 import { Check, Copy } from "@phosphor-icons/react";
-import { Button, cn } from "@getbroccoli/web-sdk/ui";
+import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 import { useCopyToClipboard } from "@/lib/useCopyToClipboard";
@@ -8,12 +8,10 @@ type Props = {
   text: string;
   /** The copy button's accessible name, such as "Copy command". */
   copyLabel?: string;
-  /** Wraps long text, such as a command, instead of cutting it at the box's end. */
-  wrap?: boolean;
 };
 
 /** Text to paste elsewhere, with Copy; where the browser refuses the clipboard, the text is selected instead. */
-export function CopyableText({ text, copyLabel, wrap = false }: Props) {
+export function CopyableText({ text, copyLabel }: Props) {
   const { copied, copyFailed, copy } = useCopyToClipboard();
   return (
     <div className="flex min-w-0 gap-2">
@@ -27,12 +25,7 @@ export function CopyableText({ text, copyLabel, wrap = false }: Props) {
           className="h-10 min-w-0 flex-1 rounded-lg border bg-app-backdrop px-3 font-mono text-[12.5px]"
         />
       ) : (
-        <code
-          className={cn(
-            "flex min-h-10 min-w-0 flex-1 items-center rounded-lg border bg-app-backdrop px-3 text-[12.5px]",
-            wrap ? "py-2 break-all" : "h-10 overflow-hidden text-ellipsis whitespace-nowrap",
-          )}
-        >
+        <code className="flex min-h-10 min-w-0 flex-1 items-center rounded-lg border bg-app-backdrop px-3 py-2 text-[12.5px] wrap-anywhere">
           {text}
         </code>
       )}
