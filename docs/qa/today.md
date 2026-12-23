@@ -45,6 +45,11 @@ A manual check of the home page against a development stack: what needs you, who
 - [ ] With time off turned off ("Skip, turn on later" in setup), the card shows no request button.
 - [ ] "See all" opens the Time off page on this month.
 
+## Decided for you
+
+- [ ] As the manager, reject one of the report's requests with a comment and approve another. As the report, "Decided for you" lists both: the request's title, "Rejected by {manager} · {date}" with a red dot and the comment under it, and "Approved by {manager} · {date}" with a green dot. The title opens the task.
+- [ ] A decision older than a week leaves the card; without any, the card is not there.
+
 ## Coming up
 
 - [ ] Someone with a start date in the next 13 days shows "Starts" with the date; someone with a work anniversary in the next 13 days shows "{n} years here" with the date.
