@@ -26,6 +26,7 @@ export {
   employeesHandle,
   expect,
   locationRecordType,
+  leftoverAttachmentService,
   lockWait,
   moduleEmailTemplates,
   notificationFlow,

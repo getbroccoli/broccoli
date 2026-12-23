@@ -733,7 +733,7 @@ Use `records.delete(ctx, tx, target)` for a checked deletion of a record and its
 await records.trusted(tx).deleteAttachments("acme.fleet.Job", jobIds);
 ```
 
-A record deleted without that call leaves files readable only to readers who reach every record. A demo part adds a file with `addAttachment`, which applies the file rules and appends a history line, without a rights check because the module already checked the write; `ctx` names the change author:
+A record deleted without that call, such as by a database cascade, leaves its files until a nightly job deletes them. The job asks `loadRecords` which records still exist, so return every stored record there, archived ones included, and throw when loading fails: **the files of a record you leave out are deleted for good**. A demo part adds a file with `addAttachment`, which applies the file rules and appends a history line, without a rights check because the module already checked the write; `ctx` names the change author:
 
 ```ts
 await records.trusted(tx).addAttachment(ctx, {
