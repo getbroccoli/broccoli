@@ -25,7 +25,7 @@ export function PlaceSelect({ id, options, value, error, disabled, onChange }: S
         value={value}
         disabled={disabled}
         aria-invalid={Boolean(error)}
-        aria-describedby={`${id}-hint ${id}-error`}
+        aria-describedby={`${id}-error`}
         onChange={(event) => {
           const chosen = options.find((option) => placeKey(option) === event.target.value);
           if (chosen) onChange(chosen);
@@ -38,9 +38,6 @@ export function PlaceSelect({ id, options, value, error, disabled, onChange }: S
           </option>
         ))}
       </select>
-      <p id={`${id}-hint`} className="text-[13px] text-muted-foreground">
-        {t("documents.add.folderHint")}
-      </p>
       {error && (
         <div role="alert">
           <FieldError id={`${id}-error`} message={error} />

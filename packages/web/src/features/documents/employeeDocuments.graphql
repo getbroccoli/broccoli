@@ -6,6 +6,7 @@ fragment DocumentRow on Document {
   category {
     key
     name
+    visibility
   }
   folderId
   sizeBytes

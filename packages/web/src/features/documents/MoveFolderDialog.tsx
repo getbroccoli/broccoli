@@ -12,13 +12,15 @@ import { folderBranch, placeKey, placeOptions } from "./folderTree";
 import { PlacePicker } from "./PlacePicker";
 
 type Props = {
+  /** Every category listed, which decides whether this one goes by its name. */
+  sections: readonly DocumentCategorySection[];
   section: DocumentCategorySection;
   folder: DocumentFolderRow;
   onClose: () => void;
 };
 
 /** Asks where in its category a folder goes; never into itself or a folder below it. */
-export function MoveFolderDialog({ section, folder, onClose }: Props) {
+export function MoveFolderDialog({ sections, section, folder, onClose }: Props) {
   const category = section.category.key;
   const current = placeKey({ category, folderId: folder.parentId });
   const [parentId, setParentId] = useState(folder.parentId);
@@ -52,7 +54,7 @@ export function MoveFolderDialog({ section, folder, onClose }: Props) {
       <div className="flex flex-col gap-2">
         <PlacePicker
           label={t("documents.add.folder")}
-          options={placeOptions([section])}
+          options={placeOptions([section], sections)}
           value={placeKey({ category, folderId: parentId })}
           current={current}
           disabled={new Set(branch.map((folderId) => placeKey({ category, folderId })))}

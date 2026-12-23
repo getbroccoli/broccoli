@@ -30,7 +30,7 @@ import { useAddLabels } from "./useAddLabels";
 
 type Props = {
   employee: DocumentSubject;
-  /** The categories the viewer may add to, with their folders. */
+  /** The categories the viewer sees, with their folders; it offers those they may add to. */
   sections: readonly DocumentCategorySection[];
   /** The place the section is open on, which the Folder field starts on when it is offered. */
   place: DocumentPlace;
@@ -46,7 +46,10 @@ type Props = {
  * Files are sent one at a time, and the refused ones stay listed with the reason.
  */
 export function AddDocumentDialog({ employee, sections, place, dropped, onAdded, onClose }: Props) {
-  const options = placeOptions(sections);
+  const options = placeOptions(
+    sections.filter(({ canAdd }) => canAdd),
+    sections,
+  );
   const [files, setFiles] = useState(() => dropped.map(chosenFile));
   // Kept from the opening: the list reloads live, and another folder must not take its place.
   const [chosenKey, setChosenKey] = useState(() => startPlaceKey(options, place));

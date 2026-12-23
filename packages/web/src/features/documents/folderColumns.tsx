@@ -50,15 +50,35 @@ const CATEGORY_COLUMNS: Column[] = [
   },
 ];
 
-const VISIBILITY_COLUMN: Column = {
-  id: "visibility",
-  header: t("documents.visibility.label"),
-  className: `w-48 ${WIDE_ONLY}`,
+/** Where a search result is. */
+const FOLDER_COLUMN: Column = {
+  id: "folder",
+  header: t("documents.folders.folder"),
+  className: `w-48 max-w-48 ${WIDE_ONLY}`,
   cell: (row) =>
-    row.kind === "document" && (
-      <span className="text-muted-foreground">{visibilityText(row.document.visibility)}</span>
+    row.kind !== "category" &&
+    row.path && (
+      <span className="flex min-w-0 items-center gap-2">
+        <Folder aria-hidden className="shrink-0 text-muted-foreground" />
+        <span className="truncate" title={row.path}>
+          {row.path}
+        </span>
+      </span>
     ),
 };
+
+/** Who can see each document; it wraps in a search, whose Folder column would push the menu away. */
+function visibilityColumn(mode: FolderView["mode"]): Column {
+  return {
+    id: "visibility",
+    header: t("documents.visibility.label"),
+    className: `w-48 ${mode === "search" ? "whitespace-normal" : ""} ${WIDE_ONLY}`,
+    cell: (row) =>
+      row.kind === "document" && (
+        <span className="text-muted-foreground">{visibilityText(row.document.visibility)}</span>
+      ),
+  };
+}
 
 const LABELS_COLUMN: Column = {
   id: "labels",
@@ -88,23 +108,8 @@ export function folderColumns(
   if (mode === "root") return [name, ...CATEGORY_COLUMNS];
   return [
     name,
-    ...(mode === "search"
-      ? [
-          {
-            id: "folder",
-            header: t("documents.folders.folder"),
-            className: `w-48 ${WIDE_ONLY}`,
-            cell: (row: FolderRow) =>
-              row.kind === "document" && (
-                <span className="flex min-w-0 items-center gap-2">
-                  <Folder aria-hidden className="shrink-0 text-muted-foreground" />
-                  <span className="truncate">{row.path}</span>
-                </span>
-              ),
-          },
-        ]
-      : []),
-    ...(showsVisibility ? [VISIBILITY_COLUMN] : []),
+    ...(mode === "search" ? [FOLDER_COLUMN] : []),
+    ...(showsVisibility ? [visibilityColumn(mode)] : []),
     LABELS_COLUMN,
     {
       id: "addedBy",
@@ -132,8 +137,10 @@ export function folderColumns(
 
 function sizeText(row: FolderRow): string {
   if (row.kind === "document") return byteSizeText(row.document.sizeBytes);
-  if (row.kind !== "folder") return "";
-  const count = documentsInFolder(row.section, row.folder.id);
+  const count =
+    row.kind === "folder"
+      ? documentsInFolder(row.section, row.folder.id)
+      : row.section.documents.length;
   return count === 1
     ? t("documents.folders.docsOne")
     : t("documents.folders.docs", { count: String(count) });

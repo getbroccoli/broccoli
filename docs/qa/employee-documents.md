@@ -81,10 +81,10 @@ A new workspace has no document category. The Simple check needs a workspace of 
 - [ ] With categories, Continue: company and employee categories side by side, none ticked, Set up documents disabled until one is.
 - [ ] Add your own under employee categories: "Other", HR and the employee; it lists ticked. The same name again says "Another category already has this name.".
 - [ ] Tick every category and Set up documents: toast "Documents are ready", and Documents opens on the Company tab, which lists the company ones.
-- [ ] In a new workspace, choose Simple and Set up documents: one step, no question about access. A person's Documents show their folders at the top with no category; Add document asks for File, Folder, Name and Labels; All documents has no Category or Who can see it column.
+- [ ] In a new workspace, choose Simple and Set up documents: one step, no question about access. A person's Documents show their folders at the top with no category; Add document asks for File, Folder, Name and Labels, and says "HR, the employee and their manager" under Who can see it, or "Everyone" for the company's; All documents has no Category or Who can see it column.
 - [ ] In that workspace, Settings → Documents: each kind says its files are kept in folders and who can see them, with no category to change until you add one.
 - [ ] There, Ana and her manager Ben open a file added to Ana, and Chris does not; everyone opens a company file.
-- [ ] There, add the category "Contracts" in Settings → Documents: Ana's folders and files stay, now under Employee files beside Contracts.
+- [ ] There, add the category "Contracts" in Settings → Documents: Ana's folders and files stay, now under Employee files beside Contracts. Open Employee files: the breadcrumb ends with it, Back lists the categories, and a search names it under Folder.
 
 ## As Priya, who can see a file
 
@@ -103,7 +103,7 @@ A new workspace has no document category. The Simple check needs a workspace of 
 
 - [ ] On Ana's panel, the Documents tab shows "Add document" and every employee category as a folder row, each with 0 documents and "—" for last added; the footer counts the categories.
 - [ ] Add document: drop `Ana Silva contract.pdf`; Name fills with "Ana Silva contract.pdf"; choose Contract under Folder; Add. Toast "Document added."; Contract shows 1 document, and opening it lists the file with Added by, Added on and Size.
-- [ ] Clicking the row opens the preview sheet; the PDF shows inline; below it "Contract" and "Added by Priya Shah on <today>".
+- [ ] Clicking the row opens the preview sheet; the PDF shows inline; below it "Contract", "Added by Priya Shah on <today>" and "Who can see it: …" with the access the file has; a file left to the permission profiles has no such line.
 - [ ] DevTools Network: the PDF response has `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox; frame-ancestors 'self'`, `Content-Disposition: inline; …`.
 - [ ] Add `large.pdf`: a field error "This file is larger than 10 MB." under File, before upload; nothing listed.
 - [ ] Add `tool.exe`: "Add a PDF, PNG, JPEG, HEIC, DOCX, XLSX or TXT file." under File.
@@ -145,8 +145,9 @@ Run this on Ana's panel after the section above.
 - [ ] Open 2026, make "Q1" inside it, then Add document: Folder defaults to "Q1"; add `payslip.pdf` named "January payslip". The breadcrumb reads "Ana Silva › Payslips › 2026 › Q1"; the back arrow goes up one step.
 - [ ] Move `payslip.pdf` from Payslips into 2026 with Move to…; the tree shows 2026 and Q1 indented below Payslips.
 - [ ] In Payslips, search "payslip": both results list with a Folder column ("Payslips › 2026", "Payslips › 2026 › Q1") and the footer "2 results in Payslips"; the scope switch reads "In Payslips | All folders". Searching "contract" with All folders finds `contract.pdf` in Contract.
-- [ ] Searching "zzz" shows "No documents match “zzz”." and Clear search.
-- [ ] 2026's ⋯ menu: Rename to "Year 2026"; Move… shows Payslips's tree with 2026 and Q1 disabled; Delete shows "Can’t delete Year 2026" with "Year 2026 holds 1 folder · 1 document. Move or delete them first." and OK.
+- [ ] Searching "2026" from the root lists the folder 2026 above any documents, with "Payslips" under Folder, and opens it on a click; "payslips" lists the category too. With a Labels filter on, only documents list.
+- [ ] Searching "zzz" shows "Nothing matches “zzz”." and Clear search.
+- [ ] 2026's ⋯ menu: Rename to "Year 2026"; Move… shows Payslips's tree with 2026 and Q1 disabled; Delete shows "Can’t delete Year 2026" with "Year 2026 holds 1 folder · 1 document. Move or delete what’s inside first." and OK.
 - [ ] Empty Q1 (move January payslip to Payslips), then Delete Q1: "Delete Q1?" confirms and toasts; it is gone.
 - [ ] Ana's History tab shows a "Document folder" line for each move between folders.
 - [ ] As Ana, her Payslips folder shows Year 2026 and its document; she has no New folder and no folder menu.
@@ -157,6 +158,7 @@ Run this on Ana's panel after the section above.
 - [ ] `/documents` shows only **My documents**. Its folder rows are Contract, Payslips, Fit notes, Performance review and Other with a count of her files, and Certificates and training with 0. No Disciplinary and grievance, Right to work or Identity category shows, and there is no Add document.
 - [ ] `/documents?tab=people` falls back to Company, the first tab: she has no People tab.
 - [ ] Previewing her payslip shows it; her rows' ⋯ menu offers only Open and Download, because she may not change a document.
+- [ ] As Priya, Act as Ana: My documents says "Ana’s documents stay private while you act as them." and lists nothing; Stop acting as.
 - [ ] Her own panel's Documents tab shows the same section, with no Add document and only Open and Download in a row's ⋯ menu.
 
 ## As Ben, Ana's manager
@@ -171,7 +173,8 @@ Run this on Ana's panel after the section above.
 ## As Priya, the People tab
 
 - [ ] People opens on By person: Person (avatar and name), Job title, Documents and Last added for Ana and Chris; searching "chris" narrows it. Clicking Ana opens her folders with the breadcrumb "People › Ana Silva" on its own row; the back arrow and "People" return to the list.
-- [ ] All documents lists every document, Fit notes and Disciplinary and grievance included; filtering by Fit notes and searching "contract" narrow the list; searching "zzz" says "No documents match “zzz”." with Clear search.
+- [ ] All documents lists every document, Fit notes and Disciplinary and grievance included; filtering by Fit notes and searching "contract" narrow the list; searching "zzz" says "Nothing matches “zzz”." with Clear search.
+- [ ] Previewing a document from All documents names its person and category below it, such as "Ana Silva · Contract"; without categories, only the person.
 - [ ] In All documents, Next page and First page page through Chris's 51 notes.
 - [ ] Previewing, renaming, moving and deleting from People work: rename Chris's performance review, move it to Other and delete one of his notes; the list updates each time.
 
@@ -179,7 +182,7 @@ Run this on Ana's panel after the section above.
 
 - [ ] Documents shows **Company** first, with the Policies and Handbook folders, both 0, and Add document.
 - [ ] Add document: drop `Employee handbook.pdf`; Name fills with "Employee handbook.pdf"; choose Handbook under Folder; Add. Toast "Document added"; Handbook shows 1 document and lists it with size and date.
-- [ ] Previewing it shows the PDF inline, with "Handbook" and "Added by Priya Shah on <today>".
+- [ ] Previewing it shows the PDF inline, with "Handbook", "Added by Priya Shah on <today>" and "Who can see it: Everyone".
 - [ ] DevTools Network: the file's response has `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and `Content-Disposition: inline; …`.
 
 ## As Ana, the Company tab

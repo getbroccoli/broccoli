@@ -1,4 +1,4 @@
-import { FolderOpen, FolderPlus, MagnifyingGlass, WarningCircle } from "@phosphor-icons/react";
+import { FolderOpen, FolderPlus, WarningCircle } from "@phosphor-icons/react";
 import { useState } from "react";
 import {
   Button,
@@ -31,6 +31,7 @@ import {
   placePath,
 } from "./folderRows";
 import type { DocumentPlace } from "./folderTree";
+import { NoMatches } from "./NoMatches";
 
 type Props = {
   /** The employee whose documents these are, or null for the company's. */
@@ -69,12 +70,11 @@ export function DocumentFolders(props: Props) {
   const [previewId, setPreviewId] = useState<string | null>(null);
   const filter = documentFilterOf(chips);
   const view = folderView({ sections: sections ?? [], place, query, filter, everywhere, sort });
-  const { mode, section } = view;
+  const { mode, section, category } = view;
   const folder = view.path.at(-1);
   // Without categories the root is the top level of the folders, named as the section is.
-  const category = section?.category.general ? undefined : section?.category;
   const placeName = folder?.name ?? category?.name ?? label;
-  const addable = (sections ?? []).filter(({ canAdd }) => canAdd);
+  const canAdd = (sections ?? []).some((listed) => listed.canAdd);
 
   const clearSearch = () => {
     setQuery("");
@@ -99,7 +99,12 @@ export function DocumentFolders(props: Props) {
   );
   const menu = (row: FolderRow) =>
     row.kind === "folder" ? (
-      <FolderMenu section={row.section} folder={row.folder} onOpen={() => open(row)} />
+      <FolderMenu
+        sections={sections ?? []}
+        section={row.section}
+        folder={row.folder}
+        onOpen={() => open(row)}
+      />
     ) : (
       row.kind === "document" && (
         <DocumentMenu employee={employee} document={row.document} onOpen={() => open(row)} />
@@ -108,21 +113,7 @@ export function DocumentFolders(props: Props) {
   const columns = folderColumns(mode, open, menu, showsVisibility);
   const emptyState =
     mode === "search" ? (
-      <TableState
-        icon={MagnifyingGlass}
-        title={
-          isFiltering(filter)
-            ? t("documents.list.noFilterMatch")
-            : t("documents.folders.noMatches", { query: query.trim() })
-        }
-        action={
-          <Button variant="outline" size="sm" onClick={clearSearch}>
-            {t(
-              isFiltering(filter) ? "documents.list.clearFilters" : "documents.folders.clearSearch",
-            )}
-          </Button>
-        }
-      />
+      <NoMatches query={query.trim()} filtered={isFiltering(filter)} onClear={clearSearch} />
     ) : (
       <TableState
         icon={FolderOpen}
@@ -145,7 +136,7 @@ export function DocumentFolders(props: Props) {
   return (
     <section aria-label={label}>
       <DocumentDropArea
-        canAdd={addable.length > 0}
+        canAdd={canAdd}
         place={section?.canAdd ? placeName : undefined}
         onDrop={setAdding}
       >
@@ -180,7 +171,7 @@ export function DocumentFolders(props: Props) {
                   {t("documents.folders.new")}
                 </Button>
               )}
-              {addable.length > 0 && (
+              {canAdd && (
                 <Button size="xs" onClick={() => setAdding([])}>
                   {t("documents.section.add")}
                 </Button>
@@ -206,7 +197,7 @@ export function DocumentFolders(props: Props) {
       {adding && (
         <AddDocumentDialog
           employee={employee}
-          sections={addable}
+          sections={sections ?? []}
           place={place}
           dropped={adding}
           onAdded={props.onAdded}
@@ -217,6 +208,7 @@ export function DocumentFolders(props: Props) {
       {naming && section && (
         <FolderNameDialog
           create={{ employee, category: section.category, parent: folder }}
+          place={folder?.name ?? category?.name}
           onClose={() => setNaming(false)}
         />
       )}
@@ -233,22 +225,21 @@ export function DocumentFolders(props: Props) {
 
 /** The path from the section's root, or the step before it, down to the open folder. */
 function breadcrumbOf(
-  { section, path }: FolderView,
+  { section, category, path }: FolderView,
   label: string,
   go: (place: DocumentPlace) => void,
   parent: Props["parent"],
 ): Crumb[] {
-  const category = section?.category;
   return [
     ...(parent ? [{ key: "parent", name: parent.label, onOpen: parent.onOpen }] : []),
     { key: "root", name: label, onOpen: () => go({}) },
-    ...(category && !category.general
+    ...(category
       ? [{ key: "category", name: category.name, onOpen: () => go({ category: category.key }) }]
       : []),
     ...path.map(({ id, name }) => ({
       key: id,
       name,
-      onOpen: () => go({ category: category?.key, folder: id }),
+      onOpen: () => go({ category: section?.category.key, folder: id }),
     })),
   ];
 }
@@ -271,12 +262,12 @@ type PreviewProps = {
 function Preview({ employee, sections, label, documentId, onClose }: PreviewProps) {
   const section = sections?.find(({ documents }) => documents.some(({ id }) => id === documentId));
   const document = section?.documents.find(({ id }) => id === documentId);
-  if (!section || !document) return null;
+  if (!sections || !section || !document) return null;
   return (
     <DocumentPreview
       employee={employee}
       document={document}
-      path={placePath(section, document.folderId) || label}
+      path={placePath(sections, section, document.folderId) || label}
       onClose={onClose}
     />
   );

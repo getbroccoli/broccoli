@@ -19,9 +19,11 @@ type Props = {
       /** Makes a folder in this place. */
       create: {
         employee: DocumentSubject;
-        category: { key: string; name: string; general: boolean };
+        category: { key: string };
         parent: DocumentFolderRow | undefined;
       };
+      /** What the page calls that place; none at the top level of a company without categories. */
+      place: string | undefined;
     }
   | { rename: DocumentFolderRow }
 );
@@ -77,11 +79,9 @@ export function FolderNameDialog(props: Props) {
           aria-describedby="document-folder-name-hint document-folder-name-error"
           onChange={(event) => setName(event.target.value)}
         />
-        {"create" in props && !props.create.category.general && (
+        {"create" in props && props.place && (
           <p id="document-folder-name-hint" className="text-[13px] text-muted-foreground">
-            {t("documents.folders.newHint", {
-              place: props.create.parent?.name ?? props.create.category.name,
-            })}
+            {t("documents.folders.newHint", { place: props.place })}
           </p>
         )}
         <FieldError

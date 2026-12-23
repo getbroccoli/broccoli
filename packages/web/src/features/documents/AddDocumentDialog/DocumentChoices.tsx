@@ -20,13 +20,13 @@ type Props = {
   onLabelsChange: (labelIds: readonly string[]) => void;
 };
 
-/** Who can see the files, when the viewer decides that, and their labels. */
+/** Who can see the files, to choose where the viewer decides that, and their labels. */
 export function DocumentChoices({ employee, section, several, disabled, ...choices }: Props) {
   const { visibility, onVisibilityChange, labelIds, onLabelsChange } = choices;
   const mayCreateLabels = useViewer().operations.includes("MANAGE_LABELS");
   return (
     <fieldset disabled={disabled} className="contents">
-      {employee && section?.canChooseVisibility && (
+      {employee && section?.canChooseVisibility ? (
         <div className="flex flex-col gap-2">
           <VisibilityChoice
             value={visibility}
@@ -37,6 +37,15 @@ export function DocumentChoices({ employee, section, several, disabled, ...choic
             {startText(section.category, visibility, several)}
           </p>
         </div>
+      ) : (
+        section?.category.visibility && (
+          <div className="flex flex-col gap-1">
+            <p className="text-sm font-medium">{t("documents.visibility.label")}</p>
+            <p className="text-sm text-muted-foreground">
+              {visibilityText(section.category.visibility)}
+            </p>
+          </div>
+        )
       )}
       <div className="flex flex-col gap-2">
         <p className="text-sm font-medium">{t("documents.add.labels")}</p>

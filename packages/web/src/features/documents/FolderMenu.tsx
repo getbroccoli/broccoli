@@ -16,13 +16,15 @@ import { FolderNameDialog } from "./FolderNameDialog";
 import { MoveFolderDialog } from "./MoveFolderDialog";
 
 type Props = {
+  /** Every category listed, the folder's own among them. */
+  sections: readonly DocumentCategorySection[];
   section: DocumentCategorySection;
   folder: DocumentFolderRow;
   onOpen: () => void;
 };
 
 /** A folder's row menu: Open, then Rename and Move when the viewer may change it, Delete when it may go. */
-export function FolderMenu({ section, folder, onOpen }: Props) {
+export function FolderMenu({ sections, section, folder, onOpen }: Props) {
   const [dialog, setDialog] = useState<"rename" | "move" | "delete" | null>(null);
   const { canUpdate, canDelete } = folder.access;
   const close = () => setDialog(null);
@@ -36,7 +38,7 @@ export function FolderMenu({ section, folder, onOpen }: Props) {
               variant="ghost"
               size="icon-xs"
               className="ml-auto"
-              aria-label={t("documents.folders.menu")}
+              aria-label={t("documents.row.menu", { name: folder.name })}
             />
           }
         >
@@ -62,7 +64,9 @@ export function FolderMenu({ section, folder, onOpen }: Props) {
         </DropdownMenuContent>
       </DropdownMenu>
       {dialog === "rename" && <FolderNameDialog rename={folder} onClose={close} />}
-      {dialog === "move" && <MoveFolderDialog section={section} folder={folder} onClose={close} />}
+      {dialog === "move" && (
+        <MoveFolderDialog sections={sections} section={section} folder={folder} onClose={close} />
+      )}
       {dialog === "delete" && (
         <DeleteFolderDialog section={section} folder={folder} onClose={close} />
       )}
