@@ -17,7 +17,7 @@ export const Route = createFileRoute("/f/$moduleId/$processKey")({
     return start;
   },
   // This match owns the not-found page, so a missing process is not a successful
-  // match with no loader data. The screen reads that data's id.
+  // match with no loader data. The screen reads that data.
   notFoundComponent: NotFoundPage,
   component: function PublicProcessRoute() {
     const start = Route.useLoaderData();
