@@ -7,6 +7,7 @@ import {
   domainEvents,
   expect,
   OWNER,
+  publishingAgent,
   SYSTEM,
   test,
 } from "#test/support";
@@ -135,46 +136,64 @@ test("a line of an agent that gave no name has no agent name", async ({ orm, see
   expect(activity.edges.map(({ node }) => node.clientName)).toEqual([null]);
 });
 
-test("only an answer to this person's agent since they allowed it counts as a successful call", async ({
+test("another grant of the same client cannot confirm this connection, even in the same second", async ({
+  orm,
+  seed,
+}) => {
+  const { clientId, connectionId } = await seed.agentConnection({ userId: OWNER.user!.userId });
+  const service = agentActivityService(orm);
+  const oldAgent = publishingAgent(orm, OWNER, "previous-grant");
+
+  await service.recordCall(oldAgent, answeredCall(clientId));
+
+  expect(await service.lastAnsweredAt(OWNER, connectionId)).toBeNull();
+});
+
+test("token calls, refusals and failures do not confirm an agent connection", async ({
   orm,
   seed,
 }) => {
   const userId = OWNER.user!.userId;
-  const connectedAt = new Date();
-  const { clientId } = await seed.agentConnection({ userId, connectedAt });
+  const { clientId, connectionId } = await seed.agentConnection({ userId });
+  const agent = publishingAgent(orm, OWNER, connectionId);
   const { id } = await seed.agentToken({ userId, name: "Factory" });
   const service = agentActivityService(orm);
-  const connection = { clientId, connectedAt };
-  vi.setSystemTime(new Date("2026-11-11T12:00:00Z"));
-  await service.recordCall(OWNER, answeredCall(clientId));
-  vi.setSystemTime(connectedAt);
-  await service.recordCall(OWNER, answeredCall("another-client"));
-  await service.recordCall(OWNER, { ...answeredCall(AGENT_TOKEN_CLIENT_ID), agentTokenId: id });
-  await service.recordCall(OWNER, { ...answeredCall(clientId), outcome: "refused_by_broccoli" });
-  await service.recordCall(OWNER, { ...answeredCall(clientId), outcome: "failed_in_broccoli" });
+  await service.recordCall(publishingAgent(orm, OWNER, id), {
+    ...answeredCall(AGENT_TOKEN_CLIENT_ID),
+    agentTokenId: id,
+  });
+  await service.recordCall(agent, { ...answeredCall(clientId), outcome: "refused_by_broccoli" });
+  await service.recordCall(agent, { ...answeredCall(clientId), outcome: "failed_in_broccoli" });
 
-  expect(await service.lastAnsweredAt(OWNER, connection)).toBeNull();
+  expect(await service.lastAnsweredAt(OWNER, connectionId)).toBeNull();
 });
 
-test("the last answer belongs to the caller even when people use the same client", async ({
+test("the last answer follows the time of the call and only the owner can see it", async ({
   orm,
   seed,
 }) => {
-  const connectedAt = new Date();
-  const { clientId } = await seed.agentConnection({ userId: OWNER.user!.userId, connectedAt });
-  await seed.user({ id: ADMIN.user!.userId, email: "admin@example.com" });
+  const { clientId, connectionId } = await seed.agentConnection({ userId: OWNER.user!.userId });
+  const agent = publishingAgent(orm, OWNER, connectionId);
   const service = agentActivityService(orm);
-  await service.recordCall(OWNER, answeredCall(clientId));
-  const lastAnswer = new Date("2026-11-12T12:01:00Z");
-  vi.setSystemTime(lastAnswer);
-  await service.recordCall(OWNER, answeredCall(clientId));
-  vi.setSystemTime(new Date("2026-11-12T12:02:00Z"));
-  await service.recordCall(ADMIN, answeredCall(clientId));
+  const lastAnswer = new Date();
+  await service.recordCall(agent, answeredCall(clientId));
+  vi.setSystemTime(new Date("2026-11-12T11:59:59Z"));
+  await service.recordCall(agent, answeredCall(clientId));
 
-  expect(await service.lastAnsweredAt(OWNER, { clientId, connectedAt })).toEqual(lastAnswer);
+  expect(await service.lastAnsweredAt(OWNER, connectionId)).toEqual(lastAnswer);
+  expect(await service.lastAnsweredAt(ADMIN, connectionId)).toBeNull();
+});
 
+test("a call over 30 days old no longer confirms the connection before cleanup runs", async ({
+  orm,
+  seed,
+}) => {
+  const { clientId, connectionId } = await seed.agentConnection({ userId: OWNER.user!.userId });
+  const service = agentActivityService(orm);
+  await service.recordCall(publishingAgent(orm, OWNER, connectionId), answeredCall(clientId));
   vi.setSystemTime(new Date("2026-12-13T12:02:00Z"));
-  expect(await service.lastAnsweredAt(OWNER, { clientId, connectedAt })).toBeNull();
+
+  expect(await service.lastAnsweredAt(OWNER, connectionId)).toBeNull();
 });
 
 test("a token's line names the token", async ({ orm, seed }) => {

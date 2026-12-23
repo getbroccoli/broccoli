@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 
 import type { YourAgentActivityQuery } from "@/__generated__/graphql";
 
 import { agentActivityAnnouncement } from "../agentActivityLabel";
 import type { ActivityArrival } from "./AgentActivityList";
+import { agentActivityNextTimeChange } from "./agentActivityTime";
 
 /** How long a new answered row keeps its tint. */
 const TINT_MS = 1_200;
@@ -71,4 +72,16 @@ export function useAgentActivityLive(data: YourAgentActivityQuery | undefined): 
   }
 
   return { freshCalls, arrival, announcement };
+}
+
+/** Refreshes activity times and the card when a call leaves the 30-day window. */
+export function useAgentActivityClock(calls: readonly { calledAt: string }[], now: Date) {
+  const [, refreshClock] = useReducer((count: number) => count + 1, 0);
+  const nextTimeChange = agentActivityNextTimeChange(calls, now);
+
+  useEffect(() => {
+    if (nextTimeChange === null) return;
+    const timer = window.setTimeout(refreshClock, Math.max(50, nextTimeChange + 50));
+    return () => window.clearTimeout(timer);
+  }, [nextTimeChange]);
 }

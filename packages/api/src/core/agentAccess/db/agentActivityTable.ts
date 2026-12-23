@@ -26,6 +26,8 @@ export const agentActivity = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     /** The client's name stays in the OAuth provider's client row. */
     clientId: text("client_id").notNull(),
+    /** The OAuth consent in use when the call began. Token calls and older rows have none. */
+    connectionId: text("connection_id"),
     tool: text("tool").notNull(),
     outcome: text("outcome", { enum: AGENT_ACTIVITY_OUTCOMES }).notNull(),
     /** Whether an answered call only read; false for changes, refused or failed calls. */
@@ -36,5 +38,8 @@ export const agentActivity = pgTable(
     calledAt: timestamp("called_at", { withTimezone: true }).notNull(),
   },
   // Serves a person's newest-first activity, which is also the keyset of its cursor.
-  (table) => [index("agent_activity_user_id_id_idx").on(table.userId, table.id)],
+  (table) => [
+    index("agent_activity_user_id_id_idx").on(table.userId, table.id),
+    index("agent_activity_connection_id_called_at_idx").on(table.connectionId, table.calledAt),
+  ],
 );

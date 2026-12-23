@@ -48,7 +48,7 @@ export function createResolvers(
     },
     AgentConnection: {
       lastAnsweredAt: (connection, _args, context) =>
-        activity.lastAnsweredAt(context.getActor(), connection),
+        activity.lastAnsweredAt(context.getActor(), connection.id),
     },
     Mutation: {
       mcpAgents: () => ({}),

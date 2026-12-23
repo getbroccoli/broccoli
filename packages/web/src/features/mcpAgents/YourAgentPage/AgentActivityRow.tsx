@@ -72,7 +72,7 @@ export function AgentActivityRow({ row, rowKey, showCaller, now, freshCalls }: P
           )}
         >
           {showCaller && (
-            <span title={row.caller.label} className="min-w-0 truncate">
+            <span title={row.caller.label} className="min-w-0 wrap-anywhere sm:truncate">
               {row.caller.label}
             </span>
           )}

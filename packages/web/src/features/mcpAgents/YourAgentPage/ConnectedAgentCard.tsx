@@ -8,6 +8,8 @@ import { t } from "@/i18n";
 import { agentChanges } from "../agentAbilities";
 import { AgentActivity } from "./AgentActivity";
 import { dateAndTime } from "./dateAndTime";
+import { isRecentAgentActivityCall } from "./agentActivityPage";
+import { useAgentActivityClock } from "./useAgentActivityLive";
 import { AgentWelcome } from "./AgentWelcome";
 import { DisconnectAgentDialog } from "./DisconnectAgentDialog";
 import { agentParts } from "../agentParts";
@@ -29,6 +31,12 @@ export function ConnectedAgentCard({ connection, personName }: Props) {
   const [welcoming, setWelcoming] = useState(
     () => Date.now() - new Date(connection.connectedAt).getTime() < WELCOME_MS,
   );
+  const now = new Date();
+  const lastAnswer =
+    connection.lastAnsweredAt && isRecentAgentActivityCall(connection.lastAnsweredAt, now)
+      ? connection.lastAnsweredAt
+      : null;
+  useAgentActivityClock(lastAnswer ? [{ calledAt: lastAnswer }] : [], now);
   const client = connection.clientName ?? t("mcpAgents.unnamedClient");
   return (
     <div className="flex flex-col gap-7">
@@ -56,9 +64,9 @@ export function ConnectedAgentCard({ connection, personName }: Props) {
                 date: dateAndTime(connection.connectedAt),
               })}
               {" · "}
-              {connection.lastAnsweredAt
+              {lastAnswer
                 ? t("mcpAgents.connected.lastAnswer", {
-                    date: dateAndTime(connection.lastAnsweredAt),
+                    date: dateAndTime(lastAnswer),
                   })
                 : t("mcpAgents.connected.noAnswer")}
               {" · "}

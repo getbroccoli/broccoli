@@ -1,6 +1,6 @@
 import { useLazyQuery, useQuery, useReactiveVar } from "@apollo/client/react";
 import { Robot } from "@phosphor-icons/react";
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { agentActivityRevision } from "@/apollo";
 import {
@@ -27,9 +27,8 @@ import {
   groupAgentActivity,
   mergeAgentActivityCalls,
 } from "./agentActivityRows";
-import { agentActivityNextTimeChange } from "./agentActivityTime";
 import { PromptIdea } from "./PromptIdea";
-import { useAgentActivityLive } from "./useAgentActivityLive";
+import { useAgentActivityClock, useAgentActivityLive } from "./useAgentActivityLive";
 
 /** Rows that fit the bounded box; a longer list ends with the 30-day note. */
 const FITTED_ROWS = 7;
@@ -76,7 +75,10 @@ type Props = {
 
 /** One Recent activity list: stored calls on arrival, new calls at the top, and older pages on request. */
 export function AgentActivity({ client, personName, tokenOnly = false }: Props) {
-  const { data, error, refetch } = useQuery(YourAgentActivityDocument);
+  const { data, error, loading, refetch } = useQuery(YourAgentActivityDocument, {
+    // A refetch on completion must not join the request whose result was already stale.
+    context: { queryDeduplication: false },
+  });
   const { data: tokenData } = useQuery(AgentTokensDocument, { skip: !tokenOnly });
   const [readOlder] = useLazyQuery(YourAgentActivityHistoryDocument, {
     // Older pages are read once for Show older; a live nudge must not refetch them.
@@ -132,21 +134,14 @@ export function AgentActivity({ client, personName, tokenOnly = false }: Props) 
   const showSection = agentActivityShowsSection({ tokenOnly, hasTokens, calls: recentCalls });
   const loadingOlder = older.pendingId !== null;
   const olderFailed = older.failed;
-  const [, refreshClock] = useReducer((count: number) => count + 1, 0);
-  const nextTimeChange = agentActivityNextTimeChange(recentCalls, now);
+  useAgentActivityClock(recentCalls, now);
 
   useEffect(() => {
-    if (nextTimeChange === null) return;
-    const timer = window.setTimeout(refreshClock, Math.max(50, nextTimeChange + 50));
-    return () => window.clearTimeout(timer);
-  }, [nextTimeChange]);
-
-  useEffect(() => {
-    if (revision === revisionSeen.current) return;
+    // A nudge during a read needs a fresh read afterwards, even on the first uncached visit.
+    if (loading || revision === revisionSeen.current) return;
     revisionSeen.current = revision;
-    // A failed read holds no cached fields for the live nudge to mark stale, so retry it here.
-    if (error && !data) void refetch().catch(() => undefined);
-  }, [data, error, refetch, revision]);
+    void refetch().catch(() => undefined);
+  }, [loading, refetch, revision]);
 
   const showOlderCalls = () => {
     if (!nextCursor || older.pendingId !== null) return;

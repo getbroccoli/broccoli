@@ -75,7 +75,7 @@ export function LeftNav() {
       to: "/agent",
       label: t("nav.yourAgent"),
       icon: Robot,
-      dotLabel: agentConnected ? t("nav.agentConnected") : undefined,
+      dotLabel: agentConnected ? t("mcpAgents.connected.badge") : undefined,
     },
   ];
   const activeIndex = activeIndexOf([...appItems, ...managementItems], pathname);

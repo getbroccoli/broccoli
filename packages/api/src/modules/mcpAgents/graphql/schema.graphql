@@ -9,7 +9,7 @@ type AgentConnection {
   connectedAt: DateTime!
   "When the agent last called Broccoli; when it was allowed, until its first call."
   lastUsedAt: DateTime!
-  "When Broccoli last answered this agent's tool call in the last 30 days since access was granted. Excludes token calls."
+  "Latest successful tool call recorded for this connection in the last 30 days."
   lastAnsweredAt: DateTime
   "Whether the person allowed it to change things, such as asking for leave, not only to read."
   canChangeThings: Boolean!

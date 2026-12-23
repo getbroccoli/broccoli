@@ -112,8 +112,9 @@ export const mcpAgentsEn = {
     "Needs a public HTTPS address. On Team and Enterprise plans, an owner adds the connector first.",
   "mcpAgents.chatgpt.step1": "In ChatGPT on the web, open Plugins → + → Add custom MCP server",
   "mcpAgents.chatgpt.step2": "Paste the address, choose OAuth and select Create as a plugin",
+  "mcpAgents.chatgpt.step4": "Install the plugin, then select it with @ in a new chat",
   "mcpAgents.chatgpt.note":
-    "Needs a public HTTPS address and a workspace that allows custom MCP servers. Install the plugin, then select it with @ in a new chat.",
+    "Needs a public HTTPS address and a workspace that allows custom MCP servers.",
   "mcpAgents.cli.claudeCode": "Claude Code",
   "mcpAgents.cli.claudeCodeThen": "Then run /mcp and choose Allow.",
   "mcpAgents.cli.codex": "Codex",
@@ -133,6 +134,8 @@ export const mcpAgentsEn = {
   "mcpAgents.welcome.title": "Test {client} with Broccoli",
   "mcpAgents.welcome.detail":
     "In a new chat, ask “Who am I in Broccoli?” Look for “Last successful call” here.",
+  "mcpAgents.welcome.chatgpt":
+    "Install the plugin and select it with @ in a new chat. Ask “Who am I in Broccoli?” Look for “Last successful call” here.",
   "mcpAgents.welcome.dismiss": "Dismiss",
   "mcpAgents.prompts.tasks": "What do I need to do in Broccoli today?",
   "mcpAgents.prompts.try": "Try “{prompt}”",

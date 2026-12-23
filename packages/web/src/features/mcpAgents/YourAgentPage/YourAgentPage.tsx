@@ -34,7 +34,7 @@ export function YourAgentPage() {
         </p>
       )}
       {data && connection && me && (
-        <ConnectedAgentCard connection={connection} personName={personName} />
+        <ConnectedAgentCard key={connection.id} connection={connection} personName={personName} />
       )}
       {/* An agent connection stays the signed-in user's own, so it can't be made as someone else. */}
       {me?.actingAs && (

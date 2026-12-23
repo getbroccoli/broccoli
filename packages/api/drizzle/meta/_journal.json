@@ -512,6 +512,13 @@
       "when": 1798007367920,
       "tag": "0073_document_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798033462898,
+      "tag": "0074_agent_activity_connection",
+      "breakpoints": true
     }
   ]
 }

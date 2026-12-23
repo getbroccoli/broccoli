@@ -18,7 +18,9 @@ export function AgentWelcome({ client, onDismiss }: Props) {
         <span className="wrap-anywhere text-lg font-semibold">
           {t("mcpAgents.welcome.title", { client })}
         </span>
-        <span className="text-sm text-brand-deep">{t("mcpAgents.welcome.detail")}</span>
+        <span className="text-sm text-brand-deep">
+          {t(/chatgpt/i.test(client) ? "mcpAgents.welcome.chatgpt" : "mcpAgents.welcome.detail")}
+        </span>
       </div>
       <button
         type="button"

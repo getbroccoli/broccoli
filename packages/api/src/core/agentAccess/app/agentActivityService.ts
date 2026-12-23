@@ -8,7 +8,6 @@ import {
   AGENT_ACTIVITY_SORT_VALUES,
   agentActivityRepository,
   type StoredAgentActivity,
-  type StoredAgentConnection,
 } from "../db";
 import type { AgentActivityOutcome } from "../domain";
 import { agentUserOf } from "./agentUserOf";
@@ -22,10 +21,7 @@ export interface AgentActivityService {
   /** Records one tool call of the caller's agent and nudges their open pages; a failure to save is logged, never thrown. */
   recordCall: (ctx: SecurityContext, call: AgentCall) => Promise<void>;
   /** When Broccoli last answered this agent in the caller's recent activity. */
-  lastAnsweredAt: (
-    ctx: SecurityContext,
-    connection: Pick<StoredAgentConnection, "clientId" | "connectedAt">,
-  ) => Promise<Date | null>;
+  lastAnsweredAt: (ctx: SecurityContext, connectionId: string) => Promise<Date | null>;
   /** The caller's agent activity, newest first, paged; empty for a caller who is no user. */
   listMyActivity: (
     ctx: SecurityContext,
@@ -64,7 +60,11 @@ export function createAgentActivityService({
       }
       try {
         await transact(async (tx) => {
-          await agentActivityRepository(tx).insert(userId, { ...call, calledAt: new Date() });
+          await agentActivityRepository(tx).insert(userId, {
+            ...call,
+            connectionId: call.agentTokenId === null ? (ctx.agentConnection?.id ?? null) : null,
+            calledAt: new Date(),
+          });
           tx.publish("agentAccess.activity_recorded", { userId });
         });
       } catch {
@@ -72,11 +72,10 @@ export function createAgentActivityService({
         logger.warn({ tool: call.tool, userId }, "Agent activity not saved");
       }
     },
-    async lastAnsweredAt(ctx, { clientId, connectedAt }) {
+    async lastAnsweredAt(ctx, connectionId) {
       const userId = agentUserOf(ctx);
       if (!userId) return null;
-      const since = new Date(Math.max(connectedAt.getTime(), activityCutoff().getTime()));
-      return agentActivityRepository(orm).findLastAnswer(userId, clientId, since);
+      return agentActivityRepository(orm).findLastAnswer(userId, connectionId, activityCutoff());
     },
     async listMyActivity(ctx, page) {
       const userId = agentUserOf(ctx);

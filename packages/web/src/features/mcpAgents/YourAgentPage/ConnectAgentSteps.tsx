@@ -37,6 +37,7 @@ export function ConnectAgentSteps({ address }: Props) {
             "mcpAgents.chatgpt.step1",
             "mcpAgents.chatgpt.step2",
             "mcpAgents.allowInBroccoli",
+            "mcpAgents.chatgpt.step4",
           ]}
         />
         <p className={noteClass}>{t("mcpAgents.chatgpt.note")}</p>
