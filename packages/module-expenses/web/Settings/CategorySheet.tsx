@@ -177,7 +177,9 @@ function limitInput(draft: LimitDraft): LimitDraft | null {
   return { amount, basis: draft.basis, action: draft.action };
 }
 
-function refusesLimit(error: { fields?: readonly { field: string }[] } | null): boolean {
+type SaveRefusal = { __typename: string; fields?: readonly { field: string }[] };
+
+function refusesLimit(error: SaveRefusal | null): boolean {
   return error?.fields?.some(({ field }) => field === "limit") ?? false;
 }
 
