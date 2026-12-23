@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { onTestFinished } from "vitest";
 import type { Approvals } from "@getbroccoli/sdk/approvals";
 import type { Orm } from "@getbroccoli/sdk/db";
+import { SDK_VERSION } from "@getbroccoli/sdk/module";
 import type { Tasks } from "@getbroccoli/sdk/tasks";
 
 import {
@@ -60,7 +61,7 @@ async function composedModule(databaseUrl: string, orm: Orm) {
     definition: {
       id: "acme.claims",
       version: "0.1.0",
-      sdkRange: "^0.1.0",
+      sdkRange: SDK_VERSION,
       dependsOn: [],
       create: ({ approvals, tasks }) => {
         given = { approvals, tasks };

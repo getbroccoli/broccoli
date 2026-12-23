@@ -1,15 +1,10 @@
-import type { PerRequest } from "@getbroccoli/sdk/graphql";
 import {
   defineModule,
-  type ModuleDependencies,
+  type ModuleCreateDependencies,
   type ModuleManifest,
 } from "@getbroccoli/sdk/module";
 import type { Employees } from "@getbroccoli/sdk/employees";
-import type { BankHolidays } from "@getbroccoli/sdk/bankHolidays";
-import type { Approvals } from "@getbroccoli/sdk/approvals";
-import type { Tasks } from "@getbroccoli/sdk/tasks";
 import type { Records, RecordTypeRegistry } from "@getbroccoli/sdk/records";
-import type { Decisions } from "@getbroccoli/sdk/ai";
 import type { ModulePermissions } from "@getbroccoli/sdk/security";
 
 // eslint-disable-next-line broccoliImports/import-rules -- the package's own metadata, outside its source folders.
@@ -81,19 +76,6 @@ export const timeOffPermissions: ModulePermissions = {
   ],
 };
 
-/** What time off takes from Broccoli: the core's services, its hosts' handles and AI decisions for setup. */
-type TimeOffDependencies = Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
-  employees: Employees;
-  bankHolidays: BankHolidays;
-  approvals: Approvals;
-  tasks: Tasks;
-  records: Records;
-  decisions: Decisions;
-  perRequest: PerRequest;
-  /** Reads an SDL file next to the module's code, such as its GraphQL schema. */
-  readSdl: (moduleUrl: string, path: string) => string;
-};
-
 /**
  * Time off: turning time off on, which policies terms get, booking and requesting it, and keeping
  * each person's allowances as they change and every day; with what it adds to the modules it extends.
@@ -103,7 +85,7 @@ export const timeOffModule = defineModule({
   version: "0.1.0",
   sdkRange: packageJson.peerDependencies["@getbroccoli/sdk"],
   dependsOn: ["employees", "bankHolidays", "approvals", "tasks", "records"],
-  create: ({ decisions, readSdl, ...dependencies }: TimeOffDependencies) => {
+  create: ({ decisions, readSdl, ...dependencies }) => {
     const timeOff = createTimeOffService(dependencies);
     return {
       name: TIME_OFF,
@@ -137,6 +119,23 @@ export function timeOffParts({
   };
 }
 
+/** The handles `timeOffManifest` builds on, plus the services `create` just built. */
+type TimeOffManifestDependencies = Pick<
+  ModuleCreateDependencies,
+  | "orm"
+  | "transact"
+  | "logger"
+  | "employees"
+  | "records"
+  | "bankHolidays"
+  | "approvals"
+  | "tasks"
+  | "perRequest"
+> & {
+  timeOff: TimeOffService;
+  timeOffSetup: TimeOffSetupService;
+};
+
 /** Time off's resolvers, events and jobs, on the time off service `create` builds. */
 export function timeOffManifest({
   timeOff,
@@ -146,16 +145,9 @@ export function timeOffManifest({
   tasks,
   perRequest,
   ...dependencies
-}: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
-  employees: Employees;
-  records: Records;
-  timeOff: TimeOffService;
-  timeOffSetup: TimeOffSetupService;
-  bankHolidays: BankHolidays;
-  approvals: Approvals;
-  tasks: Tasks;
-  perRequest: PerRequest;
-}): Omit<ModuleManifest, "name"> & { recordTypes: RecordTypeRegistry } {
+}: TimeOffManifestDependencies): Omit<ModuleManifest, "name"> & {
+  recordTypes: RecordTypeRegistry;
+} {
   const requests = createTimeOffRequestService({
     ...dependencies,
     timeOff,

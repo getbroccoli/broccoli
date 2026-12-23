@@ -1,14 +1,5 @@
-import type { Approvals } from "@getbroccoli/sdk/approvals";
 import type { BeforeCommitHandler } from "@getbroccoli/sdk/db";
-import type { BankAccounts } from "@getbroccoli/sdk/bankAccounts";
-import type { Employees } from "@getbroccoli/sdk/employees";
-import type { ExchangeRates } from "@getbroccoli/sdk/exchangeRates";
-import type { Files } from "@getbroccoli/sdk/files";
-import type { PerRequest } from "@getbroccoli/sdk/graphql";
-import type { CompanyCurrency } from "@getbroccoli/sdk/money";
-import { defineModule, type ModuleDependencies } from "@getbroccoli/sdk/module";
-import type { Notifications } from "@getbroccoli/sdk/notifications";
-import type { Records } from "@getbroccoli/sdk/records";
+import { defineModule } from "@getbroccoli/sdk/module";
 import type { ModulePermissions, SecurityContext } from "@getbroccoli/sdk/security";
 
 // eslint-disable-next-line broccoliImports/import-rules -- the package's own metadata, outside its source folders.
@@ -85,21 +76,6 @@ export const expensesPermissions: ModulePermissions = {
   profiles: [FINANCE_PROFILE],
 };
 
-/** What expenses takes from Broccoli. */
-type ExpensesModuleDependencies = Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
-  records: Records;
-  companyCurrency: CompanyCurrency;
-  approvals: Approvals;
-  employees: Employees;
-  bankAccounts: BankAccounts;
-  notifications: Notifications;
-  exchangeRates: ExchangeRates;
-  files: Files;
-  perRequest: PerRequest;
-  /** Reads an SDL file next to the module's code, such as its GraphQL schema. */
-  readSdl: (moduleUrl: string, path: string) => string;
-};
-
 /**
  * Expenses: people record what they paid for, split into lines with VAT, and claim it back once
  * their manager approves.
@@ -109,15 +85,7 @@ export const expensesModule = defineModule({
   version: "0.1.0",
   sdkRange: packageJson.peerDependencies["@getbroccoli/sdk"],
   dependsOn: ["employees", "records", "approvals"],
-  // eslint-disable-next-line broccoli/max-lines-per-function -- the module's composition root
-  create: ({
-    readSdl,
-    perRequest,
-    orm,
-    employees,
-    records,
-    ...dependencies
-  }: ExpensesModuleDependencies) => {
+  create: ({ readSdl, perRequest, orm, employees, records, ...dependencies }) => {
     const checks = createExpenseCheckService({ orm, records, ...dependencies });
     const categories = createCategoryService({ orm, logger: dependencies.logger });
     const settings = createSettingsService({ orm, ...dependencies });

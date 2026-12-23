@@ -1,13 +1,9 @@
-import type { Logger } from "@getbroccoli/sdk";
-import type { Employees } from "@getbroccoli/sdk/employees";
-import type { Notifications } from "@getbroccoli/sdk/notifications";
 import {
   defineModule,
-  type ModuleDependencies,
+  type ModuleCreateDependencies,
   type ModuleOptionDeclarations,
   type ModuleOptionsContribution,
 } from "@getbroccoli/sdk/module";
-import type { Records } from "@getbroccoli/sdk/records";
 import type { ModulePermissions } from "@getbroccoli/sdk/security";
 
 import { itemAgentTools } from "./agent/itemTools";
@@ -54,20 +50,19 @@ import { exampleMigrations } from "./migrations";
 export { ITEM_SHARED_VALUES, itemRecordType, assetRecordType } from "./app";
 export { exampleMigrations } from "./migrations";
 
-/** What the module takes from Broccoli; the API always gives a logger, tests may leave it out. */
-type ExampleDependencies = Pick<ModuleDependencies, "orm"> & {
-  employees: Employees;
-  records: Records;
-  logger?: Logger;
-  notifications?: Notifications;
-};
-
 export const exampleModule = defineModule({
   id: manifest.id,
   version: manifest.version,
   sdkRange: manifest.sdk,
   dependsOn: manifest.dependsOn,
-  create: ({ orm, employees, records, logger, notifications }: ExampleDependencies) => {
+  create: ({
+    orm,
+    employees,
+    records,
+    logger,
+    notifications,
+  }: Pick<ModuleCreateDependencies, "orm" | "employees" | "records"> &
+    Partial<Pick<ModuleCreateDependencies, "logger" | "notifications">>) => {
     const items = { ...itemRecordType(orm), create: createItems(employees, records) };
     return {
       name: manifest.id,

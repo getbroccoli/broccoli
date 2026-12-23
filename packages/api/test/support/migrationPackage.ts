@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempDisposableSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
+import { SDK_VERSION } from "@getbroccoli/sdk/module";
 
 export interface PackageCandidate {
   moduleId: string;
@@ -18,7 +19,7 @@ export function migrationPackage(
   moduleId: string,
   journal: "declared" | "none" | "legacy" | "missing SQL" = "declared",
   {
-    sdk = "^0.1.0",
+    sdk = SDK_VERSION,
     dependsOn = [],
     migrationSql,
   }: {

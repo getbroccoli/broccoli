@@ -1,5 +1,19 @@
 # @getbroccoli/create-module
 
+## 0.1.12
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- The Parking entry infers its dependencies and contribution. The template depends on `@getbroccoli/sdk` `^0.2.0`.
+
+### What to change in your module
+
+- Rebuild against `@getbroccoli/sdk` `^0.2.0` and drop a copied `create` annotation. Regenerate, or update the two server SDK ranges, to pick up both this and the stored-record factory.
+
 ## 0.1.11
 
 ### Added

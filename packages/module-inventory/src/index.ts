@@ -1,7 +1,4 @@
-import { defineModule, type ModuleDependencies } from "@getbroccoli/sdk/module";
-import type { Employees } from "@getbroccoli/sdk/employees";
-import type { Notifications } from "@getbroccoli/sdk/notifications";
-import type { Records } from "@getbroccoli/sdk/records";
+import { defineModule, type ModuleCreateDependencies } from "@getbroccoli/sdk/module";
 
 // eslint-disable-next-line broccoliImports/import-rules -- the package's own metadata, outside its source folders.
 import packageJson from "../package.json" with { type: "json" };
@@ -45,20 +42,20 @@ export { inventoryMigrations } from "./migrations";
 export { MANAGER_PROFILE_KEY } from "./app";
 export { CATEGORY } from "./domain";
 
-/** What inventory takes from Broccoli. */
-type InventoryModuleDependencies = Pick<ModuleDependencies, "orm" | "logger"> & {
-  records: Records;
-  employees: Employees;
-  notifications?: Notifications;
-};
-
 /** Inventory: the company's assets and their models, who holds each and where it is. */
 export const inventoryModule = defineModule({
   id: "inventory",
   version: "0.1.0",
   sdkRange: packageJson.peerDependencies["@getbroccoli/sdk"],
   dependsOn: ["employees", "records"],
-  create: ({ orm, logger, records, employees, notifications }: InventoryModuleDependencies) => {
+  create: ({
+    orm,
+    logger,
+    records,
+    employees,
+    notifications,
+  }: Pick<ModuleCreateDependencies, "orm" | "logger" | "employees" | "records"> &
+    Partial<Pick<ModuleCreateDependencies, "notifications">>) => {
     const assets = assetRecordType(orm, employees);
     if (!assets.port) throw new Error("The asset record type has no port.");
     return {

@@ -1,5 +1,6 @@
 import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type {
+  ModuleCreateDependencies,
   ModuleDependencies,
   ModuleOptionDeclarations,
   ModuleOptionsContribution,
@@ -8,7 +9,7 @@ import type {
 
 import { createLogger } from "../../src/core/logger";
 import { createRecordHistoryReaderService } from "../../src/core/records";
-import { createOptionalModules, type OptionalModuleDependencies } from "../../src/modules";
+import { createOptionalModules } from "../../src/modules";
 import { testTransactor } from "./testTransactor";
 
 const DECLARED = {
@@ -57,7 +58,7 @@ export async function moduleOptionsService(
       version: "0.1.0",
       sdkRange: "*",
       dependsOn: [],
-      create: (dependencies: OptionalModuleDependencies) => {
+      create: (dependencies: ModuleCreateDependencies) => {
         readers.set(id, dependencies.options);
         const profiles = (options.changedBy ?? []).map((key) => ({
           key,
@@ -71,7 +72,7 @@ export async function moduleOptionsService(
   }));
   const core = { orm, transact, logger: createLogger("silent") } as ModuleDependencies;
   // The test modules take nothing beyond their reader.
-  const shared = core as unknown as Omit<OptionalModuleDependencies, "options">;
+  const shared = core as unknown as Omit<ModuleCreateDependencies, "options">;
   const { moduleOptions: service } = createOptionalModules(core, ordered, shared);
   await service.createMissingRows();
   const history = createRecordHistoryReaderService(orm, {
