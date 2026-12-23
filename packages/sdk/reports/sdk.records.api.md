@@ -560,6 +560,7 @@ export interface StoredRecordInput<Table extends PgTable = PgTable> {
     };
     port: Pick<RecordPort, "label" | "labelPlural" | "title" | "fields">;
     processes?: Omit<RecordProcessCapabilities, "readSubjects">;
+    property?: RecordProperty;
     storage: RecordStorage<Table>;
     subject?: AnyPgColumn;
 }
@@ -600,6 +601,7 @@ export function storedRecordType<Table extends PgTable>(db: Orm, input: StoredRe
         employeeListFields?: readonly string[] | undefined;
         readEmployeeLists?: ((tx: Tx, id: string, fields?: readonly string[]) => Promise<Record<string, readonly string[]> | null>) | undefined;
     } | undefined;
+    property?: RecordProperty | undefined;
     graphqlType: string;
     canonicalId: typeof parseUuid;
     loadRecords: (ids: readonly string[]) => Promise<Map<string, PortRecord>>;
