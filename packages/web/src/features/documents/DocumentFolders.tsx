@@ -69,10 +69,9 @@ export function DocumentFolders(props: Props) {
   const [previewId, setPreviewId] = useState<string | null>(null);
   const filter = documentFilterOf(chips);
   const view = folderView({ sections: sections ?? [], place, query, filter, everywhere, sort });
-  const { mode, section } = view;
+  const { mode, section, category } = view;
   const folder = view.path.at(-1);
   // Without categories the root is the top level of the folders, named as the section is.
-  const category = section?.category.general ? undefined : section?.category;
   const placeName = folder?.name ?? category?.name ?? label;
   const addable = (sections ?? []).filter(({ canAdd }) => canAdd);
 
@@ -217,6 +216,7 @@ export function DocumentFolders(props: Props) {
       {naming && section && (
         <FolderNameDialog
           create={{ employee, category: section.category, parent: folder }}
+          place={folder?.name ?? category?.name}
           onClose={() => setNaming(false)}
         />
       )}
@@ -233,22 +233,21 @@ export function DocumentFolders(props: Props) {
 
 /** The path from the section's root, or the step before it, down to the open folder. */
 function breadcrumbOf(
-  { section, path }: FolderView,
+  { section, category, path }: FolderView,
   label: string,
   go: (place: DocumentPlace) => void,
   parent: Props["parent"],
 ): Crumb[] {
-  const category = section?.category;
   return [
     ...(parent ? [{ key: "parent", name: parent.label, onOpen: parent.onOpen }] : []),
     { key: "root", name: label, onOpen: () => go({}) },
-    ...(category && !category.general
+    ...(category
       ? [{ key: "category", name: category.name, onOpen: () => go({ category: category.key }) }]
       : []),
     ...path.map(({ id, name }) => ({
       key: id,
       name,
-      onOpen: () => go({ category: category?.key, folder: id }),
+      onOpen: () => go({ category: section?.category.key, folder: id }),
     })),
   ];
 }
@@ -271,12 +270,12 @@ type PreviewProps = {
 function Preview({ employee, sections, label, documentId, onClose }: PreviewProps) {
   const section = sections?.find(({ documents }) => documents.some(({ id }) => id === documentId));
   const document = section?.documents.find(({ id }) => id === documentId);
-  if (!section || !document) return null;
+  if (!sections || !section || !document) return null;
   return (
     <DocumentPreview
       employee={employee}
       document={document}
-      path={placePath(section, document.folderId) || label}
+      path={placePath(sections, section, document.folderId) || label}
       onClose={onClose}
     />
   );

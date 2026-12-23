@@ -1,6 +1,6 @@
 import { useQuery } from "@apollo/client/react";
 import { File } from "@phosphor-icons/react";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
 import { useCallback, type ReactNode } from "react";
 import { useViewer } from "@getbroccoli/web-sdk/people";
 import { Tabs, TabsList, TabsPanel, TabsTab, TableState } from "@getbroccoli/web-sdk/ui";
@@ -30,6 +30,7 @@ import type { DocumentPlace } from "./folderTree";
  */
 export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNode }) {
   const viewer = useViewer();
+  const { me } = useRouteContext({ from: "__root__" });
   const search = useSearch({ from: "/_authenticated/documents" });
   const navigate = useNavigate({ from: "/documents" });
   const writeSearch = useCallback(
@@ -114,6 +115,11 @@ export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNo
           <EmployeeDocuments
             employeeId={viewer.employee.id}
             label={t("documents.page.mine")}
+            unreadable={
+              me?.actingAs
+                ? t("documents.page.mineWhileActing", { name: me.actingAs.firstName })
+                : t("documents.section.empty")
+            }
             place={placeOf(search)}
             onPlaceChange={changePlace}
           />

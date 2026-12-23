@@ -16,17 +16,20 @@ import { type DocumentSubject, type DocumentRow } from "./cache";
 import { documentAddedOn } from "./documentAddedOn";
 import { DocumentFileIcon } from "./DocumentFileIcon";
 import { DocumentMenu } from "./DocumentMenu";
+import { visibilityText } from "./visibility";
 
 type Props = {
   employee: DocumentSubject;
   document: DocumentRow;
-  /** Where the document is: "Contract › Changes"; its category alone when left out. */
-  path?: string;
+  /** Where the document is: "Contract › Changes". */
+  path: string;
   onClose: () => void;
 };
 
-/** A document over the panel: PDF and images inline, other types a Download button; who added it and when. */
+/** A document over the panel: PDF and images inline, other types a Download button; who added it and when, and who can see it. */
 export function DocumentPreview({ employee, document, path, onClose }: Props) {
+  // A company document follows its category; null leaves it to the permission profiles.
+  const visibility = employee ? document.visibility : document.category.visibility;
   return (
     <Sheet
       open
@@ -58,10 +61,15 @@ export function DocumentPreview({ employee, document, path, onClose }: Props) {
           />
         </div>
         <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border p-4 text-sm">
-          <p className="font-medium">{path ?? document.category.name}</p>
+          <p className="font-medium">{path}</p>
           <p className="text-muted-foreground">
             {`${addedText(document)} · ${byteSizeText(document.sizeBytes)}`}
           </p>
+          {visibility && (
+            <p className="text-muted-foreground">
+              {t("documents.preview.visibility", { visibility: visibilityText(visibility) })}
+            </p>
+          )}
           {/* A file that cannot open inline offers Download in the preview area instead. */}
           {document.opensInline && (
             <a

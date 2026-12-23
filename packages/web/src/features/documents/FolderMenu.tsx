@@ -36,7 +36,7 @@ export function FolderMenu({ section, folder, onOpen }: Props) {
               variant="ghost"
               size="icon-xs"
               className="ml-auto"
-              aria-label={t("documents.folders.menu")}
+              aria-label={t("documents.row.menu", { name: folder.name })}
             />
           }
         >

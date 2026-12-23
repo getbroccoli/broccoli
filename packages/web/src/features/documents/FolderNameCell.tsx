@@ -86,7 +86,10 @@ function metaOf(row: FolderRow, showsVisibility: boolean): string {
     const readers = showsVisibility && visibilityText(visibility);
     return [row.path, who, documentAddedOn(addedAt), readers].filter(Boolean).join(" · ");
   }
-  if (row.kind === "folder") return documentsText(documentsInFolder(row.section, row.folder.id));
+  if (row.kind === "folder") {
+    const count = documentsText(documentsInFolder(row.section, row.folder.id));
+    return [row.path, count].filter(Boolean).join(" · ");
+  }
   const last = categoryLastAdded(row.section);
   return [documentsText(row.section.documents.length), last].filter(Boolean).join(" · ");
 }

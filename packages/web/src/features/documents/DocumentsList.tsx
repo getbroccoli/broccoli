@@ -169,6 +169,7 @@ export function DocumentsList({
         <DocumentPreview
           employee={preview.employee}
           document={preview}
+          path={belongsTo(preview, categorized)}
           onClose={() => setPreviewId(null)}
         />
       )}
@@ -213,6 +214,12 @@ function errorNotice(retry: () => void) {
   );
 }
 
+/** "Ana Silva · Contract": whose document it is and, with categories, which one it is in. */
+function belongsTo({ employee, category }: ListedDocument, categorized: boolean): string {
+  const person = employee && `${employee.firstName} ${employee.lastName}`;
+  return [person, categorized && category.name].filter(Boolean).join(" · ");
+}
+
 /**
  * The file's icon and name, which opens the preview. A document named without its employee can still
  * be listed, but not previewed: its menu names the employee and its file is theirs.
@@ -228,8 +235,6 @@ function NameCell({
   onOpen: (id: string) => void;
 }) {
   const { employee } = document;
-  const person = employee && `${employee.firstName} ${employee.lastName}`;
-  const meta = [person, categorized && document.category.name].filter(Boolean).join(" · ");
   return (
     <div className="flex min-w-0 items-center gap-2.5">
       <DocumentFileIcon mimeType={document.mimeType} />
@@ -246,7 +251,9 @@ function NameCell({
         ) : (
           <span className="block truncate font-medium">{document.name}</span>
         )}
-        <p className="text-xs whitespace-normal text-muted-foreground sm:hidden">{meta}</p>
+        <p className="text-xs whitespace-normal text-muted-foreground sm:hidden">
+          {belongsTo(document, categorized)}
+        </p>
         {document.labels.length > 0 && (
           <div className="mt-1 sm:hidden">
             <LabelChips ids={document.labels.map(({ id }) => id)} />

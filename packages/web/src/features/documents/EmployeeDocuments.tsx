@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { File } from "@phosphor-icons/react";
 import { useCache, useQuery } from "@getbroccoli/web-sdk/data";
+import { TableState } from "@getbroccoli/web-sdk/ui";
 
 import { EmployeeDocumentsDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
@@ -17,10 +19,12 @@ type Props = {
   onPlaceChange?: (place: DocumentPlace) => void;
   /** A step before the section's root, such as People before a person's folders. */
   parent?: { label: string; onOpen: () => void };
+  /** What to say when the viewer may read none of them. Left out: the section shows nothing. */
+  unreadable?: string;
 };
 
 /** One employee's documents as folders and files, with Add document and a document's preview. */
-export function EmployeeDocuments({ employeeId, label, parent, ...props }: Props) {
+export function EmployeeDocuments({ employeeId, label, parent, unreadable, ...props }: Props) {
   const cache = useCache();
   const [ownPlace, setOwnPlace] = useState<DocumentPlace>({});
   // A category saved in Settings in this tab changes it without a nudge, so each visit reads it again.
@@ -30,9 +34,10 @@ export function EmployeeDocuments({ employeeId, label, parent, ...props }: Props
   });
   const employee = data?.employee;
   const documents = employee?.documents;
-  // A viewer who may read none of the employee's documents sees no section; on the People tab they
-  // see the empty list with the way back.
-  if (data && !documents && !parent) return null;
+  // On the People tab a viewer who may read none sees the empty list with the way back.
+  if (data && !documents && !parent) {
+    return unreadable ? <TableState icon={File} title={unreadable} /> : null;
+  }
 
   return (
     <DocumentFolders
