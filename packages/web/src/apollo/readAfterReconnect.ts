@@ -12,6 +12,7 @@ import {
   readsCompanyCurrency,
   startCurrencyRefresh,
 } from "./companyCurrency";
+import { readLiveQuery } from "./readLiveQuery";
 
 /** What the cache holds under a query's variables: the values a store field name is made from. */
 type QueryVariables = Record<string, unknown> | undefined;
@@ -48,15 +49,7 @@ export async function readAfterReconnect(client: ApolloClient): Promise<void> {
       const fields = rootFieldsOf(query.query, query.variables, cache);
       for (const field of fields) attempted.add(field);
       const currency = readsCompanyCurrency(query.query);
-      const read = currency
-        ? refreshCurrency(query)
-        : client.query({
-            query: query.query,
-            variables: query.variables,
-            // A new read: one in flight may have asked before the stream dropped.
-            fetchPolicy: "network-only",
-            context: { queryDeduplication: false },
-          });
+      const read = currency ? refreshCurrency(query) : readLiveQuery(client, query);
       const settled = read.then(
         () => {
           for (const field of fields) answered.add(field);

@@ -10,11 +10,16 @@ import { AgentActivity } from "./AgentActivity";
 import { ConnectAgentBlock } from "./ConnectAgentBlock";
 import { ConnectedAgentCard } from "./ConnectedAgentCard";
 import { LastEndingNote } from "./LastEndingNote";
+import { useAgentActivityRefresh } from "./useAgentActivityLive";
 import { agentParts } from "../agentParts";
 
 /** Where a person connects their own agent, sees it connected, and disconnects it. */
 export function YourAgentPage() {
-  const { data, error } = useQuery(YourAgentDocument);
+  const { data, error, loading, refetch } = useQuery(YourAgentDocument, {
+    // A call received during loading needs a fresh read even as the previous request settles.
+    context: { queryDeduplication: false },
+  });
+  useAgentActivityRefresh(loading, refetch);
   const parts = agentParts.useParts();
   const connection = data?.myAgentConnection;
   const ending = data?.myLastEndedAgentConnection;

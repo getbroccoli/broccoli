@@ -42,11 +42,6 @@ mutation DisconnectAgent {
 }
 
 query YourAgentActivity {
-  # Live calls update the same cached connection as the card, even when the list is paged.
-  myAgentConnection {
-    id
-    lastAnsweredAt
-  }
   myAgentActivity(first: 50) {
     edges {
       node {

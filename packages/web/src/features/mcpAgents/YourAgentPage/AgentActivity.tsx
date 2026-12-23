@@ -1,8 +1,7 @@
-import { useLazyQuery, useQuery, useReactiveVar } from "@apollo/client/react";
+import { useLazyQuery, useQuery } from "@apollo/client/react";
 import { Robot } from "@phosphor-icons/react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
-import { agentActivityRevision } from "@/apollo";
 import {
   AgentTokensDocument,
   YourAgentActivityDocument,
@@ -28,7 +27,11 @@ import {
   mergeAgentActivityCalls,
 } from "./agentActivityRows";
 import { PromptIdea } from "./PromptIdea";
-import { useAgentActivityClock, useAgentActivityLive } from "./useAgentActivityLive";
+import {
+  useAgentActivityClock,
+  useAgentActivityLive,
+  useAgentActivityRefresh,
+} from "./useAgentActivityLive";
 
 /** Rows that fit the bounded box; a longer list ends with the 30-day note. */
 const FITTED_ROWS = 7;
@@ -87,8 +90,7 @@ export function AgentActivity({ client, personName, tokenOnly = false }: Props) 
   const [older, setOlder] = useState<OlderState>(NO_OLDER);
   const [storedPage, setStoredPage] = useState<StoredPage>(NO_STORED_PAGE);
   const { freshCalls, arrival, announcement } = useAgentActivityLive(data);
-  const revision = useReactiveVar(agentActivityRevision);
-  const revisionSeen = useRef(revision);
+  useAgentActivityRefresh(loading, refetch);
   const olderRequestSeq = useRef(0);
   const now = new Date();
   const page = data?.myAgentActivity;
@@ -135,13 +137,6 @@ export function AgentActivity({ client, personName, tokenOnly = false }: Props) 
   const loadingOlder = older.pendingId !== null;
   const olderFailed = older.failed;
   useAgentActivityClock(recentCalls, now);
-
-  useEffect(() => {
-    // A nudge during a read needs a fresh read afterwards, even on the first uncached visit.
-    if (loading || revision === revisionSeen.current) return;
-    revisionSeen.current = revision;
-    void refetch().catch(() => undefined);
-  }, [loading, refetch, revision]);
 
   const showOlderCalls = () => {
     if (!nextCursor || older.pendingId !== null) return;
