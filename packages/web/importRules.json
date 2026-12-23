@@ -31,6 +31,7 @@
     "src/routeTree.gen": ["src/routes"],
     "src/routes": [
       "src/__generated__",
+      "src/features/actingAs",
       "src/features/ai",
       "src/features/appPages",
       "src/features/auth",
@@ -52,7 +53,6 @@
     "src/shell": [
       "src/__generated__",
       "src/apollo",
-      "src/features/actingAs",
       "src/features/auth",
       "src/features/demo",
       "src/features/employees",

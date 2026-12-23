@@ -1,7 +1,6 @@
 import { useRef, type ReactNode } from "react";
 import { cn, Toaster } from "@getbroccoli/web-sdk/ui";
 
-import { ActingAsBanner } from "@/features/actingAs";
 import { DemoBanner } from "@/features/demo";
 
 import { LeftNav } from "./LeftNav";
@@ -23,7 +22,6 @@ export function AppShell({ children }: Props) {
 
   return (
     <div className="flex h-full flex-col">
-      <ActingAsBanner />
       <div
         className={cn(
           "surface-grain flex min-h-0 w-full flex-1 flex-col overflow-hidden transition-colors duration-500 motion-reduce:transition-none md:flex-row",

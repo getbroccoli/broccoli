@@ -24,7 +24,7 @@ import { type CategoryRow, drawerSubtitle } from "./categoryFields";
 
 /** Full screen on a phone, as the other Settings drawers are. */
 const SHEET =
-  "flex max-w-md flex-col max-md:inset-0 max-md:h-full max-md:w-full max-md:max-w-none max-md:rounded-none max-md:border-0";
+  "flex max-w-md flex-col max-md:inset-0 max-md:w-full max-md:max-w-none max-md:rounded-none max-md:border-0";
 
 type Props = {
   /** Null: a new category. */
