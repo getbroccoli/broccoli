@@ -164,6 +164,38 @@ it("refuses to mount module pages a second time", () => {
   expect(() => mountModulePages([reports])).toThrow(new Error("Module pages are mounted once"));
 });
 
+it("marks an unknown app page not found", async () => {
+  const { matches } = await openPage("/inventory", {}, missingPages);
+
+  expect(matches.at(-1)).toMatchObject({ routeId: "/_authenticated/$", status: "notFound" });
+});
+
+it("marks an unknown manual process not found", async () => {
+  const { matches } = await openPage("/apps/inventory/missing", {}, missingPages);
+
+  expect(matches.at(-1)).toMatchObject({
+    routeId: "/apps/$moduleId/$processKey/{-$recordId}",
+    status: "notFound",
+  });
+});
+
+it("marks an unknown task page not found", async () => {
+  const { matches } = await openPage("/tasks/missing/page", {}, missingPages);
+
+  expect(matches.at(-1)).toMatchObject({ routeId: "/tasks/$taskId/page", status: "notFound" });
+});
+
+it("marks an unknown public process not found", async () => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 404 }));
+
+  const { matches } = await openPage("/f/inventory/missing", {}, missingPages);
+
+  expect(matches.at(-1)).toMatchObject({
+    routeId: "/f/$moduleId/$processKey",
+    status: "notFound",
+  });
+});
+
 const reports = defineWebModule({
   id: "reports",
   webSdkRange: "^0.1.0",
@@ -237,8 +269,14 @@ const setupHolder = {
 
 afterEach(() => vi.restoreAllMocks());
 
-async function openPage(path: string, session: Partial<SessionQuery> = {}) {
-  const data = { me: admin, setup, enabledModules: [{ id: "reports" }], ...session };
+const missingPages = { appPage: null, manualProcesses: [], taskPage: null };
+
+async function openPage(
+  path: string,
+  session: Partial<SessionQuery> = {},
+  pages: Record<string, unknown> = {},
+) {
+  const data = { me: admin, setup, enabledModules: [{ id: "reports" }], ...pages, ...session };
   if (data.setup.holder === "YOU") {
     // The setup holder renews the cookie over HTTP when the session is first read.
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
