@@ -267,6 +267,9 @@ export interface RecordAttachmentUploadLinkInput {
     recordType: RecordType;
 }
 
+// @public (undocumented)
+export type RecordCompletion = (records: readonly PortRecord[], ctx?: SecurityContext) => readonly PortRecord[] | Promise<readonly PortRecord[]>;
+
 // @public
 export type RecordCondition = {
     field: string;
@@ -544,6 +547,32 @@ export interface RecordTypes {}
 
 // @public
 export function recordValueOf(property: Pick<RecordProperty, "name">, values: readonly RecordPropertyValue[], value: string | null | undefined): RecordValue;
+
+// @public
+export interface StoredRecordInput<Table extends PgTable = PgTable> {
+    complete?: RecordCompletion;
+    count?: true;
+    permissions: {
+        object: PermissionObject;
+        editableFields: readonly string[];
+        sensitiveFields?: readonly string[];
+        updateFieldsByAction?: true;
+    };
+    port: Pick<RecordPort, "label" | "labelPlural" | "title" | "fields">;
+    processes?: Omit<RecordProcessCapabilities, "readSubjects">;
+    property?: Extract<RecordProperty, {
+        values: readonly RecordPropertyValue[];
+    }>;
+    storage: RecordStorage<Table>;
+    subject?: AnyPgColumn;
+}
+
+// @public
+export function storedRecordType<Table extends PgTable>(db: Orm, input: StoredRecordInput<Table>): Extract<RecordTypeRegistration, {
+    subjectsOf: unknown;
+}> & {
+    port: RecordPort;
+};
 
 // @public
 export interface TrustedRecords {

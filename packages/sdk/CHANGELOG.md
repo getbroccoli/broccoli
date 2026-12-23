@@ -1,6 +1,6 @@
 # @getbroccoli/sdk
 
-## 0.1.64
+## 0.1.65
 
 ### Added
 
@@ -13,6 +13,20 @@
 ### What to change in your module
 
 - Nothing.
+
+## 0.1.64
+
+### Added
+
+- `storedRecordType` derives records, checked reads and subjects from storage and scope. Pass `property` with a subject column; a sensitive value with no subject reaches only the owner and system. A title, text, choice or markdown field is text, varchar or char, and a boolean field is a boolean column. `complete` must keep each record's id, order and title.
+
+### Changed
+
+- The module guide uses the factory for ordinary records.
+
+### What to change in your module
+
+- Adopt the helper for UUID-backed plain records and keep special policy in custom ports. Pass `property` with a subject. A custom record type must itself treat a sensitive value without a subject as null, as the Example item does. Give text, choice and markdown fields a text column and a boolean field a boolean column.
 
 ## 0.1.63
 

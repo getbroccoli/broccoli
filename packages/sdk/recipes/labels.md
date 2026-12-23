@@ -2,7 +2,7 @@
 
 Use `@getbroccoli/sdk` `^0.1.17` and page catalog `^0.1.25`. If your module depends on `@getbroccoli/web-sdk`, use `^0.1.25`. A port that offers `count` with `countRecords` needs SDK `^0.1.34`.
 
-1. Set `labels: true` on the record type registration. Core supplies the `labels` field. In the port’s list method, pass the caller’s `args` through to `listRecords` so filters apply before pagination. Do the same in `count` with `countRecords` when the port offers a list total; core’s label wrapper supplies `args.labels` to both, and a custom `count` must apply the same read scope, labels and other conditions as `list`.
+1. Set `labels: true` on the record type registration. Core supplies the `labels` field. `storedRecordType` applies those label filters in `list` and `count`. A custom port passes the caller’s `args` through to `listRecords`, and through to `countRecords` when it offers a list total, so filters apply before pagination. Core’s label wrapper supplies `args.labels` to both, and a custom `count` must apply the same read scope, labels and other conditions as `list`.
 
    If your port implements its own list, count or group query, apply `args.labels` (including `args.labels.noneOf` for label exclusions and `args.labels.mustHaveLabels` for a nonempty requirement) and any `notIn` condition for ordinary fields before pagination.
 

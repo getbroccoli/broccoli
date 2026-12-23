@@ -1,6 +1,7 @@
+import { signedIn } from "@getbroccoli/api/testing";
 import { addDays, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Orm } from "@getbroccoli/sdk/db";
-import type { SecurityContext } from "@getbroccoli/sdk/security";
+import { PERMISSION_PROFILES, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   createRecordHistoryReaderService,
@@ -67,12 +68,9 @@ async function desk(orm: Orm, seed: TestSeed) {
   const key = await plain("Office key", "00091");
   const dell = await plain("Dell XPS 13", "00063");
   const phone = await plain("Phone", "00070");
-  await call(olivia, "inventory.handOut", {
-    assetId: laptop.id,
-    holder: samEmployee.id,
-    from: EARLIER,
-    conditionOut: "GOOD",
-  });
+  const handOut = (assetId: string, holder: string, extra: Record<string, unknown> = {}) =>
+    call(olivia, "inventory.handOut", { assetId, holder, conditionOut: "GOOD", ...extra });
+  await handOut(laptop.id, samEmployee.id, { from: EARLIER });
   await call(olivia, "inventory.takeBack", {
     assetId: laptop.id,
     outcome: "RETURNED",
@@ -80,28 +78,10 @@ async function desk(orm: Orm, seed: TestSeed) {
     conditionIn: "GOOD",
     location: london.id,
   });
-  await call(olivia, "inventory.handOut", {
-    assetId: laptop.id,
-    holder: aishaEmployee.id,
-    from: addDays(RETURNED, 1),
-    conditionOut: "GOOD",
-  });
-  await call(olivia, "inventory.handOut", {
-    assetId: key.id,
-    holder: aishaEmployee.id,
-    conditionOut: "GOOD",
-  });
-  await call(olivia, "inventory.handOut", {
-    assetId: dell.id,
-    holder: joeEmployee.id,
-    returnBy: YESTERDAY,
-    conditionOut: "GOOD",
-  });
-  await call(olivia, "inventory.handOut", {
-    assetId: phone.id,
-    holder: tomEmployee.id,
-    conditionOut: "GOOD",
-  });
+  await handOut(laptop.id, aishaEmployee.id, { from: addDays(RETURNED, 1) });
+  await handOut(key.id, aishaEmployee.id);
+  await handOut(dell.id, joeEmployee.id, { returnBy: YESTERDAY });
+  await handOut(phone.id, tomEmployee.id);
   const assetIds = (
     ctx: SecurityContext,
     filter: NonNullable<Parameters<typeof ports.listRecords>[2]["filter"]>,
@@ -111,10 +91,11 @@ async function desk(orm: Orm, seed: TestSeed) {
       .then((page) => page.edges.map(({ node }) => node.id));
   const historyOf = async (ctx: SecurityContext) => {
     const history = createRecordHistoryReaderService(orm, kit.registry);
-    const lines = (await history.readHistory(ctx, "inventory.Asset", laptop.id, {})).edges.map(
-      ({ node }) => node,
+    const lines = (await history.readHistory(ctx, "inventory.Asset", laptop.id, {})).edges;
+    return history.hideOutOfScopeReferences(
+      ctx,
+      lines.map(({ node }) => node),
     );
-    return history.hideOutOfScopeReferences(ctx, lines);
   };
   const holdingHolders = async (ctx: SecurityContext) =>
     (
@@ -256,6 +237,76 @@ test("Aisha and Tom see no earlier holder, and Olivia does", async ({ orm, seed 
   expect(namesSam(await historyOf(olivia))).toBe(true);
   expect(await holdingHolders(aisha)).toEqual([aishaId]);
   expect(await holdingHolders(tom)).toEqual([aishaId]);
+});
+
+test("Hides a model without its read grant, including through an asset", async ({ orm, seed }) => {
+  const { aishaId, laptop, modelId, ports, records } = await desk(orm, seed);
+  const reader = signedIn(orm, {
+    employeeId: aishaId,
+    grants: [
+      ...PERMISSION_PROFILES.EMPLOYEE.grants,
+      {
+        key: "inventory.asset.read.all",
+        object: "inventory.asset",
+        actions: ["read"],
+        scope: "all",
+      },
+    ],
+  });
+  const [asset] = await ports.readRecordsByIds(reader, "inventory.Asset", [laptop.id]);
+  const listed = (await ports.listRecords(reader, "inventory.Asset", {})).edges.find(
+    ({ node }) => node.id === laptop.id,
+  );
+  const modelRead = await records.read(reader, "inventory.Model", [modelId]);
+  const denied = ports.listRecords(reader, "inventory.Model", {});
+
+  expect([asset?.id, listed?.node.id]).toEqual([laptop.id, laptop.id]);
+  expect(asset!.values).toMatchObject({ supportContact: null, supportInstructions: null });
+  expect(listed!.node.values).toMatchObject({ supportContact: null, supportInstructions: null });
+  expect(modelRead.size).toBe(0);
+  await expect(denied).rejects.toMatchObject({ code: "FORBIDDEN" });
+});
+
+test("Keeps another employee's holding out of reads, lists, totals and history", async ({
+  orm,
+  seed,
+}) => {
+  const kit = await desk(orm, seed);
+  const { aisha, olivia, aishaId, laptop, dell, ports, records, registry, transact } = kit;
+  const holdingPage = await ports.listRecords(olivia, "inventory.Holding", {});
+  const holdings = holdingPage.edges.map(({ node }) => node);
+  const aishaHolding = holdings.find(
+    ({ values }) => values.asset === laptop.id && values.holder === aishaId,
+  )!;
+  const joeHolding = holdings.find(({ values }) => values.asset === dell.id)!;
+  await transact((tx) =>
+    records.trusted(tx).appendHistory(olivia, {
+      recordType: "inventory.Holding",
+      operation: "UPDATED",
+      cause: { kind: "inventory.handed_out" },
+      records: [
+        { recordId: aishaHolding.id, changes: [{ field: "notes", oldValue: null, newValue: "A" }] },
+        { recordId: joeHolding.id, changes: [{ field: "notes", oldValue: null, newValue: "J" }] },
+      ],
+    }),
+  );
+  const history = createRecordHistoryReaderService(orm, registry);
+  const mixedIds = [aishaHolding.id, joeHolding.id];
+  const read = await records.read(aisha, "inventory.Holding", mixedIds);
+  const rows = await ports.readRecordsByIds(aisha, "inventory.Holding", mixedIds);
+  const page = await ports.listRecords(aisha, "inventory.Holding", { first: 1 });
+  const histories = await history.readHistories(aisha, "inventory.Holding", mixedIds, {});
+  const loaded = await history.readRecords(aisha, "inventory.Holding", mixedIds);
+  await expect(
+    history.readHistory(aisha, "inventory.Holding", joeHolding.id, {}),
+  ).rejects.toMatchObject({ code: "FORBIDDEN" });
+
+  expect([...read.keys()]).toEqual([aishaHolding.id]);
+  expect(rows.map(({ id }) => id)).toEqual([aishaHolding.id]);
+  expect(page.edges.map(({ node }) => node.id)).toEqual([aishaHolding.id]);
+  expect(await page.totalCount()).toBe(2);
+  expect([...histories.keys()]).toEqual([aishaHolding.id]);
+  expect([...loaded.keys()]).toEqual([aishaHolding.id]);
 });
 
 test("an inventory manager's assets are never held by their report", async ({ orm, seed }) => {

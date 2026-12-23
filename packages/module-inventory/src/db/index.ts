@@ -10,10 +10,5 @@ export {
   assetRepository,
   type NewAsset,
 } from "./assetRepository";
-export {
-  type Model,
-  type ModelRepository,
-  modelRepository,
-  type NewModel,
-} from "./modelRepository";
+export { type ModelRepository, modelRepository, type NewModel } from "./modelRepository";
 export { type Holding, type HoldingRepository, holdingRepository } from "./holdingRepository";
