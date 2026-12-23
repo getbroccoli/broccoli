@@ -1,5 +1,15 @@
 # @getbroccoli/web-sdk
 
+## 0.1.58
+
+### Changed
+
+- A `Checkbox` with `indeterminate` shows a dash instead of a tick, so a table's header no longer looks as if every row is selected when only some are.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.57
 
 ### Changed
