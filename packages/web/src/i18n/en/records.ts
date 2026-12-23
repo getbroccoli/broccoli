@@ -64,7 +64,7 @@ export const recordsEn = {
   "records.history.older": "Show older changes",
   "records.history.error": "Couldn’t load the history.",
   "records.history.retry": "Try again",
-  "records.import.menu": "Import",
+  "records.import.menu": "Import…",
   "records.import.title": "Import {labelPlural}",
   "records.import.fileLine": "{name} · {count} rows",
   "records.import.fileLine.one": "{name} · 1 row",

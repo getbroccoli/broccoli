@@ -1,6 +1,8 @@
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
 
+import { listViewDragOrder, listViewDragShifts, type ListViewTabBox } from "./listViewDragLayout";
 import type { ResolvedListView } from "./personalListViews";
+import { trackPointerDrag } from "./trackPointerDrag";
 
 type DragPersonal = {
   tabs: readonly ResolvedListView[];
@@ -9,220 +11,99 @@ type DragPersonal = {
   cancelDrag: () => void;
 };
 
-type DragStart = { pointerId: number; rowId: string; startX: number; startY: number };
-
-type GestureInput = {
-  event: ReactPointerEvent<HTMLElement>;
-  rowId: string;
-  strip: Element | null;
-  latest: { current: DragPersonal };
-  setDraggingId: (id: string | null) => void;
-  setPreviewOrder: (order: string[] | null) => void;
-  dragCleanup: { current: (() => void) | null };
+type ListViewDrag = {
+  id: string;
+  /** How far the held tab is from its place. */
+  offset: number;
+  /** How far each other tab stands aside. */
+  shifts: ReadonlyMap<string, number>;
 };
 
-/** How far a pointer moves before dragging an own view starts. */
-const DRAG_DISTANCE = 5;
-
-/** Pointer and escape handling for dragging an own view tab in the desktop tab row. */
+/** Dragging an own view's tab: the tabs stay in place in the page and only shift until release. */
 export function useListViewDrag(personal: DragPersonal) {
-  const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [previewOrder, setPreviewOrder] = useState<string[] | null>(null);
-  const dragCleanup = useRef<(() => void) | null>(null);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<ListViewDrag | null>(null);
+  const { settling, settle } = useSettlingTabs(stripRef);
+  const cancelPress = useRef<(() => void) | null>(null);
   const latest = useRef(personal);
   useEffect(() => {
     latest.current = personal;
   });
-  useEffect(
-    () => () => {
-      const cleanup = dragCleanup.current;
-      if (!cleanup) return;
-      cleanup();
-      latest.current.cancelDrag();
-    },
-    [],
-  );
-  const startDrag = (event: ReactPointerEvent<HTMLElement>, rowId: string) => {
-    if (event.pointerType === "mouse" && event.button !== 0) return;
-    if (dragCleanup.current) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const tab = event.currentTarget.closest('[role="tab"]');
-    const strip = event.currentTarget.closest('[role="tablist"]') ?? tab?.parentElement ?? null;
-    dragCleanup.current = startDragGesture({
-      event,
-      rowId,
-      strip,
-      latest,
-      setDraggingId,
-      setPreviewOrder,
-      dragCleanup,
+  useEffect(() => () => cancelPress.current?.(), []);
+  const startDrag = (event: ReactPointerEvent<HTMLElement>, id: string) => {
+    if (event.button !== 0) return;
+    cancelPress.current?.();
+    let boxes: ListViewTabBox[] = [];
+    let order: string[] = [];
+    const release = () => {
+      settle();
+      setDrag(null);
+    };
+    cancelPress.current = trackPointerDrag(event, {
+      onStart: () => {
+        boxes = tabBoxesOf(stripRef.current);
+        latest.current.beginDrag();
+      },
+      onMove: (pointerX, offset) => {
+        order = listViewDragOrder(ownIdsOf(latest.current.tabs), boxes, id, pointerX);
+        setDrag({ id, offset, shifts: listViewDragShifts(boxes, order) });
+      },
+      onDrop: () => {
+        release();
+        latest.current.commitDrag(order, id);
+      },
+      onCancel: () => {
+        release();
+        latest.current.cancelDrag();
+      },
     });
   };
-  return { draggingId, previewOrder, startDrag };
+  return { stripRef, drag, moving: drag !== null || settling, startDrag };
 }
 
-function startDragGesture(input: GestureInput): () => void {
-  const gesture = dragGestureOf(input);
-  window.addEventListener("pointermove", gesture.move);
-  window.addEventListener("pointerup", gesture.up);
-  window.addEventListener("pointercancel", gesture.cancel);
-  window.addEventListener("keydown", gesture.keyDown);
-  window.addEventListener("blur", gesture.abort);
-  return gesture.cleanup;
-}
-
-function dragGestureOf(input: GestureInput) {
-  const { event, rowId, strip, latest, setDraggingId, setPreviewOrder, dragCleanup } = input;
-  const start: DragStart = {
-    pointerId: event.pointerId,
-    rowId,
-    startX: event.clientX,
-    startY: event.clientY,
+/** Slides every own tab from where a drag left it to where it now belongs. */
+function useSettlingTabs(stripRef: { current: HTMLElement | null }) {
+  const [released, setReleased] = useState<ReadonlyMap<string, number> | null>(null);
+  useEffect(() => {
+    if (!released) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const slides = ownTabsOf(stripRef.current).flatMap(({ id, element }) => {
+      const from = (released.get(id) ?? 0) - element.getBoundingClientRect().left;
+      if (still || !released.has(id) || Math.abs(from) < 1) return [];
+      return element.animate([{ transform: `translateX(${from}px)` }, { transform: "none" }], {
+        duration: 200,
+        easing: "cubic-bezier(.2,.8,.2,1)",
+      });
+    });
+    let current = true;
+    void Promise.allSettled(slides.map(({ finished }) => finished)).then(() => {
+      // One more pass once the tabs stand still, so the strip's sliding background finds its place unseen.
+      if (current) setReleased(slides.length > 0 ? new Map() : null);
+    });
+    return () => {
+      current = false;
+      for (const slide of slides) slide.cancel();
+    };
+  }, [released, stripRef]);
+  return {
+    settling: released !== null,
+    settle: () =>
+      setReleased(new Map(tabBoxesOf(stripRef.current).map(({ id, left }) => [id, left]))),
   };
-  let active = false;
-  let cancelled = false;
-  let currentOrder: string[] = [];
-  let centers = new Map<string, number>();
-  const gesture = {
-    move(this: void, moveEvent: PointerEvent) {
-      if (cancelled || moveEvent.pointerId !== start.pointerId) return;
-      if (!active) {
-        if (!movedEnough(start, moveEvent)) return;
-        if (!strip?.isConnected) {
-          gesture.abort();
-          return;
-        }
-        centers = ownTabCentersOf(strip);
-        if (centers.size === 0) {
-          gesture.abort();
-          return;
-        }
-        active = true;
-        currentOrder = ownRowIdsOf(latest.current.tabs);
-        latest.current.beginDrag();
-        setDraggingId(rowId);
-        setPreviewOrder(currentOrder);
-      } else if (moveEvent.pointerType === "mouse" && moveEvent.buttons === 0) {
-        gesture.abort();
-        return;
-      }
-      if (!strip?.isConnected) {
-        gesture.abort();
-        return;
-      }
-      const next = ownOrderAtPointer(currentOrder, rowId, moveEvent.clientX, centers);
-      if (!next) {
-        gesture.abort();
-        return;
-      }
-      if (!sameOrder(currentOrder, next)) {
-        currentOrder = next;
-        setPreviewOrder(next);
-      }
-    },
-    up(this: void, upEvent: PointerEvent) {
-      if (upEvent.pointerId !== start.pointerId) return;
-      if (active && !strip?.isConnected) {
-        gesture.abort();
-        return;
-      }
-      gesture.cleanup();
-      if (!active) return;
-      suppressNextClick();
-      setDraggingId(null);
-      setPreviewOrder(null);
-      latest.current.commitDrag(currentOrder, rowId);
-    },
-    cancel(this: void, cancelEvent: PointerEvent) {
-      if (cancelEvent.pointerId !== start.pointerId) return;
-      if (active) gesture.abort();
-      else gesture.cleanup();
-    },
-    keyDown(this: void, keyEvent: KeyboardEvent) {
-      if (keyEvent.key !== "Escape" || !active || cancelled) return;
-      keyEvent.preventDefault();
-      gesture.abort();
-    },
-    abort(this: void) {
-      if (cancelled) return;
-      cancelled = true;
-      gesture.cleanup();
-      if (!active) return;
-      setDraggingId(null);
-      setPreviewOrder(null);
-      latest.current.cancelDrag();
-      suppressNextClick();
-    },
-    cleanup(this: void) {
-      window.removeEventListener("pointermove", gesture.move);
-      window.removeEventListener("pointerup", gesture.up);
-      window.removeEventListener("pointercancel", gesture.cancel);
-      window.removeEventListener("keydown", gesture.keyDown);
-      window.removeEventListener("blur", gesture.abort);
-      dragCleanup.current = null;
-    },
-  };
-  return gesture;
 }
 
-function movedEnough(start: DragStart, moveEvent: PointerEvent): boolean {
-  return (
-    Math.hypot(moveEvent.clientX - start.startX, moveEvent.clientY - start.startY) >= DRAG_DISTANCE
-  );
+function tabBoxesOf(strip: HTMLElement | null): ListViewTabBox[] {
+  return ownTabsOf(strip).map(({ id, element }) => {
+    const { left, width } = element.getBoundingClientRect();
+    return { id, left, width };
+  });
 }
 
-function ownRowIdsOf(tabs: readonly ResolvedListView[]): string[] {
-  return tabs.filter(({ own }) => own).flatMap(({ row }) => (row ? [row.id] : []));
+function ownTabsOf(strip: HTMLElement | null): { id: string; element: HTMLElement }[] {
+  const elements = strip?.querySelectorAll<HTMLElement>("[data-list-view-id]") ?? [];
+  return [...elements].map((element) => ({ id: element.dataset.listViewId!, element }));
 }
 
-function ownTabCentersOf(strip: Element): Map<string, number> {
-  const centers = new Map<string, number>();
-  for (const element of strip.querySelectorAll("[data-list-view-grip-id]")) {
-    const id = element.getAttribute("data-list-view-grip-id");
-    const tab = element.closest('[role="tab"]');
-    const rect = tab?.getBoundingClientRect();
-    if (id && rect) centers.set(id, rect.left + rect.width / 2);
-  }
-  return centers;
-}
-
-function ownOrderAtPointer(
-  currentOwnIds: readonly string[],
-  draggedId: string,
-  pointerX: number,
-  centers: ReadonlyMap<string, number>,
-): string[] | null {
-  const rendered: { id: string; center: number }[] = [];
-  const unrendered: string[] = [];
-  for (const id of currentOwnIds) {
-    if (id === draggedId) continue;
-    const center = centers.get(id);
-    if (center !== undefined) rendered.push({ id, center });
-    else unrendered.push(id);
-  }
-  if (rendered.length === 0) return null;
-  const insertion = rendered.filter(({ center }) => center < pointerX).length;
-  const next = rendered.map(({ id }) => id);
-  next.splice(insertion, 0, draggedId);
-  return [...next, ...unrendered];
-}
-
-function sameOrder(left: readonly string[], right: readonly string[]): boolean {
-  return left.length === right.length && left.every((id, index) => id === right[index]);
-}
-
-function suppressNextClick(): void {
-  const cleanup = () => {
-    window.removeEventListener("click", swallow, true);
-    window.removeEventListener("pointerdown", onPointerDown, true);
-  };
-  const swallow = (event: MouseEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
-    cleanup();
-  };
-  const onPointerDown = () => cleanup();
-  window.addEventListener("click", swallow, true);
-  window.addEventListener("pointerdown", onPointerDown, true);
+function ownIdsOf(tabs: readonly ResolvedListView[]): string[] {
+  return tabs.flatMap(({ own, row }) => (own && row ? [row.id] : []));
 }

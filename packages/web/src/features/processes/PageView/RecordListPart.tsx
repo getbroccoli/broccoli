@@ -13,10 +13,11 @@ import { fieldsOf, type ListRecordType } from "./listField";
 import { RecordListBulkBar } from "./RecordListBulkBar";
 import { useImportSheet } from "./RecordImport";
 import { RecordListData } from "./RecordListData";
+import { RecordListViewsRow } from "./RecordListViewsRow";
 import { recordListSearchActions } from "./recordListSearchActions";
 import { recordListSearchNoticeOf } from "./recordListSearchNoticeOf";
 import { canExportOf, plainListMenuShows } from "./plainListMenu";
-import { recordListToolbar } from "./recordListToolbar";
+import { recordListToolbar, reopeningList } from "./recordListToolbar";
 import { useRowCheck, useRowPick } from "./rowControls";
 import { recordListColumns } from "./recordListColumns";
 import { searchHintOf } from "./searchHintOf";
@@ -115,7 +116,6 @@ export function RecordListPart({
     },
   });
   const summary = summaryOf(notice, total, type?.label, type?.labelPlural);
-  const isLoading = listRead.loading && Boolean(listRead.data);
   const bulk = useRecordListBulk(
     element.props.bulkSelection,
     bindings?.bulkSelection,
@@ -140,22 +140,23 @@ export function RecordListPart({
       actions={!selecting && !fold && slots?.actions}
     />
   );
-  // On a wide screen the toolbar and bulk bar sit in the table's card; elsewhere above the rows.
+  // The toolbar sits in the rows' card, and on a wide screen the bulk bar does too.
   // A folded list hides its rows while they reload, so its toolbar stays above them and keeps focus.
   const inCard = Boolean(!fold && showResults && !emptyLine);
+  const shownList = reopeningList(listState, foldedEmpty ? () => setOpen(true) : undefined);
+  const listActions = !fold && !emptyLine && slots?.actions;
   const toolbar =
-    !selecting && (showControls || (!fold && !emptyLine && slots?.actions))
+    !selecting && showControls
       ? recordListToolbar({
-          list: listState,
+          list: shownList,
           columns: tableColumns,
           filterBar: hasFilterBar,
           searchHint: searchHintOf(type?.fields ?? [], type?.titleField),
           searchPlaceholder: hasFilterBar ? searchPlaceholderOf(type) : undefined,
           recordType: canExportOf(type, refused) ? element.props.recordType : undefined,
           onImport: imports.open,
-          actions: !fold && !emptyLine && slots?.actions,
-          reopen: foldedEmpty ? () => setOpen(true) : undefined,
-          inCard,
+          // A list whose only control is the "…" menu keeps its buttons beside it.
+          actions: !ownControls && listActions,
         })
       : undefined;
   const bulkBar = selecting && (
@@ -189,7 +190,7 @@ export function RecordListPart({
       toolbar={toolbar}
       sort={sort ?? NO_SORT}
       onSortChange={(next) => changeSearch({ sort: nextSortOf(sort, next) })}
-      isLoading={isLoading}
+      isLoading={listRead.loading && Boolean(listRead.data)}
       notice={rowsNotice}
       pager={pager}
       summary={summary}
@@ -197,10 +198,11 @@ export function RecordListPart({
   );
   // A part that shows nothing renders nothing, so a page's side column keeps no empty box of its
   // own: an aside holding only this list is :empty and collapses.
-  const showsToolbar = Boolean(toolbar) && (showResults || showEmptyFold);
+  const showsControls = showResults || showEmptyFold;
+  const showsToolbar = Boolean(toolbar) && showsControls;
   if (!(fold && !foldedEmpty) && !bulkBar && !showsToolbar && !showResults) return null;
   return (
-    <div className="grid grid-cols-1 gap-2">
+    <div className="grid grid-cols-1 gap-3">
       {fold && !foldedEmpty && (
         <FoldHeading
           title={
@@ -213,15 +215,15 @@ export function RecordListPart({
           actions={!selecting && slots?.actions}
         />
       )}
-      {bulkBar && <div className={cn(BULK_BAR_BOX, inCard && "md:hidden")}>{bulkBar}</div>}
-      {toolbar && showsToolbar && (
-        <TableToolbar
-          className={cn(inCard && "md:hidden")}
-          start={toolbar.start}
-          end={toolbar.end}
-          menu={toolbar.menu}
+      {showsControls && (
+        <RecordListViewsRow
+          personal={shownList.personal}
+          hasViews={query.views.length > 0}
+          actions={(ownControls || !showControls) && listActions}
         />
       )}
+      {bulkBar && <div className={cn(BULK_BAR_BOX, inCard && "md:hidden")}>{bulkBar}</div>}
+      {toolbar && showsToolbar && !inCard && <TableToolbar {...toolbar} />}
       {showResults && (emptyLine ? emptyList : list)}
       {imports.sheet}
     </div>

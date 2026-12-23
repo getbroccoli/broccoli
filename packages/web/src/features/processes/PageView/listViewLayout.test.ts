@@ -1,8 +1,7 @@
 import { expect, it } from "vitest";
 
-import type { ListSearch } from "./listQueryOf";
 import {
-  clearListViewLayout,
+  removeUnsavedListView,
   copyListViewBrowserState,
   listViewLastSelectedKey,
   listViewFoldedKey,
@@ -10,12 +9,10 @@ import {
   listViewWidthsFallbackKey,
   listViewWidthsId,
   listViewWidthsKey,
-  type ListViewLayout,
   type ListViewStorage,
-  mergeListViewSearch,
   parseLastSelectedListView,
   parseListViewFolded,
-  parseListViewLayout,
+  parseUnsavedListView,
   readLastSelectedListView,
   removeListViewBrowserState,
   removeListViewBrowserStates,
@@ -136,23 +133,32 @@ it("ignores a throwing last view clear", () => {
   expect(() => setLastSelectedListView(storage, USER_ID, LIST_ID, null)).not.toThrow();
 });
 
-it("parses a saved layout", () => {
+it("parses unsaved changes", () => {
   expect(
-    parseListViewLayout('{"sort":"-date","columns":["reference","status"],"group":"status"}'),
+    parseUnsavedListView(
+      '{"chips":[],"sort":"-date","columns":["reference","status"],"group":"status"}',
+    ),
   ).toEqual({
+    chips: [],
     sort: "-date",
     columns: ["reference", "status"],
     group: "status",
   });
 });
 
-it.for([null, "{", "null", "[]", '"text"'])("returns undefined for layout storage %s", (raw) => {
-  expect(parseListViewLayout(raw)).toBeUndefined();
+it.for([null, "{", "null", "[]", '"text"'])("returns undefined for unsaved storage %s", (raw) => {
+  expect(parseUnsavedListView(raw)).toBeUndefined();
 });
 
-it("defaults missing or wrong-typed layout fields to null", () => {
-  expect(parseListViewLayout("{}")).toEqual({ sort: null, columns: null, group: null });
-  expect(parseListViewLayout('{"sort":5,"columns":"status","group":{}}')).toEqual({
+it("reads missing or wrong-typed unsaved values as null", () => {
+  expect(parseUnsavedListView("{}")).toEqual({
+    chips: null,
+    sort: null,
+    columns: null,
+    group: null,
+  });
+  expect(parseUnsavedListView('{"chips":{},"sort":5,"columns":"status","group":{}}')).toEqual({
+    chips: null,
     sort: null,
     columns: null,
     group: null,
@@ -171,47 +177,15 @@ it.for([null, "{", "{}", '"a"', "1"])("returns undefined for folded storage %s",
   expect(parseListViewFolded(raw)).toBeUndefined();
 });
 
-const search: ListSearch = {
-  view: "planned-jobs",
-  filter: [{ field: "status", equals: "planned" }],
-  chips: [{ field: "status", operator: "isAnyOf", value: ["planned"] }],
-};
-const layout: ListViewLayout = { sort: "-date", columns: ["reference", "date"], group: "status" };
-
-it("keeps the address's sort, columns, group and folded over the browser's", () => {
-  const address: ListSearch = {
-    ...search,
-    sort: "date",
-    columns: ["reference"],
-    group: "owner",
-    folded: ["address-folded"],
-  };
-
-  expect(mergeListViewSearch(address, layout, ["browser-folded"])).toEqual(address);
-});
-
-it("uses the browser's layout and folded groups when the address has none", () => {
-  expect(mergeListViewSearch(search, layout, ["browser-folded"])).toEqual({
-    ...search,
-    sort: "-date",
-    columns: ["reference", "date"],
-    group: "status",
-    folded: ["browser-folded"],
-  });
-});
-
-it("copies layout, folded groups and own widths to another view", () => {
+it("copies folded groups and own widths to another view", () => {
   const storage = memoryStorage({
     [listViewWidthsKey(USER_ID, LIST_ID, FROM_SLUG)]: '{"name":200}',
     [listViewWidthsFallbackKey(USER_ID, LIST_ID)]: '{"name":300}',
   });
   const folded = ["status:planned"];
 
-  copyListViewBrowserState(storage, USER_ID, LIST_ID, FROM_SLUG, TO_SLUG, layout, folded);
+  copyListViewBrowserState(storage, USER_ID, LIST_ID, FROM_SLUG, TO_SLUG, folded);
 
-  expect(JSON.parse(storage.getItem(listViewLayoutKey(USER_ID, LIST_ID, TO_SLUG))!)).toEqual(
-    layout,
-  );
   expect(JSON.parse(storage.getItem(listViewFoldedKey(USER_ID, LIST_ID, TO_SLUG))!)).toEqual(
     folded,
   );
@@ -223,7 +197,7 @@ it("copies the list's fallback widths when the source view has none", () => {
     [listViewWidthsFallbackKey(USER_ID, LIST_ID)]: '{"name":300}',
   });
 
-  copyListViewBrowserState(storage, USER_ID, LIST_ID, FROM_SLUG, TO_SLUG, layout, ["group:1"]);
+  copyListViewBrowserState(storage, USER_ID, LIST_ID, FROM_SLUG, TO_SLUG, ["group:1"]);
 
   expect(storage.getItem(listViewWidthsKey(USER_ID, LIST_ID, TO_SLUG))).toBe('{"name":300}');
 });
@@ -231,18 +205,15 @@ it("copies the list's fallback widths when the source view has none", () => {
 it("copies no widths when neither the view nor its list has saved widths", () => {
   const storage = memoryStorage();
 
-  copyListViewBrowserState(storage, USER_ID, LIST_ID, FROM_SLUG, TO_SLUG, layout, ["group:1"]);
+  copyListViewBrowserState(storage, USER_ID, LIST_ID, FROM_SLUG, TO_SLUG, ["group:1"]);
 
   expect(storage.getItem(listViewWidthsKey(USER_ID, LIST_ID, TO_SLUG))).toBeNull();
-  expect(JSON.parse(storage.getItem(listViewLayoutKey(USER_ID, LIST_ID, TO_SLUG))!)).toEqual(
-    layout,
-  );
   expect(JSON.parse(storage.getItem(listViewFoldedKey(USER_ID, LIST_ID, TO_SLUG))!)).toEqual([
     "group:1",
   ]);
 });
 
-it("clears a view's layout and folded state but keeps its widths", () => {
+it("drops a view's unsaved changes but keeps its folded groups and widths", () => {
   const storage = memoryStorage({
     [listViewLayoutKey(USER_ID, LIST_ID, TO_SLUG)]: '{"sort":"date"}',
     [listViewFoldedKey(USER_ID, LIST_ID, TO_SLUG)]: '["group:1"]',
@@ -250,10 +221,10 @@ it("clears a view's layout and folded state but keeps its widths", () => {
     [listViewWidthsFallbackKey(USER_ID, LIST_ID)]: '{"name":300}',
   });
 
-  clearListViewLayout(storage, USER_ID, LIST_ID, TO_SLUG);
+  removeUnsavedListView(storage, USER_ID, LIST_ID, TO_SLUG);
 
   expect(storage.getItem(listViewLayoutKey(USER_ID, LIST_ID, TO_SLUG))).toBeNull();
-  expect(storage.getItem(listViewFoldedKey(USER_ID, LIST_ID, TO_SLUG))).toBeNull();
+  expect(storage.getItem(listViewFoldedKey(USER_ID, LIST_ID, TO_SLUG))).toBe('["group:1"]');
   expect(storage.getItem(listViewWidthsKey(USER_ID, LIST_ID, TO_SLUG))).toBe('{"name":200}');
   expect(storage.getItem(listViewWidthsFallbackKey(USER_ID, LIST_ID))).toBe('{"name":300}');
 });

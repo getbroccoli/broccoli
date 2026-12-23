@@ -21,7 +21,7 @@ it("removes chips and toolbar filters when there is no filter-free view", () => 
   expect(calls.patch).toEqual([{ chips: [], filter: undefined }]);
 });
 
-it("keeps the open filter-free view and drops its layout overrides", () => {
+it("removes the filters of an open filter-free view and keeps its layout", () => {
   const calls = actionsOf({
     view: "all-jobs",
     filterFreeView: "all-jobs",
@@ -33,7 +33,7 @@ it("keeps the open filter-free view and drops its layout overrides", () => {
   calls.actions.showAll();
 
   expect(calls.after).toEqual([null]);
-  expect(calls.patch).toEqual([{ view: "all-jobs", chips: undefined, filter: undefined }]);
+  expect(calls.patch).toEqual([{ chips: [], filter: undefined }]);
 });
 
 it.for<{ name: string; sort?: Query["sort"]; order?: Query["order"]; expected: string }>([
@@ -73,7 +73,7 @@ it.for<{ name: string; sort?: Query["sort"]; order?: Query["order"]; expected: s
   expect(calls.patch).toEqual([
     {
       view: "all-jobs",
-      chips: undefined,
+      chips: [],
       filter: undefined,
       sort: expected,
       columns: ["reference", "date"],
@@ -95,7 +95,7 @@ it("forces no explicit sort and no grouping when the query has neither", () => {
   expect(calls.patch).toEqual([
     {
       view: "all-jobs",
-      chips: undefined,
+      chips: [],
       filter: undefined,
       sort: "",
       columns: ["reference"],

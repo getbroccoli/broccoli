@@ -16,6 +16,13 @@ import { user } from "../../auth";
 export const LIST_VIEW_NAME_UNIQUE = "list_views_name_unique";
 export const LIST_VIEW_BUILT_IN_UNIQUE = "list_views_built_in_unique";
 
+/** How a saved view sorts, groups and picks columns; null follows the list's own, an empty sort or group means none. */
+export interface ListViewLayout {
+  sort: string | null;
+  group: string | null;
+  columns: string[] | null;
+}
+
 /** One person's saved view of a record list: a changed module view, a hidden module view or their own view. */
 export const listViews = pgTable(
   "list_views",
@@ -32,6 +39,7 @@ export const listViews = pgTable(
     hidden: boolean("hidden").notNull().default(false),
     position: integer("position").notNull().default(0),
     chips: jsonb("chips").$type<unknown>(),
+    layout: jsonb("layout").$type<ListViewLayout>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

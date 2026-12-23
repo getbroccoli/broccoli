@@ -498,6 +498,13 @@
       "when": 1797886015151,
       "tag": "0071_document_folders",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1797940120787,
+      "tag": "0072_list_view_layout",
+      "breakpoints": true
     }
   ]
 }

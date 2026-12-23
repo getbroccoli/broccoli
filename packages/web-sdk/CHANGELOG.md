@@ -1,5 +1,27 @@
 # @getbroccoli/web-sdk
 
+## 0.1.54
+
+### Added
+
+- A `FilterField` option can be `loading`: its chip shows a placeholder bar until the name is known.
+- `PopoverContent` takes an `anchor`, the element it opens at when that is not its trigger.
+- The generated core GraphQL schema includes `ListView.layout` and `ListViewSaveInput.layout`, a view's saved sort, group and columns.
+
+### Changed
+
+- The white background of a segmented `Tabs` strip slides to the tab you open. It moves at once under reduced motion.
+- `FilterBar` keeps its `trailing` actions on the filter field's row; the chips take the rows below.
+- A table toolbar no longer draws a divider before its "…" menu.
+- On a phone, a table toolbar's filter field, Group, Sort, Columns and "…" are 44 px high.
+- `SortMenu` and `GroupMenu` show their choice in grey after the label, and their rows, like the "…" menu's, are 44 px high on a phone. The toolbar no longer uses the copy keys `table.sortedBy` and `table.groupedBy`; they stay for modules.
+- A filter chip is light grey throughout, and the filter field's icon is a grey outline.
+- A `DataTable`'s rows fade for 200 ms while they reload, and at once under reduced motion.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.53
 
 ### Added

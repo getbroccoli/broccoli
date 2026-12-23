@@ -27,6 +27,8 @@ export type ListRow = {
 };
 
 type Props = {
+  /** The list's toolbar, at the top of the rows' card. */
+  toolbar?: ReactNode;
   rows: ListRow[] | undefined;
   /** A grouped list's groups, each under its heading; `rows` is then every open group's rows. */
   groups?: DataTableGroup<ListRow>[];
@@ -53,6 +55,7 @@ type Props = {
  * field, then the others under it with their labels, wrapping; a pick anywhere on the row.
  */
 export function RecordListRows({
+  toolbar,
   rows,
   groups,
   fields: [first, ...rest],
@@ -134,13 +137,17 @@ export function RecordListRows({
   ];
   return (
     <section className={cn("overflow-hidden rounded-xl border border-border bg-card", className)}>
+      {toolbar && <div className="border-b border-border px-3 py-2.5">{toolbar}</div>}
       {!rows && !notice && <TableSkeleton columns={1} />}
       {placeholder}
       {!placeholder && pageCheck}
       {rows && !placeholder && (
         <ul
           aria-busy={isLoading}
-          className={cn("divide-y divide-border/40 text-sm", isLoading && "opacity-60")}
+          className={cn(
+            "divide-y divide-border/40 text-sm transition-opacity duration-200 motion-reduce:transition-none",
+            isLoading && "opacity-60",
+          )}
         >
           {groups ? groups.flatMap(groupItems) : rows.map(rowItem)}
         </ul>

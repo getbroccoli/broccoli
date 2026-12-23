@@ -124,6 +124,7 @@ test("hides an existing built-in view row when deleted by slug", async ({ orm, s
     name: "My planned",
     hidden: true,
     chips: null,
+    layout: null,
     position: 1,
   });
   expect(await views.list(OWNER, LIST_ID)).toEqual([deleted.listView]);

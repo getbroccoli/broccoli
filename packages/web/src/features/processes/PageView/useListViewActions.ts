@@ -33,7 +33,6 @@ import {
   canDeleteListView,
   type DeclaredListView,
   type ListViewRow,
-  type ListViewTarget,
   type ResolvedListView,
   resolveListViewTabs,
 } from "./personalListViews";
@@ -64,8 +63,6 @@ type Input = {
   tabs: readonly ResolvedListView[];
   navigate: (patch: ListSearch) => unknown;
   browser: { reset: () => void };
-  beforeWrite: (flushPending?: boolean) => Promise<void>;
-  pauseAutosave: (target: ListViewTarget) => () => void;
   refetchViews: () => void;
   rememberRestoredView: (slug: string | null) => void;
 };
@@ -80,19 +77,21 @@ export function useListViewActions(input: Input) {
     fetchPolicy: "no-cache",
   });
   const [deleteTarget, setDeleteTarget] = useState<ResolvedListView | null>(null);
-  const confirmDelete = async () => {
-    const target = deleteTarget;
-    if (!target) return;
-    setDeleteTarget(null);
-    await performDelete({ ...input, target, deleteView });
-  };
+  const deleteListView = (target: ResolvedListView) =>
+    void performDelete({ ...input, target, deleteView });
   return {
     deleteTarget,
-    askDelete: () => {
-      if (openTab && canDeleteListView(tabs)) setDeleteTarget(openTab);
+    /** Hides an open built-in view, which can be restored; asks first before deleting an own one. */
+    removeView: () => {
+      if (!openTab || !canDeleteListView(tabs)) return;
+      if (openTab.own) setDeleteTarget(openTab);
+      else deleteListView(openTab);
     },
     cancelDelete: () => setDeleteTarget(null),
-    confirmDelete,
+    confirmDelete: () => {
+      if (deleteTarget) deleteListView(deleteTarget);
+      setDeleteTarget(null);
+    },
     restore: () => performRestore({ ...input, restoreViews }),
   };
 }
@@ -100,21 +99,8 @@ export function useListViewActions(input: Input) {
 async function performDelete(
   input: Input & { target: ResolvedListView; deleteView: DeleteViewRun },
 ): Promise<void> {
-  const {
-    target,
-    userId,
-    listId,
-    cache,
-    tabs,
-    openSlug,
-    navigate,
-    deleteView,
-    beforeWrite,
-    pauseAutosave,
-  } = input;
-  const releasePause = pauseAutosave(target.target);
+  const { target, userId, listId, cache, tabs, openSlug, navigate, deleteView } = input;
   try {
-    await beforeWrite();
     const result = await deleteView({
       variables: {
         input: {
@@ -134,8 +120,6 @@ async function performDelete(
     }
   } catch {
     toast.error(t("processes.list.deleteFailed"));
-  } finally {
-    releasePause();
   }
 }
 
@@ -149,20 +133,13 @@ async function performRestore(input: Input & { restoreViews: RestoreViewsRun }):
     chipFields,
     filterBar,
     openSlug,
-    tabs,
     navigate,
     restoreViews,
     browser,
-    beforeWrite,
-    pauseAutosave,
     refetchViews,
   } = input;
   const browserSlugs = builtInListViewSlugs(declared, rows);
-  const activeTab = tabs.find(({ slug }) => slug === openSlug);
-  const affectsActive = Boolean(activeTab && browserSlugs.includes(activeTab.slug));
-  const releasePause = affectsActive && activeTab ? pauseAutosave(activeTab.target) : undefined;
   try {
-    if (affectsActive) await beforeWrite();
     const result = await restoreViews({ variables: { listId } });
     if (!removeRestoredListViews(cache, listId, result.deletedListViewIds ?? [])) refetchViews();
     if (userId) removeListViewBrowserStates(browserStorage(), userId, listId, browserSlugs);
@@ -183,8 +160,6 @@ async function performRestore(input: Input & { restoreViews: RestoreViewsRun }):
     }
   } catch {
     toast.error(t("processes.list.restoreFailed"));
-  } finally {
-    releasePause?.();
   }
 }
 

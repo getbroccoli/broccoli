@@ -17,6 +17,7 @@ function Tabs({ className, ...props }: TabsPrimitive.Root.Props) {
 function TabsList({
   variant = "underline",
   className,
+  children,
   ...props
 }: TabsPrimitive.List.Props & { variant?: TabsVariant }) {
   return (
@@ -24,12 +25,20 @@ function TabsList({
       data-slot="tabs-list"
       className={cn(
         variant === "segmented"
-          ? "inline-flex h-8 max-w-full overflow-x-auto rounded-[10px] bg-muted p-[3px]"
+          ? "relative isolate inline-flex h-8 max-w-full overflow-x-auto rounded-[10px] bg-muted p-[3px]"
           : "flex gap-6 border-b border-border",
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+      {variant === "segmented" && (
+        <TabsPrimitive.Indicator
+          data-slot="tabs-indicator"
+          className="absolute top-(--active-tab-top) left-(--active-tab-left) -z-1 h-(--active-tab-height) w-(--active-tab-width) rounded-lg bg-background shadow-xs transition-[left,width] duration-200 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
+        />
+      )}
+    </TabsPrimitive.List>
   );
 }
 
@@ -43,7 +52,7 @@ function TabsTab({
       data-slot="tabs-tab"
       className={cn(
         variant === "segmented"
-          ? "shrink-0 rounded-lg px-3 text-sm font-medium whitespace-nowrap text-foreground transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 data-active:bg-background data-active:shadow-xs"
+          ? "shrink-0 rounded-lg px-3 text-sm font-medium whitespace-nowrap text-foreground transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           : "-mb-px border-b-2 border-transparent pb-2 text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring/50 data-active:border-primary data-active:text-foreground",
         className,
       )}

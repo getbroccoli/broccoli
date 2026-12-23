@@ -50,6 +50,7 @@ export {
   type FieldFilter,
   type FilterChip,
   type FilterField,
+  type FilterFieldOption,
   type FilterKind,
   type FilterOperator,
   type FilterValueText,

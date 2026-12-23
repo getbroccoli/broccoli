@@ -11,6 +11,18 @@ type ListView {
   position: Int!
   "The saved filter chips, or null for a hidden built-in row."
   chips: JSON
+  "The saved sort, group and columns; null when the view was saved without them."
+  layout: ListViewLayout
+}
+
+"How a saved view sorts, groups and picks columns. Null follows the list's own setting."
+type ListViewLayout {
+  "The sort as the list page's address writes it, or empty for none."
+  sort: String
+  "The field to group by, or empty for none."
+  group: String
+  "The visible columns in order."
+  columns: [String!]
 }
 
 input ListViewSaveInput {
@@ -21,6 +33,14 @@ input ListViewSaveInput {
   builtIn: String
   name: String!
   chips: JSON!
+  "Replaces the saved sort, group and columns; leave it out to keep them."
+  layout: ListViewLayoutInput
+}
+
+input ListViewLayoutInput {
+  sort: String
+  group: String
+  columns: [String!]
 }
 
 input ListViewDeleteInput {

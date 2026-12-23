@@ -37,12 +37,13 @@ it("splits four own views into three shown tabs and the rest under more", () => 
     hidden: false,
     chips: [],
     position: index + 1,
+    layout: null,
   }));
   const tabs = resolveListViewTabs([{ name: "All jobs" }], rows, chipFields, false);
 
-  const { shown, more } = splitListViewTabs(tabs);
+  const { builtIn, own, more } = splitListViewTabs(tabs);
 
-  expect(shown.map(({ slug }) => slug)).toEqual([
+  expect([...builtIn, ...own].map(({ slug }) => slug)).toEqual([
     "all-jobs",
     "saved-view-1",
     "saved-view-2",
@@ -60,18 +61,36 @@ it("splits three own views with nothing under more", () => {
     hidden: false,
     chips: [],
     position: index + 1,
+    layout: null,
   }));
   const tabs = resolveListViewTabs([{ name: "All jobs" }], rows, chipFields, false);
 
-  const { shown, more } = splitListViewTabs(tabs);
+  const { builtIn, own, more } = splitListViewTabs(tabs);
 
-  expect(shown.map(({ slug }) => slug)).toEqual([
+  expect([...builtIn, ...own].map(({ slug }) => slug)).toEqual([
     "all-jobs",
     "saved-view-1",
     "saved-view-2",
     "saved-view-3",
   ]);
   expect(more).toEqual([]);
+});
+
+it("ignores a hidden orphaned built-in row", () => {
+  const row: ListViewRow = {
+    id: "view-3",
+    listId: LIST_ID,
+    builtIn: "removed-view",
+    name: "Old",
+    hidden: true,
+    chips: null,
+    position: 1,
+    layout: null,
+  };
+
+  const tabs = resolveListViewTabs([{ name: "All jobs" }], [row], chipFields, false);
+
+  expect(tabs.map(({ slug }) => slug)).toEqual(["all-jobs"]);
 });
 
 it("allows deleting a list view only when there is more than one tab", () => {
@@ -97,6 +116,7 @@ it("offers restore when any row is a built-in view", () => {
     hidden: false,
     chips: [],
     position: 1,
+    layout: null,
   };
   const hiddenBuiltIn: ListViewRow = {
     id: "b",
@@ -106,6 +126,7 @@ it("offers restore when any row is a built-in view", () => {
     hidden: true,
     chips: null,
     position: 2,
+    layout: null,
   };
   const orphaned: ListViewRow = {
     id: "c",
@@ -115,6 +136,7 @@ it("offers restore when any row is a built-in view", () => {
     hidden: false,
     chips: [],
     position: 3,
+    layout: null,
   };
 
   expect(canRestoreBuiltInListViews([])).toBe(false);

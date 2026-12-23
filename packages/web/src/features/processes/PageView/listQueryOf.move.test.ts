@@ -84,6 +84,7 @@ it("keeps the open view, its address overrides and its query when an own view mo
       hidden: false,
       chips: ownChips,
       position: 1,
+      layout: null,
     },
     {
       id: "view-2",
@@ -93,6 +94,7 @@ it("keeps the open view, its address overrides and its query when an own view mo
       hidden: false,
       chips: [],
       position: 2,
+      layout: null,
     },
   ];
   const addressChip = chips[0]!;
@@ -132,6 +134,7 @@ it("keeps the implicitly selected own view and its query when a reorder makes an
       hidden: false,
       chips: [{ field: "status", operator: "isAnyOf", value: ["planned"] }],
       position: 1,
+      layout: null,
     },
     {
       id: "b",
@@ -141,6 +144,7 @@ it("keeps the implicitly selected own view and its query when a reorder makes an
       hidden: false,
       chips: [{ field: "status", operator: "isAnyOf", value: ["completed"] }],
       position: 2,
+      layout: null,
     },
   ];
   const declared: DeclaredListView[] = [];

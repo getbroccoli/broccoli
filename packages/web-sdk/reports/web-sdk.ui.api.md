@@ -390,12 +390,19 @@ export interface FilterField {
     // (undocumented)
     name: string;
     // (undocumented)
-    options?: readonly {
-        id: string;
-        label: string;
-        className?: string;
-    }[];
+    options?: readonly FilterFieldOption[];
     to?: string | null;
+}
+
+// @public
+export interface FilterFieldOption {
+    // (undocumented)
+    className?: string;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    label: string;
+    loading?: boolean;
 }
 
 // @public (undocumented)
@@ -453,7 +460,7 @@ export function OptionCard<Value extends string>(input: Props_6<Value>): JSX.Ele
 export function Popover(input: Popover_2.Root.Props): React_2.JSX.Element;
 
 // @public (undocumented)
-export function PopoverContent(input: Popover_2.Popup.Props & Pick<Popover_2.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">): React_2.JSX.Element;
+export function PopoverContent(input: Popover_2.Popup.Props & Pick<Popover_2.Positioner.Props, "align" | "alignOffset" | "anchor" | "side" | "sideOffset">): React_2.JSX.Element;
 
 // @public (undocumented)
 export function PopoverDescription(input: Popover_2.Description.Props): React_2.JSX.Element;

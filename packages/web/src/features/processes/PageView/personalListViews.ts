@@ -12,7 +12,11 @@ import {
   type FilterField,
 } from "@getbroccoli/web-sdk/ui";
 
+import type { ListViewLayout } from "./listViewLayout";
 import { viewChipsOf } from "./viewChipsOf";
+
+/** The longest view name the account accepts, trimmed. */
+export const MAX_LIST_VIEW_NAME_LENGTH = 60;
 
 /** One row of the account's saved list views for a list. */
 export type ListViewRow = {
@@ -22,6 +26,7 @@ export type ListViewRow = {
   name: string | null;
   hidden: boolean;
   chips: unknown;
+  layout: ListViewLayout | null;
   position: number;
 };
 
@@ -73,16 +78,17 @@ export function resolveListViewTabs(
   ];
 }
 
-/** Splits tabs for the desktop row: all module views, then the first three own views, the rest in More. */
+/** Splits tabs for the desktop row: the module's views, the first three own ones, then the rest. */
 export function splitListViewTabs(tabs: readonly ResolvedListView[]): {
-  shown: ResolvedListView[];
+  builtIn: ResolvedListView[];
+  own: ResolvedListView[];
   more: ResolvedListView[];
 } {
-  const moduleTabs = tabs.filter(({ own }) => !own);
-  const ownTabs = tabs.filter(({ own }) => own);
+  const own = tabs.filter((tab) => tab.own);
   return {
-    shown: [...moduleTabs, ...ownTabs.slice(0, MAX_SHOWN_OWN_VIEWS)],
-    more: ownTabs.slice(MAX_SHOWN_OWN_VIEWS),
+    builtIn: tabs.filter((tab) => !tab.own),
+    own: own.slice(0, MAX_SHOWN_OWN_VIEWS),
+    more: own.slice(MAX_SHOWN_OWN_VIEWS),
   };
 }
 
@@ -195,9 +201,6 @@ export function listViewNameProblem(
 
 /** The most own view tabs shown beside the module tabs before folding into More. */
 const MAX_SHOWN_OWN_VIEWS = 3;
-
-/** The longest view name the account accepts, trimmed. */
-const MAX_LIST_VIEW_NAME_LENGTH = 60;
 
 function moduleTabOf(
   view: DeclaredListView,

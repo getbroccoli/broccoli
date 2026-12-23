@@ -43,6 +43,7 @@ it("lists declared module and edited built-in slugs for restore, excluding own v
       hidden: false,
       chips: [],
       position: 1,
+      layout: null,
     },
     {
       id: "view-2",
@@ -52,6 +53,7 @@ it("lists declared module and edited built-in slugs for restore, excluding own v
       hidden: false,
       chips: [],
       position: 2,
+      layout: null,
     },
   ];
 
@@ -155,6 +157,7 @@ it("lets an edited module view override its name and chips while keeping its dec
     hidden: false,
     chips: rowChips,
     position: 1,
+    layout: null,
   };
 
   const [tab] = resolveListViewTabs(declared, [row], chipFields, false);
@@ -196,6 +199,7 @@ it("empties an edited module view's conditions with a filter bar", () => {
     hidden: false,
     chips: rowChips,
     position: 1,
+    layout: null,
   };
 
   const [tab] = resolveListViewTabs(declared, [row], chipFields, true);
@@ -216,6 +220,7 @@ it("omits a module view's tab when its row is hidden", () => {
     hidden: true,
     chips: null,
     position: 1,
+    layout: null,
   };
 
   const tabs = resolveListViewTabs(
@@ -237,6 +242,7 @@ it("shows a visible orphaned built-in row as an own tab", () => {
     hidden: false,
     chips: [],
     position: 1,
+    layout: null,
   };
 
   const tabs = resolveListViewTabs([{ name: "All jobs" }], [row], chipFields, false);
@@ -264,22 +270,6 @@ it("shows a visible orphaned built-in row as an own tab", () => {
   ]);
 });
 
-it("ignores a hidden orphaned built-in row", () => {
-  const row: ListViewRow = {
-    id: "view-3",
-    listId: LIST_ID,
-    builtIn: "removed-view",
-    name: "Old",
-    hidden: true,
-    chips: null,
-    position: 1,
-  };
-
-  const tabs = resolveListViewTabs([{ name: "All jobs" }], [row], chipFields, false);
-
-  expect(tabs.map(({ slug }) => slug)).toEqual(["all-jobs"]);
-});
-
 it("keeps own views in row order after module tabs and drops unavailable row chips", () => {
   const notAnyOf: FilterChip = { field: "status", operator: "notAnyOf", value: ["completed"] };
   const isAnyOf: FilterChip = { field: "status", operator: "isAnyOf", value: ["planned"] };
@@ -297,6 +287,7 @@ it("keeps own views in row order after module tabs and drops unavailable row chi
         { field: "status", operator: "isAnyOf", value: ["removed"] },
       ],
       position: 1,
+      layout: null,
     },
     {
       id: "b",
@@ -306,6 +297,7 @@ it("keeps own views in row order after module tabs and drops unavailable row chi
       hidden: false,
       chips: [isAnyOf],
       position: 2,
+      layout: null,
     },
   ];
 

@@ -161,9 +161,14 @@ it("shows the first three own tabs in the pending order and the rest in More", (
     false,
   );
 
-  const { shown, more } = splitListViewTabs(tabs);
+  const { builtIn, own, more } = splitListViewTabs(tabs);
 
-  expect(shown.map(({ slug }) => slug)).toEqual(["all-jobs", "saved-d", "saved-c", "saved-b"]);
+  expect([...builtIn, ...own].map(({ slug }) => slug)).toEqual([
+    "all-jobs",
+    "saved-d",
+    "saved-c",
+    "saved-b",
+  ]);
   expect(more.map(({ slug }) => slug)).toEqual(["saved-a"]);
 });
 
@@ -298,6 +303,7 @@ function ownRow(id: string, name: string, position: number, hidden = false): Lis
     hidden,
     chips: hidden ? null : [],
     position,
+    layout: null,
   };
 }
 
@@ -316,5 +322,6 @@ function builtInRow(
     hidden,
     chips: hidden ? null : [],
     position,
+    layout: null,
   };
 }

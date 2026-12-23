@@ -1,6 +1,7 @@
 import { Rows } from "@phosphor-icons/react";
 
 import { t } from "../../copy";
+import { cn } from "../class-names";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "../dropdown-menu";
 
+import { TOUCH_ROWS } from "./touchRows";
 import { TableToolbarButton } from "./TableToolbarButton";
 
 type Props = {
@@ -29,9 +31,10 @@ export function GroupMenu({ fields, value, onChange }: Props) {
       <DropdownMenuTrigger
         render={<TableToolbarButton icon={<Rows aria-hidden />} label={t("table.group")} />}
       >
-        {current ? t("table.groupedBy", { field: current.label }) : t("table.group")}
+        {t("table.group")}
+        {current && <span className="text-muted-foreground"> · {current.label}</span>}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="end" className={cn("w-56", TOUCH_ROWS)}>
         <DropdownMenuGroup>
           <DropdownMenuLabel>{t("table.groupBy")}</DropdownMenuLabel>
           <DropdownMenuRadioGroup

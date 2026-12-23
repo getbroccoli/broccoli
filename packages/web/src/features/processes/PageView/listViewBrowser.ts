@@ -1,12 +1,11 @@
 import type { ListSearch } from "./listQueryOf";
 import {
-  copyListViewBrowserState,
-  type ListViewLayout,
   type ListViewStorage,
   listViewFoldedKey,
   listViewLayoutKey,
   parseListViewFolded,
-  parseListViewLayout,
+  parseUnsavedListView,
+  type UnsavedListView,
 } from "./listViewLayout";
 import type { ListViewTarget, ResolvedListView } from "./personalListViews";
 
@@ -37,16 +36,16 @@ export function browserStorage(): ListViewStorage {
   };
 }
 
-/** Reads one view's browser layout and folded groups. */
+/** Reads one view's unsaved changes and folded groups. */
 export function readListViewBrowser(
   userId: string | undefined,
   listId: string,
   slug: string | null,
-): { layout?: ListViewLayout; folded?: string[] } {
+): { unsaved?: UnsavedListView; folded?: string[] } {
   if (!userId || !slug) return {};
   const storage = browserStorage();
   return {
-    layout: parseListViewLayout(storage.getItem(listViewLayoutKey(userId, listId, slug))),
+    unsaved: parseUnsavedListView(storage.getItem(listViewLayoutKey(userId, listId, slug))),
     folded: parseListViewFolded(storage.getItem(listViewFoldedKey(userId, listId, slug))),
   };
 }
@@ -56,7 +55,7 @@ export function listViewTargetInput(target: ListViewTarget): { id: string } | { 
   return "id" in target ? { id: target.id } : { builtIn: target.builtIn };
 }
 
-/** Address overrides cleared when a view opens or resets. */
+/** Address overrides cleared when a view opens. */
 export function clearedListSearch() {
   return {
     sort: undefined,
@@ -66,6 +65,11 @@ export function clearedListSearch() {
     group: undefined,
     folded: undefined,
   };
+}
+
+/** Address values a view saves, cleared once they are saved or taken back. */
+export function clearedViewSettings() {
+  return { sort: undefined, columns: undefined, chips: undefined, group: undefined };
 }
 
 /** The address patch that opens the first remaining tab after the open view is removed, or null. */
@@ -152,39 +156,6 @@ export function stableOpenListViewSlug(
     return previousSlug;
   }
   return resolvedSlug;
-}
-
-/** Copies the effective open view's layout, folded groups and widths to a new view's keys. */
-export function copyCreatedListView(
-  userId: string,
-  listId: string,
-  fromSlug: string,
-  toSlug: string,
-  query: {
-    order?: { field: string; direction: "ASC" | "DESC" };
-    columns: readonly string[];
-    group?: { name: string };
-    folded: readonly string[];
-  },
-): void {
-  const layout: ListViewLayout = {
-    sort: query.order
-      ? query.order.direction === "DESC"
-        ? `-${query.order.field}`
-        : query.order.field
-      : null,
-    columns: [...query.columns],
-    group: query.group?.name ?? null,
-  };
-  copyListViewBrowserState(
-    browserStorage(),
-    userId,
-    listId,
-    fromSlug,
-    toSlug,
-    layout,
-    query.folded,
-  );
 }
 
 const ADDRESS_OVERRIDE_KEYS = ["chips", "filter", "sort", "columns", "group", "folded"] as const;

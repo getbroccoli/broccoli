@@ -1,6 +1,8 @@
 import { invalidInput, parseUuid } from "@getbroccoli/sdk";
 import { z } from "zod";
 
+import type { ListViewLayout } from "../db";
+
 /** The longest name a saved view may have, trimmed. */
 export const MAX_LIST_VIEW_NAME_LENGTH = 60;
 
@@ -15,7 +17,8 @@ const MAX_CHIP_TEXT_LENGTH = 1000;
 
 const MAX_LIST_ID_BYTES = 512;
 const MAX_BUILT_IN_LENGTH = 200;
-const MAX_CHIP_BYTES = 64 * 1024;
+const MAX_LIST_VIEW_COLUMNS = 500;
+const MAX_JSON_BYTES = 64 * 1024;
 export const MAX_LIST_VIEWS = 100;
 
 const OPERATOR_SHAPES = {
@@ -52,6 +55,13 @@ const chipSchema = z
   .refine(({ operator, value }) => CHIP_VALUES[OPERATOR_SHAPES[operator]].safeParse(value).success);
 
 const chipsSchema = z.array(chipSchema).max(MAX_LIST_VIEW_CHIPS);
+
+const layoutText = storable.max(MAX_CHIP_TEXT_LENGTH);
+const layoutSchema = z.object({
+  sort: layoutText.nullable().default(null),
+  group: layoutText.nullable().default(null),
+  columns: z.array(layoutText).max(MAX_LIST_VIEW_COLUMNS).nullable().default(null),
+});
 
 /** The trimmed view name, or a refusal naming the reason. */
 export function parseListViewName(raw: string): string {
@@ -109,10 +119,23 @@ export function parseBuiltIn(raw: string): string {
 export function parseListViewChips(raw: unknown): unknown[] {
   const parsed = chipsSchema.safeParse(raw);
   if (!parsed.success) throw invalidInput([{ field: "chips", code: "invalid" }]);
-  if (Buffer.byteLength(JSON.stringify(parsed.data), "utf8") > MAX_CHIP_BYTES) {
-    throw invalidInput([{ field: "chips", code: "too_long" }]);
-  }
+  refuseOversized("chips", parsed.data);
   return parsed.data;
+}
+
+/** The layout to store, or undefined when the save leaves the stored one alone. */
+export function parseListViewLayout(raw: unknown): ListViewLayout | undefined {
+  if (raw == null) return undefined;
+  const parsed = layoutSchema.safeParse(raw);
+  if (!parsed.success) throw invalidInput([{ field: "layout", code: "invalid" }]);
+  refuseOversized("layout", parsed.data);
+  return parsed.data;
+}
+
+function refuseOversized(field: string, value: unknown): void {
+  if (Buffer.byteLength(JSON.stringify(value), "utf8") > MAX_JSON_BYTES) {
+    throw invalidInput([{ field, code: "too_long" }]);
+  }
 }
 
 function isStorableString(value: string): boolean {

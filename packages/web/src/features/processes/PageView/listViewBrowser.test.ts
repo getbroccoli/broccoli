@@ -211,6 +211,7 @@ function resolvedTabs() {
     hidden: false,
     chips: [],
     position: 1,
+    layout: null,
   };
   return resolveListViewTabs(declared, [row], chipFields, false);
 }
@@ -225,6 +226,7 @@ function visibleTabs() {
     hidden: false,
     chips: [],
     position: 1,
+    layout: null,
   };
   return resolveListViewTabs(declared, [row], chipFields, false);
 }

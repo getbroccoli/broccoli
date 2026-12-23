@@ -3,7 +3,10 @@ import type { ReactNode } from "react";
 
 import { t } from "../../copy";
 import { Button } from "../button";
+import { cn } from "../class-names";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "../dropdown-menu";
+
+import { TOUCH_ROWS } from "./touchRows";
 
 type Props = { children: ReactNode };
 
@@ -13,12 +16,17 @@ export function TableMenu({ children }: Props) {
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="ghost" size="icon" className="size-8" aria-label={t("table.menu")} />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-11 md:size-8"
+            aria-label={t("table.menu")}
+          />
         }
       >
         <DotsThree weight="bold" aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
+      <DropdownMenuContent align="end" className={cn("w-58", TOUCH_ROWS)}>
         {children}
       </DropdownMenuContent>
     </DropdownMenu>

@@ -23,7 +23,7 @@ export function recordListSearchActions(query: SearchQuery, { setAfter, changeSe
   const showAll = () => {
     setAfter(null);
     const freeView = query.filterFreeView;
-    if (freeView === undefined) {
+    if (freeView === undefined || freeView === query.view) {
       changeSearch({ chips: [], filter: undefined });
       return;
     }
@@ -34,15 +34,15 @@ export function recordListSearchActions(query: SearchQuery, { setAfter, changeSe
             direction: query.sort.direction === "desc" ? ("DESC" as const) : ("ASC" as const),
           }
         : query.order;
-    const keepLayout =
-      freeView === query.view
-        ? {}
-        : {
-            sort: order ? `${order.direction === "DESC" ? "-" : ""}${order.field}` : "",
-            columns: query.columns,
-            group: query.group?.name ?? "",
-          };
-    changeSearch({ view: freeView, chips: undefined, filter: undefined, ...keepLayout });
+    changeSearch({
+      view: freeView,
+      // Said outright, or the view's own unsaved filters would come back.
+      chips: [],
+      filter: undefined,
+      sort: order ? `${order.direction === "DESC" ? "-" : ""}${order.field}` : "",
+      columns: query.columns,
+      group: query.group?.name ?? "",
+    });
   };
   return { clear, showAll };
 }

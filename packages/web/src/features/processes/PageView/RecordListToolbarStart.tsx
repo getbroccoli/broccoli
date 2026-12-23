@@ -6,28 +6,20 @@ import { t } from "@/i18n";
 import { LinkFilterPicker } from "./LinkFilterPicker";
 import { ListFilterChips } from "./ListFilterChips";
 import { ListFilterPicker } from "./ListFilterPicker";
-import { PersonalListViews } from "./PersonalListViews";
 import type { RecordListToolbarProps } from "./recordListToolbar";
 import { searchQueryOf } from "./searchQueryOf";
 
-/** The left of a record list's toolbar: views, filters and their chips. */
+/** The left of a record list's toolbar: its filters and their chips. */
 export function RecordListToolbarStart({
   list: { query, changeSearch, setAfter, viewer, personal },
   filterBar,
   searchHint,
   searchPlaceholder,
   trailing,
-  visibility,
-}: RecordListToolbarProps & {
-  trailing?: ReactNode;
-  visibility: "desktop" | "mobile" | "always";
-}) {
-  const { views, view, hasToolbarFilters, viewerFilter, filterSlots, allowedFields } = query;
+}: RecordListToolbarProps & { trailing?: ReactNode }) {
+  const { views, hasToolbarFilters, viewerFilter, filterSlots, allowedFields } = query;
   return (
     <>
-      {views.length > 0 && (
-        <PersonalListViews personal={personal} activeSlug={view} visibility={visibility} />
-      )}
       {filterBar && (
         <EmployeeFilterBar
           fields={viewer.chipFields}

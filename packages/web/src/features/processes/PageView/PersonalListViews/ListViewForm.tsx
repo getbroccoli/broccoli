@@ -1,51 +1,60 @@
-import { Button, Input } from "@getbroccoli/web-sdk/ui";
+import { Button, Input, Label } from "@getbroccoli/web-sdk/ui";
 import { useId } from "react";
 
 import { t } from "@/i18n";
 
-import type { ListViewFormState } from "../usePersonalListViews";
+import { MAX_LIST_VIEW_NAME_LENGTH } from "../personalListViews";
+import type { ListViewFormState, usePersonalListViews } from "../usePersonalListViews";
 
 type Props = {
+  personal: ReturnType<typeof usePersonalListViews>;
   form: ListViewFormState;
-  onNameChange: (name: string) => void;
-  onSubmit: () => void;
-  onCancel: () => void;
 };
 
-/** The New view and Rename view popover form. */
-export function ListViewForm({ form, onNameChange, onSubmit, onCancel }: Props) {
+/** The form that names a new view or renames the open one. */
+export function ListViewForm({ personal, form }: Props) {
+  const nameId = useId();
   const errorId = useId();
-  const trimmed = form.name.trim();
-  const invalid = trimmed.length === 0 || trimmed.length > 60;
+  const helpId = useId();
+  const length = form.name.trim().length;
+  const isNew = form.mode === "new";
   return (
     <form
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        onSubmit();
+        void personal.submitForm();
       }}
     >
-      <Input
-        value={form.name}
-        aria-label={t("processes.list.viewName")}
-        aria-invalid={Boolean(form.error)}
-        aria-describedby={form.error ? errorId : undefined}
-        autoFocus
-        onFocus={(event) => event.currentTarget.select()}
-        onChange={({ currentTarget }) => onNameChange(currentTarget.value)}
-      />
-      {form.error && (
-        <p id={errorId} role="alert" className="text-xs text-destructive">
-          {form.error}
-        </p>
-      )}
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={nameId}>{t("processes.list.viewName")}</Label>
+        <Input
+          id={nameId}
+          className="h-11 md:h-8"
+          value={form.name}
+          aria-invalid={Boolean(form.error)}
+          aria-describedby={form.error ? errorId : isNew ? helpId : undefined}
+          autoFocus
+          onFocus={(event) => event.currentTarget.select()}
+          onChange={({ currentTarget }) => personal.setFormName(currentTarget.value)}
+        />
+        {form.error && (
+          <p id={errorId} role="alert" className="text-xs text-destructive">
+            {form.error}
+          </p>
+        )}
+        {isNew && (
+          <p id={helpId} className="text-xs text-muted-foreground">
+            {t("processes.list.newViewHelp")}
+          </p>
+        )}
+      </div>
       <div className="flex justify-end gap-2">
         <Button
-          type="button"
           variant="ghost"
           size="sm"
           className="min-h-11 md:min-h-7"
-          onClick={onCancel}
+          onClick={personal.closeForm}
           disabled={form.busy}
         >
           {t("processes.list.cancel")}
@@ -54,9 +63,9 @@ export function ListViewForm({ form, onNameChange, onSubmit, onCancel }: Props) 
           type="submit"
           size="sm"
           className="min-h-11 md:min-h-7"
-          disabled={form.busy || invalid}
+          disabled={form.busy || length === 0 || length > MAX_LIST_VIEW_NAME_LENGTH}
         >
-          {form.mode === "new" ? t("processes.list.create") : t("processes.list.rename")}
+          {t(isNew ? "processes.list.create" : "processes.list.rename")}
         </Button>
       </div>
     </form>
