@@ -12,8 +12,6 @@ type Props = {
   employeeId: string;
   /** The section's name and first breadcrumb step. Left out: the person's name. */
   label?: string;
-  /** The root search field's placeholder. */
-  searchLabel?: string;
   /** The open place, where the page keeps it in its URL; the section keeps its own otherwise. */
   place?: DocumentPlace;
   onPlaceChange?: (place: DocumentPlace) => void;
@@ -22,11 +20,13 @@ type Props = {
 };
 
 /** One employee's documents as folders and files, with Add document and a document's preview. */
-export function EmployeeDocuments({ employeeId, label, searchLabel, parent, ...props }: Props) {
+export function EmployeeDocuments({ employeeId, label, parent, ...props }: Props) {
   const cache = useCache();
   const [ownPlace, setOwnPlace] = useState<DocumentPlace>({});
+  // A category saved in Settings in this tab changes it without a nudge, so each visit reads it again.
   const { data, error, refetch } = useQuery(EmployeeDocumentsDocument, {
     variables: { id: employeeId },
+    fetchPolicy: "cache-and-network",
   });
   const employee = data?.employee;
   const documents = employee?.documents;
@@ -47,9 +47,6 @@ export function EmployeeDocuments({ employeeId, label, searchLabel, parent, ...p
       label={
         label ??
         (employee ? `${employee.firstName} ${employee.lastName}` : t("documents.section.title"))
-      }
-      searchLabel={
-        searchLabel ?? t("documents.folders.searchOf", { name: employee ? employee.firstName : "" })
       }
       empty={t("documents.section.empty")}
       place={props.place ?? ownPlace}

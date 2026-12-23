@@ -1,13 +1,8 @@
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-
 import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { expect, inject, it, onTestFinished } from "vitest";
 
-import { createEmptyTestDatabase, createLogger } from "#test/support";
+import { coreMigrationsBefore, createEmptyTestDatabase, createLogger } from "#test/support";
 
 import { CORE_JOURNAL_TABLE, connectDatabase } from ".";
 
@@ -19,7 +14,7 @@ const OTHER_FILE_ID = "018dd238-f8b2-7000-8000-000000000102";
 const ATTACHMENT_ID = "018dd238-f8b2-7000-8000-000000000201";
 
 it("backfills attachment hashes and adds receipt reading consent", async () => {
-  const preMigrationFolder = preReceiptReadingMigrations();
+  const preMigrationFolder = coreMigrationsBefore("0068_");
   const database = await emptyDatabase();
   await migrate(database.orm, {
     migrationsFolder: preMigrationFolder,
@@ -50,26 +45,6 @@ it("backfills attachment hashes and adds receipt reading consent", async () => {
   `);
   expect(indexes).toEqual([{ indexname: "record_attachments_sha256_idx" }]);
 });
-
-function preReceiptReadingMigrations(): string {
-  const sourceFolder = fileURLToPath(new URL("../../../drizzle/", import.meta.url));
-  const folder = mkdtempSync(join(tmpdir(), "broccoli-pre-receipt-reading-"));
-  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
-  const journal = JSON.parse(readFileSync(join(sourceFolder, "meta/_journal.json"), "utf8")) as {
-    entries: { tag: string }[];
-  } & Record<string, unknown>;
-  const receiptReadingIndex = journal.entries.findIndex(({ tag }) => tag.startsWith("0068_"));
-  const entries = journal.entries.slice(
-    0,
-    receiptReadingIndex === -1 ? undefined : receiptReadingIndex,
-  );
-  mkdirSync(join(folder, "meta"), { recursive: true });
-  writeFileSync(join(folder, "meta/_journal.json"), JSON.stringify({ ...journal, entries }));
-  for (const { tag } of entries) {
-    copyFileSync(join(sourceFolder, `${tag}.sql`), join(folder, `${tag}.sql`));
-  }
-  return folder;
-}
 
 async function seedAttachment(orm: Awaited<ReturnType<typeof connectDatabase>>["orm"]) {
   await orm.execute(sql`

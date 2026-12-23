@@ -12,7 +12,7 @@ import {
   type NewDocument,
 } from "../db";
 import { unknownCategory } from "./documentCategoryOf";
-import { logDocumentRefusal, refuseDocument } from "./documentRefusal";
+import { logDocumentRefusal, refuseDocument, type DocumentRefusalIds } from "./documentRefusal";
 
 /** The answer a write gives when its employee is missing or hidden. */
 export function employeeNotFound(logger: Logger, employeeId: string | null): ApplicationError {
@@ -63,4 +63,13 @@ export async function withoutVanishedPlace<T>(logger: Logger, write: () => Promi
     logDocumentRefusal(logger, "INVALID_INPUT", { field: "folderId" });
     throw invalidInput([{ field: "folderId", code: "invalid_folder" }]);
   }
+}
+
+/** The refusal of who sees one company document, which its category decides. */
+export function refuseVisibilityOfCompanyDocument(
+  logger: Logger,
+  ids: DocumentRefusalIds = {},
+): ApplicationError {
+  logDocumentRefusal(logger, "INVALID_INPUT", { field: "visibility", ...ids });
+  return invalidInput([{ field: "visibility", code: "invalid_visibility" }]);
 }

@@ -1,3 +1,4 @@
+export { documentCategories } from "./documentCategoriesTable";
 export type { DocumentApprovalProcessKey, DocumentCategoryKind } from "./documentCategoriesTable";
 export {
   DOCUMENT_SORT_VALUES,
@@ -7,8 +8,13 @@ export {
   type DocumentRow,
   type DocumentSortValues,
   type NewDocument,
-  type StoredDocumentCategory,
 } from "./documentRepository";
+export {
+  documentCategoryRepository,
+  type DocumentCategoryRepository,
+  type NewDocumentCategory,
+  type StoredDocumentCategory,
+} from "./documentCategoryRepository";
 export {
   DOCUMENTS_CATEGORY_FOREIGN_KEY,
   DOCUMENTS_EMPLOYEE_FOREIGN_KEY,

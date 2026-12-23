@@ -159,7 +159,7 @@ export function PeopleViewSwitch({ search, writeSearch }: Pick<Props, "search" |
     <Tabs
       value={search.peopleView}
       onValueChange={(peopleView: DocumentsListSearch["peopleView"]) =>
-        writeSearch({ peopleView, q: undefined, after: undefined, category: undefined }, false)
+        writeSearch({ peopleView, q: undefined, after: undefined, filter: [] }, false)
       }
     >
       <TabsList variant="segmented" aria-label={t("documents.page.people")}>

@@ -39,3 +39,11 @@ it("starts at the open folder, else at its category's top level, else at the fir
   expect(startPlaceKey(options, { category: "payslips", folder: "deleted" })).toBe("payslips/");
   expect(startPlaceKey(options, {})).toBe("contract/");
 });
+
+it("calls the top level No folder when the company keeps documents without categories", () => {
+  const options = placeOptions([
+    { category: { key: "general_employee", name: "Employee files", general: true }, folders: [] },
+  ]);
+
+  expect(options.map(({ name }) => name)).toEqual(["No folder"]);
+});

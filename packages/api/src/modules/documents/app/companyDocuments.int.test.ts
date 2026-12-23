@@ -178,7 +178,9 @@ test("a create grant on self naming handbook cannot add a company document", asy
     ],
   });
 
-  await expect(documents.authorizeAdd(addsOwnHandbook, null, "handbook")).rejects.toMatchObject({
+  await expect(
+    documents.authorizeAdd(addsOwnHandbook, { employeeId: null, category: "handbook" }),
+  ).rejects.toMatchObject({
     code: "FORBIDDEN",
   });
   await expect(documents.add(addsOwnHandbook, handbookDocument())).rejects.toMatchObject({
@@ -191,9 +193,9 @@ test("a company upload naming contract is refused as unknown_category", async ({
   const { admin } = await documentReaders(orm, seed);
   const documents = documentService(orm);
 
-  await expect(documents.authorizeAdd(admin, null, "contract")).rejects.toMatchObject(
-    unknownCategory,
-  );
+  await expect(
+    documents.authorizeAdd(admin, { employeeId: null, category: "contract" }),
+  ).rejects.toMatchObject(unknownCategory);
   await expect(
     documents.add(admin, { ...handbookDocument(), category: "contract" }),
   ).rejects.toMatchObject(unknownCategory);

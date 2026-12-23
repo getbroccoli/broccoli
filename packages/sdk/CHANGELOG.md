@@ -1,5 +1,20 @@
 # @getbroccoli/sdk
 
+## 0.2.3
+
+### Added
+
+- `labelConditions` from `@getbroccoli/sdk/records`: the SQL conditions that keep a list's records by their labels.
+- A record type's `property` may set `sharing`, so each record says who reads it besides those with a grant on `all`. `RecordPropertyReach.sharedScopeOf` checks one record.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- Nothing required.
+
 ## 0.2.2
 
 ### Added

@@ -1,13 +1,17 @@
 import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
+import { createLabelService } from "../../src/core/labels";
 import { createLogger } from "../../src/core/logger";
 import {
   createDocumentFolderService,
   createDocumentService,
+  createDocumentSetupService,
+  createDocumentVisibilityService,
   documentRecordType,
 } from "../../src/modules/documents";
-import { createEmployeesHandle } from "../../src/modules/employees";
+import { createEmployeesHandle, securityForWrite } from "../../src/modules/employees";
+import { recordsHandle } from "./recordsHandle";
 import { signedIn } from "./signedIn";
 import { fileStorage } from "./statelessServices";
 import { testTransactor } from "./testTransactor";
@@ -56,7 +60,37 @@ export function documentService(
     logger: createLogger("silent"),
     employees: createEmployeesHandle({ orm }),
     files: fileStorage,
+    records: documentRecords(orm),
     ...overrides,
+  });
+}
+
+/** Clears the documents as a workspace reset does. */
+export function documentSetupService(orm: Orm) {
+  return createDocumentSetupService({ records: documentRecords(orm) });
+}
+
+/** The records handle over documents: their history and labels. */
+export function documentRecords(orm: Orm) {
+  return recordsHandle(orm, { document: documentRecordType(orm) });
+}
+
+/** The labels of documents, with test defaults. */
+export function documentLabels(orm: Orm) {
+  return createLabelService({
+    orm,
+    logger: createLogger("silent"),
+    recordTypes: { document: documentRecordType(orm) },
+    securityForWrite,
+  });
+}
+
+/** Who sees each document, with test defaults. */
+export function documentVisibilityService(orm: Orm) {
+  return createDocumentVisibilityService({
+    orm,
+    transact: testTransactor(orm),
+    logger: createLogger("silent"),
   });
 }
 

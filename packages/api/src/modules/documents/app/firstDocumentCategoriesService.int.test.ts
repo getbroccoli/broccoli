@@ -1,0 +1,157 @@
+import {
+  contractDocument,
+  documentCategoryService,
+  documentReaders,
+  documentService,
+  expect,
+  firstDocumentCategories,
+  hrHolder,
+  test,
+  VISA_CATEGORY_ID,
+  VISA_CATEGORY_KEY,
+} from "#test/support";
+
+test("is not set up until a category exists, and only HR is offered suggestions", async ({
+  orm,
+  seed,
+}) => {
+  const { asAna } = await documentReaders(orm, seed);
+  const hr = await hrHolder(orm, seed);
+  const first = await firstDocumentCategories(orm);
+
+  expect(await first.readSetup(asAna)).toEqual({
+    isSetUp: false,
+    canSetUp: false,
+    suggestions: [],
+  });
+  expect(await first.readSetup(hr)).toMatchObject({ isSetUp: false, canSetUp: true });
+});
+
+test("without categories, the employee and their manager see a new file and colleagues do not", async ({
+  orm,
+  seed,
+}) => {
+  const { ana, asAna, asBen, asPriya, admin } = await documentReaders(orm, seed);
+  const first = await firstDocumentCategories(orm);
+  await first.setUpWithoutCategories(await hrHolder(orm, seed));
+  const documents = documentService(orm);
+
+  const { id } = await documents.add(admin, {
+    ...contractDocument(ana),
+    category: "general_employee",
+  });
+
+  expect(await documents.readDownload(asAna, id)).not.toBeNull();
+  expect(await documents.readDownload(asBen, id)).not.toBeNull();
+  expect(await documents.readDownload(asPriya, id)).toBeNull();
+});
+
+test("without categories, nobody chooses who sees a single file", async ({ orm, seed }) => {
+  const { ana, admin } = await documentReaders(orm, seed);
+  const first = await firstDocumentCategories(orm);
+  await first.setUpWithoutCategories(await hrHolder(orm, seed));
+
+  const adding = documentService(orm).add(admin, {
+    ...contractDocument(ana),
+    category: "general_employee",
+    visibility: "VISIBLE_TO_HR_ONLY",
+  });
+
+  await expect(adding).rejects.toMatchObject({ code: "FORBIDDEN" });
+});
+
+test("creates the chosen suggestions with their access, then the company's own", async ({
+  orm,
+  seed,
+}) => {
+  const first = await firstDocumentCategories(orm, () => VISA_CATEGORY_ID);
+
+  const setup = await first.setUpWithCategories(await hrHolder(orm, seed), {
+    suggestionKeys: ["payslips", "right_to_work"],
+    ownCategories: [
+      {
+        name: "Visas",
+        kind: "EMPLOYEE_DOCUMENTS",
+        sensitive: true,
+        visibility: "VISIBLE_TO_HR_AND_MANAGER",
+      },
+    ],
+  });
+
+  expect(setup.isSetUp).toBe(true);
+  expect(await documentService(orm).listAllCategories()).toMatchObject([
+    { key: "right_to_work", sensitive: true, visibility: "VISIBLE_TO_HR_ONLY" },
+    { key: "payslips", sensitive: false, visibility: "VISIBLE_TO_HR_AND_EMPLOYEE" },
+    {
+      key: VISA_CATEGORY_KEY,
+      name: "Visas",
+      sensitive: true,
+      visibility: "VISIBLE_TO_HR_AND_MANAGER",
+    },
+  ]);
+});
+
+test("refuses a setup with no category chosen", async ({ orm, seed }) => {
+  const first = await firstDocumentCategories(orm);
+
+  await expect(
+    first.setUpWithCategories(await hrHolder(orm, seed), { suggestionKeys: [], ownCategories: [] }),
+  ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+});
+
+test("refuses a second setup", async ({ orm, seed }) => {
+  const hr = await hrHolder(orm, seed);
+  const first = await firstDocumentCategories(orm);
+  await first.setUpWithoutCategories(hr);
+
+  await expect(first.setUpWithoutCategories(hr)).rejects.toMatchObject({ code: "CONFLICT" });
+});
+
+test("refuses a setup by someone who may not manage categories", async ({ orm, seed }) => {
+  const { asAna } = await documentReaders(orm, seed);
+  const first = await firstDocumentCategories(orm);
+
+  await expect(first.setUpWithoutCategories(asAna)).rejects.toMatchObject({ code: "FORBIDDEN" });
+});
+
+test("refuses a setup naming a suggestion we do not offer", async ({ orm, seed }) => {
+  const first = await firstDocumentCategories(orm);
+
+  await expect(
+    first.setUpWithCategories(await hrHolder(orm, seed), {
+      suggestionKeys: ["payslips", "holiday_photos"],
+      ownCategories: [],
+    }),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "suggestionKeys", code: "invalid" }],
+  });
+});
+
+test("without categories, the access of employees' files stays as it was set up", async ({
+  orm,
+  seed,
+}) => {
+  const hr = await hrHolder(orm, seed);
+  await (await firstDocumentCategories(orm)).setUpWithoutCategories(hr);
+  const categories = documentCategoryService(orm);
+  const change = { key: "general_employee", visibility: "VISIBLE_TO_HR_ONLY" } as const;
+
+  await expect(categories.setVisibility(hr, change)).rejects.toMatchObject({ code: "CONFLICT" });
+
+  await categories.create(hr, { name: "Visas", kind: "EMPLOYEE_DOCUMENTS" });
+  expect(await categories.setVisibility(hr, change)).toMatchObject(change);
+});
+
+test("without categories, the place files are kept in cannot be deleted", async ({ orm, seed }) => {
+  const hr = await hrHolder(orm, seed);
+  await (await firstDocumentCategories(orm)).setUpWithoutCategories(hr);
+  const categories = documentCategoryService(orm);
+
+  await expect(categories.delete(hr, "general_company")).rejects.toMatchObject({
+    code: "CONFLICT",
+  });
+
+  await categories.create(hr, { name: "Policies", kind: "COMPANY_DOCUMENTS" });
+  expect(await categories.delete(hr, "general_company")).toBe("general_company");
+});

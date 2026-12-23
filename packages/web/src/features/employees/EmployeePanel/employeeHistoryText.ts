@@ -1,6 +1,7 @@
 import { DAY_FIELDS, shortDate, type WeekMinutes, weekSummary } from "@getbroccoli/web-sdk/terms";
 
-import type { BankHolidayCalendar } from "@/__generated__/graphql";
+import type { BankHolidayCalendar, DocumentVisibility } from "@/__generated__/graphql";
+import { visibilityText } from "@/features/documents";
 import { calendarName } from "@/features/termsDisplay";
 import { t } from "@/i18n";
 import { personHistoryParts } from "./moduleParts";
@@ -24,6 +25,7 @@ export function employeeChangeSentence({
 }): string | null {
   if (field === "workingWeek") return weekSentence(oldValue, newValue);
   if (field === "bankDetails") return t("people.history.bankDetailsChanged");
+  if (field === "documentVisibility") return visibilitySentence(oldLabel, newLabel);
   const fromModule = personHistoryParts
     .allParts()
     .map(({ changedAs }) => changedAs({ field, oldValue, newValue, oldLabel, newLabel }))
@@ -45,6 +47,18 @@ export function employeeChangeSentence({
       date: shortDate(cancelled.startDate),
     })
   );
+}
+
+/** A change of who can see a document, whose labels are visibilities; null when it is hidden. */
+function visibilitySentence(
+  oldLabel: string | null | undefined,
+  newLabel: string | null | undefined,
+): string | null {
+  if (!newLabel) return null;
+  return t("people.history.documentVisibilityChanged", {
+    from: visibilityText((oldLabel ?? null) as DocumentVisibility | null),
+    to: visibilityText(newLabel as DocumentVisibility),
+  });
 }
 
 /**

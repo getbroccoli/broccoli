@@ -1,22 +1,8 @@
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  ilike,
-  inArray,
-  isNotNull,
-  isNull,
-  ne,
-  sql,
-  type SQL,
-} from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import {
   afterKeyset,
   containsPattern,
-  isUniqueViolation,
   keysetOrder,
   type KeysetRow,
   type Orm,
@@ -25,25 +11,18 @@ import {
   type Tx,
 } from "@getbroccoli/sdk/db";
 
-import { DocumentCategoryNameTakenError } from "../domain";
-import {
-  DOCUMENT_CATEGORY_NAME_UNIQUE,
-  documentCategories,
-  type DocumentCategoryKind,
-} from "./documentCategoriesTable";
+import type { EmployeeDocumentVisibility } from "../domain";
 import { documents } from "./documentsTable";
 
 /** A document row as stored; the service maps it to its own shape, the record type reads it whole. */
 export type DocumentRow = typeof documents.$inferSelect;
-
-/** A category as stored, with the kind that says whose documents it holds. */
-export type StoredDocumentCategory = typeof documentCategories.$inferSelect;
 
 /** A document to insert, its file already stored. */
 export interface NewDocument {
   /** Null for a company document. */
   employeeId: string | null;
   category: string;
+  visibility: EmployeeDocumentVisibility | null;
   /** Null at the category's top level. */
   folderId: string | null;
   name: string;
@@ -53,14 +32,6 @@ export interface NewDocument {
   addedByEmployeeId: string | null;
   addedAt: Date;
   updatedAt: Date;
-}
-
-/** A document category to insert, its key and position chosen by the service. */
-export interface NewDocumentCategory {
-  key: string;
-  name: string;
-  kind: DocumentCategoryKind;
-  position: number;
 }
 
 /** A document's sort values in a cursor: its added time, then its id. */
@@ -74,8 +45,8 @@ export interface DocumentPageQuery {
   limit: number;
   /** The condition selecting the categories and subjects the caller may read, before paging. */
   readableCondition: SQL;
-  /** Only this category; absent lists every reached one. */
-  category?: string;
+  /** What the list's filter by category and labels asks for. */
+  filterConditions: readonly SQL[];
   /** Only this employee; absent lists everyone, null is an id that is no uuid, which lists none. */
   employeeId?: string | null;
   /** Trimmed and non-blank, or null for no filter. */
@@ -97,37 +68,19 @@ export interface DocumentRepository {
   findByIds(ids: readonly string[], lock?: "update"): Promise<DocumentRow[]>;
   /** Up to `limit` employee documents the reader's reach and the filter allow, newest first. */
   findPage(query: DocumentPageQuery): Promise<KeysetRow<DocumentRow, DocumentSortValues>[]>;
-  /** Changes the document's name or category and its update time; null when it is gone. */
+  /** The categories holding an employee document that meets the condition and is not this employee's. */
+  findCategoryKeys(condition: SQL, excludedEmployeeId: string | null): Promise<Set<string>>;
+  /** Changes the document's own facts and its update time; null when it is gone. */
   update(
     id: string,
-    changes: { name?: string; category?: string; folderId?: string | null; updatedAt: Date },
+    changes: Partial<Pick<DocumentRow, "name" | "category" | "folderId" | "visibility">> & {
+      updatedAt: Date;
+    },
   ): Promise<DocumentRow | null>;
   /** Deletes the row and returns it as it was; null when it is gone. */
   delete(id: string): Promise<DocumentRow | null>;
-  /** Deletes every document and returns their file ids, so their bytes go with the rows. */
-  deleteAll(): Promise<string[]>;
-  /** Every document category of both kinds, whole rows, in display order. */
-  findCategories(): Promise<StoredDocumentCategory[]>;
-  findCategory(key: string): Promise<StoredDocumentCategory | null>;
-  /**
-   * Inserts the category; throws `DocumentCategoryNameTakenError` when another category has its
-   * name, ignoring case and outer spaces.
-   */
-  insertCategory(category: NewDocumentCategory): Promise<StoredDocumentCategory>;
-  /** Changes the name or sensitivity; throws `DocumentCategoryNameTakenError` alike; null when it is gone. */
-  updateCategory(
-    key: string,
-    changes: { name?: string; sensitive?: boolean },
-  ): Promise<StoredDocumentCategory | null>;
-  /** Puts the kind's categories at positions 1 to n, in the order given. */
-  reorderCategories(kind: DocumentCategoryKind, keys: readonly string[]): Promise<void>;
-  deleteCategory(key: string): Promise<void>;
-  /** The kind's categories, or the one with this key, held until the caller commits. */
-  lockCategories(
-    selector: { kind: DocumentCategoryKind } | { key: string },
-  ): Promise<StoredDocumentCategory[]>;
-  /** How many documents each category holds, in every status, by category key. */
-  findDocumentCounts(): Promise<Map<string, number>>;
+  /** Deletes every document; returns their file ids too, so their bytes go with the rows. */
+  deleteAll(): Promise<{ id: string; fileId: string }[]>;
 }
 
 export function documentRepository(db: Orm | Tx): DocumentRepository {
@@ -177,7 +130,7 @@ export function documentRepository(db: Orm | Tx): DocumentRepository {
       after,
       limit,
       readableCondition,
-      category,
+      filterConditions,
       employeeId,
       search,
       excludedEmployeeId,
@@ -185,7 +138,7 @@ export function documentRepository(db: Orm | Tx): DocumentRepository {
       const conditions = [
         isNotNull(documents.employeeId),
         readableCondition,
-        ...(category === undefined ? [] : [eq(documents.category, category)]),
+        ...filterConditions,
         ...(search ? [ilike(documents.name, containsPattern(search))] : []),
         ...employeeCondition(employeeId),
         ...(excludedEmployeeId ? [ne(documents.employeeId, excludedEmployeeId)] : []),
@@ -198,6 +151,20 @@ export function documentRepository(db: Orm | Tx): DocumentRepository {
         .orderBy(...orderByKeyset(NEWEST_FIRST))
         .limit(limit);
       return rows.map((node) => ({ node, values: [node.addedAt, node.id] }));
+    },
+
+    findCategoryKeys: async (condition, excludedEmployeeId) => {
+      const rows = await orm()
+        .selectDistinct({ category: documents.category })
+        .from(documents)
+        .where(
+          and(
+            isNotNull(documents.employeeId),
+            condition,
+            excludedEmployeeId ? ne(documents.employeeId, excludedEmployeeId) : undefined,
+          ),
+        );
+      return new Set(rows.map(({ category }) => category));
     },
 
     update: async (id, changes) => {
@@ -214,83 +181,9 @@ export function documentRepository(db: Orm | Tx): DocumentRepository {
       return row ?? null;
     },
 
-    deleteAll: async () =>
-      (await orm().delete(documents).returning({ fileId: documents.fileId })).map(
-        ({ fileId }) => fileId,
-      ),
-
-    findCategories: () =>
-      orm().select().from(documentCategories).orderBy(asc(documentCategories.position)),
-
-    findCategory: async (key) => {
-      const [row] = await orm()
-        .select()
-        .from(documentCategories)
-        .where(eq(documentCategories.key, key));
-      return row ?? null;
-    },
-
-    insertCategory: async (category) => {
-      try {
-        const [row] = await orm().insert(documentCategories).values(category).returning();
-        return row!;
-      } catch (error) {
-        throw categoryNameTakenOr(error);
-      }
-    },
-
-    updateCategory: async (key, changes) => {
-      try {
-        const [row] = await orm()
-          .update(documentCategories)
-          .set(changes)
-          .where(eq(documentCategories.key, key))
-          .returning();
-        return row ?? null;
-      } catch (error) {
-        throw categoryNameTakenOr(error);
-      }
-    },
-
-    reorderCategories: async (kind, keys) => {
-      for (const [index, key] of keys.entries()) {
-        await orm()
-          .update(documentCategories)
-          .set({ position: index + 1 })
-          .where(and(eq(documentCategories.kind, kind), eq(documentCategories.key, key)));
-      }
-    },
-
-    deleteCategory: async (key) => {
-      await orm().delete(documentCategories).where(eq(documentCategories.key, key));
-    },
-
-    lockCategories: (selector) =>
-      orm()
-        .select()
-        .from(documentCategories)
-        .where(
-          "kind" in selector
-            ? eq(documentCategories.kind, selector.kind)
-            : eq(documentCategories.key, selector.key),
-        )
-        .orderBy(asc(documentCategories.position), asc(documentCategories.key))
-        .for("update"),
-
-    findDocumentCounts: async () => {
-      const rows = await orm()
-        .select({ category: documents.category, documentCount: count() })
-        .from(documents)
-        .groupBy(documents.category);
-      return new Map(rows.map(({ category, documentCount }) => [category, documentCount]));
-    },
+    deleteAll: () =>
+      orm().delete(documents).returning({ id: documents.id, fileId: documents.fileId }),
   };
-}
-
-function categoryNameTakenOr(error: unknown): unknown {
-  return isUniqueViolation(error, DOCUMENT_CATEGORY_NAME_UNIQUE)
-    ? new DocumentCategoryNameTakenError()
-    : error;
 }
 
 /** The person's newest document first, the id breaking ties. */

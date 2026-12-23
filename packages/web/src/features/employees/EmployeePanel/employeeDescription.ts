@@ -110,6 +110,13 @@ export const EMPLOYEE_DESCRIPTION = {
       historyOnly: true,
     },
     {
+      key: "documentVisibility",
+      label: t("people.panel.history.documentVisibility"),
+      editor: "text",
+      format: (value) => value,
+      historyOnly: true,
+    },
+    {
       key: "documentFolder",
       label: t("people.panel.history.documentFolder"),
       editor: "text",

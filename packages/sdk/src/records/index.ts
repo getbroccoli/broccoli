@@ -1,5 +1,6 @@
 // Public values.
 export { LABEL_COLOURS } from "./label";
+export { labelConditions } from "./labelConditions";
 export { countRecordGroups, RECORD_GROUPS_MAX } from "./countRecordGroups";
 export { countRecords } from "./countRecords";
 export { listRecords } from "./listRecords";
@@ -70,6 +71,7 @@ export type {
   RecordProcessCapabilities,
   RecordProperty,
   RecordPropertyRow,
+  RecordPropertySharing,
   RecordPropertyValue,
   RecordTypeRegistration,
   RecordTypeRegistry,

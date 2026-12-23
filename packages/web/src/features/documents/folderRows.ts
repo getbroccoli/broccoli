@@ -4,6 +4,7 @@ import { t } from "@/i18n";
 
 import { documentAddedOn } from "./documentAddedOn";
 import type { DocumentCategorySection, DocumentFolderRow, DocumentRow } from "./cache";
+import { type ChosenDocumentFilter, isFiltering, matchesLabels } from "./documentFilter";
 import { type DocumentPlace, folderBranch, folderPath, foldersIn } from "./folderTree";
 
 /** One row of a section's table: a category at its root, a folder, or a document. */
@@ -35,23 +36,44 @@ type ViewInput = {
   place: DocumentPlace;
   /** Matches document names containing it, ignoring case; blank lists the open place. */
   query: string;
+  /** Keeps only documents with these labels; like a search, it looks below the open place. */
+  filter?: ChosenDocumentFilter;
   /** Searches every category, not just the open folder and those below it. */
   everywhere: boolean;
   sort: DataTableSort<FolderSortKey>;
 };
 
-/** The rows for a place, or for a search from it; a place that is gone shows the root. */
-export function folderView({ sections, place, query, everywhere, sort }: ViewInput): FolderView {
-  const section = sections.find(({ category }) => category.key === place.category);
+/** The section of a company that keeps documents without categories, whose category stays unnamed. */
+export function uncategorized(
+  sections: readonly DocumentCategorySection[],
+): DocumentCategorySection | undefined {
+  return sections.length === 1 && sections[0]?.category.general ? sections[0] : undefined;
+}
+
+/**
+ * The rows for a place, or for a search from it; a place that is gone shows the root, which
+ * without categories is the top level of the folders.
+ */
+export function folderView({
+  sections,
+  place,
+  query,
+  filter = {},
+  everywhere,
+  sort,
+}: ViewInput): FolderView {
+  const section =
+    sections.find(({ category }) => category.key === place.category) ?? uncategorized(sections);
   const path = section ? folderPath(section.folders, place.folder) : [];
   const folderId = path.at(-1)?.id ?? null;
   const needle = query.trim().toLowerCase();
-  if (needle) {
+  if (needle || isFiltering(filter)) {
     const searched = section && !everywhere ? [section] : sections;
     const branch = !everywhere && folderId ? folderBranch(section?.folders ?? [], folderId) : null;
     const rows = searched.flatMap((each) => {
       return each.documents
         .filter(({ name }) => name.toLowerCase().includes(needle))
+        .filter((document) => matchesLabels(document, filter))
         .filter(({ folderId: inFolder }) => !branch || (inFolder !== null && branch.has(inFolder)))
         .map((document) => documentRow(document, placePath(each, document.folderId)));
     });
@@ -134,10 +156,14 @@ function documentRow(document: DocumentRow, path: string): FolderRow {
   return { kind: "document", document, path };
 }
 
-/** "Contract › Changes": the category and the folders down to the one a document is in. */
+/**
+ * "Contract › Changes": the category and the folders down to the one a document is in. Without
+ * categories only the folders, so nothing at the top level.
+ */
 export function placePath(section: DocumentCategorySection, folderId: string | null): string {
   const folders = folderPath(section.folders, folderId ?? undefined);
-  return [section.category.name, ...folders.map(({ name }) => name)].join(" › ");
+  const { general, name: category } = section.category;
+  return [...(general ? [] : [category]), ...folders.map(({ name }) => name)].join(" › ");
 }
 
 function sortDocuments(rows: FolderRow[], { key, direction }: DataTableSort<FolderSortKey>) {

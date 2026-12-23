@@ -4,9 +4,10 @@ import type { RecordListProps } from "@getbroccoli/web-sdk/pages";
 import { cn, type DataTableColumn } from "@getbroccoli/web-sdk/ui";
 import type { ReactNode } from "react";
 
+import { RecordLabelPicker } from "@/features/labels";
+
 import { EditableCell } from "./EditableCell";
 import { FieldValue } from "./FieldValue";
-import { RecordLabelPicker } from "./RecordLabelPicker";
 import { CELL_EDIT_KINDS, type ListField } from "./listField";
 import { PickButton } from "./PickButton";
 import type { ListRow } from "./RecordListRows";

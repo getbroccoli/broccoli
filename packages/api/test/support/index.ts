@@ -40,8 +40,10 @@ export {
 } from "./manualProcessFixtures";
 export { addDocuments, CONTRACT_PDF, contractDocument, documentPeople } from "./documentService";
 export { documentFolderService, documentRecordTypeFor, documentReaders } from "./documentService";
-export { documentService, handbookDocument } from "./documentService";
-export { documentCategoryService, hrHolder } from "./documentCategory";
+export { documentService, documentSetupService, handbookDocument } from "./documentService";
+export { documentLabels, documentRecords, documentVisibilityService } from "./documentService";
+export { coreMigrationsBefore } from "./coreMigrationsBefore";
+export { documentCategoryService, firstDocumentCategories, hrHolder } from "./documentCategory";
 export { VISA_CATEGORY_ID, VISA_CATEGORY_KEY } from "./documentCategory";
 export { taskRecordType } from "../../src/core/tasks";
 export { employeeRecordType, securityForWrite, termsRecordType } from "../../src/modules/employees";

@@ -42,6 +42,28 @@ it("describes a change of bank details without their values", () => {
   expect(sentence).toBe("changed bank details");
 });
 
+it("words who could see a document before and after", () => {
+  const sentence = employeeChangeSentence({
+    field: "documentVisibility",
+    oldValue: "contract",
+    newValue: "contract",
+    oldLabel: "VISIBLE_TO_HR_ONLY",
+    newLabel: "VISIBLE_TO_HR_AND_EMPLOYEE",
+  });
+
+  expect(sentence).toBe("changed who can see a document from “Only HR” to “HR and the employee”");
+});
+
+it("leaves a hidden change of who can see a document to the generic history wording", () => {
+  const sentence = employeeChangeSentence({
+    field: "documentVisibility",
+    oldValue: null,
+    newValue: null,
+  });
+
+  expect(sentence).toBeNull();
+});
+
 it("describes giving a person their own working week", () => {
   const sentence = employeeChangeSentence({
     field: "workingWeek",

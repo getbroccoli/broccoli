@@ -65,6 +65,6 @@ export function readableRecordValue(
   reach: RecordPropertyReach,
   row: RecordPropertyRow | undefined,
 ): boolean {
-  const scope = reach.scopeOf(effectiveValue(row));
+  const scope = reach.sharedScopeOf(effectiveValue(row), row?.sharing);
   return scope === "all" || (row?.subject != null && isInRecordScope(scope, row.subject));
 }

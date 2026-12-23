@@ -15,8 +15,9 @@ import { SetDocumentCategorySensitiveDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { type DocumentCategorySetting, rememberCategory } from "./cache";
+import { CategoryVisibilityDialog } from "./CategoryVisibilityDialog";
 import { DeleteDocumentCategoryDialog } from "./DeleteDocumentCategoryDialog";
-import { DocumentCategoryNameDialog } from "./DocumentCategoryNameDialog";
+import { RenameDocumentCategoryDialog } from "./RenameDocumentCategoryDialog";
 import { TurnOrdinaryDialog } from "./TurnOrdinaryDialog";
 
 type Props = {
@@ -25,9 +26,9 @@ type Props = {
   onStale: () => void;
 };
 
-/** A category's ⋯ menu: rename, turn it sensitive or ordinary, and delete it while empty. */
+/** A category's ⋯ menu: rename, change who can see it, turn it sensitive or ordinary, and delete it while empty. */
 export function DocumentCategoryMenu({ category, onStale }: Props) {
-  const [open, setOpen] = useState<"rename" | "ordinary" | "delete" | null>(null);
+  const [open, setOpen] = useState<"rename" | "visibility" | "ordinary" | "delete" | null>(null);
   const cache = useCache();
   const [setSensitive, changing] = usePayloadMutation(SetDocumentCategorySensitiveDocument);
 
@@ -72,6 +73,9 @@ export function DocumentCategoryMenu({ category, onStale }: Props) {
           <DropdownMenuItem onClick={() => setOpen("rename")}>
             {t("settings.documents.rename")}
           </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setOpen("visibility")}>
+            {t("settings.documents.changeVisibility")}
+          </DropdownMenuItem>
           <DropdownMenuItem
             disabled={changing.loading}
             onClick={() => {
@@ -102,9 +106,8 @@ export function DocumentCategoryMenu({ category, onStale }: Props) {
         </DropdownMenuContent>
       </DropdownMenu>
       {/* Mounted per opening, so each starts from the category as it is now. */}
-      {open === "rename" && (
-        <DocumentCategoryNameDialog category={category} kind={category.kind} onClose={close} />
-      )}
+      {open === "rename" && <RenameDocumentCategoryDialog category={category} onClose={close} />}
+      {open === "visibility" && <CategoryVisibilityDialog category={category} onClose={close} />}
       {open === "ordinary" && (
         <TurnOrdinaryDialog category={category} onClose={close} onStale={onStale} />
       )}

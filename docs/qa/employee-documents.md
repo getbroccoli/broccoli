@@ -7,14 +7,15 @@ A manual check that an admin adds, opens, renames, moves and deletes an employee
 1. Start the stack and create the owner as in [QA setup](setup.md), then add Ana Silva, Ben Okafor, Priya Shah and Chris Lee under Add employees.
 2. On Ana's panel, set her manager to Ben; on Priya's, give her the Admin profile; Chris has no manager. Invite all four as [Invites](invites.md) shows, and sign in as each in a browser of their own.
 3. Create the sample files in an empty folder, as [sample files](#sample-files) shows.
-4. For the paging check, add 51 small files to Chris's Other in Priya's browser console, with Chris's id from his panel URL:
+4. Set documents up with every category, as [Setting up](#setting-up) shows.
+5. For the paging check, add 51 small files to Chris's Certificates and training in Priya's browser console, with Chris's id from his panel URL:
 
    ```js
    const body = new TextEncoder().encode("%PDF-1.7\n");
    for (let i = 1; i <= 51; i += 1) {
      const query = new URLSearchParams({
        employeeId: "<Chris id>",
-       category: "other",
+       category: "certificates",
        fileName: `note ${i}.pdf`,
      });
      const response = await fetch(`/api/documents?${query}`, { method: "POST", body });
@@ -71,9 +72,36 @@ printf 'PK\003\004' > notes.docx
 # photo.heic: any HEIC photo, such as one from an iPhone, saved as photo.heic.
 ```
 
+## Setting up
+
+A new workspace has no document category. The Simple check needs a workspace of its own.
+
+- [ ] As Ana, `/documents` says "Documents aren’t set up yet" and "An admin needs to set them up first."; nothing offers the setup.
+- [ ] As Priya, Documents opens "Set up documents" with Simple chosen and With categories beside it. Set up later returns to the app, and Documents opens the setup again.
+- [ ] With categories, Continue: company and employee categories side by side, none ticked, Set up documents disabled until one is.
+- [ ] Add your own under employee categories: "Other", HR and the employee; it lists ticked. The same name again says "Another category already has this name.".
+- [ ] Tick every category and Set up documents: toast "Documents are ready", and Documents opens on the Company tab, which lists the company ones.
+- [ ] In a new workspace, choose Simple and Set up documents: one step, no question about access. A person's Documents show their folders at the top with no category; Add document asks for File, Folder, Name and Labels; All documents has no Category or Who can see it column.
+- [ ] In that workspace, Settings → Documents: each kind says its files are kept in folders and who can see them, with no category to change until you add one.
+- [ ] There, Ana and her manager Ben open a file added to Ana, and Chris does not; everyone opens a company file.
+- [ ] There, add the category "Contracts" in Settings → Documents: Ana's folders and files stay, now under Employee files beside Contracts.
+
+## As Priya, who can see a file
+
+- [ ] Add document to Ana's Contract: "Who can see it" starts on "HR and the employee". Choose "Only HR"; the note adds "You changed it for this file.". Ana does not see the file.
+- [ ] Its ⋯ menu, Who can see it…: choose "HR, the employee and their manager"; Ana and Ben open it, Chris does not, and Ana's History has a "changed who can see a document from … to …" line with both choices in words.
+- [ ] In Settings → Documents, change Contract's "Who can see it"; the file above keeps its own, and a new one starts with the new choice.
+- [ ] Ana's own ⋯ menu has no "Who can see it…", nor does a company document's.
+
+## As Priya, labels
+
+- [ ] Add labels on a row: search, tick one, and create "Probation"; the chips show without a reload and the preview does not open. At 390 px the row's ⋯ menu, Labels…, does the same.
+- [ ] Filter… by Labels keeps the rows with it, "is empty" those without one; clearing the filters shows every row. The same works in folders, across All folders.
+- [ ] Ana sees the labels of her files and cannot change them.
+
 ## As Priya, an admin
 
-- [ ] On Ana's panel, the Documents tab shows "Add document" and every employee category as a folder row, each with 0 documents and "—" for last added; the footer reads "9 categories".
+- [ ] On Ana's panel, the Documents tab shows "Add document" and every employee category as a folder row, each with 0 documents and "—" for last added; the footer counts the categories.
 - [ ] Add document: drop `Ana Silva contract.pdf`; Name fills with "Ana Silva contract.pdf"; choose Contract under Folder; Add. Toast "Document added."; Contract shows 1 document, and opening it lists the file with Added by, Added on and Size.
 - [ ] Clicking the row opens the preview sheet; the PDF shows inline; below it "Contract" and "Added by Priya Shah on <today>".
 - [ ] DevTools Network: the PDF response has `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox; frame-ancestors 'self'`, `Content-Disposition: inline; …`.
@@ -83,7 +111,7 @@ printf 'PK\003\004' > notes.docx
 - [ ] Add `diagram.png` to Other; it shows inline in the preview.
 - [ ] Add `notes.docx`; the preview shows "This type cannot be shown here. Download it to open it." and a Download button that saves `notes.docx`.
 - [ ] Rename the contract to "Contract 2026"; the row and preview update; Download of it saves "Contract 2026.pdf".
-- [ ] Its ⋯ menu offers Open, Download, Rename, Move to… and Delete. Move to… opens "Move “Contract 2026” to…" with a tree of the categories, Contract marked "Current folder" and the hint "Moving to another category changes who can see it."; choose Other; it lists in Other.
+- [ ] Its ⋯ menu offers Open, Download, Rename, Move to… and Delete. Move to… opens "Move “Contract 2026” to…" with a tree of the categories, Contract marked "Current folder" and the hint "Moving it doesn’t change who can see it."; choose Other; it lists in Other.
 - [ ] Delete it; the confirmation names it and Ana; toast "Document deleted"; it is gone.
 - [ ] Ana's History tab: lines "set Document … Document category …", "changed Document", "changed Document category", and the delete line keep "Contract 2026", "Other" and Priya as author.
 - [ ] Opening the deleted document's old URL in a new tab answers 404.
@@ -96,6 +124,7 @@ Add one document to each of Ana's Contract, Payslips, Fit notes, Performance rev
 Run this in Documents → Company › Policies, with "New folder" named "Several" open. Make the files with `for i in $(seq -w 1 12); do cp plan.pdf "policy $i.pdf"; done` in a folder of their own, and delete the folder's documents between checks.
 
 - [ ] Add document, Choose files: the system picker takes several files at once. Pick the 12 policies: the title reads "Add documents", each file is a card with its size, the list scrolls, there is no Name, Folder reads "Several" and the button reads "Add 12 documents".
+- [ ] On Ana's panel, add three files to Contract with "Only HR" and the label Signed: the note ends "You changed it for these files.", and all three show "Only HR" and Signed.
 - [ ] Add more files appends to the list, and so does a drop on the dialog, also when one file is chosen. × takes a file off, and the button's count follows.
 - [ ] Slow the network down in DevTools, then Add: the cards read Added, Adding… and Waiting, the button counts "Adding 2 of 12…", and Folder is disabled. The dialog closes with the toast "12 documents added", the folder lists all 12, and the Network tab shows the list read once after the last upload.
 - [ ] Add again and press Stop: the current file finishes, the rest stay listed and the other button reads Close. Add sends the rest.
@@ -110,8 +139,8 @@ Run this in Documents → Company › Policies, with "New folder" named "Several
 
 Run this on Ana's panel after the section above.
 
-- [ ] Open Payslips: the toolbar shows "Search in Payslips", New folder, Add document and Sort, and the breadcrumb "Ana Silva › Payslips" sits on its own row below.
-- [ ] New folder: the dialog reads "In Payslips. Who can see it follows Payslips."; name it "2026"; it lists first, before the documents, with "0 docs".
+- [ ] Open Payslips: the toolbar shows "Filter…", New folder, Add document and Sort, and the breadcrumb "Ana Silva › Payslips" sits on its own row below.
+- [ ] New folder: the dialog reads "In Payslips."; name it "2026"; it lists first, before the documents, with "0 docs".
 - [ ] New folder named " 2026 " again: "A folder with this name is already here." under Name; nothing is added. A name of 101 characters cannot be typed past 100.
 - [ ] Open 2026, make "Q1" inside it, then Add document: Folder defaults to "Q1"; add `payslip.pdf` named "January payslip". The breadcrumb reads "Ana Silva › Payslips › 2026 › Q1"; the back arrow goes up one step.
 - [ ] Move `payslip.pdf` from Payslips into 2026 with Move to…; the tree shows 2026 and Q1 indented below Payslips.
@@ -133,7 +162,7 @@ Run this on Ana's panel after the section above.
 ## As Ben, Ana's manager
 
 - [ ] `/documents` shows My documents, empty, and People.
-- [ ] People, By person, lists Ana with 1 document and not Chris. All documents lists Ana's performance review and nothing of Chris; its Category filter offers only Certificates and training and Performance review, no Fit notes.
+- [ ] People, By person, lists Ana with 1 document and not Chris. All documents lists Ana's performance review and nothing of Chris; its "Filter…" Category offers only Certificates and training and Performance review, no Fit notes.
 - [ ] Searching "payslip" lists nothing.
 - [ ] Previewing Ana's performance review opens it; its row's ⋯ menu offers only Open and Download, because Ben may not change a document.
 - [ ] On Ana's panel, Documents shows the Certificates and training (0) and Performance review folders only. Chris's panel has no Documents tab.
@@ -228,7 +257,7 @@ As Chris, who holds only the categories operation:
 - [ ] The page reads "Documents" over "The categories documents belong in, and who reaches each one.", with Employee documents and Company documents, a "New category" button each, and "Owner reaches every category." below them.
 - [ ] Employee documents lists Contract, Right to work, Identity, Payslips, Fit notes, Certificates and training, Performance review, Disciplinary and grievance and Other, each reading "No approval" but Certificates and training's "Manager approval".
 - [ ] Contract shows 1 document and "Admin · Employee: own"; Right to work shows the Sensitive badge and "Admin"; Certificates and training shows "Admin · Employee: own, all reports"; Company documents lists Policies and Handbook, each "Admin · Employee: own".
-- [ ] New category in Employee documents, named "Visa letters": the toast reads "Visa letters added" and it lists last with 0 documents and "Admin".
+- [ ] New category in Employee documents, named "Visa letters", Only HR: the toast reads "Visa letters added" and it lists last with 0 documents and "Admin".
 - [ ] New category named " payslips ": "Another category already has this name." shows under Name, and nothing is added.
 - [ ] Rename "Visa letters" from its ⋯ menu: the row reads "Visa and residence letters" and keeps its place.
 - [ ] Move it up until it sits above Payslips; reloading the page keeps the order.

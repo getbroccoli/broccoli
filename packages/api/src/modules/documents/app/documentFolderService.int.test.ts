@@ -1,12 +1,12 @@
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 import { sql } from "drizzle-orm";
 
-import { createDocumentSetupService } from "./documentSetupService";
 import {
   contractDocument,
   documentFolderService,
   documentReaders,
   documentService,
+  documentSetupService,
   expect,
   OWNER,
   test,
@@ -253,7 +253,7 @@ test("a workspace reset deletes the company's and employees' folders", async ({
   const company = await make(folders, admin, null, "handbook", "Old company");
   await make(folders, admin, ana, "contract", "2026");
 
-  await transact((tx) => createDocumentSetupService().deleteAll(OWNER, tx));
+  await transact((tx) => documentSetupService(orm).deleteAll(OWNER, tx));
 
   await expect(folders.rename(admin, { id: company.id, name: "New" })).rejects.toMatchObject({
     code: "NOT_FOUND",

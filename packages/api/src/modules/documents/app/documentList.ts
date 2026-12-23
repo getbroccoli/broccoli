@@ -1,7 +1,11 @@
 import { parseUuid, type Logger } from "@getbroccoli/sdk";
 import { paginate, sql, type Connection, type Orm } from "@getbroccoli/sdk/db";
-import { or } from "drizzle-orm";
-import { type RecordProperty, recordPropertyReach } from "@getbroccoli/sdk/records";
+import { eq, inArray, notInArray, or, type SQL } from "drizzle-orm";
+import {
+  labelConditions,
+  type RecordProperty,
+  recordPropertyReach,
+} from "@getbroccoli/sdk/records";
 import {
   isInRecordScope,
   inRecordScope,
@@ -14,6 +18,7 @@ import { parseSearch } from "../../../core/pagination";
 import {
   DOCUMENT_PERSON_SORT_VALUES,
   DOCUMENT_SORT_VALUES,
+  documentCategoryRepository,
   documentRepository,
   documents,
   findDocumentPeoplePage,
@@ -22,14 +27,25 @@ import {
   type DocumentRow,
 } from "../db";
 import { employees } from "../../employees/db";
-import type { Document, DocumentCategory, DocumentFolder } from "../domain";
-import { documentOf } from "./documentOf";
-import { documentProperty } from "./documentRecordType";
+import type { Document, DocumentCategory, DocumentFolder, DocumentVisibility } from "../domain";
+import { documentCategoryOf, documentOf } from "./documentOf";
+import { DOCUMENT_RECORD_TYPE, documentProperty } from "./documentRecordType";
+import { visibilityIn } from "./documentSharing";
 
 /** Which of the documents the caller reaches to list. */
 export interface ListDocumentsFilter {
+  /** With any of these labels. */
+  labelIds?: readonly string[] | null;
+  /** Without any of these labels. */
+  excludedLabelIds?: readonly string[] | null;
+  /** True keeps those without labels, false those with one. */
+  unlabelled?: boolean | null;
   employeeId?: string | null;
   category?: string | null;
+  /** In any of these categories. */
+  categories?: readonly string[] | null;
+  /** In none of these categories. */
+  excludedCategories?: readonly string[] | null;
   search?: string | null;
 }
 
@@ -94,8 +110,14 @@ export function createDocumentListing({
         recordPropertyReach(ctx, property, "document", "read"),
       ]);
       const callerEmployeeId = ctx.user?.employeeId;
-      const reached = categories.filter(({ key }) =>
-        reachesAnother(reach.scopeOf(key), callerEmployeeId),
+      const holding = await documentRepository(orm).findCategoryKeys(
+        reach.condition(property.expression, documents.employeeId),
+        callerEmployeeId ?? null,
+      );
+      const reached = categories.filter(
+        ({ key, visibility }) =>
+          reachesAnother(reach.sharedScopeOf(key, visibility), callerEmployeeId) ||
+          holding.has(key),
       );
       return reached.length === 0 ? null : reached;
     },
@@ -105,11 +127,6 @@ export function createDocumentListing({
       const askedEmployeeId = filter?.employeeId;
       const employeeId = askedEmployeeId == null ? undefined : parseUuid(askedEmployeeId);
       const reach = await recordPropertyReach(ctx, property, "document", "read");
-      const category = filter?.category ?? undefined;
-      const readableCondition =
-        category === undefined
-          ? reach.condition(property.expression, documents.employeeId)
-          : inCategoryScope(reach.scopeOf(category));
       const page = await paginate(
         { first, after },
         {
@@ -119,8 +136,8 @@ export function createDocumentListing({
             documentRepository(orm).findPage({
               after: afterValues,
               limit,
-              readableCondition,
-              category,
+              readableCondition: reach.condition(property.expression, documents.employeeId),
+              filterConditions: filterConditionsOf(filter),
               employeeId,
               search,
               excludedEmployeeId: ctx.user?.employeeId ?? null,
@@ -143,8 +160,9 @@ export function createDocumentListing({
         recordPropertyReach(ctx, property, "document", "read"),
       ]);
       const scopes = categories
-        .map(({ key }) => reach.scopeOf(key))
+        .map(({ key, visibility }) => reach.sharedScopeOf(key, visibility))
         .filter((scope) => scope !== "none");
+      const readableCondition = reach.condition(property.expression, documents.employeeId);
       const page = await paginate(
         { first, after },
         {
@@ -156,7 +174,7 @@ export function createDocumentListing({
               limit,
               peopleCondition:
                 or(...scopes.map((scope) => inRecordScope(scope, employees.id))) ?? sql`false`,
-              readableCondition: reach.condition(property.expression, documents.employeeId),
+              readableCondition,
               search: parseSearch(search),
               excludedEmployeeId: ctx.user?.employeeId ?? null,
             }),
@@ -171,9 +189,28 @@ export function createDocumentListing({
   };
 }
 
-/** The documents of the filtered category the reader reaches: none, not a refusal, when no grant reaches it. */
-function inCategoryScope(scope: RecordScope) {
-  return scope === "none" ? sql`false` : inRecordScope(scope, documents.employeeId);
+/** The category and label filters as SQL; none for what the filter leaves out. */
+function filterConditionsOf(filter: ListDocumentsFilter | null | undefined): SQL[] {
+  const { category, categories, excludedCategories } = filter ?? {};
+  return [
+    ...(category == null ? [] : [eq(documents.category, category)]),
+    ...(categories ? [inArray(documents.category, [...categories])] : []),
+    ...(excludedCategories ? [notInArray(documents.category, [...excludedCategories])] : []),
+    ...labelConditionsOf(filter),
+  ];
+}
+
+function labelConditionsOf(filter: ListDocumentsFilter | null | undefined): SQL[] {
+  const { labelIds, excludedLabelIds, unlabelled } = filter ?? {};
+  if (!labelIds && !excludedLabelIds && unlabelled == null) return [];
+  const condition = labelConditions(documents.id, {
+    recordType: DOCUMENT_RECORD_TYPE,
+    anyOf: labelIds ?? undefined,
+    none: unlabelled === true || undefined,
+    noneOf: excludedLabelIds ?? undefined,
+    mustHaveLabels: unlabelled === false || undefined,
+  });
+  return condition ? [condition] : [];
 }
 
 /** Whether a read scope reaches anyone but this employee: `all` does, a subject other than them does. */
@@ -209,20 +246,44 @@ export async function listDocumentSections(
     recordPropertyReach(ctx, property, "document", "read"),
     recordPropertyReach(ctx, property, "document", "create"),
   ]);
-  const reached = categories.filter(({ key }) => isInRecordScope(readReach.scopeOf(key), subject));
+  const keys = categories.map(({ key }) => key);
+  const [found, folders] = await Promise.all([findDocuments(keys), findFolders(keys)]);
+  const reads = (key: string, visibility: DocumentVisibility | null) =>
+    isInRecordScope(readReach.sharedScopeOf(key, visibility), subject);
+  const rows = found.filter((row) => reads(row.category, visibilityIn(categories, row)));
+  const opens = new Set(
+    categories.filter(({ key, visibility }) => reads(key, visibility)).map(({ key }) => key),
+  );
+  const reached = categories.filter(
+    ({ key }) => opens.has(key) || rows.some(({ category }) => category === key),
+  );
   if (reached.length === 0) return null;
-  const keys = reached.map(({ key }) => key);
-  const [rows, folders] = await Promise.all([findDocuments(keys), findFolders(keys)]);
+  // A file shared from a category the reader does not open still shows the folders above it.
+  const holding = foldersAbove(rows, folders);
+  const shown = folders.filter(({ id, category }) => opens.has(category) || holding.has(id));
   const canAddIn = (key: string) => isInRecordScope(createReach.scopeOf(key), subject);
   return {
     categories: reached.map((category) => ({
       category,
       documents: rows.filter((row) => row.category === category.key).map(documentOf),
-      folders: folders.filter((folder) => folder.category === category.key),
+      folders: shown.filter((folder) => folder.category === category.key),
       canAdd: canAddIn(category.key),
     })),
     canAdd: categories.some(({ key }) => canAddIn(key)),
   };
+}
+
+/** The folders these documents sit in, up to the top level. */
+function foldersAbove(
+  rows: readonly DocumentRow[],
+  folders: readonly DocumentFolderRow[],
+): Set<string> {
+  const parents = new Map(folders.map(({ id, parentId }) => [id, parentId]));
+  const above = new Set<string>();
+  for (const { folderId } of rows) {
+    for (let id = folderId; id && !above.has(id); id = parents.get(id) ?? null) above.add(id);
+  }
+  return above;
 }
 
 /** The categories of one kind in display order, as the key and name the API shows. */
@@ -230,8 +291,6 @@ async function categoriesOfKind(
   orm: Orm,
   kind: "EMPLOYEE_DOCUMENTS" | "COMPANY_DOCUMENTS",
 ): Promise<DocumentCategory[]> {
-  const categories = await documentRepository(orm).findCategories();
-  return categories
-    .filter((category) => category.kind === kind)
-    .map(({ key, name, sensitive }) => ({ key, name, sensitive }));
+  const categories = await documentCategoryRepository(orm).findCategories();
+  return categories.filter((category) => category.kind === kind).map(documentCategoryOf);
 }

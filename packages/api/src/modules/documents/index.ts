@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import { readSdl } from "@getbroccoli/sdk/graphql";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
+import type { Records } from "@getbroccoli/sdk/records";
 import type { ProfileDefinitions } from "@getbroccoli/sdk/security";
 
 import { createFileStorageService } from "../../core/files";
@@ -12,6 +13,8 @@ import {
   createDocumentCategoryService,
   createDocumentFolderService,
   createDocumentService,
+  createDocumentVisibilityService,
+  createFirstDocumentCategoriesService,
   documentRecordType,
 } from "./app";
 import { createResolvers } from "./graphql";
@@ -25,6 +28,8 @@ export {
   createDocumentFolderService,
   createDocumentService,
   createDocumentSetupService,
+  createDocumentVisibilityService,
+  createFirstDocumentCategoriesService,
   documentRecordType,
 } from "./app";
 
@@ -32,6 +37,7 @@ export {
 export function documentsModule(
   dependencies: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
     employees: Employees;
+    records: Records;
     /** The built-in profiles; a request reads the workspace's own on top of them. */
     profiles: ProfileDefinitions;
   },
@@ -42,13 +48,17 @@ export function documentsModule(
   });
   const categories = createDocumentCategoryService({ ...dependencies, newId: randomUUID });
   const folders = createDocumentFolderService(dependencies);
+  const visibility = createDocumentVisibilityService(dependencies);
+  const firstCategories = createFirstDocumentCategoriesService({
+    ...dependencies,
+    newId: randomUUID,
+  });
   return {
     name: "documents",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     resolvers: createResolvers(
-      { documents, categories, folders },
-      dependencies.orm,
-      dependencies.employees,
+      { documents, categories, folders, visibility, firstCategories },
+      dependencies,
     ),
     recordTypes: { document: documentRecordType(dependencies.orm) },
     router: (resolveSecurity) => documentsRouter(documents, resolveSecurity, dependencies.logger),

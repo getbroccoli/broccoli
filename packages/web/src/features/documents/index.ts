@@ -1,3 +1,8 @@
+export { DocumentSetupPage, DocumentsNotSetUp, readDocumentSetup } from "./DocumentSetup";
 export { EmployeeDocuments } from "./EmployeeDocuments";
 export { DocumentsPage } from "./DocumentsPage";
 export { DEFAULT_DOCUMENTS_LIST_SEARCH, documentsListSearch } from "./documentsListSearch";
+export { SensitiveTag } from "./SensitiveTag";
+export { VisibilityChoice } from "./VisibilityChoice";
+export { categoryNameMessage, NewCategoryDialog } from "./NewCategoryDialog";
+export { type CategoryDraft, visibilityText } from "./visibility";
