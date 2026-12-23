@@ -35,7 +35,7 @@ export interface DocumentCategorySetting {
   key: string;
   name: string;
   kind: DocumentCategoryKind;
-  /** The one category of its kind in a company that keeps folders and labels only. */
+  /** The category a setup without categories starts with; stays true once others are added. */
   general: boolean;
   /** Reached only by grants naming it, and by the owner. */
   sensitive: boolean;
@@ -100,7 +100,10 @@ export interface DocumentCategoryService {
     ctx: SecurityContext,
     input: ReorderDocumentCategoriesInput,
   ): Promise<DocumentCategorySetting[]>;
-  /** Turns a category sensitive, or ordinary once the caller confirmed who gains it. */
+  /**
+   * Turns a category sensitive, or ordinary once the caller confirmed who gains it. Refused for
+   * employees' files while the company has no categories for them: they share one access.
+   */
   setSensitive(
     ctx: SecurityContext,
     input: SetDocumentCategorySensitiveInput,
@@ -197,6 +200,7 @@ export function createDocumentCategoryService({
       await transact(async (tx) => {
         const [category] = await documentCategoryRepository(tx).lockCategories({ key });
         if (!category) throw categoryNotFound(logger, key);
+        if (sensitive) await requireOwnAccess(tx, logger, category);
         const gaining = sensitive
           ? []
           : gainsIfOrdinary(await readProfileDefinitions(tx, profiles), category);
@@ -229,9 +233,7 @@ export function createDocumentCategoryService({
         const [category] = await documentCategoryRepository(tx).lockCategories({ key });
         if (!category) throw categoryNotFound(logger, key);
         requireFittingVisibility(logger, visibility, category.kind);
-        if (category.kind === "EMPLOYEE_DOCUMENTS" && !(await sortsIntoCategories(tx, category))) {
-          throw refuseCategory(logger, "CONFLICT", ONE_ACCESS, "one_access", { categoryKey: key });
-        }
+        await requireOwnAccess(tx, logger, category);
         await documentCategoryRepository(tx).updateCategory(key, { visibility });
         const edits = { visibility: [category.visibility, visibility] } as const;
         await categoryHistory.appendEdit(ctx, tx, "UPDATED", key, edits);
@@ -327,6 +329,16 @@ async function highestPosition(orm: Orm, kind: DocumentCategoryKind): Promise<nu
   return categories
     .filter((category) => category.kind === kind)
     .reduce((highest, { position }) => Math.max(highest, position), 0);
+}
+
+/** Refuses an access of its own to employees' files the company keeps without categories. */
+async function requireOwnAccess(
+  tx: Tx,
+  logger: Logger,
+  category: StoredDocumentCategory,
+): Promise<void> {
+  if (category.kind !== "EMPLOYEE_DOCUMENTS" || (await sortsIntoCategories(tx, category))) return;
+  throw refuseCategory(logger, "CONFLICT", ONE_ACCESS, "one_access", { categoryKey: category.key });
 }
 
 /** Whether both hold exactly the same keys, each once. */

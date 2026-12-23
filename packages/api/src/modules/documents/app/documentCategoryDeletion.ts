@@ -51,7 +51,7 @@ async function requireOneAccessWithout(
   ) {
     return;
   }
-  const message = `Without this category, employees' files share one access. First make “${general.name}” ordinary, and let HR, the employee and their manager see it and every file in it.`;
+  const message = `Without this category, employees’ files share one access. First make “${general.name}” ordinary, and let HR, the employee and their manager see it and every file in it.`;
   throw refuseCategory(logger, "CONFLICT", message, "several_accesses", { categoryKey: key });
 }
 

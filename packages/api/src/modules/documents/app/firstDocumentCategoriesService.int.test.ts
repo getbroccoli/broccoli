@@ -220,3 +220,16 @@ test("the last added category stays while Employee files starts new files with a
   });
   expect(await categories.delete(hr, key)).toBe(key);
 });
+
+test("without categories, employees' files cannot be made sensitive", async ({ orm, seed }) => {
+  const hr = await hrHolder(orm, seed);
+  await (await firstDocumentCategories(orm)).setUpWithoutCategories(hr);
+  const categories = documentCategoryService(orm);
+  const makeSensitive = () =>
+    categories.setSensitive(hr, { key: "general_employee", sensitive: true });
+
+  await expect(makeSensitive()).rejects.toMatchObject({ code: "CONFLICT" });
+
+  await categories.create(hr, { name: "Contracts", kind: "EMPLOYEE_DOCUMENTS" });
+  expect(await makeSensitive()).toMatchObject({ sensitive: true });
+});

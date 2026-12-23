@@ -339,7 +339,7 @@ type DocumentCategorySetting {
   key: ID!
   name: String!
   kind: DocumentCategoryKind!
-  "The one category of its kind in a company that keeps folders and labels only."
+  "The category a setup without categories starts with; stays true once others are added."
   general: Boolean!
   "Reached only by grants naming it, and by the owner."
   sensitive: Boolean!

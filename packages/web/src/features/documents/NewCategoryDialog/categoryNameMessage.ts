@@ -6,5 +6,5 @@ export function categoryNameMessage(code: string): string {
   if (code === "too_long") return t("settings.documents.nameTooLong");
   if (code === "invalid") return t("settings.documents.nameInvalid");
   if (code === "taken") return t("settings.documents.nameTaken");
-  return t("settings.documents.saveFailed");
+  return t("documents.error.changeFailed");
 }

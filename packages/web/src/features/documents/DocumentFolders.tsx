@@ -83,7 +83,7 @@ export function DocumentFolders(props: Props) {
   const placeName = folder?.name ?? category?.name ?? label;
   const canAdd = (sections ?? []).some((listed) => listed.canAdd);
 
-  const clearSearch = () => onLocationChange({ q: undefined, filter: [] }, true);
+  const clearSearch = () => onLocationChange({ ...SECTION_ROOT, q: undefined }, true);
   // Every key, so a place higher up clears what it leaves out.
   const go = ({ category, folder }: DocumentPlace) =>
     onLocationChange({ ...SECTION_ROOT, q: undefined, category, folder }, false);

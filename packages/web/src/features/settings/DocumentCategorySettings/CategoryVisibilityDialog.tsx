@@ -11,7 +11,7 @@ import {
 } from "@getbroccoli/web-sdk/ui";
 
 import { SetDocumentCategoryVisibilityDocument } from "@/__generated__/graphql";
-import { VisibilityChoice } from "@/features/documents";
+import { changeFailureText, VisibilityChoice } from "@/features/documents";
 import { t } from "@/i18n";
 
 import type { DocumentCategorySetting } from "./cache";
@@ -27,7 +27,7 @@ export function CategoryVisibilityDialog({ category, onClose }: Props) {
     SetDocumentCategoryVisibilityDocument,
   );
 
-  const failure = payloadError?.message ?? (error ? t("settings.documents.saveFailed") : null);
+  const failure = changeFailureText({ error, payloadError });
   const forNewFiles = category.kind === "EMPLOYEE_DOCUMENTS";
 
   const save = async () => {

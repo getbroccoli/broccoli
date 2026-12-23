@@ -11,6 +11,7 @@ import {
 } from "@getbroccoli/web-sdk/ui";
 
 import { SetDocumentCategorySensitiveDocument } from "@/__generated__/graphql";
+import { changeFailureText } from "@/features/documents";
 import { t } from "@/i18n";
 
 import { type DocumentCategorySetting, rememberCategory } from "./cache";
@@ -27,8 +28,7 @@ type Props = {
 export function TurnOrdinaryDialog({ category, onClose, onStale }: Props) {
   const cache = useCache();
   const [setSensitive, changing] = usePayloadMutation(SetDocumentCategorySensitiveDocument);
-  const refusal = changing.payloadError;
-  const error = refusal?.message ?? (changing.error ? t("settings.documents.saveFailed") : null);
+  const error = changeFailureText(changing);
 
   const makeOrdinary = async () => {
     const changed = await setSensitive({

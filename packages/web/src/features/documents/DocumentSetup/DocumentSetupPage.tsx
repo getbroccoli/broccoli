@@ -135,7 +135,7 @@ function useSetUpDocuments() {
     save,
     clearFailure,
     saving: simple.loading || categorised.loading,
-    failure: refusal?.message ?? (failed ? t("settings.documents.saveFailed") : null),
+    failure: refusal?.message ?? (failed ? t("documents.error.changeFailed") : null),
   };
 }
 

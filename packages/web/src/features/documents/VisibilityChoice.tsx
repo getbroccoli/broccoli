@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { useViewer } from "@getbroccoli/web-sdk/people";
 
 import type { DocumentCategoryKind, DocumentVisibility } from "@/__generated__/graphql";
 import { type MessageKey, t } from "@/i18n";
@@ -20,6 +21,8 @@ type Props = {
 /** Who can see one employee's file, or a category's files, one to pick. */
 export function VisibilityChoice({ kind, value, employee, onChange }: Props) {
   const group = useId();
+  // "HR and you" already says what each choice means to them.
+  const own = employee?.id === useViewer().employee?.id;
   const visibilityText = useVisibilityText(employee);
   const options = kind === "COMPANY_DOCUMENTS" ? COMPANY_VISIBILITIES : EMPLOYEE_VISIBILITIES;
   return (
@@ -36,7 +39,7 @@ export function VisibilityChoice({ kind, value, employee, onChange }: Props) {
           />
           <span>
             <span className="block text-sm">{visibilityText(visibility)}</span>
-            {employee && (
+            {employee && !own && (
               <span className="block text-[13px] text-muted-foreground">
                 {t(HINTS[visibility], { name: employee.firstName })}
               </span>

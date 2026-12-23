@@ -19,8 +19,8 @@ export function chosenFile(file: File): ChosenFile {
 }
 
 /**
- * Uploads the files one at a time in order, passing over those the browser refused. A refused file
- * does not stop the rest, except at the upload limit; a refused place, or an aborted signal once the current file finished, does.
+ * Uploads the files one at a time in order, passing over those the browser refused. One refused
+ * file does not stop the rest; the upload limit, a refused place and an aborted signal do.
  */
 export async function addFiles({
   files,

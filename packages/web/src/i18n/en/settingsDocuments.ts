@@ -28,8 +28,7 @@ export const settingsDocumentsEn = {
   "settings.documents.changeVisibility": "Who can see it…",
   "settings.documents.changeNewFiles": "Who can see new files…",
   "settings.documents.newFilesTitle": "Who can see new files in {name}",
-  "settings.documents.newFilesOnly":
-    "Files already here keep the access they have. You can change it on each file.",
+  "settings.documents.newFilesOnly": "Files already here keep the access they have.",
   "settings.documents.visibilityTitle": "Who can see {name}",
   "settings.documents.visibilityByProfiles":
     "Permission profiles decide this today. Saving replaces that with your choice.",
@@ -52,7 +51,6 @@ export const settingsDocumentsEn = {
   "settings.documents.deleted": "{name} deleted",
   "settings.documents.nowSensitive": "{name} is now sensitive.",
   "settings.documents.nowOrdinary": "{name} is ordinary again.",
-  "settings.documents.saveFailed": "The change couldn’t be saved. Try again.",
   "settings.documents.sensitivityFailed": "The category couldn’t be changed. Try again.",
   "settings.documents.orderFailed": "The order couldn’t be changed. Try again.",
   "settings.documents.loadFailed": "Document categories couldn’t be loaded.",
