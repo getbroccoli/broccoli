@@ -184,16 +184,7 @@ export function AddPersonDialog({ returnFocusRef, onClose }: Props) {
               {t("people.add.locationsFailed")}
             </p>
           )}
-          {invite.canInvite && (
-            <InviteChoice
-              invited={invite.wanted}
-              onInvitedChange={invite.setWanted}
-              profiles={invite.profiles}
-              onProfilesChange={invite.setProfiles}
-              inviteOrigin={invite.inviteOrigin}
-              saving={saving}
-            />
-          )}
+          {invite.canInvite && <InviteChoice invite={invite} saving={saving} />}
           {failed && (
             <p role="alert" className="text-sm text-destructive">
               {t("people.add.failed")}
