@@ -4,7 +4,6 @@ import {
   Button,
   DataTable,
   type DataTableSort,
-  type FilterChip,
   SortMenu,
   TableState,
 } from "@getbroccoli/web-sdk/ui";
@@ -30,8 +29,9 @@ import {
   folderView,
   placePath,
 } from "./folderRows";
-import type { DocumentPlace } from "./folderTree";
+import { type DocumentPlace, type FolderLocation, SECTION_ROOT } from "./folderTree";
 import { NoMatches } from "./NoMatches";
+import { useVisibilityText } from "./useVisibilityText";
 
 type Props = {
   /** The employee whose documents these are, or null for the company's. */
@@ -44,8 +44,9 @@ type Props = {
   label: string;
   /** What the root says when it lists no category. */
   empty: string;
-  place: DocumentPlace;
-  onPlaceChange: (place: DocumentPlace) => void;
+  location: FolderLocation;
+  /** `replace` keeps the browser's Back on the place before, as while typing a search. */
+  onLocationChange: (patch: Partial<FolderLocation>, replace: boolean) => void;
   /** A step before the section's root, such as People before a person's folders. */
   parent?: { label: string; onOpen: () => void };
   /** Runs once an add stored documents, so the section reads the list again. */
@@ -59,32 +60,33 @@ const BY_NAME: DataTableSort<FolderSortKey> = { key: "name", direction: "asc" };
  * folder's subfolders then documents, and search results with where each one is.
  */
 export function DocumentFolders(props: Props) {
-  const { employee, sections, place, label } = props;
-  const [query, setQuery] = useState("");
-  const [chips, setChips] = useState<FilterChip[]>([]);
-  const [everywhere, setEverywhere] = useState(false);
+  const { employee, sections, location, onLocationChange, label } = props;
+  const { q: query = "", filter: chips, everywhere } = location;
   const [sort, setSort] = useState(BY_NAME);
   // The files the open Add dialog starts with, none from its button; null while it is closed.
   const [adding, setAdding] = useState<readonly File[] | null>(null);
   const [naming, setNaming] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const visibilityText = useVisibilityText(employee);
   const filter = documentFilterOf(chips);
-  const view = folderView({ sections: sections ?? [], place, query, filter, everywhere, sort });
+  const view = folderView({
+    sections: sections ?? [],
+    place: location,
+    query,
+    filter,
+    everywhere,
+    sort,
+  });
   const { mode, section, category } = view;
   const folder = view.path.at(-1);
   // Without categories the root is the top level of the folders, named as the section is.
   const placeName = folder?.name ?? category?.name ?? label;
   const canAdd = (sections ?? []).some((listed) => listed.canAdd);
 
-  const clearSearch = () => {
-    setQuery("");
-    setChips([]);
-  };
-  const go = (next: DocumentPlace) => {
-    clearSearch();
-    setEverywhere(false);
-    props.onPlaceChange(next);
-  };
+  const clearSearch = () => onLocationChange({ q: undefined, filter: [] }, true);
+  // Every key, so a place higher up clears what it leaves out.
+  const go = ({ category, folder }: DocumentPlace) =>
+    onLocationChange({ ...SECTION_ROOT, q: undefined, category, folder }, false);
   const open = (row: FolderRow) => {
     if (row.kind === "document") setPreviewId(row.document.id);
     else
@@ -110,7 +112,7 @@ export function DocumentFolders(props: Props) {
         <DocumentMenu employee={employee} document={row.document} onOpen={() => open(row)} />
       )
     );
-  const columns = folderColumns(mode, open, menu, showsVisibility);
+  const columns = folderColumns(mode, open, menu, showsVisibility ? visibilityText : undefined);
   const emptyState =
     mode === "search" ? (
       <NoMatches query={query.trim()} filtered={isFiltering(filter)} onClear={clearSearch} />
@@ -152,13 +154,17 @@ export function DocumentFolders(props: Props) {
             <>
               <DocumentFilterBar
                 query={query || undefined}
-                onQueryChange={(next) => setQuery(next ?? "")}
+                onQueryChange={(q) => onLocationChange({ q }, true)}
                 chips={chips}
-                onChipsChange={setChips}
+                onChipsChange={(filter) => onLocationChange({ filter }, true)}
                 trailing={actions}
               />
               {mode === "search" && (category || folder) && (
-                <SearchScope place={placeName} everywhere={everywhere} onChange={setEverywhere} />
+                <SearchScope
+                  place={placeName}
+                  everywhere={everywhere}
+                  onChange={(next) => onLocationChange({ everywhere: next }, true)}
+                />
               )}
               <FolderBreadcrumb crumbs={crumbs} onBack={crumbs.at(-2)?.onOpen} />
             </>
@@ -198,7 +204,7 @@ export function DocumentFolders(props: Props) {
         <AddDocumentDialog
           employee={employee}
           sections={sections ?? []}
-          place={place}
+          place={location}
           dropped={adding}
           onAdded={props.onAdded}
           // An add that finishes late must not close a dialog opened after it.

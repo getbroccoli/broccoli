@@ -27,6 +27,9 @@ export function CategoryVisibilityDialog({ category, onClose }: Props) {
     SetDocumentCategoryVisibilityDocument,
   );
 
+  const failure = payloadError?.message ?? (error ? t("settings.documents.saveFailed") : null);
+  const forNewFiles = category.kind === "EMPLOYEE_DOCUMENTS";
+
   const save = async () => {
     if (!visibility) return;
     const saved = await change({
@@ -47,7 +50,12 @@ export function CategoryVisibilityDialog({ category, onClose }: Props) {
         >
           <DialogHeader>
             <DialogTitle>
-              {t("settings.documents.visibilityTitle", { name: category.name })}
+              {t(
+                forNewFiles
+                  ? "settings.documents.newFilesTitle"
+                  : "settings.documents.visibilityTitle",
+                { name: category.name },
+              )}
             </DialogTitle>
           </DialogHeader>
           {category.visibility === null && (
@@ -56,14 +64,14 @@ export function CategoryVisibilityDialog({ category, onClose }: Props) {
             </p>
           )}
           <VisibilityChoice kind={category.kind} value={visibility} onChange={setVisibility} />
-          {category.kind === "EMPLOYEE_DOCUMENTS" && (
+          {forNewFiles && (
             <p className="text-[13px] text-muted-foreground">
-              {t("documents.visibility.startingChoice")}
+              {t("settings.documents.newFilesOnly")}
             </p>
           )}
-          {error && (
+          {failure && (
             <p role="alert" className="text-sm text-destructive">
-              {payloadError?.message ?? t("settings.documents.saveFailed")}
+              {failure}
             </p>
           )}
           <DialogFooter>

@@ -45,3 +45,14 @@ export function documentRefusalOf(file: Pick<File, "name" | "size">): DocumentRe
 export function documentUploadErrorText(code: string): string {
   return t(ERROR_KEYS[code] ?? "documents.error.uploadFailed");
 }
+
+/** What a failed change says: the server's sentence, or the generic one when no answer came back; null when it did not fail. */
+export function changeFailureText({
+  error,
+  payloadError,
+}: {
+  error?: unknown;
+  payloadError: { message: string } | null;
+}): string | null {
+  return payloadError?.message ?? (error ? t("documents.error.changeFailed") : null);
+}

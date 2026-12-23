@@ -1,6 +1,6 @@
 import { File, WarningCircle } from "@phosphor-icons/react";
 import { useState } from "react";
-import { Avatar } from "@getbroccoli/web-sdk/people";
+import { byteSizeText } from "@getbroccoli/web-sdk/format";
 import { Button, DataTable, type DataTableColumn, TableState } from "@getbroccoli/web-sdk/ui";
 
 import type { DocumentListQuery } from "@/__generated__/graphql";
@@ -15,6 +15,7 @@ import { DocumentLabels } from "./DocumentLabels";
 import { DocumentMenu } from "./DocumentMenu";
 import { PeopleViewSwitch } from "./DocumentPeople";
 import { DocumentPreview } from "./DocumentPreview";
+import { Person } from "./FolderNameCell";
 import { NAME_COLUMN, WIDE_ONLY } from "./folderColumns";
 import type { DocumentsListSearch } from "./documentsListSearch";
 import { NoMatches } from "./NoMatches";
@@ -25,6 +26,9 @@ type DocumentListAnswer = NonNullable<DocumentListQuery["documentList"]>;
 
 /** One document as the People tab lists it, the employee it is about beside it. */
 type ListedDocument = DocumentListAnswer["documents"]["edges"][number]["node"];
+
+/** Shown where the person, the category and its readers leave room before the row's menu. */
+const ROOMY_ONLY = "hidden min-[1440px]:table-cell";
 
 type Props = {
   /** The answer the URL's filters ask for; undefined until it returns. */
@@ -59,7 +63,7 @@ export function DocumentsList({
   });
   const categories = (current ?? previous)?.categories ?? [];
   // Without categories there is none to name, and every file has the same readers.
-  const categorized = !categories.every(({ general }) => general);
+  const categorized = categories.some(({ general }) => !general);
   const query = search.q?.trim() ?? "";
   const clear = () => writeSearch({ q: undefined, filter: [], after: undefined }, true);
   const filtered = search.filter.length > 0;
@@ -88,18 +92,7 @@ export function DocumentsList({
       id: "employee",
       header: t("documents.list.person"),
       className: `w-48 ${WIDE_ONLY}`,
-      cell: ({ employee }) =>
-        employee && (
-          <span className="flex min-w-0 items-center gap-2">
-            <Avatar
-              url={null}
-              firstName={employee.firstName}
-              lastName={employee.lastName}
-              className="size-6"
-            />
-            <span className="truncate">{`${employee.firstName} ${employee.lastName}`}</span>
-          </span>
-        ),
+      cell: ({ employee }) => <Person person={employee} />,
     },
     ...(categorized ? CATEGORY_COLUMNS : []),
     {
@@ -109,10 +102,22 @@ export function DocumentsList({
       cell: (document) => <DocumentLabels document={document} />,
     },
     {
+      id: "addedBy",
+      header: t("documents.folders.addedBy"),
+      className: `w-44 ${ROOMY_ONLY}`,
+      cell: ({ addedBy }) => <Person person={addedBy} />,
+    },
+    {
       id: "added",
       header: t("documents.list.added"),
       className: `w-28 tabular-nums ${WIDE_ONLY}`,
       cell: ({ addedAt }) => documentAddedOn(addedAt) ?? "",
+    },
+    {
+      id: "size",
+      header: t("documents.folders.size"),
+      className: `w-24 text-right tabular-nums ${ROOMY_ONLY}`,
+      cell: ({ sizeBytes }) => byteSizeText(sizeBytes),
     },
     {
       id: "actions",

@@ -22,7 +22,6 @@ import {
   toDocumentListVariables,
   toDocumentPeopleVariables,
 } from "./documentsListSearch";
-import type { DocumentPlace } from "./folderTree";
 
 /**
  * Documents: the company's, the viewer's own, and the other employees' their grants reach. The
@@ -56,13 +55,6 @@ export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNo
   });
   const peopleAnswer = (people.data ?? people.previousData)?.documentList;
   const listAnswer = (documentList.data ?? documentList.previousData)?.documentList;
-  const placeOf = ({ category, folder }: DocumentsListSearch): DocumentPlace => ({
-    category,
-    folder,
-  });
-  // Both keys, so a place higher up clears what it leaves out.
-  const changePlace = ({ category, folder }: DocumentPlace) =>
-    writeSearch({ category, folder }, false);
   // A category saved in this tab changes it without a nudge.
   const company = useQuery(CompanyDocumentsDocument, { fetchPolicy: "cache-and-network" });
   // Until the answer is back, Company stays offered, so a reload on its tab does not fall back
@@ -108,7 +100,7 @@ export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNo
       )}
       {shown === null && <TableState icon={File} title={t("documents.list.empty")} />}
       <TabsPanel value="company">
-        {listsCompany && <CompanyDocuments place={placeOf(search)} onPlaceChange={changePlace} />}
+        {listsCompany && <CompanyDocuments location={search} onLocationChange={writeSearch} />}
       </TabsPanel>
       <TabsPanel value="mine">
         {viewer.employee && (
@@ -120,8 +112,8 @@ export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNo
                 ? t("documents.page.mineWhileActing", { name: me.actingAs.firstName })
                 : t("documents.page.mineUnreadable")
             }
-            place={placeOf(search)}
-            onPlaceChange={changePlace}
+            location={search}
+            onLocationChange={writeSearch}
           />
         )}
       </TabsPanel>
@@ -131,8 +123,8 @@ export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNo
             <EmployeeDocuments
               key={search.employeeId}
               employeeId={search.employeeId}
-              place={placeOf(search)}
-              onPlaceChange={changePlace}
+              location={search}
+              onLocationChange={writeSearch}
               parent={{
                 label: t("documents.page.people"),
                 onOpen: () => writeSearch({ ...LEFT_ON_TAB_CHANGE, tab: "people" }, false),
@@ -168,6 +160,7 @@ export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNo
 const LEFT_ON_TAB_CHANGE = {
   category: undefined,
   folder: undefined,
+  everywhere: false,
   employeeId: undefined,
   q: undefined,
   after: undefined,

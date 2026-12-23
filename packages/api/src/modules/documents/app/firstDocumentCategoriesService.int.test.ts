@@ -155,3 +155,68 @@ test("without categories, the place files are kept in cannot be deleted", async 
   await categories.create(hr, { name: "Policies", kind: "COMPANY_DOCUMENTS" });
   expect(await categories.delete(hr, "general_company")).toBe("general_company");
 });
+
+test("the first category goes by its name once there is another, even to who reads only the first", async ({
+  orm,
+  seed,
+}) => {
+  const { ana, asAna } = await documentReaders(orm, seed);
+  const hr = await hrHolder(orm, seed);
+  await (await firstDocumentCategories(orm)).setUpWithoutCategories(hr);
+  const documents = documentService(orm);
+  const categoriesAnaSees = async () =>
+    (await documents.listFor(asAna, ana))!.categories.map(({ category }) => category);
+
+  expect(await categoriesAnaSees()).toMatchObject([{ key: "general_employee", general: true }]);
+
+  await documentCategoryService(orm).create(hr, {
+    name: "Investigations",
+    kind: "EMPLOYEE_DOCUMENTS",
+    sensitive: true,
+    visibility: "VISIBLE_TO_HR_ONLY",
+  });
+  expect(await categoriesAnaSees()).toMatchObject([
+    { key: "general_employee", name: "Employee files", general: false },
+  ]);
+});
+
+test("the last added category stays while a file is shared in a way folders alone cannot change", async ({
+  orm,
+  seed,
+}) => {
+  const { ana, admin } = await documentReaders(orm, seed);
+  const hr = await hrHolder(orm, seed);
+  await (await firstDocumentCategories(orm)).setUpWithoutCategories(hr);
+  const categories = documentCategoryService(orm);
+  const documents = documentService(orm);
+  const { key } = await categories.create(hr, { name: "Contracts", kind: "EMPLOYEE_DOCUMENTS" });
+  const { id } = await documents.add(admin, {
+    ...contractDocument(ana),
+    category: "general_employee",
+    visibility: "VISIBLE_TO_HR_ONLY",
+  });
+
+  await expect(categories.delete(hr, key)).rejects.toMatchObject({ code: "CONFLICT" });
+
+  await documents.delete(admin, id);
+  expect(await categories.delete(hr, key)).toBe(key);
+});
+
+test("the last added category stays while Employee files starts new files with another access", async ({
+  orm,
+  seed,
+}) => {
+  const hr = await hrHolder(orm, seed);
+  await (await firstDocumentCategories(orm)).setUpWithoutCategories(hr);
+  const categories = documentCategoryService(orm);
+  const { key } = await categories.create(hr, { name: "Contracts", kind: "EMPLOYEE_DOCUMENTS" });
+  await categories.setVisibility(hr, { key: "general_employee", visibility: "VISIBLE_TO_HR_ONLY" });
+
+  await expect(categories.delete(hr, key)).rejects.toMatchObject({ code: "CONFLICT" });
+
+  await categories.setVisibility(hr, {
+    key: "general_employee",
+    visibility: "VISIBLE_TO_HR_EMPLOYEE_AND_MANAGER",
+  });
+  expect(await categories.delete(hr, key)).toBe(key);
+});

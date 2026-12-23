@@ -1,10 +1,9 @@
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
-import { isForeignKeyViolation, type Orm, type Transact, type Tx } from "@getbroccoli/sdk/db";
+import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
 import type { ProfileDefinitions, SecurityContext } from "@getbroccoli/sdk/security";
 
 import { readProfileDefinitions } from "../../../core/security";
 import {
-  DOCUMENTS_CATEGORY_FOREIGN_KEY,
   documentCategoryRepository,
   type DocumentApprovalProcessKey,
   type DocumentCategoryKind,
@@ -19,6 +18,7 @@ import {
   type DocumentCategoryReach,
   type DocumentVisibility,
 } from "../domain";
+import { deleteDocumentCategory } from "./documentCategoryDeletion";
 import { createDocumentCategoryHistory } from "./documentCategoryHistory";
 import { insertDocumentCategory, newDocumentCategory } from "./documentCategoryWrites";
 import {
@@ -115,7 +115,8 @@ export interface DocumentCategoryService {
   ): Promise<DocumentCategorySetting>;
   /**
    * Deletes an empty category and returns its key. Refused for the general category while the company
-   * has no other of its kind: files without a category are kept there.
+   * has no other of its kind: files without a category are kept there. Refused for the last one
+   * beside it while employees' files are shared in more than the one way left without categories.
    */
   delete(ctx: SecurityContext, key: string): Promise<string>;
 }
@@ -247,9 +248,7 @@ export function createDocumentCategoryService({
         if (isGeneralCategory(key) && !(await sortsIntoCategories(tx, category))) {
           throw refuseCategory(logger, "CONFLICT", ONLY_PLACE, "only_place", { categoryKey: key });
         }
-        const counts = await documentCategoryRepository(tx).findDocumentCounts();
-        if ((counts.get(key) ?? 0) > 0) throw hasDocuments(logger, key);
-        await deleteWithoutDocuments(tx, logger, key);
+        await deleteDocumentCategory(tx, logger, category);
         await categoryHistory.appendEdit(ctx, tx, "DELETED", key, { name: [category.name, null] });
       });
       logger.info({ categoryKey: key }, "Document category deleted");
@@ -337,26 +336,10 @@ function holdsSameKeys(current: readonly string[], wanted: readonly string[]): b
   return have.size === asked.size && [...have].every((key) => asked.has(key));
 }
 
-/** Deletes the locked, empty category; the foreign key refuses one a document reached meanwhile. */
-async function deleteWithoutDocuments(tx: Tx, logger: Logger, key: string): Promise<void> {
-  try {
-    await documentCategoryRepository(tx).deleteCategory(key);
-  } catch (error) {
-    if (!isForeignKeyViolation(error, DOCUMENTS_CATEGORY_FOREIGN_KEY)) throw error;
-    throw hasDocuments(logger, key);
-  }
-}
-
 const ONE_ACCESS = "Add a category first. Without categories, employees' files share one access.";
 
 const ONLY_PLACE = "Add a category first. Files without a category are kept here.";
 
 const ORDER_CHANGED = "The categories changed. Reload and try again.";
 
-const HAS_DOCUMENTS = "Delete or move this category's documents first.";
-
 const GAINING_CHANGED = "Who gains this category changed. Check the list again.";
-
-function hasDocuments(logger: Logger, key: string): ApplicationError {
-  return refuseCategory(logger, "CONFLICT", HAS_DOCUMENTS, "has_documents", { categoryKey: key });
-}

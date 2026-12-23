@@ -12,14 +12,15 @@ import { documentFilterOf, isFiltering } from "./documentFilter";
 const PAGE_SIZE = 50;
 
 /**
- * The Documents page's search params: its tab, the open category and folder, the People tab's
- * view and the person it opened, and the list's text, cursor and filter chips. The server sorts the
- * lists, so their sort has one choice.
+ * The Documents page's search params: its tab, the open category and folder, whether a
+ * search there looks in every folder, the People tab's view and the person it opened, and the
+ * list's text, cursor and filter chips. The server sorts the lists, so their sort has one choice.
  */
 export const documentsListSearch = listSearchSchema(["added"]).extend({
   tab: z.enum(["company", "mine", "people"]).default("mine").catch("mine"),
   category: z.string().min(1).optional().catch(undefined),
   folder: z.string().min(1).optional().catch(undefined),
+  everywhere: z.boolean().default(false).catch(false),
   peopleView: z.enum(["people", "documents"]).default("people").catch("people"),
   employeeId: z.string().min(1).optional().catch(undefined),
   filter: filterChipsSchema,
@@ -34,6 +35,7 @@ export type DocumentsTab = DocumentsListSearch["tab"];
 export const DEFAULT_DOCUMENTS_LIST_SEARCH = {
   tab: "mine",
   peopleView: "people",
+  everywhere: false,
   sort: "added",
   dir: "asc",
 } as const;

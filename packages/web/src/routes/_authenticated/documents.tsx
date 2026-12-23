@@ -12,7 +12,7 @@ import { PageHeader } from "@/shell";
 
 export const Route = createFileRoute("/_authenticated/documents")({
   validateSearch: documentsListSearch,
-  search: { middlewares: [stripSearchParams(DEFAULT_DOCUMENTS_LIST_SEARCH)] },
+  search: { middlewares: [stripSearchParams({ ...DEFAULT_DOCUMENTS_LIST_SEARCH, filter: [] })] },
   loader: async ({ context }) => {
     const { isSetUp, canSetUp } = await readDocumentSetup(context.apolloClient);
     if (!isSetUp && canSetUp) throw redirect({ to: "/documents/setup", replace: true });

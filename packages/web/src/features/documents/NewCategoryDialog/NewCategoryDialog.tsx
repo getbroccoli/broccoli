@@ -74,7 +74,12 @@ export function NewCategoryDialog({ kind, saving = false, error, onAdd, onClose 
             />
             <FieldError id="new-category-name-error" message={error ?? undefined} />
           </div>
-          <VisibilityFields kind={kind} value={visibility} onChange={setVisibility} />
+          <VisibilityFields
+            kind={kind}
+            value={visibility}
+            sensitive={sensitive && !forEveryone}
+            onChange={setVisibility}
+          />
           {!forEveryone && (
             <div className="border-t border-border pt-5">
               <CheckboxField

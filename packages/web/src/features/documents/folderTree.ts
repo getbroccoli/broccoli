@@ -1,3 +1,5 @@
+import type { FilterChip } from "@getbroccoli/web-sdk/ui";
+
 import { t } from "@/i18n";
 
 /** A folder as the tree needs it: where it sits and what it is called. */
@@ -5,6 +7,17 @@ type TreeFolder = { id: string; name: string; parentId: string | null };
 
 /** Where a section is open: its root when no category, else a category and maybe a folder in it. */
 export type DocumentPlace = { category?: string; folder?: string };
+
+/** The open place and the search in it, which the page keeps in its URL so Back returns to it. */
+export type FolderLocation = DocumentPlace & {
+  q?: string;
+  filter: FilterChip[];
+  /** Whether the search looks in every folder of the section, not only from the open one down. */
+  everywhere: boolean;
+};
+
+/** Where a section opens: its root, searching for nothing. */
+export const SECTION_ROOT: FolderLocation = { filter: [], everywhere: false };
 
 /** A place a document or folder can go, as a picker lists it: indented under its parent. */
 export type PlaceOption = {
@@ -62,13 +75,10 @@ type TreeSection = {
 };
 
 /**
- * Every category offered and its folders, depth first, as a picker lists the places to go; when
- * all there is is the one category of a company without categories, its top level is "No folder".
+ * Every category offered and its folders, depth first, as a picker lists the places to go; in a
+ * company without categories, the top level is "No folder".
  */
-export function placeOptions(
-  offered: readonly TreeSection[],
-  all: readonly TreeSection[] = offered,
-): PlaceOption[] {
+export function placeOptions(offered: readonly TreeSection[]): PlaceOption[] {
   return offered.flatMap(({ category, folders }) => {
     const below = (parentId: string | null, depth: number): PlaceOption[] =>
       foldersIn(folders, parentId).flatMap((folder) => [
@@ -79,7 +89,7 @@ export function placeOptions(
       {
         category: category.key,
         folderId: null,
-        name: category.general && all.length === 1 ? t("documents.folders.none") : category.name,
+        name: category.general ? t("documents.folders.none") : category.name,
         depth: 0,
       },
       ...below(null, 1),

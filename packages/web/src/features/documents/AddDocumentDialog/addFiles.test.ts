@@ -33,6 +33,22 @@ it("keeps a refused file with its reason and adds the rest", async () => {
   expect(left).toEqual([["b.pdf", "file_content_mismatch"]]);
 });
 
+it("never sends a file the browser refused, and keeps it with its reason", async () => {
+  const sent: string[] = [];
+  const { left } = await addFiles({
+    files: [chosenFile(new File(["x"], "setup.exe")), ...FILES],
+    signal: new AbortController().signal,
+    onProgress: () => {},
+    upload: ({ name }) => {
+      sent.push(name);
+      return Promise.resolve(null);
+    },
+  });
+
+  expect(sent).toEqual(["a.pdf", "b.pdf", "c.pdf"]);
+  expect(left.map(codeByName)).toEqual([["setup.exe", "unsupported_file"]]);
+});
+
 it("keeps a file whose upload fails and adds the rest", async () => {
   const { left } = await addFiles({
     files: FILES,

@@ -46,10 +46,7 @@ type Props = {
  * Files are sent one at a time, and the refused ones stay listed with the reason.
  */
 export function AddDocumentDialog({ employee, sections, place, dropped, onAdded, onClose }: Props) {
-  const options = placeOptions(
-    sections.filter(({ canAdd }) => canAdd),
-    sections,
-  );
+  const options = placeOptions(sections.filter(({ canAdd }) => canAdd));
   const [files, setFiles] = useState(() => dropped.map(chosenFile));
   // Kept from the opening: the list reloads live, and another folder must not take its place.
   const [chosenKey, setChosenKey] = useState(() => startPlaceKey(options, place));
@@ -79,14 +76,14 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
 
   const several = files.length > 1 || batch !== undefined;
   const sendable = files.filter(({ file }) => !documentRefusalOf(file));
-  const position = files.findIndex(({ status }) => status === "adding") + 1;
+  const position = sendable.findIndex(({ status }) => status === "adding") + 1;
   const adding = position > 0;
   const name = typedName ?? sendable[0]?.file.name ?? "";
   // One file's refusal shows where it belongs: on its card, under Name, or above the buttons.
   const refusal = several ? undefined : files[0]?.refusal;
   const nameError = refusal?.field === "name" ? documentUploadErrorText(refusal.code) : undefined;
   const failure = several
-    ? batch && files.some((file) => file.refusal && !documentRefusalOf(file.file))
+    ? batch && files.some((file) => file.refusal)
       ? notAddedText(batch)
       : undefined
     : refusal && !refusal.field && documentUploadErrorText(refusal.code);
@@ -113,14 +110,14 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
       setPlaceError(refusalText(options.length > 0 ? "invalid_folder" : "forbidden", !employee));
       return;
     }
-    const total = sendable.length;
+    const total = files.length;
     const { signal } = (stop.current = new AbortController());
     setPlaceError(undefined);
     if (several) setBatch({ total, left: total });
     const { category, folderId } = target;
     const visibility = section?.canChooseVisibility ? (shownVisibility ?? undefined) : undefined;
     const { left, placeRefusal } = await addFiles({
-      files: sendable,
+      files,
       signal,
       onProgress: setFiles,
       upload: async (file) => {
@@ -228,7 +225,7 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
             position={position}
             added={added}
             // The last file finishes either way, so there is nothing left to stop.
-            canStop={!stopping && position < files.length}
+            canStop={!stopping && position < sendable.length}
             onStop={() => {
               stop.current?.abort();
               setStopping(true);

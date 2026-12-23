@@ -42,7 +42,7 @@ import {
 } from "./documentList";
 import { categoryFor } from "./documentCategoryOf";
 import { requireDocumentFolder } from "./documentFolderService";
-import { documentCategoryOf, documentOf } from "./documentOf";
+import { documentCategoriesOf, documentOf } from "./documentOf";
 import {
   insertDocument,
   refuseVisibilityOfCompanyDocument,
@@ -163,7 +163,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
   }
 
   const listAllCategories = async () =>
-    (await documentCategoryRepository(orm).findCategories()).map(documentCategoryOf);
+    documentCategoriesOf(await documentCategoryRepository(orm).findCategories());
 
   return {
     ...listing,

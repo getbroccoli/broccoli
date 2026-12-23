@@ -7,18 +7,20 @@ import { CheckboxField } from "./CheckboxField";
 type Props = {
   kind: DocumentCategoryKind;
   value: DocumentVisibility;
+  /** A sensitive category reaches no profile until one names it. */
+  sensitive: boolean;
   onChange: (visibility: DocumentVisibility) => void;
 };
 
 /** Who can see a category's files: HR always, and whoever else is ticked. */
-export function VisibilityFields({ kind, value, onChange }: Props) {
+export function VisibilityFields({ kind, value, sensitive, onChange }: Props) {
   const readers = employeeFileReaders(value);
   return (
     <fieldset className="flex flex-col gap-3">
       <legend className="mb-2 text-sm font-medium">{t("documents.visibility.label")}</legend>
       <CheckboxField
         label={t("documents.visibility.hr")}
-        hint={t("documents.visibility.hrHint")}
+        hint={t(sensitive ? "documents.visibility.hrSensitiveHint" : "documents.visibility.hrHint")}
         checked
         disabled
       />

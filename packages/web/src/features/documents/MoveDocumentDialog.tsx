@@ -6,7 +6,7 @@ import { DocumentListDocument, MoveDocumentDocument } from "@/__generated__/grap
 import { t } from "@/i18n";
 
 import { DOCUMENT_SECTIONS, type DocumentRow, type DocumentSubject, placeDocument } from "./cache";
-import { documentUploadErrorText } from "./documentRefusal";
+import { changeFailureText, documentUploadErrorText } from "./documentRefusal";
 import { DocumentFieldDialog } from "./DocumentFieldDialog";
 import { placeKey, placeOptions } from "./folderTree";
 import { PlacePicker } from "./PlacePicker";
@@ -23,7 +23,7 @@ export function MoveDocumentDialog({ employee, document, onClose }: Props) {
   const current = { category: document.category.key, folderId: document.folderId ?? null };
   const [target, setTarget] = useState(current);
   const sections = useDocumentSections(employee);
-  const [move, { loading, payloadError, reset }] = usePayloadMutation(MoveDocumentDocument, {
+  const [move, { loading, error, payloadError, reset }] = usePayloadMutation(MoveDocumentDocument, {
     update: (cache, { data }) => {
       const changed = data?.documents.moveDocument.document;
       if (changed) placeDocument(cache, employee, changed);
@@ -50,7 +50,7 @@ export function MoveDocumentDialog({ employee, document, onClose }: Props) {
       submitLabel={t("documents.move.submit")}
       loading={loading}
       unchanged={placeKey(target) === placeKey(current)}
-      failure={payloadError && !code ? payloadError.message : null}
+      failure={code ? null : changeFailureText({ error, payloadError })}
       onClose={close}
       onSubmit={submit}
     >

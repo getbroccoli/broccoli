@@ -16,7 +16,7 @@ import { type DocumentSubject, type DocumentRow } from "./cache";
 import { documentAddedOn } from "./documentAddedOn";
 import { DocumentFileIcon } from "./DocumentFileIcon";
 import { DocumentMenu } from "./DocumentMenu";
-import { visibilityText } from "./visibility";
+import { useVisibilityText } from "./useVisibilityText";
 
 type Props = {
   employee: DocumentSubject;
@@ -28,6 +28,7 @@ type Props = {
 
 /** A document over the panel: PDF and images inline, other types a Download button; who added it and when, and who can see it. */
 export function DocumentPreview({ employee, document, path, onClose }: Props) {
+  const visibilityText = useVisibilityText(employee);
   // A company document follows its category; null leaves it to the permission profiles.
   const visibility = employee ? document.visibility : document.category.visibility;
   return (

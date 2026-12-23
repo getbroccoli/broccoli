@@ -9,7 +9,7 @@ import {
 import { t } from "@/i18n";
 
 import { DOCUMENT_SECTIONS, type DocumentFolderRow, type DocumentSubject } from "./cache";
-import { documentUploadErrorText } from "./documentRefusal";
+import { changeFailureText, documentUploadErrorText } from "./documentRefusal";
 import { DocumentFieldDialog } from "./DocumentFieldDialog";
 
 type Props = {
@@ -35,7 +35,7 @@ export function FolderNameDialog(props: Props) {
   const options = { refetch: DOCUMENT_SECTIONS };
   const [create, created] = usePayloadMutation(CreateDocumentFolderDocument, options);
   const [rename, renamed] = usePayloadMutation(RenameDocumentFolderDocument, options);
-  const { loading, payloadError, reset } = renaming ? renamed : created;
+  const { loading, error, payloadError, reset } = renaming ? renamed : created;
   const fields = payloadError?.__typename === "InvalidInputError" ? payloadError.fields : [];
   const code = fields.find(({ field }) => field === "name")?.code;
 
@@ -64,7 +64,7 @@ export function FolderNameDialog(props: Props) {
       title={t(renaming ? "documents.folders.renameTitle" : "documents.folders.newTitle")}
       submitLabel={t(renaming ? "documents.rename.submit" : "documents.folders.create")}
       loading={loading}
-      failure={payloadError && !code ? payloadError.message : null}
+      failure={code ? null : changeFailureText({ error, payloadError })}
       onClose={close}
       onSubmit={submit}
     >

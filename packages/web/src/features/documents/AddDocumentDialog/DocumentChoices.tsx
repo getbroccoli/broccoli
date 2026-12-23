@@ -5,7 +5,8 @@ import { RecordLabelPicker } from "@/features/labels";
 import { t } from "@/i18n";
 
 import type { DocumentCategorySection, DocumentSubject } from "../cache";
-import { visibilityText } from "../visibility";
+import { useVisibilityText } from "../useVisibilityText";
+import type { VisibilityText } from "../visibility";
 import { VisibilityChoice } from "../VisibilityChoice";
 
 type Props = {
@@ -24,17 +25,14 @@ type Props = {
 export function DocumentChoices({ employee, section, several, disabled, ...choices }: Props) {
   const { visibility, onVisibilityChange, labelIds, onLabelsChange } = choices;
   const mayCreateLabels = useViewer().operations.includes("MANAGE_LABELS");
+  const visibilityText = useVisibilityText(employee);
   return (
     <fieldset disabled={disabled} className="contents">
       {employee && section?.canChooseVisibility ? (
         <div className="flex flex-col gap-2">
-          <VisibilityChoice
-            value={visibility}
-            firstName={employee.firstName}
-            onChange={onVisibilityChange}
-          />
+          <VisibilityChoice value={visibility} employee={employee} onChange={onVisibilityChange} />
           <p className="text-[13px] text-muted-foreground">
-            {startText(section.category, visibility, several)}
+            {startText(section.category, visibility, several, visibilityText)}
           </p>
         </div>
       ) : (
@@ -65,6 +63,7 @@ function startText(
   category: { name: string; visibility: DocumentVisibility | null },
   shown: DocumentVisibility | null,
   several: boolean,
+  visibilityText: VisibilityText,
 ): string {
   const start = t("documents.visibility.startsWith", {
     category: category.name,

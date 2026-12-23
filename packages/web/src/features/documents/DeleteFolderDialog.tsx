@@ -15,7 +15,8 @@ import { DeleteDocumentFolderDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { DOCUMENT_SECTIONS, type DocumentCategorySection, type DocumentFolderRow } from "./cache";
-import { contentsText, documentsInFolder } from "./folderRows";
+import { changeFailureText } from "./documentRefusal";
+import { contentsInWords, documentsInFolder } from "./folderRows";
 
 type Props = {
   section: DocumentCategorySection;
@@ -28,7 +29,7 @@ type Props = {
  * server refuses it too.
  */
 export function DeleteFolderDialog({ section, folder, onClose }: Props) {
-  const [remove, { loading, payloadError, reset }] = usePayloadMutation(
+  const [remove, { loading, error, payloadError, reset }] = usePayloadMutation(
     DeleteDocumentFolderDocument,
     { refetch: DOCUMENT_SECTIONS },
   );
@@ -37,6 +38,8 @@ export function DeleteFolderDialog({ section, folder, onClose }: Props) {
   const holds = folders + documents > 0;
   // Something landed in it after the list was read: the server's refusal says so.
   const full = holds || payloadError?.__typename === "ConflictError";
+
+  const failure = changeFailureText({ error, payloadError });
 
   const close = () => {
     reset();
@@ -71,14 +74,14 @@ export function DeleteFolderDialog({ section, folder, onClose }: Props) {
               (holds
                 ? t("documents.folders.cannotDeleteBody", {
                     name: folder.name,
-                    contents: contentsText(folders, documents),
+                    contents: contentsInWords(folders, documents),
                   })
                 : payloadError?.message)}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {payloadError && !full && (
+        {failure && !full && (
           <p role="alert" className="text-sm text-destructive">
-            {payloadError.message}
+            {failure}
           </p>
         )}
         <AlertDialogFooter>
