@@ -206,10 +206,11 @@ function readsOf(input: StoredRecordInput, keys: SelectKeys) {
     },
     async finish(records: readonly PortRecord[], ctx?: SecurityContext) {
       if (!input.complete) return [...records];
+      const ids = records.map((record) => record.id);
+      const titles = records.map((record) => record.title);
       const done = [...(await input.complete(records, ctx))];
       const kept = done.every(
-        (record, index) =>
-          record.id === records[index]?.id && record.title === records[index]?.title,
+        (record, index) => record.id === ids[index] && record.title === titles[index],
       );
       if (done.length !== records.length || !kept) {
         refuse(input.permissions.object, "complete must keep each record's id, order and title");

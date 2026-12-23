@@ -11,6 +11,7 @@
 - The module guide uses the factory for ordinary records.
 - `storedRecordType` applies a `property` from its input to the list, the total, groups and the id read.
 - A stored title must be a `text`, `varchar` or `char` column. A text or choice field cannot use an enum, bigint, timestamp or array column.
+- `complete` is refused when it changes a title on the record it was given.
 
 ### What to change in your module
 
