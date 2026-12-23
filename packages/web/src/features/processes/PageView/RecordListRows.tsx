@@ -112,11 +112,16 @@ export function RecordListRows({
       </div>
     </li>
   );
+  const groupLoading = (group: DataTableGroup<ListRow>) => (
+    <li key={`loading:${group.id}`} className="px-3 py-4">
+      <div className="h-3 w-40 animate-pulse rounded bg-muted" />
+    </li>
+  );
   const groupItems = (group: DataTableGroup<ListRow>) => [
     <li key={`group:${group.id}`} className="bg-muted/30 px-3 py-1.5">
       <GroupToggle group={group} />
     </li>,
-    ...(group.isCollapsed ? [] : (group.rows ?? []).map(rowItem)),
+    ...(group.isCollapsed ? [] : (group.rows?.map(rowItem) ?? [groupLoading(group)])),
     !group.isCollapsed && group.more && (
       <li key={`more:${group.id}`} className="px-1.5 py-1">
         <Button

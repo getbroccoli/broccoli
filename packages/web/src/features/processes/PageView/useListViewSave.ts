@@ -112,7 +112,7 @@ function useUndoOffer(page: Page, view: string) {
   useEffect(
     () => () => {
       offered.current = false;
-      toast.dismiss(UNDO_TOAST);
+      dismissListViewSaveToasts();
     },
     [view],
   );
@@ -149,7 +149,9 @@ async function saveChanges(page: Page, offerUndo: (savedId: string) => void): Pr
   if (!saved.ok) {
     const onClick = () => void saveChanges(page, offerUndo);
     const action = { label: t("processes.list.saveAgain"), onClick };
-    toast.error(saved.error, { id: FAILED_TOAST, action });
+    // Nothing else says the change is not saved, so it stays while the view is open.
+    const duration = stillOpen() ? Infinity : undefined;
+    toast.error(saved.error, { id: FAILED_TOAST, action, duration });
     return;
   }
   offerUndo(saved.id);
@@ -207,7 +209,7 @@ async function createView(
   return saved;
 }
 
-/** Takes away offers to undo or repeat a save of a view that is reset, deleted or hidden. */
+/** Takes away offers to undo or repeat a save of a view that is closed, reset, deleted or hidden. */
 export function dismissListViewSaveToasts(): void {
   toast.dismiss(UNDO_TOAST);
   toast.dismiss(FAILED_TOAST);
