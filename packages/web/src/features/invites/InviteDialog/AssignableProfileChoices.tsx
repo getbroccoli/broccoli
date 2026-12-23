@@ -28,13 +28,14 @@ export function AssignableProfileChoices({ profiles, onProfilesChange }: Props) 
   return (
     <>
       {choices.map(({ id, label, description }) => (
-        <Label key={id} className="font-normal">
+        <Label key={id} className="items-start font-normal">
           <Checkbox
             checked={profiles.includes(id)}
             onCheckedChange={(checked: boolean) => toggle(id, checked)}
           />
-          {label}
-          <span className="text-muted-foreground">{description}</span>
+          <span className="leading-snug">
+            {label} <span className="ml-1 text-muted-foreground">{description}</span>
+          </span>
         </Label>
       ))}
     </>

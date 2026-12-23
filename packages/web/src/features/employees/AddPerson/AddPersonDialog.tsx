@@ -15,11 +15,15 @@ import {
 } from "@getbroccoli/web-sdk/ui";
 
 import { AddPersonDocument, LocationPickerDocument } from "@/__generated__/graphql";
+import { type CopiedLink, CopyLinks } from "@/features/invites";
 import { t } from "@/i18n";
 
 import { forgetEmployeeLists } from "../cache";
 import { fieldMessage } from "../EmployeePanel";
 import { AddPersonField } from "./AddPersonField";
+import { InviteChoice } from "./InviteChoice";
+import { useAddPersonFocus } from "./useAddPersonFocus";
+import { useInviteOnAdd } from "./useInviteOnAdd";
 
 type Props = {
   /** Takes focus when the dialog closes. */
@@ -27,13 +31,20 @@ type Props = {
   onClose: () => void;
 };
 
-/** Adds a person with the basics, then opens their panel for the rest. */
+/**
+ * Adds a person with the basics and, unless switched off, invites them. Then shows the link to copy
+ * when the invite isn't emailed, and opens their panel for the rest.
+ */
 export function AddPersonDialog({ returnFocusRef, onClose }: Props) {
   const navigate = useNavigate();
   const [startDate, setStartDate] = useState("");
   const { data, error: locationsError } = useQuery(LocationPickerDocument);
   const locations = data?.locations ?? [];
-  const [addPerson, { loading, error, payloadError }] = usePayloadMutation(AddPersonDocument, {
+  const invite = useInviteOnAdd();
+  // One state for both requests, so the form stays locked between them.
+  const [saving, setSaving] = useState(false);
+  const [link, setLink] = useState<CopiedLink | null>(null);
+  const [addPerson, { error, payloadError }] = usePayloadMutation(AddPersonDocument, {
     update: forgetEmployeeLists,
   });
   const refused = payloadError?.__typename === "InvalidInputError" ? payloadError.fields : [];
@@ -43,13 +54,26 @@ export function AddPersonDialog({ returnFocusRef, onClose }: Props) {
   };
   const failed = error || (payloadError && refused.length === 0);
 
+  const dialogRef = useAddPersonFocus({
+    saving,
+    failed: Boolean(error || payloadError),
+    linkShown: link !== null,
+  });
+
+  const openPerson = (employeeId: string) => {
+    onClose();
+    void navigate({ to: "/people/$employeeId", params: { employeeId } });
+  };
+
   const add = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (saving) return;
     const form = new FormData(event.currentTarget);
     const textOf = (name: string) => {
       const value = form.get(name);
       return typeof value === "string" ? value.trim() : "";
     };
+    setSaving(true);
     const added = await addPerson({
       variables: {
         input: {
@@ -62,17 +86,33 @@ export function AddPersonDialog({ returnFocusRef, onClose }: Props) {
         },
       },
     }).catch(() => undefined);
-    if (!added) return;
-    onClose();
-    if (added.employee) {
-      void navigate({ to: "/people/$employeeId", params: { employeeId: added.employee.id } });
-    }
+    const person = added?.employee;
+    const created = person && invite.wanted ? await invite.send(person) : null;
+    setSaving(false);
+    if (created) setLink(created);
+    else if (person) openPerson(person.id);
   };
 
+  const content = {
+    ref: dialogRef,
+    size: "m",
+    closeLabel: t("people.add.close"),
+    finalFocus: returnFocusRef,
+  } as const;
+  if (link) {
+    return (
+      <Dialog open onOpenChange={(open) => !open && openPerson(link.id)}>
+        <DialogContent {...content}>
+          <CopyLinks links={[link]} onDone={() => openPerson(link.id)} />
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
   return (
-    <Dialog open onOpenChange={(open) => !open && !loading && onClose()}>
-      <DialogContent size="m" closeLabel={t("people.add.close")} finalFocus={returnFocusRef}>
-        <form onSubmit={(event) => void add(event)} className="flex flex-col gap-5">
+    <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
+      <DialogContent {...content}>
+        <form onSubmit={(event) => void add(event)} inert={saving} className="flex flex-col gap-5">
           <DialogHeader>
             <DialogTitle>{t("people.add.title")}</DialogTitle>
           </DialogHeader>
@@ -151,22 +191,28 @@ export function AddPersonDialog({ returnFocusRef, onClose }: Props) {
               {t("people.add.locationsFailed")}
             </p>
           )}
-          {failed && (
-            <p role="alert" className="text-sm text-destructive">
-              {t("people.add.failed")}
-            </p>
-          )}
+          {invite.canInvite && <InviteChoice invite={invite} />}
           <DialogFooter>
-            <DialogClose render={<Button type="button" variant="ghost" disabled={loading} />}>
+            {failed && (
+              <p role="alert" className="w-full text-sm text-destructive">
+                {t("people.add.failed")}
+              </p>
+            )}
+            <DialogClose render={<Button type="button" variant="ghost" disabled={saving} />}>
               {t("people.add.cancel")}
             </DialogClose>
             {/* Not before the locations load, as they decide the person's terms. */}
-            <Button type="submit" disabled={loading || !data}>
-              {t("people.add.submit")}
+            <Button type="submit" disabled={saving || !data || invite.loading}>
+              {saving ? t("people.add.pending") : submitLabel(invite)}
             </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
   );
+}
+
+function submitLabel({ wanted, loading, byEmail }: ReturnType<typeof useInviteOnAdd>): string {
+  if (!wanted || loading) return t("people.add.submit");
+  return byEmail ? t("people.add.submitSend") : t("people.add.submitLink");
 }
