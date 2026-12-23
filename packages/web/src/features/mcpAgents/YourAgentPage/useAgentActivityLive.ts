@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useReactiveVar } from "@apollo/client/react";
+import { useEffect, useReducer, useRef, useState } from "react";
 
+import { agentActivityRevision } from "@/apollo";
 import type { YourAgentActivityQuery } from "@/__generated__/graphql";
 
 import { agentActivityAnnouncement } from "../agentActivityLabel";
 import type { ActivityArrival } from "./AgentActivityList";
+import { agentActivityNextTimeChange } from "./agentActivityTime";
 
 /** How long a new answered row keeps its tint. */
 const TINT_MS = 1_200;
@@ -11,6 +14,17 @@ const TINT_MS = 1_200;
 type Announcement = { id: number; text: string };
 
 type FreshBatch = { id: number; callIds: string[]; expiresAt: number };
+
+/** Coalesces calls arriving during a card or list read, including the first load. */
+export function useAgentActivityRefresh(loading: boolean, refetch: () => Promise<unknown>) {
+  const revision = useReactiveVar(agentActivityRevision);
+  const revisionSeen = useRef(revision);
+  useEffect(() => {
+    if (loading || revision === revisionSeen.current) return;
+    revisionSeen.current = revision;
+    void refetch().catch(() => undefined);
+  }, [loading, refetch, revision]);
+}
 
 /** What a live activity refresh announced, tinted and counted for the scrolled-down pill. */
 export interface LiveActivity {
@@ -71,4 +85,16 @@ export function useAgentActivityLive(data: YourAgentActivityQuery | undefined): 
   }
 
   return { freshCalls, arrival, announcement };
+}
+
+/** Refreshes activity times and the card when a call leaves the 30-day window. */
+export function useAgentActivityClock(calls: readonly { calledAt: string }[], now: Date) {
+  const [, refreshClock] = useReducer((count: number) => count + 1, 0);
+  const nextTimeChange = agentActivityNextTimeChange(calls, now);
+
+  useEffect(() => {
+    if (nextTimeChange === null) return;
+    const timer = window.setTimeout(refreshClock, Math.max(50, nextTimeChange + 50));
+    return () => window.clearTimeout(timer);
+  }, [nextTimeChange]);
 }

@@ -20,7 +20,7 @@ query YourAgent {
     clientName
     connectedAt
     canChangeThings
-    lastUsedAt
+    lastAnsweredAt
   }
   myLastEndedAgentConnection {
     id

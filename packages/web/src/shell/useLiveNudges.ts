@@ -82,6 +82,12 @@ export function useLiveNudges(signedIn: boolean): void {
       await markRecordsStale(apolloClient, records, {
         everyOpenQuery,
         readElsewhere: (queryName) => {
+          // AgentActivity queues a read after its in-flight request, including the first load.
+          if (
+            queryName === "YourAgentActivity" &&
+            records.some(({ type }) => type === "agent_activity")
+          )
+            return true;
           if (queryName !== TASK_PANEL_QUERY_NAME) return false;
           readPanel.request();
           return true;

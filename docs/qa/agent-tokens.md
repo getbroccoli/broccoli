@@ -39,7 +39,7 @@ call '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"who_am_i",
 - [ ] `find_people` with `{"query":"Sam"}` answers 403 "This token does not reach employees.", and `tools/list` never listed it.
 - [ ] `claude mcp add --transport http --header "Authorization: Bearer $TOKEN" broccoli $URL/api/mcp`, then `/mcp`, shows the same tools, and "Who am I in Broccoli?" names the person.
 - [ ] With Your agent open, another `who_am_i` call appears at the top of "Recent activity" within a second with a soft tint that fades once over about 1.2 s; the hidden polite status line says "1 new call".
-- [ ] Reload Your agent: Factory shows "Last used …". With no connected agent, "Recent activity" lists the newest calls first, each with its plain action, a quiet eye tile and no status word for a read, its time and a Details button or a count button such as "2 calls". Rows name the caller, such as "Sam via Factory", because no connected card identifies them. Opening Details on a successful read (`who_am_i`, `my_leave_balance`) shows the exact time to the second, the tool name and "Done". A refused call (such as `find_people`) is its own row marked "Not allowed" in ink, and its Details panel shows the exact time to the second, the tool name and "Not allowed", with no values. The successful-change row (green pencil, "Changed") is checked with the connected agent in [QA: connect your agent](connect-your-agent.md).
+- [ ] Reload Your agent: Factory shows "Last used …". With no connected agent, "Recent activity" lists the newest calls first, each with its plain action, a quiet eye tile and no status word for a read, its time and a Details button or a count button such as "2 calls". Rows name the caller, such as "Token “Factory” acting as Sam", because no connected card identifies them. Opening Details on a successful read (`who_am_i`, `my_leave_balance`) shows the exact time to the second, the tool name and "Done". A refused call (such as `find_people`) is its own row marked "Not allowed" in ink, and its Details panel shows the exact time to the second, the tool name and "Not allowed", with no values. The successful-change row (green pencil, "Changed") is checked with the connected agent in [QA: connect your agent](connect-your-agent.md).
 
 ## Duplicate and revoke
 
@@ -51,7 +51,7 @@ call '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"who_am_i",
 
 - [ ] Create "Reporting", tick Time off, choose Read only, keep 90 days: the list shows it with "Time off · Read only" and "Never used".
 - [ ] `my_leave_balance` answers with `TOKEN` set to Reporting's secret, while `request_leave` answers 403 with `insufficient_scope` in `WWW-Authenticate`; Reload shows the refused call as its own row marked "Not allowed", and its Details panel names the tool and the result word "Not allowed".
-- [ ] Reload: because the list now has two callers, every row shows its caller, such as "Sam via Reporting" and "Sam via Factory", beside Factory's and Reporting's calls; no call is credited to another caller.
+- [ ] Reload: because the list now has two callers, every row shows its caller, such as "Token “Reporting” acting as Sam" and "Token “Factory” acting as Sam", beside Factory's and Reporting's calls; no call is credited to another caller.
 
 ## GraphQL and sign-in
 

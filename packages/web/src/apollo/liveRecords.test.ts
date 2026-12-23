@@ -3,6 +3,7 @@ import { delay, of } from "rxjs";
 import { expect, it, vi } from "vitest";
 
 import { agentActivityRevision, markRecordsStale, recordListsRevision } from "./liveRecords";
+import { readAfterReconnect } from "./readAfterReconnect";
 
 const PANEL = gql(`query Panel { employee(id: "amira") { id jobTitle } }`);
 const LIST = gql(`query List { employees { id jobTitle } }`);
@@ -59,6 +60,43 @@ it("leaves the record lists alone when an agent calls a tool", async () => {
 
   expect(recordListsRevision()).toBe(lists);
   expect(agentActivityRevision()).toBe(activity + 1);
+});
+
+it.each(["change", "reconnect"])(
+  "keeps agent reads visible to a call arriving during a %s",
+  async (event) => {
+    const { client } = clientAnswering();
+    const card = client.watchQuery({
+      query: gql(`query YourAgent { myAgentConnection { id lastAnsweredAt } }`),
+    });
+    const activity = client.watchQuery({ query: AGENT_ACTIVITY });
+    const subscriptions = [card, activity].map((query) => query.subscribe(() => undefined));
+    await vi.waitFor(() => {
+      expect(card.getCurrentResult().loading).toBe(false);
+      expect(activity.getCurrentResult().loading).toBe(false);
+    });
+
+    const refresh =
+      event === "change"
+        ? markRecordsStale(client, [{ type: "employee", operation: "CREATED" }])
+        : readAfterReconnect(client);
+    // Both readers must wait for these answers before they ask for the new call.
+    const pending = [card, activity].map((query) => query.getCurrentResult().loading);
+    await refresh;
+    for (const subscription of subscriptions) subscription.unsubscribe();
+    expect(pending).toEqual([true, true]);
+  },
+);
+
+it("finishes a refresh when a new grant replaces the open activity list", async () => {
+  const { client } = clientAnswering();
+  const list = client.watchQuery({ query: AGENT_ACTIVITY });
+  const subscription = list.subscribe(() => undefined);
+  await vi.waitFor(() => expect(list.getCurrentResult().loading).toBe(false));
+
+  const refresh = markRecordsStale(client, [{ type: "agent_connection" }]);
+  subscription.unsubscribe();
+  await expect(refresh).resolves.toBeUndefined();
 });
 
 it("reads a query once when several parts of the page show it", async () => {
@@ -275,6 +313,7 @@ function clientAnswering() {
         recordTypes: [{ __typename: "RecordTypeDescription", recordType: "acme.example.Item" }],
         recordHistory,
         taskPage: { task },
+        myAgentConnection: { __typename: "AgentConnection", id: "grant", lastAnsweredAt: null },
         myAgentActivity,
       },
     }).pipe(delay(0));

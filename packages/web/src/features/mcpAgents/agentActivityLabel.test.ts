@@ -69,13 +69,13 @@ it("uses a module's label for its tool", () => {
 
 it("names the person and the token for a token's call", () => {
   expect(agentActivityAgent({ clientName: null, tokenName: "Factory" }, "Sam")).toBe(
-    "Sam via Factory",
+    "Token “Factory” acting as Sam",
   );
 });
 
 it("names the token even when the client is named", () => {
   expect(agentActivityAgent({ clientName: "Claude Code", tokenName: "Factory" }, "Sam")).toBe(
-    "Sam via Factory",
+    "Token “Factory” acting as Sam",
   );
 });
 
@@ -92,14 +92,14 @@ it("names an agent that gave no name as your agent", () => {
 it("uses a token caller key and label for a token call", () => {
   expect(agentActivityCaller({ clientName: null, tokenName: "Factory" }, "Sam")).toEqual({
     key: "token:Factory",
-    label: "Sam via Factory",
+    label: "Token “Factory” acting as Sam",
   });
 });
 
 it("prefers the token caller when the client is also named", () => {
   expect(agentActivityCaller({ clientName: "Claude Code", tokenName: "Factory" }, "Sam")).toEqual({
     key: "token:Factory",
-    label: "Sam via Factory",
+    label: "Token “Factory” acting as Sam",
   });
 });
 
@@ -206,6 +206,13 @@ it("hides a sole unnamed caller that matches the connected card", () => {
   expect(
     agentActivityShowsCallers([{ clientName: null, tokenName: null }], "Sam", "Your agent"),
   ).toBe(false);
+});
+
+it("keeps a token visible even when the agent chose the same label", () => {
+  const token = { clientName: null, tokenName: "Factory" };
+  const label = agentActivityAgent(token, "Sam");
+
+  expect(agentActivityShowsCallers([token], "Sam", label)).toBe(true);
 });
 
 it("shows a sole token caller even when the connected card names another client", () => {

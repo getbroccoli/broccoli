@@ -8,12 +8,13 @@ import { t } from "@/i18n";
 import { agentChanges } from "../agentAbilities";
 import { AgentActivity } from "./AgentActivity";
 import { dateAndTime } from "./dateAndTime";
+import { isRecentAgentActivityCall } from "./agentActivityPage";
+import { useAgentActivityClock } from "./useAgentActivityLive";
 import { AgentWelcome } from "./AgentWelcome";
 import { DisconnectAgentDialog } from "./DisconnectAgentDialog";
-import { timeAgo } from "./timeAgo";
 import { agentParts } from "../agentParts";
 
-/** How long after connecting the page congratulates the person. */
+/** How long after granting access the page suggests a first call. */
 const WELCOME_MS = 60 * 60 * 1000;
 
 type Props = {
@@ -30,6 +31,12 @@ export function ConnectedAgentCard({ connection, personName }: Props) {
   const [welcoming, setWelcoming] = useState(
     () => Date.now() - new Date(connection.connectedAt).getTime() < WELCOME_MS,
   );
+  const now = new Date();
+  const lastAnswer =
+    connection.lastAnsweredAt && isRecentAgentActivityCall(connection.lastAnsweredAt, now)
+      ? connection.lastAnsweredAt
+      : null;
+  useAgentActivityClock(lastAnswer ? [{ calledAt: lastAnswer }] : [], now);
   const client = connection.clientName ?? t("mcpAgents.unnamedClient");
   return (
     <div className="flex flex-col gap-7">
@@ -37,7 +44,9 @@ export function ConnectedAgentCard({ connection, personName }: Props) {
         aria-label={t("mcpAgents.connected.label")}
         className="overflow-hidden rounded-2xl border"
       >
-        {welcoming && <AgentWelcome client={client} onDismiss={() => setWelcoming(false)} />}
+        {welcoming && !connection.lastAnsweredAt && (
+          <AgentWelcome client={client} onDismiss={() => setWelcoming(false)} />
+        )}
         <div className="flex flex-wrap items-center gap-3 p-5">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-deep">
             <Robot size={20} aria-hidden />
@@ -45,8 +54,7 @@ export function ConnectedAgentCard({ connection, personName }: Props) {
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <div className="flex items-center gap-2">
               <span className="truncate text-base font-semibold">{client}</span>
-              <span className="inline-flex h-5 shrink-0 items-center gap-1.5 rounded-full bg-brand-soft px-2 text-[11.5px] font-semibold text-brand-deep">
-                <span aria-hidden className="size-1.5 rounded-full bg-brand" />
+              <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-muted px-2 text-[11.5px] font-semibold">
                 {t("mcpAgents.connected.badge")}
               </span>
             </div>
@@ -54,8 +62,13 @@ export function ConnectedAgentCard({ connection, personName }: Props) {
               {t("mcpAgents.connected.since", {
                 name: personName,
                 date: dateAndTime(connection.connectedAt),
-                lastActive: timeAgo(connection.lastUsedAt),
               })}
+              {" · "}
+              {lastAnswer
+                ? t("mcpAgents.connected.lastAnswer", {
+                    date: dateAndTime(lastAnswer),
+                  })
+                : t("mcpAgents.connected.noAnswer")}
               {" · "}
               {connection.canChangeThings
                 ? t("mcpAgents.connected.canChangeThings", { changes: agentChanges(parts) })

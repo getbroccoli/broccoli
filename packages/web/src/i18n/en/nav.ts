@@ -8,7 +8,6 @@ export const navEn = {
   "nav.documents": "Documents",
   "nav.yourAgent": "Your agent",
   "nav.management": "Management",
-  "nav.agentConnected": "Connected",
   "nav.myProfile": "My profile",
   "nav.backToApp": "Back to app",
   "nav.backToBroccoli": "Back to Broccoli",

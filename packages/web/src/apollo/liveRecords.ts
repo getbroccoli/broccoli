@@ -12,6 +12,7 @@ import {
   readsCompanyCurrency,
   startCurrencyRefresh,
 } from "./companyCurrency";
+import { readLiveQuery } from "./readLiveQuery";
 
 /** Marks what a feature caches beyond the graph stale when a record changes. */
 export type ChangedRecordHandler = (cache: ApolloCache, record: ChangedRecord) => void;
@@ -115,15 +116,7 @@ export async function markRecordsStale(
         return false;
       }
       const key = JSON.stringify([query.queryName, query.variables]);
-      const read =
-        reads.get(key) ??
-        client.query({
-          query: query.query,
-          variables: query.variables,
-          // The cached fields may have changed, even if an earlier read is in flight.
-          fetchPolicy: "network-only",
-          context: { queryDeduplication: false },
-        });
+      const read = reads.get(key) ?? readLiveQuery(client, query);
       reads.set(key, read);
       return read;
     },
