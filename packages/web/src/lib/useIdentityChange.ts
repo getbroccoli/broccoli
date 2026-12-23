@@ -20,8 +20,8 @@ export function notifySignedOut(): void {
 let switches = 0;
 
 /**
- * Whether a switch is under way in this page; held outside the hook because opening Today can draw
- * the banner again in another frame, whose own state would let a second request start.
+ * Whether a switch is under way in this page; held outside the hook because opening Today can take
+ * away the control that started it, and another one would let a second request start.
  */
 let switching = false;
 

@@ -10,7 +10,10 @@ A manual check of acting as someone from their panel, the banner, and stopping, 
 ## Start
 
 - [ ] In People, a person's ⋯ menu shows "Act as <name>" first. Your own panel never shows it.
-- [ ] "Act as" opens Today greeting that person, with a dark bar across the top: "Acting as <name>" and "Stop acting as". The bar stays put while the page scrolls, and wraps on a phone.
+- [ ] "Act as" opens Today greeting that person, with a dark bar across the top: "Acting as <name>" and "Stop acting as". The bar stays put while the page scrolls, and stays on one line on a phone, shortening a long name.
+- [ ] Open a person's panel while acting, on desktop and phone: it starts below the bar, which stays readable. The first click on the bar closes the panel, and "Stop acting as" then works.
+- [ ] In a preview, the bar is above the yellow preview banner, and a panel still starts below the bar.
+- [ ] On a phone, signed in as an admin, act as another admin and open a category in Settings › Inventory: Cancel and Save stay in sight.
 - [ ] Tasks, Time off and the profile menu are that person's. Requesting time off as them shows "N days requested."
 
 ## While acting

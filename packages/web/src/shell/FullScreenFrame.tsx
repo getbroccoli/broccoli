@@ -10,8 +10,6 @@ import { WorkspaceName } from "./WorkspaceName";
 type Props = {
   /** Who the page belongs to: a placeholder for the name until it reads, or null for no company. */
   company: { name: string | null; logoUrl: string | null } | undefined;
-  /** Across the top, such as the acting-as banner. */
-  banner?: ReactNode;
   /** The way back to the app, for a signed-in person. */
   backLink?: ReactNode;
   children: ReactNode;
@@ -21,14 +19,13 @@ type Props = {
  * The full-height frame of a page shown without the app's menu: the company's logo and name, a
  * way back, and the page on a card that owns its own scroll. Phone first, and reads no session.
  */
-export function FullScreenFrame({ company, banner, backLink, children }: Props) {
+export function FullScreenFrame({ company, backLink, children }: Props) {
   const main = useRef<HTMLElement>(null);
   useFocusHeadingOnNavigation(main);
   useFavicon(company?.logoUrl);
 
   return (
     <div className="flex h-full flex-col">
-      {banner}
       <div className="surface-grain flex min-h-0 w-full flex-1 flex-col bg-app-backdrop">
         <header className="flex shrink-0 items-center gap-3 px-3 py-2 md:px-4 md:py-3">
           <CompanyLogo url={company?.logoUrl} />

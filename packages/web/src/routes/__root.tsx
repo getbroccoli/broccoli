@@ -3,6 +3,7 @@ import { createRootRouteWithContext, Outlet, redirect, useMatch } from "@tanstac
 import { ViewerProvider } from "@getbroccoli/web-sdk/people";
 
 import type { SessionQuery } from "@/__generated__/graphql";
+import { ActingAsBanner } from "@/features/actingAs";
 import { SandboxBanner } from "@/features/sandbox";
 import { readSession, setupParts, setupStepPage } from "@/features/setup";
 import { SIGN_OUT_CHANNEL, useReloadOnIdentityChange } from "@/lib/useIdentityChange";
@@ -52,8 +53,9 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     const withAppShell = !!me && (!!app || layout === "WITH_NAVIGATION");
     return (
       <ViewerProvider value={me}>
-        {/* The banner and the page share the window, so a shell's full height leaves room for it. */}
+        {/* The banners and the page share the window, so a shell's full height leaves room for them. */}
         <div className="flex h-dvh flex-col">
+          {me && <ActingAsBanner />}
           {sandbox && <SandboxBanner name={sandbox.name} subject={me} />}
           <div className="min-h-0 flex-1">
             {withAppShell ? (
