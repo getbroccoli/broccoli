@@ -1,7 +1,6 @@
 import { type ReactNode, useState } from "react";
 
 import { Button } from "../button";
-import { Checkbox } from "../checkbox";
 import { TableBody, TableCell, TableRow } from "../table";
 import { t } from "../../copy";
 import { cn } from "../class-names";
@@ -9,6 +8,7 @@ import { cn } from "../class-names";
 import { type DataTableSort } from "./SortableHeader";
 import { BodyRow } from "./BodyRow";
 import { GroupHeading } from "./GroupHeading";
+import { RowCheckbox } from "./RowCheckbox";
 import { TablePager, type DataTablePager } from "./TablePager";
 import { TableSkeleton } from "./TableStates";
 import { useColumnResize } from "./useColumnResize";
@@ -168,6 +168,10 @@ export function DataTable<Row, SortKey extends string>({
   const selectablePageRows = selection?.canSelect
     ? pageRows.filter((row) => selection.canSelect!(row))
     : pageRows;
+  // Without a row to pick or clear, the checkboxes would only take up room.
+  const nothingToPick =
+    selection?.canSelect && selectablePageRows.length === 0 && selection.selectedIds.size === 0;
+  const picking = nothingToPick ? undefined : selection;
   const pageSelected =
     selectablePageRows.length > 0 &&
     selectablePageRows.every((row) => selection!.selectedIds.has(getRowId(row)));
@@ -197,14 +201,8 @@ export function DataTable<Row, SortKey extends string>({
       fixed={fixed}
       onRowClick={onRowClick}
       leading={
-        selection &&
-        (!selection.canSelect || selection.canSelect(row)) && (
-          <Checkbox
-            aria-label={t("table.selectRow", { name: selection.rowLabel(row) })}
-            checked={selection.selectedIds.has(getRowId(row))}
-            disabled={selection.disabled}
-            onCheckedChange={(checked) => toggle([getRowId(row)], checked)}
-          />
+        picking && (
+          <RowCheckbox selection={picking} row={row} id={getRowId(row)} onToggle={toggle} />
         )
       }
     />
@@ -230,7 +228,7 @@ export function DataTable<Row, SortKey extends string>({
             columns={columns}
             sort={sort}
             onSortChange={onSortChange}
-            selection={selection}
+            selection={picking}
             getRowId={getRowId}
             pageRows={selectablePageRows}
             pageSelected={pageSelected}

@@ -123,8 +123,12 @@ function checksFor(
 function receiptCheck(expense: CheckExpense, context: SpendCheckContext): ExpenseCheck | null {
   if (expense.kind !== "receipt" || expense.receiptCount > 0) return null;
   if (expense.totalMinor <= context.receiptRequiredAboveMinor) return null;
-  const threshold = money(context.receiptRequiredAboveMinor, context);
-  const reason = `${nameOf(expense)} needs a receipt: it's over ${threshold}.`;
+  const needsReceipt = `${nameOf(expense)} needs a receipt`;
+  // At zero every receipt expense needs one, so there is no limit to name.
+  const reason =
+    context.receiptRequiredAboveMinor === 0n
+      ? `${needsReceipt}.`
+      : `${needsReceipt}: it's over ${money(context.receiptRequiredAboveMinor, context)}.`;
   return found(expense, "missing_receipt", "Missing receipt", reason);
 }
 

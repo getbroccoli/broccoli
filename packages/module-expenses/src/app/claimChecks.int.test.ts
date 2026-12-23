@@ -100,9 +100,9 @@ test("a receipt over the threshold with no file refuses submit", async ({ orm, s
 
   await expect(
     services.claims.claimExpenses(employee.ctx, { expenseIds: [taxi.id], title: null }),
-  ).rejects.toThrow("Taxi needs a receipt: it's over £0.00.");
+  ).rejects.toThrow("Taxi needs a receipt.");
   expect((await services.checks.warningsFor(employee.ctx, [taxi.id])).get(taxi.id)).toMatchObject([
-    { text: "Missing receipt", reason: "Taxi needs a receipt: it's over £0.00." },
+    { text: "Missing receipt", reason: "Taxi needs a receipt." },
   ]);
 });
 
