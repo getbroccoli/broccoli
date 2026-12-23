@@ -8,7 +8,7 @@ import {
 
 const LIST_ID = "list";
 
-const LIST_VIEW_FIELDS = "id listId builtIn name hidden chips layout";
+const LIST_VIEW_FIELDS = "id listId builtIn name hidden chips layout { sort group columns }";
 
 const LIST_VIEWS = `query ListViews($listId: String!) {
   listViews(listId: $listId) { ${LIST_VIEW_FIELDS} }
