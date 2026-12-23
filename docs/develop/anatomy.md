@@ -32,7 +32,7 @@ You can browse the [whole starter on GitHub](https://github.com/getbroccoli/broc
 {
   "id": "acme.parking",
   "version": "0.1.0",
-  "sdk": "^0.1.25",
+  "sdk": "^0.1.64",
   "webSdk": "^0.1.26",
   "dependsOn": [],
   "server": "server/index.mjs",

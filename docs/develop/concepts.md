@@ -22,7 +22,7 @@ const PARKING_SPACE_FIELDS: FieldDescription[] = [
 ];
 ```
 
-From these fields Broccoli builds lists, filters and forms. Because `holder` is a `person`, its form shows a people picker. The same file connects each field to a column in your table.
+From these fields Broccoli builds lists, filters and forms. Because `holder` is a `person`, its form shows a people picker. The same file connects each field to a column. That declaration supplies the list, the checked read by id and, where asked, the total and groups. A subject column says who the record is about.
 
 [parkingRecordType.ts](https://github.com/getbroccoli/broccoli/blob/main/packages/create-module/template/src/parkingRecordType.ts)
 

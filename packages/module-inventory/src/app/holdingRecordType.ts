@@ -1,18 +1,14 @@
-import { parseUuid } from "@getbroccoli/sdk";
-import { and, anyOf, type Orm } from "@getbroccoli/sdk/db";
+import type { Orm } from "@getbroccoli/sdk/db";
+import { formatShortDay, parseCalendarDate } from "@getbroccoli/sdk/dates";
 import {
-  countRecords,
   type FieldDescription,
-  listRecords,
   type PortRecord,
-  type RecordListSource,
   recordStorage,
   type RecordTypeRegistration,
+  storedRecordType,
 } from "@getbroccoli/sdk/records";
-import { formatShortDay, parseCalendarDate } from "@getbroccoli/sdk/dates";
-import { inRecordScope } from "@getbroccoli/sdk/security";
 
-import { type Holding, inventoryHoldings } from "../db";
+import { inventoryHoldings } from "../db";
 import { CONDITION_OPTIONS, conditionLabel } from "./assetFields";
 import { ASSET_RECORD_TYPE, HOLDING } from "./names";
 
@@ -48,92 +44,47 @@ const HOLDING_FIELDS: FieldDescription[] = [
 
 /** Who held an asset and when, and how it came back; only handing out and taking back write it. */
 export function holdingRecordType(orm: Orm): RecordTypeRegistration {
-  const storage = recordStorage({
-    table: inventoryHoldings,
-    id: inventoryHoldings.id,
-    columns: {
-      title: inventoryHoldings.title,
-      asset: inventoryHoldings.assetId,
-      holder: inventoryHoldings.employeeId,
-      from: inventoryHoldings.from,
-      until: inventoryHoldings.until,
-      returnBy: inventoryHoldings.returnBy,
-      conditionOut: inventoryHoldings.conditionOut,
-      conditionIn: inventoryHoldings.conditionIn,
-      outcome: inventoryHoldings.outcome,
-      location: inventoryHoldings.locationId,
-      notes: inventoryHoldings.notes,
-    },
-  });
-  const source: RecordListSource<typeof inventoryHoldings> = {
-    db: orm,
-    storage,
-    title: inventoryHoldings.title,
-    titleField: "title",
-    scope: { object: HOLDING, subject: inventoryHoldings.employeeId },
-    fields: HOLDING_FIELDS,
-    toRecord: holdingRecord,
-  };
-  const find = (ids: readonly string[], readable?: ReturnType<typeof inRecordScope>) =>
-    orm
-      .select()
-      .from(inventoryHoldings)
-      .where(
-        and(
-          anyOf(
-            inventoryHoldings.id,
-            ids.flatMap((id) => parseUuid(id) ?? []),
-          ),
-          readable,
-        ),
-      );
-  return {
-    graphqlType: "RecordRow",
-    canonicalId: parseUuid,
-    loadRecords: async (ids) =>
-      new Map((await find(ids)).map((holding) => [holding.id, holdingRecord(holding)])),
-    subjectsOf: async (ids) =>
-      new Map((await find(ids)).map(({ id, employeeId }) => [id, employeeId])),
-    permissions: { object: HOLDING, editableFields: [] },
-    port: {
-      label: "Holding",
-      labelPlural: "Holdings",
-      title: "title",
-      fields: HOLDING_FIELDS,
-      storage,
-      list: (ctx, args) => listRecords<typeof inventoryHoldings>(ctx, args, source),
-      count: (ctx, args) => countRecords<typeof inventoryHoldings>(ctx, args, source),
-      read: async (ctx, ids) => {
-        const scope = await ctx.recordScope(HOLDING, "read");
-        if (scope === "none") return new Map();
-        const found = await find(ids, inRecordScope(scope, inventoryHoldings.employeeId));
-        return new Map(found.map((holding) => [holding.id, holdingRecord(holding)]));
+  return storedRecordType(orm, {
+    storage: recordStorage({
+      table: inventoryHoldings,
+      id: inventoryHoldings.id,
+      columns: {
+        title: inventoryHoldings.title,
+        asset: inventoryHoldings.assetId,
+        holder: inventoryHoldings.employeeId,
+        from: inventoryHoldings.from,
+        until: inventoryHoldings.until,
+        returnBy: inventoryHoldings.returnBy,
+        conditionOut: inventoryHoldings.conditionOut,
+        conditionIn: inventoryHoldings.conditionIn,
+        outcome: inventoryHoldings.outcome,
+        location: inventoryHoldings.locationId,
+        notes: inventoryHoldings.notes,
       },
-    },
-  };
+    }),
+    permissions: { object: HOLDING, editableFields: [] },
+    port: { label: "Holding", labelPlural: "Holdings", title: "title", fields: HOLDING_FIELDS },
+    subject: inventoryHoldings.employeeId,
+    count: true,
+    complete: (records) => records.map(shownHolding),
+  });
 }
 
-function holdingRecord(holding: Holding): PortRecord {
+/** "Now" while held, "Good → Worn", and the outcome the Holders table shows as Returned. */
+function shownHolding(record: PortRecord): PortRecord {
+  const { until, conditionOut, conditionIn, outcome } = record.values;
   return {
-    id: holding.id,
-    title: holding.title,
+    ...record,
     values: {
-      title: holding.title,
-      asset: holding.assetId,
-      holder: holding.employeeId,
-      from: holding.from,
-      until: holding.until,
-      returnBy: holding.returnBy,
-      conditionOut: holding.conditionOut,
-      conditionIn: holding.conditionIn,
-      outcome: holding.outcome,
-      location: holding.locationId,
-      notes: holding.notes,
-      heldUntil: holding.until ? formatShortDay(parseCalendarDate(holding.until)!) : "Now",
-      conditionChange: [holding.conditionOut, holding.conditionIn]
-        .flatMap((condition) => (condition ? [conditionLabel(condition)] : []))
+      ...record.values,
+      heldUntil:
+        typeof until === "string" && until ? formatShortDay(parseCalendarDate(until)!) : "Now",
+      conditionChange: [conditionOut, conditionIn]
+        .flatMap((condition) =>
+          typeof condition === "string" && condition ? [conditionLabel(condition)] : [],
+        )
         .join(" → "),
-      returned: holding.outcome,
+      returned: outcome ?? null,
     },
   };
 }

@@ -119,6 +119,38 @@ test("saves a space's holder with who assigned it and asks them to confirm", asy
   expect(tasks.rows).toEqual([{ assignee_employee_id: holder.id }]);
 });
 
+test("lists spaces and groups them by holder on the packed module", async () => {
+  const { env, orm } = await startParking();
+  const sam = await signInEmployee(env, "Sam", ["ADMIN"]);
+  const firstHolder = await env.seed.employee();
+  const secondHolder = await env.seed.employee();
+  await seedSpace(orm, "A1", firstHolder.id);
+  await seedSpace(orm, "A2", secondHolder.id);
+
+  const response = await sam.browser.graphql(
+    `query {
+      records(recordType: "acme.parking.Space") { edges { node { title } } }
+      recordGroups(recordType: "acme.parking.Space", field: "holder") { valueJson count }
+    }`,
+  );
+  const body = (await response.json()) as {
+    data: {
+      records: { edges: { node: { title: string } }[] };
+      recordGroups: { valueJson: string | null; count: number }[];
+    };
+  };
+
+  expect(body).not.toHaveProperty("errors");
+  expect(body.data.records.edges.map(({ node }) => node.title).sort()).toEqual(["A1", "A2"]);
+  expect(body.data.recordGroups).toHaveLength(2);
+  expect(body.data.recordGroups).toEqual(
+    expect.arrayContaining([
+      { valueJson: firstHolder.id, count: 1 },
+      { valueJson: secondHolder.id, count: 1 },
+    ]),
+  );
+});
+
 test("clears a space's description for both blank and null values", async () => {
   const { env, orm } = await startParking();
   const { browser } = await signInDescriptionEditor(env);
@@ -222,9 +254,14 @@ async function startParking() {
   return { env, orm };
 }
 
-async function seedSpace(orm: ReturnType<typeof databaseFor>, label = "A1"): Promise<string> {
+async function seedSpace(
+  orm: ReturnType<typeof databaseFor>,
+  label = "A1",
+  holderId: string | null = null,
+): Promise<string> {
   const { rows } = await orm.execute<{ id: string }>(
-    sql`insert into parking_spaces (label, description) values (${label}, 'Near the lift') returning id`,
+    sql`insert into parking_spaces (label, description, holder_id)
+      values (${label}, 'Near the lift', ${holderId}) returning id`,
   );
   return rows[0]!.id;
 }
