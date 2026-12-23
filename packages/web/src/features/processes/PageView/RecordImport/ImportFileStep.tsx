@@ -22,7 +22,7 @@ export function ImportFileStep({ label, busy, onChoose }: Props) {
   const take = (file: File | undefined) => {
     if (file && !busy) onChoose(file);
   };
-  const { dragging, dropHandlers } = useFileDrop(take);
+  const { dragging, dropHandlers } = useFileDrop(([file]) => take(file));
   return (
     <div
       {...dropHandlers}

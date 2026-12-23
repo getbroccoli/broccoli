@@ -93,7 +93,7 @@ Making, renaming, moving and deleting a folder is one info line with its id, cat
 
 ## Routes
 
-- `POST /api/documents?employeeId=<uuid>&category=<key>&fileName=<file name>&name=<document name>&folderId=<uuid>`: signed in, 30 uploads a minute, the create grant in scope of the employee, the employee's existence, an employee category, the folder of that category and employee when named, then the size, the body, the file checks and the name, and one transaction. Without `employeeId` it adds a company document, which must name a company category and passes the create check for `"public"` instead. `name` defaults to the file's own. Refusals are `{ error, code, field? }`; nothing is cached.
+- `POST /api/documents?employeeId=<uuid>&category=<key>&fileName=<file name>&name=<document name>&folderId=<uuid>`: signed in, 120 uploads a minute, the create grant in scope of the employee, the employee's existence, an employee category, the folder of that category and employee when named, then the size, the body, the file checks and the name, and one transaction. Without `employeeId` it adds a company document, which must name a company category and passes the create check for `"public"` instead. `name` defaults to the file's own. Refusals are `{ error, code, field? }`; nothing is cached.
 - `GET /api/documents/:documentId`: signed in, read reach for the category and the subject stored on the document, an employee or `"public"`, never an employee id from the URL. A PDF, PNG or JPEG is served `inline` under `default-src 'none'; sandbox; frame-ancestors 'self'`; everything else is an attachment. Every header is `private, no-store`. An unknown, malformed, deleted or unreadable document answers the same 404.
 
 ## History

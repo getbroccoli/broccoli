@@ -10,18 +10,20 @@ type SelectProps = {
   options: readonly PlaceOption[];
   value: string;
   error: string | undefined;
+  disabled: boolean;
   onChange: (option: PlaceOption) => void;
 };
 
 /** The Folder field of Add document: every category and folder, folders indented under their parent. */
-export function PlaceSelect({ id, options, value, error, onChange }: SelectProps) {
+export function PlaceSelect({ id, options, value, error, disabled, onChange }: SelectProps) {
   return (
     <>
       <Label htmlFor={id}>{t("documents.add.folder")}</Label>
       <select
         id={id}
-        className="h-9 rounded-lg border border-input bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="h-9 rounded-lg border border-input bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 aria-invalid:border-destructive"
         value={value}
+        disabled={disabled}
         aria-invalid={Boolean(error)}
         aria-describedby={`${id}-hint ${id}-error`}
         onChange={(event) => {
@@ -29,6 +31,7 @@ export function PlaceSelect({ id, options, value, error, onChange }: SelectProps
           if (chosen) onChange(chosen);
         }}
       >
+        {value === "" && <option value="" hidden />}
         {options.map((option) => (
           <option key={placeKey(option)} value={placeKey(option)}>
             {`${"\u00a0\u00a0\u00a0".repeat(option.depth)}${option.name}`}
@@ -38,7 +41,11 @@ export function PlaceSelect({ id, options, value, error, onChange }: SelectProps
       <p id={`${id}-hint`} className="text-[13px] text-muted-foreground">
         {t("documents.add.folderHint")}
       </p>
-      <FieldError id={`${id}-error`} message={error} />
+      {error && (
+        <div role="alert">
+          <FieldError id={`${id}-error`} message={error} />
+        </div>
+      )}
     </>
   );
 }

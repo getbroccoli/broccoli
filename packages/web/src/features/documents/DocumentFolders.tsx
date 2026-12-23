@@ -14,6 +14,7 @@ import { SEARCH_MAX_LENGTH } from "@/lib/listPage";
 
 import { AddDocumentDialog } from "./AddDocumentDialog";
 import type { DocumentCategorySection, DocumentSubject } from "./cache";
+import { DocumentDropArea } from "./DocumentDropArea";
 import { DocumentMenu } from "./DocumentMenu";
 import { DocumentPreview } from "./DocumentPreview";
 import { type Crumb, FolderBreadcrumb, SearchScope } from "./FolderBreadcrumb";
@@ -47,7 +48,7 @@ type Props = {
   onPlaceChange: (place: DocumentPlace) => void;
   /** A step before the section's root, such as People before a person's folders. */
   parent?: { label: string; onOpen: () => void };
-  /** Runs once the route stored a document, so the section reads the list again. */
+  /** Runs once an add stored documents, so the section reads the list again. */
   onAdded: () => void;
 };
 
@@ -62,7 +63,8 @@ export function DocumentFolders(props: Props) {
   const [query, setQuery] = useState("");
   const [everywhere, setEverywhere] = useState(false);
   const [sort, setSort] = useState(BY_NAME);
-  const [adding, setAdding] = useState(false);
+  // The files the open Add dialog starts with, none from its button; null while it is closed.
+  const [adding, setAdding] = useState<readonly File[] | null>(null);
   const [naming, setNaming] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const view = folderView({ sections: sections ?? [], place, query, everywhere, sort });
@@ -117,7 +119,7 @@ export function DocumentFolders(props: Props) {
         action={
           mode === "folder" &&
           section?.canAdd && (
-            <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+            <Button variant="outline" size="sm" onClick={() => setAdding([])}>
               {t("documents.section.add")}
             </Button>
           )
@@ -127,68 +129,77 @@ export function DocumentFolders(props: Props) {
 
   return (
     <section aria-label={label}>
-      <DataTable
-        columns={columns}
-        rows={sections ? view.rows : undefined}
-        getRowId={rowId}
-        sort={sort}
-        onSortChange={setSort}
-        onRowClick={open}
-        isLoading={!sections && !props.failed}
-        toolbar={(actions) => (
-          <>
-            <TableSearchField
-              query={query}
-              onQueryChange={(next) => setQuery(next ?? "")}
-              maxLength={SEARCH_MAX_LENGTH}
-              label={searchLabel}
-              placeholder={searchLabel}
-            />
-            {query.trim() && section && (
-              <SearchScope place={placeName} everywhere={everywhere} onChange={setEverywhere} />
-            )}
-            {actions}
-            <FolderBreadcrumb crumbs={crumbs} onBack={crumbs.at(-2)?.onOpen} />
-          </>
-        )}
-        toolbarEnd={
-          <div className="flex items-center gap-1.5">
-            {section?.canAdd && mode === "folder" && (
-              <Button size="xs" variant="outline" onClick={() => setNaming(true)}>
-                <FolderPlus />
-                {t("documents.folders.new")}
-              </Button>
-            )}
-            {addable.length > 0 && (
-              <Button size="xs" onClick={() => setAdding(true)}>
-                {t("documents.section.add")}
-              </Button>
-            )}
-            {mode !== "root" && (
-              <SortMenu
-                columns={columns.flatMap(({ sortKey, header }) =>
-                  sortKey ? [{ sortKey, header }] : [],
-                )}
-                sort={sort}
-                onSortChange={setSort}
+      <DocumentDropArea
+        canAdd={addable.length > 0}
+        place={section?.canAdd ? placeName : undefined}
+        onDrop={setAdding}
+      >
+        <DataTable
+          columns={columns}
+          rows={sections ? view.rows : undefined}
+          getRowId={rowId}
+          sort={sort}
+          onSortChange={setSort}
+          onRowClick={open}
+          isLoading={!sections && !props.failed}
+          toolbar={(actions) => (
+            <>
+              <TableSearchField
+                query={query}
+                onQueryChange={(next) => setQuery(next ?? "")}
+                maxLength={SEARCH_MAX_LENGTH}
+                label={searchLabel}
+                placeholder={searchLabel}
               />
-            )}
-          </div>
-        }
-        emptyState={emptyState}
-        notice={props.failed ? <LoadFailed onRetry={props.onRetry} /> : undefined}
-        summary={
-          sections && view.rows.length > 0 && folderSummary(view, everywhere ? label : placeName)
-        }
-      />
-      <AddDocumentDialog
-        open={adding}
-        onOpenChange={setAdding}
-        employee={employee}
-        sections={addable}
-        place={place}
-        onAdded={props.onAdded}
-      />
+              {query.trim() && section && (
+                <SearchScope place={placeName} everywhere={everywhere} onChange={setEverywhere} />
+              )}
+              {actions}
+              <FolderBreadcrumb crumbs={crumbs} onBack={crumbs.at(-2)?.onOpen} />
+            </>
+          )}
+          toolbarEnd={
+            <div className="flex items-center gap-1.5">
+              {section?.canAdd && mode === "folder" && (
+                <Button size="xs" variant="outline" onClick={() => setNaming(true)}>
+                  <FolderPlus />
+                  {t("documents.folders.new")}
+                </Button>
+              )}
+              {addable.length > 0 && (
+                <Button size="xs" onClick={() => setAdding([])}>
+                  {t("documents.section.add")}
+                </Button>
+              )}
+              {mode !== "root" && (
+                <SortMenu
+                  columns={columns.flatMap(({ sortKey, header }) =>
+                    sortKey ? [{ sortKey, header }] : [],
+                  )}
+                  sort={sort}
+                  onSortChange={setSort}
+                />
+              )}
+            </div>
+          }
+          emptyState={emptyState}
+          notice={props.failed ? <LoadFailed onRetry={props.onRetry} /> : undefined}
+          summary={
+            sections && view.rows.length > 0 && folderSummary(view, everywhere ? label : placeName)
+          }
+        />
+      </DocumentDropArea>
+      {adding && (
+        <AddDocumentDialog
+          employee={employee}
+          sections={addable}
+          place={place}
+          dropped={adding}
+          onAdded={props.onAdded}
+          // An add that finishes late must not close a dialog opened after it.
+          onClose={() => setAdding((current) => (current === adding ? null : current))}
+        />
+      )}
       {naming && section && (
         <FolderNameDialog
           create={{ employee, category: section.category, parent: folder }}
