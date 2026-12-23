@@ -1,4 +1,4 @@
-import { getTableColumns, type SQL } from "drizzle-orm";
+import { type Column, getTableColumns, type SQL } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 
 import { and, anyOf, type Orm, ormOf, sql, type Tx } from "../db";
@@ -246,7 +246,7 @@ function readsOf(input: StoredRecordInput, keys: SelectKeys) {
 async function plainReadable(
   ctx: SecurityContext,
   object: PermissionObject,
-  subject: SQL,
+  subject: Column | SQL,
 ): Promise<SQL> {
   const scope = await ctx.recordScope(object, "read");
   return scope === "none" ? sql`false` : inRecordScope(scope, subject);
