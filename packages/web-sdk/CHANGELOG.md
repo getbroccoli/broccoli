@@ -6,6 +6,7 @@
 
 - A `FilterField` option can be `loading`: its chip shows a placeholder bar until the name is known.
 - `PopoverContent` takes an `anchor`, the element it opens at when that is not its trigger.
+- The generated core GraphQL schema includes `ListView.layout` and `ListViewSaveInput.layout`, a view's saved sort, group and columns.
 
 ### Changed
 
