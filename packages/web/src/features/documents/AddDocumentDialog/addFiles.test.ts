@@ -49,6 +49,26 @@ it("never sends a file the browser refused, and keeps it with its reason", async
   expect(left.map(codeByName)).toEqual([["setup.exe", "unsupported_file"]]);
 });
 
+it("does not send a file again whose content was refused, but does one whose upload failed", async () => {
+  const [mismatched, failed] = FILES;
+  const sent: string[] = [];
+  const { left } = await addFiles({
+    files: [
+      { ...mismatched!, refusal: { code: "file_content_mismatch", field: "file" } },
+      { ...failed!, refusal: { code: "upload_failed" } },
+    ],
+    signal: new AbortController().signal,
+    onProgress: () => {},
+    upload: ({ name }) => {
+      sent.push(name);
+      return Promise.resolve(null);
+    },
+  });
+
+  expect(sent).toEqual(["b.pdf"]);
+  expect(left.map(codeByName)).toEqual([["a.pdf", "file_content_mismatch"]]);
+});
+
 it("keeps a file whose upload fails and adds the rest", async () => {
   const { left } = await addFiles({
     files: FILES,

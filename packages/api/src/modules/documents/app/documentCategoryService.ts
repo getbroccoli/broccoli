@@ -348,7 +348,7 @@ function holdsSameKeys(current: readonly string[], wanted: readonly string[]): b
   return have.size === asked.size && [...have].every((key) => asked.has(key));
 }
 
-const ONE_ACCESS = "Add a category first. Without categories, employees' files share one access.";
+const ONE_ACCESS = "Add a category first. Without categories, employees’ files share one access.";
 
 const ONLY_PLACE = "Add a category first. Files without a category are kept here.";
 

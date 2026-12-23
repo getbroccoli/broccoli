@@ -177,7 +177,7 @@ export const documentsEn = {
     "Tick the categories you need. You can change them later in Settings.",
   "documents.setup.companyHint": "One copy for the whole company.",
   "documents.setup.employeeHint":
-    "New files start with this access. You can change it on each file.",
+    "New files start with this access. It can be changed on each file.",
   "documents.setup.addOwn": "Add your own",
   "documents.setup.chosenOne": "1 category chosen",
   "documents.setup.chosen": "{count} categories chosen",
@@ -197,7 +197,7 @@ export const documentsEn = {
   "documents.visibility.company": "Everyone in the company",
   "documents.visibility.companyHint": "All employees can open these files.",
   "documents.visibility.startingChoice":
-    "New files start with this. You can change it on each file.",
+    "New files start with this. It can be changed on each file.",
   "documents.visibility.fileTitle": "Who can see “{name}”",
   "documents.visibility.hrOnlyHint": "Private to HR.",
   "documents.visibility.hrAndEmployeeHint": "{name} can open it.",

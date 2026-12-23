@@ -16,12 +16,12 @@ import { t } from "@/i18n";
 import { useFileDrop } from "@/lib/useFileDrop";
 
 import type { DocumentCategorySection, DocumentSubject } from "../cache";
-import { documentRefusalOf, documentUploadErrorText } from "../documentRefusal";
+import { documentUploadErrorText } from "../documentRefusal";
 import { type DocumentPlace, placeKey, placeOptions, startPlaceKey } from "../folderTree";
 import { PlaceSelect } from "../PlacePicker";
 import { uploadDocument } from "../uploadDocument";
 
-import { addFiles, chosenFile } from "./addFiles";
+import { addFiles, chosenFile, isSendable } from "./addFiles";
 import { AddFooter } from "./AddFooter";
 import { addedText, notAddedText, submitText } from "./addText";
 import { DocumentChoices } from "./DocumentChoices";
@@ -75,7 +75,7 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
   );
 
   const several = files.length > 1 || batch !== undefined;
-  const sendable = files.filter(({ file }) => !documentRefusalOf(file));
+  const sendable = files.filter(isSendable);
   const position = sendable.findIndex(({ status }) => status === "adding") + 1;
   const adding = position > 0;
   const name = typedName ?? sendable[0]?.file.name ?? "";

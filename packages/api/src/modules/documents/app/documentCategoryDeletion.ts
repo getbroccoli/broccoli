@@ -51,11 +51,12 @@ async function requireOneAccessWithout(
   ) {
     return;
   }
-  const message = `Without this category, employees’ files share one access. First make “${general.name}” ordinary, and let HR, the employee and their manager see it and every file in it.`;
+  const ordinary = general.sensitive ? `make “${general.name}” ordinary, and ` : "";
+  const message = `Without this category, employees’ files share one access. First ${ordinary}set “${general.name}” and every file in it to “HR, the employee and their manager”.`;
   throw refuseCategory(logger, "CONFLICT", message, "several_accesses", { categoryKey: key });
 }
 
-const HAS_DOCUMENTS = "Delete or move this category's documents first.";
+const HAS_DOCUMENTS = "Delete or move this category’s documents first.";
 
 function hasDocuments(logger: Logger, key: string): ApplicationError {
   return refuseCategory(logger, "CONFLICT", HAS_DOCUMENTS, "has_documents", { categoryKey: key });
