@@ -12,6 +12,9 @@ export const ownMoneyCopy = {
   "claim.wait.approver": "An approver",
   "claim.wait.finance": "Finance",
   "claim.wait.nobody": "Nobody",
+  "claim.wait.with": "With {name}",
+  "claim.wait.withApprover": "With an approver",
+  "claim.wait.withFinance": "With Finance",
   "claim.wait.since": "since {date}",
   "claim.wait.paid": "paid {date}",
 };

@@ -8,13 +8,13 @@ import { ExpenseReceiptHighlightsDocument } from "../__generated__/graphql";
 import { t } from "../i18n";
 import { drawable, ReceiptPreview } from "./ReceiptPreview";
 
-/** An expense's receipt beside its approval, with a box round each value the reading took from it. */
+/** An expense's receipt beside its approval, with a box round each value the reading took, and a link to every file. */
 export function ExpenseApprovalPreview({ recordId }: ApprovalPreviewProps) {
   const { attachments, loading } = useRecordAttachments("expenses.Expense", recordId);
   // A failed read leaves the receipt without its boxes.
   const { data } = useQuery(ExpenseReceiptHighlightsDocument, { variables: { id: recordId } });
-  const image = attachments.find(({ mimeType }) => drawable(mimeType));
-  const file = image ?? attachments[0];
+  const hasImage = attachments.some(({ mimeType }) => drawable(mimeType));
+  const file = attachments[0];
   if (loading && !file) return <Skeleton className="h-80 rounded-xl" />;
   if (!file) {
     return (
@@ -25,7 +25,7 @@ export function ExpenseApprovalPreview({ recordId }: ApprovalPreviewProps) {
   }
   return (
     <figure className="flex min-w-0 flex-col gap-3">
-      {image ? (
+      {hasImage ? (
         <ReceiptPreview
           expenseId={recordId}
           highlights={data?.expense?.receiptHighlights ?? []}
@@ -37,11 +37,19 @@ export function ExpenseApprovalPreview({ recordId }: ApprovalPreviewProps) {
           <FilePreview {...file} />
         </div>
       )}
-      <figcaption className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-        <FileIcon aria-hidden className="size-4 shrink-0" />
-        <a href={file.url} target="_blank" rel="noreferrer" className="truncate hover:underline">
-          {file.name}
-        </a>
+      <figcaption className="flex flex-col gap-1 text-sm text-muted-foreground">
+        {attachments.map(({ id, url, name }) => (
+          <a
+            key={id}
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            className="flex min-w-0 items-center gap-2 hover:underline"
+          >
+            <FileIcon aria-hidden className="size-4 shrink-0" />
+            <span className="truncate">{name}</span>
+          </a>
+        ))}
       </figcaption>
     </figure>
   );

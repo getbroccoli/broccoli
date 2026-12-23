@@ -1,6 +1,7 @@
 /** Copy for category limits in Settings and what they leave to pay. */
 export const categoryLimitCopy = {
   "settings.expenses.limit": "Limit",
+  "settings.expenses.limit.invalid": "Enter the limit as an amount above 0, such as 20.00.",
   "settings.expenses.overLimit": "Over the limit",
   "settings.expenses.limit.per.PER_EXPENSE": "Expense",
   "settings.expenses.limit.per.PER_DAY": "Day",

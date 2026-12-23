@@ -63,7 +63,7 @@ export interface ClaimRepository {
   decide(id: string, status: "to_pay" | "closed", totalMinor: bigint): Promise<void>;
   /** How many expenses wait in each of these claims, by claim id; absent when none. */
   countExpenses(claimIds: readonly string[]): Promise<Map<string, number>>;
-  /** The employee who approved one expense of each claim, by claim id; absent when none did. */
+  /** One approval of each claim's expenses, by claim id; absent when none is approved. */
   approvalsOf(claimIds: readonly string[]): Promise<Map<string, ClaimApproval>>;
   /** Stores a claim as paid, with the account snapshot only for a bank transfer. */
   markPaid(id: string, payment: ClaimPayment): Promise<StoredClaim>;

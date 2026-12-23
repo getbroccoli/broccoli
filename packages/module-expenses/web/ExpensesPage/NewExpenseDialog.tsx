@@ -179,7 +179,7 @@ export function NewExpenseDialog({
           >
             {showInvalid ? t("newExpense.fixToKeep") : `${note} ${t("newExpense.claimNowNote")}`}
           </p>
-          <div className="flex shrink-0 gap-2">
+          <div className="ml-auto flex shrink-0 gap-2">
             {(drafted || refusedClose || showInvalid) && (
               <Button
                 type="button"

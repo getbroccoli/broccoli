@@ -5,7 +5,7 @@ import { t } from "@/i18n";
 
 type Props = { recordType: string; recordId: string };
 
-/** A record's first file with its name, or that it has none. */
+/** A record's first file with a link to each of its files, or that it has none. */
 export function RecordFilePreview({ recordType, recordId }: Props) {
   const { attachments, loading } = useRecordAttachments(recordType, recordId);
   const file = attachments[0];
@@ -22,7 +22,19 @@ export function RecordFilePreview({ recordType, recordId }: Props) {
       <div className="flex h-[60vh] flex-col overflow-hidden rounded-xl border border-border">
         <FilePreview {...file} />
       </div>
-      <figcaption className="truncate text-sm text-muted-foreground">{file.name}</figcaption>
+      <figcaption className="flex flex-col gap-1 text-sm text-muted-foreground">
+        {attachments.map(({ id, url, name }) => (
+          <a
+            key={id}
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            className="truncate hover:underline"
+          >
+            {name}
+          </a>
+        ))}
+      </figcaption>
     </figure>
   );
 }

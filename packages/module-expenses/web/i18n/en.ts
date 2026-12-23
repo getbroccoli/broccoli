@@ -58,6 +58,8 @@ export const expensesEn = {
   "expenses.claim.cancel": "Cancel",
   "expenses.claim.close": "Close",
   "expenses.claim.done": "Claim submitted",
+  "expenses.claim.quoteFailed":
+    "What this claim pays couldn’t be worked out. Close this and try again.",
   "expenses.claim.failed": "The claim couldn’t be submitted. {message}",
   "expense.new": "New expense",
   "expense.notClaimed": "Not claimed yet · {date}",

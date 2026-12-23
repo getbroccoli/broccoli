@@ -7,7 +7,10 @@ import { t } from "../i18n";
 
 /** The person's money: to claim, on its way and paid this year. Nothing until it is read. */
 export function OwnTotals() {
-  const { data } = useQuery(MyExpenseTotalsDocument);
+  const { data } = useQuery(MyExpenseTotalsDocument, {
+    // The server computes these sums, and this tab's own save on another page sends no nudge.
+    fetchPolicy: "cache-and-network",
+  });
   if (!data) return null;
   const { toClaim, onItsWay, paid } = data.myExpenseTotals;
 

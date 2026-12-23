@@ -9,7 +9,7 @@ import { claimWait } from "../claimWait";
 import { claimColumn } from "../ExpensePage/ClaimLink";
 import { submittedDay } from "../expenseText";
 import { t } from "../i18n";
-import { type PayPerson, personName, usePayPeople } from "../Management/payPeople";
+import { type PayPeopleRead, personName, usePayPeople } from "../Management/payPeople";
 import { countLabel, loadFailedNotice } from "../tableNotes";
 import { ClaimStatusPill } from "../ClaimStatusPill";
 
@@ -20,14 +20,14 @@ const PAGE = 200;
 
 const SORT = { key: "submitted", direction: "desc" } as const;
 
-const columns = (people: ReadonlyMap<string, PayPerson>): DataTableColumn<Row>[] => [
+const columns = (holders: PayPeopleRead): DataTableColumn<Row>[] => [
   claimColumn(),
   {
     id: "expenses",
     header: t("expenses.column.expenses"),
     cell: (row) => row.expenses.length,
     // Hidden on a phone, with the submitted day, so the status and total fit; the claim's page has both.
-    className: "text-right tabular-nums max-sm:hidden",
+    className: "tabular-nums max-sm:hidden",
   },
   {
     id: "submitted",
@@ -41,14 +41,14 @@ const columns = (people: ReadonlyMap<string, PayPerson>): DataTableColumn<Row>[]
     cell: (row) => (
       <div className="flex flex-col items-start gap-1">
         <ClaimStatusPill status={row.status} />
-        <ClaimWait claim={row} people={people} className="sm:hidden" />
+        <ClaimWait claim={row} holders={holders} phone />
       </div>
     ),
   },
   {
     id: "waitingFor",
     header: t("claim.waitingFor"),
-    cell: (row) => <ClaimWait claim={row} people={people} />,
+    cell: (row) => <ClaimWait claim={row} holders={holders} />,
     className: "max-sm:hidden",
   },
   {
@@ -66,11 +66,11 @@ export function MyClaims() {
     variables: { first: PAGE },
   });
   const rows = data?.myExpenseClaims.edges.map(({ node }) => node);
-  const { people } = usePayPeople((rows ?? []).map((row) => row.approvalHolder?.employeeId));
+  const holders = usePayPeople((rows ?? []).map((row) => row.approvalHolder?.employeeId));
 
   return (
     <DataTable
-      columns={columns(people)}
+      columns={columns(holders)}
       rows={rows}
       getRowId={({ id }) => id}
       sort={SORT}
@@ -90,18 +90,22 @@ export function MyClaims() {
 
 function ClaimWait({
   claim,
-  people,
-  className,
+  holders: { people, namesReady },
+  phone = false,
 }: {
   claim: Row;
-  people: ReadonlyMap<string, PayPerson>;
-  className?: string;
+  holders: PayPeopleRead;
+  /** Under the status on a phone, where no column heading says what the name means. */
+  phone?: boolean;
 }) {
-  const wait = claimWait(claim, personName(people.get(claim.approvalHolder?.employeeId ?? "")));
+  const wait = claimWait(
+    claim,
+    namesReady ? personName(people.get(claim.approvalHolder?.employeeId ?? "")) : null,
+  );
   if (!wait) return null;
   return (
-    <div className={className}>
-      <span className="block">{wait.who}</span>
+    <div className={phone ? "sm:hidden" : undefined}>
+      <span className="block">{phone ? wait.withWho : wait.who}</span>
       <span className="block text-xs text-muted-foreground">{wait.when}</span>
     </div>
   );

@@ -1,5 +1,4 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
-import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { Link, useNavigate } from "@getbroccoli/web-sdk/router";
 import { DataTable, type DataTableColumn } from "@getbroccoli/web-sdk/ui";
 
@@ -8,6 +7,7 @@ import { claimTitle, expenseCategories, expenseDay, expenseName } from "../expen
 import { t } from "../i18n";
 import { countLabel, loadFailedNotice } from "../tableNotes";
 import { ExpenseStatusPill } from "../ExpenseStatusPill";
+import { PaidAmount } from "../PaidAmount";
 
 import { PersonLine } from "./PersonLine";
 import { type PayPerson, usePayPeople } from "./payPeople";
@@ -113,7 +113,7 @@ function columns(people: Map<string, PayPerson>): DataTableColumn<Row>[] {
       id: "total",
       header: t("expenses.column.total"),
       className: "text-right tabular-nums",
-      cell: (row) => (row.total ? formatMoneyValue(row.total) : ""),
+      cell: (row) => <PaidAmount expense={row} />,
     },
   ];
 }

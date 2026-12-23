@@ -32,7 +32,7 @@ export function ClaimPage() {
   });
   const claim = data?.expenseClaim;
   const holderId = claim?.approvalHolder?.employeeId;
-  const { people } = usePayPeople([holderId]);
+  const { people, namesReady } = usePayPeople([holderId]);
   if (!claim) {
     return loading ? (
       <Skeleton className="h-[400px] rounded-xl" />
@@ -44,7 +44,7 @@ export function ClaimPage() {
   const submitted = submittedDay(claim.submittedAt);
   const money = claimMoney(claim);
   const paid = paidClaimFacts(claim);
-  const wait = claimWait(claim, personName(people.get(holderId ?? "")));
+  const wait = claimWait(claim, namesReady ? personName(people.get(holderId ?? "")) : null);
 
   return (
     <>

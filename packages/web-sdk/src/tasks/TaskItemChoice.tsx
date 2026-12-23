@@ -62,7 +62,13 @@ export function TaskItemChoice({
       </div>
       {choice === "rejected" && (
         <label className="flex flex-col gap-1">
-          <span className="text-[13px] font-medium">{t("tasks.decision.reasonLabel")}</span>
+          <span className="flex justify-between gap-2 text-[13px] font-medium">
+            {t("tasks.decision.reasonLabel")}
+            {requireRejectReason && !reason.trim() && (
+              // A wide screen says this in the item list.
+              <span className="text-amber-950 md:hidden">{t("tasks.decision.reasonNeeded")}</span>
+            )}
+          </span>
           <input
             type="text"
             value={reason}

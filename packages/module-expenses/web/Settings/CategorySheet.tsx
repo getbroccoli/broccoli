@@ -49,6 +49,7 @@ export function CategorySheet({ category, onClose }: Props) {
   const busy = created.loading || updated.loading;
   const failed = category ? updated : created;
   const failure = failed.payloadError?.message ?? failed.error?.message;
+  const limitRefused = refusesLimit(failed.payloadError);
   // A save in flight keeps the drawer open, so its refusal still shows.
   const close = () => !busy && onClose();
 
@@ -114,7 +115,7 @@ export function CategorySheet({ category, onClose }: Props) {
                 {t("settings.expenses.ledgerHint")}
               </p>
             </div>
-            <LimitFields limit={limit} disabled={busy} onChange={setLimit} />
+            <LimitFields limit={limit} refused={limitRefused} disabled={busy} onChange={setLimit} />
             {category && (
               <div className="flex items-center justify-between gap-3">
                 <Label htmlFor="category-active">{t("settings.expenses.active")}</Label>
@@ -126,7 +127,7 @@ export function CategorySheet({ category, onClose }: Props) {
                 />
               </div>
             )}
-            {failure && (
+            {failure && !limitRefused && (
               <p role="alert" className="text-sm text-destructive">
                 {t("settings.expenses.saveFailed", { message: failure })}
               </p>
@@ -176,6 +177,10 @@ function limitInput(draft: LimitDraft): LimitDraft | null {
   return { amount, basis: draft.basis, action: draft.action };
 }
 
+function refusesLimit(error: { fields?: readonly { field: string }[] } | null): boolean {
+  return error?.fields?.some(({ field }) => field === "limit") ?? false;
+}
+
 function perLabel(basis: ExpenseLimitBasis): string {
   if (basis === "PER_DAY") return t("settings.expenses.limit.per.PER_DAY");
   if (basis === "PER_MONTH") return t("settings.expenses.limit.per.PER_MONTH");
@@ -184,10 +189,13 @@ function perLabel(basis: ExpenseLimitBasis): string {
 
 function LimitFields({
   limit,
+  refused,
   disabled,
   onChange,
 }: {
   limit: LimitDraft;
+  /** The save refused the amount. */
+  refused: boolean;
   disabled: boolean;
   onChange: (limit: LimitDraft) => void;
 }) {
@@ -201,6 +209,8 @@ function LimitFields({
             inputMode="decimal"
             value={limit.amount}
             disabled={disabled}
+            aria-invalid={refused}
+            aria-describedby={refused ? "category-limit-error" : undefined}
             onChange={(event) => onChange({ ...limit, amount: event.target.value })}
           />
         </div>
@@ -223,6 +233,11 @@ function LimitFields({
           </select>
         </div>
       </div>
+      {refused && (
+        <p id="category-limit-error" role="alert" className="-mt-4 text-sm text-destructive">
+          {t("settings.expenses.limit.invalid")}
+        </p>
+      )}
       <div className="flex flex-col gap-2">
         <Label htmlFor="category-action">{t("settings.expenses.overLimit")}</Label>
         <select

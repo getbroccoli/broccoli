@@ -206,7 +206,7 @@ query MyExpenses($statuses: [ExpenseStatus!], $first: Int, $after: String) {
       endCursor
     }
   }
-  # Every change to an expense refreshes this list, so the totals above it refresh too.
+  # A change made with this list on screen refreshes it, so the totals above it refresh too.
   myExpenseTotals {
     ...MyExpenseTotalsParts @unmask
   }

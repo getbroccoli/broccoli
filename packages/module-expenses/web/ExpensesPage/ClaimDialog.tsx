@@ -33,12 +33,17 @@ type Props = {
 export function ClaimDialog({ expenseIds, total, onClose, onClaimed }: Props) {
   const [title, setTitle] = useState("");
   const { claim, loading, failure } = useClaimExpenses();
-  const { data, loading: quoting } = useQuery(ExpenseClaimQuoteDocument, {
+  const { data, error: quoteError } = useQuery(ExpenseClaimQuoteDocument, {
     variables: { expenseIds },
+    // An edited expense or another claim changes this preview, and no nudge names it.
+    fetchPolicy: "network-only",
   });
   const quote = data?.expenseClaimQuote;
   const pays = formatMoneyValue(quote?.total ?? total);
   const count = expenseIds.length;
+  const problem = quoteError
+    ? t("expenses.claim.quoteFailed")
+    : failure && t("expenses.claim.failed", { message: failure });
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -85,16 +90,16 @@ export function ClaimDialog({ expenseIds, total, onClose, onClaimed }: Props) {
               name={count > 1 ? cut.name : undefined}
             />
           ))}
-          {failure && (
+          {problem && (
             <p role="alert" className="text-sm text-destructive">
-              {t("expenses.claim.failed", { message: failure })}
+              {problem}
             </p>
           )}
           <DialogFooter>
             <Button type="button" variant="ghost" disabled={loading} onClick={onClose}>
               {t("expenses.claim.cancel")}
             </Button>
-            <Button type="submit" disabled={loading || quoting}>
+            <Button type="submit" disabled={loading || !quote}>
               {t("expenses.claim.submit")}
             </Button>
           </DialogFooter>
