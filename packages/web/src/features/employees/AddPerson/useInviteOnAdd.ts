@@ -34,7 +34,7 @@ export function useInviteOnAdd() {
   }: AddedPerson): Promise<CopiedLink | null> => {
     const name = `${firstName} ${lastName}`;
     if (!signInStatus?.canBeInvited) {
-      toast(t("people.add.hasAccount", { name }));
+      toastHasAccount(name, profiles.length > 0);
       return null;
     }
     try {
@@ -48,11 +48,7 @@ export function useInviteOnAdd() {
       if (sent.link) return { id, name, link: sent.link, expiresAt: sent.expiresAt };
       toastSentInvites(1);
     } catch {
-      toast.error(
-        profiles.length > 0
-          ? t("people.add.inviteFailedPermissions", { name })
-          : t("people.add.inviteFailed", { name }),
-      );
+      toastInviteFailed(name, profiles.length > 0);
     }
     return null;
   };
@@ -68,4 +64,19 @@ export function useInviteOnAdd() {
     loading,
     send,
   };
+}
+
+/** Long enough to read what is left to do. */
+const FOLLOW_UP_TOAST = { duration: 10_000 };
+
+function toastHasAccount(name: string, withPermissions: boolean): void {
+  const message = withPermissions ? "people.add.hasAccountPermissions" : "people.add.hasAccount";
+  toast(t(message, { name }), FOLLOW_UP_TOAST);
+}
+
+function toastInviteFailed(name: string, withPermissions: boolean): void {
+  const message = withPermissions
+    ? "people.add.inviteFailedPermissions"
+    : "people.add.inviteFailed";
+  toast.error(t(message, { name }), FOLLOW_UP_TOAST);
 }

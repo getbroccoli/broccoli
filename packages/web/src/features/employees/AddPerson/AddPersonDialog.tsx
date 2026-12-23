@@ -56,8 +56,9 @@ export function AddPersonDialog({ returnFocusRef, onClose }: Props) {
   // On a phone the refused field may be scrolled out of sight.
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    if (payloadError) formRef.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
-  }, [payloadError]);
+    if (payloadError && !saving)
+      formRef.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+  }, [payloadError, saving]);
 
   const openPerson = (employeeId: string) => {
     onClose();
@@ -105,7 +106,12 @@ export function AddPersonDialog({ returnFocusRef, onClose }: Props) {
   return (
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
       <DialogContent size="m" closeLabel={t("people.add.close")} finalFocus={returnFocusRef}>
-        <form ref={formRef} onSubmit={(event) => void add(event)} className="flex flex-col gap-5">
+        <form
+          ref={formRef}
+          onSubmit={(event) => void add(event)}
+          inert={saving}
+          className="flex flex-col gap-5"
+        >
           <DialogHeader>
             <DialogTitle>{t("people.add.title")}</DialogTitle>
           </DialogHeader>
@@ -184,13 +190,13 @@ export function AddPersonDialog({ returnFocusRef, onClose }: Props) {
               {t("people.add.locationsFailed")}
             </p>
           )}
-          {invite.canInvite && <InviteChoice invite={invite} saving={saving} />}
-          {failed && (
-            <p role="alert" className="text-sm text-destructive">
-              {t("people.add.failed")}
-            </p>
-          )}
+          {invite.canInvite && <InviteChoice invite={invite} />}
           <DialogFooter>
+            {failed && (
+              <p role="alert" className="w-full text-sm text-destructive">
+                {t("people.add.failed")}
+              </p>
+            )}
             <DialogClose render={<Button type="button" variant="ghost" disabled={saving} />}>
               {t("people.add.cancel")}
             </DialogClose>
@@ -205,7 +211,7 @@ export function AddPersonDialog({ returnFocusRef, onClose }: Props) {
   );
 }
 
-function submitLabel({ wanted, byEmail }: { wanted: boolean; byEmail: boolean }): string {
-  if (!wanted) return t("people.add.submit");
+function submitLabel({ wanted, loading, byEmail }: ReturnType<typeof useInviteOnAdd>): string {
+  if (!wanted || loading) return t("people.add.submit");
   return byEmail ? t("people.add.submitSend") : t("people.add.submitLink");
 }

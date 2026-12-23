@@ -39,6 +39,8 @@ export const peopleEn = {
     "{name} was added, but the invite wasn’t created. Try again with Send invite and choose their permissions again.",
   "people.add.hasAccount":
     "{name} was added. Their email already has an account, so no invite was created.",
+  "people.add.hasAccountPermissions":
+    "{name} was added. Their email already has an account, so no invite was created and the permissions weren’t given.",
   "people.empty.title": "No people yet",
   "people.empty.detail": "People you add appear here.",
   "people.empty.filters.title": "Nobody matches these filters",
