@@ -6,6 +6,7 @@ export const receiptCopy = {
   "expense.dropReceipt": "Drop a receipt here or choose one",
   "expense.chooseFile": "Choose file",
   "expense.noReceipt": "No receipt",
+  "expense.receiptFailed": "The receipt couldn’t load. Reload the page to try again.",
   "expense.scanHelp":
     "Broccoli reads the merchant, date, total and VAT. It never overwrites what you typed.",
   "expense.readingReceipt": "Reading receipt…",

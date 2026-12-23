@@ -75,6 +75,7 @@ export const tasksEn = {
   "tasks.approval.itemsOne": "1 item",
   "tasks.approval.askedByShort": "asked by {name} on {date}",
   "tasks.approval.about": "Request details and history",
+  "tasks.approval.filesFailed": "Files couldn’t load. Reload the page to try again.",
   "tasks.approval.noFiles": "No files",
   "tasks.approval.sent": "Decision sent.",
   "tasks.approval.sentTo": "Decision sent to {name}.",

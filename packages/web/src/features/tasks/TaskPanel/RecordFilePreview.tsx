@@ -7,13 +7,13 @@ type Props = { recordType: string; recordId: string };
 
 /** A record's first file with a link to each of its files, or that it has none. */
 export function RecordFilePreview({ recordType, recordId }: Props) {
-  const { attachments, loading } = useRecordAttachments(recordType, recordId);
+  const { attachments, loading, error } = useRecordAttachments(recordType, recordId);
   const file = attachments[0];
   if (loading && !file) return <Skeleton className="h-80 rounded-xl" />;
   if (!file) {
     return (
       <p className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">
-        {t("tasks.approval.noFiles")}
+        {error ? t("tasks.approval.filesFailed") : t("tasks.approval.noFiles")}
       </p>
     );
   }

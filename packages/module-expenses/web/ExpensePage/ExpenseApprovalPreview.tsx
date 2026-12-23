@@ -10,7 +10,7 @@ import { drawable, ReceiptPreview } from "./ReceiptPreview";
 
 /** An expense's receipt beside its approval, with a box round each value the reading took, and a link to every file. */
 export function ExpenseApprovalPreview({ recordId }: ApprovalPreviewProps) {
-  const { attachments, loading } = useRecordAttachments("expenses.Expense", recordId);
+  const { attachments, loading, error } = useRecordAttachments("expenses.Expense", recordId);
   // A failed read leaves the receipt without its boxes.
   const { data } = useQuery(ExpenseReceiptHighlightsDocument, { variables: { id: recordId } });
   const hasImage = attachments.some(({ mimeType }) => drawable(mimeType));
@@ -19,7 +19,7 @@ export function ExpenseApprovalPreview({ recordId }: ApprovalPreviewProps) {
   if (!file) {
     return (
       <p className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">
-        {t("expense.noReceipt")}
+        {error ? t("expense.receiptFailed") : t("expense.noReceipt")}
       </p>
     );
   }
