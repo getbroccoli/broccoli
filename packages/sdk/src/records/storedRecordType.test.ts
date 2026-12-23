@@ -96,6 +96,24 @@ it("refuses a nullable title column", () => {
   expect(create).toThrow(/null/i);
 });
 
+it("refuses an id column from another table", () => {
+  const storage = {
+    table: employees,
+    id: departments.id,
+    columns: { title: employees.title },
+  } as unknown as RecordStorage;
+  const create = () =>
+    storedRecordType({} as never, {
+      storage,
+      permissions: PERMISSIONS,
+      port: TITLE_PORT,
+    });
+
+  expect(create).toThrow(/employee/i);
+  expect(create).toThrow(/id/i);
+  expect(create).toThrow(/table/i);
+});
+
 it("refuses a non-uuid id column", () => {
   const create = () =>
     storedRecordType({} as never, {
@@ -197,6 +215,29 @@ it("refuses money columns", () => {
   expect(create).toThrow(/employee/i);
   expect(create).toThrow(/money/i);
   expect(create).toThrow(/not supported|unsupported/i);
+});
+
+it("refuses a datetime field stored in a string timestamp column", () => {
+  const create = () =>
+    storedRecordType({} as never, {
+      storage: recordStorage({
+        table: measures,
+        id: measures.id,
+        columns: { title: measures.title, at: measures.at },
+      }),
+      permissions: PERMISSIONS,
+      port: {
+        ...TITLE_PORT,
+        fields: [
+          { name: "title", label: "Title", kind: "text" },
+          { name: "at", label: "At", kind: "datetime" },
+        ],
+      },
+    });
+
+  expect(create).toThrow(/employee/i);
+  expect(create).toThrow(/at/i);
+  expect(create).toThrow(/custom record type/i);
 });
 
 it("refuses a date field stored in a timestamp column", () => {
