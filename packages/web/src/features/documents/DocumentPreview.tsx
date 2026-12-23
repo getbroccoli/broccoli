@@ -60,22 +60,28 @@ export function DocumentPreview({ employee, document, path, onClose }: Props) {
             opensInline={document.opensInline}
           />
         </div>
-        <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border p-4 text-sm">
-          <p className="font-medium">{path}</p>
-          <p className="text-muted-foreground">
-            {`${addedText(document)} · ${byteSizeText(document.sizeBytes)}`}
-          </p>
-          {visibility && (
+        <footer className="flex flex-col gap-3 border-t border-border p-4 text-sm sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-1 flex-wrap gap-x-4 gap-y-1">
+            <p className="font-medium">{path}</p>
             <p className="text-muted-foreground">
-              {t("documents.preview.visibility", { visibility: visibilityText(visibility) })}
+              {`${addedText(document)} · ${byteSizeText(document.sizeBytes)}`}
             </p>
-          )}
+            {visibility && (
+              <p className="text-muted-foreground">
+                {t("documents.preview.visibility", { visibility: visibilityText(visibility) })}
+              </p>
+            )}
+          </div>
           {/* A file that cannot open inline offers Download in the preview area instead. */}
           {document.opensInline && (
             <a
               href={document.url}
               download={document.name}
-              className={buttonVariants({ size: "sm", variant: "outline", className: "ml-auto" })}
+              className={buttonVariants({
+                size: "sm",
+                variant: "outline",
+                className: "shrink-0 self-end sm:self-auto",
+              })}
             >
               {t("documents.row.download")}
             </a>
