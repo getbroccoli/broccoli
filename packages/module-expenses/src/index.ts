@@ -78,6 +78,14 @@ export const expensesPermissions: ModulePermissions = {
   profiles: [FINANCE_PROFILE],
 };
 
+const historyCauses = {
+  [`${EXPENSES}.claimed`]: "Claimed",
+  [`${EXPENSES}.withdrawn`]: "Claim withdrawn",
+  [`${EXPENSES}.marked_paid`]: "Marked paid",
+  [`${EXPENSES}.payment_undone`]: "Payment undone",
+  [`${EXPENSES}.sent_back`]: "Sent back",
+};
+
 /**
  * Expenses: people record what they paid for, split into lines with VAT, and claim it back once
  * their manager approves.
@@ -129,13 +137,7 @@ export const expensesModule = defineModule({
         await applyReceiptReads(dependencies)(tx, events);
       }) satisfies BeforeCommitHandler,
       permissions: expensesPermissions,
-      historyCauses: {
-        [`${EXPENSES}.claimed`]: "Claimed",
-        [`${EXPENSES}.withdrawn`]: "Claim withdrawn",
-        [`${EXPENSES}.marked_paid`]: "Marked paid",
-        [`${EXPENSES}.payment_undone`]: "Payment undone",
-        [`${EXPENSES}.sent_back`]: "Sent back",
-      },
+      historyCauses,
       parts: {
         demo: expensesDemo({
           records,
