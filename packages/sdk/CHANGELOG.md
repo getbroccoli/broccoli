@@ -9,10 +9,11 @@
 ### Changed
 
 - The module guide uses the factory for ordinary records.
+- `storedRecordType` applies a `property` from its input to the list, the total, groups and the id read.
 
 ### What to change in your module
 
-- Adopt the helper for UUID-backed plain records and keep special policy in custom ports.
+- Adopt the helper for UUID-backed plain records and keep special policy in custom ports. Pass `property` into `storedRecordType`. Spreading it onto the result does not filter those reads.
 
 ## 0.1.63
 

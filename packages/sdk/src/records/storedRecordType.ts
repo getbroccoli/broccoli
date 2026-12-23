@@ -12,12 +12,14 @@ import { parseUuid } from "../uuid";
 import { countRecordGroups } from "./countRecordGroups";
 import { countRecords } from "./countRecords";
 import { type RecordListSource, listRecords } from "./listRecords";
+import { readableConditionOf } from "./recordProperty";
 import type { RecordStorage } from "./recordStorage";
 import type {
   FieldKind,
   PortRecord,
   RecordPort,
   RecordProcessCapabilities,
+  RecordProperty,
   RecordTypeRegistration,
 } from "./recordTypeRegistration";
 
@@ -45,6 +47,8 @@ export interface StoredRecordInput<Table extends PgTable = PgTable> {
   count?: true;
   /** Process hooks other than `readSubjects`, which the factory supplies. */
   processes?: Omit<RecordProcessCapabilities, "readSubjects">;
+  /** Grants narrow list, total, groups and id read by this property. */
+  property?: RecordProperty;
   /** Fills computed values after a page or an id read. No caller means a raw load. */
   complete?: RecordCompletion;
 }
@@ -62,6 +66,7 @@ export function storedRecordType<Table extends PgTable>(db: Orm, input: StoredRe
     title: input.storage.columns[input.port.title]!,
     titleField: input.port.title,
     scope: { object: input.permissions.object, ...(input.subject && { subject: input.subject }) },
+    ...(input.property && { property: input.property }),
     fields: input.port.fields,
     toRecord: (row) => reads.record(row),
   };
@@ -72,6 +77,7 @@ export function storedRecordType<Table extends PgTable>(db: Orm, input: StoredRe
     loadRecords: async (ids) => reads.byId(await reads.rows(db, ids)),
     subjectsOf: (ids) => reads.people(db, ids, "public"),
     permissions: input.permissions,
+    ...(input.property && { property: input.property }),
     ...(input.processes && {
       processes: {
         ...input.processes,
@@ -97,9 +103,10 @@ export function storedRecordType<Table extends PgTable>(db: Orm, input: StoredRe
       read: async (ctx, ids) => {
         const canonical = ids.flatMap((id) => parseUuid(id) ?? []);
         if (canonical.length === 0) return new Map<string, PortRecord>();
-        const scope = await ctx.recordScope(input.permissions.object, "read");
         const subject = input.subject ?? sql`null::uuid`;
-        const readable = scope === "none" ? sql`false` : inRecordScope(scope, subject);
+        const readable = input.property
+          ? await readableConditionOf(ctx, source)
+          : await plainReadable(ctx, input.permissions.object, subject);
         return reads.byId(await reads.rows(db, canonical, readable), ctx);
       },
     },
@@ -214,6 +221,15 @@ function readsOf(input: StoredRecordInput, keys: SelectKeys) {
       );
     },
   };
+}
+
+async function plainReadable(
+  ctx: SecurityContext,
+  object: PermissionObject,
+  subject: SQL,
+): Promise<SQL> {
+  const scope = await ctx.recordScope(object, "read");
+  return scope === "none" ? sql`false` : inRecordScope(scope, subject);
 }
 
 function refuse(object: PermissionObject, message: string): never {
