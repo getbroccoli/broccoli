@@ -14,4 +14,4 @@ export type {
   TaskResultOption,
   TaskStatus,
 } from "./task";
-export type { Tasks } from "./tasksHandle";
+export type { OpenTaskHolder, Tasks } from "./tasksHandle";

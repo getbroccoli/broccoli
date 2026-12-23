@@ -127,6 +127,9 @@ query TaskPanel($id: ID!, $after: String) {
         readable
         title
         notes
+        recordType
+        recordId
+        descriptionMarkdown
         openPage {
           label
           path

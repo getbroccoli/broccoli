@@ -1,4 +1,5 @@
 import { dateInLondon, formatShortDay } from "@getbroccoli/sdk/dates";
+import { moneyAmountText } from "@getbroccoli/sdk/money";
 
 import { accountsLineCells, type VatRate } from "./expenseLines";
 import type { PaymentMethod } from "./payment";
@@ -33,8 +34,11 @@ export interface ClaimLineRecord {
   description: string | null;
   categoryName: string | null;
   ledgerCode: string | null;
+  /** What the line pays, and its VAT. */
   amountMinor: bigint;
   vatMinor: bigint;
+  /** The whole line as claimed, which is more when a limit cut it. */
+  receiptAmountMinor: bigint;
   vatRate: VatRate;
   currency: string;
   miles: string | null;
@@ -107,6 +111,7 @@ const FIXED_HEADERS = [
   "Miles",
   "Mileage rate",
   "Taxable excess",
+  "Receipt amount",
 ] as const;
 
 const PAYMENT_LABEL: Record<PaymentMethod, string> = {
@@ -164,6 +169,7 @@ function lineCells(
     cells.miles,
     cells.mileageRate,
     cells.taxable,
+    moneyAmountText({ minor: line.receiptAmountMinor, currency: line.currency }),
     ...fieldCells(line.claimFields, fields.claim),
     ...fieldCells(line.expenseFields, fields.expense),
   ];

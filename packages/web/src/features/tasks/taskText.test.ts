@@ -5,6 +5,7 @@ import {
   dueText,
   formatTaskDay,
   isLate,
+  nextApproval,
   outcomeText,
   outcomeTone,
   processRunDetail,
@@ -278,6 +279,21 @@ it("counts no tasks for a viewer without an employee", () => {
   const groups = { needsYou: [taskWith()], waitingOnOthers: [], resolvedRecently: [] };
 
   expect(countTasksNeedingYou(groups, null)).toBe(0);
+});
+
+it("names the next open approval the viewer holds, passing over this one and other tasks", () => {
+  const approval = {};
+  const tasks = [
+    { ...taskWith({ id: "this" }), approval },
+    { ...taskWith({ id: "to-do" }), approval: null },
+    { ...taskWith({ id: "done", status: "DONE" }), approval },
+    { ...taskWith({ id: "someone-elses", assignee: asker }), approval },
+    { ...taskWith({ id: "next" }), approval },
+    { ...taskWith({ id: "later" }), approval },
+  ];
+
+  expect(nextApproval(tasks, "this", assignee.id)?.id).toBe("next");
+  expect(nextApproval(tasks.slice(0, 4), "this", assignee.id)).toBeNull();
 });
 
 function taskWith(overrides: Partial<TaskRow> = {}): TaskRow {

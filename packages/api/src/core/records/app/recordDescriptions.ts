@@ -3,6 +3,7 @@ import { parseCalendarDate } from "@getbroccoli/sdk/dates";
 import { moneyText, parseMoney } from "@getbroccoli/sdk/money";
 import type { Employee, Employees } from "@getbroccoli/sdk/employees";
 import type {
+  ApprovalDetail,
   FieldDescription,
   RecordPort,
   RecordType,
@@ -56,6 +57,18 @@ export async function describeRecords(
       return text ? [[id, text] as const] : [];
     }),
   );
+}
+
+/** Markdown listing these details as plain text, at most 2,000 characters. */
+export function describeDetails(details: readonly ApprovalDetail[]): string {
+  let text = "";
+  for (const { label, value } of details) {
+    const start = `${text ? "\n" : ""}- ${escapeMarkdownText(label, MAX_DESCRIPTION_LENGTH)}: `;
+    const remaining = MAX_DESCRIPTION_LENGTH - text.length - start.length;
+    if (remaining < 2) break;
+    text += `${start}${escapeMarkdownText(value, remaining)}`;
+  }
+  return text;
 }
 
 /** What the type's own `describe` says about these rows, by id, leaving out an id it does not answer. */

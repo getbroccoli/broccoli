@@ -9,6 +9,8 @@ const EXPENSE_READS = [
   "expense",
   "myExpenses",
   "myExpenseClaims",
+  "myExpenseTotals",
+  "expenseClaimQuote",
 ] as const;
 
 /** Submitting or withdrawing a claim also opens or cancels an approval task. */

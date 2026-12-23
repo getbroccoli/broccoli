@@ -6,6 +6,7 @@ import { t } from "../i18n";
 
 import { MyClaims } from "./MyClaims";
 import { MyExpenses } from "./MyExpenses";
+import { OwnTotals } from "./OwnTotals";
 
 /** A person's own expenses and the claims they sent, a tab each. */
 export function ExpensesPage() {
@@ -26,6 +27,7 @@ export function ExpensesPage() {
         </h1>
         <p className="text-sm text-muted-foreground">{t("expenses.subtitle")}</p>
       </header>
+      <OwnTotals />
       <Tabs
         value={tab}
         onValueChange={(next) =>

@@ -13,7 +13,7 @@ import type {
   PerDiemRateChange,
   StoredPerDiemSettings,
 } from "../app";
-import { canUndoFromList, type VatRate } from "../domain";
+import { canUndoFromList, type LimitAction, type LimitBasis, type VatRate } from "../domain";
 import type {
   ExpenseForeignInput,
   ExpenseLineInput,
@@ -123,9 +123,6 @@ export function expenseInput(input: {
     ...(input.foreign ? { foreign: foreignInput(input.foreign) } : {}),
   };
 }
-
-type LimitBasis = "per_expense" | "per_day" | "per_month";
-type LimitAction = "warn" | "block";
 
 /** The three columns of a category limit. All null when there is no limit. */
 export interface CategoryLimitColumns {

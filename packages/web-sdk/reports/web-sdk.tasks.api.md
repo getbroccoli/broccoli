@@ -4,9 +4,23 @@
 
 ```ts
 
+import { ComponentType } from 'react';
 import { Context } from 'react';
 import { DocumentNode } from '@apollo/client';
 import { JSX } from 'react';
+import { ReactNode } from 'react';
+
+// @public
+export interface ApprovalPreviewPart {
+    component: ComponentType<ApprovalPreviewProps>;
+    recordType: string;
+}
+
+// @public (undocumented)
+export interface ApprovalPreviewProps {
+    // (undocumented)
+    recordId: string;
+}
 
 // @public (undocumented)
 export function clearTaskDecisionDraft(key: string | null | undefined): void;
@@ -39,6 +53,8 @@ type Props = {
     forAssignee?: string | null;
     inTaskPanel?: boolean;
     onCancel?: () => void;
+    itemPreview?: (item: TaskDecisionItem) => ReactNode;
+    about?: ReactNode;
 };
 
 // @public (undocumented)
@@ -145,6 +161,8 @@ export interface TaskDecisionForm {
 
 // @public
 export interface TaskDecisionItem {
+    // (undocumented)
+    descriptionMarkdown?: string | null;
     notes?: readonly string[];
     // (undocumented)
     openPage: {
@@ -154,6 +172,9 @@ export interface TaskDecisionItem {
     // (undocumented)
     position: number;
     readable?: boolean;
+    // (undocumented)
+    recordId?: string | null;
+    recordType?: string | null;
     // (undocumented)
     title: string | null;
 }

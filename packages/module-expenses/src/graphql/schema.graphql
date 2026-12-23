@@ -68,9 +68,13 @@ enum ExpenseLimitBasis {
   PER_MONTH
 }
 
-"Warn leaves the claim possible. Block stops submit."
+"What happens to a claim that goes over the limit."
 enum ExpenseLimitAction {
+  "The claim goes in; the approver sees a warning."
   WARN
+  "The claim goes in, but pays no more than the limit. The earliest spend is paid first."
+  PAY_UP_TO_LIMIT
+  "The claim cannot go in."
   BLOCK
 }
 
@@ -81,8 +85,20 @@ type ExpenseCategoryLimit {
   action: ExpenseLimitAction!
 }
 
+enum ExpenseWarningCode {
+  MISSING_RECEIPT
+  RECEIPT_TOTAL_DIFFERS
+  TOO_OLD
+  IN_FUTURE
+  OVER_LIMIT
+  "A category limit leaves less than the total to pay."
+  CUT_TO_LIMIT
+  POSSIBLE_DUPLICATE
+}
+
 "A warning on an expense, before submit and on the approver's decision."
 type ExpenseWarning {
+  code: ExpenseWarningCode!
   "Short text, such as \"Over the Meals limit\"."
   text: String!
   "True when submitting is refused until this is resolved."
@@ -282,6 +298,20 @@ type MileageQuoteLine {
   taxable: ExpenseMoney!
 }
 
+"What expenses would pay as one claim, and the ones a category limit cuts."
+type ExpenseClaimQuote {
+  total: ExpenseMoney!
+  cuts: [ExpenseClaimCut!]!
+}
+
+"An expense that pays less than its total because of a category limit."
+type ExpenseClaimCut {
+  expenseId: ID!
+  name: String!
+  "What the employee gets and the limit behind it."
+  text: String!
+}
+
 "What a journey would pay now, and where it sits against the tax year's 10,000 miles."
 type MileageQuote {
   lines: [MileageQuoteLine!]!
@@ -331,6 +361,8 @@ type Expense implements AnyRecord {
   description: String
   "The sum of its lines. Null until a receipt has a total."
   total: ExpenseMoney
+  "What its claim pays when a category limit cuts it. Null when the total is paid."
+  pays: ExpenseMoney
   "The VAT its lines hold. Null when it has no lines."
   vat: ExpenseMoney
   "Fields the last receipt reading wrote. Empty once the person changes that field."
@@ -370,9 +402,9 @@ type ExpenseClaim implements AnyRecord {
   "Optional; screens show its submission date without one."
   title: String
   status: ExpenseClaimStatus!
-  "The sum of its expenses when submitted; it never changes."
+  "What its expenses paid when submitted, after category limits; it never changes."
   submittedTotal: ExpenseMoney!
-  "What gets paid: the submitted total, a withdrawn claim keeps it; once decided, the approved expenses' sum."
+  "What gets paid: the submitted total, a withdrawn claim keeps it; once decided, what the approved expenses pay."
   total: ExpenseMoney!
   submittedAt: DateTime!
   "The day it was marked paid; null until then."
@@ -385,10 +417,36 @@ type ExpenseClaim implements AnyRecord {
   paidTo: String
   "The employee who approved its expenses, when one did."
   approvedByEmployeeId: ID
+  "When its expenses were approved, when one was."
+  approvedAt: DateTime
+  "Who its approval waits for now; null once decided or withdrawn."
+  approvalHolder: ExpenseApprovalHolder
   "Whether the claims list offers Undo paid: paid within the last 30 days."
   canUndoFromList: Boolean!
   "Its expenses, rejected ones too until claimed again, earliest spend first; none once withdrawn."
   expenses: [Expense!]!
+}
+
+"The employee an approval waits for, and since when."
+type ExpenseApprovalHolder {
+  employeeId: ID!
+  since: DateTime!
+}
+
+"Money and how many expenses or claims make it up."
+type ExpenseTotal {
+  total: ExpenseMoney!
+  count: Int!
+}
+
+"The signed-in person's own expense money."
+type MyExpenseTotals {
+  "Expenses not claimed yet, sent-back ones too; one with no total yet counts as zero."
+  toClaim: ExpenseTotal!
+  "Claims sent and not paid yet."
+  onItsWay: ExpenseTotal!
+  "Claims paid this calendar year."
+  paid: ExpenseTotal!
 }
 
 type ExpenseEdge {
@@ -441,10 +499,14 @@ type Query {
   myExpenses(statuses: [ExpenseStatus!], first: Int, after: String): ExpenseConnection!
   "The caller's own claims, newest first."
   myExpenseClaims(first: Int, after: String): ExpenseClaimConnection!
+  "The signed-in person's own totals: to claim, on its way and paid this year."
+  myExpenseTotals: MyExpenseTotals!
   "An expense the caller may read; null otherwise."
   expense(id: ID!): Expense
   "A claim the caller may read; null otherwise."
   expenseClaim(id: ID!): ExpenseClaim
+  "What the caller's own expenses would pay as one claim, now. Expenses they cannot read are left out."
+  expenseClaimQuote(expenseIds: [ID!]!): ExpenseClaimQuote!
   "What a mileage journey would pay now. The caller's own miles are the ones already counted."
   mileageQuote(input: MileageQuoteInput!): MileageQuote!
   "The mileage rates in force today, HMRC and company pence. Any signed-in person."

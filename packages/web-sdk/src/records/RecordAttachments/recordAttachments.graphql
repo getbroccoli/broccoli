@@ -33,6 +33,7 @@ query RecordAttachmentImages($recordType: String!, $recordId: ID!, $ids: [ID!]!)
       id
       name
       mimeType
+      opensInline
       sizeBytes
       url
     }

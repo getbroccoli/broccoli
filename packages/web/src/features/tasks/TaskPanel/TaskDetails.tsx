@@ -1,28 +1,30 @@
-import { useLazyQuery } from "@apollo/client/react";
+import { useLazyQuery, useQuery } from "@apollo/client/react";
 import { useRouteContext } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import {
   clearTaskDecisionDraft,
-  SECTION_LABEL,
   TaskDecision,
   taskDecisionDraftKey,
   TaskResultForm,
 } from "@getbroccoli/web-sdk/tasks";
 
-import { RecordHistory } from "@/features/records";
 import { t } from "@/i18n";
 
-import { type TaskPanelQuery, TaskDecisionResultDocument } from "@/__generated__/graphql";
+import {
+  MyTasksDocument,
+  TaskDecisionResultDocument,
+  type TaskPanelQuery,
+} from "@/__generated__/graphql";
 
-import { taskDescriptionWith } from "../taskDescription";
-import { formatTaskDay, isOpen, personName } from "../taskText";
+import { isOpen, nextApproval, type TaskRow } from "../taskText";
 import { useTaskActions } from "../useTaskActions";
+import { ApprovalItemPreview } from "./ApprovalItemPreview";
 import { DeleteTaskDialog } from "./DeleteTaskDialog";
-import { TaskApprovalDetails } from "./TaskApprovalDetails";
-import { TaskCustomFields } from "./TaskCustomFields";
+import { TaskBody } from "./TaskBody";
+import { TaskDecided } from "./TaskDecided";
 import { TaskDetailsHeader } from "./TaskDetailsHeader";
-import { TaskProcessRun } from "./TaskProcessRun";
-import { hasOrigin, ifDoneText, originLine } from "./taskDetailsText";
+import { itemApprovalLine } from "./taskDetailsText";
 
 type Props = {
   task: NonNullable<TaskPanelQuery["task"]>;
@@ -30,12 +32,12 @@ type Props = {
   onLoadMoreAttachments: () => void;
   /** Closes the panel. */
   onClose: () => void;
-  /** Closes the panel once the task is deleted. */
-  onDeleted: () => void;
+  /** Closes the panel once the task is decided or deleted, unless the reader already left it. */
+  onFinished: () => void;
 };
 
-/** A loaded task: what is asked and by whom on the left, what acting does and where it came from on the right. */
-export function TaskDetails({ task, onLoadMoreAttachments, onClose, onDeleted }: Props) {
+/** A loaded task: its header, then what is asked, or an item approval's decisions. */
+export function TaskDetails({ task, onLoadMoreAttachments, onClose, onFinished }: Props) {
   const { me } = useRouteContext({ from: "/_authenticated" });
   const viewerId = me.employee?.id ?? null;
   const actions = useTaskActions();
@@ -45,24 +47,28 @@ export function TaskDetails({ task, onLoadMoreAttachments, onClose, onDeleted }:
   });
   const [deleting, setDeleting] = useState(false);
   const [chosenCode, setChosenCode] = useState<string | null>(null);
-  const holds = task.assignee.id === viewerId;
   const asked = task.askedBy?.id === viewerId;
   const canDelete = asked && isOpen(task) && task.type === "MANUAL_TO_DO";
-  const canFinish = holds && task.status === "TO_DO";
-  const decides = task.processRun?.decidesOutcome ?? false;
+  const canFinish = task.assignee.id === viewerId && task.status === "TO_DO";
   const form = task.resultForm;
-  const approval = task.approval;
+  const decidesItems = canFinish && form?.kind === "ITEMS";
+  // Read while the reader decides, so the next approval is known the moment this one is sent.
+  const { data: mine } = useQuery(MyTasksDocument, { skip: !decidesItems });
+  const upcoming = mine ? nextApproval(mine.myTasks.needsYou, task.id, viewerId) : null;
+  const [next, setNext] = useState<TaskRow | null>(null);
   const draftKey =
     form?.kind === "ITEMS" ? taskDecisionDraftKey({ userId: me.id, taskId: task.id }) : null;
   useEffect(() => {
     if (task.status !== "TO_DO" && draftKey) clearTaskDecisionDraft(draftKey);
   }, [task.status, draftKey]);
 
+  if (next) return <TaskDecided task={task} next={next} onClose={onClose} />;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <TaskDetailsHeader
         task={task}
-        hasApproval={Boolean(approval)}
+        hasApproval={Boolean(task.approval)}
+        itemLine={decidesItems ? itemApprovalLine(task, form.items?.length ?? 0) : null}
         canFinish={canFinish}
         canDelete={canDelete}
         chosenCode={chosenCode}
@@ -70,100 +76,55 @@ export function TaskDetails({ task, onLoadMoreAttachments, onClose, onDeleted }:
         actions={actions}
         onDeleteClick={() => setDeleting(true)}
       />
-      <div className="subtle-scrollbar grid flex-1 content-start gap-8 overflow-y-auto px-6 py-6 md:grid-cols-[minmax(0,1fr)_16rem]">
-        <div className="flex flex-col gap-8">
-          {approval ? (
-            <TaskApprovalDetails task={task} onLoadMoreAttachments={onLoadMoreAttachments} />
-          ) : (
-            <section className="flex flex-col gap-3">
-              <h3 className={SECTION_LABEL}>
-                {asked
-                  ? t("tasks.panel.youAsk")
-                  : task.askedBy
-                    ? t("tasks.panel.asks", { name: task.askedBy.firstName })
-                    : t("tasks.panel.asksProcess")}
-              </h3>
-              <p className="text-[15px] leading-relaxed whitespace-pre-line">
-                {task.description ?? t("tasks.panel.noDescription")}
-              </p>
-              {task.dueDate && (
-                <p className="text-sm text-muted-foreground">
-                  {t("tasks.panel.due", { date: formatTaskDay(task.dueDate) })}
-                </p>
-              )}
-            </section>
-          )}
-          {canFinish && form && form.kind === "ITEMS" && (
-            <TaskDecision
-              task={{ id: task.id, resultForm: form }}
-              refetch={[]}
-              onSettled={(outcome) => {
-                // The mutation returns the task; only the items' answers are read again. A refused
-                // decision forgets the task, so the panel reads it whole.
-                if (outcome !== "DONE") return;
-                void readDecisionResult({ variables: { id: task.id } }).catch(() => undefined);
-              }}
-              commentForName={task.askedBy?.firstName ?? null}
-              draftKey={draftKey}
-              inTaskPanel
-              onCancel={onClose}
-            />
-          )}
-          {canFinish && form && form.kind === "CHOICE" && (
-            <TaskResultForm
-              form={form}
-              chosenCode={chosenCode}
-              onChoose={setChosenCode}
-              isPending={actions.isPending}
-              onSend={(result) => void actions.markDone(task.id, result)}
-            />
-          )}
-          <TaskCustomFields task={task} />
-          <RecordHistory
-            recordType="TASK"
-            recordId={task.id}
-            description={taskDescriptionWith(
-              decides,
-              task.fields.map(({ field }) => field),
+      {decidesItems ? (
+        <TaskDecision
+          task={{ id: task.id, resultForm: form }}
+          refetch={[]}
+          onSettled={(outcome) => {
+            // The mutation returns the task; only the items' answers are read again. A refused
+            // decision forgets the task, so the panel reads it whole.
+            if (outcome !== "DONE") return;
+            if (!upcoming) return onFinished();
+            // The screen that follows says what was sent.
+            toast.dismiss(task.id);
+            setNext(upcoming);
+            void readDecisionResult({ variables: { id: task.id } }).catch(() => undefined);
+          }}
+          commentForName={task.askedBy?.firstName ?? null}
+          draftKey={draftKey}
+          inTaskPanel
+          onCancel={onClose}
+          itemPreview={(item) => <ApprovalItemPreview item={item} />}
+          about={
+            <details>
+              <summary className="cursor-pointer text-sm font-medium">
+                {t("tasks.approval.about")}
+              </summary>
+              <div className="pt-5">
+                <TaskBody
+                  task={task}
+                  viewerId={viewerId}
+                  onLoadMoreAttachments={onLoadMoreAttachments}
+                />
+              </div>
+            </details>
+          }
+        />
+      ) : (
+        <div className="subtle-scrollbar flex-1 overflow-y-auto px-6 py-6">
+          <TaskBody task={task} viewerId={viewerId} onLoadMoreAttachments={onLoadMoreAttachments}>
+            {canFinish && form?.kind === "CHOICE" && (
+              <TaskResultForm
+                form={form}
+                chosenCode={chosenCode}
+                onChoose={setChosenCode}
+                isPending={actions.isPending}
+                onSend={(result) => void actions.markDone(task.id, result)}
+              />
             )}
-          />
+          </TaskBody>
         </div>
-        <aside className="flex flex-col gap-6 self-start rounded-xl bg-muted/50 p-4 text-sm">
-          {holds && isOpen(task) && (
-            <section className="flex flex-col gap-1.5">
-              <h3 className={SECTION_LABEL}>
-                {t(decides ? "tasks.panel.ifDecide" : "tasks.panel.ifDone")}
-              </h3>
-              <p>{ifDoneText(task, asked, decides)}</p>
-            </section>
-          )}
-          {hasOrigin(task) && (
-            <section className="flex flex-col gap-1.5 text-muted-foreground">
-              <h3 className={SECTION_LABEL}>{t("tasks.panel.from")}</h3>
-              {task.askedBy && <p>{originLine(task, asked)}</p>}
-              {task.status === "DONE" && (
-                <p>
-                  {task.doneBy?.id === viewerId
-                    ? t("tasks.panel.doneByYou", { date: formatTaskDay(task.doneAt!) })
-                    : t("tasks.panel.doneBy", {
-                        name: personName(task.doneBy),
-                        date: formatTaskDay(task.doneAt!),
-                      })}
-                </p>
-              )}
-              {task.status === "CANCELLED" && (
-                <p>
-                  {t("tasks.panel.cancelledBy", {
-                    date: formatTaskDay(task.cancelledAt!),
-                    reason: task.cancelReason!,
-                  })}
-                </p>
-              )}
-            </section>
-          )}
-          {task.processRun && <TaskProcessRun task={task} viewerId={viewerId} />}
-        </aside>
-      </div>
+      )}
       <DeleteTaskDialog
         open={deleting}
         onOpenChange={setDeleting}
@@ -171,7 +132,7 @@ export function TaskDetails({ task, onLoadMoreAttachments, onClose, onDeleted }:
         isPending={actions.isPending}
         onDelete={async () => {
           const deleted = await actions.delete(task.id);
-          if (deleted) onDeleted();
+          if (deleted) onFinished();
           return deleted;
         }}
       />

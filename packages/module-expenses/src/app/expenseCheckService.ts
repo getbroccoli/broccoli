@@ -1,6 +1,7 @@
 import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import { todayInLondon, type CalendarDate } from "@getbroccoli/sdk/dates";
+import type { Money } from "@getbroccoli/sdk/money";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
@@ -12,7 +13,7 @@ import {
   type StoredExpenseSettings,
   type StoredLine,
 } from "../db";
-import { type CategoryLimit, type ExpenseCheck, refusalMessage } from "../domain";
+import { type CategoryLimit, type ExpenseCheck, expenseName, refusalMessage } from "../domain";
 import { batchesOf, evaluate, limitsOf, type ReceiptFact } from "./checkBatch";
 import type { ExpensesDependencies } from "./dependencies";
 import { EXPENSE_RECORD_TYPE, expenseProperty, readableExpenses } from "./expenseRecordType";
@@ -23,6 +24,12 @@ export type { ReceiptFact } from "./checkBatch";
 export interface PreparedClaimCheck {
   receipts: ReadonlyMap<string, ReceiptFact>;
   currency: string;
+}
+
+/** What a claim would pay, and the expenses a category limit cuts. */
+export interface ClaimQuote {
+  total: Money;
+  cuts: { expenseId: string; name: string; text: string }[];
 }
 
 /**
@@ -39,16 +46,19 @@ export interface ExpenseCheckService {
     ctx: SecurityContext,
     ids: readonly string[],
   ): Promise<Map<string, readonly string[]>>;
+  /** What the caller's own expenses among these would pay as one claim. */
+  quoteClaim(ctx: SecurityContext, ids: readonly string[]): Promise<ClaimQuote>;
   /**
-   * Refuses the claim, and leaves it unsubmitted, when a check blocks. Runs inside the claim
+   * What each line pays that a limit cut, by line id. Refuses the claim, and leaves it
+   * unsubmitted, when a check blocks or limits leave nothing to pay. Runs inside the claim
    * transaction after mileage is repriced. `prepared` was read before the lock.
    */
-  assertClaimable(
+  claimPays(
     ctx: SecurityContext,
     tx: Tx,
     expenses: readonly StoredExpense[],
     prepared: PreparedClaimCheck,
-  ): Promise<void>;
+  ): Promise<Map<string, bigint>>;
 }
 
 type CheckDeps = Pick<ExpensesDependencies, "orm" | "logger" | "records" | "companyCurrency"> & {
@@ -61,8 +71,8 @@ export function createExpenseCheckService(deps: CheckDeps): ExpenseCheckService 
     prepareClaim: (ctx, employeeId) => prepareClaim(deps, ctx, employeeId),
     warningsFor: (ctx, ids) => warningsFor(deps, ctx, ids),
     approvalNotes: async (ctx, ids) => notesOf(await warningsFor(deps, ctx, ids)),
-    assertClaimable: (ctx, tx, expenses, prepared) =>
-      assertClaimable(deps, ctx, tx, expenses, prepared),
+    quoteClaim: (ctx, ids) => quoteClaim(deps, ctx, ids),
+    claimPays: (ctx, tx, expenses, prepared) => claimPays(deps, ctx, tx, expenses, prepared),
   };
 }
 
@@ -92,7 +102,7 @@ async function warningsFor(
     const facts = await loadFacts(deps, ctx, deps.orm, employeeId, null);
     const wanted = new Set(rows.map((row) => row.id));
     for (const batch of batchesOf(rows, facts.expenses)) {
-      for (const check of evaluate(batch, facts.lines, facts)) {
+      for (const check of evaluate(batch, facts.lines, facts).checks) {
         if (!wanted.has(check.expenseId)) continue;
         result.set(check.expenseId, [...(result.get(check.expenseId) ?? []), check]);
       }
@@ -101,20 +111,47 @@ async function warningsFor(
   return result;
 }
 
-async function assertClaimable(
+async function quoteClaim(
+  deps: CheckDeps,
+  ctx: SecurityContext,
+  ids: readonly string[],
+): Promise<ClaimQuote> {
+  const employeeId = ctx.user?.employeeId;
+  if (!employeeId) throw new ApplicationError("FORBIDDEN", "Only an employee claims expenses.");
+  const facts = await loadFacts(deps, ctx, deps.orm, employeeId, null);
+  const wanted = new Set(ids.map((id) => parseUuid(id)));
+  const batch = facts.expenses.filter(({ id }) => wanted.has(id));
+  const lines = facts.lines.filter(({ expenseId }) => wanted.has(expenseId));
+  const { checks, pays } = evaluate(batch, lines, facts);
+  const minor = lines.reduce((sum, line) => sum + (pays.get(line.id) ?? line.amountMinor), 0n);
+  const byId = new Map(batch.map((expense) => [expense.id, expense]));
+  return {
+    total: { minor, currency: facts.currency },
+    cuts: checks
+      .filter(({ code }) => code === "cut_to_limit")
+      .map(({ expenseId, text }) => {
+        const { kind, merchant } = byId.get(expenseId)!;
+        return { expenseId, name: expenseName(kind, merchant), text };
+      }),
+  };
+}
+
+async function claimPays(
   deps: CheckDeps,
   ctx: SecurityContext,
   tx: Tx,
   expenses: readonly StoredExpense[],
   prepared: PreparedClaimCheck,
-): Promise<void> {
+): Promise<Map<string, bigint>> {
   const employeeId = expenses[0]?.employeeId;
-  if (!employeeId) return;
+  if (!employeeId) return new Map();
   const facts = await loadFacts(deps, ctx, tx, employeeId, prepared);
   const lines = await expenseRepository(tx).linesOf(expenses.map((expense) => expense.id));
-  const checks = evaluate(expenses, lines, facts);
-  const message = refusalMessage(checks);
-  if (!message) return;
+  const { checks, pays } = evaluate(expenses, lines, facts);
+  const paysNothing =
+    pays.size > 0 && lines.every((line) => (pays.get(line.id) ?? line.amountMinor) === 0n);
+  const message = refusalMessage(checks) ?? (paysNothing ? NOTHING_TO_PAY : null);
+  if (!message) return pays;
   deps.logger.info(
     { employeeId, expenseCount: expenses.length, codes: blockingCodes(checks) },
     "Refused an expense claim",
@@ -123,6 +160,8 @@ async function assertClaimable(
     { field: "expenseIds", code: "checks", message },
   ]);
 }
+
+const NOTHING_TO_PAY = "This claim pays nothing: its limits are used up.";
 
 interface Facts {
   expenses: StoredExpense[];

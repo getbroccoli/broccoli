@@ -1,3 +1,4 @@
+export { type ApprovalPreviewPart, type ApprovalPreviewProps } from "./approvalPreviewPart";
 export { SECTION_LABEL } from "./sectionLabel";
 export {
   type MarkDoneOutcome,

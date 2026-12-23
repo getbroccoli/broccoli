@@ -1,17 +1,20 @@
 export { cardRate, convertMinor, differsFromReference } from "./foreignAmount";
 export {
-  checkExpenses,
   type CategoryLimit,
-  type CheckExpense,
   type CheckLine,
+  type LimitAction,
+  type LimitBasis,
+  type UsedAmount,
+} from "./categoryLimits";
+export {
+  checkExpenses,
+  type CheckExpense,
   type DuplicateCandidate,
   type ExpenseCheck,
   type ExpenseCheckCode,
-  type LimitAction,
-  type LimitBasis,
+  paidAmounts,
   refusalMessage,
   type SpendCheckContext,
-  type UsedAmount,
 } from "./expenseChecks";
 export {
   fillFromReceipt,
@@ -60,6 +63,7 @@ export {
   VAT_RATES,
   type VatRate,
   vatInside,
+  vatShare,
 } from "./expenseLines";
 export {
   MILEAGE_BANDS,

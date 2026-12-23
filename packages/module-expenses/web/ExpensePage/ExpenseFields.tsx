@@ -11,12 +11,14 @@ import type {
 } from "../__generated__/graphql";
 import { linesSum, type Money } from "../expenseText";
 import { t } from "../i18n";
+import { LimitNotice } from "../LimitNotice";
 
 import { CategorySelect } from "./CategorySelect";
 import { type ExpenseValues, type LineValues, NEW_LINE, withoutSplit } from "./expenseValues";
 import { Mark, Note } from "./ReceiptMark";
 import { receiptNotes } from "./receiptMarks";
-import { ForeignSpend, startForeign } from "./ForeignSpend";
+import { ForeignButton } from "./ForeignButton";
+import { ForeignSpend } from "./ForeignSpend";
 import { LinesEditor } from "./LinesEditor";
 import { VatRateSelect } from "./VatRateSelect";
 
@@ -32,6 +34,8 @@ type Props = {
   disabled: boolean;
   /** Off when the company is not VAT registered. */
   showVat?: boolean;
+  /** What a category limit leaves of the saved expense. */
+  limitCut?: string | null;
 };
 
 /** An expense's fields, label beside value: one line as Category, Total and VAT, or its lines once split. */
@@ -45,6 +49,7 @@ export function ExpenseFields({
   currency,
   disabled,
   showVat = true,
+  limitCut = null,
 }: Props) {
   const line = values.lines[0] ?? NEW_LINE;
   const moneyCurrency = values.foreign?.currency ?? currency;
@@ -128,6 +133,7 @@ export function ExpenseFields({
                 disabled={disabled}
               />
               <Mark text={notes.total} />
+              <Note text={paysUpToLimit(line, categories) ? t("expense.totalHint") : null} />
               <Note text={notes.mismatch} />
               {!disabled && (
                 <LineActions values={values} currency={currency} onChange={onChange} line={line} />
@@ -145,6 +151,7 @@ export function ExpenseFields({
           )}
         </>
       )}
+      {limitCut && <LimitNotice text={limitCut} />}
       <Row id="expense-description" label={t("expense.description")}>
         <textarea
           id="expense-description"
@@ -203,6 +210,14 @@ export function ExpenseFields({
   );
 }
 
+function paysUpToLimit(
+  line: LineValues,
+  categories: readonly ExpenseCategoryPartsFragment[],
+): boolean {
+  const category = categories.find(({ id }) => id === line.categoryId);
+  return category?.limit?.action === "PAY_UP_TO_LIMIT";
+}
+
 function VatRow({
   rate,
   vat,
@@ -249,28 +264,6 @@ function LineActions({
       </Button>
       <ForeignButton values={values} currency={currency} onChange={onChange} />
     </div>
-  );
-}
-
-function ForeignButton({
-  values,
-  currency,
-  onChange,
-}: {
-  values: ExpenseValues;
-  currency: string;
-  onChange: (values: ExpenseValues) => void;
-}) {
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      className="w-fit"
-      onClick={() => onChange(startForeign(values, currency))}
-    >
-      {t("expense.foreign.start")}
-    </Button>
   );
 }
 

@@ -38,6 +38,11 @@ export function vatInside(grossMinor: bigint, rate: VatRate): bigint {
   return (grossMinor * percent * 2n + divisor) / (2n * divisor);
 }
 
+/** The part of a line's VAT that belongs to what it pays, half a minor unit rounded up. */
+export function vatShare(vatMinor: bigint, amountMinor: bigint, paysMinor: bigint): bigint {
+  return (vatMinor * paysMinor * 2n + amountMinor) / (2n * amountMinor);
+}
+
 /** Numbers the lines and adds their VAT and totals; refuses no lines, too many, or one not above zero. */
 export function priceLines(lines: readonly LineInput[]): {
   lines: PricedLine[];

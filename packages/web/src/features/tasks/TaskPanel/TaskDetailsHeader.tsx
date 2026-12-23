@@ -22,6 +22,8 @@ import { resultLine } from "./taskDetailsText";
 type Props = {
   task: TaskRow;
   hasApproval: boolean;
+  /** How many items an item approval asks about, and who asked; its details are folded away. */
+  itemLine: string | null;
   canFinish: boolean;
   canDelete: boolean;
   chosenCode: string | null;
@@ -34,6 +36,7 @@ type Props = {
 export function TaskDetailsHeader({
   task,
   hasApproval,
+  itemLine,
   canFinish,
   canDelete,
   chosenCode,
@@ -41,6 +44,8 @@ export function TaskDetailsHeader({
   actions,
   onDeleteClick,
 }: Props) {
+  // The item line already names who asked, so it is not said twice.
+  const askedByLine = itemLine !== null && task.subject?.id === task.askedBy?.id;
   return (
     <header className="flex flex-wrap items-center gap-4 border-b border-border px-6 py-5">
       {task.askedBy ? (
@@ -61,11 +66,12 @@ export function TaskDetailsHeader({
           <SheetTitle className="text-lg">{task.title}</SheetTitle>
           <TaskStatus task={task} />
         </div>
-        {task.subject && (
+        {task.subject && !askedByLine && (
           <p className="truncate text-[13px] text-muted-foreground">
             {t("tasks.panel.about", { name: personName(task.subject) })}
           </p>
         )}
+        {itemLine && <p className="text-[13px] text-muted-foreground">{itemLine}</p>}
         {/* Clamped so a long comment never pushes the body away; history keeps it whole. */}
         {task.result && !hasApproval && (
           <p className="line-clamp-2 text-[13px] break-words">

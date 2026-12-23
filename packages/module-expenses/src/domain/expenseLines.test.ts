@@ -1,9 +1,23 @@
 import { describe, expect, it } from "vitest";
 
-import { accountsLineCells, expenseLinesChange, priceLines, vatInside } from "./expenseLines";
+import {
+  accountsLineCells,
+  expenseLinesChange,
+  priceLines,
+  vatInside,
+  vatShare,
+} from "./expenseLines";
 
 const MEALS = "019b0000-0000-7000-8000-000000000001";
 const TRAVEL = "019b0000-0000-7000-8000-000000000002";
+
+describe("vatShare", () => {
+  it("cuts the VAT by the same share as the line, half a penny up", () => {
+    expect(vatShare(525n, 3_150n, 2_000n)).toBe(333n);
+    expect(vatShare(1n, 2n, 1n)).toBe(1n);
+    expect(vatShare(525n, 3_150n, 0n)).toBe(0n);
+  });
+});
 
 describe("vatInside", () => {
   it("finds the standard-rate VAT inside a gross amount", () => {

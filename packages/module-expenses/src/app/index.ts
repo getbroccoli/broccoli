@@ -17,6 +17,7 @@ export { createClaimLineExport, type ClaimLineExportService } from "./claimLineE
 export { type ClaimSelection } from "./claimSelection";
 export { claimPaidEmail } from "./claimPaid.email";
 export { FINANCE_PROFILE } from "./financeProfile";
+export { expenseApprovalDetails } from "./expenseApprovalDetails";
 export { expenseSentBackEmail } from "./expenseSentBack.email";
 export { paymentUndoneEmail } from "./paymentUndone.email";
 export { createPayoutService, type PayoutService } from "./payoutService";
@@ -58,3 +59,4 @@ export type {
 export type { ExpenseCategory } from "../db";
 export { EXPENSE_STATUSES, type ExpenseStatus } from "../db";
 export type { PerDiemRateChange, StoredPerDiemSettings } from "../db";
+export { createOwnTotalsService, type OwnTotalsService } from "./ownTotalsService";

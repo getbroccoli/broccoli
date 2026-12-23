@@ -1,5 +1,21 @@
 # @getbroccoli/web-sdk
 
+## 0.1.56
+
+### Added
+
+- A module's `approvalPreviews` part shows its own component for a record in an approval, such as a receipt with its values marked. Without one, the approver sees the record's first file.
+- `TaskDecision` takes `itemPreview`, what the selected item shows, and `about`, what comes under the items.
+- Items of a `TaskDecision` may carry `recordType`, `recordId` and `descriptionMarkdown`, and attachments of `useRecordAttachments` say whether they open `opensInline`.
+
+### Changed
+
+- An item approval shows its items in a list with the selected one beside it; on a phone, one at a time. A request with one item uses the same layout, and no item starts as approved.
+
+### What to change in your module
+
+- Nothing required. If you render `TaskDecision` for a form of kind `ITEMS` yourself, put it in a flex column with a height: it fills its container and keeps its footer at the bottom.
+
 ## 0.1.55
 
 ### Changed

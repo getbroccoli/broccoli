@@ -22,6 +22,7 @@ export {
   recordMeal,
   recordMileage,
   rejectLast,
+  setMealsLimit,
 } from "./expenses";
 export {
   attach,

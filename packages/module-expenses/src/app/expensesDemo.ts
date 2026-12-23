@@ -247,10 +247,8 @@ async function openClaim(
     totalMinor: total,
     totalCurrency: expenses[0]!.totalCurrency,
   });
-  await expenseRepository(book.tx).markClaimed(
-    expenses.map(({ id }) => id),
-    claim.id,
-  );
+  const ids = expenses.map(({ id }) => id);
+  await expenseRepository(book.tx).markClaimed(ids, claim.id, new Map());
   book.claimIds.push(claim.id);
   return claim;
 }

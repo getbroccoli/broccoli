@@ -24,7 +24,7 @@ import {
   type StoredClaim,
   type StoredExpense,
 } from "../db";
-import { assertClaimReady, totalOf } from "./claimReady";
+import { assertClaimReady, claimTotal } from "./claimReady";
 import { CLAIM, CLAIM_RECORD_TYPE } from "./claimRecordType";
 import { claimFilterOf, type ClaimSelection } from "./claimSelection";
 import { toClaimViews, type ClaimView } from "./claimView";
@@ -135,8 +135,8 @@ export function createClaimService({
           tx,
           ids.map((id) => byId.get(id)!),
         );
-        await checks.assertClaimable(ctx, tx, expenses, prepared);
-        const total = totalOf(expenses);
+        const pays = await checks.claimPays(ctx, tx, expenses, prepared);
+        const total = await claimTotal(tx, expenses, pays);
         const created = await claimRepository(tx).insert({
           employeeId,
           title,
@@ -147,6 +147,7 @@ export function createClaimService({
         await expenseRepository(tx).markClaimed(
           expenses.map(({ id }) => id),
           created.id,
+          pays,
         );
         await appendHistory(tx, ctx, {
           kind: "claimed",
@@ -160,9 +161,7 @@ export function createClaimService({
           requesterEmployeeId: employeeId,
           title: approvalTitle(`${employee?.firstName} ${employee?.lastName}`, title, ids.length),
           description: `${expensesText(ids.length)} · ${moneyText(total)}. Approve or reject each expense. Approved ones are paid as one claim.`,
-          items: expenses
-            .toSorted((a, b) => (a.spendDate ?? "").localeCompare(b.spendDate ?? ""))
-            .map(({ id }) => ({ record: { recordType: EXPENSE_RECORD_TYPE, recordId: id } })),
+          items: approvalItems(expenses),
           requireRejectReason: true,
         });
         return created;
@@ -327,4 +326,11 @@ function approvalTitle(name: string, title: string | null, expenseCount: number)
 
 function expensesText(count: number): string {
   return `${count} expense${count === 1 ? "" : "s"}`;
+}
+
+/** One decision per expense, earliest first. */
+function approvalItems(expenses: readonly StoredExpense[]) {
+  return expenses
+    .toSorted((a, b) => (a.spendDate ?? "").localeCompare(b.spendDate ?? ""))
+    .map(({ id }) => ({ record: { recordType: EXPENSE_RECORD_TYPE, recordId: id } }));
 }

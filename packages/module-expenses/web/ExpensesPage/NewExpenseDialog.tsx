@@ -1,3 +1,4 @@
+import { useNavigate } from "@getbroccoli/web-sdk/router";
 import {
   Button,
   Dialog,
@@ -12,7 +13,9 @@ import { toast } from "sonner";
 
 import { t } from "../i18n";
 
+import { claimSaved, type SavedExpense } from "./claimSaved";
 import { closeOutcome } from "./newExpenseClose";
+import { useClaimExpenses } from "./useClaimExpenses";
 
 /** New expense dialogs are full-screen sheets on a phone. */
 // A flex column, not the frame's grid, so the footer sinks to the bottom and no row stretches.
@@ -32,6 +35,8 @@ type Props = {
   /** The footer's note while nothing is wrong. */
   note: string;
   saving: boolean;
+  /** Holds Claim now back, such as while a receipt is read. */
+  claimBlocked?: boolean;
   onBack?: () => void;
   /** Deletes the draft, when there is one, before the dialog closes. */
   onDiscard?: () => Promise<void>;
@@ -42,8 +47,11 @@ type Props = {
 /** What the dialog's form needs: its id, and the save to call when it is submitted. */
 export type DraftForm = {
   formId: string;
-  /** Runs the write, then closes with the toast that fits Save or Close. Rethrows a failed write. */
-  save: (write: () => Promise<unknown>) => Promise<void>;
+  /**
+   * Runs the write, then closes with the toast that fits Save or Close, or claims what was saved
+   * for Claim now. Rethrows a failed write.
+   */
+  save: (write: () => Promise<SavedExpense | null>) => Promise<void>;
 };
 
 /**
@@ -57,13 +65,17 @@ export function NewExpenseDialog({
   changed,
   invalid,
   note,
-  saving,
+  saving: writing,
+  claimBlocked = false,
   onBack,
   onDiscard,
   onClose,
   children,
 }: Props) {
   const formId = useId();
+  const navigate = useNavigate();
+  const { claim, loading: claiming } = useClaimExpenses();
+  const saving = writing || claiming;
   const [refusedClose, setRefusedClose] = useState(false);
   const showInvalid = invalid ?? refusedClose;
   const form = () => document.getElementById(formId) as HTMLFormElement | null;
@@ -86,17 +98,34 @@ export function NewExpenseDialog({
   const save: DraftForm["save"] = async (write) => {
     const shown = form();
     const closing = shown?.dataset.closing;
-    const asDraft = closing !== undefined;
+    const claimNow = closing === "claim";
+    const asDraft = closing !== undefined && !claimNow;
     delete shown?.dataset.closing;
+    let saved: SavedExpense | null;
     try {
-      await write();
+      saved = await write();
     } catch (error) {
       // The form shows why; a close stays open so nothing typed is lost.
       if (asDraft) setRefusedClose(true);
       throw error;
     }
+    if (claimNow && saved) {
+      const outcome = await claimSaved(saved, claim);
+      onClose();
+      if (outcome.claimed) return;
+      toast(t("newExpense.savedNotClaimed", { reason: outcome.reason }));
+      void navigate({ to: "/expenses/$expenseId", params: { expenseId: saved.id } });
+      return;
+    }
     toast(asDraft ? t("newExpense.savedDraft") : t("newExpense.saved"));
     (closing === "back" ? onBack : onClose)?.();
+  };
+  const submitToClaim = () => {
+    const shown = form();
+    // An invalid form never submits, so the mark would wrongly wait for the next Save.
+    if (!shown?.reportValidity()) return;
+    shown.dataset.closing = "claim";
+    shown.requestSubmit();
   };
   const discard = async () => {
     try {
@@ -148,9 +177,9 @@ export function NewExpenseDialog({
             role={showInvalid ? "alert" : undefined}
             className={showInvalid ? "text-sm text-destructive" : "text-sm text-muted-foreground"}
           >
-            {showInvalid ? t("newExpense.fixToKeep") : note}
+            {showInvalid ? t("newExpense.fixToKeep") : `${note} ${t("newExpense.claimNowNote")}`}
           </p>
-          <div className="flex gap-2">
+          <div className="ml-auto flex shrink-0 gap-2">
             {(drafted || refusedClose || showInvalid) && (
               <Button
                 type="button"
@@ -161,6 +190,14 @@ export function NewExpenseDialog({
                 {t("newExpense.discard")}
               </Button>
             )}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving || claimBlocked}
+              onClick={submitToClaim}
+            >
+              {t("newExpense.claimNow")}
+            </Button>
             <Button type="submit" form={formId} disabled={saving}>
               {t("newExpense.save")}
             </Button>

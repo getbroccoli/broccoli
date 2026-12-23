@@ -17,6 +17,7 @@ const MEAL: ClaimLineRecord = {
   ledgerCode: "6400",
   amountMinor: 1_200n,
   vatMinor: 200n,
+  receiptAmountMinor: 1_200n,
   vatRate: "standard_20",
   currency: "GBP",
   miles: null,
@@ -38,6 +39,7 @@ const MILEAGE: ClaimLineRecord = {
   ledgerCode: null,
   amountMinor: 6_600n,
   vatMinor: 0n,
+  receiptAmountMinor: 6_600n,
   vatRate: "no_vat",
   miles: "120.0",
   ratePence: 55,
@@ -82,6 +84,7 @@ describe("claimLinesFile", () => {
       "Miles",
       "Mileage rate",
       "Taxable excess",
+      "Receipt amount",
       "Cost centre",
       "Project",
     ]);
@@ -110,6 +113,7 @@ describe("claimLinesFile", () => {
       "",
       "",
       "0.00",
+      "12.00",
       "North",
       "Atlas",
     ]);
@@ -138,6 +142,7 @@ describe("claimLinesFile", () => {
       "120.0",
       "55",
       "0.00",
+      "66.00",
       "North",
       "Atlas",
     ]);
@@ -188,7 +193,7 @@ describe("claimLinesFile", () => {
 
     expect(file.rowCount).toBe(0);
     expect(file.text).toBe(
-      "\uFEFFClaim id,Claim,Employee,Submitted,Paid date,Payment method,Expense status,Spend date,Merchant,Description,Category,Ledger code,Net,VAT,Gross,Currency,VAT rate,Original amount,Original currency,Rate,Rate source,Miles,Mileage rate,Taxable excess\r\n",
+      "\uFEFFClaim id,Claim,Employee,Submitted,Paid date,Payment method,Expense status,Spend date,Merchant,Description,Category,Ledger code,Net,VAT,Gross,Currency,VAT rate,Original amount,Original currency,Rate,Rate source,Miles,Mileage rate,Taxable excess,Receipt amount\r\n",
     );
   });
 });

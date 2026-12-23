@@ -1,6 +1,7 @@
 import { parseCalendarDate } from "@getbroccoli/sdk/dates";
 
-import type { CategoryLimit, CheckExpense, SpendCheckContext } from "./expenseChecks";
+import type { CategoryLimit, CheckLine } from "./categoryLimits";
+import type { CheckExpense, SpendCheckContext } from "./expenseChecks";
 
 export const TODAY = parseCalendarDate("2026-12-18")!;
 export const MEALS = "meals";
@@ -14,12 +15,17 @@ export function meal(overrides: Partial<CheckExpense> = {}): CheckExpense {
     spendDate: TODAY,
     totalMinor: 2800n,
     currency: "GBP",
-    lines: [{ categoryId: MEALS, amountMinor: 2800n }],
+    receiptTotal: null,
+    lines: [line()],
     receiptCount: 1,
     receiptHashes: ["hash-1"],
     claimable: true,
     ...overrides,
   };
+}
+
+export function line(overrides: Partial<CheckLine> = {}): CheckLine {
+  return { id: "line-1", categoryId: MEALS, amountMinor: 2800n, paysMinor: null, ...overrides };
 }
 
 export function context(overrides: Partial<SpendCheckContext> = {}): SpendCheckContext {

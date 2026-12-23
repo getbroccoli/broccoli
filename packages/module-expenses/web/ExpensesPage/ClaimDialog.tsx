@@ -1,6 +1,5 @@
-import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { useQuery } from "@getbroccoli/web-sdk/data";
 import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
-import { useNavigate } from "@getbroccoli/web-sdk/router";
 import {
   Button,
   Dialog,
@@ -12,15 +11,18 @@ import {
   Label,
 } from "@getbroccoli/web-sdk/ui";
 import { type FormEvent, useState } from "react";
-import { toast } from "sonner";
 
-import { ClaimExpensesDocument } from "../__generated__/graphql";
-import { forgetExpenseLists } from "../cache";
+import { ExpenseClaimQuoteDocument } from "../__generated__/graphql";
 import type { Money } from "../expenseText";
 import { t } from "../i18n";
+import { LimitNotice } from "../LimitNotice";
+
+import { CLAIM_TITLE_MAX } from "./claimSaved";
+import { useClaimExpenses } from "./useClaimExpenses";
 
 type Props = {
   expenseIds: string[];
+  /** The expenses' own total, shown until the server says what the claim pays. */
   total: Money;
   onClose: () => void;
   /** After the claim went in, before My claims opens. */
@@ -29,22 +31,26 @@ type Props = {
 
 /** Claims the picked expenses as one claim with an optional title, then opens My claims. */
 export function ClaimDialog({ expenseIds, total, onClose, onClaimed }: Props) {
-  const navigate = useNavigate();
-  const cache = useCache();
   const [title, setTitle] = useState("");
-  const [claim, { loading, error, payloadError }] = usePayloadMutation(ClaimExpensesDocument);
-  const failure = payloadError?.message ?? error?.message;
+  const { claim, loading, failure } = useClaimExpenses();
+  const { data, error: quoteError } = useQuery(ExpenseClaimQuoteDocument, {
+    variables: { expenseIds },
+    // An edited expense or another claim changes this preview, and no nudge names it.
+    fetchPolicy: "network-only",
+  });
+  const quote = data?.expenseClaimQuote;
+  const pays = formatMoneyValue(quote?.total ?? total);
   const count = expenseIds.length;
+  const problem = quoteError
+    ? t("expenses.claim.quoteFailed")
+    : failure && t("expenses.claim.failed", { message: failure });
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     try {
-      await claim({ variables: { input: { expenseIds, title: title.trim() || null } } });
-      forgetExpenseLists(cache, "approval");
-      toast(t("expenses.claim.done"));
+      await claim(expenseIds, title.trim() || null);
       onClaimed?.();
       onClose();
-      void navigate({ to: "/expenses", search: { tab: "claims" } });
     } catch {
       // The dialog shows the failure.
     }
@@ -57,10 +63,10 @@ export function ClaimDialog({ expenseIds, total, onClose, onClaimed }: Props) {
           <DialogHeader>
             <DialogTitle>
               {count === 1
-                ? t("expenses.claim.titleOne", { total: formatMoneyValue(total) })
+                ? t("expenses.claim.titleOne", { total: pays })
                 : t("expenses.claim.title", {
                     count: String(count),
-                    total: formatMoneyValue(total),
+                    total: pays,
                   })}
             </DialogTitle>
           </DialogHeader>
@@ -69,7 +75,7 @@ export function ClaimDialog({ expenseIds, total, onClose, onClaimed }: Props) {
             <Input
               id="claim-title"
               value={title}
-              maxLength={120}
+              maxLength={CLAIM_TITLE_MAX}
               onChange={(event) => setTitle(event.target.value)}
               aria-describedby="claim-title-hint"
             />
@@ -77,16 +83,23 @@ export function ClaimDialog({ expenseIds, total, onClose, onClaimed }: Props) {
               {t("expenses.claim.nameHint")}
             </p>
           </div>
-          {failure && (
+          {quote?.cuts.map((cut) => (
+            <LimitNotice
+              key={cut.expenseId}
+              text={cut.text}
+              name={count > 1 ? cut.name : undefined}
+            />
+          ))}
+          {problem && (
             <p role="alert" className="text-sm text-destructive">
-              {t("expenses.claim.failed", { message: failure })}
+              {problem}
             </p>
           )}
           <DialogFooter>
             <Button type="button" variant="ghost" disabled={loading} onClick={onClose}>
               {t("expenses.claim.cancel")}
             </Button>
-            <Button type="submit" disabled={loading}>
+            <Button type="submit" disabled={loading || !quote}>
               {t("expenses.claim.submit")}
             </Button>
           </DialogFooter>

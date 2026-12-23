@@ -1,7 +1,7 @@
 import { useQuery } from "@apollo/client/react";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { Button, Sheet, SheetContent, SheetTitle, Skeleton } from "@getbroccoli/web-sdk/ui";
+import { Button, cn, Sheet, SheetContent, SheetTitle, Skeleton } from "@getbroccoli/web-sdk/ui";
 
 import {
   type TaskApprovalAttachmentPageQuery,
@@ -47,13 +47,16 @@ export function TaskPanel({ taskId, onClose }: Props) {
   };
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent aria-describedby={undefined} className={PANEL}>
+      <SheetContent
+        aria-describedby={undefined}
+        className={cn(PANEL, task?.approval?.items && "max-w-[70rem]")}
+      >
         {task ? (
           <TaskDetails
             task={task}
             onLoadMoreAttachments={loadMoreAttachments}
             onClose={onClose}
-            onDeleted={() => {
+            onFinished={() => {
               if (mounted.current) onClose();
             }}
           />

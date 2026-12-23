@@ -1,5 +1,6 @@
 import { todayInLondon } from "@getbroccoli/sdk/dates";
 import { mutationPayload, type PerRequest, toEnum } from "@getbroccoli/sdk/graphql";
+import type { Tasks } from "@getbroccoli/sdk/tasks";
 
 import type {
   CategoryService,
@@ -8,6 +9,7 @@ import type {
   ExpenseCheckService,
   ExpenseService,
   ExpenseSettingsModel,
+  OwnTotalsService,
   PayoutService,
   SettingsService,
 } from "../app";
@@ -32,6 +34,8 @@ export interface ExpensesResolverServices {
   checks: ExpenseCheckService;
   lines: ClaimLineExportService;
   payouts: PayoutService;
+  totals: OwnTotalsService;
+  tasks: Tasks;
   /** The API's per-request slot, for the resolvers' DataLoaders. */
   perRequest: PerRequest;
 }
@@ -44,9 +48,11 @@ export function createResolvers({
   checks,
   lines,
   payouts,
+  totals,
+  tasks,
   perRequest,
 }: ExpensesResolverServices): Resolvers {
-  const loaders = expenseLoaders({ categories, expenses, claims, checks, perRequest });
+  const loaders = expenseLoaders({ categories, expenses, claims, checks, tasks, perRequest });
   const travel = travelResolvers(expenses);
   const readSettings = async (context: {
     getActor: () => Parameters<SettingsService["read"]>[0];
@@ -74,8 +80,11 @@ export function createResolvers({
         }),
       myExpenseClaims: (_parent, { first, after }, context) =>
         claims.listOwnClaims(context.getActor(), { first: first ?? undefined, after }),
+      myExpenseTotals: (_parent, _args, context) => totals.readOwnTotals(context.getActor()),
       expense: (_parent, { id }, context) => loaders(context).expenses.load(id),
       expenseClaim: (_parent, { id }, context) => loaders(context).claims.load(id),
+      expenseClaimQuote: (_parent, { expenseIds }, context) =>
+        checks.quoteClaim(context.getActor(), expenseIds),
       expenseClaims: (_parent, args, context) =>
         claims.listClaims(context.getActor(), {
           first: args.first ?? undefined,
@@ -263,6 +272,10 @@ export function createResolvers({
       // shortcut: one history query per claim; batch it when a list selects history.
       history: ({ id }, { first, after }, context) =>
         claims.readHistory(context.getActor(), id, { first: first ?? undefined, after }),
+      approvalHolder: async ({ id }, _args, context) => {
+        const holder = await loaders(context).claimHolders.load(id);
+        return holder && { employeeId: holder.assigneeEmployeeId, since: holder.since };
+      },
       expenses: ({ id }, _args, context) => loaders(context).claimExpenses.load(id),
     },
     ExpenseMoney: {

@@ -1,5 +1,4 @@
 import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
-import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { Input, Label } from "@getbroccoli/web-sdk/ui";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
@@ -8,6 +7,7 @@ import { type ExpenseRowPartsFragment, SendExpensesBackDocument } from "../__gen
 import { forgetExpenseLists } from "../cache";
 import { expenseName } from "../expenseText";
 import { t } from "../i18n";
+import { PaidAmount } from "../PaidAmount";
 import { dialogActions, ManagementDialog } from "./actionDialog";
 
 /** Sends the chosen approved expenses back. Their employees get one email each. */
@@ -58,8 +58,8 @@ export function SendBackDialog({
               <span className="flex-1">
                 {expenseName({ ...expense, miles: expense.mileage?.miles ?? null })}
               </span>
-              <span className="tabular-nums">
-                {expense.total ? formatMoneyValue(expense.total) : ""}
+              <span className="text-right tabular-nums">
+                <PaidAmount expense={expense} />
               </span>
             </label>
           </li>

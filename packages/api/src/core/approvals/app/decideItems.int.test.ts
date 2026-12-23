@@ -59,7 +59,7 @@ test("writes how many items were approved to the task's history", async ({ orm, 
 });
 
 test("shows each item's title and decision on the decided task", async ({ orm, seed }) => {
-  const { manager, task, tasks, processes } = await itemTask(orm, seed);
+  const { manager, task, tasks, processes, lines } = await itemTask(orm, seed);
   await tasks.markDone(manager, task.id, { result: { items: twoOfThree, comment: null } });
 
   const decisions = await processes.readTaskDecisionItems(manager, [task.id]);
@@ -70,6 +70,9 @@ test("shows each item's title and decision on the decided task", async ({ orm, s
       {
         position: 1,
         title: "Train to Leeds",
+        recordType: "task",
+        recordId: lines[0]!.id,
+        descriptionMarkdown: "- Date: 17 Dec 2026",
         code: "approved",
         comment: null,
         notes: ["Over the Meals limit"],
@@ -78,6 +81,37 @@ test("shows each item's title and decision on the decided task", async ({ orm, s
       { position: 3, title: "Team dinner", code: "approved", comment: null, notes: [] },
     ],
   });
+});
+
+test("names nothing about an item the approver cannot open", async ({ orm, seed }) => {
+  const { manager, task, processes } = await itemTask(orm, seed, { hidden: 1 });
+
+  const decisions = await processes.readTaskDecisionItems(manager, [task.id]);
+
+  expect(decisions.get(task.id)!.items[1]).toEqual({
+    position: 2,
+    readable: false,
+    title: null,
+    recordType: null,
+    recordId: null,
+    descriptionMarkdown: null,
+    openPage: null,
+    code: null,
+    comment: null,
+    notes: [],
+  });
+});
+
+test("bulk approval leaves a request with a warning to decide by hand", async ({ orm, seed }) => {
+  const { manager, task, tasks, processes } = await itemTask(orm, seed);
+
+  const { decidedIds, failed } = await processes.approveTasks(manager, { ids: [task.id] });
+
+  expect(decidedIds).toEqual([]);
+  expect(failed).toEqual([
+    { taskId: task.id, message: "Not approved: has warnings. Open it to decide." },
+  ]);
+  expect(await tasks.readTask(manager, task.id)).toMatchObject({ status: "to_do" });
 });
 
 test("refuses a decision on an item the approver cannot open", async ({ orm, seed }) => {
@@ -151,7 +185,7 @@ async function itemTask(orm: Orm, seed: TestSeed, { hidden }: { hidden?: number 
                 recordType,
                 recordId,
                 title: titleById.get(recordId) ?? null,
-                descriptionMarkdown: null,
+                descriptionMarkdown: "- Date: 17 Dec 2026",
                 attachments: null,
                 openPage: null,
                 notes: recordId === lines[0]!.id ? ["Over the Meals limit"] : [],

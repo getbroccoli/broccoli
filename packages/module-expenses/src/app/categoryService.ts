@@ -82,7 +82,7 @@ const NO_LIMIT = {
 } as const;
 
 const LIMIT_BASES = new Set(["per_expense", "per_day", "per_month"]);
-const LIMIT_ACTIONS = new Set(["warn", "block"]);
+const LIMIT_ACTIONS = new Set(["warn", "pay_up_to_limit", "block"]);
 
 /** A limit is stored whole, or not at all. A partial or a non-positive amount is refused. */
 function limitColumns(input: CategoryLimitColumns) {

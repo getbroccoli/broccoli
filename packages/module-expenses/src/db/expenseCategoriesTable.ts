@@ -15,7 +15,7 @@ export const expenseCategories = pgTable(
     /** Minor units of the company currency. Set together with the basis and the action, or not at all. */
     limitAmountMinor: bigint("limit_amount_minor", { mode: "bigint" }),
     limitBasis: text("limit_basis", { enum: ["per_expense", "per_day", "per_month"] }),
-    limitAction: text("limit_action", { enum: ["warn", "block"] }),
+    limitAction: text("limit_action", { enum: ["warn", "pay_up_to_limit", "block"] }),
   },
   // "Meals" and " meals" are one category.
   (table) => [
@@ -34,7 +34,7 @@ export const expenseCategories = pgTable(
     ),
     check(
       "expense_categories_limit_action_known",
-      sql`${table.limitAction} is null or ${table.limitAction} in ('warn', 'block')`,
+      sql`${table.limitAction} is null or ${table.limitAction} in ('warn', 'pay_up_to_limit', 'block')`,
     ),
   ],
 );

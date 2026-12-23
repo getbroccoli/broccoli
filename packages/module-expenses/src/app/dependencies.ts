@@ -7,6 +7,7 @@ import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import type { Notifications } from "@getbroccoli/sdk/notifications";
 import type { Records } from "@getbroccoli/sdk/records";
+import type { Tasks } from "@getbroccoli/sdk/tasks";
 
 /** What the expenses services run on. */
 export type ExpensesDependencies = Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
@@ -18,4 +19,5 @@ export type ExpensesDependencies = Pick<ModuleDependencies, "orm" | "transact" |
   notifications: Notifications;
   exchangeRates: ExchangeRates;
   files: Files;
+  tasks: Tasks;
 };

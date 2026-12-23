@@ -2,7 +2,7 @@ import { addDays, formatShortDay, parseCalendarDate } from "@getbroccoli/sdk/dat
 import { describe, expect, it } from "vitest";
 
 import { checkExpenses, refusalMessage } from "./expenseChecks";
-import { context, meal, MEALS, TODAY } from "./expenseCheckSamples";
+import { context, line, meal, TODAY } from "./expenseCheckSamples";
 
 describe("checkExpenses duplicates", () => {
   it("warns about another expense with the same total, date and merchant", () => {
@@ -12,7 +12,7 @@ describe("checkExpenses duplicates", () => {
         meal({
           spendDate: day,
           totalMinor: 2820n,
-          lines: [{ categoryId: MEALS, amountMinor: 2820n }],
+          lines: [line({ amountMinor: 2820n })],
         }),
       ],
       context({

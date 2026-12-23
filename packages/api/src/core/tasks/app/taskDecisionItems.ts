@@ -1,3 +1,4 @@
+import type { RecordType } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 import type { Task as TaskFields, TaskResultOption } from "@getbroccoli/sdk/tasks";
 
@@ -7,6 +8,10 @@ export interface TaskDecisionItemRow {
   readable: boolean;
   /** Null when the item has no visible title. */
   title: string | null;
+  /** The record it decides and Markdown describing it; null when the reader cannot open it. */
+  recordType: RecordType | null;
+  recordId: string | null;
+  descriptionMarkdown: string | null;
   /** A link opening the item's page; null when the reader cannot open it or no page opens it. */
   openPage: { label: string; path: string } | null;
   code: string | null;

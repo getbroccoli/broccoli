@@ -51,6 +51,7 @@ export type { RecordPropertyReach } from "./recordProperty";
 export type { RecordStorage } from "./recordStorage";
 export type { RecordCompletion, StoredRecordInput } from "./storedRecordType";
 export type {
+  ApprovalDetail,
   FieldDescription,
   FieldKind,
   FieldOption,

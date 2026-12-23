@@ -7,6 +7,7 @@ import type { AgentPart } from "../agents";
 import type { PersonCachePart, PersonHistoryPart, PersonTabPart } from "../people";
 import type { HistoryCausesPart } from "../records";
 import type { SetupPart } from "../setup";
+import type { ApprovalPreviewPart } from "../tasks";
 import type { EmploymentTermsPart, TermsSettingsPart } from "../terms";
 import type { TodayCardsPart } from "../today";
 
@@ -102,6 +103,8 @@ export interface WebModuleParts {
   today?: TodayCardsPart;
   setup?: SetupPart;
   agent?: AgentPart;
+  /** What an approval of the module's records shows of each; without one, the record's first file. */
+  approvalPreviews?: readonly ApprovalPreviewPart[];
 }
 
 /** Where a module's menu item sits. MAIN is the app menu; MANAGEMENT is the section under it. */
