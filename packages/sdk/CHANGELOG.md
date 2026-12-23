@@ -12,7 +12,7 @@
 
 ### What to change in your module
 
-- Rebuild with `@getbroccoli/sdk` `^0.2.0`. Remove a repeated `create` annotation, or keep `Pick<ModuleCreateDependencies, ...>` for the handles you use. Correct unknown keys. A module that uses another module's exports keeps that provider's type and lists its id in `dependsOn` as a string literal, on a parameter that also includes `ModuleCreateDependencies`.
+- Raise `sdk` to `^0.2.0` in `broccoli-module.json` and `@getbroccoli/sdk` to `^0.2.0` in `package.json`, then rebuild. Remove a repeated `create` annotation, or keep `Pick<ModuleCreateDependencies, ...>` for the handles you use. Correct unknown keys. A module that uses another module's exports keeps that provider's type and lists its id in `dependsOn` as a string literal, on a parameter that also includes `ModuleCreateDependencies`, such as `({ "acme.lookup": lookup }: ModuleCreateDependencies & { "acme.lookup": Lookup })`.
 
 ## 0.1.64
 

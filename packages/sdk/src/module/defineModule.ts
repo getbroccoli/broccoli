@@ -39,12 +39,10 @@ export function defineModule<
 >(
   definition: ModuleDefinition<Dependencies, CheckedContribution<Contribution>> & {
     dependsOn: readonly DependencyId[] &
-      (Exclude<
-        keyof NoInfer<Dependencies>,
-        keyof ModuleCreateDependencies | ProviderIds<NoInfer<DependencyId>>
-      > extends never
+      (UndeclaredProviderIds<NoInfer<Dependencies>, NoInfer<DependencyId>> extends never
         ? unknown
-        : never);
+        : `Undeclared id: ${UndeclaredProviderIds<NoInfer<Dependencies>, NoInfer<DependencyId>> &
+            string}`);
   },
 ): ModuleDefinition<Dependencies, Contribution> {
   return definition;
@@ -58,12 +56,23 @@ type ProviderIds<DependencyId extends string> = string extends DependencyId
   ? never
   : Exclude<DependencyId, keyof ModuleCreateDependencies>;
 
-/** `Contribution`, with `never` on any key it adds that the module contract does not have. */
+/** Provider ids named on `create` that `dependsOn` does not list. */
+type UndeclaredProviderIds<Dependencies, DependencyId extends string> = Exclude<
+  keyof Dependencies,
+  keyof ModuleCreateDependencies | ProviderIds<DependencyId>
+>;
+
+/** `Contribution`, with each key the module contract does not have named in the compiler error. */
 type CheckedContribution<Contribution extends InferableContribution> = Contribution &
-  Record<Exclude<KeysOf<Contribution>, keyof ModuleContribution>, never> & {
+  UnknownKeys<Exclude<KeysOf<Contribution>, keyof ModuleContribution>> & {
     parts?: Partial<ModuleParts> &
-      Record<Exclude<KeysOf<Contribution["parts"]>, keyof ModuleParts>, never>;
+      UnknownKeys<Exclude<KeysOf<Contribution["parts"]>, keyof ModuleParts>>;
   };
+
+/** Names each key the contract does not have, so the compiler error quotes it. */
+type UnknownKeys<Keys extends PropertyKey> = {
+  [Key in Keys & string]: `Unknown key: ${Key}`;
+};
 
 /** Keys of every object in a union, so a key in one returned alternative is still checked. */
 type KeysOf<Value> = Value extends unknown ? keyof Value : never;

@@ -51,8 +51,8 @@ it("types a provider export the module declares", () => {
       id: "acme.summary",
       version: "0.0.0",
       sdkRange: "^0.1.0",
-      dependsOn: ["lookup"],
-      create: ({ lookup }: ModuleCreateDependencies & { lookup: Lookup }) => {
+      dependsOn: ["acme.lookup"],
+      create: ({ "acme.lookup": lookup }: ModuleCreateDependencies & { "acme.lookup": Lookup }) => {
         void lookup;
         expectTypeOf<(typeof lookup)["describe"]>().toEqualTypeOf<(id: string) => string>();
         return { name: "acme.summary" };
