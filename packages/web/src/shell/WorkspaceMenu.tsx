@@ -53,7 +53,7 @@ export function WorkspaceMenu() {
                 className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight"
               />
               {mode === "SANDBOX" && (
-                <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 max-md:hidden">
                   {t("sandbox.banner.label")}
                 </span>
               )}

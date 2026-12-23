@@ -1,7 +1,6 @@
 import { type ReactNode, useState } from "react";
 
 import { Button } from "../button";
-import { Checkbox } from "../checkbox";
 import { TableBody, TableCell, TableRow } from "../table";
 import { t } from "../../copy";
 import { cn } from "../class-names";
@@ -9,6 +8,7 @@ import { cn } from "../class-names";
 import { type DataTableSort } from "./SortableHeader";
 import { BodyRow } from "./BodyRow";
 import { GroupHeading } from "./GroupHeading";
+import { RowCheckbox } from "./RowCheckbox";
 import { TablePager, type DataTablePager } from "./TablePager";
 import { TableSkeleton } from "./TableStates";
 import { useColumnResize } from "./useColumnResize";
@@ -310,28 +310,6 @@ function arrangedColumns<Row, SortKey extends string>(
       ? arranged.map(({ id, visible }) => ({ id, visible, header: byId.get(id)!.header }))
       : undefined;
   return { columns, chosen };
-}
-
-interface RowCheckboxProps<Row> {
-  selection: DataTableSelection<Row>;
-  row: Row;
-  id: string;
-  onToggle: (ids: string[], checked: boolean) => void;
-}
-
-/** A row's checkbox, or its empty place, which keeps a row nobody can pick in line. */
-function RowCheckbox<Row>({ selection, row, id, onToggle }: RowCheckboxProps<Row>) {
-  if (selection.canSelect && !selection.canSelect(row)) {
-    return <span className="size-4 shrink-0" />;
-  }
-  return (
-    <Checkbox
-      aria-label={t("table.selectRow", { name: selection.rowLabel(row) })}
-      checked={selection.selectedIds.has(id)}
-      disabled={selection.disabled}
-      onCheckedChange={(checked) => onToggle([id], checked)}
-    />
-  );
 }
 
 /** An open group's place while its rows load. */
