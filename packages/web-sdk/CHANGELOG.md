@@ -1,5 +1,15 @@
 # @getbroccoli/web-sdk
 
+## 0.1.59
+
+### Changed
+
+- A `DataTable` whose `selection` has `canSelect` hides its checkboxes while no row shown can be picked. When only some can, the other rows stay in line with them.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.58
 
 ### Changed

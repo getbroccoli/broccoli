@@ -23,10 +23,10 @@ describe("checkExpenses", () => {
         expenseId: "expense-1",
         code: "missing_receipt",
         text: "Missing receipt",
-        reason: "Taxi needs a receipt: it's over £0.00.",
+        reason: "Taxi needs a receipt.",
       },
     ]);
-    expect(refusalMessage(checks)).toBe("Taxi needs a receipt: it's over £0.00.");
+    expect(refusalMessage(checks)).toBe("Taxi needs a receipt.");
   });
 
   it("allows a receipt whose total equals the threshold", () => {

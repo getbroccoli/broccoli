@@ -168,6 +168,8 @@ export function DataTable<Row, SortKey extends string>({
   const selectablePageRows = selection?.canSelect
     ? pageRows.filter((row) => selection.canSelect!(row))
     : pageRows;
+  // Without a row to pick, the checkboxes would only take up room.
+  const picking = selection?.canSelect && selectablePageRows.length === 0 ? undefined : selection;
   const pageSelected =
     selectablePageRows.length > 0 &&
     selectablePageRows.every((row) => selection!.selectedIds.has(getRowId(row)));
@@ -197,14 +199,8 @@ export function DataTable<Row, SortKey extends string>({
       fixed={fixed}
       onRowClick={onRowClick}
       leading={
-        selection &&
-        (!selection.canSelect || selection.canSelect(row)) && (
-          <Checkbox
-            aria-label={t("table.selectRow", { name: selection.rowLabel(row) })}
-            checked={selection.selectedIds.has(getRowId(row))}
-            disabled={selection.disabled}
-            onCheckedChange={(checked) => toggle([getRowId(row)], checked)}
-          />
+        picking && (
+          <RowCheckbox selection={picking} row={row} id={getRowId(row)} onToggle={toggle} />
         )
       }
     />
@@ -230,7 +226,7 @@ export function DataTable<Row, SortKey extends string>({
             columns={columns}
             sort={sort}
             onSortChange={onSortChange}
-            selection={selection}
+            selection={picking}
             getRowId={getRowId}
             pageRows={selectablePageRows}
             pageSelected={pageSelected}
@@ -314,6 +310,28 @@ function arrangedColumns<Row, SortKey extends string>(
       ? arranged.map(({ id, visible }) => ({ id, visible, header: byId.get(id)!.header }))
       : undefined;
   return { columns, chosen };
+}
+
+interface RowCheckboxProps<Row> {
+  selection: DataTableSelection<Row>;
+  row: Row;
+  id: string;
+  onToggle: (ids: string[], checked: boolean) => void;
+}
+
+/** A row's checkbox, or its empty place, which keeps a row nobody can pick in line. */
+function RowCheckbox<Row>({ selection, row, id, onToggle }: RowCheckboxProps<Row>) {
+  if (selection.canSelect && !selection.canSelect(row)) {
+    return <span className="size-4 shrink-0" />;
+  }
+  return (
+    <Checkbox
+      aria-label={t("table.selectRow", { name: selection.rowLabel(row) })}
+      checked={selection.selectedIds.has(id)}
+      disabled={selection.disabled}
+      onCheckedChange={(checked) => onToggle([id], checked)}
+    />
+  );
 }
 
 /** An open group's place while its rows load. */
