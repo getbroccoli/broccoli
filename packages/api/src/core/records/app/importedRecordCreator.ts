@@ -197,5 +197,9 @@ function splitValues(values: ImportRowReview["values"], customIds: ReadonlySet<s
 }
 
 function oneLine(text: string): string {
-  return text.replace(/\s*[\r\n]\s*/g, " ");
+  return text
+    .split(/[\r\n]+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join(" ");
 }

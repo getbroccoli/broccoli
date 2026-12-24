@@ -201,6 +201,22 @@ describe("reviewImportRows", () => {
     ]);
   });
 
+  it("matches a choice's label before another option's id", () => {
+    const type: FieldDescription = {
+      name: "type",
+      label: "Type",
+      kind: "choice",
+      options: [
+        { id: "laptop", label: "Old laptop" },
+        { id: "laptop2", label: "Laptop" },
+      ],
+    };
+
+    const [row] = reviewImportRows([["Laptop"]], { type: 0 }, [type], "GBP");
+
+    expect(row!.values).toEqual({ type: "laptop2" });
+  });
+
   it("reports each cell it cannot read with the cell's text", () => {
     const [row] = review([["I-1", "Shipped", "many", "12 EUR", "someday", "maybe"]], {
       reference: 0,

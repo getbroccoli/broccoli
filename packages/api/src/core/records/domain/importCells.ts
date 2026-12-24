@@ -86,9 +86,11 @@ function readFlag(text: string): CellReading {
 
 function readChoice(field: FieldDescription, text: string): CellReading {
   const wanted = comparable(text);
-  const option = field.options?.find(
-    ({ id, label }) => comparable(id) === wanted || comparable(label) === wanted,
-  );
+  const options = field.options ?? [];
+  // A renamed option keeps its id, which may be the label another option has now.
+  const option =
+    options.find(({ label }) => comparable(label) === wanted) ??
+    options.find(({ id }) => comparable(id) === wanted);
   return option ? { value: option.id } : { problem: "UNKNOWN_OPTION" };
 }
 
