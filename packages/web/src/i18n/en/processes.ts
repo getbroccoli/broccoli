@@ -134,6 +134,7 @@ export const processesEn = {
   "processes.form.error.fillIn": "Fill this in.",
   "processes.form.error.chooseOne": "Choose one.",
   "processes.form.error.notAnOption": "Choose one of the options.",
+  "processes.form.error.tooLong": "This is too long. Shorten it.",
   "processes.form.error.checkValue": "Check this value.",
   "processes.list.yes": "Yes",
   "processes.createdBy": "Created by",

@@ -20,6 +20,15 @@ it("asks to choose one of the options for an unknown choice", () => {
   ).toBe("Choose one of the options.");
 });
 
+it("says a refused text is too long", () => {
+  expect(
+    fieldErrorText(
+      { field: "status", code: "too_long" },
+      { choice: false, value: "x".repeat(1001) },
+    ),
+  ).toBe("This is too long. Shorten it.");
+});
+
 it("asks to check any other refused value", () => {
   expect(
     fieldErrorText({ field: "status", code: "too_big" }, { choice: false, value: "x".repeat(101) }),

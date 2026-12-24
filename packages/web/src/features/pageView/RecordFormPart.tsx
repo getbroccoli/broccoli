@@ -103,8 +103,8 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   const locked = asYouGo ? fieldSave.saving : buttonSave.saving;
   const readOnly = (asYouGo || withButtons) && !record.canUpdate;
   const personOf = (id: string) => picked.get(id) ?? record.labels.people.get(id);
-  const describe = (field: ListField) => (error: PageFieldError) =>
-    fieldErrorText(error, { choice: field.kind === "CHOICE", value: values[field.name] ?? null });
+  const describe = (field: ListField, value: FormValue) => (error: PageFieldError) =>
+    fieldErrorText(error, { choice: field.kind === "CHOICE", value });
   // The page draws this text field as its title, so the form leaves it out; a dialog's form keeps it.
   const titleField = inDialog
     ? undefined
@@ -120,7 +120,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
           field.name,
           () => emitField(field.name, value),
           field === titleField ? { from: start[field.name], to: value } : undefined,
-          describe(field),
+          describe(field, value),
           settle,
         ),
       () => {
@@ -155,7 +155,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
     const save = fieldSave.saveOf(field.name);
     if (asYouGo && save.status === "refused") return save.reason;
     const error = errorOf(field.name);
-    return error && describe(field)(error);
+    return error && describe(field, values[field.name] ?? null)(error);
   };
   return (
     <div className={cn("grid gap-4", inSide && SIDE_ROW_CLASSES)}>
