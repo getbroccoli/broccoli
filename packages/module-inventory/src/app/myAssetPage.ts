@@ -34,8 +34,8 @@ export const myAssetPage: AppPageDeclaration = {
         children: [],
       },
       contact: {
-        type: "Field",
-        props: { ...THIS_ASSET, field: "supportContact" },
+        type: "RecordDetail",
+        props: { ...THIS_ASSET, fields: ["supportContact"] },
         children: [],
       },
       manuals: {
