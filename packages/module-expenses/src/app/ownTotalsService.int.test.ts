@@ -47,21 +47,25 @@ test("adds up what is to claim, on its way and paid this year", async ({ orm, se
   });
 });
 
-test("adds an unclaimed journey up at the rate it pays after a rate edit", async ({
+test("adds up an unclaimed journey at the new rate and a rejected one at its old rate", async ({
   orm,
   seed,
 }) => {
   const services = expensesServices(orm);
-  const employee = await expensesEmployee(orm, seed);
-  await recordMileage(services, employee.ctx, { spendDate: "2026-12-05", miles: "10.0" });
+  const { employee, manager } = await expensesTeam(orm, seed);
+  const journey = { spendDate: "2026-12-05", miles: "10.0" };
+  const rejected = await recordMileage(services, employee.ctx, journey);
+  await services.claims.claimExpenses(employee.ctx, { expenseIds: [rejected.id], title: null });
+  await approve(services, manager, decideAll(1, "rejected", "Wrong day"));
+  await recordMileage(services, employee.ctx, journey);
 
   await services.expenses.updateMileageRates(ADMIN, [
     { vehicle: "car_or_van", companyFirstPence: 65, companyAbovePence: 25 },
   ]);
 
   expect((await services.totals.readOwnTotals(employee.ctx)).toClaim).toEqual({
-    total: { minor: 650n, currency: "GBP" },
-    count: 1,
+    total: { minor: 550n + 650n, currency: "GBP" },
+    count: 2,
   });
 });
 
