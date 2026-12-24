@@ -49,6 +49,9 @@ it.each([
   [80, "[$(EUR)] 0", "EUR80"],
   [80, "[$US$-409]0", "US$80"],
   [80, "[$kr-41D] 0", "80"],
+  [80, "_-* #,##0.00\\ _€_-", "80"],
+  [80, '"￥"0', "¥80"],
+  [-2.5e-17, '"£"0.00', "-2.5e-17"],
   [80, "[$Fr.-807] 0", "80"],
   [1, "00000", "00001"],
   [1234567, "00000", "1234567"],
@@ -64,11 +67,17 @@ it.each([
   expect(await parseXlsx(bytes)).toEqual([{ name: "Assets", rows: [[text]] }]);
 });
 
-it("refuses a sheet of unclosed cells quickly", async () => {
+it.each([
+  ["the same prefix", () => '<c a="1">'],
+  ["a prefix each", (index: number) => `<p${index}:c a="1">`],
+])("refuses a sheet of unclosed cells with %s quickly", async (_case, cell) => {
   const bytes = sampleXlsxFile({
     sheets: [
       { name: "Assets", rows: [[{ number: 5, format: "[$€-2]0" }]] },
-      { name: "Hostile", xml: `<worksheet><sheetData>${'<c a="1">'.repeat(200_000)}` },
+      {
+        name: "Hostile",
+        xml: `<worksheet><sheetData>${Array.from({ length: 50_000 }, (_, index) => cell(index)).join("")}`,
+      },
     ],
   });
 

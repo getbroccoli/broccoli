@@ -106,17 +106,19 @@ function keepNumberFormats(entries: Unzipped): void {
 }
 
 /** A sheet's cell with content: its tag, attributes, and content up to its end or another cell. */
-const CELL = /<((?:\w+:)?c)(\s[^<>]*[^<>/])>((?:(?!<\/?\1[\s>]).)*)<\/\1>/gs;
+const CELL = /<((?:\w+:)?c)(\s[^<>]*[^<>/])>((?:(?!<\/?(?:\w+:)?c[\s>]).)*)<\/\1>/gs;
 
 const SAVED_NUMBER = /(<(?:\w+:)?v>)(-?[\d.]+(?:E[+-]?\d+)?)/i;
 
 /** A number with its format's currency or leading zeros; without them, as `plainNumber` writes it. */
 function shownNumber(value: number, format: string): string {
   const [shape = ""] = format.split(";");
+  const plain = plainNumber(value);
   const currency = /[0#]/.test(shape) ? currencyIn(shape) : undefined;
-  if (currency) return currency + plainNumber(value);
+  // A sum that should be 0 may save as -2.5e-17, which is no amount to put a currency on.
+  if (currency && !plain.includes("e")) return currency + plain;
   const padded = /^0+$/.test(shape) && Number.isInteger(value) && value >= 0;
-  return padded ? String(value).padStart(shape.length, "0") : plainNumber(value);
+  return padded ? String(value).padStart(shape.length, "0") : plain;
 }
 
 /**
@@ -126,7 +128,11 @@ function shownNumber(value: number, format: string): string {
  */
 function currencyIn(shape: string): string | undefined {
   // `[$€-2]` marks a currency with a dollar sign of its own, and `-2` is its locale.
-  const text = shape.replace(/\[\$([^\]-]*)[^\]]*\]/g, '"$1"');
+  const text = shape
+    .replace(/\[\$([^\]-]*)[^\]]*\]/g, '"$1"')
+    // `_€` leaves a gap as wide as the sign and `* ` fills with one; `\€` shows it.
+    .replace(/\\(.)|[_*]./gu, "$1")
+    .replace("￥", "¥");
   const codes = text.match(/\b[A-Z]{3}\b/g) ?? [];
   return /\p{L}*\p{Sc}/u.exec(text)?.[0] ?? codes.find((code) => CURRENCY_CODES.has(code));
 }
