@@ -4,13 +4,8 @@ import type { Orm } from "@getbroccoli/sdk/db";
 import { sandboxRepository, type StoredSandboxRun } from "../db";
 
 /** Why a readout refused a run the caller may read. */
-export const SANDBOX_READOUT_REFUSALS = [
-  "RUN_ENDED",
-  "RUN_NOT_READY",
-  "RUN_NOT_SERVED",
-  "SLOT_UNREACHABLE",
-] as const;
-export type SandboxReadoutRefusal = (typeof SANDBOX_READOUT_REFUSALS)[number];
+export type SandboxReadoutRefusal =
+  "RUN_ENDED" | "RUN_NOT_READY" | "RUN_NOT_SERVED" | "SLOT_UNREACHABLE";
 
 /** A readout refused for a reason the caller can act on, such as waiting for the run. */
 export class SandboxReadoutRefused extends ApplicationError {
