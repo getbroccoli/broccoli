@@ -75,7 +75,7 @@ export {
   type AllowanceLine,
   allowanceService,
   bookTimeOffService,
-  deleteAllEmployees,
+  clearWorkspace,
   giveDefaultTermsStatutoryMinimum,
   giveTermsPolicies,
   ownTimeOffRulesService,

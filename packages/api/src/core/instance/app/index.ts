@@ -22,7 +22,7 @@ export {
 } from "./passwordResetEmailService";
 export {
   createSetupDemoService,
-  type DemoReset,
+  type ClearWorkspace,
   type DemoStart,
   type SetupDemo,
 } from "./setupDemoService";

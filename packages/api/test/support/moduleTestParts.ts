@@ -9,5 +9,5 @@ export interface ModuleTestParts {
   transact?: Transact;
   setupParts?: readonly SetupPart[];
   demoParts?: readonly DemoPart[];
-  deleteAllEmployees?: Parameters<typeof createImportServices>[0]["deleteAllEmployees"];
+  clearWorkspace?: Parameters<typeof createImportServices>[0]["clearWorkspace"];
 }

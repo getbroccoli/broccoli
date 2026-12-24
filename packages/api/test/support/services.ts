@@ -36,7 +36,7 @@ import { TEST_SECRET_BOX } from "./testSecretBox";
 import type { ModuleTestParts } from "./moduleTestParts";
 import { demoFillService } from "./demoFillService";
 import { testTransactor } from "./testTransactor";
-import { deleteAllEmployees } from "./deleteAllEmployees";
+import { clearWorkspace } from "./clearWorkspace";
 
 /**
  * The company service on `orm` with test defaults: no brand is found and logs are
@@ -200,7 +200,7 @@ export function importServices(
     invites = employeeInviteService(orm),
     transact = testTransactor(orm),
     setupParts = [],
-    deleteAllEmployees: deleteAll = deleteAllEmployees(orm),
+    clearWorkspace: clear = clearWorkspace(orm),
   }: {
     slackApi?: Partial<SlackApi>;
     decisions?: Decisions;
@@ -221,7 +221,7 @@ export function importServices(
     prepareDemoFill: prepareFill,
     invites,
     setupParts,
-    deleteAllEmployees: deleteAll,
+    clearWorkspace: clear,
     jobs: jobs ?? {
       send: (_tx, name, payload) => {
         sentJobs.push({ name, payload });

@@ -44,7 +44,7 @@ export function selfHostedAuth({
           addApprovedPeople,
           publicUrl: options.publicUrl,
         }),
-        demoPlugin(options.orm, transact, demo.deleteAllEmployees),
+        demoPlugin(options.orm, transact, demo.clearWorkspace),
         ...plugins,
         passwordChangeLogPlugin({ logger: options.logger, mode: "self_hosted" }),
       ],

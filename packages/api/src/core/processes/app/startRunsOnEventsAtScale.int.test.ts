@@ -4,7 +4,7 @@ import { ormOf } from "@getbroccoli/sdk/db";
 import {
   ADMIN,
   calendarDate,
-  deleteAllEmployees,
+  clearWorkspace,
   eventProcess,
   expect,
   expectBlockedBy,
@@ -96,7 +96,7 @@ test(
       await release.promise;
     });
     await Promise.race([locked.promise, changing]);
-    const resetting = transact((tx) => deleteAllEmployees(orm)(ADMIN, tx));
+    const resetting = transact((tx) => clearWorkspace(orm)(ADMIN, tx));
     const results = Promise.allSettled([changing, resetting]);
 
     try {
