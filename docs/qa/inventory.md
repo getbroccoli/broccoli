@@ -60,6 +60,7 @@ Be an Admin or Owner, or hold the "Inventory manager" profile, and have a demo e
 - [ ] Only for whoever reads every asset: Notes on the asset, and in its holdings, are left out of the page, list, history and export for everyone else, holders and managers included.
 - [ ] Under Notes the page says "The holder and their manager can't see notes.", and the editor has no image button: an image would join the attachments, which the holder reads.
 - [ ] Only for whoever may update every asset: Purchase price is left out of the page, history and export for everyone else, holders and managers included. Acting as the holder, the page has no Purchase price row, nor any other empty field.
+- [ ] Someone whose custom profile may change only their reports' assets sees no Purchase price or Notes on a report's asset, not even as empty fields. After they save another field, an Inventory manager still sees the old price and notes.
 - [ ] Acting as the holder, the model page's Assets tab counts none of the stock.
 
 ## Import
