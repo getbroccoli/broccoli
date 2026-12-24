@@ -163,12 +163,14 @@ test("refuses a spend date after today in London", async ({ orm, seed }) => {
 test("refuses a spend date the calendar does not have", async ({ orm, seed }) => {
   const services = expensesServices(orm);
   const employee = await expensesEmployee(orm, seed);
-  const input = await mealInput(services, "2026-02-30");
 
-  await expect(services.expenses.createExpense(employee.ctx, input)).rejects.toMatchObject({
-    code: "INVALID_INPUT",
-    fieldErrors: [{ field: "spendDate", code: "invalid" }],
-  });
+  for (const spendDate of ["2026-02-30", "0000-01-01"]) {
+    const input = await mealInput(services, spendDate);
+    await expect(services.expenses.createExpense(employee.ctx, input)).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+      fieldErrors: [{ field: "spendDate", code: "invalid" }],
+    });
+  }
 });
 
 test("an expense not yet claimed is read only by its employee", async ({ orm, seed }) => {

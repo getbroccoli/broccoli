@@ -82,8 +82,8 @@ export function createResolvers({
       myExpenseClaims: (_parent, { first, after }, context) =>
         claims.listOwnClaims(context.getActor(), { first: first ?? undefined, after }),
       myExpenseTotals: (_parent, _args, context) => totals.readOwnTotals(context.getActor()),
-      expense: (_parent, { id }, context) => loaders(context).expenses.load(id),
-      expenseClaim: (_parent, { id }, context) => loaders(context).claims.load(id),
+      expense: (_parent, { id }, context) => loaders(context).expenses.load(id.toLowerCase()),
+      expenseClaim: (_parent, { id }, context) => loaders(context).claims.load(id.toLowerCase()),
       expenseClaimQuote: (_parent, { expenseIds }, context) =>
         checks.quoteClaim(context.getActor(), expenseIds),
       expenseClaims: (_parent, args, context) =>
@@ -138,7 +138,7 @@ export function createResolvers({
       delete: (_parent, { input: { id } }, context) =>
         mutationPayload<ResolversTypes["ExpenseDeletePayload"]>(async () => {
           await expenses.deleteExpense(context.getActor(), id);
-          return { deletedId: id };
+          return { deletedId: id.toLowerCase() };
         }, ["NOT_FOUND", "CONFLICT"]),
       claim: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["ExpenseClaimPayload"]>(
@@ -204,25 +204,15 @@ export function createResolvers({
       updateCategory: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["ExpenseCategorySavePayload"]>(async () => {
           const actor = context.getActor();
-          const current =
-            input.limit === undefined
-              ? ((await categories.listCategories(actor)).find(
-                  (category) => category.id === input.id,
-                ) ?? null)
-              : null;
           return {
             category: await categories.changeCategory(actor, {
               id: input.id,
               name: input.name,
               ledgerCode: input.ledgerCode ?? null,
               active: input.active,
-              ...(input.limit === undefined && current
-                ? {
-                    limitAmountMinor: current.limitAmountMinor,
-                    limitBasis: current.limitBasis,
-                    limitAction: current.limitAction,
-                  }
-                : await categoryLimit(actor, expenses, input.limit ?? null)),
+              ...(input.limit === undefined
+                ? {}
+                : await categoryLimit(actor, expenses, input.limit)),
             }),
           };
         }, ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"]),

@@ -6,7 +6,14 @@ import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security
 import { claimRepository, type StoredClaim } from "../db";
 import { CLAIM } from "./claimRecordType";
 
-/** Ids the caller named, unique and ordered. One that is not a uuid is missing, and never reaches a query. */
+/** The id as Postgres returns it. One that is not a uuid is missing, and never reaches a query. */
+export function parsedId(value: string, missing: string): string {
+  const id = parseUuid(value);
+  if (id === null) throw new ApplicationError("NOT_FOUND", missing);
+  return id;
+}
+
+/** Ids the caller named, unique and ordered. */
 export function parsedIds(
   values: readonly string[],
   max: number,
@@ -15,13 +22,7 @@ export function parsedIds(
 ): string[] {
   if (values.length === 0) throw invalidInput([{ field, code: "required" }]);
   if (values.length > max) throw invalidInput([{ field, code: "too_many" }]);
-  const ids: string[] = [];
-  for (const value of values) {
-    const id = parseUuid(value);
-    if (id === null) throw new ApplicationError("NOT_FOUND", missing);
-    ids.push(id);
-  }
-  return [...new Set(ids)].sort();
+  return [...new Set(values.map((value) => parsedId(value, missing)))].sort();
 }
 
 /** NOT_FOUND when a claim is missing or out of scope; CONFLICT when one is not to pay. */

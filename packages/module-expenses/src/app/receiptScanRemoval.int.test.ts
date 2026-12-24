@@ -44,6 +44,20 @@ test("clears the fields a removed scanned attachment filled", async ({ orm, seed
   });
 });
 
+test("clears them when the ids are written in capitals", async ({ orm, seed, transact }) => {
+  const { services } = servicesWith(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const { expenseId, attachmentId } = await filledReceipt(services, employee, transact);
+
+  const removed = await services.expenses.syncReceipt(employee.ctx, {
+    expenseId: expenseId.toUpperCase(),
+    attachmentId: attachmentId.toUpperCase(),
+    removed: true,
+  });
+
+  expect(removed).toMatchObject({ merchant: null, total: null, filledFromReceipt: [] });
+});
+
 test("queues the replacement attachment after a scanned attachment is removed", async ({
   orm,
   seed,

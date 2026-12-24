@@ -79,6 +79,14 @@ test("an admin sets a category limit and clears it", async ({ orm }) => {
     limitAction: "warn",
   });
 
+  const renamed = await categories.changeCategory(ADMIN, {
+    id: meals.id.toUpperCase(),
+    name: "Food",
+    ledgerCode: null,
+    active: true,
+  });
+  expect(renamed).toMatchObject({ name: "Food", limitAmountMinor: 2500n, limitBasis: "per_day" });
+
   const cleared = await categories.changeCategory(ADMIN, {
     ...saved,
     limitAmountMinor: null,

@@ -19,10 +19,11 @@ export interface CategoryService {
     ctx: SecurityContext,
     input: Pick<CategoryFields, "name" | "ledgerCode"> & Partial<CategoryLimitColumns>,
   ): Promise<ExpenseCategory>;
-  /** Renames, recodes, retires or brings back a category; lines keep it either way. */
+  /** Renames, recodes, retires or brings back a category; lines keep it either way. No limit named keeps the stored one. */
   changeCategory(
     ctx: SecurityContext,
-    input: CategoryFields & { id: string },
+    input: Pick<CategoryFields, "name" | "ledgerCode" | "active"> &
+      Partial<CategoryLimitColumns> & { id: string },
   ): Promise<ExpenseCategory>;
 }
 
@@ -38,11 +39,7 @@ export function createCategoryService({
       const added = await repository.insert({
         ...categoryFields(input),
         active: true,
-        ...limitColumns({
-          limitAmountMinor: input.limitAmountMinor ?? null,
-          limitBasis: input.limitBasis ?? null,
-          limitAction: input.limitAction ?? null,
-        }),
+        ...limitColumns(input),
       });
       logger.info({ categoryId: added.id }, "Added an expense category");
       return added;
@@ -50,7 +47,7 @@ export function createCategoryService({
     async changeCategory(ctx, { id, ...input }) {
       ctx.require(MANAGE_SETTINGS);
       const categoryId = parseUuid(id);
-      const limit = limitColumns(input);
+      const limit = input.limitAmountMinor === undefined ? {} : limitColumns(input);
       const changed = categoryId
         ? await repository.update(categoryId, {
             ...categoryFields(input),
@@ -63,8 +60,8 @@ export function createCategoryService({
         {
           categoryId: changed.id,
           active: changed.active,
-          limitBasis: limit.limitBasis,
-          limitAction: limit.limitAction,
+          limitBasis: changed.limitBasis,
+          limitAction: changed.limitAction,
         },
         "Changed an expense category",
       );
@@ -85,8 +82,11 @@ const LIMIT_BASES = new Set(["per_expense", "per_day", "per_month"]);
 const LIMIT_ACTIONS = new Set(["warn", "pay_up_to_limit", "block"]);
 
 /** A limit is stored whole, or not at all. A partial or a non-positive amount is refused. */
-function limitColumns(input: CategoryLimitColumns) {
-  const { limitAmountMinor, limitBasis, limitAction } = input;
+function limitColumns({
+  limitAmountMinor = null,
+  limitBasis = null,
+  limitAction = null,
+}: Partial<CategoryLimitColumns>) {
   const absent = [limitAmountMinor, limitBasis, limitAction].filter((part) => part === null).length;
   if (absent === 3) return NO_LIMIT;
   const known =

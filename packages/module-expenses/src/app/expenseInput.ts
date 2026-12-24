@@ -64,7 +64,9 @@ export async function expenseFields(
 
 /** A spend date that is not a real day, or that is still in the future in London. */
 export function spendDateRefusals(spendDate: string): { field: string; code: string }[] {
-  if (!parseCalendarDate(spendDate)) return [{ field: "spendDate", code: "invalid" }];
+  // Postgres has no year 0.
+  if (!parseCalendarDate(spendDate) || spendDate.startsWith("0000"))
+    return [{ field: "spendDate", code: "invalid" }];
   // The company is in the UK, so its today is London's.
   return spendDate > todayInLondon() ? [{ field: "spendDate", code: "in_future" }] : [];
 }

@@ -32,6 +32,7 @@ import type { ExpensesDependencies } from "./dependencies";
 import { EXPENSE, EXPENSE_RECORD_TYPE, expenseRecordValue, isClaimable } from "./expenseRecordType";
 import type { ExpenseCheckService } from "./expenseCheckService";
 import { refreshEmployeeMileage, repriceForClaim } from "./mileageReprice";
+import { parsedId } from "./payoutShared";
 
 /** Most expenses one claim takes. */
 const MAX_CLAIM_EXPENSES = 100;
@@ -270,18 +271,11 @@ function ownEmployeeId(ctx: SecurityContext): string {
 }
 
 function claimedIds(expenseIds: readonly string[]): string[] {
-  const ids = [...new Set(expenseIds.map(expenseId))];
+  const ids = [...new Set(expenseIds.map((id) => parsedId(id, "There is no such expense.")))];
   if (ids.length === 0) throw invalidInput([{ field: "expenseIds", code: "required" }]);
   if (ids.length > MAX_CLAIM_EXPENSES)
     throw invalidInput([{ field: "expenseIds", code: "too_many" }]);
   return ids;
-}
-
-/** The id as Postgres returns it; one that is no uuid is missing. */
-function expenseId(value: string): string {
-  const id = parseUuid(value);
-  if (id === null) throw new ApplicationError("NOT_FOUND", "There is no such expense.");
-  return id;
 }
 
 function claimTitle(title: string | null): string | null {
