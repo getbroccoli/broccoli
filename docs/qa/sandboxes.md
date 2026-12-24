@@ -208,7 +208,7 @@ Use a stock Compose installation, which opts live into releases and has backups,
 - [ ] Undo ended every agent connection and token. Unless a preview is ready, the Studio tab shows "Connect your agent" with "No agent is connected. Undoing a publish disconnects them all, so connect yours again.", and the Published tab keeps the history.
 - [ ] After the undo, existing browser sessions no longer work and the agent's token is revoked, so sign in again and reconnect. People and their passwords are as they were before the publish, and invites cancelled and links used to decide tasks since then are open again until they expire.
 - [ ] With the same installation, select **Undo…** again after signing in: it walks back another version.
-- [ ] Remove or corrupt the pre-release archive, then select **Undo…**: the dialog refuses with a reason line, **Put it back** stays disabled, and live still runs the published version.
+- [ ] Remove or corrupt the pre-release archive, then select **Undo…**: the dialog says "Version 0.1.3 can’t be undone" with the reason and offers only **Close**, and live still runs the published version.
 - [ ] Make live's backup folder read-only, then undo a version: the undo is refused at the restart, live keeps running the published version with its records, and nothing else changes.
 - [ ] Confirm an undo, then make another person live's owner before the restart finishes: nothing is put back and live keeps running the published version.
 
