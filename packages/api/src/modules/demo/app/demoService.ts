@@ -1,8 +1,12 @@
 import { ApplicationError } from "@getbroccoli/sdk";
-import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { createInstanceService, createSetupStepService } from "../../../core/instance";
+import {
+  type ClearWorkspace,
+  createInstanceService,
+  createSetupStepService,
+} from "../../../core/instance";
 import { createEmployeeSetupService } from "../../employees";
 
 const employeeSetup = createEmployeeSetupService();
@@ -24,12 +28,11 @@ export interface DemoService {
 export function createDemoService({
   orm,
   transact,
-  deleteAllEmployees,
+  clearWorkspace,
 }: {
   orm: Orm;
   transact: Transact;
-  /** Deletes every employee and what goes with them, such as the terms' time off policies. */
-  deleteAllEmployees: (ctx: SecurityContext, tx: Tx) => Promise<void>;
+  clearWorkspace: ClearWorkspace;
 }): DemoService {
   return {
     async getDemoData(ctx) {
@@ -49,7 +52,7 @@ export function createDemoService({
         ) {
           throw new ApplicationError("CONFLICT", "The instance holds no demo data.");
         }
-        await deleteAllEmployees(ctx, tx);
+        await clearWorkspace(ctx, tx);
       });
       return { isPresent: false };
     },

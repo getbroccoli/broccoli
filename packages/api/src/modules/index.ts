@@ -61,6 +61,7 @@ import {
 import { bankAccountsHandle } from "./bankAccountsHandle";
 import { createBankHolidayService, createStaticBankHolidaySource } from "./bankHolidays";
 import { boundNotifications } from "./boundNotifications";
+import { createClearWorkspace } from "./clearWorkspace";
 import { companyModule, createCompany } from "./company";
 import { createInstanceMail } from "./instanceMail";
 import { createModuleNotifications } from "./moduleNotifications";
@@ -90,7 +91,7 @@ import {
 } from "./employees";
 import { externalAgentsModule } from "./externalAgents";
 import { createImportServices, importsModule } from "./imports";
-import { documentsModule, createDocumentSetupService } from "./documents";
+import { documentsModule } from "./documents";
 import { mcpAgentsModule } from "./mcpAgents";
 import { modulePackageCatalog } from "./modulePackages";
 import { createCustomFieldsWithProfileHistory, permissionsModule } from "./permissions";
@@ -128,13 +129,10 @@ import type { ModuleSettings } from "./moduleSettings";
 export type { ModuleSettings } from "./moduleSettings";
 
 export type { OptionalModule };
-export { createOptionalModules };
+export { createClearWorkspace, createOptionalModules };
 
-// Both setup services hold no dependency; a workspace reset and the sandbox lookup use them.
 /** Task subjects that are no module's record type, so turning a module off never hides them. */
 const CORE_TASK_SUBJECTS = new Set([SANDBOX_REVIEW_RECORD_TYPE, "user", "public_visitor"]);
-
-const setup = { employee: createEmployeeSetupService() };
 
 /** Every module of the API, each given only the dependencies it uses. */
 /* eslint-disable max-lines -- the composition root: one line per module's wiring. */
@@ -369,22 +367,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     triggeringEvents,
     recordTypes: () => allRecordTypes,
   });
-  // Every path that clears the people resets modules, processes and tasks too, back to a fresh workspace.
-  const deleteAllEmployees: typeof setup.employee.deleteAllEmployees = async (ctx, tx) => {
-    // Modules' locks first: turning time off on holds its policies while its allowances wait on employee rows.
-    for (const reset of resets) await reset.lock?.(ctx, tx);
-    // Then the processes: a run's start locks its process before it creates tasks.
-    await processes.lockProcesses(ctx, tx);
-    // Then the tasks: a task change can create tasks for employees before it commits.
-    await tasks.lockTasks(ctx, tx);
-    // Then the documents: one keeps its employee from going, and its bytes go with its row.
-    await createDocumentSetupService({ records }).deleteAll(ctx, tx);
-    // Employees next: their assignments, allowances and ledger lines point at the policies.
-    await setup.employee.deleteAllEmployees(ctx, tx);
-    for (const reset of resets) await reset.reset(ctx, tx);
-    await processes.resetProcesses(ctx, tx);
-    await tasks.resetTasks(ctx, tx);
-  };
+  const clearWorkspace = createClearWorkspace({ processes, tasks, records, resets });
   // Built once: the employees module serves it and setup's last step invites through it.
   const invites = createEmployeeInviteService({
     ...core,
@@ -401,7 +384,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     prepareDemoFill: createDemoFillService({ demoParts, tasks, employees }).prepareDemoFill,
     invites,
     setupParts: partsOf("setup"),
-    deleteAllEmployees,
+    clearWorkspace,
   });
   const manifests: BuiltInModuleManifest[] = [
     systemModule({
@@ -415,7 +398,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
       mailSettings: mail.mailSettings,
       passwordResetEmail: mail.passwordResetEmail,
       addApprovedPeople: importServices.addApprovedPeople,
-      deleteAllEmployees,
+      clearWorkspace,
       deleteFinishedImport: importServices.deleteFinishedImport,
     }),
     permissionsModule({
@@ -437,7 +420,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     }),
     documentsModule({ ...core, employees, profiles, records }),
     companyModule(company),
-    demoModule({ orm: core.orm, transact: core.transact, deleteAllEmployees }),
+    demoModule({ orm: core.orm, transact: core.transact, clearWorkspace }),
     slackModule(slackConnection),
     importsModule(importServices),
     externalAgentsModule({ ...core, mode: deployment.mode, imports: importServices }),
@@ -549,11 +532,12 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
       entries: appMenu.map(({ label, moduleId, path }) => ({ label, moduleId, path })),
     }),
     appMenuWarnings: menuWarnings,
-    setupDemo: { prepareStart: importServices.prepareDemoStart, deleteAllEmployees },
+    setupDemo: { prepareStart: importServices.prepareDemoStart, clearWorkspace },
     addApprovedPeople: importServices.addApprovedPeople,
     agentAccess: { connections: agentAccess.connections, tokens: agentAccess.tokens },
     employeeDirectory: employeeDirectory(core.orm),
-    findSandboxSampleUserId: (tx, name) => setup.employee.findSandboxSampleUserId(system, tx, name),
+    findSandboxSampleUserId: (tx, name) =>
+      createEmployeeSetupService().findSandboxSampleUserId(system, tx, name),
     profiles,
     passwordResetEmail: mail.passwordResetEmail,
     // Only a sandbox database holds the sandbox's own tables, right after core's.

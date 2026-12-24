@@ -177,7 +177,7 @@ export function currentJobs(
 export function currentModuleServices(modules: Modules, current: () => Composition) {
   const demo: SetupDemo = {
     prepareStart: () => current().modules.setupDemo.prepareStart(),
-    deleteAllEmployees: (ctx, tx) => current().modules.setupDemo.deleteAllEmployees(ctx, tx),
+    clearWorkspace: (ctx, tx) => current().modules.setupDemo.clearWorkspace(ctx, tx),
   };
   const addApprovedPeople: AddApprovedPeople = (ctx, tx, finish) =>
     current().modules.addApprovedPeople(ctx, tx, finish);

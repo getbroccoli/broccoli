@@ -8,7 +8,7 @@ import {
   calendarDate,
   createEventBus,
   createLogger,
-  deleteAllEmployees as deleteAllWithParts,
+  clearWorkspace as deleteAllWithParts,
   employeeTerms,
   employeesHandle,
   perRequest,
@@ -286,7 +286,7 @@ export function transactWithTimeOffEvents(orm: Orm, { today }: { today?: string 
 }
 
 /** Deletes every employee and resets time off, processes and tasks, as startup composes it. */
-export function deleteAllEmployees(orm: Orm) {
+export function clearWorkspace(orm: Orm) {
   const timeOff = timeOffService(orm);
   return deleteAllWithParts(orm, {
     resetParts: [{ lock: timeOff.lockPolicies, reset: timeOff.resetTimeOff }],

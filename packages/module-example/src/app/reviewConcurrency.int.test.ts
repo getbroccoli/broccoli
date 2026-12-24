@@ -142,7 +142,7 @@ test("Items reassigns the review task while a workspace reset takes its locks", 
   subscribeProcesses(example);
   const wait = lockWait(orm);
   const reset = transact(async (tx) => {
-    // deleteAllEmployees in modules/index.ts locks processes, then tasks, then employments.
+    // modules/clearWorkspace.ts locks processes, then tasks, then employments.
     const db = ormOf(tx);
     await db.execute(sql`select id from processes order by id for no key update`);
     await db.execute(sql`select id from tasks order by id for update`);
