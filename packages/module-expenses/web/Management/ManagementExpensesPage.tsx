@@ -6,7 +6,12 @@ import { Tabs, TabsList, TabsTab } from "@getbroccoli/web-sdk/ui";
 import { ExpenseClaimsDocument } from "../__generated__/graphql";
 import { canPayClaims } from "../financeAccess";
 import { t } from "../i18n";
-import { claimFiltersOf, type ClaimFilterSearch, type ManagementSearch } from "../managementSearch";
+import {
+  claimFiltersOf,
+  type ClaimFilterSearch,
+  managementSearch,
+  type ManagementSearch,
+} from "../managementSearch";
 
 import { claimQueryOf } from "./claimFilters";
 import { ClaimedExpenses } from "./ClaimedExpenses";
@@ -24,7 +29,7 @@ export function ManagementExpensesPage() {
     // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router's not-found signal is a plain object.
     throw notFound();
   }
-  const search: ManagementSearch = useSearch({ from: "/_authenticated/management/expenses" });
+  const search = managementSearch(useSearch({ from: "/_authenticated/management/expenses" }));
   const navigate = useNavigate();
   const tab = search.tab ?? "claims";
   const view = search.view ?? "to_pay";

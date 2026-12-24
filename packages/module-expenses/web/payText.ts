@@ -1,4 +1,4 @@
-import { weekdayDay } from "@getbroccoli/web-sdk/format";
+import { dayText } from "./dayText";
 
 /** A saved sort code and account number as Finance reads them, such as "20-15-75 · 31261234". */
 export function shownBankAccount(sortCode: string, accountNumber: string): string {
@@ -22,7 +22,7 @@ export function paymentMethodLabel(method: string): string {
  * A blank reference is left out.
  */
 export function paidSummary(paidOn: string, method: string, reference?: string | null): string {
-  const summary = `${weekdayDay(paidOn)} · ${paymentMethodLabel(method)}`;
+  const summary = `${dayText(paidOn)} · ${paymentMethodLabel(method)}`;
   const given = reference?.trim();
   return given ? `${summary} · ${given}` : summary;
 }
@@ -39,7 +39,7 @@ export function paidClaimFacts(claim: {
 }): { paidOn: string; method: string; reference: string | null } | null {
   if (claim.status !== "PAID" || !claim.paidOn || !claim.paymentMethod) return null;
   return {
-    paidOn: weekdayDay(claim.paidOn),
+    paidOn: dayText(claim.paidOn),
     method: paymentMethodLabel(claim.paymentMethod),
     reference: claim.paymentReference?.trim() || null,
   };

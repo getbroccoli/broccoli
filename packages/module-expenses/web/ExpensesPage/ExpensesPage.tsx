@@ -1,7 +1,7 @@
 import { Link, useNavigate, useSearch } from "@getbroccoli/web-sdk/router";
 import { Tabs, TabsList, TabsTab } from "@getbroccoli/web-sdk/ui";
 
-import type { ExpensesSearch } from "../expensesSearch";
+import { expensesSearch } from "../expensesSearch";
 import { t } from "../i18n";
 
 import { MyClaims } from "./MyClaims";
@@ -10,8 +10,8 @@ import { OwnTotals } from "./OwnTotals";
 
 /** A person's own expenses and the claims they sent, a tab each. */
 export function ExpensesPage() {
-  // Typed here, not by the app's router, so the module also checks on its own.
-  const search: ExpensesSearch = useSearch({ from: "/_authenticated/expenses" });
+  // Read again: the router keeps a value the route's own reading dropped.
+  const search = expensesSearch(useSearch({ from: "/_authenticated/expenses" }));
   const navigate = useNavigate({ from: "/expenses" });
   const tab = search.tab ?? "expenses";
   const page = {

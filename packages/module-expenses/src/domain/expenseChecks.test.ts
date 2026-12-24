@@ -254,3 +254,18 @@ describe("checkExpenses", () => {
 function textsOf(checks: ExpenseCheck[]): string[] {
   return checks.map((check) => check.text);
 }
+
+describe("refusalMessage", () => {
+  it("names five problems and counts the rest", () => {
+    const checks = checkExpenses(
+      ["A", "B", "C", "D", "E", "F", "G"].map((merchant) =>
+        meal({ id: merchant, merchant, receiptCount: 0, receiptHashes: [] }),
+      ),
+      context(),
+    );
+
+    expect(refusalMessage(checks)).toBe(
+      "A needs a receipt. B needs a receipt. C needs a receipt. D needs a receipt. E needs a receipt. And 2 more to fix.",
+    );
+  });
+});

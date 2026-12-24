@@ -1,9 +1,14 @@
 /** The files a receipt can be, as a file input takes them. */
-export const RECEIPT_TYPES = "application/pdf,image/jpeg,image/png,image/heic,image/heif";
+export const RECEIPT_TYPES = "application/pdf,image/jpeg,image/png,image/heic";
 
-/** Whether a dropped file can be a receipt. Some browsers give a HEIC photo no type, so its name counts too. */
-export function isReceiptFile({ name, type }: Pick<File, "name" | "type">): boolean {
-  return RECEIPT_TYPES.split(",").includes(type) || (type === "" && /\.hei[cf]$/i.test(name));
+/** The largest file an upload accepts, as the server takes it. */
+const MAX_RECEIPT_BYTES = 10 * 1024 * 1024;
+
+/** Why a file cannot be a receipt, as its message; null when it can. The server names files by extension too. */
+export function receiptRefusal({ name, size }: Pick<File, "name" | "size">) {
+  if (!/\.(pdf|jpe?g|png|heic)$/i.test(name)) return "expenses.notReceiptFile";
+  if (size === 0) return "expenses.receiptEmpty";
+  return size > MAX_RECEIPT_BYTES ? "expenses.receiptTooLarge" : null;
 }
 
 /** Posts one file on the record attachment route. Returns its id, or null when the upload fails. */

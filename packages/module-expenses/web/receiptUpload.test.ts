@@ -1,13 +1,17 @@
 import { expect, it } from "vitest";
 
-import { isReceiptFile } from "./receiptUpload";
+import { receiptRefusal } from "./receiptUpload";
+
+const TEN_MB = 10 * 1024 * 1024;
 
 it.each([
-  ["cafe.pdf", "application/pdf", true],
-  ["cafe.jpg", "image/jpeg", true],
-  ["IMG_1.HEIC", "", true],
-  ["notes.txt", "text/plain", false],
-  ["notes", "", false],
-])("%s (%s) can be a receipt: %s", (name, type, expected) => {
-  expect(isReceiptFile({ name, type })).toBe(expected);
+  ["cafe.pdf", TEN_MB, null],
+  ["IMG_1.HEIC", 1, null],
+  ["IMG_1.heif", 1, "expenses.notReceiptFile"],
+  ["notes.txt", 1, "expenses.notReceiptFile"],
+  ["notes", 1, "expenses.notReceiptFile"],
+  ["cafe.jpg", 0, "expenses.receiptEmpty"],
+  ["cafe.jpg", TEN_MB + 1, "expenses.receiptTooLarge"],
+])("%s of %i bytes is refused with %s", (name, size, refusal) => {
+  expect(receiptRefusal({ name, size })).toBe(refusal);
 });

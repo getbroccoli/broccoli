@@ -230,11 +230,16 @@ function fieldCells(
   return fields.map(({ id }) => values[id] ?? "");
 }
 
+/** A spreadsheet runs a cell that starts like this, so an employee's text gets a leading apostrophe. */
+const FORMULA_START = /^[=+\-@\t\r]/;
+const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
+
 /** RFC 4180, with a UTF-8 BOM and CRLF after every row, matching core's record export. */
 function csvText(rows: readonly (readonly string[])[]): string {
   return `\uFEFF${rows.map((row) => `${row.map(csvCell).join(",")}\r\n`).join("")}`;
 }
 
 function csvCell(cell: string): string {
-  return /[",\r\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell;
+  const text = FORMULA_START.test(cell) && !PLAIN_NUMBER.test(cell) ? `'${cell}` : cell;
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }

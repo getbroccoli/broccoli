@@ -82,12 +82,18 @@ export function checkExpenses(
   ]);
 }
 
-/** The sentences that stop a submit, each once, in check order. */
+/** Past this many sentences a refusal says how many are left, so it stays readable. */
+const MAX_REFUSAL_REASONS = 5;
+
+/** The first sentences that stop a submit, each once, in check order. */
 export function refusalMessage(checks: readonly ExpenseCheck[]): string | null {
   const reasons = [
     ...new Set(checks.flatMap((check) => (check.reason === null ? [] : [check.reason]))),
   ];
-  return reasons.length === 0 ? null : reasons.join(" ");
+  if (reasons.length === 0) return null;
+  const shown = reasons.slice(0, MAX_REFUSAL_REASONS);
+  const left = reasons.length - shown.length;
+  return [...shown, ...(left > 0 ? [`And ${left} more to fix.`] : [])].join(" ");
 }
 
 /** What each cut line pays: fixed once claimed, worked out for the batch before that. */
