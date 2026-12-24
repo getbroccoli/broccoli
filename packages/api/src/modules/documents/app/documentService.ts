@@ -29,7 +29,7 @@ import {
   documentDeleted,
   documentMoved,
   documentRenamed,
-  folderName,
+  folderPath,
 } from "./documentHistory";
 import { createDocumentAccess } from "./documentAccess";
 import {
@@ -236,7 +236,8 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
         const updated = await documentRepository(tx).update(row.id, { name: newName, updatedAt });
         if (!updated)
           throw refuseDocument(logger, "NOT_FOUND", DOCUMENT_NOT_FOUND, { documentId: row.id });
-        await appendDocumentChange(ctx, tx, row, documentRenamed(row, newName));
+        if (newName !== row.name)
+          await appendDocumentChange(ctx, tx, row, documentRenamed(row, newName));
         return documentOf(updated);
       });
       logger.info(
@@ -256,16 +257,19 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
         ? await requireDocumentFolder(ctx, access, folderId, place, logger)
         : null;
       const sameCategory = category === row.category;
-      // A place is its folder's name, or its category's at the top level; the old folder's name
+      // A place is its folder's path, or its category's at the top level; the old folder's path
       // stays out after a category change, as the document's new readers may not see it, and a
       // move to another category's top level is the category change alone.
-      const oldFolder = sameCategory ? await folderName(orm, row.folderId) : null;
+      const oldFolder = sameCategory ? await folderPath(orm, row.folderId) : null;
       const folderChanged = sameCategory ? (folder?.id ?? null) !== row.folderId : folder !== null;
       const changes = documentMoved(
         row,
         sameCategory ? null : { from: oldCategoryName, to: newCategoryName },
         folderChanged
-          ? { from: oldFolder ?? oldCategoryName, to: folder?.name ?? newCategoryName }
+          ? {
+              from: oldFolder ?? oldCategoryName,
+              to: (await folderPath(orm, folder?.id ?? null)) ?? newCategoryName,
+            }
           : null,
       );
       const updatedAt = clock();

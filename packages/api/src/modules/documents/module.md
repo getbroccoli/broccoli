@@ -143,8 +143,10 @@ The fields go on the employee's record, or the company document's own record, on
 
 - add sets `document` and `documentCategory` from null, their labels the name and the category's name;
 - rename sets `document`'s labels to the old and new name;
-- move sets `documentCategory`'s labels to the old and new category when it changes, and `documentFolder`'s to the old and new folder's name when that changes; the top level is named by its category, the old folder's name is left out after a category change, and a move to another category's top level writes the category change alone;
+- rename to the same name writes nothing;
+- move sets `documentCategory`'s labels to the old and new category when it changes, and `documentFolder`'s to the old and new folder's path in the category (`2026 › Q1`) when that changes; the top level is named by its category, the old folder is left out after a category change, and a move to another category's top level changes the category alone;
 - a change of who sees it sets `documentVisibility`, whose labels hold the visibilities' own values, which the app words;
+- a move and a change of who sees it also keep `document` with the document's name on both sides, so the line says which document it is; `records.changed` leaves such an unchanged field out;
 - delete clears both, their old labels kept, and the line names the signed-in user as author.
 
 A reader without read on the document sees the line with both values hidden, and one who may not update every ordinary document of the person's, or of the company's, sees `documentFolder` hidden, since a move may name a folder they do not see, and gets no live message for a move within a category; after a delete, only the owner and Broccoli itself see them.

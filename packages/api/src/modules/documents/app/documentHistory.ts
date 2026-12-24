@@ -128,9 +128,12 @@ export async function appendDocumentChange(
   );
 }
 
-/** A folder's name for a history label; null for a category's top level or a folder that is gone. */
-export async function folderName(orm: Orm, id: string | null): Promise<string | null> {
-  return id === null ? null : ((await documentFolderRepository(orm).findById(id))?.name ?? null);
+/** A folder's path in its category, such as "2026 › Q1", for a history label; null for the top level or a folder that is gone. */
+export async function folderPath(orm: Orm, id: string | null): Promise<string | null> {
+  const folder = id === null ? null : await documentFolderRepository(orm).findById(id);
+  if (!folder) return null;
+  const parentPath = await folderPath(orm, folder.parentId);
+  return parentPath === null ? folder.name : `${parentPath} › ${folder.name}`;
 }
 
 /** A category's name for a history label; its key when it is gone. */
