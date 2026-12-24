@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.62
+
+### Added
+
+- In the core schema, `RecordAttachments.keptReason` says why nobody may delete a record's files now, and `deleteAttachment` answers `ConflictError` with that reason.
+
+### Changed
+
+- `RecordAttachments` shows that reason under the files and leaves out Delete while a record keeps its files.
+
+### What to change in your module
+
+- Nothing. To keep a record's files, return the reason from `keepAttachments` in its record type, with SDK `^0.2.6`.
+
 ## 0.1.61
 
 ### Added

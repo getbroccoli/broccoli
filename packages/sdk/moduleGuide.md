@@ -631,6 +631,16 @@ recordTypes: {
 
 Core then owns every attachment path and checks it against the record: listing and downloading need read on the record, adding and deleting need update. A type without the flag refuses every path as if nobody registered it. A type with no editable field never reports update, so nobody can add or delete its files. Because a history line changes the field `attachments`, a type that turns attachments on may not name a field `attachments`: start refuses it.
 
+When a record's files have to stay, such as the receipts of a paid expense, return the reason from `keepAttachments` (SDK `^0.2.6`):
+
+```ts
+attachments: true,
+keepAttachments: (record) =>
+  (record as StoredJob).billedAt === null ? null : "Files can't be deleted once the job is billed.",
+```
+
+It receives the record as `loadRecords`, or the property's `readRecords`, returns it. While it returns a sentence, core refuses every delete with that sentence and the attachments show it instead of **Delete**; adding a file stays possible. Deleting the record itself still deletes its files.
+
 In web SDK `^0.1.22`, a Markdown field in a `RecordForm` editing an existing record with attachments enabled lets an editor paste, drop or pick a PNG or JPEG. Save a new record before adding images. The upload inserts the attachment reference into the Markdown. Deleting that reference leaves the file under Attachments.
 
 With web SDK `^0.1.24`, the editor shows the image once its attachment is available. A React page can pass `useRecordAttachments`'s `attachments` to `MarkdownField` and its `upload` callback to `onImage`.

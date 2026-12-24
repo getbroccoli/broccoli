@@ -33,14 +33,17 @@ export interface AttachmentTarget {
   version?: string;
 }
 
-/** Checks a deletion against the locked record, including its current subject and property. */
+/**
+ * Checks a deletion against the locked record, including its current subject and property, and
+ * returns that record.
+ */
 export async function requireLockedAttachmentChange(
   ctx: SecurityContext,
   tx: Tx,
   registration: Extract<RecordTypeRegistration, { permissions: unknown }>,
   { id: attachmentId, recordType, recordId }: StoredRecordAttachment,
   logger: Logger,
-): Promise<void> {
+): Promise<unknown> {
   const { object, editableFields } = registration.permissions;
   const facts = await recordFacts(registration, recordId, tx);
   const details = {
@@ -64,6 +67,20 @@ export async function requireLockedAttachmentChange(
   const access = await ctx.recordAccess(object, [facts.subject], facts.record);
   if (!editableFields.length || access.get(facts.subject)?.canUpdate !== true) {
     throw refuse(logger, "FORBIDDEN", CHANGE_REFUSAL, { ...details, action: "update" });
+  }
+  return facts.loaded;
+}
+
+/** Refuses to delete a file its record type keeps for now, with the type's reason. */
+export function requireNotKept(
+  registration: RecordTypeRegistration | undefined,
+  record: unknown,
+  { id: attachmentId, recordType, recordId }: StoredRecordAttachment,
+  logger: Logger,
+): void {
+  const reason = registration?.keepAttachments?.(record) ?? null;
+  if (reason !== null) {
+    throw refuse(logger, "CONFLICT", reason, { attachmentId, recordType, recordId });
   }
 }
 

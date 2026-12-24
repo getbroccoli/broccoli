@@ -114,8 +114,10 @@ type RecordChangeConnection {
 
 "One record's attachments, and whether the caller may change them."
 type RecordAttachments {
-  "True when the caller may add and delete attachments on the record."
+  "True when the caller may add attachments to the record, and delete them while `keptReason` is null."
   canChange: Boolean!
+  "Why nobody may delete the record's attachments now, as a sentence to show; null when whoever may change them may delete them."
+  keptReason: String
   "The record's attachments, oldest first."
   attachments("Page size, 1 to 10000." first: Int = 50, after: String): RecordAttachmentConnection!
   "Attachments belonging to this record among up to 1000 requested ids. Missing ids are omitted."
@@ -240,7 +242,8 @@ type RecordsMutations {
   clone(input: RecordCloneInput!): RecordClonePayload!
   """
   Deletes one attachment the caller may change the record for; its history keeps the name.
-  An unknown or hidden attachment answers NotFoundError.
+  An unknown or hidden attachment answers NotFoundError; one its record keeps for now answers
+  ConflictError with the reason.
   """
   deleteAttachment(input: RecordAttachmentDeleteInput!): RecordAttachmentDeletePayload!
 }
@@ -258,7 +261,7 @@ type RecordAttachmentDeletePayload {
   error: RecordAttachmentDeleteError
 }
 
-union RecordAttachmentDeleteError = NotFoundError
+union RecordAttachmentDeleteError = NotFoundError | ConflictError
 
 input RecordSaveFieldInput {
   "A record type without a dot in capitals, such as EMPLOYEE or TIME_OFF; a namespaced one in its exact case, such as acme.fleet.Job."

@@ -9,7 +9,7 @@ import { countLabel, cursorPager, loadFailedNotice } from "../tableNotes";
 import { ExpenseStatusPill } from "../ExpenseStatusPill";
 import { PaidAmount } from "../PaidAmount";
 
-import { PersonLine } from "./PersonLine";
+import { PersonLine, PhoneName } from "./PersonLine";
 import { type PayPerson, usePayPeople } from "./payPeople";
 
 type Row = ExpenseRowPartsFragment;
@@ -76,6 +76,7 @@ function columns(people: Map<string, PayPerson>): DataTableColumn<Row>[] {
           >
             {expenseName({ ...row, miles: row.mileage?.miles ?? null })}
           </Link>
+          <PhoneName person={people.get(row.employeeId)} />
           <div className="sm:hidden">{statusPill(row)}</div>
         </div>
       ),

@@ -6,6 +6,7 @@ import type {
   RecordAttachmentInput,
   Records,
   RecordType,
+  RecordTypeRegistration,
 } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
@@ -25,6 +26,7 @@ import {
   enabledRegistration,
   readableType,
   requireLockedAttachmentChange,
+  requireNotKept,
   READ_REFUSAL,
   RECORD_NOT_FOUND,
   refuse,
@@ -58,6 +60,14 @@ export interface AttachmentDownload {
   content: Buffer;
 }
 
+/** What a caller may do to one record's attachments. */
+export interface AttachmentChangeRights {
+  /** Whether they may add files, and delete them while there is no `keptReason`. */
+  canChange: boolean;
+  /** Why nobody may delete the record's files now; null when they may be deleted. */
+  keptReason: string | null;
+}
+
 /** The record attachment use cases: list, add, delete and download, each checked against the record. */
 export interface RecordAttachmentService extends RecordAttachmentLinkService {
   /** One record's attachments, oldest first, one page at a time; refuses a caller who may not read it. */
@@ -87,9 +97,16 @@ export interface RecordAttachmentService extends RecordAttachmentLinkService {
    * and may change it. An unreadable record answers NOT_FOUND; a read-only one FORBIDDEN.
    */
   authorizeAdd(ctx: SecurityContext, recordType: RecordType, recordId: string): Promise<void>;
-  /** True when the caller may add and delete a record's attachments; FORBIDDEN when they may not read it. */
-  canChange(ctx: SecurityContext, recordType: RecordType, recordId: string): Promise<boolean>;
-  /** Deletes an attachment the caller may change the record for, and returns the deletion's history line. */
+  /** What the caller may do to a record's attachments; FORBIDDEN when they may not read it. */
+  changeRights(
+    ctx: SecurityContext,
+    recordType: RecordType,
+    recordId: string,
+  ): Promise<AttachmentChangeRights>;
+  /**
+   * Deletes an attachment the caller may change the record for, and returns the deletion's history
+   * line; CONFLICT while the record's type keeps its files.
+   */
   delete(ctx: SecurityContext, id: string): Promise<HistoryLine>;
   /** An attachment's bytes for a caller who may read its record; null for a missing, disabled or hidden one. */
   readDownload(ctx: SecurityContext, id: string): Promise<AttachmentDownload | null>;
@@ -184,9 +201,16 @@ export function createRecordAttachmentService(
       await checkedAttachmentTarget(ctx, { recordType, recordId }, lookup);
     },
 
-    canChange: async (ctx, recordType, recordId) => {
+    changeRights: async (ctx, recordType, recordId) => {
       const canonicalId = await requireReadableRecord(ctx, recordType, recordId);
-      return canChangeRecord(ctx, reader, recordType, canonicalId);
+      const registration = registrationOf(registry, recordType);
+      const [canChange, keptReason] = await Promise.all([
+        canChangeRecord(ctx, reader, recordType, canonicalId),
+        registration?.keepAttachments
+          ? registration.keepAttachments(await loadedRecord(registration, canonicalId))
+          : null,
+      ]);
+      return { canChange, keptReason };
     },
 
     delete: async (ctx, id) => {
@@ -204,15 +228,24 @@ export function createRecordAttachmentService(
           ...(await recordRefusalDetails(registration, recordId, "update")),
         });
       }
+      if (!scoped && registration?.keepAttachments) {
+        requireNotKept(
+          registration,
+          await loadedRecord(registration, recordId),
+          attachment,
+          logger,
+        );
+      }
       const line = await transact(async (tx) => {
         if (scoped) {
-          await requireLockedAttachmentChange(
+          const locked = await requireLockedAttachmentChange(
             securityForWrite(ctx, tx),
             tx,
             scoped,
             attachment,
             logger,
           );
+          requireNotKept(scoped, locked, attachment, logger);
         }
         const deleted = await recordAttachmentRepository(tx).deleteById(attachment.id);
         if (!deleted) {
@@ -308,6 +341,10 @@ export function createRecordAttachmentService(
       );
     },
   };
+}
+
+async function loadedRecord(registration: RecordTypeRegistration, id: string): Promise<unknown> {
+  return (await registration.loadRecords([id])).get(id);
 }
 
 /** Each requested record's readable attachments, by canonical id, in one query for all of them. */

@@ -33,6 +33,13 @@ interface RecordTypeBasics {
    */
   attachments?: boolean;
   /**
+   * Why nobody may delete this record's files now, as a sentence the screen and a refused caller
+   * show, or null when whoever may change the record may delete them. Adding a file stays
+   * possible. `record` is the one `loadRecords` or the property's `readRecords` returns. Absent
+   * when files may always be deleted.
+   */
+  keepAttachments?(record: unknown): string | null;
+  /**
    * Short notes for an approval of these records, as this reader may see them. Absent when the
    * type has none. Core does not call it for a title-only read.
    */

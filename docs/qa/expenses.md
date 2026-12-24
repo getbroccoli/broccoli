@@ -27,7 +27,10 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] Select two and Claim: the totals move from "To claim" to "On its way". A missing receipt is refused by the expense's name.
 - [ ] The manager's task lists each expense with its receipt; mileage reads "Mileage and per diem need no receipt."
 - [ ] Approve one, reject one with a reason and submit. The employee sees the reason in the list and on the expense, which offers Delete and Claim, and the old claim says it is "Not claimed again" until it is.
+- [ ] A submitted, approved or paid expense offers no Delete on its receipt and says why; "Add file" still works. After the claim is withdrawn, Delete is back.
 - [ ] Withdraw a submitted claim: its expenses go back to not claimed.
+- [ ] With more than 200 rows, My expenses and My claims have "Next page" and "First page"; their totals count every row.
+- [ ] Two expenses with the same receipt file say "Same receipt as" and name the other one.
 - [ ] The manager and Finance see whose claim or expense they opened; another employee's address says it can't be found and links back to Expenses.
 
 ## Pay
@@ -38,6 +41,8 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] Both files of Export CSV hold the reference. Offline, the export says there was no answer.
 - [ ] Undo paid puts the claim back under "To pay".
 - [ ] With more than 200 rows, To pay, All, Paid and the Expenses tab have "Next page" and "First page"; a changed filter starts again at the first page.
+- [ ] Paying every claim of a later page shows the first page. Pressing Back while the payment runs leaves you where you went.
+- [ ] On a phone, All, Paid and the Expenses tab show the employee's name under each row.
 
 ## Settings
 

@@ -5,7 +5,7 @@ import { Button, DataTable, type DataTableColumn } from "@getbroccoli/web-sdk/ui
 import { useState } from "react";
 
 import { ExpenseClaimsDocument, type ExpenseClaimPartsFragment } from "../__generated__/graphql";
-import { claimColumn } from "../ExpensePage/ClaimLink";
+import { claimColumn, ClaimLink } from "../ExpensePage/ClaimLink";
 import { claimTitle, submittedDay } from "../expenseText";
 import { t } from "../i18n";
 import type { ClaimFilterSearch, ManagementSearch } from "../managementSearch";
@@ -17,7 +17,7 @@ import { claimQueryOf } from "./claimFilters";
 import { ClaimEmpty } from "./ClaimEmpty";
 import { ClaimExportMenu } from "./ClaimExportMenu";
 import { ClaimToolbar } from "./ClaimToolbar";
-import { PersonLine } from "./PersonLine";
+import { PersonLine, PhoneName } from "./PersonLine";
 import { personName, usePayPeople } from "./payPeople";
 import { UndoPaidDialog } from "./UndoPaidDialog";
 
@@ -117,7 +117,15 @@ function columns(
   undo: (row: Row) => void,
 ): DataTableColumn<Row>[] {
   return [
-    claimColumn(),
+    {
+      ...claimColumn(),
+      cell: (row) => (
+        <div className="flex flex-col items-start">
+          <ClaimLink claim={row} inRow />
+          <PhoneName person={people.get(row.employeeId)} />
+        </div>
+      ),
+    },
     {
       id: "employee",
       header: t("management.column.employee"),

@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { RecordAttachmentDeleteDocument } from "../../__generated__/graphql";
+import {
+  RecordAttachmentDeleteDocument,
+  type RecordAttachmentDeleteMutation,
+} from "../../__generated__/graphql";
 import { t } from "../../copy";
-import { usePayloadMutation } from "../../data";
+import { PayloadFailure, usePayloadMutation } from "../../data";
 import { RECORD_HISTORY_QUERY } from "../recordHistoryQuery";
 import { Button } from "../../ui";
 import { AttachmentList } from "./AttachmentList";
@@ -40,7 +43,7 @@ const ACCEPT = ".pdf,.png,.jpg,.jpeg,.heic,.docx,.xlsx,.txt,.md,.csv,.json";
 
 /** One record's attachments and its running uploads, both gone when the viewer leaves the record. */
 export function RecordAttachmentsSection({ recordType, recordId, preview = "sheet" }: Props) {
-  const { data, fetchMore, client } = useAttachmentsQuery(recordType, recordId);
+  const { data, fetchMore, refetch, client } = useAttachmentsQuery(recordType, recordId);
   const [rows, dispatch] = useReducer(uploadRowsReducer, []);
   const [loadingMore, setLoadingMore] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -58,7 +61,10 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
     },
     refetch: [RECORD_ATTACHMENT_IMAGES_QUERY, RECORD_HISTORY_QUERY],
   });
-  const { attachments, canChange, hasNextPage } = useMemo(() => attachmentsOf(data), [data]);
+  const { attachments, canChange, keptReason, hasNextPage } = useMemo(
+    () => attachmentsOf(data),
+    [data],
+  );
   const opened = attachments.find(({ id }) => id === openedId) ?? null;
   if (openedId !== null && opened === null) setOpenedId(null);
   const chosen = attachments.find(({ id }) => id === deletingId) ?? null;
@@ -127,7 +133,13 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
         setOpenedId((current) => (current === chosen.id ? null : current));
         setDeletingId((current) => (current === chosen.id ? null : current));
       })
-      .catch(() => toast.error(t("attachments.deleteFailed")));
+      .catch((error: unknown) => {
+        const kept = keptMessageOf(error);
+        toast.error(kept ?? t("attachments.deleteFailed"));
+        if (kept === null) return;
+        setDeletingId(null);
+        void refetch();
+      });
   };
 
   // A refused query shows nothing, as the component named in a spec the viewer cannot read.
@@ -171,9 +183,12 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
             hasNextPage={hasNextPage}
             loadingMore={loadingMore}
             onOpen={setOpenedId}
-            onDelete={canChange ? setDeletingId : undefined}
+            onDelete={canChange && keptReason === null ? setDeletingId : undefined}
             onLoadMore={loadMore}
           />
+          {canChange && keptReason !== null && attachments.length > 0 && (
+            <p className="text-sm text-muted-foreground">{keptReason}</p>
+          )}
         </div>
         {showSidePanel && attachments.length > 0 && (
           <SideAttachmentPreview
@@ -214,3 +229,14 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
     </section>
   );
 }
+
+/** Why the record keeps the file, when that is what refused its delete; null for any other failure. */
+function keptMessageOf(error: unknown): string | null {
+  if (!(error instanceof PayloadFailure)) return null;
+  const refusal = error.payloadError as RecordAttachmentDeleteFailure;
+  return refusal.__typename === "ConflictError" ? refusal.message : null;
+}
+
+type RecordAttachmentDeleteFailure = NonNullable<
+  RecordAttachmentDeleteMutation["records"]["deleteAttachment"]["error"]
+>;
