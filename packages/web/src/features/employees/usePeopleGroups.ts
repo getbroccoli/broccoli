@@ -1,4 +1,3 @@
-import { NetworkStatus } from "@apollo/client";
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Each group reads its own pages on demand, which a rendered query cannot.
 import { useApolloClient, useQuery, useReactiveVar } from "@apollo/client/react";
 import type { DataTableGroup } from "@getbroccoli/web-sdk/ui";
@@ -10,16 +9,13 @@ import {
   PeopleDepartmentGroupsDocument,
 } from "@/__generated__/graphql";
 import { t } from "@/i18n";
-import { GROUP_PAGE_SIZE, groupMoreOf, useCountsRefetch, useGroupRows } from "@/lib/listPage";
+import { FRESH_READ, groupMoreOf, useGroupRows } from "@/lib/listPage";
 
 import { employeeListsRevision } from "./cache";
 import type { EmployeeRow } from "./employeeColumns";
 import type { EmployeeListSearch } from "./employeeListSearch";
 
 type Node = EmployeesQuery["employees"]["edges"][number]["node"];
-
-/** A change during a read needs a new one, not the answer already on its way. */
-const FRESH_READ = { queryDeduplication: false };
 
 /** The id of the group of people in no department. */
 const NO_DEPARTMENT = "none";
@@ -45,19 +41,15 @@ function usePeopleGroups({
     fetchPolicy: "network-only",
     context: FRESH_READ,
   });
-  // A saved person may have moved department: the counts, and so the open groups, read again.
-  const revision = useReactiveVar(employeeListsRevision);
-  useCountsRefetch(revision, () => {
-    if (grouped) void groups.refetch();
-  });
   const counted = grouped ? groups.data?.employeeDepartmentGroups : undefined;
   const loaded = useGroupRows<Node>({
     queryKey: JSON.stringify([grouped, variables.filter, variables.orderBy]),
+    counts: skip || !grouped ? null : groups,
     groupIds: counted?.map(({ department }) => department?.id ?? NO_DEPARTMENT),
     folded,
-    refetching: groups.networkStatus === NetworkStatus.refetch,
-    revision,
-    readPage: async (groupId, after) => {
+    // A saved person may have moved department.
+    revision: useReactiveVar(employeeListsRevision),
+    readPage: async (groupId, page) => {
       const department =
         groupId === NO_DEPARTMENT
           ? { field: "department", isEmpty: true }
@@ -67,8 +59,7 @@ function usePeopleGroups({
         query: EmployeesDocument,
         variables: {
           ...variables,
-          first: GROUP_PAGE_SIZE,
-          after,
+          ...page,
           filter: {
             ...variables.filter,
             fields: [...(variables.filter?.fields ?? []), department],
@@ -79,11 +70,7 @@ function usePeopleGroups({
         context: FRESH_READ,
       });
       const { edges, pageInfo } = data!.employees;
-      return {
-        rows: edges.map(({ node }) => node),
-        endCursor: pageInfo.endCursor ?? null,
-        hasNextPage: pageInfo.hasNextPage,
-      };
+      return { rows: edges.map(({ node }) => node), pageInfo };
     },
   });
   const states = counted?.map(({ department, count }) => {
