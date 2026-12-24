@@ -44,7 +44,9 @@ export function MileageAmount({ input, claimed, stored, storedTotal }: Props) {
   });
   const priced = input ? quote.data?.mileageQuote : undefined;
   const vehicle = input?.vehicle ?? "CAR_OR_VAN";
-  const lines = shownLines(stored, priced, claimed || !priced, vehicle);
+  // Saved amounts beside a refusal would promise money the journey no longer pays.
+  const saved = claimed || !quote.error ? stored : [];
+  const lines = shownLines(saved, priced, claimed || !priced, vehicle);
   const total = claimed || !priced ? storedTotal : priced.total;
   const above = priced?.lines.find((line) => line.band === "ABOVE");
   const failure = input && quote.error && (
