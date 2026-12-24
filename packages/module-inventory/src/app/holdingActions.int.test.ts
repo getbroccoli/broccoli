@@ -1,4 +1,4 @@
-import { addDays, formatShortDay, todayInLondon } from "@getbroccoli/sdk/dates";
+import { addDays, formatDay, todayInLondon } from "@getbroccoli/sdk/dates";
 
 import { expect, laptopForSam, test } from "#test/support";
 
@@ -37,7 +37,7 @@ test("handing a laptop to Sam until yesterday puts it in Overdue and emails Sam"
   expect(mail).toMatchObject({ to: sam.email, subject: "Laptop · 00001 was handed to you" });
   expect(mail!.blocks).toContainEqual({
     type: "paragraph",
-    text: `Return it by ${formatShortDay(YESTERDAY)}.`,
+    text: `Return it by ${formatDay(YESTERDAY, TODAY)}.`,
   });
 });
 
@@ -252,7 +252,7 @@ test("lists every holding of an asset, newest first, as the Holders table shows 
     expect.objectContaining({
       holder: sam.id,
       until: addDays(TODAY, -5),
-      heldUntil: formatShortDay(addDays(TODAY, -5)),
+      heldUntil: formatDay(addDays(TODAY, -5), TODAY),
       conditionChange: "Good → Worn",
       returned: "RETURNED",
     }),
@@ -290,4 +290,30 @@ test("the holder reads their open holding and the asset, then only the closed ho
 
   expect(await holdingsOf(asSam)).toEqual([expect.objectContaining({ until: TODAY })]);
   expect(await assetsOf(asSam)).toEqual([]);
+});
+
+test("a holding and its email name the year of a day in another year", async ({ orm, seed }) => {
+  const { call, manager, sam, london, laptop, holdings, delivered } = await laptopForSam(orm, seed);
+  const nextYear = Number(TODAY.slice(0, 4)) + 1;
+  await call(manager, "inventory.handOut", {
+    assetId: laptop.id,
+    holder: sam.id,
+    from: "2023-03-10",
+    returnBy: `${nextYear}-01-05`,
+    conditionOut: "GOOD",
+  });
+  const [mail] = await delivered();
+  await call(manager, "inventory.takeBack", {
+    assetId: laptop.id,
+    until: "2024-03-12",
+    outcome: "RETURNED",
+    conditionIn: "GOOD",
+    location: london.id,
+  });
+
+  expect(mail!.blocks).toContainEqual({
+    type: "paragraph",
+    text: `Return it by 5 Jan ${nextYear}.`,
+  });
+  expect(await holdings()).toMatchObject([{ heldUntil: "12 Mar 2024" }]);
 });

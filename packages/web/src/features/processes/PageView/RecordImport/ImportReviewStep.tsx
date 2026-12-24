@@ -85,7 +85,7 @@ export function ImportReviewStep({ file, mapping, reviews, newRecords, fields, c
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-left text-[11px] tracking-wide text-muted-foreground uppercase">
-              <tr className="border-b border-border">
+              <tr className="border-b border-border whitespace-nowrap">
                 <th scope="col" className="px-4 py-3 font-medium w-14">
                   {t("records.import.review.row")}
                 </th>
@@ -114,7 +114,11 @@ export function ImportReviewStep({ file, mapping, reviews, newRecords, fields, c
                         <StatusPill tone="POSITIVE">{t("records.import.review.ready")}</StatusPill>
                       ) : (
                         problems.map((problem, index) => (
-                          <StatusPill key={index} tone="NEGATIVE">
+                          <StatusPill
+                            key={index}
+                            tone="NEGATIVE"
+                            className="max-sm:rounded-md max-sm:whitespace-normal"
+                          >
                             {importProblemText(problem, labels)}
                           </StatusPill>
                         ))
@@ -144,4 +148,6 @@ export function ImportReviewStep({ file, mapping, reviews, newRecords, fields, c
 }
 
 // A wide file scrolls the row's values under the check, so why a row is skipped stays in view.
-const CHECK_IN_VIEW = "sticky right-0 bg-background shadow-[inset_1px_0_0_var(--color-border)]";
+// On a phone it is narrow and its problems wrap, so the row's number and first value show beside it.
+const CHECK_IN_VIEW =
+  "sticky right-0 bg-background shadow-[inset_1px_0_0_var(--color-border)] max-sm:min-w-48 max-sm:max-w-48";

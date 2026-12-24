@@ -3,7 +3,8 @@ import { parseDateColumn } from "@getbroccoli/sdk/dates";
 import type { FieldDescription, FieldKind } from "@getbroccoli/sdk/records";
 
 import { columnIndex, columnLetter } from "../../../utils";
-import { type CellReading, comparable, readCell, readDate, unmappedValue } from "./importCells";
+import { type CellReading, readCell, readDate, unmappedValue } from "./importCells";
+import { currencyColumnOf, headerColumn, withCurrencyColumns } from "./importCurrency";
 import type { ImportMatches } from "./importMatches";
 
 /** Per field name, the 0-based column of the sheet that fills it; a field left out stays empty. */
@@ -40,6 +41,8 @@ export interface ImportField extends FieldDescription {
   createsMissing?: boolean;
   /** On a column of a new linked record: its link field, and the linked type's field it fills. */
   ofNewRecord?: { link: string; field: string };
+  /** On a currency column: the money field whose amounts it names the currency of. */
+  currencyOf?: string;
 }
 
 /** Why a row is not created: about one field, or the record type's own refusal (`field` null). */
@@ -92,27 +95,30 @@ export function importColumnsOf(rows: readonly (readonly string[])[]): ImportCol
   }));
 }
 
-/** Each field whose label or name a header spells, ignoring case, spaces and punctuation. */
+/**
+ * Each field whose label or name a header spells, ignoring case, spaces and punctuation. A plain
+ * "Currency" is the currency of the only money field.
+ */
 export function columnsByHeader(
   columns: readonly ImportColumn[],
-  fields: readonly FieldDescription[],
+  fields: readonly ImportField[],
 ): ImportColumns {
   const mapping: Record<string, number> = {};
-  for (const field of fields) {
-    const names = new Set([comparable(field.label), comparable(field.name)]);
-    const column = columns.findIndex(({ header }) => names.has(comparable(header)));
+  for (const field of fields.filter(({ currencyOf }) => !currencyOf)) {
+    const column = headerColumn(columns, [field.label, field.name]);
     if (column !== -1) mapping[field.name] = column;
   }
-  return mapping;
+  return withCurrencyColumns(mapping, columns, fields);
 }
 
 /**
  * Asks, per field, which column holds it. Headers name no one, so they go as they are; the
- * cells below them may, so they go as samples the model sees masked.
+ * cells below them may, so they go as samples the model sees masked. A currency column goes by
+ * its header alone, so the model never takes an amount's column for it.
  */
 export function importQuestions(
   columns: readonly ImportColumn[],
-  fields: readonly FieldDescription[],
+  fields: readonly ImportField[],
 ): { state: JsonObject; questions: Record<string, Question> } {
   const letters = columns.map((_column, index) => columnLetter(index));
   const options = {
@@ -129,10 +135,12 @@ export function importQuestions(
       ),
     },
     questions: Object.fromEntries(
-      fields.map((field) => [
-        field.name,
-        { instructions: fieldInstructions(field), options } satisfies Question,
-      ]),
+      fields
+        .filter(({ currencyOf }) => !currencyOf)
+        .map((field) => [
+          field.name,
+          { instructions: fieldInstructions(field), options } satisfies Question,
+        ]),
     ),
   };
 }
@@ -140,10 +148,14 @@ export function importQuestions(
 /** The top-level state keys the model reads as they are. */
 export const IMPORT_UNMASKED_KEYS = ["headers"] as const;
 
-/** The column of each answered field; when two fields name one column, the more confident keeps it. */
+/**
+ * The column of each answered field, the more confident one when two name the same column, and of
+ * each currency column by its header.
+ */
 export function readImportAnswers(
   answers: Answers<Record<string, Question>>,
-  fields: readonly FieldDescription[],
+  columns: readonly ImportColumn[],
+  fields: readonly ImportField[],
 ): ImportColumns {
   const best = new Map<number, { field: string; confidence: number }>();
   for (const { name } of fields) {
@@ -153,13 +165,14 @@ export function readImportAnswers(
     if ((best.get(column)?.confidence ?? -1) >= answer.confidence) continue;
     best.set(column, { field: name, confidence: answer.confidence });
   }
-  return Object.fromEntries([...best].map(([column, { field }]) => [field, column]));
+  const mapping = Object.fromEntries([...best].map(([column, { field }]) => [field, column]));
+  return withCurrencyColumns(mapping, columns, fields);
 }
 
 /**
  * Each row below the header that holds any value, read into the fields' saved values with its
  * problems and the linked records it creates first. A date column is read as a whole, so its
- * order (day or month first) is the column's.
+ * order (day or month first) is the column's. An amount is read with its currency column's cell.
  */
 export function reviewImportRows(
   rows: readonly (readonly string[])[],
@@ -178,14 +191,18 @@ export function reviewImportRows(
       .filter(({ kind }) => kind === "date")
       .map(({ name }) => [name, parseDateColumn(filled.map(({ cells }) => cellOf(cells, name)))]),
   );
+  const saved = fields.filter(({ currencyOf }) => !currencyOf);
   return filled.map(({ cells, row }, index) =>
-    reviewRow(row, fields, (field) => {
-      const text = cellOf(cells, field.name);
+    reviewRow(row, saved, (field) => {
+      const cell = cellOf(cells, field.name);
+      const currency =
+        field.kind === "money" && cell !== "" ? cellOf(cells, currencyColumnOf(field).name) : "";
+      const text = `${cell} ${currency}`.trim();
       if (columns[field.name] === undefined) return { text, reading: unmappedValue(field) };
       const reading =
         field.kind === "date"
-          ? readDate(text, dates.get(field.name)![index]!)
-          : readCell(field, text, companyCurrency, matches[field.name]);
+          ? readDate(cell, dates.get(field.name)![index]!)
+          : readCell(field, cell, companyCurrency, matches[field.name], currency);
       return { text, reading };
     }),
   );

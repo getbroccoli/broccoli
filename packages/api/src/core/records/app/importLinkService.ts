@@ -9,6 +9,7 @@ import type {
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
+  currencyColumnOf,
   importCellTexts,
   IMPORTABLE_KINDS,
   newRecordFields,
@@ -28,7 +29,7 @@ export interface ImportLinkService {
    * The port's fields a cell can fill: those the type creates records with or its custom fields.
    * A link that creates missing records does so only for a caller who may read and create them,
    * and adds the linked type's fields it declares. The title field needs a value, as every record
-   * shows one.
+   * shows one. A money field is followed by the column that names its currency.
    */
   importFields(
     ctx: SecurityContext,
@@ -77,7 +78,9 @@ export function createImportLinkService({
           }),
         );
       }
-      return fields;
+      return fields.flatMap((field) =>
+        field.kind === "money" ? [field, currencyColumnOf(field)] : [field],
+      );
     },
     async match(ctx, rows, columns, fields) {
       const matches: Record<string, Map<string, string[]>> = {};

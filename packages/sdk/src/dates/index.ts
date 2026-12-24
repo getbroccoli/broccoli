@@ -5,6 +5,7 @@ export {
   addYears,
   coversDate,
   daysBetween,
+  formatDay,
   formatShortDay,
   isWithin,
   laterOf,

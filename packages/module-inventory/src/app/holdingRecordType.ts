@@ -1,5 +1,4 @@
 import type { Orm } from "@getbroccoli/sdk/db";
-import { formatShortDay, parseCalendarDate } from "@getbroccoli/sdk/dates";
 import {
   type FieldDescription,
   type PortRecord,
@@ -11,6 +10,7 @@ import {
 import { inventoryHoldings } from "../db";
 import { readsEveryAsset } from "./access";
 import { CONDITION_OPTIONS, conditionLabel } from "./assetFields";
+import { shortDay } from "./holdingRules";
 import { ASSET_RECORD_TYPE, HOLDING } from "./names";
 
 const OUTCOME_OPTIONS = [
@@ -95,8 +95,7 @@ function shownHolding(record: PortRecord): PortRecord {
     ...record,
     values: {
       ...record.values,
-      heldUntil:
-        typeof until === "string" && until ? formatShortDay(parseCalendarDate(until)!) : "Now",
+      heldUntil: typeof until === "string" && until ? shortDay(until) : "Now",
       conditionChange: [conditionOut, conditionIn]
         .flatMap((condition) =>
           typeof condition === "string" && condition ? [conditionLabel(condition)] : [],

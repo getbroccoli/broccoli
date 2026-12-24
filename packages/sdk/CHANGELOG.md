@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.2.8
+
+### Added
+
+- `formatDay` in `@getbroccoli/sdk/dates` names a day as `formatShortDay` does, such as "Fri 20 Nov", and one of another year than today's with its year, "20 Nov 2025".
+
+### Changed
+
+- An import reads a money field with the "<label> currency" column an export writes beside it, and refuses an amount with a mark it cannot read, such as `$12` at a company in pounds, instead of taking it as the company's currency.
+
+### What to change in your module
+
+- Where a text may name a day of another year, use `formatDay` in place of `formatShortDay`.
+
 ## 0.2.7
 
 ### Added

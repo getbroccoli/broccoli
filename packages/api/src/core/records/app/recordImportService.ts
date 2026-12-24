@@ -254,14 +254,14 @@ async function readFirstSheet(bytes: Uint8Array) {
 async function suggestColumns(
   decisions: Decisions,
   columns: readonly ImportColumn[],
-  fields: readonly FieldDescription[],
+  fields: readonly ImportField[],
 ): Promise<Pick<ImportFile, "mapping" | "mappedBy">> {
   const { state, questions } = importQuestions(columns, fields);
   try {
     const answers = await decisions.decide(state, questions, {
       unmaskedKeys: IMPORT_UNMASKED_KEYS,
     });
-    return { mapping: readImportAnswers(answers, fields), mappedBy: "MAPPED_BY_AI" };
+    return { mapping: readImportAnswers(answers, columns, fields), mappedBy: "MAPPED_BY_AI" };
   } catch (error) {
     if (!(error instanceof DecisionsError)) throw error;
     return { mapping: columnsByHeader(columns, fields), mappedBy: "MAPPED_BY_HEADER_NAMES" };

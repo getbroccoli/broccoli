@@ -1,5 +1,5 @@
 import { ApplicationError } from "@getbroccoli/sdk";
-import { formatShortDay, parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import { formatDay, parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 /** Refuses the caller as holder, a From after today and a Return by before From. */
@@ -34,7 +34,7 @@ export function fieldRefusal(field: string, message: string): ApplicationError {
   return new ApplicationError("INVALID_INPUT", message, [{ field, code: "invalid", message }]);
 }
 
-/** A stored day as a refusal says it, such as Thu 24 Dec. */
+/** A stored day in words, such as "Thu 24 Dec", or "24 Dec 2025" for one of another year. */
 export function shortDay(day: string): string {
-  return formatShortDay(parseCalendarDate(day)!);
+  return formatDay(parseCalendarDate(day)!, todayInLondon());
 }
