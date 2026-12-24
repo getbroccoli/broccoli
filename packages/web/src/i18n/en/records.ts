@@ -108,9 +108,9 @@ export const recordsEn = {
   "records.import.review.none": "No rows match.",
   "records.import.review.hint":
     "Fix a problem in the file and upload it again, or leave it: rows with problems are skipped.",
-  "records.import.review.notCreated": "{count} created. The rows above weren’t created.",
+  "records.import.review.notCreated": "{count} created. Rows with problems weren’t created.",
   "records.import.review.fieldsNotSaved":
-    "{count} created. Rows marked “Created without its custom fields” are in the list: don’t import them again. Any other row above wasn’t created.",
+    "{count} created. Rows marked “Created without its custom fields” were created too: don’t import them again. The other rows weren’t created.",
   "records.import.review.newRecords": "Adds new {lowerField}:",
   "records.import.footer": "{ready} ready · {skipped} skipped",
   "records.import.back": "Back",
