@@ -1,8 +1,10 @@
 import {
   ADMIN,
+  decideAll,
   expect,
   expensesEmployee,
   expensesServices,
+  expensesTeam,
   recordMileage,
   test,
 } from "#test/support";
@@ -184,4 +186,86 @@ test("recomputes an unclaimed journey when its claim is withdrawn", async ({ orm
   expect(read.lines).toMatchObject([
     { miles: "200.0", ratePence: 55, amount: { minor: 11000n, currency: "GBP" } },
   ]);
+});
+
+test("quotes journeys that cross 10,000 miles together at what their claim pays", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const first = await recordMileage(services, employee.ctx, {
+    spendDate: "2026-12-05",
+    miles: "9000.0",
+  });
+  const second = await recordMileage(services, employee.ctx, {
+    spendDate: "2026-12-06",
+    miles: "6000.0",
+  });
+  const expenseIds = [first.id, second.id];
+
+  const quote = await services.checks.quoteClaim(employee.ctx, expenseIds);
+  const claim = await services.claims.claimExpenses(employee.ctx, { expenseIds, title: null });
+
+  expect(quote).toEqual({
+    total: { minor: 675_000n, currency: "GBP" },
+    cuts: [
+      {
+        expenseId: second.id,
+        name: "Mileage · 6,000 miles to York",
+        text: "You get £1,800.00 of £3,300.00. Miles after 10,000 in a tax year are paid at the lower rate.",
+      },
+    ],
+  });
+  expect(claim.total).toEqual(quote.total);
+});
+
+test.for([
+  { miles: "10.0", amounts: "£4.50 of £5.50" },
+  { miles: "12000.0", amounts: "£5,000.00 of £6,000.00" },
+])(
+  "says the rate changed when a rejected journey of $miles miles pays less",
+  async ({ miles, amounts }, { orm, seed }) => {
+    const services = expensesServices(orm);
+    const { employee, manager } = await expensesTeam(orm, seed);
+    const journey = await recordMileage(services, employee.ctx, {
+      spendDate: "2026-12-05",
+      miles,
+    });
+    await services.claims.claimExpenses(employee.ctx, { expenseIds: [journey.id], title: null });
+    const [task] = (await services.tasks.listMyTasks(manager.ctx)).needsYou;
+    await services.tasks.markDone(manager.ctx, task!.id, {
+      result: { items: decideAll(1, "rejected", "Wrong day"), comment: null },
+    });
+    await services.expenses.updateMileageRates(ADMIN, [
+      { vehicle: "car_or_van", companyFirstPence: 45, companyAbovePence: 25 },
+    ]);
+
+    const quote = await services.checks.quoteClaim(employee.ctx, [journey.id]);
+
+    expect(quote.cuts).toMatchObject([
+      { text: `You get ${amounts}. The mileage rate has changed since you added this.` },
+    ]);
+  },
+);
+
+test("quotes a saved journey in its own currency after the company changed its own", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const journey = await recordMileage(services, employee.ctx, {
+    spendDate: "2026-12-05",
+    miles: "10.0",
+  });
+  const inEuros = expensesServices(orm, undefined, { currency: "EUR" });
+
+  const quote = await inEuros.expenses.mileageQuote(employee.ctx, {
+    ...journey.mileage!,
+    expenseId: journey.id,
+    spendDate: "2026-12-05",
+  });
+
+  expect(quote.total).toEqual({ minor: 550n, currency: "GBP" });
 });

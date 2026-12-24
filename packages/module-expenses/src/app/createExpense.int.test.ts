@@ -57,7 +57,7 @@ test("records an expense of two lines with the VAT each holds", async ({ orm, se
   });
 });
 
-test("refuses a retired category", async ({ orm, seed }) => {
+test("names a retired category and says to choose another one", async ({ orm, seed }) => {
   const services = expensesServices(orm);
   const employee = await expensesEmployee(orm, seed);
   const training = (await services.categories.listCategories(ADMIN)).find(
@@ -72,7 +72,10 @@ test("refuses a retired category", async ({ orm, seed }) => {
       description: null,
       lines: [{ categoryId: training.id, description: null, amount: "20.00", vatRate: "no_vat" }],
     }),
-  ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    message: "Training can no longer be used. Choose another category.",
+  });
 });
 
 test("refuses an amount that is not money", async ({ orm, seed }) => {

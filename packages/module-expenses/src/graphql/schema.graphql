@@ -298,17 +298,17 @@ type MileageQuoteLine {
   taxable: ExpenseMoney!
 }
 
-"What expenses would pay as one claim, and the ones a category limit cuts."
+"What expenses would pay as one claim, and the ones that pay less than their total."
 type ExpenseClaimQuote {
   total: ExpenseMoney!
   cuts: [ExpenseClaimCut!]!
 }
 
-"An expense that pays less than its total because of a category limit."
+"An expense that pays less than its total: a category limit, miles after 10,000, or a changed rate."
 type ExpenseClaimCut {
   expenseId: ID!
   name: String!
-  "What the employee gets and the limit behind it."
+  "What the employee gets and the rule behind it."
   text: String!
 }
 
@@ -359,6 +359,8 @@ type Expense implements AnyRecord {
   "Null for a mileage journey, and until a receipt is filled or typed."
   merchant: String
   description: String
+  "The currency its amounts are in. It keeps this one when the company changes its own."
+  currency: String!
   "The sum of its lines. Null until a receipt has a total."
   total: ExpenseMoney
   "What its claim pays when a category limit cuts it. Null when the total is paid."
@@ -487,7 +489,7 @@ input SyncReceiptInput {
 }
 
 type Query {
-  "The company currency every expense is in."
+  "The company currency, which a new expense is kept in."
   expenseCurrency: String!
   "VAT, the receipt threshold, how old a spend may be, and the foreign-rate tolerance. Any signed-in person."
   expenseSettings: ExpenseSettings!
@@ -512,7 +514,11 @@ type Query {
   "The mileage rates in force today, HMRC and company pence. Any signed-in person."
   mileageRates: [MileageRate!]!
   "What a per diem trip would pay now."
-  perDiemQuote(input: PerDiemInput!): PerDiemQuote!
+  perDiemQuote(
+    input: PerDiemInput!
+    "The caller's saved trip, priced in the currency it is kept in."
+    expenseId: ID
+  ): PerDiemQuote!
   "Places abroad by country, then city. `search` matches either. Any signed-in person."
   perDiemRates(search: String): [PerDiemPlace!]!
   "The UK rates and meal percents. Any signed-in person."
@@ -551,8 +557,13 @@ type Query {
   ): ExpenseClaimLinesExport!
   "The expenses the caller may read, newest spend first, of these statuses when given."
   expenses(statuses: [ExpenseStatus!], first: Int, after: String): ExpenseConnection!
-  "The ECB rate from `currency` into the company currency on `on`, or null. Any signed-in person."
-  expenseExchangeRate(currency: String!, on: Date!): ExpenseExchangeRate
+  "The ECB rate from `currency` on `on`, or null. Any signed-in person."
+  expenseExchangeRate(
+    currency: String!
+    on: Date!
+    "The currency to convert to. The company currency when left out."
+    into: String
+  ): ExpenseExchangeRate
 }
 
 "How a foreign amount was turned into the company currency."
@@ -595,7 +606,7 @@ type ExpenseSettings {
   maxSpendAgeDays: Int!
 }
 
-"The ECB rate into the company currency on one date."
+"The ECB rate from one currency into another on one date."
 type ExpenseExchangeRate {
   "Ten decimal places."
   rate: String!
@@ -684,7 +695,7 @@ input MileageUpdateInput {
 }
 
 input MileageQuoteInput {
-  "Left out of the miles already counted, so a journey is not counted against itself."
+  "The caller's saved journey: left out of the miles already counted, and priced in its own currency."
   expenseId: ID
   spendDate: Date!
   origin: String!

@@ -56,6 +56,28 @@ test("the quote says what the selected expenses pay before the claim", async ({ 
   });
 });
 
+test("a quote keeps the expenses' currency after the company changed its own", async ({
+  orm,
+  seed,
+}) => {
+  const employee = await expensesEmployee(orm, seed);
+  const inPounds = expensesServices(orm);
+  const inEuros = expensesServices(orm, undefined, { currency: "EUR" });
+  const lunch = await recordMeal(inPounds, employee.ctx, { amount: "12.40" });
+  const metro = await recordMeal(inEuros, employee.ctx, { amount: "8.00" });
+
+  expect(await inEuros.checks.quoteClaim(employee.ctx, [lunch.id])).toEqual({
+    total: { minor: 1240n, currency: "GBP" },
+    cuts: [],
+  });
+  await expect(inEuros.checks.quoteClaim(employee.ctx, [lunch.id, metro.id])).rejects.toMatchObject(
+    {
+      code: "INVALID_INPUT",
+      message: "These expenses are in different currencies. Claim each currency on its own.",
+    },
+  );
+});
+
 test("a quote leaves out another person's expense", async ({ orm, seed }) => {
   const services = expensesServices(orm);
   const { employee, manager } = await expensesTeam(orm, seed);

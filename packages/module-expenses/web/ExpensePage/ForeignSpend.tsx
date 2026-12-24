@@ -30,7 +30,11 @@ type Props = {
 export function ForeignSpend({ values, onChange, companyCurrency, disabled }: Props) {
   const foreign = values.foreign;
   const { data: quote } = useQuery(ExpenseExchangeRateDocument, {
-    variables: { currency: foreign?.currency ?? "", on: values.spendDate },
+    variables: {
+      currency: foreign?.currency ?? "",
+      on: values.spendDate,
+      into: companyCurrency,
+    },
     skip: foreign === null,
     fetchPolicy: "cache-first",
   });

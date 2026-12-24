@@ -13,7 +13,7 @@ import { useState } from "react";
 
 import { ExpenseClaimsDocument, type ExpenseClaimPartsFragment } from "../__generated__/graphql";
 import { claimColumn } from "../ExpensePage/ClaimLink";
-import { claimTitle, selectedTotal, submittedDay } from "../expenseText";
+import { claimTitle, submittedDay, subtotalsText } from "../expenseText";
 import { t } from "../i18n";
 import type { ClaimFilterSearch, ManagementSearch } from "../managementSearch";
 import { countLabel, cursorPager, loadFailedNotice } from "../tableNotes";
@@ -55,7 +55,6 @@ export function ToPayTable({ search, toPayCount, onView, onSearch, onAfter }: Pr
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [paying, setPaying] = useState(false);
   const picked = (rows ?? []).filter((row) => selected.has(row.id));
-  const total = selectedTotal(picked, selected);
   const groups = rows && groupsOf(rows, people, namesReady, collapsed, setCollapsed);
   // Names are the only employee label at phone width, so wait instead of painting a placeholder.
   const waitingForNames = Boolean(rows?.length) && !groups;
@@ -94,11 +93,9 @@ export function ToPayTable({ search, toPayCount, onView, onSearch, onAfter }: Pr
             onClear={() => setSelected(new Set())}
             actions={
               <>
-                {total && (
-                  <span className="text-sm font-medium tabular-nums">
-                    {formatMoneyValue(total)}
-                  </span>
-                )}
+                <span className="text-sm font-medium tabular-nums">
+                  {subtotalsText(picked.map(({ total }) => total))}
+                </span>
                 <Button type="button" size="sm" onClick={() => setPaying(true)}>
                   {t("management.markPaid")}
                 </Button>

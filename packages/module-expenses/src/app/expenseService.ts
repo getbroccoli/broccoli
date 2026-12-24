@@ -77,7 +77,7 @@ export interface ExpenseService extends PerDiemOperations {
     expenseId: string,
     args: PageArgs,
   ): Promise<Connection<HistoryLine>>;
-  /** The company currency every expense is in, for screens that add up amounts as typed. */
+  /** The company currency, which a new expense is kept in, for screens that add up amounts as typed. */
   readCurrency(ctx: SecurityContext): Promise<string>;
   /** Records an unshared, not-claimed mileage expense of the caller. */
   createMileage(ctx: SecurityContext, input: MileageInput): Promise<ExpenseView>;
@@ -101,10 +101,10 @@ export interface ExpenseService extends PerDiemOperations {
   ): Promise<void>;
   /** True once the daily job has stored a rate. Any signed-in caller. */
   ratesAvailable(ctx: SecurityContext): Promise<boolean>;
-  /** The ECB rate into the company currency on `on`, or null. Any signed-in caller. */
+  /** The ECB rate into `into`, or the company currency, on `on`. Null without one. Any signed-in caller. */
   readExchangeRate(
     ctx: SecurityContext,
-    input: { currency: string; on: string },
+    input: { currency: string; on: string; into?: string | null },
   ): Promise<{ rate: string; rateDate: string } | null>;
   /** An empty receipt the caller can fill from a scan or by typing. */
   prepareReceipt(ctx: SecurityContext): Promise<ExpenseView>;
@@ -255,9 +255,9 @@ export function createExpenseService(dependencies: ExpensesDependencies): Expens
       await expenseSettingsRepository(orm).update(foreignRateTolerancePercent);
     },
     ratesAvailable: (ctx) => exchangeRates.available(ctx),
-    async readExchangeRate(ctx, { currency, on }) {
+    async readExchangeRate(ctx, { currency, on, into }) {
       if (!ctx.user && !ctx.isSystem) ctx.requireSystem();
-      const to = await companyCurrency.read(ctx);
+      const to = into ?? (await companyCurrency.read(ctx));
       return transact((tx) => exchangeRates.rateFor(tx, { from: currency, to, on }));
     },
     ...receiptOperations(dependencies, readOne),

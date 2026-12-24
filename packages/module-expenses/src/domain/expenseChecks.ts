@@ -203,7 +203,8 @@ function cutCheck(
   const cut = expense.lines.filter((line) => pays.has(line.id));
   if (cut.length === 0) return [];
   const paid = sum(expense.lines.map((line) => pays.get(line.id) ?? line.amountMinor));
-  const amounts = `${money(paid, context)} of ${money(expense.totalMinor, context)}`;
+  const { totalMinor, currency } = expense;
+  const amounts = `${moneyText({ minor: paid, currency })} of ${moneyText({ minor: totalMinor, currency })}`;
   if (!expense.claimable) return [found(expense, "cut_to_limit", `Pays ${amounts}`, null)];
   const rules = context.limits
     .filter((limit) => cut.some((line) => line.categoryId === limit.categoryId))

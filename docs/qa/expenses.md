@@ -17,6 +17,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] Saving with no category or total points at the first one missing and saves nothing.
 - [ ] Offline, Save keeps the dialog and everything typed, and says "No answer from Broccoli. Check your connection and try again."; closing it stays open and offers Discard. Online again, Save works.
 - [ ] "Paid in another currency" asks "How many pounds for 1 EUR" and works out the pounds.
+- [ ] Turn a category off in settings, then save a draft that has it: it says the category can no longer be used and to choose another.
 - [ ] Switching on "Return journey" for mileage renames the field "Distance, there and back".
 - [ ] A journey is named by its miles and where it went, such as "Mileage · 38 miles to York", or "… to York and back" for a return journey.
 - [ ] The expense page shows the receipt beside the form, and the size of a small file in KB.
@@ -27,6 +28,8 @@ A manual check of recording, claiming, approving and paying expenses against a d
 ## Claim and approve
 
 - [ ] In the list, an expense that needs details has no checkbox and its name lines up with the others.
+- [ ] Claim two car journeys that together pass 10,000 miles in the tax year: the dialog's total is what the claim then shows, with a line saying the later one pays less.
+- [ ] Change the company currency with a pound draft open: the draft and its claim stay in pounds. Selected with a euro one, the bar reads "€8.00 + £12.40" and the claim says to claim each currency on its own.
 - [ ] Select two and Claim: the totals move from "To claim" to "On its way". A missing receipt is refused by the expense's name. More than five problems are cut to five and "The claim has more problems."
 - [ ] The manager's task lists each expense by the name its employee sees, such as "Mileage · 38 miles to York · £20.90", with its receipt; mileage reads "Mileage and per diem need no receipt."
 - [ ] Approve one, reject one with a reason and submit. The employee sees the reason in the list and on the expense, which offers Delete and Claim, and the old claim says it is "Not claimed again" until it is.

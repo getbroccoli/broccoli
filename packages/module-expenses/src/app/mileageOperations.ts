@@ -1,4 +1,3 @@
-import { invalidInput, parseUuid } from "@getbroccoli/sdk";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { MANAGE_SETTINGS } from "./categoryService";
@@ -15,6 +14,7 @@ import {
   pricedExpenseWrites,
   type PricedWriteDependencies,
   requireEmployee,
+  savedExpense,
 } from "./pricedExpenseWrites";
 
 /** Mileage reads and writes on the expense service. Receipts stay on that service. */
@@ -37,12 +37,9 @@ export function mileageOperations(
       ),
     async mileageQuote(ctx: SecurityContext, input: MileageQuoteRequest) {
       const employeeId = requireEmployee(ctx);
-      const currency = await companyCurrency.read(ctx);
-      const excludeId = input.expenseId ? parseUuid(input.expenseId) : null;
-      if (input.expenseId && !excludeId) {
-        throw invalidInput([{ field: "expenseId", code: "invalid" }]);
-      }
-      return mileageQuoteFor(orm, employeeId, input, currency, excludeId);
+      const saved = await savedExpense(orm, employeeId, input.expenseId);
+      const currency = saved?.totalCurrency ?? (await companyCurrency.read(ctx));
+      return mileageQuoteFor(orm, employeeId, input, currency, saved?.id ?? null);
     },
     listMileageRates: () => readMileageRates(orm),
     async updateMileageRates(ctx: SecurityContext, input: readonly MileageRateInput[]) {

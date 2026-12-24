@@ -22,6 +22,8 @@ import {
 
 type Props = {
   initial: ExpenseValues;
+  /** The saved expense's own currency; without one its amounts are in the company's. */
+  currency?: string;
   /** Why the fields can't change, such as while the expense waits in a claim; without one they can. */
   lockedReason?: string;
   saving: boolean;
@@ -45,6 +47,7 @@ type Props = {
 /** An expense's fields with Save, which shows once something changed. A refetch keeps what was typed. */
 export function ExpenseEditor({
   initial,
+  currency,
   lockedReason,
   saving,
   failure,
@@ -109,7 +112,7 @@ export function ExpenseEditor({
         limitCut={dirty ? null : limitCutText(warnings)}
         onChange={change}
         categories={data.expenseCategories}
-        currency={data.expenseCurrency}
+        currency={currency ?? data.expenseCurrency}
         disabled={!!lockedReason || saving}
         showVat={data.expenseSettings.vatRegistered}
       />

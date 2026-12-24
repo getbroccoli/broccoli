@@ -16,16 +16,18 @@ import { WarningChips } from "../WarningChips";
 /** The card-rate warning under a flagged expense, with the live percent and the saved tolerance. */
 function ForeignWarning({
   currency,
+  into,
   rate,
   spendDate,
 }: {
   currency: string;
+  into: string;
   rate: string;
   spendDate: string;
 }) {
   const { data: settings } = useQuery(ExpenseSettingsDocument, { fetchPolicy: "cache-first" });
   const { data: quote } = useQuery(ExpenseExchangeRateDocument, {
-    variables: { currency, on: spendDate },
+    variables: { currency, on: spendDate, into },
     fetchPolicy: "cache-first",
   });
   const reference = quote?.expenseExchangeRate;
@@ -80,6 +82,7 @@ export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowParts
                 {expense.foreign?.flag === "DIFFERS_FROM_REFERENCE" && expense.spendDate && (
                   <ForeignWarning
                     currency={expense.foreign.currency}
+                    into={expense.currency}
                     rate={expense.foreign.rate}
                     spendDate={expense.spendDate}
                   />

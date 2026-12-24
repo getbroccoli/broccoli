@@ -25,6 +25,7 @@ fragment ExpenseRowParts on Expense {
   spendDate
   merchant
   description
+  currency
   total {
     ...ExpenseMoneyParts @unmask
   }
@@ -501,8 +502,8 @@ mutation UpdateExpenseSettings($input: UpdateExpenseSettingsInput!) {
   }
 }
 
-query ExpenseExchangeRate($currency: String!, $on: Date!) {
-  expenseExchangeRate(currency: $currency, on: $on) {
+query ExpenseExchangeRate($currency: String!, $on: Date!, $into: String!) {
+  expenseExchangeRate(currency: $currency, on: $on, into: $into) {
     rate
     rateDate
   }
@@ -607,8 +608,8 @@ mutation UpdateMileage($input: MileageUpdateInput!) {
   }
 }
 
-query PerDiemQuote($input: PerDiemInput!) {
-  perDiemQuote(input: $input) {
+query PerDiemQuote($input: PerDiemInput!, $expenseId: ID) {
+  perDiemQuote(input: $input, expenseId: $expenseId) {
     lines {
       start
       end

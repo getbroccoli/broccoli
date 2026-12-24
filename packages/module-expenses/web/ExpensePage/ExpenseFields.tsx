@@ -156,7 +156,7 @@ export function ExpenseFields({
         <textarea
           id="expense-description"
           rows={2}
-          maxLength={2000}
+          maxLength={200}
           value={values.description}
           onChange={(event) => set({ description: event.target.value })}
           disabled={disabled}
