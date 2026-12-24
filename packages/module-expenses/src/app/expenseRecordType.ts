@@ -119,6 +119,6 @@ export function expenseRecordType(orm: Orm): RecordTypeRegistration {
     keepAttachments: (record) =>
       isClaimable(record as StoredExpense)
         ? null
-        : "Files can't be deleted while the expense is in a claim. You can still add one.",
+        : "Files can’t be deleted while the expense is in a claim. You can still add files.",
   };
 }

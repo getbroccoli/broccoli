@@ -76,7 +76,7 @@ test("an employee can't delete the receipt of a claimed expense until the claim 
 
   expect(await deleteReceipt(amira.browser, receiptId)).toEqual({
     __typename: "ConflictError",
-    message: "Files can't be deleted while the expense is in a claim. You can still add one.",
+    message: "Files can’t be deleted while the expense is in a claim. You can still add files.",
   });
   await attachReceipt(amira.browser, expenseId, "late.jpg");
 

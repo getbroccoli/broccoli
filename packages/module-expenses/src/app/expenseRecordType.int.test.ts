@@ -2,7 +2,7 @@ import { expect, test } from "#test/support";
 
 import { expenseRecordType } from "./expenseRecordType";
 
-const KEPT = "Files can't be deleted while the expense is in a claim. You can still add one.";
+const KEPT = "Files can’t be deleted while the expense is in a claim. You can still add files.";
 
 test.for([
   { status: "not_claimed", reason: null },
