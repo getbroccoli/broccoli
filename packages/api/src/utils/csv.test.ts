@@ -160,6 +160,30 @@ it("quotes cells with commas, quotes or line breaks and doubles their quotes", (
   );
 });
 
+it.each([
+  "=1+1",
+  "+SUM(A1)",
+  "-cmd",
+  "@name",
+  "- Bring a laptop",
+  "\t=1+1",
+  "＝1+1",
+  "+44-20-7946-0958",
+])("writes an apostrophe before %j, which a spreadsheet would run", (cell) => {
+  expect(csvTextOf([[cell]])).toBe(`\uFEFF'${cell}\r\n`);
+});
+
+it("writes an apostrophe before a line break that hides a formula", () => {
+  expect(csvTextOf([["\n=1+1"]])).toBe('\uFEFF"\'\n=1+1"\r\n');
+});
+
+it.each(["-5", "-12.50", "+44 (0)20 7946 0958", "+447700900123", "3-4", "a=b", "-"])(
+  "writes %j as it is",
+  (cell) => {
+    expect(csvTextOf([[cell]])).toBe(`\uFEFF${cell}\r\n`);
+  },
+);
+
 it("writes only the BOM for no rows", () => {
   expect(csvTextOf([])).toBe("\uFEFF");
 });

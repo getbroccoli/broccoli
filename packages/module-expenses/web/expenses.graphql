@@ -759,6 +759,19 @@ query ExpenseClaims(
   }
 }
 
+query UnpaidClaims($employeeId: ID!) {
+  expenseClaims(statuses: [SUBMITTED, TO_PAY], employeeIds: [$employeeId], first: 200) {
+    edges {
+      node {
+        id
+      }
+    }
+    pageInfo {
+      hasNextPage
+    }
+  }
+}
+
 query ClaimedExpenses($statuses: [ExpenseStatus!], $first: Int, $after: String) {
   expenses(statuses: $statuses, first: $first, after: $after) {
     edges {

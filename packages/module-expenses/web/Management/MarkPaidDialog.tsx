@@ -20,6 +20,7 @@ type PaidClaim = {
   title: string;
   employeeName: string;
   total: Money;
+  /** False only when none are saved; the server refuses the ones this person may not see. */
   hasBank: boolean;
 };
 
@@ -40,7 +41,8 @@ export function MarkPaidDialog({
   const [method, setMethod] = useState<(typeof METHODS)[number]>("BANK_TRANSFER");
   const [reference, setReference] = useState("");
   const cache = useCache();
-  const [mark, { loading, error, payloadError }] = usePayloadMutation(MarkClaimsPaidDocument);
+  const [mark, { loading, error, payloadError, reset }] =
+    usePayloadMutation(MarkClaimsPaidDocument);
   const total = selectedTotal(claims, new Set(claims.map(({ id }) => id)));
   const missing = method === "BANK_TRANSFER" ? claims.find((claim) => !claim.hasBank) : undefined;
   const failure = missing
@@ -102,7 +104,11 @@ export function MarkPaidDialog({
           id="paid-method"
           className={SELECT_CLASS}
           value={method}
-          onChange={(event) => setMethod(event.target.value as (typeof METHODS)[number])}
+          disabled={loading}
+          onChange={(event) => {
+            setMethod(event.target.value as (typeof METHODS)[number]);
+            reset();
+          }}
         >
           {METHODS.map((each) => (
             <option key={each} value={each}>

@@ -223,4 +223,4 @@ Seeded on install: Travel, Accommodation, Meals, Subsistence, Client entertainme
 - **`expense_settings`:** one row: VAT registration, the receipt and age limits, the foreign rate tolerance, and the UK per diem rates and the share a provided meal takes off abroad.
 - **`expense_claims`:** what a person claimed together: optional `title`, `status` (`submitted`, `withdrawn`, `to_pay`, `closed`, `paid`), `submitted_total_minor` (at submission, never changes), `total_minor` (at submission, then the approved sum to pay) with `total_currency`, `submitted_at`, and while `paid` the day, method, reference, masked account and the batch it was paid in.
 
-Deleting an employee deletes their expenses, lines and claims.
+Deleting an employee deletes their expenses, lines and claims, paid ones included. The dialog that removes the person warns first, with how many claims are not paid yet.

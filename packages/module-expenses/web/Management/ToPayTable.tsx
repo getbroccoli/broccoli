@@ -132,7 +132,7 @@ export function ToPayTable({ search, toPayCount, onView, onSearch, onAfter }: Pr
             title: claimTitle(row),
             employeeName: personName(people.get(row.employeeId)),
             total: row.total,
-            hasBank: !people.has(row.employeeId) || Boolean(people.get(row.employeeId)?.bank),
+            hasBank: people.get(row.employeeId)?.bank !== null,
           }))}
           onPaid={() => setSelected(new Set())}
           onClose={() => setPaying(false)}
@@ -164,6 +164,9 @@ function columns(people: Map<string, PayPerson>): DataTableColumn<Row>[] {
       cell: (row) => {
         const person = people.get(row.employeeId);
         if (!person) return null;
+        if (person.bank === undefined) {
+          return <span className="text-muted-foreground">{t("management.hiddenBankDetails")}</span>;
+        }
         return person.bank ? (
           <span className="tabular-nums">{person.bank}</span>
         ) : (

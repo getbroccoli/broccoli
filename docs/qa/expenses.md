@@ -34,18 +34,21 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] Withdraw a submitted claim: its expenses go back to not claimed.
 - [ ] With more than 200 rows, My expenses and My claims have "Next page" and "First page"; their totals count every row.
 - [ ] Two expenses with the same receipt file say "Same receipt as" and name the other one.
+- [ ] When the employee's manager changes while a claim waits, the old manager's task says to ask for the claim to be withdrawn and sent again; sent again, it goes to the new manager.
 - [ ] The manager and Finance see whose claim or expense they opened; another employee's address says it can't be found and links back to Expenses.
 
 ## Pay
 
 - [ ] Finance sees Management › Expenses, open on "To pay" with its count; the employee does not.
 - [ ] "Mark paid" by bank transfer is refused for someone without bank details and says what to do; Payroll with a reference goes through.
+- [ ] With the bank details grant removed from the Finance profile, "Paid to" says "You can’t see this" and "Mark paid" by bank transfer says they can't see the person's bank details; Payroll goes through.
 - [ ] The person's own claim under "To pay" says they have no bank details and links to their profile; once added, the notice is gone. Nobody else sees it.
 - [ ] The paid claim shows "Paid" for its total, the date, method and reference; the employee's "Paid" total grows.
-- [ ] Both files of Export CSV hold the reference. Offline, the export says there was no answer. A merchant that starts with "=" shows as text in a spreadsheet.
+- [ ] Both files of Export CSV hold the reference. Offline, the export says there was no answer. A merchant or claim name that starts with "=" shows as text in a spreadsheet.
 - [ ] An expense of last year shows its year, "16 Dec 2025"; one of this year shows its weekday, "Wed 16 Dec".
 - [ ] With more than 50 claims picked, "Mark paid" says beside its buttons that 50 is the most at a time, on a phone too.
 - [ ] The "paid" email ends "by bank transfer" or "through payroll"; for another method it gives only the day.
+- [ ] Removing someone from People says how many of their claims aren't paid yet; with none, it says nothing.
 - [ ] Undo paid puts the claim back under "To pay".
 - [ ] With more than 200 rows, To pay, All, Paid and the Expenses tab have "Next page" and "First page"; a changed filter starts again at the first page.
 - [ ] Paying every claim of a later page shows the first page. Pressing Back while the payment runs leaves you where you went.

@@ -231,8 +231,9 @@ function fieldCells(
 }
 
 /** A spreadsheet runs a cell that starts like this, so an employee's text gets a leading apostrophe. */
-const FORMULA_START = /^[=+\-@\t\r]/;
-const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
+const FORMULA_START = /^[=+\-@＝＋－＠\t\r\n]/;
+/** A negative number or a phone number such as "+44 (0)20 7946 0958": digits run nothing. */
+const SIGNED_NUMBER = /^[+-][\d ().]*$/;
 
 /** RFC 4180, with a UTF-8 BOM and CRLF after every row. */
 function csvText(rows: readonly (readonly string[])[]): string {
@@ -240,6 +241,6 @@ function csvText(rows: readonly (readonly string[])[]): string {
 }
 
 function csvCell(cell: string): string {
-  const text = FORMULA_START.test(cell) && !PLAIN_NUMBER.test(cell) ? `'${cell}` : cell;
+  const text = FORMULA_START.test(cell) && !SIGNED_NUMBER.test(cell) ? `'${cell}` : cell;
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }

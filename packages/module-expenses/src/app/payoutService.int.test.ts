@@ -164,6 +164,19 @@ test("a bank transfer is refused when the employee has no bank details, and noth
   );
 });
 
+test("a bank transfer by someone who may not see the bank details says so", async ({
+  orm,
+  seed,
+}) => {
+  const { finance, aisha, manager } = await payable(orm, seed);
+  const services = expensesServices(orm, { read: () => Promise.resolve(new Map()) });
+  const { claimId } = await toPay(services, aisha, manager, "Team lunch", "86.00");
+
+  await expect(mark(services, finance.ctx, [claimId])).rejects.toThrow(
+    "You can’t see Aisha Begum’s bank details, so you can’t mark this paid by bank transfer. Choose another method, or ask an admin for access.",
+  );
+});
+
 test("one claim that is not to pay refuses the whole batch", async ({ orm, seed }) => {
   const { services, finance, aisha, manager } = await payable(orm, seed);
   const waiting = await toPay(services, aisha, manager, "Pret", "4.20");

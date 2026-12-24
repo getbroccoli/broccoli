@@ -1,4 +1,4 @@
-import { parseCsv } from "./csv";
+import { parseCsv, withoutFormulaGuard } from "./csv";
 import { parseXlsx } from "./xlsx";
 
 /** A sheet of a spreadsheet file, its rows of cells as a spreadsheet shows them; a CSV's has no name. */
@@ -8,8 +8,15 @@ export interface SpreadsheetSheet {
 }
 
 /** A CSV file's one sheet, or an Excel workbook's visible ones; null when the file is neither. */
-export function readSpreadsheet(bytes: Uint8Array): Promise<SpreadsheetSheet[] | null> {
-  return isExcelWorkbook(bytes) ? parseXlsx(bytes) : Promise.resolve(csvSheet(bytes));
+export async function readSpreadsheet(bytes: Uint8Array): Promise<SpreadsheetSheet[] | null> {
+  const sheets = isExcelWorkbook(bytes) ? await parseXlsx(bytes) : csvSheet(bytes);
+  // An export opened in Excel and saved as a workbook still holds its apostrophes.
+  return (
+    sheets?.map(({ name, rows }) => ({
+      name,
+      rows: rows.map((row) => row.map(withoutFormulaGuard)),
+    })) ?? null
+  );
 }
 
 /** Every Excel workbook is a ZIP archive, which starts with this signature. */
