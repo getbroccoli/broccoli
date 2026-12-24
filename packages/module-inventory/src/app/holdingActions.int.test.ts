@@ -91,10 +91,7 @@ test("taking it back as Worn at London office returns it to stock and closes the
   );
 });
 
-test("takes an asset back when the company has no location to keep it at", async ({
-  orm,
-  seed,
-}) => {
+test("takes an asset back without a location", async ({ orm, seed }) => {
   const { call, manager, sam, laptop, readAsset, holdings, history } = await laptopForSam(
     orm,
     seed,
