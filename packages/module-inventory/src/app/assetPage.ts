@@ -173,7 +173,11 @@ export const assetPage: AppPageDeclaration = {
         "warrantyUntil",
       ]),
       labels: { type: "Labels", props: THIS_ASSET, children: [] },
-      notes: savedFields("notes", ["notes"]),
+      notes: savedFields("notes", ["notes"], {
+        hints: { notes: "The holder and their manager can't see notes." },
+        // An image would join the attachments, which the holder reads.
+        images: false,
+      }),
       holdersSection: { type: "Section", props: { title: "Holders" }, children: ["holders"] },
       holders: {
         type: "RecordList",
@@ -275,10 +279,14 @@ function callButton(label: string, variant: string, action: string, values: obje
 }
 
 /** The asset's `fields` in a form that saves each change through Broccoli's field save. */
-function savedFields(key: string, fields: string[]) {
+function savedFields(
+  key: string,
+  fields: string[],
+  more?: { hints: Record<string, string>; images: boolean },
+) {
   return {
     type: "RecordForm",
-    props: { ...THIS_ASSET, fields, state: { $bindState: `/edit/${key}` } },
+    props: { ...THIS_ASSET, fields, state: { $bindState: `/edit/${key}` }, ...more },
     on: { change: { action: "saveField" } },
     children: [],
   };

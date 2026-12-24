@@ -643,7 +643,7 @@ keepAttachments: (record) =>
 
 It receives the record as `loadRecords`, or the property's `readRecords`, returns it. While it returns a sentence, core refuses every delete with that sentence and the attachments show it instead of **Delete**; adding a file stays possible. Deleting the record itself still deletes its files.
 
-In web SDK `^0.1.22`, a Markdown field in a `RecordForm` editing an existing record with attachments enabled lets an editor paste, drop or pick a PNG or JPEG. Save a new record before adding images. The upload inserts the attachment reference into the Markdown. Deleting that reference leaves the file under Attachments.
+In web SDK `^0.1.22`, a Markdown field in a `RecordForm` editing an existing record with attachments enabled lets an editor paste, drop or pick a PNG or JPEG. Save a new record before adding images. The upload inserts the attachment reference into the Markdown. Deleting that reference leaves the file under Attachments. Everyone who reads the record sees its attachments, so from web SDK 0.1.61 set the form's `images` to `false` for a field some of them may not read, such as one in `hiddenFields`.
 
 With web SDK `^0.1.24`, the editor shows the image once its attachment is available. A React page can pass `useRecordAttachments`'s `attachments` to `MarkdownField` and its `upload` callback to `onImage`.
 

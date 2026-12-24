@@ -37,6 +37,7 @@ type Props = {
   state?: FormValues;
   save?: "as_you_go" | "on_button";
   hints?: Record<string, string>;
+  images?: boolean;
 };
 
 /**
@@ -52,7 +53,15 @@ type Props = {
  * label and value rows.
  */
 export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<Props>) {
-  const { recordType, recordId, fields, state, save: saveMode, hints } = element.props;
+  const {
+    recordType,
+    recordId,
+    fields,
+    state,
+    save: saveMode,
+    hints,
+    images = true,
+  } = element.props;
   const [form, setForm] = useBoundProp<FormValues | undefined>(state, bindings?.state);
   const pageTitle = use(PageTitle);
   const inSide = use(PageSide);
@@ -195,7 +204,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
               id={fieldId(field)}
               field={field}
               attachmentRecord={
-                id ? { recordType, recordId: id, canUpload: record.canUpdate } : undefined
+                id ? { recordType, recordId: id, canUpload: images && record.canUpdate } : undefined
               }
               value={values[field.name] ?? null}
               error={errorTextOf(field)}

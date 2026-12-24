@@ -118,7 +118,7 @@ test("refuses a since date on a row with no holder", async ({ orm, seed }) => {
           {
             field: "holderSince",
             code: "RECORD_REFUSED",
-            text: "Only an asset with a holder has this date.",
+            text: "Only an asset with a holder has a Since.",
           },
         ],
       },
@@ -147,7 +147,7 @@ test("refuses a return-by date on a row with no holder", async ({ orm, seed }) =
           {
             field: "returnBy",
             code: "RECORD_REFUSED",
-            text: "Only an asset with a holder has this date.",
+            text: "Only an asset with a holder has a Return by.",
           },
         ],
       },
@@ -177,7 +177,7 @@ test("refuses a since date after today and keeps the counter for the next row", 
       {
         row: 2,
         problems: [
-          { field: "holderSince", code: "RECORD_REFUSED", text: "Pick today or an earlier day." },
+          { field: "holderSince", code: "RECORD_REFUSED", text: "Since can't be after today." },
         ],
       },
     ],

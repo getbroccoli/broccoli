@@ -137,10 +137,10 @@ function checkedAsset(
     throw refusal("location", "An asset with a holder has no location: leave one empty.");
   }
   if (!values.holder && values.holderSince) {
-    throw refusal("holderSince", "Only an asset with a holder has this date.");
+    throw refusal("holderSince", "Only an asset with a holder has a Since.");
   }
   if (!values.holder && values.returnBy) {
-    throw refusal("returnBy", "Only an asset with a holder has this date.");
+    throw refusal("returnBy", "Only an asset with a holder has a Return by.");
   }
   const { holder, holderSince: from, returnBy } = values;
   if (holder) {
@@ -156,9 +156,8 @@ function checkedAsset(
 /** A refusal about From, on the sheet's Since column; any other error as it is. */
 function onSheetColumn(error: unknown): unknown {
   if (!(error instanceof ApplicationError)) return error;
-  const [fieldError] = error.fieldErrors;
-  if (fieldError?.field !== "from") return error;
-  return new ApplicationError(error.code, error.message, [{ ...fieldError, field: "holderSince" }]);
+  if (error.fieldErrors[0]?.field !== "from") return error;
+  return refusal("holderSince", "Since can't be after today.");
 }
 
 function parsedAsset(input: Readonly<Record<string, unknown>>): ImportedAsset {
