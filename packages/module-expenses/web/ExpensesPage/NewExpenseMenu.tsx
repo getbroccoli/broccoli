@@ -1,4 +1,4 @@
-import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { usePayloadMutation, useQuery } from "@getbroccoli/web-sdk/data";
 import {
   Button,
   DropdownMenu,
@@ -12,12 +12,13 @@ import { toast } from "sonner";
 
 import {
   DeleteExpenseDocument,
+  ExpenseFormDocument,
   MyExpensesDocument,
   PrepareReceiptDocument,
   SyncReceiptDocument,
 } from "../__generated__/graphql";
 import { t } from "../i18n";
-import { postReceiptAttachment } from "../receiptUpload";
+import { isReceiptFile, postReceiptAttachment } from "../receiptUpload";
 
 import { MileageDialog } from "./MileageDialog";
 import { PerDiemDialog } from "./PerDiemDialog";
@@ -31,7 +32,12 @@ export function NewExpenseMenu() {
   const [remove] = usePayloadMutation(DeleteExpenseDocument, { refetch: [MyExpensesDocument] });
   const close = () => setOpened(null);
 
-  const scan = async (files: readonly File[]) => {
+  const { data: form } = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
+  const reads = form?.expenseReceiptReading === true;
+
+  const scan = async (dropped: readonly File[]) => {
+    const files = dropped.filter(isReceiptFile);
+    if (files.length < dropped.length) toast(t("expenses.notReceiptFile"));
     const drafts: string[] = [];
     for (const file of files) {
       const expenseId = await scanFile(file, prepare, sync, remove);
@@ -41,8 +47,10 @@ export function NewExpenseMenu() {
     if (files.length > 1 && drafts.length > 0) {
       toast(
         drafts.length === 1
-          ? t("expenses.receiptDrafted")
-          : t("expenses.receiptsDrafted", { count: String(drafts.length) }),
+          ? t(reads ? "expenses.receiptDrafted" : "expenses.receiptDraftedUnread")
+          : t(reads ? "expenses.receiptsDrafted" : "expenses.receiptsDraftedUnread", {
+              count: String(drafts.length),
+            }),
       );
     }
     return drafts;
@@ -59,7 +67,7 @@ export function NewExpenseMenu() {
           <MenuChoice
             icon={<Receipt aria-hidden />}
             label={t("expenses.newReceipt")}
-            hint={t("expenses.newReceiptHint")}
+            hint={t(reads ? "expenses.newReceiptHint" : "expenses.newReceiptHintUnread")}
             onClick={() => setOpened("receipt")}
           />
           <MenuChoice

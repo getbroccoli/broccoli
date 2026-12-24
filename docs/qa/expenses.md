@@ -1,0 +1,47 @@
+# QA: Expenses
+
+A manual check of recording, claiming, approving and paying expenses against a development stack.
+
+## Setup
+
+1. Start the stack and explore the demo company as in [QA setup](setup.md); you are the demo's owner.
+2. Invite three people with `example.com` addresses and accept each from Mailpit: an employee, their manager, and one who holds the "Finance" profile.
+3. Have a PNG or PDF receipt and a text file at hand. Receipts are read only where an AI key is set; without one the forms ask for the details.
+
+## Record
+
+- [ ] With nothing recorded, `/expenses` invites a first expense and the three totals read £0.00.
+- [ ] "New expense" offers a receipt, mileage and per diem; without receipt reading, nothing promises that a receipt fills in the form.
+- [ ] A text file as the receipt is refused with "A receipt has to be a PDF, JPG, PNG or HEIC file."
+- [ ] Saving with no category or total points at the first one missing and saves nothing.
+- [ ] Offline, Save keeps the dialog and everything typed, and says "No answer from Broccoli. Check your connection and try again."; closing it stays open and offers Discard. Online again, Save works.
+- [ ] "Paid in another currency" asks "How many pounds for 1 EUR" and works out the pounds.
+- [ ] Switching on "Return journey" for mileage renames the field "Distance, there and back".
+- [ ] The expense page shows the receipt beside the form, and the size of a small file in KB.
+- [ ] Change the merchant, then follow a menu link: "Discard your changes?" keeps you on the page with "Keep editing" and leaves with "Discard".
+- [ ] Save a change offline and leave at once: a message says the expense couldn’t be saved.
+
+## Claim and approve
+
+- [ ] In the list, an expense that needs details has no checkbox and its name lines up with the others.
+- [ ] Select two and Claim: the totals move from "To claim" to "On its way". A missing receipt is refused by the expense's name.
+- [ ] The manager's task lists each expense with its receipt; mileage reads "Mileage and per diem need no receipt."
+- [ ] Approve one, reject one with a reason and submit. The employee sees the reason in the list and on the expense, which offers Delete and Claim, and the old claim says it is "Not claimed again" until it is.
+- [ ] Withdraw a submitted claim: its expenses go back to not claimed.
+- [ ] The manager and Finance see whose claim or expense they opened; another employee's address says it can't be found and links back to Expenses.
+
+## Pay
+
+- [ ] Finance sees Management › Expenses, open on "To pay" with its count; the employee does not.
+- [ ] "Mark paid" by bank transfer is refused for someone without bank details and says what to do; Payroll with a reference goes through.
+- [ ] The paid claim shows "Paid" for its total, the date, method and reference; the employee's "Paid" total grows.
+- [ ] Both files of Export CSV hold the reference. Offline, the export says there was no answer.
+- [ ] Undo paid puts the claim back under "To pay".
+- [ ] With more than 200 rows, To pay, All, Paid and the Expenses tab have "Next page" and "First page"; a changed filter starts again at the first page.
+
+## Settings
+
+- [ ] Settings › Expenses has Options, Categories, Mileage rates and Per diem rates.
+- [ ] Letters in "Maximum age of a spend" are refused with "A whole number of days, such as 90."
+
+Repeat Record, Claim and Pay at 390 px wide: nothing scrolls sideways.

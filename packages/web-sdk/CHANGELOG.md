@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.61
+
+### Added
+
+- `DiscardPrompt` from `@getbroccoli/web-sdk/ui` asks "Discard your changes?" before a page with unsaved changes is left or reloaded. With `saving` it lets the person leave while the changes are being saved.
+
+### Changed
+
+- `byteSizeText`, and so a record's attachments, shows a file between 1 KB and 1 MB in kilobytes. A small photo no longer reads "0.0 MB".
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.60
 
 ### Changed

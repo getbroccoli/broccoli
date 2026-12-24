@@ -7,7 +7,7 @@ import {
   ExpenseSettingsDocument,
   UpdateForeignRateToleranceDocument,
 } from "../__generated__/graphql";
-import { saveFailureText } from "../expenseText";
+import { failureText } from "../failureText";
 import { t } from "../i18n";
 
 /** The foreign-rate tolerance. Other Options rows stay out of this screen. */
@@ -40,7 +40,7 @@ function ToleranceForm({
       refetch: [ExpenseSettingsDocument],
     },
   );
-  const failure = saveFailureText(payloadError) ?? error?.message;
+  const failure = failureText({ payloadError, error });
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();

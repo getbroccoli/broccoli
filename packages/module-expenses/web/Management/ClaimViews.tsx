@@ -4,7 +4,7 @@ import { t } from "../i18n";
 
 type Props = {
   active: "to_pay" | "all" | "paid";
-  toPayCount: number | undefined;
+  toPayCount: string | undefined;
   onChange: (view: "to_pay" | "all" | "paid") => void;
 };
 
@@ -18,7 +18,7 @@ export function ClaimViews({ active, toPayCount, onChange }: Props) {
           name:
             toPayCount === undefined
               ? t("management.view.toPay")
-              : t("management.view.toPayCount", { count: String(toPayCount) }),
+              : t("management.view.toPayCount", { count: toPayCount }),
         },
         { slug: "all", name: t("management.view.all") },
         { slug: "paid", name: t("management.view.paid") },

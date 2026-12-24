@@ -15,6 +15,7 @@ export interface AccountLineRow {
   submittedAt: Date;
   paidOn: string | null;
   paymentMethod: PaymentMethod | null;
+  paymentReference: string | null;
   employeeId: string;
   expenseStatus: ExpenseStatus;
   kind: ExpenseKind;
@@ -51,6 +52,37 @@ export async function countAccountLines(db: Orm | Tx, filter: ClaimFilter): Prom
   return row?.count ?? 0;
 }
 
+/** What each exported line reads. */
+const LINE_COLUMNS = {
+  claimId: expenseClaims.id,
+  claimTitle: expenseClaims.title,
+  submittedAt: expenseClaims.submittedAt,
+  paidOn: expenseClaims.paidOn,
+  paymentMethod: expenseClaims.paymentMethod,
+  paymentReference: expenseClaims.paymentReference,
+  employeeId: expenseClaims.employeeId,
+  expenseStatus: expenses.status,
+  kind: expenses.kind,
+  spendDate: expenses.spendDate,
+  merchant: expenses.merchant,
+  expenseDescription: expenses.description,
+  lineDescription: expenseLines.description,
+  categoryName: expenseCategories.name,
+  ledgerCode: expenseCategories.ledgerCode,
+  amountMinor: expenseLines.amountMinor,
+  paysMinor: expenseLines.paysMinor,
+  vatMinor: expenseLines.vatMinor,
+  vatRate: expenseLines.vatRate,
+  currency: expenses.totalCurrency,
+  miles: expenseLines.miles,
+  ratePence: expenseLines.ratePence,
+  taxableMinor: expenseLines.taxableMinor,
+  originalMinor: expenseLines.originalMinor,
+  originalCurrency: expenseLines.originalCurrency,
+  rate: expenses.foreignRate,
+  source: expenses.foreignSource,
+};
+
 /**
  * The filter's lines, newest claim first, then spend date, expense and line position.
  * One query (the names are read separately).
@@ -60,34 +92,7 @@ export async function findAccountLines(
   filter: ClaimFilter,
 ): Promise<AccountLineRow[]> {
   const rows = await ormOf(db)
-    .select({
-      claimId: expenseClaims.id,
-      claimTitle: expenseClaims.title,
-      submittedAt: expenseClaims.submittedAt,
-      paidOn: expenseClaims.paidOn,
-      paymentMethod: expenseClaims.paymentMethod,
-      employeeId: expenseClaims.employeeId,
-      expenseStatus: expenses.status,
-      kind: expenses.kind,
-      spendDate: expenses.spendDate,
-      merchant: expenses.merchant,
-      expenseDescription: expenses.description,
-      lineDescription: expenseLines.description,
-      categoryName: expenseCategories.name,
-      ledgerCode: expenseCategories.ledgerCode,
-      amountMinor: expenseLines.amountMinor,
-      paysMinor: expenseLines.paysMinor,
-      vatMinor: expenseLines.vatMinor,
-      vatRate: expenseLines.vatRate,
-      currency: expenses.totalCurrency,
-      miles: expenseLines.miles,
-      ratePence: expenseLines.ratePence,
-      taxableMinor: expenseLines.taxableMinor,
-      originalMinor: expenseLines.originalMinor,
-      originalCurrency: expenseLines.originalCurrency,
-      rate: expenses.foreignRate,
-      source: expenses.foreignSource,
-    })
+    .select(LINE_COLUMNS)
     .from(expenseClaims)
     .innerJoin(expenses, eq(expenses.claimId, expenseClaims.id))
     .innerJoin(expenseLines, eq(expenseLines.expenseId, expenses.id))

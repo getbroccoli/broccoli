@@ -34,8 +34,11 @@ export interface ClaimPayment {
   paymentBatchId: string;
 }
 
+/** When a claim was submitted, to the millisecond a cursor carries; the column keeps microseconds. */
+export const CLAIM_SORT_TIME = sql`date_trunc('milliseconds', ${expenseClaims.submittedAt})`;
+
 const NEWEST_FIRST = keysetOrder(
-  [{ expression: sql`${expenseClaims.submittedAt}`, descending: true }],
+  [{ expression: CLAIM_SORT_TIME, descending: true }],
   sql`${expenseClaims.id}`,
   true,
 );

@@ -1,7 +1,6 @@
-import { PayloadFailure } from "@getbroccoli/web-sdk/data";
-
 import type { ExpensePartsFragment } from "../__generated__/graphql";
 import { expenseName } from "../expenseText";
+import { caughtFailureText } from "../failureText";
 import { t } from "../i18n";
 
 /** What Claim now needs of the expense it just saved. */
@@ -29,14 +28,9 @@ export async function claimSaved(
     await claim([expense.id], name.slice(0, CLAIM_TITLE_MAX));
     return { claimed: true };
   } catch (error) {
-    return { claimed: false, reason: claimFailureText(error) };
+    return { claimed: false, reason: caughtFailureText(error) };
   }
 }
 
 /** The API's limit on a claim's title. */
 export const CLAIM_TITLE_MAX = 120;
-
-function claimFailureText(error: unknown): string {
-  if (error instanceof PayloadFailure) return (error.payloadError as { message: string }).message;
-  return error instanceof Error ? error.message : t("newExpense.claimFailed");
-}

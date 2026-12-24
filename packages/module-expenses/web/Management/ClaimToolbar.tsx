@@ -6,7 +6,7 @@ import { type ReactNode, useState } from "react";
 import { ExpenseLabelsDocument } from "../__generated__/graphql";
 import { filterBarText } from "../filterBarText";
 import { t } from "../i18n";
-import type { ManagementSearch } from "../managementSearch";
+import type { ClaimFilterSearch, ManagementSearch } from "../managementSearch";
 
 import { ClaimEmployeePicker } from "./ClaimEmployeePicker";
 import { chipsOf, filterSearchOf, pendingChipsOf, type ClaimViewName } from "./claimFilters";
@@ -18,9 +18,9 @@ const MAX_CHIPS = 6;
 type Props = {
   search: ManagementSearch;
   view: ClaimViewName;
-  toPayCount: number | undefined;
+  toPayCount: string | undefined;
   onView: (view: ClaimViewName) => void;
-  onSearch: (filters: Omit<ManagementSearch, "tab" | "view">) => void;
+  onSearch: (filters: ClaimFilterSearch) => void;
   actions: ReactNode;
 };
 

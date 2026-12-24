@@ -15,11 +15,17 @@ export function ExpenseApprovalPreview({ recordId }: ApprovalPreviewProps) {
   const { data } = useQuery(ExpenseReceiptHighlightsDocument, { variables: { id: recordId } });
   const hasImage = attachments.some(({ mimeType }) => drawable(mimeType));
   const file = attachments[0];
+  // Mileage and per diem are paid at a rate, so the approver has no receipt to look for.
+  const needsNone = data?.expense != null && data.expense.kind !== "RECEIPT";
   if (loading && !file) return <Skeleton className="h-80 rounded-xl" />;
   if (!file) {
     return (
       <p className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">
-        {error ? t("expense.receiptFailed") : t("expense.noReceipt")}
+        {error
+          ? t("expense.receiptFailed")
+          : needsNone
+            ? t("expense.receiptNotNeeded")
+            : t("expense.noReceipt")}
       </p>
     );
   }

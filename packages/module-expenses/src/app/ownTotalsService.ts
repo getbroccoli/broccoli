@@ -5,6 +5,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { ownTotals, type TotalRow } from "../db";
 import type { ExpensesDependencies } from "./dependencies";
+import { expenseProperty, readableExpenses } from "./expenseRecordType";
 
 export interface OwnTotal {
   total: Money;
@@ -36,7 +37,11 @@ export function createOwnTotalsService({
       if (!employeeId) throw new ApplicationError("FORBIDDEN", "Only an employee claims expenses.");
       const currency = await companyCurrency.read(ctx);
       const paidFrom = parseCalendarDate(`${today().slice(0, 4)}-01-01`)!;
-      const totals = await ownTotals(orm, employeeId, { currency, paidFrom });
+      const totals = await ownTotals(orm, employeeId, {
+        currency,
+        paidFrom,
+        readable: await readableExpenses(ctx, expenseProperty(orm)),
+      });
       const money = ({ minor, count }: TotalRow) => ({ total: { minor, currency }, count });
       return {
         toClaim: money(totals.toClaim),

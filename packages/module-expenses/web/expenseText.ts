@@ -53,21 +53,22 @@ export function selectedTotal(
   return { minor: `${minor}`, currency: picked[0]!.total.currency };
 }
 
-/** A claim's money: what was submitted, and once decided what was rejected and is to pay. */
+/** A claim's money: what was submitted, and once decided what was rejected and is to pay, or was paid. */
 export function claimMoney(claim: { status: string; submittedTotal: Money; total: Money }): {
   submitted: Money;
   rejected?: Money;
   toPay?: Money;
+  paid?: Money;
 } {
   const { submittedTotal, total } = claim;
-  if (claim.status !== "TO_PAY" && claim.status !== "CLOSED") return { submitted: submittedTotal };
+  if (!["TO_PAY", "CLOSED", "PAID"].includes(claim.status)) return { submitted: submittedTotal };
   const rejectedMinor = BigInt(submittedTotal.minor) - BigInt(total.minor);
   return {
     submitted: submittedTotal,
     ...(rejectedMinor === 0n
       ? {}
       : { rejected: { minor: `${rejectedMinor}`, currency: total.currency } }),
-    toPay: total,
+    ...(claim.status === "PAID" ? { paid: total } : { toPay: total }),
   };
 }
 
@@ -213,6 +214,8 @@ function fieldText(field: string, code: string): string[] {
   if (field === "miles" && code === "amount") return [t("mileage.milesAmount")];
   if (field === "passengers") return [t("mileage.passengersInvalid")];
   if (field === "rate" && code === "unavailable") return [t("expense.foreign.noRate")];
+  if (field === "claimIds" && code === "too_many") return [t("management.tooManyPaid")];
+  if (field === "expenseIds" && code === "too_many") return [t("expenses.claim.tooMany")];
   if (/^lines\.\d+\.amount$/.test(field)) return [t("expense.linesInvalid")];
   return [];
 }

@@ -255,6 +255,7 @@ query Expense($id: ID!) {
 query ExpenseReceiptHighlights($id: ID!) {
   expense(id: $id) {
     id
+    kind
     receiptHighlights {
       field
       attachmentId

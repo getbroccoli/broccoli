@@ -16,12 +16,7 @@ export function saveCsv(filename: string, text: BlobPart): void {
 
 /** Downloads one row per claim from the core export. */
 export async function downloadClaims(body: unknown): Promise<void> {
-  const response = await fetch("/api/record-exports", {
-    method: "POST",
-    credentials: "include",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  const response = await post("/api/record-exports", body);
   if (!response.ok) {
     const payload = (await response.json().catch(() => null)) as { error?: string } | null;
     throw new Error(payload?.error || t("management.export.failed"));
@@ -34,12 +29,7 @@ export async function downloadClaims(body: unknown): Promise<void> {
 
 /** Downloads one row per line. The query stays a request, not a hook, because it runs on click. */
 export async function downloadLines(variables: Omit<ClaimQuery, "first">): Promise<void> {
-  const response = await fetch("/api/graphql", {
-    method: "POST",
-    credentials: "include",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ query: LINES_QUERY, variables }),
-  });
+  const response = await post("/api/graphql", { query: LINES_QUERY, variables });
   const payload = (await response.json().catch(() => null)) as {
     data?: { expenseClaimLinesExport?: { name: string; text: string } };
     errors?: { message: string }[];
@@ -49,6 +39,20 @@ export async function downloadLines(variables: Omit<ClaimQuery, "first">): Promi
     throw new Error(payload?.errors?.[0]?.message || t("management.export.failed"));
   }
   saveCsv(file.name, file.text);
+}
+
+async function post(url: string, body: unknown): Promise<Response> {
+  try {
+    return await fetch(url, {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    // Without an answer there are only the browser's words, such as "Failed to fetch".
+    throw new Error(t("expenses.noAnswer"));
+  }
 }
 
 function filenameOf(header: string | null): string | null {

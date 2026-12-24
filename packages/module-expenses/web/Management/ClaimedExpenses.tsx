@@ -5,7 +5,7 @@ import { DataTable, type DataTableColumn } from "@getbroccoli/web-sdk/ui";
 import { ClaimedExpensesDocument, type ExpenseRowPartsFragment } from "../__generated__/graphql";
 import { claimTitle, expenseCategories, expenseDay, expenseName } from "../expenseText";
 import { t } from "../i18n";
-import { countLabel, loadFailedNotice } from "../tableNotes";
+import { countLabel, cursorPager, loadFailedNotice } from "../tableNotes";
 import { ExpenseStatusPill } from "../ExpenseStatusPill";
 import { PaidAmount } from "../PaidAmount";
 
@@ -14,19 +14,25 @@ import { type PayPerson, usePayPeople } from "./payPeople";
 
 type Row = ExpenseRowPartsFragment;
 
-// shortcut: the first 200 claimed expenses; add the pager when a company has more.
+type Props = {
+  after: string | undefined;
+  onAfter: (after: string | undefined) => void;
+};
+
 const PAGE = 200;
 const SORT = { key: "date", direction: "desc" } as const;
 const CLAIMED = ["SUBMITTED", "APPROVED", "REJECTED"] as const;
 
 /** Every claimed expense, newest spend first. */
-export function ClaimedExpenses() {
+export function ClaimedExpenses({ after, onAfter }: Props) {
   const navigate = useNavigate();
   const { data, loading, error, refetch } = useQuery(ClaimedExpensesDocument, {
-    variables: { statuses: [...CLAIMED], first: PAGE },
+    variables: { statuses: [...CLAIMED], first: PAGE, after },
   });
   const rows = data?.expenses.edges.map(({ node }) => node);
   const { people } = usePayPeople((rows ?? []).map((row) => row.employeeId));
+
+  const pager = cursorPager(data?.expenses.pageInfo, after, onAfter);
 
   return (
     <DataTable
@@ -42,7 +48,13 @@ export function ClaimedExpenses() {
       }
       emptyState={t("management.emptyExpenses")}
       notice={loadFailedNotice(error, refetch)}
-      summary={countLabel(rows, t("expenses.countOne"), (count) => t("expenses.count", { count }))}
+      summary={countLabel(
+        rows,
+        t("expenses.countOne"),
+        (count) => t("expenses.count", { count }),
+        pager,
+      )}
+      pager={pager}
     />
   );
 }
@@ -55,14 +67,17 @@ function columns(people: Map<string, PayPerson>): DataTableColumn<Row>[] {
       // A pinned name can cover the rejection reason on narrow screens.
       className: "min-w-32 whitespace-normal max-lg:left-auto max-lg:shadow-none",
       cell: (row) => (
-        <Link
-          to="/expenses/$expenseId"
-          params={{ expenseId: row.id }}
-          className="font-medium hover:underline"
-          onClick={(event) => event.stopPropagation()}
-        >
-          {expenseName({ ...row, miles: row.mileage?.miles ?? null })}
-        </Link>
+        <div className="flex flex-col items-start gap-1">
+          <Link
+            to="/expenses/$expenseId"
+            params={{ expenseId: row.id }}
+            className="font-medium hover:underline"
+            onClick={(event) => event.stopPropagation()}
+          >
+            {expenseName({ ...row, miles: row.mileage?.miles ?? null })}
+          </Link>
+          <div className="sm:hidden">{statusPill(row)}</div>
+        </div>
       ),
     },
     {
@@ -105,9 +120,9 @@ function columns(people: Map<string, PayPerson>): DataTableColumn<Row>[] {
     {
       id: "status",
       header: t("expenses.column.status"),
-      cell: (row) => (
-        <ExpenseStatusPill status={row.status} decisionComment={row.decisionComment} inList />
-      ),
+      // On a phone it stands under the name, so the total fits.
+      className: "max-sm:hidden",
+      cell: statusPill,
     },
     {
       id: "total",
@@ -116,4 +131,8 @@ function columns(people: Map<string, PayPerson>): DataTableColumn<Row>[] {
       cell: (row) => <PaidAmount expense={row} />,
     },
   ];
+}
+
+function statusPill(row: Row) {
+  return <ExpenseStatusPill status={row.status} decisionComment={row.decisionComment} inList />;
 }

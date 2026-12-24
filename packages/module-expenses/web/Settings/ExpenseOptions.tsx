@@ -9,6 +9,7 @@ import {
   UpdateExpenseSettingsDocument,
 } from "../__generated__/graphql";
 import { amountText } from "../ExpensePage/expenseValues";
+import { failureText } from "../failureText";
 import { t } from "../i18n";
 
 /** VAT, the receipt threshold and how old a spend may be. */
@@ -45,9 +46,8 @@ function OptionsForm({ settings }: { settings: Settings }) {
   const [update, updated] = usePayloadMutation(UpdateExpenseSettingsDocument, {
     refetch: [ExpenseSettingsDocument, ExpenseFormDocument],
   });
-  const failure = updated.payloadError?.message ?? updated.error?.message;
+  const failure = failureText(updated);
   const ageDays = Number(age);
-  const canSave = receipt.trim() !== "" && Number.isInteger(ageDays) && ageDays >= 0;
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -106,6 +106,8 @@ function OptionsForm({ settings }: { settings: Settings }) {
             id="expense-max-age"
             inputMode="numeric"
             required
+            pattern="[0-9]+"
+            title={t("settings.expenses.options.ageInvalid")}
             value={age}
             disabled={updated.loading}
             aria-describedby="expense-max-age-hint"
@@ -136,7 +138,7 @@ function OptionsForm({ settings }: { settings: Settings }) {
         >
           {t("settings.expenses.cancel")}
         </Button>
-        <Button type="submit" size="sm" disabled={updated.loading || !canSave}>
+        <Button type="submit" size="sm" disabled={updated.loading}>
           {t("settings.expenses.save")}
         </Button>
       </div>

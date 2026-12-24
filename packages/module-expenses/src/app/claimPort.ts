@@ -25,6 +25,7 @@ import { inRecordScope, isInRecordScope, type SecurityContext } from "@getbrocco
 import { z } from "zod";
 
 import {
+  CLAIM_SORT_TIME,
   claimConditionWhere,
   claimRepository,
   claimWhere,
@@ -123,7 +124,7 @@ async function fetchSubmitted(
     filter,
     conditions,
     keysetOrder(
-      [{ expression: sql`${expenseClaims.submittedAt}`, descending: direction === "DESC" }],
+      [{ expression: CLAIM_SORT_TIME, descending: direction === "DESC" }],
       sql`${expenseClaims.id}`,
       false,
     ),
@@ -198,6 +199,7 @@ function portRecord(claim: StoredClaim): PortRecord {
       status: claim.status,
       paidOn: claim.paidOn,
       paymentMethod: claim.paymentMethod,
+      paymentReference: claim.paymentReference,
       total: moneyJson({ minor: claim.totalMinor, currency: claim.totalCurrency }),
     },
   };
@@ -253,5 +255,6 @@ const CLAIM_FIELDS: FieldDescription[] = [
     ],
     filterable: true,
   },
+  { name: "paymentReference", label: "Payment reference", kind: "text" },
   { name: "total", label: "Total", kind: "money", currency: "company" },
 ];

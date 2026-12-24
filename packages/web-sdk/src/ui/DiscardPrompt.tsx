@@ -1,4 +1,6 @@
 import { useBlocker } from "@tanstack/react-router";
+
+import { t } from "../copy";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -8,16 +10,18 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@getbroccoli/web-sdk/ui";
+} from "./alert-dialog";
 
-import { t } from "@/i18n";
-
-type Props = { unsaved: boolean };
+type Props = {
+  unsaved: boolean;
+  /** The changes are on their way, so leaving asks nothing; the browser still asks on reload. */
+  saving?: boolean;
+};
 
 /** Asks "Discard your changes?" before leaving a page with unsaved changes; the browser asks on reload. */
-export function DiscardPrompt({ unsaved }: Props) {
+export function DiscardPrompt({ unsaved, saving = false }: Props) {
   const blocker = useBlocker({
-    shouldBlockFn: () => unsaved,
+    shouldBlockFn: () => unsaved && !saving,
     enableBeforeUnload: () => unsaved,
     withResolver: true,
   });
@@ -28,13 +32,13 @@ export function DiscardPrompt({ unsaved }: Props) {
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("appPages.discard.title")}</AlertDialogTitle>
-          <AlertDialogDescription>{t("appPages.discard.detail")}</AlertDialogDescription>
+          <AlertDialogTitle>{t("discard.title")}</AlertDialogTitle>
+          <AlertDialogDescription>{t("discard.detail")}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{t("appPages.discard.keepEditing")}</AlertDialogCancel>
+          <AlertDialogCancel>{t("discard.keepEditing")}</AlertDialogCancel>
           <AlertDialogAction variant="destructive" onClick={() => blocker.proceed?.()}>
-            {t("appPages.discard.confirm")}
+            {t("discard.confirm")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

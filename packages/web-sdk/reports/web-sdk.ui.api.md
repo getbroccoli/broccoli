@@ -241,6 +241,9 @@ export function DialogHeader(input: React_2.ComponentProps<"div">): React_2.JSX.
 // @public (undocumented)
 export function DialogTitle(input: Dialog_2.Title.Props): React_2.JSX.Element;
 
+// @public
+export function DiscardPrompt(input: Props_4): JSX.Element;
+
 // @public (undocumented)
 export function DropdownMenu(input: Menu.Root.Props): React_2.JSX.Element;
 
@@ -323,7 +326,7 @@ export interface FieldFilter {
 export function fieldFilterOf(input: FilterChip): FieldFilter | null;
 
 // @public
-export function FilterBar(input: Props_4): JSX.Element;
+export function FilterBar(input: Props_5): JSX.Element;
 
 // @public (undocumented)
 export type FilterBarSearch = {
@@ -433,7 +436,7 @@ export type FilterValueText = {
 };
 
 // @public
-export function GroupMenu(input: Props_5): JSX.Element;
+export function GroupMenu(input: Props_6): JSX.Element;
 
 // @public (undocumented)
 export function Input(input: React_2.ComponentProps<"input">): React_2.JSX.Element;
@@ -454,7 +457,7 @@ export function newChip(field: FilterField): FilterChip;
 export function operatorsOf(kind: FilterKind): readonly FilterOperator[];
 
 // @public
-export function OptionCard<Value extends string>(input: Props_6<Value>): JSX.Element;
+export function OptionCard<Value extends string>(input: Props_7<Value>): JSX.Element;
 
 // @public (undocumented)
 export function Popover(input: Popover_2.Root.Props): React_2.JSX.Element;
@@ -484,6 +487,13 @@ type Props = {
 
 // @public (undocumented)
 type Props_10 = {
+    tone: StatusTone;
+    children: ReactNode;
+    className?: string;
+};
+
+// @public (undocumented)
+type Props_11 = {
     start?: ReactNode | ((actions: ReactNode) => ReactNode);
     end?: ReactNode;
     menu?: ReactNode;
@@ -491,13 +501,13 @@ type Props_10 = {
 };
 
 // @public (undocumented)
-type Props_11 = ComponentProps<typeof Button> & {
+type Props_12 = ComponentProps<typeof Button> & {
     icon: ReactNode;
     label: string;
 };
 
 // @public (undocumented)
-type Props_12 = {
+type Props_13 = {
     views: readonly View[];
     active: string;
     onChange: (slug: string) => void;
@@ -530,6 +540,12 @@ type Props_3 = {
 
 // @public (undocumented)
 type Props_4 = {
+    unsaved: boolean;
+    saving?: boolean;
+};
+
+// @public (undocumented)
+type Props_5 = {
     fields: readonly FilterField[];
     chips: readonly FilterChip[];
     onChange: (chips: FilterChip[]) => void;
@@ -545,7 +561,7 @@ type Props_4 = {
 };
 
 // @public (undocumented)
-type Props_5 = {
+type Props_6 = {
     fields: readonly {
         name: string;
         label: string;
@@ -556,7 +572,7 @@ type Props_5 = {
 };
 
 // @public (undocumented)
-type Props_6<Value extends string> = {
+type Props_7<Value extends string> = {
     name: string;
     value: Value;
     selected: Value;
@@ -568,7 +584,7 @@ type Props_6<Value extends string> = {
 };
 
 // @public (undocumented)
-type Props_7 = {
+type Props_8 = {
     id: string;
     label: string;
     value: string | null;
@@ -582,7 +598,7 @@ type Props_7 = {
 };
 
 // @public (undocumented)
-type Props_8<SortKey extends string> = {
+type Props_9<SortKey extends string> = {
     columns: readonly {
         sortKey: SortKey;
         header: string;
@@ -591,15 +607,8 @@ type Props_8<SortKey extends string> = {
     onSortChange: (sort: DataTableSort<SortKey>) => void;
 };
 
-// @public (undocumented)
-type Props_9 = {
-    tone: StatusTone;
-    children: ReactNode;
-    className?: string;
-};
-
 // @public
-export function SecretField(input: Props_7): JSX.Element;
+export function SecretField(input: Props_8): JSX.Element;
 
 // @public
 export function Sheet(input: Dialog_2.Root.Props): React_2.JSX.Element;
@@ -617,7 +626,7 @@ export function SheetTitle(input: Dialog_2.Title.Props): React_2.JSX.Element;
 export function Skeleton(input: React.ComponentProps<"div">): JSX.Element;
 
 // @public
-export function SortMenu<SortKey extends string>(input: Props_8<SortKey>): JSX.Element;
+export function SortMenu<SortKey extends string>(input: Props_9<SortKey>): JSX.Element;
 
 // @public
 export function splitViews<V extends {
@@ -629,7 +638,7 @@ export function splitViews<V extends {
 };
 
 // @public
-export function StatusPill(input: Props_9): JSX.Element;
+export function StatusPill(input: Props_10): JSX.Element;
 
 // @public
 export type StatusTone = "POSITIVE" | "NEGATIVE" | "PENDING" | "NEUTRAL";
@@ -679,13 +688,13 @@ interface TableStateProps {
 }
 
 // @public
-export function TableToolbar(input: Props_10): JSX.Element;
+export function TableToolbar(input: Props_11): JSX.Element;
 
 // @public
-export function TableToolbarButton(input: Props_11): JSX.Element;
+export function TableToolbarButton(input: Props_12): JSX.Element;
 
 // @public
-export function TableViews(input: Props_12): JSX.Element;
+export function TableViews(input: Props_13): JSX.Element;
 
 // @public (undocumented)
 export function Tabs(input: Tabs_2.Root.Props): JSX.Element;

@@ -77,6 +77,7 @@ export function NewExpenseDialog({
   const { claim, loading: claiming } = useClaimExpenses();
   const saving = writing || claiming;
   const [refusedClose, setRefusedClose] = useState(false);
+  const [failedClose, setFailedClose] = useState(false);
   const showInvalid = invalid ?? refusedClose;
   const form = () => document.getElementById(formId) as HTMLFormElement | null;
 
@@ -106,7 +107,7 @@ export function NewExpenseDialog({
       saved = await write();
     } catch (error) {
       // The form shows why; a close stays open so nothing typed is lost.
-      if (asDraft) setRefusedClose(true);
+      if (asDraft) setFailedClose(true);
       throw error;
     }
     if (claimNow && saved) {
@@ -180,7 +181,7 @@ export function NewExpenseDialog({
             {showInvalid ? t("newExpense.fixToKeep") : `${note} ${t("newExpense.claimNowNote")}`}
           </p>
           <div className="ml-auto flex shrink-0 gap-2">
-            {(drafted || refusedClose || showInvalid) && (
+            {(drafted || failedClose || showInvalid) && (
               <Button
                 type="button"
                 variant="ghost"

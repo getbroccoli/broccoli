@@ -1,6 +1,6 @@
 import { type ComponentRenderProps, useBoundProp, useStateStore } from "@json-render/react";
 import { isFieldShown } from "@getbroccoli/sdk/customFields";
-import { cn } from "@getbroccoli/web-sdk/ui";
+import { cn, DiscardPrompt } from "@getbroccoli/web-sdk/ui";
 import { use, useEffect, useId, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -8,7 +8,6 @@ import type { PersonOption } from "@/features/employees";
 
 import { formPersonName, hasValue, type ListField } from "./listField";
 import { changedFieldsOf } from "./changedFieldsOf";
-import { DiscardPrompt } from "./DiscardPrompt";
 import { DraftUploads } from "./draftUploads";
 import { fieldErrorText } from "./fieldErrorText";
 import { FieldSaveNote } from "./FieldSaveNote";

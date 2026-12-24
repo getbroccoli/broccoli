@@ -10,7 +10,7 @@ import {
   MyExpensesDocument,
   UpdateMileageRatesDocument,
 } from "../__generated__/graphql";
-import { saveFailureText } from "../expenseText";
+import { failureText } from "../failureText";
 import { t } from "../i18n";
 import { carRateWarning, hmrcRateText } from "../mileageText";
 
@@ -50,7 +50,7 @@ function RatesTable({ rates }: { rates: readonly Rate[] }) {
     // A rate has no id, so the list query cannot be updated from the payload.
     refetch: [MileageRatesDocument, MyExpensesDocument],
   });
-  const failure = saveFailureText(payloadError) ?? error?.message;
+  const failure = failureText({ payloadError, error });
   const shown = rates.map((rate) => displayed(rate, editing ? draft : null));
   const warning = shown.map(carRateWarning).find((text) => text !== null) ?? null;
 
