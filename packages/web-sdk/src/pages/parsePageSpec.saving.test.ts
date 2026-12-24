@@ -88,6 +88,11 @@ it("requires a change call when a form saves as you go", () => {
   );
 });
 
+it("refuses a change call on the fields admins add, which may be several", () => {
+  const element = { ...form({ ...edit, fields: ["custom.*"] }), on: { change: save } };
+  expect(appElement(element).problem).toContain("saves each change, so it holds one field.");
+});
+
 it("accepts a Save button for several fields", () => {
   const element = {
     ...form({ ...edit, fields: ["stops", "status"], save: "on_button" }),

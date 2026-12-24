@@ -168,6 +168,8 @@ export const assetPage: AppPageDeclaration = {
       moreDetails: savedFields("moreDetails", [
         "condition",
         ...ASSET_CUSTOM_FIELDS.map(({ id }) => id),
+        // Every field an admin added to assets in Settings.
+        "custom.*",
         "purchaseDate",
         "purchasePrice",
         "warrantyUntil",

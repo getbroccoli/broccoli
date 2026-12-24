@@ -14,6 +14,7 @@ import {
   type PageComponent,
   type PageKind,
   type PagePropsOf,
+  SETTINGS_FIELDS,
 } from "./pageCatalog";
 import { mainListProblem } from "./mainListProblem";
 import { childTypeProblem, MAX_ELEMENTS, nestingProblem, slotsOf } from "./nestingProblem";
@@ -212,16 +213,15 @@ function formOrCheckProblem(
   if (type === "RecordForm") {
     const { fields, hints, save } = props as PagePropsOf<"RecordForm">;
     const hinted = Object.keys(hints ?? {}).find((name) => !fields.includes(name));
-    if (hinted !== undefined) {
-      return `gives a hint for ${hinted}, which is not one of its fields.`;
-    }
+    if (hinted !== undefined) return `gives a hint for ${hinted}, which is not one of its fields.`;
     if (save === "on_button" && bindings.change)
       return 'A RecordForm with save "on_button" saves with its Save button, so it binds save, not change.';
     if (save !== "on_button" && bindings.save)
       return 'A RecordForm binds save only with save "on_button".';
     if (save === "as_you_go" && !bindings.change)
       return 'A RecordForm with save "as_you_go" needs on.change: saveField on an app page, or call for one computed field.';
-    return bindings.change?.action === "call" && fields.length > 1 ? ONE_FIELD_SAVING : null;
+    const several = fields.length > 1 || fields.includes(SETTINGS_FIELDS);
+    return bindings.change?.action === "call" && several ? ONE_FIELD_SAVING : null;
   }
   if (type !== "RecordList") return null;
   const { bulkSelection, selection, checkField, checkState } = props as PagePropsOf<"RecordList">;

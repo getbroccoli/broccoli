@@ -25,7 +25,7 @@ import { useButtonSave } from "./useButtonSave";
 import { useFieldErrors } from "./useFieldErrors";
 import { useMoneyCommits } from "./useMoneyCommits";
 import { useFieldEmitter, useFieldSave, useQueuedFieldWrites } from "./useFieldSave";
-import { usePageRecord } from "./usePageRecord";
+import { type PageRecord, usePageRecord } from "./usePageRecord";
 
 /** Each field's value, as the form writes it into its state. */
 type FormValues = Record<string, FormValue>;
@@ -93,10 +93,10 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   const defaults = blankWithoutId && record.status === "ready" ? record.values : {};
   const seed = form === undefined && Object.keys(defaults).length > 0;
   useEffect(() => {
-    if (seed && record.status === "ready") setForm(startValuesOf(record, fields, true));
-  }, [seed, record, fields, setForm]);
+    if (seed && record.status === "ready") setForm(startValuesOf(record, true));
+  }, [seed, record, setForm]);
   if (record.status !== "ready") return <RecordUnavailable record={record} />;
-  const start = startValuesOf(record, fields, blankWithoutId);
+  const start = startValuesOf(record, blankWithoutId);
   // The draft holds only the fields the person changed, so a saved field shows the record's own value again.
   const values = form === undefined ? start : { ...start, ...form };
   const changed = changedFieldsOf(start, values).length > 0;
@@ -149,7 +149,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   };
   const cancel = () => {
     buttonSave.cancel();
-    resetEditors(fields);
+    resetEditors(record.names);
   };
   const errorTextOf = (field: ListField) => {
     const save = fieldSave.saveOf(field.name);
@@ -284,12 +284,11 @@ function useFormDraft(path: string | undefined, formId: string, withButtons: boo
 
 /** Each field's value as the record holds it, in the shape the form writes. */
 function startValuesOf(
-  record: { fields: readonly ListField[]; values: Record<string, unknown> },
-  fields: readonly string[],
+  record: Pick<PageRecord & { status: "ready" }, "names" | "fields" | "values">,
   blank: boolean,
 ): FormValues {
   return Object.fromEntries(
-    fields.flatMap((name) => {
+    record.names.flatMap((name) => {
       const field = record.fields.find((each) => each.name === name);
       if (field?.formula) return [];
       const value = startOf(field, record.values[name]);

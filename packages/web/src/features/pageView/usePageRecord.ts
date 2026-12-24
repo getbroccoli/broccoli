@@ -2,7 +2,13 @@ import { useQuery } from "@apollo/client/react";
 
 import { PageRecordDocument, RecordListTypeDocument } from "@/__generated__/graphql";
 
-import { CREATED_BY, fieldsOf, type ListField, type ListRecordType } from "./listField";
+import {
+  CREATED_BY,
+  fieldsOf,
+  type ListField,
+  type ListRecordType,
+  namedFieldsOf,
+} from "./listField";
 import { type LinkedLabels, useLinkedLabels } from "./useLinkedLabels";
 
 /** One record's fields as the viewer may read them, or why they cannot show. */
@@ -10,6 +16,8 @@ export type PageRecord =
   | {
       status: "ready";
       type: ListRecordType;
+      /** Every field name asked for, also one the viewer may not read, so `fields` lacks it. */
+      names: string[];
       fields: ListField[];
       values: Record<string, unknown>;
       labels: LinkedLabels;
@@ -32,7 +40,9 @@ export function usePageRecord(
 ): PageRecord {
   const types = useQuery(RecordListTypeDocument, { fetchPolicy: "cache-first" });
   const type = types.data?.recordTypes.find((each) => each.recordType === recordType);
-  const fields = fieldNames.flatMap((name) => fieldsOf(type).find((f) => f.name === name) ?? []);
+  const described = fieldsOf(type);
+  const names = namedFieldsOf(fieldNames, described);
+  const fields = names.flatMap((name) => described.find((f) => f.name === name) ?? []);
   const records = useQuery(PageRecordDocument, {
     variables: {
       recordType,
@@ -48,23 +58,17 @@ export function usePageRecord(
   if (types.error && !types.data) return { status: "failed", retry: () => void types.refetch() };
   if (!types.data) return { status: "loading" };
   if (!type) return { status: "refused" };
+  const ready = { status: "ready", type, names, fields, labels } as const;
   if (!recordId)
     return blankWithoutId
-      ? { status: "ready", type, fields, values: defaultsOf(fields), labels, canUpdate: false }
+      ? { ...ready, values: defaultsOf(fields), canUpdate: false }
       : { status: "missing" };
   if (records.error && !records.data) {
     return { status: "failed", retry: () => void records.refetch() };
   }
   if (!records.data) return { status: "loading" };
   if (!values) return { status: "missing" };
-  return {
-    status: "ready",
-    type,
-    fields,
-    values,
-    labels,
-    canUpdate: record?.access.canUpdate ?? false,
-  };
+  return { ...ready, values, canUpdate: record?.access.canUpdate ?? false };
 }
 
 /** A record's values, with who created it under `createdBy` when it was asked for. */

@@ -189,6 +189,8 @@ These all take `recordType` and `recordId`. On a page such as `/spaces/:space`, 
 
 The record type must turn on attachments and labels before you use them. To show who created a record, use the field name `createdBy` in `RecordList`, `RecordDetail` or `Field`.
 
+If admins can add custom fields to the record type, put `custom.*` in the `fields` of a `RecordDetail` or a `RecordForm`. It stands for every field they added in Settings, in their order. Without it, those fields never show on your page. From web SDK 0.1.67.
+
 ## Forms
 
 ### RecordForm

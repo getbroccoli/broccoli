@@ -2,7 +2,14 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import type { RecordListTypeQuery } from "@/__generated__/graphql";
 
-import { dateTimeOf, dateTimeTextOf, dateToneOf, hasValue, textValueOf } from "./listField";
+import {
+  dateTimeOf,
+  dateTimeTextOf,
+  dateToneOf,
+  hasValue,
+  namedFieldsOf,
+  textValueOf,
+} from "./listField";
 
 type Field = RecordListTypeQuery["recordTypes"][number]["fields"][number];
 
@@ -108,6 +115,18 @@ it.each([undefined, null, "", " ", []])("counts no value: %j", (value) => {
 
 it.each(["done", "0", 0, false, true, ["employee"]])("counts a value: %j", (value) => {
   expect(hasValue(value)).toBe(true);
+});
+
+it("names the fields admins added where the page asks for them, each once", () => {
+  const fields = ["custom.insured", "tag", "acme.vin", "custom.costCentre"].map((name) =>
+    fieldOf({ kind: "TEXT", name }),
+  );
+
+  expect(namedFieldsOf(["tag", "custom.*", "custom.costCentre"], fields)).toEqual([
+    "tag",
+    "custom.insured",
+    "custom.costCentre",
+  ]);
 });
 
 const moneyField = fieldOf({ kind: "MONEY", currency: "EUR", anyCurrency: true });

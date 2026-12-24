@@ -1,5 +1,5 @@
-/** The page catalog the inventory pages were written for: sub-menus, icons and Note came in 0.1.50. */
-export const CATALOG = "^0.1.50";
+/** The page catalog the inventory pages were written for: `custom.*` came in 0.1.67. */
+export const CATALOG = "^0.1.67";
 
 /** A Button that opens the dialog whose `open` state is `statePath`, for whoever may add `recordType`. */
 export function openDialogButton(label: string, recordType: string, statePath: string) {
