@@ -8,9 +8,11 @@ import { t } from "../i18n";
 import { countLabel, cursorPager, loadFailedNotice } from "../tableNotes";
 import { ExpenseStatusPill } from "../ExpenseStatusPill";
 import { PaidAmount } from "../PaidAmount";
+import { useFirstPageWhenEmpty } from "../useFirstPageWhenEmpty";
 
-import { PersonLine, PhoneName } from "./PersonLine";
+import { PersonLine } from "./PersonLine";
 import { type PayPerson, usePayPeople } from "./payPeople";
+import { PhoneName } from "./PhoneName";
 
 type Row = ExpenseRowPartsFragment;
 
@@ -30,6 +32,7 @@ export function ClaimedExpenses({ after, onAfter }: Props) {
     variables: { statuses: [...CLAIMED], first: PAGE, after },
   });
   const rows = data?.expenses.edges.map(({ node }) => node);
+  useFirstPageWhenEmpty(rows, after);
   const { people } = usePayPeople((rows ?? []).map((row) => row.employeeId));
 
   const pager = cursorPager(data?.expenses.pageInfo, after, onAfter);

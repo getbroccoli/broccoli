@@ -44,6 +44,16 @@ test.for([
   ]);
 });
 
+test("has no reason to keep the files of a record that is gone", async ({ orm }) => {
+  const { attachments, ctx, record } = billedJobs(orm, {
+    ...WITHOUT_PROPERTY,
+    loadRecords: () => Promise.resolve(new Map()),
+  });
+  record.billed = true;
+
+  expect(await attachments.changeRights(ctx, "example", "job")).toMatchObject({ keptReason: null });
+});
+
 /** A type whose files stay while its one job is billed, which the test changes on `record`. */
 function billedJobs(orm: Orm, registration: RecordTypeRegistration) {
   const record = { billed: false };

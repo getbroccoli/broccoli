@@ -19,9 +19,3 @@ export function PersonLine({ person }: Props) {
     </span>
   );
 }
-
-/** The name alone, under a row's title on a phone, where the employee column is hidden. */
-export function PhoneName({ person }: Props) {
-  if (!person) return null;
-  return <span className="text-xs text-muted-foreground sm:hidden">{personName(person)}</span>;
-}

@@ -95,8 +95,8 @@ export async function keptReasonOf(
   recordId: string,
 ): Promise<string | null> {
   if (!registration?.keepAttachments) return null;
-  const records = await registration.loadRecords([recordId]);
-  return registration.keepAttachments(records.get(recordId));
+  const record = (await registration.loadRecords([recordId])).get(recordId);
+  return record === undefined ? null : registration.keepAttachments(record);
 }
 
 /**

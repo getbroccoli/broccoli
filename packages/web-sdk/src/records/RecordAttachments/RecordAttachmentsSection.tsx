@@ -134,7 +134,8 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
       .catch((error: unknown) => {
         const kept = keptMessageOf(error);
         toast.error(kept ?? t("attachments.deleteFailed"));
-        if (kept !== null) void refetch().then(() => setDeletingId(null));
+        if (kept !== null) setDeletingId(null);
+        if (kept !== null) refetch().catch(() => undefined);
       });
   };
 

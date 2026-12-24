@@ -59,7 +59,12 @@ export function ExpensesPage() {
       {tab === "claims" ? (
         <MyClaims {...page} />
       ) : (
-        <MyExpenses showAll={search.view === "all"} {...page} />
+        <MyExpenses
+          // Picked expenses belong to the page they were picked on.
+          key={search.after}
+          showAll={search.view === "all"}
+          {...page}
+        />
       )}
     </>
   );

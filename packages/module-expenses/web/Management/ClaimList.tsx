@@ -12,13 +12,15 @@ import type { ClaimFilterSearch, ManagementSearch } from "../managementSearch";
 import { ClaimStatusPill } from "../ClaimStatusPill";
 import { paidSummary } from "../payText";
 import { countLabel, cursorPager, loadFailedNotice } from "../tableNotes";
+import { useFirstPageWhenEmpty } from "../useFirstPageWhenEmpty";
 
 import { claimQueryOf } from "./claimFilters";
 import { ClaimEmpty } from "./ClaimEmpty";
 import { ClaimExportMenu } from "./ClaimExportMenu";
 import { ClaimToolbar } from "./ClaimToolbar";
-import { PersonLine, PhoneName } from "./PersonLine";
+import { PersonLine } from "./PersonLine";
 import { personName, usePayPeople } from "./payPeople";
+import { PhoneName } from "./PhoneName";
 import { UndoPaidDialog } from "./UndoPaidDialog";
 
 type Row = ExpenseClaimPartsFragment;
@@ -47,6 +49,7 @@ export function ClaimList({
     variables: { ...claimQueryOf(search, view), after: search.after },
   });
   const rows = data?.expenseClaims.edges.map(({ node }) => node);
+  useFirstPageWhenEmpty(rows, search.after);
   const { people } = usePayPeople((rows ?? []).map((row) => row.employeeId));
   const pager = cursorPager(data?.expenseClaims.pageInfo, search.after, onAfter);
   const [undoing, setUndoing] = useState<Row | null>(null);
