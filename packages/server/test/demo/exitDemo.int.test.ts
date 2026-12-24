@@ -1,5 +1,5 @@
 import {
-  deleteAllEmployees as deleteWorkspace,
+  clearWorkspace,
   demoService as workspaceDemo,
   permissionProfileService,
 } from "@getbroccoli/api/testing";
@@ -267,7 +267,7 @@ test("exiting the demo clears Inventory", async ({ orm, seed, transact }) => {
   expect(before.rows[0]?.assets).toBe(30);
 
   await workspaceDemo(orm, {
-    deleteAllEmployees: deleteWorkspace(orm, { resetParts: [reset] }),
+    clearWorkspace: clearWorkspace(orm, { resetParts: [reset] }),
   }).exitDemo(owner);
 
   const after = await orm.execute(sql`

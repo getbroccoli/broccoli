@@ -10,6 +10,7 @@ import {
   createSetupStepService,
   type SetupChoices,
   type SetupInvite,
+  type ClearWorkspace,
 } from "../../../core/instance";
 
 const setupSteps = createSetupStepService();
@@ -42,8 +43,7 @@ export interface SystemServiceDependencies {
   logger: Logger;
   /** Adds the people the existing owner approved when setup completes. */
   addApprovedPeople: AddApprovedPeople;
-  /** Deletes every employee when the owner resets setup. */
-  deleteAllEmployees: (ctx: SecurityContext, tx: Tx) => Promise<void>;
+  clearWorkspace: ClearWorkspace;
   /** Deletes what is left of the approved import when the owner resets setup. */
   deleteFinishedImport: (ctx: SecurityContext, tx: Tx) => Promise<void>;
 }
@@ -52,7 +52,7 @@ export function createSystemService({
   transact,
   logger,
   addApprovedPeople,
-  deleteAllEmployees,
+  clearWorkspace,
   deleteFinishedImport,
 }: SystemServiceDependencies): SystemService {
   return {
@@ -95,7 +95,7 @@ export function createSystemService({
         }
         // A lost completion event can leave the import holding the employees' avatars.
         await deleteFinishedImport(ctx, tx);
-        await deleteAllEmployees(ctx, tx);
+        await clearWorkspace(ctx, tx);
       });
       logger.info("Reset setup");
     },

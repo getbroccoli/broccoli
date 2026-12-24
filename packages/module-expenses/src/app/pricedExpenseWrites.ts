@@ -1,5 +1,5 @@
-import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
-import type { Tx } from "@getbroccoli/sdk/db";
+import { ApplicationError, invalidInput, parseUuid } from "@getbroccoli/sdk";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
@@ -110,4 +110,17 @@ export function requireEmployee(ctx: SecurityContext): string {
   const employeeId = ctx.user?.employeeId;
   if (!employeeId) throw new ApplicationError("FORBIDDEN", "Only an employee records expenses.");
   return employeeId;
+}
+
+/** The caller's own saved expense a quote is about. Null for one not saved yet. */
+export async function savedExpense(
+  orm: Orm,
+  employeeId: string,
+  expenseId: string | null | undefined,
+): Promise<StoredExpense | null> {
+  if (!expenseId) return null;
+  const id = parseUuid(expenseId);
+  if (!id) throw invalidInput([{ field: "expenseId", code: "invalid" }]);
+  const [expense] = await expenseRepository(orm).findByIds([id]);
+  return expense?.employeeId === employeeId ? expense : null;
 }

@@ -271,7 +271,7 @@ it("rejects startup and closes the database pool when a module router throws", a
         addApprovedPeople: () => Promise.resolve([]),
         setupDemo: {
           prepareStart: () => Promise.reject(new Error("No demo")),
-          deleteAllEmployees: () => Promise.resolve(),
+          clearWorkspace: () => Promise.resolve(),
         },
         passwordResetEmail: { queue: () => Promise.resolve() },
         loadDeclarations: () => Promise.resolve(),

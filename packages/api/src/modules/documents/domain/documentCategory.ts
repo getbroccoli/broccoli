@@ -1,7 +1,7 @@
 import { invalidInput } from "@getbroccoli/sdk";
 import { reachesRecordValue, type ProfileDefinitions, type Scope } from "@getbroccoli/sdk/security";
 
-import { definedLabel } from "../../permissions/domain";
+import { definedLabel } from "../../permissions";
 
 /** A profile and whose documents in a category its read grants reach. */
 export interface DocumentCategoryReach {

@@ -42,17 +42,14 @@ export function linesSum(
   return { total: { minor: `${total}`, currency }, vat: { minor: `${vat}`, currency } };
 }
 
-/** What the selected expenses add up to; null with nothing selected. */
-export function selectedTotal(
-  rows: readonly { id: string; total: Money | null }[],
-  selectedIds: ReadonlySet<string>,
-): Money | null {
-  const picked = rows.filter(
-    (row): row is { id: string; total: Money } => selectedIds.has(row.id) && row.total !== null,
-  );
-  if (picked.length === 0) return null;
-  const minor = picked.reduce((sum, { total }) => sum + BigInt(total.minor), 0n);
-  return { minor: `${minor}`, currency: picked[0]!.total.currency };
+/** What amounts add up to, one subtotal per currency: "£61.10 + €8.00". Money is never converted. */
+export function subtotalsText(amounts: readonly Money[]): string {
+  return [...Map.groupBy(amounts, ({ currency }) => currency)]
+    .map(([currency, group]) => {
+      const minor = group.reduce((sum, amount) => sum + BigInt(amount.minor), 0n);
+      return formatMoneyValue({ minor: `${minor}`, currency });
+    })
+    .join(" + ");
 }
 
 /** A claim's money: what was submitted, and once decided what was rejected and is to pay, or was paid. */

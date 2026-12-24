@@ -36,7 +36,7 @@ test("resetting a demo deletes its owner and gives the browser setup at the comp
       tx,
       { userId, now },
       {
-        clearPeople: () => {
+        clearWorkspace: () => {
           cleared = true;
           return Promise.resolve();
         },
@@ -97,7 +97,7 @@ test.for([
           tx,
           { userId: userId ?? owner.user!.userId, now },
           {
-            clearPeople: () => {
+            clearWorkspace: () => {
               cleared = true;
               return Promise.resolve();
             },
@@ -134,7 +134,7 @@ test.for([EMPLOYEE, ADMIN])(
           tx,
           { userId: owner.user!.userId, now },
           {
-            clearPeople: () => Promise.resolve(),
+            clearWorkspace: () => Promise.resolve(),
             deleteOwner: () => Promise.resolve(),
           },
         ),
@@ -143,7 +143,11 @@ test.for([EMPLOYEE, ADMIN])(
   },
 );
 
-test("rolls back a demo reset when clearing people fails", async ({ orm, seed, transact }) => {
+test("rolls back a demo reset when clearing the workspace fails", async ({
+  orm,
+  seed,
+  transact,
+}) => {
   const owner = await seed.demoOwner({ expiresAt });
   const userId = owner.user!.userId;
   const users = await orm.select().from(user);
@@ -156,12 +160,12 @@ test("rolls back a demo reset when clearing people fails", async ({ orm, seed, t
         tx,
         { userId, now },
         {
-          clearPeople: async (_ctx: SecurityContext, tx: Tx) => {
+          clearWorkspace: async (_ctx: SecurityContext, tx: Tx) => {
             await ormOf(tx)
               .update(user)
               .set({ name: "Changed before failure" })
               .where(eq(user.id, userId));
-            throw new Error("Clearing people failed");
+            throw new Error("Clearing the workspace failed");
           },
           deleteOwner: () => {
             deleted = true;
@@ -170,7 +174,7 @@ test("rolls back a demo reset when clearing people fails", async ({ orm, seed, t
         },
       ),
     ),
-  ).rejects.toThrow("Clearing people failed");
+  ).rejects.toThrow("Clearing the workspace failed");
 
   expect(deleted).toBe(false);
   expect(await orm.select().from(user)).toEqual(users);
@@ -200,7 +204,7 @@ test("exiting the demo deletes every linked user before removing its provisional
       tx,
       { userId: owner.user!.userId, now },
       {
-        clearPeople: createEmployeeSetupService().deleteAllEmployees,
+        clearWorkspace: createEmployeeSetupService().deleteAllEmployees,
         deleteOwner: async () => {
           expect(await ormOf(tx).select({ id: user.id }).from(user)).toEqual([
             { id: owner.user!.userId },

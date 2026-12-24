@@ -12,8 +12,8 @@ import {
   quoteFailureText,
   receiptMismatchText,
   saveFailureText,
-  selectedTotal,
   submittedDay,
+  subtotalsText,
 } from "./expenseText";
 
 // A day of another year reads differently, so the year stands still.
@@ -44,15 +44,15 @@ it.each(["", "abc", "1.234", "0", "-5"])("has no sum while an amount reads %j", 
   expect(linesSum([{ amount, vatRate: "NO_VAT" }], "GBP")).toBeNull();
 });
 
-it("adds up the selected expenses only", () => {
-  const rows = [
-    { id: "a", total: { minor: "5430", currency: "GBP" } },
-    { id: "b", total: { minor: "680", currency: "GBP" } },
-    { id: "c", total: { minor: "999", currency: "GBP" } },
+it("adds up amounts, with a subtotal for each currency", () => {
+  const pounds = [
+    { minor: "5430", currency: "GBP" },
+    { minor: "680", currency: "GBP" },
   ];
 
-  expect(selectedTotal(rows, new Set(["a", "b"]))).toEqual({ minor: "6110", currency: "GBP" });
-  expect(selectedTotal(rows, new Set())).toBeNull();
+  expect(subtotalsText(pounds)).toBe("£61.10");
+  expect(subtotalsText([...pounds, { minor: "800", currency: "EUR" }])).toBe("£61.10 + €8.00");
+  expect(subtotalsText([])).toBe("");
 });
 
 it("splits a decided claim into what was submitted, rejected and is to pay", () => {

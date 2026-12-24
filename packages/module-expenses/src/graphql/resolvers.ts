@@ -99,8 +99,8 @@ export function createResolvers({
           after,
           statuses: lower(statuses),
         }),
-      expenseExchangeRate: (_parent, { currency, on }, context) =>
-        expenses.readExchangeRate(context.getActor(), { currency, on }),
+      expenseExchangeRate: (_parent, { currency, on, into }, context) =>
+        expenses.readExchangeRate(context.getActor(), { currency, on, into }),
       ...travel.Query,
     },
     Mutation: { expenses: () => ({}) },

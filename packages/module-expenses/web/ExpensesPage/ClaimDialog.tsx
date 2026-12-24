@@ -13,7 +13,7 @@ import {
 import { type FormEvent, useState } from "react";
 
 import { ExpenseClaimQuoteDocument } from "../__generated__/graphql";
-import type { Money } from "../expenseText";
+import { refusedFields } from "../expenseText";
 import { t } from "../i18n";
 import { LimitNotice } from "../LimitNotice";
 
@@ -23,7 +23,7 @@ import { useClaimExpenses } from "./useClaimExpenses";
 type Props = {
   expenseIds: string[];
   /** The expenses' own total, shown until the server says what the claim pays. */
-  total: Money;
+  total: string;
   onClose: () => void;
   /** After the claim went in, before My claims opens. */
   onClaimed?: () => void;
@@ -39,10 +39,10 @@ export function ClaimDialog({ expenseIds, total, onClose, onClaimed }: Props) {
     fetchPolicy: "network-only",
   });
   const quote = data?.expenseClaimQuote;
-  const pays = formatMoneyValue(quote?.total ?? total);
+  const pays = quote ? formatMoneyValue(quote.total) : total;
   const count = expenseIds.length;
   const problem = quoteError
-    ? t("expenses.claim.quoteFailed")
+    ? quoteErrorText(quoteError)
     : failure && t("expenses.claim.failed", { message: failure });
 
   const submit = async (event: FormEvent) => {
@@ -107,4 +107,9 @@ export function ClaimDialog({ expenseIds, total, onClose, onClaimed }: Props) {
       </DialogContent>
     </Dialog>
   );
+}
+
+/** The API's sentence when it refuses these expenses, such as two currencies. */
+function quoteErrorText(error: Parameters<typeof refusedFields>[0] & { message: string }): string {
+  return refusedFields(error).length > 0 ? error.message : t("expenses.claim.quoteFailed");
 }

@@ -26,7 +26,7 @@ import {
   expenseDay,
   expenseName,
   RECEIPT_POLL_MS,
-  selectedTotal,
+  subtotalsText,
 } from "../expenseText";
 import { t } from "../i18n";
 import { countLabel, cursorPager, loadFailedNotice } from "../tableNotes";
@@ -139,7 +139,7 @@ export function MyExpenses({ showAll, after, onAfter }: Props) {
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const [claiming, setClaiming] = useState(false);
   const picked = (rows ?? []).filter(({ id }) => selectedIds.has(id));
-  const total = selectedTotal(picked, selectedIds);
+  const total = subtotalsText(picked.flatMap((row) => row.total ?? []));
   const waiting = notClaimed.data?.myExpenses;
   const notClaimedCount = `${waiting?.edges.length ?? 0}${waiting?.pageInfo.hasNextPage ? "+" : ""}`;
 
@@ -207,9 +207,7 @@ export function MyExpenses({ showAll, after, onAfter }: Props) {
             actions={
               <>
                 {total && (
-                  <span className="text-[12.5px] text-muted-foreground tabular-nums">
-                    {formatMoneyValue(total)}
-                  </span>
+                  <span className="text-[12.5px] text-muted-foreground tabular-nums">{total}</span>
                 )}
                 <Button size="sm" onClick={() => setClaiming(true)}>
                   {t("expenses.claim")}

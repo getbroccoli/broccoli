@@ -1,6 +1,7 @@
-import type { Tx } from "@getbroccoli/sdk/db";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
 
 import {
+  type ExpenseFields,
   expenseRepository,
   mileageRepository,
   type StoredExpense,
@@ -9,7 +10,14 @@ import {
   tenthsOf,
 } from "../db";
 import { type MileageQuote, taxYearStart } from "../domain";
-import { fieldsOf, type Journey, loadRatesAndMiles, type PricedFrom, quoteFrom } from "./mileage";
+import {
+  fieldsOf,
+  type Journey,
+  loadRatesAndMiles,
+  type PricedFrom,
+  quoteFrom,
+  ratesInForce,
+} from "./mileage";
 
 /**
  * Reprices mileage expenses in the order given, before they are marked claimed. Earlier car miles
@@ -47,69 +55,117 @@ export async function refreshEmployeeMileage(tx: Tx, employeeId: string): Promis
   await refreshOpenMileage(tx, open);
 }
 
-/**
- * `running` adds each car journey's miles onto the next one in the same tax year. Refresh passes
- * false: drafts do not count against each other.
- */
+/** What a journey would pay. `pastFullRate`: it changed by its miles passing 10,000, not by a new rate. */
+export interface JourneyPay {
+  minor: bigint;
+  pastFullRate: boolean;
+}
+
+/** What each journey would pay in one claim of these expenses, priced as submitting prices them. */
+export async function mileageTotalsForClaim(
+  db: Orm | Tx,
+  ordered: readonly StoredExpense[],
+): Promise<ReadonlyMap<string, JourneyPay>> {
+  const priced = await priceEach(db, ordered, true);
+  return new Map(
+    priced.map(({ expense, change }) => [
+      expense.id,
+      {
+        minor: change?.fields.totalMinor ?? expense.totalMinor ?? 0n,
+        pastFullRate: change?.pastFullRate ?? false,
+      },
+    ]),
+  );
+}
+
 async function repriceEach(
   tx: Tx,
   ordered: readonly StoredExpense[],
   running: boolean,
 ): Promise<Map<string, StoredExpense>> {
-  const mileage = ordered.filter((expense) => expense.kind === "mileage");
   const updated = new Map<string, StoredExpense>();
-  if (mileage.length === 0) return updated;
-  const employeeIds = [...new Set(mileage.map((expense) => expense.employeeId))];
-  const loaded = await loadRatesAndMiles(tx, employeeIds, null);
-  const ids = mileage.map((expense) => expense.id);
-  const journeys = new Map(
-    (await mileageRepository(tx).findByExpenseIds(ids)).map((row) => [row.expenseId, row]),
-  );
-  const lines = Map.groupBy(await expenseRepository(tx).linesOf(ids), (line) => line.expenseId);
-  const extra = new Map<string, number>();
-  for (const expense of ordered) {
-    if (expense.kind !== "mileage" || expense.spendDate === null) continue;
-    const key = `${expense.employeeId}|${taxYearStart(expense.spendDate)}`;
-    const result = await repriceOne(
-      tx,
-      expense,
-      journeys.get(expense.id),
-      lines.get(expense.id) ?? [],
-      loaded,
-      running ? (extra.get(key) ?? 0) : 0,
+  for (const { expense, change } of await priceEach(tx, ordered, running)) {
+    updated.set(
+      expense.id,
+      change ? await expenseRepository(tx).replace(expense.id, change.fields) : expense,
     );
-    if (!result) continue;
-    updated.set(expense.id, result.expense);
-    if (running) extra.set(key, (extra.get(key) ?? 0) + result.carTenths);
   }
   return updated;
 }
 
-async function repriceOne(
-  tx: Tx,
+interface PricedJourney {
+  expense: StoredExpense;
+  /** Null when the lines already there stay. */
+  change: PriceChange | null;
+}
+
+interface PriceChange {
+  /** What to store. */
+  fields: ExpenseFields;
+  pastFullRate: boolean;
+}
+
+/**
+ * `running` adds each car journey's miles onto the next one in the same tax year. Refresh passes
+ * false: drafts do not count against each other.
+ */
+async function priceEach(
+  db: Orm | Tx,
+  ordered: readonly StoredExpense[],
+  running: boolean,
+): Promise<PricedJourney[]> {
+  const mileage = ordered.filter((expense) => expense.kind === "mileage");
+  if (mileage.length === 0) return [];
+  const employeeIds = [...new Set(mileage.map((expense) => expense.employeeId))];
+  const loaded = await loadRatesAndMiles(db, employeeIds, null);
+  const ids = mileage.map((expense) => expense.id);
+  const journeys = new Map(
+    (await mileageRepository(db).findByExpenseIds(ids)).map((row) => [row.expenseId, row]),
+  );
+  const lines = Map.groupBy(await expenseRepository(db).linesOf(ids), (line) => line.expenseId);
+  const extra = new Map<string, number>();
+  const priced: PricedJourney[] = [];
+  for (const expense of mileage) {
+    const { spendDate } = expense;
+    const row = journeys.get(expense.id);
+    if (!row || spendDate === null) continue;
+    const journey = journeyOf({ ...expense, spendDate }, row);
+    const key = `${expense.employeeId}|${taxYearStart(spendDate)}`;
+    const extraTenths = running ? (extra.get(key) ?? 0) : 0;
+    priced.push({
+      expense,
+      change: priceOne(expense, journey, lines.get(expense.id) ?? [], loaded, extraTenths),
+    });
+    if (journey.vehicle === "car_or_van") extra.set(key, extraTenths + journey.milesTenths);
+  }
+  return priced;
+}
+
+function priceOne(
   expense: StoredExpense,
-  journey: StoredMileage | undefined,
+  journey: Journey,
   lines: readonly StoredLine[],
   loaded: PricedFrom,
   extraTenths: number,
-): Promise<{ expense: StoredExpense; carTenths: number } | null> {
-  const spendDate = expense.spendDate;
-  if (!journey || spendDate === null) return null;
-  const parsed = journeyOf({ ...expense, spendDate }, journey);
-  const carTenths = parsed.vehicle === "car_or_van" ? parsed.milesTenths : 0;
-  const quote = quoteFrom(loaded, expense.employeeId, parsed, expense.totalCurrency, extraTenths);
+): PriceChange | null {
+  const quote = quoteFrom(loaded, expense.employeeId, journey, expense.totalCurrency, extraTenths);
   // A rate of nothing cannot be stored. Leave the lines already there rather than fail the read.
   if (!quote || quote.totalMinor <= 0n || quote.lines.some((line) => line.amountMinor <= 0n)) {
-    return { expense, carTenths };
+    return null;
   }
-  if (expense.totalMinor === quote.totalMinor && linesMatch(lines, quote)) {
-    return { expense, carTenths };
-  }
-  const stored = await expenseRepository(tx).replace(
-    expense.id,
-    fieldsOf(parsed, quote, expense.totalCurrency, expense.description),
+  if (expense.totalMinor === quote.totalMinor && linesMatch(lines, quote)) return null;
+  const ratesNow = new Set<number | null>(
+    ratesInForce(loaded.rates, journey.spendDate).flatMap((rate) => [
+      rate.companyFirst,
+      rate.companyAbove,
+    ]),
   );
-  return { expense: stored, carTenths };
+  return {
+    fields: fieldsOf(journey, quote, expense.totalCurrency, expense.description),
+    pastFullRate:
+      quote.lines.some(({ band }) => band === "above") &&
+      lines.every(({ ratePence }) => ratesNow.has(ratePence)),
+  };
 }
 
 function journeyOf(expense: StoredExpense & { spendDate: string }, row: StoredMileage): Journey {
