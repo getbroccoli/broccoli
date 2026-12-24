@@ -234,7 +234,7 @@ function fieldCells(
 const FORMULA_START = /^[=+\-@\t\r]/;
 const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
 
-/** RFC 4180, with a UTF-8 BOM and CRLF after every row, matching core's record export. */
+/** RFC 4180, with a UTF-8 BOM and CRLF after every row. */
 function csvText(rows: readonly (readonly string[])[]): string {
   return `\uFEFF${rows.map((row) => `${row.map(csvCell).join(",")}\r\n`).join("")}`;
 }

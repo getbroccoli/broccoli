@@ -251,15 +251,11 @@ describe("checkExpenses", () => {
   });
 });
 
-function textsOf(checks: ExpenseCheck[]): string[] {
-  return checks.map((check) => check.text);
-}
-
 describe("refusalMessage", () => {
   it("names five problems and counts the rest", () => {
     const checks = checkExpenses(
-      ["A", "B", "C", "D", "E", "F", "G"].map((merchant) =>
-        meal({ id: merchant, merchant, receiptCount: 0, receiptHashes: [] }),
+      ["A", "B", "C", "D", "E", "Uber", "Uber"].map((merchant, index) =>
+        meal({ id: `${index}`, merchant, receiptCount: 0, receiptHashes: [] }),
       ),
       context(),
     );
@@ -269,3 +265,7 @@ describe("refusalMessage", () => {
     );
   });
 });
+
+function textsOf(checks: ExpenseCheck[]): string[] {
+  return checks.map((check) => check.text);
+}

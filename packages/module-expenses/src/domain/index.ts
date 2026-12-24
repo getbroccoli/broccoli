@@ -6,6 +6,7 @@ export {
   type LimitBasis,
   type UsedAmount,
 } from "./categoryLimits";
+export { dayText } from "./dayText";
 export {
   checkExpenses,
   type CheckExpense,

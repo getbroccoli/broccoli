@@ -7,6 +7,7 @@ const TEN_MB = 10 * 1024 * 1024;
 it.each([
   ["cafe.pdf", TEN_MB, null],
   ["IMG_1.HEIC", 1, null],
+  ["cafe.pdf ", 1, null],
   ["IMG_1.heif", 1, "expenses.notReceiptFile"],
   ["notes.txt", 1, "expenses.notReceiptFile"],
   ["notes", 1, "expenses.notReceiptFile"],

@@ -1,6 +1,7 @@
-import { formatMoneyValue, weekdayDay } from "@getbroccoli/web-sdk/format";
+import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 
 import type { PerDiemMeal, PerDiemRule } from "../__generated__/graphql";
+import { dayText } from "../dayText";
 import type { Money } from "../expenseText";
 import { shownRate } from "../foreignText";
 import { t } from "../i18n";
@@ -16,11 +17,11 @@ export function periodText(start: string, end: string): string {
   const [endDay = "", endTime = ""] = end.split("T");
   const duration = durationText((Date.parse(`${end}Z`) - Date.parse(`${start}Z`)) / 60_000);
   return startDay === endDay
-    ? t("perDiem.periodOneDay", { day: weekdayDay(startDay), startTime, endTime, duration })
+    ? t("perDiem.periodOneDay", { day: dayText(startDay), startTime, endTime, duration })
     : t("perDiem.periodDays", {
-        startDay: weekdayDay(startDay),
+        startDay: dayText(startDay),
         startTime,
-        endDay: weekdayDay(endDay),
+        endDay: dayText(endDay),
         endTime,
         duration,
       });
@@ -52,7 +53,7 @@ export function conversionText(conversions: readonly PerDiemConversion[], to: st
         from: currency,
         rate: shownRate(rate),
         to,
-        day: weekdayDay(rateDate),
+        day: dayText(rateDate),
       }),
     )
     .join(" ");

@@ -1,4 +1,4 @@
-import { addDays, formatShortDay, type CalendarDate } from "@getbroccoli/sdk/dates";
+import { addDays, type CalendarDate } from "@getbroccoli/sdk/dates";
 import { type Money, moneyText } from "@getbroccoli/sdk/money";
 
 import {
@@ -11,6 +11,7 @@ import {
   sum,
   type UsedAmount,
 } from "./categoryLimits";
+import { dayText } from "./dayText";
 import { expenseName } from "./expenseLines";
 
 /** One expense in the batch being checked. The batch is one claim, or one unclaimed expense. */
@@ -85,14 +86,13 @@ export function checkExpenses(
 /** Past this many sentences a refusal says how many are left, so it stays readable. */
 const MAX_REFUSAL_REASONS = 5;
 
-/** The first sentences that stop a submit, each once, in check order. */
+/** The first sentences that stop a submit, each once, and how many more checks to fix. */
 export function refusalMessage(checks: readonly ExpenseCheck[]): string | null {
-  const reasons = [
-    ...new Set(checks.flatMap((check) => (check.reason === null ? [] : [check.reason]))),
-  ];
+  const reasons = checks.flatMap(({ reason }) => (reason === null ? [] : [reason]));
   if (reasons.length === 0) return null;
-  const shown = reasons.slice(0, MAX_REFUSAL_REASONS);
-  const left = reasons.length - shown.length;
+  const shown = [...new Set(reasons)].slice(0, MAX_REFUSAL_REASONS);
+  // Two expenses can share a sentence, so this counts checks, not sentences.
+  const left = reasons.filter((reason) => !shown.includes(reason)).length;
   return [...shown, ...(left > 0 ? [`And ${left} more to fix.`] : [])].join(" ");
 }
 
@@ -227,7 +227,7 @@ function duplicateCheck(
   );
   return match === undefined
     ? null
-    : found(expense, "possible_duplicate", duplicateText(expense, match), null);
+    : found(expense, "possible_duplicate", duplicateText(expense, match, context.today), null);
 }
 
 function namedSiblings(
@@ -264,13 +264,17 @@ function sameFile(expense: CheckExpense, other: DuplicateCandidate): boolean {
   return other.receiptHashes.some((hash) => hashes.has(hash));
 }
 
-function duplicateText(expense: CheckExpense, other: DuplicateCandidate): string {
+function duplicateText(
+  expense: CheckExpense,
+  other: DuplicateCandidate,
+  today: CalendarDate,
+): string {
   if (!other.readable) return "Possible duplicate";
   const who = expenseName(other.kind, other.merchant);
   const amount = moneyText({ minor: other.totalMinor, currency: other.currency });
   // Two expenses with one file may differ in everything else, so say what they share.
   const link = sameSpend(expense, other) ? "Maybe a duplicate of" : "Same receipt as";
-  return `${link} ${who} · ${amount} · ${formatShortDay(other.spendDate)}`;
+  return `${link} ${who} · ${amount} · ${dayText(other.spendDate, today)}`;
 }
 
 function nameOf(expense: CheckExpense): string {

@@ -6,7 +6,7 @@ const MAX_RECEIPT_BYTES = 10 * 1024 * 1024;
 
 /** Why a file cannot be a receipt, as its message; null when it can. The server names files by extension too. */
 export function receiptRefusal({ name, size }: Pick<File, "name" | "size">) {
-  if (!/\.(pdf|jpe?g|png|heic)$/i.test(name)) return "expenses.notReceiptFile";
+  if (!/\.(pdf|jpe?g|png|heic)$/i.test(name.trim())) return "expenses.notReceiptFile";
   if (size === 0) return "expenses.receiptEmpty";
   return size > MAX_RECEIPT_BYTES ? "expenses.receiptTooLarge" : null;
 }
