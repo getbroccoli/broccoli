@@ -33,17 +33,14 @@ export interface AttachmentTarget {
   version?: string;
 }
 
-/**
- * Checks a deletion against the locked record, including its current subject and property, and
- * returns that record.
- */
+/** Checks a deletion against the locked record, including its current subject and property. */
 export async function requireLockedAttachmentChange(
   ctx: SecurityContext,
   tx: Tx,
   registration: Extract<RecordTypeRegistration, { permissions: unknown }>,
   { id: attachmentId, recordType, recordId }: StoredRecordAttachment,
   logger: Logger,
-): Promise<unknown> {
+): Promise<void> {
   const { object, editableFields } = registration.permissions;
   const facts = await recordFacts(registration, recordId, tx);
   const details = {
@@ -68,20 +65,38 @@ export async function requireLockedAttachmentChange(
   if (!editableFields.length || access.get(facts.subject)?.canUpdate !== true) {
     throw refuse(logger, "FORBIDDEN", CHANGE_REFUSAL, { ...details, action: "update" });
   }
-  return facts.loaded;
+  const reason = registration.keepAttachments?.(facts.loaded) ?? null;
+  if (reason !== null) throw refuse(logger, "CONFLICT", reason, details);
 }
 
-/** Refuses to delete a file its record type keeps for now, with the type's reason. */
-export function requireNotKept(
-  registration: RecordTypeRegistration | undefined,
-  record: unknown,
+/** Checks a deletion for a type with no property, whose rights are not read under a lock. */
+export async function requireUnlockedAttachmentChange(
+  ctx: SecurityContext,
+  { registry, reader, logger }: AttachmentLookup,
   { id: attachmentId, recordType, recordId }: StoredRecordAttachment,
-  logger: Logger,
-): void {
-  const reason = registration?.keepAttachments?.(record) ?? null;
+): Promise<void> {
+  const registration = registrationOf(registry, recordType);
+  if (!(await canChange(ctx, reader, recordType, recordId))) {
+    throw refuse(logger, "FORBIDDEN", CHANGE_REFUSAL, {
+      attachmentId,
+      recordType,
+      ...(await recordRefusalDetails(registration, recordId, "update")),
+    });
+  }
+  const reason = await keptReasonOf(registration, recordId);
   if (reason !== null) {
     throw refuse(logger, "CONFLICT", reason, { attachmentId, recordType, recordId });
   }
+}
+
+/** Why the record's files may not be deleted now; null when they may be. */
+export async function keptReasonOf(
+  registration: RecordTypeRegistration | undefined,
+  recordId: string,
+): Promise<string | null> {
+  if (!registration?.keepAttachments) return null;
+  const records = await registration.loadRecords([recordId]);
+  return registration.keepAttachments(records.get(recordId));
 }
 
 /**

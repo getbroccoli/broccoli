@@ -6,7 +6,6 @@ import type {
   RecordAttachmentInput,
   Records,
   RecordType,
-  RecordTypeRegistration,
 } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
@@ -21,12 +20,12 @@ import {
 import {
   canChange as canChangeRecord,
   canRead,
-  CHANGE_REFUSAL,
   checkedAttachmentTarget,
   enabledRegistration,
+  keptReasonOf,
   readableType,
   requireLockedAttachmentChange,
-  requireNotKept,
+  requireUnlockedAttachmentChange,
   READ_REFUSAL,
   RECORD_NOT_FOUND,
   refuse,
@@ -203,49 +202,30 @@ export function createRecordAttachmentService(
 
     changeRights: async (ctx, recordType, recordId) => {
       const canonicalId = await requireReadableRecord(ctx, recordType, recordId);
-      const registration = registrationOf(registry, recordType);
       const [canChange, keptReason] = await Promise.all([
         canChangeRecord(ctx, reader, recordType, canonicalId),
-        registration?.keepAttachments
-          ? registration.keepAttachments(await loadedRecord(registration, canonicalId))
-          : null,
+        keptReasonOf(registrationOf(registry, recordType), canonicalId),
       ]);
       return { canChange, keptReason };
     },
 
     delete: async (ctx, id) => {
       const attachment = await visibleAttachment(ctx, id, lookup);
-      const { recordType, recordId } = attachment;
-      const registration = registrationOf(registry, recordType);
+      const registration = registrationOf(registry, attachment.recordType);
       const scoped =
         registration && "permissions" in registration && registration.property
           ? registration
           : undefined;
-      if (!scoped && !(await canChangeRecord(ctx, reader, recordType, recordId))) {
-        throw refuse(logger, "FORBIDDEN", CHANGE_REFUSAL, {
-          attachmentId: attachment.id,
-          recordType: attachment.recordType,
-          ...(await recordRefusalDetails(registration, recordId, "update")),
-        });
-      }
-      if (!scoped && registration?.keepAttachments) {
-        requireNotKept(
-          registration,
-          await loadedRecord(registration, recordId),
-          attachment,
-          logger,
-        );
-      }
+      if (!scoped) await requireUnlockedAttachmentChange(ctx, lookup, attachment);
       const line = await transact(async (tx) => {
         if (scoped) {
-          const locked = await requireLockedAttachmentChange(
+          await requireLockedAttachmentChange(
             securityForWrite(ctx, tx),
             tx,
             scoped,
             attachment,
             logger,
           );
-          requireNotKept(scoped, locked, attachment, logger);
         }
         const deleted = await recordAttachmentRepository(tx).deleteById(attachment.id);
         if (!deleted) {
@@ -257,14 +237,8 @@ export function createRecordAttachmentService(
         const [appended] = await history.append(ctx, tx, deletion(deleted));
         return appended!;
       });
-      logger.info(
-        {
-          attachmentId: attachment.id,
-          recordType: attachment.recordType,
-          recordId: attachment.recordId,
-        },
-        "Record attachment deleted",
-      );
+      const { id: attachmentId, recordType, recordId } = attachment;
+      logger.info({ attachmentId, recordType, recordId }, "Record attachment deleted");
       return line;
     },
 
@@ -341,10 +315,6 @@ export function createRecordAttachmentService(
       );
     },
   };
-}
-
-async function loadedRecord(registration: RecordTypeRegistration, id: string): Promise<unknown> {
-  return (await registration.loadRecords([id])).get(id);
 }
 
 /** Each requested record's readable attachments, by canonical id, in one query for all of them. */

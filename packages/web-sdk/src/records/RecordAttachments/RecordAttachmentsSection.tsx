@@ -61,10 +61,8 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
     },
     refetch: [RECORD_ATTACHMENT_IMAGES_QUERY, RECORD_HISTORY_QUERY],
   });
-  const { attachments, canChange, keptReason, hasNextPage } = useMemo(
-    () => attachmentsOf(data),
-    [data],
-  );
+  const shown = useMemo(() => attachmentsOf(data), [data]);
+  const { attachments, canChange, keptReason, hasNextPage } = shown;
   const opened = attachments.find(({ id }) => id === openedId) ?? null;
   if (openedId !== null && opened === null) setOpenedId(null);
   const chosen = attachments.find(({ id }) => id === deletingId) ?? null;
@@ -136,9 +134,7 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
       .catch((error: unknown) => {
         const kept = keptMessageOf(error);
         toast.error(kept ?? t("attachments.deleteFailed"));
-        if (kept === null) return;
-        setDeletingId(null);
-        void refetch();
+        if (kept !== null) void refetch().then(() => setDeletingId(null));
       });
   };
 

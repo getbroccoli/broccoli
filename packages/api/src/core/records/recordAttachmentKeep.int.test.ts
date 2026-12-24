@@ -15,7 +15,7 @@ const FILE = { recordType: "example", recordId: "job", name: "receipt.png", byte
 const REASON = "Files stay once the job is billed.";
 
 const SCOPED = sharedExampleRegistration(new Map([["job", "true"]]), new Map([["job", "public"]]));
-const { property: _property, ...WITHOUT_PROPERTY } = SCOPED;
+const WITHOUT_PROPERTY = { ...SCOPED, property: undefined };
 
 test.for([
   { type: "with a property", registration: SCOPED },
@@ -48,7 +48,11 @@ test.for([
 function billedJobs(orm: Orm, registration: RecordTypeRegistration) {
   const record = { billed: false };
   const attachments = recordAttachmentService(orm, {
-    example: { ...registration, keepAttachments: () => (record.billed ? REASON : null) },
+    example: {
+      ...registration,
+      keepAttachments: (kept) =>
+        record.billed && (kept as { id: string }).id === "job" ? REASON : null,
+    },
   });
   const ctx = signedIn(orm, { employeeId: null, grants: [READ_ALL, UPDATE_ALL] });
   return { attachments, ctx, record };
