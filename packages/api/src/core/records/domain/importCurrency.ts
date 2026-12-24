@@ -12,7 +12,7 @@ export function currencyColumnOf(field: ImportField): ImportField {
 }
 
 /**
- * The mapping with each mapped amount's currency column, found by its header. A column whose header
+ * The mapping with each amount's currency column, found by its header. A column whose header
  * another field spells, or that holds the amount itself, stays as it is.
  */
 export function withCurrencyColumns(
@@ -28,7 +28,7 @@ export function withCurrencyColumns(
     const names = currencies.length === 1 ? [label, name, "currency"] : [label, name];
     const column = headerColumn(columns, names);
     const amount = result[currencyOf!];
-    if (column === -1 || spelled.has(column) || amount === undefined || amount === column) continue;
+    if (column === -1 || spelled.has(column) || amount === column) continue;
     const claimed = Object.keys(result).find((field) => result[field] === column);
     if (claimed) delete result[claimed];
     result[name] = column;

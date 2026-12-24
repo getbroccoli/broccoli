@@ -59,6 +59,9 @@ const SYMBOL_CURRENCIES: Readonly<Record<string, string>> = { "£": "GBP", "€"
 /** What stands in an amount besides its digits and separators, such as `EUR`, `£` or `US$`. */
 const AMOUNT_MARKS = /[^\d\s.,'’-]+/g;
 
+/** One number with its marks around it: sign, whole part, with thousands apart or not, and decimals. */
+const AMOUNT = /^[^\d.,'’-]*(-?)[^\d.,'’-]*(\d{1,3}(?:[,'’\s]\d{3})+|\d*)(\.\d*)?[^\d.,'’-]*$/;
+
 const TRUE_WORDS = new Set(["yes", "y", "true", "1", "x"]);
 const FALSE_WORDS = new Set(["no", "n", "false", "0"]);
 
@@ -119,8 +122,8 @@ function readMoney(
   if (other || (currency !== fieldCurrency && field.currency !== undefined)) {
     return { problem: "INVALID_CURRENCY" };
   }
-  const plain = withoutThousandsCommas(text);
-  const money = plain && parseMoneyAmount(plain.replace(/[^\d.-]/g, ""), currency);
+  const [, sign = "", whole = "", decimals = ""] = AMOUNT.exec(text) ?? [];
+  const money = parseMoneyAmount(sign + whole.replace(/\D/g, "") + decimals, currency);
   return money ? { value: moneyJson(money) } : { problem: "INVALID_MONEY" };
 }
 

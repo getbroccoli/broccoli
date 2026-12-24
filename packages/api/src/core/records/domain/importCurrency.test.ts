@@ -62,6 +62,14 @@ it("keeps the amount in a column headed Currency when that is where it stands", 
   });
 });
 
+it("suggests the currency column of an amount no header matched, for whoever picks the amount", () => {
+  const fields = [cost, costCurrency];
+
+  expect(columnsByHeader(sheetOf("Price", "Cost currency"), fields)).toEqual({
+    "cost.currency": 1,
+  });
+});
+
 it("reads a currency symbol as its currency and refuses one the field does not take", () => {
   const inEuros = (cell: string) => reviewImportRows([[cell]], { cost: 0 }, [cost], "EUR")[0]!;
 
@@ -95,10 +103,24 @@ it.for(["100 kr", "(100.00)", "1000 pounds", "−100"])(
   },
 );
 
+it.for(["12€50", "12 50", "£100 £20", "1 00", "12-50", "12.50-", ",500", "1,000,00"])(
+  "refuses %s rather than joining its digits",
+  (cell) => {
+    const [row] = reviewImportRows([[cell]], { cost: 0 }, [cost], "EUR");
+
+    expect(row!.values).toEqual({});
+    expect(row!.problems).toHaveLength(1);
+  },
+);
+
 it.for([
   { cell: "1 000 kr", currency: "SEK", minor: "100000" },
   { cell: "US$1,000", currency: "USD", minor: "100000" },
   { cell: "£12.50 GBP", currency: "GBP", minor: "1250" },
+  { cell: "-£5", currency: "GBP", minor: "-500" },
+  { cell: "£ -1,234,567.5", currency: "GBP", minor: "-123456750" },
+  { cell: "CHF 1’000", currency: "CHF", minor: "100000" },
+  { cell: "1000", currency: "JPY", minor: "1000" },
 ])("reads $cell in $currency", ({ cell, currency, minor }) => {
   const [row] = reviewImportRows([[cell]], { cost: 0 }, [cost], currency);
 
