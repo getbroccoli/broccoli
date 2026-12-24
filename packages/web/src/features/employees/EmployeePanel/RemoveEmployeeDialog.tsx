@@ -17,6 +17,7 @@ import { DeleteEmployeeDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { addEmployeeHistoryLines, forgetEmployee } from "../cache";
+import { personRemovalParts } from "./moduleParts";
 
 type Props = {
   open: boolean;
@@ -26,7 +27,7 @@ type Props = {
   onRemoved: () => void;
 };
 
-/** Confirms removing an employee, with an optional reason. No undo. */
+/** Confirms removing an employee, with modules' warnings and an optional reason. No undo. */
 export function RemoveEmployeeDialog({ open, onOpenChange, employee, onRemoved }: Props) {
   const [reason, setReason] = useState("");
   const [deleteEmployee, { loading, error, payloadError, reset }] = usePayloadMutation(
@@ -36,6 +37,7 @@ export function RemoveEmployeeDialog({ open, onOpenChange, employee, onRemoved }
         addEmployeeHistoryLines(cache, data?.employees.delete.reportHistoryLines ?? []),
     },
   );
+  const removalParts = personRemovalParts.useParts();
   const failed = Boolean(error || payloadError);
   const cache = useCache();
   // The panel may close while a removal is pending, such as on browser Back.
@@ -82,6 +84,10 @@ export function RemoveEmployeeDialog({ open, onOpenChange, employee, onRemoved }
             {t("people.panel.remove.detail", { firstName: employee.firstName })}
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {removalParts.map((Warning, index) => (
+          // The parts are fixed for the page's life, so an index names one.
+          <Warning key={index} employee={{ id: employee.id, firstName: employee.firstName }} />
+        ))}
         <Input
           value={reason}
           maxLength={500}

@@ -1,6 +1,7 @@
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 
+import type { ApplicationError } from "../applicationError";
 import type { CustomFieldValues, FieldShownWhen } from "../customFields";
 import type { CalendarDate } from "../dates";
 import type { Connection, Orm, PageArgs, Tx } from "../db";
@@ -505,8 +506,18 @@ export interface RecordCreate {
    */
   run: (ctx: SecurityContext, tx: Tx, values: Readonly<Record<string, unknown>>) => Promise<string>;
   /**
+   * The refusal `run` would give each of these rows of an import, in their order, null for a row
+   * with none; it writes nothing. The import's review shows them, so nobody approves a row that
+   * then fails. A link to a record the import adds is left out, as that has no id yet.
+   */
+  check?: (
+    ctx: SecurityContext,
+    rows: readonly Readonly<Record<string, unknown>>[],
+  ) => Promise<readonly (ApplicationError | null)[]>;
+  /**
    * Link fields, by name, for which an import creates a linked record no title matches, once per
-   * name, through the linked type's own `create`. Each lists the linked type's `create` fields that
+   * name, through the linked type's own `create`, in the transaction of the first row that names it
+   * and is created: `run` finds it only through its `tx`. Each lists the linked type's `create` fields that
    * more columns of the import may fill, such as a model's manufacturer; often none.
    */
   createsMissing?: Readonly<Record<string, readonly string[]>>;

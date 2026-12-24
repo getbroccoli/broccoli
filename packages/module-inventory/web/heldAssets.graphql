@@ -1,0 +1,10 @@
+query HeldAssets($holder: JSON!) {
+  records(
+    recordType: "inventory.Asset"
+    filter: [{ field: "holder", equalsJson: $holder }]
+    fields: []
+    first: 1
+  ) {
+    totalCount
+  }
+}

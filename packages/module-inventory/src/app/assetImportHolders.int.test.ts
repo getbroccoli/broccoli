@@ -243,3 +243,35 @@ test("adds an overdue loan whose Since is empty", async ({ orm, seed }) => {
 function bytes(text: string): Uint8Array {
   return new TextEncoder().encode(text);
 }
+
+test("the review shows what handing out would refuse", async ({ orm, seed }) => {
+  const { imports, as } = await inventory(orm, seed);
+  const ina = await seed.employee({ email: "ina@example.com" });
+  await seed.employee({ email: "sam@example.com" });
+  await seed.location("London office");
+  const manager = await as("inventory.MANAGER", ina.id);
+  const sheet = [
+    "Model,Holder,Since,Return by,Location",
+    "Laptop,ina@example.com,,,",
+    "Laptop,sam@example.com,2999-01-01,,",
+    "Laptop,sam@example.com,2026-02-01,2026-01-01,",
+    "Laptop,sam@example.com,,,London office",
+    "Laptop,,2026-02-01,,",
+    "Laptop,sam@example.com,2026-02-01,,",
+  ].join("\n");
+
+  const reviewed = await imports.review(
+    manager,
+    ASSET_TYPE,
+    await imports.readFile(manager, ASSET_TYPE, bytes(sheet)),
+  );
+
+  expect(reviewed.rows.map(({ problems }) => problems.map(({ field }) => field))).toEqual([
+    ["holder"],
+    ["holderSince"],
+    ["returnBy"],
+    ["location"],
+    ["holderSince"],
+    [],
+  ]);
+});

@@ -1,14 +1,19 @@
 import { z } from "zod";
 import { ApplicationError } from "@getbroccoli/sdk";
-import type { Tx } from "@getbroccoli/sdk/db";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { RecordCreate } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
+import { assetRepository } from "../db";
 import { ASSET_CONDITIONS, importedTag } from "../domain";
 import { requireEvery } from "./access";
 import { ADD_ASSET_PARAMS, addAsset } from "./assetActions";
-import { handOut, type HoldingActionDependencies } from "./holdingActions";
+import { takenTag } from "./assetTag";
+import { handOut, type HoldingActionDependencies, requireHandOut } from "./holdingActions";
 import { ASSET, ASSET_RECORD_TYPE } from "./names";
+
+/** Stands for the model an import row adds, whose id is known only once it is created. */
+const NEW_MODEL = "00000000-0000-0000-0000-000000000000";
 
 /** An imported asset. A tag of up to four digits is padded; a blank one waits for the counter. */
 const IMPORTED_ASSET = ADD_ASSET_PARAMS.extend({
@@ -26,6 +31,8 @@ const IMPORTED_ASSET = ADD_ASSET_PARAMS.extend({
   notes: z.string().nullish(),
 });
 
+type ImportedAsset = z.infer<typeof IMPORTED_ASSET>;
+
 type ImportDependencies = Pick<HoldingActionDependencies, "records" | "employees" | "logger">;
 
 /**
@@ -33,7 +40,10 @@ type ImportDependencies = Pick<HoldingActionDependencies, "records" | "employees
  * next number. A row that names a holder is handed out, with no email: the sheet records holdings
  * that already exist.
  */
-export function createAssets({ records, employees, logger }: ImportDependencies): RecordCreate {
+export function createAssets(
+  orm: Orm | Tx,
+  { records, employees, logger }: ImportDependencies,
+): RecordCreate {
   return {
     fields: [
       "model",
@@ -50,37 +60,63 @@ export function createAssets({ records, employees, logger }: ImportDependencies)
       "notes",
     ],
     createsMissing: { model: ["manufacturer", "category"] },
+    check: (ctx, rows) => rowRefusals(orm, ctx, rows),
     run: (ctx, tx, input) => importAsset({ records, employees, logger }, ctx, tx, input),
   };
 }
 
+/** Why each row can't be added, before any is: its own values, or a tag in use or on an earlier row. */
+async function rowRefusals(
+  orm: Orm | Tx,
+  ctx: SecurityContext,
+  rows: readonly Readonly<Record<string, unknown>>[],
+): Promise<(ApplicationError | null)[]> {
+  await requireEvery(ctx, ASSET, "create");
+  // A model the import adds has no id yet, and what it names was matched before.
+  const checked = rows.map((row) => checkedRow(ctx, { ...row, model: row.model ?? NEW_MODEL }));
+  const tags = checked.flatMap((row) => (row instanceof ApplicationError ? [] : (row.tag ?? [])));
+  const taken = await assetRepository(orm).takenTags(tags);
+  const seen = new Set<string>();
+  return checked.map((row) => {
+    if (row instanceof ApplicationError) return row;
+    if (!row.tag) return null;
+    if (taken.has(row.tag)) return takenTag(row.tag);
+    if (seen.has(row.tag)) return refusal("tag", `Tag ${row.tag} is in this file twice.`);
+    seen.add(row.tag);
+    return null;
+  });
+}
+
+function checkedRow(
+  ctx: SecurityContext,
+  row: Readonly<Record<string, unknown>>,
+): ImportedAsset | ApplicationError {
+  try {
+    return checkedAsset(ctx, row);
+  } catch (error) {
+    if (error instanceof ApplicationError) return error;
+    throw error;
+  }
+}
+
 async function importAsset(
-  dependencies: ImportDependencies,
+  { records, employees, logger }: ImportDependencies,
   ctx: SecurityContext,
   tx: Tx,
   input: Readonly<Record<string, unknown>>,
 ): Promise<string> {
   await requireEvery(ctx, ASSET, "create");
-  const values = parsedAsset(input);
-  if (values.holder && values.location) {
-    throw refusal("location", "An asset with a holder has no location: leave one empty.");
-  }
-  if (!values.holder && values.holderSince) {
-    throw refusal("holderSince", "Only an asset with a holder has this date.");
-  }
-  if (!values.holder && values.returnBy) {
-    throw refusal("returnBy", "Only an asset with a holder has this date.");
-  }
+  const values = checkedAsset(ctx, input);
   const asset = await addAsset(tx, values);
-  await dependencies.records.trusted(tx).appendHistory(ctx, {
+  await records.trusted(tx).appendHistory(ctx, {
     recordType: ASSET_RECORD_TYPE,
     operation: "CREATED",
     cause: { kind: "EDITED_DIRECTLY" },
     records: [{ recordId: asset.id, changes: [] }],
   });
-  dependencies.logger?.info({ assetId: asset.id }, "Asset added");
+  logger?.info({ assetId: asset.id }, "Asset added");
   if (values.holder) {
-    await handImportedAsset(dependencies, ctx, tx, {
+    await handOut({ records, employees, logger }, ctx, tx, {
       assetId: asset.id,
       holder: values.holder,
       from: values.holderSince,
@@ -91,32 +127,41 @@ async function importAsset(
   return asset.id;
 }
 
-/** Hands the new asset out. A refusal about From belongs to the sheet's Since column. */
-async function handImportedAsset(
-  { records, employees, logger }: ImportDependencies,
+/** The row's values, refusing what no asset can be added or handed out with. */
+function checkedAsset(
   ctx: SecurityContext,
-  tx: Tx,
-  params: {
-    assetId: string;
-    holder: string;
-    from?: string | null;
-    returnBy?: string | null;
-    conditionOut: (typeof ASSET_CONDITIONS)[number];
-  },
-): Promise<void> {
-  try {
-    await handOut({ records, employees, logger }, ctx, tx, params);
-  } catch (error) {
-    if (!(error instanceof ApplicationError)) throw error;
-    const [fieldError] = error.fieldErrors;
-    if (fieldError?.field !== "from") throw error;
-    throw new ApplicationError(error.code, error.message, [
-      { ...fieldError, field: "holderSince" },
-    ]);
+  input: Readonly<Record<string, unknown>>,
+): ImportedAsset {
+  const values = parsedAsset(input);
+  if (values.holder && values.location) {
+    throw refusal("location", "An asset with a holder has no location: leave one empty.");
   }
+  if (!values.holder && values.holderSince) {
+    throw refusal("holderSince", "Only an asset with a holder has this date.");
+  }
+  if (!values.holder && values.returnBy) {
+    throw refusal("returnBy", "Only an asset with a holder has this date.");
+  }
+  const { holder, holderSince: from, returnBy } = values;
+  if (holder) {
+    try {
+      requireHandOut(ctx, { holder, from, returnBy });
+    } catch (error) {
+      throw onSheetColumn(error);
+    }
+  }
+  return values;
 }
 
-function parsedAsset(input: Readonly<Record<string, unknown>>) {
+/** A refusal about From, on the sheet's Since column; any other error as it is. */
+function onSheetColumn(error: unknown): unknown {
+  if (!(error instanceof ApplicationError)) return error;
+  const [fieldError] = error.fieldErrors;
+  if (fieldError?.field !== "from") return error;
+  return new ApplicationError(error.code, error.message, [{ ...fieldError, field: "holderSince" }]);
+}
+
+function parsedAsset(input: Readonly<Record<string, unknown>>): ImportedAsset {
   const parsed = IMPORTED_ASSET.safeParse(input);
   if (parsed.success) return parsed.data;
   const issue = parsed.error.issues[0];

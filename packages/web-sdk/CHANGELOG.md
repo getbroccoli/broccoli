@@ -1,5 +1,20 @@
 # @getbroccoli/web-sdk
 
+## 0.1.63
+
+### Added
+
+- `parts.personRemoval` (`PersonRemovalPart`): a module's warning in the dialog that asks to remove a person, such as assets they still hold.
+- `RecordForm`'s `images`: `false` keeps images out of its Markdown fields.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- If a Markdown field is hidden from some readers of the record, set `images: false` on its form: an image joins the attachments, which they see.
+
 ## 0.1.62
 
 ### Added

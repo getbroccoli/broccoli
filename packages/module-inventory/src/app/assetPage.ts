@@ -32,6 +32,7 @@ export const assetPage: AppPageDeclaration = {
           "history",
           "handOutDialog",
           "takeBackDialog",
+          "markLostDialog",
           "deleteDialog",
         ],
       },
@@ -63,15 +64,36 @@ export const assetPage: AppPageDeclaration = {
         location: "The asset goes back in stock there.",
       }),
       takeBackNote: note("Mark lost if it never came back: its history keeps the holder."),
-      markLost: callButton("Mark lost", "destructive", "inventory.takeBack", {
-        outcome: "LOST",
-        until: { $state: "/form/takeBack/until" },
-      }),
+      markLost: {
+        type: "Button",
+        props: { label: "Mark lost", variant: "destructive" },
+        on: { press: openDialog("markLost") },
+        children: [],
+      },
       takeBackSave: callButton("Take back", "primary", "inventory.takeBack", {
         outcome: "RETURNED",
         until: { $state: "/form/takeBack/until" },
         conditionIn: { $state: "/form/takeBack/conditionIn" },
         location: { $state: "/form/takeBack/location" },
+      }),
+      // Its own day: a refused one must show in the dialog on top, not in Take back under it.
+      markLostDialog: dialog(
+        "Mark this asset lost?",
+        "markLost",
+        ["markLostText", "markLostForm"],
+        ["markLostConfirmed"],
+      ),
+      markLostText: {
+        type: "Text",
+        props: {
+          text: "It leaves its holder and its history keeps them. If it turns up, set its status to In stock.",
+        },
+        children: [],
+      },
+      markLostForm: holdingForm("markLost", { until: "Empty: today." }),
+      markLostConfirmed: callButton("Mark lost", "destructive", "inventory.takeBack", {
+        outcome: "LOST",
+        until: { $state: "/form/markLost/until" },
       }),
       menu: {
         type: "Menu",
@@ -200,9 +222,13 @@ function openWhen(label: string, key: string, status: AssetStatus) {
       requires: { ...THIS_ASSET, access: "update" },
       shownWhen: { ...THIS_ASSET, field: "status", values: [status] },
     },
-    on: { press: { action: "setState", params: { statePath: `/dialog/${key}`, value: true } } },
+    on: { press: openDialog(key) },
     children: [],
   };
+}
+
+function openDialog(key: string) {
+  return { action: "setState", params: { statePath: `/dialog/${key}`, value: true } };
 }
 
 /** The dialog `key`: its form state at `/form/<key>`, opened by `/dialog/<key>`. */

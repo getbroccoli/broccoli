@@ -18,7 +18,7 @@ An app page is one entry in your module's `appPages`:
 - `menu`: its entry in the left menu. Leave it out for a page people reach another way. A path with params can't have one.
   - `label` and `position`: the text, and where it sits. Lower positions come first.
   - `icon`: `kanban`, `list-checks`, `folder`, `briefcase`, `calendar`, `clock`, `receipt`, `package`, `truck`, `laptop`, `ticket`, `bug`, `book`, `lightbulb`, `target`, `buildings`, `wrench`, `chat`, `chart` or `flag`.
-  - `requiresProfile`: one of your module's profiles. Only its holders see the entry, but others can still open the address.
+  - `requiresProfile`: one of your module's profiles. Only its holders, Admins and Owners see the entry, but others can still open the address.
   - `section`: `"MAIN"` or `"MANAGEMENT"`. Management needs `requiresProfile`.
 - `params`: which record each param in the path stands for.
   - `recordType`: the kind of record.

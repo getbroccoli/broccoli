@@ -21,11 +21,11 @@ export interface ImportRowReview {
   row: number;
   values: Record<string, unknown>;
   problems: ImportProblem[];
-  /** The linked records the row names that no title matches, which the import creates first. */
+  /** The linked records the row names that no title matches, which the import creates. */
   newRecords: NewLinkedRecord[];
 }
 
-/** A linked record an import creates before the rows that name it, as no record has its title. */
+/** A linked record an import creates with the first row that names it, as no record has its title. */
 export interface NewLinkedRecord {
   /** The link field whose cells name it. */
   field: string;

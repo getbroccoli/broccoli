@@ -16,6 +16,15 @@ export const labelsEn = {
   "labels.loadFailed": "These labels could not be loaded.",
 } as const;
 
+/** The warning in the dialog that asks to remove a person. */
+export const removalEn = {
+  "removal.holds.one":
+    "{firstName} still holds 1 asset. Take it back in Inventory first, or it stays assigned with no holder.",
+  "removal.holds":
+    "{firstName} still holds {count} assets. Take them back in Inventory first, or they stay assigned with no holder.",
+  "removal.failed": "Couldn’t check whether {firstName} still holds any assets.",
+} as const;
+
 /** Settings › Inventory copy. Keys are the strings the screen shows. */
 export const settingsEn = {
   "settings.inventory.title": "Inventory",

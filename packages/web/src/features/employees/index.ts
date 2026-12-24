@@ -27,6 +27,7 @@ export {
   employmentTermsParts,
   personCacheParts,
   personHistoryParts,
+  personRemovalParts,
   personTabs,
 } from "./EmployeePanel/moduleParts";
 export {

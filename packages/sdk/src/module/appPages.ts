@@ -28,7 +28,7 @@ export interface AppPageDeclaration {
     section?: "MAIN" | "MANAGEMENT";
     /**
      * The name of one of the module's own profiles, such as `"HR"` for `<module id>.HR`; only its
-     * holders see the entry. The start refuses one the module does not declare.
+     * holders, Admins and Owners see the entry. The start refuses one the module does not declare.
      */
     requiresProfile?: string;
   };

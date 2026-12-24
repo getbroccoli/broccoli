@@ -99,7 +99,7 @@ test("omits a gated menu entry for a caller with only EMPLOYEE", async ({
   expect(entries).toEqual([{ path: "/jobs", section: "MAIN" }]);
 });
 
-test("omits a gated menu entry for an ADMIN without the module profile", async ({
+test("shows a gated menu entry to an Admin without the module profile", async ({
   orm,
   seed,
   transact,
@@ -113,7 +113,10 @@ test("omits a gated menu entry for an ADMIN without the module profile", async (
 
   const entries = await appMenuEntries(transact, caller);
 
-  expect(entries).toEqual([{ path: "/jobs", section: "MAIN" }]);
+  expect(entries).toEqual([
+    { path: "/jobs", section: "MAIN" },
+    { path: "/onboarding", section: "MANAGEMENT" },
+  ]);
 });
 
 async function appMenuEntries(transact: Transact, caller: SecurityContext) {

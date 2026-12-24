@@ -39,6 +39,11 @@ export interface PersonHistoryPart {
 }
 
 // @public
+export type PersonRemovalPart = ComponentType<{
+    employee: PersonTabPerson;
+}>;
+
+// @public
 export interface PersonTabPart {
     // (undocumented)
     Component: ComponentType<{

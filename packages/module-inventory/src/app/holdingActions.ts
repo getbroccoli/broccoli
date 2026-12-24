@@ -120,16 +120,9 @@ export async function handOut(
   const names = await namesOf(employees, ctx, [holder], [asset.locationId]);
   const holderName = names.get(holder);
   if (!holderName) throw new ApplicationError("NOT_FOUND", "There is no such person.");
-  if (isCaller(ctx, holder)) {
-    throw fieldRefusal("holder", "You can't hand an asset to yourself.");
-  }
+  requireHandOut(ctx, { holder, from, returnBy });
   const since = from ?? todayInLondon();
-  requireNotLater(since, "from");
   await requireAfterLastHolder(tx, assetId, since);
-  // Without a From, the day the loan began is unknown, as for an overdue one in an import.
-  if (from && returnBy && returnBy < from) {
-    throw fieldRefusal("returnBy", `Return by can't be before ${shortDay(from)}.`);
-  }
   const holding = await openingHolding(() =>
     holdingRepository(tx).insert({
       assetId,
@@ -237,6 +230,21 @@ async function requireAfterLastHolder(tx: Tx, assetId: string, from: string): Pr
       "from",
       `From can't be before ${shortDay(lastUntil)}, when the last holder gave it back.`,
     );
+  }
+}
+
+/** Refuses the caller as holder, a From after today and a Return by before From. */
+export function requireHandOut(
+  ctx: SecurityContext,
+  { holder, from, returnBy }: Pick<HandOutParams, "holder" | "from" | "returnBy">,
+): void {
+  if (isCaller(ctx, holder)) {
+    throw fieldRefusal("holder", "You can't hand an asset to yourself.");
+  }
+  if (from) requireNotLater(from, "from");
+  // Without a From, the day the loan began is unknown, as for an overdue one in an import.
+  if (from && returnBy && returnBy < from) {
+    throw fieldRefusal("returnBy", `Return by can't be before ${shortDay(from)}.`);
   }
 }
 
