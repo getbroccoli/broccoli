@@ -12,11 +12,12 @@ import {
   type UsedAmount,
 } from "./categoryLimits";
 import { dayText } from "./dayText";
-import { expenseName } from "./expenseLines";
 
 /** One expense in the batch being checked. The batch is one claim, or one unclaimed expense. */
 export interface CheckExpense extends LimitedExpense {
   kind: "receipt" | "mileage" | "per_diem";
+  /** What a refusal or a duplicate warning calls it. */
+  name: string;
   merchant: string | null;
   totalMinor: bigint;
   currency: string;
@@ -34,7 +35,7 @@ export interface CheckExpense extends LimitedExpense {
  */
 export interface DuplicateCandidate {
   id: string;
-  kind: CheckExpense["kind"];
+  name: string;
   merchant: string | null;
   spendDate: CalendarDate;
   totalMinor: bigint;
@@ -127,7 +128,7 @@ function checksFor(
 function receiptCheck(expense: CheckExpense, context: SpendCheckContext): ExpenseCheck | null {
   if (expense.kind !== "receipt" || expense.receiptCount > 0) return null;
   if (expense.totalMinor <= context.receiptRequiredAboveMinor) return null;
-  const needsReceipt = `${nameOf(expense)} needs a receipt`;
+  const needsReceipt = `${expense.name} needs a receipt`;
   // At zero every receipt expense needs one, so there is no limit to name.
   const reason =
     context.receiptRequiredAboveMinor === 0n
@@ -149,7 +150,7 @@ function ageCheck(expense: CheckExpense, context: SpendCheckContext): ExpenseChe
   if (!expense.claimable) return null;
   const earliest = addDays(context.today, -context.maxSpendAgeDays);
   if (expense.spendDate >= earliest) return null;
-  const reason = `${nameOf(expense)} is too old to claim: a spend can be at most ${context.maxSpendAgeDays} days old.`;
+  const reason = `${expense.name} is too old to claim: a spend can be at most ${context.maxSpendAgeDays} days old.`;
   return found(expense, "too_old", "Too old to claim", reason);
 }
 
@@ -159,7 +160,7 @@ function futureCheck(expense: CheckExpense, context: SpendCheckContext): Expense
     expense,
     "in_future",
     "In the future",
-    `${nameOf(expense)}'s spend date is in the future.`,
+    `${expense.name}'s spend date is in the future.`,
   );
 }
 
@@ -236,7 +237,7 @@ function namedSiblings(
     .filter((other) => other.id !== expense.id)
     .map((other) => ({
       id: other.id,
-      kind: other.kind,
+      name: other.name,
       merchant: other.merchant,
       spendDate: other.spendDate,
       totalMinor: other.totalMinor,
@@ -268,15 +269,10 @@ function duplicateText(
   today: CalendarDate,
 ): string {
   if (!other.readable) return "Possible duplicate";
-  const who = expenseName(other.kind, other.merchant);
   const amount = moneyText({ minor: other.totalMinor, currency: other.currency });
   // Two expenses with one file may differ in everything else, so say what they share.
   const link = sameSpend(expense, other) ? "Maybe a duplicate of" : "Same receipt as";
-  return `${link} ${who} · ${amount} · ${dayText(other.spendDate, today)}`;
-}
-
-function nameOf(expense: CheckExpense): string {
-  return expenseName(expense.kind, expense.merchant);
+  return `${link} ${other.name} · ${amount} · ${dayText(other.spendDate, today)}`;
 }
 
 function money(minor: bigint, context: SpendCheckContext): string {

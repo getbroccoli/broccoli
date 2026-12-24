@@ -30,7 +30,7 @@ export const ratesSettingsCopy = {
   "settings.perDiem.uk.fifteenHour": "15 hours or more, still away at 8pm",
   "settings.perDiem.uk.late": "Still away after 8pm, on top of the 5 or 10 hour rate",
   "settings.perDiem.uk.hint":
-    "Seeded with HMRC benchmark rates. An amount above HMRC’s shows as taxable on the claim.",
+    "These start at HMRC’s benchmark rates. An amount above HMRC’s shows as taxable on the claim.",
   "settings.perDiem.uk.saved": "UK rates saved",
   "settings.perDiem.abroad.title": "Abroad",
   "settings.perDiem.abroad.search": "Find a country or city",
@@ -44,7 +44,7 @@ export const ratesSettingsCopy = {
   "settings.perDiem.abroad.editPlace": "Edit rates for {place}",
   "settings.perDiem.abroad.none": "No country or city matches “{search}”.",
   "settings.perDiem.abroad.hint":
-    "Seeded with HMRC overseas scale rates in local currency. Change any rate; an amount above HMRC’s shows as taxable on the claim.",
+    "These start at HMRC’s overseas rates, in local currency. An amount above HMRC’s shows as taxable on the claim.",
   "settings.perDiem.abroad.saved": "Rates for {place} saved",
   "settings.perDiem.meals.title": "Meals provided",
   "settings.perDiem.meals.summary":

@@ -28,7 +28,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 
 - [ ] In the list, an expense that needs details has no checkbox and its name lines up with the others.
 - [ ] Select two and Claim: the totals move from "To claim" to "On its way". A missing receipt is refused by the expense's name. More than five problems are cut to five and "The claim has more problems."
-- [ ] The manager's task lists each expense with its receipt; mileage reads "Mileage and per diem need no receipt."
+- [ ] The manager's task lists each expense by the name its employee sees, such as "Mileage · 38 miles to York · £20.90", with its receipt; mileage reads "Mileage and per diem need no receipt."
 - [ ] Approve one, reject one with a reason and submit. The employee sees the reason in the list and on the expense, which offers Delete and Claim, and the old claim says it is "Not claimed again" until it is.
 - [ ] A submitted, approved or paid expense offers no Delete on its receipt and says why; "Add file" still works and says only "File added". After the claim is withdrawn, Delete is back.
 - [ ] Withdraw a submitted claim: its expenses go back to not claimed.
@@ -45,6 +45,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] Both files of Export CSV hold the reference. Offline, the export says there was no answer. A merchant that starts with "=" shows as text in a spreadsheet.
 - [ ] An expense of last year shows its year, "16 Dec 2025"; one of this year shows its weekday, "Wed 16 Dec".
 - [ ] With more than 50 claims picked, "Mark paid" says beside its buttons that 50 is the most at a time, on a phone too.
+- [ ] The "paid" email ends "by bank transfer" or "through payroll"; for another method it gives only the day.
 - [ ] Undo paid puts the claim back under "To pay".
 - [ ] With more than 200 rows, To pay, All, Paid and the Expenses tab have "Next page" and "First page"; a changed filter starts again at the first page.
 - [ ] Paying every claim of a later page shows the first page. Pressing Back while the payment runs leaves you where you went.

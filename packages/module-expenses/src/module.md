@@ -1,6 +1,6 @@
 # Expenses
 
-Expenses lets a person record what they spent as they go, split each receipt into lines with UK VAT, or record a mileage journey at the company's pence per mile, then claim some or all of them back together. Their manager approves the claim, or approves and rejects each expense with a reason. A claim shows where it stands under **My claims** and can be withdrawn while it waits. Admins keep the categories people pick for each line, and the company mileage rates. Every amount is in the company currency.
+Expenses lets a person record what they spent as they go, split each receipt into lines with UK VAT, record a mileage journey at the company's pence per mile, or claim a per diem for a work trip, then claim some or all of them back together. Their manager approves the claim, or approves and rejects each expense with a reason. A claim shows where it stands under **My claims** and can be withdrawn while it waits. Admins keep the categories people pick for each line, and the company mileage and per diem rates. Every amount is in the company currency.
 
 Finance pays claims from Management › Expenses and downloads the filtered claims, one row per claim or one row per line. A person's agent lists categories, expenses and claims, adds an expense or a journey, attaches a receipt and claims their own expenses under the same rules. The demo company includes a few not-claimed expenses for each person, one of them rejected, claims in every status with sample receipt images, and one mileage expense past 10,000 miles.
 
@@ -45,7 +45,7 @@ Rows it writes:
   "expense_lines": [
     {
       "expense_id": "0193…e1",
-      "position": 0,
+      "position": 1,
       "category_id": "0193…a1",
       "amount_minor": 8900,
       "vat_rate": "standard_20",
@@ -53,7 +53,7 @@ Rows it writes:
     },
     {
       "expense_id": "0193…e1",
-      "position": 1,
+      "position": 2,
       "category_id": "0193…a3",
       "description": "Breakfast",
       "amount_minor": 1250,
@@ -192,16 +192,19 @@ What the journey's page reads (`expense`):
 
 - A line's VAT is never typed: it is the VAT inside the line's amount at its UK rate (`standard_20`, `reduced_5`, `zero_rated`, `no_vat`), rounded half up to the penny. An expense's total is the sum of its lines; both are stored so lists read no lines.
 - An expense has 1 to 50 lines, each with a positive amount and an active category: a saved line keeps a category turned off later, but the next save of its expense needs an active one.
-- Only the person changes, deletes or claims their own expenses, and only while `not_claimed` or `rejected`; a claimed expense is locked until its claim is withdrawn, and stays locked once approved.
+- Only the person changes, deletes or claims their own expenses, and only while `not_claimed` or `rejected`; a claimed expense is locked until its claim is withdrawn, and stays locked once approved, unless Finance sends it back.
+- Finance marks `to_pay` claims `paid` with the day, the method and an optional reference, undoes that, or sends an approved expense back, which rejects it. Nobody can mark a claim paid by bank transfer without the person's bank details. The person gets an email each time, unless they did it themselves.
+- An expense is called by its merchant, by its journey ("Mileage · 38 miles to York") or by its trip ("Per diem · Client visit"), on screens and in tasks, emails and refusals alike.
 - A claim takes one or more of the person's `not_claimed` or `rejected` expenses; its title is optional, and a screen shows an untitled claim as "Claim of" its submitted day.
 - Only the person withdraws their own claim, and only while `submitted`.
-- An expense is a record type (`expenses.Expense`) and private until claimed: claiming shares it, so whoever may read shared expenses (approvers, later) can; withdrawing keeps it shared. A claim is a record type too (`expenses.Claim`): the person reads their own, their manager reads their reports' claims and shared expenses.
+- An expense is a record type (`expenses.Expense`) and private until claimed: claiming shares it, so the person's manager and Finance can read it; withdrawing keeps it shared. A claim is a record type too (`expenses.Claim`): the person reads their own, their manager reads their reports' claims and shared expenses, and Finance reads everyone's.
 - History: creating and changing an expense are the record's own changes; claiming and withdrawing add a change with cause `expenses.claimed` or `expenses.withdrawn`; a decision adds the status, approver and reason to each expense and the status and total to the claim, caused by the approval run.
 - A category may have a limit an expense, a day or a month, with one action. Warn lets the claim in and tells the approver. Block refuses it. Pay up to limit pays no more than the limit: the earliest spend is paid first, each cut line keeps what it pays in `pays_minor`, and claim totals add up what is paid. Its limit counts what earlier claims pay, paid ones included; warn and block count the full amounts of claims not paid yet.
 - The approver is the person's manager, then the owner, another admin, and last the person themself if they can sign in (the core fallback).
 - Logs carry ids, statuses and counts, never merchants, descriptions, amounts, places, purpose, miles or pence. A mileage log says `kind: "mileage"` and how many lines, or how many rates changed.
 - A receipt can be paid in another currency. The amount paid back is still the company currency: each line is converted on its own and the expense total is their sum. The European Central Bank's daily rate is the default. A person can type a rate, or the total their card charged. A card total that differs from the ECB rate by more than the saved tolerance is flagged and still paid. Mileage stays in the company currency.
 - Mileage is priced from the company rate in force on the spend date. Cars and vans split at 10,000 miles in the UK tax year (6 April to 5 April), counting only that employee's submitted and approved car miles. A motorcycle, a bicycle and passenger miles are one rate and do not move that counter. The amount above the HMRC rate is the taxable excess. An open journey is priced again when it is read, changed, withdrawn or claimed; a claimed one keeps its lines. A mileage line has miles and a rate instead of a category.
+- A per diem pays by hours away in each 24-hour period, at the company's UK rate or the rate of a place abroad, converted at the ECB rate of the leave date; a UK period under 5 hours, or one abroad of 5 hours or less, pays nothing. A UK period with every meal provided pays nothing; abroad, each provided meal takes its share off. The amount above the HMRC rate is the taxable excess.
 
 ## Categories
 
@@ -210,10 +213,14 @@ Seeded on install: Travel, Accommodation, Meals, Subsistence, Client entertainme
 ## Data model
 
 - **`expense_categories`:** a category people pick for a line: `name`, optional `ledger_code` for the accounts, `active`, and its optional limit: `limit_amount_minor`, `limit_basis` and `limit_action`.
-- **`expenses`:** one receipt or mileage journey: `kind` (`receipt`, `mileage`), `spend_date`, `merchant` (a receipt only), optional `description`, `total_minor` with `total_currency`, `status` (`not_claimed`, `submitted`, `approved`, `rejected`), the `claim_id` it is in (set while `submitted` or `approved`), `shared`, and once decided `decided_at`, `decided_by_employee_id` and `decision_comment`; a rejected expense keeps `rejected_from_claim_id` until it is claimed again.
-- **`expense_lines`:** the parts of an expense in `position` order. A receipt line has a category, optional description, `amount_minor`, `vat_rate`, the `vat_minor` worked out from it, and `pays_minor` when a category limit cut it in its claim. A mileage line has `miles`, `rate_pence` and `taxable_minor` instead of a category, and no VAT.
+- **`expenses`:** one receipt, mileage journey or per diem trip: `kind` (`receipt`, `mileage`, `per_diem`), `spend_date`, `merchant` (a receipt only), optional `description`, `total_minor` with `total_currency`, `status` (`not_claimed`, `submitted`, `approved`, `rejected`), the `claim_id` it is in (set while `submitted` or `approved`), `shared`, and once decided `decided_at`, `decided_by_employee_id` and `decision_comment`; the `foreign_*` columns when it was paid in another currency; what the receipt reading filled and the total it read; a rejected expense keeps `rejected_from_claim_id` until it is claimed again.
+- **`expense_lines`:** the parts of an expense in `position` order. A receipt line has a category, optional description, `amount_minor`, `vat_rate`, the `vat_minor` worked out from it, and `pays_minor` when a category limit cut it in its claim. A mileage line has `miles`, `rate_pence` and `taxable_minor` instead of a category, and no VAT. A per diem line has `meals`, `taxable_minor` and, abroad, the place it prices.
 - **`expense_mileage`:** the journey on a mileage expense: origin, destination, whether it is a return, `miles`, `vehicle` (`car_or_van`, `motorcycle`, `bicycle`), passengers (a car or van only, 0 to 8) and an optional purpose.
 - **`expense_mileage_rates`:** HMRC and company pence for a vehicle (`car_or_van`, `motorcycle`, `bicycle`, `passenger`) from an `effective_from` date. The row in force is the latest one on or before the day. Settings change the company pence of the row in force today. HMRC pence stay as seeded.
-- **`expense_claims`:** what a person claimed together: optional `title`, `status` (`submitted`, `withdrawn`, `to_pay`, `closed`), `submitted_total_minor` (at submission, never changes), `total_minor` (at submission, then the approved sum to pay) with `total_currency`, and `submitted_at`.
+- **`expense_per_diem`:** the trip on a per diem expense: when it left and returned, the place abroad (none for the UK) and the meals provided.
+- **`expense_per_diem_rates`:** HMRC and company day rates for a place abroad, in its currency.
+- **`expense_receipt_scans`:** the reading of an expense's receipt (`pending`, `read`, `failed`) and where it found each field.
+- **`expense_settings`:** one row: VAT registration, the receipt and age limits, the foreign rate tolerance, and the UK per diem rates and the share a provided meal takes off abroad.
+- **`expense_claims`:** what a person claimed together: optional `title`, `status` (`submitted`, `withdrawn`, `to_pay`, `closed`, `paid`), `submitted_total_minor` (at submission, never changes), `total_minor` (at submission, then the approved sum to pay) with `total_currency`, `submitted_at`, and while `paid` the day, method, reference, masked account and the batch it was paid in.
 
 Deleting an employee deletes their expenses, lines and claims.

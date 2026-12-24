@@ -8,14 +8,14 @@ import type {
 } from "@getbroccoli/sdk/notifications";
 
 import { claimRepository, type StoredClaim } from "../db";
-import { dayText } from "../domain";
+import { dayText, type PaymentMethod } from "../domain";
 import { CLAIM_RECORD_TYPE } from "./claimRecordType";
-import { claimLabel, methodLabel } from "./paymentText";
+import { claimLabel, methodText } from "./paymentText";
 
 /** What the paid email says about one Mark paid action. */
 export interface PaidEmailValues {
   paidOn: string;
-  method: string;
+  method: PaymentMethod;
   reference: string | null;
   claims: { title: string; total: string }[];
 }
@@ -33,7 +33,7 @@ export function claimPaidEmail(orm: Orm): NotificationEmailTemplate<PaidEmailVal
       return {
         values: {
           paidOn: dayText(paidOn, todayInLondon()),
-          method: methodLabel(first.paymentMethod),
+          method: first.paymentMethod,
           reference: first.paymentReference,
           claims: claims.map((claim) => ({
             title: claimLabel(claim.title),
@@ -61,7 +61,7 @@ export function renderClaimPaid({
     blocks: [
       {
         type: "paragraph",
-        text: `Finance marked ${one ? "this claim" : "these claims"} paid on ${paidOn} by ${method}.${referenceText}`,
+        text: `Finance marked ${one ? "this claim" : "these claims"} paid on ${paidOn}${methodText(method)}.${referenceText}`,
       },
       ...claims.map((claim) => ({
         type: "paragraph" as const,

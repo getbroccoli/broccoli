@@ -11,6 +11,7 @@ export function meal(overrides: Partial<CheckExpense> = {}): CheckExpense {
   return {
     id: "expense-1",
     kind: "receipt",
+    name: overrides.merchant ?? "Taxi",
     merchant: "Taxi",
     spendDate: TODAY,
     totalMinor: 2800n,

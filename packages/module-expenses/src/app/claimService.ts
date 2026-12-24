@@ -160,7 +160,7 @@ export function createClaimService({
           record: { recordType: CLAIM_RECORD_TYPE, recordId: created.id },
           requesterEmployeeId: employeeId,
           title: approvalTitle(`${employee?.firstName} ${employee?.lastName}`, title, ids.length),
-          description: `${expensesText(ids.length)} · ${moneyText(total)}. Approve or reject each expense. Approved ones are paid as one claim.`,
+          description: `${expensesText(ids.length)} · ${moneyText(total)}. ${ids.length === 1 ? "Approve or reject it." : "Approve or reject each expense. Approved ones are paid as one claim."}`,
           items: approvalItems(expenses),
           requireRejectReason: true,
         });
