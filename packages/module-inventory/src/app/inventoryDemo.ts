@@ -113,7 +113,7 @@ async function writeAssets(
   places: Record<"London" | "Manchester", string>,
 ): Promise<{ id: string; operatingSystem: string | null }[]> {
   const byEmail = new Map(people.map((person) => [person.email.toLowerCase(), person]));
-  const create = createAssets({
+  const create = createAssets(tx, {
     records: dependencies.records,
     employees: seeingUncommittedPeople(dependencies.employees, tx),
     logger: dependencies.logger,

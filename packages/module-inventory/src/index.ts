@@ -63,7 +63,7 @@ export const inventoryModule = defineModule({
       recordTypes: {
         [ASSET_RECORD_TYPE]: {
           ...assets,
-          create: createAssets({ records, employees, logger }),
+          create: createAssets(orm, { records, employees, logger }),
         },
         [MODEL_RECORD_TYPE]: { ...modelRecordType(orm), create: createModels(records, logger) },
         [CATEGORY_RECORD_TYPE]: categoryRecordType(orm),

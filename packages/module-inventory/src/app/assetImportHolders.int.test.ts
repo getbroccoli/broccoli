@@ -118,7 +118,7 @@ test("refuses a since date on a row with no holder", async ({ orm, seed }) => {
           {
             field: "holderSince",
             code: "RECORD_REFUSED",
-            text: "Only an asset with a holder has this date.",
+            text: "Only an asset with a holder has a Since.",
           },
         ],
       },
@@ -147,7 +147,7 @@ test("refuses a return-by date on a row with no holder", async ({ orm, seed }) =
           {
             field: "returnBy",
             code: "RECORD_REFUSED",
-            text: "Only an asset with a holder has this date.",
+            text: "Only an asset with a holder has a Return by.",
           },
         ],
       },
@@ -177,7 +177,7 @@ test("refuses a since date after today and keeps the counter for the next row", 
       {
         row: 2,
         problems: [
-          { field: "holderSince", code: "RECORD_REFUSED", text: "Pick today or an earlier day." },
+          { field: "holderSince", code: "RECORD_REFUSED", text: "Since can't be after today." },
         ],
       },
     ],
@@ -237,6 +237,38 @@ test("adds an overdue loan whose Since is empty", async ({ orm, seed }) => {
   });
   expect(await orm.select().from(inventoryHoldings)).toEqual([
     expect.objectContaining({ from: todayInLondon(), returnBy: RETURN_BY }),
+  ]);
+});
+
+test("the review shows what handing out would refuse", async ({ orm, seed }) => {
+  const { imports, as } = await inventory(orm, seed);
+  const ina = await seed.employee({ email: "ina@example.com" });
+  await seed.employee({ email: "sam@example.com" });
+  await seed.location("London office");
+  const manager = await as("inventory.MANAGER", ina.id);
+  const sheet = [
+    "Model,Holder,Since,Return by,Location",
+    "Laptop,ina@example.com,,,",
+    "Laptop,sam@example.com,2999-01-01,,",
+    "Laptop,sam@example.com,2026-02-01,2026-01-01,",
+    "Laptop,sam@example.com,,,London office",
+    "Laptop,,2026-02-01,,",
+    "Laptop,sam@example.com,2026-02-01,,",
+  ].join("\n");
+
+  const reviewed = await imports.review(
+    manager,
+    ASSET_TYPE,
+    await imports.readFile(manager, ASSET_TYPE, bytes(sheet)),
+  );
+
+  expect(reviewed.rows.map(({ problems }) => problems.map(({ field }) => field))).toEqual([
+    ["holder"],
+    ["holderSince"],
+    ["returnBy"],
+    ["location"],
+    ["holderSince"],
+    [],
   ]);
 });
 

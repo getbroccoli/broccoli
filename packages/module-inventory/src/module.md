@@ -4,6 +4,8 @@ Inventory keeps the company's catalogue of what it owns and lends: each **model*
 
 Purchase price shows only to whoever may update every asset. Everyone else, holders and their line managers included, gets it empty in the page, the history and the export.
 
+The notes of an asset and of a holding show only to whoever reads every asset, since they may say something about the person who holds it. Holders and their line managers do not get them.
+
 ## Main flow
 
 An inventory manager adds a model, then an asset of it (page actions `inventory.addModel` and `inventory.addAsset`):
@@ -67,7 +69,8 @@ The manager then saves the vehicle's details on the asset page (mutation `record
 - Categories start as eight seeded ones, with fixed ids: Electronic device, Office equipment, Furniture, Uniform and workwear, Vehicle, Software licence, Keys and access cards, Other. An admin renames, reorders, adds and makes them inactive in Settings › Inventory. A category with models is made inactive, never deleted. The custom fields of each show only on assets of that category.
 - Handing out an asset in stock opens a holding, which records one person's time with it; its return-by date can't be before a given start day. Taking the asset back, or marking it lost, closes the holding. Nobody hands an asset to themselves or takes one back from themselves.
 - An assigned asset is with its holder, so it has no location, and setting one is refused until it is taken back.
-- Removing a person deletes their holdings. An asset they still held stays assigned with no holder until it is taken back or marked lost.
+- Removing a person deletes their holdings. An asset they still held stays assigned with no holder until it is taken back or marked lost. The dialog that removes the person warns first, with how many they hold.
+- An import's review refuses what adding the row would: a tag taken or twice in the file, and a hand-out the rules above refuse. A new model is added with the first row that names it, so a refused row leaves none behind.
 
 ## Data model
 

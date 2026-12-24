@@ -43,7 +43,7 @@ const rowsBodySchema = z
  * The record import routes under `/api`, each answering as JSON and never cached:
  * `POST /record-imports/file?recordType=` takes a CSV or Excel file as the raw body and answers its
  * columns, rows and suggested mapping; `POST /record-imports/review` answers every row's problems
- * and the new linked records the import creates first; `POST /record-imports/create` creates the
+ * and the new linked records the import creates; `POST /record-imports/create` creates the
  * rows without problems.
  */
 export function recordImportRouter(

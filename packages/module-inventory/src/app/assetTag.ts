@@ -9,8 +9,14 @@ export async function nextFreeTag(tx: Tx): Promise<string> {
   const assets = assetRepository(tx);
   for (;;) {
     const tag = numberedTag(await assets.nextTagNumber());
-    if (!(await assets.tagTaken(tag))) return tag;
+    if ((await assets.takenTags([tag])).size === 0) return tag;
   }
+}
+
+export function takenTag(tag: string): ApplicationError {
+  return new ApplicationError("CONFLICT", `Tag ${tag} is taken.`, [
+    { field: "tag", code: "taken" },
+  ]);
 }
 
 /** Runs a write that sets `tag`, refusing a tag another asset holds. */
@@ -22,9 +28,7 @@ export async function savingTag<Result>(
     return await write();
   } catch (error) {
     if (isUniqueViolation(error, ASSET_TAG_INDEX)) {
-      throw new ApplicationError("CONFLICT", `Tag ${tag} is taken.`, [
-        { field: "tag", code: "taken" },
-      ]);
+      throw takenTag(tag);
     }
     throw error;
   }
