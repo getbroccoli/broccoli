@@ -13,9 +13,15 @@ import {
   type StoredExpenseSettings,
   type StoredLine,
 } from "../db";
-import { type CategoryLimit, type ExpenseCheck, refusalMessage } from "../domain";
+import {
+  type CategoryLimit,
+  claimCurrency,
+  type ExpenseCheck,
+  paysTotal,
+  refusalMessage,
+  sum,
+} from "../domain";
 import { batchesOf, evaluate, limitsOf, type ReceiptFact } from "./checkBatch";
-import { claimCurrency } from "./claimReady";
 import type { ExpensesDependencies } from "./dependencies";
 import { expenseNames } from "./expenseNames";
 import { EXPENSE_RECORD_TYPE, expenseProperty, readableExpenses } from "./expenseRecordType";
@@ -133,12 +139,12 @@ async function quoteClaim(
     deps.orm,
     [...wanted].flatMap((id) => (id && byId.get(id)) || []),
   );
-  const minor = [
-    ...[...mileage.values()].map((pay) => pay.minor),
-    ...lines
-      .filter(({ expenseId }) => !mileage.has(expenseId))
-      .map((line) => pays.get(line.id) ?? line.amountMinor),
-  ].reduce((sum, amount) => sum + amount, 0n);
+  const minor =
+    sum([...mileage.values()].map((pay) => pay.minor)) +
+    paysTotal(
+      lines.filter(({ expenseId }) => !mileage.has(expenseId)),
+      pays,
+    );
   const cuts = [
     ...checks.filter(({ code }) => code === "cut_to_limit"),
     ...batch.flatMap((expense) => mileageCut(expense, mileage.get(expense.id)) ?? []),
@@ -178,8 +184,7 @@ async function claimPays(
   const facts = await loadFacts(deps, ctx, tx, employeeId, prepared);
   const lines = await expenseRepository(tx).linesOf(expenses.map((expense) => expense.id));
   const { checks, pays } = evaluate(expenses, lines, facts);
-  const paysNothing =
-    pays.size > 0 && lines.every((line) => (pays.get(line.id) ?? line.amountMinor) === 0n);
+  const paysNothing = pays.size > 0 && paysTotal(lines, pays) === 0n;
   const message = refusalMessage(checks) ?? (paysNothing ? NOTHING_TO_PAY : null);
   if (!message) return pays;
   deps.logger.info(

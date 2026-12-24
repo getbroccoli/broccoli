@@ -1,3 +1,5 @@
+import { sum } from "./sum";
+
 /** Meals a trip's host provided, which lower its day rate. */
 export const PER_DIEM_MEALS = ["breakfast", "lunch", "dinner"] as const;
 
@@ -81,9 +83,14 @@ export type PerDiemRule =
   | "abroad_full_day"
   | "abroad_meal_provided";
 
+/** The part of a period's amount above HMRC's, which is taxable. */
+export function taxablePart(amountMinor: bigint, hmrcMinor: bigint): bigint {
+  return amountMinor > hmrcMinor ? amountMinor - hmrcMinor : 0n;
+}
+
 /** A period's amount: its parts added up, never below zero. */
 export function partsMinor(parts: readonly PerDiemPart[]): bigint {
-  const minor = parts.reduce((sum, part) => sum + part.minor, 0n);
+  const minor = sum(parts.map((part) => part.minor));
   return minor > 0n ? minor : 0n;
 }
 

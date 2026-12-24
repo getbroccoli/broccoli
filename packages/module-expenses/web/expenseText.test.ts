@@ -36,8 +36,18 @@ it("adds up lines and the VAT their gross amounts hold", () => {
   });
 });
 
-it("rounds half a penny of VAT up, as the server does", () => {
-  expect(linesSum([{ amount: "0.21", vatRate: "REDUCED_5" }], "GBP")?.vat.minor).toBe("1");
+// The same cases as src/domain/expenseLines.test.ts: change both together.
+const VAT_CASES = [
+  ["180.00", "STANDARD_20", "3000"],
+  ["0.03", "STANDARD_20", "1"],
+  ["0.02", "STANDARD_20", "0"],
+  ["0.21", "REDUCED_5", "1"],
+  ["45.20", "ZERO_RATED", "0"],
+  ["45.20", "NO_VAT", "0"],
+] as const;
+
+it.each(VAT_CASES)("finds the VAT inside %s at %s: %s", (amount, vatRate, vat) => {
+  expect(linesSum([{ amount, vatRate }], "GBP")?.vat.minor).toBe(vat);
 });
 
 it.each(["", "abc", "1.234", "0", "-5"])("has no sum while an amount reads %j", (amount) => {

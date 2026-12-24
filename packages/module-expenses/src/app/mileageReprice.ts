@@ -7,17 +7,9 @@ import {
   type StoredExpense,
   type StoredLine,
   type StoredMileage,
-  tenthsOf,
 } from "../db";
-import { type MileageQuote, taxYearStart } from "../domain";
-import {
-  fieldsOf,
-  type Journey,
-  loadRatesAndMiles,
-  type PricedFrom,
-  quoteFrom,
-  ratesInForce,
-} from "./mileage";
+import { isPayable, type MileageQuote, ratesInForce, taxYearStart, tenthsOf } from "../domain";
+import { fieldsOf, type Journey, loadRatesAndMiles, type PricedFrom, quoteFrom } from "./mileage";
 
 /**
  * Reprices mileage expenses in the order given, before they are marked claimed. Earlier car miles
@@ -150,9 +142,7 @@ function priceOne(
 ): PriceChange | null {
   const quote = quoteFrom(loaded, expense.employeeId, journey, expense.totalCurrency, extraTenths);
   // A rate of nothing cannot be stored. Leave the lines already there rather than fail the read.
-  if (!quote || quote.totalMinor <= 0n || quote.lines.some((line) => line.amountMinor <= 0n)) {
-    return null;
-  }
+  if (!quote || !isPayable(quote)) return null;
   if (expense.totalMinor === quote.totalMinor && linesMatch(lines, quote)) return null;
   const ratesNow = new Set<number | null>(
     ratesInForce(loaded.rates, journey.spendDate).flatMap((rate) => [

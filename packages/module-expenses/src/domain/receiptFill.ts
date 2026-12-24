@@ -1,5 +1,5 @@
 import type { ReceiptField, ReceiptReadResult, ReceiptReading } from "@getbroccoli/sdk/files";
-import { CURRENCY_MINOR_UNITS, parseCurrencyCode, parseMoneyAmount } from "@getbroccoli/sdk/money";
+import { parseCurrencyCode, parseMoneyAmount } from "@getbroccoli/sdk/money";
 
 import { type VatRate, vatInside } from "./expenseLines";
 import { convertMinor } from "./foreignAmount";
@@ -166,12 +166,7 @@ function foreignMoney(
   receiptTotal: { minor: bigint; currency: string },
 ): Omit<Written, "merchant" | "spendDate"> {
   if (!input.rate) return { ...noMoney(), receiptTotal, markCurrency: true };
-  const companyMinor = convertMinor(
-    amountMinor,
-    input.rate.rate,
-    scaleOf(code),
-    scaleOf(input.companyCurrency),
-  );
+  const companyMinor = convertMinor(amountMinor, input.rate.rate, code, input.companyCurrency);
   if (companyMinor <= 0n) return { ...noMoney(), receiptTotal, markCurrency: true };
   const priced = pricedLine(reading, input.categories, companyMinor, amountMinor, code);
   return {
@@ -307,8 +302,4 @@ function realDate(text: string): boolean {
   return (
     date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
   );
-}
-
-function scaleOf(currency: string): number {
-  return CURRENCY_MINOR_UNITS[currency] ?? 2;
 }

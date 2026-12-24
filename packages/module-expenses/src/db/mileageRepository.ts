@@ -95,10 +95,3 @@ export function mileageRepository(db: Orm | Tx): MileageRepository {
     },
   };
 }
-
-/** A numeric miles value as tenths. "9880.0" is 98800. */
-export function tenthsOf(value: string): number {
-  const [whole = "0", fraction = ""] = value.split(".");
-  const sign = whole.startsWith("-") ? -1 : 1;
-  return sign * (Number(whole.replace("-", "")) * 10 + Number(fraction[0] ?? "0"));
-}

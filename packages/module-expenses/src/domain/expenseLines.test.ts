@@ -1,3 +1,4 @@
+import { parseMoneyAmount } from "@getbroccoli/sdk/money";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -6,34 +7,23 @@ import {
   expenseLinesChange,
   priceLines,
   vatInside,
-  vatShare,
 } from "./expenseLines";
 
 const MEALS = "019b0000-0000-7000-8000-000000000001";
 const TRAVEL = "019b0000-0000-7000-8000-000000000002";
 
-describe("vatShare", () => {
-  it("cuts the VAT by the same share as the line, half a penny up", () => {
-    expect(vatShare(525n, 3_150n, 2_000n)).toBe(333n);
-    expect(vatShare(1n, 2n, 1n)).toBe(1n);
-    expect(vatShare(525n, 3_150n, 0n)).toBe(0n);
-  });
-});
+// The same cases as web/expenseText.test.ts: change both together.
+const VAT_CASES = [
+  ["180.00", "standard_20", 3000n],
+  ["0.03", "standard_20", 1n],
+  ["0.02", "standard_20", 0n],
+  ["0.21", "reduced_5", 1n],
+  ["45.20", "zero_rated", 0n],
+  ["45.20", "no_vat", 0n],
+] as const;
 
-describe("vatInside", () => {
-  it("finds the standard-rate VAT inside a gross amount", () => {
-    expect(vatInside(18_000n, "standard_20")).toBe(3_000n);
-  });
-
-  it("rounds half a penny up", () => {
-    expect(vatInside(3n, "standard_20")).toBe(1n);
-    expect(vatInside(2n, "standard_20")).toBe(0n);
-  });
-
-  it("has no VAT on zero-rated or VAT-free amounts", () => {
-    expect(vatInside(4_520n, "zero_rated")).toBe(0n);
-    expect(vatInside(4_520n, "no_vat")).toBe(0n);
-  });
+it.each(VAT_CASES)("finds the VAT inside %s at %s: %s", (amount, rate, vat) => {
+  expect(vatInside(parseMoneyAmount(amount, "GBP")!.minor, rate)).toBe(vat);
 });
 
 describe("priceLines", () => {

@@ -4,14 +4,17 @@ export {
   differsFromReference,
   isUsableRate,
   shareCharged,
+  tenPlaces,
 } from "./foreignAmount";
 export {
   type CategoryLimit,
   type CheckLine,
   type LimitAction,
   type LimitBasis,
-  type UsedAmount,
+  type UsedLine,
 } from "./categoryLimits";
+export { claimCurrency, decidedClaimStatus, linePays, linePaysVat, paysTotal } from "./paysTotal";
+export { sum } from "./sum";
 export {
   checkExpenses,
   type CheckExpense,
@@ -70,9 +73,10 @@ export {
   VAT_RATES,
   type VatRate,
   vatInside,
-  vatShare,
 } from "./expenseLines";
 export {
+  countedTenths,
+  isPayable,
   MILEAGE_BANDS,
   MILEAGE_VEHICLES,
   type MileageBand,
@@ -84,8 +88,11 @@ export {
   parseMilesTenths,
   type QuotedMileageLine,
   quoteMileage,
+  rateInForce,
+  ratesInForce,
   taxYearEnd,
   taxYearStart,
+  tenthsOf,
 } from "./mileagePrice";
 export {
   abroadPeriodParts,
@@ -100,6 +107,7 @@ export {
   perDiemPeriods,
   type PerDiemRule,
   type PlaceDayRates,
+  taxablePart,
   ukPeriodParts,
   type UkPerDiemRates,
 } from "./perDiem";

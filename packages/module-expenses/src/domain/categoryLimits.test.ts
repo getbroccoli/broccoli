@@ -38,7 +38,13 @@ describe("pay up to the limit", () => {
   });
 
   test("takes off what other claims already pay", () => {
-    const used = { categoryId: MEALS, spendDate: TODAY, amountMinor: 0n, paysMinor: 1200n };
+    const used = {
+      categoryId: MEALS,
+      spendDate: TODAY,
+      amountMinor: 1200n,
+      paysMinor: null,
+      claimPaid: true,
+    };
 
     expect(cutLines([spend("a", 1500n)], [upTo(2000n, "per_day")], [used])).toEqual(
       new Map([["a", 800n]]),
@@ -46,7 +52,13 @@ describe("pay up to the limit", () => {
   });
 
   test("pays nothing once the limit is used up", () => {
-    const used = { categoryId: MEALS, spendDate: YESTERDAY, amountMinor: 0n, paysMinor: 2500n };
+    const used = {
+      categoryId: MEALS,
+      spendDate: YESTERDAY,
+      amountMinor: 2500n,
+      paysMinor: null,
+      claimPaid: true,
+    };
 
     expect(cutLines([spend("a", 1500n)], [upTo(2000n, "per_month")], [used])).toEqual(
       new Map([["a", 0n]]),

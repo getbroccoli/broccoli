@@ -1,13 +1,17 @@
+import { CURRENCY_MINOR_UNITS } from "@getbroccoli/sdk/money";
+
+import { sum } from "./sum";
+
 const UNIT = 10n ** 10n;
 
-/** Company-currency minor units for a foreign amount at `rate`, half up. */
+/** Minor units of `target` for an amount in `source` at `rate`, half up. */
 export function convertMinor(
   sourceMinor: bigint,
   rate: string,
-  sourceScale: number,
-  targetScale: number,
+  source: string,
+  target: string,
 ): bigint {
-  const scaleDelta = targetScale - sourceScale;
+  const scaleDelta = scaleOf(target) - scaleOf(source);
   const numerator = sourceMinor * parseRate(rate) * ten(scaleDelta);
   const denominator = UNIT * ten(-scaleDelta);
   return divideHalfUp(numerator, denominator);
@@ -19,12 +23,12 @@ export function convertMinor(
  * lines add up to the charge. A charge below a penny a line leaves one at zero, which is refused.
  */
 export function shareCharged(chargedMinor: bigint, foreignMinors: readonly bigint[]): bigint[] {
-  const foreignTotal = foreignMinors.reduce((sum, minor) => sum + minor, 0n);
+  const foreignTotal = sum(foreignMinors);
   const shares = foreignMinors.map((minor) => {
     const share = divideHalfUp(chargedMinor * minor, foreignTotal);
     return minor > 0n && share === 0n ? 1n : share;
   });
-  let left = shares.reduce((rest, share) => rest - share, chargedMinor);
+  let left = chargedMinor - sum(shares);
   while (left !== 0n) {
     const penny = left > 0n ? 1n : -1n;
     const largest = shares.reduce((at, share, index) => (share > shares[at]! ? index : at), 0);
@@ -38,10 +42,10 @@ export function shareCharged(chargedMinor: bigint, foreignMinors: readonly bigin
 export function cardRate(
   chargedMinor: bigint,
   foreignMinor: bigint,
-  chargedScale: number,
-  foreignScale: number,
+  charged: string,
+  foreign: string,
 ): string {
-  const scaleDelta = foreignScale - chargedScale;
+  const scaleDelta = scaleOf(foreign) - scaleOf(charged);
   const numerator = chargedMinor * ten(scaleDelta) * UNIT;
   const denominator = foreignMinor * ten(-scaleDelta);
   return formatRate(divideHalfUp(numerator, denominator));
@@ -50,6 +54,11 @@ export function cardRate(
 /** Whether a rate is above zero and small enough to store: ten digits before the point. */
 export function isUsableRate(rate: string): boolean {
   return /[1-9]/.test(rate) && /^\d{1,10}(\.\d{1,10})?$/.test(rate);
+}
+
+/** A usable rate as stored and shown: ten decimal places. */
+export function tenPlaces(rate: string): string {
+  return formatRate(parseRate(rate));
 }
 
 /** Whether `|derived − reference| / reference` is above `tolerancePercent`. */
@@ -63,6 +72,10 @@ export function differsFromReference(
   const difference =
     derivedRate > referenceRate ? derivedRate - referenceRate : referenceRate - derivedRate;
   return difference * 100n > referenceRate * BigInt(tolerancePercent);
+}
+
+function scaleOf(currency: string): number {
+  return CURRENCY_MINOR_UNITS[currency] ?? 2;
 }
 
 function ten(exponent: number): bigint {

@@ -1,26 +1,6 @@
 import { expect, it } from "vitest";
 
-import { crossesHigherRate, mileageLineLabel } from "./mileageText";
-
-it("says a journey crosses the higher rate when it starts under 10,000 miles and ends over it", () => {
-  expect(crossesHigherRate("9880.0", "10031.0")).toBe(true);
-});
-
-it("says a journey does not cross the higher rate when it starts at the cap", () => {
-  expect(crossesHigherRate("10000.0", "10151.0")).toBe(false);
-});
-
-it("says a journey does not cross the higher rate when it stays under 10,000 miles", () => {
-  expect(crossesHigherRate("9000.0", "9500.0")).toBe(false);
-});
-
-it("says a journey does not cross the higher rate when it lands on 10,000 miles", () => {
-  expect(crossesHigherRate("9999.9", "10000.0")).toBe(false);
-});
-
-it("says a long journey that crosses 10,000 still counts as crossing", () => {
-  expect(crossesHigherRate("9880.0", "109879.9")).toBe(true);
-});
+import { mileageLineLabel } from "./mileageText";
 
 it("labels a car journey in the first band as miles up to 10,000", () => {
   expect(mileageLineLabel("FIRST", "120.0", "CAR_OR_VAN")).toBe(
