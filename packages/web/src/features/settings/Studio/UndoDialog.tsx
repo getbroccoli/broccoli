@@ -39,6 +39,7 @@ export function UndoDialog({ open, release, pending, error, onOpenChange, onConf
     served && release ? previousVersionOf(served.previousBuild.packages, release.module) : null;
   const lost = served && release ? lostChangesLine(served.changes, release) : null;
   const removesModule = served !== undefined && previous === null;
+  const refusal = served?.refusal;
 
   return (
     <ConfirmDialog
@@ -47,13 +48,17 @@ export function UndoDialog({ open, release, pending, error, onOpenChange, onConf
         if (!pending) onOpenChange(nextOpen);
       }}
       title={
-        previous
-          ? t("studio.undo.title", { previous })
-          : removesModule
-            ? t("studio.undo.remove.title", { module: release?.moduleName ?? "" })
-            : t("studio.undo.heading", { version: release?.version ?? "" })
+        refusal
+          ? t("studio.undo.refused", { version: release?.version ?? "" })
+          : previous
+            ? t("studio.undo.title", { previous })
+            : removesModule
+              ? t("studio.undo.remove.title", { module: release?.moduleName ?? "" })
+              : t("studio.undo.heading", { version: release?.version ?? "" })
       }
-      description={t(removesModule ? "studio.undo.remove.description" : "studio.undo.description")}
+      description={
+        refusal ?? t(removesModule ? "studio.undo.remove.description" : "studio.undo.description")
+      }
       confirmLabel={t(removesModule ? "studio.undo.remove.confirm" : "studio.undo.confirm")}
       destructive
       confirmDisabled={!served || served.refusal !== null}
@@ -73,14 +78,7 @@ export function UndoDialog({ open, release, pending, error, onOpenChange, onConf
           {t("studio.actionFailed")}
         </p>
       ) : served ? (
-        <>
-          {lost && <p className="text-sm text-red-800 wrap-anywhere">{lost}</p>}
-          {served.refusal && (
-            <p role="alert" className="text-sm text-destructive wrap-anywhere">
-              {served.refusal}
-            </p>
-          )}
-        </>
+        lost && !refusal && <p className="text-sm text-red-800 wrap-anywhere">{lost}</p>
       ) : (
         <Skeleton className="h-4 w-48" />
       )}

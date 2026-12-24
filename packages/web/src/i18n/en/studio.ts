@@ -125,6 +125,7 @@ export const studioEn = {
   "studio.undo.heading": "Undo version {version}",
   "studio.undo.explain":
     "Puts Broccoli back to how it was before this publish. Broccoli pauses for about a minute, and changes your team made since then are lost.",
+  "studio.undo.refused": "Version {version} can’t be undone",
   "studio.undo.title": "Put back version {previous}?",
   "studio.undo.remove.title": "Remove {module}?",
   "studio.undo.remove.description":
