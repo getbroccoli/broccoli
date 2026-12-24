@@ -181,8 +181,8 @@ export function createImportedRecordCreator({
 }
 
 /**
- * A row's values for its type's `create`, and those of custom fields, which core saves. A custom text
- * holds one line, so the line breaks a spreadsheet cell may hold become spaces.
+ * A row's values for its type's `create`, and the filled ones of custom fields, which core saves. A
+ * custom text holds one line, so the line breaks a spreadsheet cell may hold become spaces.
  */
 function splitValues(values: ImportRowReview["values"], customIds: ReadonlySet<string>) {
   const entries = Object.entries(values);
@@ -190,7 +190,7 @@ function splitValues(values: ImportRowReview["values"], customIds: ReadonlySet<s
     own: Object.fromEntries(entries.filter(([name]) => !customIds.has(name))),
     custom: Object.fromEntries(
       entries
-        .filter(([name]) => customIds.has(name))
+        .filter(([name, value]) => customIds.has(name) && value !== null)
         .map(([name, value]) => [name, typeof value === "string" ? oneLine(value) : value]),
     ),
   };

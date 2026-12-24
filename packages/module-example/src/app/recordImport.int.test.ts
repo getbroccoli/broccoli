@@ -189,16 +189,23 @@ test("keeps an asset whose custom fields its creator may not change, saying why"
       { key: "assets", object: "acme.example.asset", actions: ["create", "read"], scope: "all" },
     ],
   });
-  const file = await imports.readFile(owner, ASSET_TYPE, bytes("Name,Serial number\nCrane,SN-1"));
+  const file = await imports.readFile(
+    owner,
+    ASSET_TYPE,
+    bytes("Name,Serial number\nCrane,SN-1\nForklift,"),
+  );
 
   const result = await imports.create(owner, ASSET_TYPE, file);
 
   expect(result).toMatchObject({
-    created: 1,
-    problems: [{ problems: [{ code: "CUSTOM_FIELDS_NOT_SAVED" }] }],
+    created: 2,
+    problems: [{ row: 2, problems: [{ code: "CUSTOM_FIELDS_NOT_SAVED" }] }],
   });
   const page = await ports.listRecords(owner, ASSET_TYPE, { fields: ["name", SERIAL.id] });
-  expect(page.edges.map(({ node }) => node.values)).toEqual([{ name: "Crane", [SERIAL.id]: null }]);
+  expect(page.edges.map(({ node }) => node.values)).toEqual([
+    { name: "Crane", [SERIAL.id]: null },
+    { name: "Forklift", [SERIAL.id]: null },
+  ]);
 });
 
 test("refuses a mapping with two fields on one column or a field the import lacks", async ({
