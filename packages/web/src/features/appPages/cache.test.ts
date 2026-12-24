@@ -53,6 +53,15 @@ it("keeps a hidden app page when another record changes", async () => {
   expect(readPage(client)).not.toBeNull();
 });
 
+it("keeps a hidden app page when the person's agent makes a call", async () => {
+  const client = await clientWithPage();
+  expect(readPage(client)).not.toBeNull();
+
+  await markRecordsStale(client, [{ type: "agent_activity" }]);
+
+  expect(readPage(client)).not.toBeNull();
+});
+
 it("drops a cached record when a save opens another page", async () => {
   const client = new ApolloClient({
     link: new ApolloLink(() =>
