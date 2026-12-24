@@ -205,16 +205,16 @@ it("calls a line without a category Mileage", () => {
 });
 
 it("names a mileage expense by its whole miles and where it went", () => {
-  const mileage = { miles: "38.0", destination: "York" };
+  const mileage = { miles: "38.0", destination: "York", returnJourney: false };
 
   expect(expenseName({ ...receipt, kind: "MILEAGE", mileage })).toBe("Mileage · 38 miles to York");
 });
 
-it("keeps a decimal of a mileage expense's miles", () => {
-  const mileage = { miles: "38.5", destination: "York" };
+it("keeps a decimal of a return journey's miles", () => {
+  const mileage = { miles: "38.5", destination: "York", returnJourney: true };
 
   expect(expenseName({ ...receipt, kind: "MILEAGE", mileage })).toBe(
-    "Mileage · 38.5 miles to York",
+    "Mileage · 38.5 miles to York and back",
   );
 });
 

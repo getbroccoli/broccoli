@@ -141,16 +141,16 @@ function RateGrid({ rates, editing, draft, disabled, onChange }: GridProps) {
       <table className="w-full text-sm">
         <thead className="text-left text-[11px] tracking-wide text-muted-foreground uppercase">
           <tr className="border-b border-border">
-            <th scope="col" className="px-3 py-3 font-medium">
+            <th scope="col" className="px-4 py-3 font-medium">
               {t("settings.expenses.rates.vehicle")}
             </th>
-            <th scope="col" className="px-3 py-3 text-right font-medium">
+            <th scope="col" className="px-4 py-3 text-right font-medium">
               {t("settings.expenses.rates.first")}
             </th>
-            <th scope="col" className="px-3 py-3 text-right font-medium">
+            <th scope="col" className="px-4 py-3 text-right font-medium">
               {t("settings.expenses.rates.above")}
             </th>
-            <th scope="col" className="px-3 py-3 text-right font-medium">
+            <th scope="col" className="px-4 py-3 text-right font-medium">
               {t("settings.expenses.rates.hmrc")}
             </th>
           </tr>
@@ -158,24 +158,24 @@ function RateGrid({ rates, editing, draft, disabled, onChange }: GridProps) {
         <tbody>
           {rates.map((rate) => (
             <tr key={rate.vehicle} className="border-b border-border last:border-0">
-              <th scope="row" className="px-3 py-3 text-left font-medium">
+              <th scope="row" className="px-4 py-3 text-left font-medium">
                 {t(`mileage.vehicle.${rate.vehicle}`)}
               </th>
               <PenceCell
                 editing={editing}
                 value={editing ? draft[rate.vehicle].first : String(rate.companyFirstPence)}
-                label={t("settings.expenses.rates.first")}
+                label={`${t(`mileage.vehicle.${rate.vehicle}`)}, ${t("settings.expenses.rates.first")}`}
                 disabled={disabled}
                 onChange={(first) => onChange(setPence(draft, rate.vehicle, "first", first))}
               />
               <PenceCell
                 editing={editing}
                 value={editing ? draft[rate.vehicle].above : String(rate.companyAbovePence)}
-                label={t("settings.expenses.rates.above")}
+                label={`${t(`mileage.vehicle.${rate.vehicle}`)}, ${t("settings.expenses.rates.above")}`}
                 disabled={disabled}
                 onChange={(above) => onChange(setPence(draft, rate.vehicle, "above", above))}
               />
-              <td className="px-3 py-3 text-right whitespace-nowrap text-muted-foreground">
+              <td className="px-4 py-3 text-right text-muted-foreground sm:whitespace-nowrap">
                 {hmrcRateText(rate.hmrcFirstPence, rate.hmrcAbovePence)}
               </td>
             </tr>
@@ -196,14 +196,14 @@ type CellProps = {
 
 function PenceCell({ editing, value, label, disabled, onChange }: CellProps) {
   return (
-    <td className="px-3 py-3 text-right tabular-nums">
+    <td className="px-4 py-3 text-right tabular-nums">
       {editing ? (
         <Input
           aria-label={label}
           inputMode="numeric"
           value={value}
           disabled={disabled}
-          className="ml-auto h-9 w-20 text-right"
+          className="ml-auto h-9 w-13 text-right sm:w-20"
           onChange={(event) => onChange(event.target.value)}
         />
       ) : (

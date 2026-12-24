@@ -88,7 +88,7 @@ export function expenseName(row: {
   kind: ExpenseKind;
   merchant: string | null;
   description: string | null;
-  mileage: { miles: string; destination: string } | null;
+  mileage: { miles: string; destination: string; returnJourney: boolean } | null;
   readingReceipt?: boolean;
 }): string {
   if (row.kind === "PER_DIEM") {
@@ -102,8 +102,11 @@ export function expenseName(row: {
     // A saved expense by hand always has a merchant, so a receipt without one is still a draft.
     return row.kind === "RECEIPT" ? t("newExpense.receiptDraft") : t("expenses.column.expense");
   }
-  const { miles, destination } = row.mileage;
-  return t("expenses.mileageName", { miles: milesLabel(miles), destination });
+  const { miles, destination, returnJourney } = row.mileage;
+  return t(returnJourney ? "expenses.mileageReturnName" : "expenses.mileageName", {
+    miles: milesLabel(miles),
+    destination,
+  });
 }
 
 /** Categories on a list row. Mileage and per diem have none; a receipt skips a line that has none yet. */

@@ -9,9 +9,9 @@ export const ratesSettingsCopy = {
   "settings.expenses.rates.hmrcThen": "{first}p, then {above}p",
   "settings.expenses.rates.hmrcOne": "{first}p",
   "settings.expenses.rates.warnFirst":
-    "Your car rate is {gap}p above HMRC's {hmrc}p. The extra is taxable: it shows in the lines export as taxable excess, for payroll.",
+    "Your car rate is {gap}p above HMRC’s {hmrc}p. The extra is taxable: it shows in the lines export as taxable excess, for payroll.",
   "settings.expenses.rates.warnAbove":
-    "Your car rate after 10,000 miles is {gap}p above HMRC's {hmrc}p. The extra is taxable: it shows in the lines export as taxable excess, for payroll.",
+    "Your car rate after 10,000 miles is {gap}p above HMRC’s {hmrc}p. The extra is taxable: it shows in the lines export as taxable excess, for payroll.",
   "settings.expenses.rates.saved": "Mileage rates saved",
   "settings.expenses.rates.saveFailed": "The rates couldn’t be saved. {message}",
   "settings.expenses.rates.loadFailed": "Mileage rates couldn’t load.",
