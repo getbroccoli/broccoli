@@ -52,13 +52,13 @@ const COLUMNS: DataTableColumn<Row>[] = [
     id: "expense",
     header: t("expenses.column.expense"),
     // Let the name scroll away so it can't cover a rejection reason.
-    className: "max-lg:left-auto max-lg:shadow-none",
+    className: "min-w-32 whitespace-normal max-lg:left-auto max-lg:shadow-none",
     cell: (row) => (
       <div className="flex min-w-0 max-w-full flex-col items-start gap-1">
         <Link
           to="/expenses/$expenseId"
           params={{ expenseId: row.id }}
-          className="font-medium hover:underline"
+          className="font-medium wrap-anywhere hover:underline"
           onClick={(event) => event.stopPropagation()}
         >
           {expenseName(row)}
