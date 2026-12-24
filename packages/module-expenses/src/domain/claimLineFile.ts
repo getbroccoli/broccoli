@@ -231,7 +231,7 @@ function fieldCells(
 }
 
 /** A spreadsheet runs a cell that starts like this, so an employee's text gets a leading apostrophe. */
-const FORMULA_START = /^[=+\-@\t\r]/;
+const FORMULA_START = /^[=+\-@＝＋－＠\t\r\n]/;
 const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
 
 /** RFC 4180, with a UTF-8 BOM and CRLF after every row. */

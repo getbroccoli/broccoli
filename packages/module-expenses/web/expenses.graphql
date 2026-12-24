@@ -766,6 +766,9 @@ query UnpaidClaims($employeeId: ID!) {
         id
       }
     }
+    pageInfo {
+      hasNextPage
+    }
   }
 }
 

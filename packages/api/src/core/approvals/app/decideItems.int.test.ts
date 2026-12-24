@@ -121,7 +121,8 @@ test("refuses a decision on an item the approver cannot open", async ({ orm, see
     tasks.markDone(manager, task.id, { result: { items: twoOfThree, comment: null } }),
   ).rejects.toMatchObject({
     code: "FORBIDDEN",
-    message: expect.stringContaining("withdraw it and send it again"),
+    message:
+      "You can't open every item, so you can't decide. Ask whoever sent this to withdraw it and send it again.",
   });
   expect(await tasks.readTask(manager, task.id)).toMatchObject({ status: "to_do" });
 });

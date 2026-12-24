@@ -19,8 +19,8 @@ export function withoutFormulaGuard(cell: string): string {
   return cell.startsWith("'") && FORMULA_START.test(cell.slice(1)) ? cell.slice(1) : cell;
 }
 
-/** A spreadsheet runs a cell that starts with one of these. */
-const FORMULA_START = /^[=+\-@\t\r]/;
+/** A spreadsheet runs a cell that starts with one of these; text with its own apostrophe before one is guarded too, so an import drops only the guard. */
+const FORMULA_START = /^'*[=+\-@＝＋－＠\t\r\n]/;
 
 /** A negative number or a phone number such as "+44 (0)20 7946 0958": digits run nothing. */
 const SIGNED_NUMBER = /^[+-][\d ().]*$/;

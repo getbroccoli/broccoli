@@ -21,6 +21,7 @@ export function UnpaidClaimsWarning({ employee }: { employee: PersonTabPerson })
     );
   }
   const count = data?.expenseClaims.edges.length ?? 0;
+  const more = data?.expenseClaims.pageInfo.hasNextPage ? "+" : "";
   if (!error && count === 0) return null;
   return (
     <p
@@ -32,7 +33,7 @@ export function UnpaidClaimsWarning({ employee }: { employee: PersonTabPerson })
         ? t("removal.failed", { firstName })
         : t(count === 1 ? "removal.unpaid.one" : "removal.unpaid", {
             firstName,
-            count: String(count),
+            count: `${count}${more}`,
           })}
     </p>
   );
