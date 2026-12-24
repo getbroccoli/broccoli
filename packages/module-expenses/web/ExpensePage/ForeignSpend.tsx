@@ -5,19 +5,19 @@ import { Info } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 
 import {
-  type ExpenseForeignSource,
   type ExpenseReceiptHighlightField,
   ExpenseExchangeRateDocument,
   ExpenseSettingsDocument,
 } from "../__generated__/graphql";
 import { dayText } from "../dayText";
 import { linesSum } from "../expenseText";
-import { companyMinor, impliedCardRate, rateDiffers } from "../foreignMoney";
+import { rateDiffers } from "../foreignMoney";
 import { currencyOptionLabel, differencePercentText, shownRate } from "../foreignText";
 import { t } from "../i18n";
 
 import { amountText, type ExpenseValues, type ForeignDraft } from "./expenseValues";
 import { SELECT_CLASS } from "./fieldStyles";
+import { chargedDraft, companyText, rateDraft, rateText } from "./foreignDraft";
 
 type Props = {
   values: ExpenseValues;
@@ -42,14 +42,11 @@ export function ForeignSpend({ values, onChange, companyCurrency, disabled }: Pr
   if (!foreign) return null;
 
   const reference = quote?.expenseExchangeRate ?? null;
-  const rateShown = shown(foreign, reference?.rate);
-  const computed = companyMinor(amounts(values), foreign.currency, companyCurrency, rateShown);
+  const rateShown = rateText(values, foreign, companyCurrency, reference?.rate);
   const pounds =
     foreign.source === "CARD_STATEMENT"
       ? foreign.charged
-      : computed === null
-        ? ""
-        : amountText({ minor: computed.toString(), currency: companyCurrency });
+      : companyText(values, foreign.currency, companyCurrency, rateShown);
   const tolerance = settings?.expenseSettings.foreignRateTolerancePercent;
   const warn =
     foreign.source === "CARD_STATEMENT" &&
@@ -215,7 +212,12 @@ function RateCopy({
         onChange={(event) => onRate(event.target.value)}
         className="mx-0.5 w-28 rounded border border-input bg-background px-1.5 py-0.5 text-sm tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
       />
-      {t("expense.foreign.ecbAfter", { rateDay: dayText(reference.rateDate) })}
+      {foreign.source === "ECB_DAILY"
+        ? t("expense.foreign.ecbAfter", { rateDay: dayText(reference.rateDate) })
+        : t("expense.foreign.ownAfter", {
+            rateDay: dayText(reference.rateDate),
+            rate: shownRate(reference.rate),
+          })}
     </p>
   );
 }
@@ -242,15 +244,6 @@ function Field({
   );
 }
 
-function shown(foreign: ForeignDraft, referenceRate: string | undefined): string {
-  if (foreign.source === "ECB_DAILY" && referenceRate) return shownRate(referenceRate);
-  return foreign.rate;
-}
-
-function amounts(values: ExpenseValues): string[] {
-  return values.lines.map((line) => line.amount);
-}
-
 function totalText(values: ExpenseValues): string {
   if (!values.split) return values.lines[0]?.amount ?? "";
   const sum = values.foreign ? linesSum(values.lines, values.foreign.currency) : null;
@@ -266,38 +259,6 @@ function withLineAmount(values: ExpenseValues, amount: string): ExpenseValues {
   const line = values.lines[0];
   if (!line || values.split) return values;
   return { ...values, lines: [{ ...line, amount }] };
-}
-
-function rateDraft(foreign: ForeignDraft, referenceRate: string, rate: string): ForeignDraft {
-  return {
-    ...foreign,
-    rate,
-    source: sameShown(rate, referenceRate) ? "ECB_DAILY" : "ENTERED_RATE",
-    charged: "",
-  };
-}
-
-function chargedDraft(
-  values: ExpenseValues,
-  foreign: ForeignDraft,
-  companyCurrency: string,
-  referenceRate: string | undefined,
-  charged: string,
-): ForeignDraft {
-  const implied = impliedCardRate(charged, amounts(values), companyCurrency, foreign.currency);
-  const rate = implied ? shownRate(implied) : foreign.rate;
-  const source: ExpenseForeignSource =
-    referenceRate !== undefined && implied !== null && sameShown(rate, referenceRate)
-      ? "ECB_DAILY"
-      : "CARD_STATEMENT";
-  return { ...foreign, charged, rate, source };
-}
-
-function sameShown(typed: string, reference: string): boolean {
-  if (!/^\d+(\.\d{1,10})?$/.test(typed.trim()) || !/^\d+(\.\d{1,10})?$/.test(reference.trim())) {
-    return false;
-  }
-  return shownRate(typed.trim()) === shownRate(reference.trim());
 }
 
 function currencyCodes(companyCurrency: string): readonly string[] {

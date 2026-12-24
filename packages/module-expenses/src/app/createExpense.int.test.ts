@@ -1,6 +1,7 @@
 import { addDays, todayInLondon } from "@getbroccoli/sdk/dates";
 
 import {
+  actingAs,
   ADMIN,
   categoryId,
   expect,
@@ -8,6 +9,7 @@ import {
   expensesEmployee,
   expensesServices,
   recordMeal,
+  registeredProfiles,
   test,
 } from "#test/support";
 
@@ -18,6 +20,20 @@ test("refuses a read-only agent that records an expense", async ({ orm, seed }) 
   const { agent } = await expensesAgent(orm, seed, ["broccoli:read"]);
 
   await expect(recordMeal(services, agent)).rejects.toMatchObject({ code: "FORBIDDEN" });
+});
+
+test("only the person themselves may record their expenses", async ({ orm, seed }) => {
+  const { expenses } = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const acting = actingAs(orm, {
+    actor: ADMIN,
+    employeeId: employee.id,
+    definitions: registeredProfiles(),
+  });
+
+  expect(await expenses.canRecord(employee.ctx)).toBe(true);
+  expect(await expenses.canRecord(acting)).toBe(false);
+  expect(await expenses.canRecord(ADMIN)).toBe(false);
 });
 
 test("records an expense of two lines with the VAT each holds", async ({ orm, seed }) => {

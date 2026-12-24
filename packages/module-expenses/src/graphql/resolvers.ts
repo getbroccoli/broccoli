@@ -69,6 +69,7 @@ export function createResolvers({
     Query: {
       expenseCurrency: (_parent, _args, context) => expenses.readCurrency(context.getActor()),
       expenseSettings: (_parent, _args, context) => readSettings(context),
+      canRecordExpenses: (_parent, _args, context) => expenses.canRecord(context.getActor()),
       expenseReceiptReading: (_parent, _args, context) =>
         expenses.receiptReadingAvailable(context.getActor()),
       expenseCategories: (_parent, _args, context) => categories.listCategories(context.getActor()),

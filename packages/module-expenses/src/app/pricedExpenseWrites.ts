@@ -1,4 +1,4 @@
-import { ApplicationError, invalidInput, parseUuid } from "@getbroccoli/sdk";
+import { invalidInput, parseUuid } from "@getbroccoli/sdk";
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
@@ -15,6 +15,7 @@ import {
   EXPENSE_RECORD_TYPE,
   expenseRecordValue,
   lockReadableExpense,
+  requireNewExpense,
   requireNotClaimed,
 } from "./expenseRecordType";
 import type { ExpenseView } from "./expenseView";
@@ -54,9 +55,7 @@ export function pricedExpenseWrites({
 }: PricedWriteDependencies) {
   return {
     async create(ctx: SecurityContext, kind: ExpenseKind, price: Price): Promise<ExpenseView> {
-      requireAgentWriteScope(ctx);
-      const employeeId = requireEmployee(ctx);
-      await records.requireCreate(ctx, EXPENSE, employeeId, expenseRecordValue("false"));
+      const employeeId = await requireNewExpense(records, ctx);
       const currency = await companyCurrency.read(ctx);
       const created = await transact(async (tx) => {
         const fields = await price(tx, employeeId, currency, null);
@@ -104,12 +103,6 @@ export function pricedExpenseWrites({
       return readOne(saved.id);
     },
   };
-}
-
-export function requireEmployee(ctx: SecurityContext): string {
-  const employeeId = ctx.user?.employeeId;
-  if (!employeeId) throw new ApplicationError("FORBIDDEN", "Only an employee records expenses.");
-  return employeeId;
 }
 
 /** The caller's own saved expense a quote is about. Null for one not saved yet. */

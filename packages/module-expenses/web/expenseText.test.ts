@@ -127,14 +127,17 @@ it("dates a claim by its London day, not its UTC one", () => {
 });
 
 it("says every expense is claimed only to someone who has expenses", () => {
-  expect(emptyExpensesText({ showAll: false, hasExpenses: true })).toBe(
+  expect(emptyExpensesText({ showAll: false, hasExpenses: true, canRecord: true })).toBe(
     "Every expense is claimed.",
   );
-  expect(emptyExpensesText({ showAll: false, hasExpenses: false })).toBe(
+  expect(emptyExpensesText({ showAll: false, hasExpenses: false, canRecord: true })).toBe(
     "No expenses yet. Add one with New expense.",
   );
-  expect(emptyExpensesText({ showAll: true, hasExpenses: true })).toBe(
+  expect(emptyExpensesText({ showAll: true, hasExpenses: true, canRecord: true })).toBe(
     "No expenses yet. Add one with New expense.",
+  );
+  expect(emptyExpensesText({ showAll: false, hasExpenses: true, canRecord: false })).toBe(
+    "No expenses to show.",
   );
 });
 
@@ -146,6 +149,12 @@ it("explains a refused amount or date by its field", () => {
 
   expect(saveFailureText(refused("lines.0.amount", "positive"))).toBe(
     "Each amount is a number above 0, such as 12.50.",
+  );
+  expect(saveFailureText(refused("chargedTotal", "invalid"))).toBe(
+    "Check what your card charged: it is a number above 0, such as 12.50.",
+  );
+  expect(saveFailureText(refused("rate", "invalid"))).toBe(
+    "Check the exchange rate: it is a number above 0, such as 0.85.",
   );
   expect(saveFailureText(refused("spendDate", "in_future"))).toBe("The date can’t be after today.");
 });

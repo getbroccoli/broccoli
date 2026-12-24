@@ -19,6 +19,8 @@ export const expensesEn = {
   "expenses.tab.claims": "My claims",
   "expenses.view.notClaimed": "Not claimed · {count}",
   "expenses.view.all": "All",
+  "expenses.unclaimedPrivate":
+    "Expenses that were never in a claim are private. Only the person who spent the money can see or add them.",
   "expenses.new": "New expense",
   "expenses.mileage": "Mileage",
   "expenses.mileageName": "Mileage · {miles} miles to {destination}",
@@ -36,6 +38,7 @@ export const expensesEn = {
   "expenses.claimCount": "{count} claims",
   "expenses.claimCountOne": "1 claim",
   "expenses.empty": "No expenses yet. Add one with New expense.",
+  "expenses.emptyToShow": "No expenses to show.",
   "expenses.emptyNotClaimed": "Every expense is claimed.",
   "expenses.claimsEmpty": "No claims yet. Select expenses and choose Claim.",
   "expenses.loadFailed": "Expenses couldn’t load.",
@@ -109,8 +112,12 @@ export const expensesEn = {
   "expense.foreign.ecbBefore": "{foreign} at",
   "expense.foreign.ecbAfter":
     ", the ECB rate for {rateDay}. Change it if your card charged a different rate.",
+  "expense.foreign.ownAfter": ", your rate. The ECB rate for {rateDay} is {rate}.",
   "expense.foreign.noRate":
     "No European Central Bank rate for this date. Type the rate, or the amount your card charged.",
+  "expense.foreign.rateInvalid": "Check the exchange rate: it is a number above 0, such as 0.85.",
+  "expense.foreign.chargedInvalid":
+    "Check what your card charged: it is a number above 0, such as 12.50.",
   "expense.foreign.differs":
     "Your rate {rate} differs from the ECB rate by {percent}%. The allowed difference is {tolerance}%. Add the card statement as a second file.",
   "expense.vatRate.STANDARD_20": "20%",

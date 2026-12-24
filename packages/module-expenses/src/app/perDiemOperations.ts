@@ -10,6 +10,7 @@ import {
 } from "../db";
 import { MANAGE_SETTINGS } from "./categoryService";
 import type { ExpensesDependencies } from "./dependencies";
+import { requireEmployee } from "./expenseRecordType";
 import type { ExpenseView } from "./expenseView";
 import {
   type PerDiemInput,
@@ -20,7 +21,6 @@ import {
 import {
   pricedExpenseWrites,
   type PricedWriteDependencies,
-  requireEmployee,
   savedExpense,
 } from "./pricedExpenseWrites";
 

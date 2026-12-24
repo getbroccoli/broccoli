@@ -16,6 +16,7 @@ import {
   EXPENSE_RECORD_TYPE,
   expenseRecordValue,
   lockReadableExpense,
+  requireNewExpense,
   requireNotClaimed,
 } from "./expenseRecordType";
 import type { ExpenseView } from "./expenseView";
@@ -43,10 +44,7 @@ export interface SyncReceiptInput {
 
 /** An empty unshared receipt a scan can fill. Merchant, date and total stay empty. */
 export async function prepareReceipt(deps: SyncDeps, ctx: SecurityContext): Promise<StoredExpense> {
-  requireAgentWriteScope(ctx);
-  const employeeId = ctx.user?.employeeId;
-  if (!employeeId) throw new ApplicationError("FORBIDDEN", "Only an employee records expenses.");
-  await deps.records.requireCreate(ctx, EXPENSE, employeeId, expenseRecordValue("false"));
+  const employeeId = await requireNewExpense(deps.records, ctx);
   const currency = await deps.companyCurrency.read(ctx);
   return deps.transact(async (tx) => {
     const expense = await receiptStore(tx).insertDraft(employeeId, currency);

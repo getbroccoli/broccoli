@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { cardRate, convertMinor, differsFromReference } from "./foreignAmount";
+import {
+  cardRate,
+  convertMinor,
+  differsFromReference,
+  isUsableRate,
+  shareCharged,
+} from "./foreignAmount";
 
 describe("convertMinor", () => {
   it("converts 50 euros at the ECB rate to pence", () => {
@@ -21,6 +27,25 @@ describe("convertMinor", () => {
 
   it("rounds half up", () => {
     expect(convertMinor(1n, "0.5000000000", 2, 2)).toBe(1n);
+  });
+});
+
+describe("shareCharged", () => {
+  it("gives the penny left over to the largest line and rounds the others alone", () => {
+    expect(shareCharged(1000n, [401n, 400n, 400n])).toEqual([334n, 333n, 333n]);
+  });
+
+  it("pays a tiny line at least a penny, out of the largest line", () => {
+    expect(shareCharged(300n, [1000n, 1n, 1n])).toEqual([298n, 1n, 1n]);
+  });
+
+  it("adds up to the charge and pays every one of 50 lines", () => {
+    const foreign = [90_000n, ...Array.from({ length: 49 }, (_, index) => BigInt(1 + (index % 7)))];
+    for (const charged of [50n, 75n, 99n, 1_000n, 77_777n]) {
+      const shares = shareCharged(charged, foreign);
+      expect(shares.reduce((sum, share) => sum + share, 0n)).toBe(charged);
+      expect(shares.every((share) => share > 0n)).toBe(true);
+    }
   });
 });
 
@@ -46,4 +71,13 @@ describe("differsFromReference", () => {
   it("does not flag an equal rate with no tolerance", () => {
     expect(differsFromReference("0.8624000000", "0.8624000000", 0)).toBe(false);
   });
+});
+
+it.each([
+  ["0.0000000001", true],
+  ["9999999999.9999999999", true],
+  ["0.0000000000", false],
+  ["10000000000.0000000000", false],
+])("a rate of %s can be used: %s", (rate, usable) => {
+  expect(isUsableRate(rate)).toBe(usable);
 });

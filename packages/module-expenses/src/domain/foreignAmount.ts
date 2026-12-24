@@ -13,6 +13,27 @@ export function convertMinor(
   return divideHalfUp(numerator, denominator);
 }
 
+/**
+ * What a card charged, shared over a receipt's lines by their foreign amounts. Each line rounds
+ * alone and gets at least a penny; pennies left over go to or come from the largest line, so the
+ * lines add up to the charge. A charge below a penny a line leaves one at zero, which is refused.
+ */
+export function shareCharged(chargedMinor: bigint, foreignMinors: readonly bigint[]): bigint[] {
+  const foreignTotal = foreignMinors.reduce((sum, minor) => sum + minor, 0n);
+  const shares = foreignMinors.map((minor) => {
+    const share = divideHalfUp(chargedMinor * minor, foreignTotal);
+    return minor > 0n && share === 0n ? 1n : share;
+  });
+  let left = shares.reduce((rest, share) => rest - share, chargedMinor);
+  while (left !== 0n) {
+    const penny = left > 0n ? 1n : -1n;
+    const largest = shares.reduce((at, share, index) => (share > shares[at]! ? index : at), 0);
+    shares[largest]! += penny;
+    left -= penny;
+  }
+  return shares;
+}
+
 /** `charged / foreign`, adjusted for scale, as ten decimal places. */
 export function cardRate(
   chargedMinor: bigint,
@@ -24,6 +45,11 @@ export function cardRate(
   const numerator = chargedMinor * ten(scaleDelta) * UNIT;
   const denominator = foreignMinor * ten(-scaleDelta);
   return formatRate(divideHalfUp(numerator, denominator));
+}
+
+/** Whether a rate is above zero and small enough to store: ten digits before the point. */
+export function isUsableRate(rate: string): boolean {
+  return /[1-9]/.test(rate) && /^\d{1,10}(\.\d{1,10})?$/.test(rate);
 }
 
 /** Whether `|derived − reference| / reference` is above `tolerancePercent`. */

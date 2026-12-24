@@ -90,11 +90,15 @@ test("uses a typed rate when the ECB has no row", async ({ orm, seed }) => {
   });
 });
 
-test("uses the card statement total when the ECB has no row", async ({ orm, seed }) => {
+test("pays back exactly the card statement total when the ECB has no row", async ({
+  orm,
+  seed,
+}) => {
   const { services, employee } = await setUp(orm, seed);
 
   const expense = await recordForeign(services, employee, {
     foreign: { currency: "EUR", source: "card_statement", chargedTotal: "40.00" },
+    lines: [{ original: "16.67" }, { original: "16.67" }, { original: "16.66" }],
   });
 
   expect(expense).toMatchObject({

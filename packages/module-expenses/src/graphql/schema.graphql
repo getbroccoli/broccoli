@@ -493,6 +493,8 @@ type Query {
   expenseCurrency: String!
   "VAT, the receipt threshold, how old a spend may be, and the foreign-rate tolerance. Any signed-in person."
   expenseSettings: ExpenseSettings!
+  "Whether the caller may record an expense now; false while acting as someone, whose unclaimed expenses are private."
+  canRecordExpenses: Boolean!
   "Whether this workspace can read a receipt into an expense. Any signed-in caller."
   expenseReceiptReading: Boolean!
   "Every category by name, retired ones too."

@@ -148,14 +148,20 @@ function londonDay(instant: string): string {
   return calendarDayOf(new Date(instant), "Europe/London");
 }
 
-/** An empty expenses list's text; "every expense is claimed" only to someone who has expenses. */
+/**
+ * An empty expenses list's text; "every expense is claimed" only to someone who has expenses, and
+ * neither to someone acting as the person, who can't see or add unclaimed ones.
+ */
 export function emptyExpensesText({
   showAll,
   hasExpenses,
+  canRecord,
 }: {
   showAll: boolean;
   hasExpenses: boolean;
+  canRecord: boolean;
 }): string {
+  if (!canRecord) return t("expenses.emptyToShow");
   return !showAll && hasExpenses ? t("expenses.emptyNotClaimed") : t("expenses.empty");
 }
 
@@ -219,6 +225,8 @@ function fieldText(field: string, code: string): string[] {
   if (field === "miles" && code === "amount") return [t("mileage.milesAmount")];
   if (field === "passengers") return [t("mileage.passengersInvalid")];
   if (field === "rate" && code === "unavailable") return [t("expense.foreign.noRate")];
+  if (field === "rate") return [t("expense.foreign.rateInvalid")];
+  if (field === "chargedTotal") return [t("expense.foreign.chargedInvalid")];
   if (field === "claimIds" && code === "too_many") return [t("management.tooManyPaid")];
   if (field === "expenseIds" && code === "too_many") return [t("expenses.claim.tooMany")];
   if (/^lines\.\d+\.amount$/.test(field)) return [t("expense.linesInvalid")];

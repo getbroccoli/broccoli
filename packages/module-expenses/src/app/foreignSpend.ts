@@ -4,7 +4,15 @@ import type { ExchangeRates } from "@getbroccoli/sdk/exchangeRates";
 import { CURRENCY_MINOR_UNITS, parseCurrencyCode, parseMoneyAmount } from "@getbroccoli/sdk/money";
 
 import { expenseSettingsRepository, type ExpenseFields, type ExpenseLineWrite } from "../db";
-import { cardRate, convertMinor, differsFromReference, priceLines, type VatRate } from "../domain";
+import {
+  cardRate,
+  convertMinor,
+  differsFromReference,
+  priceLines,
+  isUsableRate,
+  shareCharged,
+  type VatRate,
+} from "../domain";
 
 import type { ExpenseInput } from "./expenseInput";
 
@@ -68,11 +76,15 @@ async function foreignReceipt(
     on: input.spendDate,
   });
   const settled = settle(foreign, foreignTotal, currency, code, input.spendDate, reference);
+  const originalMinors = originals.map((line) => line.originalMinor);
+  const amounts =
+    settled.chargedMinor === null
+      ? originalMinors.map((minor) =>
+          convertMinor(minor, settled.rate, scale(code), scale(currency)),
+        )
+      : shareCharged(settled.chargedMinor, originalMinors);
   const priced = priceLines(
-    originals.map((line) => ({
-      ...line,
-      amountMinor: convertMinor(line.originalMinor, settled.rate, scale(code), scale(currency)),
-    })),
+    originals.map((line, index) => ({ ...line, amountMinor: amounts[index]! })),
   );
   const { foreignRateTolerancePercent } = await expenseSettingsRepository(tx).read();
   return {
@@ -97,20 +109,23 @@ function settle(
   code: string,
   spendDate: string,
   reference: { rate: string; rateDate: string } | null,
-): { rate: string; rateDate: string } {
+): { rate: string; rateDate: string; chargedMinor: bigint | null } {
   if (foreign.source === "ecb_daily") {
     if (!reference) throw invalidInput([{ field: "rate", code: "unavailable" }]);
-    return reference;
+    return { ...reference, chargedMinor: null };
   }
   if (foreign.source === "entered_rate")
-    return { rate: enteredRate(foreign.rate), rateDate: spendDate };
+    return { rate: enteredRate(foreign.rate), rateDate: spendDate, chargedMinor: null };
   const charged = foreign.chargedTotal ? parseMoneyAmount(foreign.chargedTotal, currency) : null;
   if (!charged || charged.minor <= 0n || foreignTotal <= 0n) {
     throw invalidInput([{ field: "chargedTotal", code: "invalid" }]);
   }
+  const rate = cardRate(charged.minor, foreignTotal, scale(currency), scale(code));
+  if (!isUsableRate(rate)) throw invalidInput([{ field: "chargedTotal", code: "invalid" }]);
   return {
-    rate: cardRate(charged.minor, foreignTotal, scale(currency), scale(code)),
+    rate,
     rateDate: spendDate,
+    chargedMinor: charged.minor,
   };
 }
 
@@ -127,12 +142,8 @@ function flagFor(
 }
 
 function enteredRate(text: string | undefined): string {
-  if (!text || !/^\d+(\.\d{1,10})?$/.test(text))
-    throw invalidInput([{ field: "rate", code: "invalid" }]);
-  const [whole = "0", fraction = ""] = text.split(".");
-  if (BigInt(`${whole}${fraction.padEnd(10, "0")}`) <= 0n) {
-    throw invalidInput([{ field: "rate", code: "positive" }]);
-  }
+  if (!text || !isUsableRate(text)) throw invalidInput([{ field: "rate", code: "invalid" }]);
+  const [whole, fraction = ""] = text.split(".");
   return `${whole}.${fraction.padEnd(10, "0")}`;
 }
 
