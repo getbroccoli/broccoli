@@ -22,6 +22,7 @@ import { RecordUnavailable } from "./RecordUnavailable";
 import { SaveButtons } from "./SaveButtons";
 import { SaveOnLeave } from "./SaveOnLeave";
 import { TitleInput } from "./TitleInput";
+import { typedText } from "./typedText";
 import { useButtonSave } from "./useButtonSave";
 import { useFieldErrors } from "./useFieldErrors";
 import { useMoneyCommits } from "./useMoneyCommits";
@@ -91,12 +92,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   });
   const { resets, resetEditors } = useEditorResets();
   useLayoutEffect(() => () => setForm(undefined), [id, setForm]);
-  // A blank form's state holds the defaults it shows, so a create action gets them without an edit.
-  const defaults = blankWithoutId && record.status === "ready" ? record.values : {};
-  const seed = form === undefined && Object.keys(defaults).length > 0;
-  useEffect(() => {
-    if (seed && record.status === "ready") setForm(startValuesOf(record, true));
-  }, [seed, record, setForm]);
+  useBlankDefaults(blankWithoutId && form === undefined, record, setForm);
   if (record.status !== "ready") return <RecordUnavailable record={record} />;
   const start = startValuesOf(record, blankWithoutId);
   // The draft holds only the fields the person changed, so a saved field shows the record's own value again.
@@ -140,14 +136,17 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   const saveMarkdown = (field: ListField, focus = document.activeElement) => {
     const row = document.getElementById(`${fieldId(field)}-row`);
     if (!row || row.contains(focus) || uploads.getSnapshot().has(fieldId(field))) return;
-    const value = draft()?.[field.name];
-    if (value !== undefined && value !== start[field.name]) saveAsYouGo(field, value);
+    typed.saveTyped(field);
   };
+  const putBack = (field: ListField) => {
+    setForm(withoutField(draft(), field.name));
+    fieldSave.undo(field.name);
+  };
+  const typed = typedText({ fields: record.fields, start, draft, save: saveAsYouGo, putBack });
   const undo = (field: ListField) => {
     removeSave(field.name);
-    setForm(withoutField(draft(), field.name));
+    putBack(field);
     resetEditors([field.name]);
-    fieldSave.undo(field.name);
   };
   const cancel = () => {
     buttonSave.cancel();
@@ -161,7 +160,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   };
   return (
     <div ref={container} className={cn("grid gap-4", inSide && SIDE_ROW_CLASSES)}>
-      {asYouGo && <SaveOnLeave form={container} unsaved={changed} />}
+      {asYouGo && <SaveOnLeave form={container} typed={typed} />}
       {titleField &&
         pageTitle?.host &&
         createPortal(
@@ -234,6 +233,18 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
       )}
     </div>
   );
+}
+
+/** A blank form's state holds the defaults it shows, so a create action gets them without an edit. */
+function useBlankDefaults(
+  empty: boolean,
+  record: PageRecord,
+  setForm: (values: FormValues) => void,
+) {
+  const seed = empty && record.status === "ready" && Object.keys(record.values).length > 0;
+  useEffect(() => {
+    if (seed && record.status === "ready") setForm(startValuesOf(record, true));
+  }, [seed, record, setForm]);
 }
 
 /** Counts Undo and Cancel per field, so those editors start again with the record's values. */
