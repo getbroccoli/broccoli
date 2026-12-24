@@ -77,7 +77,7 @@ export interface ExpenseService extends PerDiemOperations {
     expenseId: string,
     args: PageArgs,
   ): Promise<Connection<HistoryLine>>;
-  /** The company currency every expense is in, for screens that add up amounts as typed. */
+  /** The company currency, which a new expense is kept in, for screens that add up amounts as typed. */
   readCurrency(ctx: SecurityContext): Promise<string>;
   /** Records an unshared, not-claimed mileage expense of the caller. */
   createMileage(ctx: SecurityContext, input: MileageInput): Promise<ExpenseView>;

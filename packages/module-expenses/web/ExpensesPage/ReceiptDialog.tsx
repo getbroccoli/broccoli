@@ -11,7 +11,7 @@ import {
 } from "@getbroccoli/web-sdk/ui";
 import { useViewer } from "@getbroccoli/web-sdk/people";
 import { useRecordAttachments } from "@getbroccoli/web-sdk/records";
-import { CircleNotch, File as FileIcon } from "@phosphor-icons/react";
+import { File as FileIcon } from "@phosphor-icons/react";
 import { type DragEvent, useRef, useState } from "react";
 
 import {
@@ -32,6 +32,7 @@ import { t } from "../i18n";
 import { RECEIPT_TYPES } from "../receiptUpload";
 
 import { NewExpenseDialog, PHONE_SHEET } from "./NewExpenseDialog";
+import { ReadingNote } from "./ReadingNote";
 
 type Props = {
   /** Turns dropped files into drafts, one per file, and gives the draft ids. */
@@ -268,16 +269,4 @@ function ReceiptFile({ expenseId }: { expenseId: string }) {
       <span className="truncate">{name}</span>
     </p>
   ));
-}
-
-function ReadingNote() {
-  return (
-    <p
-      role="status"
-      className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground"
-    >
-      <CircleNotch aria-hidden className="size-4 shrink-0 animate-spin" />
-      {t("newExpense.reading")}
-    </p>
-  );
 }

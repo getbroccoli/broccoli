@@ -304,7 +304,7 @@ type ExpenseClaimQuote {
   cuts: [ExpenseClaimCut!]!
 }
 
-"An expense that pays less than its total: a category limit, or miles after 10,000."
+"An expense that pays less than its total: a category limit, miles after 10,000, or a changed rate."
 type ExpenseClaimCut {
   expenseId: ID!
   name: String!
@@ -489,7 +489,7 @@ input SyncReceiptInput {
 }
 
 type Query {
-  "The company currency every expense is in."
+  "The company currency, which a new expense is kept in."
   expenseCurrency: String!
   "VAT, the receipt threshold, how old a spend may be, and the foreign-rate tolerance. Any signed-in person."
   expenseSettings: ExpenseSettings!

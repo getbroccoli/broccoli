@@ -220,28 +220,34 @@ test("quotes journeys that cross 10,000 miles together at what their claim pays"
   expect(claim.total).toEqual(quote.total);
 });
 
-test("says the rate changed when a rejected journey now pays less", async ({ orm, seed }) => {
-  const services = expensesServices(orm);
-  const { employee, manager } = await expensesTeam(orm, seed);
-  const journey = await recordMileage(services, employee.ctx, {
-    spendDate: "2026-12-05",
-    miles: "10.0",
-  });
-  await services.claims.claimExpenses(employee.ctx, { expenseIds: [journey.id], title: null });
-  const [task] = (await services.tasks.listMyTasks(manager.ctx)).needsYou;
-  await services.tasks.markDone(manager.ctx, task!.id, {
-    result: { items: decideAll(1, "rejected", "Wrong day"), comment: null },
-  });
-  await services.expenses.updateMileageRates(ADMIN, [
-    { vehicle: "car_or_van", companyFirstPence: 45, companyAbovePence: 25 },
-  ]);
+test.for([
+  { miles: "10.0", amounts: "£4.50 of £5.50" },
+  { miles: "12000.0", amounts: "£5,000.00 of £6,000.00" },
+])(
+  "says the rate changed when a rejected journey of $miles miles pays less",
+  async ({ miles, amounts }, { orm, seed }) => {
+    const services = expensesServices(orm);
+    const { employee, manager } = await expensesTeam(orm, seed);
+    const journey = await recordMileage(services, employee.ctx, {
+      spendDate: "2026-12-05",
+      miles,
+    });
+    await services.claims.claimExpenses(employee.ctx, { expenseIds: [journey.id], title: null });
+    const [task] = (await services.tasks.listMyTasks(manager.ctx)).needsYou;
+    await services.tasks.markDone(manager.ctx, task!.id, {
+      result: { items: decideAll(1, "rejected", "Wrong day"), comment: null },
+    });
+    await services.expenses.updateMileageRates(ADMIN, [
+      { vehicle: "car_or_van", companyFirstPence: 45, companyAbovePence: 25 },
+    ]);
 
-  const quote = await services.checks.quoteClaim(employee.ctx, [journey.id]);
+    const quote = await services.checks.quoteClaim(employee.ctx, [journey.id]);
 
-  expect(quote.cuts).toMatchObject([
-    { text: "You get £4.50 of £5.50. The mileage rate has changed since you added this." },
-  ]);
-});
+    expect(quote.cuts).toMatchObject([
+      { text: `You get ${amounts}. The mileage rate has changed since you added this.` },
+    ]);
+  },
+);
 
 test("quotes a saved journey in its own currency after the company changed its own", async ({
   orm,

@@ -10,7 +10,14 @@ import {
   tenthsOf,
 } from "../db";
 import { type MileageQuote, taxYearStart } from "../domain";
-import { fieldsOf, type Journey, loadRatesAndMiles, type PricedFrom, quoteFrom } from "./mileage";
+import {
+  fieldsOf,
+  type Journey,
+  loadRatesAndMiles,
+  type PricedFrom,
+  quoteFrom,
+  ratesInForce,
+} from "./mileage";
 
 /**
  * Reprices mileage expenses in the order given, before they are marked claimed. Earlier car miles
@@ -48,10 +55,10 @@ export async function refreshEmployeeMileage(tx: Tx, employeeId: string): Promis
   await refreshOpenMileage(tx, open);
 }
 
-/** What a journey would pay, and whether some of its miles are past the full rate. */
+/** What a journey would pay. `pastFullRate`: it changed by its miles passing 10,000, not by a new rate. */
 export interface JourneyPay {
   minor: bigint;
-  aboveBand: boolean;
+  pastFullRate: boolean;
 }
 
 /** What each journey would pay in one claim of these expenses, priced as submitting prices them. */
@@ -65,7 +72,7 @@ export async function mileageTotalsForClaim(
       expense.id,
       {
         minor: change?.fields.totalMinor ?? expense.totalMinor ?? 0n,
-        aboveBand: change?.aboveBand ?? false,
+        pastFullRate: change?.pastFullRate ?? false,
       },
     ]),
   );
@@ -95,7 +102,7 @@ interface PricedJourney {
 interface PriceChange {
   /** What to store. */
   fields: ExpenseFields;
-  aboveBand: boolean;
+  pastFullRate: boolean;
 }
 
 /**
@@ -147,9 +154,17 @@ function priceOne(
     return null;
   }
   if (expense.totalMinor === quote.totalMinor && linesMatch(lines, quote)) return null;
+  const ratesNow = new Set<number | null>(
+    ratesInForce(loaded.rates, journey.spendDate).flatMap((rate) => [
+      rate.companyFirst,
+      rate.companyAbove,
+    ]),
+  );
   return {
     fields: fieldsOf(journey, quote, expense.totalCurrency, expense.description),
-    aboveBand: quote.lines.some(({ band }) => band === "above"),
+    pastFullRate:
+      quote.lines.some(({ band }) => band === "above") &&
+      lines.every(({ ratePence }) => ratesNow.has(ratePence)),
   };
 }
 

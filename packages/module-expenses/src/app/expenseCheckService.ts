@@ -160,7 +160,7 @@ function mileageCut(
 ): { expenseId: string; text: string } | null {
   if (pays === undefined || totalMinor === null || pays.minor >= totalMinor) return null;
   const amounts = `${moneyText({ minor: pays.minor, currency })} of ${moneyText({ minor: totalMinor, currency })}`;
-  const reason = pays.aboveBand
+  const reason = pays.pastFullRate
     ? "Miles after 10,000 in a tax year are paid at the lower rate."
     : "The mileage rate has changed since you added this.";
   return { expenseId: id, text: `You get ${amounts}. ${reason}` };
