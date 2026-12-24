@@ -1,6 +1,6 @@
 import { parseUuid, type Logger } from "@getbroccoli/sdk";
-import { paginate, sql, type Connection, type Orm } from "@getbroccoli/sdk/db";
-import { eq, inArray, notInArray, or, type SQL } from "drizzle-orm";
+import { paginate, type Connection, type Orm } from "@getbroccoli/sdk/db";
+import { eq, inArray, notInArray, type SQL } from "drizzle-orm";
 import {
   labelConditions,
   type RecordProperty,
@@ -8,7 +8,6 @@ import {
 } from "@getbroccoli/sdk/records";
 import {
   isInRecordScope,
-  inRecordScope,
   type RecordScope,
   type SecurityContext,
   type Subject,
@@ -26,7 +25,6 @@ import {
   type DocumentPersonRow,
   type DocumentRow,
 } from "../db";
-import { employees } from "../../employees/db";
 import type { Document, DocumentCategory, DocumentFolder, DocumentVisibility } from "../domain";
 import { documentCategoriesOf, documentOf } from "./documentOf";
 import { DOCUMENT_RECORD_TYPE, documentProperty } from "./documentRecordType";
@@ -172,8 +170,7 @@ export function createDocumentListing({
             findDocumentPeoplePage(orm, {
               after: afterValues,
               limit,
-              peopleCondition:
-                or(...scopes.map((scope) => inRecordScope(scope, employees.id))) ?? sql`false`,
+              scopes,
               readableCondition,
               search: parseSearch(search),
               excludedEmployeeId: ctx.user?.employeeId ?? null,
