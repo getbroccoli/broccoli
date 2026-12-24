@@ -10,7 +10,7 @@ import {
 import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { expenseRepository, expenses, type StoredExpense } from "../db";
-import { expenseName } from "../domain";
+import { expenseNames } from "./expenseNames";
 
 /** Expenses' permission object; an expense's subject is its employee. */
 export const EXPENSE = "expenses.expense";
@@ -37,10 +37,15 @@ export function expenseProperty(orm: Orm): RecordProperty {
     readRecords: async (ids, tx) => {
       const repository = expenseRepository(tx ?? orm);
       const rows = await (tx ? repository.lockByIds(ids) : repository.findByIds(ids));
+      const names = await expenseNames(tx ?? orm, rows);
       return new Map(
         rows.map((row) => [
           row.id,
-          { subject: row.employeeId, value: row.shared, record: withTitle(row) },
+          {
+            subject: row.employeeId,
+            value: row.shared,
+            record: withTitle(row, names.get(row.id)!),
+          },
         ]),
       );
     },
@@ -80,16 +85,15 @@ export function isClaimable({ status }: StoredExpense): boolean {
   return status === "not_claimed" || status === "rejected";
 }
 
-/** Refuses to change an expense in a claim: withdraw the claim first. */
+/** Refuses to change an expense in a claim. */
 export function requireNotClaimed(expense: StoredExpense): void {
   if (!isClaimable(expense)) {
-    throw new ApplicationError("CONFLICT", "This expense is in a claim; withdraw it first.");
+    throw new ApplicationError("CONFLICT", "This expense is in a claim, so it can’t change.");
   }
 }
 
 /** An expense as its record reads, titled "Taxi · £28.20", as a claim's approval lists it. */
-function withTitle(row: StoredExpense) {
-  const name = expenseName(row.kind, row.merchant);
+function withTitle(row: StoredExpense, name: string) {
   const amount =
     row.totalMinor === null
       ? ""
@@ -103,8 +107,11 @@ export function expenseRecordType(orm: Orm): RecordTypeRegistration {
   return {
     graphqlType: "Expense",
     canonicalId: parseUuid,
-    loadRecords: async (ids) =>
-      new Map((await repository.findByIds(ids)).map((row) => [row.id, withTitle(row)])),
+    loadRecords: async (ids) => {
+      const rows = await repository.findByIds(ids);
+      const names = await expenseNames(orm, rows);
+      return new Map(rows.map((row) => [row.id, withTitle(row, names.get(row.id)!)]));
+    },
     subjectsOf: async (ids) =>
       new Map((await repository.findByIds(ids)).map(({ id, employeeId }) => [id, employeeId])),
     // Saved only through the expense's own update mutation, which refuses a claimed expense.

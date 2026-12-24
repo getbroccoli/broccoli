@@ -115,7 +115,7 @@ test("sending the only approved expense back closes the claim and emails the emp
   ]);
   expect((await expenseSentBackEmail(orm).readValues(aisha.ctx, expenseId))?.values).toMatchObject({
     reason: "This was already paid on the card.",
-    expenses: [{ merchant: "Team lunch", total: "£86.00" }],
+    expenses: [{ name: "Team lunch", total: "£86.00" }],
   });
 });
 

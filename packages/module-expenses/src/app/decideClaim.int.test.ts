@@ -6,6 +6,7 @@ import {
   decideAll,
   recordLeedsVisit,
   recordMeal,
+  recordMileage,
   rejectLast,
   test,
 } from "#test/support";
@@ -37,6 +38,17 @@ test("the task says what is asked: each expense, paid as one claim", async ({ or
   expect(needsYou[0]?.description).toBe(
     "4 expenses · £214.60. Approve or reject each expense. Approved ones are paid as one claim.",
   );
+});
+
+test("the task for a single expense asks about that one", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const { employee, manager } = await expensesTeam(orm, seed);
+  const lunch = await recordMeal(services, employee.ctx);
+
+  await services.claims.claimExpenses(employee.ctx, { expenseIds: [lunch.id], title: null });
+
+  const { needsYou } = await services.tasks.listMyTasks(manager.ctx);
+  expect(needsYou[0]?.description).toBe("1 expense · £30.00. Approve or reject it.");
 });
 
 test("approving three and rejecting the taxi leaves £186.40 to pay and the taxi not claimed", async ({
@@ -271,6 +283,25 @@ test("each expense reads as its merchant and total, as the manager's task lists 
   const read = await expenseProperty(orm).readRecords([lner!]);
 
   expect(read.get(lner!)?.record).toMatchObject({ title: "LNER · £92.00" });
+});
+
+test("a journey reads as where it went, so two on one claim can be told apart", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const journey = await recordMileage(services, employee.ctx, {
+    destination: "York",
+    returnJourney: true,
+    miles: "48",
+  });
+
+  const read = await expenseProperty(orm).readRecords([journey.id]);
+
+  expect(read.get(journey.id)?.record).toMatchObject({
+    title: "Mileage · 48 miles to York and back · £26.40",
+  });
 });
 
 test("the task lists the expenses by spend date, whatever order they were picked in", async ({

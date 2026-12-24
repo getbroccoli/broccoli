@@ -19,7 +19,7 @@ describe("checkExpenses duplicates", () => {
         others: [
           {
             id: "other",
-            kind: "receipt",
+            name: "Taxi",
             merchant: "Taxi",
             spendDate: day,
             totalMinor: 2820n,
@@ -50,7 +50,7 @@ describe("checkExpenses duplicates", () => {
         others: [
           {
             id: "other",
-            kind: "receipt",
+            name: "Different",
             merchant: "Different",
             spendDate: otherDay,
             totalMinor: 999n,
@@ -79,7 +79,7 @@ describe("checkExpenses duplicates", () => {
           others: [
             {
               id: expense.id,
-              kind: expense.kind,
+              name: expense.name,
               merchant: expense.merchant,
               spendDate: expense.spendDate,
               totalMinor: expense.totalMinor,
@@ -103,7 +103,7 @@ describe("checkExpenses duplicates", () => {
           others: [
             {
               id: "other",
-              kind: "mileage",
+              name: "Mileage · 12 miles to York",
               merchant: null,
               spendDate: journey.spendDate,
               totalMinor: journey.totalMinor,
@@ -124,7 +124,7 @@ describe("checkExpenses duplicates", () => {
         others: [
           {
             id: "hidden",
-            kind: "receipt",
+            name: "Taxi",
             merchant: "Taxi",
             spendDate: TODAY,
             totalMinor: 2800n,

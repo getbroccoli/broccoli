@@ -13,9 +13,10 @@ import {
   type StoredExpenseSettings,
   type StoredLine,
 } from "../db";
-import { type CategoryLimit, type ExpenseCheck, expenseName, refusalMessage } from "../domain";
+import { type CategoryLimit, type ExpenseCheck, refusalMessage } from "../domain";
 import { batchesOf, evaluate, limitsOf, type ReceiptFact } from "./checkBatch";
 import type { ExpensesDependencies } from "./dependencies";
+import { expenseNames } from "./expenseNames";
 import { EXPENSE_RECORD_TYPE, expenseProperty, readableExpenses } from "./expenseRecordType";
 
 export type { ReceiptFact } from "./checkBatch";
@@ -124,15 +125,15 @@ async function quoteClaim(
   const lines = facts.lines.filter(({ expenseId }) => wanted.has(expenseId));
   const { checks, pays } = evaluate(batch, lines, facts);
   const minor = lines.reduce((sum, line) => sum + (pays.get(line.id) ?? line.amountMinor), 0n);
-  const byId = new Map(batch.map((expense) => [expense.id, expense]));
   return {
     total: { minor, currency: facts.currency },
     cuts: checks
       .filter(({ code }) => code === "cut_to_limit")
-      .map(({ expenseId, text }) => {
-        const { kind, merchant } = byId.get(expenseId)!;
-        return { expenseId, name: expenseName(kind, merchant), text };
-      }),
+      .map(({ expenseId, text }) => ({
+        expenseId,
+        name: facts.names.get(expenseId)!,
+        text,
+      })),
   };
 }
 
@@ -166,6 +167,7 @@ const NOTHING_TO_PAY = "This claim pays nothing: its limits are used up.";
 interface Facts {
   expenses: StoredExpense[];
   owned: StoredExpense[];
+  names: ReadonlyMap<string, string>;
   lines: StoredLine[];
   receipts: ReadonlyMap<string, ReceiptFact>;
   settings: StoredExpenseSettings;
@@ -187,6 +189,7 @@ async function loadFacts(
   // A transaction has one connection, so these reads run one after another.
   const expenses = await repository.findByEmployee(employeeId, readable);
   const owned = await repository.findAllByEmployee(employeeId);
+  const names = await expenseNames(db, owned);
   const settings = await settingsRepository(db).read();
   const categories = await categoryRepository(db).list();
   const counted = await repository.countedLines(employeeId);
@@ -196,6 +199,7 @@ async function loadFacts(
   return {
     expenses,
     owned,
+    names,
     lines,
     receipts,
     settings,
