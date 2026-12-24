@@ -46,10 +46,13 @@ function RatesTable({ rates }: { rates: readonly Rate[] }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => draftOf(rates));
   const [invalid, setInvalid] = useState(false);
-  const [save, { loading, error, payloadError }] = usePayloadMutation(UpdateMileageRatesDocument, {
-    // A rate has no id, so the list query cannot be updated from the payload.
-    refetch: [MileageRatesDocument, MyExpensesDocument],
-  });
+  const [save, { loading, error, payloadError, reset }] = usePayloadMutation(
+    UpdateMileageRatesDocument,
+    {
+      // A rate has no id, so the list query cannot be updated from the payload.
+      refetch: [MileageRatesDocument, MyExpensesDocument],
+    },
+  );
   const failure = failureText({ payloadError, error });
   const shown = rates.map((rate) => displayed(rate, editing ? draft : null));
   const warning = shown.map(carRateWarning).find((text) => text !== null) ?? null;
@@ -83,9 +86,9 @@ function RatesTable({ rates }: { rates: readonly Rate[] }) {
               size="sm"
               disabled={loading}
               onClick={() => {
-                setDraft(draftOf(rates));
                 setEditing(false);
                 setInvalid(false);
+                reset();
               }}
             >
               {t("settings.expenses.cancel")}
@@ -95,7 +98,15 @@ function RatesTable({ rates }: { rates: readonly Rate[] }) {
             </Button>
           </div>
         ) : (
-          <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setDraft(draftOf(rates));
+              setEditing(true);
+            }}
+          >
             {t("settings.expenses.rates.edit")}
           </Button>
         )}
