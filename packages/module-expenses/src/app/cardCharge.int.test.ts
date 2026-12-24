@@ -59,14 +59,32 @@ test("refuses a refund line on a card receipt", async ({ orm, seed }) => {
   );
 });
 
-test("refuses a card charge too small to have a rate", async ({ orm, seed }) => {
+test.for([
+  { size: "small", spent: "200000000.01", chargedTotal: "0.01" },
+  { size: "large", spent: "0.01", chargedTotal: "200000000.00" },
+])(
+  "refuses a card charge too $size to have a rate",
+  async ({ spent, chargedTotal }, { orm, seed }) => {
+    const { services, employee } = await setUp(orm, seed);
+    const input = await cardCharge(services, [spent]);
+
+    await expect(
+      services.expenses.createExpense(employee.ctx, {
+        ...input,
+        foreign: { ...input.foreign!, chargedTotal },
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  },
+);
+
+test("refuses a typed rate too large to store", async ({ orm, seed }) => {
   const { services, employee } = await setUp(orm, seed);
-  const input = await cardCharge(services, ["200000000.01"]);
+  const input = await cardCharge(services, ["10.00"]);
 
   await expect(
     services.expenses.createExpense(employee.ctx, {
       ...input,
-      foreign: { ...input.foreign!, chargedTotal: "0.01" },
+      foreign: { currency: "EUR", source: "entered_rate", rate: "10000000000" },
     }),
   ).rejects.toMatchObject({ code: "INVALID_INPUT" });
 });

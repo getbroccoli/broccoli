@@ -150,6 +150,12 @@ it("explains a refused amount or date by its field", () => {
   expect(saveFailureText(refused("lines.0.amount", "positive"))).toBe(
     "Each amount is a number above 0, such as 12.50.",
   );
+  expect(saveFailureText(refused("chargedTotal", "invalid"))).toBe(
+    "Check what your card charged: it is a number above 0, such as 12.50.",
+  );
+  expect(saveFailureText(refused("rate", "invalid"))).toBe(
+    "Check the exchange rate: it is a number above 0, such as 0.85.",
+  );
   expect(saveFailureText(refused("spendDate", "in_future"))).toBe("The date can’t be after today.");
 });
 

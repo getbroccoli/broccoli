@@ -9,6 +9,7 @@ import {
   convertMinor,
   differsFromReference,
   priceLines,
+  isUsableRate,
   shareCharged,
   type VatRate,
 } from "../domain";
@@ -120,8 +121,7 @@ function settle(
     throw invalidInput([{ field: "chargedTotal", code: "invalid" }]);
   }
   const rate = cardRate(charged.minor, foreignTotal, scale(currency), scale(code));
-  // So small beside the foreign total that no rate can be stored for it.
-  if (/^[0.]+$/.test(rate)) throw invalidInput([{ field: "chargedTotal", code: "invalid" }]);
+  if (!isUsableRate(rate)) throw invalidInput([{ field: "chargedTotal", code: "invalid" }]);
   return {
     rate,
     rateDate: spendDate,
@@ -142,12 +142,8 @@ function flagFor(
 }
 
 function enteredRate(text: string | undefined): string {
-  if (!text || !/^\d+(\.\d{1,10})?$/.test(text))
-    throw invalidInput([{ field: "rate", code: "invalid" }]);
-  const [whole = "0", fraction = ""] = text.split(".");
-  if (BigInt(`${whole}${fraction.padEnd(10, "0")}`) <= 0n) {
-    throw invalidInput([{ field: "rate", code: "positive" }]);
-  }
+  if (!text || !isUsableRate(text)) throw invalidInput([{ field: "rate", code: "invalid" }]);
+  const [whole, fraction = ""] = text.split(".");
   return `${whole}.${fraction.padEnd(10, "0")}`;
 }
 

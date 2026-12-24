@@ -47,6 +47,11 @@ export function cardRate(
   return formatRate(divideHalfUp(numerator, denominator));
 }
 
+/** Whether a rate is above zero and small enough to store: ten digits before the point. */
+export function isUsableRate(rate: string): boolean {
+  return /[1-9]/.test(rate) && /^\d{1,10}(\.\d{1,10})?$/.test(rate);
+}
+
 /** Whether `|derived − reference| / reference` is above `tolerancePercent`. */
 export function differsFromReference(
   derived: string,

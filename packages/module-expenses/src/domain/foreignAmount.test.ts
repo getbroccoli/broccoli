@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { cardRate, convertMinor, differsFromReference, shareCharged } from "./foreignAmount";
+import {
+  cardRate,
+  convertMinor,
+  differsFromReference,
+  isUsableRate,
+  shareCharged,
+} from "./foreignAmount";
 
 describe("convertMinor", () => {
   it("converts 50 euros at the ECB rate to pence", () => {
@@ -65,4 +71,13 @@ describe("differsFromReference", () => {
   it("does not flag an equal rate with no tolerance", () => {
     expect(differsFromReference("0.8624000000", "0.8624000000", 0)).toBe(false);
   });
+});
+
+it.each([
+  ["0.0000000001", true],
+  ["9999999999.9999999999", true],
+  ["0.0000000000", false],
+  ["10000000000.0000000000", false],
+])("a rate of %s can be used: %s", (rate, usable) => {
+  expect(isUsableRate(rate)).toBe(usable);
 });

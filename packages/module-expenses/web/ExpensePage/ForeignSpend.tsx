@@ -17,7 +17,7 @@ import { t } from "../i18n";
 
 import { amountText, type ExpenseValues, type ForeignDraft } from "./expenseValues";
 import { SELECT_CLASS } from "./fieldStyles";
-import { chargedDraft, companyText, rateDraft } from "./foreignDraft";
+import { chargedDraft, companyText, rateDraft, rateText } from "./foreignDraft";
 
 type Props = {
   values: ExpenseValues;
@@ -42,7 +42,7 @@ export function ForeignSpend({ values, onChange, companyCurrency, disabled }: Pr
   if (!foreign) return null;
 
   const reference = quote?.expenseExchangeRate ?? null;
-  const rateShown = shown(foreign, reference?.rate);
+  const rateShown = rateText(values, foreign, companyCurrency, reference?.rate);
   const pounds =
     foreign.source === "CARD_STATEMENT"
       ? foreign.charged
@@ -242,11 +242,6 @@ function Field({
       {children}
     </div>
   );
-}
-
-function shown(foreign: ForeignDraft, referenceRate: string | undefined): string {
-  if (foreign.source === "ECB_DAILY" && referenceRate) return shownRate(referenceRate);
-  return foreign.rate;
 }
 
 function totalText(values: ExpenseValues): string {

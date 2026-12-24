@@ -115,6 +115,9 @@ export const expensesEn = {
   "expense.foreign.ownAfter": ", your rate. The ECB rate for {rateDay} is {rate}.",
   "expense.foreign.noRate":
     "No European Central Bank rate for this date. Type the rate, or the amount your card charged.",
+  "expense.foreign.rateInvalid": "Check the exchange rate: it is a number above 0, such as 0.85.",
+  "expense.foreign.chargedInvalid":
+    "Check what your card charged: it is a number above 0, such as 12.50.",
   "expense.foreign.differs":
     "Your rate {rate} differs from the ECB rate by {percent}%. The allowed difference is {tolerance}%. Add the card statement as a second file.",
   "expense.vatRate.STANDARD_20": "20%",

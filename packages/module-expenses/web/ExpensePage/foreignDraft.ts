@@ -26,16 +26,29 @@ export function chargedDraft(
   referenceRate: string | undefined,
   charged: string,
 ): ForeignDraft {
-  const implied = impliedCardRate(charged, amounts(values), companyCurrency, foreign.currency);
   const isBankAmount =
     referenceRate !== undefined &&
     charged === companyText(values, foreign.currency, companyCurrency, referenceRate);
   return {
     ...foreign,
     charged,
-    rate: implied ? shownRate(implied) : charged.trim() === "" ? "" : foreign.rate,
     source: isBankAmount ? "ECB_DAILY" : "CARD_STATEMENT",
   };
+}
+
+/** The rate the fields show: the bank's, the typed one, or what the card charge comes to now. */
+export function rateText(
+  values: ExpenseValues,
+  foreign: ForeignDraft,
+  companyCurrency: string,
+  referenceRate: string | undefined,
+): string {
+  if (foreign.source === "CARD_STATEMENT") {
+    const { charged, currency } = foreign;
+    const implied = impliedCardRate(charged, amounts(values), companyCurrency, currency);
+    return implied ? shownRate(implied) : "";
+  }
+  return foreign.source === "ECB_DAILY" && referenceRate ? shownRate(referenceRate) : foreign.rate;
 }
 
 /** What the lines come to in the company currency at `rate`, as the field shows it. */

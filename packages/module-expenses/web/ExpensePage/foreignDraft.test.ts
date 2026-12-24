@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import { type ExpenseValues, type ForeignDraft, NEW_LINE } from "./expenseValues";
-import { chargedDraft, rateDraft } from "./foreignDraft";
+import { chargedDraft, rateDraft, rateText } from "./foreignDraft";
 
 const ECB_RATE = "0.8367000000";
 const draft: ForeignDraft = { currency: "EUR", source: "ECB_DAILY", rate: "", charged: "" };
@@ -21,10 +21,17 @@ it.each(["836.7", "836.74", "836.704"])("keeps a card charge of %s as typed", (t
   });
 });
 
-it("leaves no rate behind when the card charge is emptied", () => {
-  const typed = chargedDraft(hotel, draft, "GBP", ECB_RATE, "8");
+it.each([
+  ["836.00", "1000.00", "0.8360"],
+  ["836.00", "500.00", "1.6720"],
+  ["", "1000.00", ""],
+  ["0", "1000.00", ""],
+  ["836.00", "0", ""],
+])("a charge of £%s for €%s shows the rate %s", (charged, amount, rate) => {
+  const values = { ...hotel, lines: [{ ...NEW_LINE, amount }] };
+  const typed = { ...draft, source: "CARD_STATEMENT" as const, rate: "0.0080", charged };
 
-  expect(chargedDraft(hotel, typed, "GBP", ECB_RATE, "")).toMatchObject({ charged: "", rate: "" });
+  expect(rateText(values, typed, "GBP", ECB_RATE)).toBe(rate);
 });
 
 it("goes back to the bank's rate when the charge is the bank's amount", () => {

@@ -225,6 +225,8 @@ function fieldText(field: string, code: string): string[] {
   if (field === "miles" && code === "amount") return [t("mileage.milesAmount")];
   if (field === "passengers") return [t("mileage.passengersInvalid")];
   if (field === "rate" && code === "unavailable") return [t("expense.foreign.noRate")];
+  if (field === "rate") return [t("expense.foreign.rateInvalid")];
+  if (field === "chargedTotal") return [t("expense.foreign.chargedInvalid")];
   if (field === "claimIds" && code === "too_many") return [t("management.tooManyPaid")];
   if (field === "expenseIds" && code === "too_many") return [t("expenses.claim.tooMany")];
   if (/^lines\.\d+\.amount$/.test(field)) return [t("expense.linesInvalid")];
