@@ -16,7 +16,7 @@ type Props = {
   overview: Overview;
   /** The owner's name. */
   personName: string;
-  /** Whether the owner's agent can sign in, with a connection or a token. */
+  /** Whether the owner's agent can sign in and build. */
   connected: boolean;
   selfHosted: boolean;
   dismissedAttemptId: string | null;

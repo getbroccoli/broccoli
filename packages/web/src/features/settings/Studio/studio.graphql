@@ -16,10 +16,12 @@ query Studio($after: String) {
   myAgentConnection {
     id
   }
-  myAgentTokens(first: 10) {
+  myAgentTokens(first: 50) {
     edges {
       node {
         id
+        access
+        modules
         expiresAt
       }
     }

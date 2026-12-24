@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { AppMenuDocument, ManualProcessesDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
+import { agentCanBuild } from "./agentCanBuild";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { moduleMenuEntryOf } from "./moduleMenu";
 import { PreviewChangedDialog } from "./PreviewChangedDialog";
@@ -52,10 +53,7 @@ export function StudioPage() {
   const [undoing, setUndoing] = useState(false);
   const [undoPrevious, setUndoPrevious] = useState<string | null>(null);
   const overview = data?.sandboxes;
-  const connected = Boolean(
-    data?.myAgentConnection ??
-    data?.myAgentTokens.edges.some(({ node }) => new Date(node.expiresAt) > new Date()),
-  );
+  const connected = data !== undefined && agentCanBuild(data, new Date());
   // Without an agent, its last preview and publishes still show here.
   const started =
     connected ||
