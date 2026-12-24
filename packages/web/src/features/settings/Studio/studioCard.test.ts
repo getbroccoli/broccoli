@@ -196,29 +196,15 @@ describe("studioCard", () => {
     expect(card).toMatchObject({ kind: "publishing", version: "0.1.2" });
   });
 
-  it("keeps the agent's summary on the live card while the preview matches live", () => {
+  it.each<[string, () => Preview | null]>([
+    ["matches live", () => preview({ state: "PREVIEW_SAME_AS_LIVE", module: null, version: null })],
+    ["is gone", () => null],
+  ])("shows the published summary when the preview %s", (_, currentPreview) => {
     const note = "Adds expense approvals";
     const overview = studioOverview({
-      preview: preview({ state: "PREVIEW_SAME_AS_LIVE", module: null, version: null }),
+      preview: currentPreview(),
       lastPublishAttempt: { ...publishedAttempt(), note },
     });
-
-    const card = studioCard(overview, now);
-
-    expect(card).toMatchObject({
-      kind: "published",
-      name: "Expenses",
-      version: "0.1.2",
-      note,
-      time: "today 16:33",
-      openPreview: "hidden",
-      publish: "hidden",
-    });
-  });
-
-  it("shows the published summary when there is no preview", () => {
-    const note = "Adds expense approvals";
-    const overview = studioOverview({ lastPublishAttempt: { ...publishedAttempt(), note } });
 
     const card = studioCard(overview, now);
 
