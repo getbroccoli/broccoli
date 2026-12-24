@@ -42,16 +42,14 @@ export function MarkdownInput({
     error: previewError,
   } = useRecordAttachments(recordType, imageIds ? recordId : "", imageIds);
   const text = typeof value === "string" ? value : "";
-  // The editor reads its text once, so a value it did not write itself starts a new editor. An
-  // image on its way keeps the editor, which would drop it.
+  // The editor reads its text once, so a value it did not write itself starts a new editor.
   const held = useRef(text);
   const [starts, setStarts] = useState(0);
-  const [uploading, setUploading] = useState(false);
   useLayoutEffect(() => {
-    if (uploading || text === held.current) return;
+    if (text === held.current) return;
     held.current = text;
     setStarts((count) => count + 1);
-  }, [text, uploading]);
+  }, [text]);
   useEffect(() => {
     if (previewError && imageIds?.length) toast.error(t("processes.page.imagePreviewsFailed"));
   }, [previewError, imageIds]);
@@ -72,10 +70,7 @@ export function MarkdownInput({
         attachments={attachments}
         onAttachmentImagesChange={setImageIds}
         onImage={attachmentRecord?.canUpload && !disabled ? upload : undefined}
-        onImagePendingChange={(pending) => {
-          setUploading(pending);
-          onImagePendingChange?.(pending);
-        }}
+        onImagePendingChange={onImagePendingChange}
       />
     </fieldset>
   );
