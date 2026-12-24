@@ -17,6 +17,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] Offline, Save keeps the dialog and everything typed, and says "No answer from Broccoli. Check your connection and try again."; closing it stays open and offers Discard. Online again, Save works.
 - [ ] "Paid in another currency" asks "How many pounds for 1 EUR" and works out the pounds.
 - [ ] Switching on "Return journey" for mileage renames the field "Distance, there and back".
+- [ ] A journey is named by its miles and where it went, such as "Mileage · 38 miles to York".
 - [ ] The expense page shows the receipt beside the form, and the size of a small file in KB.
 - [ ] Change the merchant, then follow a menu link: "Discard your changes?" keeps you on the page with "Keep editing" and leaves with "Discard".
 - [ ] Type a journey in New expense › Mileage, then press the browser's Back: the same question; "Keep editing" keeps what was typed.
@@ -38,6 +39,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 
 - [ ] Finance sees Management › Expenses, open on "To pay" with its count; the employee does not.
 - [ ] "Mark paid" by bank transfer is refused for someone without bank details and says what to do; Payroll with a reference goes through.
+- [ ] The person's own claim under "To pay" says they have no bank details and links to their profile; once added, the notice is gone. Nobody else sees it.
 - [ ] The paid claim shows "Paid" for its total, the date, method and reference; the employee's "Paid" total grows.
 - [ ] Both files of Export CSV hold the reference. Offline, the export says there was no answer.
 - [ ] With more than 50 claims picked, "Mark paid" says beside its buttons that 50 is the most at a time, on a phone too.
@@ -48,7 +50,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 
 ## Settings
 
-- [ ] Settings › Expenses has Options, Categories, Mileage rates and Per diem rates.
+- [ ] Settings › Expenses opens on Options, followed by Categories, Mileage rates and Per diem rates.
 - [ ] Letters in "Maximum age of a spend" are refused with "A whole number of days, such as 90."
 
 Repeat Record, Claim and Pay at 390 px wide: nothing scrolls sideways.

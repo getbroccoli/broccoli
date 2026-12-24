@@ -77,7 +77,7 @@ function columns(people: Map<string, PayPerson>): DataTableColumn<Row>[] {
             className="font-medium hover:underline"
             onClick={(event) => event.stopPropagation()}
           >
-            {expenseName({ ...row, miles: row.mileage?.miles ?? null })}
+            {expenseName(row)}
           </Link>
           <PhoneName person={people.get(row.employeeId)} />
           <div className="sm:hidden">{statusPill(row)}</div>

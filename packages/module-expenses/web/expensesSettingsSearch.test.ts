@@ -2,17 +2,17 @@ import { expect, it } from "vitest";
 
 import { expensesSettingsSearch } from "./expensesSettingsSearch";
 
-it("keeps an empty search on Categories", () => {
+it("keeps an empty search on Options, the first tab", () => {
   expect(expensesSettingsSearch({})).toEqual({});
-  expect(expensesSettingsSearch({ tab: "categories" })).toEqual({});
+  expect(expensesSettingsSearch({ tab: "options" })).toEqual({});
 });
 
-it("reads the Options, Mileage and Per diem tabs", () => {
-  expect(expensesSettingsSearch({ tab: "options" })).toEqual({ tab: "options" });
+it("reads the Categories, Mileage and Per diem tabs", () => {
+  expect(expensesSettingsSearch({ tab: "categories" })).toEqual({ tab: "categories" });
   expect(expensesSettingsSearch({ tab: "mileage" })).toEqual({ tab: "mileage" });
   expect(expensesSettingsSearch({ tab: "perDiem" })).toEqual({ tab: "perDiem" });
 });
 
-it("shows Categories for an unknown tab", () => {
+it("shows Options for an unknown tab", () => {
   expect(expensesSettingsSearch({ tab: "nope" })).toEqual({});
 });

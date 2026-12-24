@@ -141,16 +141,16 @@ function RateGrid({ rates, editing, draft, disabled, onChange }: GridProps) {
       <table className="w-full text-sm">
         <thead className="text-left text-[11px] tracking-wide text-muted-foreground uppercase">
           <tr className="border-b border-border">
-            <th scope="col" className="px-4 py-3 font-medium">
+            <th scope="col" className="px-3 py-3 font-medium">
               {t("settings.expenses.rates.vehicle")}
             </th>
-            <th scope="col" className="px-4 py-3 text-right font-medium">
+            <th scope="col" className="px-3 py-3 text-right font-medium">
               {t("settings.expenses.rates.first")}
             </th>
-            <th scope="col" className="px-4 py-3 text-right font-medium">
+            <th scope="col" className="px-3 py-3 text-right font-medium">
               {t("settings.expenses.rates.above")}
             </th>
-            <th scope="col" className="px-4 py-3 text-right font-medium">
+            <th scope="col" className="px-3 py-3 text-right font-medium">
               {t("settings.expenses.rates.hmrc")}
             </th>
           </tr>
@@ -158,7 +158,7 @@ function RateGrid({ rates, editing, draft, disabled, onChange }: GridProps) {
         <tbody>
           {rates.map((rate) => (
             <tr key={rate.vehicle} className="border-b border-border last:border-0">
-              <th scope="row" className="px-4 py-3 text-left font-medium">
+              <th scope="row" className="px-3 py-3 text-left font-medium">
                 {t(`mileage.vehicle.${rate.vehicle}`)}
               </th>
               <PenceCell
@@ -175,7 +175,7 @@ function RateGrid({ rates, editing, draft, disabled, onChange }: GridProps) {
                 disabled={disabled}
                 onChange={(above) => onChange(setPence(draft, rate.vehicle, "above", above))}
               />
-              <td className="px-4 py-3 text-right whitespace-nowrap text-muted-foreground">
+              <td className="px-3 py-3 text-right whitespace-nowrap text-muted-foreground">
                 {hmrcRateText(rate.hmrcFirstPence, rate.hmrcAbovePence)}
               </td>
             </tr>
@@ -196,7 +196,7 @@ type CellProps = {
 
 function PenceCell({ editing, value, label, disabled, onChange }: CellProps) {
   return (
-    <td className="px-4 py-3 text-right tabular-nums">
+    <td className="px-3 py-3 text-right tabular-nums">
       {editing ? (
         <Input
           aria-label={label}

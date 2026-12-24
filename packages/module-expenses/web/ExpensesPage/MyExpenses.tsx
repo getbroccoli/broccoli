@@ -61,7 +61,7 @@ const COLUMNS: DataTableColumn<Row>[] = [
           className="font-medium hover:underline"
           onClick={(event) => event.stopPropagation()}
         >
-          {expenseName({ ...row, miles: row.mileage?.miles ?? null })}
+          {expenseName(row)}
         </Link>
         <WarningChips warnings={row.warnings} />
         <div className="sm:hidden">{statusPill(row)}</div>
@@ -196,7 +196,7 @@ export function MyExpenses({ showAll, after, onAfter }: Props) {
         selection={{
           selectedIds,
           onChange: setSelectedIds,
-          rowLabel: (row) => expenseName({ ...row, miles: row.mileage?.miles ?? null }),
+          rowLabel: (row) => expenseName(row),
           canSelect: (row) =>
             CLAIMABLE.includes(row.status) && !row.readingReceipt && row.total !== null,
         }}

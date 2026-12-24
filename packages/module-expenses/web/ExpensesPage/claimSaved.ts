@@ -8,7 +8,7 @@ export type SavedExpense = Pick<
   ExpensePartsFragment,
   "id" | "kind" | "merchant" | "description"
 > & {
-  mileage?: { miles: string } | null;
+  mileage?: { miles: string; destination: string } | null;
   warnings: readonly { text: string }[];
 };
 
@@ -23,7 +23,7 @@ export async function claimSaved(
   if (expense.warnings.length > 0) {
     return { claimed: false, reason: t("newExpense.checkWarning") };
   }
-  const name = expenseName({ ...expense, miles: expense.mileage?.miles ?? null });
+  const name = expenseName(expense);
   try {
     await claim([expense.id], name.slice(0, CLAIM_TITLE_MAX));
     return { claimed: true };

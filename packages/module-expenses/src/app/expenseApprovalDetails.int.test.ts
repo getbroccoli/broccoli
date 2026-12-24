@@ -38,7 +38,7 @@ test("an approver reads the journey of a mileage expense", async ({ orm, seed })
 
   expect(details.get(journey.id)).toEqual(
     expect.arrayContaining([
-      { label: "Journey", value: "Leeds to York and back, 10.0 miles" },
+      { label: "Journey", value: "Leeds to York and back, 10 miles" },
       { label: "Purpose", value: "Client visit" },
     ]),
   );

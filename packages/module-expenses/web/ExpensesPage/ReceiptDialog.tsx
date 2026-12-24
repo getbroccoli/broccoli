@@ -111,7 +111,14 @@ function DropZone({ busy, onFiles }: { busy: boolean; onFiles: (files: File[]) =
         }}
       />
       <p className="text-[15px] font-medium">
-        {busy ? t("newExpense.uploading") : t("newExpense.dropTitle")}
+        {busy ? (
+          t("newExpense.uploading")
+        ) : (
+          <>
+            <span className="pointer-coarse:hidden">{t("newExpense.dropTitle")}</span>
+            <span className="hidden pointer-coarse:inline">{t("newExpense.addTitle")}</span>
+          </>
+        )}
       </p>
       <p className="text-sm text-muted-foreground">{t("newExpense.dropHint")}</p>
       <Button

@@ -27,7 +27,7 @@ export function ExpensesSettingsPage() {
   // Typed here, not by the app's router, so the module also checks on its own.
   const search: ExpensesSettingsSearch = useSearch({ from: "/_authenticated/settings/expenses" });
   const navigate = useNavigate({ from: "/settings/expenses" });
-  const tab = search.tab ?? "categories";
+  const tab = search.tab ?? "options";
   const { data, loading, error } = useQuery(ExpenseCategoriesDocument, {
     skip: tab !== "categories",
   });
@@ -50,14 +50,14 @@ export function ExpensesSettingsPage() {
           <TabsTab
             value="options"
             nativeButton={false}
-            render={<Link to="/settings/expenses" search={{ tab: "options" }} />}
+            render={<Link to="/settings/expenses" search={{}} />}
           >
             {t("settings.expenses.tab.options")}
           </TabsTab>
           <TabsTab
             value="categories"
             nativeButton={false}
-            render={<Link to="/settings/expenses" search={{}} />}
+            render={<Link to="/settings/expenses" search={{ tab: "categories" }} />}
           >
             {t("settings.expenses.tab.categories")}
           </TabsTab>
@@ -174,7 +174,7 @@ function CategoryList({ categories, onOpen }: ListProps) {
 
 function searchOf(tab: string): ExpensesSettingsSearch {
   if (tab === "mileage") return { tab: "mileage" };
-  if (tab === "options") return { tab: "options" };
+  if (tab === "categories") return { tab: "categories" };
   if (tab === "perDiem") return { tab: "perDiem" };
   return {};
 }

@@ -204,12 +204,18 @@ it("calls a line without a category Mileage", () => {
   expect(categoryText([{ category: null }])).toBe("Mileage");
 });
 
-it("names a mileage expense by its whole miles", () => {
-  expect(expenseName({ ...receipt, kind: "MILEAGE", miles: "38.0" })).toBe("Mileage · 38 miles");
+it("names a mileage expense by its whole miles and where it went", () => {
+  const mileage = { miles: "38.0", destination: "York" };
+
+  expect(expenseName({ ...receipt, kind: "MILEAGE", mileage })).toBe("Mileage · 38 miles to York");
 });
 
 it("keeps a decimal of a mileage expense's miles", () => {
-  expect(expenseName({ ...receipt, kind: "MILEAGE", miles: "38.5" })).toBe("Mileage · 38.5 miles");
+  const mileage = { miles: "38.5", destination: "York" };
+
+  expect(expenseName({ ...receipt, kind: "MILEAGE", mileage })).toBe(
+    "Mileage · 38.5 miles to York",
+  );
 });
 
 it("names a receipt by its merchant", () => {
@@ -264,5 +270,5 @@ const receipt = {
   kind: "RECEIPT",
   merchant: null,
   description: null,
-  miles: null,
+  mileage: null,
 } as const;
