@@ -39,6 +39,7 @@ export const tasksEn = {
   "tasks.actionFailed": "That did not work. Try again.",
   "tasks.bulk.approve": "Approve",
   "tasks.bulk.tooMany": "Select {count} tasks or fewer to approve them together.",
+  "tasks.bulk.approved": "{approved} approved",
   "tasks.bulk.summary": "{approved} approved · {failed} failed",
   "tasks.delete": "Delete task",
   "tasks.deleted": "Task deleted",

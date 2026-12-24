@@ -64,7 +64,7 @@ export const inventoryPage: AppPageDeclaration = {
               columns: ["title", "category", "holder", "leavingOn"],
             },
           ],
-          empty: "No assets yet. Add a model in Models first, then its assets here.",
+          empty: "No assets yet.",
           toolbar: true,
           filterBar: true,
           selection: { $bindState: "/selected/asset" },

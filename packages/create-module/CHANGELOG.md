@@ -1,5 +1,19 @@
 # @getbroccoli/create-module
 
+## 0.1.14
+
+### Added
+
+- `--help` and `-h` print the usage.
+
+### Changed
+
+- A folder name that starts with `-` is refused with the usage, instead of creating a folder with that name.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.13
 
 ### Added

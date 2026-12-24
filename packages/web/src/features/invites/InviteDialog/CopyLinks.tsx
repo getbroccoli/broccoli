@@ -38,8 +38,10 @@ export function CopyLinks({ links, onDone }: Props) {
         </DialogHeader>
         <LocalAddressNote url={only.link} />
         <DialogFooter>
-          <CopyButton text={only.link} label={t("invites.links.copy")} />
-          <Button onClick={onDone}>{t("invites.links.done")}</Button>
+          <Button variant="outline" onClick={onDone}>
+            {t("invites.links.done")}
+          </Button>
+          <CopyButton primary text={only.link} label={t("invites.links.copy")} />
         </DialogFooter>
       </>
     );
@@ -60,11 +62,14 @@ export function CopyLinks({ links, onDone }: Props) {
       </ul>
       <LocalAddressNote url={links[0]!.link} />
       <DialogFooter>
+        <Button variant="outline" onClick={onDone}>
+          {t("invites.links.done")}
+        </Button>
         <CopyButton
+          primary
           text={links.map(({ name, link }) => `${name}: ${link}`).join("\n")}
           label={t("invites.links.copyAll")}
         />
-        <Button onClick={onDone}>{t("invites.links.done")}</Button>
       </DialogFooter>
     </>
   );

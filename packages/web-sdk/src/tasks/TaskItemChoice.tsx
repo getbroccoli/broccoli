@@ -69,14 +69,14 @@ export function TaskItemChoice({
               <span className="text-amber-950 md:hidden">{t("tasks.decision.reasonNeeded")}</span>
             )}
           </span>
-          <input
-            type="text"
+          <textarea
+            rows={3}
             value={reason}
             maxLength={MAX_COMMENT_LENGTH}
             required={requireRejectReason}
             disabled={disabled}
             onChange={(event) => onReason(event.target.value)}
-            className="h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="min-h-20 w-full resize-none rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           />
         </label>
       )}

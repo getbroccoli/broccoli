@@ -12,7 +12,9 @@ export function TaskBulkApprovalResult({ approved, failed }: BulkApprovalResult)
   return (
     <section className="rounded-xl border border-border bg-card p-3 text-sm">
       <p className="font-medium" role="status">
-        {t("tasks.bulk.summary", { approved: String(approved), failed: String(failed.length) })}
+        {failed.length === 0
+          ? t("tasks.bulk.approved", { approved: String(approved) })
+          : t("tasks.bulk.summary", { approved: String(approved), failed: String(failed.length) })}
       </p>
       {failed.length > 0 && (
         <ul className="mt-1 grid gap-1">

@@ -28,6 +28,26 @@ test("copies the template into a new folder, naming its ignore file .gitignore",
   expect(filesIn(folder)).toEqual(expected.sort());
 });
 
+test.each(["--help", "-h"])("prints the usage for %s", (flag) => {
+  using scratch = mkdtempDisposableSync(join(tmpdir(), "create-module-"));
+
+  const result = createModuleIn(scratch.path, flag);
+
+  expect(result.status).toBe(0);
+  expect(result.stdout.trim()).toBe("Usage: npm create @getbroccoli/module <folder>");
+  expect(readdirSync(scratch.path)).toEqual([]);
+});
+
+test("refuses an option in place of the folder, creating nothing", () => {
+  using scratch = mkdtempDisposableSync(join(tmpdir(), "create-module-"));
+
+  const result = createModuleIn(scratch.path, "--sdk=1.2.3");
+
+  expect(result.status).toBe(1);
+  expect(result.stderr.trim()).toBe("Usage: npm create @getbroccoli/module <folder>");
+  expect(readdirSync(scratch.path)).toEqual([]);
+});
+
 test("copies the template into a folder that holds other files, keeping them", () => {
   using folder = mkdtempDisposableSync(join(tmpdir(), "create-module-"));
   writeFileSync(join(folder.path, "notes.txt"), "mine");
@@ -175,6 +195,10 @@ test("keeps the template's ranges without flags", () => {
 
 function createModule(...args: string[]) {
   return spawnSync(process.execPath, [bin, ...args], { encoding: "utf8" });
+}
+
+function createModuleIn(cwd: string, ...args: string[]) {
+  return spawnSync(process.execPath, [bin, ...args], { cwd, encoding: "utf8" });
 }
 
 function expectSdkVersions(folder: string, sdk: string, webSdk: string) {

@@ -34,8 +34,8 @@ export async function acquireJobOwner(
   });
   const owner = new NativeJobOwner(client);
   try {
-    await client.connect().catch(() => {
-      throw new Error("Job owner connection failed.");
+    await client.connect().catch((error: unknown) => {
+      throw new Error(`Job owner connection failed: ${failureReason(error)}.`);
     });
     const result = await owner.db.executeSql(
       `select pg_catalog.pg_try_advisory_lock($1::int, $2::int) as acquired
@@ -242,6 +242,12 @@ class NativeJobOwner implements JobOwner {
       throw error;
     }
   }
+}
+
+/** Why the database could not be reached: its error code, or the driver's words when it has none. */
+function failureReason(error: unknown): string {
+  if (!(error instanceof Error)) return "unknown error";
+  return "code" in error && typeof error.code === "string" ? error.code : error.message;
 }
 
 function connectionFailed(error: unknown) {

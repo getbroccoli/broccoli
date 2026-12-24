@@ -7,13 +7,15 @@ import { useCopyToClipboard } from "@/lib/useCopyToClipboard";
 type Props = {
   text: string;
   label: string;
+  /** The dialog's main action, rather than one row's. */
+  primary?: boolean;
 };
 
 /**
  * Copies a link or list; where the browser refuses the clipboard, shows the text selected instead,
  * since the links are never shown again.
  */
-export function CopyButton({ text, label }: Props) {
+export function CopyButton({ text, label, primary = false }: Props) {
   const { copied, copyFailed, copy } = useCopyToClipboard();
   if (copyFailed) {
     return (
@@ -29,7 +31,11 @@ export function CopyButton({ text, label }: Props) {
     );
   }
   return (
-    <Button size="sm" variant="outline" onClick={() => void copy(text)}>
+    <Button
+      size={primary ? "default" : "sm"}
+      variant={primary ? "default" : "outline"}
+      onClick={() => void copy(text)}
+    >
       {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
       {copied ? t("invites.links.copied") : label}
     </Button>

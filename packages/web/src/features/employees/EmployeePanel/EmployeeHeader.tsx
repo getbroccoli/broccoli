@@ -31,7 +31,7 @@ type Props = {
 export function EmployeeHeader({ employee, onInvite, onLinkCreated, onRemove }: Props) {
   const { me } = useRouteContext({ from: "/_authenticated" });
   const fullName = `${employee.firstName} ${employee.lastName}`;
-  const canInvite = !me.actingAs && !!employee.signInStatus;
+  const canInvite = !me.actingAs && employee.signInStatus?.canBeInvited === true;
   const canRemove = !me.actingAs && employee.access.canDelete;
   return (
     <header className="flex items-center gap-4 border-b border-border px-6 py-5">

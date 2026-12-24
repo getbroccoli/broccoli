@@ -168,9 +168,14 @@ function RateGrid({ rates, editing, draft, disabled, onChange }: GridProps) {
                 disabled={disabled}
                 onChange={(first) => onChange(setPence(draft, rate.vehicle, "first", first))}
               />
+              {/* The other vehicles have one rate, which this column repeats. */}
               <PenceCell
-                editing={editing}
-                value={editing ? draft[rate.vehicle].above : String(rate.companyAbovePence)}
+                editing={editing && rate.vehicle === "CAR_OR_VAN"}
+                value={
+                  editing && rate.vehicle === "CAR_OR_VAN"
+                    ? draft[rate.vehicle].above
+                    : String(rate.companyAbovePence)
+                }
                 label={`${t(`mileage.vehicle.${rate.vehicle}`)}, ${t("settings.expenses.rates.above")}`}
                 disabled={disabled}
                 onChange={(above) => onChange(setPence(draft, rate.vehicle, "above", above))}
