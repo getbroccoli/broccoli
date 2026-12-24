@@ -112,6 +112,7 @@ export const expensesEn = {
   "expense.foreign.ecbBefore": "{foreign} at",
   "expense.foreign.ecbAfter":
     ", the ECB rate for {rateDay}. Change it if your card charged a different rate.",
+  "expense.foreign.ownAfter": ", your rate. The ECB rate for {rateDay} is {rate}.",
   "expense.foreign.noRate":
     "No European Central Bank rate for this date. Type the rate, or the amount your card charged.",
   "expense.foreign.differs":

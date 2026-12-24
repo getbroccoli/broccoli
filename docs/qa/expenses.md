@@ -17,6 +17,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] Saving with no category or total points at the first one missing and saves nothing.
 - [ ] Offline, Save keeps the dialog and everything typed, and says "No answer from Broccoli. Check your connection and try again."; closing it stays open and offers Discard. Online again, Save works.
 - [ ] "Paid in another currency" asks "How many pounds for 1 EUR" and works out the pounds.
+- [ ] In "In pounds", delete and type digits: the field keeps what you type, and the line below says "your rate" beside the ECB rate. With what the card charged and several lines, the claim pays exactly that amount.
 - [ ] Turn a category off in settings, then save a draft that has it: it says the category can no longer be used and to choose another.
 - [ ] Switching on "Return journey" for mileage renames the field "Distance, there and back".
 - [ ] A journey is named by its miles and where it went, such as "Mileage · 38 miles to York", or "… to York and back" for a return journey.

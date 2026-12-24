@@ -212,7 +212,12 @@ function RateCopy({
         onChange={(event) => onRate(event.target.value)}
         className="mx-0.5 w-28 rounded border border-input bg-background px-1.5 py-0.5 text-sm tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
       />
-      {t("expense.foreign.ecbAfter", { rateDay: dayText(reference.rateDate) })}
+      {foreign.source === "ECB_DAILY"
+        ? t("expense.foreign.ecbAfter", { rateDay: dayText(reference.rateDate) })
+        : t("expense.foreign.ownAfter", {
+            rateDay: dayText(reference.rateDate),
+            rate: shownRate(reference.rate),
+          })}
     </p>
   );
 }
