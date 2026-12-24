@@ -86,7 +86,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
     formId,
     withButtons,
   );
-  const { queueSave, removeSave } = useQueuedFieldWrites(id, (field, value) => {
+  const { queueSave, removeSave, sendNow } = useQueuedFieldWrites(id, (field, value) => {
     const latest = draft();
     if (latest?.[field] === value) setForm(withoutField(latest, field));
   });
@@ -160,7 +160,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   };
   return (
     <div ref={container} className={cn("grid gap-4", inSide && SIDE_ROW_CLASSES)}>
-      {asYouGo && <SaveOnLeave form={container} typed={typed} />}
+      {asYouGo && <SaveOnLeave form={container} typed={typed} sendNow={sendNow} />}
       {titleField &&
         pageTitle?.host &&
         createPortal(

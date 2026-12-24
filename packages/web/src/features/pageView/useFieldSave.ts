@@ -89,12 +89,13 @@ export function useQueuedFieldWrites(
   recordId: string | null,
   clearSavedDraft: (field: string, value: unknown) => void,
 ) {
-  const saving = useRef<{ field: string; value: unknown }>(undefined);
+  const saving = useRef(new Map<string, { value: unknown }>());
   const queue = useRef(new Map<string, () => void>());
+  const leaving = useRef(false);
   useLayoutEffect(() => {
-    const queued = queue.current;
+    const [running, queued] = [saving.current, queue.current];
     return () => {
-      saving.current = undefined;
+      running.clear();
       queued.clear();
     };
   }, [recordId]);
@@ -104,28 +105,36 @@ export function useQueuedFieldWrites(
     begin: (settle: (saved: boolean) => void) => void,
     retry: () => void,
   ) => {
-    if (saving.current) {
-      if (saving.current.field === field && saving.current.value === value) {
-        queue.current.delete(field);
-      } else {
-        queue.current.set(field, retry);
-      }
+    if (saving.current.get(field)?.value === value) {
+      queue.current.delete(field);
       return;
     }
-    const write = { field, value };
-    saving.current = write;
+    if (saving.current.size > 0 && !leaving.current) {
+      queue.current.set(field, retry);
+      return;
+    }
+    const write = { value };
+    saving.current.set(field, write);
     begin((saved) => {
-      if (saving.current !== write) return;
-      saving.current = undefined;
+      if (saving.current.get(field) !== write) return;
+      saving.current.delete(field);
       if (saved) clearSavedDraft(field, value);
       for (const [name, next] of queue.current) {
+        if (saving.current.size > 0) break;
         queue.current.delete(name);
         next();
-        if (saving.current) break;
       }
     });
   };
-  return { queueSave, removeSave: (field: string) => queue.current.delete(field) };
+  /** Sends the waiting saves, and those `save` starts, at once: leaving the page drops the queue. */
+  const sendNow = (save: () => void) => {
+    leaving.current = true;
+    queue.current.forEach((retry) => retry());
+    queue.current.clear();
+    save();
+    leaving.current = false;
+  };
+  return { queueSave, removeSave: (field: string) => queue.current.delete(field), sendNow };
 }
 
 const IDLE: FieldSave = { status: "idle" };
