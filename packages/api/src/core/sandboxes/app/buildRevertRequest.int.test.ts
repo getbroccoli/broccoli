@@ -30,11 +30,12 @@ const now = new Date("2026-12-08T12:00:00Z");
 const firstPackage = "sha256:" + "a".repeat(64);
 const secondPackage = "sha256:" + "b".repeat(64);
 const notCurrent =
-  "Live no longer runs this release. Open Revert again to see the current release.";
+  "This version is no longer the live one. Open Undo again to see what is live now.";
 const stale =
-  "Live’s recorded changes have changed since you reviewed them. Open Revert again to review them.";
-const noBackup = "The backup taken before this release is unavailable, so it can’t be reverted.";
-const inProgress = "Another build is being released.";
+  "Your team changed something since you opened this. Open Undo again to see what would be lost.";
+const noBackup =
+  "The backup taken before this version went live is gone, so this can’t be undone. Ask your agent to publish a fix instead.";
+const inProgress = "Another publish or undo is under way. Try again when it’s done.";
 
 test("shows the owner the release, the previous build and the changes recorded since", async ({
   orm,
@@ -85,7 +86,7 @@ test("requires the owner's own session before reading a release or checking capa
     for (const request of requests(ctx)) {
       await expect(request).rejects.toMatchObject({
         code: "FORBIDDEN",
-        message: "Only the owner can revert a release.",
+        message: "Only the owner can undo a publish.",
       });
     }
   }
@@ -154,7 +155,7 @@ test("refuses a confirmation without the acknowledgement", async ({ orm, transac
     service.revertRelease(OWNER, { releaseId: second.releaseId!, evidence, acknowledged: false }),
   ).rejects.toMatchObject({
     code: "INVALID_INPUT",
-    message: "Confirm that the listed changes will be lost before reverting.",
+    message: "Confirm that the listed changes will be lost before undoing.",
   });
   expect(await moduleBuildsRepository(orm).findApproval(second.id)).toEqual(second);
 });
@@ -201,7 +202,8 @@ test("refuses a release built on a different image than live runs", async ({ orm
     service.revertRelease(OWNER, { releaseId: second.releaseId!, evidence, acknowledged: true }),
   ).rejects.toMatchObject({
     code: "CONFLICT",
-    message: "Live runs a different Broccoli image than this release, so it can’t be reverted.",
+    message:
+      "Broccoli has been updated since the earlier version, so this can’t be undone. Ask your agent to publish a fix instead.",
   });
   expect(await moduleBuildsRepository(orm).findApproval(second.id)).toEqual(second);
 });
