@@ -48,7 +48,10 @@ export function PageHeader({
   const parent = trail.at(-1);
 
   useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => setStuck(!entry?.isIntersecting));
+    const observer = new IntersectionObserver((entries) =>
+      // A busy page delivers several at once, oldest first.
+      setStuck(!entries.at(-1)!.isIntersecting),
+    );
     observer.observe(sentinel.current!);
     return () => observer.disconnect();
   }, []);
