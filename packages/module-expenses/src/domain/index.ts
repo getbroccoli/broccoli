@@ -76,6 +76,7 @@ export {
 } from "./expenseLines";
 export {
   countedTenths,
+  type DatedMiles,
   isPayable,
   MILEAGE_BANDS,
   MILEAGE_VEHICLES,
@@ -90,8 +91,8 @@ export {
   quoteMileage,
   rateInForce,
   ratesInForce,
-  taxYearEnd,
   taxYearStart,
+  yearTenths,
   tenthsOf,
 } from "./mileagePrice";
 export {

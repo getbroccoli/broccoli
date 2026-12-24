@@ -95,8 +95,16 @@ export function quoteMileage(input: MileageQuoteInput): MileageQuote {
     totalMinor: sum(lines.map((line) => line.amountMinor)),
     taxableMinor: sum(lines.map((line) => line.taxableMinor)),
     milesBeforeTenths: input.countedTenths,
-    milesAfterTenths: input.countedTenths + (car ? input.milesTenths : 0),
+    milesAfterTenths: input.countedTenths + yearTenths(input),
   };
+}
+
+/** The tenths a journey adds to the year's 10,000 miles: only a car or van's count. */
+export function yearTenths({
+  vehicle,
+  milesTenths,
+}: Pick<MileageQuoteInput, "vehicle" | "milesTenths">): number {
+  return vehicle === "car_or_van" ? milesTenths : 0;
 }
 
 /** A line amount has to be above zero, so a quote with one that is not cannot be stored. */
@@ -128,8 +136,8 @@ export function countedTenths(rows: readonly DatedMiles[] | undefined, spendDate
   const start = taxYearStart(spendDate);
   const end = taxYearEnd(start);
   return (rows ?? []).reduce(
-    (sum, row) =>
-      row.spendDate >= start && row.spendDate <= end ? sum + tenthsOf(row.miles) : sum,
+    (total, row) =>
+      row.spendDate >= start && row.spendDate <= end ? total + tenthsOf(row.miles) : total,
     0,
   );
 }
@@ -142,7 +150,7 @@ export function taxYearStart(spendDate: string): string {
 }
 
 /** The 5 April that closes the tax year opening on `start`. */
-export function taxYearEnd(start: string): string {
+function taxYearEnd(start: string): string {
   return `${Number(start.slice(0, 4)) + 1}-04-05`;
 }
 

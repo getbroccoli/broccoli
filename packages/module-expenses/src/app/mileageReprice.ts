@@ -8,7 +8,14 @@ import {
   type StoredLine,
   type StoredMileage,
 } from "../db";
-import { isPayable, type MileageQuote, ratesInForce, taxYearStart, tenthsOf } from "../domain";
+import {
+  isPayable,
+  type MileageQuote,
+  ratesInForce,
+  taxYearStart,
+  tenthsOf,
+  yearTenths,
+} from "../domain";
 import { fieldsOf, type Journey, loadRatesAndMiles, type PricedFrom, quoteFrom } from "./mileage";
 
 /**
@@ -128,7 +135,7 @@ async function priceEach(
       expense,
       change: priceOne(expense, journey, lines.get(expense.id) ?? [], loaded, extraTenths),
     });
-    if (journey.vehicle === "car_or_van") extra.set(key, extraTenths + journey.milesTenths);
+    extra.set(key, extraTenths + yearTenths(journey));
   }
   return priced;
 }

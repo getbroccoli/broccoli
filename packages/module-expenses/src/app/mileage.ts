@@ -5,6 +5,7 @@ import type { Money } from "@getbroccoli/sdk/money";
 import { type ExpenseFields, mileageRepository, type StoredMileageRate } from "../db";
 import {
   countedTenths,
+  type DatedMiles,
   isPayable,
   MILEAGE_VEHICLES,
   type MileageBand,
@@ -92,7 +93,7 @@ export interface Journey {
 
 export interface PricedFrom {
   rates: readonly StoredMileageRate[];
-  claimed: ReadonlyMap<string, ClaimedMiles[]>;
+  claimed: ReadonlyMap<string, DatedMiles[]>;
 }
 
 export async function loadRatesAndMiles(
@@ -181,12 +182,6 @@ export function fieldsOf(
 /** Most passengers one car or van journey carries. */
 const MAX_PASSENGERS = 8;
 
-/** The miles already claimed for one employee in the tax years a quote needs. */
-interface ClaimedMiles {
-  spendDate: string;
-  miles: string;
-}
-
 function parseMileage(input: MileageInput): Journey {
   const origin = input.origin.trim();
   const destination = input.destination.trim();
@@ -247,9 +242,7 @@ async function quoted(
 }
 
 function passengerPence(rates: readonly StoredMileageRate[], journey: Journey) {
-  if (journey.vehicle !== "car_or_van" || journey.passengers === 0) {
-    return { hmrc: 0, company: 0 };
-  }
+  if (journey.passengers === 0) return { hmrc: 0, company: 0 };
   const row = rateInForce(rates, "passenger", journey.spendDate);
   return row ? { hmrc: row.hmrcFirst, company: row.companyFirst } : null;
 }

@@ -41,8 +41,8 @@ describe("pay up to the limit", () => {
     const used = {
       categoryId: MEALS,
       spendDate: TODAY,
-      amountMinor: 1200n,
-      paysMinor: null,
+      amountMinor: 3150n,
+      paysMinor: 1200n,
       claimPaid: true,
     };
 
