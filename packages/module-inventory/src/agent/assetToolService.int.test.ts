@@ -96,6 +96,23 @@ test("a manager finds a held asset by its tag, a short number or its model", asy
   expect(await found("MacBook Pro 14")).toMatchObject([{ id: asset.id, holder: holderName(sam) }]);
 });
 
+test("finds a tag set to a short number, or a short number in a model's name", async ({
+  orm,
+  seed,
+}) => {
+  const kit = await inventory(orm, seed);
+  const keeper = await seed.employee();
+  const manager = await kit.as("inventory.MANAGER", keeper.id);
+  const short = await kit.addAsset(manager, { name: "Office key", tag: "42" });
+  const pixel = await kit.addAsset(manager, { name: "Pixel 9", tag: "PHONE-A" });
+  const found = async (query: string) =>
+    (await kit.agentTools.findAssets(await kit.agent("inventory.MANAGER", keeper.id), { query }))
+      .assets;
+
+  expect(await found("42")).toMatchObject([{ id: short.id }]);
+  expect(await found("9")).toMatchObject([{ id: pixel.id }]);
+});
+
 test("a manager finds a stock asset at its location with no holder", async ({ orm, seed }) => {
   const kit = await inventory(orm, seed);
   const keeper = await seed.employee();

@@ -13,6 +13,15 @@ it("names the field and the cell it could not read", () => {
   );
 });
 
+it("says an amount is in another currency", () => {
+  expect(
+    importProblemText(
+      { field: "cost", code: "INVALID_CURRENCY", text: "12 EUR" },
+      { cost: "Cost" },
+    ),
+  ).toBe("Cost: “12 EUR” is in another currency");
+});
+
 it("names a linked record no title matches or several do, and a person no email matches", () => {
   const asset = (code: "LINKED_RECORD_NOT_FOUND" | "LINKED_RECORD_AMBIGUOUS") =>
     importProblemText({ field: "asset", code, text: "Dell XPS 15" }, { asset: "Asset" });

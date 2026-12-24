@@ -1,11 +1,10 @@
-import { parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import { formatDay, parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Orm } from "@getbroccoli/sdk/db";
 import { moneyText } from "@getbroccoli/sdk/money";
 import type { ApprovalDetail } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { categoryRepository, expenseRepository } from "../db";
-import { dayText } from "../domain";
 import { expenseProperty, readableExpenses } from "./expenseRecordType";
 import { type ExpenseView, expenseViews } from "./expenseView";
 
@@ -63,5 +62,5 @@ function tripText({ leaveAt, returnAt }: NonNullable<ExpenseView["perDiem"]>): s
 
 function shownDay(day: string): string {
   const date = parseCalendarDate(day);
-  return date ? dayText(date, todayInLondon()) : day;
+  return date ? formatDay(date, todayInLondon()) : day;
 }

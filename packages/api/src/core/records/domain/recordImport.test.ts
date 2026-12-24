@@ -100,6 +100,7 @@ describe("readImportAnswers", () => {
           status: { choice: "none", confidence: 0.9 },
           points: null,
         },
+        [],
         [reference, status, points],
       ),
     ).toEqual({ reference: 1 });
@@ -112,6 +113,7 @@ describe("readImportAnswers", () => {
           reference: { choice: "A", confidence: 0.6 },
           points: { choice: "A", confidence: 0.8 },
         },
+        [],
         [reference, points],
       ),
     ).toEqual({ points: 0 });
@@ -172,21 +174,6 @@ describe("reviewImportRows", () => {
     const [row] = review([["I-1"]], { reference: 0 });
 
     expect(row!.values).toEqual({ reference: "I-1", status: "planned" });
-  });
-
-  it("reads a currency symbol as its currency and refuses one the field does not take", () => {
-    const inEuros = (cell: string) => reviewImportRows([[cell]], { cost: 0 }, [cost], "EUR")[0]!;
-
-    expect(inEuros("€12.50").values).toEqual({ cost: { minor: "1250", currency: "EUR" } });
-    expect(inEuros("£12.50").problems).toEqual([
-      { field: "cost", code: "INVALID_CURRENCY", text: "£12.50" },
-    ]);
-  });
-
-  it("reads a dollar sign in the field's currency, as many currencies use it", () => {
-    const [row] = reviewImportRows([["$40"]], { cost: 0 }, [cost], "CAD");
-
-    expect(row!.values).toEqual({ cost: { minor: "4000", currency: "CAD" } });
   });
 
   it("refuses a decimal comma rather than reading it as thousands", () => {

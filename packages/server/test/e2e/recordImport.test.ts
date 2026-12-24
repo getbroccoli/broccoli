@@ -64,6 +64,28 @@ test("names each missing asset once and matches a coordinator by work email", as
   });
 });
 
+test("reads an amount with the currency column an export writes beside it", async ({ env }) => {
+  await env.seed.owner();
+  const { browser } = await signInEmployee(env, "Ida", ["acme.example.ITEM_OWNER"]);
+  const sheet = "Reference,Cost,Cost currency\nPump,12.50,GBP\nValve,12.50,EUR";
+
+  const read = await browser.post(FILE_PATH, Buffer.from(sheet));
+  const file = (await read.json()) as { mapping: object; rows: string[][] };
+  const review = await browser.post(`${IMPORT_PATH}/review`, {
+    recordType: ITEM_TYPE,
+    mapping: file.mapping,
+    rows: file.rows,
+  });
+
+  expect(file.mapping).toEqual({ reference: 0, cost: 1, "cost.currency": 2 });
+  expect(await review.json()).toMatchObject({
+    rows: [
+      { row: 2, values: { cost: { minor: "1250", currency: "GBP" } }, problems: [] },
+      { row: 3, problems: [{ field: "cost", code: "INVALID_CURRENCY", text: "12.50 EUR" }] },
+    ],
+  });
+});
+
 test("refuses a file sent without a browser session", async ({ env }) => {
   const response = await createBrowser(env.url).post(FILE_PATH, Buffer.from("Reference\nPump"));
 

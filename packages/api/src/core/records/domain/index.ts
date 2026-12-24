@@ -59,6 +59,7 @@ export {
 } from "./recordHistory";
 export {
   columnsByHeader,
+  currencyColumnOf,
   IMPORT_UNMASKED_KEYS,
   IMPORTABLE_KINDS,
   importColumnsOf,

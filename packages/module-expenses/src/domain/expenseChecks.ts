@@ -1,4 +1,4 @@
-import { addDays, type CalendarDate } from "@getbroccoli/sdk/dates";
+import { addDays, type CalendarDate, formatDay } from "@getbroccoli/sdk/dates";
 import { type Money, moneyText } from "@getbroccoli/sdk/money";
 
 import {
@@ -11,7 +11,6 @@ import {
   sum,
   type UsedAmount,
 } from "./categoryLimits";
-import { dayText } from "./dayText";
 
 /** One expense in the batch being checked. The batch is one claim, or one unclaimed expense. */
 export interface CheckExpense extends LimitedExpense {
@@ -272,7 +271,7 @@ function duplicateText(
   const amount = moneyText({ minor: other.totalMinor, currency: other.currency });
   // Two expenses with one file may differ in everything else, so say what they share.
   const link = sameSpend(expense, other) ? "Maybe a duplicate of" : "Same receipt as";
-  return `${link} ${other.name} · ${amount} · ${dayText(other.spendDate, today)}`;
+  return `${link} ${other.name} · ${amount} · ${formatDay(other.spendDate, today)}`;
 }
 
 function money(minor: bigint, context: SpendCheckContext): string {

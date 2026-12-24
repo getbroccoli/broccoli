@@ -1,4 +1,4 @@
-import { addDays, formatShortDay, parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import { addDays, formatDay, parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import { sql } from "@getbroccoli/sdk/db";
 import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 
@@ -7,7 +7,7 @@ import { expect, handOut, laptopForSam, signedIn, test } from "#test/support";
 const TODAY = todayInLondon();
 const YESTERDAY = addDays(TODAY, -1);
 const TOMORROW = addDays(TODAY, 1);
-const shortDay = (day: string) => formatShortDay(parseCalendarDate(day)!);
+const shortDay = (day: string) => formatDay(parseCalendarDate(day)!, TODAY);
 /** A refusal the dialog shows under one field, in its own words. */
 const refused = (field: string, message: string) => ({
   code: "INVALID_INPUT",

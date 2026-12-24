@@ -132,6 +132,13 @@ export function formatShortDay(date: CalendarDate): string {
   });
 }
 
+/** The day as `formatShortDay` names it, or "20 Nov 2025" when its year is not today's. */
+export function formatDay(date: CalendarDate, today: CalendarDate): string {
+  const year = date.slice(0, 4);
+  const short = formatShortDay(date);
+  return year === today.slice(0, 4) ? short : `${short.slice(short.indexOf(" ") + 1)} ${year}`;
+}
+
 /**
  * A column of dates: ISO, or d/m/yyyy or m/d/yyyy with `/`, `.` or `-`. The order is
  * read from the whole column; when no cell tells, only ISO dates are read.

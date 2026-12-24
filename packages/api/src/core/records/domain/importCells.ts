@@ -49,11 +49,11 @@ export function comparable(text: string): string {
   return text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 }
 
-/**
- * The currencies a symbol names; a code in the cell names any other. `$` is left out: many
- * currencies use it, so it reads in the field's currency.
- */
+/** The currencies a symbol names, whatever the field's own. */
 const SYMBOL_CURRENCIES: Readonly<Record<string, string>> = { "£": "GBP", "€": "EUR" };
+
+/** What stands in an amount besides its digits and separators, such as `EUR`, `£` or `US$`. */
+const AMOUNT_MARKS = /[^\d\s.,'’-]+/g;
 
 const TRUE_WORDS = new Set(["yes", "y", "true", "1", "x"]);
 const FALSE_WORDS = new Set(["no", "n", "false", "0"]);
@@ -95,15 +95,36 @@ function readNumber(text: string): CellReading {
 function readMoney(field: FieldDescription, text: string, companyCurrency: string): CellReading {
   const fieldCurrency =
     field.currency === undefined || field.currency === "company" ? companyCurrency : field.currency;
-  const named = parseCurrencyCode(
-    /[A-Za-z]{3}/.exec(text)?.[0]?.toUpperCase() ?? SYMBOL_CURRENCIES[/[£€]/.exec(text)?.[0] ?? ""],
-  );
-  if (named && named !== fieldCurrency && field.currency !== undefined) {
+  const named = new Set<string>();
+  for (const mark of text.match(AMOUNT_MARKS) ?? []) {
+    const currency = currencyOfMark(mark, fieldCurrency);
+    if (currency) named.add(currency);
+    else return { problem: /\p{Sc}/u.test(mark) ? "INVALID_CURRENCY" : "INVALID_MONEY" };
+  }
+  const [currency = fieldCurrency, other] = named;
+  if (other || (currency !== fieldCurrency && field.currency !== undefined)) {
     return { problem: "INVALID_CURRENCY" };
   }
   const plain = withoutThousandsCommas(text);
-  const money = plain && parseMoneyAmount(plain.replace(/[^\d.-]/g, ""), named ?? fieldCurrency);
+  const money = plain && parseMoneyAmount(plain.replace(/[^\d.-]/g, ""), currency);
   return money ? { value: moneyJson(money) } : { problem: "INVALID_MONEY" };
+}
+
+/** The currency a mark names. Many share a symbol such as `$`, so it names the field's own or none. */
+function currencyOfMark(mark: string, fieldCurrency: string): string | null {
+  const named = parseCurrencyCode(mark.toUpperCase()) ?? SYMBOL_CURRENCIES[mark];
+  if (named) return named;
+  const symbols = (["narrowSymbol", "symbol"] as const).map(
+    (currencyDisplay) =>
+      new Intl.NumberFormat("en-GB", {
+        style: "currency",
+        currency: fieldCurrency,
+        currencyDisplay,
+      })
+        .formatToParts(0)
+        .find(({ type }) => type === "currency")?.value,
+  );
+  return symbols.includes(mark) ? fieldCurrency : null;
 }
 
 /** The text without thousands commas; null when a comma is not one, as in the decimal `12,50`. */

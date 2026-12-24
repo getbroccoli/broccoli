@@ -46,7 +46,7 @@ Be an Admin or Owner, or hold the "Inventory manager" profile, and have a demo e
 - [ ] "Hand out" opens a dialog with Holder ("Anyone but you."), From ("Empty: today."), Return by ("For a loan. Empty: theirs until taken back."), Condition (Good), the note "They get an email about it, once they have joined Broccoli." and the button "Hand out".
 - [ ] Choosing yourself as the holder says "You can't hand an asset to yourself." under Holder; a From after today says "Pick today or an earlier day."; a Return by before From, or before today with From empty, says "Return by can't be before <day>."
 - [ ] Handing it out from last week until yesterday closes the dialog: Status Assigned, the holder, Since last week and Return by yesterday in red; Location is empty; the asset is in Overdue; History reads "Handed out" with "Handed out to <name>".
-- [ ] Mailpit has "<asset> was handed to you" for the holder, with "Return it by <day>." and "Open asset"; a holder who has not joined gets no email and the hand out still saves.
+- [ ] Mailpit has "<asset> was handed to you" for the holder, with "Return it by <day>." (with its year when it is next year) and "Open asset"; a holder who has not joined gets no email and the hand out still saves.
 - [ ] "Take back" opens a dialog with Until ("Empty: today."), Condition back, Kept at ("Empty: no location. An admin adds locations in Settings."), the note "Mark lost if it never came back: its history keeps the holder.", and the buttons "Mark lost" and "Take back".
 - [ ] Take back with no condition marks that field; with no place it goes back in stock with no location, and History leaves out "kept at"; taking it back as Worn at London office makes it In stock, Worn, at London office, out of Overdue; History reads "Taken back" with "Taken back from <name>, worn, kept at London office"; Mailpit has "<asset> was taken back" with "It came back worn."
 - [ ] The Holders table lists each holding newest first with Holder, From, Until ("Now" while held), Condition ("Good → Worn" once back) and Returned (a Returned or Lost badge).
@@ -68,8 +68,9 @@ Be an Admin or Owner, or hold the "Inventory manager" profile. AI is off, so col
 - [ ] On Assets, "…" includes Import beside Export CSV.
 - [ ] The dialog is "Import assets", with the steps File, Columns and Review. Choosing a file does not save anything yet.
 - [ ] Columns read "Matched by name", and say AI is off. Model, Tag, Holder, Since, Location and the Model manufacturer and Model category columns are matched. Holder reads "Matched by work email". A tag typed `42` is saved as `00042`. The columns step does not say the tag will be padded.
-- [ ] However wide the file, the Check column stays in view on the right of Review.
+- [ ] However wide the file, the Check column stays in view on the right of Review. At 390 px a long problem wraps, and the row's number and tag stay visible beside it.
 - [ ] Review lists each missing model as new, once, and the ready rows. It does not report "No model" for a name the catalogue lacks. An unknown category name or an unknown holder email is a problem on its row.
+- [ ] A sheet with Purchase price and "Purchase price currency", as Export CSV writes them, matches both. A row in the company's currency is ready; one in another reads "Purchase price: “1000.00 EUR” is in another currency". So does a `$12` cell at a company in pounds.
 - [ ] Approving creates the ready rows and skips the problem rows. The list shows the new assets: a row with a holder is Assigned to that person, a row without one is In stock at its location.
 - [ ] An assigned asset's Holders list has one open holding, and History reads "Handed out to <name>". Mailpit has no mail from the import.
 - [ ] Importing several hundred assets keeps the page usable: the list behind catches up a few times while they are saved, not once for each asset.
@@ -131,7 +132,7 @@ A person connects an agent with read access, and an inventory manager has handed
 
 - [ ] The agent's instructions say to list the assets they hold with `inventory_list_my_assets`, and to find an asset or who holds it with `inventory_find_assets` by tag, serial number or model name. They do not offer handing out, taking back or editing.
 - [ ] `inventory_list_my_assets` lists only the assets that person holds, with tag, model, category, status, holder and support contact. The answer has no purchase price and no earlier holder.
-- [ ] `inventory_find_assets` with the laptop's tag, with `42` for tag `00042`, and with the model name, returns that asset and who holds it. A query with no readable match returns no assets and "No asset you can see matches "<query>"."
+- [ ] `inventory_find_assets` with the laptop's tag, with `42` for tag `00042`, with `42` for a tag saved as plain `42`, and with the model name, returns that asset and who holds it. A query with no readable match returns no assets and "No asset you can see matches "<query>"."
 - [ ] An employee finds assets they or their reports hold, and not stock or another team's. An inventory manager finds stock too.
 - [ ] Someone with no employee record gets an empty list and "You have no employee record in Broccoli."
 - [ ] A token whose areas omit Inventory is refused `inventory_list_my_assets` with "This token does not reach inventory." The area list names Inventory.

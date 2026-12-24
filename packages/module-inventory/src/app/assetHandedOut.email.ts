@@ -1,4 +1,3 @@
-import { formatShortDay, parseCalendarDate } from "@getbroccoli/sdk/dates";
 import type { Orm } from "@getbroccoli/sdk/db";
 import type {
   NotificationEmailContent,
@@ -6,6 +5,7 @@ import type {
 } from "@getbroccoli/sdk/notifications";
 
 import { assetRepository } from "../db";
+import { shortDay } from "./holdingRules";
 import { HOLDING_RECORD_TYPE } from "./names";
 import { readHolding } from "./readHolding";
 
@@ -43,12 +43,9 @@ export function assetHandedOutEmail(orm: Orm): NotificationEmailTemplate<HandedO
 }
 
 function renderHandedOut({ title, returnBy, path }: HandedOutValues): NotificationEmailContent {
-  const returnDay = returnBy && parseCalendarDate(returnBy);
   return {
     subject: `${title} was handed to you`,
-    blocks: returnDay
-      ? [{ type: "paragraph", text: `Return it by ${formatShortDay(returnDay)}.` }]
-      : [],
+    blocks: returnBy ? [{ type: "paragraph", text: `Return it by ${shortDay(returnBy)}.` }] : [],
     action: {
       label: "Open asset",
       path,
