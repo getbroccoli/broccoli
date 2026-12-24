@@ -57,7 +57,6 @@ export function AddPersonDialog({ returnFocusRef, onClose }: Props) {
   const dialogRef = useAddPersonFocus({
     saving,
     failed: Boolean(error || payloadError),
-    linkShown: link !== null,
   });
 
   const openPerson = (employeeId: string) => {
