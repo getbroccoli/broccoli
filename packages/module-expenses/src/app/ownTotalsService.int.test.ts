@@ -10,6 +10,7 @@ import {
   expensesTeam,
   financeEmployee,
   recordMeal,
+  recordMileage,
   registeredProfiles,
   rejectLast,
   test,
@@ -43,6 +44,24 @@ test("adds up what is to claim, on its way and paid this year", async ({ orm, se
     toClaim: { total: { minor: 1200n, currency: "GBP" }, count: 2 },
     onItsWay: { total: { minor: 9000n, currency: "GBP" }, count: 2 },
     paid: { total: { minor: 1000n, currency: "GBP" }, count: 1 },
+  });
+});
+
+test("adds an unclaimed journey up at the rate it pays after a rate edit", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  await recordMileage(services, employee.ctx, { spendDate: "2026-12-05", miles: "10.0" });
+
+  await services.expenses.updateMileageRates(ADMIN, [
+    { vehicle: "car_or_van", companyFirstPence: 65, companyAbovePence: 25 },
+  ]);
+
+  expect((await services.totals.readOwnTotals(employee.ctx)).toClaim).toEqual({
+    total: { minor: 650n, currency: "GBP" },
+    count: 1,
   });
 });
 

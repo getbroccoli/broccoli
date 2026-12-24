@@ -6,6 +6,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 import { ownTotals, type TotalRow } from "../db";
 import type { ExpensesDependencies } from "./dependencies";
 import { expenseProperty, readableExpenses } from "./expenseRecordType";
+import { refreshEmployeeMileage } from "./mileageReprice";
 
 export interface OwnTotal {
   total: Money;
@@ -26,9 +27,10 @@ export interface OwnTotalsService {
 
 export function createOwnTotalsService({
   orm,
+  transact,
   companyCurrency,
   today = todayInLondon,
-}: Pick<ExpensesDependencies, "orm" | "companyCurrency"> & {
+}: Pick<ExpensesDependencies, "orm" | "transact" | "companyCurrency"> & {
   today?: () => CalendarDate;
 }): OwnTotalsService {
   return {
@@ -37,6 +39,8 @@ export function createOwnTotalsService({
       if (!employeeId) throw new ApplicationError("FORBIDDEN", "Only an employee claims expenses.");
       const currency = await companyCurrency.read(ctx);
       const paidFrom = parseCalendarDate(`${today().slice(0, 4)}-01-01`)!;
+      // The list prices these journeys again too, so the totals and the list agree.
+      await transact((tx) => refreshEmployeeMileage(tx, employeeId));
       const totals = await ownTotals(orm, employeeId, {
         currency,
         paidFrom,
