@@ -1,5 +1,7 @@
 export const labelsEn = {
   "labels.title": "Labels",
+  "labels.settingsDescription":
+    "Coloured tags for documents and module records. Everyone picks from this one list.",
   "labels.archived": "Archived",
   "labels.none": "No labels",
   "labels.editRecord": "Edit labels",

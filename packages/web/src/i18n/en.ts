@@ -32,6 +32,7 @@ import { tasksEn } from "./en/tasks";
 import { termsEn } from "./en/terms";
 import { testPermissionsEn } from "./en/testPermissions";
 import { todayEn } from "./en/today";
+import { companyEn } from "./en/company";
 import { workspaceEn } from "./en/workspace";
 
 /** English copy: the web SDK's shared copy, and the app's own, one file per key prefix under `en/`. Every user-facing string is read through `t()`. */
@@ -45,6 +46,7 @@ export const en = {
   ...importsEn,
   ...externalAgentsEn,
   ...mcpAgentsEn,
+  ...companyEn,
   ...workspaceEn,
   ...navEn,
   ...demoEn,

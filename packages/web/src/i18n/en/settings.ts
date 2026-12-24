@@ -78,6 +78,14 @@ export const settingsEn = {
   "settings.departments.retry": "Try again",
   "settings.workspace.title": "General",
   "settings.workspace.description": "Changes to your whole workspace.",
+  "settings.workspace.company.title": "Company",
+  "settings.workspace.company.description":
+    "Everyone sees these at the top of the menu. Emails from Broccoli use the name too.",
+  "settings.workspace.company.save": "Save",
+  "settings.workspace.company.saved": "Company name saved.",
+  "settings.workspace.company.failed": "The name could not be saved. Try again.",
+  "settings.workspace.company.loadFailed": "Your company could not be loaded.",
+  "settings.workspace.company.retry": "Try again",
   "settings.workspace.currency.title": "Company currency",
   "settings.workspace.currency.description":
     "New amounts start in this currency. Amounts already saved keep their own.",
