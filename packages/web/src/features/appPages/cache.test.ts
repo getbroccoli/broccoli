@@ -33,6 +33,15 @@ it("reads a hidden app page again when a record it names changes", async () => {
   expect(readPage(client)).toBeNull();
 });
 
+it("reads a hidden app page again after a change too large to name its records", async () => {
+  const client = await clientWithPage();
+  expect(readPage(client)).not.toBeNull();
+
+  await markRecordsStale(client, [{ type: "acme.example.Asset" }]);
+
+  expect(readPage(client)).toBeNull();
+});
+
 it("keeps a hidden app page when another record changes", async () => {
   const client = await clientWithPage();
   expect(readPage(client)).not.toBeNull();

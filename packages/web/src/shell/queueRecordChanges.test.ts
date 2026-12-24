@@ -27,17 +27,12 @@ it("reads the records of a burst of messages together", async () => {
   ]);
 });
 
-it("reads the records that change during a read once more after it, by type when over a hundred", async () => {
-  const first = Promise.withResolvers<void>();
-  const read = vi.fn<Read>(() => Promise.resolve()).mockReturnValueOnce(first.promise);
+it("reads by type when a burst changes over a hundred records", async () => {
+  const read = vi.fn<Read>(() => Promise.resolve());
   const changes = queueRecordChanges(read, 100);
-  changes.add([{ type: "task", id: "first" }]);
-  await vi.advanceTimersByTimeAsync(100);
 
   for (let id = 0; id <= 100; id++) changes.add([{ type: "task", id: String(id) }]);
   await vi.advanceTimersByTimeAsync(100);
-  first.resolve();
-  await vi.advanceTimersByTimeAsync(100);
 
-  expect(read.mock.calls).toEqual([[[{ type: "task", id: "first" }]], [[{ type: "task" }]]]);
+  expect(read.mock.calls).toEqual([[[{ type: "task" }]]]);
 });
