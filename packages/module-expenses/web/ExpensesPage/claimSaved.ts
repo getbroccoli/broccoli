@@ -6,9 +6,8 @@ import { t } from "../i18n";
 /** What Claim now needs of the expense it just saved. */
 export type SavedExpense = Pick<
   ExpensePartsFragment,
-  "id" | "kind" | "merchant" | "description"
+  "id" | "kind" | "merchant" | "description" | "mileage"
 > & {
-  mileage?: { miles: string; destination: string } | null;
   warnings: readonly { text: string }[];
 };
 
@@ -25,11 +24,16 @@ export async function claimSaved(
   }
   const name = expenseName(expense);
   try {
-    await claim([expense.id], name.slice(0, CLAIM_TITLE_MAX));
+    await claim([expense.id], titleOf(name));
     return { claimed: true };
   } catch (error) {
     return { claimed: false, reason: caughtFailureText(error) };
   }
+}
+
+/** The name cut to a claim's title, without half an emoji at the end. */
+function titleOf(name: string): string {
+  return name.slice(0, CLAIM_TITLE_MAX).replace(/[\uD800-\uDBFF]$/, "");
 }
 
 /** The API's limit on a claim's title. */

@@ -50,7 +50,7 @@ function detail(label: string, value: string | null): ApprovalDetail[] {
 
 function journeyText(journey: NonNullable<ExpenseView["mileage"]>): string {
   const { origin, destination, returnJourney, miles } = journey;
-  return `${origin} to ${destination}${returnJourney ? " and back" : ""}, ${miles.replace(/\.0$/, "")} miles`;
+  return `${origin} to ${destination}${returnJourney ? " and back" : ""}, ${Number(miles).toLocaleString("en-GB")} miles`;
 }
 
 /** Local "YYYY-MM-DDTHH:mm" times as "Mon 7 Dec 08:00 to Tue 8 Dec 18:00". */

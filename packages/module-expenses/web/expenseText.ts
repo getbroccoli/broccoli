@@ -88,7 +88,7 @@ export function expenseName(row: {
   kind: ExpenseKind;
   merchant: string | null;
   description: string | null;
-  mileage?: { miles: string; destination: string } | null;
+  mileage: { miles: string; destination: string } | null;
   readingReceipt?: boolean;
 }): string {
   if (row.kind === "PER_DIEM") {
