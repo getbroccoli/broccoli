@@ -11,6 +11,7 @@ import {
 } from "../db";
 import {
   isPastFullRate,
+  isPayable,
   type MileageQuote,
   ratesInForce,
   taxYearStart,
@@ -85,13 +86,11 @@ async function repriceEach(
 ): Promise<Map<string, StoredExpense>> {
   const updated = new Map<string, StoredExpense>();
   for (const { expense, change } of await priceEach(tx, ordered, running)) {
-    const paysNothing = change?.fields.totalMinor === 0n;
-    if (paysNothing && running) refuseUnpaidJourney();
+    if (change && !change.payable && running) refuseUnpaidJourney();
     // An expense of nothing cannot be stored, so an open one keeps the lines already there.
-    const stored = change && !paysNothing;
     updated.set(
       expense.id,
-      stored ? await expenseRepository(tx).replace(expense.id, change.fields) : expense,
+      change?.payable ? await expenseRepository(tx).replace(expense.id, change.fields) : expense,
     );
   }
   return updated;
@@ -113,6 +112,7 @@ interface PricedJourney {
 interface PriceChange {
   /** What to store. */
   fields: ExpenseFields;
+  payable: boolean;
   pastFullRate: boolean;
 }
 
@@ -170,6 +170,7 @@ function priceOne(
   );
   return {
     fields: fieldsOf(journey, quote, expense.totalCurrency, expense.description),
+    payable: isPayable(quote),
     pastFullRate:
       isPastFullRate(journey.vehicle, quote) &&
       lines.every(({ ratePence }) => ratesNow.has(ratePence)),

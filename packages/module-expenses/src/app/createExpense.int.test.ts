@@ -36,20 +36,37 @@ test("only the person themselves may record their expenses", async ({ orm, seed 
   expect(await expenses.canRecord(ADMIN)).toBe(false);
 });
 
-test("records no VAT once the company is not VAT registered", async ({ orm, seed }) => {
-  const services = expensesServices(orm);
-  const employee = await expensesEmployee(orm, seed);
-  await services.settings.update(ADMIN, {
-    vatRegistered: false,
-    receiptRequiredAbove: "10.00",
-    maxSpendAgeDays: 90,
-  });
+test.for([
+  { spend: "pounds", foreign: undefined, line: { amount: "50.00" } },
+  {
+    spend: "euros",
+    foreign: { currency: "EUR", source: "entered_rate", rate: "0.8000" },
+    line: { original: "50.00" },
+  },
+] as const)(
+  "records no VAT on $spend once the company is not VAT registered",
+  async ({ foreign, line }, { orm, seed }) => {
+    const services = expensesServices(orm);
+    const employee = await expensesEmployee(orm, seed);
+    await services.settings.update(ADMIN, {
+      vatRegistered: false,
+      receiptRequiredAbove: "10.00",
+      maxSpendAgeDays: 90,
+    });
+    const meals = await categoryId(services, "Meals");
 
-  const expense = await recordMeal(services, employee.ctx);
+    const expense = await services.expenses.createExpense(employee.ctx, {
+      spendDate: "2026-12-08",
+      merchant: "Dinner",
+      description: null,
+      foreign,
+      lines: [{ categoryId: meals, description: null, vatRate: "standard_20", ...line }],
+    });
 
-  expect(expense.vat).toMatchObject({ minor: 0n });
-  expect(expense.lines).toMatchObject([{ vatRate: "no_vat", vat: { minor: 0n } }]);
-});
+    expect(expense.vat).toMatchObject({ minor: 0n });
+    expect(expense.lines).toMatchObject([{ vatRate: "no_vat", vat: { minor: 0n } }]);
+  },
+);
 
 test("records an expense of two lines with the VAT each holds", async ({ orm, seed }) => {
   const services = expensesServices(orm);
