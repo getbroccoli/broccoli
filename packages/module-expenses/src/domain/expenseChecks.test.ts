@@ -132,11 +132,47 @@ describe("checkExpenses", () => {
       [claim],
       context({
         limits: [mealsLimit({ basis: "per_day" })],
-        used: [{ categoryId: MEALS, spendDate: TODAY, amountMinor: 2000n, paysMinor: 2000n }],
+        used: [
+          {
+            categoryId: MEALS,
+            spendDate: TODAY,
+            amountMinor: 2000n,
+            paysMinor: null,
+            claimPaid: false,
+          },
+        ],
       }),
     );
 
     expect(checks[0]?.reason).toBe("Meals is over its £25.00 a day limit (£30.00 used).");
+  });
+
+  it("counts the full amount of a claimed line that an earlier limit cut", () => {
+    const claim = meal({ totalMinor: 400n, lines: [line({ amountMinor: 400n })] });
+    const cut = { amountMinor: 3150n, paysMinor: 2000n, claimPaid: false };
+    const checks = checkExpenses(
+      [claim],
+      context({
+        limits: [mealsLimit({ basis: "per_day" })],
+        used: [{ categoryId: MEALS, spendDate: TODAY, ...cut }],
+      }),
+    );
+
+    expect(checks.map(({ code }) => code)).toEqual(["over_limit"]);
+  });
+
+  it("leaves paid claims out of a limit that blocks", () => {
+    const claim = meal({ totalMinor: 1000n, lines: [line({ amountMinor: 1000n })] });
+    const paid = { amountMinor: 2000n, paysMinor: null, claimPaid: true };
+    const checks = checkExpenses(
+      [claim],
+      context({
+        limits: [mealsLimit({ basis: "per_day" })],
+        used: [{ categoryId: MEALS, spendDate: TODAY, ...paid }],
+      }),
+    );
+
+    expect(checks).toEqual([]);
   });
 
   it("counts a calendar month and ignores the month before", () => {
@@ -150,13 +186,15 @@ describe("checkExpenses", () => {
             categoryId: MEALS,
             spendDate: parseCalendarDate("2026-12-01")!,
             amountMinor: 19800n,
-            paysMinor: 19800n,
+            paysMinor: null,
+            claimPaid: false,
           },
           {
             categoryId: MEALS,
             spendDate: parseCalendarDate("2026-11-30")!,
             amountMinor: 50000n,
-            paysMinor: 50000n,
+            paysMinor: null,
+            claimPaid: false,
           },
         ],
       }),
@@ -188,7 +226,15 @@ describe("checkExpenses", () => {
       [mine, sibling],
       context({
         limits: [mealsLimit()],
-        used: [{ categoryId: MEALS, spendDate: TODAY, amountMinor: 100000n, paysMinor: 100000n }],
+        used: [
+          {
+            categoryId: MEALS,
+            spendDate: TODAY,
+            amountMinor: 100000n,
+            paysMinor: null,
+            claimPaid: false,
+          },
+        ],
       }),
     );
 

@@ -2,6 +2,8 @@ import { invalidInput } from "@getbroccoli/sdk";
 import { moneyAmountText, moneyText } from "@getbroccoli/sdk/money";
 import type { FieldChange } from "@getbroccoli/sdk/records";
 
+import { sum } from "./sum";
+
 /** The UK VAT rates a line can carry; zero-rated and VAT-free both hold none but read apart in accounts. */
 export const VAT_RATES = ["standard_20", "reduced_5", "zero_rated", "no_vat"] as const;
 
@@ -38,11 +40,6 @@ export function vatInside(grossMinor: bigint, rate: VatRate): bigint {
   return (grossMinor * percent * 2n + divisor) / (2n * divisor);
 }
 
-/** The part of a line's VAT that belongs to what it pays, half a minor unit rounded up. */
-export function vatShare(vatMinor: bigint, amountMinor: bigint, paysMinor: bigint): bigint {
-  return (vatMinor * paysMinor * 2n + amountMinor) / (2n * amountMinor);
-}
-
 /** Numbers the lines and adds their VAT and totals; refuses no lines, too many, or one not above zero. */
 export function priceLines(lines: readonly LineInput[]): {
   lines: PricedLine[];
@@ -62,8 +59,8 @@ export function priceLines(lines: readonly LineInput[]): {
   }));
   return {
     lines: priced,
-    totalMinor: priced.reduce((sum, { amountMinor }) => sum + amountMinor, 0n),
-    vatMinor: priced.reduce((sum, { vatMinor }) => sum + vatMinor, 0n),
+    totalMinor: sum(priced.map(({ amountMinor }) => amountMinor)),
+    vatMinor: sum(priced.map(({ vatMinor }) => vatMinor)),
   };
 }
 

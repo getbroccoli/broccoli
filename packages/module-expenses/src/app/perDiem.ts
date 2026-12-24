@@ -10,6 +10,7 @@ import {
   type PerDiemMeal,
   perDiemPeriods,
   type PerDiemRule,
+  sum,
 } from "../domain";
 import { MAX_TEXT_LENGTH, spendDateRefusals } from "./expenseInput";
 import { type PerDiemConversion, pricePeriods, type Trip } from "./perDiemPricing";
@@ -197,8 +198,4 @@ function parseMeals(values: readonly string[]): PerDiemMeal[] | null {
   const known = values.every((value) => (PER_DIEM_MEALS as readonly string[]).includes(value));
   if (!known || new Set(values).size !== values.length) return null;
   return PER_DIEM_MEALS.filter((meal) => values.includes(meal));
-}
-
-function sum(values: readonly bigint[]): bigint {
-  return values.reduce((total, value) => total + value, 0n);
 }

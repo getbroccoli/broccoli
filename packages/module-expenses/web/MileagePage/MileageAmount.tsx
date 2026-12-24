@@ -9,13 +9,7 @@ import {
 } from "../__generated__/graphql";
 import { t } from "../i18n";
 import type { Money } from "../expenseText";
-import {
-  bandsMatchingQuote,
-  crossesHigherRate,
-  higherRateFill,
-  mileageLineLabel,
-  milesLabel,
-} from "../mileageText";
+import { bandsMatchingQuote, higherRateFill, mileageLineLabel, milesLabel } from "../mileageText";
 
 type StoredLine = {
   id: string;
@@ -189,7 +183,7 @@ function MilesSince({ quote, above }: SinceProps) {
           style={{ width: `${higherRateFill(quote.milesAfter)}%` }}
         />
       </div>
-      {above && crossesHigherRate(quote.milesBefore, quote.milesAfter) && (
+      {above && quote.lines.some(({ band }) => band === "FIRST") && (
         <p className="text-sm text-muted-foreground">
           {t("mileage.crosses", {
             miles: milesLabel(above.miles),

@@ -7,7 +7,7 @@ import type {
   DuplicateCandidate,
   ExpenseCheck,
   SpendCheckContext,
-  UsedAmount,
+  UsedLine,
 } from "../domain";
 import { checkExpenses, paidAmounts } from "../domain";
 import { isClaimable } from "./expenseRecordType";
@@ -117,7 +117,7 @@ function contextOf(batch: readonly StoredExpense[], facts: CheckFacts): SpendChe
     receiptRequiredAboveMinor: facts.settings.receiptRequiredAboveMinor,
     maxSpendAgeDays: facts.settings.maxSpendAgeDays,
     limits: facts.limits,
-    used: usedAmounts(facts.counted, ids),
+    used: usedLines(facts.counted, ids),
     others: candidates(facts, ids),
   };
 }
@@ -174,20 +174,9 @@ function candidates(
   });
 }
 
-function usedAmounts(lines: readonly CountedLine[], batchIds: ReadonlySet<string>): UsedAmount[] {
-  const totals = new Map<string, UsedAmount>();
-  for (const line of lines) {
-    if (batchIds.has(line.expenseId)) continue;
+function usedLines(lines: readonly CountedLine[], batchIds: ReadonlySet<string>): UsedLine[] {
+  return lines.flatMap((line) => {
     const spendDate = parseCalendarDate(line.spendDate);
-    if (!spendDate) continue;
-    const key = `${line.categoryId}|${spendDate}`;
-    const current = totals.get(key);
-    totals.set(key, {
-      categoryId: line.categoryId,
-      spendDate,
-      amountMinor: (current?.amountMinor ?? 0n) + (line.claimPaid ? 0n : line.amountMinor),
-      paysMinor: (current?.paysMinor ?? 0n) + (line.paysMinor ?? line.amountMinor),
-    });
-  }
-  return [...totals.values()];
+    return spendDate && !batchIds.has(line.expenseId) ? [{ ...line, spendDate }] : [];
+  });
 }

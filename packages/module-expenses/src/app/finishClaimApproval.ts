@@ -4,6 +4,7 @@ import type { CauseKind } from "@getbroccoli/sdk/records";
 import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 
 import { claimRepository, type ExpenseDecision, expenseRepository, type StoredClaim } from "../db";
+import { decidedClaimStatus, paysTotal } from "../domain";
 import { CLAIM_RECORD_TYPE } from "./claimRecordType";
 import type { ExpensesDependencies } from "./dependencies";
 import { EXPENSE_RECORD_TYPE } from "./expenseRecordType";
@@ -66,8 +67,8 @@ async function decideClaim(
   const expenses = expenseRepository(tx);
   await expenses.decide(claim.id, decisions, byEmployeeId);
   const approvedCount = decisions.filter(({ status }) => status === "approved").length;
-  const totalMinor = await expenses.approvedTotal(claim.id);
-  const status = totalMinor > 0n ? "to_pay" : "closed";
+  const totalMinor = paysTotal(await expenses.approvedLines(claim.id));
+  const status = decidedClaimStatus(totalMinor);
   await claimRepository(tx).decide(claim.id, status, totalMinor);
   await records.trusted(tx).appendHistory(SYSTEM, {
     recordType: EXPENSE_RECORD_TYPE,

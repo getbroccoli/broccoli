@@ -1,7 +1,7 @@
 import { invalidInput, parseUuid } from "@getbroccoli/sdk";
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { ExchangeRates } from "@getbroccoli/sdk/exchangeRates";
-import { CURRENCY_MINOR_UNITS, parseCurrencyCode, parseMoneyAmount } from "@getbroccoli/sdk/money";
+import { parseCurrencyCode, parseMoneyAmount } from "@getbroccoli/sdk/money";
 
 import { expenseSettingsRepository, type ExpenseFields, type ExpenseLineWrite } from "../db";
 import {
@@ -11,6 +11,8 @@ import {
   priceLines,
   isUsableRate,
   shareCharged,
+  sum,
+  tenPlaces,
   type VatRate,
 } from "../domain";
 
@@ -69,7 +71,7 @@ async function foreignReceipt(
   const code = parseCurrencyCode(foreign.currency);
   if (!code || code === currency) throw invalidInput([{ field: "currency", code: "invalid" }]);
   const originals = originalLines(input, code);
-  const foreignTotal = originals.reduce((sum, line) => sum + line.originalMinor, 0n);
+  const foreignTotal = sum(originals.map((line) => line.originalMinor));
   const reference = await exchangeRates.rateFor(tx, {
     from: code,
     to: currency,
@@ -79,9 +81,7 @@ async function foreignReceipt(
   const originalMinors = originals.map((line) => line.originalMinor);
   const amounts =
     settled.chargedMinor === null
-      ? originalMinors.map((minor) =>
-          convertMinor(minor, settled.rate, scale(code), scale(currency)),
-        )
+      ? originalMinors.map((minor) => convertMinor(minor, settled.rate, code, currency))
       : shareCharged(settled.chargedMinor, originalMinors);
   const priced = priceLines(
     originals.map((line, index) => ({ ...line, amountMinor: amounts[index]! })),
@@ -120,7 +120,7 @@ function settle(
   if (!charged || charged.minor <= 0n || foreignTotal <= 0n) {
     throw invalidInput([{ field: "chargedTotal", code: "invalid" }]);
   }
-  const rate = cardRate(charged.minor, foreignTotal, scale(currency), scale(code));
+  const rate = cardRate(charged.minor, foreignTotal, currency, code);
   if (!isUsableRate(rate)) throw invalidInput([{ field: "chargedTotal", code: "invalid" }]);
   return {
     rate,
@@ -143,8 +143,7 @@ function flagFor(
 
 function enteredRate(text: string | undefined): string {
   if (!text || !isUsableRate(text)) throw invalidInput([{ field: "rate", code: "invalid" }]);
-  const [whole, fraction = ""] = text.split(".");
-  return `${whole}.${fraction.padEnd(10, "0")}`;
+  return tenPlaces(text);
 }
 
 function domesticLines(input: ExpenseInput, currency: string) {
@@ -218,8 +217,4 @@ function shortText(text: string | null, field: string): string | null {
   const trimmed = text?.trim() || null;
   if ((trimmed?.length ?? 0) > 200) throw invalidInput([{ field, code: "too_long" }]);
   return trimmed;
-}
-
-function scale(currency: string): number {
-  return CURRENCY_MINOR_UNITS[currency] ?? 2;
 }

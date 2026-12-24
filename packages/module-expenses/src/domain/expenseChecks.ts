@@ -8,9 +8,9 @@ import {
   cutLines,
   type LimitedExpense,
   spentOn,
-  sum,
-  type UsedAmount,
+  type UsedLine,
 } from "./categoryLimits";
+import { paysTotal } from "./paysTotal";
 
 /** One expense in the batch being checked. The batch is one claim, or one unclaimed expense. */
 export interface CheckExpense extends LimitedExpense {
@@ -50,7 +50,7 @@ export interface SpendCheckContext {
   receiptRequiredAboveMinor: bigint;
   maxSpendAgeDays: number;
   limits: readonly CategoryLimit[];
-  used: readonly UsedAmount[];
+  used: readonly UsedLine[];
   others: readonly DuplicateCandidate[];
 }
 
@@ -202,7 +202,7 @@ function cutCheck(
 ): ExpenseCheck[] {
   const cut = expense.lines.filter((line) => pays.has(line.id));
   if (cut.length === 0) return [];
-  const paid = sum(expense.lines.map((line) => pays.get(line.id) ?? line.amountMinor));
+  const paid = paysTotal(expense.lines, pays);
   const { totalMinor, currency } = expense;
   const amounts = `${moneyText({ minor: paid, currency })} of ${moneyText({ minor: totalMinor, currency })}`;
   if (!expense.claimable) return [found(expense, "cut_to_limit", `Pays ${amounts}`, null)];

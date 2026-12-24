@@ -1,5 +1,3 @@
-import { dayText } from "./dayText";
-
 const currencyNames = new Intl.DisplayNames("en-GB", { type: "currency" });
 
 /** `EUR · Euro`. */
@@ -17,11 +15,6 @@ export function shownRate(rate: string): string {
     : `${whole}.${digits}`;
 }
 
-/** `{foreign} at {rate}, the ECB rate for {rateDay}. Change it if your card charged a different rate.` */
-export function ecbRateSentence(foreignText: string, rate: string, rateDate: string): string {
-  return `${foreignText} at ${shownRate(rate)}, the ECB rate for ${dayText(rateDate)}. Change it if your card charged a different rate.`;
-}
-
 /** The percentage `derived` differs from `reference`, one decimal, half away from zero. A whole number has none. */
 export function differencePercentText(derived: string, reference: string): string {
   const derivedRate = parseRate(derived);
@@ -32,26 +25,6 @@ export function differencePercentText(derived: string, reference: string): strin
   const whole = tenths / 10n;
   const fraction = tenths % 10n;
   return fraction === 0n ? whole.toString() : `${whole}.${fraction}`;
-}
-
-/** The warning under a card rate that is further from the ECB rate than the tolerance allows. */
-export function differsWarning(
-  derived: string,
-  reference: string,
-  tolerancePercent: number,
-): string {
-  const percent = differencePercentText(derived, reference);
-  return `Your rate ${shownRate(derived)} differs from the ECB rate by ${percent}%. The allowed difference is ${tolerancePercent}%. Add the card statement as a second file.`;
-}
-
-/** Shown when the ECB has no rate for the spend date. */
-export function noRateSentence(): string {
-  return "No European Central Bank rate for this date. Type the rate, or the amount your card charged.";
-}
-
-/** `In pounds` for GBP, otherwise `In` and the code. */
-export function inCompanyCurrencyLabel(currency: string): string {
-  return currency === "GBP" ? "In pounds" : `In ${currency}`;
 }
 
 function parseRate(text: string): bigint {

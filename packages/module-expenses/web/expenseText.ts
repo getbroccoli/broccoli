@@ -13,7 +13,8 @@ import { milesLabel } from "./mileageText";
 /** Money as the API sends it: minor units as text, in a currency. */
 export type Money = { minor: string; currency: string };
 
-// shortcut: the server's VAT percentages and rounding repeated for the live sum; move both to the SDK when a second module needs them.
+// shortcut: the server's VAT percentages and rounding repeated for the live sum, both tested on the
+// same cases; move both to the SDK when a second module needs them.
 const VAT_PERCENT: Record<ExpenseVatRate, bigint> = {
   STANDARD_20: 20n,
   REDUCED_5: 5n,

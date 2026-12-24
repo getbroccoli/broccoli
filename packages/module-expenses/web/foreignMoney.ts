@@ -1,11 +1,12 @@
 import { CURRENCY_MINOR_UNITS, parseMoneyAmount } from "@getbroccoli/web-sdk/format";
 
-// The expense screen cannot import the module domain. This is the same half-up conversion.
+// The browser cannot import the module's domain, so this repeats src/domain/foreignAmount.ts for an
+// answer while typing. Both sides' tests run the same cases.
 
 const UNIT = 10n ** 10n;
 
 /** Company-currency minor units for one foreign amount at `rate`, or null when `rate` is not a rate. */
-export function convertedMinor(
+function convertedMinor(
   sourceMinor: bigint,
   rate: string,
   sourceScale: number,
