@@ -123,7 +123,10 @@ async function renameCategory(
   }
 }
 
-/** Swaps position with the neighbour in `direction`. At an end, nothing moves. */
+/**
+ * Swaps the category with its neighbour in `direction`. At an end, nothing moves. Every row is
+ * numbered by its place, as two categories added at the same moment share a position.
+ */
 async function swapCategory(
   tx: Tx,
   categoryId: string,
@@ -143,17 +146,18 @@ async function swapCategory(
     );
   const index = rows.findIndex((row) => row.id === categoryId);
   if (index < 0) throw missingCategory();
-  const neighbour = rows[index + (direction === "UP" ? -1 : 1)];
-  const current = rows[index]!;
-  if (!neighbour || neighbour.position === current.position) return false;
-  await db
-    .update(inventoryCategories)
-    .set({ position: neighbour.position })
-    .where(eq(inventoryCategories.id, current.id));
-  await db
-    .update(inventoryCategories)
-    .set({ position: current.position })
-    .where(eq(inventoryCategories.id, neighbour.id));
+  const target = index + (direction === "UP" ? -1 : 1);
+  const neighbour = rows[target];
+  if (!neighbour) return false;
+  rows[target] = rows[index]!;
+  rows[index] = neighbour;
+  for (const [place, { id, position }] of rows.entries()) {
+    if (position === place + 1) continue;
+    await db
+      .update(inventoryCategories)
+      .set({ position: place + 1 })
+      .where(eq(inventoryCategories.id, id));
+  }
   return true;
 }
 

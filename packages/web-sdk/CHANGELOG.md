@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.67
+
+### Added
+
+- `SETTINGS_FIELDS` (`custom.*`): name it in the `fields` of a `RecordDetail` or an app page's `RecordForm` to show every field admins added to the record type in Settings, in their order.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- If a record type takes custom fields, add `custom.*` to its record page, or the fields admins add there never show. Range your page's catalog at `^0.1.67`.
+
 ## 0.1.66
 
 ### Added

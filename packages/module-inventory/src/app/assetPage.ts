@@ -45,7 +45,7 @@ export const assetPage: AppPageDeclaration = {
         returnBy: "For a loan. Empty: theirs until taken back.",
         conditionOut: "",
       }),
-      handOutNote: note("They get an email about it, once they have joined Broccoli."),
+      handOutNote: note("They get an email about it if they have joined Broccoli."),
       handOutSave: callButton("Hand out", "primary", "inventory.handOut", {
         holder: { $state: "/form/handOut/holder" },
         from: { $state: "/form/handOut/from" },
@@ -168,6 +168,8 @@ export const assetPage: AppPageDeclaration = {
       moreDetails: savedFields("moreDetails", [
         "condition",
         ...ASSET_CUSTOM_FIELDS.map(({ id }) => id),
+        // Every field an admin added to assets in Settings.
+        "custom.*",
         "purchaseDate",
         "purchasePrice",
         "warrantyUntil",

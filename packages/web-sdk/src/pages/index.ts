@@ -5,6 +5,7 @@ export {
   PAGE_ACTIONS,
   PAGE_CATALOG,
   PAGE_CATALOG_VERSION,
+  SETTINGS_FIELDS,
 } from "./pageCatalog";
 export { parsePageSpec } from "./parsePageSpec";
 export { tabSlugOf } from "./tabSlugOf";

@@ -6,7 +6,7 @@ import {
   utcDay,
   weekdayDay,
 } from "@getbroccoli/web-sdk/format";
-import { CREATED_BY_FIELD } from "@getbroccoli/web-sdk/pages";
+import { CREATED_BY_FIELD, SETTINGS_FIELDS } from "@getbroccoli/web-sdk/pages";
 import { z } from "zod";
 
 import type { RecordListTypeQuery } from "@/__generated__/graphql";
@@ -49,6 +49,15 @@ export function fieldsOf(type: ListRecordType | undefined): ListField[] {
   if (!type) return [];
   const own = type.fields.some(({ name }) => name === CREATED_BY_FIELD);
   return own ? type.fields : [...type.fields, CREATED_BY];
+}
+
+/** The field names a page asks for, each once, with `custom.*` as the fields admins added in Settings. */
+export function namedFieldsOf(
+  asked: readonly string[],
+  fields: readonly { name: string }[],
+): string[] {
+  const added = fields.flatMap(({ name }) => (name.startsWith("custom.") ? [name] : []));
+  return [...new Set(asked.flatMap((name) => (name === SETTINGS_FIELDS ? added : [name])))];
 }
 
 /**

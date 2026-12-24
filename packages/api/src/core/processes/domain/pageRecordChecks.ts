@@ -4,6 +4,7 @@ import type {
   RecordTypeRegistration,
   RecordTypeRegistry,
 } from "@getbroccoli/sdk/records";
+import { SETTINGS_FIELDS } from "@getbroccoli/web-sdk/pages";
 
 import { declaresField } from "../../records";
 
@@ -29,7 +30,7 @@ type TakesCustomFields = (recordType: string) => boolean;
 
 /**
  * Whether a page may name `field` as a custom field of a record type that takes them: a well-formed
- * Settings field name `custom.<id>`, or a field a module declares on the type.
+ * Settings field name `custom.<id>`, `custom.*` for all of them, or a field a module declares on the type.
  */
 export type TakesCustomField = (recordType: string, field: string) => boolean;
 
@@ -94,9 +95,9 @@ function registrationsByType(modules: readonly PageModule[]) {
   return registrations;
 }
 
-/** A name a page gives a Settings field, which the start accepts as a well-formed one on an opted-in type. */
+/** A name a page gives a Settings field, or all of them, which the start accepts as a well-formed one on an opted-in type. */
 const CUSTOM_FIELD_NAME = /^custom\.[a-z][a-zA-Z0-9]*$/;
 
 function isCustomFieldName(name: string): boolean {
-  return CUSTOM_FIELD_NAME.test(name);
+  return name === SETTINGS_FIELDS || CUSTOM_FIELD_NAME.test(name);
 }

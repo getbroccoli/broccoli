@@ -25,7 +25,7 @@ import { useButtonSave } from "./useButtonSave";
 import { useFieldErrors } from "./useFieldErrors";
 import { useMoneyCommits } from "./useMoneyCommits";
 import { useFieldEmitter, useFieldSave, useQueuedFieldWrites } from "./useFieldSave";
-import { usePageRecord } from "./usePageRecord";
+import { type PageRecord, usePageRecord } from "./usePageRecord";
 
 /** Each field's value, as the form writes it into its state. */
 type FormValues = Record<string, FormValue>;
@@ -93,18 +93,18 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   const defaults = blankWithoutId && record.status === "ready" ? record.values : {};
   const seed = form === undefined && Object.keys(defaults).length > 0;
   useEffect(() => {
-    if (seed && record.status === "ready") setForm(startValuesOf(record, fields, true));
-  }, [seed, record, fields, setForm]);
+    if (seed && record.status === "ready") setForm(startValuesOf(record, true));
+  }, [seed, record, setForm]);
   if (record.status !== "ready") return <RecordUnavailable record={record} />;
-  const start = startValuesOf(record, fields, blankWithoutId);
+  const start = startValuesOf(record, blankWithoutId);
   // The draft holds only the fields the person changed, so a saved field shows the record's own value again.
   const values = form === undefined ? start : { ...start, ...form };
   const changed = changedFieldsOf(start, values).length > 0;
   const locked = asYouGo ? fieldSave.saving : buttonSave.saving;
   const readOnly = (asYouGo || withButtons) && !record.canUpdate;
   const personOf = (id: string) => picked.get(id) ?? record.labels.people.get(id);
-  const describe = (field: ListField) => (error: PageFieldError) =>
-    fieldErrorText(error, { choice: field.kind === "CHOICE", value: values[field.name] ?? null });
+  const describe = (field: ListField, value: FormValue) => (error: PageFieldError) =>
+    fieldErrorText(error, { choice: field.kind === "CHOICE", value });
   // The page draws this text field as its title, so the form leaves it out; a dialog's form keeps it.
   const titleField = inDialog
     ? undefined
@@ -120,7 +120,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
           field.name,
           () => emitField(field.name, value),
           field === titleField ? { from: start[field.name], to: value } : undefined,
-          describe(field),
+          describe(field, value),
           settle,
         ),
       () => {
@@ -149,13 +149,13 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   };
   const cancel = () => {
     buttonSave.cancel();
-    resetEditors(fields);
+    resetEditors(record.names);
   };
   const errorTextOf = (field: ListField) => {
     const save = fieldSave.saveOf(field.name);
     if (asYouGo && save.status === "refused") return save.reason;
     const error = errorOf(field.name);
-    return error && describe(field)(error);
+    return error && describe(field, values[field.name] ?? null)(error);
   };
   return (
     <div className={cn("grid gap-4", inSide && SIDE_ROW_CLASSES)}>
@@ -284,12 +284,11 @@ function useFormDraft(path: string | undefined, formId: string, withButtons: boo
 
 /** Each field's value as the record holds it, in the shape the form writes. */
 function startValuesOf(
-  record: { fields: readonly ListField[]; values: Record<string, unknown> },
-  fields: readonly string[],
+  record: Pick<PageRecord & { status: "ready" }, "names" | "fields" | "values">,
   blank: boolean,
 ): FormValues {
   return Object.fromEntries(
-    fields.flatMap((name) => {
+    record.names.flatMap((name) => {
       const field = record.fields.find((each) => each.name === name);
       if (field?.formula) return [];
       const value = startOf(field, record.values[name]);

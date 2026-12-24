@@ -16,6 +16,7 @@ export function fieldErrorText(
   if (field && !hasValue(field.value)) {
     return t(field.choice ? "processes.form.error.chooseOne" : "processes.form.error.fillIn");
   }
+  if (error.code === "too_long") return t("processes.form.error.tooLong");
   if (error.code === "invalid_value") return t("processes.form.error.notAnOption");
   return t("processes.form.error.checkValue");
 }

@@ -189,6 +189,8 @@ These all take `recordType` and `recordId`. On a page such as `/spaces/:space`, 
 
 The record type must turn on attachments and labels before you use them. To show who created a record, use the field name `createdBy` in `RecordList`, `RecordDetail` or `Field`.
 
+If admins can add custom fields to the record type, put `custom.*` in the `fields` of a `RecordDetail` or a `RecordForm`. It stands for every field they added in Settings, in their order. Without it, those fields never show on your page. From web SDK 0.1.67.
+
 ## Forms
 
 ### RecordForm
@@ -209,7 +211,7 @@ Props:
 - `recordType` and `fields`.
 - `recordId`: the record to edit. Leave it out for a blank form.
 - `state`: the state path it writes to. Each field goes to `<state>/<field>`.
-- `hints`: a line of help per field, up to 120 characters each.
+- `hints`: a line of help per field, up to 120 characters each. `custom.*` takes none.
 - `images`: `false` keeps images out of a Markdown field. An image joins the record's attachments, which everyone who reads the record sees, so set it for a field some of them may not read. From web SDK 0.1.63.
 - `save`: `"as_you_go"` or `"on_button"`.
 

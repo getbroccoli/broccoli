@@ -1,13 +1,8 @@
-import {
-  Button,
-  FieldError,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@getbroccoli/web-sdk/ui";
+import { FieldError, Popover, PopoverContent, PopoverTrigger } from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
 
 import { EmployeeSearch, type PersonOption } from "@/features/employees";
+import { PickerButton } from "@/features/records";
 import { t } from "@/i18n";
 
 import type { ListField } from "../listField";
@@ -36,18 +31,15 @@ export function PersonInput({ id, field, value, error, hint, shown, disabled, on
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           render={
-            <Button
+            <PickerButton
               id={id}
-              type="button"
-              variant="outline"
-              size="lg"
-              className="justify-start"
+              label={field.label}
+              shown={value ? shown(value) : t("processes.form.none")}
+              empty={!value}
               disabled={disabled}
               aria-invalid={error !== undefined}
               aria-describedby={describedByOf(id, hint, error)}
-            >
-              {value ? shown(value) : t("processes.form.none")}
-            </Button>
+            />
           }
         />
         <PopoverContent align="start" className="w-72 p-0">

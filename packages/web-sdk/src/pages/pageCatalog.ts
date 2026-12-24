@@ -11,6 +11,9 @@ export const PAGE_CATALOG_VERSION: string = packageJson.version;
 /** The field a `RecordDetail`, `Field` or `RecordList` names to show who created the record. */
 export const CREATED_BY_FIELD = "createdBy";
 
+/** What a `RecordDetail` or an app page's `RecordForm` names to show every field admins added to the record type in Settings. */
+export const SETTINGS_FIELDS = "custom.*";
+
 /** Most conditions a `RecordList` may filter on, as the record port takes at most. */
 export const MAX_LIST_FILTERS = 20;
 
@@ -158,7 +161,7 @@ export const PAGE_CATALOG = {
     takesChildren: false,
     events: [],
     description:
-      "One record's `fields`, each under its label, as the viewer may read them. `createdBy` (`^0.1.23`) shows who created the record, as its history names them; empty when the viewer may not read its history.",
+      "One record's `fields`, each under its label, as the viewer may read them. `createdBy` (`^0.1.23`) shows who created the record, as its history names them; empty when the viewer may not read its history. `custom.*` (`^0.1.67`) stands for every field admins added to the record type in Settings, in their order.",
   },
   Field: {
     props: recordFieldSchema,
@@ -193,7 +196,7 @@ export const PAGE_CATALOG = {
     takesChildren: false,
     events: ["change", "save"],
     description:
-      "Inputs for a record type's `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; a process page's form shows a person or Markdown field, an app page's form every kind of field, a date too (`YYYY-MM-DD`, `null` once cleared), so a Dialog with a blank form and a Button calling a create action creates a record with its title, pickers and dates; a blank form starts a choice field at its `default`; it saves nothing, a step's action does. Bind `change` to `saveField` (`^0.1.21`) on an app page, with the record's `recordId` and a record type whose port holds a `storage`: each change saves its own field through Broccoli, and the form may hold several fields; a choice, person or flag saves when it changes, text or a number on Enter or when it loses focus, Markdown when it loses focus, and a refused save shows the reason and Undo under the field. Bind `change` to `call` instead to save through a page action, such as a computed change; such a form holds exactly one field. With save \"on_button\", the form shows Save and Cancel; Save fills <state> with every field and runs on.save, usually a call that receives the whole values map. Inside a Dialog the Dialog's Buttons save, and the form adds none. In a Page's side slot it shows as label and value rows. `hints` maps a field to a line shown under its label. Pasting, dropping or picking an image in a Markdown field needs an existing record of a type with attachments enabled; the image joins the record's attachments, which everyone who reads the record sees, so set `images` to false (`^0.1.63`) for a field some of them may not read.",
+      "Inputs for a record type's `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; a process page's form shows a person or Markdown field, an app page's form every kind of field, a date too (`YYYY-MM-DD`, `null` once cleared), so a Dialog with a blank form and a Button calling a create action creates a record with its title, pickers and dates; a blank form starts a choice field at its `default`; it saves nothing, a step's action does. Bind `change` to `saveField` (`^0.1.21`) on an app page, with the record's `recordId` and a record type whose port holds a `storage`: each change saves its own field through Broccoli, and the form may hold several fields; a choice, person or flag saves when it changes, text or a number on Enter or when it loses focus, Markdown when it loses focus, and a refused save shows the reason and Undo under the field. Bind `change` to `call` instead to save through a page action, such as a computed change; such a form holds exactly one field. With save \"on_button\", the form shows Save and Cancel; Save fills <state> with every field and runs on.save, usually a call that receives the whole values map. Inside a Dialog the Dialog's Buttons save, and the form adds none. In a Page's side slot it shows as label and value rows. `hints` maps a field to a line shown under its label. On an app page `custom.*` (`^0.1.67`) stands for every field admins added to the record type in Settings, in their order, so a form that saves with `saveField` or its Save button lets people fill them. Pasting, dropping or picking an image in a Markdown field needs an existing record of a type with attachments enabled; the image joins the record's attachments, which everyone who reads the record sees, so set `images` to false (`^0.1.63`) for a field some of them may not read.",
   },
   InputForm: {
     props: inputFormPropsSchema,
