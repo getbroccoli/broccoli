@@ -92,7 +92,7 @@ export function holdingActions(dependencies: HoldingActionDependencies) {
         values: ["IN_STOCK"],
         recordIdParam: "assetId",
       },
-      // The dialog says an empty From means today; an import leaves it unknown.
+      // The dialog says an empty From means today; only an import may pair it with a past Return by.
       run: (ctx, tx, params) =>
         handOut(dependencies, ctx, tx, { ...params, from: params.from ?? todayInLondon() }),
     } satisfies PageActionRegistration<HandOutParams>,
