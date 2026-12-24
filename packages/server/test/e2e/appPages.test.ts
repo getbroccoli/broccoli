@@ -126,6 +126,14 @@ test("a Broccoli without the Example still lists Inventory", async ({ env }) => 
 
   expect(await appMenu(browser)).toEqual([
     {
+      id: "/inventory",
+      label: "Inventory",
+      moduleId: "inventory",
+      path: "/inventory",
+      position: 40,
+      section: "MANAGEMENT",
+    },
+    {
       id: "/my-inventory",
       path: "/my-inventory",
       label: "Inventory",
