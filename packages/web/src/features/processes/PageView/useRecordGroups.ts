@@ -1,4 +1,3 @@
-import { NetworkStatus } from "@apollo/client";
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Each group reads its own pages on demand, which a rendered query cannot.
 import { useApolloClient, useQuery, useReactiveVar } from "@apollo/client/react";
 
@@ -10,10 +9,7 @@ import {
   type RecordListRowsQueryVariables,
 } from "@/__generated__/graphql";
 import { recordListsRevision } from "@/apollo";
-import { GROUP_PAGE_SIZE, type GroupRows, useCountsRefetch, useGroupRows } from "@/lib/listPage";
-
-/** A change during a read needs a new one, not the answer already on its way. */
-const FRESH_READ = { queryDeduplication: false };
+import { FRESH_READ, type GroupRows, useGroupRows } from "@/lib/listPage";
 
 type Edge = RecordListRowsQuery["records"]["edges"][number];
 
@@ -53,20 +49,16 @@ export function useRecordGroups({
     fetchPolicy: variables.search ? "no-cache" : "network-only",
     context: FRESH_READ,
   });
-  // A record changed elsewhere may have moved group: the counts, and so the open groups, read again.
-  const revision = useReactiveVar(recordListsRevision);
-  useCountsRefetch(revision, () => {
-    if (field && !skip) void groups.refetch();
-  });
   const counted = field ? groups.data?.recordGroups : undefined;
   const valueById = new Map(counted?.map(({ valueJson }) => [idOf(valueJson), valueJson ?? null]));
   const loaded = useGroupRows<Edge>({
     queryKey: JSON.stringify([field, variables]),
+    counts: skip || !field ? null : groups,
     groupIds: counted?.map(({ valueJson }) => idOf(valueJson)),
     folded,
-    refetching: groups.networkStatus === NetworkStatus.refetch,
-    revision,
-    readPage: async (groupId, after) => {
+    // A record changed elsewhere may have moved group.
+    revision: useReactiveVar(recordListsRevision),
+    readPage: async (groupId, page) => {
       const group = groupFilterOf(field!, valueById.get(groupId));
       const filter = [...[variables.filter ?? []].flat(), group];
       const { data } = await client.query({
@@ -74,14 +66,14 @@ export function useRecordGroups({
         variables: {
           ...variables,
           filter,
-          first: GROUP_PAGE_SIZE,
-          after,
+          ...page,
         },
         // Rows hold only the fields asked for, so they stay out of the cache, as the list's own do.
         fetchPolicy: "no-cache",
         context: FRESH_READ,
       });
-      return pageOf(data!.records);
+      const { edges, pageInfo } = data!.records;
+      return { rows: edges, pageInfo };
     },
   });
   const states: RecordGroupState[] | undefined = counted?.map(({ valueJson, count, label }) => {
@@ -106,14 +98,6 @@ export function groupFilterOf(field: string, value: unknown): RecordFieldFilter 
   return value === null || value === undefined
     ? { field, isEmpty: true }
     : { field, equalsJson: value };
-}
-
-function pageOf({ edges, pageInfo }: RecordListRowsQuery["records"]) {
-  return {
-    rows: edges,
-    endCursor: pageInfo.endCursor ?? null,
-    hasNextPage: pageInfo.hasNextPage,
-  };
 }
 
 function idOf(value: unknown): string {

@@ -1,7 +1,11 @@
+import { NetworkStatus } from "@apollo/client";
 import { useEffect, useRef, useState } from "react";
 
 /** How many rows a group shows at first, and how many more each "Show more" adds. */
-export const GROUP_PAGE_SIZE = 20;
+const GROUP_PAGE_SIZE = 20;
+
+/** The context of a grouped list's reads: a change during one needs a new one, not the answer already on its way. */
+export const FRESH_READ = { queryDeduplication: false };
 
 /** One page of a group's rows. */
 export type GroupPage<Row> = { rows: Row[]; endCursor: string | null; hasNextPage: boolean };
@@ -17,6 +21,26 @@ export type LoadedGroups<Row> = {
   byGroup: Map<string, GroupRows<Row> & { epoch: number }>;
 };
 
+/** A grouped list, whose counts and rows `useGroupRows` keeps in step. */
+type GroupedList<Row> = {
+  queryKey: string;
+  /** The query that counts the groups; null while the list does not read them. */
+  counts: { networkStatus: NetworkStatus; refetch: () => unknown } | null;
+  /** The groups the list shows, in order; undefined while they load. */
+  groupIds: readonly string[] | undefined;
+  folded: readonly string[];
+  /** Grows with every change that may have moved a row to another group. */
+  revision: number;
+  /** Reads one page of a group from the server; give its query FRESH_READ as context. */
+  readPage: (
+    groupId: string,
+    page: { first: number; after: string | null },
+  ) => Promise<{
+    rows: Row[];
+    pageInfo: { endCursor?: string | null; hasNextPage: boolean };
+  }>;
+};
+
 /** Makes every group read again: the same query's rows stay on screen meanwhile, another's go. */
 export function outdated<Row>(current: LoadedGroups<Row>, queryKey: string): LoadedGroups<Row> {
   return {
@@ -27,18 +51,6 @@ export function outdated<Row>(current: LoadedGroups<Row>, queryKey: string): Loa
         ? current.byGroup
         : new Map<string, GroupRows<Row> & { epoch: number }>(),
   };
-}
-
-/** Reads a grouped list's counts again when a change gives its rows a new revision. */
-export function useCountsRefetch(revision: number, refetch: () => void) {
-  const countedAt = useRef(revision);
-  useEffect(() => {
-    if (countedAt.current === revision) return;
-    countedAt.current = revision;
-    refetch();
-    // Only a new revision reads the counts again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [revision]);
 }
 
 /** What the counts were read for: the revision of the rows, and whether a read is underway. */
@@ -89,30 +101,27 @@ export function withGroupRows<Row>(
 }
 
 /**
- * The rows of a grouped list's open groups, each read a page of GROUP_PAGE_SIZE at a time; a
- * folded group reads nothing. Every group reads again when `queryKey` changes or the counts are read
- * again, which keeps the rows on screen until the new ones arrive.
+ * The rows of a grouped list's open groups, each read a page at a time; a folded group reads
+ * nothing. A new `revision` reads the counts again, and every group reads again with the counts or
+ * a changed `queryKey`; a query's rows stay on screen until its new ones arrive.
  */
 export function useGroupRows<Row>({
   queryKey,
+  counts,
   groupIds,
   folded,
-  refetching,
   revision,
   readPage,
-}: {
-  queryKey: string;
-  /** The groups the list shows, in order; undefined while they load. */
-  groupIds: readonly string[] | undefined;
-  folded: readonly string[];
-  /** Whether the counts are being read again, which reads every open group's rows again too. */
-  refetching: boolean;
-  /** Grows with every change that makes the counts read again. */
-  revision: number;
-  readPage: (groupId: string, after: string | null) => Promise<GroupPage<Row>>;
-}) {
+}: GroupedList<Row>) {
+  useCountsRefetch(revision, () => void counts?.refetch());
+  const refetching = counts?.networkStatus === NetworkStatus.refetch;
   const [shown, setLoaded] = useLoadedGroups<Row>(queryKey, { refetching, revision });
   const { byGroup } = shown;
+
+  const read = async (groupId: string, after: string | null): Promise<GroupPage<Row>> => {
+    const { rows, pageInfo } = await readPage(groupId, { first: GROUP_PAGE_SIZE, after });
+    return { rows, endCursor: pageInfo.endCursor ?? null, hasNextPage: pageInfo.hasNextPage };
+  };
 
   const load = (groupId: string, after: string | null) => {
     const previous = byGroup.get(groupId);
@@ -121,10 +130,10 @@ export function useGroupRows<Row>({
       setLoaded((current) => withGroupRows(current, readFor, groupId, rows));
     const kept = previous ?? { rows: [], endCursor: null, hasNextPage: false };
     update({ ...kept, loading: true, failed: false });
-    const read = after
-      ? readPage(groupId, after)
-      : readFirstRows((cursor) => readPage(groupId, cursor), kept.rows.length);
-    read
+    const reading = after
+      ? read(groupId, after)
+      : readFirstRows((cursor) => read(groupId, cursor), kept.rows.length);
+    reading
       .then((page) =>
         update({
           ...page,
@@ -150,6 +159,18 @@ export function useGroupRows<Row>({
     /** Reads the group's next page, or its first again after a failure. */
     showMore: (groupId: string) => load(groupId, byGroup.get(groupId)?.endCursor ?? null),
   };
+}
+
+/** Reads a grouped list's counts again when a change gives its rows a new revision. */
+function useCountsRefetch(revision: number, refetch: () => void) {
+  const countedAt = useRef(revision);
+  useEffect(() => {
+    if (countedAt.current === revision) return;
+    countedAt.current = revision;
+    refetch();
+    // Only a new revision reads the counts again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revision]);
 }
 
 /** The loaded groups, out of date once the query changes or the counts start to read again. */
