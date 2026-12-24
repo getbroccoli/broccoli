@@ -173,7 +173,7 @@ test("a bank transfer by someone who may not see the bank details says so", asyn
   const { claimId } = await toPay(services, aisha, manager, "Team lunch", "86.00");
 
   await expect(mark(services, finance.ctx, [claimId])).rejects.toThrow(
-    "You can't see Aisha Begum's bank details",
+    "You can’t see Aisha Begum’s bank details, so you can’t mark this paid by bank transfer. Choose another method, or ask an admin for access.",
   );
 });
 

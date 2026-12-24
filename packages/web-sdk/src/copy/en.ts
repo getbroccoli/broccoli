@@ -96,7 +96,7 @@ export const sharedEn = {
   "tasks.decision.itemOf": "Item {position} of {total}",
   "tasks.decision.previous": "Previous item",
   "tasks.decision.next": "Next item",
-  "tasks.decision.unreadableItem": "You can't open this item",
+  "tasks.decision.unreadableItem": "You can’t open this item",
   "tasks.decision.itemsUnreadable":
     "You can’t open every item, so you can’t decide. Ask whoever sent this to withdraw it and send it again.",
   "tasks.decision.approveFor": "Approve for {name}",

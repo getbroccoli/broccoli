@@ -210,7 +210,7 @@ async function paidToByEmployee(
         "CONFLICT",
         account === null
           ? `${name} has no bank details.`
-          : `You can't see ${name}'s bank details, so you can't mark a bank transfer to them paid. Choose another method, or ask an admin.`,
+          : `You can’t see ${name}’s bank details, so you can’t mark this paid by bank transfer. Choose another method, or ask an admin for access.`,
       );
     }
     paidTo.set(employeeId, paidToSnapshot(account.sortCode, account.accountNumber));
