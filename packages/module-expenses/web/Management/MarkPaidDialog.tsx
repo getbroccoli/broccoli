@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { MarkClaimsPaidDocument } from "../__generated__/graphql";
 import { forgetExpenseLists } from "../cache";
 import { SELECT_CLASS } from "../ExpensePage/fieldStyles";
-import { type Money, selectedTotal } from "../expenseText";
+import type { Money } from "../expenseText";
 import { failureText } from "../failureText";
 import { t } from "../i18n";
 
@@ -43,7 +43,6 @@ export function MarkPaidDialog({
   const cache = useCache();
   const [mark, { loading, error, payloadError, reset }] =
     usePayloadMutation(MarkClaimsPaidDocument);
-  const total = selectedTotal(claims, new Set(claims.map(({ id }) => id)));
   const missing = method === "BANK_TRANSFER" ? claims.find((claim) => !claim.hasBank) : undefined;
   const failure = missing
     ? t("management.missingBank", { name: missing.employeeName || t("management.column.employee") })
@@ -84,7 +83,7 @@ export function MarkPaidDialog({
 
   return (
     <ManagementDialog size="m" title={title} loading={loading} onClose={onClose} onSubmit={submit}>
-      <PaidClaimTable claims={claims} total={total} />
+      <PaidClaimTable claims={claims} />
       <div className="flex flex-col gap-2">
         <Label htmlFor="paid-on">{t("management.paidOn")}</Label>
         <div className="flex">

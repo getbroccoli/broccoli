@@ -4,16 +4,24 @@ import type { Money } from "@getbroccoli/sdk/money";
 
 import { expenseRepository, receiptScanRepository, type StoredExpense } from "../db";
 
+/** The one currency a claim's expenses share. INVALID_INPUT when they differ. */
+export function claimCurrency([first, ...rest]: readonly StoredExpense[]): string | undefined {
+  if (rest.some(({ totalCurrency }) => totalCurrency !== first?.totalCurrency)) {
+    const message = "These expenses are in different currencies. Claim each currency on its own.";
+    throw new ApplicationError("INVALID_INPUT", message, [
+      { field: "expenseIds", code: "currencies_differ" },
+    ]);
+  }
+  return first?.totalCurrency;
+}
+
 /** What the claim pays: its lines, less what limits cut. INVALID_INPUT when currencies differ. */
 export async function claimTotal(
   tx: Tx,
   expenses: readonly StoredExpense[],
   pays: ReadonlyMap<string, bigint>,
 ): Promise<Money> {
-  const currency = expenses[0]!.totalCurrency;
-  if (expenses.some(({ totalCurrency }) => totalCurrency !== currency)) {
-    throw invalidInput([{ field: "expenseIds", code: "currencies_differ" }]);
-  }
+  const currency = claimCurrency(expenses)!;
   const lines = await expenseRepository(tx).linesOf(expenses.map(({ id }) => id));
   return {
     minor: lines.reduce((sum, line) => sum + (pays.get(line.id) ?? line.amountMinor), 0n),

@@ -96,7 +96,7 @@ export function CategorySheet({ category, onClose }: Props) {
               <Input
                 id="category-name"
                 required
-                maxLength={100}
+                maxLength={60}
                 value={name}
                 disabled={busy}
                 onChange={(event) => setName(event.target.value)}

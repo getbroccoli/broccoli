@@ -42,13 +42,14 @@ const noReceiptReading: Files = {
 };
 
 /**
- * The expenses services on `orm`, in a GBP company, with the expense, claim and employee record
- * types registered and claims finished by their approval before the commit, as in the server.
+ * The expenses services on `orm`, in a GBP company unless told another currency, with the expense,
+ * claim and employee record types registered and claims finished by their approval before the
+ * commit, as in the server.
  */
 export function expensesServices(
   orm: Orm,
   bankAccounts: BankAccounts = noBankAccounts,
-  { files = noReceiptReading }: { files?: Files } = {},
+  { files = noReceiptReading, currency = "GBP" }: { files?: Files; currency?: string } = {},
 ) {
   const notices: Notice[] = [];
   const notifications: Notifications = {
@@ -79,7 +80,7 @@ export function expensesServices(
     transact,
     logger: createLogger("silent"),
     records: recordsHandle(orm, recordTypes),
-    companyCurrency: { read: () => Promise.resolve("GBP") },
+    companyCurrency: { read: () => Promise.resolve(currency) },
     approvals: approvalService(orm, { today, transact, recordTypes }),
     employees: employeesHandle(orm),
     bankAccounts,

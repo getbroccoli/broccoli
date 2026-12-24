@@ -1,4 +1,4 @@
-import { invalidInput } from "@getbroccoli/sdk";
+import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import { todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 
@@ -84,7 +84,13 @@ async function requireActiveCategories(
       ? []
       : [{ field: `lines.${index}.category`, code: "unavailable" }],
   );
-  if (refused.length > 0) throw invalidInput(refused);
+  if (refused.length > 0) {
+    throw new ApplicationError(
+      "INVALID_INPUT",
+      "This category can no longer be used. Choose another one.",
+      refused,
+    );
+  }
 }
 
 function shortText(text: string | null, field: string): string | null {

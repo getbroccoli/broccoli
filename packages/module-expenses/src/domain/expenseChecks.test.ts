@@ -229,6 +229,15 @@ describe("checkExpenses", () => {
     ]);
   });
 
+  it("says what an expense pays in its own currency after the company changed its currency", () => {
+    const parking = meal({ totalMinor: 3150n, lines: [line({ amountMinor: 3150n })] });
+    const limit = mealsLimit({ action: "pay_up_to_limit", amountMinor: 2000n, basis: "per_day" });
+
+    expect(
+      textsOf(checkExpenses([parking], context({ currency: "EUR", limits: [limit] }))),
+    ).toEqual(["You get £20.00 of £31.50. Meals pays up to €20.00 a day."]);
+  });
+
   it("tells the approver what a claimed expense pays", () => {
     const lines = [line({ amountMinor: 3150n, paysMinor: 2000n })];
     const parking = meal({ totalMinor: 3150n, lines, claimable: false });

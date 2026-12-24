@@ -143,6 +143,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
       <div onFocusCapture={onFocusCapture}>
         <ExpenseEditor
           initial={initial}
+          currency={expense.total?.currency}
           marks={expense.filledFromReceipt}
           receiptTotal={expense.receiptTotal}
           warnings={expense.warnings}

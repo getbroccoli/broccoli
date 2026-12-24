@@ -42,7 +42,7 @@ export function LineFields({
         <Input
           aria-label={label(t("expense.line.description"))}
           value={line.description}
-          maxLength={500}
+          maxLength={200}
           onChange={(event) => onChange({ description: event.target.value })}
           disabled={disabled}
         />

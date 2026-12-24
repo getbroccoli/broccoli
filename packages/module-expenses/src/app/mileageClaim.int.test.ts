@@ -185,3 +185,35 @@ test("recomputes an unclaimed journey when its claim is withdrawn", async ({ orm
     { miles: "200.0", ratePence: 55, amount: { minor: 11000n, currency: "GBP" } },
   ]);
 });
+
+test("quotes journeys that cross 10,000 miles together at what their claim pays", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const first = await recordMileage(services, employee.ctx, {
+    spendDate: "2026-12-05",
+    miles: "9000.0",
+  });
+  const second = await recordMileage(services, employee.ctx, {
+    spendDate: "2026-12-06",
+    miles: "6000.0",
+  });
+  const expenseIds = [first.id, second.id];
+
+  const quote = await services.checks.quoteClaim(employee.ctx, expenseIds);
+  const claim = await services.claims.claimExpenses(employee.ctx, { expenseIds, title: null });
+
+  expect(quote).toEqual({
+    total: { minor: 675_000n, currency: "GBP" },
+    cuts: [
+      {
+        expenseId: second.id,
+        name: "Mileage · 6,000 miles to York",
+        text: "You get £1,800.00 of £3,300.00. Miles after 10,000 in a tax year pay the lower rate.",
+      },
+    ],
+  });
+  expect(claim.total).toEqual(quote.total);
+});
