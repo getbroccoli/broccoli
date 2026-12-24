@@ -80,7 +80,7 @@ export const settingsEn = {
   "settings.workspace.description": "Changes to your whole workspace.",
   "settings.workspace.company.title": "Company",
   "settings.workspace.company.description":
-    "Everyone sees these at the top of the menu. Emails from Broccoli use the name too.",
+    "Everyone sees these at the top of the menu. Most emails from Broccoli use the name too.",
   "settings.workspace.company.save": "Save",
   "settings.workspace.company.saved": "Company name saved.",
   "settings.workspace.company.failed": "The name could not be saved. Try again.",
