@@ -231,6 +231,9 @@ function fieldText(field: string, code: string): string[] {
   if (field === "claimIds" && code === "too_many") return [t("management.tooManyPaid")];
   if (field === "expenseIds" && code === "too_many") return [t("expenses.claim.tooMany")];
   if (/^lines\.\d+\.amount$/.test(field)) return [t("expense.linesInvalid")];
+  if (/^lines\.\d+\.original$/.test(field)) return [t("expense.foreign.originalInvalid")];
+  if (field === "receiptRequiredAbove") return [t("settings.expenses.options.receiptInvalid")];
+  if (field === "maxSpendAgeDays") return [t("settings.expenses.options.ageInvalid")];
   return [];
 }
 

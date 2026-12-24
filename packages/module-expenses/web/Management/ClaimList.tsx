@@ -50,7 +50,7 @@ export function ClaimList({
   });
   const rows = data?.expenseClaims.edges.map(({ node }) => node);
   useFirstPageWhenEmpty(rows, search.after);
-  const { people } = usePayPeople((rows ?? []).map((row) => row.employeeId));
+  const { people, namesNotice } = usePayPeople((rows ?? []).map((row) => row.employeeId));
   const pager = cursorPager(data?.expenseClaims.pageInfo, search.after, onAfter);
   const [undoing, setUndoing] = useState<Row | null>(null);
 
@@ -85,7 +85,7 @@ export function ClaimList({
             onClear={() => onSearch({})}
           />
         }
-        notice={loadFailedNotice(error, refetch)}
+        notice={loadFailedNotice(error, refetch) ?? namesNotice}
         summary={countLabel(
           rows,
           t("management.claimsCountOne"),

@@ -46,7 +46,7 @@ export function ToPayTable({ search, toPayCount, onView, onSearch, onAfter }: Pr
     variables: { ...claimQueryOf(search, "to_pay"), after: search.after },
   });
   const rows = data?.expenseClaims.edges.map(({ node }) => node);
-  const { people, namesReady } = usePayPeople(
+  const { people, namesReady, namesNotice } = usePayPeople(
     (rows ?? []).flatMap((row) => [row.employeeId, row.approvedByEmployeeId]),
   );
   useFirstPageWhenEmpty(rows, search.after);
@@ -113,7 +113,7 @@ export function ToPayTable({ search, toPayCount, onView, onSearch, onAfter }: Pr
             onClear={() => onSearch({})}
           />
         }
-        notice={loadFailedNotice(error, refetch)}
+        notice={loadFailedNotice(error, refetch) ?? namesNotice}
         summary={countLabel(
           rows,
           t("management.claimsCountOne"),

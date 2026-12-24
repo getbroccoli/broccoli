@@ -1,0 +1,25 @@
+/** Copy for the company options in Settings. */
+export const optionsCopy = {
+  "settings.expenses.options.tolerance": "Foreign rate tolerance",
+  "settings.expenses.options.hint":
+    "How far an entered rate may differ from the ECB rate before a warning.",
+  "settings.expenses.options.notFetched":
+    "Exchange rates haven’t been fetched yet. People type the rate.",
+  "settings.expenses.options.saved": "Foreign rate tolerance saved",
+  "settings.expenses.options.invalid": "Enter a whole percent from 0 to 100.",
+  "settings.expenses.options.loadFailed": "Expense settings couldn’t load.",
+  "settings.expenses.options.saveFailed": "The tolerance couldn’t be saved. {message}",
+  "settings.expenses.per": "Per",
+  "settings.expenses.options.vat": "VAT registered",
+  "settings.expenses.options.vatHint": "Off hides the VAT fields.",
+  "settings.expenses.options.receipt": "Receipt required above",
+  "settings.expenses.options.receiptHint": "Below it, an expense can go without a receipt.",
+  "settings.expenses.options.receiptInvalid":
+    "Check the receipt amount: a number from 0 without commas, such as 25.00.",
+  "settings.expenses.options.age": "Maximum age of a spend",
+  "settings.expenses.options.ageHint": "Older spends can’t be claimed.",
+  "settings.expenses.options.ageInvalid": "Enter a whole number of days up to 3650, such as 90.",
+  "settings.expenses.options.days": "days",
+  "settings.expenses.checks.saved": "Options saved",
+  "settings.expenses.checks.saveFailed": "The options couldn’t be saved. {message}",
+};

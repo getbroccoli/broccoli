@@ -1,8 +1,10 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 
 import { PayPeopleDocument } from "../__generated__/graphql";
+import { t } from "../i18n";
 import { shownBankAccount } from "../payText";
+import { loadFailedNotice } from "../tableNotes";
 
 /** A person as the pay list shows them: their name, photo and bank details. */
 export type PayPerson = {
@@ -19,13 +21,15 @@ export type PayPeopleRead = {
   people: Map<string, PayPerson>;
   /** False while the name query is still in flight. */
   namesReady: boolean;
+  /** Says the names couldn’t load and offers another try, when that read failed. */
+  namesNotice: ReactNode;
 };
 
 /** The people these pay rows name. */
 export function usePayPeople(ids: readonly (string | null | undefined)[]): PayPeopleRead {
   const unique = [...new Set(ids.filter((id): id is string => !!id))].sort();
   const skipped = unique.length === 0;
-  const { data, loading } = useQuery(PayPeopleDocument, {
+  const { data, loading, error, refetch } = useQuery(PayPeopleDocument, {
     variables: { ids: unique },
     skip: skipped,
   });
@@ -42,7 +46,11 @@ export function usePayPeople(ids: readonly (string | null | undefined)[]): PayPe
     }
     return named;
   }, [data]);
-  return { people, namesReady: skipped || !loading };
+  return {
+    people,
+    namesReady: skipped || !loading,
+    namesNotice: loadFailedNotice(error, refetch, t("expenses.namesFailed")),
+  };
 }
 
 /** The account to pay into: null when none is saved, undefined when the caller may not see it. */

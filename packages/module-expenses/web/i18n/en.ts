@@ -1,6 +1,7 @@
 import { categoryLimitCopy } from "./categoryLimitCopy";
 import { filtersEn } from "./filtersEn";
 import { newExpenseCopy } from "./newExpenseCopy";
+import { optionsCopy } from "./optionsCopy";
 import { ownMoneyCopy } from "./ownMoneyCopy";
 import { ratesSettingsCopy } from "./ratesSettingsCopy";
 import { receiptCopy } from "./receiptCopy";
@@ -42,6 +43,7 @@ export const expensesEn = {
   "expenses.emptyNotClaimed": "Every expense is claimed.",
   "expenses.claimsEmpty": "No claims yet. Select expenses and choose Claim.",
   "expenses.loadFailed": "Expenses couldn’t load.",
+  "expenses.namesFailed": "Names couldn’t load.",
   "expenses.retry": "Try again",
   "expenses.noAnswer": "No answer from Broccoli. Check your connection and try again.",
   "expenses.backToList": "Go to your expenses",
@@ -116,6 +118,8 @@ export const expensesEn = {
   "expense.foreign.noRate":
     "No European Central Bank rate for this date. Type the rate, or the amount your card charged.",
   "expense.foreign.rateInvalid": "Check the exchange rate: it is a number above 0, such as 0.85.",
+  "expense.foreign.originalInvalid":
+    "Check the amount in the other currency: a number above 0 without commas, such as 1250.",
   "expense.foreign.chargedInvalid":
     "Check what your card charged: it is a number above 0, such as 12.50.",
   "expense.foreign.differs":
@@ -172,26 +176,7 @@ export const expensesEn = {
   "settings.expenses.tab.options": "Options",
   "settings.expenses.tab.categories": "Categories",
   "settings.expenses.tab.rates": "Mileage rates",
-  "settings.expenses.options.tolerance": "Foreign rate tolerance",
-  "settings.expenses.options.hint":
-    "How far an entered rate may differ from the ECB rate before a warning.",
-  "settings.expenses.options.notFetched":
-    "Exchange rates haven’t been fetched yet. People type the rate.",
-  "settings.expenses.options.saved": "Foreign rate tolerance saved",
-  "settings.expenses.options.invalid": "Enter a whole percent from 0 to 100.",
-  "settings.expenses.options.loadFailed": "Expense settings couldn’t load.",
-  "settings.expenses.options.saveFailed": "The tolerance couldn’t be saved. {message}",
-  "settings.expenses.per": "Per",
-  "settings.expenses.options.vat": "VAT registered",
-  "settings.expenses.options.vatHint": "Off hides the VAT fields.",
-  "settings.expenses.options.receipt": "Receipt required above",
-  "settings.expenses.options.receiptHint": "Below it, an expense can go without a receipt.",
-  "settings.expenses.options.age": "Maximum age of a spend",
-  "settings.expenses.options.ageHint": "Older spends can’t be claimed.",
-  "settings.expenses.options.ageInvalid": "A whole number of days, such as 90.",
-  "settings.expenses.options.days": "days",
-  "settings.expenses.checks.saved": "Options saved",
-  "settings.expenses.checks.saveFailed": "The options couldn’t be saved. {message}",
+  ...optionsCopy,
   "mileage.new": "Enter miles",
   "mileage.route": "{origin} → {destination}",
   "mileage.from": "From",
