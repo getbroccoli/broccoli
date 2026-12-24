@@ -287,7 +287,7 @@ on: {
 `call` runs one of the functions in your module's `pageActions`. Each has:
 
 - A name that starts with your module's id, such as `acme.parking.giveSpaces`.
-- `params`: a Zod schema for the values it takes.
+- `params`: a Zod schema for the values it takes. Give a limit a message, such as `z.string().max(40, "Name can have at most 40 characters.")`: Broccoli shows it at the field.
 - `run(ctx, tx, params)`: the work, as the person who pressed the button. It checks their rights, and writes only through `tx`.
 - `shownWhen`: optional, `{ recordType, recordIdParam, field, values }`. `recordIdParam` names the param that holds the record's id. Broccoli refuses the call unless the record's field has one of the values. Give the button a matching `shownWhen`.
 

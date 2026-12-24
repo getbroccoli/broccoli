@@ -319,7 +319,8 @@ function parsedValues(registration: PageActionRegistration<unknown>, values: unk
   if (Buffer.byteLength(JSON.stringify(values) ?? "") > MAX_VALUES_BYTES) {
     throw invalidInput([{ field: "valuesJson", code: "too_large" }]);
   }
-  const parsed = registration.params.safeParse(values);
+  // The module's own messages reach the person; zod's defaults are written for developers.
+  const parsed = registration.params.safeParse(values, { error: () => "" });
   if (parsed.success) return parsed.data;
   throw invalidInput(fieldErrorsOf(parsed.error.issues));
 }

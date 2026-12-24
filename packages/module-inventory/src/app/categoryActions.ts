@@ -73,7 +73,18 @@ function refuseName(message: string, code: string): never {
   throw new ApplicationError("INVALID_INPUT", message, [{ field: "name", code, message }]);
 }
 
+/** Refuses a name another category already has in any case, as a category can never be deleted. */
+async function refuseTakenName(tx: Tx, name: string, categoryId?: string): Promise<void> {
+  const same = await ormOf(tx)
+    .select({ id: inventoryCategories.id, name: inventoryCategories.name })
+    .from(inventoryCategories)
+    .where(sql`lower(${inventoryCategories.name}) = lower(${name})`);
+  const taken = same.find(({ id }) => id !== categoryId);
+  if (taken) throw nameTaken(taken.name);
+}
+
 async function insertCategory(tx: Tx, name: string): Promise<string> {
+  await refuseTakenName(tx, name);
   const db = ormOf(tx);
   const [highest] = await db
     .select({ position: sql<number>`coalesce(max(${inventoryCategories.position}), 0)::int` })
@@ -95,6 +106,7 @@ async function renameCategory(
   { categoryId, name, active }: ChangeCategory,
 ): Promise<string> {
   const trimmed = categoryName(name);
+  await refuseTakenName(tx, trimmed, categoryId);
   try {
     const [changed] = await ormOf(tx)
       .update(inventoryCategories)
