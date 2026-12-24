@@ -80,7 +80,7 @@ async function desk(orm: Orm, seed: TestSeed) {
   });
   await handOut(laptop.id, aishaEmployee.id, { from: addDays(RETURNED, 1) });
   await handOut(key.id, aishaEmployee.id);
-  await handOut(dell.id, joeEmployee.id, { returnBy: YESTERDAY });
+  await handOut(dell.id, joeEmployee.id, { from: EARLIER, returnBy: YESTERDAY });
   await handOut(phone.id, tomEmployee.id);
   const assetIds = (
     ctx: SecurityContext,

@@ -90,7 +90,7 @@ export function MoneyInput({
   });
 
   return (
-    <div className="grid gap-1.5">
+    <div className="grid grid-cols-1 gap-1.5">
       <FieldLabel htmlFor={id} label={field.label} hint={hint} />
       <div
         className="flex flex-wrap items-center gap-2"
@@ -130,7 +130,7 @@ export function MoneyInput({
           aria-invalid={message !== undefined}
           aria-describedby={describedBy}
           onChange={(event) => setTyped({ ...draft, currency: event.target.value, invalid: false })}
-          className="h-9 min-w-0 max-w-full rounded-lg border border-input bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+          className="h-9 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
         >
           <option value="" disabled>
             {t("processes.form.chooseCurrency")}
