@@ -40,7 +40,7 @@ export function ManagementDialog({
   );
 }
 
-/** Cancel, plus the action. A failure sits above the buttons. */
+/** Cancel, plus the action. A failure sits with the buttons, which stay in view in a long dialog. */
 export function dialogActions({
   failure,
   onClose,
@@ -57,16 +57,18 @@ export function dialogActions({
   destructive?: boolean;
 }) {
   return (
-    <>
-      {failure && <p className="text-sm text-destructive">{failure}</p>}
-      <DialogFooter>
-        <Button type="button" variant="ghost" onClick={onClose} disabled={loading}>
-          {t("management.cancel")}
-        </Button>
-        <Button type="submit" variant={destructive ? "destructive" : "default"} disabled={disabled}>
-          {label}
-        </Button>
-      </DialogFooter>
-    </>
+    <DialogFooter>
+      {failure && (
+        <p role="alert" className="basis-full px-1 text-sm text-destructive">
+          {failure}
+        </p>
+      )}
+      <Button type="button" variant="ghost" onClick={onClose} disabled={loading}>
+        {t("management.cancel")}
+      </Button>
+      <Button type="submit" variant={destructive ? "destructive" : "default"} disabled={disabled}>
+        {label}
+      </Button>
+    </DialogFooter>
   );
 }
