@@ -1,5 +1,5 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
-import { CURRENCY_CODES, formatMoneyValue, weekdayDay } from "@getbroccoli/web-sdk/format";
+import { CURRENCY_CODES, formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { Button, Input } from "@getbroccoli/web-sdk/ui";
 import { Info } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
@@ -10,6 +10,7 @@ import {
   ExpenseExchangeRateDocument,
   ExpenseSettingsDocument,
 } from "../__generated__/graphql";
+import { dayText } from "../dayText";
 import { linesSum } from "../expenseText";
 import { companyMinor, impliedCardRate, rateDiffers } from "../foreignMoney";
 import { currencyOptionLabel, differencePercentText, shownRate } from "../foreignText";
@@ -210,7 +211,7 @@ function RateCopy({
         onChange={(event) => onRate(event.target.value)}
         className="mx-0.5 w-28 rounded border border-input bg-background px-1.5 py-0.5 text-sm tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
       />
-      {t("expense.foreign.ecbAfter", { rateDay: weekdayDay(reference.rateDate) })}
+      {t("expense.foreign.ecbAfter", { rateDay: dayText(reference.rateDate) })}
     </p>
   );
 }

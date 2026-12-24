@@ -12,7 +12,8 @@ A manual check of recording, claiming, approving and paying expenses against a d
 
 - [ ] With nothing recorded, `/expenses` invites a first expense and the three totals read £0.00.
 - [ ] "New expense" offers a receipt, mileage and per diem; without receipt reading, nothing promises that a receipt fills in the form.
-- [ ] A text file as the receipt is refused with "A receipt has to be a PDF, JPG, PNG or HEIC file."
+- [ ] A text file as the receipt is refused with its name and "not a PDF, JPG, PNG or HEIC file."
+- [ ] An empty file and one over 10 MB are refused at once, each saying why; nothing is uploaded.
 - [ ] Saving with no category or total points at the first one missing and saves nothing.
 - [ ] Offline, Save keeps the dialog and everything typed, and says "No answer from Broccoli. Check your connection and try again."; closing it stays open and offers Discard. Online again, Save works.
 - [ ] "Paid in another currency" asks "How many pounds for 1 EUR" and works out the pounds.
@@ -26,7 +27,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 ## Claim and approve
 
 - [ ] In the list, an expense that needs details has no checkbox and its name lines up with the others.
-- [ ] Select two and Claim: the totals move from "To claim" to "On its way". A missing receipt is refused by the expense's name.
+- [ ] Select two and Claim: the totals move from "To claim" to "On its way". A missing receipt is refused by the expense's name. More than five problems are cut to five and "The claim has more problems."
 - [ ] The manager's task lists each expense with its receipt; mileage reads "Mileage and per diem need no receipt."
 - [ ] Approve one, reject one with a reason and submit. The employee sees the reason in the list and on the expense, which offers Delete and Claim, and the old claim says it is "Not claimed again" until it is.
 - [ ] A submitted, approved or paid expense offers no Delete on its receipt and says why; "Add file" still works and says only "File added". After the claim is withdrawn, Delete is back.
@@ -41,7 +42,8 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] "Mark paid" by bank transfer is refused for someone without bank details and says what to do; Payroll with a reference goes through.
 - [ ] The person's own claim under "To pay" says they have no bank details and links to their profile; once added, the notice is gone. Nobody else sees it.
 - [ ] The paid claim shows "Paid" for its total, the date, method and reference; the employee's "Paid" total grows.
-- [ ] Both files of Export CSV hold the reference. Offline, the export says there was no answer.
+- [ ] Both files of Export CSV hold the reference. Offline, the export says there was no answer. A merchant that starts with "=" shows as text in a spreadsheet.
+- [ ] An expense of last year shows its year, "16 Dec 2025"; one of this year shows its weekday, "Wed 16 Dec".
 - [ ] With more than 50 claims picked, "Mark paid" says beside its buttons that 50 is the most at a time, on a phone too.
 - [ ] Undo paid puts the claim back under "To pay".
 - [ ] With more than 200 rows, To pay, All, Paid and the Expenses tab have "Next page" and "First page"; a changed filter starts again at the first page.

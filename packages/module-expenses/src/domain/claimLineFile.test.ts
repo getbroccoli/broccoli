@@ -192,6 +192,16 @@ describe("claimLinesFile", () => {
     expect(file.text.endsWith("\r\n")).toBe(true);
   });
 
+  it("keeps a spreadsheet from running an employee's text, and leaves a number alone", () => {
+    const file = claimLinesFile(
+      [{ ...MEAL, merchant: "=1+1", description: "@SUM(A1)", expenseFields: { project: "-5" } }],
+      FIELDS,
+    );
+
+    const cells = rows(file.text)[1]!;
+    expect(cells).toEqual(expect.arrayContaining(["'=1+1", "'@SUM(A1)", "-5"]));
+  });
+
   it("is a header only when no line matches", () => {
     const file = claimLinesFile([], { claim: [], expense: [] });
 

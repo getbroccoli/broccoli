@@ -1,9 +1,8 @@
 import { Button } from "@getbroccoli/web-sdk/ui";
 import { type DragEvent, useRef, useState } from "react";
-import { toast } from "sonner";
 
 import { t } from "../i18n";
-import { isReceiptFile, RECEIPT_TYPES } from "../receiptUpload";
+import { receiptRefusal, RECEIPT_TYPES, toastRefusedReceipts } from "../receiptUpload";
 
 type Props = {
   reading: boolean;
@@ -18,8 +17,8 @@ export function ReceiptDrop({ reading, busy, onFile, onSkip }: Props) {
   const [dragging, setDragging] = useState(false);
   const take = (file: File | undefined) => {
     if (!file || busy) return;
-    if (isReceiptFile(file)) onFile(file);
-    else toast(t("expenses.notReceiptFile"));
+    if (receiptRefusal(file)) toastRefusedReceipts([file]);
+    else onFile(file);
   };
 
   if (reading) {

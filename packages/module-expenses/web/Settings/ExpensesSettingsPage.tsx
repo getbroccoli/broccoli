@@ -9,7 +9,7 @@ import {
   ExpenseCategoriesDocument,
   type ExpenseCategoryPartsFragment,
 } from "../__generated__/graphql";
-import type { ExpensesSettingsSearch } from "../expensesSettingsSearch";
+import { type ExpensesSettingsSearch, expensesSettingsSearch } from "../expensesSettingsSearch";
 import { t } from "../i18n";
 
 import { CategorySheet } from "./CategorySheet";
@@ -24,8 +24,8 @@ type Editing = { category: ExpenseCategoryPartsFragment | null } | null;
 
 /** The Expenses settings: options, categories, and the mileage and per diem rates the company pays. */
 export function ExpensesSettingsPage() {
-  // Typed here, not by the app's router, so the module also checks on its own.
-  const search: ExpensesSettingsSearch = useSearch({ from: "/_authenticated/settings/expenses" });
+  // Read again: the router keeps a value the route's own reading dropped.
+  const search = expensesSettingsSearch(useSearch({ from: "/_authenticated/settings/expenses" }));
   const navigate = useNavigate({ from: "/settings/expenses" });
   const tab = search.tab ?? "options";
   const { data, loading, error } = useQuery(ExpenseCategoriesDocument, {

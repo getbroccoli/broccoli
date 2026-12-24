@@ -251,6 +251,21 @@ describe("checkExpenses", () => {
   });
 });
 
+describe("refusalMessage", () => {
+  it("names five problems and says when there are more", () => {
+    const checks = checkExpenses(
+      ["A", "B", "C", "D", "E", "Uber"].map((merchant, index) =>
+        meal({ id: `${index}`, merchant, receiptCount: 0, receiptHashes: [] }),
+      ),
+      context(),
+    );
+
+    expect(refusalMessage(checks)).toBe(
+      "A needs a receipt. B needs a receipt. C needs a receipt. D needs a receipt. E needs a receipt. The claim has more problems.",
+    );
+  });
+});
+
 function textsOf(checks: ExpenseCheck[]): string[] {
   return checks.map((check) => check.text);
 }

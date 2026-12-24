@@ -1,4 +1,4 @@
-import { weekdayDay } from "@getbroccoli/web-sdk/format";
+import { dayText } from "./dayText";
 
 const currencyNames = new Intl.DisplayNames("en-GB", { type: "currency" });
 
@@ -19,7 +19,7 @@ export function shownRate(rate: string): string {
 
 /** `{foreign} at {rate}, the ECB rate for {rateDay}. Change it if your card charged a different rate.` */
 export function ecbRateSentence(foreignText: string, rate: string, rateDate: string): string {
-  return `${foreignText} at ${shownRate(rate)}, the ECB rate for ${weekdayDay(rateDate)}. Change it if your card charged a different rate.`;
+  return `${foreignText} at ${shownRate(rate)}, the ECB rate for ${dayText(rateDate)}. Change it if your card charged a different rate.`;
 }
 
 /** The percentage `derived` differs from `reference`, one decimal, half away from zero. A whole number has none. */

@@ -1,4 +1,4 @@
-import { weekdayDay } from "@getbroccoli/web-sdk/format";
+import { dayText } from "./dayText";
 
 import { submittedDay } from "./expenseText";
 import { t } from "./i18n";
@@ -35,7 +35,7 @@ export function claimWait(
     return {
       who: t("claim.wait.nobody"),
       withWho: "",
-      when: t("claim.wait.paid", { date: weekdayDay(paidOn) }),
+      when: t("claim.wait.paid", { date: dayText(paidOn) }),
     };
   }
   return null;

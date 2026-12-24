@@ -1,6 +1,14 @@
-import { expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import { claimWait } from "./claimWait";
+
+// A day of another year reads differently, so the year stands still.
+beforeAll(() => {
+  vi.useFakeTimers({ now: new Date("2026-12-24T12:00:00Z"), toFake: ["Date"] });
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 const CLAIM = {
   status: "SUBMITTED",

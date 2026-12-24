@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import {
   currencyOptionLabel,
@@ -9,6 +9,14 @@ import {
   noRateSentence,
   shownRate,
 } from "./foreignText";
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date("2026-12-24T12:00:00Z") });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 it("labels a currency option with its code and name", () => {
   expect(currencyOptionLabel("EUR")).toBe("EUR · Euro");
