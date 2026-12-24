@@ -8,7 +8,7 @@ import {
   type MileageQuoteQuery,
 } from "../__generated__/graphql";
 import { t } from "../i18n";
-import type { Money } from "../expenseText";
+import { type Money, quoteFailureText } from "../expenseText";
 import { bandsMatchingQuote, higherRateFill, mileageLineLabel, milesLabel } from "../mileageText";
 
 type StoredLine = {
@@ -47,16 +47,14 @@ export function MileageAmount({ input, claimed, stored, storedTotal }: Props) {
   const lines = shownLines(stored, priced, claimed || !priced, vehicle);
   const total = claimed || !priced ? storedTotal : priced.total;
   const above = priced?.lines.find((line) => line.band === "ABOVE");
+  const failure = input && quote.error && (
+    <p role="alert" className="text-sm text-destructive">
+      {t("mileage.quoteFailed", { message: quoteFailureText(quote.error) })}
+    </p>
+  );
   if (lines.length === 0 && !priced) {
     if (input && quote.loading) return <Skeleton className="h-40 rounded-xl" />;
-    if (input && quote.error) {
-      return (
-        <p role="alert" className="text-sm text-destructive">
-          {t("mileage.quoteFailed")}
-        </p>
-      );
-    }
-    return null;
+    return failure;
   }
 
   return (
@@ -64,11 +62,7 @@ export function MileageAmount({ input, claimed, stored, storedTotal }: Props) {
       <h2 className="text-[15px] font-semibold">{t("mileage.amount")}</h2>
       {lines.length > 0 && total && <AmountTable lines={lines} total={total} />}
       {priced && vehicle === "CAR_OR_VAN" && <MilesSince quote={priced} above={above} />}
-      {input && quote.error && (
-        <p role="alert" className="text-sm text-destructive">
-          {t("mileage.quoteFailed")}
-        </p>
-      )}
+      {failure}
     </aside>
   );
 }
