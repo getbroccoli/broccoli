@@ -22,13 +22,14 @@ export function useAttachmentsQuery(recordType: string, recordId: string) {
 
 type AttachmentsQuery = ReturnType<typeof useAttachmentsQuery>;
 
-/** The attachments and the viewer's change right a query's answer holds; empty and false before it. */
+/** The attachments and what the viewer may do to them, as a query's answer holds; empty and false before it. */
 export function attachmentsOf(data: RecordAttachmentsQuery | undefined) {
   const found = data?.recordAttachments;
   const page = found?.attachments;
   return {
     attachments: page?.edges.map(({ node }) => node) ?? [],
     canChange: found?.canChange ?? false,
+    keptReason: found?.keptReason ?? null,
     hasNextPage: page?.pageInfo.hasNextPage ?? false,
   };
 }

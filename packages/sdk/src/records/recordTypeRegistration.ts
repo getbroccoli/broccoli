@@ -1,6 +1,7 @@
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 
+import type { ApplicationError } from "../applicationError";
 import type { CustomFieldValues, FieldShownWhen } from "../customFields";
 import type { CalendarDate } from "../dates";
 import type { Connection, Orm, PageArgs, Tx } from "../db";
@@ -32,6 +33,13 @@ interface RecordTypeBasics {
    * rights; a type with them off refuses every attachment path as a type nobody registered.
    */
   attachments?: boolean;
+  /**
+   * Why nobody may delete this record's files now, as a sentence the screen and a refused caller
+   * show, or null when whoever may change the record may delete them. Adding a file stays
+   * possible. `record` is the one `loadRecords` or the property's `readRecords` returns. Absent
+   * when files may always be deleted.
+   */
+  keepAttachments?(record: unknown): string | null;
   /**
    * Short notes for an approval of these records, as this reader may see them. Absent when the
    * type has none. Core does not call it for a title-only read.
@@ -498,8 +506,18 @@ export interface RecordCreate {
    */
   run: (ctx: SecurityContext, tx: Tx, values: Readonly<Record<string, unknown>>) => Promise<string>;
   /**
+   * The refusal `run` would give each of these rows of an import, in their order, null for a row
+   * with none; it writes nothing. The import's review shows them, so nobody approves a row that
+   * then fails. A link to a record the import adds is left out, as that has no id yet.
+   */
+  check?: (
+    ctx: SecurityContext,
+    rows: readonly Readonly<Record<string, unknown>>[],
+  ) => Promise<readonly (ApplicationError | null)[]>;
+  /**
    * Link fields, by name, for which an import creates a linked record no title matches, once per
-   * name, through the linked type's own `create`. Each lists the linked type's `create` fields that
+   * name, through the linked type's own `create`, in the transaction of the first row that names it
+   * and is created: `run` finds it only through its `tx`. Each lists the linked type's `create` fields that
    * more columns of the import may fill, such as a model's manufacturer; often none.
    */
   createsMissing?: Readonly<Record<string, readonly string[]>>;

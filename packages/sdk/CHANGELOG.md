@@ -1,5 +1,36 @@
 # @getbroccoli/sdk
 
+## 0.2.7
+
+### Added
+
+- A record type's `create` may give `check`: the refusal each row of an import would get, so the import's review shows it before anyone approves.
+
+### Changed
+
+- An import creates a missing linked record in the same transaction as the first row that names it. When that row is refused, the linked record is not left behind.
+- A menu entry with `requiresProfile` also shows to Admins and Owners, who hold every right on modules' objects.
+- The module guide explains `create.check` and the web part `personRemoval`.
+
+### What to change in your module
+
+- If a type's `create` has `createsMissing`, read the linked record in `run` through `tx`: another connection does not see it yet.
+- If `run` can refuse a row, such as for a value already in use, add `check`.
+
+## 0.2.6
+
+### Added
+
+- `keepAttachments` on a record type with `attachments: true` returns why a record's files may not be deleted now, or null when they may. Core refuses the delete with that sentence, and the record's attachments show it instead of Delete. Adding a file stays possible.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- Nothing. Without `keepAttachments`, files are deleted as before.
+
 ## 0.2.5
 
 ### Added

@@ -4,6 +4,7 @@ export {
   type HistoryChange,
   type PersonCachePart,
   type PersonHistoryPart,
+  type PersonRemovalPart,
   type PersonTabPart,
   type PersonTabPerson,
 } from "./personParts";

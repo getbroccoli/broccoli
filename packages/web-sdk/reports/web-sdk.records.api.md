@@ -62,6 +62,7 @@ export function RecordAttachments(input: Props_3): JSX.Element;
 type RecordAttachmentsQuery = {
     recordAttachments: {
         canChange: boolean;
+        keptReason: string | null;
         attachments: {
             edges: Array<{
                 node: {

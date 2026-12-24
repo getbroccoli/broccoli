@@ -139,6 +139,11 @@ interface PersonHistoryPart {
 }
 
 // @public
+type PersonRemovalPart = ComponentType<{
+    employee: PersonTabPerson;
+}>;
+
+// @public
 interface PersonTabPart {
     // (undocumented)
     Component: ComponentType<{
@@ -339,6 +344,7 @@ export interface WebModuleParts {
     personCache?: PersonCachePart;
     // (undocumented)
     personHistory?: PersonHistoryPart;
+    personRemoval?: PersonRemovalPart;
     personTabs?: readonly PersonTabPart[];
     settingsMenu?: MenuItem[];
     // (undocumented)

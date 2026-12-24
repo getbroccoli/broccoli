@@ -8,9 +8,11 @@ import { t } from "../i18n";
 import { countLabel, cursorPager, loadFailedNotice } from "../tableNotes";
 import { ExpenseStatusPill } from "../ExpenseStatusPill";
 import { PaidAmount } from "../PaidAmount";
+import { useFirstPageWhenEmpty } from "../useFirstPageWhenEmpty";
 
 import { PersonLine } from "./PersonLine";
 import { type PayPerson, usePayPeople } from "./payPeople";
+import { PhoneName } from "./PhoneName";
 
 type Row = ExpenseRowPartsFragment;
 
@@ -30,6 +32,7 @@ export function ClaimedExpenses({ after, onAfter }: Props) {
     variables: { statuses: [...CLAIMED], first: PAGE, after },
   });
   const rows = data?.expenses.edges.map(({ node }) => node);
+  useFirstPageWhenEmpty(rows, after);
   const { people } = usePayPeople((rows ?? []).map((row) => row.employeeId));
 
   const pager = cursorPager(data?.expenses.pageInfo, after, onAfter);
@@ -76,6 +79,7 @@ function columns(people: Map<string, PayPerson>): DataTableColumn<Row>[] {
           >
             {expenseName({ ...row, miles: row.mileage?.miles ?? null })}
           </Link>
+          <PhoneName person={people.get(row.employeeId)} />
           <div className="sm:hidden">{statusPill(row)}</div>
         </div>
       ),

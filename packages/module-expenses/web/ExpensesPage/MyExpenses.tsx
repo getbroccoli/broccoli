@@ -29,7 +29,8 @@ import {
   selectedTotal,
 } from "../expenseText";
 import { t } from "../i18n";
-import { loadFailedNotice } from "../tableNotes";
+import { countLabel, cursorPager, loadFailedNotice } from "../tableNotes";
+import { useFirstPageWhenEmpty } from "../useFirstPageWhenEmpty";
 import { ExpenseStatusPill } from "../ExpenseStatusPill";
 
 import { WarningChips } from "../WarningChips";
@@ -39,7 +40,6 @@ import { NewExpenseMenu } from "./NewExpenseMenu";
 
 type Row = ExpenseRowPartsFragment;
 
-// shortcut: the first 200 expenses only; add the table pager when someone keeps more.
 const PAGE = 200;
 
 const SORT = { key: "date", direction: "desc" } as const;
@@ -105,33 +105,43 @@ const COLUMNS: DataTableColumn<Row>[] = [
   },
 ];
 
+type Props = {
+  showAll: boolean;
+  after: string | undefined;
+  onAfter: (after: string | undefined) => void;
+};
+
 /**
  * The person's expenses, not-claimed and rejected ones first; picking some offers to claim them
  * together.
  */
-export function MyExpenses({ showAll }: { showAll: boolean }) {
+export function MyExpenses({ showAll, after, onAfter }: Props) {
   const navigate = useNavigate();
   const [poll, setPoll] = useState(false);
   const notClaimed = useQuery(MyExpensesDocument, {
     variables: { statuses: CLAIMABLE, first: PAGE },
     pollInterval: poll ? RECEIPT_POLL_MS : 0,
   });
-  const all = useQuery(MyExpensesDocument, {
-    variables: { first: PAGE },
-    skip: !showAll,
+  // The query above also counts the Not claimed tab, so any other page is read on its own.
+  const otherPage = useQuery(MyExpensesDocument, {
+    variables: { statuses: showAll ? undefined : CLAIMABLE, first: PAGE, after },
+    skip: !showAll && !after,
     pollInterval: poll ? RECEIPT_POLL_MS : 0,
   });
-  const reading = receiptReading(notClaimed.data) || receiptReading(all.data);
+  const reading = receiptReading(notClaimed.data) || receiptReading(otherPage.data);
   if (reading !== poll) setPoll(reading);
   // Tells "nothing yet" from "every expense is claimed" when none waits.
   const anyExpense = useQuery(MyExpensesDocument, { variables: { first: 1 }, skip: showAll });
-  const shown = showAll ? all : notClaimed;
+  const shown = showAll || after ? otherPage : notClaimed;
+  const pager = cursorPager(shown.data?.myExpenses.pageInfo, after, onAfter);
   const rows = shown.data?.myExpenses.edges.map(({ node }) => node);
+  useFirstPageWhenEmpty(rows, after);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const [claiming, setClaiming] = useState(false);
   const picked = (rows ?? []).filter(({ id }) => selectedIds.has(id));
   const total = selectedTotal(picked, selectedIds);
-  const notClaimedCount = notClaimed.data?.myExpenses.edges.length ?? 0;
+  const waiting = notClaimed.data?.myExpenses;
+  const notClaimedCount = `${waiting?.edges.length ?? 0}${waiting?.pageInfo.hasNextPage ? "+" : ""}`;
 
   return (
     <>
@@ -160,7 +170,7 @@ export function MyExpenses({ showAll }: { showAll: boolean }) {
             views={[
               {
                 slug: "not-claimed",
-                name: t("expenses.view.notClaimed", { count: String(notClaimedCount) }),
+                name: t("expenses.view.notClaimed", { count: notClaimedCount }),
               },
               { slug: "all", name: t("expenses.view.all") },
             ]}
@@ -176,12 +186,13 @@ export function MyExpenses({ showAll }: { showAll: boolean }) {
             <NewExpenseMenu />
           </div>
         }
-        summary={
-          rows &&
-          (rows.length === 1
-            ? t("expenses.countOne")
-            : t("expenses.count", { count: String(rows.length) }))
-        }
+        summary={countLabel(
+          rows,
+          t("expenses.countOne"),
+          (count) => t("expenses.count", { count }),
+          pager,
+        )}
+        pager={pager}
         selection={{
           selectedIds,
           onChange: setSelectedIds,

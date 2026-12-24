@@ -48,7 +48,7 @@ export function isMatched(kind: FieldDescription["kind"]): boolean {
 }
 
 /**
- * Each linked record the rows without problems create first, once per link field and title,
+ * Each linked record the rows without problems create, once per link field and title,
  * with the values of the first row that names it.
  */
 export function newLinkedRecords(rows: readonly ImportRowReview[]): NewLinkedRecord[] {

@@ -5,7 +5,7 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 ## Setup
 
 1. Start the stack and explore the demo company as in [QA setup](setup.md); you are the demo's owner.
-2. Open `/inventory` by its address: the Management menu lists Inventory only to whoever holds the "Inventory manager" profile, and the owner holds none.
+2. Open Inventory under Management in the left menu. It shows to an Admin, an Owner and whoever holds the "Inventory manager" profile; anyone else sees no such entry.
 
 ## Models
 
@@ -39,7 +39,7 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 
 ## Holders
 
-Hold the "Inventory manager" profile yourself, and have a demo employee who has joined, such as one you invited, with Mailpit open.
+Be an Admin or Owner, or hold the "Inventory manager" profile, and have a demo employee who has joined, such as one you invited, with Mailpit open.
 
 - [ ] An asset in stock shows "Hand out" beside "…"; an assigned one shows "Take back" instead; a reader without update rights sees neither.
 - [ ] "Hand out" opens a dialog with Holder ("Anyone but you."), From ("Empty: today."), Return by ("For a loan. Empty: theirs until taken back."), Condition (Good), the note "They get an email about it, once they have joined Broccoli." and the button "Hand out".
@@ -50,16 +50,19 @@ Hold the "Inventory manager" profile yourself, and have a demo employee who has 
 - [ ] Take back with no condition or place marks those fields; taking it back as Worn at London office makes it In stock, Worn, at London office, out of Overdue; History reads "Taken back" with "Taken back from <name>, worn, kept at London office"; Mailpit has "<asset> was taken back" with "It came back worn."
 - [ ] The Holders table lists each holding newest first with Holder, From, Until ("Now" while held), Condition ("Good → Worn" once back) and Returned (a Returned or Lost badge).
 - [ ] Hand out from before the last return marks From with "From can't be before <day>, when the last holder gave it back."
-- [ ] "Mark lost" makes it Lost with no location and keeps its condition; the holding's Returned reads Lost; Mailpit has "<asset> was marked lost" reading "It was marked lost."
+- [ ] "Mark lost" first opens "Mark this asset lost?" over Take back, with its own Until ("The day you noticed. Empty: today."); Cancel returns to Take back and changes nothing. A day after today says "Pick today or an earlier day." under it. Confirming closes both dialogs and makes the asset Lost with no location and keeps its condition; the holding's Returned reads Lost; Mailpit has "<asset> was marked lost" reading "It was marked lost."
 - [ ] On an assigned asset, choosing a Location says under the field "This asset is handed out. Take it back to set its location."; once it is taken back, the choice saves.
+- [ ] In People, "Remove <name>" for a person who holds two assets warns "<first name> still holds 2 assets. Take them back in Inventory first, or they stay assigned with no holder."; it still lets you remove them. After one is taken back it says 1 asset; for a person who holds none there is no warning.
 - [ ] Remove a person who still holds an asset: the asset stays Assigned with no holder, and "Take back" or "Mark lost" frees it. History reads "Taken back from a removed person, worn, kept at London office".
 - [ ] In Settings › Permissions › Test permissions, Act as the holder: `/inventory` lists only their asset, and its page is read-only.
+- [ ] Only for whoever reads every asset: Notes on the asset, and in its holdings, are left out of the page, list, history and export for everyone else, holders and managers included.
+- [ ] Under Notes the page says "The holder and their manager can't see notes.", and the editor has no image button: an image would join the attachments, which the holder reads.
 - [ ] Only for whoever may update every asset: Purchase price is left out of the page, history and export for everyone else, holders and managers included. Acting as the holder, the page has no Purchase price row, nor any other empty field.
 - [ ] Acting as the holder, the model page's Assets tab counts none of the stock.
 
 ## Import
 
-Hold the "Inventory manager" profile. AI is off, so columns match by header name. A sample sheet has about 40 assets, a few model names that are not in the catalogue yet, and holders named by work email. Have a "London office" location for the rows that stay in stock.
+Be an Admin or Owner, or hold the "Inventory manager" profile. AI is off, so columns match by header name. A sample sheet has about 40 assets, a few model names that are not in the catalogue yet, and holders named by work email. Have a "London office" location for the rows that stay in stock.
 
 - [ ] On Assets, "…" includes Import beside Export CSV.
 - [ ] The dialog is "Import assets", with the steps File, Columns and Review. Choosing a file does not save anything yet.
@@ -68,14 +71,15 @@ Hold the "Inventory manager" profile. AI is off, so columns match by header name
 - [ ] Review lists each missing model as new, once, and the ready rows. It does not report "No model" for a name the catalogue lacks. An unknown category name or an unknown holder email is a problem on its row.
 - [ ] Approving creates the ready rows and skips the problem rows. The list shows the new assets: a row with a holder is Assigned to that person, a row without one is In stock at its location.
 - [ ] An assigned asset's Holders tab has one open holding, and History reads "Handed out to <name>". Mailpit has no mail from the import.
-- [ ] A tag the sheet left blank is the next free number, and it skips a number an earlier row already typed. `42` is saved as `00042`. A tag another asset holds is a problem and that row is not created. A short number typed after a blank row took that same number is the same problem.
+- [ ] A tag the sheet left blank is the next free number, and it skips a number an earlier row already typed. `42` is saved as `00042`. Review shows a tag another asset holds as "Tag 00042 is taken." and one used twice in the file as "Tag LAP-9 is in this file twice."; those rows are not created. A short number typed after a blank row took that same number is refused only on approving. A model that only refused rows name is not added to the catalogue.
+- [ ] Review also shows a holder who is you, a Since after today, a Return by before Since, and a Location on a row with a holder.
 - [ ] A blank Model category on an asset row files that new model under Other. Models "…" also offers Import. A Models spreadsheet with an empty Category cell stays a problem, because that field is still required.
 
 ## My assets and My team
 
 Sign in as an employee who holds an asset, as their line manager, as another employee, and as someone who holds the Inventory manager profile. The asset's model has a support contact and support instructions, and the asset has a purchase price and a file.
 
-- [ ] Main lists Inventory for every signed-in person, at `/my-inventory`. Management lists Inventory only for the Inventory manager, at `/inventory`.
+- [ ] Main lists Inventory for every signed-in person, at `/my-inventory`. Management lists Inventory for the Inventory manager, an Admin and an Owner, at `/inventory`.
 - [ ] `/my-inventory` reads "Inventory" and "What the company gave you, and how to get help with it.", with the tab "My assets". "My team" shows only when a report holds an asset, and then it counts those assets. With none, the tab is absent. It stays if the viewer then narrows that list to none, so they can clear the view, search or filter.
 - [ ] My assets lists the assets the person holds, columns Asset, Since, Return by and Condition, and the footer "N assets". It has no Filter pill: a page can have only one, and My team uses it. With none, it reads "Nothing is in your name yet."
 - [ ] A row opens `/my-inventory/<tag>`. The title is the asset's name. There is no subtitle. At 390 the breadcrumb returns to `/my-inventory`. At desktop a single breadcrumb stays hidden, as on every one-parent page. An unknown tag, or a tag the person cannot read, is not found.
@@ -89,7 +93,7 @@ Sign in as an employee who holds an asset, as their line manager, as another emp
 
 ## Labels
 
-Have at least three assets of two models. Open the pages by address as the owner, or hold the Inventory manager profile.
+Have at least three assets of two models. Be an Admin or Owner, or hold the Inventory manager profile.
 
 - [ ] On Assets, tick three rows. A bar reads "3 selected" with "Print labels" and Clear. The side panel does not open.
 - [ ] "Print labels" opens "Print 3 labels", "From your selection in Assets", with Back and Print. The preview shows those three labels first, each with a QR code, the company name, the model and the tag.

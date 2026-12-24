@@ -6,6 +6,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DiscardPrompt,
 } from "@getbroccoli/web-sdk/ui";
 import { ArrowLeft } from "@phosphor-icons/react";
 import { type ReactNode, useId, useState } from "react";
@@ -115,7 +116,11 @@ export function NewExpenseDialog({
       onClose();
       if (outcome.claimed) return;
       toast(t("newExpense.savedNotClaimed", { reason: outcome.reason }));
-      void navigate({ to: "/expenses/$expenseId", params: { expenseId: saved.id } });
+      void navigate({
+        to: "/expenses/$expenseId",
+        params: { expenseId: saved.id },
+        ignoreBlocker: true,
+      });
       return;
     }
     toast(asDraft ? t("newExpense.savedDraft") : t("newExpense.saved"));
@@ -146,6 +151,7 @@ export function NewExpenseDialog({
         closeLabel={t("newExpense.close")}
         className={wide ? `${PHONE_SHEET} sm:max-w-[960px]` : PHONE_SHEET}
       >
+        <DiscardPrompt unsaved={changed} saving={saving} />
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {onBack && (

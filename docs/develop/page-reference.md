@@ -18,7 +18,7 @@ An app page is one entry in your module's `appPages`:
 - `menu`: its entry in the left menu. Leave it out for a page people reach another way. A path with params can't have one.
   - `label` and `position`: the text, and where it sits. Lower positions come first.
   - `icon`: `kanban`, `list-checks`, `folder`, `briefcase`, `calendar`, `clock`, `receipt`, `package`, `truck`, `laptop`, `ticket`, `bug`, `book`, `lightbulb`, `target`, `buildings`, `wrench`, `chat`, `chart` or `flag`.
-  - `requiresProfile`: one of your module's profiles. Only its holders see the entry, but others can still open the address.
+  - `requiresProfile`: one of your module's profiles. Only its holders, Admins and Owners see the entry, but others can still open the address.
   - `section`: `"MAIN"` or `"MANAGEMENT"`. Management needs `requiresProfile`.
 - `params`: which record each param in the path stands for.
   - `recordType`: the kind of record.
@@ -210,6 +210,7 @@ Props:
 - `recordId`: the record to edit. Leave it out for a blank form.
 - `state`: the state path it writes to. Each field goes to `<state>/<field>`.
 - `hints`: a line of help per field, up to 120 characters each.
+- `images`: `false` keeps images out of a Markdown field. An image joins the record's attachments, which everyone who reads the record sees, so set it for a field some of them may not read. From web SDK 0.1.63.
 - `save`: `"as_you_go"` or `"on_button"`.
 
 There are three ways to save:

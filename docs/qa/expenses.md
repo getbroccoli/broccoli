@@ -19,6 +19,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] Switching on "Return journey" for mileage renames the field "Distance, there and back".
 - [ ] The expense page shows the receipt beside the form, and the size of a small file in KB.
 - [ ] Change the merchant, then follow a menu link: "Discard your changes?" keeps you on the page with "Keep editing" and leaves with "Discard".
+- [ ] Type a journey in New expense › Mileage, then press the browser's Back: the same question; "Keep editing" keeps what was typed.
 - [ ] Save a change offline and leave at once: a message says the expense couldn’t be saved.
 
 ## Claim and approve
@@ -27,7 +28,10 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] Select two and Claim: the totals move from "To claim" to "On its way". A missing receipt is refused by the expense's name.
 - [ ] The manager's task lists each expense with its receipt; mileage reads "Mileage and per diem need no receipt."
 - [ ] Approve one, reject one with a reason and submit. The employee sees the reason in the list and on the expense, which offers Delete and Claim, and the old claim says it is "Not claimed again" until it is.
+- [ ] A submitted, approved or paid expense offers no Delete on its receipt and says why; "Add file" still works and says only "File added". After the claim is withdrawn, Delete is back.
 - [ ] Withdraw a submitted claim: its expenses go back to not claimed.
+- [ ] With more than 200 rows, My expenses and My claims have "Next page" and "First page"; their totals count every row.
+- [ ] Two expenses with the same receipt file say "Same receipt as" and name the other one.
 - [ ] The manager and Finance see whose claim or expense they opened; another employee's address says it can't be found and links back to Expenses.
 
 ## Pay
@@ -36,8 +40,11 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] "Mark paid" by bank transfer is refused for someone without bank details and says what to do; Payroll with a reference goes through.
 - [ ] The paid claim shows "Paid" for its total, the date, method and reference; the employee's "Paid" total grows.
 - [ ] Both files of Export CSV hold the reference. Offline, the export says there was no answer.
+- [ ] With more than 50 claims picked, "Mark paid" says beside its buttons that 50 is the most at a time, on a phone too.
 - [ ] Undo paid puts the claim back under "To pay".
 - [ ] With more than 200 rows, To pay, All, Paid and the Expenses tab have "Next page" and "First page"; a changed filter starts again at the first page.
+- [ ] Paying every claim of a later page shows the first page. Pressing Back while the payment runs leaves you where you went.
+- [ ] On a phone, All, Paid and the Expenses tab show the employee's name under each row.
 
 ## Settings
 

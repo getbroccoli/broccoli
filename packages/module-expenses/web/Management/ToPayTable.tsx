@@ -17,6 +17,7 @@ import { claimTitle, selectedTotal, submittedDay } from "../expenseText";
 import { t } from "../i18n";
 import type { ClaimFilterSearch, ManagementSearch } from "../managementSearch";
 import { countLabel, cursorPager, loadFailedNotice } from "../tableNotes";
+import { useFirstPageWhenEmpty } from "../useFirstPageWhenEmpty";
 
 import { claimQueryOf } from "./claimFilters";
 import { ClaimEmpty } from "./ClaimEmpty";
@@ -48,6 +49,7 @@ export function ToPayTable({ search, toPayCount, onView, onSearch, onAfter }: Pr
   const { people, namesReady } = usePayPeople(
     (rows ?? []).flatMap((row) => [row.employeeId, row.approvedByEmployeeId]),
   );
+  useFirstPageWhenEmpty(rows, search.after);
   const pager = cursorPager(data?.expenseClaims.pageInfo, search.after, onAfter);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -132,11 +134,7 @@ export function ToPayTable({ search, toPayCount, onView, onSearch, onAfter }: Pr
             total: row.total,
             hasBank: !people.has(row.employeeId) || Boolean(people.get(row.employeeId)?.bank),
           }))}
-          onPaid={() => {
-            setSelected(new Set());
-            // A page paid in full has nothing left to show.
-            if (search.after && picked.length === rows?.length) onAfter(undefined);
-          }}
+          onPaid={() => setSelected(new Set())}
           onClose={() => setPaying(false)}
         />
       )}

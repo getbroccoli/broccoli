@@ -9,6 +9,7 @@ import { lazyRouteComponent } from "@getbroccoli/web-sdk/router";
 import { broccoli } from "../package.json";
 import introspection from "./__generated__/possible-types";
 import { connectionTypes, typePolicies } from "./__generated__/type-policies";
+import { HeldAssetsWarning } from "./HeldAssetsWarning";
 import { t } from "./i18n";
 
 /**
@@ -43,6 +44,7 @@ export const inventoryWebModule: WebModuleDefinition<typeof labelsPages> = defin
         operation: "inventory.MANAGE_CATEGORIES",
       },
     ],
+    personRemoval: HeldAssetsWarning,
   },
   pages: labelsPages,
   cache: { possibleTypes: introspection.possibleTypes, typePolicies, connectionTypes },

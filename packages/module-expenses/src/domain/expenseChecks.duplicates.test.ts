@@ -64,7 +64,7 @@ describe("checkExpenses duplicates", () => {
 
     expect(checks[0]).toMatchObject({
       code: "possible_duplicate",
-      text: `Maybe a duplicate of Different · £9.99 · ${formatShortDay(otherDay)}`,
+      text: `Same receipt as Different · £9.99 · ${formatShortDay(otherDay)}`,
       reason: null,
     });
   });

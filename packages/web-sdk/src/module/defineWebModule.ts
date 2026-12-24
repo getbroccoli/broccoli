@@ -4,7 +4,12 @@ import type { LinkProps, RouteComponent, SearchMiddleware } from "@tanstack/reac
 // eslint-disable-next-line broccoliImports/import-rules -- the package's own metadata, outside its source folders.
 import packageJson from "../../package.json" with { type: "json" };
 import type { AgentPart } from "../agents";
-import type { PersonCachePart, PersonHistoryPart, PersonTabPart } from "../people";
+import type {
+  PersonCachePart,
+  PersonHistoryPart,
+  PersonRemovalPart,
+  PersonTabPart,
+} from "../people";
 import type { HistoryCausesPart } from "../records";
 import type { SetupPart } from "../setup";
 import type { ApprovalPreviewPart } from "../tasks";
@@ -94,6 +99,8 @@ export interface WebModuleParts {
   settingsMenu?: MenuItem[];
   /** Tabs in a person's panel, after Overview; each shows for the people its hook says. */
   personTabs?: readonly PersonTabPart[];
+  /** A warning in the dialog that asks to remove a person. */
+  personRemoval?: PersonRemovalPart;
   personCache?: PersonCachePart;
   personHistory?: PersonHistoryPart;
   employmentTerms?: EmploymentTermsPart;

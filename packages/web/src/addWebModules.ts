@@ -10,6 +10,7 @@ import {
   employmentTermsParts,
   personCacheParts,
   personHistoryParts,
+  personRemovalParts,
   personTabs,
 } from "@/features/employees";
 import { agentParts } from "@/features/mcpAgents";
@@ -93,6 +94,7 @@ const EXTENSION_POINTS: {
   appMenu: appMenuItems,
   settingsMenu: settingsMenuItems,
   personTabs,
+  personRemoval: personRemovalParts,
   personCache: personCacheParts,
   personHistory: personHistoryParts,
   employmentTerms: employmentTermsParts,

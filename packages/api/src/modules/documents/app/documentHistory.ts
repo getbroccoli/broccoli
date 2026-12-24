@@ -32,6 +32,7 @@ export function documentAdded(document: Document, categoryName: string): FieldCh
 }
 
 export function documentRenamed(document: Document, newName: string): FieldChange[] {
+  if (newName === document.name) return [];
   return [
     {
       field: "document",
@@ -43,7 +44,18 @@ export function documentRenamed(document: Document, newName: string): FieldChang
   ];
 }
 
-/** A move's lines: its category when that changed, its place in the category when that did. */
+/** Says which document a line is about when the line changes something other than its name. */
+function documentNamed(document: Document): FieldChange {
+  return {
+    field: "document",
+    oldValue: document.id,
+    newValue: document.id,
+    oldLabel: document.name,
+    newLabel: document.name,
+  };
+}
+
+/** A move's changes: its category when that changed, its place in the category when that did; none without either. */
 export function documentMoved(
   document: Document,
   category: { from: string; to: string } | null,
@@ -56,7 +68,9 @@ export function documentMoved(
     oldLabel: from,
     newLabel: to,
   });
+  if (!category && !folder) return [];
   return [
+    documentNamed(document),
     ...(category ? [line("documentCategory", category.from, category.to)] : []),
     ...(folder ? [line("documentFolder", folder.from, folder.to)] : []),
   ];
@@ -68,6 +82,7 @@ export function documentVisibilityChanged(
   visibility: EmployeeDocumentVisibility,
 ): FieldChange[] {
   return [
+    documentNamed(document),
     {
       field: "documentVisibility",
       oldValue: document.id,
@@ -97,13 +112,14 @@ export function documentDeleted(document: Document, categoryName: string): Field
   ];
 }
 
-/** Appends the change to its history: a company document's lines sit on its own record. */
+/** Appends the change to its history, nothing without one: a company document's lines sit on its own record. */
 export async function appendDocumentChange(
   ctx: SecurityContext,
   tx: Tx,
   document: Pick<Document, "id" | "employeeId">,
   changes: FieldChange[],
 ): Promise<void> {
+  if (changes.length === 0) return;
   const line = { operation: "UPDATED" as const, cause: { kind: "EDITED_DIRECTLY" as const } };
   await history.append(
     ctx,
@@ -114,9 +130,20 @@ export async function appendDocumentChange(
   );
 }
 
-/** A folder's name for a history label; null for a category's top level or a folder that is gone. */
-export async function folderName(orm: Orm, id: string | null): Promise<string | null> {
-  return id === null ? null : ((await documentFolderRepository(orm).findById(id))?.name ?? null);
+/**
+ * A folder's path in its category, such as "2026 › Q1", for a history label; null for the top level
+ * or a folder that is gone. A sensitive category's folder goes by its own name: once the document
+ * leaves the category, more people read the line.
+ */
+export async function folderLabel(
+  orm: Orm,
+  id: string | null,
+  category: { sensitive: boolean },
+): Promise<string | null> {
+  const folder = id === null ? null : await documentFolderRepository(orm).findById(id);
+  if (!folder) return null;
+  const parent = category.sensitive ? null : await folderLabel(orm, folder.parentId, category);
+  return parent === null ? folder.name : `${parent} › ${folder.name}`;
 }
 
 /** A category's name for a history label; its key when it is gone. */

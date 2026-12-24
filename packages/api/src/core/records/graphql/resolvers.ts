@@ -35,6 +35,7 @@ export type RecordAttachmentsView = {
   recordType: RecordType;
   recordId: string;
   canChange: boolean;
+  keptReason?: string | null;
 };
 
 // eslint-disable-next-line broccoli/max-lines-per-function -- a table of the records resolvers.
@@ -113,8 +114,8 @@ export function createResolvers(
         port.readRecordsByIds(context.getActor(), readableType(recordType), ids, fields),
       recordAttachments: async (_parent, { recordType, recordId }, context) => {
         const type = readableType(recordType);
-        const canChange = await attachments.canChange(context.getActor(), type, recordId);
-        return { recordType: type, recordId, canChange };
+        const rights = await attachments.changeRights(context.getActor(), type, recordId);
+        return { recordType: type, recordId, ...rights };
       },
     },
     Mutation: {
@@ -135,7 +136,7 @@ export function createResolvers(
           async () => ({
             historyLine: await attachments.delete(context.getActor(), input.id),
           }),
-          ["NOT_FOUND"],
+          ["NOT_FOUND", "CONFLICT"],
         ),
     },
     RecordAttachments: {

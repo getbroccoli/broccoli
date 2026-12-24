@@ -27,7 +27,8 @@ export interface AssetRepository {
   insert(asset: NewAsset): Promise<Asset>;
   /** The next number of the tag counter, counted in the caller's transaction. */
   nextTagNumber(): Promise<number>;
-  tagTaken(tag: string): Promise<boolean>;
+  /** Those of these tags an asset holds. */
+  takenTags(tags: readonly string[]): Promise<Set<string>>;
   /** Sets the tag and the title with it; a taken tag fails on `ASSET_TAG_INDEX`. */
   setTag(id: string, tag: string): Promise<void>;
   setStatus(id: string, status: AssetStatus): Promise<void>;
@@ -80,13 +81,13 @@ export function assetRepository(db: Orm | Tx): AssetRepository {
         .returning({ last: inventoryTagCounter.last });
       return counter!.last;
     },
-    tagTaken: async (tag) =>
-      (
-        await orm
-          .select({ id: inventoryAssets.id })
-          .from(inventoryAssets)
-          .where(eq(inventoryAssets.tag, tag))
-      ).length > 0,
+    takenTags: async (tags) => {
+      const taken = await orm
+        .select({ tag: inventoryAssets.tag })
+        .from(inventoryAssets)
+        .where(anyOf(inventoryAssets.tag, tags));
+      return new Set(taken.map(({ tag }) => tag));
+    },
     setTag: async (id, tag) => {
       await orm
         .update(inventoryAssets)

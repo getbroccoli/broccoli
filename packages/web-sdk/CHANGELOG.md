@@ -1,6 +1,6 @@
 # @getbroccoli/web-sdk
 
-## 0.1.62
+## 0.1.64
 
 ### Changed
 
@@ -11,6 +11,35 @@
 ### What to change in your module
 
 - Nothing.
+
+## 0.1.63
+
+### Added
+
+- `parts.personRemoval` (`PersonRemovalPart`): a module's warning in the dialog that asks to remove a person, such as assets they still hold.
+- `RecordForm`'s `images`: `false` keeps images out of its Markdown fields.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- If a Markdown field is hidden from some readers of the record, set `images: false` on its form: an image joins the attachments, which they see.
+
+## 0.1.62
+
+### Added
+
+- In the core schema, `RecordAttachments.keptReason` says why nobody may delete a record's files now, and `deleteAttachment` answers `ConflictError` with that reason.
+
+### Changed
+
+- `RecordAttachments` shows that reason under the files and leaves out Delete while a record keeps its files.
+
+### What to change in your module
+
+- Nothing. To keep a record's files, return the reason from `keepAttachments` in its record type, with SDK `^0.2.6`.
 
 ## 0.1.61
 
