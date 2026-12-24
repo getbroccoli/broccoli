@@ -29,7 +29,7 @@ import {
   documentDeleted,
   documentMoved,
   documentRenamed,
-  folderPath,
+  folderLabel,
 } from "./documentHistory";
 import { createDocumentAccess } from "./documentAccess";
 import {
@@ -250,7 +250,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
     move: async (ctx, { id, category, folderId = null }) => {
       const row = await access.readable(ctx, id);
       const oldCategoryName = await categoryName(orm, row.category);
-      const { name: newCategoryName } = await categoryFor(orm, category, row.employeeId, logger);
+      const newCategory = await categoryFor(orm, category, row.employeeId, logger);
       await access.requireChange(ctx, "update", row, category);
       const place = { category, employeeId: row.employeeId };
       const folder = folderId
@@ -260,15 +260,15 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
       // A place is its folder's path, or its category's at the top level; the old folder's path
       // stays out after a category change, as the document's new readers may not see it, and a
       // move to another category's top level is the category change alone.
-      const oldFolder = sameCategory ? await folderPath(orm, row.folderId) : null;
+      const oldFolder = sameCategory ? await folderLabel(orm, row.folderId, newCategory) : null;
       const folderChanged = sameCategory ? (folder?.id ?? null) !== row.folderId : folder !== null;
       const changes = documentMoved(
         row,
-        sameCategory ? null : { from: oldCategoryName, to: newCategoryName },
+        sameCategory ? null : { from: oldCategoryName, to: newCategory.name },
         folderChanged
           ? {
               from: oldFolder ?? oldCategoryName,
-              to: (await folderPath(orm, folder?.id ?? null)) ?? newCategoryName,
+              to: (await folderLabel(orm, folder?.id ?? null, newCategory)) ?? newCategory.name,
             }
           : null,
       );

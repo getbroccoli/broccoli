@@ -120,6 +120,23 @@ test("a move names each folder by its path, and only the folder counts as change
   expect(events.at(-1)!.fields).toEqual(["documentFolder"]);
 });
 
+test("a move within a sensitive category leaves the folders above out of history", async ({
+  orm,
+  seed,
+}) => {
+  const { ana, admin } = await documentReaders(orm, seed);
+  const folders = documentFolderService(orm);
+  const documents = documentService(orm);
+  const parent = await make(folders, admin, ana, "disciplinary", "Case 12");
+  const folder = await make(folders, admin, ana, "disciplinary", "Letters", parent.id);
+  const { id } = await documents.add(admin, { ...contractDocument(ana), category: "disciplinary" });
+
+  await documents.move(admin, { id, category: "disciplinary", folderId: folder.id });
+
+  const [line] = await employeeHistoryOf(orm, ana);
+  expect(line!.changes).toContainEqual(expect.objectContaining({ newLabel: "Letters" }));
+});
+
 test("renaming a document to its own name writes no history", async ({ orm, seed }) => {
   const { ana, admin } = await documentReaders(orm, seed);
   const documents = documentService(orm);

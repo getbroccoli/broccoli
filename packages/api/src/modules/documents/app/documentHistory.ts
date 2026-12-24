@@ -128,12 +128,20 @@ export async function appendDocumentChange(
   );
 }
 
-/** A folder's path in its category, such as "2026 › Q1", for a history label; null for the top level or a folder that is gone. */
-export async function folderPath(orm: Orm, id: string | null): Promise<string | null> {
+/**
+ * A folder's path in its category, such as "2026 › Q1", for a history label; null for the top level
+ * or a folder that is gone. A sensitive category's folder goes by its own name: once the document
+ * leaves the category, more people read the line.
+ */
+export async function folderLabel(
+  orm: Orm,
+  id: string | null,
+  category: { sensitive: boolean },
+): Promise<string | null> {
   const folder = id === null ? null : await documentFolderRepository(orm).findById(id);
   if (!folder) return null;
-  const parentPath = await folderPath(orm, folder.parentId);
-  return parentPath === null ? folder.name : `${parentPath} › ${folder.name}`;
+  const parent = category.sensitive ? null : await folderLabel(orm, folder.parentId, category);
+  return parent === null ? folder.name : `${parent} › ${folder.name}`;
 }
 
 /** A category's name for a history label; its key when it is gone. */
