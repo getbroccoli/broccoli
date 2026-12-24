@@ -2,6 +2,7 @@ import { companyToday } from "@getbroccoli/web-sdk/terms";
 import type { DataTableGroup } from "@getbroccoli/web-sdk/ui";
 
 import type { RecordListRowsQuery } from "@/__generated__/graphql";
+import { labelInSentence } from "@/features/records";
 import { t } from "@/i18n";
 import { groupMoreOf } from "@/lib/listPage";
 
@@ -109,7 +110,7 @@ export function rowOf({
 function groupLabelOf(group: RecordGroupState, field: ListField): string {
   if (group.label !== null) return group.label;
   if (group.value === null) {
-    return t("processes.list.groupEmpty", { field: field.label.toLowerCase() });
+    return t("processes.list.groupEmpty", { field: labelInSentence(field.label) });
   }
   const value = typeof group.value === "string" ? group.value : JSON.stringify(group.value);
   return textValueOf(field, value, companyToday());

@@ -8,5 +8,6 @@ export {
   historyCauses,
   type HistoryLine,
   isPersonAuthor,
+  labelInSentence,
   RecordHistory,
 } from "./RecordHistory";

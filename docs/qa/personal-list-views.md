@@ -16,6 +16,7 @@ Check at 1440 and 390 px. Use generated demo data only.
 - [ ] Open "+" ("New view"): a popover opens under it with a name field prefilled with the open view's name followed by " copy", text selected, and Cancel and Create. Empty/whitespace or 61-character names leave Create disabled; Enter creates a valid name.
 - [ ] On a built-in view, group by Status, sort by a column and set a recognizable column width, then open "+" and create `Dark Factory`. The new view opens with the grouping, sort and widths, its address uses `view=saved-<id>`, and the built-in view keeps the grouping and sort you gave it.
 - [ ] Change a chip, the sort, the group or the columns of `Dark Factory`: about a second after the last change one `SaveListView` request saves all four parts. Folding a group, resizing a column or searching sends none.
+- [ ] On a built-in view nobody changed yet, add a filter and tick one value: its list of values stays open while the view saves, and the rows never go back to the unfiltered ones.
 - [ ] The first save after opening a view shows "View updated" with Undo; later ones are silent. Undo brings back the view as it was when that save was made, also on a built-in view. Opening another view takes the message away.
 - [ ] Change a view and open another one, or leave the page, within a second: the change is saved. Change a view and reload within a second: it is saved after the reload.
 - [ ] Add a filter without picking a value: nothing saves until it has one, and the empty chip stays while another change saves.
