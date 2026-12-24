@@ -108,7 +108,7 @@ export const processesEn = {
   "processes.list.exportFailed": "Couldn’t export this list. Try again.",
   "processes.list.exportTooManyRows":
     "This export has more than 10,000 rows. Narrow the filters and try again.",
-  "processes.list.groupEmpty": "—",
+  "processes.list.groupEmpty": "No {field}",
   "processes.list.tooManyGroups": "More than 50 values",
   "processes.list.showMore": "Show {count} more",
   "processes.list.groupRetry": "Try again",

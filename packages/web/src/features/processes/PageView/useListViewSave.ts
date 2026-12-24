@@ -226,6 +226,9 @@ function useSaveListView({ cache, listId, refetchViews }: Input) {
       const { listView } = await runSave({ variables: { input: view } });
       if (!listView) return { ok: false, error: t("processes.list.saveViewFailed") };
       if (!putSavedListView(cache, listId, listView)) refetchViews();
+      // Apollo hands the saved view to the page a tick later. Dropping the unsaved changes before
+      // that would show the view as it was, and close the filter being picked.
+      await new Promise((resolve) => setTimeout(resolve));
       return { ok: true, id: listView.id };
     } catch (error) {
       const refusal =

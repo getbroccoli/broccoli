@@ -1,5 +1,17 @@
 # @getbroccoli/web-sdk
 
+## 0.1.64
+
+### Changed
+
+- Picking a field in a `FilterBar` opens its values at once, instead of leaving a chip that reads "select…".
+- A date filter in a `FilterBar` opens its calendar at once, and picking a day closes it.
+- While someone types in a `FilterBar`, headings without a match are left out.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.63
 
 ### Added

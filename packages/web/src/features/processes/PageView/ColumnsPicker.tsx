@@ -31,7 +31,7 @@ export function ColumnsPicker({ list: { query, changeSearch } }: Props) {
           />
         }
       />
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="end" className="w-56">
         {allowedFields.map(({ name, label }) => (
           <DropdownMenuCheckboxItem
             key={name}
