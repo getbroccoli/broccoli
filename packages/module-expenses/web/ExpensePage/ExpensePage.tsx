@@ -98,7 +98,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
   const chips = expense.warnings.filter(
     ({ code }) => code !== "CUT_TO_LIMIT" && code !== "RECEIPT_TOTAL_DIFFERS",
   );
-  useReceiptSync(expense.id, (call) =>
+  useReceiptSync(expense.id, claimable, (call) =>
     sync({ variables: { input: { expenseId: expense.id, ...call } } }),
   );
 

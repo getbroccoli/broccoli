@@ -28,7 +28,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] Select two and Claim: the totals move from "To claim" to "On its way". A missing receipt is refused by the expense's name.
 - [ ] The manager's task lists each expense with its receipt; mileage reads "Mileage and per diem need no receipt."
 - [ ] Approve one, reject one with a reason and submit. The employee sees the reason in the list and on the expense, which offers Delete and Claim, and the old claim says it is "Not claimed again" until it is.
-- [ ] A submitted, approved or paid expense offers no Delete on its receipt and says why; "Add file" still works. After the claim is withdrawn, Delete is back.
+- [ ] A submitted, approved or paid expense offers no Delete on its receipt and says why; "Add file" still works and says only "File added". After the claim is withdrawn, Delete is back.
 - [ ] Withdraw a submitted claim: its expenses go back to not claimed.
 - [ ] With more than 200 rows, My expenses and My claims have "Next page" and "First page"; their totals count every row.
 - [ ] Two expenses with the same receipt file say "Same receipt as" and name the other one.

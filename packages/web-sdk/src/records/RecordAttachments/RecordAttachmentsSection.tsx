@@ -54,8 +54,9 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
   const cancels = useRef(new Map<string, () => void>());
   const nextRowId = useRef(0);
   const [remove, { loading: deleting }] = usePayloadMutation(RecordAttachmentDeleteDocument, {
-    update: (cache, _result, { variables }) => {
-      if (variables?.id) {
+    update: (cache, { data: answer }, { variables }) => {
+      const refused = answer?.records.deleteAttachment.error?.__typename === "ConflictError";
+      if (variables?.id && !refused) {
         forgetRecordAttachment(cache, recordType, recordId, String(variables.id));
       }
     },
