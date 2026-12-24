@@ -16,6 +16,14 @@ query Studio($after: String) {
   myAgentConnection {
     id
   }
+  myAgentTokens(first: 10) {
+    edges {
+      node {
+        id
+        expiresAt
+      }
+    }
+  }
   sandboxes {
     preview {
       id

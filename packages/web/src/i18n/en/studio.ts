@@ -86,7 +86,7 @@ export const studioEn = {
   "studio.history.PUBLISHED.viewer": "Published by you",
   "studio.history.PUBLISHED.person": "Published by {name}",
   "studio.history.PUBLISH_IN_PROGRESS": "Publishing…",
-  "studio.history.PUBLISH_UNDO_IN_PROGRESS": "Putting back…",
+  "studio.history.PUBLISH_UNDO_IN_PROGRESS": "Undoing…",
   "studio.history.PUBLISH_UNDONE": "Undone by you",
   "studio.history.PUBLISH_FAILED_AND_PUT_BACK": "Didn't publish, put back automatically",
   "studio.history.PUBLISH_REFUSED_NOTHING_CHANGED": "Didn't publish, nothing changed",
@@ -137,7 +137,7 @@ export const studioEn = {
   "studio.undo.lostUnknown": "Changes your team made since {time} will be lost.",
   "studio.undo.confirm": "Put it back",
   "studio.undo.puttingBack": "Putting back version {previous}…",
-  "studio.undo.puttingBackShort": "Putting it back…",
+  "studio.undo.puttingBackShort": "Undoing…",
   "studio.confirm.cancel": "Cancel",
   "studio.openBlocked":
     "Your browser blocked the new tab. Allow pop-ups for this site, then select Preview again.",

@@ -94,7 +94,7 @@ test("describes the changed module and sums up the agent's note in the review ta
 
   expect(await review.tasks.readTask(review.owner, taskId)).toMatchObject({
     description:
-      "Version 0.1.0 of acme.example is ready to try.\nNote from the agent: Adds an approval step for expenses.",
+      "Version 0.1.0 of Example is ready to try.\nNote from the agent: Adds an approval step for expenses.",
   });
 });
 

@@ -52,13 +52,14 @@ export function StudioPage() {
   const [undoing, setUndoing] = useState(false);
   const [undoPrevious, setUndoPrevious] = useState<string | null>(null);
   const overview = data?.sandboxes;
-  // An agent using a token has no connection, but its preview and publishes still show here.
-  const started = Boolean(
+  const connected = Boolean(
     data?.myAgentConnection ??
-    overview?.preview ??
-    overview?.activeRelease ??
-    overview?.lastPublishAttempt,
+    data?.myAgentTokens.edges.some(({ node }) => new Date(node.expiresAt) > new Date()),
   );
+  // Without an agent, its last preview and publishes still show here.
+  const started =
+    connected ||
+    Boolean(overview?.preview ?? overview?.activeRelease ?? overview?.lastPublishAttempt);
   const employee = data?.me?.employee;
   const personName = employee
     ? `${employee.firstName} ${employee.lastName}`
@@ -131,6 +132,8 @@ export function StudioPage() {
               <StudioTab
                 overview={overview}
                 personName={personName}
+                connected={connected}
+                selfHosted={data.setup.mode === "SELF_HOSTED"}
                 dismissedAttemptId={dismissedAttemptId}
                 publishRequested={publishRequested}
                 unreachable={unreachable}
