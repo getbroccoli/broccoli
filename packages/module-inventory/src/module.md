@@ -74,7 +74,7 @@ The manager then saves the vehicle's details on the asset page (mutation `record
 
 ## Data model
 
-- `inventory_categories`: the categories, seeded with fixed ids, then renamed, reordered and made inactive. Each has a name, whether it is active, and a position.
+- `inventory_categories`: the categories, seeded with fixed ids, then renamed, reordered and made inactive. Each has a name, unique in any case, whether it is active, and a position.
 - `inventory_models`: name, manufacturer, category, support contact and instructions.
 - `inventory_assets`: tag (unique), title, model, serial number, status, condition, holder, holder since, return by, location, purchase date and price, warranty end, notes and the custom `fields`.
 - `inventory_holdings`: asset, employee, title, from, until, return by, condition out and in, outcome, the location it came back to, notes.

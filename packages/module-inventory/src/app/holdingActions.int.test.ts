@@ -153,7 +153,10 @@ test("marks a held asset lost: Lost, nowhere, and the holding closed as lost", a
   const lostMail = (await delivered())[1]!;
   expect(lostMail.subject).toBe("Laptop · 00001 was marked lost");
   expect(lostMail.blocks).toContainEqual(
-    expect.objectContaining({ type: "paragraph", text: "It was marked lost." }),
+    expect.objectContaining({
+      type: "paragraph",
+      text: "It is no longer in your name. If you find it, hand it in.",
+    }),
   );
 });
 

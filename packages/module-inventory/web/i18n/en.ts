@@ -13,7 +13,7 @@ export const labelsEn = {
   "labels.showModel": "Model",
   "labels.note":
     "The QR code opens the asset's page in Broccoli. Whoever scans it needs the right to read the asset.",
-  "labels.loadFailed": "These labels could not be loaded.",
+  "labels.loadFailed": "These labels couldn’t load.",
 } as const;
 
 /** The warning in the dialog that asks to remove a person. */
@@ -56,6 +56,6 @@ export const settingsEn = {
   "settings.inventory.moveDown": "Move down",
   "settings.inventory.more": "Actions for {name}",
   "settings.inventory.close": "Close",
-  "settings.inventory.loadFailed": "Categories could not be loaded.",
-  "settings.inventory.saveFailed": "This could not be saved. Try again.",
+  "settings.inventory.loadFailed": "Categories couldn’t load.",
+  "settings.inventory.saveFailed": "This couldn’t be saved. Try again.",
 } as const;

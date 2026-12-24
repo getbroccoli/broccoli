@@ -17,7 +17,7 @@ test("refuses an empty, overlong or duplicate category name", async ({ orm, seed
     call(admin, "inventory.addCategory", { name: "x".repeat(61) }),
   ).rejects.toMatchObject({
     code: "INVALID_INPUT",
-    message: "Keep the name under 60 characters.",
+    message: "Name can have at most 60 characters.",
     fieldErrors: [{ field: "name" }],
   });
   await expect(
