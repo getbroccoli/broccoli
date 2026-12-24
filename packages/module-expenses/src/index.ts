@@ -113,7 +113,7 @@ export const expensesModule = defineModule({
         checks,
         lines: createClaimLineExport({ orm, employees, logger: dependencies.logger }),
         payouts,
-        totals: createOwnTotalsService({ orm, companyCurrency: dependencies.companyCurrency }),
+        totals: createOwnTotalsService({ orm, ...dependencies }),
         tasks: dependencies.tasks,
         perRequest,
       }),

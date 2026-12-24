@@ -121,11 +121,15 @@ export function MyExpenses({ showAll, canRecord, after, onAfter }: Props) {
   const [poll, setPoll] = useState(false);
   const notClaimed = useQuery(MyExpensesDocument, {
     variables: { statuses: CLAIMABLE, first: PAGE },
+    // The server prices unclaimed journeys again on each read, and a rate edit sends no nudge.
+    fetchPolicy: "cache-and-network",
     pollInterval: poll ? RECEIPT_POLL_MS : 0,
   });
   // The query above also counts the Not claimed tab, so any other page is read on its own.
   const otherPage = useQuery(MyExpensesDocument, {
     variables: { statuses: showAll ? undefined : CLAIMABLE, first: PAGE, after },
+    // As above.
+    fetchPolicy: "cache-and-network",
     skip: !showAll && !after,
     pollInterval: poll ? RECEIPT_POLL_MS : 0,
   });
@@ -152,7 +156,7 @@ export function MyExpenses({ showAll, canRecord, after, onAfter }: Props) {
         getRowId={({ id }) => id}
         sort={SORT}
         onSortChange={() => undefined}
-        isLoading={shown.loading}
+        isLoading={shown.loading && !rows}
         onRowClick={(row) =>
           void navigate({ to: "/expenses/$expenseId", params: { expenseId: row.id } })
         }
