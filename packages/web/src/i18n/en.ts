@@ -4,6 +4,7 @@ import { actingAsEn } from "./en/actingAs";
 import { appEn } from "./en/app";
 import { appPagesEn } from "./en/appPages";
 import { authEn } from "./en/auth";
+import { bankDetailsEn } from "./en/bankDetails";
 import { demoEn } from "./en/demo";
 import { documentsEn } from "./en/documents";
 import { externalAgentsEn } from "./en/externalAgents";
@@ -53,6 +54,7 @@ export const en = {
   ...sandboxEn,
   ...studioEn,
   ...peopleEn,
+  ...bankDetailsEn,
   ...filtersEn,
   ...documentsEn,
   ...invitesEn,

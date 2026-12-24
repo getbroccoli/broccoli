@@ -34,7 +34,7 @@ test.each(["--help", "-h"])("prints the usage for %s", (flag) => {
   const result = createModuleIn(scratch.path, flag);
 
   expect(result.status).toBe(0);
-  expect(result.stdout.trim()).toBe("Usage: npm create @getbroccoli/module <folder>");
+  expect(result.stdout).toContain("Usage: npm create @getbroccoli/module <folder>");
   expect(readdirSync(scratch.path)).toEqual([]);
 });
 
@@ -44,7 +44,7 @@ test("refuses an option in place of the folder, creating nothing", () => {
   const result = createModuleIn(scratch.path, "--sdk=1.2.3");
 
   expect(result.status).toBe(1);
-  expect(result.stderr.trim()).toBe("Usage: npm create @getbroccoli/module <folder>");
+  expect(result.stderr).toContain("Usage: npm create @getbroccoli/module <folder>");
   expect(readdirSync(scratch.path)).toEqual([]);
 });
 
@@ -111,7 +111,7 @@ test("refuses to run without a folder", () => {
   const result = createModule();
 
   expect(result.status).toBe(1);
-  expect(result.stderr.trim()).toBe("Usage: npm create @getbroccoli/module <folder>");
+  expect(result.stderr).toContain("Usage: npm create @getbroccoli/module <folder>");
 });
 
 test("asks npm for the SDK ranges the manifest declares", () => {

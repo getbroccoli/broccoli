@@ -72,8 +72,8 @@ As an admin holding `MANAGE_PERMISSIONS`, with Ana joined, Ben invited and Carl 
 - [ ] Ticking Ana and Ben shows "Give permissions" beside "Set manager"; it opens "Permissions" with Admin, then HR, each with its description, and "Apply" is disabled until a profile is ticked.
 - [ ] Ticking HR and Apply toasts "Permissions given to 2 people.", clears the selection, lists HR on Ana's Permissions with "changed permissions Employee → Employee, HR" in her History, and writes the same change to Ben's open invite.
 - [ ] Ben opens the invite link he already had and joins: his Permissions reads Employee, HR, and HR's Who has it lists him with "Given by you on <today>".
-- [ ] Giving HR to Ana and Ben again toasts "Permissions given to nobody. 2 people already had them." and changes nothing.
-- [ ] Ticking the workspace owner and Carl and giving HR toasts "Permissions given to nobody. The owner keeps their own: <owner>. Not invited yet: Carl." and changes neither.
+- [ ] Giving HR to Ana and Ben again toasts "No permissions changed. 2 people already had them." and changes nothing.
+- [ ] Ticking the workspace owner and Carl and giving HR toasts "No permissions changed. The owner keeps their own: <owner>. Not invited yet: Carl." and changes neither.
 - [ ] Signed in as Ana, People has no checkboxes and so no Give permissions; the same holds while the admin acts as Ana.
 - [ ] Checking a row swaps the toolbar for the bulk bar in the same place: the count, its actions, then Clear at the right.
 - [ ] At phone width the bulk bar wraps with Give permissions reachable, and its popover fits the screen.

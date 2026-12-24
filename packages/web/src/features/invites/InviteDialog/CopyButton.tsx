@@ -7,7 +7,7 @@ import { useCopyToClipboard } from "@/lib/useCopyToClipboard";
 type Props = {
   text: string;
   label: string;
-  /** The dialog's main action, rather than one row's. */
+  /** The dialog's main action: written first so it takes the focus, shown last like other dialogs'. */
   primary?: boolean;
 };
 
@@ -34,6 +34,7 @@ export function CopyButton({ text, label, primary = false }: Props) {
     <Button
       size={primary ? "default" : "sm"}
       variant={primary ? "default" : "outline"}
+      className={primary ? "order-last" : undefined}
       onClick={() => void copy(text)}
     >
       {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
