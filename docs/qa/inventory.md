@@ -10,7 +10,7 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 ## Models
 
 - [ ] `/inventory` reads "Inventory", "Every asset the company owns: who holds it and where it is.", with the tabs "Assets" and "Models", each with its count.
-- [ ] With no models yet, the Models tab reads "No models yet." and "…" offers Import; once a model exists, "…" also offers Export CSV.
+- [ ] With no models yet, the Models tab reads "No models yet." and "…" offers "Import…"; once a model exists, "…" also offers Export CSV.
 - [ ] On Models, "New model" opens a dialog with Name, Manufacturer, Category and Support contact; saving "MacBook Pro 14" by "Apple" in "Electronic device" opens the model's page.
 - [ ] The model page has the tabs Details, Assets (with its count) and History; Details shows Name, Manufacturer, Category, Support contact, Support instructions and Attachments with "Add file", each part set apart by the same gap as on the asset page.
 - [ ] Add "Ford Transit Custom" by "Ford" in "Vehicle" too; the Models tab footer reads "2 models".
@@ -18,10 +18,10 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 ## Assets
 
 - [ ] With no assets yet, the Assets tab reads "No assets yet. Add a model in Models first, then its assets here."; a new model's own Assets tab reads "No assets of this model yet."
-- [ ] On Assets, "New asset" opens a dialog with Model ("Not listed? Add it in Models first."), Tag ("Leave empty for the next number."), Serial number, Location, Purchase date and Purchase price.
+- [ ] On Assets, "New asset" opens a dialog with Model ("Not listed? Add it in Models first."), Tag ("Leave empty for the next number."), Serial number, Location, Purchase date, Purchase price and its Currency.
 - [ ] Saving a MacBook Pro 14 with the tag empty opens "MacBook Pro 14 · 00001": status "In stock", condition "Good", category "Electronic device". Its History starts with "You added this record".
 - [ ] A new asset with tag `00001` says "Tag 00001 is taken." and keeps the dialog open; emptying the tag saves it as `00002`.
-- [ ] The asset page shows Holders ("No holders to show.", with no "…" menu above it), Attachments ("Add file") and History; at the side Status, Category, Tag, Model, Serial number, Location, Condition, the category's fields, Purchase date, Purchase price, Warranty until, Labels and Notes.
+- [ ] The asset page shows Holders ("No holders to show.", with no "…" menu above it), Attachments ("Add file") and History; at the side Status, Category, Tag, Model, Serial number, Location, Condition, the category's fields, Purchase date, Purchase price and its currency, Warranty until, Labels and Notes.
 - [ ] Saving -1.00 as the Purchase price on the asset page is refused with "A purchase price can't be below zero." and the old price stays; 0.00 saves.
 - [ ] An electronic device shows Operating system and no vehicle fields; setting it to macOS adds "You set operating system to macOS" to History.
 - [ ] A Ford Transit Custom shows VIN, Registration, Model year, Fuel, Insurer, Insurer contact and Policy number and no Operating system; each saves as you go and appears in History by its label.
@@ -33,8 +33,8 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 - [ ] The list has the columns Asset, Category, Status, Holder, Return by and Location, statuses as pills (In stock grey, Assigned green, In repair amber, Lost red, Retired grey) and the footer "N assets".
 - [ ] The filter searches tag and serial number: `C02XG` leaves "1 asset".
 - [ ] All, In stock, Assigned and Overdue filter the list; Overdue lists an assigned asset whose return date has passed, with the date in red, and not one due today. Its chips show only "Status is any of Assigned": no "select…" and no Return by date.
-- [ ] Holder leaving lists the assets of holders whose last day is set, soonest first, with the columns Asset, Category, Holder and Leaving on; a day already past is red. Taking the asset back or marking it lost removes it.
-- [ ] Group offers Status, Condition and Holder; by Status the headings count the assets of the filtered list, and by Holder the assets in stock are under "No holder". Columns offers Tag, Model, Serial number, Condition, Purchase date and Warranty until besides the shown ones, each on one line.
+- [ ] Holder leaving lists the assets of holders whose last day is set, soonest first, with the columns Asset, Category, Holder and Leaving on; a day already past is red. No screen sets a last day yet, so set `employments.end_date` in the database. Taking the asset back or marking it lost removes it.
+- [ ] Group offers Status, Condition and Holder; by Status the headings count the assets of the filtered list, and by Holder the assets in stock are under "No holder". Columns offers Tag, Model, Serial number, Condition, Purchase date, Warranty until and Leaving on besides the shown ones, each on one line.
 - [ ] "…" › Export CSV downloads the visible columns, one row per asset.
 - [ ] At phone width each asset is a card with the fields that have a value, and the footer stays below.
 
@@ -90,7 +90,7 @@ Sign in as an employee who holds an asset, as their line manager, as another emp
 - [ ] The side shows Status, Holder, Since, Tag and Condition, and a return-by date, a serial number, a category field or a warranty date when the asset has one. Empty ones are left out. There is no purchase price, no History, no Holders list, and no Hand out, Take back or menu.
 - [ ] My team, for a line manager, has the views All and Overdue and the columns Holder, Asset, Since and Return by. It lists what their reports hold, not what they hold. An overdue return date is red. A row opens the same asset view, still read only.
 - [ ] An Inventory manager's Main › Inventory shows My assets and no My team tab. They read every asset, so none count as a report's. The catalogue stays under Management › Inventory.
-- [ ] Acting as the holder or their line manager, the asset's History has no holder change and no reason naming an earlier holder. As the Inventory manager, both remain.
+- [ ] Acting as the holder or their line manager, the asset's History may say that Holder changed, but names no earlier holder, in the change or its reason. As the Inventory manager, both show the name.
 - [ ] The hand-out email's "Open asset" opens `/my-inventory/<tag>`.
 
 ## Labels
@@ -119,7 +119,7 @@ Sign in as the owner. AI is off. Have one vehicle asset, so the count and the re
 - [ ] A row opens a drawer titled with the category's name, "Category · N assets", Name, Active, and "Fields shown for this category". Vehicle lists VIN and the other vehicle fields, each marked "Inventory". The note reads "Add your own in Custom fields with "Show only when Category is <name>"." Custom fields is a link. Cancel closes it. Save shows "Category saved."
 - [ ] Renaming Vehicle to "Company car" shows that name on the vehicle asset.
 - [ ] "Add category" asks only for a name. Saving "Lab equipment" shows "Category added." and a new model can use that category.
-- [ ] An empty name cannot be saved. A name already used, in any case, says "There is already a category called <name>."; one over 60 characters says "Name can have at most 60 characters."
+- [ ] An empty name cannot be saved. A name already used, in any case, says "There is already a category called <name>.". The field stops at 60 characters.
 - [ ] Making a category inactive keeps its models and assets, shows an "Inactive" pill, and a new model's Category choices omit it. Saving a model into it says "This category is inactive: choose another."
 - [ ] There is no way to delete a category.
 - [ ] An inventory manager sees no Inventory item in Settings. Opening `/settings/inventory` sends them to a settings page they may open, or home.
