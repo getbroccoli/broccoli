@@ -39,6 +39,51 @@ it.each(["UTC", "America/Los_Angeles", "Pacific/Kiritimati"])(
   },
 );
 
+it.each([
+  [1000, "[$€-2]\\ #,##0.00", "€1000"],
+  [1299.5, "#,##0.00\\ [$€-407]", "€1299.5"],
+  [-20, '_-"£"* #,##0.00_-;\\-"£"* #,##0.00_-', "£-20"],
+  [80, "[$SEK]\\ #,##0", "SEK80"],
+  [80, "\\$#,##0", "$80"],
+  [1, "00000", "00001"],
+  [1234567, "00000", "1234567"],
+  [80, '#,##0 "EUR"', "EUR80"],
+  [12, '0 "kg"', "12"],
+  [12, '0 "PCS"', "12"],
+  [12, "[$-809]#,##0.00", "12"],
+  [46083, "dd/mm/yyyy", "2026-03-02"],
+  [46083, "[$-F800]dddd, mmmm dd, yyyy", "2026-03-02"],
+])("reads %d formatted %s as %s", async (number, format, text) => {
+  const bytes = sampleXlsxFile({ sheets: [{ name: "Assets", rows: [[{ number, format }]] }] });
+
+  expect(await parseXlsx(bytes)).toEqual([{ name: "Assets", rows: [[text]] }]);
+});
+
+it("reads an empty cell with a currency format as empty", async () => {
+  const bytes = sampleXlsxFile({
+    sheets: [
+      { name: "Assets", rows: [[{ number: 5, format: "[$€-2]0" }]] },
+      {
+        name: "Formatted",
+        xml: '<worksheet><sheetData><row r="1"><c r="A1" s="2"></c><c r="B1" s="2" t="n"><v>7</v></c></row></sheetData></worksheet>',
+      },
+    ],
+  });
+
+  expect(await parseXlsx(bytes)).toEqual([
+    { name: "Assets", rows: [["€5"]] },
+    { name: "Formatted", rows: [["", "€7"]] },
+  ]);
+});
+
+it("reads a calculated number without its rounding noise", async () => {
+  const bytes = sampleXlsxFile({
+    sheets: [{ name: "Assets", rows: [[{ formula: "A1*1.2", value: 1234.5 * 1.2 }]] }],
+  });
+
+  expect(await parseXlsx(bytes)).toEqual([{ name: "Assets", rows: [["1481.4"]] }]);
+});
+
 it("reads a formula's saved value without evaluating it", async () => {
   const bytes = sampleXlsxFile({
     sheets: [

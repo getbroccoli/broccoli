@@ -176,6 +176,22 @@ describe("reviewImportRows", () => {
     expect(row!.values).toEqual({ reference: "I-1", status: "planned" });
   });
 
+  it.each([
+    ["£1,234.5", 1234.5],
+    ["-£20", -20],
+    ["12 EUR", 12],
+  ])("reads the number field's cell %s without its currency", (cell, points) => {
+    const [row] = review([["I-1", cell]], { reference: 0, points: 1 });
+
+    expect(row!.values.points).toBe(points);
+  });
+
+  it.each(["£", "1£2", "12 kg"])("refuses %s as a number", (cell) => {
+    const [row] = review([["I-1", cell]], { reference: 0, points: 1 });
+
+    expect(row!.problems).toEqual([{ field: "points", code: "INVALID_NUMBER", text: cell }]);
+  });
+
   it("refuses a decimal comma rather than reading it as thousands", () => {
     const [row] = review([["I-1", "12,5", "12,50"]], { reference: 0, points: 1, cost: 2 });
 

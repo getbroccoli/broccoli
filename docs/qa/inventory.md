@@ -78,6 +78,7 @@ Be an Admin or Owner, or hold the "Inventory manager" profile. AI is off, so col
 - [ ] A tag the sheet left blank is the next free number, and it skips a number an earlier row already typed. `42` is saved as `00042`. Review shows a tag another asset holds as "Tag 00042 is taken." and one used twice in the file as "Tag LAP-9 is in this file twice."; those rows are not created. A short number typed after a blank row took that same number is refused only on approving. A model that only refused rows name is not added to the catalogue.
 - [ ] Review also shows a holder who is you, a Since after today, a Return by before Since, and a Location on a row with a holder.
 - [ ] A blank Model category on an asset row files that new model under Other. Models "…" also offers Import. A Models spreadsheet with an empty Category cell stays a problem, because that field is still required.
+- [ ] An Excel workbook keeps what its number formats show: a serial number formatted `000000` imports as `000071`, a purchase price formatted in euros is refused as another currency when the company uses pounds, and a price a formula calculates reads without a long tail of decimals.
 
 ## My assets and My team
 

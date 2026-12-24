@@ -1,7 +1,7 @@
 // The worker `parseXlsx` runs: Node loads this file by URL, so it imports no file of ours.
 import { parentPort, workerData } from "node:worker_threads";
 
-import { strFromU8, Unzip, UnzipInflate, type Unzipped, zipSync } from "fflate";
+import { strFromU8, strToU8, Unzip, UnzipInflate, type Unzipped, zipSync } from "fflate";
 import readXlsxFile from "read-excel-file/node";
 import { Parser } from "saxen";
 
@@ -15,6 +15,7 @@ async function readWorkbook(bytes: Uint8Array): Promise<XlsxSheet[]> {
     throw new Error("Not a workbook");
   }
   const hidden = hiddenSheetPositions(strFromU8(workbook));
+  keepNumberFormats(entries);
   // Repacked, so the reader's buffers follow the verified sizes, not the declared ones.
   const repacked = zipSync(entries, { level: 0 });
   const sheets = await readXlsxFile(
@@ -78,6 +79,80 @@ function concat(chunks: Uint8Array[]): Uint8Array<ArrayBuffer> {
 }
 
 /**
+ * Rewrites each number its sheet shows with a currency or leading zeros, such as `€1000` or `00071`,
+ * as that text: the reader drops number formats, so both would read as another value.
+ */
+function keepNumberFormats(entries: Unzipped): void {
+  const styles = entries["xl/styles.xml"];
+  const formats = styles ? cellFormats(strFromU8(styles)) : [];
+  // Most workbooks have no such format, so their sheets stay as they are.
+  if (!formats.some((format) => shownNumber(1, format) !== "1")) return;
+  for (const [path, sheet] of Object.entries(entries)) {
+    if (!path.startsWith("xl/worksheets/") || !path.endsWith(".xml")) continue;
+    entries[path] = strToU8(
+      strFromU8(sheet).replace(CELL, (cell, tag: string, attributes: string, content: string) => {
+        const format = formats[Number(/\ss=["'](\d+)["']/.exec(attributes)?.[1])];
+        const [saved, open, number] = SAVED_NUMBER.exec(content) ?? [];
+        // A cell of another type holds text, a flag, an error or a position in the shared texts.
+        if (!format || !saved || /\st=["'](?!n["'])/.test(attributes)) return cell;
+        const shown = shownNumber(Number(number), format);
+        // A date or another number stays one, for the reader to read.
+        if (shown === plainNumber(Number(number))) return cell;
+        const text = content.replace(saved, () => `${open}${shown}`);
+        return `<${tag}${attributes.replace(/\st=["']n["']/, "")} t="str">${text}</${tag}>`;
+      }),
+    );
+  }
+}
+
+/** A sheet's cell with content: its tag, attributes and content. */
+const CELL = /<((?:\w+:)?c)(\s[^>]*[^>/])>(.*?)<\/\1>/gs;
+
+const SAVED_NUMBER = /(<(?:\w+:)?v>)(-?[\d.]+(?:E[+-]?\d+)?)/i;
+
+/** A number with its format's currency or leading zeros; without them, as `plainNumber` writes it. */
+function shownNumber(value: number, format: string): string {
+  const [shape = ""] = format.replace(/\[\$-[^\]]*\]/g, "").split(";");
+  const [, listed, symbol, code] = CURRENCY.exec(shape) ?? [];
+  const currency = listed ?? symbol ?? (CURRENCY_CODES.has(code ?? "") ? code : undefined);
+  if (currency && /[0#]/.test(shape)) return currency + plainNumber(value);
+  const padded = /^0+$/.test(shape) && Number.isInteger(value) && value >= 0;
+  return padded ? String(value).padStart(shape.length, "0") : plainNumber(value);
+}
+
+/** The currency a number format names: `[$€-2]`, `"£"`, `US$` or `"EUR"`. */
+const CURRENCY = /\[\$([\p{L}\p{Sc}]+)|(\p{L}*\p{Sc})|"\s*([A-Z]{3})\s*"/u;
+
+const CURRENCY_CODES = new Set(Intl.supportedValuesOf("currency"));
+
+/** A calculated decimal without its rounding noise: a spreadsheet keeps 15 digits. */
+function plainNumber(value: number): string {
+  return String(Number.isInteger(value) ? value : Number(value.toPrecision(15)));
+}
+
+/** The number format of each cell style, in the order cells name them; empty without its own. */
+function cellFormats(styles: string): string[] {
+  const codes = new Map<string, string>();
+  const formats: string[] = [];
+  let inCellStyles = false;
+  const parser = new Parser();
+  parser.on("error", (error) => {
+    throw error;
+  });
+  parser.on("openTag", (name, attributes, decodeEntities) => {
+    const tag = withoutPrefix(name);
+    if (tag === "cellXfs") inCellStyles = true;
+    if (tag === "numFmt") {
+      const { numFmtId, formatCode } = attributes();
+      codes.set(numFmtId ?? "", decodeEntities(formatCode ?? ""));
+    }
+    if (tag === "xf" && inCellStyles) formats.push(codes.get(attributes().numFmtId ?? "") ?? "");
+  });
+  parser.parse(styles);
+  return formats;
+}
+
+/**
  * Positions, in workbook order, of the sheets marked hidden or very hidden. Read with the
  * XML parser the reader is built on, prefixes dropped and entities decoded as it does, so
  * both see the same sheets.
@@ -130,7 +205,7 @@ function readCell(value: unknown): string {
     return value ? "TRUE" : "FALSE";
   }
   if (typeof value === "number") {
-    return String(value);
+    return plainNumber(value);
   }
   return typeof value === "string" ? value.trim() : "";
 }

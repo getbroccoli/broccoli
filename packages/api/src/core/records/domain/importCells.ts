@@ -92,9 +92,13 @@ function readChoice(field: FieldDescription, text: string): CellReading {
   return option ? { value: option.id } : { problem: "UNKNOWN_OPTION" };
 }
 
+/** A number; a currency shown beside it, as in `£12.50`, is not part of it. */
 function readNumber(text: string): CellReading {
-  const plain = withoutThousandsCommas(text);
-  const number = plain === null ? Number.NaN : Number(plain);
+  const marks = text.match(AMOUNT_MARKS) ?? [];
+  const hasCurrency = marks.some((mark) => /\p{Sc}/u.test(mark) || codeOfMark(mark) !== null);
+  const plain =
+    hasCurrency && marks.length === 1 ? plainAmount(text) : withoutThousandsCommas(text);
+  const number = plain ? Number(plain) : Number.NaN;
   return Number.isFinite(number) ? { value: number } : { problem: "INVALID_NUMBER" };
 }
 
@@ -122,9 +126,14 @@ function readMoney(
   if (other || (currency !== fieldCurrency && field.currency !== undefined)) {
     return { problem: "INVALID_CURRENCY" };
   }
-  const [, sign = "", whole = "", decimals = ""] = AMOUNT.exec(text) ?? [];
-  const money = parseMoneyAmount(sign + whole.replace(/\D/g, "") + decimals, currency);
+  const money = parseMoneyAmount(plainAmount(text), currency);
   return money ? { value: moneyJson(money) } : { problem: "INVALID_MONEY" };
+}
+
+/** An amount's digits without its marks and thousands separators; empty when it is not one number. */
+function plainAmount(text: string): string {
+  const [, sign = "", whole = "", decimals = ""] = AMOUNT.exec(text) ?? [];
+  return sign + whole.replace(/\D/g, "") + decimals;
 }
 
 function codeOfMark(mark: string): string | null {
