@@ -42,7 +42,7 @@ export function StudioTab({
   const card = studioCard(overview, new Date(), dismissedAttemptId, publishRequested);
   // Undo ends every agent's sign-in, so a half-built preview waits for one to connect again.
   if (!connected && (card.kind === "none" || card.kind === "working")) {
-    return <StudioIntro selfHosted={selfHosted} />;
+    return <StudioIntro selfHosted={selfHosted} reconnect />;
   }
   if (card.kind === "none") {
     return <FirstChange personName={personName} title={card.message ?? ""} />;

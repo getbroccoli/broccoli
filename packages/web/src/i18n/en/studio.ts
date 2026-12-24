@@ -9,6 +9,8 @@ export const studioEn = {
   "studio.intro.asks": "Try asking",
   "studio.intro.connect": "Connect your agent",
   "studio.intro.minutes": "Takes about 2 minutes.",
+  "studio.intro.reconnect":
+    "No agent is connected. Undoing a publish disconnects them all, so connect yours again.",
   "studio.ask.issues": "Add an issue tracker to Broccoli for IT and office requests",
   "studio.ask.bikes": "Add bike-to-work requests to Broccoli, approved by the manager",
   "studio.ask.laptops": "Keep a register of company laptops in Broccoli, with who has them",
@@ -126,7 +128,7 @@ export const studioEn = {
   "studio.undo.explain":
     "Puts Broccoli back to how it was before this publish. Broccoli pauses for about a minute, and changes your team made since then are lost.",
   "studio.undo.refused": "Version {version} can’t be undone",
-  "studio.undo.title": "Put back version {previous}?",
+  "studio.undo.title": "Put back {module} {previous}?",
   "studio.undo.remove.title": "Remove {module}?",
   "studio.undo.remove.description":
     "This was its first version, so your team loses the whole module. Broccoli pauses for about a minute, then everyone signs in again and agents need connecting again.",
@@ -140,6 +142,7 @@ export const studioEn = {
   "studio.undo.puttingBack": "Putting back version {previous}…",
   "studio.undo.puttingBackShort": "Undoing…",
   "studio.confirm.cancel": "Cancel",
+  "studio.confirm.close": "Close",
   "studio.openBlocked":
     "Your browser blocked the new tab. Allow pop-ups for this site, then select Preview again.",
   "studio.preview.preparing": "Preparing the preview…",

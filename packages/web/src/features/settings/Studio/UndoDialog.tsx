@@ -39,7 +39,7 @@ export function UndoDialog({ open, release, pending, error, onOpenChange, onConf
     served && release ? previousVersionOf(served.previousBuild.packages, release.module) : null;
   const lost = served && release ? lostChangesLine(served.changes, release) : null;
   const removesModule = served !== undefined && previous === null;
-  const refusal = served?.refusal;
+  const refusal = served?.refusal ?? null;
 
   return (
     <ConfirmDialog
@@ -51,7 +51,7 @@ export function UndoDialog({ open, release, pending, error, onOpenChange, onConf
         refusal
           ? t("studio.undo.refused", { version: release?.version ?? "" })
           : previous
-            ? t("studio.undo.title", { previous })
+            ? t("studio.undo.title", { module: release?.moduleName ?? "", previous })
             : removesModule
               ? t("studio.undo.remove.title", { module: release?.moduleName ?? "" })
               : t("studio.undo.heading", { version: release?.version ?? "" })
@@ -61,7 +61,8 @@ export function UndoDialog({ open, release, pending, error, onOpenChange, onConf
       }
       confirmLabel={t(removesModule ? "studio.undo.remove.confirm" : "studio.undo.confirm")}
       destructive
-      confirmDisabled={!served || served.refusal !== null}
+      refused={refusal !== null}
+      confirmDisabled={!served}
       pending={pending}
       error={error}
       onConfirm={async () => {

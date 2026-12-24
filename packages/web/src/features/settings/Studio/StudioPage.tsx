@@ -106,7 +106,7 @@ export function StudioPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      {(!data || started) && (
+      {(!data || connected) && (
         <p className="max-w-[62ch] text-sm text-muted-foreground">{t("studio.description")}</p>
       )}
       {data ? (

@@ -19,6 +19,8 @@ type Props = {
   description: string;
   confirmLabel: string;
   destructive?: boolean;
+  /** The change cannot be made, so the dialog only says why and closes. */
+  refused?: boolean;
   /** Blocks the confirm action, such as while what it changes cannot be read yet. */
   confirmDisabled?: boolean;
   pending: boolean;
@@ -37,6 +39,7 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   destructive,
+  refused,
   confirmDisabled,
   pending,
   error,
@@ -50,7 +53,7 @@ export function ConfirmDialog({
   };
   return (
     <AlertDialog open={open} onOpenChange={(nextOpen) => !pending && change(nextOpen)}>
-      <AlertDialogContent size={children ? "m" : "s"}>
+      <AlertDialogContent size="m">
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
@@ -62,17 +65,21 @@ export function ConfirmDialog({
           </p>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>{t("studio.confirm.cancel")}</AlertDialogCancel>
-          <AlertDialogAction
-            variant={destructive ? "destructive" : "default"}
-            disabled={pending || confirmDisabled}
-            focusableWhenDisabled
-            onClick={() =>
-              void onConfirm().then((done) => (done ? change(false) : setFailed(true)))
-            }
-          >
-            {confirmLabel}
-          </AlertDialogAction>
+          <AlertDialogCancel disabled={pending}>
+            {t(refused ? "studio.confirm.close" : "studio.confirm.cancel")}
+          </AlertDialogCancel>
+          {!refused && (
+            <AlertDialogAction
+              variant={destructive ? "destructive" : "default"}
+              disabled={pending || confirmDisabled}
+              focusableWhenDisabled
+              onClick={() =>
+                void onConfirm().then((done) => (done ? change(false) : setFailed(true)))
+              }
+            >
+              {confirmLabel}
+            </AlertDialogAction>
+          )}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
