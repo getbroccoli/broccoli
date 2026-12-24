@@ -11,7 +11,7 @@ Approvals let a feature ask for approval of one of its records and hear how it e
      approvalProcessKey: "manager_approval",
      record: { recordType: "time_off_request", recordId: "r1" },
      requesterEmployeeId: "sam",
-     title: "Approve Sam's leave, 2–4 Dec",
+     title: "Sam's leave, 2–4 Dec",
      description: "Annual leave, 2.5 days.",
    });
    ```
@@ -24,7 +24,7 @@ Approvals let a feature ask for approval of one of its records and hear how it e
    // process_runs
    { "id": "run1", "record_type": "time_off_request", "record_id": "r1", "subject_employee_id": "sam", "status": "in_progress" }
    // tasks
-   { "id": "t1", "type": "process_step_to_do", "title": "Approve Sam's leave, 2–4 Dec",
+   { "id": "t1", "type": "process_step_to_do", "title": "Sam's leave, 2–4 Dec",
      "assignee_employee_id": "mia", "asked_by_employee_id": "sam",
      "result_form": { "kind": "choice", "display": "buttons", "options": [
        { "code": "approved", "label": "Approve" },

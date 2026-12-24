@@ -90,7 +90,7 @@
       "src/features/setup",
       "src/i18n"
     ],
-    "src/features/company": [],
+    "src/features/company": ["src/__generated__", "src/i18n"],
     "src/features/tasks": [
       "src/__generated__",
       "src/apollo",
@@ -196,6 +196,7 @@
       "src/__generated__",
       "src/apollo",
       "src/features/actingAs",
+      "src/features/company",
       "src/features/demo",
       "src/features/documents",
       "src/features/employees",

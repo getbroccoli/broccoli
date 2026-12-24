@@ -19,6 +19,20 @@ test("announces a new task when there is no asker", () => {
   ).toBe("New task: Have a welcome 1:1 with Ada");
 });
 
+test.each([
+  { askedByName: "Sam Lee", subject: "Sam Lee asked you to decide: Sam's Annual leave, 7–9 Dec" },
+  { askedByName: null, subject: "New decision: Sam's Annual leave, 7–9 Dec" },
+])("says a decision is needed: $subject", ({ askedByName, subject }) => {
+  const email = TASK_ASSIGNED_TEMPLATE.render({
+    ...values,
+    askedByName,
+    title: "Sam's Annual leave, 7–9 Dec",
+    asksForDecision: true,
+  });
+
+  expect(email.subject).toBe(subject);
+});
+
 test("shows the title, description and due day", () => {
   expect(TASK_ASSIGNED_TEMPLATE.render(values).blocks).toEqual(
     expect.arrayContaining([
@@ -66,4 +80,5 @@ const values = {
   description: "Choose somewhere near the station.",
   dueDate: parseCalendarDate("2026-11-20")!,
   askedByName: "Sam Lee",
+  asksForDecision: false,
 };

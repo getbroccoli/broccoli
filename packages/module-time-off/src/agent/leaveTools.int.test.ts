@@ -86,7 +86,7 @@ test("requestLeave sends the manager a task with the requester's name and a link
     needsYou: [
       {
         taskId: task!.id,
-        title: "Approve Amira's Annual leave, 7–9 Dec",
+        title: "Amira's Annual leave, 7–9 Dec",
         description: task!.description,
         dueOn: task!.dueDate,
         status: "TO_DO",

@@ -43,7 +43,7 @@ test("showApproval gives the holder a card with the request details and a decisi
 
   expect(shown.card).toEqual({
     taskId: task.id,
-    title: "Approve Amira's Annual leave, 7–9 Dec",
+    title: "Amira's Annual leave, 7–9 Dec",
     description: task.description,
     askedBy: "Amira Hassan",
     dueOn: task.dueDate,

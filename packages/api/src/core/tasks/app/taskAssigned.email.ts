@@ -11,6 +11,8 @@ export interface TaskAssignedValues {
   dueDate: CalendarDate | null;
   /** The person who asked; null for a task a process gave. */
   askedByName: string | null;
+  /** The task waits for an answer, such as approve or reject; its title does not say so. */
+  asksForDecision: boolean;
 }
 
 export const TASK_ASSIGNED_TEMPLATE: EmailTemplate<TaskAssignedValues & TaskEmailContext> = {
@@ -21,13 +23,17 @@ export const TASK_ASSIGNED_TEMPLATE: EmailTemplate<TaskAssignedValues & TaskEmai
     description,
     dueDate,
     askedByName,
+    asksForDecision,
     recipientEmail,
     linkOrigin,
     companyName,
   }) => {
     const link = `${linkOrigin}/tasks/${taskId}`;
+    const lead = askedByName
+      ? `${askedByName} asked you${asksForDecision ? " to decide" : ""}`
+      : `New ${asksForDecision ? "decision" : "task"}`;
     return {
-      subject: askedByName ? `${askedByName} asked you: ${title}` : `New task: ${title}`,
+      subject: `${lead}: ${title}`,
       blocks: [
         { type: "company", name: companyName },
         { type: "heading", text: title },

@@ -25,6 +25,8 @@ A manual check of the left menu, the workspace menu, Settings and the profile me
 - [ ] `/settings` opens `/settings/terms`; "Time off" opens `/settings/time-off`.
 - [ ] "People" opens on the tabs "Employment terms", "Locations" and "Departments" under the heading "People"; "Fields & labels" on "Custom fields" and "Labels"; "Workspace" on "General", "AI" and "Email". Each tab opens its own address and names itself in the browser's title, such as "Locations · People · Broccoli".
 - [ ] The menu keeps "People" highlighted on each of its tabs and with one location open; `/settings/modules` highlights only "Manage modules".
+- [ ] "General" opens with "Company": the logo and "Company name", then "Company currency". Saving a new name shows "Company name saved." and changes the workspace menu at once, in other open tabs too; "Save" is disabled until the name changes. An empty name moves focus to the field and shows "Enter your company name." and 101 characters show "Use at most 100 characters."; the saved name stays.
+- [ ] Uploading or removing the logo there saves at once, shows "Company logo saved." or "Company logo removed.", and changes the workspace menu and the tab icon; a file it refuses shows "Choose a PNG, JPG or WebP image up to 5 MB." and keeps the logo.
 - [ ] "Documents" and "Manage modules" show no tabs; "Permissions" and "Studio" keep their own.
 - [ ] "Back to app" slides back and opens Today.
 - [ ] With the system's reduce motion setting on, the menus swap without sliding.

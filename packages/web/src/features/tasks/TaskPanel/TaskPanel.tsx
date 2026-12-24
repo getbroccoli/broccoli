@@ -49,7 +49,7 @@ export function TaskPanel({ taskId, onClose }: Props) {
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         aria-describedby={undefined}
-        className={cn(PANEL, task?.approval?.items && "max-w-[70rem]")}
+        className={cn(PANEL, task?.approval?.items?.length && "max-w-[70rem]")}
       >
         {task ? (
           <TaskDetails

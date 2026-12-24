@@ -5,10 +5,11 @@ import { Button } from "@getbroccoli/web-sdk/ui";
 import { useDemoPresent } from "@/features/demo";
 import { t } from "@/i18n";
 
+import { CompanyDetailsSettings } from "./CompanyDetailsSettings";
 import { CompanyCurrencySettings } from "./CompanyCurrencySettings";
 import { ResetSetupDialog } from "./ResetSetupDialog";
 
-/** The General tab of Settings › Workspace: company currency and the owner's danger zone. */
+/** The General tab of Settings › Workspace: company name, logo and currency, and the owner's danger zone. */
 export function WorkspaceSettings() {
   const me = useViewer();
   const canReset = me.operations.includes("RESET_WORKSPACE");
@@ -20,6 +21,7 @@ export function WorkspaceSettings() {
       <div className="flex flex-col gap-1">
         <p className="text-sm text-muted-foreground">{t("settings.workspace.description")}</p>
       </div>
+      <CompanyDetailsSettings />
       <CompanyCurrencySettings />
       {canReset && (
         <section
