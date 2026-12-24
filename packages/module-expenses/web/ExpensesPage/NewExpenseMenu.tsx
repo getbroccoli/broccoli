@@ -57,8 +57,6 @@ export function NewExpenseMenu() {
     return drafts;
   };
 
-  if (form?.canRecordExpenses === false) return null;
-
   return (
     <>
       <DropdownMenu>

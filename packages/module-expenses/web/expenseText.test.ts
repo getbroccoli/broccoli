@@ -127,14 +127,17 @@ it("dates a claim by its London day, not its UTC one", () => {
 });
 
 it("says every expense is claimed only to someone who has expenses", () => {
-  expect(emptyExpensesText({ showAll: false, hasExpenses: true })).toBe(
+  expect(emptyExpensesText({ showAll: false, hasExpenses: true, canRecord: true })).toBe(
     "Every expense is claimed.",
   );
-  expect(emptyExpensesText({ showAll: false, hasExpenses: false })).toBe(
+  expect(emptyExpensesText({ showAll: false, hasExpenses: false, canRecord: true })).toBe(
     "No expenses yet. Add one with New expense.",
   );
-  expect(emptyExpensesText({ showAll: true, hasExpenses: true })).toBe(
+  expect(emptyExpensesText({ showAll: true, hasExpenses: true, canRecord: true })).toBe(
     "No expenses yet. Add one with New expense.",
+  );
+  expect(emptyExpensesText({ showAll: false, hasExpenses: true, canRecord: false })).toBe(
+    "No expenses to show.",
   );
 });
 

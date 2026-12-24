@@ -16,6 +16,7 @@ export function ExpensesPage() {
   const search = expensesSearch(useSearch({ from: "/_authenticated/expenses" }));
   const navigate = useNavigate({ from: "/expenses" });
   const { data: form } = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
+  const canRecord = form?.canRecordExpenses !== false;
   const tab = search.tab ?? "expenses";
   const page = {
     after: search.after,
@@ -33,7 +34,7 @@ export function ExpensesPage() {
           {t("expenses.title")}
         </h1>
         <p className="text-sm text-muted-foreground">{t("expenses.subtitle")}</p>
-        {form?.canRecordExpenses === false && (
+        {!canRecord && (
           <p className="text-sm text-muted-foreground">{t("expenses.unclaimedPrivate")}</p>
         )}
       </header>
@@ -68,6 +69,7 @@ export function ExpensesPage() {
         <MyExpenses
           // Picked expenses belong to the page they were picked on.
           key={search.after}
+          canRecord={canRecord}
           showAll={search.view === "all"}
           {...page}
         />

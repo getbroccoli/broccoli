@@ -38,6 +38,7 @@ export const expensesEn = {
   "expenses.claimCount": "{count} claims",
   "expenses.claimCountOne": "1 claim",
   "expenses.empty": "No expenses yet. Add one with New expense.",
+  "expenses.emptyToShow": "No expenses to show.",
   "expenses.emptyNotClaimed": "Every expense is claimed.",
   "expenses.claimsEmpty": "No claims yet. Select expenses and choose Claim.",
   "expenses.loadFailed": "Expenses couldn’t load.",

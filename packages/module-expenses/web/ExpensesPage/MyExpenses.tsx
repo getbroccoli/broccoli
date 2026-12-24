@@ -107,6 +107,7 @@ const COLUMNS: DataTableColumn<Row>[] = [
 
 type Props = {
   showAll: boolean;
+  canRecord: boolean;
   after: string | undefined;
   onAfter: (after: string | undefined) => void;
 };
@@ -115,7 +116,7 @@ type Props = {
  * The person's expenses, not-claimed and rejected ones first; picking some offers to claim them
  * together.
  */
-export function MyExpenses({ showAll, after, onAfter }: Props) {
+export function MyExpenses({ showAll, canRecord, after, onAfter }: Props) {
   const navigate = useNavigate();
   const [poll, setPoll] = useState(false);
   const notClaimed = useQuery(MyExpensesDocument, {
@@ -160,6 +161,7 @@ export function MyExpenses({ showAll, after, onAfter }: Props) {
             icon={Receipt}
             title={emptyExpensesText({
               showAll,
+              canRecord,
               hasExpenses: (anyExpense.data?.myExpenses.edges.length ?? 0) > 0,
             })}
           />
@@ -181,11 +183,7 @@ export function MyExpenses({ showAll, after, onAfter }: Props) {
             }}
           />
         }
-        toolbarEnd={
-          <div className="flex gap-2">
-            <NewExpenseMenu />
-          </div>
-        }
+        toolbarEnd={<div className="flex gap-2">{canRecord && <NewExpenseMenu />}</div>}
         summary={countLabel(
           rows,
           t("expenses.countOne"),
