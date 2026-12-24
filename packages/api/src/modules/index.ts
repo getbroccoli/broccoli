@@ -115,10 +115,7 @@ import { moduleFiles, orderOptionalModules, type OptionalModule } from "./option
 import {
   createTaskDecisionItemsLoader,
   createTaskService,
-  type DecideApprovalTask,
-  type ReadTaskDecisionItems,
   type ReadOutcomeLabels,
-  type TaskDecisionItems,
   TASK_TRIGGERING_EVENTS,
   taskRecordType,
   tasksModule,
@@ -158,11 +155,10 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
   }).readEmployeeNamesByUserIds;
   // Processes are built below, so a task reads its run's outcome only once the start has made them.
   const outcomeLabels: ReadOutcomeLabels = (db, taskId) => processes.readOutcomeLabels(db, taskId);
-  let decideApproval: DecideApprovalTask = () => Promise.resolve(null);
   const tasks = createTaskService({
     ...core,
     outcomeLabels,
-    decideApproval: (ctx, tx, input) => decideApproval(ctx, tx, input),
+    decideApproval: (ctx, tx, input) => processes.decideApproval(ctx, tx, input),
     isRecordTypeComposed: (recordType) =>
       Object.hasOwn(allRecordTypes, recordType) || CORE_TASK_SUBJECTS.has(recordType),
     readableRecords: (ctx, recordType, ids) =>
@@ -293,8 +289,6 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
   // Processes and notifications read the custom date and person fields through these.
   const recordTypesWithFields = customFields.addTo(recordTypes);
   const system = PrincipalSecurityContext.system();
-  let readTaskDecisionItems: ReadTaskDecisionItems = () =>
-    Promise.resolve(new Map<string, TaskDecisionItems>());
   const { notifications, emailTemplates } = createModuleNotifications({
     core,
     profiles,
@@ -304,7 +298,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     readMailer: () => mail.mailSettings.readMailer(system),
     readCompanyName: async () => (await company.readStoredCompany(system)).name ?? "",
     readOutcomeLabels: outcomeLabels,
-    readTaskDecisionItems: (...args) => readTaskDecisionItems(...args),
+    readTaskDecisionItems: (...args) => processes.readTaskDecisionItems(...args),
   });
   moduleNotifications.bind(notifications);
   // The actions process steps may run, registered by the modules that own them.
@@ -345,9 +339,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
       findPendingJobValues(tx, "processes.startRunsAfterCommit", "versionId"),
     actions,
   });
-  decideApproval = (ctx, tx, input) => processes.decideApproval(ctx, tx, input);
-  readTaskDecisionItems = processes.readTaskDecisionItems;
-  const decisionItems = createTaskDecisionItemsLoader(readTaskDecisionItems);
+  const decisionItems = createTaskDecisionItemsLoader(processes.readTaskDecisionItems);
   // After the ports, so a page's record list meets only well-formed ones; before the notify steps,
   // which read the process steps.
   const checkedProcesses = checkManualProcesses(pageDeclarations, actions, triggeringEvents);

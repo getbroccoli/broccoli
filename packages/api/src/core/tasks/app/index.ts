@@ -8,7 +8,6 @@ export {
 export type {
   ApprovalDecisionLog,
   ApprovalDecisionOutcome,
-  DecideApprovalTask,
   MarkDoneInput,
   TaskDecisionPath,
   TaskDecisionResultInput,
