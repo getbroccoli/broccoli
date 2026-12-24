@@ -1,5 +1,5 @@
 import { expect, inventory, test, testTransactor } from "#test/support";
-import { inventoryModels } from "../db";
+import { inventoryCategories, inventoryModels } from "../db";
 import { CATEGORY, SEEDED_CATEGORIES } from "../domain";
 
 const ASSET_TYPE = "inventory.Asset";
@@ -92,6 +92,24 @@ test("moves a category up, leaves the first where it is, and adds the next one l
 
   await call(admin, "inventory.addCategory", { name: "Lab equipment" });
   expect(await titles(ports, admin)).toEqual([...moved, "Lab equipment"]);
+});
+
+test("moves a category past one that shares its position", async ({ orm, seed }) => {
+  const { call, asAdmin, ports } = await inventory(orm, seed);
+  const admin = await asAdmin();
+  const position = SEEDED_CATEGORIES.length + 1;
+  await orm.insert(inventoryCategories).values([
+    { id: "0197a000-0000-7000-8000-000000000001", name: "Badges", position },
+    { id: "0197a000-0000-7000-8000-000000000002", name: "Keys", position },
+  ]);
+  const page = await ports.listRecords(admin, CATEGORY_TYPE, { filter: BOTH });
+
+  await call(admin, "inventory.moveCategory", {
+    categoryId: page.edges.at(-1)!.node.id,
+    direction: "UP",
+  });
+
+  expect((await titles(ports, admin)).slice(-2)).toEqual(["Keys", "Badges"]);
 });
 
 test("adds a trimmed category and lets a model use it", async ({ orm, seed }) => {

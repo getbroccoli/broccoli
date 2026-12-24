@@ -43,7 +43,7 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 Be an Admin or Owner, or hold the "Inventory manager" profile, and have a demo employee who has joined, such as one you invited, with Mailpit open.
 
 - [ ] An asset in stock shows "Hand out" beside "…"; an assigned one shows "Take back" instead; a reader without update rights sees neither.
-- [ ] "Hand out" opens a dialog with Holder ("Anyone but you."), From ("Empty: today."), Return by ("For a loan. Empty: theirs until taken back."), Condition (Good), the note "They get an email about it, once they have joined Broccoli." and the button "Hand out".
+- [ ] "Hand out" opens a dialog with Holder ("Anyone but you."), From ("Empty: today."), Return by ("For a loan. Empty: theirs until taken back."), Condition (Good), the note "They get an email about it if they have joined Broccoli." and the button "Hand out".
 - [ ] Choosing yourself as the holder says "You can't hand an asset to yourself." under Holder; a From after today says "Pick today or an earlier day."; a Return by before From, or before today with From empty, says "Return by can't be before <day>."
 - [ ] Handing it out from last week until yesterday closes the dialog: Status Assigned, the holder, Since last week and Return by yesterday in red; Location is empty; the asset is in Overdue; History reads "Handed out" with "Handed out to <name>".
 - [ ] Mailpit has "<asset> was handed to you" for the holder, with "Return it by <day>." (with its year when it is in another year) and "Open asset"; a holder who has not joined gets no email and the hand out still saves.
