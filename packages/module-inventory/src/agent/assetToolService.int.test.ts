@@ -111,6 +111,9 @@ test("finds a tag set to a short number, or a short number in a model's name", a
 
   expect(await found("42")).toMatchObject([{ id: short.id }]);
   expect(await found("9")).toMatchObject([{ id: pixel.id }]);
+
+  const padded = await kit.addAsset(manager, { name: "Desk lamp", tag: "00042" });
+  expect(await found("42")).toMatchObject([{ id: padded.id }, { id: short.id }]);
 });
 
 test("a manager finds a stock asset at its location with no holder", async ({ orm, seed }) => {

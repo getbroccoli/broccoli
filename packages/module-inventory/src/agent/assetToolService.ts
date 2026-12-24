@@ -97,16 +97,19 @@ async function findAssets(
   ctx: SecurityContext,
   { query, first }: { query: string; first?: number },
 ): Promise<AssetAgentAnswer> {
-  const search = (text: string) =>
+  const find = (by: Parameters<RecordPort["list"]>[1]) =>
     dependencies.assets.list(ctx, {
-      search: text,
+      ...by,
       order: { field: "tag", direction: "ASC" },
       first: first ?? FIND_PAGE,
     });
   const tag = importedTag(query);
-  let page = await search(tag);
-  // "42" is mostly 00042 said short, but may be a whole tag or part of a model's name.
-  if (page.edges.length === 0 && tag !== query) page = await search(query);
+  const isShortNumber = tag !== query;
+  // "42" is 00042 said short or a whole tag; failing both, part of a serial number or model name.
+  let page = await find(
+    isShortNumber ? { filter: [{ field: "tag", in: [tag, query] }] } : { search: query },
+  );
+  if (isShortNumber && page.edges.length === 0) page = await find({ search: query });
   const reason = page.edges.length === 0 ? `No asset you can see matches "${query}".` : null;
   return answered(dependencies, ctx, page, reason);
 }
