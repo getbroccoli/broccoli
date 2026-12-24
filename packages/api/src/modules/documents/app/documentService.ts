@@ -236,8 +236,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
         const updated = await documentRepository(tx).update(row.id, { name: newName, updatedAt });
         if (!updated)
           throw refuseDocument(logger, "NOT_FOUND", DOCUMENT_NOT_FOUND, { documentId: row.id });
-        if (newName !== row.name)
-          await appendDocumentChange(ctx, tx, row, documentRenamed(row, newName));
+        await appendDocumentChange(ctx, tx, row, documentRenamed(row, newName));
         return documentOf(updated);
       });
       logger.info(
@@ -261,15 +260,13 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
       // stays out after a category change, as the document's new readers may not see it, and a
       // move to another category's top level is the category change alone.
       const oldFolder = sameCategory ? await folderLabel(orm, row.folderId, newCategory) : null;
+      const newFolder = await folderLabel(orm, folder?.id ?? null, newCategory);
       const folderChanged = sameCategory ? (folder?.id ?? null) !== row.folderId : folder !== null;
       const changes = documentMoved(
         row,
         sameCategory ? null : { from: oldCategoryName, to: newCategory.name },
         folderChanged
-          ? {
-              from: oldFolder ?? oldCategoryName,
-              to: (await folderLabel(orm, folder?.id ?? null, newCategory)) ?? newCategory.name,
-            }
+          ? { from: oldFolder ?? oldCategoryName, to: newFolder ?? newCategory.name }
           : null,
       );
       const updatedAt = clock();
@@ -283,7 +280,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
         );
         if (!updated)
           throw refuseDocument(logger, "NOT_FOUND", DOCUMENT_NOT_FOUND, { documentId: row.id });
-        if (changes.length > 0) await appendDocumentChange(ctx, tx, row, changes);
+        await appendDocumentChange(ctx, tx, row, changes);
         return documentOf(updated);
       });
       logger.info(

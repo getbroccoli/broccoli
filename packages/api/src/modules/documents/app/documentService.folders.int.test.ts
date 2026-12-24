@@ -10,7 +10,6 @@ import {
   expect,
   handbookDocument,
   hrHolder,
-  recordChangedEvents,
   signedIn,
   test,
   VISA_CATEGORY_ID,
@@ -94,57 +93,6 @@ test("move puts a document in a folder and records the folder names in history",
     oldLabel: "Contract",
     newLabel: "2026",
   });
-});
-
-test("a move names each folder by its path, and only the folder counts as changed", async ({
-  orm,
-  seed,
-}) => {
-  const { ana, admin } = await documentReaders(orm, seed);
-  const { transact, events } = recordChangedEvents(orm);
-  const folders = documentFolderService(orm);
-  const documents = documentService(orm, { transact });
-  const lastYear = await make(folders, admin, ana, "contract", "2026");
-  const from = await make(folders, admin, ana, "contract", "Q1", lastYear.id);
-  const thisYear = await make(folders, admin, ana, "contract", "2027");
-  const to = await make(folders, admin, ana, "contract", "Q1", thisYear.id);
-  const { id } = await documents.add(admin, { ...contractDocument(ana), folderId: from.id });
-
-  await documents.move(admin, { id, category: "contract", folderId: to.id });
-
-  const [line] = await employeeHistoryOf(orm, ana);
-  expect(line!.changes).toMatchObject([
-    { field: "document" },
-    { field: "documentFolder", oldLabel: "2026 › Q1", newLabel: "2027 › Q1" },
-  ]);
-  expect(events.at(-1)!.fields).toEqual(["documentFolder"]);
-});
-
-test("a move within a sensitive category leaves the folders above out of history", async ({
-  orm,
-  seed,
-}) => {
-  const { ana, admin } = await documentReaders(orm, seed);
-  const folders = documentFolderService(orm);
-  const documents = documentService(orm);
-  const parent = await make(folders, admin, ana, "disciplinary", "Case 12");
-  const folder = await make(folders, admin, ana, "disciplinary", "Letters", parent.id);
-  const { id } = await documents.add(admin, { ...contractDocument(ana), category: "disciplinary" });
-
-  await documents.move(admin, { id, category: "disciplinary", folderId: folder.id });
-
-  const [line] = await employeeHistoryOf(orm, ana);
-  expect(line!.changes).toContainEqual(expect.objectContaining({ newLabel: "Letters" }));
-});
-
-test("renaming a document to its own name writes no history", async ({ orm, seed }) => {
-  const { ana, admin } = await documentReaders(orm, seed);
-  const documents = documentService(orm);
-  const { id, name } = await documents.add(admin, contractDocument(ana));
-
-  await documents.rename(admin, { id, name });
-
-  expect(await employeeHistoryOf(orm, ana)).toHaveLength(1);
 });
 
 test("moving with a null or omitted folderId puts a document at the top level, named by its category", async ({

@@ -32,6 +32,7 @@ export function documentAdded(document: Document, categoryName: string): FieldCh
 }
 
 export function documentRenamed(document: Document, newName: string): FieldChange[] {
+  if (newName === document.name) return [];
   return [
     {
       field: "document",
@@ -111,13 +112,14 @@ export function documentDeleted(document: Document, categoryName: string): Field
   ];
 }
 
-/** Appends the change to its history: a company document's lines sit on its own record. */
+/** Appends the change to its history, nothing without one: a company document's lines sit on its own record. */
 export async function appendDocumentChange(
   ctx: SecurityContext,
   tx: Tx,
   document: Pick<Document, "id" | "employeeId">,
   changes: FieldChange[],
 ): Promise<void> {
+  if (changes.length === 0) return;
   const line = { operation: "UPDATED" as const, cause: { kind: "EDITED_DIRECTLY" as const } };
   await history.append(
     ctx,
