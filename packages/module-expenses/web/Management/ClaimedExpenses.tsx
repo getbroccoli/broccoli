@@ -74,10 +74,10 @@ function columns(people: Map<string, PayPerson>): DataTableColumn<Row>[] {
           <Link
             to="/expenses/$expenseId"
             params={{ expenseId: row.id }}
-            className="font-medium hover:underline"
+            className="font-medium wrap-anywhere hover:underline"
             onClick={(event) => event.stopPropagation()}
           >
-            {expenseName({ ...row, miles: row.mileage?.miles ?? null })}
+            {expenseName(row)}
           </Link>
           <PhoneName person={people.get(row.employeeId)} />
           <div className="sm:hidden">{statusPill(row)}</div>
@@ -105,7 +105,7 @@ function columns(people: Map<string, PayPerson>): DataTableColumn<Row>[] {
     {
       id: "claim",
       header: t("expenses.column.claim"),
-      className: "max-sm:hidden",
+      className: "min-w-32 whitespace-normal max-sm:hidden",
       cell: (row) => {
         const claim = row.claim ?? row.rejectedFromClaim;
         if (!claim) return null;
@@ -113,7 +113,7 @@ function columns(people: Map<string, PayPerson>): DataTableColumn<Row>[] {
           <Link
             to="/expenses/claims/$claimId"
             params={{ claimId: claim.id }}
-            className="hover:underline"
+            className="wrap-anywhere hover:underline"
             onClick={(event) => event.stopPropagation()}
           >
             {claimTitle(claim)}

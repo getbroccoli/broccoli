@@ -56,9 +56,7 @@ export function SendBackDialog({
                 checked={picked.has(expense.id)}
                 onChange={() => setPicked(toggle(picked, expense.id))}
               />
-              <span className="flex-1">
-                {expenseName({ ...expense, miles: expense.mileage?.miles ?? null })}
-              </span>
+              <span className="min-w-0 flex-1 wrap-anywhere">{expenseName(expense)}</span>
               <span className="text-right tabular-nums">
                 <PaidAmount expense={expense} />
               </span>

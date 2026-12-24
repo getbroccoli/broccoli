@@ -12,7 +12,7 @@ export function ClaimLink({ claim, inRow = false }: { claim: ClaimRef; inRow?: b
     <Link
       to="/expenses/claims/$claimId"
       params={{ claimId: claim.id }}
-      className={inRow ? "font-medium hover:underline" : "hover:underline"}
+      className={`wrap-anywhere hover:underline ${inRow ? "font-medium" : ""}`}
       onClick={inRow ? (event) => event.stopPropagation() : undefined}
     >
       {claimTitle(claim)}
@@ -25,6 +25,7 @@ export function claimColumn<Row extends ClaimRef>(): DataTableColumn<Row> {
   return {
     id: "claim",
     header: t("expenses.column.claim"),
+    className: "min-w-32 whitespace-normal",
     cell: (row) => <ClaimLink claim={row} inRow />,
   };
 }

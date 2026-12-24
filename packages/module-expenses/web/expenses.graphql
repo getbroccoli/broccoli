@@ -30,6 +30,8 @@ fragment ExpenseRowParts on Expense {
   }
   mileage {
     miles
+    destination
+    returnJourney
   }
   lines {
     id

@@ -27,6 +27,14 @@ test("cuts a long name to a claim title", async () => {
   expect(claim).toHaveBeenCalledWith(["e1"], "a".repeat(120));
 });
 
+test("does not cut an emoji in half", async () => {
+  const claim = vi.fn(() => Promise.resolve());
+
+  await claimSaved({ ...parking, merchant: `${"a".repeat(119)}🍵` }, claim);
+
+  expect(claim).toHaveBeenCalledWith(["e1"], "a".repeat(119));
+});
+
 test("does not claim an expense that has a warning", async () => {
   const claim = vi.fn(() => Promise.resolve());
 

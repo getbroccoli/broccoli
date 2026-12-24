@@ -164,18 +164,18 @@ function RateGrid({ rates, editing, draft, disabled, onChange }: GridProps) {
               <PenceCell
                 editing={editing}
                 value={editing ? draft[rate.vehicle].first : String(rate.companyFirstPence)}
-                label={t("settings.expenses.rates.first")}
+                label={`${t(`mileage.vehicle.${rate.vehicle}`)}, ${t("settings.expenses.rates.first")}`}
                 disabled={disabled}
                 onChange={(first) => onChange(setPence(draft, rate.vehicle, "first", first))}
               />
               <PenceCell
                 editing={editing}
                 value={editing ? draft[rate.vehicle].above : String(rate.companyAbovePence)}
-                label={t("settings.expenses.rates.above")}
+                label={`${t(`mileage.vehicle.${rate.vehicle}`)}, ${t("settings.expenses.rates.above")}`}
                 disabled={disabled}
                 onChange={(above) => onChange(setPence(draft, rate.vehicle, "above", above))}
               />
-              <td className="px-4 py-3 text-right whitespace-nowrap text-muted-foreground">
+              <td className="px-4 py-3 text-right text-muted-foreground sm:whitespace-nowrap">
                 {hmrcRateText(rate.hmrcFirstPence, rate.hmrcAbovePence)}
               </td>
             </tr>
@@ -203,7 +203,7 @@ function PenceCell({ editing, value, label, disabled, onChange }: CellProps) {
           inputMode="numeric"
           value={value}
           disabled={disabled}
-          className="ml-auto h-9 w-20 text-right"
+          className="ml-auto h-9 w-13 text-right sm:w-20"
           onChange={(event) => onChange(event.target.value)}
         />
       ) : (

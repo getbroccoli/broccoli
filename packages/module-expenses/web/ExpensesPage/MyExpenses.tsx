@@ -52,16 +52,16 @@ const COLUMNS: DataTableColumn<Row>[] = [
     id: "expense",
     header: t("expenses.column.expense"),
     // Let the name scroll away so it can't cover a rejection reason.
-    className: "max-lg:left-auto max-lg:shadow-none",
+    className: "min-w-32 whitespace-normal max-lg:left-auto max-lg:shadow-none",
     cell: (row) => (
       <div className="flex min-w-0 max-w-full flex-col items-start gap-1">
         <Link
           to="/expenses/$expenseId"
           params={{ expenseId: row.id }}
-          className="font-medium hover:underline"
+          className="font-medium wrap-anywhere hover:underline"
           onClick={(event) => event.stopPropagation()}
         >
-          {expenseName({ ...row, miles: row.mileage?.miles ?? null })}
+          {expenseName(row)}
         </Link>
         <WarningChips warnings={row.warnings} />
         <div className="sm:hidden">{statusPill(row)}</div>
@@ -88,7 +88,7 @@ const COLUMNS: DataTableColumn<Row>[] = [
       const claim = row.claim ?? row.rejectedFromClaim;
       return claim ? claimTitle(claim) : "";
     },
-    className: "max-sm:hidden",
+    className: "min-w-32 wrap-anywhere whitespace-normal max-sm:hidden",
   },
   {
     id: "status",
@@ -196,7 +196,7 @@ export function MyExpenses({ showAll, after, onAfter }: Props) {
         selection={{
           selectedIds,
           onChange: setSelectedIds,
-          rowLabel: (row) => expenseName({ ...row, miles: row.mileage?.miles ?? null }),
+          rowLabel: (row) => expenseName(row),
           canSelect: (row) =>
             CLAIMABLE.includes(row.status) && !row.readingReceipt && row.total !== null,
         }}

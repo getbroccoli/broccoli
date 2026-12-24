@@ -7,6 +7,7 @@ import {
 
 import type { ExpenseKind, ExpenseVatRate } from "./__generated__/graphql";
 import { t } from "./i18n";
+import { milesLabel } from "./mileageText";
 
 /** Money as the API sends it: minor units as text, in a currency. */
 export type Money = { minor: string; currency: string };
@@ -82,12 +83,12 @@ export function categoryText(lines: readonly { category: { name: string } | null
 /** How often a list or an open expense refreshes while a receipt is still being read. */
 export const RECEIPT_POLL_MS = 3000;
 
-/** A receipt's merchant, "Reading receipt…" while that is still unknown, "Receipt draft" once read without one, "Mileage · 38 miles" or "Per diem · Client visit". */
+/** A receipt's merchant, "Reading receipt…" while that is still unknown, "Receipt draft" once read without one, "Mileage · 38 miles to York" or "Per diem · Client visit". */
 export function expenseName(row: {
   kind: ExpenseKind;
   merchant: string | null;
   description: string | null;
-  miles: string | null;
+  mileage: { miles: string; destination: string; returnJourney: boolean } | null;
   readingReceipt?: boolean;
 }): string {
   if (row.kind === "PER_DIEM") {
@@ -97,13 +98,15 @@ export function expenseName(row: {
   }
   if (row.readingReceipt && row.merchant === null) return t("expenses.readingReceipt");
   if (row.merchant !== null) return row.merchant;
-  if (row.miles === null) {
+  if (!row.mileage) {
     // A saved expense by hand always has a merchant, so a receipt without one is still a draft.
     return row.kind === "RECEIPT" ? t("newExpense.receiptDraft") : t("expenses.column.expense");
   }
-  const miles = row.miles;
-  const shown = miles.endsWith(".0") ? miles.slice(0, -2) : miles;
-  return t("expenses.mileageName", { miles: shown });
+  const { miles, destination, returnJourney } = row.mileage;
+  return t(returnJourney ? "expenses.mileageReturnName" : "expenses.mileageName", {
+    miles: milesLabel(miles),
+    destination,
+  });
 }
 
 /** Categories on a list row. Mileage and per diem have none; a receipt skips a line that has none yet. */

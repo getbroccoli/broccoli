@@ -18,6 +18,7 @@ import { loadFailedNotice } from "../tableNotes";
 
 import { ClaimExpenses } from "./ClaimExpenses";
 import { FinanceClaimActions } from "./FinanceClaimActions";
+import { MissingBankNotice } from "./MissingBankNotice";
 import { WithdrawClaimButton } from "./WithdrawClaimButton";
 
 /**
@@ -35,7 +36,10 @@ export function ClaimPage() {
   });
   const claim = data?.expenseClaim;
   const holderId = claim?.approvalHolder?.employeeId;
-  const { people, namesReady } = usePayPeople([holderId]);
+  const own = !!claim && claim.employeeId === viewer.employee?.id;
+  // Only the person's own claim asks for their bank details.
+  const ownToPayId = own && claim.status === "TO_PAY" ? claim.employeeId : null;
+  const { people, namesReady } = usePayPeople([holderId, ownToPayId]);
   if (!claim) {
     return loading ? (
       <Skeleton className="h-[400px] rounded-xl" />
@@ -66,12 +70,13 @@ export function ClaimPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {claim.status === "SUBMITTED" && claim.employeeId === viewer.employee?.id && (
-            <WithdrawClaimButton claimId={claim.id} />
-          )}
+          {claim.status === "SUBMITTED" && own && <WithdrawClaimButton claimId={claim.id} />}
           <FinanceClaimActions claim={claim} />
         </div>
       </header>
+      {ownToPayId && people.get(ownToPayId)?.bank === null && (
+        <MissingBankNotice employeeId={ownToPayId} />
+      )}
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <section aria-labelledby="claim-expenses" className="flex min-w-0 flex-col gap-3">
           <h2 id="claim-expenses" className="text-[15px] font-semibold">
