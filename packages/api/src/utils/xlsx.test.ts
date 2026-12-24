@@ -45,6 +45,11 @@ it.each([
   [-20, '_-"£"* #,##0.00_-;\\-"£"* #,##0.00_-', "£-20"],
   [80, "[$SEK]\\ #,##0", "SEK80"],
   [80, "\\$#,##0", "$80"],
+  [80, "#,##0.00[$ €]", "€80"],
+  [80, "[$(EUR)] 0", "EUR80"],
+  [80, "[$US$-409]0", "US$80"],
+  [80, "[$kr-41D] 0", "80"],
+  [80, "[$Fr.-807] 0", "80"],
   [1, "00000", "00001"],
   [1234567, "00000", "1234567"],
   [80, '#,##0 "EUR"', "EUR80"],
@@ -57,6 +62,17 @@ it.each([
   const bytes = sampleXlsxFile({ sheets: [{ name: "Assets", rows: [[{ number, format }]] }] });
 
   expect(await parseXlsx(bytes)).toEqual([{ name: "Assets", rows: [[text]] }]);
+});
+
+it("refuses a sheet of unclosed cells quickly", async () => {
+  const bytes = sampleXlsxFile({
+    sheets: [
+      { name: "Assets", rows: [[{ number: 5, format: "[$€-2]0" }]] },
+      { name: "Hostile", xml: `<worksheet><sheetData>${'<c a="1">'.repeat(200_000)}` },
+    ],
+  });
+
+  expect(await parseXlsx(bytes, 5_000)).toBeNull();
 });
 
 it("reads an empty cell with a currency format as empty", async () => {

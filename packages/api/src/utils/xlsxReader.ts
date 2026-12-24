@@ -105,23 +105,31 @@ function keepNumberFormats(entries: Unzipped): void {
   }
 }
 
-/** A sheet's cell with content: its tag, attributes and content. */
-const CELL = /<((?:\w+:)?c)(\s[^>]*[^>/])>(.*?)<\/\1>/gs;
+/** A sheet's cell with content: its tag, attributes, and content up to its end or another cell. */
+const CELL = /<((?:\w+:)?c)(\s[^<>]*[^<>/])>((?:(?!<\/?\1[\s>]).)*)<\/\1>/gs;
 
 const SAVED_NUMBER = /(<(?:\w+:)?v>)(-?[\d.]+(?:E[+-]?\d+)?)/i;
 
 /** A number with its format's currency or leading zeros; without them, as `plainNumber` writes it. */
 function shownNumber(value: number, format: string): string {
-  const [shape = ""] = format.replace(/\[\$-[^\]]*\]/g, "").split(";");
-  const [, listed, symbol, code] = CURRENCY.exec(shape) ?? [];
-  const currency = listed ?? symbol ?? (CURRENCY_CODES.has(code ?? "") ? code : undefined);
-  if (currency && /[0#]/.test(shape)) return currency + plainNumber(value);
+  const [shape = ""] = format.split(";");
+  const currency = /[0#]/.test(shape) ? currencyIn(shape) : undefined;
+  if (currency) return currency + plainNumber(value);
   const padded = /^0+$/.test(shape) && Number.isInteger(value) && value >= 0;
   return padded ? String(value).padStart(shape.length, "0") : plainNumber(value);
 }
 
-/** The currency a number format names: `[$€-2]`, `"£"`, `US$` or `"EUR"`. */
-const CURRENCY = /\[\$([\p{L}\p{Sc}]+)|(\p{L}*\p{Sc})|"\s*([A-Z]{3})\s*"/u;
+/**
+ * The currency symbol or code a number format shows: `€` in `[$€-2]`, `US$`, or `EUR` in `"EUR"`.
+ * shortcut: letters such as `kr` or `Fr.` name no single currency, so such an amount stays a plain
+ * number; map their locale to a currency when a company imports them.
+ */
+function currencyIn(shape: string): string | undefined {
+  // `[$€-2]` marks a currency with a dollar sign of its own, and `-2` is its locale.
+  const text = shape.replace(/\[\$([^\]-]*)[^\]]*\]/g, '"$1"');
+  const codes = text.match(/\b[A-Z]{3}\b/g) ?? [];
+  return /\p{L}*\p{Sc}/u.exec(text)?.[0] ?? codes.find((code) => CURRENCY_CODES.has(code));
+}
 
 const CURRENCY_CODES = new Set(Intl.supportedValuesOf("currency"));
 
@@ -144,7 +152,8 @@ function cellFormats(styles: string): string[] {
     if (tag === "cellXfs") inCellStyles = true;
     if (tag === "numFmt") {
       const { numFmtId, formatCode } = attributes();
-      codes.set(numFmtId ?? "", decodeEntities(formatCode ?? ""));
+      // Spreadsheets allow 255 characters; a longer one only costs time to read.
+      codes.set(numFmtId ?? "", decodeEntities(formatCode ?? "").slice(0, 255));
     }
     if (tag === "xf" && inCellStyles) formats.push(codes.get(attributes().numFmtId ?? "") ?? "");
   });
