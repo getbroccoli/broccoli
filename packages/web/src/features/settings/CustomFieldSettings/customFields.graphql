@@ -50,6 +50,7 @@ query ShownLinkRecords($recordType: ID!) {
   records(recordType: $recordType, first: 100) {
     edges {
       node {
+        recordType
         id
         title
       }
