@@ -19,7 +19,7 @@ import { claimCurrency } from "./claimReady";
 import type { ExpensesDependencies } from "./dependencies";
 import { expenseNames } from "./expenseNames";
 import { EXPENSE_RECORD_TYPE, expenseProperty, readableExpenses } from "./expenseRecordType";
-import { mileageTotalsForClaim } from "./mileageReprice";
+import { type JourneyPay, mileageTotalsForClaim } from "./mileageReprice";
 
 export type { ReceiptFact } from "./checkBatch";
 
@@ -134,7 +134,7 @@ async function quoteClaim(
     [...wanted].flatMap((id) => (id && byId.get(id)) || []),
   );
   const minor = [
-    ...mileage.values(),
+    ...[...mileage.values()].map((pay) => pay.minor),
     ...lines
       .filter(({ expenseId }) => !mileage.has(expenseId))
       .map((line) => pays.get(line.id) ?? line.amountMinor),
@@ -153,17 +153,17 @@ async function quoteClaim(
   };
 }
 
-/** A journey that other journeys in the claim push past the full rate. */
+/** A journey that pays less than it shows: its miles pass the full rate, or the rate went down. */
 function mileageCut(
   { id, totalMinor, totalCurrency: currency }: StoredExpense,
-  pays: bigint | undefined,
+  pays: JourneyPay | undefined,
 ): { expenseId: string; text: string } | null {
-  if (pays === undefined || totalMinor === null || pays >= totalMinor) return null;
-  const amounts = `${moneyText({ minor: pays, currency })} of ${moneyText({ minor: totalMinor, currency })}`;
-  return {
-    expenseId: id,
-    text: `You get ${amounts}. Miles after 10,000 in a tax year pay the lower rate.`,
-  };
+  if (pays === undefined || totalMinor === null || pays.minor >= totalMinor) return null;
+  const amounts = `${moneyText({ minor: pays.minor, currency })} of ${moneyText({ minor: totalMinor, currency })}`;
+  const reason = pays.aboveBand
+    ? "Miles after 10,000 in a tax year are paid at the lower rate."
+    : "The mileage rate has changed since you added this.";
+  return { expenseId: id, text: `You get ${amounts}. ${reason}` };
 }
 
 async function claimPays(

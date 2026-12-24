@@ -21,6 +21,7 @@ import {
   pricedExpenseWrites,
   type PricedWriteDependencies,
   requireEmployee,
+  savedExpense,
 } from "./pricedExpenseWrites";
 
 /** Most minor units one day rate may be, so a typo cannot pay a fortune. */
@@ -33,7 +34,10 @@ export interface PerDiemOperations {
   /** Replaces a not-claimed per diem expense; CONFLICT once it waits in a claim. */
   updatePerDiem(ctx: SecurityContext, input: PerDiemInput & { id: string }): Promise<ExpenseView>;
   /** The price of a trip now, without storing it. */
-  perDiemQuote(ctx: SecurityContext, input: PerDiemInput): Promise<PerDiemQuoteView>;
+  perDiemQuote(
+    ctx: SecurityContext,
+    input: PerDiemInput & { expenseId?: string | null },
+  ): Promise<PerDiemQuoteView>;
   /** The places abroad with HMRC and company day rates, matching `search` when given. */
   perDiemRates(ctx: SecurityContext, search?: string | null): Promise<StoredPerDiemRate[]>;
   /** Sets company day rates of places. HMRC rates stay as seeded. Needs expenses settings. */
@@ -61,9 +65,10 @@ export function perDiemOperations(
       writes.replace(ctx, id, "per_diem", (tx, _employeeId, currency) =>
         perDiemFields(tx, exchangeRates, input, currency),
       ),
-    async perDiemQuote(ctx, input) {
-      requireEmployee(ctx);
-      const currency = await companyCurrency.read(ctx);
+    async perDiemQuote(ctx, { expenseId, ...input }) {
+      const employeeId = requireEmployee(ctx);
+      const saved = await savedExpense(orm, employeeId, expenseId);
+      const currency = saved?.totalCurrency ?? (await companyCurrency.read(ctx));
       return transact((tx) => perDiemQuoteFor(tx, exchangeRates, input, currency));
     },
     perDiemRates: (_ctx, search) => perDiemRepository(orm).listRates(search ?? undefined),

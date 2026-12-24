@@ -224,19 +224,12 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
             <ReceiptFile expenseId={expenseId} />
           </div>
           <div className="flex min-w-0 flex-col gap-4" onFocusCapture={onFocusCapture}>
-            {reading && !failed && (
-              <p
-                role="status"
-                className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground"
-              >
-                <CircleNotch aria-hidden className="size-4 shrink-0 animate-spin" />
-                {t("newExpense.reading")}
-              </p>
-            )}
+            {reading && !failed && <ReadingNote />}
             {expense && form.data ? (
               <ExpenseEditor
                 formId={formId}
-                initial={valuesOf(expense, companyToday(), form.data.expenseCurrency)}
+                initial={valuesOf(expense, companyToday(), expense.currency)}
+                currency={expense.currency}
                 marks={expense.filledFromReceipt}
                 receiptTotal={expense.receiptTotal}
                 warnings={expense.warnings}
@@ -275,4 +268,16 @@ function ReceiptFile({ expenseId }: { expenseId: string }) {
       <span className="truncate">{name}</span>
     </p>
   ));
+}
+
+function ReadingNote() {
+  return (
+    <p
+      role="status"
+      className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground"
+    >
+      <CircleNotch aria-hidden className="size-4 shrink-0 animate-spin" />
+      {t("newExpense.reading")}
+    </p>
+  );
 }

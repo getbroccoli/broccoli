@@ -62,3 +62,24 @@ test("refuses to change a claimed per diem", async ({ orm, seed }) => {
 
   expect(await expenseOf(services, employee.ctx, expense.id)).toEqual(claimed);
 });
+
+test("quotes a saved trip in its own currency after the company changed its own", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const trip = {
+    description: null,
+    leaveAt: "2026-12-08T06:10",
+    returnAt: "2026-12-09T06:10",
+    placeId: null,
+    meals: [],
+  };
+  const saved = await services.expenses.createPerDiem(employee.ctx, trip);
+  const inEuros = expensesServices(orm, undefined, { currency: "EUR" });
+
+  const quote = await inEuros.expenses.perDiemQuote(employee.ctx, { ...trip, expenseId: saved.id });
+
+  expect(quote.total).toEqual(saved.total);
+});

@@ -92,6 +92,8 @@ export interface ExpenseView extends Omit<
   | "receiptTotalCurrency"
   | "filledFromReceipt"
 > {
+  /** The currency it is kept in, set when it was created. */
+  currency: string;
   total: Money | null;
   /** What its claim pays when a category limit cut it. Null when it pays the total. */
   pays: Money | null;
@@ -164,6 +166,7 @@ export function expenseView(
   } = expense;
   return {
     ...fields,
+    currency,
     total: totalMinor === null ? null : { minor: totalMinor, currency },
     pays: paysOf(lines, currency),
     vat: vatOf(lines, currency),

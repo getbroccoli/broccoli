@@ -37,8 +37,8 @@ export function travelResolvers(expenses: ExpenseService): {
       mileageQuote: (_parent, { input }, context) =>
         expenses.mileageQuote(context.getActor(), quoteInput(input)),
       mileageRates: (_parent, _args, context) => expenses.listMileageRates(context.getActor()),
-      perDiemQuote: (_parent, { input }, context) =>
-        expenses.perDiemQuote(context.getActor(), perDiemInput(input)),
+      perDiemQuote: (_parent, { input, expenseId }, context) =>
+        expenses.perDiemQuote(context.getActor(), { ...perDiemInput(input), expenseId }),
       perDiemRates: (_parent, { search }, context) =>
         expenses.perDiemRates(context.getActor(), search),
       perDiemSettings: (_parent, _args, context) => expenses.perDiemSettings(context.getActor()),

@@ -57,7 +57,7 @@ test("records an expense of two lines with the VAT each holds", async ({ orm, se
   });
 });
 
-test("refuses a retired category and says to choose another one", async ({ orm, seed }) => {
+test("names a retired category and says to choose another one", async ({ orm, seed }) => {
   const services = expensesServices(orm);
   const employee = await expensesEmployee(orm, seed);
   const training = (await services.categories.listCategories(ADMIN)).find(
@@ -74,7 +74,7 @@ test("refuses a retired category and says to choose another one", async ({ orm, 
     }),
   ).rejects.toMatchObject({
     code: "INVALID_INPUT",
-    message: "This category can no longer be used. Choose another one.",
+    message: "Training can no longer be used. Choose another category.",
   });
 });
 

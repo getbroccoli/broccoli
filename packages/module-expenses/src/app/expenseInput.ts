@@ -76,18 +76,18 @@ async function requireActiveCategories(
   lines: readonly { categoryId: string | null }[],
 ): Promise<void> {
   const ids = [...new Set(lines.flatMap(({ categoryId }) => (categoryId ? [categoryId] : [])))];
-  const active = new Set(
-    (await categoryRepository(tx).findByIds(ids)).filter((c) => c.active).map(({ id }) => id),
-  );
+  const known = await categoryRepository(tx).findByIds(ids);
+  const active = new Set(known.filter((category) => category.active).map(({ id }) => id));
   const refused = lines.flatMap(({ categoryId }, index) =>
     categoryId !== null && active.has(categoryId)
       ? []
       : [{ field: `lines.${index}.category`, code: "unavailable" }],
   );
   if (refused.length > 0) {
+    const retired = known.filter((category) => !category.active).map(({ name }) => name);
     throw new ApplicationError(
       "INVALID_INPUT",
-      "This category can no longer be used. Choose another one.",
+      `${retired.join(", ") || "This category"} can no longer be used. Choose another category.`,
       refused,
     );
   }

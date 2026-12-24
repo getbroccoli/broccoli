@@ -53,6 +53,7 @@ export function PerDiemExpense({ expense }: Props) {
       <PerDiemForm
         key={JSON.stringify(initial)}
         initial={initial}
+        expenseId={expense.id}
         stored={{ lines: expense.lines, total: expense.total }}
         lockedReason={lockedReason(expense, viewer.employee?.id)}
         saving={loading}

@@ -10,8 +10,10 @@ type ClaimLine = {
   total: Money;
 };
 
+type Props = { claims: readonly ClaimLine[] };
+
 /** The claims in a Mark paid dialog, with their total. */
-export function PaidClaimTable({ claims }: { claims: readonly ClaimLine[] }) {
+export function PaidClaimTable({ claims }: Props) {
   return (
     <div className="overflow-x-auto rounded-lg border border-border text-sm">
       <table className="w-full">

@@ -88,7 +88,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
   const { focused, onFocusCapture, boxFields, setBoxFields } = useFocusedReceiptField();
   const claimable = isClaimable(expense);
   const viewer = useViewer();
-  const initial = valuesOf(expense, companyToday(), form.data?.expenseCurrency ?? "");
+  const initial = valuesOf(expense, companyToday(), expense.currency);
   const scanning = form.data?.expenseReceiptReading === true;
   const showDrop =
     scanning && claimable && (expense.readingReceipt || (emptyReceipt(expense) && !byHand));
@@ -143,7 +143,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
       <div onFocusCapture={onFocusCapture}>
         <ExpenseEditor
           initial={initial}
-          currency={expense.total?.currency}
+          currency={expense.currency}
           marks={expense.filledFromReceipt}
           receiptTotal={expense.receiptTotal}
           warnings={expense.warnings}

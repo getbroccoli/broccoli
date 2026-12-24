@@ -48,16 +48,25 @@ export async function refreshEmployeeMileage(tx: Tx, employeeId: string): Promis
   await refreshOpenMileage(tx, open);
 }
 
+/** What a journey would pay, and whether some of its miles are past the full rate. */
+export interface JourneyPay {
+  minor: bigint;
+  aboveBand: boolean;
+}
+
 /** What each journey would pay in one claim of these expenses, priced as submitting prices them. */
 export async function mileageTotalsForClaim(
   db: Orm | Tx,
   ordered: readonly StoredExpense[],
-): Promise<ReadonlyMap<string, bigint>> {
+): Promise<ReadonlyMap<string, JourneyPay>> {
   const priced = await priceEach(db, ordered, true);
   return new Map(
-    priced.map(({ expense, fields }) => [
+    priced.map(({ expense, change }) => [
       expense.id,
-      fields?.totalMinor ?? expense.totalMinor ?? 0n,
+      {
+        minor: change?.fields.totalMinor ?? expense.totalMinor ?? 0n,
+        aboveBand: change?.aboveBand ?? false,
+      },
     ]),
   );
 }
@@ -68,10 +77,10 @@ async function repriceEach(
   running: boolean,
 ): Promise<Map<string, StoredExpense>> {
   const updated = new Map<string, StoredExpense>();
-  for (const { expense, fields } of await priceEach(tx, ordered, running)) {
+  for (const { expense, change } of await priceEach(tx, ordered, running)) {
     updated.set(
       expense.id,
-      fields ? await expenseRepository(tx).replace(expense.id, fields) : expense,
+      change ? await expenseRepository(tx).replace(expense.id, change.fields) : expense,
     );
   }
   return updated;
@@ -79,8 +88,14 @@ async function repriceEach(
 
 interface PricedJourney {
   expense: StoredExpense;
-  /** What to store. Null when the lines already there stay. */
-  fields: ExpenseFields | null;
+  /** Null when the lines already there stay. */
+  change: PriceChange | null;
+}
+
+interface PriceChange {
+  /** What to store. */
+  fields: ExpenseFields;
+  aboveBand: boolean;
 }
 
 /**
@@ -112,7 +127,7 @@ async function priceEach(
     const extraTenths = running ? (extra.get(key) ?? 0) : 0;
     priced.push({
       expense,
-      fields: priceOne(expense, journey, lines.get(expense.id) ?? [], loaded, extraTenths),
+      change: priceOne(expense, journey, lines.get(expense.id) ?? [], loaded, extraTenths),
     });
     if (journey.vehicle === "car_or_van") extra.set(key, extraTenths + journey.milesTenths);
   }
@@ -125,14 +140,17 @@ function priceOne(
   lines: readonly StoredLine[],
   loaded: PricedFrom,
   extraTenths: number,
-): ExpenseFields | null {
+): PriceChange | null {
   const quote = quoteFrom(loaded, expense.employeeId, journey, expense.totalCurrency, extraTenths);
   // A rate of nothing cannot be stored. Leave the lines already there rather than fail the read.
   if (!quote || quote.totalMinor <= 0n || quote.lines.some((line) => line.amountMinor <= 0n)) {
     return null;
   }
   if (expense.totalMinor === quote.totalMinor && linesMatch(lines, quote)) return null;
-  return fieldsOf(journey, quote, expense.totalCurrency, expense.description);
+  return {
+    fields: fieldsOf(journey, quote, expense.totalCurrency, expense.description),
+    aboveBand: quote.lines.some(({ band }) => band === "above"),
+  };
 }
 
 function journeyOf(expense: StoredExpense & { spendDate: string }, row: StoredMileage): Journey {

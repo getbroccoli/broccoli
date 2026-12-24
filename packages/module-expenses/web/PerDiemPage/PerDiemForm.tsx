@@ -19,6 +19,8 @@ import { PlacePicker } from "./PlacePicker";
 
 type Props = {
   initial: PerDiemValues;
+  /** The saved trip; none for a new one. */
+  expenseId?: string;
   /** The saved trip's lines and total, shown while the form is locked; otherwise the live quote shows. */
   stored?: { lines: readonly PerDiemLine[]; total: Money | null };
   /** Why the fields can't change; without one they can. */
@@ -35,6 +37,7 @@ type Props = {
 /** A per diem trip's times, destination and meals beside what it pays. */
 export function PerDiemForm({
   initial,
+  expenseId,
   stored,
   lockedReason,
   saving,
@@ -143,6 +146,7 @@ export function PerDiemForm({
       </form>
       <PerDiemCalculation
         values={values}
+        expenseId={expenseId}
         stored={!!lockedReason && stored && stored.lines.length > 0 ? stored : null}
         disabled={disabled}
         onDayChange={setDay}
