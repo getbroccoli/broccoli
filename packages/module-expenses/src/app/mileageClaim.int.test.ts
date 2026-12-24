@@ -269,3 +269,44 @@ test("quotes a saved journey in its own currency after the company changed its o
 
   expect(quote.total).toEqual({ minor: 550n, currency: "GBP" });
 });
+
+test("pays the car's miles when the company pays nothing for passengers", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const journey = await recordMileage(services, employee.ctx, { miles: "20.0", passengers: 1 });
+  expect(journey.total).toEqual({ minor: 1_200n, currency: "GBP" });
+
+  await services.expenses.updateMileageRates(ADMIN, [
+    { vehicle: "passenger", companyFirstPence: 0, companyAbovePence: 0 },
+  ]);
+  const claim = await services.claims.claimExpenses(employee.ctx, {
+    expenseIds: [journey.id],
+    title: null,
+  });
+
+  expect(claim.total).toEqual({ minor: 1_100n, currency: "GBP" });
+});
+
+test("refuses to claim a journey whose rate became nothing", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const journey = await recordMileage(services, employee.ctx);
+  await services.expenses.updateMileageRates(ADMIN, [
+    { vehicle: "car_or_van", companyFirstPence: 0, companyAbovePence: 0 },
+  ]);
+
+  expect(await services.checks.quoteClaim(employee.ctx, [journey.id])).toMatchObject({
+    total: { minor: 0n },
+    cuts: [{ text: "You get £0.00 of £5.50. The mileage rate has changed since you added this." }],
+  });
+  const claiming = services.claims.claimExpenses(employee.ctx, {
+    expenseIds: [journey.id],
+    title: null,
+  });
+
+  await expect(claiming).rejects.toMatchObject({
+    message: "A journey here pays nothing at the current mileage rates. Leave it out.",
+  });
+  const read = (await services.expenses.readExpenses(employee.ctx, [journey.id])).get(journey.id)!;
+  expect(read).toMatchObject({ status: "not_claimed", total: { minor: 550n, currency: "GBP" } });
+});

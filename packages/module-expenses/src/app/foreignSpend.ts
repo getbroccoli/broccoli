@@ -3,7 +3,12 @@ import type { Tx } from "@getbroccoli/sdk/db";
 import type { ExchangeRates } from "@getbroccoli/sdk/exchangeRates";
 import { parseCurrencyCode, parseMoneyAmount } from "@getbroccoli/sdk/money";
 
-import { expenseSettingsRepository, type ExpenseFields, type ExpenseLineWrite } from "../db";
+import {
+  type ExpenseFields,
+  type ExpenseLineWrite,
+  expenseSettingsRepository,
+  settingsRepository,
+} from "../db";
 import {
   cardRate,
   convertMinor,
@@ -47,12 +52,17 @@ export async function pricedReceipt(
   currency: string,
   exchangeRates: ExchangeRates,
 ): Promise<ReceiptMoney> {
-  if (!input.foreign) return domesticReceipt(input, currency);
-  return foreignReceipt(tx, input, currency, exchangeRates);
+  const { vatRegistered } = await settingsRepository(tx).read();
+  if (!input.foreign) return domesticReceipt(input, currency, vatRegistered);
+  return foreignReceipt(tx, input, currency, exchangeRates, vatRegistered);
 }
 
-function domesticReceipt(input: ExpenseInput, currency: string): ReceiptMoney {
-  const priced = priceLines(domesticLines(input, currency));
+function domesticReceipt(
+  input: ExpenseInput,
+  currency: string,
+  vatRegistered: boolean,
+): ReceiptMoney {
+  const priced = priceLines(domesticLines(input, currency), vatRegistered);
   return {
     totalMinor: priced.totalMinor,
     totalCurrency: currency,
@@ -66,6 +76,7 @@ async function foreignReceipt(
   input: ExpenseInput,
   currency: string,
   exchangeRates: ExchangeRates,
+  vatRegistered: boolean,
 ): Promise<ReceiptMoney> {
   const foreign = input.foreign!;
   const code = parseCurrencyCode(foreign.currency);
@@ -85,6 +96,7 @@ async function foreignReceipt(
       : shareCharged(settled.chargedMinor, originalMinors);
   const priced = priceLines(
     originals.map((line, index) => ({ ...line, amountMinor: amounts[index]! })),
+    vatRegistered,
   );
   const { foreignRateTolerancePercent } = await expenseSettingsRepository(tx).read();
   return {

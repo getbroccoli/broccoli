@@ -1,3 +1,4 @@
+import { ApplicationError } from "@getbroccoli/sdk";
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
 
 import {
@@ -9,7 +10,7 @@ import {
   type StoredMileage,
 } from "../db";
 import {
-  isPayable,
+  isPastFullRate,
   type MileageQuote,
   ratesInForce,
   taxYearStart,
@@ -84,12 +85,23 @@ async function repriceEach(
 ): Promise<Map<string, StoredExpense>> {
   const updated = new Map<string, StoredExpense>();
   for (const { expense, change } of await priceEach(tx, ordered, running)) {
+    const paysNothing = change?.fields.totalMinor === 0n;
+    if (paysNothing && running) refuseUnpaidJourney();
+    // An expense of nothing cannot be stored, so an open one keeps the lines already there.
+    const stored = change && !paysNothing;
     updated.set(
       expense.id,
-      change ? await expenseRepository(tx).replace(expense.id, change.fields) : expense,
+      stored ? await expenseRepository(tx).replace(expense.id, change.fields) : expense,
     );
   }
   return updated;
+}
+
+function refuseUnpaidJourney(): never {
+  const message = "A journey here pays nothing at the current mileage rates. Leave it out.";
+  throw new ApplicationError("INVALID_INPUT", message, [
+    { field: "expenseIds", code: "checks", message },
+  ]);
 }
 
 interface PricedJourney {
@@ -148,8 +160,7 @@ function priceOne(
   extraTenths: number,
 ): PriceChange | null {
   const quote = quoteFrom(loaded, expense.employeeId, journey, expense.totalCurrency, extraTenths);
-  // A rate of nothing cannot be stored. Leave the lines already there rather than fail the read.
-  if (!quote || !isPayable(quote)) return null;
+  if (!quote) return null;
   if (expense.totalMinor === quote.totalMinor && linesMatch(lines, quote)) return null;
   const ratesNow = new Set<number | null>(
     ratesInForce(loaded.rates, journey.spendDate).flatMap((rate) => [
@@ -160,7 +171,7 @@ function priceOne(
   return {
     fields: fieldsOf(journey, quote, expense.totalCurrency, expense.description),
     pastFullRate:
-      quote.lines.some(({ band }) => band === "above") &&
+      isPastFullRate(journey.vehicle, quote) &&
       lines.every(({ ratePence }) => ratesNow.has(ratePence)),
   };
 }

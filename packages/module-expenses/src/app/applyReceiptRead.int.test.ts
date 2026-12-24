@@ -48,6 +48,25 @@ test("stores and marks the fields a receipt reading fills", async ({ orm, seed, 
   });
 });
 
+test("fills no VAT once the company is not VAT registered", async ({ orm, seed, transact }) => {
+  const { services } = servicesWith(orm);
+  const employee = await expensesEmployee(orm, seed);
+  await services.settings.update(ADMIN, {
+    vatRegistered: false,
+    receiptRequiredAbove: "10.00",
+    maxSpendAgeDays: 90,
+  });
+  const { expenseId, attachmentId } = await preparedScan(services, employee.ctx, transact);
+
+  await deliver(services, transact, attachmentId, { status: "read", reading: pretReading() });
+
+  expect(await expenseOf(services, employee.ctx, expenseId)).toMatchObject({
+    total: { minor: 1_140n },
+    vat: { minor: 0n },
+    filledFromReceipt: ["merchant", "spend_date", "total", "category"],
+  });
+});
+
 test("applies only the first reading delivered for an attachment", async ({
   orm,
   seed,

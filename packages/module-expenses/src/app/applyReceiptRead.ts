@@ -10,6 +10,7 @@ import {
   type ReceiptColumnPatch,
   receiptScanRepository,
   receiptStore,
+  settingsRepository,
   type StoredExpense,
 } from "../db";
 import {
@@ -90,11 +91,13 @@ async function filledFrom(
 ): Promise<ReceiptFill> {
   const lines = await expenseRepository(tx).linesOf([expense.id]);
   const categories = (await categoryRepository(tx).list()).filter((category) => category.active);
+  const { vatRegistered } = await settingsRepository(tx).read();
   const rate = await rateForReading(dependencies, tx, event, expense);
   return fillFromReceipt({
     result: resultOf(event),
     today: todayInLondon(),
     companyCurrency: expense.totalCurrency,
+    vatRegistered,
     categories: categories.map(({ id, name }) => ({ id, name })),
     stored: {
       merchant: expense.merchant,

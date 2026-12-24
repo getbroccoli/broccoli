@@ -28,10 +28,13 @@ it.each(VAT_CASES)("finds the VAT inside %s at %s: %s", (amount, rate, vat) => {
 
 describe("priceLines", () => {
   it("numbers the lines, adds their VAT and totals them", () => {
-    const priced = priceLines([
-      { categoryId: MEALS, description: "Dinner", amountMinor: 3_000n, vatRate: "standard_20" },
-      { categoryId: TRAVEL, description: null, amountMinor: 1_250n, vatRate: "zero_rated" },
-    ]);
+    const priced = priceLines(
+      [
+        { categoryId: MEALS, description: "Dinner", amountMinor: 3_000n, vatRate: "standard_20" },
+        { categoryId: TRAVEL, description: null, amountMinor: 1_250n, vatRate: "zero_rated" },
+      ],
+      true,
+    );
 
     expect(priced).toEqual({
       lines: [
@@ -57,18 +60,34 @@ describe("priceLines", () => {
     });
   });
 
+  it("holds no VAT for a company that is not VAT registered", () => {
+    const priced = priceLines(
+      [{ categoryId: MEALS, description: null, amountMinor: 12_000n, vatRate: "standard_20" }],
+      false,
+    );
+
+    expect(priced).toMatchObject({
+      lines: [{ amountMinor: 12_000n, vatRate: "no_vat", vatMinor: 0n }],
+      totalMinor: 12_000n,
+      vatMinor: 0n,
+    });
+  });
+
   it("refuses an expense without lines", () => {
-    expect(() => priceLines([])).toThrowError(
+    expect(() => priceLines([], true)).toThrowError(
       expect.objectContaining({ fieldErrors: [{ field: "lines", code: "required" }] }),
     );
   });
 
   it("refuses a line of zero or less, naming it", () => {
     expect(() =>
-      priceLines([
-        { categoryId: MEALS, description: null, amountMinor: 100n, vatRate: "no_vat" },
-        { categoryId: MEALS, description: null, amountMinor: 0n, vatRate: "no_vat" },
-      ]),
+      priceLines(
+        [
+          { categoryId: MEALS, description: null, amountMinor: 100n, vatRate: "no_vat" },
+          { categoryId: MEALS, description: null, amountMinor: 0n, vatRate: "no_vat" },
+        ],
+        true,
+      ),
     ).toThrowError(
       expect.objectContaining({ fieldErrors: [{ field: "lines.1.amount", code: "positive" }] }),
     );

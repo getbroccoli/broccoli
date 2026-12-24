@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  countedTenths,
-  isPayable,
-  type MileageQuote,
-  quoteMileage,
-  ratesInForce,
-} from "./mileagePrice";
+import { countedTenths, type MileageQuote, quoteMileage, ratesInForce } from "./mileagePrice";
 
 const CAR_45_25 = {
   hmrcFirstPence: 45,
@@ -299,15 +293,6 @@ it("uses each vehicle's latest rate already in effect", () => {
   expect(ratesInForce(rates, "2026-04-06")).toEqual([current, bicycle]);
   expect(ratesInForce(rates, "2026-04-05")).toEqual([old, bicycle]);
   expect(ratesInForce(rates, "2011-04-05")).toEqual([]);
-});
-
-it("can only pay a journey whose every line is above zero", () => {
-  const quote = carQuote(99_990, 11);
-  const [first, above] = quote.lines;
-
-  expect(isPayable(quote)).toBe(true);
-  expect(isPayable({ ...quote, lines: [first!, { ...above!, amountMinor: 0n }] })).toBe(false);
-  expect(isPayable({ ...quote, lines: [] })).toBe(false);
 });
 
 function carQuote(countedTenths: number, milesTenths: number): MileageQuote {
