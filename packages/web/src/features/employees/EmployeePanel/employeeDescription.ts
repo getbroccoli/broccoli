@@ -5,6 +5,7 @@ import type { RecordDescription } from "@/features/records";
 import { t } from "@/i18n";
 
 import { type CustomField, customRecordFields } from "./customFieldDescription";
+import { documentChangeSentence } from "./documentHistoryText";
 import type { EmployeeFieldKey } from "./employeeDraft";
 import { employeeChangeSentence } from "./employeeHistoryText";
 import { isCustomProfileKey } from "../customProfileKey";
@@ -29,6 +30,7 @@ const PROFILE_LABELS: Partial<Record<string, string>> = {
 export const EMPLOYEE_DESCRIPTION = {
   titleField: "firstName",
   changedAs: employeeChangeSentence,
+  lineAs: documentChangeSentence,
   fields: [
     textField("jobTitle", "people.panel.section.job"),
     {

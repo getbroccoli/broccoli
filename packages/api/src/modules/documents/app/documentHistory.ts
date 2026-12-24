@@ -43,7 +43,18 @@ export function documentRenamed(document: Document, newName: string): FieldChang
   ];
 }
 
-/** A move's lines: its category when that changed, its place in the category when that did. */
+/** Says which document a line is about when the line changes something other than its name. */
+function documentNamed(document: Document): FieldChange {
+  return {
+    field: "document",
+    oldValue: document.id,
+    newValue: document.id,
+    oldLabel: document.name,
+    newLabel: document.name,
+  };
+}
+
+/** A move's changes: its category when that changed, its place in the category when that did; none without either. */
 export function documentMoved(
   document: Document,
   category: { from: string; to: string } | null,
@@ -56,7 +67,9 @@ export function documentMoved(
     oldLabel: from,
     newLabel: to,
   });
+  if (!category && !folder) return [];
   return [
+    documentNamed(document),
     ...(category ? [line("documentCategory", category.from, category.to)] : []),
     ...(folder ? [line("documentFolder", folder.from, folder.to)] : []),
   ];
@@ -68,6 +81,7 @@ export function documentVisibilityChanged(
   visibility: EmployeeDocumentVisibility,
 ): FieldChange[] {
   return [
+    documentNamed(document),
     {
       field: "documentVisibility",
       oldValue: document.id,

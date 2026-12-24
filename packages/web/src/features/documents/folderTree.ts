@@ -25,6 +25,8 @@ export type PlaceOption = {
   /** Null for the category's top level. */
   folderId: string | null;
   name: string;
+  /** Its name after those of the places it is in, such as "Payslips › 2026". */
+  path: string;
   /** 0 for a category, 1 for its top-level folders, and so on. */
   depth: number;
 };
@@ -80,19 +82,18 @@ type TreeSection = {
  */
 export function placeOptions(offered: readonly TreeSection[]): PlaceOption[] {
   return offered.flatMap(({ category, folders }) => {
-    const below = (parentId: string | null, depth: number): PlaceOption[] =>
-      foldersIn(folders, parentId).flatMap((folder) => [
-        { category: category.key, folderId: folder.id, name: folder.name, depth },
-        ...below(folder.id, depth + 1),
-      ]);
+    const below = (parentId: string | null, parentPath: string, depth: number): PlaceOption[] =>
+      foldersIn(folders, parentId).flatMap(({ id, name }) => {
+        const path = `${parentPath}${name}`;
+        return [
+          { category: category.key, folderId: id, name, path, depth },
+          ...below(id, `${path} › `, depth + 1),
+        ];
+      });
+    const top = category.general ? t("documents.folders.none") : category.name;
     return [
-      {
-        category: category.key,
-        folderId: null,
-        name: category.general ? t("documents.folders.none") : category.name,
-        depth: 0,
-      },
-      ...below(null, 1),
+      { category: category.key, folderId: null, name: top, path: top, depth: 0 },
+      ...below(null, category.general ? "" : `${top} › `, 1),
     ];
   });
 }

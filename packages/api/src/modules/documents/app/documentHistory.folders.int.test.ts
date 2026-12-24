@@ -38,8 +38,11 @@ test("Ana sees Hidden for the folders her shared file moved between; Admin sees 
   const [toAna] = await reader.hideOutOfScopeReferences(asAna, [moveLine!]);
   const [toAdmin] = await reader.hideOutOfScopeReferences(admin, [moveLine!]);
 
-  expect(toAna!.changes).toEqual([HIDDEN_MOVE]);
-  expect(toAdmin!.changes).toMatchObject([{ oldLabel: "Disciplinary", newLabel: "2026" }]);
+  expect(toAna!.changes).toEqual([expect.objectContaining({ field: "document" }), HIDDEN_MOVE]);
+  expect(toAdmin!.changes).toMatchObject([
+    { newLabel: "Ana Silva contract.pdf" },
+    { oldLabel: "Disciplinary", newLabel: "2026" },
+  ]);
 });
 
 test("Ana sees Hidden for the folders a company document moved between", async ({ orm, seed }) => {
@@ -58,7 +61,7 @@ test("Ana sees Hidden for the folders a company document moved between", async (
 
   const [toAna] = await reader.hideOutOfScopeReferences(asAna, [moveLine!.node]);
 
-  expect(toAna!.changes).toEqual([HIDDEN_MOVE]);
+  expect(toAna!.changes).toEqual([expect.objectContaining({ field: "document" }), HIDDEN_MOVE]);
 });
 
 const HIDDEN_MOVE = {

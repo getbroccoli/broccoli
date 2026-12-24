@@ -92,7 +92,7 @@ A new workspace has no document category. The Simple check needs a workspace of 
 - [ ] Add document to Ana's Contract: "Who can see it" starts on "HR and the employee". Choose "Only HR"; the note adds "You changed it for this file.". Ana does not see the file.
 - [ ] In that dialog, choose "Only HR" and then a folder in another category: "Only HR" stays chosen. Add labels offers no "Manage labels" there; a record's own labels do.
 - [ ] In Ana's Contract, make a folder "Private" and add a file to it as "Only HR". Ana does not see the folder. Set the file to "HR and the employee": she sees both.
-- [ ] Its ⋯ menu, Who can see it…: choose "HR, the employee and their manager"; Ana and Ben open it, Chris does not, and Ana's History has a "changed who can see a document from … to …" line with both choices in words.
+- [ ] Its ⋯ menu, Who can see it…: choose "HR, the employee and their manager"; Ana and Ben open it, Chris does not, and Ana's History has a "changed who can see “…” from … to …" line with the document's name and both choices in words.
 - [ ] In Settings → Documents, Contract's ⋯ menu, "Who can see new files…": the dialog says files already here keep their access. Change it; the file above keeps its own, and a new one starts with the new choice.
 - [ ] Ana's own ⋯ menu has no "Who can see it…", nor does a company document's.
 
@@ -116,7 +116,7 @@ A new workspace has no document category. The Simple check needs a workspace of 
 - [ ] Rename the contract to "Contract 2026"; the row and preview update; Download of it saves "Contract 2026.pdf".
 - [ ] Its ⋯ menu offers Open, Download, Rename, Move to… and Delete. Move to… opens "Move “Contract 2026” to…" with a tree of the categories, Contract marked "Current folder" and the hint "Moving it doesn’t change who can see it."; choose Other; it lists in Other.
 - [ ] Delete it; the confirmation names it and Ana; toast "Document deleted"; it is gone.
-- [ ] Ana's History tab: lines "set Document … Document category …", "changed Document", "changed Document category", and the delete line keep "Contract 2026", "Other" and Priya as author.
+- [ ] Ana's History tab: as the owner, "added “Ana Silva contract.pdf” to Contract", "renamed “…” to “Contract 2026”", "moved “Contract 2026” from Contract to Other" and "deleted “Contract 2026” from Other", with Priya as author. As Priya, an admin and not the owner, a deleted document's lines name nothing: "added a document you can’t see".
 - [ ] Opening the deleted document's old URL in a new tab answers 404.
 - [ ] Removing Ana while she has `diagram.png` shows "Delete this employee's documents first." and keeps her.
 
@@ -145,7 +145,7 @@ Run this on Ana's panel after the section above.
 - [ ] Open Payslips: the toolbar shows "Filter…", New folder, Add document and Sort, and the breadcrumb "Ana Silva › Payslips" sits on its own row below.
 - [ ] New folder: the dialog reads "In Payslips."; name it "2026"; it lists first, before the documents, with "0 docs".
 - [ ] New folder named " 2026 " again: "A folder with this name is already here." under Name; nothing is added. A name of 101 characters cannot be typed past 100.
-- [ ] Open 2026, make "Q1" inside it, then Add document: Folder defaults to "Q1"; add `payslip.pdf` named "January payslip". The breadcrumb reads "Ana Silva › Payslips › 2026 › Q1"; the back arrow goes up one step.
+- [ ] Open 2026, make "Q1" inside it, then Add document: Folder reads "Payslips › 2026 › Q1"; add `payslip.pdf` named "January payslip". The breadcrumb reads "Ana Silva › Payslips › 2026 › Q1"; the back arrow goes up one step.
 - [ ] Move `payslip.pdf` from Payslips into 2026 with Move to…; the tree shows 2026 and Q1 indented below Payslips.
 - [ ] In Payslips, search "payslip": both results list with a Folder column ("Payslips › 2026", "Payslips › 2026 › Q1") and the footer "2 results in Payslips"; the scope switch reads "In Payslips | All folders". Searching "contract" with All folders finds `contract.pdf` in Contract.
 - [ ] Searching "2026" from the root lists the folder 2026 above any documents, with "Payslips" under Folder, and opens it on a click; "payslips" lists the category too. With a Labels filter on, only documents list.
@@ -154,7 +154,7 @@ Run this on Ana's panel after the section above.
 - [ ] Offline in DevTools, rename, move and delete a folder: each dialog stays open and says "The change couldn’t be saved. Try again."
 - [ ] 2026's ⋯ menu: Rename to "Year 2026"; Move… shows Payslips's tree with 2026 and Q1 disabled, over the hint "A folder stays in its category."; Delete shows "Can’t delete Year 2026" with "Year 2026 holds 1 folder and 1 document. Move or delete what’s inside first." and OK.
 - [ ] Empty Q1 (move January payslip to Payslips), then Delete Q1: "Delete Q1?" confirms and toasts; it is gone.
-- [ ] Ana's History tab shows a "Document folder" line for each move between folders, with their names as Priya and Hidden as Ana.
+- [ ] Ana's History tab says "moved “payslip.pdf” from Payslips to 2026" for each move between folders as Priya, and "moved “payslip.pdf” to another folder" as Ana.
 - [ ] As Ana, her Payslips folder shows Year 2026 and its document; she has no New folder and no folder menu.
 
 ## As Ana, whose grants read her own file
@@ -174,7 +174,7 @@ Run this on Ana's panel after the section above.
 - [ ] Searching "payslip" lists nothing.
 - [ ] Previewing Ana's performance review opens it; its row's ⋯ menu offers only Open and Download, because Ben may not change a document.
 - [ ] On Ana's panel, Documents shows the Certificates and training (0) and Performance review folders only. Chris's panel has no Documents tab.
-- [ ] Ana's History tab shows the Fit notes and Disciplinary and grievance lines with Hidden values, and the Performance review line with its name.
+- [ ] Ana's History tab says "added a document you can’t see" for the Fit notes and Disciplinary and grievance files, and names the performance review.
 
 ## As Priya, the People tab
 
@@ -275,7 +275,7 @@ As Chris, who holds only the categories operation:
 - [ ] Contract's ⋯ menu shows Delete disabled with "Delete or move this category’s documents first.", where an empty category's Delete is enabled.
 - [ ] Delete "Visa and residence letters": the dialog "Delete Visa and residence letters?" reads "It has no documents. Any empty folders in it are deleted too. This can’t be undone.", Delete toasts "Visa and residence letters deleted" and the row is gone.
 - [ ] Make Payslips sensitive from its ⋯ menu: the toast reads "Payslips is now sensitive.", its badge shows, and its line reads "Employee: own".
-- [ ] As Priya, an admin and not the owner, Ana's panel no longer lists Payslips, the payslip's URL copied from its preview sheet answers 404 in a new tab, and Ana's History shows the payslip's lines with Hidden values.
+- [ ] As Priya, an admin and not the owner, Ana's panel no longer lists Payslips, the payslip's URL copied from its preview sheet answers 404 in a new tab, and Ana's History says "added a document you can’t see" for the payslip.
 - [ ] As the owner, Ana's panel still lists the payslip, and as Ana her own payslip lists.
 - [ ] Make Payslips ordinary: the dialog "Make Payslips ordinary?" lists "Admin · all" before anything changes; Cancel keeps it sensitive, and confirming toasts "Payslips is ordinary again." and shows it to Priya again.
 

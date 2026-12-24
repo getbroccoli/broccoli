@@ -1,5 +1,11 @@
-import type { MessageKey } from "@/i18n";
 import type { ComponentType } from "react";
+
+import type { RecordHistoryQuery } from "@/__generated__/graphql";
+import type { MessageKey } from "@/i18n";
+
+/** One change of a history line, as the `RecordHistory` query reads it. */
+export type HistoryChange =
+  RecordHistoryQuery["recordHistory"]["edges"][number]["node"]["changes"][number];
 
 /** One field of a record type, as its panel and its history show it. */
 export interface RecordField {
@@ -46,6 +52,8 @@ export interface RecordDescription {
     },
     madeOn: string,
   ) => string | null;
+  /** How all the changes of one line read together, before `changedAs`; null keeps the usual wording. */
+  lineAs?: (changes: readonly HistoryChange[]) => string | null;
 }
 
 /** What a field's editor gets from the panel. */
