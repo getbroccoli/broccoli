@@ -248,10 +248,10 @@
     "src/features/appPages": [
       "src/__generated__",
       "src/apollo",
-      "src/features/processes",
+      "src/features/pageView",
       "src/i18n"
     ],
-    "src/features/processes": [
+    "src/features/pageView": [
       "src/lib/ChipFieldTrigger",
       "src/lib/currencyLabel",
       "src/lib/filterBarText",
@@ -265,6 +265,12 @@
       "src/lib/postJson",
       "src/lib/useFileDrop",
       "src/shell"
+    ],
+    "src/features/processes": [
+      "src/__generated__",
+      "src/features/pageView",
+      "src/i18n",
+      "src/lib/postJson"
     ]
   },
   "deepImports": ["src/__generated__", "src/routes"],

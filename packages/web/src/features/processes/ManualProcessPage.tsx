@@ -13,7 +13,7 @@ import {
 import { t } from "@/i18n";
 
 import { evictScreenRun, retainScreenRun } from "./cache";
-import { PageView } from "./PageView";
+import { PageView } from "@/features/pageView";
 
 type Props = {
   moduleId: string;
