@@ -39,15 +39,15 @@ export function EditableCell({ field, recordType, recordId, value, labels, on, e
   const shown = edited && edited.base === value ? edited.value : (value as FormValue);
   const save = fieldSave.saveOf(field.name);
   const personOf = (personId: string) => picked.get(personId) ?? labels.people.get(personId);
-  const describe = (error: PageFieldError) =>
-    fieldErrorText(error, { choice: field.kind === "CHOICE", value: shown ?? null });
+  const describe = (sent: FormValue) => (error: PageFieldError) =>
+    fieldErrorText(error, { choice: field.kind === "CHOICE", value: sent });
   const change = (next: FormValue) => {
     setEdited({ base: value, value: next });
     fieldSave.start(
       field.name,
       () => emitField(field.name, next),
       undefined,
-      describe,
+      describe(next),
       () => {},
     );
   };
