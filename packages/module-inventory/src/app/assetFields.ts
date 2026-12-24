@@ -65,6 +65,7 @@ export const ASSET_FIELDS: FieldDescription[] = [
     required: true,
     default: "IN_STOCK",
     filterable: true,
+    groupable: true,
   },
   {
     name: "condition",
@@ -74,8 +75,9 @@ export const ASSET_FIELDS: FieldDescription[] = [
     required: true,
     default: "GOOD",
     filterable: true,
+    groupable: true,
   },
-  { name: "holder", label: "Holder", kind: "person", filterable: true },
+  { name: "holder", label: "Holder", kind: "person", filterable: true, groupable: true },
   { name: "holderSince", label: "Since", kind: "date", sortable: true },
   {
     name: "returnBy",

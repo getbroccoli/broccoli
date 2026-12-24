@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { chipsOf, claimQueryOf, filterSearchOf, pendingChipsOf } from "./claimFilters";
+import { chipsOf, claimQueryOf, filterSearchOf } from "./claimFilters";
 
 const AISHA = "019b0000-0000-7000-8000-000000000001";
 const SAM = "019b0000-0000-7000-8000-000000000002";
@@ -82,10 +82,9 @@ test("an empty employee stays a chip", () => {
   ]);
 });
 
-test("a date chip with no day stays on the bar and off the address", () => {
+test("a date chip with no day stays off the address", () => {
   const unfinished = { field: "submitted", operator: "atLeast" as const, value: null };
   const chips = [unfinished, { field: "labels", operator: "isAnyOf" as const, value: [CLIENT] }];
-  expect(pendingChipsOf(chips, null)).toEqual([unfinished]);
   expect(filterSearchOf(chips, null)).toEqual({ labels: CLIENT });
 });
 

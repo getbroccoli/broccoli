@@ -5,5 +5,6 @@ export {
   isPersonAuthor,
   historyCauses,
   type HistoryLine,
+  labelInSentence,
 } from "./historyLines";
 export { RecordHistory } from "./RecordHistory";
