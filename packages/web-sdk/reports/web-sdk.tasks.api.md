@@ -200,7 +200,7 @@ type TaskResultDisplay =
 'CHOICES';
 
 // @public
-export function TaskResultForm(input: Props_3): JSX.Element;
+export function TaskResultForm(input: Props_3): JSX.Element | null;
 
 // @public (undocumented)
 type TaskResultInput = {

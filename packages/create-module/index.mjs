@@ -19,7 +19,13 @@ const IGNORE_FILE = "gitignore";
 const targetOf = (path) => (path === IGNORE_FILE ? ".gitignore" : path);
 
 const folder = process.argv[2];
-if (!folder) fail("Usage: npm create @getbroccoli/module <folder>");
+const USAGE =
+  "Usage: npm create @getbroccoli/module <folder> [-- --sdk <version> --web-sdk <version>]";
+if (folder === "--help" || folder === "-h") {
+  console.log(USAGE);
+  process.exit();
+}
+if (!folder || folder.startsWith("-")) fail(USAGE);
 const versions = sdkVersionsOf(process.argv.slice(3));
 // A folder the template writes into may exist already; anything else at its paths is in the way.
 const clashes = readdirSync(template, { recursive: true })

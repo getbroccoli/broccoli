@@ -17,7 +17,7 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 
 ## Assets
 
-- [ ] With no assets yet, the Assets tab reads "No assets yet. Add a model in Models first, then its assets here."; a new model's own Assets tab reads "No assets of this model yet."
+- [ ] With no assets yet, the Assets tab reads "No assets yet."; a new model's own Assets tab reads "No assets of this model yet."
 - [ ] On Assets, "New asset" opens a dialog with Model ("Not listed? Add it in Models first."), Tag ("Leave empty for the next number."), Serial number, Location, Purchase date, Purchase price and its Currency.
 - [ ] Saving a MacBook Pro 14 with the tag empty opens "MacBook Pro 14 · 00001": status "In stock", condition "Good", category "Electronic device". Its History starts with "You added this record".
 - [ ] A new asset with tag `00001` says "Tag 00001 is taken." and keeps the dialog open; emptying the tag saves it as `00002`.

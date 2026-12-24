@@ -154,7 +154,7 @@ Add terms "Scotland" in Settings › People › Employment terms first, and a lo
 
 Seed as `docs/qa/setup.md` says, with the example module on: Lena holds Finance (`acme.example.FINANCE`), Tom manages Aisha.
 
-- [ ] Signed in as Aisha, her own Overview shows a "Bank details" card with "No bank details", "Add bank details" and "When they change, Aisha gets an email."
+- [ ] Signed in as Aisha, her own Overview shows a "Bank details" card with "No bank details", "Add bank details" and "When they change, you get an email."; removing them later asks "Remove your bank details?" with "You get an email that they were removed."
 - [ ] Add bank details opens Account holder, Sort code, Account number and Roll number ("Only for some building society accounts"); Save with sort code `20 15 7` shows "Enter a 6-digit sort code." under that field and saves nothing.
 - [ ] Saving `Aisha Begum`, `20-15-75`, `31261234` shows Sort code 20-15-75, Account number 31261234, Account holder and Last changed with today; History reads "changed bank details" without numbers, and Aisha's mail has "Your bank details changed" with "You changed your bank details on <day>." and no numbers.
 - [ ] As the owner on Aisha's panel: the card shows her details with Edit; Edit → Remove bank details asks "Remove Aisha’s bank details?" with "Aisha gets an email that they were removed."; Remove shows "No bank details" and Aisha's mail names the owner.

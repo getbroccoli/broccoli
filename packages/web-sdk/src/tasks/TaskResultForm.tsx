@@ -36,8 +36,10 @@ export function TaskResultForm({
   const options = form.options ?? [];
   const chosen = options.find(({ code }) => code === chosenCode) ?? null;
   const needsComment = chosen?.commentRequired ?? false;
+  const showsChoices = form.display === "CHOICES";
   const canSend = chosen !== null && (!needsComment || comment.trim() !== "");
 
+  if (!showsChoices && !needsComment) return null;
   return (
     <form
       className="flex flex-col gap-3"
@@ -48,7 +50,7 @@ export function TaskResultForm({
         }
       }}
     >
-      {form.display === "CHOICES" && (
+      {showsChoices && (
         <fieldset disabled={isPending} className="flex flex-col gap-2">
           <legend className={SECTION_LABEL}>{t("tasks.result.choose")}</legend>
           {options.map((option) => (
@@ -88,11 +90,9 @@ export function TaskResultForm({
           />
         </label>
       )}
-      {(form.display === "CHOICES" || needsComment) && (
-        <Button type="submit" size="sm" disabled={!canSend || isPending} className="self-start">
-          {t("tasks.result.send")}
-        </Button>
-      )}
+      <Button type="submit" size="sm" disabled={!canSend || isPending} className="self-start">
+        {t("tasks.result.send")}
+      </Button>
     </form>
   );
 }

@@ -19,6 +19,7 @@ import {
 import { t } from "@/i18n";
 
 import { forgetProfile, isCustomProfile, type PermissionProfile, rememberProfile } from "../cache";
+import { DeleteProfileDialog } from "./DeleteProfileDialog";
 import { type DeactivationReason, deactivationRisk, type RiskLabel } from "./profileRisks";
 import { RiskyChangeDialog } from "./RiskyChangeDialog";
 
@@ -32,6 +33,7 @@ type Props = {
 export function ProfileMenu({ profile, onRefresh }: Props) {
   const cache = useCache();
   const [confirmDeactivate, setConfirmDeactivate] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [duplicateProfile, duplication] = usePayloadMutation(DuplicatePermissionProfileDocument, {
     update: (cache, { data }) => {
       const copy = data?.permissions.duplicateProfile.profile;
@@ -146,7 +148,7 @@ export function ProfileMenu({ profile, onRefresh }: Props) {
               <DropdownMenuItem
                 variant="destructive"
                 disabled={held || deletion.loading}
-                onClick={() => void remove()}
+                onClick={() => setConfirmDelete(true)}
                 className="flex-col items-start gap-0.5"
               >
                 <span>{t("settings.permissions.delete")}</span>
@@ -175,6 +177,15 @@ export function ProfileMenu({ profile, onRefresh }: Props) {
           void switchActive();
         }}
         onCancel={() => setConfirmDeactivate(false)}
+      />
+      <DeleteProfileDialog
+        open={confirmDelete}
+        profileLabel={profile.label}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          setConfirmDelete(false);
+          void remove();
+        }}
       />
     </>
   );

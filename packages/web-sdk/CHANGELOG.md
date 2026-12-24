@@ -1,5 +1,20 @@
 # @getbroccoli/web-sdk
 
+## 0.1.66
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- The reason for rejecting an item in `TaskDecision` is a box of three lines, so a long reason stays readable.
+- `TaskResultForm` renders nothing while it has no choices or comment to show, instead of an empty form that leaves a gap.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.65
 
 ### Changed

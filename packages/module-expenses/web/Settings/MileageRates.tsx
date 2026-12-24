@@ -169,8 +169,12 @@ function RateGrid({ rates, editing, draft, disabled, onChange }: GridProps) {
                 onChange={(first) => onChange(setPence(draft, rate.vehicle, "first", first))}
               />
               <PenceCell
-                editing={editing}
-                value={editing ? draft[rate.vehicle].above : String(rate.companyAbovePence)}
+                editing={editing && hasTwoRates(rate.vehicle)}
+                value={
+                  editing && hasTwoRates(rate.vehicle)
+                    ? draft[rate.vehicle].above
+                    : String(rate.companyAbovePence)
+                }
                 label={`${t(`mileage.vehicle.${rate.vehicle}`)}, ${t("settings.expenses.rates.above")}`}
                 disabled={disabled}
                 onChange={(above) => onChange(setPence(draft, rate.vehicle, "above", above))}
@@ -222,9 +226,7 @@ function draftOf(rates: readonly Rate[]): Draft {
   for (const rate of rates) {
     draft[rate.vehicle] = {
       first: String(rate.companyFirstPence),
-      above: String(
-        rate.vehicle === "CAR_OR_VAN" ? rate.companyAbovePence : rate.companyFirstPence,
-      ),
+      above: String(hasTwoRates(rate.vehicle) ? rate.companyAbovePence : rate.companyFirstPence),
     };
   }
   return draft;
@@ -238,16 +240,20 @@ function displayed(rate: Rate, draft: Draft | null): Rate {
   return { ...rate, companyFirstPence: first, companyAbovePence: above };
 }
 
+/** Whether the rate changes above 10,000 miles; the other vehicles keep one rate. */
+function hasTwoRates(vehicle: MileageRateVehicle): boolean {
+  return vehicle === "CAR_OR_VAN";
+}
+
 function setPence(
   draft: Draft,
   vehicle: MileageRateVehicle,
   field: keyof Pence,
   value: string,
 ): Draft {
-  const mirrored =
-    vehicle === "CAR_OR_VAN"
-      ? { ...draft[vehicle], [field]: value }
-      : { first: value, above: value };
+  const mirrored = hasTwoRates(vehicle)
+    ? { ...draft[vehicle], [field]: value }
+    : { first: value, above: value };
   return { ...draft, [vehicle]: mirrored };
 }
 
@@ -256,7 +262,7 @@ function rateInput(draft: Draft) {
     const row = draft[vehicle];
     if (!row) return [];
     const companyFirstPence = wholePence(row.first);
-    const companyAbovePence = wholePence(vehicle === "CAR_OR_VAN" ? row.above : row.first);
+    const companyAbovePence = wholePence(hasTwoRates(vehicle) ? row.above : row.first);
     if (companyFirstPence === null || companyAbovePence === null) return [];
     return [{ vehicle, companyFirstPence, companyAbovePence }];
   });

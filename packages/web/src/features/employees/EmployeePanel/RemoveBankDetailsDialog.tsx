@@ -14,6 +14,8 @@ import { t } from "@/i18n";
 type Props = {
   open: boolean;
   firstName: string;
+  /** Whether the person is removing their own. */
+  isOwn: boolean;
   loading: boolean;
   failed: boolean;
   onOpenChange: (open: boolean) => void;
@@ -24,6 +26,7 @@ type Props = {
 export function RemoveBankDetailsDialog({
   open,
   firstName,
+  isOwn,
   loading,
   failed,
   onOpenChange,
@@ -39,10 +42,14 @@ export function RemoveBankDetailsDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {t("people.bankDetails.removeTitle", { name: firstName })}
+            {isOwn
+              ? t("people.bankDetails.removeOwnTitle")
+              : t("people.bankDetails.removeTitle", { name: firstName })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {t("people.bankDetails.removeDetail", { name: firstName })}
+            {isOwn
+              ? t("people.bankDetails.removeOwnDetail")
+              : t("people.bankDetails.removeDetail", { name: firstName })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {failed && (
