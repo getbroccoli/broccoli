@@ -305,7 +305,7 @@ test("refuses to claim a journey whose rate became nothing", async ({ orm, seed 
   });
 
   await expect(claiming).rejects.toMatchObject({
-    message: "A journey here pays nothing at the current mileage rates. Leave it out.",
+    message: "A journey here pays nothing at the current mileage rates, so it can’t be claimed.",
   });
   const read = (await services.expenses.readExpenses(employee.ctx, [journey.id])).get(journey.id)!;
   expect(read).toMatchObject({ status: "not_claimed", total: { minor: 550n, currency: "GBP" } });

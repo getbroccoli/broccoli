@@ -97,7 +97,8 @@ async function repriceEach(
 }
 
 function refuseUnpaidJourney(): never {
-  const message = "A journey here pays nothing at the current mileage rates. Leave it out.";
+  const message =
+    "A journey here pays nothing at the current mileage rates, so it can’t be claimed.";
   throw new ApplicationError("INVALID_INPUT", message, [
     { field: "expenseIds", code: "checks", message },
   ]);
