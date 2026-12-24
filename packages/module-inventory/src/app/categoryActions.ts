@@ -65,7 +65,7 @@ function categoryName(name: string): string {
   const trimmed = name.trim();
   if (trimmed === "") return refuseName("Name the category.", "required");
   if (trimmed.length > MAX_NAME_LENGTH)
-    return refuseName("Keep the name under 60 characters.", "too_long");
+    return refuseName("Name can have at most 60 characters.", "too_long");
   return trimmed;
 }
 
