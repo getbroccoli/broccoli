@@ -21,7 +21,7 @@ insert into example_items (reference, status, notes) values ('Unrelated row', 'p
 
 ## Filter pill, chip and address
 
-- [ ] Typing in `Filter…` shows `Search “…”` first, with the magnifying-glass icon, a second line such as `Reference, notes · every word`, and an `↵` hint. Fields, Choice values and Saved views stay below. The old `Find … in Reference` entry and `Title contains` chip are gone, and there is no second toolbar search box.
+- [ ] Typing in `Filter…` shows `Search “…”` first, with the magnifying-glass icon, a second line such as `Reference, notes · every word`, and an `↵` hint. Fields, Choice values and Saved views with a match stay below; a heading without one is not shown. The old `Find … in Reference` entry and `Title contains` chip are gone, and there is no second toolbar search box.
 - [ ] Pressing Enter or clicking the entry applies the search: the popover closes, a search chip in curly quotes shows first in the chips row, and the rows narrow to every word in title or searchable notes, in any order and any letter case. Search runs on Enter or click, not while typing.
 - [ ] Searching `module` finds `Modules`, while `modules` does not find a title or note holding `module`; `%`, `_` and `\` search literally. Search combines with view filters and chips as AND; a new search replaces the old one instead of stacking.
 - [ ] The address carries `?q=…`. Reloading, copying the link and using Back/Forward keep the search and chip. Changing the search returns to page one. Clearing the chip with its × removes only the search; `Clear` removes the search with the other chips.

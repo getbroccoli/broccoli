@@ -29,7 +29,11 @@ export function ClaimToolbar({ search, view, toPayCount, onView, onSearch, actio
   const viewer = useViewer();
   const viewerId = viewer.employee?.id ?? null;
   const labels = useQuery(ExpenseLabelsDocument);
-  const stored = chipsOf(search);
+  // The address holds the filters in its own order; the chips stay in the order they were added.
+  const [order, setOrder] = useState<string[]>([]);
+  const stored = chipsOf(search).toSorted(
+    (one, other) => order.indexOf(one.field) - order.indexOf(other.field),
+  );
   // A chip with no value yet is absent from the address. Hold the bar's chips until that settles.
   const [held, setHeld] = useState<FilterChip[] | null>(null);
   if (held && settled(held, stored, viewerId)) setHeld(null);
@@ -43,6 +47,7 @@ export function ClaimToolbar({ search, view, toPayCount, onView, onSearch, actio
       text={filterBarText()}
       onChange={(next) => {
         setHeld(next);
+        setOrder(next.map(({ field }) => field));
         onSearch(filterSearchOf(next, viewerId));
       }}
       renderPersonPicker={(picker) => <ClaimEmployeePicker {...picker} />}

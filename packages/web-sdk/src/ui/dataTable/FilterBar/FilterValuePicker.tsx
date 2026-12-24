@@ -1,7 +1,8 @@
 import { type ReactNode, useRef } from "react";
 
 import { Checkbox } from "../../checkbox";
-import { DatePicker } from "../../date-picker";
+import { cn } from "../../class-names";
+import { CalendarDayPicker, DatePicker } from "../../date-picker";
 import { Input } from "../../input";
 import { Popover, PopoverContent, PopoverTrigger } from "../../popover";
 import {
@@ -52,6 +53,7 @@ export function FilterValuePicker({
       loading: option?.loading,
     };
   });
+  const picksOneDate = field.kind === "date" && operator !== "between";
   const shown = filterChipValueText(field, operator, value, text, personLabel);
   const input = (label: string, scalar: unknown, change: (value: unknown) => void) =>
     field.kind === "date" ? (
@@ -100,7 +102,7 @@ export function FilterValuePicker({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="max-w-[90vw]"
+        className={cn("max-w-[90vw]", picksOneDate && "w-auto p-0")}
         aria-label={field.label}
         // Escape goes back to the chip, even one just added; a click elsewhere keeps its own focus.
         finalFocus={(closedWith) => (closedWith === "keyboard" ? trigger.current : false)}
@@ -125,6 +127,16 @@ export function FilterValuePicker({
               </button>
             ))}
           </div>
+        ) : picksOneDate ? (
+          <CalendarDayPicker
+            value={inputText(value)}
+            onPick={(day) => {
+              onChange(day || null);
+              onOpenChange(false);
+              trigger.current?.focus();
+            }}
+            autoFocus
+          />
         ) : operator === "between" ? (
           <>
             {input(text.from, values[0], (next) => onChange([next, values[1]]))}
