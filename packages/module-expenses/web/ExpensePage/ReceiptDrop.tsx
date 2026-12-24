@@ -19,7 +19,7 @@ export function ReceiptDrop({ reading, busy, onFile, onSkip }: Props) {
   const take = (file: File | undefined) => {
     if (!file || busy) return;
     const refusal = receiptRefusal(file);
-    if (refusal) toast(t(refusal));
+    if (refusal) toast(t(refusal, { name: file.name }));
     else onFile(file);
   };
 

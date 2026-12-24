@@ -16,7 +16,7 @@ export const newExpenseCopy = {
   "newExpense.back": "Back",
   "newExpense.dropTitle": "Drop a receipt here",
   "newExpense.addTitle": "Add a receipt",
-  "newExpense.dropHint": "One expense for each receipt. PDF, JPG, PNG or HEIC.",
+  "newExpense.dropHint": "One expense for each receipt. PDF, JPG, PNG or HEIC, up to 10 MB.",
   "newExpense.uploading": "Uploading…",
   "newExpense.discardFailed": "The draft couldn’t be discarded. Try again.",
   "newExpense.receiptDraft": "Receipt draft",

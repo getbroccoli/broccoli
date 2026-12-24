@@ -37,8 +37,9 @@ export function NewExpenseMenu() {
 
   const scan = async (dropped: readonly File[]) => {
     const files = dropped.filter((file) => receiptRefusal(file) === null);
-    for (const refusal of new Set(dropped.map(receiptRefusal))) {
-      if (refusal) toast(t(refusal));
+    for (const file of dropped) {
+      const refusal = receiptRefusal(file);
+      if (refusal) toast(t(refusal, { name: file.name }));
     }
     const drafts: string[] = [];
     for (const file of files) {

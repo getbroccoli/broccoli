@@ -261,7 +261,7 @@ describe("refusalMessage", () => {
     );
 
     expect(refusalMessage(checks)).toBe(
-      "A needs a receipt. B needs a receipt. C needs a receipt. D needs a receipt. E needs a receipt. And 2 more to fix.",
+      "A needs a receipt. B needs a receipt. C needs a receipt. D needs a receipt. E needs a receipt. And 2 more problems.",
     );
   });
 });
