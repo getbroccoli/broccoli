@@ -170,9 +170,7 @@ it("explains a refused amount or date by its field", () => {
     "Check the exchange rate: it is a number above 0, such as 0.85.",
   );
   expect(saveFailureText(refused("spendDate", "in_future"))).toBe("The date can’t be after today.");
-  expect(saveFailureText(refused("merchant", "required"))).toBe(
-    "An expense needs a merchant.",
-  );
+  expect(saveFailureText(refused("merchant", "required"))).toBe("An expense needs a merchant.");
 });
 
 it("explains a refused company setting by its field", () => {
