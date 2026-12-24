@@ -108,11 +108,11 @@ export function RecordListPart({
   const notice = listNotice({
     refused,
     failed,
-    // The rows wait on the record type and views, so retry the read that failed first.
+    // One lost connection fails several reads at once, so one click retries each of them.
     retry: () => {
       if (types.error) void types.refetch();
-      else if (personal.viewsFailed) personal.refetchViews();
-      else void listRead.refetch();
+      if (personal.viewsFailed) personal.refetchViews();
+      if (listRead.error) void listRead.refetch();
     },
   });
   const summary = summaryOf(notice, total, type?.label, type?.labelPlural);

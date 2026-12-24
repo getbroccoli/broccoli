@@ -117,7 +117,7 @@ test("a coordinator's empty or unknown status is refused naming the status field
   for (const status of ["", "lost"]) {
     const response = await ben.browser.graphql(
       `mutation($input:AppPageCallInput!){
- appPages{call(input:$input){resultJson error{__typename ...on InvalidInputError{fields{field code}}}}}
+ appPages{call(input:$input){resultJson error{__typename ...on InvalidInputError{fields{field code message}}}}}
  }`,
       { input: { action: "acme.example.updateItem", valuesJson: { itemId: id, status } } },
     );
@@ -128,7 +128,7 @@ test("a coordinator's empty or unknown status is refused naming the status field
             resultJson: null,
             error: {
               __typename: "InvalidInputError",
-              fields: [{ field: "status", code: "invalid_value" }],
+              fields: [{ field: "status", code: "invalid_value", message: null }],
             },
           },
         },

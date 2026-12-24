@@ -24,7 +24,11 @@ const TAG = z
 export const ADD_ASSET_PARAMS = z.strictObject({
   model: z.uuid("Choose a model."),
   tag: z.string().trim().max(40, "Tag can have at most 40 characters.").nullish(),
-  serialNumber: z.string().trim().max(200).nullish(),
+  serialNumber: z
+    .string()
+    .trim()
+    .max(200, "Serial number can have at most 200 characters.")
+    .nullish(),
   location: z.uuid().nullish(),
   purchaseDate: z.iso.date().nullish(),
   purchasePrice: z

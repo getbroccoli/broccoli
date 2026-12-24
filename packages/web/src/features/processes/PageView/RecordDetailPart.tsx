@@ -55,7 +55,7 @@ export function RecordDetailPart({ element }: ComponentRenderProps<Props>) {
         // Stacked on a phone, each label sits close above its value; side by side from `sm`.
         <div key={field.name} className="grid min-h-5 gap-0.5 sm:contents">
           <dt className="text-muted-foreground">{field.label}</dt>
-          <dd className="min-w-0 font-medium">
+          <dd className="min-w-0 font-medium wrap-anywhere">
             <FieldValue
               field={field}
               value={record.values[field.name]}

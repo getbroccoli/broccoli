@@ -19,6 +19,7 @@ import {
 import { AppPageDocument, TaskPanelDocument, type TaskPanelQuery } from "@/__generated__/graphql";
 
 import { queueLiveRead } from "./queueLiveRead";
+import { queueRecordChanges } from "./queueRecordChanges";
 
 /** The route of a module's app page, the catch-all for any address no other route takes. */
 const APP_PAGE_ROUTE_ID = "/_authenticated/$";
@@ -94,9 +95,10 @@ export function useLiveNudges(signedIn: boolean): void {
         },
       });
     };
+    const recordChanges = queueRecordChanges(readChangedRecords, LIVE_READ_DELAY_MS);
     const queueAccessReset = createAccessReset(apolloClient, router);
-    const onMessage = async (message: LiveMessage) => {
-      if (message.type === "records.changed") await readChangedRecords(message.records);
+    const onMessage = (message: LiveMessage) => {
+      if (message.type === "records.changed") recordChanges.add(message.records);
       else if (message.type === "session.changed") queueAccessReset();
     };
     const closeStream = openLiveStream(onMessage, () => {
@@ -104,6 +106,7 @@ export function useLiveNudges(signedIn: boolean): void {
       readPanel.requestNow();
     });
     return () => {
+      recordChanges.dispose();
       readAppPage.dispose();
       readPanel.dispose();
       closeStream();
@@ -159,7 +162,7 @@ async function refreshOpenPage(router: ReturnType<typeof useRouter>, apolloClien
  * the browser give up, such as a proxy's during a deploy. Returns what closes it.
  */
 function openLiveStream(
-  onMessage: (message: LiveMessage) => Promise<void>,
+  onMessage: (message: LiveMessage) => void,
   onReopened: () => void,
 ): () => void {
   let dropped = false;
@@ -168,7 +171,7 @@ function openLiveStream(
   const open = () => {
     stream = new EventSource(`/api/live?tab=${TAB_ID}`);
     stream.onmessage = (event: MessageEvent<string>) =>
-      void onMessage(JSON.parse(event.data) as LiveMessage);
+      onMessage(JSON.parse(event.data) as LiveMessage);
     stream.onopen = () => {
       if (dropped) onReopened();
       dropped = false;

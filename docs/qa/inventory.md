@@ -71,6 +71,7 @@ Be an Admin or Owner, or hold the "Inventory manager" profile. AI is off, so col
 - [ ] Review lists each missing model as new, once, and the ready rows. It does not report "No model" for a name the catalogue lacks. An unknown category name or an unknown holder email is a problem on its row.
 - [ ] Approving creates the ready rows and skips the problem rows. The list shows the new assets: a row with a holder is Assigned to that person, a row without one is In stock at its location.
 - [ ] An assigned asset's Holders tab has one open holding, and History reads "Handed out to <name>". Mailpit has no mail from the import.
+- [ ] Importing several hundred assets keeps the page usable: the list behind catches up a few times while they are saved, not once for each asset.
 - [ ] A tag the sheet left blank is the next free number, and it skips a number an earlier row already typed. `42` is saved as `00042`. Review shows a tag another asset holds as "Tag 00042 is taken." and one used twice in the file as "Tag LAP-9 is in this file twice."; those rows are not created. A short number typed after a blank row took that same number is refused only on approving. A model that only refused rows name is not added to the catalogue.
 - [ ] Review also shows a holder who is you, a Since after today, a Return by before Since, and a Location on a row with a holder.
 - [ ] A blank Model category on an asset row files that new model under Other. Models "…" also offers Import. A Models spreadsheet with an empty Category cell stays a problem, because that field is still required.
@@ -117,7 +118,7 @@ Sign in as the owner. AI is off. Have one vehicle asset, so the count and the re
 - [ ] A row opens a drawer titled with the category's name, "Category · N assets", Name, Active, and "Fields shown for this category". Vehicle lists VIN and the other vehicle fields, each marked "Inventory". The note reads "Add your own in Custom fields with "Show only when Category is <name>"." Custom fields is a link. Cancel closes it. Save shows "Category saved."
 - [ ] Renaming Vehicle to "Company car" shows that name on the vehicle asset.
 - [ ] "Add category" asks only for a name. Saving "Lab equipment" shows "Category added." and a new model can use that category.
-- [ ] An empty name cannot be saved. A name already used says "There is already a category called <name>."
+- [ ] An empty name cannot be saved. A name already used, in any case, says "There is already a category called <name>."
 - [ ] Making a category inactive keeps its models and assets, shows an "Inactive" pill, and a new model's Category choices omit it. Saving a model into it says "This category is inactive: choose another."
 - [ ] There is no way to delete a category.
 - [ ] An inventory manager sees no Inventory item in Settings. Opening `/settings/inventory` sends them to a settings page they may open, or home.
