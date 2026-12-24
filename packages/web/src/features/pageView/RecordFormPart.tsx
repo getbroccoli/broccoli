@@ -1,7 +1,7 @@
 import { type ComponentRenderProps, useBoundProp, useStateStore } from "@json-render/react";
 import { isFieldShown } from "@getbroccoli/sdk/customFields";
 import { cn, DiscardPrompt } from "@getbroccoli/web-sdk/ui";
-import { use, useEffect, useId, useLayoutEffect, useState } from "react";
+import { use, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import type { PersonOption } from "@/features/employees";
@@ -20,6 +20,7 @@ import { moneyValueOf } from "./moneyValue";
 import { RecordFormField, type FormValue } from "./RecordFormField";
 import { RecordUnavailable } from "./RecordUnavailable";
 import { SaveButtons } from "./SaveButtons";
+import { SaveOnLeave } from "./SaveOnLeave";
 import { TitleInput } from "./TitleInput";
 import { useButtonSave } from "./useButtonSave";
 import { useFieldErrors } from "./useFieldErrors";
@@ -78,6 +79,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   const [picked, setPicked] = useState<ReadonlyMap<string, PersonOption>>(new Map());
   // Per form, so two forms on a page with a field of the same name keep their labels apart.
   const formId = useId();
+  const container = useRef<HTMLDivElement>(null);
   const { draft, fieldId, uploads, uploadingFields, reportUpload } = useFormDraft(
     bindings?.state,
     formId,
@@ -158,7 +160,8 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
     return error && describe(field, values[field.name] ?? null)(error);
   };
   return (
-    <div className={cn("grid gap-4", inSide && SIDE_ROW_CLASSES)}>
+    <div ref={container} className={cn("grid gap-4", inSide && SIDE_ROW_CLASSES)}>
+      {asYouGo && <SaveOnLeave form={container} unsaved={changed} />}
       {titleField &&
         pageTitle?.host &&
         createPortal(

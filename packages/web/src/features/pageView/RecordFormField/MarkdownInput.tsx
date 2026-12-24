@@ -1,7 +1,7 @@
 import { MarkdownField } from "@getbroccoli/web-sdk/markdown";
 import { MAX_MARKDOWN_LENGTH } from "@getbroccoli/web-sdk/pages";
 import { useRecordAttachments } from "@getbroccoli/web-sdk/records";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { t } from "@/i18n";
@@ -42,19 +42,31 @@ export function MarkdownInput({
     error: previewError,
   } = useRecordAttachments(recordType, imageIds ? recordId : "", imageIds);
   const text = typeof value === "string" ? value : "";
+  // The editor reads its text once, so a value it did not write itself starts a new editor.
+  const held = useRef(text);
+  const [starts, setStarts] = useState(0);
+  useLayoutEffect(() => {
+    if (text === held.current) return;
+    held.current = text;
+    setStarts((count) => count + 1);
+  }, [text]);
   useEffect(() => {
     if (previewError && imageIds?.length) toast.error(t("processes.page.imagePreviewsFailed"));
   }, [previewError, imageIds]);
   return (
     <fieldset className="min-w-0" disabled={disabled}>
       <MarkdownField
+        key={starts}
         id={id}
         label={field.label}
         hint={hint}
         defaultValue={text}
         maxLength={MAX_MARKDOWN_LENGTH}
         error={error}
-        onChange={onChange}
+        onChange={(next) => {
+          held.current = next;
+          onChange(next);
+        }}
         attachments={attachments}
         onAttachmentImagesChange={setImageIds}
         onImage={attachmentRecord?.canUpload && !disabled ? upload : undefined}

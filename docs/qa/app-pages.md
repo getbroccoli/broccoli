@@ -97,6 +97,8 @@ On the same stack, at 1440 and 390 px.
 - [ ] Rename the asset to another asset's name: the reason shows under the title with "Undo"; Undo puts the old name back, with no call.
 - [ ] Click the title, type, press Esc: the old name is back and nothing saved.
 - [ ] On an item, change the status in the side panel: rows show the label left and the value right; the status saves as you go.
+- [ ] Open the same asset in Inventory in two browsers. Change its Notes in one: the other, with nothing typed, shows the new text by itself. Text being typed there stays when the first browser saves another field, and saving your own notes never moves the cursor or reloads the editor.
+- [ ] Type in Notes, a text field or Purchase price and press the browser's Back without leaving the field: the change is saved. Type in Notes and reload: the browser asks first; with nothing typed it does not.
 - [ ] Press "Edit" on an item. Save is disabled. Change the points: Save enables. Press Cancel: the old points are back.
 - [ ] Change the reference to another item's reference and press Save: "Another item has this reference." under the title; other values kept.
 - [ ] Fix it and press Save: spinner, no toast, the item page opens with the new reference; history shows one entry with every changed field.
