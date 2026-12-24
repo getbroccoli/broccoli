@@ -3,7 +3,7 @@ import { createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto"
 import { z } from "zod";
 
 /** How long a sign-in link works: long enough to open, short enough that a leaked one is stale. */
-export const SANDBOX_TICKET_LIFETIME_MS = 120_000;
+const SANDBOX_TICKET_LIFETIME_MS = 120_000;
 
 /** A ticket is a few hundred characters; anything far longer is refused before any work. */
 export const MAX_SANDBOX_TICKET_LENGTH = 2048;

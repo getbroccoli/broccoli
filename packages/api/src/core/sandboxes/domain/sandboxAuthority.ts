@@ -5,19 +5,17 @@ import type { SandboxSlot } from "../../sandboxSites";
 import { requireBuildOwner } from "./buildOwner";
 
 /** What a caller does to a stored sandbox; each use case names its own. */
-export const SANDBOX_ACTIONS = [
-  "READ_STATUS",
-  "OPEN",
-  "READ_RUN",
-  "STOP",
-  "DELETE",
-  "RESTART",
-  "UPDATE",
-  "RESET",
-  "REQUEST_REVIEW",
-  "PUBLISH",
-] as const;
-export type SandboxAction = (typeof SANDBOX_ACTIONS)[number];
+export type SandboxAction =
+  | "READ_STATUS"
+  | "OPEN"
+  | "READ_RUN"
+  | "STOP"
+  | "DELETE"
+  | "RESTART"
+  | "UPDATE"
+  | "RESET"
+  | "REQUEST_REVIEW"
+  | "PUBLISH";
 
 /** Who a sandbox belongs to: its slot and the person whose agents use it. */
 export interface SandboxOwnership {
