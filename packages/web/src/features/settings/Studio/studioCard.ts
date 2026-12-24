@@ -34,8 +34,8 @@ export type StudioCard = {
   dataNote: string | null;
   /** The module the preview changes, and what the agent said the version adds. */
   module: string | null;
-  /** The name the preview's agent gave it, which its card shows before the module. */
-  sandboxName: string | null;
+  /** The name its agent gave the preview, or the live module's name. */
+  name: string | null;
   note: string | null;
   noteSince: string | null;
   openPreview: ButtonState;
@@ -95,7 +95,7 @@ function attemptCard(attempt: Attempt, preview: Preview | null, now: Date): Stud
       return {
         ...card,
         kind: "published",
-        module: attempt.module,
+        name: attempt.moduleName,
         note: attempt.note,
         time: releaseMoment(attempt.releasedAt ?? attempt.requestedAt, now),
       };
@@ -132,7 +132,7 @@ function previewCard({ preview, releaseRefusal }: Overview, now: Date): StudioCa
     version: preview.version,
     agentName: preview.agentOfName,
     module: preview.module,
-    sandboxName: preview.sandbox.name,
+    name: preview.sandbox.name,
     time: TIME.format(new Date(preview.readyAt ?? preview.sandbox.lastUsedAt)),
   };
   // The owner waits for the agent's link rather than opening a half-built preview.
@@ -210,7 +210,7 @@ const base: StudioCard = {
   dataText: null,
   dataNote: null,
   module: null,
-  sandboxName: null,
+  name: null,
   note: null,
   noteSince: null,
   openPreview: "hidden",

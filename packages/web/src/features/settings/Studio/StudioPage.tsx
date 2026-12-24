@@ -52,7 +52,13 @@ export function StudioPage() {
   const [undoing, setUndoing] = useState(false);
   const [undoPrevious, setUndoPrevious] = useState<string | null>(null);
   const overview = data?.sandboxes;
-  const connected = Boolean(data?.myAgentConnection);
+  // An agent using a token has no connection, but its preview and publishes still show here.
+  const started = Boolean(
+    data?.myAgentConnection ??
+    overview?.preview ??
+    overview?.activeRelease ??
+    overview?.lastPublishAttempt,
+  );
   const employee = data?.me?.employee;
   const personName = employee
     ? `${employee.firstName} ${employee.lastName}`
@@ -101,11 +107,11 @@ export function StudioPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      {(!data || connected) && (
+      {(!data || started) && (
         <p className="max-w-[62ch] text-sm text-muted-foreground">{t("studio.description")}</p>
       )}
       {data ? (
-        connected && overview ? (
+        started && overview ? (
           <Tabs
             value={tab}
             onValueChange={(value: string) => {

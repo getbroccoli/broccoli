@@ -32,7 +32,7 @@ export const studioEn = {
   "studio.card.nothingNew": "Ask it for the next change",
   "studio.card.starting": "Starting the preview…",
   "studio.card.catchingUp": "Broccoli was updated. Refreshing the preview, about a minute.",
-  "studio.card.failed": "It stopped working after Broccoli was updated. Nothing for you to do.",
+  "studio.card.failed": "The preview stopped working. Ask your agent to check it.",
   "studio.card.nothingChanged": "Didn't publish. Nothing changed.",
   "studio.card.ready.pill": "Ready to preview",
   "studio.card.agentOf": "{name}'s agent",
@@ -58,7 +58,7 @@ export const studioEn = {
   "studio.card.working.next": "Your agent sends you a link when it’s ready to try.",
   "studio.card.working": "{agent} · last change {time}",
   "studio.card.stopped": "Version {version} · Preview restarts it with the same packages",
-  "studio.card.failed.pill": "Agent is fixing it",
+  "studio.card.failed.pill": "Not working",
   "studio.card.fromAgent": "from {agent}",
   "studio.card.preview": "Preview",
   "studio.card.publish": "Publish…",
@@ -75,7 +75,7 @@ export const studioEn = {
   "studio.card.failedAndPutBack.line":
     "Broccoli is back to how it was at {time}. Your team still has {live}.",
   "studio.card.failedAndPutBack.lineNoLive": "Broccoli is back to how it was at {time}.",
-  "studio.card.failedAndPutBack.told": "{agent} was told and is fixing it.",
+  "studio.card.failedAndPutBack.told": "{agent} can see the error. Ask it for a fix.",
   "studio.card.refused.title": "Didn't publish version {version}",
   "studio.steps.backup": "Backed up",
   "studio.steps.update": "Updating your data",
@@ -126,8 +126,12 @@ export const studioEn = {
   "studio.undo.explain":
     "Puts Broccoli back to how it was before this publish. Broccoli pauses for about a minute, and changes your team made since then are lost.",
   "studio.undo.title": "Put back version {previous}?",
-  "studio.undo.takeBack": "Take back version {version}?",
-  "studio.undo.description": "Broccoli pauses for about a minute.",
+  "studio.undo.remove.title": "Remove {module}?",
+  "studio.undo.remove.description":
+    "This was its first version, so your team loses the whole module. Broccoli pauses for about a minute, then everyone signs in again and agents need connecting again.",
+  "studio.undo.remove.confirm": "Remove it",
+  "studio.undo.description":
+    "Broccoli pauses for about a minute, then everyone signs in again and agents need connecting again.",
   "studio.undo.lost": "{count} changes your team made since {time} will be lost.",
   "studio.undo.lostOne": "1 change your team made since {time} will be lost.",
   "studio.undo.lostUnknown": "Changes your team made since {time} will be lost.",

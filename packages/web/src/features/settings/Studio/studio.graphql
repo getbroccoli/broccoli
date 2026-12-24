@@ -63,6 +63,7 @@ query Studio($after: String) {
 fragment StudioAttempt on SandboxBuildReleaseAttempt {
   id
   module
+  moduleName
   version
   note
   outcome

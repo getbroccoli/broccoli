@@ -189,6 +189,8 @@ type SandboxBuildReleaseAttempt {
   build: SandboxBuildContents!
   buildDigest: String!
   module: String!
+  "From the module's id, such as `Parking`."
+  moduleName: String!
   version: String!
   "What the agent said this version adds when it marked it ready; null when it said nothing."
   note: String

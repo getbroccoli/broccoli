@@ -207,7 +207,7 @@ describe("studioCard", () => {
 
     expect(card).toMatchObject({
       kind: "published",
-      module: "acme.expenses",
+      name: "Expenses",
       version: "0.1.2",
       note,
       time: "today 16:33",
@@ -224,24 +224,13 @@ describe("studioCard", () => {
 
     expect(card).toMatchObject({
       kind: "published",
-      module: "acme.expenses",
+      name: "Expenses",
       version: "0.1.2",
       note,
       time: "today 16:33",
       openPreview: "hidden",
       publish: "hidden",
     });
-  });
-
-  it("keeps the published module's name on the live card", () => {
-    const overview = studioOverview({
-      preview: preview({ state: "PREVIEW_SAME_AS_LIVE", module: null, version: null }),
-      lastPublishAttempt: { ...publishedAttempt(), module: "Expenses" },
-    });
-
-    const card = studioCard(overview, now);
-
-    expect(card).toMatchObject({ kind: "published", module: "Expenses", sandboxName: null });
   });
 
   it("shows the next ready preview after publishing", () => {

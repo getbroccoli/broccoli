@@ -3,8 +3,6 @@ import { Button } from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
 
 import {
-  AppMenuDocument,
-  ManualProcessesDocument,
   ModulesSettingsDocument,
   StudioDocument,
   type ModuleStopReason,
@@ -13,7 +11,6 @@ import {
 import { t } from "@/i18n";
 
 import { historyMoment, releaseMoment } from "./moment";
-import { moduleMenuEntryOf } from "./moduleMenu";
 import { summaryLineOf } from "./noteSections";
 import { historyOutcome, isPublishing, publishedBy } from "./publishAttempt";
 import { WhatItAdds } from "./WhatItAdds";
@@ -33,15 +30,10 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
   const { data, fetchMore } = useQuery(StudioDocument, { fetchPolicy: "cache-first" });
-  const pages = useQuery(AppMenuDocument, { fetchPolicy: "cache-first" }).data?.appMenu ?? [];
-  const processes =
-    useQuery(ManualProcessesDocument, { fetchPolicy: "cache-first" }).data?.manualProcesses ?? [];
   const optionalModules =
     useQuery(ModulesSettingsDocument, { fetchPolicy: "cache-first" }).data?.optionalModules ?? [];
-  const menu = { pages, processes };
   const overview = data?.sandboxes;
   const live = overview?.activeRelease ?? null;
-  const liveEntry = live ? moduleMenuEntryOf(menu, live.module) : null;
   const liveOff = live
     ? (optionalModules.find((one) => one.moduleId === live.module)?.off ?? null)
     : null;
@@ -91,9 +83,7 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
       {live ? (
         <section className="rounded-xl border bg-card p-5">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h3 className="text-lg font-semibold wrap-anywhere">
-              {liveEntry?.label ?? live.module}
-            </h3>
+            <h3 className="text-lg font-semibold wrap-anywhere">{live.moduleName}</h3>
             {liveOff?.cause === "TURNED_OFF_BY_ADMIN" ? (
               <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
                 {t("studio.published.off")}
@@ -136,7 +126,7 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
               <HistoryRow
                 key={node.id}
                 node={node}
-                label={moduleMenuEntryOf(menu, node.module)?.label ?? node.module}
+                label={node.moduleName}
                 now={now}
                 isLive={node.id === live?.id}
               />

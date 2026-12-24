@@ -27,8 +27,11 @@ export async function claimableRun(
   const current = await runs.findSlotRun(slot);
   if (!current || !(isServable(current) || awaitsPackageCheck(current))) return null;
   if (!runBuildMatchesImage(current.build, releaseIdentity)) {
-    logger.warn({ runId: current.id, slot }, "Sandbox run image no longer matches live");
-    await ending.end(current.id, "FAILED", ["RELEASING", "READY"]);
+    // `followLive` restarts a run with a baseline on the new image, so only one without is ended.
+    if (current.baseBuildDigest === null) {
+      logger.warn({ runId: current.id, slot }, "Sandbox run image no longer matches live");
+      await ending.end(current.id, "FAILED", ["RELEASING", "READY"]);
+    }
     return null;
   }
   if (!runnerMatches(current.build, releaseIdentity, runnerIdentity)) {
