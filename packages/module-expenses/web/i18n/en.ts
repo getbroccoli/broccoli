@@ -119,7 +119,8 @@ export const expensesEn = {
     "No European Central Bank rate for this date. Type the rate, or the amount your card charged.",
   "expense.foreign.rateInvalid": "Check the exchange rate: it is a number above 0, such as 0.85.",
   "expense.foreign.originalInvalid":
-    "Check the amount in the other currency: a number above 0 without commas, such as 1250.",
+    "Check the amount in the other currency: a number above 0, without commas or more decimals than that currency uses.",
+  "expense.merchantRequired": "Enter the merchant.",
   "expense.foreign.chargedInvalid":
     "Check what your card charged: it is a number above 0, such as 12.50.",
   "expense.foreign.differs":

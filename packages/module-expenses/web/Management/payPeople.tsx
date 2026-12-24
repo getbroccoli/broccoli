@@ -21,7 +21,7 @@ export type PayPeopleRead = {
   people: Map<string, PayPerson>;
   /** False while the name query is still in flight. */
   namesReady: boolean;
-  /** Says the names couldn’t load and offers another try, when that read failed. */
+  /** Says the names couldn’t load and offers another try, when there are none to show. */
   namesNotice: ReactNode;
 };
 
@@ -49,7 +49,8 @@ export function usePayPeople(ids: readonly (string | null | undefined)[]): PayPe
   return {
     people,
     namesReady: skipped || !loading,
-    namesNotice: loadFailedNotice(error, refetch, t("expenses.namesFailed")),
+    // A failed refresh keeps the names already read.
+    namesNotice: loadFailedNotice(data ? undefined : error, refetch, t("expenses.namesFailed")),
   };
 }
 

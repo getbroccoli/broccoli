@@ -15,7 +15,7 @@ export const optionsCopy = {
   "settings.expenses.options.receipt": "Receipt required above",
   "settings.expenses.options.receiptHint": "Below it, an expense can go without a receipt.",
   "settings.expenses.options.receiptInvalid":
-    "Check the receipt amount: a number from 0 without commas, such as 25.00.",
+    "Check the receipt amount: 0 or more, without commas or more decimals than your currency uses.",
   "settings.expenses.options.age": "Maximum age of a spend",
   "settings.expenses.options.ageHint": "Older spends can’t be claimed.",
   "settings.expenses.options.ageInvalid": "Enter a whole number of days up to 3650, such as 90.",

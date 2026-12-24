@@ -21,6 +21,7 @@ export const ratesSettingsCopy = {
   "settings.perDiem.yours": "Your rate",
   "settings.perDiem.hmrcAmount": "HMRC {amount}",
   "settings.perDiem.amountInvalid": "Enter an amount of 0 or more, such as 25.00.",
+  "settings.perDiem.tooHigh": "One of these rates is too high.",
   "settings.perDiem.saveFailed": "The rates couldn’t be saved. {message}",
   "settings.perDiem.loadFailed": "Per diem rates couldn’t load.",
   "settings.perDiem.uk.title": "In the UK",
