@@ -33,7 +33,7 @@ export function ClaimedExpenses({ after, onAfter }: Props) {
   });
   const rows = data?.expenses.edges.map(({ node }) => node);
   useFirstPageWhenEmpty(rows, after);
-  const { people } = usePayPeople((rows ?? []).map((row) => row.employeeId));
+  const { people, namesNotice } = usePayPeople((rows ?? []).map((row) => row.employeeId));
 
   const pager = cursorPager(data?.expenses.pageInfo, after, onAfter);
 
@@ -50,7 +50,7 @@ export function ClaimedExpenses({ after, onAfter }: Props) {
         void navigate({ to: "/expenses/$expenseId", params: { expenseId: row.id } })
       }
       emptyState={t("management.emptyExpenses")}
-      notice={loadFailedNotice(error, refetch)}
+      notice={loadFailedNotice(error, refetch) ?? namesNotice}
       summary={countLabel(
         rows,
         t("expenses.countOne"),

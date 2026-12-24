@@ -158,15 +158,35 @@ it("explains a refused amount or date by its field", () => {
   });
 
   expect(saveFailureText(refused("lines.0.amount", "positive"))).toBe(
-    "Each amount is a number above 0, such as 12.50.",
+    "Each amount is a number above 0, without commas or extra decimals, such as 12.50.",
+  );
+  expect(saveFailureText(refused("lines.0.original", "invalid"))).toBe(
+    "Check the amount in the other currency: a number above 0, without commas or extra decimals.",
   );
   expect(saveFailureText(refused("chargedTotal", "invalid"))).toBe(
-    "Check what your card charged: it is a number above 0, such as 12.50.",
+    "Check what your card charged: a number above 0, without commas or extra decimals.",
   );
   expect(saveFailureText(refused("rate", "invalid"))).toBe(
     "Check the exchange rate: it is a number above 0, such as 0.85.",
   );
   expect(saveFailureText(refused("spendDate", "in_future"))).toBe("The date can’t be after today.");
+  expect(saveFailureText(refused("merchant", "required"))).toBe("An expense needs a merchant.");
+});
+
+it("explains a refused company setting by its field", () => {
+  const refused = (field: string) => ({
+    message: "The input is invalid.",
+    fields: [{ field, code: "invalid" }],
+  });
+
+  expect(saveFailureText(refused("receiptRequiredAbove"))).toBe(
+    "Check “Receipt required above”: a number of 0 or more, without commas, currency signs or extra decimals.",
+  );
+  expect(saveFailureText(refused("maxSpendAgeDays"))).toBe(
+    "Enter a whole number of days up to 3650, such as 90.",
+  );
+  expect(saveFailureText(refused("fullDayMinor"))).toBe("One of these rates is too high.");
+  expect(saveFailureText(refused("ukLateMinor"))).toBe("One of these rates is too high.");
 });
 
 it.each([

@@ -106,7 +106,7 @@ function OptionsForm({ settings }: { settings: Settings }) {
             id="expense-max-age"
             inputMode="numeric"
             required
-            pattern="[0-9]+"
+            pattern="[0-9]{1,4}"
             title={t("settings.expenses.options.ageInvalid")}
             value={age}
             disabled={updated.loading}

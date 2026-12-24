@@ -1,8 +1,10 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 
 import { PayPeopleDocument } from "../__generated__/graphql";
+import { t } from "../i18n";
 import { shownBankAccount } from "../payText";
+import { loadFailedNotice } from "../tableNotes";
 
 /** A person as the pay list shows them: their name, photo and bank details. */
 export type PayPerson = {
@@ -19,19 +21,23 @@ export type PayPeopleRead = {
   people: Map<string, PayPerson>;
   /** False while the name query is still in flight. */
   namesReady: boolean;
+  /** Says the names couldn’t load and offers another try, when there are none to show. */
+  namesNotice: ReactNode;
 };
 
 /** The people these pay rows name. */
 export function usePayPeople(ids: readonly (string | null | undefined)[]): PayPeopleRead {
   const unique = [...new Set(ids.filter((id): id is string => !!id))].sort();
   const skipped = unique.length === 0;
-  const { data, loading } = useQuery(PayPeopleDocument, {
+  const { data, previousData, loading, error, refetch } = useQuery(PayPeopleDocument, {
     variables: { ids: unique },
     skip: skipped,
   });
+  // A failed refresh keeps the names already read, also when the list gained a person.
+  const read = data ?? previousData;
   const people = useMemo(() => {
     const named = new Map<string, PayPerson>();
-    for (const person of data?.employeesByIds ?? []) {
+    for (const person of read?.employeesByIds ?? []) {
       named.set(person.id, {
         id: person.id,
         firstName: person.firstName,
@@ -41,8 +47,12 @@ export function usePayPeople(ids: readonly (string | null | undefined)[]): PayPe
       });
     }
     return named;
-  }, [data]);
-  return { people, namesReady: skipped || !loading };
+  }, [read]);
+  return {
+    people,
+    namesReady: skipped || !loading,
+    namesNotice: loadFailedNotice(read ? undefined : error, refetch, t("expenses.namesFailed")),
+  };
 }
 
 /** The account to pay into: null when none is saved, undefined when the caller may not see it. */

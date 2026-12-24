@@ -231,6 +231,10 @@ function fieldText(field: string, code: string): string[] {
   if (field === "claimIds" && code === "too_many") return [t("management.tooManyPaid")];
   if (field === "expenseIds" && code === "too_many") return [t("expenses.claim.tooMany")];
   if (/^lines\.\d+\.amount$/.test(field)) return [t("expense.linesInvalid")];
+  if (/^lines\.\d+\.original$/.test(field)) return [t("expense.foreign.originalInvalid")];
+  if (field === "receiptRequiredAbove") return [t("settings.expenses.options.receiptInvalid")];
+  if (field === "merchant" && code === "required") return [t("expense.merchantRequired")];
+  if (field === "maxSpendAgeDays") return [t("settings.expenses.options.ageInvalid")];
   return [];
 }
 
@@ -248,5 +252,7 @@ function perDiemFieldText(field: string, code: string): string | null {
   if (field === "returnAt" && code === "amount") return t("perDiem.paysNothing");
   if (field === "leaveAt" && code === "rate") return t("perDiem.noRate");
   if (field === "placeId") return t("perDiem.placeInvalid");
+  // The browser refuses anything that is no amount, so the server only refuses its upper limit.
+  if (field.endsWith("Minor")) return t("settings.perDiem.tooHigh");
   return null;
 }
