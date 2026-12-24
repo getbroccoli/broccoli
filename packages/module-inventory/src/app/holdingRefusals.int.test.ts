@@ -186,14 +186,17 @@ test("refuses days after today, and a take back before the hand out", async ({ o
   ]);
 });
 
-test("refuses a return day before the hand out", async ({ orm, seed }) => {
+test.for([
+  { given: "From", from: TODAY },
+  { given: "today, which an empty From means", from: null },
+])("refuses a return day before $given", async ({ from }, { orm, seed }) => {
   const { call, manager, sam, laptop, readAsset } = await laptopForSam(orm, seed);
 
   await expect(
     call(manager, "inventory.handOut", {
       assetId: laptop.id,
       holder: sam.id,
-      from: TODAY,
+      from,
       returnBy: YESTERDAY,
       conditionOut: "GOOD",
     }),
@@ -241,7 +244,7 @@ test("hands out again from the day the last holder gave it back, never before", 
   });
 });
 
-test("asks for the condition when handing out, and the place too when taking back", async ({
+test("asks for the condition when handing out and when taking back, and for a known place", async ({
   orm,
   seed,
 }) => {
@@ -259,7 +262,7 @@ test("asks for the condition when handing out, and the place too when taking bac
     call(manager, "inventory.takeBack", { assetId: laptop.id, outcome: "RETURNED" }),
   ).rejects.toMatchObject({
     code: "INVALID_INPUT",
-    fieldErrors: [{ field: "conditionIn" }, { field: "location" }],
+    fieldErrors: [{ field: "conditionIn" }],
   });
   expect(await readAsset()).toMatchObject({ status: "ASSIGNED" });
   await expect(

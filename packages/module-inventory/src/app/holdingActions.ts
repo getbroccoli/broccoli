@@ -42,7 +42,7 @@ const TAKE_BACK_PARAMS = z.discriminatedUnion("outcome", [
     outcome: z.literal("RETURNED"),
     until: DAY.nullish(),
     conditionIn: CONDITION,
-    location: ID,
+    location: ID.nullish(),
   }),
   z.strictObject({ assetId: z.uuid(), outcome: z.literal("LOST"), until: DAY.nullish() }),
 ]);
@@ -92,7 +92,9 @@ export function holdingActions(dependencies: HoldingActionDependencies) {
         values: ["IN_STOCK"],
         recordIdParam: "assetId",
       },
-      run: (ctx, tx, params) => handOut(dependencies, ctx, tx, params),
+      // The dialog says an empty From means today; an import leaves it unknown.
+      run: (ctx, tx, params) =>
+        handOut(dependencies, ctx, tx, { ...params, from: params.from ?? todayInLondon() }),
     } satisfies PageActionRegistration<HandOutParams>,
     "inventory.takeBack": {
       params: TAKE_BACK_PARAMS,
@@ -181,6 +183,9 @@ async function takeBack(
     returned?.location ?? null,
   ]);
   const holderName = holding ? (names.get(holding.employeeId) ?? "someone") : "a removed person";
+  const keptAt = returned?.location
+    ? `, kept at ${names.get(returned.location) ?? "a location"}`
+    : "";
   await keptAtKnownLocation(async () => {
     if (holding) {
       await holdingRepository(tx).close(holding.id, {
@@ -194,7 +199,7 @@ async function takeBack(
     await setHolding(records, ctx, tx, asset, names, {
       cause: returned ? "inventory.taken_back" : "inventory.marked_lost",
       reason: returned
-        ? `Taken back from ${holderName}, ${conditionWord(returned.conditionIn)}, kept at ${names.get(returned.location) ?? "a location"}`
+        ? `Taken back from ${holderName}, ${conditionWord(returned.conditionIn)}${keptAt}`
         : `Marked lost while with ${holderName}`,
       next: {
         status: returned ? "IN_STOCK" : "LOST",
