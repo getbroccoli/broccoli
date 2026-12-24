@@ -1,6 +1,6 @@
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { Button, FieldError, Input, Label } from "@getbroccoli/web-sdk/ui";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { UpdateCompanyDocument } from "@/__generated__/graphql";
@@ -14,6 +14,7 @@ type Props = {
 /** The logo saves as soon as it is chosen; the name saves with the button. */
 export function CompanyDetailsForm({ company }: Props) {
   const [typed, setTyped] = useState<string | null>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
   const [invalid, setInvalid] = useState<string>();
   const [updateCompany, { loading, error, payloadError, reset }] =
     usePayloadMutation(UpdateCompanyDocument);
@@ -25,6 +26,7 @@ export function CompanyDetailsForm({ company }: Props) {
     const parsed = companyNameSchema.safeParse(name);
     if (!parsed.success) {
       setInvalid(parsed.error.issues[0]?.message);
+      nameInput.current?.focus();
       return;
     }
     try {
@@ -38,7 +40,19 @@ export function CompanyDetailsForm({ company }: Props) {
 
   return (
     <div className="flex flex-col gap-6 sm:flex-row">
-      <LogoField companyId={company.id} logoUrl={company.logoUrl ?? null} />
+      <LogoField
+        companyId={company.id}
+        logoUrl={company.logoUrl ?? null}
+        onSaved={(change) =>
+          toast(
+            t(
+              change === "changed"
+                ? "settings.workspace.company.logoSaved"
+                : "settings.workspace.company.logoRemoved",
+            ),
+          )
+        }
+      />
       <form
         noValidate
         onSubmit={(event) => void submit(event)}
@@ -47,6 +61,7 @@ export function CompanyDetailsForm({ company }: Props) {
         <Label htmlFor="company-name">{t("company.name")}</Label>
         <div className="flex items-center gap-3">
           <Input
+            ref={nameInput}
             id="company-name"
             name="organization"
             autoComplete="organization"

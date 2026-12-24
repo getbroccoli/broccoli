@@ -28,7 +28,7 @@ export function CompanyDetailsSettings() {
           </Button>
         </div>
       ) : (
-        <Skeleton className="h-36 rounded-lg" />
+        <Skeleton className="h-64 rounded-lg sm:h-44" />
       )}
     </section>
   );

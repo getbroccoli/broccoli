@@ -22,10 +22,11 @@ type Props = {
   logoUrl: string | null;
   disabled?: boolean;
   onBusyChange?: (busy: boolean) => void;
+  onSaved?: (change: "changed" | "removed") => void;
 };
 
 /** The company logo: saved as soon as someone chooses or removes it. */
-export function LogoField({ companyId, logoUrl, disabled = false, onBusyChange }: Props) {
+export function LogoField({ companyId, logoUrl, disabled = false, onBusyChange, onSaved }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   const cache = useCache();
   const [busy, setBusy] = useState(false);
@@ -56,6 +57,7 @@ export function LogoField({ companyId, logoUrl, disabled = false, onBusyChange }
       if (result !== "ok") {
         return UPLOAD_FAILURES[result];
       }
+      onSaved?.("changed");
       return null;
     });
 
@@ -63,16 +65,17 @@ export function LogoField({ companyId, logoUrl, disabled = false, onBusyChange }
     run(async () => {
       try {
         await removeLogo();
-        return null;
       } catch {
         return "company.removeFailed";
       }
+      onSaved?.("removed");
+      return null;
     });
 
   const locked = disabled || busy;
 
   return (
-    <div className="flex shrink-0 flex-col gap-2">
+    <div className="flex shrink-0 flex-col gap-3">
       <span className="text-sm leading-none font-medium">{t("company.logo")}</span>
       <div className="relative size-24">
         <button
@@ -138,7 +141,7 @@ export function LogoField({ companyId, logoUrl, disabled = false, onBusyChange }
           }}
         />
       </div>
-      <p id="company-logo-hint" className="max-w-40 text-xs text-muted-foreground">
+      <p id="company-logo-hint" className="sm:max-w-40 text-xs text-muted-foreground">
         {t("company.logoHint")}
       </p>
       {failure && (

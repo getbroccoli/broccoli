@@ -83,6 +83,8 @@ export const settingsEn = {
     "Everyone sees these at the top of the menu. Most emails from Broccoli use the name too.",
   "settings.workspace.company.save": "Save",
   "settings.workspace.company.saved": "Company name saved.",
+  "settings.workspace.company.logoSaved": "Company logo saved.",
+  "settings.workspace.company.logoRemoved": "Company logo removed.",
   "settings.workspace.company.failed": "The name could not be saved. Try again.",
   "settings.workspace.company.loadFailed": "Your company could not be loaded.",
   "settings.workspace.company.retry": "Try again",
