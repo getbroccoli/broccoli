@@ -85,7 +85,7 @@ export function ImportReviewStep({ file, mapping, reviews, newRecords, fields, c
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-left text-[11px] tracking-wide text-muted-foreground uppercase">
-              <tr className="border-b border-border">
+              <tr className="border-b border-border whitespace-nowrap">
                 <th scope="col" className="px-4 py-3 font-medium w-14">
                   {t("records.import.review.row")}
                 </th>

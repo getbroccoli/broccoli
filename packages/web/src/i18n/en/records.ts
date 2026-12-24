@@ -126,7 +126,7 @@ export const recordsEn = {
   "records.import.problem.required": "{field} is empty",
   "records.import.problem.unknownOption": "No {lowerField} “{cell}”",
   "records.import.problem.number": "{field}: “{cell}” isn’t a number",
-  "records.import.problem.money": "{field}: “{cell}” isn’t an amount",
+  "records.import.problem.money": "{field}: can’t read the amount “{cell}”",
   "records.import.problem.currency": "{field}: “{cell}” is in another currency",
   "records.import.problem.date": "{field}: “{cell}” isn’t a date",
   "records.import.problem.flag": "{field}: “{cell}” isn’t yes or no",
