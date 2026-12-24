@@ -104,6 +104,7 @@ export function MarkPaidDialog({
           id="paid-method"
           className={SELECT_CLASS}
           value={method}
+          disabled={loading}
           onChange={(event) => {
             setMethod(event.target.value as (typeof METHODS)[number]);
             reset();
