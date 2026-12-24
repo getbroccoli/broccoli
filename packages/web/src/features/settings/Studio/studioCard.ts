@@ -1,6 +1,7 @@
 import type { StartingData, StudioQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
+import { versionBefore } from "./liveRelease";
 import { releaseMoment, TIME } from "./moment";
 import { isPublishing } from "./publishAttempt";
 
@@ -62,9 +63,7 @@ export function studioCard(
     };
   }
   const shown =
-    attempt && attempt.id !== dismissedAttemptId
-      ? attemptCard(attempt, overview.preview, now)
-      : null;
+    attempt && attempt.id !== dismissedAttemptId ? attemptCard(attempt, overview, now) : null;
   return shown ?? previewCard(overview, now);
 }
 
@@ -78,7 +77,11 @@ export function needsPolling({ lastPublishAttempt, preview }: Overview): boolean
   );
 }
 
-function attemptCard(attempt: Attempt, preview: Preview | null, now: Date): StudioCard | null {
+function attemptCard(
+  attempt: Attempt,
+  { preview, publishAttempts }: Overview,
+  now: Date,
+): StudioCard | null {
   const card = {
     ...base,
     version: attempt.version,
@@ -97,6 +100,7 @@ function attemptCard(attempt: Attempt, preview: Preview | null, now: Date): Stud
         kind: "published",
         name: attempt.moduleName,
         note: attempt.note,
+        noteSince: versionBefore(publishAttempts.edges, attempt.id),
         time: releaseMoment(attempt.releasedAt ?? attempt.requestedAt, now),
       };
     case "PUBLISH_FAILED_AND_PUT_BACK":

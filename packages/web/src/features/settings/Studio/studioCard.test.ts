@@ -233,6 +233,22 @@ describe("studioCard", () => {
     });
   });
 
+  it("names the version the published one replaced", () => {
+    const live = publishedAttempt();
+    const earlier = { ...publishedAttempt(), id: "earlier", version: "0.1.1" };
+    const overview = studioOverview({
+      lastPublishAttempt: live,
+      publishAttempts: {
+        edges: [{ node: live }, { node: earlier }],
+        pageInfo: { hasNextPage: false, endCursor: null },
+      },
+    });
+
+    const card = studioCard(overview, now);
+
+    expect(card).toMatchObject({ kind: "published", version: "0.1.2", noteSince: "0.1.1" });
+  });
+
   it("shows the next ready preview after publishing", () => {
     const overview = studioOverview({
       preview: preview({ version: "0.1.3" }),

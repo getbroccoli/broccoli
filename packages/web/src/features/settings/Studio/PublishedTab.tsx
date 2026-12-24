@@ -10,6 +10,7 @@ import {
 } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
+import { versionBefore } from "./liveRelease";
 import { historyMoment, releaseMoment } from "./moment";
 import { summaryLineOf } from "./noteSections";
 import { historyOutcome, isPublishing, publishedBy } from "./publishAttempt";
@@ -211,20 +212,4 @@ function HistoryRow({
 function offReasonText(reason: ModuleStopReason | null, neededName: string | null): string | null {
   if (reason === null || reason === "START_FAILED") return null;
   return t(`studio.published.off.${reason}`, { name: neededName ?? "" });
-}
-
-/** The version live replaced: its module's newest publish below live's in History that stayed; null when none shows. */
-// shortcut: reads only History's loaded pages, so many other modules' publishes in between hide it;
-// have the server return the previous version with the live release if that shows up in use.
-function versionBefore(edges: readonly { node: HistoryNode }[], liveId: string): string | null {
-  const at = edges.findIndex(({ node }) => node.id === liveId);
-  const live = edges[at]?.node;
-  if (!live) return null;
-  return (
-    edges
-      .slice(at + 1)
-      .find(
-        ({ node }) => node.module === live.module && node.releasedAt && !node.revert?.revertedAt,
-      )?.node.version ?? null
-  );
 }

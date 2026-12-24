@@ -40,12 +40,12 @@ export function StudioTab({
 }: Props) {
   const previewed = usePreview();
   const card = studioCard(overview, new Date(), dismissedAttemptId, publishRequested);
+  // Undo ends every agent's sign-in, so a half-built preview waits for one to connect again.
+  if (!connected && (card.kind === "none" || card.kind === "working")) {
+    return <StudioIntro selfHosted={selfHosted} />;
+  }
   if (card.kind === "none") {
-    return connected ? (
-      <FirstChange personName={personName} title={card.message ?? ""} />
-    ) : (
-      <StudioIntro selfHosted={selfHosted} />
-    );
+    return <FirstChange personName={personName} title={card.message ?? ""} />;
   }
   const attempt =
     card.attemptId && overview.lastPublishAttempt?.id === card.attemptId
