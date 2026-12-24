@@ -1,5 +1,5 @@
 import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
-import { todayInLondon } from "@getbroccoli/sdk/dates";
+import { parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 
 import type { ExchangeRates } from "@getbroccoli/sdk/exchangeRates";
@@ -64,9 +64,7 @@ export async function expenseFields(
 
 /** A spend date that is not a real day, or that is still in the future in London. */
 export function spendDateRefusals(spendDate: string): { field: string; code: string }[] {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(spendDate) || Number.isNaN(Date.parse(spendDate))) {
-    return [{ field: "spendDate", code: "invalid" }];
-  }
+  if (!parseCalendarDate(spendDate)) return [{ field: "spendDate", code: "invalid" }];
   // The company is in the UK, so its today is London's.
   return spendDate > todayInLondon() ? [{ field: "spendDate", code: "in_future" }] : [];
 }
