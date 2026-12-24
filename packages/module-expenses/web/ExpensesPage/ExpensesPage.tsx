@@ -1,6 +1,8 @@
+import { useQuery } from "@getbroccoli/web-sdk/data";
 import { Link, useNavigate, useSearch } from "@getbroccoli/web-sdk/router";
 import { Tabs, TabsList, TabsTab } from "@getbroccoli/web-sdk/ui";
 
+import { ExpenseFormDocument } from "../__generated__/graphql";
 import { expensesSearch } from "../expensesSearch";
 import { t } from "../i18n";
 
@@ -13,6 +15,7 @@ export function ExpensesPage() {
   // Read again: the router keeps a value the route's own reading dropped.
   const search = expensesSearch(useSearch({ from: "/_authenticated/expenses" }));
   const navigate = useNavigate({ from: "/expenses" });
+  const { data: form } = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
   const tab = search.tab ?? "expenses";
   const page = {
     after: search.after,
@@ -30,6 +33,9 @@ export function ExpensesPage() {
           {t("expenses.title")}
         </h1>
         <p className="text-sm text-muted-foreground">{t("expenses.subtitle")}</p>
+        {form?.canRecordExpenses === false && (
+          <p className="text-sm text-muted-foreground">{t("expenses.unclaimedPrivate")}</p>
+        )}
       </header>
       <OwnTotals />
       <Tabs

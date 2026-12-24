@@ -63,6 +63,8 @@ test("leaves private expenses out for someone acting as the employee", async ({ 
     total: { minor: 700n, currency: "GBP" },
     count: 1,
   });
+  expect(await services.expenses.canRecord(acting)).toBe(false);
+  expect(await services.expenses.canRecord(employee.ctx)).toBe(true);
 });
 
 test("the employee sees who their claim waits for, until it is approved", async ({ orm, seed }) => {

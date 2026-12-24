@@ -1,4 +1,4 @@
-import { ApplicationError, invalidInput, parseUuid } from "@getbroccoli/sdk";
+import { invalidInput, parseUuid } from "@getbroccoli/sdk";
 import {
   type Connection,
   type KeysetRow,
@@ -31,12 +31,14 @@ import type { AppendChanges } from "./pricedExpenseWrites";
 import { refreshOpenMileage } from "./mileageReprice";
 import type { MileageRateInput, MileageRateView } from "./mileageRates";
 import {
+  canRecordExpense,
   EXPENSE,
   EXPENSE_RECORD_TYPE,
   expenseProperty,
   expenseRecordValue,
   lockReadableExpense,
   readableExpenses,
+  requireNewExpense,
   requireNotClaimed,
 } from "./expenseRecordType";
 import { type ExpenseView, expenseViews } from "./expenseView";
@@ -112,6 +114,8 @@ export interface ExpenseService extends PerDiemOperations {
   syncReceipt(ctx: SecurityContext, input: SyncReceiptInput): Promise<ExpenseView>;
   /** Applies one published receipt reading inside the caller's transaction. */
   applyReceiptRead(tx: Tx, event: { attachmentId: string } & ReceiptReadResult): Promise<void>;
+  /** Whether the caller may record an expense; no while acting as someone, as it starts private. */
+  canRecord(ctx: SecurityContext): Promise<boolean>;
   /** Whether this workspace can read receipts. Any signed-in caller. */
   receiptReadingAvailable(ctx: SecurityContext): Promise<boolean>;
 }
@@ -131,12 +135,9 @@ export function createExpenseService(dependencies: ExpensesDependencies): Expens
     readCurrency: (ctx) => companyCurrency.read(ctx),
     readHistory: (ctx, expenseId, args) =>
       records.readHistory(ctx, EXPENSE_RECORD_TYPE, expenseId, args),
+    canRecord: (ctx) => canRecordExpense(records, ctx),
     async createExpense(ctx, input) {
-      requireAgentWriteScope(ctx);
-      const employeeId = ctx.user?.employeeId;
-      if (!employeeId)
-        throw new ApplicationError("FORBIDDEN", "Only an employee records expenses.");
-      await records.requireCreate(ctx, EXPENSE, employeeId, expenseRecordValue("false"));
+      const employeeId = await requireNewExpense(records, ctx);
       const currency = await companyCurrency.read(ctx);
       const created = await transact(async (tx) => {
         const fields = await expenseFields(tx, input, currency, exchangeRates);

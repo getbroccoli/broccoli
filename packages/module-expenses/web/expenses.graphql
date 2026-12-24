@@ -423,6 +423,7 @@ mutation UpdateExpenseCategory($input: ExpenseCategoryUpdateInput!) {
 query ExpenseForm {
   expenseCurrency
   expenseReceiptReading
+  canRecordExpenses
   expenseCategories {
     ...ExpenseCategoryParts @unmask
   }

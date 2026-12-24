@@ -7,9 +7,14 @@ import {
   readableConditionOf,
   recordValueOf,
 } from "@getbroccoli/sdk/records";
-import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
+import {
+  isInRecordScope,
+  requireAgentWriteScope,
+  type SecurityContext,
+} from "@getbroccoli/sdk/security";
 
 import { expenseRepository, expenses, type StoredExpense } from "../db";
+import type { ExpensesDependencies } from "./dependencies";
 import { expenseNames } from "./expenseNames";
 
 /** Expenses' permission object; an expense's subject is its employee. */
@@ -129,4 +134,34 @@ export function expenseRecordType(orm: Orm): RecordTypeRegistration {
         ? null
         : "Files can’t be deleted while the expense is in a claim. You can still add files.",
   };
+}
+
+/** The employee recording an expense; refuses a caller who isn't one. */
+export function requireEmployee(ctx: SecurityContext): string {
+  const employeeId = ctx.user?.employeeId;
+  if (!employeeId) throw new ApplicationError("FORBIDDEN", "Only an employee records expenses.");
+  return employeeId;
+}
+
+/** The employee whose new expense this is; it starts unshared, so nobody records it for them. */
+export async function requireNewExpense(
+  records: ExpensesDependencies["records"],
+  ctx: SecurityContext,
+): Promise<string> {
+  requireAgentWriteScope(ctx);
+  const employeeId = requireEmployee(ctx);
+  await records.requireCreate(ctx, EXPENSE, employeeId, expenseRecordValue("false"));
+  return employeeId;
+}
+
+/** Whether `requireNewExpense` lets the caller record one, for a screen that offers it. */
+export async function canRecordExpense(
+  records: ExpensesDependencies["records"],
+  ctx: SecurityContext,
+): Promise<boolean> {
+  const employeeId = ctx.user?.employeeId;
+  if (!employeeId) return false;
+  const unshared = expenseRecordValue("false");
+  const modes = await records.writeModes(ctx, EXPENSE, "create", [employeeId], unshared);
+  return modes.get(employeeId) !== "refused";
 }

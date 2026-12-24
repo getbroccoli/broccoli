@@ -2,6 +2,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { MANAGE_SETTINGS } from "./categoryService";
 import type { ExpensesDependencies } from "./dependencies";
+import { requireEmployee } from "./expenseRecordType";
 import type { ExpenseView } from "./expenseView";
 import {
   type MileageInput,
@@ -13,7 +14,6 @@ import { applyCompanyRates, type MileageRateInput, readMileageRates } from "./mi
 import {
   pricedExpenseWrites,
   type PricedWriteDependencies,
-  requireEmployee,
   savedExpense,
 } from "./pricedExpenseWrites";
 

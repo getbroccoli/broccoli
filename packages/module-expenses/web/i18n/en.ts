@@ -19,6 +19,8 @@ export const expensesEn = {
   "expenses.tab.claims": "My claims",
   "expenses.view.notClaimed": "Not claimed · {count}",
   "expenses.view.all": "All",
+  "expenses.unclaimedPrivate":
+    "Expenses not claimed yet are private. Only the person who spent the money can see or add them.",
   "expenses.new": "New expense",
   "expenses.mileage": "Mileage",
   "expenses.mileageName": "Mileage · {miles} miles to {destination}",
