@@ -210,7 +210,7 @@ Props:
 - `recordId`: the record to edit. Leave it out for a blank form.
 - `state`: the state path it writes to. Each field goes to `<state>/<field>`.
 - `hints`: a line of help per field, up to 120 characters each.
-- `images`: `false` keeps images out of a Markdown field. An image joins the record's attachments, which everyone who reads the record sees, so set it for a field some of them may not read. From web SDK 0.1.62.
+- `images`: `false` keeps images out of a Markdown field. An image joins the record's attachments, which everyone who reads the record sees, so set it for a field some of them may not read. From web SDK 0.1.63.
 - `save`: `"as_you_go"` or `"on_button"`.
 
 There are three ways to save:
