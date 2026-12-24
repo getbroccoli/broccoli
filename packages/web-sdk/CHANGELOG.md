@@ -1,6 +1,6 @@
 # @getbroccoli/web-sdk
 
-## 0.1.60
+## 0.1.61
 
 ### Added
 
@@ -9,6 +9,16 @@
 ### Changed
 
 - `byteSizeText`, and so a record's attachments, shows a file between 1 KB and 1 MB in kilobytes. A small photo no longer reads "0.0 MB".
+
+### What to change in your module
+
+- Nothing.
+
+## 0.1.60
+
+### Changed
+
+- The core schema says that a document category's `folders` are the ones the caller sees. Someone who only reads documents gets the folders holding a file they may open, not every folder.
 
 ### What to change in your module
 

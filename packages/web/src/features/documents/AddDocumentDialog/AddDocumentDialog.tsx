@@ -52,7 +52,7 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
   const [chosenKey, setChosenKey] = useState(() => startPlaceKey(options, place));
   const target = options.find((option) => placeKey(option) === chosenKey);
   const section = sections.find(({ category }) => category.key === target?.category);
-  // Undefined while the files start with their category's own choice.
+  // Undefined while the files start with their category's own choice; another folder keeps a choice.
   const [chosenVisibility, setChosenVisibility] = useState<DocumentVisibility>();
   // Sent as shown, so a category changed meanwhile cannot give the files another access.
   const shownVisibility = chosenVisibility ?? section?.category.visibility ?? null;
@@ -194,7 +194,6 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
               onChange={(option) => {
                 setChosenKey(placeKey(option));
                 setPlaceError(undefined);
-                if (option.category !== target?.category) setChosenVisibility(undefined);
               }}
             />
           </div>

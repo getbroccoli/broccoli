@@ -90,6 +90,8 @@ A new workspace has no document category. The Simple check needs a workspace of 
 ## As Priya, who can see a file
 
 - [ ] Add document to Ana's Contract: "Who can see it" starts on "HR and the employee". Choose "Only HR"; the note adds "You changed it for this file.". Ana does not see the file.
+- [ ] In that dialog, choose "Only HR" and then a folder in another category: "Only HR" stays chosen. Add labels offers no "Manage labels" there; a record's own labels do.
+- [ ] In Ana's Contract, make a folder "Private" and add a file to it as "Only HR". Ana does not see the folder. Set the file to "HR and the employee": she sees both.
 - [ ] Its ⋯ menu, Who can see it…: choose "HR, the employee and their manager"; Ana and Ben open it, Chris does not, and Ana's History has a "changed who can see a document from … to …" line with both choices in words.
 - [ ] In Settings → Documents, Contract's ⋯ menu, "Who can see new files…": the dialog says files already here keep their access. Change it; the file above keeps its own, and a new one starts with the new choice.
 - [ ] Ana's own ⋯ menu has no "Who can see it…", nor does a company document's.
@@ -152,7 +154,7 @@ Run this on Ana's panel after the section above.
 - [ ] Offline in DevTools, rename, move and delete a folder: each dialog stays open and says "The change couldn’t be saved. Try again."
 - [ ] 2026's ⋯ menu: Rename to "Year 2026"; Move… shows Payslips's tree with 2026 and Q1 disabled, over the hint "A folder stays in its category."; Delete shows "Can’t delete Year 2026" with "Year 2026 holds 1 folder and 1 document. Move or delete what’s inside first." and OK.
 - [ ] Empty Q1 (move January payslip to Payslips), then Delete Q1: "Delete Q1?" confirms and toasts; it is gone.
-- [ ] Ana's History tab shows a "Document folder" line for each move between folders.
+- [ ] Ana's History tab shows a "Document folder" line for each move between folders, with their names as Priya and Hidden as Ana.
 - [ ] As Ana, her Payslips folder shows Year 2026 and its document; she has no New folder and no folder menu.
 
 ## As Ana, whose grants read her own file
@@ -160,8 +162,9 @@ Run this on Ana's panel after the section above.
 - [ ] Every user sees **Documents** in the sidebar, after People.
 - [ ] `/documents` shows only **My documents**. Its folder rows are Contract, Payslips, Fit notes, Performance review and Other with a count of her files, and Certificates and training with 0. No Disciplinary and grievance, Right to work or Identity category shows, and there is no Add document.
 - [ ] `/documents?tab=people` falls back to Company, the first tab: she has no People tab.
+- [ ] The address Priya copies from a folder of Ana's in People opens that folder in My documents. One copied from Ben's folders does the same for Ben, who has a People tab.
 - [ ] Previewing her payslip shows it; her rows' ⋯ menu offers only Open and Download, because she may not change a document.
-- [ ] As Priya, Act as Ana: My documents says "Ana’s documents stay private while you act as them." and lists nothing; Stop acting as.
+- [ ] As Priya, Act as Ana: My documents says "Ana’s documents, and any from their team, stay private while you act as them." and lists nothing; Stop acting as.
 - [ ] Her own panel's Documents tab shows the same section, with no Add document and only Open and Download in a row's ⋯ menu.
 
 ## As Ben, Ana's manager

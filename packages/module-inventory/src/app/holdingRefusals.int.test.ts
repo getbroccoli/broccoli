@@ -186,6 +186,21 @@ test("refuses days after today, and a take back before the hand out", async ({ o
   ]);
 });
 
+test("refuses a return day before the hand out", async ({ orm, seed }) => {
+  const { call, manager, sam, laptop, readAsset } = await laptopForSam(orm, seed);
+
+  await expect(
+    call(manager, "inventory.handOut", {
+      assetId: laptop.id,
+      holder: sam.id,
+      from: TODAY,
+      returnBy: YESTERDAY,
+      conditionOut: "GOOD",
+    }),
+  ).rejects.toMatchObject(refused("returnBy", `Return by can't be before ${shortDay(TODAY)}.`));
+  expect(await readAsset()).toMatchObject({ status: "IN_STOCK" });
+});
+
 test("hands out again from the day the last holder gave it back, never before", async ({
   orm,
   seed,

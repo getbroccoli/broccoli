@@ -17,13 +17,15 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 
 ## Assets
 
-- [ ] On Assets, "New asset" opens a dialog with Model, Tag ("Leave empty for the next number."), Serial number, Location, Purchase date and Purchase price.
-- [ ] Saving a MacBook Pro 14 with the tag empty opens "MacBook Pro 14 · 00001": status "In stock", condition "Good", category "Electronic device".
+- [ ] With no assets yet, the Assets tab reads "No assets yet. Add a model in Models first, then its assets here."; a new model's own Assets tab reads "No assets of this model yet."
+- [ ] On Assets, "New asset" opens a dialog with Model ("Not listed? Add it in Models first."), Tag ("Leave empty for the next number."), Serial number, Location, Purchase date and Purchase price.
+- [ ] Saving a MacBook Pro 14 with the tag empty opens "MacBook Pro 14 · 00001": status "In stock", condition "Good", category "Electronic device". Its History starts with "You added this record".
 - [ ] A new asset with tag `00001` says "Tag 00001 is taken." and keeps the dialog open; emptying the tag saves it as `00002`.
-- [ ] The asset page shows Holders ("Nobody has held this asset yet.", with no "…" menu above it), Attachments ("Add file") and History; at the side Status, Category, Tag, Model, Serial number, Location, Condition, the category's fields, Purchase date, Purchase price, Warranty until, Labels and Notes.
+- [ ] The asset page shows Holders ("No holders to show.", with no "…" menu above it), Attachments ("Add file") and History; at the side Status, Category, Tag, Model, Serial number, Location, Condition, the category's fields, Purchase date, Purchase price, Warranty until, Labels and Notes.
 - [ ] Saving -1.00 as the Purchase price on the asset page is refused with "A purchase price can't be below zero." and the old price stays; 0.00 saves.
 - [ ] An electronic device shows Operating system and no vehicle fields; setting it to macOS adds "You set operating system to macOS" to History.
 - [ ] A Ford Transit Custom shows VIN, Registration, Model year, Fuel, Insurer, Insurer contact and Policy number and no Operating system; each saves as you go and appears in History by its label.
+- [ ] "…" › Delete opens "Delete this asset?" with "Its files are deleted with it. This can't be undone."; Cancel keeps the asset, Delete removes it and returns to the list. For an assigned asset the dialog says "This asset is handed out, so it can't be deleted. Take it back, then retire it."; for one with earlier holders, "This asset has been handed out before, so it can't be deleted. Retire it instead." A model asks "Delete this model?" the same way; one with assets says "This model has assets, so it can't be deleted. Move them to another model first."
 - [ ] "…" › Set status (a cube icon) lists In repair, Lost and Retired for an asset in stock, each with its icon; In repair changes the status and History reads "changed status In stock → In repair"; from In repair it offers In stock.
 
 ## The list
@@ -32,23 +34,24 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 - [ ] The filter searches tag and serial number: `C02XG` leaves "1 asset".
 - [ ] All, In stock, Assigned and Overdue filter the list; Overdue lists an assigned asset whose return date has passed, with the date in red, and not one due today. Its chips show only "Status is any of Assigned": no "select…" and no Return by date.
 - [ ] "…" › Export CSV downloads the visible columns, one row per asset.
-- [ ] At phone width each asset is a card with its fields and the footer stays below.
+- [ ] At phone width each asset is a card with the fields that have a value, and the footer stays below.
 
 ## Holders
 
 Hold the "Inventory manager" profile yourself, and have a demo employee who has joined, such as one you invited, with Mailpit open.
 
 - [ ] An asset in stock shows "Hand out" beside "…"; an assigned one shows "Take back" instead; a reader without update rights sees neither.
-- [ ] "Hand out" opens a dialog with Holder ("Anyone but you."), From ("Empty: today."), Return by ("For a loan. Empty: theirs until taken back."), Condition (Good), the note "They get an email that this asset was handed to them." and the button "Hand out".
-- [ ] Choosing yourself as the holder says "You can't hand an asset to yourself." under Holder; a From after today says "Pick today or an earlier day."
-- [ ] Handing it out until yesterday closes the dialog: Status Assigned, the holder, Since today and Return by yesterday in red; Location is empty; the asset is in Overdue; History reads "Handed out" with "Handed out to <name>".
+- [ ] "Hand out" opens a dialog with Holder ("Anyone but you."), From ("Empty: today."), Return by ("For a loan. Empty: theirs until taken back."), Condition (Good), the note "They get an email about it, once they have joined Broccoli." and the button "Hand out".
+- [ ] Choosing yourself as the holder says "You can't hand an asset to yourself." under Holder; a From after today says "Pick today or an earlier day."; a Return by before From says "Return by can't be before <day>."
+- [ ] Handing it out from last week until yesterday closes the dialog: Status Assigned, the holder, Since last week and Return by yesterday in red; Location is empty; the asset is in Overdue; History reads "Handed out" with "Handed out to <name>".
 - [ ] Mailpit has "<asset> was handed to you" for the holder, with "Return it by <day>." and "Open asset"; a holder who has not joined gets no email and the hand out still saves.
 - [ ] "Take back" opens a dialog with Until ("Empty: today."), Condition back, Kept at ("The asset goes back in stock there."), the note "Mark lost if it never came back: its history keeps the holder.", and the buttons "Mark lost" and "Take back".
 - [ ] Take back with no condition or place marks those fields; taking it back as Worn at London office makes it In stock, Worn, at London office, out of Overdue; History reads "Taken back" with "Taken back from <name>, worn, kept at London office"; Mailpit has "<asset> was taken back" with "It came back worn."
 - [ ] The Holders table lists each holding newest first with Holder, From, Until ("Now" while held), Condition ("Good → Worn" once back) and Returned (a Returned or Lost badge).
 - [ ] Hand out from before the last return marks From with "From can't be before <day>, when the last holder gave it back."
 - [ ] "Mark lost" makes it Lost with no location and keeps its condition; the holding's Returned reads Lost; Mailpit has "<asset> was marked lost" reading "It was marked lost."
-- [ ] Setting Location on an assigned asset is refused, with the generic "This could not be saved. Try again."
+- [ ] On an assigned asset, choosing a Location says under the field "This asset is handed out. Take it back to set its location."; once it is taken back, the choice saves.
+- [ ] Remove a person who still holds an asset: the asset stays Assigned with no holder, and "Take back" or "Mark lost" frees it. History reads "Taken back from a removed person, worn, kept at London office".
 - [ ] In Settings › Permissions › Test permissions, Act as the holder: `/inventory` lists only their asset, and its page is read-only.
 - [ ] Only for whoever may update every asset: Purchase price is left out of the page, history and export for everyone else, holders and managers included. Acting as the holder, the page has no Purchase price row, nor any other empty field.
 - [ ] Acting as the holder, the model page's Assets tab counts none of the stock.
@@ -60,6 +63,7 @@ Hold the "Inventory manager" profile. AI is off, so columns match by header name
 - [ ] On Assets, "…" includes Import beside Export CSV.
 - [ ] The dialog is "Import assets", with the steps File, Columns and Review. Choosing a file does not save anything yet.
 - [ ] Columns read "Matched by name", and say AI is off. Model, Tag, Holder, Since, Location and the Model manufacturer and Model category columns are matched. Holder reads "Matched by work email". A tag typed `42` is saved as `00042`. The columns step does not say the tag will be padded.
+- [ ] However wide the file, the Check column stays in view on the right of Review.
 - [ ] Review lists each missing model as new, once, and the ready rows. It does not report "No model" for a name the catalogue lacks. An unknown category name or an unknown holder email is a problem on its row.
 - [ ] Approving creates the ready rows and skips the problem rows. The list shows the new assets: a row with a holder is Assigned to that person, a row without one is In stock at its location.
 - [ ] An assigned asset's Holders tab has one open holding, and History reads "Handed out to <name>". Mailpit has no mail from the import.
@@ -72,11 +76,11 @@ Sign in as an employee who holds an asset, as their line manager, as another emp
 
 - [ ] Main lists Inventory for every signed-in person, at `/my-inventory`. Management lists Inventory only for the Inventory manager, at `/inventory`.
 - [ ] `/my-inventory` reads "Inventory" and "What the company gave you, and how to get help with it.", with the tab "My assets". "My team" shows only when a report holds an asset, and then it counts those assets. With none, the tab is absent. It stays if the viewer then narrows that list to none, so they can clear the view, search or filter.
-- [ ] My assets lists the assets the person holds, column Asset, and the footer "N assets". It has no Filter pill: a page can have only one, and My team uses it. With none, it reads "Nothing is in your name yet."
+- [ ] My assets lists the assets the person holds, columns Asset, Since, Return by and Condition, and the footer "N assets". It has no Filter pill: a page can have only one, and My team uses it. With none, it reads "Nothing is in your name yet."
 - [ ] A row opens `/my-inventory/<tag>`. The title is the asset's name. There is no subtitle. At 390 the breadcrumb returns to `/my-inventory`. At desktop a single breadcrumb stays hidden, as on every one-parent page. An unknown tag, or a tag the person cannot read, is not found.
 - [ ] Support reads "From the model", the model's instructions and its support contact, and a secondary "Manuals on the model page" button opens that model. Its attachments are the manuals, and Delete stays hidden.
-- [ ] Files lists the asset's files and the holder can download one. Another employee cannot open the asset or its file.
-- [ ] The side shows Status, Since, Tag and Condition, and a serial number, a category field or a warranty date when the asset has one. Empty ones are left out. There is no purchase price, no History, no Holders list, and no Hand out, Take back or menu.
+- [ ] Attachments lists the asset's files and the holder can download one. Another employee cannot open the asset or its file.
+- [ ] The side shows Status, Holder, Since, Tag and Condition, and a return-by date, a serial number, a category field or a warranty date when the asset has one. Empty ones are left out. There is no purchase price, no History, no Holders list, and no Hand out, Take back or menu.
 - [ ] My team, for a line manager, has the views All and Overdue and the columns Holder, Asset, Since and Return by. It lists what their reports hold, not what they hold. An overdue return date is red. A row opens the same asset view, still read only.
 - [ ] An Inventory manager's Main › Inventory shows My assets and no My team tab. They read every asset, so none count as a report's. The catalogue stays under Management › Inventory.
 - [ ] Acting as the holder or their line manager, the asset's History has no holder change and no reason naming an earlier holder. As the Inventory manager, both remain.
@@ -89,7 +93,7 @@ Have at least three assets of two models. Open the pages by address as the owner
 - [ ] On Assets, tick three rows. A bar reads "3 selected" with "Print labels" and Clear. The side panel does not open.
 - [ ] "Print labels" opens "Print 3 labels", "From your selection in Assets", with Back and Print. The preview shows those three labels first, each with a QR code, the company name, the model and the tag.
 - [ ] Each QR code opens that asset's page.
-- [ ] The asset's "…" menu has "Print label" between Set status and Delete. It opens one label for that asset.
+- [ ] The asset's "…" menu has "Print label" between Set status and Delete. It opens one label for that asset, without the line "From your selection in Assets".
 - [ ] "Label sheet" offers "A4, 21 a sheet (63.5 × 38.1 mm)". "Start at label" is 1. The hint reads "Skip labels already used on a half-used sheet." Company name and Model are ticked. The note reads "The QR code opens the asset's page in Broccoli. Whoever scans it needs the right to read the asset."
 - [ ] Unticking Company name and Model removes those lines in the preview and in the printout.
 - [ ] Start at label 20 puts the first two labels in the last two places of the first sheet and the third on the next sheet.

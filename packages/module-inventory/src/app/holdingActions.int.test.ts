@@ -4,6 +4,7 @@ import { expect, laptopForSam, test } from "#test/support";
 
 const TODAY = todayInLondon();
 const YESTERDAY = addDays(TODAY, -1);
+const LAST_WEEK = addDays(TODAY, -7);
 
 test("handing a laptop to Sam until yesterday puts it in Overdue and emails Sam", async ({
   orm,
@@ -15,6 +16,7 @@ test("handing a laptop to Sam until yesterday puts it in Overdue and emails Sam"
   await call(manager, "inventory.handOut", {
     assetId: laptop.id,
     holder: sam.id,
+    from: LAST_WEEK,
     returnBy: YESTERDAY,
     conditionOut: "GOOD",
   });
@@ -22,12 +24,12 @@ test("handing a laptop to Sam until yesterday puts it in Overdue and emails Sam"
   expect(await readAsset()).toMatchObject({
     status: "ASSIGNED",
     holder: sam.id,
-    holderSince: TODAY,
+    holderSince: LAST_WEEK,
     returnBy: YESTERDAY,
     location: null,
   });
   expect(await holdings()).toEqual([
-    expect.objectContaining({ holder: sam.id, from: TODAY, until: null, conditionOut: "GOOD" }),
+    expect.objectContaining({ holder: sam.id, from: LAST_WEEK, until: null, conditionOut: "GOOD" }),
   ]);
   expect(await overdue()).toEqual([laptop.id]);
   const [mail, ...others] = await delivered();
@@ -48,6 +50,7 @@ test("taking it back as Worn at London office returns it to stock and closes the
   await call(manager, "inventory.handOut", {
     assetId: laptop.id,
     holder: sam.id,
+    from: LAST_WEEK,
     returnBy: YESTERDAY,
     conditionOut: "GOOD",
   });
@@ -70,7 +73,7 @@ test("taking it back as Worn at London office returns it to stock and closes the
   expect(await holdings()).toEqual([
     expect.objectContaining({
       holder: sam.id,
-      from: TODAY,
+      from: LAST_WEEK,
       until: TODAY,
       outcome: "RETURNED",
       conditionOut: "GOOD",

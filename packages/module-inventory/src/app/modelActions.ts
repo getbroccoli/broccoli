@@ -39,7 +39,10 @@ export function modelActions(records: Records, logger?: Logger) {
       run: async (ctx, tx, { modelId }) => {
         await requireEvery(ctx, MODEL, "delete");
         if (await modelRepository(tx).hasAssets(modelId)) {
-          throw new ApplicationError("CONFLICT", "A model with assets can't be deleted.");
+          throw new ApplicationError(
+            "CONFLICT",
+            "This model has assets, so it can't be deleted. Move them to another model first.",
+          );
         }
         await records.delete(ctx, tx, { recordType: MODEL_RECORD_TYPE, recordId: modelId });
         logger?.info({ modelId }, "Model deleted");

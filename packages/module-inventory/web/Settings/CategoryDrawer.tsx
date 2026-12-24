@@ -39,9 +39,9 @@ export function CategoryDrawer({ category, onClose }: Props) {
   const [call, called] = usePayloadMutation(CallInventoryPageActionDocument, {
     refetch: [InventoryCategoriesDocument],
   });
-  const failure = called.payloadError
+  const refusal = called.payloadError
     ? actionMessage(new PayloadFailure(called.payloadError), t("settings.inventory.saveFailed"))
-    : (called.error?.message ?? null);
+    : undefined;
   const nameInput = useRef<HTMLInputElement>(null);
   const close = () => !called.loading && onClose();
 
@@ -77,7 +77,7 @@ export function CategoryDrawer({ category, onClose }: Props) {
             <NameField
               name={name}
               disabled={called.loading}
-              error={failure ?? undefined}
+              error={refusal}
               inputRef={nameInput}
               onChange={setName}
             />
@@ -93,6 +93,11 @@ export function CategoryDrawer({ category, onClose }: Props) {
               </div>
             )}
             {category && <ShownFields category={category} />}
+            {called.error && !refusal && (
+              <p role="alert" className="text-sm text-destructive">
+                {t("settings.inventory.saveFailed")}
+              </p>
+            )}
           </div>
           <footer className="flex justify-end gap-3 border-t border-border px-6 py-3">
             <Button type="button" variant="outline" disabled={called.loading} onClick={close}>

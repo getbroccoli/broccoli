@@ -73,7 +73,11 @@ export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNo
   // Until the answer is back, People stays offered, so a reload on its tab does not flash My documents.
   const listsPeople = (byPerson ? peopleAnswer : listAnswer) !== null;
   const available = offered(listsPeople);
-  const shown = shownDocumentsTab(search.tab, available);
+  // A link HR or a manager copied from someone's folders opens as that person's own documents,
+  // also when they have a People tab, whose list leaves them out.
+  const linksToMine = viewer.employee && search.employeeId === viewer.employee.id;
+  const asked = search.tab === "people" && linksToMine ? "mine" : search.tab;
+  const shown = shownDocumentsTab(asked, available);
 
   const title = t("documents.page.title");
   // One tree for every branch, so the page header keeps the same element when the tabs go away.

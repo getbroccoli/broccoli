@@ -125,7 +125,7 @@ type EmployeeDocumentCategory {
   category: DocumentCategory!
   "Every document in the category, its folders' too."
   documents: [Document!]!
-  "Every folder in the category, nested ones too, by name."
+  "The folders the caller sees in the category, nested ones too, by name."
   folders: [DocumentFolder!]!
   "Whether the caller may add a document or a folder here."
   canAdd: Boolean!
@@ -146,7 +146,7 @@ type CompanyDocumentCategory {
   category: DocumentCategory!
   "Every document in the category, its folders' too."
   documents: [Document!]!
-  "Every folder in the category, nested ones too, by name."
+  "The folders the caller sees in the category, nested ones too, by name."
   folders: [DocumentFolder!]!
   "Whether the caller may add a document or a folder here."
   canAdd: Boolean!

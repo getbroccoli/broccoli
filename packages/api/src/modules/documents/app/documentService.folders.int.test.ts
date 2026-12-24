@@ -8,6 +8,7 @@ import {
   documentService,
   employeeHistoryOf,
   expect,
+  handbookDocument,
   hrHolder,
   signedIn,
   test,
@@ -244,6 +245,7 @@ test("listCompanyDocuments includes the company's folders and canAdd", async ({ 
   await make(folders, admin, null, "policies", "Policies 2026");
   await make(folders, admin, ana, "contract", "Not company");
   const documents = documentService(orm);
+  await documents.add(admin, { ...handbookDocument(), folderId: beta.id });
 
   const adminListed = await documents.listCompanyDocuments(admin);
   const anaListed = await documents.listCompanyDocuments(asAna);
@@ -255,6 +257,7 @@ test("listCompanyDocuments includes the company's folders and canAdd", async ({ 
   expect(anaListed!.canAdd).toBe(false);
   expect(anaListed!.categories.map(({ canAdd }) => canAdd)).toEqual([false, false]);
   expect(foldersIn(anaListed, "handbook").map(({ name }) => name)).toEqual(["Alpha", "Beta"]);
+  expect(foldersIn(anaListed, "policies")).toEqual([]);
 });
 
 test("deleting a category removes the empty folders in it", async ({ orm, seed }) => {

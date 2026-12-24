@@ -4,7 +4,7 @@ import type { AssetStatus } from "../domain";
 import { ASSET_CUSTOM_FIELDS } from "./assetCustomFields";
 import { STATUS_SETTABLE_ASSET } from "./assetActions";
 import { ASSET_RECORD_TYPE, HOLDING_RECORD_TYPE } from "./names";
-import { CATALOG } from "./pageParts";
+import { CATALOG, deleteWithDialog } from "./pageParts";
 
 const ASSET_ID = { $state: "/route/asset/id" };
 const THIS_ASSET = { recordType: ASSET_RECORD_TYPE, recordId: ASSET_ID };
@@ -24,9 +24,16 @@ export const assetPage: AppPageDeclaration = {
         props: { title: { $state: "/route/asset/title" } },
         slots: {
           actions: ["handOut", "takeBack", "menu"],
-          side: ["state", "tag", "details", "labels", "notes"],
+          side: ["state", "tag", "details", "location", "moreDetails", "labels", "notes"],
         },
-        children: ["holdersSection", "files", "history", "handOutDialog", "takeBackDialog"],
+        children: [
+          "holdersSection",
+          "files",
+          "history",
+          "handOutDialog",
+          "takeBackDialog",
+          "deleteDialog",
+        ],
       },
       handOut: openWhen("Hand out", "handOut", "IN_STOCK"),
       takeBack: openWhen("Take back", "takeBack", "ASSIGNED"),
@@ -37,7 +44,7 @@ export const assetPage: AppPageDeclaration = {
         returnBy: "For a loan. Empty: theirs until taken back.",
         conditionOut: "",
       }),
-      handOutNote: note("They get an email that this asset was handed to them."),
+      handOutNote: note("They get an email about it, once they have joined Broccoli."),
       handOutSave: callButton("Hand out", "primary", "inventory.handOut", {
         holder: { $state: "/form/handOut/holder" },
         from: { $state: "/form/handOut/from" },
@@ -92,26 +99,13 @@ export const assetPage: AppPageDeclaration = {
         },
         children: [],
       },
-      delete: {
-        type: "Button",
-        props: {
-          label: "Delete",
-          icon: "Trash",
-          variant: "destructive",
-          requires: { ...THIS_ASSET, access: "delete" },
-        },
-        on: {
-          press: {
-            action: "call",
-            params: {
-              name: "inventory.deleteAsset",
-              values: { assetId: ASSET_ID },
-              then: { navigate: { page: "/inventory" } },
-            },
-          },
-        },
-        children: [],
-      },
+      ...deleteWithDialog({
+        record: THIS_ASSET,
+        title: "Delete this asset?",
+        text: "Its files are deleted with it. This can't be undone.",
+        action: "inventory.deleteAsset",
+        values: { assetId: ASSET_ID },
+      }),
       state: {
         type: "RecordDetail",
         props: {
@@ -134,10 +128,22 @@ export const assetPage: AppPageDeclaration = {
         },
         children: [],
       },
-      details: savedFields("details", [
-        "model",
-        "serialNumber",
-        "location",
+      details: savedFields("details", ["model", "serialNumber"]),
+      location: {
+        type: "RecordForm",
+        props: { ...THIS_ASSET, fields: ["location"], state: { $bindState: "/edit/location" } },
+        on: {
+          change: {
+            action: "call",
+            params: {
+              name: "inventory.setAssetLocation",
+              values: { assetId: ASSET_ID, location: { $state: "/edit/location/location" } },
+            },
+          },
+        },
+        children: [],
+      },
+      moreDetails: savedFields("moreDetails", [
         "condition",
         ...ASSET_CUSTOM_FIELDS.map(({ id }) => id),
         "purchaseDate",
@@ -154,7 +160,7 @@ export const assetPage: AppPageDeclaration = {
           columns: ["holder", "from", "heldUntil", "conditionChange", "returned"],
           filter: [{ field: "asset", equals: ASSET_ID }],
           order: { field: "from", direction: "DESC" },
-          empty: "Nobody has held this asset yet.",
+          empty: "No holders to show.",
         },
         children: [],
       },
