@@ -17,15 +17,15 @@ const UPLOAD_FAILURES: Record<Exclude<UploadLogoResult, "ok">, MessageKey> = {
   failed: "company.logoFailed",
 };
 
-interface LogoFieldProps {
+type Props = {
   companyId: string;
   logoUrl: string | null;
   disabled?: boolean;
   onBusyChange?: (busy: boolean) => void;
-}
+};
 
 /** The company logo: saved as soon as someone chooses or removes it. */
-export function LogoField({ companyId, logoUrl, disabled = false, onBusyChange }: LogoFieldProps) {
+export function LogoField({ companyId, logoUrl, disabled = false, onBusyChange }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   const cache = useCache();
   const [busy, setBusy] = useState(false);

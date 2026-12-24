@@ -59,7 +59,7 @@ Add two people with `example.com` addresses (demo people can't be invited), make
 - [ ] A second request on Tue 8 Dec is refused as a clash.
 - [ ] Booking details show "Waiting for approval", "Waiting for approval since …" and Withdraw request.
 - [ ] As the colleague outside the line, before any decision: the hatched bar isn't there.
-- [ ] As the manager: the task "<name>'s Annual leave, 7–9 Dec" is in Needs you, with the days, the balance and the note.
+- [ ] As the manager: the task "<name>'s Annual leave, 7–9 Dec" is in Needs you, with the days, the balance and the note. With email set up, theirs reads "<name> asked you to decide: <name>'s Annual leave, 7–9 Dec".
 - [ ] Approve: the bar turns solid, the counts go up, the employee's Time off tab shows Used 2.5, Left 17.5 and the row "Approved", and booking details "Approved by <manager> on …".
 - [ ] Another request, then Reject with a comment: the bar disappears; the row reads "Rejected" with the comment.
 - [ ] As the manager, click a waiting request on the Time off calendar: its card shows Approve and Reject, and no Cancel request. Approve closes the card, the bar turns solid, and the task leaves Needs you.
