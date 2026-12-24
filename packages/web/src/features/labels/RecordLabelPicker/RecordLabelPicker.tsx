@@ -23,14 +23,16 @@ type Props = {
 
 /**
  * A record's labels as the button that changes them: a click opens a search over the shared
- * labels, with a new label named from it, and a way to manage labels.
+ * labels, with a new label named from it, and a way to manage labels for a saved record.
  */
 export function RecordLabelPicker({ record, labelIds, canChange, refetch, bordered }: Props) {
   const [open, setOpen] = useState(false);
   const [refresh, setRefresh] = useState<"loading" | "ready" | "failed">("ready");
   const latestRefresh = useRef<Promise<unknown> | null>(null);
   const [pendingSave, setPendingSave] = useState<Promise<unknown> | null>(null);
-  const mayManage = useViewer().operations.includes("MANAGE_LABELS");
+  // A record not saved yet has a form open, which leaving for the settings would lose.
+  const leavesForm = "onChoose" in record;
+  const mayManage = useViewer().operations.includes("MANAGE_LABELS") && !leavesForm;
 
   async function refreshLabels() {
     if (!refetch) return;

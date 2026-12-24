@@ -112,14 +112,14 @@ A company document is a row with no `employee_id`, in a `COMPANY_DOCUMENTS` cate
 
 ## Folders
 
-A category holds folders, and a folder holds documents and other folders, to any depth. Ana's Training folders are hers alone; a company category's folders are everyone's who reads it.
+A category holds folders, and a folder holds documents and other folders, to any depth. Ana's Training folders are hers alone; a company category's folders are shared by everyone.
 
-- **Access**: a folder takes its category's access for its subject, the employee or `"public"`: read to see it, create to make one, update to rename or move it, delete to delete it. A folder the caller may not read answers `NOT_FOUND`, as a document does. No permission is new.
+- **Access**: a folder takes its category's access for its subject, the employee or `"public"`: create to make one, update to rename or move it, delete to delete it. Lists show who may add or update documents there every folder; who only reads sees the folders above the files they may open, because a name such as Disciplinary would give away the private files in it. A folder the caller may not read answers `NOT_FOUND`, as a document does. No permission is new.
 - **Names**: 1 to 100 characters, unique among the folders beside it ignoring case and outer spaces (`INVALID_INPUT` on `name`, `taken`).
 - **Place**: a parent, a document's folder or a move's target must be a folder of the same category and subject (`INVALID_INPUT` on `parentId` or `folderId`, `invalid_folder`); a folder never moves into itself or below itself.
 - **Delete**: only an empty folder; one holding a document or a folder answers `CONFLICT`, the foreign keys the backstop. Deleting a category with only empty folders deletes them with it.
 - **Documents**: `documents.folder_id` is null at the category's top level. An upload names its folder with `folderId`, checked before the body; `moveDocument` takes `folderId` with its category.
-- **Lists**: each category of `Employee.documents` and `Query.companyDocuments` holds every document and every folder in it, nested ones too, with the caller's `canAdd`; `DocumentList.people` lists the people whose documents the caller reads, their counts and newest time, those without documents too.
+- **Lists**: each category of `Employee.documents` and `Query.companyDocuments` holds every document and folder the caller sees in it, nested ones too, with the caller's `canAdd`; `DocumentList.people` lists the people whose documents the caller reads, their counts and newest time, those without documents too.
 
 Making, renaming, moving and deleting a folder is one info line with its id, category and employee, and changes no record's history.
 
@@ -147,7 +147,7 @@ The fields go on the employee's record, or the company document's own record, on
 - a change of who sees it sets `documentVisibility`, whose labels hold the visibilities' own values, which the app words;
 - delete clears both, their old labels kept, and the line names the signed-in user as author.
 
-A reader without read on the document sees the line with both values hidden; after a delete, only the owner and Broccoli itself see them.
+A reader without read on the document sees the line with both values hidden, and one who may not update every ordinary document of the person's, or of the company's, sees `documentFolder` hidden, since a move may name a folder they do not see, and gets no live message for a move within a category; after a delete, only the owner and Broccoli itself see them.
 
 ## Settings → Documents
 

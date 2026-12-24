@@ -87,7 +87,7 @@ export interface DocumentSections {
   categories: {
     category: DocumentCategory;
     documents: Document[];
-    /** The subject's folders in the category, by name. */
+    /** The subject's folders the caller sees in the category, by name. */
     folders: DocumentFolder[];
     /** Whether the caller may add a document or a folder here. */
     canAdd: boolean;
@@ -242,9 +242,10 @@ export async function listDocumentSections(
   findDocuments: (categories: string[]) => Promise<DocumentRow[]>,
   findFolders: (categories: string[]) => Promise<DocumentFolderRow[]>,
 ): Promise<DocumentSections | null> {
-  const [readReach, createReach] = await Promise.all([
+  const [readReach, createReach, updateReach] = await Promise.all([
     recordPropertyReach(ctx, property, "document", "read"),
     recordPropertyReach(ctx, property, "document", "create"),
+    recordPropertyReach(ctx, property, "document", "update"),
   ]);
   const keys = categories.map(({ key }) => key);
   const [found, folders] = await Promise.all([findDocuments(keys), findFolders(keys)]);
@@ -258,10 +259,13 @@ export async function listDocumentSections(
     ({ key }) => opens.has(key) || rows.some(({ category }) => category === key),
   );
   if (reached.length === 0) return null;
-  // A file shared from a category the reader does not open still shows the folders above it.
-  const holding = foldersAbove(rows, folders);
-  const shown = folders.filter(({ id, category }) => opens.has(category) || holding.has(id));
   const canAddIn = (key: string) => isInRecordScope(createReach.scopeOf(key), subject);
+  const canUpdateIn = (key: string) => isInRecordScope(updateReach.scopeOf(key), subject);
+  // A folder's name can give away the private files in it, so who only reads sees the folders
+  // above their files; who puts files in folders sees them all.
+  const holding = foldersAbove(rows, folders);
+  const filesIn = (key: string) => opens.has(key) && (canAddIn(key) || canUpdateIn(key));
+  const shown = folders.filter(({ id, category }) => holding.has(id) || filesIn(category));
   return {
     categories: reached.map((category) => ({
       category,

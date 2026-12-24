@@ -1,6 +1,7 @@
 import { parseUuid } from "@getbroccoli/sdk";
 import { type Orm, sql } from "@getbroccoli/sdk/db";
 import type { RecordProperty, RecordTypeRegistration } from "@getbroccoli/sdk/records";
+import { isInRecordScope } from "@getbroccoli/sdk/security";
 
 import { documentCategoryRepository, documentRepository, documents } from "../db";
 import { COMPANY_DOCUMENT_SUBJECT } from "../domain";
@@ -68,6 +69,14 @@ export function documentRecordType(orm: Orm): RecordTypeRegistration {
       updateFieldsByAction: true,
     },
     property: documentProperty(orm),
+    // Only a company document keeps history here; its folders read as an employee document's do.
+    hiddenFields: async (ctx, recordIds) => {
+      const changesDocuments = await ctx.recordScope("document", "update");
+      const hidden = new Set(
+        isInRecordScope(changesDocuments, COMPANY_DOCUMENT_SUBJECT) ? [] : ["documentFolder"],
+      );
+      return new Map(recordIds.map((id) => [id, hidden]));
+    },
     labels: true,
   };
 }

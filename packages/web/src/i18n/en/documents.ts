@@ -9,7 +9,8 @@ export const documentsEn = {
   "documents.page.company": "Company",
   "documents.page.mine": "My documents",
   "documents.page.mineUnreadable": "There are no documents you can see.",
-  "documents.page.mineWhileActing": "{name}’s documents stay private while you act as them.",
+  "documents.page.mineWhileActing":
+    "{name}’s documents, and any from their team, stay private while you act as them.",
   "documents.page.people": "People",
   "documents.company.label": "Company documents",
   "documents.company.empty": "No company documents yet.",
