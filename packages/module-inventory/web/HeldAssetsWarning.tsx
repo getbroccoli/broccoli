@@ -13,6 +13,13 @@ export function HeldAssetsWarning({ employee }: { employee: PersonTabPerson }) {
     // Assets may have been taken back since the dialog last opened.
     fetchPolicy: "network-only",
   });
+  if (!data && !error) {
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        {t("removal.checking", { firstName })}
+      </p>
+    );
+  }
   const count = data?.records.totalCount ?? 0;
   if (!error && count === 0) return null;
   return (

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
-import { formatShortDay, parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import { todayInLondon } from "@getbroccoli/sdk/dates";
 import { isForeignKeyViolation, isUniqueViolation, type Tx } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import type { PageActionRegistration } from "@getbroccoli/sdk/module";
@@ -18,6 +18,7 @@ import {
 import { ASSET_CONDITIONS } from "../domain";
 import { conditionWord } from "./assetFields";
 import { lockedAsset } from "./assetActions";
+import { fieldRefusal, isCaller, requireHandOut, requireNotLater, shortDay } from "./holdingRules";
 import { namesOf } from "./namesOf";
 import { ASSET_RECORD_TYPE, HOLDING_RECORD_TYPE } from "./names";
 
@@ -218,11 +219,6 @@ async function takeBack(
   });
 }
 
-/** Whether this is the caller, or whoever acts as them. */
-function isCaller(ctx: SecurityContext, employeeId: string): boolean {
-  return employeeId === ctx.user?.employeeId || employeeId === ctx.actor?.employeeId;
-}
-
 async function requireAfterLastHolder(tx: Tx, assetId: string, from: string): Promise<void> {
   const lastUntil = await holdingRepository(tx).lastUntil(assetId);
   if (lastUntil && from < lastUntil) {
@@ -231,36 +227,6 @@ async function requireAfterLastHolder(tx: Tx, assetId: string, from: string): Pr
       `From can't be before ${shortDay(lastUntil)}, when the last holder gave it back.`,
     );
   }
-}
-
-/** Refuses the caller as holder, a From after today and a Return by before From. */
-export function requireHandOut(
-  ctx: SecurityContext,
-  { holder, from, returnBy }: Pick<HandOutParams, "holder" | "from" | "returnBy">,
-): void {
-  if (isCaller(ctx, holder)) {
-    throw fieldRefusal("holder", "You can't hand an asset to yourself.");
-  }
-  if (from) requireNotLater(from, "from");
-  // Without a From, the day the loan began is unknown, as for an overdue one in an import.
-  if (from && returnBy && returnBy < from) {
-    throw fieldRefusal("returnBy", `Return by can't be before ${shortDay(from)}.`);
-  }
-}
-
-function requireNotLater(day: string, field: "from" | "until"): void {
-  if (day > todayInLondon()) {
-    throw fieldRefusal(field, "Pick today or an earlier day.");
-  }
-}
-
-/** A refusal the dialog shows under `field`, in its own words. */
-function fieldRefusal(field: string, message: string): ApplicationError {
-  return new ApplicationError("INVALID_INPUT", message, [{ field, code: "invalid", message }]);
-}
-
-function shortDay(day: string): string {
-  return formatShortDay(parseCalendarDate(day)!);
 }
 
 async function openingHolding<Result>(write: () => Promise<Result>): Promise<Result> {

@@ -16,5 +16,5 @@ export const SIDE_ROW_CLASSES = [
   "[&>div>.grid:not(:has([data-slot=checkbox]))>*:first-child]:text-muted-foreground",
   "[&>div>.grid:not(:has([data-slot=checkbox]))>*:not(:first-child)]:col-start-2",
   "[&>div>.grid:has([data-slot=checkbox])_label]:text-muted-foreground",
-  "[&>div:has(>.grid:not(:has([data-slot=checkbox])))>[aria-live]]:pl-[calc(8rem_+_0.75rem)]",
+  "[&>div:not(:has([data-slot=checkbox]))>[aria-live]]:pl-[calc(8rem_+_0.75rem)]",
 ].join(" ");

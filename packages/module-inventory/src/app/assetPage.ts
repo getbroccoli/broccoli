@@ -86,11 +86,11 @@ export const assetPage: AppPageDeclaration = {
       markLostText: {
         type: "Text",
         props: {
-          text: "It leaves its holder and its history keeps them. If it turns up, set its status to In stock.",
+          text: "The asset becomes Lost, and its history keeps the last holder. If it turns up, set its status to In stock.",
         },
         children: [],
       },
-      markLostForm: holdingForm("markLost", { until: "Empty: today." }),
+      markLostForm: holdingForm("markLost", { until: "The day you noticed. Empty: today." }),
       markLostConfirmed: callButton("Mark lost", "destructive", "inventory.takeBack", {
         outcome: "LOST",
         until: { $state: "/form/markLost/until" },

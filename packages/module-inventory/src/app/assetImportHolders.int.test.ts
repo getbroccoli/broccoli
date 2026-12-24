@@ -240,10 +240,6 @@ test("adds an overdue loan whose Since is empty", async ({ orm, seed }) => {
   ]);
 });
 
-function bytes(text: string): Uint8Array {
-  return new TextEncoder().encode(text);
-}
-
 test("the review shows what handing out would refuse", async ({ orm, seed }) => {
   const { imports, as } = await inventory(orm, seed);
   const ina = await seed.employee({ email: "ina@example.com" });
@@ -275,3 +271,7 @@ test("the review shows what handing out would refuse", async ({ orm, seed }) => 
     [],
   ]);
 });
+
+function bytes(text: string): Uint8Array {
+  return new TextEncoder().encode(text);
+}

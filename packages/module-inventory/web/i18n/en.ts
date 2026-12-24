@@ -18,6 +18,7 @@ export const labelsEn = {
 
 /** The warning in the dialog that asks to remove a person. */
 export const removalEn = {
+  "removal.checking": "Checking whether {firstName} still holds any assets…",
   "removal.holds.one":
     "{firstName} still holds 1 asset. Take it back in Inventory first, or it stays assigned with no holder.",
   "removal.holds":

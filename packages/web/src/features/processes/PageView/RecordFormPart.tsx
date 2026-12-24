@@ -53,15 +53,7 @@ type Props = {
  * label and value rows.
  */
 export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<Props>) {
-  const {
-    recordType,
-    recordId,
-    fields,
-    state,
-    save: saveMode,
-    hints,
-    images = true,
-  } = element.props;
+  const { recordType, recordId, fields, state, save: saveMode, hints } = element.props;
   const [form, setForm] = useBoundProp<FormValues | undefined>(state, bindings?.state);
   const pageTitle = use(PageTitle);
   const inSide = use(PageSide);
@@ -203,9 +195,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
               key={resets[field.name] ?? 0}
               id={fieldId(field)}
               field={field}
-              attachmentRecord={
-                id ? { recordType, recordId: id, canUpload: images && record.canUpdate } : undefined
-              }
+              attachmentRecord={attachmentRecordOf(element.props, id, record.canUpdate)}
               value={values[field.name] ?? null}
               error={errorTextOf(field)}
               hint={hints?.[field.name]}
@@ -333,4 +323,13 @@ function memberIdsOf(value: unknown): readonly string[] {
 /** A Markdown field's text, or empty when the record holds none. */
 function textOf(value: unknown): string {
   return typeof value === "string" ? value : "";
+}
+
+/** The record a Markdown field's images join, once it exists; the form's `images` may turn them off. */
+function attachmentRecordOf(
+  { recordType, images = true }: Props,
+  recordId: string | null | undefined,
+  canUpdate: boolean,
+) {
+  return recordId ? { recordType, recordId, canUpload: images && canUpdate } : undefined;
 }

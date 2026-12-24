@@ -143,7 +143,8 @@ export function createAppPageService({
     },
     menu: (ctx) => {
       const profiles = ctx.user?.permissionProfiles ?? [];
-      // Admin and Owner hold every action on modules' objects, so they see every entry.
+      // Admin and Owner run every module, so they see its entry even without its profile. The page
+      // still checks what they may read.
       if (profiles.includes("ADMIN") || profiles.includes("OWNER")) return [...menu];
       return menu.filter(
         (entry) =>

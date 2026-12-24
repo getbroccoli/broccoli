@@ -9,7 +9,8 @@ import { ASSET_CONDITIONS, importedTag } from "../domain";
 import { requireEvery } from "./access";
 import { ADD_ASSET_PARAMS, addAsset } from "./assetActions";
 import { takenTag } from "./assetTag";
-import { handOut, type HoldingActionDependencies, requireHandOut } from "./holdingActions";
+import { handOut, type HoldingActionDependencies } from "./holdingActions";
+import { requireHandOut } from "./holdingRules";
 import { ASSET, ASSET_RECORD_TYPE } from "./names";
 
 /** Stands for the model an import row adds, whose id is known only once it is created. */
