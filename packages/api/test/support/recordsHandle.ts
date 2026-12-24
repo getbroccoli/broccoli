@@ -7,7 +7,7 @@ import {
   createRecordHistoryReaderService,
   createRecordImportService,
   createRecordsHandle,
-  type RecordImportDependencies,
+  type RecordImportInputs,
   type RecordImportService,
   type RecordPortDependencies,
 } from "../../src/core/records";
@@ -80,7 +80,7 @@ const fieldWritesUnwired: Records["setFields"] = () =>
 export function recordImportService(
   orm: Orm,
   recordTypes: RecordTypeRegistry,
-  imports: Pick<RecordImportDependencies, "decisions" | "setFields" | "customFieldIds">,
+  imports: Omit<RecordImportInputs, "employees">,
 ): RecordImportService {
   return createRecordImportService({
     registry: recordTypes,

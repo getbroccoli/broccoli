@@ -47,6 +47,7 @@ export async function recordImporter(
     decisions: options.decisions ?? AI_OFF,
     setFields: customFields.setFields,
     customFieldIds: (recordType) => customFields.activeFields(recordType).map(({ id }) => id),
+    customFieldErrors: customFields.errorsOf,
   });
   const grants = [...[profile].flat().flatMap(grantsOf), ...(options.grants ?? [])];
   const owner = signedIn(orm, { employeeId, grants });

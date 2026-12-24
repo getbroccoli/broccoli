@@ -140,7 +140,14 @@ export function ImportReviewStep({ file, mapping, reviews, newRecords, fields, c
         <ImportNotice>
           {created === null
             ? t("records.import.review.hint")
-            : t("records.import.review.notCreated", { count: String(created) })}
+            : t(
+                withProblems.some(({ problems }) =>
+                  problems.some(({ code }) => code === "CUSTOM_FIELDS_NOT_SAVED"),
+                )
+                  ? "records.import.review.fieldsNotSaved"
+                  : "records.import.review.notCreated",
+                { count: String(created) },
+              )}
         </ImportNotice>
       )}
     </div>

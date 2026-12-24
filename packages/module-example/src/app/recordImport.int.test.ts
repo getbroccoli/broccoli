@@ -147,21 +147,56 @@ test("leaves custom fields alone when no column holds them", async ({ orm, seed 
   expect(page.edges.map(({ node }) => node.values)).toEqual([{ [INSURED.id]: null }]);
 });
 
-test("keeps an asset whose custom fields were refused, saying why", async ({ orm, seed }) => {
+test("skips a row with a custom field value that can't be saved, naming the field", async ({
+  orm,
+  seed,
+}) => {
   const { imports, owner, ports } = await recordImporter(orm, seed, "acme.example.ASSET_MANAGER");
-  const serial = "S".repeat(1001);
-  const file = await imports.readFile(
-    owner,
-    ASSET_TYPE,
-    bytes(`Name,Serial number\nCrane,${serial}`),
-  );
+  const sheet = `Name,Serial number\nCrane,${"S".repeat(1001)}\nPump,SN-2`;
+  const file = await imports.readFile(owner, ASSET_TYPE, bytes(sheet));
 
-  const { created, problems } = await imports.create(owner, ASSET_TYPE, file);
+  const reviewed = await imports.review(owner, ASSET_TYPE, file);
+  const result = await imports.create(owner, ASSET_TYPE, file);
 
-  expect(created).toBe(1);
-  expect(problems.flatMap(({ problems }) => problems)).toMatchObject([
-    { field: SERIAL.id, code: "CUSTOM_FIELDS_NOT_SAVED" },
-  ]);
+  const refused = {
+    row: 2,
+    problems: [
+      { field: SERIAL.id, code: "CUSTOM_FIELD_REFUSED", text: "Use at most 1000 characters." },
+    ],
+  };
+  expect(reviewed.rows).toMatchObject([refused, { row: 3, problems: [] }]);
+  expect(result).toMatchObject({ created: 1, problems: [refused] });
+  const page = await ports.listRecords(owner, ASSET_TYPE, { fields: ["name"] });
+  expect(page.edges.map(({ node }) => node.values)).toEqual([{ name: "Pump" }]);
+});
+
+test("reads a cell with line breaks as one line of a custom text field", async ({ orm, seed }) => {
+  const { imports, owner, ports } = await recordImporter(orm, seed, "acme.example.ASSET_MANAGER");
+  const sheet = 'Name,Serial number\nCrane,"SN-1 \r\n\r\nleft side"';
+  const file = await imports.readFile(owner, ASSET_TYPE, bytes(sheet));
+
+  expect(await imports.create(owner, ASSET_TYPE, file)).toEqual({ created: 1, problems: [] });
+  const page = await ports.listRecords(owner, ASSET_TYPE, { fields: [SERIAL.id] });
+  expect(page.edges.map(({ node }) => node.values)).toEqual([{ [SERIAL.id]: "SN-1 left side" }]);
+});
+
+test("keeps an asset whose custom fields its creator may not change, saying why", async ({
+  orm,
+  seed,
+}) => {
+  const { imports, owner, ports } = await recordImporter(orm, seed, [], {
+    grants: [
+      { key: "assets", object: "acme.example.asset", actions: ["create", "read"], scope: "all" },
+    ],
+  });
+  const file = await imports.readFile(owner, ASSET_TYPE, bytes("Name,Serial number\nCrane,SN-1"));
+
+  const result = await imports.create(owner, ASSET_TYPE, file);
+
+  expect(result).toMatchObject({
+    created: 1,
+    problems: [{ problems: [{ code: "CUSTOM_FIELDS_NOT_SAVED" }] }],
+  });
   const page = await ports.listRecords(owner, ASSET_TYPE, { fields: ["name", SERIAL.id] });
   expect(page.edges.map(({ node }) => node.values)).toEqual([{ name: "Crane", [SERIAL.id]: null }]);
 });

@@ -1,4 +1,4 @@
-import { ApplicationError, type Logger } from "@getbroccoli/sdk";
+import { ApplicationError, type FieldError, type Logger } from "@getbroccoli/sdk";
 import type { Transact, Tx } from "@getbroccoli/sdk/db";
 import type {
   RecordType,
@@ -20,7 +20,7 @@ import {
  * through theirs, then its custom field values.
  */
 export interface ImportedRecordCreator {
-  /** The rows, each without a problem of its own yet with the one its type's `check` finds. */
+  /** The rows, each ready one with its custom field values no save takes, or what its type's `check` finds. */
   check(
     ctx: SecurityContext,
     target: ImportTarget,
@@ -57,6 +57,11 @@ export interface ImportedRecordCreatorDependencies {
   transact: Transact;
   logger: Logger;
   setFields: Records["setFields"];
+  /** Why each custom field value can't be saved on a record of the type, naming its field. */
+  customFieldErrors: (
+    recordType: RecordType,
+    values: Readonly<Record<string, unknown>>,
+  ) => readonly FieldError[];
 }
 
 export function createImportedRecordCreator({
@@ -64,17 +69,23 @@ export function createImportedRecordCreator({
   transact,
   logger,
   setFields,
+  customFieldErrors,
 }: ImportedRecordCreatorDependencies): ImportedRecordCreator {
   return {
     async check(ctx, { recordType, registration, customIds }, rows) {
-      const ready = rows.filter(({ problems }) => problems.length === 0);
+      const checked = rows.map((row) =>
+        row.problems.length > 0
+          ? row
+          : { ...row, problems: customFieldProblems(recordType, row.values, customIds) },
+      );
+      const ready = checked.filter(({ problems }) => problems.length === 0);
       const refusals = await registration.create!.check?.(
         ctx,
         ready.map(({ values }) => splitValues(values, customIds).own),
       );
-      if (!refusals) return [...rows];
+      if (!refusals) return checked;
       const refused = new Map(ready.map((row, index) => [row, refusals[index]]));
-      return rows.map((row) => {
+      return checked.map((row) => {
         const refusal = refused.get(row);
         return refusal ? { ...row, problems: [refusalOf(refusal, recordType, row.values)] } : row;
       });
@@ -121,6 +132,16 @@ export function createImportedRecordCreator({
     },
   };
 
+  function customFieldProblems(
+    recordType: RecordType,
+    values: ImportRowReview["values"],
+    customIds: ReadonlySet<string>,
+  ): ImportProblem[] {
+    return customFieldErrors(recordType, splitValues(values, customIds).custom).map(
+      ({ field, message }) => ({ field, code: "CUSTOM_FIELD_REFUSED", text: message ?? "" }),
+    );
+  }
+
   async function createLinked(
     ctx: SecurityContext,
     tx: Tx,
@@ -159,11 +180,22 @@ export function createImportedRecordCreator({
   }
 }
 
-/** A row's values for its type's `create`, and those of custom fields, which core saves. */
+/**
+ * A row's values for its type's `create`, and those of custom fields, which core saves. A custom text
+ * holds one line, so the line breaks a spreadsheet cell may hold become spaces.
+ */
 function splitValues(values: ImportRowReview["values"], customIds: ReadonlySet<string>) {
   const entries = Object.entries(values);
   return {
     own: Object.fromEntries(entries.filter(([name]) => !customIds.has(name))),
-    custom: Object.fromEntries(entries.filter(([name]) => customIds.has(name))),
+    custom: Object.fromEntries(
+      entries
+        .filter(([name]) => customIds.has(name))
+        .map(([name, value]) => [name, typeof value === "string" ? oneLine(value) : value]),
+    ),
   };
+}
+
+function oneLine(text: string): string {
+  return text.replace(/\s*[\r\n]\s*/g, " ");
 }

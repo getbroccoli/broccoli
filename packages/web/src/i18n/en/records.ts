@@ -109,6 +109,8 @@ export const recordsEn = {
   "records.import.review.hint":
     "Fix a problem in the file and upload it again, or leave it: rows with problems are skipped.",
   "records.import.review.notCreated": "{count} created. The rows above weren’t created.",
+  "records.import.review.fieldsNotSaved":
+    "{count} created. Rows marked “Created without its custom fields” are in the list: don’t import them again. Any other row above wasn’t created.",
   "records.import.review.newRecords": "Adds new {lowerField}:",
   "records.import.footer": "{ready} ready · {skipped} skipped",
   "records.import.back": "Back",
@@ -135,6 +137,8 @@ export const recordsEn = {
   "records.import.problem.person": "Nobody with this email",
   "records.import.problem.linkedRefused": "New {lowerField} not added",
   "records.import.problem.linkedRefusedBecause": "New {lowerField} not added: {cell}",
+  "records.import.problem.customField": "{field}: can’t save this value",
+  "records.import.problem.customFieldBecause": "{field}: {cell}",
   "records.import.problem.customFields": "Created without its custom fields",
   "records.import.problem.customFieldsBecause": "Created without its custom fields: {cell}",
   "records.import.refusal.unsupportedFile":
