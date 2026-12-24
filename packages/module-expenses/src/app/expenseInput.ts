@@ -1,11 +1,11 @@
 import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
-import { parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import { todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 
 import type { ExchangeRates } from "@getbroccoli/sdk/exchangeRates";
 
 import { categoryRepository, type ExpenseFields } from "../db";
-import { type VatRate } from "../domain";
+import { parseDay, type VatRate } from "../domain";
 
 import { pricedReceipt } from "./foreignSpend";
 
@@ -64,9 +64,7 @@ export async function expenseFields(
 
 /** A spend date that is not a real day, or that is still in the future in London. */
 export function spendDateRefusals(spendDate: string): { field: string; code: string }[] {
-  // Postgres has no year 0.
-  if (!parseCalendarDate(spendDate) || spendDate.startsWith("0000"))
-    return [{ field: "spendDate", code: "invalid" }];
+  if (!parseDay(spendDate)) return [{ field: "spendDate", code: "invalid" }];
   // The company is in the UK, so its today is London's.
   return spendDate > todayInLondon() ? [{ field: "spendDate", code: "in_future" }] : [];
 }

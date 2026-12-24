@@ -61,6 +61,26 @@ test("refuses a partial category limit and a zero amount", async ({ orm }) => {
   });
 });
 
+test("renaming a category keeps its limit", async ({ orm }) => {
+  const { categories } = expensesServices(orm);
+  const meals = await categories.addCategory(ADMIN, {
+    name: "Team meals",
+    ledgerCode: null,
+    limitAmountMinor: 2500n,
+    limitBasis: "per_day",
+    limitAction: "warn",
+  });
+
+  const renamed = await categories.changeCategory(ADMIN, {
+    id: meals.id.toUpperCase(),
+    name: "Food",
+    ledgerCode: null,
+    active: true,
+  });
+
+  expect(renamed).toEqual({ ...meals, name: "Food" });
+});
+
 test("an admin sets a category limit and clears it", async ({ orm }) => {
   const { categories } = expensesServices(orm);
   const meals = (await categories.listCategories(ADMIN)).find(
@@ -78,14 +98,6 @@ test("an admin sets a category limit and clears it", async ({ orm }) => {
     limitBasis: "per_day",
     limitAction: "warn",
   });
-
-  const renamed = await categories.changeCategory(ADMIN, {
-    id: meals.id.toUpperCase(),
-    name: "Food",
-    ledgerCode: null,
-    active: true,
-  });
-  expect(renamed).toMatchObject({ name: "Food", limitAmountMinor: 2500n, limitBasis: "per_day" });
 
   const cleared = await categories.changeCategory(ADMIN, {
     ...saved,

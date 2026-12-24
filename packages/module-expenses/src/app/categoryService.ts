@@ -47,7 +47,11 @@ export function createCategoryService({
     async changeCategory(ctx, { id, ...input }) {
       ctx.require(MANAGE_SETTINGS);
       const categoryId = parseUuid(id);
-      const limit = input.limitAmountMinor === undefined ? {} : limitColumns(input);
+      const keepsLimit =
+        input.limitAmountMinor === undefined &&
+        input.limitBasis === undefined &&
+        input.limitAction === undefined;
+      const limit = keepsLimit ? {} : limitColumns(input);
       const changed = categoryId
         ? await repository.update(categoryId, {
             ...categoryFields(input),
