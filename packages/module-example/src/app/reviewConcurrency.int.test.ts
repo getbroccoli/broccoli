@@ -81,15 +81,17 @@ test("a generic field reassignment that loses a deadlock to the assignee's answe
     // Have the save's backend detect the cycle, so Postgres rolls the save back and not the answer.
     await ormOf(tx).execute(sql`set local deadlock_timeout = '1ms'`);
   });
+  let answer: Promise<unknown> | undefined;
   const commitFieldSave = createCommitFieldSave({
     saveField: (ctx, tx, change) => example.records.saveField(ctx, tx, change),
-    transact: example.transact,
+    // The save's second attempt could otherwise lock the item again before the answer does.
+    transact: (work) => Promise.allSettled([answer]).then(() => example.transact(work)),
     logger: createLogger("silent"),
   });
   const change = { recordId: example.itemId, field: "assignee", value: next.id };
   const results = await wait.during(
     commitFieldSave(reassigner, { recordType: "acme.example.Item", ...change }),
-    () => answerReview(example, "finished"),
+    () => (answer = answerReview(example, "finished")),
   );
   for (const result of results) if (result.status === "rejected") throw result.reason;
   const [item] = await itemRepository(orm).findByIds([example.itemId]);
