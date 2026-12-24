@@ -24,7 +24,6 @@ export type {
   ApproveTasksResult,
   ApprovalDecisionLog,
   ApprovalDecisionOutcome,
-  DecideApprovalTask,
   MarkDoneInput,
   NewTask,
   ReadTaskDecisionItems,
