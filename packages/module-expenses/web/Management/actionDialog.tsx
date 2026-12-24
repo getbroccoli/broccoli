@@ -31,7 +31,7 @@ export function ManagementDialog({
       <DialogContent size={size} closeLabel={t("management.close")}>
         <form onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
+            <DialogTitle className="wrap-anywhere">{title}</DialogTitle>
           </DialogHeader>
           {children}
         </form>

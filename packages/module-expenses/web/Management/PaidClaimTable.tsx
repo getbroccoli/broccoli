@@ -27,7 +27,7 @@ export function PaidClaimTable({ claims, total }: Props) {
         <tbody>
           {claims.map((claim) => (
             <tr key={claim.id} className="border-b border-border">
-              <td className="px-3 py-2">{claim.title}</td>
+              <td className="px-3 py-2 wrap-anywhere">{claim.title}</td>
               <td className="px-3 py-2">{claim.employeeName}</td>
               <td className="px-3 py-2 text-right tabular-nums">{formatMoneyValue(claim.total)}</td>
             </tr>

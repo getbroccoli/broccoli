@@ -88,7 +88,7 @@ const COLUMNS: DataTableColumn<Row>[] = [
       const claim = row.claim ?? row.rejectedFromClaim;
       return claim ? claimTitle(claim) : "";
     },
-    className: "max-sm:hidden",
+    className: "min-w-32 wrap-anywhere whitespace-normal max-sm:hidden",
   },
   {
     id: "status",

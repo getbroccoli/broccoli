@@ -17,7 +17,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] Offline, Save keeps the dialog and everything typed, and says "No answer from Broccoli. Check your connection and try again."; closing it stays open and offers Discard. Online again, Save works.
 - [ ] "Paid in another currency" asks "How many pounds for 1 EUR" and works out the pounds.
 - [ ] Switching on "Return journey" for mileage renames the field "Distance, there and back".
-- [ ] A journey is named by its miles and where it went, such as "Mileage · 38 miles to York".
+- [ ] A journey is named by its miles and where it went, such as "Mileage · 38 miles to York", or "… to York and back" for a return journey.
 - [ ] The expense page shows the receipt beside the form, and the size of a small file in KB.
 - [ ] Change the merchant, then follow a menu link: "Discard your changes?" keeps you on the page with "Keep editing" and leaves with "Discard".
 - [ ] Type a journey in New expense › Mileage, then press the browser's Back: the same question; "Keep editing" keeps what was typed.
