@@ -123,6 +123,7 @@ export async function inventory(orm: Orm, seed: TestSeed) {
     decisions: AI_OFF,
     setFields: customFields.setFields,
     customFieldIds: (recordType) => customFields.activeFields(recordType).map(({ id }) => id),
+    customFieldErrors: customFields.errorsOf,
   });
   const actions = module.pageActions;
   const modules = [{ id: inventoryModule.id, dependsOn: inventoryModule.dependsOn, ...module }];

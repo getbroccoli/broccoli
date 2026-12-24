@@ -61,6 +61,18 @@ export function ImportReviewStep({ file, mapping, reviews, newRecords, fields, c
           </span>
         </ImportNotice>
       )}
+      {created !== null && withProblems.length > 0 && (
+        <ImportNotice>
+          {t(
+            withProblems.some(({ problems }) =>
+              problems.some(({ code }) => code === "CUSTOM_FIELDS_NOT_SAVED"),
+            )
+              ? "records.import.review.fieldsNotSaved"
+              : "records.import.review.notCreated",
+            { count: String(created) },
+          )}
+        </ImportNotice>
+      )}
       <div className="overflow-hidden rounded-xl border border-border">
         <div className="flex flex-wrap items-center gap-3 border-b border-border px-3 py-2.5">
           <Tabs value={only} onValueChange={(value) => setOnly(value as typeof only)}>
@@ -136,12 +148,8 @@ export function ImportReviewStep({ file, mapping, reviews, newRecords, fields, c
             : countText(rows.length, "records.import.review.count")}
         </p>
       </div>
-      {withProblems.length > 0 && (
-        <ImportNotice>
-          {created === null
-            ? t("records.import.review.hint")
-            : t("records.import.review.notCreated", { count: String(created) })}
-        </ImportNotice>
+      {created === null && withProblems.length > 0 && (
+        <ImportNotice>{t("records.import.review.hint")}</ImportNotice>
       )}
     </div>
   );

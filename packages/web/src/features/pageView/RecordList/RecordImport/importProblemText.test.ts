@@ -74,3 +74,14 @@ it("says a created row lost its custom fields, and why when the record type said
   expect(lost("No access.")).toBe("Created without its custom fields: No access");
   expect(lost("")).toBe("Created without its custom fields");
 });
+
+it("names the custom field whose value can't be saved, and why when it is known", () => {
+  const refused = (text: string) =>
+    importProblemText(
+      { field: "supplier", code: "CUSTOM_FIELD_REFUSED", text },
+      { supplier: "Supplier" },
+    );
+
+  expect(refused("Use at most 1000 characters.")).toBe("Supplier: Use at most 1000 characters");
+  expect(refused("")).toBe("Supplier: can’t save this value");
+});

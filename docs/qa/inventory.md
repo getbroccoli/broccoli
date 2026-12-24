@@ -79,6 +79,7 @@ Be an Admin or Owner, or hold the "Inventory manager" profile. AI is off, so col
 - [ ] Review also shows a holder who is you, a Since after today, a Return by before Since, and a Location on a row with a holder.
 - [ ] A blank Model category on an asset row files that new model under Other. Models "…" also offers Import. A Models spreadsheet with an empty Category cell stays a problem, because that field is still required.
 - [ ] An Excel workbook keeps what its number formats show: a serial number formatted `000000` imports as `000071`, a purchase price formatted in euros is refused as another currency when the company uses pounds, and a price a formula calculates reads without a long tail of decimals.
+- [ ] With an admin's text field on Asset mapped, a cell over 1,000 characters is a problem that names the field ("Supplier: Use at most 1000 characters") and its asset is not created. A cell with a line break is ready and saves as one line.
 
 ## My assets and My team
 

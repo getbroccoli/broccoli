@@ -29,7 +29,11 @@ import {
   type ImportRowReview,
   type NewLinkedRecord,
 } from "../domain";
-import { createImportedRecordCreator, type ImportTarget } from "./importedRecordCreator";
+import {
+  createImportedRecordCreator,
+  type ImportedRecordCreatorDependencies,
+  type ImportTarget,
+} from "./importedRecordCreator";
 import { createImportLinkService } from "./importLinkService";
 import { portGranted, takesImports } from "./recordPortService";
 
@@ -97,6 +101,8 @@ export interface RecordImportDependencies {
   setFields: Records["setFields"];
   /** The ids of the custom fields the type serves now; core saves those, never the module. */
   customFieldIds: (recordType: RecordType) => readonly string[];
+  /** Why each custom field value can't be saved on a record of the type, naming its field. */
+  customFieldErrors: ImportedRecordCreatorDependencies["customFieldErrors"];
   /** Finds the people person cells name by work email. */
   employees: Pick<Employees, "list">;
 }
@@ -104,7 +110,7 @@ export interface RecordImportDependencies {
 /** What the import takes from other modules and the AI, given by whoever composes the records. */
 export type RecordImportInputs = Pick<
   RecordImportDependencies,
-  "decisions" | "setFields" | "customFieldIds" | "employees"
+  "decisions" | "setFields" | "customFieldIds" | "customFieldErrors" | "employees"
 >;
 
 /** Within Setup's import limits, so a whole file is reviewed and created in one request. */

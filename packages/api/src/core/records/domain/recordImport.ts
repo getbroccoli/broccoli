@@ -66,6 +66,7 @@ export type ImportProblemCode =
   | "PERSON_NOT_FOUND"
   | "RECORD_REFUSED"
   | "LINKED_RECORD_REFUSED"
+  | "CUSTOM_FIELD_REFUSED"
   | "CUSTOM_FIELDS_NOT_SAVED";
 
 /**
