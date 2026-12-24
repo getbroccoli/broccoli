@@ -102,7 +102,8 @@ export const expensesEn = {
   "expense.line.label": "Line {position} {field}",
   "expense.linesSum": "Lines add up to {total}",
   "expense.linesVat": "VAT {vat}",
-  "expense.linesInvalid": "Each amount is a number above 0, such as 12.50.",
+  "expense.linesInvalid":
+    "Each amount is a number above 0, without commas or extra decimals, such as 12.50.",
   "expense.foreign.section": "Paid in another currency",
   "expense.foreign.start": "Paid in another currency",
   "expense.foreign.domestic": "Pay in {currency}",
@@ -119,10 +120,10 @@ export const expensesEn = {
     "No European Central Bank rate for this date. Type the rate, or the amount your card charged.",
   "expense.foreign.rateInvalid": "Check the exchange rate: it is a number above 0, such as 0.85.",
   "expense.foreign.originalInvalid":
-    "Check the amount in the other currency: a number above 0, without commas or more decimals than that currency uses.",
-  "expense.merchantRequired": "Enter the merchant.",
+    "Check the amount in the other currency: a number above 0, without commas or extra decimals.",
+  "expense.merchantRequired": "A receipt expense needs a merchant.",
   "expense.foreign.chargedInvalid":
-    "Check what your card charged: it is a number above 0, such as 12.50.",
+    "Check what your card charged: a number above 0, without commas or extra decimals.",
   "expense.foreign.differs":
     "Your rate {rate} differs from the ECB rate by {percent}%. The allowed difference is {tolerance}%. Add the card statement as a second file.",
   "expense.vatRate.STANDARD_20": "20%",

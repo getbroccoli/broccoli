@@ -29,13 +29,15 @@ export type PayPeopleRead = {
 export function usePayPeople(ids: readonly (string | null | undefined)[]): PayPeopleRead {
   const unique = [...new Set(ids.filter((id): id is string => !!id))].sort();
   const skipped = unique.length === 0;
-  const { data, loading, error, refetch } = useQuery(PayPeopleDocument, {
+  const { data, previousData, loading, error, refetch } = useQuery(PayPeopleDocument, {
     variables: { ids: unique },
     skip: skipped,
   });
+  // A failed refresh keeps the names already read, also when the list gained a person.
+  const read = data ?? previousData;
   const people = useMemo(() => {
     const named = new Map<string, PayPerson>();
-    for (const person of data?.employeesByIds ?? []) {
+    for (const person of read?.employeesByIds ?? []) {
       named.set(person.id, {
         id: person.id,
         firstName: person.firstName,
@@ -45,12 +47,11 @@ export function usePayPeople(ids: readonly (string | null | undefined)[]): PayPe
       });
     }
     return named;
-  }, [data]);
+  }, [read]);
   return {
     people,
     namesReady: skipped || !loading,
-    // A failed refresh keeps the names already read.
-    namesNotice: loadFailedNotice(data ? undefined : error, refetch, t("expenses.namesFailed")),
+    namesNotice: loadFailedNotice(read ? undefined : error, refetch, t("expenses.namesFailed")),
   };
 }
 
