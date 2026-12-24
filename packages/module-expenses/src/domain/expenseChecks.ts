@@ -83,20 +83,15 @@ export function checkExpenses(
   ]);
 }
 
-/** Past this many sentences a refusal says how many are left, so it stays readable. */
+/** Past this many sentences a refusal only says there are more, so it stays readable. */
 const MAX_REFUSAL_REASONS = 5;
 
-/** The first sentences that stop a submit, each once, and how many more problems there are. */
+/** The first sentences that stop a submit, each once, and whether there are more. */
 export function refusalMessage(checks: readonly ExpenseCheck[]): string | null {
-  const reasons = checks.flatMap(({ reason }) => (reason === null ? [] : [reason]));
+  const reasons = [...new Set(checks.flatMap(({ reason }) => (reason === null ? [] : [reason])))];
   if (reasons.length === 0) return null;
-  const shown = [...new Set(reasons)].slice(0, MAX_REFUSAL_REASONS);
-  // Two expenses can share a sentence, so this counts checks, not sentences.
-  const left = reasons.filter((reason) => !shown.includes(reason)).length;
-  return [
-    ...shown,
-    ...(left > 0 ? [`And ${left} more ${left === 1 ? "problem" : "problems"}.`] : []),
-  ].join(" ");
+  const shown = reasons.slice(0, MAX_REFUSAL_REASONS).join(" ");
+  return reasons.length > MAX_REFUSAL_REASONS ? `${shown} The claim has more problems.` : shown;
 }
 
 /** What each cut line pays: fixed once claimed, worked out for the batch before that. */

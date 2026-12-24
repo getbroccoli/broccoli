@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { receiptRefusal } from "./receiptUpload";
+import { receiptRefusal, refusedReceiptsText } from "./receiptUpload";
 
 const TEN_MB = 10 * 1024 * 1024;
 
@@ -15,4 +15,18 @@ it.each([
   ["cafe.jpg", TEN_MB + 1, "expenses.receiptTooLarge"],
 ])("%s of %i bytes is refused with %s", (name, size, refusal) => {
   expect(receiptRefusal({ name, size })).toBe(refusal);
+});
+
+it("names every refused file under its reason, and no file that can be a receipt", () => {
+  const files = [
+    { name: "cafe.pdf", size: 1 },
+    { name: "notes.txt", size: 1 },
+    { name: "taxi.pdf", size: 0 },
+    { name: "plan.docx", size: 1 },
+  ];
+
+  expect(refusedReceiptsText(files)).toBe(
+    "notes.txt, plan.docx: not a PDF, JPG, PNG or HEIC file. taxi.pdf: empty file.",
+  );
+  expect(refusedReceiptsText(files.slice(0, 1))).toBe("");
 });

@@ -18,7 +18,7 @@ import {
   SyncReceiptDocument,
 } from "../__generated__/graphql";
 import { t } from "../i18n";
-import { postReceiptAttachment, receiptRefusal } from "../receiptUpload";
+import { postReceiptAttachment, receiptRefusal, toastRefusedReceipts } from "../receiptUpload";
 
 import { MileageDialog } from "./MileageDialog";
 import { PerDiemDialog } from "./PerDiemDialog";
@@ -37,10 +37,6 @@ export function NewExpenseMenu() {
 
   const scan = async (dropped: readonly File[]) => {
     const files = dropped.filter((file) => receiptRefusal(file) === null);
-    for (const file of dropped) {
-      const refusal = receiptRefusal(file);
-      if (refusal) toast(t(refusal, { name: file.name }));
-    }
     const drafts: string[] = [];
     for (const file of files) {
       const expenseId = await scanFile(file, prepare, sync, remove);
@@ -56,6 +52,8 @@ export function NewExpenseMenu() {
             }),
       );
     }
+    // Last, so no other message covers it.
+    toastRefusedReceipts(dropped);
     return drafts;
   };
 
