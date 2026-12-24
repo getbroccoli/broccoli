@@ -121,7 +121,7 @@ export const expensesEn = {
   "expense.foreign.rateInvalid": "Check the exchange rate: it is a number above 0, such as 0.85.",
   "expense.foreign.originalInvalid":
     "Check the amount in the other currency: a number above 0, without commas or extra decimals.",
-  "expense.merchantRequired": "A receipt expense needs a merchant.",
+  "expense.merchantRequired": "An expense needs a merchant.",
   "expense.foreign.chargedInvalid":
     "Check what your card charged: a number above 0, without commas or extra decimals.",
   "expense.foreign.differs":

@@ -171,7 +171,7 @@ it("explains a refused amount or date by its field", () => {
   );
   expect(saveFailureText(refused("spendDate", "in_future"))).toBe("The date can’t be after today.");
   expect(saveFailureText(refused("merchant", "required"))).toBe(
-    "A receipt expense needs a merchant.",
+    "An expense needs a merchant.",
   );
 });
 
