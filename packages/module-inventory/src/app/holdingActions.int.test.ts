@@ -91,6 +91,30 @@ test("taking it back as Worn at London office returns it to stock and closes the
   );
 });
 
+test("takes an asset back without a location", async ({ orm, seed }) => {
+  const { call, manager, sam, laptop, readAsset, holdings, history } = await laptopForSam(
+    orm,
+    seed,
+  );
+  await call(manager, "inventory.handOut", {
+    assetId: laptop.id,
+    holder: sam.id,
+    conditionOut: "GOOD",
+  });
+
+  await call(manager, "inventory.takeBack", {
+    assetId: laptop.id,
+    outcome: "RETURNED",
+    conditionIn: "WORN",
+  });
+
+  expect(await readAsset()).toMatchObject({ status: "IN_STOCK", location: null, holder: null });
+  expect(await holdings()).toEqual([
+    expect.objectContaining({ outcome: "RETURNED", conditionIn: "WORN", location: null }),
+  ]);
+  expect((await history())[0]!.reason).toBe("Taken back from Sam Carter, worn");
+});
+
 test("marks a held asset lost: Lost, nowhere, and the holding closed as lost", async ({
   orm,
   seed,

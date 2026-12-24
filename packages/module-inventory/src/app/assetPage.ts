@@ -61,7 +61,7 @@ export const assetPage: AppPageDeclaration = {
       takeBackForm: holdingForm("takeBack", {
         until: "Empty: today.",
         conditionIn: "",
-        location: "The asset goes back in stock there.",
+        location: "Empty: no location. An admin adds locations in Settings.",
       }),
       takeBackNote: note("Mark lost if it never came back: its history keeps the holder."),
       markLost: {

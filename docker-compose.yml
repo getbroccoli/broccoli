@@ -61,6 +61,23 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Optional: COMPOSE_PROFILES=https in .env serves SELF_HOSTED_PUBLIC_URL over HTTPS, with a
+  # certificate Caddy gets and renews itself (docs/guides/setup-guide.md).
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    command:
+      - caddy
+      - reverse-proxy
+      - --from=${SELF_HOSTED_PUBLIC_URL:-/SELF_HOSTED_PUBLIC_URL-is-not-set}
+      - --to=broccoli:3000
+    ports:
+      - 80:80
+      - 443:443
+    volumes:
+      - caddy-data:/data
+    restart: unless-stopped
+
   # Prints Broccoli's address once it is ready, then exits.
   ready:
     # Already pulled for postgres, and it has a shell.
@@ -208,6 +225,7 @@ networks:
 
 volumes:
   broccoli-data:
+  caddy-data:
   postgres-data:
   postgres-sandbox-data:
   sandbox-postgres-admin:
