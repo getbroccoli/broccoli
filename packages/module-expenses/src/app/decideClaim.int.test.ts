@@ -282,7 +282,7 @@ test("each expense reads as its merchant and total, as the manager's task lists 
 
   const read = await expenseProperty(orm).readRecords([lner!]);
 
-  expect(read.get(lner!)?.record).toMatchObject({ title: "LNER · £92.00" });
+  expect(read.get(lner!)?.record).toMatchObject({ title: "LNER\u00a0·\u00a0£92.00" });
 });
 
 test("a journey reads as where it went, so two on one claim can be told apart", async ({
@@ -300,7 +300,7 @@ test("a journey reads as where it went, so two on one claim can be told apart", 
   const read = await expenseProperty(orm).readRecords([journey.id]);
 
   expect(read.get(journey.id)?.record).toMatchObject({
-    title: "Mileage · 48 miles to York and back · £26.40",
+    title: "Mileage · 48 miles to York and back\u00a0·\u00a0£26.40",
   });
 });
 

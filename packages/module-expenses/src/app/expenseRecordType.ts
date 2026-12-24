@@ -97,7 +97,8 @@ function withTitle(row: StoredExpense, name: string) {
   const amount =
     row.totalMinor === null
       ? ""
-      : ` · ${moneyText({ minor: row.totalMinor, currency: row.totalCurrency })}`;
+      : // Non-breaking spaces keep the amount with the name's last word when a title wraps.
+        `\u00a0·\u00a0${moneyText({ minor: row.totalMinor, currency: row.totalCurrency })}`;
   return { ...row, title: `${name}${amount}` };
 }
 

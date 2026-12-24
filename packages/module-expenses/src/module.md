@@ -204,7 +204,7 @@ What the journey's page reads (`expense`):
 - Logs carry ids, statuses and counts, never merchants, descriptions, amounts, places, purpose, miles or pence. A mileage log says `kind: "mileage"` and how many lines, or how many rates changed.
 - A receipt can be paid in another currency. The amount paid back is still the company currency: each line is converted on its own and the expense total is their sum. The European Central Bank's daily rate is the default. A person can type a rate, or the total their card charged. A card total that differs from the ECB rate by more than the saved tolerance is flagged and still paid. Mileage stays in the company currency.
 - Mileage is priced from the company rate in force on the spend date. Cars and vans split at 10,000 miles in the UK tax year (6 April to 5 April), counting only that employee's submitted and approved car miles. A motorcycle, a bicycle and passenger miles are one rate and do not move that counter. The amount above the HMRC rate is the taxable excess. An open journey is priced again when it is read, changed, withdrawn or claimed; a claimed one keeps its lines. A mileage line has miles and a rate instead of a category.
-- A per diem pays each period of 24 hours away, or part of one, at the company rate: one UK rate by hours away, or the rate of a place abroad, converted at the ECB rate of the leave date. A provided meal takes its share off a day abroad. The amount above the HMRC rate is the taxable excess.
+- A per diem pays by hours away in each 24-hour period, at the company's UK rate or the rate of a place abroad, converted at the ECB rate of the leave date; a period of less than 5 hours pays nothing. A UK period with every meal provided pays nothing; abroad, each provided meal takes its share off. The amount above the HMRC rate is the taxable excess.
 
 ## Categories
 
@@ -220,7 +220,7 @@ Seeded on install: Travel, Accommodation, Meals, Subsistence, Client entertainme
 - **`expense_per_diem`:** the trip on a per diem expense: when it left and returned, the place abroad (none for the UK) and the meals provided.
 - **`expense_per_diem_rates`:** HMRC and company day rates for a place abroad, in its currency.
 - **`expense_receipt_scans`:** the reading of an expense's receipt (`pending`, `read`, `failed`) and where it found each field.
-- **`expense_settings`:** one row: VAT registration, the receipt and age limits, the foreign rate tolerance, and the UK per diem rates and meal shares.
+- **`expense_settings`:** one row: VAT registration, the receipt and age limits, the foreign rate tolerance, and the UK per diem rates and the share a provided meal takes off abroad.
 - **`expense_claims`:** what a person claimed together: optional `title`, `status` (`submitted`, `withdrawn`, `to_pay`, `closed`, `paid`), `submitted_total_minor` (at submission, never changes), `total_minor` (at submission, then the approved sum to pay) with `total_currency`, `submitted_at`, and while `paid` the day, method, reference, masked account and the batch it was paid in.
 
 Deleting an employee deletes their expenses, lines and claims.
