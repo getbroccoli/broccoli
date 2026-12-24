@@ -439,6 +439,8 @@ type RecordRow implements AnyRecord {
   title: String!
   "The values of the fields asked for, by field name, each in its kind's wire form (a money value is MoneyJson, such as `{\"minor\":\"18640\",\"currency\":\"GBP\"}`); null when empty."
   valuesJson: JSON!
+  "The fields among `valuesJson` that are null because the caller may not read them, not because they are empty: a form must neither show nor save them."
+  hiddenFields: [String!]!
   "Changes to this record, newest first."
   history("Page size, 1 to 10000." first: Int = 50, after: String): RecordChangeConnection!
   access: RecordAccess!

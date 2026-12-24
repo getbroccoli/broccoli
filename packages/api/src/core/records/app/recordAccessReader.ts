@@ -49,6 +49,18 @@ export function createReadAccess(
   };
 }
 
+/** Reads the fields of each of a type's records the caller may not read, by id; none hidden is left out. */
+export function createReadHiddenFields(
+  registry: RecordTypeRegistry,
+): (
+  ctx: SecurityContext,
+  recordType: RecordType,
+  recordIds: readonly string[],
+) => Promise<Map<string, ReadonlySet<string>>> {
+  return async (ctx, recordType, recordIds) =>
+    (await registrationOf(registry, recordType)?.hiddenFields?.(ctx, recordIds)) ?? new Map();
+}
+
 async function ownAccess(
   ctx: SecurityContext,
   registration: OwnRegistration,

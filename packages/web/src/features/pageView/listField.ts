@@ -55,9 +55,11 @@ export function fieldsOf(type: ListRecordType | undefined): ListField[] {
 export function namedFieldsOf(
   asked: readonly string[],
   fields: readonly { name: string }[],
+  hidden: readonly string[] = [],
 ): string[] {
   const added = fields.flatMap(({ name }) => (name.startsWith("custom.") ? [name] : []));
-  return [...new Set(asked.flatMap((name) => (name === SETTINGS_FIELDS ? added : [name])))];
+  const named = new Set(asked.flatMap((name) => (name === SETTINGS_FIELDS ? added : [name])));
+  return [...named].filter((name) => !hidden.includes(name));
 }
 
 /**

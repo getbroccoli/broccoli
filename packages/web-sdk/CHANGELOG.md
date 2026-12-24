@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.68
+
+### Added
+
+- `hiddenFields` on `RecordRow` in the core schema: the fields that are empty because the reader may not read their value. Leave them out of a form.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.67
 
 ### Added

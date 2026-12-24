@@ -86,6 +86,7 @@ export function createResolvers(
   const access = perTypeLoader(reader.readAccess, NO_ACCESS);
   const histories = historyLoader(reader);
   const creators = perTypeLoader<HistoryAuthor | null>(reader.readCreators, null);
+  const hiddenFields = perTypeLoader<ReadonlySet<string>>(reader.readHiddenFields, new Set());
   return {
     ...authorResolvers(reader, readEmployeesByUser),
     ...fieldDescriptionResolvers(companyCurrency),
@@ -170,6 +171,11 @@ export function createResolvers(
     RecordRow: {
       recordType: ({ recordType }) => publicRecordType(recordType),
       valuesJson: ({ values }) => values,
+      // A field hidden in history alone, such as who held an asset before, still shows its value.
+      hiddenFields: async ({ recordType, id, values }, _args, context) => {
+        const hidden = await hiddenFields(context).load({ recordType, recordId: id });
+        return Object.keys(values).filter((name) => values[name] === null && hidden.has(name));
+      },
       history: (row, { first, after }, context) =>
         // The field's default page size when a client sends null.
         histories(context).load({

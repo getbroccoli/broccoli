@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.2.9
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- A field a record type's `hiddenFields` names for the reader, and whose value the record leaves out, no longer shows as an empty field in their forms, and its list cell cannot be edited. Saving used to write the empty value over the hidden one.
+
+### What to change in your module
+
+- If `loadRecords` leaves out a value some readers may not see, name its field in `hiddenFields`.
+
 ## 0.2.8
 
 ### Added

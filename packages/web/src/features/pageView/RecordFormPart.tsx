@@ -182,8 +182,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
         // A form never shows a formula field; a field shows by the values as edited.
         .filter((field) => field !== titleField && !field.formula)
         .filter((field) => isFieldShown(field, { ...record.values, ...values }))
-        // A form its viewer may not change leaves out an empty field, as a detail does: one hidden
-        // from them reads as empty too.
+        // A form its viewer may not change leaves out an empty field, as a detail does.
         .filter((field) => !readOnly || hasValue(values[field.name]))
         .map((field) => (
           <div

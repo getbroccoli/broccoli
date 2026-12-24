@@ -74,6 +74,7 @@ it("drops a cached record when a save opens another page", async () => {
               recordType: "acme.example.Item",
               title: "ISS-5",
               valuesJson: { status: "active" },
+              hiddenFields: [],
               access: { __typename: "RecordAccess", canUpdate: true, canDelete: false },
             },
           ],
