@@ -22,7 +22,7 @@ export function TaskApprovalItems({ items }: Props) {
               ? item.title || t("tasks.decision.item", { position: String(item.position) })
               : t("tasks.decision.unreadableItem")}
           </span>
-          <span className="text-muted-foreground">{itemOutcome(item)}</span>
+          <span className="min-w-0 whitespace-pre-line break-words text-muted-foreground">{itemOutcome(item)}</span>
         </li>
       ))}
     </ul>

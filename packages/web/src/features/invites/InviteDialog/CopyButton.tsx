@@ -7,7 +7,7 @@ import { useCopyToClipboard } from "@/lib/useCopyToClipboard";
 type Props = {
   text: string;
   label: string;
-  /** The dialog's main action: written first so it takes the focus, shown last like other dialogs'. */
+  /** The dialog's main action: takes the focus, first by keyboard and shown last like other dialogs'. */
   primary?: boolean;
 };
 
@@ -32,6 +32,7 @@ export function CopyButton({ text, label, primary = false }: Props) {
   }
   return (
     <Button
+      autoFocus={primary}
       size={primary ? "default" : "sm"}
       variant={primary ? "default" : "outline"}
       className={primary ? "order-last" : undefined}
