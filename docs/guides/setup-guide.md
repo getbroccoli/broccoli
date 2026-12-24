@@ -19,9 +19,20 @@ Broccoli sends no email until you choose how in **Settings → Workspace → Ema
 
 At `http://localhost`, only the computer Broccoli runs on can open it, so invites and agents elsewhere can't reach it. To give it an address others can open:
 
-- Point a name such as `broccoli.example.com` at that computer.
-- Put a [reverse proxy](#reverse-proxy) with an HTTPS certificate for the name in front, passing it to Broccoli's port, 8080 by default. Broccoli itself serves plain HTTP.
-- Set `SELF_HOSTED_PUBLIC_URL=https://broccoli.example.com` in `.env`, then apply it with `docker compose up -d`. Sign in at that address from then on; Broccoli refuses sign-ins from any other.
+- Point a name such as `broccoli.example.com` at that computer, and let ports 80 and 443 through its firewall from the internet.
+- Add these lines to `.env`, with your own name:
+
+  ```sh
+  COMPOSE_PROFILES=https
+  SELF_HOSTED_PUBLIC_URL=https://broccoli.example.com
+  SELF_HOSTED_TRUSTED_PROXY=uniquelocal
+  ```
+
+- Apply them with `docker compose up -d`, and sign in at that address from then on; Broccoli refuses sign-ins from any other.
+
+This starts [Caddy](https://caddyserver.com) in front of Broccoli, which gets a free certificate and renews it. `docker compose logs caddy` says why if it can't get one. Broccoli's own port, 8080 by default, still serves plain HTTP, so block it at your router or hosting provider; Docker opens its ports past firewalls such as ufw. Caddy doesn't serve [sandbox run hosts](#sandbox-run-hosts); those need your own proxy.
+
+If ports 80 and 443 are taken, or you already run a proxy, leave `COMPOSE_PROFILES` out. Put your [reverse proxy](#reverse-proxy) in front with an HTTPS certificate for the name, passing it to Broccoli's port.
 
 # Sandbox run hosts
 
