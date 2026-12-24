@@ -109,6 +109,7 @@ A new workspace has no document category. The Simple check needs a workspace of 
 - [ ] Clicking the row opens the preview sheet; the PDF shows inline; below it "Contract", "Added by Priya Shah on <today>" and "Who can see it: …" with the access the file has; a file left to the permission profiles has no such line.
 - [ ] DevTools Network: the PDF response has `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox; frame-ancestors 'self'`, `Content-Disposition: inline; …`.
 - [ ] Add `large.pdf`: a field error "This file is larger than 10 MB." under File, before upload; nothing listed.
+- [ ] Offline in DevTools, at 1280 × 900 and at 390 × 844, choose a file and press Add: the dialog scrolls to "The document could not be added." and the buttons do not cover it.
 - [ ] Add `tool.exe`: "Add a PDF, PNG, JPEG, HEIC, DOCX, XLSX or TXT file." under File.
 - [ ] Add `scan.pdf`: the server's "The file content does not match its type." under File.
 - [ ] Add `diagram.png` to Other; it shows inline in the preview.
