@@ -143,7 +143,11 @@ test.for([EMPLOYEE, ADMIN])(
   },
 );
 
-test("rolls back a demo reset when clearing people fails", async ({ orm, seed, transact }) => {
+test("rolls back a demo reset when clearing the workspace fails", async ({
+  orm,
+  seed,
+  transact,
+}) => {
   const owner = await seed.demoOwner({ expiresAt });
   const userId = owner.user!.userId;
   const users = await orm.select().from(user);
@@ -161,7 +165,7 @@ test("rolls back a demo reset when clearing people fails", async ({ orm, seed, t
               .update(user)
               .set({ name: "Changed before failure" })
               .where(eq(user.id, userId));
-            throw new Error("Clearing people failed");
+            throw new Error("Clearing the workspace failed");
           },
           deleteOwner: () => {
             deleted = true;
@@ -170,7 +174,7 @@ test("rolls back a demo reset when clearing people fails", async ({ orm, seed, t
         },
       ),
     ),
-  ).rejects.toThrow("Clearing people failed");
+  ).rejects.toThrow("Clearing the workspace failed");
 
   expect(deleted).toBe(false);
   expect(await orm.select().from(user)).toEqual(users);

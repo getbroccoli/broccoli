@@ -134,6 +134,8 @@ export { createClearWorkspace, createOptionalModules };
 /** Task subjects that are no module's record type, so turning a module off never hides them. */
 const CORE_TASK_SUBJECTS = new Set([SANDBOX_REVIEW_RECORD_TYPE, "user", "public_visitor"]);
 
+const employeeSetup = createEmployeeSetupService();
+
 /** Every module of the API, each given only the dependencies it uses. */
 /* eslint-disable max-lines -- the composition root: one line per module's wiring. */
 // eslint-disable-next-line broccoli/max-lines-per-function -- the composition root: one line per module's wiring.
@@ -536,8 +538,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     addApprovedPeople: importServices.addApprovedPeople,
     agentAccess: { connections: agentAccess.connections, tokens: agentAccess.tokens },
     employeeDirectory: employeeDirectory(core.orm),
-    findSandboxSampleUserId: (tx, name) =>
-      createEmployeeSetupService().findSandboxSampleUserId(system, tx, name),
+    findSandboxSampleUserId: (tx, name) => employeeSetup.findSandboxSampleUserId(system, tx, name),
     profiles,
     passwordResetEmail: mail.passwordResetEmail,
     // Only a sandbox database holds the sandbox's own tables, right after core's.
