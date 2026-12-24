@@ -19,7 +19,7 @@ import { ClaimEmpty } from "./ClaimEmpty";
 import { ClaimExportMenu } from "./ClaimExportMenu";
 import { ClaimToolbar } from "./ClaimToolbar";
 import { PersonLine } from "./PersonLine";
-import { personName, usePayPeople } from "./payPeople";
+import { type PayPerson, personName, usePayPeople } from "./payPeople";
 import { PhoneName } from "./PhoneName";
 import { UndoPaidDialog } from "./UndoPaidDialog";
 
@@ -106,19 +106,7 @@ export function ClaimList({
   );
 }
 
-function columns(
-  people: Map<
-    string,
-    {
-      id: string;
-      firstName: string;
-      lastName: string;
-      avatarUrl: string | null;
-      bank: string | null;
-    }
-  >,
-  undo: (row: Row) => void,
-): DataTableColumn<Row>[] {
+function columns(people: Map<string, PayPerson>, undo: (row: Row) => void): DataTableColumn<Row>[] {
   return [
     {
       ...claimColumn(),

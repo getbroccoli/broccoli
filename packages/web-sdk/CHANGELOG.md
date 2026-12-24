@@ -1,5 +1,15 @@
 # @getbroccoli/web-sdk
 
+## 0.1.65
+
+### Changed
+
+- An approval whose items the approver can no longer open, such as after a manager change, says how to get it decided.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.64
 
 ### Changed

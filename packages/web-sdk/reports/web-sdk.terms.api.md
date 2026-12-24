@@ -379,7 +379,7 @@ const sharedEn: {
     readonly "tasks.decision.previous": "Previous item";
     readonly "tasks.decision.next": "Next item";
     readonly "tasks.decision.unreadableItem": "You can't open this item";
-    readonly "tasks.decision.itemsUnreadable": "You need access to every item to submit a decision.";
+    readonly "tasks.decision.itemsUnreadable": "You can’t open every item, so you can’t decide. Ask whoever sent this to withdraw it and send it again.";
     readonly "tasks.decision.approveFor": "Approve for {name}";
     readonly "tasks.decision.rejectFor": "Reject for {name}";
     readonly "terms.retry": "Try again";

@@ -237,6 +237,7 @@ export const expensesEn = {
   "management.column.employee": "Employee",
   "management.column.paid": "Paid",
   "management.noBankDetails": "No bank details",
+  "management.hiddenBankDetails": "You can’t see this",
   "management.markPaid": "Mark paid",
   "management.tooManyPaid": "Mark at most 50 claims paid at a time.",
   "management.markPaidTitle": "Mark {count} claims paid",
@@ -283,5 +284,11 @@ export const expensesEn = {
   "management.filter.labels": "Label",
   "management.filter.person": "Find a person",
   "management.filter.removePerson": "Remove {name}",
+  "removal.checking": "Checking whether {firstName} still waits for money…",
+  "removal.unpaid.one":
+    "{firstName} has 1 claim that isn’t paid yet. Settle it first, or it is deleted unpaid.",
+  "removal.unpaid":
+    "{firstName} has {count} claims that aren’t paid yet. Settle them first, or they are deleted unpaid.",
+  "removal.failed": "Couldn’t check whether {firstName} has unpaid claims.",
   ...filtersEn,
 };

@@ -10,8 +10,8 @@ export type PayPerson = {
   firstName: string;
   lastName: string;
   avatarUrl: string | null;
-  /** Sort code and account number, or null when none are saved. */
-  bank: string | null;
+  /** Sort code and account number, null when none are saved, undefined when the caller may not see them. */
+  bank: string | null | undefined;
 };
 
 /** The people among these ids the caller may read, and whether that read has settled. */
@@ -32,18 +32,27 @@ export function usePayPeople(ids: readonly (string | null | undefined)[]): PayPe
   const people = useMemo(() => {
     const named = new Map<string, PayPerson>();
     for (const person of data?.employeesByIds ?? []) {
-      const account = person.bankDetails?.account;
       named.set(person.id, {
         id: person.id,
         firstName: person.firstName,
         lastName: person.lastName,
         avatarUrl: person.avatarUrl ?? null,
-        bank: account ? shownBankAccount(account.sortCode, account.accountNumber) : null,
+        bank: payBank(person.bankDetails),
       });
     }
     return named;
   }, [data]);
   return { people, namesReady: skipped || !loading };
+}
+
+/** The account to pay into: null when none is saved, undefined when the caller may not see it. */
+export function payBank(
+  details:
+    { account?: { sortCode: string; accountNumber: string } | null | undefined } | null | undefined,
+): string | null | undefined {
+  if (!details) return undefined;
+  const { account } = details;
+  return account ? shownBankAccount(account.sortCode, account.accountNumber) : null;
 }
 
 /** "Aisha Begum", or nothing while the person is still loading. */

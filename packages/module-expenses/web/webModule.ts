@@ -16,6 +16,7 @@ import { expensesSearch } from "./expensesSearch";
 import { expensesSettingsSearch } from "./expensesSettingsSearch";
 import { t } from "./i18n";
 import { managementSearch } from "./managementSearch";
+import { UnpaidClaimsWarning } from "./UnpaidClaimsWarning";
 
 /**
  * Expenses' pages, loaded when one opens. The app types its router from them, and the parts' links
@@ -82,6 +83,7 @@ export const expensesWebModule: WebModuleDefinition<typeof expensesPages> = defi
         operation: `${EXPENSES}.MANAGE_SETTINGS`,
       },
     ],
+    personRemoval: UnpaidClaimsWarning,
     approvalPreviews: [
       {
         recordType: "expenses.Expense",

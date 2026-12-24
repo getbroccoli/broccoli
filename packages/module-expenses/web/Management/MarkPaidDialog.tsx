@@ -20,6 +20,7 @@ type PaidClaim = {
   title: string;
   employeeName: string;
   total: Money;
+  /** False only when none are saved; the server refuses the ones this person may not see. */
   hasBank: boolean;
 };
 
