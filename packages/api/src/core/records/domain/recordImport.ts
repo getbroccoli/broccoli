@@ -3,7 +3,8 @@ import { parseDateColumn } from "@getbroccoli/sdk/dates";
 import type { FieldDescription, FieldKind } from "@getbroccoli/sdk/records";
 
 import { columnIndex, columnLetter } from "../../../utils";
-import { type CellReading, comparable, readCell, readDate, unmappedValue } from "./importCells";
+import { type CellReading, readCell, readDate, unmappedValue } from "./importCells";
+import { currencyColumnOf, headerColumn, withCurrencyColumns } from "./importCurrency";
 import type { ImportMatches } from "./importMatches";
 
 /** Per field name, the 0-based column of the sheet that fills it; a field left out stays empty. */
@@ -94,16 +95,6 @@ export function importColumnsOf(rows: readonly (readonly string[])[]): ImportCol
   }));
 }
 
-/** The column beside a money field's that names its currency, headed as an export heads it. */
-export function currencyColumnOf(field: ImportField): ImportField {
-  return {
-    name: `${field.name}.currency`,
-    label: `${field.label} currency`,
-    kind: "text",
-    currencyOf: field.name,
-  };
-}
-
 /**
  * Each field whose label or name a header spells, ignoring case, spaces and punctuation. A plain
  * "Currency" is the currency of the only money field.
@@ -113,14 +104,11 @@ export function columnsByHeader(
   fields: readonly ImportField[],
 ): ImportColumns {
   const mapping: Record<string, number> = {};
-  const oneCurrency = fields.filter(({ currencyOf }) => currencyOf).length === 1;
-  for (const field of fields) {
-    const names = new Set([comparable(field.label), comparable(field.name)]);
-    if (field.currencyOf && oneCurrency) names.add("currency");
-    const column = columns.findIndex(({ header }) => names.has(comparable(header)));
+  for (const field of fields.filter(({ currencyOf }) => !currencyOf)) {
+    const column = headerColumn(columns, [field.label, field.name]);
     if (column !== -1) mapping[field.name] = column;
   }
-  return mapping;
+  return withCurrencyColumns(mapping, columns, fields);
 }
 
 /**
@@ -161,8 +149,8 @@ export function importQuestions(
 export const IMPORT_UNMASKED_KEYS = ["headers"] as const;
 
 /**
- * The column of each answered field, and of each currency column by its header; when two fields
- * name one column, a currency column keeps it, else the more confident.
+ * The column of each answered field, the more confident one when two name the same column, and of
+ * each currency column by its header.
  */
 export function readImportAnswers(
   answers: Answers<Record<string, Question>>,
@@ -170,19 +158,15 @@ export function readImportAnswers(
   fields: readonly ImportField[],
 ): ImportColumns {
   const best = new Map<number, { field: string; confidence: number }>();
-  const byHeader = columnsByHeader(columns, fields);
-  for (const { name, currencyOf } of fields) {
-    if (currencyOf && byHeader[name] !== undefined) {
-      best.set(byHeader[name], { field: name, confidence: Infinity });
-      continue;
-    }
+  for (const { name } of fields) {
     const answer = answers[name];
     if (!answer || answer.choice === NONE) continue;
     const column = columnIndex(answer.choice);
     if ((best.get(column)?.confidence ?? -1) >= answer.confidence) continue;
     best.set(column, { field: name, confidence: answer.confidence });
   }
-  return Object.fromEntries([...best].map(([column, { field }]) => [field, column]));
+  const mapping = Object.fromEntries([...best].map(([column, { field }]) => [field, column]));
+  return withCurrencyColumns(mapping, columns, fields);
 }
 
 /**
@@ -211,15 +195,14 @@ export function reviewImportRows(
   return filled.map(({ cells, row }, index) =>
     reviewRow(row, saved, (field) => {
       const cell = cellOf(cells, field.name);
-      const text =
-        field.kind === "money" && cell !== ""
-          ? `${cell} ${cellOf(cells, currencyColumnOf(field).name)}`.trim()
-          : cell;
+      const currency =
+        field.kind === "money" && cell !== "" ? cellOf(cells, currencyColumnOf(field).name) : "";
+      const text = `${cell} ${currency}`.trim();
       if (columns[field.name] === undefined) return { text, reading: unmappedValue(field) };
       const reading =
         field.kind === "date"
-          ? readDate(text, dates.get(field.name)![index]!)
-          : readCell(field, text, companyCurrency, matches[field.name]);
+          ? readDate(cell, dates.get(field.name)![index]!)
+          : readCell(field, cell, companyCurrency, matches[field.name], currency);
       return { text, reading };
     }),
   );

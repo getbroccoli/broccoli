@@ -14,12 +14,16 @@ export function unmappedValue(field: FieldDescription): CellReading | undefined 
   return field.required ? { value: null } : undefined;
 }
 
-/** A filled or empty cell of any field but a date, which `readDate` reads with its column. */
+/**
+ * A filled or empty cell of any field but a date, which `readDate` reads with its column. An amount
+ * comes with its currency column's cell.
+ */
 export function readCell(
   field: ImportField,
   text: string,
   companyCurrency: string,
   found: ReadonlyMap<string, readonly string[]> | undefined,
+  currencyCell = "",
 ): CellReading {
   if (field.kind === "boolean") return readFlag(text);
   if (text === "") return { value: field.kind === "choice" ? (field.default ?? null) : null };
@@ -29,7 +33,7 @@ export function readCell(
     case "number":
       return readNumber(text);
     case "money":
-      return readMoney(field, text, companyCurrency);
+      return readMoney(field, text, currencyCell, companyCurrency);
     case "link":
     case "person":
       return readMatch(field, text, found);
@@ -91,13 +95,23 @@ function readNumber(text: string): CellReading {
   return Number.isFinite(number) ? { value: number } : { problem: "INVALID_NUMBER" };
 }
 
-/** An amount in the field's currency, or in the one its cell names, such as `12.50 EUR` or `£12.50`. */
-function readMoney(field: FieldDescription, text: string, companyCurrency: string): CellReading {
+/**
+ * An amount in the field's currency, or in the one its cell or its currency column's cell names,
+ * such as `12.50 EUR` or `£12.50`.
+ */
+function readMoney(
+  field: FieldDescription,
+  text: string,
+  currencyCell: string,
+  companyCurrency: string,
+): CellReading {
   const fieldCurrency =
     field.currency === undefined || field.currency === "company" ? companyCurrency : field.currency;
+  const marks = [...(text.match(AMOUNT_MARKS) ?? []), ...(currencyCell ? [currencyCell] : [])];
+  const code = marks.map(codeOfMark).find((found) => found !== null);
   const named = new Set<string>();
-  for (const mark of text.match(AMOUNT_MARKS) ?? []) {
-    const currency = currencyOfMark(mark, fieldCurrency);
+  for (const mark of marks) {
+    const currency = currencyOfMark(mark, code ?? fieldCurrency);
     if (currency) named.add(currency);
     else return { problem: /\p{Sc}/u.test(mark) ? "INVALID_CURRENCY" : "INVALID_MONEY" };
   }
@@ -110,21 +124,25 @@ function readMoney(field: FieldDescription, text: string, companyCurrency: strin
   return money ? { value: moneyJson(money) } : { problem: "INVALID_MONEY" };
 }
 
-/** The currency a mark names. Many share a symbol such as `$`, so it names the field's own or none. */
-function currencyOfMark(mark: string, fieldCurrency: string): string | null {
-  const named = parseCurrencyCode(mark.toUpperCase()) ?? SYMBOL_CURRENCIES[mark];
+function codeOfMark(mark: string): string | null {
+  return parseCurrencyCode(mark.toUpperCase());
+}
+
+/** The currency a mark names. Many share a symbol such as `$`, so it names the expected one or none. */
+function currencyOfMark(mark: string, expected: string): string | null {
+  const named = codeOfMark(mark) ?? SYMBOL_CURRENCIES[mark];
   if (named) return named;
   const symbols = (["narrowSymbol", "symbol"] as const).map(
     (currencyDisplay) =>
       new Intl.NumberFormat("en-GB", {
         style: "currency",
-        currency: fieldCurrency,
+        currency: expected,
         currencyDisplay,
       })
         .formatToParts(0)
         .find(({ type }) => type === "currency")?.value,
   );
-  return symbols.includes(mark) ? fieldCurrency : null;
+  return symbols.includes(mark) ? expected : null;
 }
 
 /** The text without thousands commas; null when a comma is not one, as in the decimal `12,50`. */

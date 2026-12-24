@@ -57,9 +57,9 @@ export {
   withoutReasonGuard,
   withReasonGuard,
 } from "./recordHistory";
+export { currencyColumnOf } from "./importCurrency";
 export {
   columnsByHeader,
-  currencyColumnOf,
   IMPORT_UNMASKED_KEYS,
   IMPORTABLE_KINDS,
   importColumnsOf,
