@@ -14,6 +14,10 @@ export function ExpensesPage() {
   const search: ExpensesSearch = useSearch({ from: "/_authenticated/expenses" });
   const navigate = useNavigate({ from: "/expenses" });
   const tab = search.tab ?? "expenses";
+  const page = {
+    after: search.after,
+    onAfter: (after: string | undefined) => void navigate({ search: { ...search, after } }),
+  };
 
   return (
     <>
@@ -52,7 +56,16 @@ export function ExpensesPage() {
           </TabsTab>
         </TabsList>
       </Tabs>
-      {tab === "claims" ? <MyClaims /> : <MyExpenses showAll={search.view === "all"} />}
+      {tab === "claims" ? (
+        <MyClaims {...page} />
+      ) : (
+        <MyExpenses
+          // Picked expenses belong to the page they were picked on.
+          key={search.after}
+          showAll={search.view === "all"}
+          {...page}
+        />
+      )}
     </>
   );
 }

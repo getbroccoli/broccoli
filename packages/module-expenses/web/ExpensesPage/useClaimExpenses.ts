@@ -16,7 +16,7 @@ export function useClaimExpenses() {
     await mutate({ variables: { input: { expenseIds, title } } });
     forgetExpenseLists(cache, "approval");
     toast(t("expenses.claim.done"));
-    void navigate({ to: "/expenses", search: { tab: "claims" } });
+    void navigate({ to: "/expenses", search: { tab: "claims" }, ignoreBlocker: true });
   };
   return { claim, loading, failure: failureText({ payloadError, error }) };
 }

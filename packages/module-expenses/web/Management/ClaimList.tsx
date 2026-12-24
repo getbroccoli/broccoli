@@ -5,13 +5,14 @@ import { Button, DataTable, type DataTableColumn } from "@getbroccoli/web-sdk/ui
 import { useState } from "react";
 
 import { ExpenseClaimsDocument, type ExpenseClaimPartsFragment } from "../__generated__/graphql";
-import { claimColumn } from "../ExpensePage/ClaimLink";
+import { claimColumn, ClaimLink } from "../ExpensePage/ClaimLink";
 import { claimTitle, submittedDay } from "../expenseText";
 import { t } from "../i18n";
 import type { ClaimFilterSearch, ManagementSearch } from "../managementSearch";
 import { ClaimStatusPill } from "../ClaimStatusPill";
 import { paidSummary } from "../payText";
 import { countLabel, cursorPager, loadFailedNotice } from "../tableNotes";
+import { useFirstPageWhenEmpty } from "../useFirstPageWhenEmpty";
 
 import { claimQueryOf } from "./claimFilters";
 import { ClaimEmpty } from "./ClaimEmpty";
@@ -19,6 +20,7 @@ import { ClaimExportMenu } from "./ClaimExportMenu";
 import { ClaimToolbar } from "./ClaimToolbar";
 import { PersonLine } from "./PersonLine";
 import { personName, usePayPeople } from "./payPeople";
+import { PhoneName } from "./PhoneName";
 import { UndoPaidDialog } from "./UndoPaidDialog";
 
 type Row = ExpenseClaimPartsFragment;
@@ -47,6 +49,7 @@ export function ClaimList({
     variables: { ...claimQueryOf(search, view), after: search.after },
   });
   const rows = data?.expenseClaims.edges.map(({ node }) => node);
+  useFirstPageWhenEmpty(rows, search.after);
   const { people } = usePayPeople((rows ?? []).map((row) => row.employeeId));
   const pager = cursorPager(data?.expenseClaims.pageInfo, search.after, onAfter);
   const [undoing, setUndoing] = useState<Row | null>(null);
@@ -117,7 +120,15 @@ function columns(
   undo: (row: Row) => void,
 ): DataTableColumn<Row>[] {
   return [
-    claimColumn(),
+    {
+      ...claimColumn(),
+      cell: (row) => (
+        <div className="flex flex-col items-start">
+          <ClaimLink claim={row} inRow />
+          <PhoneName person={people.get(row.employeeId)} />
+        </div>
+      ),
+    },
     {
       id: "employee",
       header: t("management.column.employee"),

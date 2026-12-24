@@ -65,6 +65,38 @@ export async function requireLockedAttachmentChange(
   if (!editableFields.length || access.get(facts.subject)?.canUpdate !== true) {
     throw refuse(logger, "FORBIDDEN", CHANGE_REFUSAL, { ...details, action: "update" });
   }
+  const reason = registration.keepAttachments?.(facts.loaded) ?? null;
+  if (reason !== null) throw refuse(logger, "CONFLICT", reason, details);
+}
+
+/** Checks a deletion for a type with no property, whose rights are not read under a lock. */
+export async function requireUnlockedAttachmentChange(
+  ctx: SecurityContext,
+  { registry, reader, logger }: AttachmentLookup,
+  { id: attachmentId, recordType, recordId }: StoredRecordAttachment,
+): Promise<void> {
+  const registration = registrationOf(registry, recordType);
+  if (!(await canChange(ctx, reader, recordType, recordId))) {
+    throw refuse(logger, "FORBIDDEN", CHANGE_REFUSAL, {
+      attachmentId,
+      recordType,
+      ...(await recordRefusalDetails(registration, recordId, "update")),
+    });
+  }
+  const reason = await keptReasonOf(registration, recordId);
+  if (reason !== null) {
+    throw refuse(logger, "CONFLICT", reason, { attachmentId, recordType, recordId });
+  }
+}
+
+/** Why the record's files may not be deleted now; null when they may be. */
+export async function keptReasonOf(
+  registration: RecordTypeRegistration | undefined,
+  recordId: string,
+): Promise<string | null> {
+  if (!registration?.keepAttachments) return null;
+  const record = (await registration.loadRecords([recordId])).get(recordId);
+  return record === undefined ? null : registration.keepAttachments(record);
 }
 
 /**

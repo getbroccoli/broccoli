@@ -10,12 +10,11 @@ import { claimColumn } from "../ExpensePage/ClaimLink";
 import { submittedDay } from "../expenseText";
 import { t } from "../i18n";
 import { type PayPeopleRead, personName, usePayPeople } from "../Management/payPeople";
-import { countLabel, loadFailedNotice } from "../tableNotes";
+import { countLabel, cursorPager, loadFailedNotice } from "../tableNotes";
 import { ClaimStatusPill } from "../ClaimStatusPill";
 
 type Row = ExpenseClaimPartsFragment;
 
-// shortcut: the first 200 claims only; add the table pager when someone sends more.
 const PAGE = 200;
 
 const SORT = { key: "submitted", direction: "desc" } as const;
@@ -59,13 +58,19 @@ const columns = (holders: PayPeopleRead): DataTableColumn<Row>[] => [
   },
 ];
 
+type Props = {
+  after: string | undefined;
+  onAfter: (after: string | undefined) => void;
+};
+
 /** The claims the person sent, newest first; each opens its page. */
-export function MyClaims() {
+export function MyClaims({ after, onAfter }: Props) {
   const navigate = useNavigate();
   const { data, loading, error, refetch } = useQuery(MyExpenseClaimsDocument, {
-    variables: { first: PAGE },
+    variables: { first: PAGE, after },
   });
   const rows = data?.myExpenseClaims.edges.map(({ node }) => node);
+  const pager = cursorPager(data?.myExpenseClaims.pageInfo, after, onAfter);
   const holders = usePayPeople((rows ?? []).map((row) => row.approvalHolder?.employeeId));
 
   return (
@@ -81,9 +86,13 @@ export function MyClaims() {
       }
       emptyState={<TableState icon={Receipt} title={t("expenses.claimsEmpty")} />}
       notice={loadFailedNotice(error, refetch)}
-      summary={countLabel(rows, t("expenses.claimCountOne"), (count) =>
-        t("expenses.claimCount", { count }),
+      summary={countLabel(
+        rows,
+        t("expenses.claimCountOne"),
+        (count) => t("expenses.claimCount", { count }),
+        pager,
       )}
+      pager={pager}
     />
   );
 }

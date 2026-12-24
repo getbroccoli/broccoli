@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.2.6
+
+### Added
+
+- `keepAttachments` on a record type with `attachments: true` returns why a record's files may not be deleted now, or null when they may. Core refuses the delete with that sentence, and the record's attachments show it instead of Delete. Adding a file stays possible.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- Nothing. Without `keepAttachments`, files are deleted as before.
+
 ## 0.2.5
 
 ### Added
