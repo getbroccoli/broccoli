@@ -77,6 +77,7 @@ export {
 export {
   countedTenths,
   type DatedMiles,
+  isPastFullRate,
   isPayable,
   MILEAGE_BANDS,
   MILEAGE_VEHICLES,

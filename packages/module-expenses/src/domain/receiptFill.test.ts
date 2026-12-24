@@ -24,6 +24,13 @@ const UNREAD_FIELDS: ReceiptReading = {
 };
 
 describe("fillFromReceipt", () => {
+  it("fills no VAT for a company that is not VAT registered", () => {
+    const filled = fillFromReceipt(baseInput({ vatRegistered: false }));
+
+    expect(filled.line).toMatchObject({ amountMinor: 1_140n, vatRate: "no_vat", vatMinor: 0n });
+    expect(filled.marks).toEqual(["merchant", "spend_date", "total", "category"]);
+  });
+
   it("fills merchant, date, total, VAT and category from a Pret receipt", () => {
     expect(fillFromReceipt(baseInput({ result: pret() }))).toEqual({
       outcome: "filled",
@@ -323,6 +330,7 @@ function baseInput(overrides: Partial<ReceiptFillInput> = {}): ReceiptFillInput 
     result: pret(),
     today: "2026-12-18",
     companyCurrency: "GBP",
+    vatRegistered: true,
     categories: [{ id: MEALS, name: "Meals" }],
     stored: { merchant: null, spendDate: null, totalMinor: null, lineCount: 0 },
     rate: null,

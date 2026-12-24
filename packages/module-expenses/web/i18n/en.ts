@@ -230,7 +230,7 @@ export const expensesEn = {
   "mileage.passengersInvalid":
     "Passengers is a whole number from 0 to 8, and only on a car or van.",
   "mileage.tooLong": "Use at most 200 characters.",
-  "mileage.quoteFailed": "The amount couldn’t be worked out.",
+  "mileage.quoteFailed": "The amount couldn’t be worked out: {message}",
   "expenses.claimStatus.PAID": "Paid",
   "management.subtitle": "Everyone’s claims and expenses: pay them and export them.",
   "management.tab.claims": "Claims",

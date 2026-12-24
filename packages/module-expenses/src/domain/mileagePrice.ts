@@ -89,7 +89,11 @@ export function quoteMileage(input: MileageQuoteInput): MileageQuote {
       hmrc: input.passengerPence.hmrc,
     });
   }
-  const lines = bands.filter((band) => band.tenths > 0).map((band) => lineOf(band, input.currency));
+  // A company may pay nothing for one band, such as passengers. The others still pay.
+  const lines = bands
+    .filter((band) => band.tenths > 0)
+    .map((band) => lineOf(band, input.currency))
+    .filter((line) => line.amountMinor > 0n);
   return {
     lines,
     totalMinor: sum(lines.map((line) => line.amountMinor)),
@@ -107,9 +111,14 @@ export function yearTenths({
   return vehicle === "car_or_van" ? milesTenths : 0;
 }
 
-/** A line amount has to be above zero, so a quote with one that is not cannot be stored. */
+/** Whether this journey takes the year's car miles past the ones paid at the full rate. */
+export function isPastFullRate(vehicle: MileageVehicle, quote: MileageQuote): boolean {
+  return vehicle === "car_or_van" && quote.milesAfterTenths > TENTHS_AT_LIMIT;
+}
+
+/** A journey no line pays for is not an expense. */
 export function isPayable({ lines }: MileageQuote): boolean {
-  return lines.length > 0 && lines.every((line) => line.amountMinor > 0n);
+  return lines.length > 0;
 }
 
 /** Each vehicle's rate on this day: the latest one already in effect. */

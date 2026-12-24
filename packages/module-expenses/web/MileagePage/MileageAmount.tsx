@@ -8,7 +8,7 @@ import {
   type MileageQuoteQuery,
 } from "../__generated__/graphql";
 import { t } from "../i18n";
-import type { Money } from "../expenseText";
+import { type Money, quoteFailureText, refusedFields } from "../expenseText";
 import { bandsMatchingQuote, higherRateFill, mileageLineLabel, milesLabel } from "../mileageText";
 
 type StoredLine = {
@@ -44,19 +44,16 @@ export function MileageAmount({ input, claimed, stored, storedTotal }: Props) {
   });
   const priced = input ? quote.data?.mileageQuote : undefined;
   const vehicle = input?.vehicle ?? "CAR_OR_VAN";
-  const lines = shownLines(stored, priced, claimed || !priced, vehicle);
+  const paysNothing = quote.error !== undefined && refusedForPayingNothing(quote.error);
+  // The saved amounts would promise money the journey no longer pays.
+  const saved = paysNothing && !claimed ? [] : stored;
+  const lines = shownLines(saved, priced, claimed || !priced, vehicle);
   const total = claimed || !priced ? storedTotal : priced.total;
   const above = priced?.lines.find((line) => line.band === "ABOVE");
-  if (lines.length === 0 && !priced) {
-    if (input && quote.loading) return <Skeleton className="h-40 rounded-xl" />;
-    if (input && quote.error) {
-      return (
-        <p role="alert" className="text-sm text-destructive">
-          {t("mileage.quoteFailed")}
-        </p>
-      );
-    }
-    return null;
+  if (lines.length === 0 && !priced && !paysNothing) {
+    if (!input) return null;
+    if (quote.loading) return <Skeleton className="h-40 rounded-xl" />;
+    return quote.error ? <QuoteFailure error={quote.error} /> : null;
   }
 
   return (
@@ -64,12 +61,25 @@ export function MileageAmount({ input, claimed, stored, storedTotal }: Props) {
       <h2 className="text-[15px] font-semibold">{t("mileage.amount")}</h2>
       {lines.length > 0 && total && <AmountTable lines={lines} total={total} />}
       {priced && vehicle === "CAR_OR_VAN" && <MilesSince quote={priced} above={above} />}
-      {input && quote.error && (
-        <p role="alert" className="text-sm text-destructive">
-          {t("mileage.quoteFailed")}
-        </p>
+      {paysNothing && !claimed && (
+        <p className="text-sm text-muted-foreground">{t("mileage.milesAmount")}</p>
       )}
+      {quote.error && !paysNothing && <QuoteFailure error={quote.error} />}
     </aside>
+  );
+}
+
+type QuoteError = Parameters<typeof quoteFailureText>[0];
+
+function refusedForPayingNothing(error: QuoteError): boolean {
+  return refusedFields(error).some(({ field, code }) => field === "miles" && code === "amount");
+}
+
+function QuoteFailure({ error }: { error: QuoteError }) {
+  return (
+    <p role="alert" className="text-sm text-destructive">
+      {t("mileage.quoteFailed", { message: quoteFailureText(error) })}
+    </p>
   );
 }
 

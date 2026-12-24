@@ -41,6 +41,7 @@ export interface ReceiptFillInput {
   result: ReceiptReadResult;
   today: string;
   companyCurrency: string;
+  vatRegistered: boolean;
   categories: readonly ReceiptCategory[];
   stored: StoredReceipt;
   rate: ReceiptRate | null;
@@ -148,7 +149,7 @@ function domesticMoney(
   amountMinor: bigint,
   receiptTotal: { minor: bigint; currency: string },
 ): Omit<Written, "merchant" | "spendDate"> {
-  const priced = pricedLine(reading, input.categories, amountMinor, null, null);
+  const priced = pricedLine(input, reading, amountMinor, null, null);
   return {
     ...priced,
     totalMinor: amountMinor,
@@ -168,7 +169,7 @@ function foreignMoney(
   if (!input.rate) return { ...noMoney(), receiptTotal, markCurrency: true };
   const companyMinor = convertMinor(amountMinor, input.rate.rate, code, input.companyCurrency);
   if (companyMinor <= 0n) return { ...noMoney(), receiptTotal, markCurrency: true };
-  const priced = pricedLine(reading, input.categories, companyMinor, amountMinor, code);
+  const priced = pricedLine(input, reading, companyMinor, amountMinor, code);
   return {
     ...priced,
     totalMinor: companyMinor,
@@ -185,13 +186,13 @@ function foreignMoney(
 }
 
 function pricedLine(
+  { categories, vatRegistered }: ReceiptFillInput,
   reading: ReceiptReading,
-  categories: readonly ReceiptCategory[],
   amountMinor: bigint,
   originalMinor: bigint | null,
   originalCurrency: string | null,
 ): Pick<Written, "line" | "markVat" | "markCategory"> {
-  const vat = vatOf(reading.vatRate, amountMinor);
+  const vat = vatOf(reading.vatRate, amountMinor, vatRegistered);
   const category = categoryOf(reading.categoryName, categories);
   return {
     line: {
@@ -240,9 +241,10 @@ export function receiptDate(field: ReceiptField, today: string): string | null {
 function vatOf(
   field: ReceiptField,
   amountMinor: bigint,
+  vatRegistered: boolean,
 ): { rate: VatRate; minor: bigint; marked: boolean } {
   const rate = VAT_BY_TEXT[confident(field)?.trim() ?? ""];
-  if (!rate) return { rate: "no_vat", minor: 0n, marked: false };
+  if (!rate || !vatRegistered) return { rate: "no_vat", minor: 0n, marked: false };
   return { rate, minor: vatInside(amountMinor, rate), marked: true };
 }
 

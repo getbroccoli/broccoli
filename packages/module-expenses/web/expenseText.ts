@@ -182,7 +182,7 @@ export function saveFailureText(error: SaveFailure | null | undefined): string |
   return explained.size > 0 ? [...explained].join(" ") : error.message;
 }
 
-/** Why a per diem quote failed: the refused fields the API sends in `fieldErrors`, else the error's message. */
+/** Why a mileage or per diem quote failed: the refused fields the API sends in `fieldErrors`, else the error's message. */
 export function quoteFailureText(error: {
   message: string;
   errors?: readonly { extensions?: { fieldErrors?: unknown } }[];

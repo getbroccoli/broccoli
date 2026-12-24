@@ -40,8 +40,14 @@ export function vatInside(grossMinor: bigint, rate: VatRate): bigint {
   return (grossMinor * percent * 2n + divisor) / (2n * divisor);
 }
 
-/** Numbers the lines and adds their VAT and totals; refuses no lines, too many, or one not above zero. */
-export function priceLines(lines: readonly LineInput[]): {
+/**
+ * Numbers the lines and adds their VAT and totals; refuses no lines, too many, or one not above
+ * zero. A company that is not VAT registered is never shown a rate, so its lines hold no VAT.
+ */
+export function priceLines(
+  lines: readonly LineInput[],
+  vatRegistered: boolean,
+): {
   lines: PricedLine[];
   totalMinor: bigint;
   vatMinor: bigint;
@@ -52,11 +58,15 @@ export function priceLines(lines: readonly LineInput[]): {
     amountMinor > 0n ? [] : [{ field: `lines.${index}.amount`, code: "positive" }],
   );
   if (refused.length > 0) throw invalidInput(refused);
-  const priced = lines.map((line, index) => ({
-    ...line,
-    position: index + 1,
-    vatMinor: vatInside(line.amountMinor, line.vatRate),
-  }));
+  const priced = lines.map((line, index) => {
+    const vatRate = vatRegistered ? line.vatRate : "no_vat";
+    return {
+      ...line,
+      position: index + 1,
+      vatRate,
+      vatMinor: vatInside(line.amountMinor, vatRate),
+    };
+  });
   return {
     lines: priced,
     totalMinor: sum(priced.map(({ amountMinor }) => amountMinor)),
