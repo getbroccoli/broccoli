@@ -20,6 +20,7 @@ import {
   requireNotClaimed,
 } from "./expenseRecordType";
 import type { ExpenseView } from "./expenseView";
+import { parsedId } from "./payoutShared";
 import { logScan } from "./receiptLog";
 
 const NO_FOREIGN = {
@@ -62,10 +63,15 @@ export async function prepareReceipt(deps: SyncDeps, ctx: SecurityContext): Prom
 export async function syncReceipt(
   deps: SyncDeps,
   caller: SecurityContext,
-  input: SyncReceiptInput,
+  { removed, ...ids }: SyncReceiptInput,
   readOne: (id: string) => Promise<ExpenseView>,
 ): Promise<ExpenseView> {
   requireAgentWriteScope(caller);
+  const input = {
+    expenseId: parsedId(ids.expenseId, "There is no such expense."),
+    attachmentId: parsedId(ids.attachmentId, "There is no such attachment."),
+    removed,
+  };
   const queued = await deps.transact((tx) => syncLocked(deps, caller, input, tx));
   if (queued) logScan(deps.logger, input.expenseId, input.attachmentId, "queued", 0);
   return readOne(input.expenseId);

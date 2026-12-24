@@ -156,6 +156,21 @@ test("claims the person's expenses and reads the claim back", async ({ orm, seed
   ]);
 });
 
+test("takes ids an agent writes in capitals", async ({ orm, seed }) => {
+  const { services, tools } = await expenseAgentTools(orm);
+  const { agent } = await expensesAgent(orm, seed);
+  const meal = await tools.addExpense(agent, await mealInput(services, "2026-12-10"), ORIGIN);
+
+  const claim = await tools.claimExpenses(
+    agent,
+    { expenseIds: [meal.expenseId, meal.expenseId.toUpperCase()], title: null },
+    ORIGIN,
+  );
+  const read = await tools.readClaim(agent, claim.claimId.toUpperCase(), ORIGIN);
+
+  expect(read.expenses.map(({ expenseId }) => expenseId)).toEqual([meal.expenseId]);
+});
+
 test("refuses a colleague's expense", async ({ orm, seed }) => {
   const { services, tools } = await expenseAgentTools(orm);
   const { agent } = await expensesAgent(orm, seed);

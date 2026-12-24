@@ -32,6 +32,7 @@ import type { ExpensesDependencies } from "./dependencies";
 import { EXPENSE, EXPENSE_RECORD_TYPE, expenseRecordValue, isClaimable } from "./expenseRecordType";
 import type { ExpenseCheckService } from "./expenseCheckService";
 import { refreshEmployeeMileage, repriceForClaim } from "./mileageReprice";
+import { parsedId } from "./payoutShared";
 
 /** Most expenses one claim takes. */
 const MAX_CLAIM_EXPENSES = 100;
@@ -270,7 +271,7 @@ function ownEmployeeId(ctx: SecurityContext): string {
 }
 
 function claimedIds(expenseIds: readonly string[]): string[] {
-  const ids = [...new Set(expenseIds)];
+  const ids = [...new Set(expenseIds.map((id) => parsedId(id, "There is no such expense.")))];
   if (ids.length === 0) throw invalidInput([{ field: "expenseIds", code: "required" }]);
   if (ids.length > MAX_CLAIM_EXPENSES)
     throw invalidInput([{ field: "expenseIds", code: "too_many" }]);
@@ -292,13 +293,8 @@ async function lockOwnExpenses(
   employeeId: string,
   ids: readonly string[],
 ): Promise<StoredExpense[]> {
-  const parsed = ids.map((id) => parseUuid(id));
-  const expenses = await expenseRepository(tx).lockByIds(parsed.filter((id) => id !== null));
-  if (
-    parsed.includes(null) ||
-    expenses.length !== ids.length ||
-    expenses.some((e) => e.employeeId !== employeeId)
-  ) {
+  const expenses = await expenseRepository(tx).lockByIds(ids);
+  if (expenses.length !== ids.length || expenses.some((e) => e.employeeId !== employeeId)) {
     throw new ApplicationError("NOT_FOUND", "There is no such expense.");
   }
   if (!expenses.every(isClaimable)) {

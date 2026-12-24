@@ -5,7 +5,7 @@ import type { Tx } from "@getbroccoli/sdk/db";
 import type { ExchangeRates } from "@getbroccoli/sdk/exchangeRates";
 
 import { categoryRepository, type ExpenseFields } from "../db";
-import { type VatRate } from "../domain";
+import { parseDay, type VatRate } from "../domain";
 
 import { pricedReceipt } from "./foreignSpend";
 
@@ -64,9 +64,7 @@ export async function expenseFields(
 
 /** A spend date that is not a real day, or that is still in the future in London. */
 export function spendDateRefusals(spendDate: string): { field: string; code: string }[] {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(spendDate) || Number.isNaN(Date.parse(spendDate))) {
-    return [{ field: "spendDate", code: "invalid" }];
-  }
+  if (!parseDay(spendDate)) return [{ field: "spendDate", code: "invalid" }];
   // The company is in the UK, so its today is London's.
   return spendDate > todayInLondon() ? [{ field: "spendDate", code: "in_future" }] : [];
 }

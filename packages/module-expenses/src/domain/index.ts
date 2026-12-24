@@ -14,6 +14,7 @@ export {
   type UsedLine,
 } from "./categoryLimits";
 export { claimCurrency, decidedClaimStatus, linePays, linePaysVat, paysTotal } from "./paysTotal";
+export { parseDay } from "./day";
 export { sum } from "./sum";
 export {
   checkExpenses,

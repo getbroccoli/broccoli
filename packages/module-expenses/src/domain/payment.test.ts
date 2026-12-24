@@ -24,6 +24,12 @@ describe("parsePaidOn", () => {
     expect(parsePaidOn("2026-12-01", TODAY)).toBe(parseCalendarDate("2026-12-01"));
   });
 
+  it("refuses a day the calendar or Postgres does not have", () => {
+    for (const day of ["2026-02-30", "0000-01-01"]) {
+      expect(refusal(() => parsePaidOn(day, TODAY))).toEqual([{ field: "paidOn", code: "date" }]);
+    }
+  });
+
   it("refuses a future day", () => {
     expect(refusal(() => parsePaidOn("2026-12-19", TODAY))).toEqual([
       { field: "paidOn", code: "future" },
