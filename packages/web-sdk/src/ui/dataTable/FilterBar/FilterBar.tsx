@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react";
 import { X } from "@phosphor-icons/react";
 
 import { Button } from "../../button";
-import { type FilterChip, type FilterField, isAvailable } from "../filterChips";
+import { type FilterChip, type FilterField, isAvailable, newChip } from "../filterChips";
 import { FilterChipControl } from "./FilterChipControl";
 import { FilterCommand } from "./FilterCommand";
 
@@ -48,7 +48,8 @@ export function FilterBar({
     ({ kind }) =>
       (kind !== "person" || renderPersonPicker) && (kind !== "link" || renderLinkPicker),
   );
-  const { keys, remove } = useChipKeys(chips.length);
+  const { keys, nextKey, remove } = useChipKeys(chips.length);
+  const [openKey, setOpenKey] = useState<number | null>(null);
   return (
     <>
       {children}
@@ -56,7 +57,11 @@ export function FilterBar({
         fields={offered}
         text={text}
         canAdd={chips.length < maxChips && offered.length > 0}
-        onAdd={(chip) => onChange([...chips, chip])}
+        onAddField={(field) => {
+          onChange([...chips, newChip(field)]);
+          setOpenKey(nextKey);
+        }}
+        onAddValue={(field, value) => onChange([...chips, { ...newChip(field), value: [value] }])}
         search={search}
         views={views}
       />
@@ -87,6 +92,8 @@ export function FilterBar({
               chip={chip}
               field={offered.find(({ name }) => name === chip.field)}
               available={isAvailable(chip, offered)}
+              open={keys[index] === openKey}
+              onOpenChange={(open) => setOpenKey(open ? keys[index]! : null)}
               onChange={(next) => onChange(chips.map((item, i) => (i === index ? next : item)))}
               onRemove={() => {
                 remove(index);
@@ -136,6 +143,8 @@ function useChipKeys(count: number) {
   }
   return {
     keys: state.keys,
+    /** The key the next added chip gets. */
+    nextKey: state.nextKey,
     remove: (index: number) => setState({ ...state, removed: index }),
   };
 }

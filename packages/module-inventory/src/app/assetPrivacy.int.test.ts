@@ -93,3 +93,26 @@ test("an employee lists and reads only the assets they hold, never the stock", a
   expect(await page.totalCount()).toBe(1);
   expect(read.map(({ id }) => id)).toEqual([theirs.id]);
 });
+
+test("groups by status count every asset for a manager, and only held ones for an employee", async ({
+  orm,
+  seed,
+}) => {
+  const { as, addAsset, ports } = await inventory(orm, seed);
+  const manager = await as("inventory.MANAGER");
+  const holder = await seed.employee();
+  const employee = await as("EMPLOYEE", holder.id);
+  const theirs = await addAsset(manager, { name: "Phone" });
+  await addAsset(manager, { name: "Spare phone" });
+  await handOut(orm, theirs.id, holder.id);
+
+  const byStatus = { field: "status" };
+  const managerGroups = await ports.groupRecords(manager, "inventory.Asset", byStatus);
+  const employeeGroups = await ports.groupRecords(employee, "inventory.Asset", byStatus);
+
+  expect(managerGroups).toMatchObject([
+    { value: "IN_STOCK", count: 1 },
+    { value: "ASSIGNED", count: 1 },
+  ]);
+  expect(employeeGroups).toMatchObject([{ value: "ASSIGNED", count: 1 }]);
+});

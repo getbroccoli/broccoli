@@ -44,6 +44,14 @@ export const inventoryPage: AppPageDeclaration = {
         props: {
           recordType: ASSET_RECORD_TYPE,
           columns: ["title", "category", "status", "holder", "returnBy", "location"],
+          optionalColumns: [
+            "tag",
+            "model",
+            "serialNumber",
+            "condition",
+            "purchaseDate",
+            "warrantyUntil",
+          ],
           views: [
             { name: "All" },
             { name: "In stock", filter: [{ field: "status", in: ["IN_STOCK"] }] },

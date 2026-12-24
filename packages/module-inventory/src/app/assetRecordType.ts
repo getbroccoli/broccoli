@@ -4,6 +4,7 @@ import { type Orm, sql } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import { moneyJson, parseMoney } from "@getbroccoli/sdk/money";
 import {
+  countRecordGroups,
   countRecords,
   listRecords,
   type PortRecord,
@@ -25,9 +26,6 @@ import { ASSET } from "./names";
  * would reach every reader.
  */
 const IN_STOCK_SUBJECT = "00000000-0000-0000-0000-000000000000";
-
-/** A reader short of "all" reads only held assets, never the stock. */
-const HELD: RecordCondition = { field: "holder", isEmpty: false };
 
 export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegistration {
   const assets = assetRepository(orm);
@@ -96,15 +94,14 @@ export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegis
     fields: ASSET_FIELDS,
     storage,
     list: async (ctx, args) => {
-      const filter = (await readsEveryAsset(ctx)) ? args.filter : [...(args.filter ?? []), HELD];
-      const page = await listRecords(ctx, { ...args, filter }, await sourceFor(ctx));
+      const page = await listRecords(ctx, await withoutStock(ctx, args), await sourceFor(ctx));
       const shown = await priceShown(ctx);
       return { ...page, edges: page.edges.map((edge) => ({ ...edge, node: shown(edge.node) })) };
     },
-    count: async (ctx, args) => {
-      const filter = (await readsEveryAsset(ctx)) ? args.filter : [...(args.filter ?? []), HELD];
-      return countRecords(ctx, { ...args, filter }, await sourceFor(ctx));
-    },
+    count: async (ctx, args) =>
+      countRecords(ctx, await withoutStock(ctx, args), await sourceFor(ctx)),
+    groups: async (ctx, args) =>
+      countRecordGroups(ctx, await withoutStock(ctx, args), await sourceFor(ctx)),
     read: async (ctx, ids) => {
       const scope = await ctx.recordScope(ASSET, "read");
       if (scope === "none") return new Map();
@@ -165,6 +162,17 @@ export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegis
     port,
   };
 }
+
+/** The list's arguments for the caller: a reader short of "all" reads only held assets, never the stock. */
+async function withoutStock<Args extends { filter?: readonly RecordCondition[] }>(
+  ctx: SecurityContext,
+  args: Args,
+): Promise<Args> {
+  if (await readsEveryAsset(ctx)) return args;
+  return { ...args, filter: [...(args.filter ?? []), HELD] };
+}
+
+const HELD: RecordCondition = { field: "holder", isEmpty: false };
 
 async function readsEveryAsset(ctx: SecurityContext): Promise<boolean> {
   return (await ctx.recordScope(ASSET, "read")) === "all";

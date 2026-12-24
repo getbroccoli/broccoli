@@ -1,5 +1,16 @@
 # @getbroccoli/web-sdk
 
+## 0.1.62
+
+### Changed
+
+- Picking a field in a `FilterBar` opens its values at once, instead of leaving a chip that reads "select…".
+- While someone types in a `FilterBar`, headings without a match are left out.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.61
 
 ### Added

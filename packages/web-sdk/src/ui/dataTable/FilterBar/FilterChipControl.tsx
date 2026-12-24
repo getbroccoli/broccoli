@@ -15,6 +15,9 @@ type Props = {
   chip: FilterChip;
   field: FilterField | undefined;
   available: boolean;
+  /** Whether the value picker is open. */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onChange: (chip: FilterChip) => void;
   onRemove: () => void;
   text: FilterBarText;
@@ -27,6 +30,8 @@ export function FilterChipControl({
   chip,
   field,
   available,
+  open,
+  onOpenChange,
   onChange,
   onRemove,
   text,
@@ -82,6 +87,8 @@ export function FilterChipControl({
               field={field}
               chip={chip}
               draft={draft}
+              open={open}
+              onOpenChange={onOpenChange}
               onChange={(next) => {
                 if (chip.operator === "contains" && typeof next === "string") setDraft(next);
                 else onChange({ ...chip, value: next });

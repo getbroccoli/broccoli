@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 
 import { Checkbox } from "../../checkbox";
 import { DatePicker } from "../../date-picker";
@@ -16,6 +16,8 @@ type Props = {
   field: FilterField;
   chip: FilterChip;
   draft: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onChange: (value: unknown) => void;
   text: FilterBarText;
   renderPersonPicker?: (props: FilterPersonPickerProps) => ReactNode;
@@ -27,12 +29,15 @@ export function FilterValuePicker({
   field,
   chip,
   draft,
+  open,
+  onOpenChange,
   onChange,
   text,
   renderPersonPicker,
   personLabel,
   renderLinkPicker,
 }: Props) {
+  const trigger = useRef<HTMLButtonElement>(null);
   const { value, operator } = chip;
   const values: unknown[] = Array.isArray(value) ? value : [];
   const ids = takesList(operator)
@@ -69,8 +74,9 @@ export function FilterValuePicker({
     );
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger
+        ref={trigger}
         className="flex min-w-0 items-center gap-1 border-l border-border px-2 py-1 font-medium hover:bg-muted/40"
         aria-label={`${field.label}: ${(takesList(operator) ? labels.map(({ label }) => label).join(", ") : shown) || text.select}`}
       >
@@ -92,7 +98,13 @@ export function FilterValuePicker({
             : text.select
           : shown || text.select}
       </PopoverTrigger>
-      <PopoverContent align="start" className="max-w-[90vw]" aria-label={field.label}>
+      <PopoverContent
+        align="start"
+        className="max-w-[90vw]"
+        aria-label={field.label}
+        // Escape goes back to the chip, even one just added; a click elsewhere keeps its own focus.
+        finalFocus={(closedWith) => (closedWith === "keyboard" ? trigger.current : false)}
+      >
         {field.kind === "choice" || field.kind === "labels" ? (
           <ChoiceOptions options={field.options} ids={ids} onChange={onChange} />
         ) : field.kind === "person" ? (
