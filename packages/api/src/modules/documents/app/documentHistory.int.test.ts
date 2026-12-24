@@ -54,6 +54,13 @@ test("rename and move write one history line each and change updated_at", async 
   const [moveLine, renameLine] = await employeeHistoryOf(orm, ana);
   expect(moveLine!.changes).toEqual([
     {
+      field: "document",
+      oldValue: added.id,
+      newValue: added.id,
+      oldLabel: "Signed contract",
+      newLabel: "Signed contract",
+    },
+    {
       field: "documentCategory",
       oldValue: added.id,
       newValue: added.id,
@@ -201,6 +208,13 @@ test("a company document's added, renamed, moved and deleted lines sit on the do
       },
     ],
     [
+      {
+        field: "document",
+        oldValue: id,
+        newValue: id,
+        oldLabel: "Handbook 2027",
+        newLabel: "Handbook 2027",
+      },
       {
         field: "documentCategory",
         oldValue: id,

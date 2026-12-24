@@ -29,7 +29,7 @@ import {
   documentDeleted,
   documentMoved,
   documentRenamed,
-  folderName,
+  folderLabel,
 } from "./documentHistory";
 import { createDocumentAccess } from "./documentAccess";
 import {
@@ -249,23 +249,24 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
     move: async (ctx, { id, category, folderId = null }) => {
       const row = await access.readable(ctx, id);
       const oldCategoryName = await categoryName(orm, row.category);
-      const { name: newCategoryName } = await categoryFor(orm, category, row.employeeId, logger);
+      const newCategory = await categoryFor(orm, category, row.employeeId, logger);
       await access.requireChange(ctx, "update", row, category);
       const place = { category, employeeId: row.employeeId };
       const folder = folderId
         ? await requireDocumentFolder(ctx, access, folderId, place, logger)
         : null;
       const sameCategory = category === row.category;
-      // A place is its folder's name, or its category's at the top level; the old folder's name
+      // A place is its folder's path, or its category's at the top level; the old folder's path
       // stays out after a category change, as the document's new readers may not see it, and a
       // move to another category's top level is the category change alone.
-      const oldFolder = sameCategory ? await folderName(orm, row.folderId) : null;
+      const oldFolder = sameCategory ? await folderLabel(orm, row.folderId, newCategory) : null;
+      const newFolder = await folderLabel(orm, folder?.id ?? null, newCategory);
       const folderChanged = sameCategory ? (folder?.id ?? null) !== row.folderId : folder !== null;
       const changes = documentMoved(
         row,
-        sameCategory ? null : { from: oldCategoryName, to: newCategoryName },
+        sameCategory ? null : { from: oldCategoryName, to: newCategory.name },
         folderChanged
-          ? { from: oldFolder ?? oldCategoryName, to: folder?.name ?? newCategoryName }
+          ? { from: oldFolder ?? oldCategoryName, to: newFolder ?? newCategory.name }
           : null,
       );
       const updatedAt = clock();
@@ -279,7 +280,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
         );
         if (!updated)
           throw refuseDocument(logger, "NOT_FOUND", DOCUMENT_NOT_FOUND, { documentId: row.id });
-        if (changes.length > 0) await appendDocumentChange(ctx, tx, row, changes);
+        await appendDocumentChange(ctx, tx, row, changes);
         return documentOf(updated);
       });
       logger.info(

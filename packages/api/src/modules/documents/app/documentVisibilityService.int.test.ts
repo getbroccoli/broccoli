@@ -145,6 +145,7 @@ test("changing who sees a file writes a history line on the employee", async ({ 
   expect(await opens(orm, asAna, id)).toBe(true);
   const lines = await employeeHistoryOf(orm, ana);
   expect(lines[0]?.changes).toEqual([
+    expect.objectContaining({ field: "document", newLabel: "Ana Silva contract.pdf" }),
     expect.objectContaining({
       field: "documentVisibility",
       oldLabel: "VISIBLE_TO_HR_ONLY",

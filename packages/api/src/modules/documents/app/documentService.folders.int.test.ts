@@ -168,7 +168,7 @@ test("moving out of a folder to another category's top level writes the category
   await documents.move(admin, { id: added.id, category: "other", folderId: null });
 
   const [line] = await employeeHistoryOf(orm, ana);
-  expect(line!.changes.map((change) => change.field)).toEqual(["documentCategory"]);
+  expect(line!.changes.map((change) => change.field)).toEqual(["document", "documentCategory"]);
 });
 
 test("move refuses a folder of another category than the target", async ({ orm, seed }) => {

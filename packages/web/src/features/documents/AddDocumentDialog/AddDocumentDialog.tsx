@@ -214,7 +214,7 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
               : batch && !failure && notAddedText(batch)}
           </p>
           {failure && !adding && (
-            <p role="alert" className="text-sm text-destructive">
+            <p ref={scrollIntoView} role="alert" className="text-sm text-destructive">
               {failure}
             </p>
           )}
@@ -265,4 +265,9 @@ function refusalText(code: string, company: boolean): string {
   return code === "forbidden" && company
     ? t("documents.error.companyForbidden")
     : documentUploadErrorText(code);
+}
+
+/** Shows a failure at once: at the end of a long form the footer would cover it. */
+function scrollIntoView(message: HTMLElement | null) {
+  message?.scrollIntoView({ block: "center" });
 }
