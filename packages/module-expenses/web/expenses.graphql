@@ -424,6 +424,12 @@ query ExpenseForm {
   expenseCurrency
   expenseReceiptReading
   canRecordExpenses
+  me {
+    id
+    actingAs {
+      id
+    }
+  }
   expenseCategories {
     ...ExpenseCategoryParts @unmask
   }

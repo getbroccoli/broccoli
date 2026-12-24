@@ -33,7 +33,7 @@ export function chargedDraft(
   return {
     ...foreign,
     charged,
-    rate: implied ? shownRate(implied) : foreign.rate,
+    rate: implied ? shownRate(implied) : charged.trim() === "" ? "" : foreign.rate,
     source: isBankAmount ? "ECB_DAILY" : "CARD_STATEMENT",
   };
 }

@@ -34,7 +34,7 @@ export function ExpensesPage() {
           {t("expenses.title")}
         </h1>
         <p className="text-sm text-muted-foreground">{t("expenses.subtitle")}</p>
-        {!canRecord && (
+        {form?.me?.actingAs && (
           <p className="text-sm text-muted-foreground">{t("expenses.unclaimedPrivate")}</p>
         )}
       </header>

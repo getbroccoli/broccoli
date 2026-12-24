@@ -119,8 +119,11 @@ function settle(
   if (!charged || charged.minor <= 0n || foreignTotal <= 0n) {
     throw invalidInput([{ field: "chargedTotal", code: "invalid" }]);
   }
+  const rate = cardRate(charged.minor, foreignTotal, scale(currency), scale(code));
+  // So small beside the foreign total that no rate can be stored for it.
+  if (/^[0.]+$/.test(rate)) throw invalidInput([{ field: "chargedTotal", code: "invalid" }]);
   return {
-    rate: cardRate(charged.minor, foreignTotal, scale(currency), scale(code)),
+    rate,
     rateDate: spendDate,
     chargedMinor: charged.minor,
   };

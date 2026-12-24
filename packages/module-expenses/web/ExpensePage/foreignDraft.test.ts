@@ -21,6 +21,12 @@ it.each(["836.7", "836.74", "836.704"])("keeps a card charge of %s as typed", (t
   });
 });
 
+it("leaves no rate behind when the card charge is emptied", () => {
+  const typed = chargedDraft(hotel, draft, "GBP", ECB_RATE, "8");
+
+  expect(chargedDraft(hotel, typed, "GBP", ECB_RATE, "")).toMatchObject({ charged: "", rate: "" });
+});
+
 it("goes back to the bank's rate when the charge is the bank's amount", () => {
   expect(chargedDraft(hotel, draft, "GBP", ECB_RATE, "836.70").source).toBe("ECB_DAILY");
 });

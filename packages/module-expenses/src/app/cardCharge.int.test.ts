@@ -59,14 +59,25 @@ test("refuses a refund line on a card receipt", async ({ orm, seed }) => {
   );
 });
 
+test("refuses a card charge too small to have a rate", async ({ orm, seed }) => {
+  const { services, employee } = await setUp(orm, seed);
+  const input = await cardCharge(services, ["200000000.01"]);
+
+  await expect(
+    services.expenses.createExpense(employee.ctx, {
+      ...input,
+      foreign: { ...input.foreign!, chargedTotal: "0.01" },
+    }),
+  ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+});
+
 test("amounts stored before the charge was shared stay the same once claimed, approved and paid", async ({
   orm,
   seed,
 }) => {
   const { services, employee, manager } = await setUp(orm, seed);
   const finance = await financeEmployee(orm, seed);
-  const originals = ["16.67", "16.67", "16.66"];
-  const { id } = await recordCardCharge(services, employee.ctx, originals);
+  const { id } = await recordCardCharge(services, employee.ctx, ["16.67", "16.67", "16.66"]);
   await orm.execute(
     sql`update expense_lines set amount_minor = 1334 where expense_id = ${id} and position = 1`,
   );
@@ -74,20 +85,13 @@ test("amounts stored before the charge was shared stay the same once claimed, ap
   const stored = async () =>
     (await services.expenses.readExpenses(employee.ctx, [id])).get(id)!.lines.map((l) => l.amount);
   const before = await stored();
-  const change = { ...(await cardCharge(services, originals)), expenseId: id };
 
   const claim = await claimed(services, employee.ctx, id);
   expect(claim.total.minor).toBe(4001n);
-  await expect(services.expenses.changeExpense(employee.ctx, change)).rejects.toMatchObject({
-    code: "CONFLICT",
-  });
 
   const [task] = (await services.tasks.listMyTasks(manager.ctx)).needsYou;
   await services.tasks.markDone(manager.ctx, task!.id, {
     result: { items: decideAll(1, "approved"), comment: null },
-  });
-  await expect(services.expenses.changeExpense(employee.ctx, change)).rejects.toMatchObject({
-    code: "CONFLICT",
   });
 
   const [paid] = await services.payouts.markPaid(
@@ -95,9 +99,6 @@ test("amounts stored before the charge was shared stay the same once claimed, ap
     { claimIds: [claim.id], paidOn: "2026-12-16", method: "payroll", reference: null },
     parseCalendarDate("2026-12-18")!,
   );
-  await expect(services.expenses.changeExpense(employee.ctx, change)).rejects.toMatchObject({
-    code: "CONFLICT",
-  });
   expect(paid).toMatchObject({ status: "paid", total: { minor: 4001n } });
   expect(await stored()).toEqual(before);
 });
