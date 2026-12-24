@@ -16,6 +16,16 @@ query Studio($after: String) {
   myAgentConnection {
     id
   }
+  myAgentTokens(first: 50) {
+    edges {
+      node {
+        id
+        access
+        modules
+        expiresAt
+      }
+    }
+  }
   sandboxes {
     preview {
       id
@@ -63,6 +73,7 @@ query Studio($after: String) {
 fragment StudioAttempt on SandboxBuildReleaseAttempt {
   id
   module
+  moduleName
   version
   note
   outcome

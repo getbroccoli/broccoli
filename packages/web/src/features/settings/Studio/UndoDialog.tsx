@@ -11,6 +11,7 @@ import type { UndoValues } from "./useStudioUndo";
 type LiveRelease = {
   id: string;
   module: string;
+  moduleName: string;
   version: string;
   requestedAt: string;
   releasedAt: string | null;
@@ -37,9 +38,8 @@ export function UndoDialog({ open, release, pending, error, onOpenChange, onConf
   const previous =
     served && release ? previousVersionOf(served.previousBuild.packages, release.module) : null;
   const lost = served && release ? lostChangesLine(served.changes, release) : null;
-  const title = previous
-    ? t("studio.undo.title", { previous })
-    : t("studio.undo.takeBack", { version: release?.version ?? "" });
+  const removesModule = served !== undefined && previous === null;
+  const refusal = served?.refusal ?? null;
 
   return (
     <ConfirmDialog
@@ -47,11 +47,22 @@ export function UndoDialog({ open, release, pending, error, onOpenChange, onConf
       onOpenChange={(nextOpen) => {
         if (!pending) onOpenChange(nextOpen);
       }}
-      title={title}
-      description={t("studio.undo.description")}
-      confirmLabel={t("studio.undo.confirm")}
+      title={
+        refusal
+          ? t("studio.undo.refused", { version: release?.version ?? "" })
+          : previous
+            ? t("studio.undo.title", { module: release?.moduleName ?? "", previous })
+            : removesModule
+              ? t("studio.undo.remove.title", { module: release?.moduleName ?? "" })
+              : t("studio.undo.heading", { version: release?.version ?? "" })
+      }
+      description={
+        refusal ?? t(removesModule ? "studio.undo.remove.description" : "studio.undo.description")
+      }
+      confirmLabel={t(removesModule ? "studio.undo.remove.confirm" : "studio.undo.confirm")}
       destructive
-      confirmDisabled={!served || served.refusal !== null}
+      refused={refusal !== null}
+      confirmDisabled={!served}
       pending={pending}
       error={error}
       onConfirm={async () => {
@@ -68,14 +79,7 @@ export function UndoDialog({ open, release, pending, error, onOpenChange, onConf
           {t("studio.actionFailed")}
         </p>
       ) : served ? (
-        <>
-          {lost && <p className="text-sm text-red-800 wrap-anywhere">{lost}</p>}
-          {served.refusal && (
-            <p role="alert" className="text-sm text-destructive wrap-anywhere">
-              {served.refusal}
-            </p>
-          )}
-        </>
+        lost && !refusal && <p className="text-sm text-red-800 wrap-anywhere">{lost}</p>
       ) : (
         <Skeleton className="h-4 w-48" />
       )}

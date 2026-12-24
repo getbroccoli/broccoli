@@ -41,6 +41,6 @@ export function summaryLineOf(note: string): string | null {
     note
       .split("\n")
       .map((line) => line.trim())
-      .find((line) => line && !line.startsWith("## ") && itemOf(line) === null) ?? null
+      .find((line) => line && !/^#+\s/.test(line) && itemOf(line) === null) ?? null
   );
 }

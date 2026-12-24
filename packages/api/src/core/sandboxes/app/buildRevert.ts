@@ -19,6 +19,7 @@ import {
   type ReleaseCapability,
   RELEASE_UNAVAILABLE,
 } from "./buildReleasePreflight";
+import { RELEASE_IN_PROGRESS } from "./publishRequest";
 
 export interface ReleaseRevertInput {
   releaseId: string;
@@ -155,28 +156,30 @@ interface RevertRefusal {
 const NOT_LIVE: RevertRefusal = {
   code: "CONFLICT",
   reason: "RELEASE_NOT_LIVE",
-  message: "Live no longer runs this release. Open Revert again to see the current release.",
+  message: "This version is no longer the live one. Open Undo again to see what is live now.",
 };
 const IN_PROGRESS: RevertRefusal = {
   code: "CONFLICT",
   reason: "RELEASE_IN_PROGRESS",
-  message: "Another build is being released.",
+  message: RELEASE_IN_PROGRESS,
 };
 const IMAGE_CHANGED: RevertRefusal = {
   code: "CONFLICT",
   reason: "IMAGE_CHANGED",
-  message: "Live runs a different Broccoli image than this release, so it can’t be reverted.",
+  message:
+    "Broccoli has been updated since the earlier version, so this can’t be undone. Ask your agent to publish a fix instead.",
 };
 const NO_BACKUP: RevertRefusal = {
   code: "CONFLICT",
   reason: "PREVIOUS_BACKUP_UNAVAILABLE",
-  message: "The backup taken before this release is unavailable, so it can’t be reverted.",
+  message:
+    "The backup taken before this version went live is gone, so this can’t be undone. Ask your agent to publish a fix instead.",
 };
 const STALE: RevertRefusal = {
   code: "CONFLICT",
   reason: "CHANGED_AFTER_CONFIRMATION",
   message:
-    "Live’s recorded changes have changed since you reviewed them. Open Revert again to review them.",
+    "Your team changed something since you opened this. Open Undo again to see what would be lost.",
 };
 const UNAVAILABLE: RevertRefusal = {
   code: "UNAVAILABLE",
@@ -185,7 +188,7 @@ const UNAVAILABLE: RevertRefusal = {
 };
 
 /** The owner-only preview and revert request both require the owner's own session. */
-const ONLY_THE_OWNER = "Only the owner can revert a release.";
+const ONLY_THE_OWNER = "Only the owner can undo a publish.";
 
 async function capabilityForRevert(
   image: LiveImage,
@@ -279,6 +282,6 @@ function releaseNotFound() {
 function notAcknowledged() {
   return new ApplicationError(
     "INVALID_INPUT",
-    "Confirm that the listed changes will be lost before reverting.",
+    "Confirm that the listed changes will be lost before undoing.",
   );
 }

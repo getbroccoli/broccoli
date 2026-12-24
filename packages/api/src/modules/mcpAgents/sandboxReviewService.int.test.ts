@@ -84,17 +84,17 @@ test("replaces the open review task with a task named after the preview", async 
   expect(await review.tasks.readTask(review.owner, taskId)).toMatchObject({ status: "cancelled" });
 });
 
-test("describes the changed module and the agent's note in the review task", async ({
+test("describes the changed module and sums up the agent's note in the review task", async ({
   live,
   review,
 }) => {
-  const note = "Adds an approval step for expenses.";
+  const note = "Adds an approval step for expenses.\n\n## Key pages\n- **Expenses**: the claims";
 
   const { taskId } = await review.service.requestReview(live.agent, { ...review.input, note });
 
   expect(await review.tasks.readTask(review.owner, taskId)).toMatchObject({
     description:
-      "Version 0.1.0 of acme.example is ready to try.\nNote from the agent: Adds an approval step for expenses.",
+      "Version 0.1.0 of Example is ready to try.\nNote from the agent: Adds an approval step for expenses.",
   });
 });
 

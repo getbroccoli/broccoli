@@ -217,7 +217,8 @@ export function refusalCodeOf(error: unknown) {
 }
 
 const NOT_ONE_MODULE = "This preview doesn’t change exactly one module.";
-export const RELEASE_IN_PROGRESS = "Another build is being released.";
+export const RELEASE_IN_PROGRESS =
+  "Another publish or undo is under way. Try again when it’s done.";
 
 /** Publishes the version the owner tried, or that the owner's publishing agent marked ready in its preview. */
 export function createPublisher({

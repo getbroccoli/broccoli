@@ -7,6 +7,7 @@ import {
   type SecurityContext,
 } from "@getbroccoli/sdk/security";
 
+import { moduleNameOf } from "../../../core/moduleOff";
 import { SANDBOX_REVIEW_RECORD_TYPE, type SandboxService } from "../../../core/sandboxes";
 import type { TaskService } from "../../../core/tasks";
 
@@ -93,9 +94,18 @@ function descriptionOf(
   note: string | undefined,
 ): string {
   const ready = change
-    ? `Version ${change.version} of ${change.module} is ready to try.`
+    ? `Version ${change.version} of ${moduleNameOf(change.module)} is ready to try.`
     : "Your agent's changes are ready to try.";
-  return note ? `${ready}\nNote from the agent: ${note}` : ready;
+  const summary = note && summaryLineOf(note);
+  return summary ? `${ready}\nNote from the agent: ${summary}` : ready;
+}
+
+/** The note's first line that is no Markdown heading or list item; Studio shows the whole note. */
+function summaryLineOf(note: string): string | undefined {
+  return note
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line && !/^(#+|[-*•])\s/.test(line));
 }
 
 interface ReviewCloserDependencies {

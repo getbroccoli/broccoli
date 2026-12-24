@@ -8,6 +8,7 @@ export function attempt(overrides: Partial<Attempt> = {}): Attempt {
   return {
     id: "attempt-1",
     module: "acme.expenses",
+    moduleName: "Expenses",
     version: "0.1.2",
     note: null,
     outcome: "PUBLISH_IN_PROGRESS",

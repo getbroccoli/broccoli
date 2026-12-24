@@ -6,6 +6,7 @@ import { t } from "@/i18n";
 import { FirstChange } from "./FirstChange";
 import { PreviewCard } from "./PreviewCard";
 import { studioCard } from "./studioCard";
+import { StudioIntro } from "./StudioIntro";
 import { usePreview } from "./usePreview";
 import { type PublishValues, publishValuesOf } from "./useStudioPublish";
 
@@ -13,8 +14,11 @@ type Overview = NonNullable<StudioQuery["sandboxes"]>;
 
 type Props = {
   overview: Overview;
-  /** The owner's name, whose agent is connected. */
+  /** The owner's name. */
   personName: string;
+  /** Whether the owner's agent can sign in and build. */
+  connected: boolean;
+  selfHosted: boolean;
   dismissedAttemptId: string | null;
   publishRequested: boolean;
   unreachable: boolean;
@@ -22,10 +26,12 @@ type Props = {
   onDismiss: () => void;
 };
 
-/** The Studio tab: what to ask the agent for, or the preview card and what Preview does with it. */
+/** The Studio tab: what to ask the agent for (or how to connect it), or the preview card and what Preview does with it. */
 export function StudioTab({
   overview,
   personName,
+  connected,
+  selfHosted,
   dismissedAttemptId,
   publishRequested,
   unreachable,
@@ -34,6 +40,10 @@ export function StudioTab({
 }: Props) {
   const previewed = usePreview();
   const card = studioCard(overview, new Date(), dismissedAttemptId, publishRequested);
+  // Undo ends every agent's sign-in, so a half-built preview waits for one to connect again.
+  if (!connected && (card.kind === "none" || card.kind === "working")) {
+    return <StudioIntro selfHosted={selfHosted} reconnect />;
+  }
   if (card.kind === "none") {
     return <FirstChange personName={personName} title={card.message ?? ""} />;
   }
