@@ -7,7 +7,6 @@ import { useState } from "react";
 
 import {
   ExpenseCategoriesDocument,
-  type ExpenseCategoriesQuery,
   type ExpenseCategoryPartsFragment,
 } from "../__generated__/graphql";
 import { type ExpensesSettingsSearch, expensesSettingsSearch } from "../expensesSettingsSearch";
@@ -30,7 +29,7 @@ export function ExpensesSettingsPage() {
   const navigate = useNavigate({ from: "/settings/expenses" });
   const tab = search.tab ?? "options";
   // Read here, not in the tab: a category saved after leaving the tab still refreshes the list.
-  const categories = useQuery(ExpenseCategoriesDocument);
+  const { data, loading } = useQuery(ExpenseCategoriesDocument);
 
   return (
     <>
@@ -85,20 +84,21 @@ export function ExpensesSettingsPage() {
       ) : tab === "perDiem" ? (
         <PerDiemRates />
       ) : (
-        <ExpenseCategories read={categories} />
+        <ExpenseCategories categories={data?.expenseCategories} loading={loading} />
       )}
     </>
   );
 }
 
 type CategoriesProps = {
-  read: Pick<useQuery.Result<ExpenseCategoriesQuery>, "data" | "loading" | "error">;
+  /** Undefined until the categories are read. */
+  categories: readonly ExpenseCategoryPartsFragment[] | undefined;
+  loading: boolean;
 };
 
 /** The categories, and the drawer over them; leaving the tab forgets which one was open. */
-function ExpenseCategories({ read: { data, loading, error } }: CategoriesProps) {
+function ExpenseCategories({ categories, loading }: CategoriesProps) {
   const [editing, setEditing] = useState<Editing>(null);
-  const categories = data?.expenseCategories;
   return (
     <>
       <section aria-labelledby="expense-categories" className="flex max-w-3xl flex-col gap-3">
@@ -117,7 +117,7 @@ function ExpenseCategories({ read: { data, loading, error } }: CategoriesProps) 
           <Skeleton className="h-64 rounded-xl" />
         ) : (
           <p role="alert" className="text-sm text-destructive">
-            {error ? t("settings.expenses.loadFailed") : null}
+            {t("settings.expenses.loadFailed")}
           </p>
         )}
       </section>
