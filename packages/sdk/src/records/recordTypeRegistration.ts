@@ -60,8 +60,9 @@ interface RecordTypeBasics {
   labels?: boolean;
   /**
    * The change fields in each record's history whose values the caller may not read, such as a
-   * sensitive custom field's, by record id; `subjects` holds the ones the caller already read. One
-   * the record itself answers as empty is left out of its forms and cannot be edited in a list.
+   * sensitive custom field's, by record id; `subjects` holds the ones the caller already read. Core
+   * refuses to save one. One the record itself answers as empty is left out of its forms and
+   * cannot be edited in a list.
    */
   hiddenFields?(
     ctx: SecurityContext,
@@ -173,9 +174,10 @@ export interface RecordProcessCapabilities {
 interface ScopedReading {
   /**
    * The subject of each record that still exists among these canonical ids, by id, or "public";
-   * core decides from it who may read the record, its history and what they may do to it.
+   * core decides from it who may read the record, its history and what they may do to it. Read
+   * through `tx` when core gives one, so a record created in it is found.
    */
-  subjectsOf(ids: readonly string[]): Promise<Map<string, Subject>>;
+  subjectsOf(ids: readonly string[], tx?: Tx): Promise<Map<string, Subject>>;
   /** The subject of a record known to exist, from its canonical id alone, for callers that need no `subjectsOf` read. */
   subjectOf?(id: string): Subject;
   /**

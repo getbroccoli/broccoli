@@ -87,7 +87,7 @@ export interface ImportInput {
 
 export interface ImportResult {
   created: number;
-  /** The rows not created, or created without their custom fields, with why. */
+  /** The rows not created, with why. */
   problems: ImportRowReview[];
 }
 

@@ -77,8 +77,8 @@ export function assetRecordType(orm: Orm): RecordTypeRegistration {
     // No reader to sum points for: loaded assets carry their name only.
     loadRecords: async (ids) =>
       new Map((await assets.findByIds(ids)).map((asset) => [asset.id, assetRecord(asset)])),
-    subjectsOf: async (ids) =>
-      new Map((await assets.findByIds(ids)).map(({ id }) => [id, "public"])),
+    subjectsOf: async (ids, tx) =>
+      new Map((await assetRepository(tx ?? orm).findByIds(ids)).map(({ id }) => [id, "public"])),
     permissions: { object: ASSET, editableFields: ["name"] },
     customFields: recordCustomFields({
       port,

@@ -180,10 +180,7 @@ test("reads a cell with line breaks as one line of a custom text field", async (
   expect(page.edges.map(({ node }) => node.values)).toEqual([{ [SERIAL.id]: "SN-1 left side" }]);
 });
 
-test("keeps an asset whose custom fields its creator may not change, saying why", async ({
-  orm,
-  seed,
-}) => {
+test("creates no asset whose custom fields its creator may not change", async ({ orm, seed }) => {
   const { imports, owner, ports } = await recordImporter(orm, seed, [], {
     grants: [
       { key: "assets", object: "acme.example.asset", actions: ["create", "read"], scope: "all" },
@@ -198,14 +195,11 @@ test("keeps an asset whose custom fields its creator may not change, saying why"
   const result = await imports.create(owner, ASSET_TYPE, file);
 
   expect(result).toMatchObject({
-    created: 2,
-    problems: [{ row: 2, problems: [{ code: "CUSTOM_FIELDS_NOT_SAVED" }] }],
+    created: 1,
+    problems: [{ row: 2, problems: [{ code: "RECORD_REFUSED" }] }],
   });
-  const page = await ports.listRecords(owner, ASSET_TYPE, { fields: ["name", SERIAL.id] });
-  expect(page.edges.map(({ node }) => node.values)).toEqual([
-    { name: "Crane", [SERIAL.id]: null },
-    { name: "Forklift", [SERIAL.id]: null },
-  ]);
+  const page = await ports.listRecords(owner, ASSET_TYPE, { fields: ["name"] });
+  expect(page.edges.map(({ node }) => node.values)).toEqual([{ name: "Forklift" }]);
 });
 
 test("refuses a mapping with two fields on one column or a field the import lacks", async ({

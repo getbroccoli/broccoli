@@ -261,9 +261,12 @@ export function issueRecordType(orm: Orm): RecordTypeRegistration {
   return {
     // ...the port and the rest as the template declares them...
     // What a request is about is the person who asked: whose manager MANAGER_APPROVAL asks.
-    subjectsOf: async (ids) =>
+    subjectsOf: async (ids, tx) =>
       new Map(
-        (await issuesByIds(orm, ids)).map(({ id, requesterId }) => [id, requesterId ?? "public"]),
+        (await issuesByIds(tx ?? orm, ids)).map(({ id, requesterId }) => [
+          id,
+          requesterId ?? "public",
+        ]),
       ),
     processes: {
       readSubjects: async (tx, ids) =>

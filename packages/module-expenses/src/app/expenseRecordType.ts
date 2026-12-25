@@ -124,8 +124,13 @@ export function expenseRecordType(orm: Orm): RecordTypeRegistration {
       const names = await expenseNames(orm, rows);
       return new Map(rows.map((row) => [row.id, withTitle(row, names.get(row.id)!)]));
     },
-    subjectsOf: async (ids) =>
-      new Map((await repository.findByIds(ids)).map(({ id, employeeId }) => [id, employeeId])),
+    subjectsOf: async (ids, tx) =>
+      new Map(
+        (await expenseRepository(tx ?? orm).findByIds(ids)).map(({ id, employeeId }) => [
+          id,
+          employeeId,
+        ]),
+      ),
     // Saved only through the expense's own update mutation, which refuses a claimed expense.
     permissions: {
       object: EXPENSE,

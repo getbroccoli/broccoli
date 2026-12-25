@@ -16,7 +16,7 @@ export async function recordFacts(
 ) {
   const { property } = registration;
   if (!property) {
-    const subject = (await registration.subjectsOf([id])).get(id);
+    const subject = (await registration.subjectsOf([id], tx)).get(id);
     return subject === undefined
       ? null
       : { subject, record: undefined, storedValue: undefined, loaded: undefined };

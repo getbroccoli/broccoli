@@ -13,6 +13,7 @@ import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/s
 
 import { lockRecordRow } from "../db";
 import { editableFieldsOf, recordFacts } from "../domain";
+import { cannotChange, requireEditable } from "./recordFieldRights";
 import {
   type FieldColumns,
   columnsOfField,
@@ -36,10 +37,10 @@ export interface RecordFieldSaveService {
   /**
    * Saves one plain field inside `tx`: refuses a connected agent without write scope, then locks the
    * row and judges the type's `editableFields` and the caller's `editableIds` or grants on it; a
-   * record that is gone or not the caller's is refused alike, as a field they cannot change. It then
-   * validates the value by the field's kind, leaving an unchanged value alone, writes the column,
-   * appends one UPDATED history line with EDITED_DIRECTLY, and calls the type's `fieldSaved` in the
-   * same transaction.
+   * record that is gone or not the caller's is refused alike, as a field they cannot change, and so
+   * is a field the type hides from them. It then validates the value by the field's kind,
+   * leaving an unchanged value alone, writes the column, appends one UPDATED history line with
+   * EDITED_DIRECTLY, and calls the type's `fieldSaved` in the same transaction.
    */
   saveField: (
     ctx: SecurityContext,
@@ -213,29 +214,6 @@ async function appendHistory(
   });
 }
 
-/** Refuses a field the caller may not change: by the type's own rule, or by their update grant. */
-async function requireEditable(
-  ctx: SecurityContext,
-  tx: Tx,
-  source: RecordSource,
-  fields: readonly string[],
-) {
-  const { registration, id, label } = source;
-  if ("readableIds" in registration) {
-    const editable = registration.editableIds
-      ? await registration.editableIds(ctx, [id])
-      : new Set<string>();
-    if (!editable.has(id)) throw cannotChange(label, fields[0] ?? "");
-    return;
-  }
-  const facts = await recordFacts(registration, id, tx);
-  if (!facts) throw cannotChange(label, fields[0] ?? "");
-  await ctx.requireWrite(registration.permissions.object, [facts.subject], fields, {
-    record: facts.record,
-  });
-  return facts;
-}
-
 /** A record type's table, its record's canonical id, and the fields to save with their columns. */
 interface RecordSource {
   registration: RecordTypeRegistration;
@@ -312,13 +290,6 @@ async function callFieldSaved(
       { field: description.name, code: "refused", message },
     ]);
   }
-}
-
-/** A refusal naming the field the caller cannot change. */
-function cannotChange(label: string, field: string): ApplicationError {
-  return new ApplicationError("INVALID_INPUT", `You can't change this ${label.toLowerCase()}.`, [
-    { field, code: "not_editable" },
-  ]);
 }
 
 /** Logs why a save left the record unchanged, with ids and outcomes only. */

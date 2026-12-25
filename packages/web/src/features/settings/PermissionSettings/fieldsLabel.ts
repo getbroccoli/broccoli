@@ -1,3 +1,5 @@
+import { isWritableField, wildcardFields } from "@getbroccoli/sdk/security";
+
 import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 import { type MessageKey, t } from "@/i18n";
 
@@ -8,17 +10,12 @@ type ObjectEntry = PermissionSettingsQuery["permissionProfiles"]["objects"][numb
 /** One field the catalog lists for an object. */
 export type CatalogField = ObjectEntry["fields"][number];
 
-/** The fields a "*" withholds on `self` and `managers`, as the SDK's wildcard rule does: the reporting line and the invite address. */
-const WITHHELD_FIELDS: readonly string[] = ["managerId", "email"];
-
 /** The fields a scope's field list offers: `self` and `managers` never reach the reporting line or the invite address, so neither is listed there. */
 export function selectableFields(
   scope: Scope,
   fields: readonly CatalogField[],
 ): readonly CatalogField[] {
-  return scope === "self" || scope === "managers"
-    ? fields.filter((field) => !WITHHELD_FIELDS.includes(field.name))
-    : fields;
+  return fields.filter(({ name }) => isWritableField(wildcardFields(scope), name));
 }
 
 /** Where the label of each built-in employee field lives; a custom field carries its own label from the server. */

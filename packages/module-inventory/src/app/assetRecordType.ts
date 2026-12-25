@@ -137,9 +137,9 @@ export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegis
       new Map(
         (await assets.findByIds(assetIds(ids))).map((asset) => [asset.id, assetRecord(asset)]),
       ),
-    subjectsOf: async (ids) =>
+    subjectsOf: async (ids, tx) =>
       new Map(
-        (await assets.findByIds(assetIds(ids))).map(({ id, holderId }) => [
+        (await assetRepository(tx ?? orm).findByIds(assetIds(ids))).map(({ id, holderId }) => [
           id,
           holderId ?? IN_STOCK_SUBJECT,
         ]),

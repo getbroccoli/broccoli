@@ -63,14 +63,7 @@ export function ImportReviewStep({ file, mapping, reviews, newRecords, fields, c
       )}
       {created !== null && withProblems.length > 0 && (
         <ImportNotice>
-          {t(
-            withProblems.some(({ problems }) =>
-              problems.some(({ code }) => code === "CUSTOM_FIELDS_NOT_SAVED"),
-            )
-              ? "records.import.review.fieldsNotSaved"
-              : "records.import.review.notCreated",
-            { count: String(created) },
-          )}
+          {t("records.import.review.notCreated", { count: String(created) })}
         </ImportNotice>
       )}
       <div className="overflow-hidden rounded-xl border border-border">

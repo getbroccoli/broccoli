@@ -76,14 +76,6 @@ it("says a row failed when the record type gave no reason", () => {
   );
 });
 
-it("says a created row lost its custom fields, and why when the record type said", () => {
-  const lost = (text: string) =>
-    importProblemText({ field: null, code: "CUSTOM_FIELDS_NOT_SAVED", text }, labels);
-
-  expect(lost("No access.")).toBe("Created without its custom fields: No access");
-  expect(lost("")).toBe("Created without its custom fields");
-});
-
 it("names the custom field whose value can't be saved, and why when it is known", () => {
   const refused = (text: string) =>
     importProblemText(

@@ -44,9 +44,5 @@ export function importProblemText(
       return text
         ? t("records.import.problem.customFieldBecause", refusal)
         : t("records.import.problem.customField", params);
-    case "CUSTOM_FIELDS_NOT_SAVED":
-      return text
-        ? t("records.import.problem.customFieldsBecause", refusal)
-        : t("records.import.problem.customFields");
   }
 }

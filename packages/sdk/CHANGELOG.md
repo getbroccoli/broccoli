@@ -1,5 +1,22 @@
 # @getbroccoli/sdk
 
+## 0.2.13
+
+### Added
+
+- `RecordTypeRegistration.subjectsOf` gets the transaction core reads in, when it has one, as its second argument.
+
+### Changed
+
+- `records.setFields` saves the custom fields of a record created in the same transaction.
+- An imported row and its custom fields are saved together or not at all.
+- `records.saveField` and `saveFields` refuse a field the type's `hiddenFields` hides from the caller, so nobody writes over a value they cannot see.
+- `parseCalendarDate` refuses the year 0000, which Postgres cannot hold.
+
+### What to change in your module
+
+- Read through the second argument of `subjectsOf` when it is given: `subjectsOf: async (ids, tx) => …(tx ?? orm)…`. A type that ignores it cannot take custom fields on a record created in the same transaction, so its imported rows with custom fields are refused.
+
 ## 0.2.12
 
 ### Added

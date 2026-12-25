@@ -34,6 +34,7 @@ test("the price and notes hidden from a team's asset keeper survive what they sa
   });
   // A form saves the fields it shows: every one the record does not hide.
   await save(lead.browser, assetId, "serialNumber", "C02XK");
+  await save(lead.browser, assetId, "notes", "Overwritten unseen.");
 
   expect(await read(owner, assetId)).toEqual([
     {

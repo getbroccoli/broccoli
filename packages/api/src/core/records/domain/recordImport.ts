@@ -66,8 +66,7 @@ export type ImportProblemCode =
   | "PERSON_NOT_FOUND"
   | "RECORD_REFUSED"
   | "LINKED_RECORD_REFUSED"
-  | "CUSTOM_FIELD_REFUSED"
-  | "CUSTOM_FIELDS_NOT_SAVED";
+  | "CUSTOM_FIELD_REFUSED";
 
 /**
  * The kinds whose cell text reads as one value: a link names its record by title, a person by

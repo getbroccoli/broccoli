@@ -19,7 +19,7 @@ import { createLinkedRecordCreator, type LinkTypes } from "./linkedRecordCreator
 
 /**
  * Creates one reviewed import row's record through its type, with the new linked records it names
- * through theirs, then its custom field values.
+ * through theirs and its custom field values.
  */
 export interface ImportedRecordCreator {
   /**
@@ -32,9 +32,9 @@ export interface ImportedRecordCreator {
     rows: readonly ImportRowReview[],
   ): Promise<ImportRowReview[]>;
   /**
-   * Whether the record was created, with `linked` in the same transaction, so a refused row leaves
-   * none of them behind; the ids those got, in their order; and the row's problem when anything was
-   * refused.
+   * Whether the record was created, with `linked` and its custom field values in one transaction,
+   * so a refused row leaves nothing behind; the ids `linked` got, in their order; and the row's
+   * problem when anything was refused.
    */
   createRow(
     ctx: SecurityContext,
@@ -100,22 +100,20 @@ export function createImportedRecordCreator({
     },
     async createRow(ctx, { recordType, registration, customIds, linkTypes }, values, linked) {
       const { own, custom } = splitValues(values, customIds);
-      let id: string;
-      let linkedIds: string[];
       let creating: NewLinkedRecord | null = null;
       try {
-        ({ id, linkedIds } = await transact(async (tx) => {
+        const linkedIds = await transact(async (tx) => {
           const ids: string[] = [];
           for (creating of linked) {
             ids.push(await linkedRecords.create(ctx, tx, linkTypes, creating));
           }
           creating = null;
           const links = Object.fromEntries(linked.map(({ field }, i) => [field, ids[i]]));
-          return {
-            id: await registration.create!.run(ctx, tx, { ...own, ...links }),
-            linkedIds: ids,
-          };
-        }));
+          const id = await registration.create!.run(ctx, tx, { ...own, ...links });
+          if (Object.keys(custom).length > 0) await setFields(ctx, tx, recordType, id, custom);
+          return ids;
+        });
+        return { created: true, linkedIds, problem: null };
       } catch (error) {
         return {
           created: false,
@@ -123,20 +121,6 @@ export function createImportedRecordCreator({
           problem: creating
             ? linkedRefusalOf(error, linkTypes, creating)
             : refusalOf(error, recordType, values),
-        };
-      }
-      if (Object.keys(custom).length === 0) return { created: true, linkedIds, problem: null };
-      // shortcut: custom fields are saved once the record is committed, as setFields reads it
-      // outside the transaction; one transaction when RecordPort.read takes one.
-      try {
-        await transact((tx) => setFields(ctx, tx, recordType, id, custom));
-        return { created: true, linkedIds, problem: null };
-      } catch (error) {
-        const refusal = refusalOf(error, recordType, values);
-        return {
-          created: true,
-          linkedIds,
-          problem: { ...refusal, code: "CUSTOM_FIELDS_NOT_SAVED" },
         };
       }
     },
