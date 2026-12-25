@@ -53,15 +53,6 @@ export interface EmployeeRepository {
     changes: Partial<EmployeeFields>,
   ): Promise<{ before: Employee; after: Employee } | null>;
   /**
-   * Stores an employee's new avatar, or none, and deletes the previous one's file unless another
-   * row still uses it, such as a person or an unfinished import sharing the photo. Returns the
-   * employee before and after; null when no employee has the id.
-   */
-  replaceAvatar(
-    id: string,
-    avatar: RasterImage | null,
-  ): Promise<{ before: Employee; after: Employee } | null>;
-  /**
    * Deletes an employee, their avatar and the user who signs in as them, and returns what was
    * deleted; null when no employee has the id.
    */
@@ -140,7 +131,10 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
     insertDemo: async (demoEmployees: readonly NewDemoEmployee[]): Promise<Employee[]> => {
       const rows: EmployeeRow[] = [];
       for (const { employee, avatar } of demoEmployees) {
-        const avatarFileId = await storeAvatar(db, avatar);
+        const avatarFileId = await fileStorage.storeFile(db, {
+          content: avatar.bytes,
+          mimeType: avatar.mimeType,
+        });
         rows.push({ ...employee, avatarFileId, isDemo: true });
       }
       await employmentRepository(db).lockForWrites();
@@ -187,15 +181,6 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
       const after = { ...before, ...changes };
       delete after.fields;
       return { before, after };
-    },
-
-    replaceAvatar: async (id, avatar) => {
-      const avatarFileId = avatar && (await storeAvatar(db, avatar));
-      const saved = await employeeRepository(db).update(id, { avatarFileId });
-      if (saved?.before.avatarFileId) {
-        await deleteUnusedFile(db, saved.before.avatarFileId);
-      }
-      return saved;
     },
 
     delete: async (id: string): Promise<Employee | null> => {
@@ -384,20 +369,6 @@ type EmployeeFields = Omit<NewEmployee, "startDate"> &
 async function exists(orm: ReturnType<typeof ormOf>, condition: SQL | undefined): Promise<boolean> {
   const rows = await orm.select({ id: employees.id }).from(employees).where(condition).limit(1);
   return rows.length > 0;
-}
-
-function storeAvatar(db: Orm | Tx, avatar: RasterImage): Promise<string> {
-  return fileStorage.storeFile(db, { content: avatar.bytes, mimeType: avatar.mimeType });
-}
-
-/** Deletes a file no row uses any more, leaving one that is still referenced. */
-async function deleteUnusedFile(db: Orm | Tx, fileId: string): Promise<void> {
-  try {
-    // A savepoint, so the refused delete leaves the caller's transaction usable.
-    await ormOf(db).transaction((savepoint) => fileStorage.deleteFiles(savepoint, [fileId]));
-  } catch (error) {
-    if (!isForeignKeyViolation(error)) throw error;
-  }
 }
 
 async function lockEmployees(orm: ReturnType<typeof ormOf>, ids: readonly string[]) {

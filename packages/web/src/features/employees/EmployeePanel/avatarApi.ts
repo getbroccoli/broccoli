@@ -1,3 +1,4 @@
+import { TAB_ID } from "@/apollo";
 import type { MessageKey } from "@/i18n";
 
 /** The API's limit; larger files are refused here without a request. */
@@ -12,6 +13,8 @@ export async function uploadAvatar(employeeId: string, file: File): Promise<Avat
   try {
     const response = await fetch(`/api/employees/${employeeId}/avatar`, {
       method: "PUT",
+      // The live stream skips the tab that made the change.
+      headers: { "x-broccoli-tab": TAB_ID },
       body: file,
     });
     if (response.ok) return (await response.json()) as { avatarUrl: string | null };

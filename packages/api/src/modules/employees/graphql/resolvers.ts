@@ -4,6 +4,7 @@ import type { BankHolidayCalendar } from "@getbroccoli/sdk/bankHolidays";
 import type { Resolvers, ResolversTypes } from "../../../core/graphql";
 import type {
   DepartmentService,
+  EmployeeAvatarService,
   EmployeeInviteService,
   EmployeeManagerService,
   EmployeePermissionService,
@@ -25,19 +26,23 @@ import { ALL_DEPARTMENTS, DEFAULT_TERMS, type EmployeeLoaders } from "./loaders"
 import { termsPublishResolvers } from "./termsPublishResolvers";
 import { parseAskedEmployeeIds } from "../domain";
 
+/** Every use case the employees schema calls. */
+type EmployeesServices = EmployeeService &
+  EmployeeAvatarService &
+  DepartmentService &
+  EmployeeReadService &
+  EmployeeManagerService &
+  EmployeePermissionService &
+  LocationService &
+  TermsService &
+  WorkingPatternService &
+  EmployeeWorkingPatternService &
+  EmployeeTermsService &
+  OwnWorkingWeekService &
+  TermsPublishService;
+
 export function createResolvers(
-  services: EmployeeService &
-    DepartmentService &
-    EmployeeReadService &
-    EmployeeManagerService &
-    EmployeePermissionService &
-    LocationService &
-    TermsService &
-    WorkingPatternService &
-    EmployeeWorkingPatternService &
-    EmployeeTermsService &
-    OwnWorkingWeekService &
-    TermsPublishService,
+  services: EmployeesServices,
   invites: EmployeeInviteService,
   /** The request's loaders, from `employeeLoaders`. */
   loaders: (context: GraphqlContext) => EmployeeLoaders,

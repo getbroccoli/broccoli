@@ -1,5 +1,5 @@
 import { Camera, CircleNotch } from "@phosphor-icons/react";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { Avatar } from "@getbroccoli/web-sdk/people";
@@ -26,10 +26,17 @@ type Props = { employee: EmployeePanel_EmployeeFragment };
 /** A person's photo; whoever may change it adds, replaces or removes it here, saved at once. */
 export function EmployeePhoto({ employee }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
+  const returnFocus = useRef(false);
+  // Adding the first photo or removing it swaps the button, so the new one takes the focus.
+  const focusSwapped = useCallback((button: HTMLButtonElement | null) => {
+    if (button && returnFocus.current) button.focus();
+    if (button) returnFocus.current = false;
+  }, []);
   const cache = useCache();
   const [uploading, setUploading] = useState(false);
   const [removeAvatar, { loading: removing }] = usePayloadMutation(RemoveEmployeeAvatarDocument, {
     update: (cache, { data }) => {
+      returnFocus.current = true;
       const line = data?.employees.removeAvatar.historyLine;
       if (line) addHistoryLine(cache, { recordType: "EMPLOYEE", recordId: employee.id, line });
     },
@@ -49,7 +56,10 @@ export function EmployeePhoto({ employee }: Props) {
     const result = await uploadAvatar(employee.id, file);
     setUploading(false);
     if ("failure" in result) toast.error(t(result.failure));
-    else rememberAvatar(cache, employee.id, result.avatarUrl);
+    else {
+      returnFocus.current = !employee.avatarUrl;
+      rememberAvatar(cache, employee.id, result.avatarUrl);
+    }
   };
   const remove = () =>
     removeAvatar({ variables: { input: { id: employee.id } } }).catch(() =>
@@ -60,11 +70,12 @@ export function EmployeePhoto({ employee }: Props) {
   const Badge = busy ? CircleNotch : Camera;
   const button = {
     type: "button",
-    disabled: busy,
+    ref: focusSwapped,
+    "aria-disabled": busy,
     "aria-busy": busy,
     "aria-label": t(employee.avatarUrl ? "people.photo.change" : "people.photo.add"),
     className:
-      "relative shrink-0 cursor-pointer rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed",
+      "relative shrink-0 cursor-pointer rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:cursor-not-allowed",
     children: (
       <>
         {avatar}
@@ -82,14 +93,16 @@ export function EmployeePhoto({ employee }: Props) {
         <DropdownMenu>
           <DropdownMenuTrigger render={<button {...button} />} />
           <DropdownMenuContent align="start" className="w-auto">
-            <DropdownMenuItem onClick={chooseFile}>{t("people.photo.change")}</DropdownMenuItem>
-            <DropdownMenuItem variant="destructive" onClick={() => void remove()}>
+            <DropdownMenuItem disabled={busy} onClick={chooseFile}>
+              {t("people.photo.change")}
+            </DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" disabled={busy} onClick={() => void remove()}>
               {t("people.photo.remove")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <button {...button} onClick={chooseFile} />
+        <button {...button} onClick={busy ? undefined : chooseFile} />
       )}
       <input
         ref={fileInput}

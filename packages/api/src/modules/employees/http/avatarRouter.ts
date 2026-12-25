@@ -2,9 +2,10 @@ import express from "express";
 import { requireSignedIn } from "@getbroccoli/sdk/security";
 
 import { sendApplicationError } from "../../../core/sendApplicationError";
+import { fromRequestTab } from "../../../core/events";
 import { sendFile } from "../../../core/files";
 import type { SecurityResolver } from "../../../core/security";
-import { type EmployeeReadService, type EmployeeService, MAX_AVATAR_BYTES } from "../app";
+import { type EmployeeAvatarService, type EmployeeReadService, MAX_AVATAR_BYTES } from "../app";
 
 /** Where the avatar in this file is served. */
 export function avatarUrl(fileId: string): string {
@@ -17,7 +18,7 @@ export function avatarUrl(fileId: string): string {
  * cached for good.
  */
 export function avatarRouter(
-  employees: EmployeeReadService & Pick<EmployeeService, "saveAvatar">,
+  employees: EmployeeReadService & EmployeeAvatarService,
   resolveSecurity: SecurityResolver,
 ): express.Router {
   const signedIn = async (request: express.Request) =>
@@ -29,6 +30,7 @@ export function avatarRouter(
       "/employees/:id/avatar",
       // The content decides the format, so any Content-Type is read; larger bodies get 413.
       express.raw({ type: () => true, limit: MAX_AVATAR_BYTES }),
+      fromRequestTab,
       async (request: express.Request<{ id: string }>, response) => {
         try {
           // Without a body Express leaves `body` unset; an empty image is refused like any other.
