@@ -11,6 +11,7 @@ import type { RecordListTypeQuery } from "@/__generated__/graphql";
 import { personName } from "@/features/employees";
 import { dateText, isCalendarDay } from "@/features/records";
 import { t } from "@/i18n";
+import { dateTimeText } from "@/lib/dateTimeText";
 
 import { moneyTextOf } from "./moneyValue";
 
@@ -115,14 +116,14 @@ export function instantOf(value: string): Date | null {
 export function dateTimeOf(value: string): { date: string; exact: string } | null {
   const instant = instantOf(value);
   return instant
-    ? { date: formatCalendarDate(calendarDayOf(instant))!, exact: DATE_TIME_FORMAT.format(instant) }
+    ? { date: formatCalendarDate(calendarDayOf(instant))!, exact: dateTimeText(value) }
     : null;
 }
 
 /** "15 Dec 2026, 14:32" for an instant in the viewer's time zone, or the stored text as it is. */
 export function dateTimeTextOf(value: string): string {
   const instant = instantOf(value);
-  return instant ? DATE_TIME_FORMAT.format(instant) : value;
+  return instant ? dateTimeText(value) : value;
 }
 
 /**
@@ -144,15 +145,6 @@ function numberText(value: string, currency?: string | null): string {
 
 /** An ISO 8601 instant with a time zone, at or after year 1. */
 const instantText = z.iso.datetime({ offset: true }).refine((value) => value >= "0001");
-
-/** An instant as the viewer's time zone shows it, such as "15 Dec 2026, 14:32". */
-const DATE_TIME_FORMAT = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});
 
 /** The kinds of field a list cell changes in place; text, numbers, Markdown and date-times stay read-only. */
 export const CELL_EDIT_KINDS: ReadonlySet<ListField["kind"]> = new Set([

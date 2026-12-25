@@ -1,4 +1,4 @@
-import { calendarDayOf, utcDay } from "@getbroccoli/web-sdk/format";
+import { calendarDayOf, formatCalendarDate } from "@getbroccoli/web-sdk/format";
 
 import type { TaskFieldsFragment } from "@/__generated__/graphql";
 import { t } from "@/i18n";
@@ -13,15 +13,10 @@ export type Outcome = NonNullable<ProcessRun["outcome"]>;
 /** How an outcome reads in colour. */
 export type OutcomeTone = "POSITIVE" | "NEGATIVE" | "NEUTRAL";
 
-/** "Tue 10 Nov", from a `YYYY-MM-DD` calendar date or an ISO date-time. */
+/** "10 Nov 2026", from a `YYYY-MM-DD` calendar date or an ISO date-time. */
 export function formatTaskDay(value: string): string {
   const day = value.length === 10 ? value : calendarDayOf(new Date(value));
-  return DAY_FORMAT.format(utcDay(day));
-}
-
-/** "10 Dec 2026, 14:05", in the viewer's time zone. */
-export function formatTaskMoment(value: string): string {
-  return MOMENT_FORMAT.format(new Date(value));
+  return formatCalendarDate(day)!;
 }
 
 /** The tasks to do the viewer holds: one marked done on this page stays listed until Tasks next loads. */
@@ -101,7 +96,7 @@ export function taskFact(task: TaskRow, viewerId: string | null): string {
   return task.description ?? "";
 }
 
-/** "Due Fri 13 Nov" or "Late, was Fri 6 Nov", for a task with a due date. */
+/** "Due 13 Nov 2026" or "Late, was 6 Nov 2026", for a task with a due date. */
 export function dueText(task: TaskRow, today: string): string {
   const date = formatTaskDay(task.dueDate!);
   return isLate(task, today) ? t("tasks.fact.late", { date }) : t("tasks.fact.due", { date });
@@ -154,7 +149,7 @@ export function personName(person: Person | null): string {
   return person ? `${person.firstName} ${person.lastName}` : "";
 }
 
-/** "Rejected by Mark Davies · Fri 11 Dec", or "Rejected by you", for a decision the viewer did not give. */
+/** "Rejected by Mark Davies · 11 Dec 2026", or "Rejected by you", for a decision the viewer did not give. */
 function outcomeFact(outcome: Outcome, viewerId: string | null): string {
   const date = formatTaskDay(outcome.decidedAt);
   const { label, decidedBy } = outcome;
@@ -163,18 +158,3 @@ function outcomeFact(outcome: Outcome, viewerId: string | null): string {
     ? t("tasks.fact.decidedByYou", { outcome: label, date })
     : t("tasks.fact.decidedBy", { outcome: label, name: personName(decidedBy), date });
 }
-
-const DAY_FORMAT = new Intl.DateTimeFormat("en-GB", {
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  timeZone: "UTC",
-});
-
-const MOMENT_FORMAT = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});

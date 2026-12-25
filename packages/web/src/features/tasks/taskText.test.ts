@@ -15,14 +15,14 @@ import {
   type TaskRow,
 } from "./taskText";
 
-it("formats a calendar date as a weekday, day and month", () => {
-  expect(formatTaskDay("2026-11-10")).toBe("Tue 10 Nov");
+it("formats a calendar date as a day, month and year", () => {
+  expect(formatTaskDay("2026-11-10")).toBe("10 Nov 2026");
 });
 
 it("formats an ISO date-time using its local calendar day", () => {
   const dateTime = new Date(2026, 10, 10, 12).toISOString();
 
-  expect(formatTaskDay(dateTime)).toBe("Tue 10 Nov");
+  expect(formatTaskDay(dateTime)).toBe("10 Nov 2026");
 });
 
 it("marks a task to do due before today as late", () => {
@@ -72,13 +72,13 @@ it("does not mark a task without a due date as late", () => {
 it("says when you completed a task", () => {
   const task = taskWith({ status: "DONE", doneAt: completedAt, doneBy: assignee });
 
-  expect(taskFact(task, assignee.id)).toBe("Done by you · Tue 10 Nov");
+  expect(taskFact(task, assignee.id)).toBe("Done by you · 10 Nov 2026");
 });
 
 it("names the person who completed a task for someone else", () => {
   const task = taskWith({ status: "DONE", doneAt: completedAt, doneBy: assignee });
 
-  expect(taskFact(task, asker.id)).toBe("Done by Mia Park · Tue 10 Nov");
+  expect(taskFact(task, asker.id)).toBe("Done by Mia Park · 10 Nov 2026");
 });
 
 it("says how a decision task ended and who decided it", () => {
@@ -89,7 +89,7 @@ it("says how a decision task ended and who decided it", () => {
     processRun: runWith({ ...finishedRun, outcome }),
   });
 
-  expect(taskFact(task, asker.id)).toBe("Approved by Mia Park · Fri 27 Nov");
+  expect(taskFact(task, asker.id)).toBe("Approved by Mia Park · 27 Nov 2026");
 });
 
 it("says you decided a decision task you asked for and decided", () => {
@@ -98,7 +98,7 @@ it("says you decided a decision task you asked for and decided", () => {
     processRun: runWith({ ...finishedRun, outcome: { ...outcome, decidedBy: asker } }),
   });
 
-  expect(taskFact(task, asker.id)).toBe("Approved by you · Fri 27 Nov");
+  expect(taskFact(task, asker.id)).toBe("Approved by you · 27 Nov 2026");
 });
 
 it("shows why a task was cancelled", () => {
@@ -132,13 +132,13 @@ it("shows no fact for a task to do that you hold without a description", () => {
 it("shows the due date of a task", () => {
   const task = { ...taskWith(), dueDate: "2026-11-13" };
 
-  expect(dueText(task, "2026-11-10")).toBe("Due Fri 13 Nov");
+  expect(dueText(task, "2026-11-10")).toBe("Due 13 Nov 2026");
 });
 
 it("shows when a task became late", () => {
   const task = { ...taskWith(), dueDate: "2026-11-06" };
 
-  expect(dueText(task, "2026-11-10")).toBe("Late, was Fri 6 Nov");
+  expect(dueText(task, "2026-11-10")).toBe("Late, was 6 Nov 2026");
 });
 
 it("names the person who asked for a task", () => {
@@ -167,7 +167,7 @@ it("names the process when no person asked for a task", () => {
 it("names who decided the outcome and on which day", () => {
   const task = taskWith({ status: "DONE", processRun: runWith({ ...finishedRun, outcome }) });
 
-  expect(processRunDetail(task, asker.id)).toBe("By Mia Park on Fri 27 Nov");
+  expect(processRunDetail(task, asker.id)).toBe("By Mia Park on 27 Nov 2026");
 });
 
 it("shows the decision day when the decider is unknown", () => {
@@ -176,7 +176,7 @@ it("shows the decision day when the decider is unknown", () => {
     processRun: runWith({ ...finishedRun, outcome: { ...outcome, decidedBy: null } }),
   });
 
-  expect(processRunDetail(task, asker.id)).toBe("On Fri 27 Nov");
+  expect(processRunDetail(task, asker.id)).toBe("On 27 Nov 2026");
 });
 
 it("tells the assignee their open task is waiting for their decision", () => {
@@ -188,7 +188,7 @@ it("tells the assignee their open task is waiting for their decision", () => {
 it("tells the requester who holds the decision and since when", () => {
   const task = taskWith({ createdAt: requestedAt, processRun: runWith({ decidesOutcome: true }) });
 
-  expect(processRunDetail(task, asker.id)).toBe("With Mia Park since Thu 26 Nov");
+  expect(processRunDetail(task, asker.id)).toBe("With Mia Park since 26 Nov 2026");
 });
 
 it("counts completed steps for an in-progress task that does not decide the outcome", () => {
@@ -203,7 +203,7 @@ it("shows the cancellation day and missing decision on the outcome step", () => 
     processRun: runWith({ status: "CANCELLED", endedAt: decisionDay, decidesOutcome: true }),
   });
 
-  expect(processRunDetail(task, asker.id)).toBe("On Fri 27 Nov, with no decision");
+  expect(processRunDetail(task, asker.id)).toBe("On 27 Nov 2026, with no decision");
 });
 
 it("shows the cancellation day alone on a step that does not decide the outcome", () => {
@@ -212,7 +212,7 @@ it("shows the cancellation day alone on a step that does not decide the outcome"
     processRun: runWith({ status: "CANCELLED", endedAt: decisionDay }),
   });
 
-  expect(processRunDetail(task, asker.id)).toBe("On Fri 27 Nov");
+  expect(processRunDetail(task, asker.id)).toBe("On 27 Nov 2026");
 });
 
 it("shows the end day for a finished run without an outcome", () => {
@@ -221,7 +221,7 @@ it("shows the end day for a finished run without an outcome", () => {
     processRun: runWith({ status: "FINISHED", endedAt: decisionDay }),
   });
 
-  expect(processRunDetail(task, asker.id)).toBe("On Fri 27 Nov");
+  expect(processRunDetail(task, asker.id)).toBe("On 27 Nov 2026");
 });
 
 it("shows a decision's outcome before its comment", () => {

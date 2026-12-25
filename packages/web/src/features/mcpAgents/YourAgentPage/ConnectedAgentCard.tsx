@@ -4,10 +4,10 @@ import { Button } from "@getbroccoli/web-sdk/ui";
 
 import type { YourAgentQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
+import { dateTimeText } from "@/lib/dateTimeText";
 
 import { agentChanges } from "../agentAbilities";
 import { AgentActivity } from "./AgentActivity";
-import { dateAndTime } from "./dateAndTime";
 import { isRecentAgentActivityCall } from "./agentActivityPage";
 import { useAgentActivityClock } from "./useAgentActivityLive";
 import { AgentWelcome } from "./AgentWelcome";
@@ -57,12 +57,12 @@ export function ConnectedAgentCard({ connection, personName }: Props) {
             <span className="text-xs text-muted-foreground">
               {t("mcpAgents.connected.since", {
                 name: personName,
-                date: dateAndTime(connection.connectedAt),
+                date: dateTimeText(connection.connectedAt),
               })}
               {" · "}
               {lastAnswer
                 ? t("mcpAgents.connected.lastAnswer", {
-                    date: dateAndTime(lastAnswer),
+                    date: dateTimeText(lastAnswer),
                   })
                 : t("mcpAgents.connected.noAnswer")}
               {" · "}

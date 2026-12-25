@@ -1,5 +1,5 @@
 import type { HistoryCausesPart } from "@getbroccoli/web-sdk/records";
-import { addDays, calendarDayOf, utcDay } from "@getbroccoli/web-sdk/format";
+import { addDays, calendarDayOf, formatCalendarDate } from "@getbroccoli/web-sdk/format";
 
 import type { RecordHistoryQuery } from "@/__generated__/graphql";
 import { type MessageKey, t } from "@/i18n";
@@ -62,7 +62,7 @@ export type LongChange = {
   markdown: boolean;
 };
 
-/** Lines in their order, grouped by calendar day in `timeZone`: "Today", "Yesterday", "21 Oct". */
+/** Lines in their order, grouped by calendar day in `timeZone`: "Today", "Yesterday", "21 Oct 2026". */
 export function groupByDay<Line extends Pick<HistoryLine, "occurredAt">>(
   lines: Line[],
   now: Date,
@@ -288,12 +288,7 @@ const KNOWN_CAUSES: Partial<Record<string, MessageKey>> = {
 function dayLabel(day: string, today: string, yesterday: string): string {
   if (day === today) return t("records.history.today");
   if (day === yesterday) return t("records.history.yesterday");
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: day.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
-    timeZone: "UTC",
-  }).format(utcDay(day));
+  return formatCalendarDate(day)!;
 }
 
 function nameOf({ firstName, lastName }: { firstName: string; lastName: string }): string {

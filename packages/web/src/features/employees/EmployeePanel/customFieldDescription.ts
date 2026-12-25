@@ -55,8 +55,12 @@ function editing(field: CustomField): Pick<RecordField, "editor" | "format" | "o
   }
 }
 
-/** "1,650" for a stored 1650, with every decimal someone typed, so a small change shows in history. */
+/**
+ * "1,650" for a stored 1650, with every decimal someone typed, so a small change shows in history.
+ * Text that is no number, such as one held before the field's kind changed, shows as it is.
+ */
 function groupedNumber(value: string): string {
+  if (value.trim() === "" || !Number.isFinite(Number(value))) return value;
   return Number(value).toLocaleString("en-GB", { maximumFractionDigits: 20 });
 }
 
