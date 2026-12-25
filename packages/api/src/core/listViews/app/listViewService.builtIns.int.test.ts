@@ -136,6 +136,7 @@ test("hides an existing built-in view row when deleted by slug", async ({ orm, s
     id: edited.id,
     listId: LIST_ID,
     builtIn: "planned-jobs",
+    basedOn: null,
     name: "My planned",
     hidden: true,
     chips: null,

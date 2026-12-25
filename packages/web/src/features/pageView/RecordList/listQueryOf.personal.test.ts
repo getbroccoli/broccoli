@@ -72,6 +72,7 @@ it("uses an own view's saved chips when the address has none and lets the addres
     id: "view-1",
     listId: "jobs",
     builtIn: null,
+    basedOn: null,
     name: "Mine",
     hidden: false,
     chips: ownChips,
@@ -95,7 +96,7 @@ it("uses an own view's saved chips when the address has none and lets the addres
 
 it("keeps an own view's sort and columns that only a hidden built-in view offers", () => {
   const layout = { sort: "date", group: "", columns: ["reference", "date"] };
-  const row = { listId: "jobs", chips: [], hidden: false, layout: null };
+  const row = { listId: "jobs", chips: [], hidden: false, layout: null, basedOn: null };
   const rows: ListViewRow[] = [
     { ...row, id: "1", builtIn: "planned-jobs", name: null, hidden: true, position: 1 },
     { ...row, id: "2", builtIn: null, name: "Mine", layout, position: 2 },
@@ -128,6 +129,7 @@ it("keeps an edited module view's declared hidden conditions and uses its row ch
     id: "view-1",
     listId: "jobs",
     builtIn: "planned-jobs",
+    basedOn: null,
     name: "My planned",
     hidden: false,
     chips: rowChips,
@@ -177,6 +179,7 @@ it("applies an own view's saved chips as conditions when the list has no filter 
     id: "view-1",
     listId: "jobs",
     builtIn: null,
+    basedOn: null,
     name: "Mine",
     hidden: false,
     chips: [
@@ -203,6 +206,7 @@ it("opens a personal tab by slug, else its first tab, or null when there are no 
     id: "view-1",
     listId: "jobs",
     builtIn: null,
+    basedOn: null,
     name: "Mine",
     hidden: false,
     chips: [],
@@ -234,6 +238,7 @@ it("keeps an own view's unsaved column and sort declared only by a module view",
     id: "view-1",
     listId: "jobs",
     builtIn: null,
+    basedOn: null,
     name: "Mine",
     hidden: false,
     chips: [],
@@ -258,6 +263,7 @@ it("returns a renamed personal tab's current name", () => {
     id: "view-1",
     listId: "jobs",
     builtIn: "planned-jobs",
+    basedOn: null,
     name: "My planned",
     hidden: false,
     chips: [],
@@ -291,6 +297,7 @@ it("treats a personal tab with only an incomplete saved chip as filter-free", ()
     id: "view-1",
     listId: "jobs",
     builtIn: "all-jobs",
+    basedOn: null,
     name: "All jobs",
     hidden: false,
     chips: [{ field: "status", operator: "isAnyOf", value: [] }],

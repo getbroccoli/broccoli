@@ -34,27 +34,10 @@ it("makes a saved view's slug from its id", () => {
 
 it("lists declared module and edited built-in slugs for restore, excluding own views", () => {
   const declared: DeclaredListView[] = [{ name: "All jobs" }, { name: "Planned jobs" }];
+  const row = { listId: LIST_ID, basedOn: null, hidden: false, chips: [], layout: null };
   const rows: ListViewRow[] = [
-    {
-      id: "view-1",
-      listId: LIST_ID,
-      builtIn: "planned-jobs",
-      name: "My planned",
-      hidden: false,
-      chips: [],
-      position: 1,
-      layout: null,
-    },
-    {
-      id: "view-2",
-      listId: LIST_ID,
-      builtIn: null,
-      name: "Mine",
-      hidden: false,
-      chips: [],
-      position: 2,
-      layout: null,
-    },
+    { ...row, id: "view-1", builtIn: "planned-jobs", name: "My planned", position: 1 },
+    { ...row, id: "view-2", builtIn: null, name: "Mine", position: 2 },
   ];
 
   expect(builtInListViewSlugs(declared, rows)).toEqual([
@@ -153,6 +136,7 @@ it("lets an edited module view override its name and chips while keeping its dec
     id: "view-1",
     listId: LIST_ID,
     builtIn: "planned-jobs",
+    basedOn: null,
     name: "My planned",
     hidden: false,
     chips: rowChips,
@@ -195,6 +179,7 @@ it("empties an edited module view's conditions with a filter bar", () => {
     id: "view-1",
     listId: LIST_ID,
     builtIn: "planned-jobs",
+    basedOn: null,
     name: "My planned",
     hidden: false,
     chips: rowChips,
@@ -216,6 +201,7 @@ it("omits a module view's tab when its row is hidden", () => {
     id: "view-1",
     listId: LIST_ID,
     builtIn: "planned-jobs",
+    basedOn: null,
     name: "My planned",
     hidden: true,
     chips: null,
@@ -238,6 +224,7 @@ it("shows a visible orphaned built-in row as an own tab", () => {
     id: "view-2",
     listId: LIST_ID,
     builtIn: "removed-view",
+    basedOn: null,
     name: null,
     hidden: false,
     chips: [],
@@ -278,6 +265,7 @@ it("keeps own views in row order after module tabs and drops unavailable row chi
       id: "a",
       listId: LIST_ID,
       builtIn: null,
+      basedOn: null,
       name: "First",
       hidden: false,
       chips: [
@@ -293,6 +281,7 @@ it("keeps own views in row order after module tabs and drops unavailable row chi
       id: "b",
       listId: LIST_ID,
       builtIn: null,
+      basedOn: null,
       name: "Second",
       hidden: false,
       chips: [isAnyOf],

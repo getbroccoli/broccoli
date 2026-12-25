@@ -1,4 +1,4 @@
-import { ApplicationError, invalidInput, type Logger } from "@getbroccoli/sdk";
+import { invalidInput, type Logger } from "@getbroccoli/sdk";
 import type { Orm } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
@@ -11,6 +11,7 @@ import {
 } from "../db";
 import {
   MAX_LIST_VIEWS,
+  parseBasedOn,
   parseBuiltIn,
   parseListId,
   parseListViewIds,
@@ -23,6 +24,7 @@ import {
   notFound,
   takenName,
   tooManyViews,
+  userIdOf,
   uuidOf,
   warnRefused,
 } from "./listViewProblems";
@@ -32,6 +34,7 @@ export interface ListView {
   id: string;
   listId: string;
   builtIn: string | null;
+  basedOn: string | null;
   name: string | null;
   hidden: boolean;
   position: number;
@@ -43,6 +46,8 @@ export interface SaveListViewInput {
   listId: string;
   id?: string | null;
   builtIn?: string | null;
+  /** The module view a new own view copies; only a create takes it. */
+  basedOn?: string | null;
   name: string;
   chips: unknown;
   /** Left out, the view keeps the layout it has. */
@@ -171,6 +176,7 @@ async function saveListView(
   if (input.id != null && input.builtIn != null) {
     throw invalidInput([{ field: "id", code: "invalid" }]);
   }
+  const basedOn = parseBasedOn(input);
   if (input.id != null) {
     return updateExistingView(repository, logger, {
       userId,
@@ -192,7 +198,7 @@ async function saveListView(
     });
   }
   const row = await repository.insert(
-    { userId, listId, builtIn: null, name, hidden: false, chips, layout },
+    { userId, listId, builtIn: null, basedOn, name, hidden: false, chips, layout },
     MAX_LIST_VIEWS,
   );
   if (!row) throw tooManyViews();
@@ -296,16 +302,12 @@ async function deleteListView(
   return { deletedViewId: null, listView: present(row) };
 }
 
-function userIdOf(ctx: SecurityContext): string {
-  if (!ctx.user) throw new ApplicationError("UNAUTHENTICATED", "Sign in to continue.");
-  return ctx.user.userId;
-}
-
 function present(row: StoredListView): ListView {
   return {
     id: row.id,
     listId: row.listId,
     builtIn: row.builtIn,
+    basedOn: row.basedOn,
     name: row.name,
     hidden: row.hidden,
     position: row.position,

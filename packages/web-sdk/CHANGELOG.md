@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.69
+
+### Added
+
+- `ListView.basedOn` and `ListViewSaveInput.basedOn` in the core schema: the module view a person's own view was copied from.
+
+### Changed
+
+- A copy of a module's list view keeps the view's conditions that no filter shows, such as a date before `$today`. It listed more records than the view before.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.68
 
 ### Added

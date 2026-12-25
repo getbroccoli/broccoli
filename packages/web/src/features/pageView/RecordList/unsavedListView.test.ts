@@ -194,6 +194,7 @@ function openViewOf(
     id: "1",
     listId: "jobs",
     builtIn: null,
+    basedOn: null,
     name: "Mine",
     hidden: false,
     chips,

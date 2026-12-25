@@ -4,6 +4,8 @@ type ListView {
   listId: String!
   "The declared module view's slug, or the stored slug of an orphaned override; null for a personal view."
   builtIn: String
+  "The slug of the module view a personal view was copied from. It keeps that view's conditions the filter bar cannot show."
+  basedOn: String
   "The saved name; null only for a hidden built-in row with no saved name."
   name: String
   hidden: Boolean!
@@ -31,6 +33,8 @@ input ListViewSaveInput {
   id: ID
   "Creates or updates this person's override or hidden row for a module view slug; never with id."
   builtIn: String
+  "The slug of the module view a new personal view copies; never with id or builtIn."
+  basedOn: String
   name: String!
   chips: JSON!
   "Replaces the saved sort, group and columns; leave it out to keep them."
