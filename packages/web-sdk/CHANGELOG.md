@@ -1,5 +1,20 @@
 # @getbroccoli/web-sdk
 
+## 0.1.78
+
+### Added
+
+- Copy keys `table.automaticWidth` and `table.columnWidth`.
+
+### Changed
+
+- A screen reader reads a `DataTable` column header by its label alone, and the resize handle with the column's width.
+- `RecordAttachments` hides its file input from screen readers, as its button opens it.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.77
 
 ### Added

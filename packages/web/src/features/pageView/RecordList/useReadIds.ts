@@ -7,6 +7,7 @@ import {
   type RecordListIdsQuery,
   type RecordListIdsQueryVariables,
 } from "@/__generated__/graphql";
+import { FRESH_READ } from "@/lib/listPage";
 
 /** Reads the ids of the first `limit` records the list matches, in its order, a hundred at a time. */
 export function useReadIds({
@@ -26,6 +27,7 @@ export function useReadIds({
           variables: { ...(JSON.parse(queryKey) as RecordListIdsQueryVariables), after },
           // The ids must match the server now; they never need the cache.
           fetchPolicy: "no-cache",
+          context: FRESH_READ,
         });
       let after: string | null = null;
       do {

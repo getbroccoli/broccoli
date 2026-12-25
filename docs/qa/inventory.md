@@ -45,7 +45,7 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 Be an Admin or Owner, or hold the "Inventory manager" profile, and have a demo employee who has joined, such as one you invited, with Mailpit open.
 
 - [ ] An asset in stock shows "Hand out" beside "…"; an assigned one shows "Take back" instead; a reader without update rights sees neither.
-- [ ] "Hand out" opens a dialog with Holder ("Anyone but you."), From ("Empty: today."), Return by ("For a loan. Empty: theirs until taken back."), Condition (Good), the note "They get an email about it if they have joined Broccoli." and the button "Hand out".
+- [ ] "Hand out" opens a dialog with Holder ("Anyone but you."), From ("Empty: today."), Return by ("For a loan. Empty: theirs until taken back."), Condition ("Choose…", which must be chosen), the note "They get an email about it if they have joined Broccoli." and the button "Hand out".
 - [ ] Choosing yourself as the holder says "You can't hand an asset to yourself." under Holder; a From after today says "Pick today or an earlier day."; a Return by before From, or before today with From empty, says "Return by can't be before <day>."
 - [ ] Handing it out from last week until yesterday closes the dialog: Status Assigned, the holder, Since last week and Return by yesterday in red; Location is empty; the asset is in Overdue; History reads "Handed out" with "Handed out to <name>".
 - [ ] Mailpit has "<asset> was handed to you" for the holder, with "Return it by <day>." (with its year when it is in another year) and "Open asset"; a holder who has not joined gets no email and the hand out still saves.
@@ -131,6 +131,7 @@ Have at least three assets of two models. Be an Admin or Owner, or hold the Inve
 - [ ] Unticking Company name and Model removes those lines in the preview and in the printout.
 - [ ] Start at label 20 puts the first two labels in the last two places of the first sheet and the third on the next sheet.
 - [ ] Print shows only the labels, one A4 page per sheet, with no app shell.
+- [ ] With more than one page of assigned assets, open Assigned and tick the header, so the bar offers "Select all <count>". In another browser, take back an asset from the second page: the bar then offers one fewer, and choosing it leaves that asset out of Print labels. Taken back after all were chosen, it leaves the selection too. The same after the first browser was offline while the asset was taken back.
 - [ ] A label with a 40-character tag, a long company name and a long model name keeps the whole tag inside its label; the company and the model stop after two lines.
 - [ ] Ticking more than 100 and Print labels shows "Select at most 100 rows to open them on a page." and stays on the list.
 - [ ] An address with an unknown id, or Inventory turned off, is not found.

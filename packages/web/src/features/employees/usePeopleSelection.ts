@@ -3,7 +3,7 @@ import { useApolloClient, useReactiveVar } from "@apollo/client/react";
 import { useCallback, useState } from "react";
 
 import { EmployeesDocument, type EmployeesQueryVariables } from "@/__generated__/graphql";
-import { useSelectAll } from "@/lib/listPage";
+import { FRESH_READ, useSelectAll } from "@/lib/listPage";
 
 import { employeeListsRevision } from "./cache";
 import { type EmployeeRow, useCachedEmployeeRows } from "./employeeColumns";
@@ -79,6 +79,7 @@ function useReadEmployeeIds({ filter, orderBy }: EmployeesQueryVariables) {
         variables: { filter, orderBy, first: limit },
         // The ids must match the server now, not an older page in the cache.
         fetchPolicy: "network-only",
+        context: FRESH_READ,
       });
       return data!.employees.edges.map(({ node }) => node.id);
     },

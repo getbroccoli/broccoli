@@ -2,6 +2,7 @@ import { ApolloClient, ApolloLink, gql, InMemoryCache } from "@apollo/client";
 import { delay, of, throwError } from "rxjs";
 import { expect, it, vi } from "vitest";
 
+import { recordListsRevision } from "./liveRecords";
 import { readAfterReconnect } from "./readAfterReconnect";
 
 const COMPANY = gql`
@@ -87,6 +88,14 @@ it("keeps the company on screen while it reads it again after a reconnect", asyn
   expect(shown).toEqual([undefined, "Broccoli", "Acme Corp"]);
   expect(api.sent.filter((name) => name === "Company")).toHaveLength(2);
   company.unsubscribe();
+});
+
+it("tells record lists to read again what the cache does not hold", async () => {
+  const before = recordListsRevision();
+
+  await readAfterReconnect(clientAnswering().client);
+
+  expect(recordListsRevision()).toBeGreaterThan(before);
 });
 
 it("keeps the brand usable after reconnect while opening currency reads the newer server value", async () => {

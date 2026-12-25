@@ -32,7 +32,6 @@ const HOLDING_FIELDS: FieldDescription[] = [
     kind: "choice",
     options: CONDITION_OPTIONS,
     required: true,
-    default: "GOOD",
   },
   {
     name: "conditionIn",
