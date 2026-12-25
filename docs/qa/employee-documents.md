@@ -117,7 +117,7 @@ A new workspace has no document category. The Simple check needs a workspace of 
 - [ ] Rename the contract to "Contract 2026"; the row and preview update; Download of it saves "Contract 2026.pdf".
 - [ ] Its ⋯ menu offers Open, Download, Rename, Move to… and Delete. Move to… opens "Move “Contract 2026” to…" with a tree of the categories, Contract marked "Current folder" and the hint "Moving it doesn’t change who can see it."; choose Other; it lists in Other.
 - [ ] Delete it; the confirmation names it and Ana; toast "Document deleted"; it is gone.
-- [ ] Ana's History tab: as the owner, "added “Ana Silva contract.pdf” to Contract", "renamed “…” to “Contract 2026”", "moved “Contract 2026” from Contract to Other" and "deleted “Contract 2026” from Other", with Priya as author. As Priya, an admin and not the owner, a deleted document's lines name nothing: "added a document you can’t see".
+- [ ] Ana's History tab: as the owner, "added “Ana Silva contract.pdf” to Contract", "renamed “…” to “Contract 2026”", "moved “Contract 2026” from Contract to Other" and "deleted “Contract 2026” from Other", with Priya as author. As Priya, an admin and not the owner, the deleted document has no lines at all.
 - [ ] Opening the deleted document's old URL in a new tab answers 404.
 - [ ] Removing Ana while she has `diagram.png` shows "Delete this employee's documents first." and keeps her.
 

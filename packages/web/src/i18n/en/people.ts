@@ -271,7 +271,5 @@ export const peopleEn = {
   "people.history.document.deleted": "deleted “{name}” from {category}",
   "people.history.document.visibilityChanged":
     "changed who can see “{name}” from “{from}” to “{to}”",
-  "people.history.document.hiddenAdded": "added a document you can’t see",
-  "people.history.document.hiddenChanged": "changed a document you can’t see",
-  "people.history.document.hiddenDeleted": "deleted a document you can’t see",
+  "people.history.document.hidden": "changed a document you can’t see",
 } as const;
