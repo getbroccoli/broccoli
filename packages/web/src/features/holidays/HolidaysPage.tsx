@@ -38,6 +38,7 @@ export function HolidaysPage() {
             <Button
               variant="outline"
               size="icon-sm"
+              className="aria-disabled:opacity-50"
               aria-label={t("holidays.previousYear")}
               disabled={pastDates && year < thisYear}
               focusableWhenDisabled
@@ -51,6 +52,7 @@ export function HolidaysPage() {
             <Button
               variant="outline"
               size="icon-sm"
+              className="aria-disabled:opacity-50"
               aria-label={t("holidays.nextYear")}
               disabled={pastDates && year > thisYear}
               focusableWhenDisabled

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { mostUsedCalendar, timeOffChoiceOf } from "./setupCalendars";
+import { defaultCalendarOf, mostUsedCalendar, timeOffChoiceOf } from "./setupCalendars";
 
 it("starts people without a location on the calendar most people use", () => {
   const locations = [
@@ -21,6 +21,18 @@ it("prefers England and Wales over a calendar as many people use", () => {
 it("starts people on England and Wales while no location has a calendar", () => {
   expect(mostUsedCalendar([])).toBe("GB-ENG");
 });
+
+it.each([
+  { peopleWithoutLocation: 1, calendar: "DE-BY" },
+  { peopleWithoutLocation: 0, calendar: "GB-ENG" },
+])(
+  "starts new people on $calendar with $peopleWithoutLocation people left without a location",
+  ({ peopleWithoutLocation, calendar }) => {
+    const locations = [{ calendar: "GB-ENG", peopleCount: 9 }];
+
+    expect(defaultCalendarOf("DE-BY", locations, peopleWithoutLocation)).toBe(calendar);
+  },
+);
 
 it("sends terms once for each calendar in use", () => {
   const defaults = {

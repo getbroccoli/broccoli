@@ -1,4 +1,4 @@
-import { addDays, utcDay } from "@getbroccoli/web-sdk/format";
+import { utcDay } from "@getbroccoli/web-sdk/format";
 import {
   holidaysOf,
   shortDate,
@@ -21,7 +21,7 @@ export function weekChangeBox(
   startDate: string,
   planned: readonly (Holidays & { startDate: string; endDate?: string | null })[],
 ): ChangeBox {
-  const before = versionOn(planned, addDays(startDate, -1));
+  const before = versionOn(planned, startDate);
   const holidays = holidaysOf(week.bankHolidayCalendar, week.bankHolidayCalendarName);
   const summary = weekSummary(week);
   return {

@@ -2,6 +2,19 @@ import type { TurnOnTimeOffInput } from "../__generated__/schema";
 import { DEFAULT_CALENDAR } from "./timeOffOptions";
 
 /**
+ * The calendar for people without a location: the owner's pick while the page asks for one, which it
+ * doesn't once every person has a location, else the one most people use.
+ */
+export function defaultCalendarOf(
+  picked: string | undefined,
+  locations: readonly { calendar: string; peopleCount: number }[],
+  peopleWithoutLocation: number,
+): string {
+  const isAsked = locations.length === 0 || peopleWithoutLocation > 0;
+  return (isAsked && picked) || mostUsedCalendar(locations);
+}
+
+/**
  * The calendar most people use, which people without a location start on; England and Wales where
  * no other has more.
  */

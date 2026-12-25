@@ -51,6 +51,17 @@ it("names the public holidays a new week moves to", () => {
   ).toBe("Working week: Mon–Fri, 7.5 hours, Germany – Berlin public holidays");
 });
 
+it("compares the public holidays with the version it replaces from the same day", () => {
+  const nextWeek = { ...fullWeek, ...ENGLAND_AND_WALES };
+
+  expect(
+    weekChangeBox(nextWeek, "2026-12-01", [
+      { startDate: "2026-01-01", endDate: "2026-11-30", ...ENGLAND_AND_WALES },
+      { startDate: "2026-12-01", ...BERLIN },
+    ]).title,
+  ).toBe("Working week: Mon–Fri, 7.5 hours, England and Wales bank holidays");
+});
+
 it.each([
   { count: 6, text: "the 6 people" },
   { count: 1, text: "the 1 person" },

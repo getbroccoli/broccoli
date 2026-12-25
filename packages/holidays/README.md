@@ -22,7 +22,7 @@ A calendar's code is stored on people's working weeks, so a code once shipped is
 
 `generate/generate.py` writes `data/` with the open-source Python library [holidays](https://github.com/vacanza/holidays); its licence is in [data/NOTICE](data/NOTICE). UK dates are checked against [GOV.UK](https://www.gov.uk/bank-holidays.json). A weekly GitHub workflow regenerates the data and opens a pull request when dates changed.
 
-Each country covers 2019 to five years ahead. Later years are worked out from today's rules, so a one-off holiday appears once its country announces it and the source publishes it.
+A country covers up to 2019 to five years ahead; a year its source has no dates for, such as Sri Lanka from 2028, stays empty. Later years are worked out from today's rules, so a one-off holiday appears once its country announces it and the source publishes it.
 
 ## Fixing a date
 

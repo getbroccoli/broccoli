@@ -16,7 +16,7 @@ import { AllowanceCards } from "./AllowanceCards";
 import { AlsoReady } from "./AlsoReady";
 import { LocationCalendars } from "./LocationCalendars";
 import { Question } from "./Question";
-import { mostUsedCalendar, timeOffChoiceOf } from "./setupCalendars";
+import { defaultCalendarOf, timeOffChoiceOf } from "./setupCalendars";
 import { readTimeOffSetup, saveTimeOffSetup, type TimeOffSetupState } from "./timeOffChoice";
 import { DEFAULT_ANNUAL_LEAVE_POLICY_KEY, DEFAULT_WEEK } from "./timeOffOptions";
 import { useLocationCalendars } from "./useLocationCalendars";
@@ -61,7 +61,7 @@ export function TimeOffStep({ search }: Props) {
   const peopleCount = data?.import.readyEmployeeCount ?? 0;
   const withoutLocation =
     peopleCount - locations.reduce((sum, { peopleCount: count }) => sum + count, 0);
-  const defaultCalendar = state.calendar ?? mostUsedCalendar(chosen);
+  const defaultCalendar = defaultCalendarOf(state.calendar, chosen, withoutLocation);
   const calendars = new Set([defaultCalendar, ...chosen.map(({ calendar }) => calendar)]);
   const everyoneInUk = [...calendars].every(isUkCalendar);
   // One total for everyone needs one calendar for everyone, known only once each location has its own.
