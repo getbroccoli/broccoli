@@ -6,6 +6,7 @@ import {
   expensesServices,
   expensesTeam,
   financeEmployee,
+  readsOwnExpenses,
   recordMeal,
   rejectLast,
   setMealsLimit,
@@ -106,6 +107,20 @@ test("a quote refuses an expense already in a claim, as submitting does", async 
 
   expect(await services.checks.quoteClaim(employee.ctx, [lunch.id])).toMatchObject({ refusal });
   await expect(claimMeals(services, employee, [lunch.id])).rejects.toThrow(refusal);
+});
+
+test("a quote refuses who may only read their expenses, as submitting does", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const lunch = await recordMeal(services, employee.ctx);
+  const reader = { ...employee, ctx: readsOwnExpenses(orm, employee.id) };
+  const refusal = "You are not allowed to claim these expenses.";
+
+  expect(await services.checks.quoteClaim(reader.ctx, [lunch.id])).toMatchObject({ refusal });
+  await expect(claimMeals(services, reader, [lunch.id])).rejects.toThrow(refusal);
 });
 
 test("two currencies are refused before anything else, by the quote and by submitting", async ({

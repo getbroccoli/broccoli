@@ -31,12 +31,7 @@ import { CLAIM, CLAIM_RECORD_TYPE } from "./claimRecordType";
 import { claimFilterOf, type ClaimSelection } from "./claimSelection";
 import { toClaimViews, type ClaimView } from "./claimView";
 import type { ExpensesDependencies } from "./dependencies";
-import {
-  ONLY_EMPLOYEES_CLAIM,
-  EXPENSE,
-  EXPENSE_RECORD_TYPE,
-  expenseRecordValue,
-} from "./expenseRecordType";
+import { ONLY_EMPLOYEES_CLAIM, EXPENSE_RECORD_TYPE } from "./expenseRecordType";
 import type { ExpenseCheckService } from "./expenseCheckService";
 import { refreshEmployeeMileage, repriceForClaim } from "./mileageReprice";
 
@@ -135,11 +130,7 @@ export function createClaimService({
         const locked = await lockOwnExpenses(ctx, tx, employeeId, ids);
         const needs = await claimNeeds(tx, locked);
         if (needs) throw refusedClaim(needs);
-        const byId = new Map(locked.map((expense) => [expense.id, expense]));
-        const expenses = await repriceForClaim(
-          tx,
-          ids.map((id) => byId.get(id)!),
-        );
+        const expenses = await repriceForClaim(tx, locked);
         const pays = await checks.claimPays(ctx, tx, expenses, prepared);
         const total = await claimTotal(tx, expenses, pays);
         const created = await claimRepository(tx).insert({
@@ -276,7 +267,7 @@ function claimTitle(title: string | null): string | null {
   return trimmed;
 }
 
-/** The caller's own expenses, locked; NOT_FOUND for any other, CONFLICT for one already claimed. */
+/** The caller's own expenses, locked, in the order asked for; refused as `notClaimable` says. */
 async function lockOwnExpenses(
   ctx: SecurityContext,
   tx: Tx,
@@ -287,12 +278,10 @@ async function lockOwnExpenses(
   const own = expenses.filter((expense) => expense.employeeId === employeeId);
   // First, as the quote refuses them: it has no total to show for two currencies.
   claimCurrency(own);
-  const refused = notClaimable(ids, own);
+  const refused = await notClaimable(ctx, ids, own);
   if (refused) throw refused;
-  for (const shared of new Set(expenses.map((expense) => expense.shared))) {
-    await ctx.requireInScope(EXPENSE, "update", employeeId, expenseRecordValue(shared));
-  }
-  return expenses;
+  const byId = new Map(own.map((expense) => [expense.id, expense]));
+  return ids.map((id) => byId.get(id)!);
 }
 
 function claimedChanges(expense: StoredExpense): FieldChange[] {

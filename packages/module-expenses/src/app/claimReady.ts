@@ -1,6 +1,7 @@
 import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { Money } from "@getbroccoli/sdk/money";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   expenseRepository,
@@ -10,7 +11,7 @@ import {
 } from "../db";
 import { claimCurrency, joinedReasons, paysTotal } from "../domain";
 import { expenseNames } from "./expenseNames";
-import { isClaimable } from "./expenseRecordType";
+import { isClaimable, mayDo } from "./expenseRecordType";
 import { parsedId } from "./payoutShared";
 
 /** Most expenses one claim takes. */
@@ -39,14 +40,21 @@ export function claimedIds(expenseIds: readonly string[]): string[] {
 }
 
 /** Why these ids cannot be claimed, given the employee's `own` expenses among them; null when they can. */
-export function notClaimable(
+export async function notClaimable(
+  ctx: SecurityContext,
   ids: readonly string[],
   own: readonly StoredExpense[],
-): ApplicationError | null {
+): Promise<ApplicationError | null> {
   if (own.length !== ids.length) return new ApplicationError("NOT_FOUND", NO_SUCH_EXPENSE);
-  return own.every(isClaimable)
-    ? null
-    : new ApplicationError("CONFLICT", "An expense is already in a claim.");
+  if (!own.every(isClaimable)) {
+    return new ApplicationError("CONFLICT", "An expense is already in a claim.");
+  }
+  for (const expense of own) {
+    if (!(await mayDo(ctx, "update", expense))) {
+      return new ApplicationError("FORBIDDEN", "You are not allowed to claim these expenses.");
+    }
+  }
+  return null;
 }
 
 /** What the claim pays: its lines, less what limits cut. INVALID_INPUT when currencies differ. */

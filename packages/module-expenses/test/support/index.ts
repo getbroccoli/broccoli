@@ -39,6 +39,7 @@ export {
 export {
   expensesAgent,
   expensesEmployee,
+  readsOwnExpenses,
   expensesServices,
   expensesTeam,
   financeEmployee,

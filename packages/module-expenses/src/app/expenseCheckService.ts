@@ -164,7 +164,7 @@ async function quoteClaim(
       text,
     })),
     refusal:
-      notClaimable(ids, batch)?.message ??
+      (await notClaimable(ctx, ids, batch))?.message ??
       (await claimNeeds(deps.orm, batch)) ??
       (unpaid ? unpaidJourney(facts.names.get(unpaid.id)!) : claimRefusal(checks, pays, minor)),
   };

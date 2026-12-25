@@ -29,6 +29,7 @@ import {
   createOwnTotalsService,
   createPayoutService,
   createSettingsService,
+  EXPENSE,
   EXPENSE_RECORD_TYPE,
   expensesRecordTypes,
   finishClaimApprovals,
@@ -141,6 +142,15 @@ export async function expensesEmployee(
       definitions: registeredProfiles(),
     }),
   };
+}
+
+/** The employee signed in with a profile that only reads their expenses. */
+export function readsOwnExpenses(orm: Orm, employeeId: string) {
+  const onlyRecords = { shared: ["false"] };
+  return signedIn(orm, {
+    employeeId,
+    grants: [{ key: "read.own", object: EXPENSE, scope: "self", actions: ["read"], onlyRecords }],
+  });
 }
 
 /** Lena, who holds Finance as well as the everyday profile. */
