@@ -17,7 +17,6 @@ it("admits candidates on managed instances", async () => {
   const admission = configuredCandidateAdmission(deployment);
 
   await expect(admission.requireAdmitted("AGENT")).resolves.toBeUndefined();
-  expect(admission.packageUploads).toBe(true);
 });
 
 it("names the missing run URL when the agent slot has no run sites", async () => {

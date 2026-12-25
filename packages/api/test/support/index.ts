@@ -126,7 +126,7 @@ export {
 export { holdMigrationLock, type MigrationLockHolder } from "./migrationLock";
 export { createEmptyTestDatabase, createTestDatabase, type TestDatabase } from "./testDatabases";
 export { testSandboxDatabases } from "./testDatabases";
-export { TEST_OWNER, TestEnv, type SignedInOwner, type TestEnvOptions } from "./testEnv";
+export { TEST_OWNER, TestEnv, type TestEnvOptions } from "./testEnv";
 export { TestSeed } from "./testSeed";
 export { createSecretBox, TEST_SECRET_BOX } from "./testSecretBox";
 export { storedFileIds } from "./storedFileIds";
@@ -253,6 +253,7 @@ export { startServer, type RunningServer } from "../../src/core/server";
 export { assembleProfiles, readProfileDefinitions } from "../../src/core/security";
 export { EMPLOYEE_GRID, EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT } from "./builtInProfiles";
 export {
+  candidateAdmission,
   claimFreshPackageRun,
   startPackageRun,
   readyManagedPackageRun,
@@ -260,7 +261,9 @@ export {
   demoSandbox,
   nextSandboxRun,
   sandboxAgentTest,
+  sandboxRunUrl,
   sandboxTest,
+  type SandboxLive,
 } from "./sandboxes";
 export {
   configuredCandidateAdmission,
@@ -279,11 +282,8 @@ export {
   type ChildLauncher,
   type ControlTransport,
   type ClaimedRun,
-  type PrepareLauncher,
   type SandboxDatabases,
   type SandboxService,
-  type StartedRun,
-  type ModulePackageCatalog,
   type SlotControlService,
 } from "../../src/core/sandboxes";
 export { migrationPackage } from "./migrationPackage";
@@ -297,9 +297,7 @@ export { sandboxRows, sandboxRunState, sandboxStateSnapshot } from "./sandboxRow
 export { storeExamplePackage } from "./examplePackage";
 export { uploadTicket } from "./modulePackageUpload";
 export { createMailSettingsService } from "../../src/core/instance";
-export { createCaptureMailer } from "../../src/integrations/mail";
-export { renderEmail } from "../../src/integrations/mail";
-export type { SandboxLive } from "./sandboxes";
+export { createCaptureMailer, renderEmail } from "../../src/integrations/mail";
 
 export {
   createModulePackageService,

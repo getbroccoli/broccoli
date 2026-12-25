@@ -140,7 +140,7 @@ function registerLiveTools(
     run({
       tool: "sandbox_submit_candidate",
       answer: async () => {
-        await requireUploadsAccepted(sandboxes);
+        await sandboxes.requireUploadsAdmitted();
         return packages.issueUploadLink(ctx, { origin, clientId });
       },
     }),
@@ -223,15 +223,6 @@ async function answerBeforeSlot(
   await preparation.prepare("AGENT");
   const message = `Preparing a place to run your sandbox. Call ${tool} again with the same arguments in about ${PREPARING_RETRY_SECONDS} seconds.`;
   return { state: "PREPARING" as const, retryAfterSeconds: PREPARING_RETRY_SECONDS, message };
-}
-
-/** Refuses an upload while the agent slot shares live's site. */
-async function requireUploadsAccepted(sandboxes: SandboxService): Promise<void> {
-  if (await sandboxes.acceptsPackageUploads()) return;
-  throw new ApplicationError(
-    "UNAVAILABLE",
-    "Candidate packages need the agent slot on a site apart from live's; its owner can move it.",
-  );
 }
 
 /** A new sandbox from a name and any packages, or a stored one by its id. */
