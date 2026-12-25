@@ -114,7 +114,6 @@
       "src/features/labels",
       "src/features/setup",
       "src/i18n",
-      "src/lib/filterBarText",
       "src/lib/listPage",
       "src/lib/useFileDrop"
     ],
@@ -127,7 +126,6 @@
       "src/features/records",
       "src/features/termsDisplay",
       "src/i18n",
-      "src/lib/filterBarText",
       "src/lib/listPage",
       "src/lib/modules",
       "src/lib/tenure",
@@ -228,7 +226,6 @@
       "src/lib/useSessionChange"
     ],
     "src/lib/ChipFieldTrigger": [],
-    "src/lib/filterBarText": ["src/i18n"],
     "src/lib/listPage": ["src/apollo"],
     "src/lib/postJson": [],
     "src/lib/sameOriginPath": [],
@@ -256,7 +253,6 @@
     ],
     "src/features/pageView": [
       "src/lib/ChipFieldTrigger",
-      "src/lib/filterBarText",
       "src/lib/listPage",
       "src/__generated__",
       "src/apollo",

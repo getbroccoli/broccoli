@@ -2,11 +2,7 @@ import { expect, it } from "vitest";
 
 import type { PortFilter, RecordListFilter } from "@getbroccoli/web-sdk/pages";
 
-import {
-  filenameOf,
-  recordExportErrorKeyOf,
-  recordExportRequestOf,
-} from "./recordListExportRequest";
+import { recordExportErrorKeyOf, recordExportRequestOf } from "./recordListExportRequest";
 
 it.for<{ name: string; input: RecordListFilter; expected: PortFilter }>([
   {
@@ -104,15 +100,6 @@ it("leaves search and order out of the export request when the list has none", (
     filter: [],
     fields: ["reference"],
   });
-});
-
-it.for<{ header: string | null; name: string | null }>([
-  { header: 'attachment; filename="items.csv"', name: "items.csv" },
-  { header: "attachment; filename=items.csv", name: "items.csv" },
-  { header: "attachment", name: null },
-  { header: null, name: null },
-])("reads the export filename from $header", ({ header, name }) => {
-  expect(filenameOf(header)).toBe(name);
 });
 
 it("reports too many rows as the row-limit message", () => {

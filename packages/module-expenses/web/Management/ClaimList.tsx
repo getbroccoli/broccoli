@@ -1,3 +1,4 @@
+import { PersonLine } from "@getbroccoli/web-sdk/people";
 import { useQuery } from "@getbroccoli/web-sdk/data";
 import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { useNavigate } from "@getbroccoli/web-sdk/router";
@@ -18,7 +19,6 @@ import { claimQueryOf } from "./claimFilters";
 import { ClaimEmpty } from "./ClaimEmpty";
 import { ClaimExportMenu } from "./ClaimExportMenu";
 import { ClaimToolbar } from "./ClaimToolbar";
-import { PersonLine } from "./PersonLine";
 import { type PayPerson, personName, usePayPeople } from "./payPeople";
 import { PhoneName } from "./PhoneName";
 import { UndoPaidDialog } from "./UndoPaidDialog";

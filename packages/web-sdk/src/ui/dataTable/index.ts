@@ -17,6 +17,7 @@ export { TableToolbarButton } from "./TableToolbarButton";
 export { TableViews } from "./TableViews";
 export {
   FilterBar,
+  filterBarText,
   type FilterBarSearch,
   type FilterBarText,
   type FilterLinkPickerProps,

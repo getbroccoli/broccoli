@@ -1,7 +1,7 @@
 import { type MessageKey, t } from "../../copy";
 
 /** The largest file an upload accepts, as the server takes it. */
-const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
 /** The extensions an upload accepts, as the server lists them; the server stays the authority. */
 const ATTACHMENT_EXTENSIONS = new Set([

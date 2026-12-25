@@ -7,8 +7,7 @@ import {
   formatMoneyValue,
   moneyAmountText,
 } from "@getbroccoli/web-sdk/format";
-import { Button, Input } from "@getbroccoli/web-sdk/ui";
-import { Info } from "@phosphor-icons/react";
+import { Button, Input, Notice } from "@getbroccoli/web-sdk/ui";
 import type { ReactNode } from "react";
 
 import {
@@ -139,19 +138,13 @@ export function ForeignSpend({ values, onChange, companyCurrency, disabled }: Pr
         onRate={(rate) => apply(rateDraft(foreign, reference?.rate ?? "", rate))}
       />
       {warn && reference && tolerance !== undefined && (
-        <p
-          role="status"
-          className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
-        >
-          <Info aria-hidden className="mt-0.5 shrink-0" />
-          <span>
-            {t("expense.foreign.differs", {
-              rate: shownRate(rateShown),
-              percent: differencePercentText(rateShown, reference.rate),
-              tolerance: String(tolerance),
-            })}
-          </span>
-        </p>
+        <Notice>
+          {t("expense.foreign.differs", {
+            rate: shownRate(rateShown),
+            percent: differencePercentText(rateShown, reference.rate),
+            tolerance: String(tolerance),
+          })}
+        </Notice>
       )}
     </section>
   );

@@ -1,14 +1,11 @@
+import { saveResponseFile } from "@getbroccoli/web-sdk/data";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { t } from "@/i18n";
 import { postJson } from "@/lib/postJson";
 
-import {
-  filenameOf,
-  recordExportErrorKeyOf,
-  recordExportRequestOf,
-} from "./recordListExportRequest";
+import { recordExportErrorKeyOf, recordExportRequestOf } from "./recordListExportRequest";
 import type { RecordListToolbarList } from "./recordListToolbar";
 
 type Input = { recordType: string | undefined; list: RecordListToolbarList };
@@ -35,8 +32,7 @@ export function useRecordListExport({ recordType, list }: Input) {
         toast.error(t(recordExportErrorKeyOf(body?.code)));
         return;
       }
-      const blob = await response.blob();
-      downloadBlob(blob, filenameOf(response.headers.get("content-disposition")) ?? "records.csv");
+      await saveResponseFile(response, "records.csv");
     } catch {
       toast.error(t("processes.list.exportFailed"));
     } finally {
@@ -45,16 +41,4 @@ export function useRecordListExport({ recordType, list }: Input) {
   };
 
   return { busy, exportList };
-}
-
-function downloadBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.hidden = true;
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  URL.revokeObjectURL(url);
 }

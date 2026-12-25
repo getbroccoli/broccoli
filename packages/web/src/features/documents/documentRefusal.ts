@@ -1,7 +1,6 @@
-import { type MessageKey, t } from "@/i18n";
+import { MAX_ATTACHMENT_BYTES } from "@getbroccoli/web-sdk/records";
 
-/** The largest file an upload accepts, as the server takes it. */
-const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+import { type MessageKey, t } from "@/i18n";
 
 /** The extensions an upload accepts, as the server lists them; the server stays the authority. */
 const DOCUMENT_EXTENSIONS = new Set(["pdf", "png", "jpg", "jpeg", "heic", "docx", "xlsx", "txt"]);
@@ -36,7 +35,7 @@ const ERROR_KEYS: Record<string, MessageKey> = {
  */
 export function documentRefusalOf(file: Pick<File, "name" | "size">): DocumentRefusal | null {
   if (file.size === 0) return "empty_file";
-  if (file.size > MAX_DOCUMENT_BYTES) return "too_large";
+  if (file.size > MAX_ATTACHMENT_BYTES) return "too_large";
   const extension = file.name.slice(file.name.lastIndexOf(".") + 1).toLowerCase();
   return DOCUMENT_EXTENSIONS.has(extension) ? null : "unsupported_file";
 }

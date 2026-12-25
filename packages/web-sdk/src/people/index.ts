@@ -8,4 +8,6 @@ export {
   type PersonTabPart,
   type PersonTabPerson,
 } from "./personParts";
+export { PersonLine } from "./PersonLine";
+export { RemovalWarning } from "./RemovalWarning";
 export { useViewer, type Viewer, ViewerProvider } from "./viewer";

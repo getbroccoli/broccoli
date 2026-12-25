@@ -1,7 +1,11 @@
-import { filterChipValueText, type FilterChip, type FilterField } from "@getbroccoli/web-sdk/ui";
+import {
+  filterBarText,
+  filterChipValueText,
+  type FilterChip,
+  type FilterField,
+} from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
-import { filterBarText } from "@/lib/filterBarText";
 
 export type SearchEmptyField = {
   name: string;

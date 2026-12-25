@@ -1,5 +1,4 @@
 import { categoryLimitCopy } from "./categoryLimitCopy";
-import { filtersEn } from "./filtersEn";
 import { newExpenseCopy } from "./newExpenseCopy";
 import { optionsCopy } from "./optionsCopy";
 import { ownMoneyCopy } from "./ownMoneyCopy";
@@ -284,5 +283,4 @@ export const expensesEn = {
   "removal.unpaid":
     "{firstName} has {count} claims that aren’t paid yet. Settle them first, or they are deleted unpaid.",
   "removal.failed": "Couldn’t check whether {firstName} has unpaid claims.",
-  ...filtersEn,
 };

@@ -28,6 +28,7 @@ export {
   TableSkeleton,
   TableState,
   FilterBar,
+  filterBarText,
   type FilterBarSearch,
   type FilterBarText,
   type FilterLinkPickerProps,
@@ -84,6 +85,7 @@ export {
 export { FieldError, OptionCard, SecretField } from "./form";
 export { Input } from "./input";
 export { Label } from "./label";
+export { Notice } from "./Notice";
 export {
   Popover,
   PopoverContent,

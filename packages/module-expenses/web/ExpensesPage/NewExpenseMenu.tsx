@@ -1,4 +1,5 @@
 import { usePayloadMutation, useQuery } from "@getbroccoli/web-sdk/data";
+import { sendAttachment } from "@getbroccoli/web-sdk/records";
 import {
   Button,
   DropdownMenu,
@@ -18,7 +19,7 @@ import {
   SyncReceiptDocument,
 } from "../__generated__/graphql";
 import { t } from "../i18n";
-import { postReceiptAttachment, receiptRefusal, toastRefusedReceipts } from "../receiptUpload";
+import { receiptRefusal, toastRefusedReceipts } from "../receiptUpload";
 
 import { MileageDialog } from "./MileageDialog";
 import { PerDiemDialog } from "./PerDiemDialog";
@@ -125,13 +126,13 @@ async function scanFile(
   const prepared = await prepare().catch(() => null);
   const expenseId = prepared?.expense?.id;
   if (!expenseId) return null;
-  const attachmentId = await postReceiptAttachment(file, expenseId);
-  if (!attachmentId) {
+  const stored = await sendAttachment(file, "expenses.Expense", expenseId).result;
+  if (typeof stored === "string") {
     await remove({ variables: { input: { id: expenseId } } }).catch(() => undefined);
     return null;
   }
   const synced = await sync({
-    variables: { input: { expenseId, attachmentId, removed: false } },
+    variables: { input: { expenseId, attachmentId: stored.id, removed: false } },
   }).catch(async () => {
     await remove({ variables: { input: { id: expenseId } } }).catch(() => undefined);
     return null;

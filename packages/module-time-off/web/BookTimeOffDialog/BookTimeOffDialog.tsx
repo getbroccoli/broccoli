@@ -1,3 +1,4 @@
+import { PersonLine } from "@getbroccoli/web-sdk/people";
 import { useQuery } from "@getbroccoli/web-sdk/data";
 import { CaretDown } from "@phosphor-icons/react";
 import { useState } from "react";
@@ -20,7 +21,6 @@ import { BookingSummary } from "./BookingSummary";
 import { DatesPane } from "./DatesPane";
 import { DayByDayPane } from "./DayByDayPane";
 import { Field } from "./Field";
-import { PersonLine } from "./PersonLine";
 import { TypeMenu } from "./TypeMenu";
 import { WhoPicker } from "./WhoPicker";
 

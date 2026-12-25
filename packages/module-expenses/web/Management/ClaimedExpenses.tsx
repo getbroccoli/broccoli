@@ -1,3 +1,4 @@
+import { PersonLine } from "@getbroccoli/web-sdk/people";
 import { useQuery } from "@getbroccoli/web-sdk/data";
 import { Link, useNavigate } from "@getbroccoli/web-sdk/router";
 import { DataTable, type DataTableColumn } from "@getbroccoli/web-sdk/ui";
@@ -10,7 +11,6 @@ import { ExpenseStatusPill } from "../ExpenseStatusPill";
 import { PaidAmount } from "../PaidAmount";
 import { useFirstPageWhenEmpty } from "../useFirstPageWhenEmpty";
 
-import { PersonLine } from "./PersonLine";
 import { type PayPerson, usePayPeople } from "./payPeople";
 import { PhoneName } from "./PhoneName";
 
