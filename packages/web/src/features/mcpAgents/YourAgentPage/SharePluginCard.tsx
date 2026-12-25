@@ -23,6 +23,7 @@ export function SharePluginCard() {
       </div>
       <Link
         to="/settings/workspace"
+        hash="plugin-settings"
         className={cn(
           buttonVariants({ variant: "outline", size: "sm" }),
           "max-sm:h-11 max-sm:w-full",

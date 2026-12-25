@@ -1,7 +1,7 @@
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { cn } from "@getbroccoli/web-sdk/ui";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { t } from "@/i18n";
 
@@ -56,11 +56,12 @@ export function PageHeader({
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => {
+  // Measured before paint: the router scrolls to a link's anchor as soon as the page is in place.
+  useLayoutEffect(() => {
     const root = document.documentElement;
-    const measure = new ResizeObserver(() =>
-      root.style.setProperty(BAR_HEIGHT, `${bar.current!.offsetHeight}px`),
-    );
+    const setBarHeight = () => root.style.setProperty(BAR_HEIGHT, `${bar.current!.offsetHeight}px`);
+    setBarHeight();
+    const measure = new ResizeObserver(setBarHeight);
     measure.observe(bar.current!);
     return () => {
       measure.disconnect();
