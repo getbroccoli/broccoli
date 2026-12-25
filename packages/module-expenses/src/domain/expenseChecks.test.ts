@@ -302,7 +302,7 @@ describe("checkExpenses", () => {
     ]);
   });
 
-  it("names the one person when a limit per person pays only part", () => {
+  it("leaves out the number of people when it is one", () => {
     const lunch = meal({ totalMinor: 3150n, lines: [line({ amountMinor: 3150n })] });
     const limit = mealsLimit({
       action: "pay_up_to_limit",
@@ -311,7 +311,7 @@ describe("checkExpenses", () => {
     });
 
     expect(textsOf(checkExpenses([lunch], context({ limits: [limit] })))).toEqual([
-      "You get £20.00 of £31.50. Meals pays up to £20.00 a person for 1 person.",
+      "You get £20.00 of £31.50. Meals pays up to £20.00 a person.",
     ]);
   });
 

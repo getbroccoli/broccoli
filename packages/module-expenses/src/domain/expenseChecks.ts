@@ -216,8 +216,8 @@ function cutCheck(
 }
 
 function forPeople(limit: CategoryLimit, { people }: CheckExpense): string {
-  if (limit.basis !== "per_person") return "";
-  return ` for ${people.toLocaleString("en-GB")} ${people === 1 ? "person" : "people"}`;
+  if (limit.basis !== "per_person" || people === 1) return "";
+  return ` for ${people.toLocaleString("en-GB")} people`;
 }
 
 function duplicateCheck(
