@@ -7,6 +7,7 @@ import { paginate } from "@getbroccoli/sdk/db";
 import {
   AGENT_ACTIVITY_SORT_VALUES,
   agentActivityRepository,
+  type AgentActivityCaller,
   type StoredAgentActivity,
 } from "../db";
 import type { AgentActivityOutcome } from "../domain";
@@ -22,10 +23,10 @@ export interface AgentActivityService {
   recordCall: (ctx: SecurityContext, call: AgentCall) => Promise<void>;
   /** When Broccoli last answered this agent in the caller's recent activity. */
   lastAnsweredAt: (ctx: SecurityContext, connectionId: string) => Promise<Date | null>;
-  /** The caller's agent activity, newest first, paged; empty for a caller who is no user. */
+  /** The person's agent activity, newest first, paged, of one kind of caller or of all; empty for a caller who is no user. */
   listMyActivity: (
     ctx: SecurityContext,
-    page: PageArgs,
+    page: PageArgs & { caller?: AgentActivityCaller | null },
   ) => Promise<Connection<StoredAgentActivity>>;
   /** Deletes everyone's activity older than 30 days. */
   deleteOldActivity: (ctx: SecurityContext) => Promise<void>;
@@ -77,13 +78,13 @@ export function createAgentActivityService({
       if (!userId) return null;
       return agentActivityRepository(orm).findLastAnswer(userId, connectionId, activityCutoff());
     },
-    async listMyActivity(ctx, page) {
+    async listMyActivity(ctx, { caller, ...page }) {
       const userId = agentUserOf(ctx);
       return paginate(page, {
         order: { field: "NEWEST", direction: "DESC" },
         keysetValues: { NEWEST: AGENT_ACTIVITY_SORT_VALUES },
         fetch: async ({ after, limit }) =>
-          userId ? agentActivityRepository(orm).findPage(userId, { after, limit }) : [],
+          userId ? agentActivityRepository(orm).findPage(userId, { after, limit, caller }) : [],
       });
     },
     async deleteOldActivity(ctx) {

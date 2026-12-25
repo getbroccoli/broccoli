@@ -1,6 +1,6 @@
 export { AGENT_ACTIVITY_SORT_VALUES, agentActivityRepository } from "./agentActivityRepository";
 export { agentActivity } from "./agentActivityTable";
-export type { StoredAgentActivity } from "./agentActivityRepository";
+export type { AgentActivityCaller, StoredAgentActivity } from "./agentActivityRepository";
 export { agentConnectionRepository } from "./agentConnectionRepository";
 export type {
   StoredAgentConnection,

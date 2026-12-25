@@ -19,6 +19,7 @@ import { t } from "@/i18n";
 import { useFavicon } from "@/lib/useFavicon";
 
 import { CompanyLogo } from "./CompanyLogo";
+import { settingsPathsOf } from "./settingsMenu";
 import { useMenuFinalFocus } from "./useMenuFinalFocus";
 import { useSettingsMenu } from "./useSettingsMenu";
 import { WorkspaceName } from "./WorkspaceName";
@@ -34,8 +35,7 @@ export function WorkspaceMenu() {
   // Outside the menu, which closes when an item is chosen.
   const [exitingDemo, setExitingDemo] = useState(false);
   const logo = <CompanyLogo url={company?.logoUrl} />;
-  const { company: companySettings, modules } = useSettingsMenu();
-  const canManage = companySettings.length + modules.length > 0;
+  const hasSettings = settingsPathsOf(useSettingsMenu()).length > 0;
   const canReset = me.operations.includes("RESET_WORKSPACE");
 
   return (
@@ -75,8 +75,8 @@ export function WorkspaceMenu() {
               />
             </DropdownMenuLabel>
           </DropdownMenuGroup>
-          {canManage && <DropdownMenuSeparator />}
-          {canManage && (
+          {hasSettings && <DropdownMenuSeparator />}
+          {hasSettings && (
             <DropdownMenuItem render={<Link to="/settings" />}>
               <GearSix size={14} />
               {t("settings.title")}

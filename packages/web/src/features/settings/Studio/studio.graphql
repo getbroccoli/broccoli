@@ -9,10 +9,6 @@ query Studio($after: String) {
       lastName
     }
   }
-  setup {
-    id
-    mode
-  }
   myAgentConnection {
     id
   }

@@ -131,7 +131,6 @@ export function StudioPage() {
                 overview={overview}
                 personName={personName}
                 connected={connected}
-                selfHosted={data.setup.mode === "SELF_HOSTED"}
                 dismissedAttemptId={dismissedAttemptId}
                 publishRequested={publishRequested}
                 unreachable={unreachable}
@@ -146,7 +145,7 @@ export function StudioPage() {
             </TabsPanel>
           </Tabs>
         ) : (
-          <StudioIntro selfHosted={data.setup.mode === "SELF_HOSTED"} />
+          <StudioIntro />
         )
       ) : error ? (
         <div role="alert" className="flex flex-col items-start gap-3">

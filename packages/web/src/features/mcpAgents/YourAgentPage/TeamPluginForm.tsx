@@ -6,20 +6,23 @@ import { toast } from "sonner";
 import { type AgentPluginClient, SetAgentPluginUrlDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { PluginDownload } from "./PluginDownload";
+import { AGENT_APPS } from "./agentApps";
 
-type Props = { client: AgentPluginClient; saved: string | null };
+type Props = {
+  client: AgentPluginClient;
+  saved: string | null;
+  onSaved: () => void;
+};
 
-/** Each provider has its own link. Clearing it restores personal downloads. */
-export function TeamPluginForm({ client, saved }: Props) {
+/** The link to the plugin an admin shared in one app. Clearing it stops offering the plugin. */
+export function TeamPluginForm({ client, saved, onSaved }: Props) {
   const [typed, setTyped] = useState<string | null>(null);
   const [save, { loading, error, payloadError, reset }] =
     usePayloadMutation(SetAgentPluginUrlDocument);
   const value = typed ?? saved ?? "";
   const url = value.trim() || null;
-  const chatGPT = client === "CHATGPT";
   const id = `plugin-${client}`;
-  const name = t(chatGPT ? "mcpAgents.tabs.chatgpt" : "mcpAgents.tabs.claude");
+  const { name } = AGENT_APPS[client];
   const failure = payloadError
     ? t("mcpAgents.plugin.invalid", { client: name })
     : error
@@ -32,6 +35,7 @@ export function TeamPluginForm({ client, saved }: Props) {
     try {
       await save({ variables: { client, url } });
       setTyped(null);
+      onSaved();
       toast(t(url ? "mcpAgents.plugin.saved" : "mcpAgents.plugin.removed", { client: name }));
     } catch {
       // The mutation hook provides the error shown with this link.
@@ -39,36 +43,33 @@ export function TeamPluginForm({ client, saved }: Props) {
   }
 
   return (
-    <div className="flex flex-col items-start gap-3 border-t pt-4 text-sm">
-      <PluginDownload client={client} />
-      <p>{t(chatGPT ? "mcpAgents.chatgpt.share" : "mcpAgents.claude.share")}</p>
-      <form
-        className="flex w-full flex-col gap-2"
-        onSubmit={(event) => void submit(event)}
-        noValidate
-      >
-        <Label htmlFor={id}>{t("mcpAgents.plugin.label", { client: name })}</Label>
-        <div className="flex flex-wrap gap-2">
-          <Input
-            id={id}
-            type="url"
-            autoComplete="off"
-            className="h-9 min-w-0 flex-1 basis-44"
-            value={value}
-            readOnly={loading}
-            aria-invalid={!!failure}
-            aria-describedby={`${id}-error`}
-            onChange={(event) => {
-              setTyped(event.target.value);
-              reset();
-            }}
-          />
-          <Button className="h-9" type="submit" disabled={url === saved || loading}>
-            {t(!url && saved ? "mcpAgents.plugin.remove" : "settings.workspace.company.save")}
-          </Button>
-        </div>
-        <FieldError id={`${id}-error`} message={failure} />
-      </form>
-    </div>
+    <form
+      className="flex w-full flex-col gap-2"
+      onSubmit={(event) => void submit(event)}
+      noValidate
+    >
+      <Label htmlFor={id}>{t("mcpAgents.plugin.label", { client: name })}</Label>
+      <div className="flex gap-2 max-sm:flex-col">
+        <Input
+          id={id}
+          type="url"
+          autoComplete="off"
+          placeholder={t("mcpAgents.plugin.placeholder")}
+          className="h-9 min-w-0 flex-1 max-sm:h-11 max-sm:flex-none"
+          value={value}
+          readOnly={loading}
+          aria-invalid={!!failure}
+          aria-describedby={`${id}-error`}
+          onChange={(event) => {
+            setTyped(event.target.value);
+            reset();
+          }}
+        />
+        <Button className="h-9 max-sm:h-11" type="submit" disabled={url === saved || loading}>
+          {t(!url && saved ? "mcpAgents.plugin.remove" : "settings.workspace.company.save")}
+        </Button>
+      </div>
+      <FieldError id={`${id}-error`} message={failure} />
+    </form>
   );
 }

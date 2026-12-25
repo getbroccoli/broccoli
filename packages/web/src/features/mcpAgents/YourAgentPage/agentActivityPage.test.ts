@@ -1,7 +1,6 @@
 import { expect, it } from "vitest";
 
 import {
-  agentActivityShowsSection,
   filterRecentAgentActivityCalls,
   isRecentAgentActivityCall,
   mergeAgentActivityPage,
@@ -150,28 +149,4 @@ it("preserves the order of mixed old and new calls", () => {
   });
 
   expect(filterRecentAgentActivityCalls([newest, expired, older], now)).toEqual([newest, older]);
-});
-
-it("shows the section for a connected agent with no tokens and no calls", () => {
-  expect(agentActivityShowsSection({ tokenOnly: false, hasTokens: false, calls: [] })).toBe(true);
-});
-
-it("shows the section on a tokens-only page with a token and no calls", () => {
-  expect(agentActivityShowsSection({ tokenOnly: true, hasTokens: true, calls: [] })).toBe(true);
-});
-
-it("shows the section on a tokens-only page when a call carries a token name", () => {
-  const tokened = call({ id: "tokened", tokenName: "Claude Code" });
-
-  expect(agentActivityShowsSection({ tokenOnly: true, hasTokens: false, calls: [tokened] })).toBe(
-    true,
-  );
-});
-
-it("hides the section on a tokens-only page with no tokens and only non-token calls", () => {
-  const nonToken = call({ id: "non-token", tokenName: null });
-
-  expect(agentActivityShowsSection({ tokenOnly: true, hasTokens: false, calls: [nonToken] })).toBe(
-    false,
-  );
 });

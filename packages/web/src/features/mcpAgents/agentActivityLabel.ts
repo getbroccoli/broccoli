@@ -12,49 +12,17 @@ export interface AgentActivityCaller {
   label: string;
 }
 
-/** Who a call belongs to: the person and their token, or the connected agent. */
-export function agentActivityAgent({ clientName, tokenName }: AgentCaller, person: string): string {
-  if (tokenName) return t("mcpAgents.activity.viaToken", { person, token: tokenName });
-  return clientName ?? t("mcpAgents.unnamedClient");
+/** Who made a call: the token by its name, or the connected agent. */
+export function agentActivityAgent({ clientName, tokenName }: AgentCaller): string {
+  return tokenName ?? clientName ?? t("mcpAgents.unnamedClient");
 }
 
 /** A caller's stable key and label: a token, a connected agent, or an unnamed agent. */
-export function agentActivityCaller(caller: AgentCaller, person: string): AgentActivityCaller {
-  if (caller.tokenName) {
-    return {
-      key: `token:${caller.tokenName}`,
-      label: agentActivityAgent(caller, person),
-    };
-  }
+export function agentActivityCaller(caller: AgentCaller): AgentActivityCaller {
   return {
-    key: `client:${caller.clientName ?? ""}`,
-    label: agentActivityAgent(caller, person),
+    key: caller.tokenName ? `token:${caller.tokenName}` : `client:${caller.clientName ?? ""}`,
+    label: agentActivityAgent(caller),
   };
-}
-
-/** Whether a list of calls includes more than one distinct caller. */
-export function agentActivityHasMixedCallers(
-  calls: readonly AgentCaller[],
-  person: string,
-): boolean {
-  const keys = new Set(calls.map((call) => agentActivityCaller(call, person).key));
-  return keys.size > 1;
-}
-
-/**
- * Whether rows show their caller. Mixed callers always do; a sole caller is omitted only when
- * the connected card already names that same caller.
- */
-export function agentActivityShowsCallers(
-  calls: readonly AgentCaller[],
-  person: string,
-  identifiedCaller?: string,
-): boolean {
-  if (agentActivityHasMixedCallers(calls, person)) return true;
-  const [first] = calls;
-  if (!first) return false;
-  if (first.tokenName) return true;
-  return agentActivityCaller(first, person).label !== identifiedCaller;
 }
 
 /** What the agent did, in the person's words; never what it read or asked. */

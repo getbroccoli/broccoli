@@ -31,14 +31,11 @@ export type KeyedAgentActivityRow = AgentActivityRow & { key: string };
  * Builds the visible rows newest first. Only consecutive answered calls from the same caller for
  * the same tool and result count group together; refused and failed calls always stay single.
  */
-export function groupAgentActivity(
-  calls: readonly AgentActivityCall[],
-  personName: string,
-): AgentActivityRow[] {
+export function groupAgentActivity(calls: readonly AgentActivityCall[]): AgentActivityRow[] {
   const rows: AgentActivityRow[] = [];
   for (const call of calls) {
     const previous = rows.at(-1);
-    const caller = agentActivityCaller(call, personName);
+    const caller = agentActivityCaller(call);
     if (previous && groupsWith(previous, call, caller.key)) {
       previous.calls.push(call);
       continue;

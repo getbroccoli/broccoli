@@ -155,6 +155,7 @@
       "src/__generated__",
       "src/apollo",
       "src/features/auth",
+      "src/features/externalAgents",
       "src/i18n",
       "src/lib/modules",
       "src/lib/postJson",

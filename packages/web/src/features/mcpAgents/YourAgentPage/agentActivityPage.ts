@@ -37,16 +37,3 @@ export function filterRecentAgentActivityCalls(
 ): AgentActivityCall[] {
   return calls.filter(({ calledAt }) => isRecentAgentActivityCall(calledAt, now));
 }
-
-/** Whether the activity section shows; a tokens-only page hides it without tokens or token calls. */
-export function agentActivityShowsSection({
-  tokenOnly,
-  hasTokens,
-  calls,
-}: {
-  tokenOnly: boolean;
-  hasTokens: boolean;
-  calls: readonly AgentActivityCall[];
-}): boolean {
-  return !tokenOnly || hasTokens || calls.some(({ tokenName }) => tokenName !== null);
-}

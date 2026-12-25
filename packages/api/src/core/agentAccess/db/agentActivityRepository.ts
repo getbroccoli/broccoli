@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lt } from "drizzle-orm";
+import { and, desc, eq, gte, isNotNull, isNull, lt } from "drizzle-orm";
 import { z } from "zod";
 import { type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 
@@ -13,14 +13,21 @@ export interface AgentActivityRepository {
   insert(userId: string, line: NewAgentActivity): Promise<void>;
   /** Latest successful tool call for this person's OAuth connection. */
   findLastAnswer(userId: string, connectionId: string, since: Date): Promise<Date | null>;
-  /** Up to `limit` of the person's lines, newest first, older than the line `after`. */
+  /** Up to `limit` of the person's lines, newest first, older than the line `after`; of `caller` only when given. */
   findPage(
     userId: string,
-    page: { after: AgentActivitySortValues | null; limit: number },
+    page: {
+      after: AgentActivitySortValues | null;
+      limit: number;
+      caller?: AgentActivityCaller | null;
+    },
   ): Promise<KeysetRow<StoredAgentActivity, AgentActivitySortValues>[]>;
   /** Deletes everyone's lines from before `cutoff`. */
   deleteCalledBefore(cutoff: Date): Promise<void>;
 }
+
+/** Who made a call: the connected agent, or a script or agent holding a token. */
+export type AgentActivityCaller = "connected_agent" | "agent_token";
 
 export interface StoredAgentActivity {
   id: string;
@@ -74,7 +81,7 @@ export function agentActivityRepository(db: Orm | Tx): AgentActivityRepository {
         .limit(1);
       return answer?.calledAt ?? null;
     },
-    async findPage(userId, { after, limit }) {
+    async findPage(userId, { after, limit, caller }) {
       const rows = await orm()
         .select({
           id: agentActivity.id,
@@ -95,6 +102,8 @@ export function agentActivityRepository(db: Orm | Tx): AgentActivityRepository {
           and(
             eq(agentActivity.userId, userId),
             after ? lt(agentActivity.id, BigInt(after[0])) : undefined,
+            caller === "connected_agent" ? isNull(agentActivity.agentTokenId) : undefined,
+            caller === "agent_token" ? isNotNull(agentActivity.agentTokenId) : undefined,
           ),
         )
         .orderBy(desc(agentActivity.id))

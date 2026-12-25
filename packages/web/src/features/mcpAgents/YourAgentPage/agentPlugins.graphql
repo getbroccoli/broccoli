@@ -1,10 +1,7 @@
 query AgentPlugins {
-  setup {
-    id
-    mode
-  }
   company {
     id
+    name
     chatgptPluginUrl
     claudePluginUrl
   }

@@ -6,10 +6,11 @@ import { t } from "@/i18n";
 import { activeIndexOf } from "./LeftNav/activeMenuPath";
 import type { NavItem } from "./LeftNav/NavList";
 
-/** The Settings menu: the company's own settings, then the modules'. */
+/** The Settings menu: the company's own settings, the modules', then the person's own. */
 export interface SettingsMenu {
   company: SettingsEntry[];
   modules: SettingsEntry[];
+  personal: SettingsEntry[];
 }
 
 /** One line of the menu; its pages are tabs when there are several. */
@@ -41,15 +42,19 @@ export function settingsMenuOf(
       ...moduleSettingsOf(viewer, moduleParts, moduleOptions),
       ...(mode === "SANDBOX" ? [] : moduleManagementOf(viewer)),
     ].map(entryOfPage),
+    // A token acts as its owner, so nobody manages one while acting as someone else.
+    personal: pageIf(!viewer.actingAs, "/settings/tokens", t("mcpAgents.tokens.title")).map(
+      entryOfPage,
+    ),
   };
 }
 
 /** The entry and the page of it that an address belongs to; undefined for a page the menu does not show. */
 export function openSettingsEntry(
-  { company, modules }: SettingsMenu,
+  { company, modules, personal }: SettingsMenu,
   pathname: string,
 ): { entry: SettingsEntry; page: NavItem } | undefined {
-  const pages = [...company, ...modules].flatMap((entry) =>
+  const pages = [...company, ...modules, ...personal].flatMap((entry) =>
     entry.pages.map((page) => ({ entry, page })),
   );
   return pages[
@@ -61,8 +66,8 @@ export function openSettingsEntry(
 }
 
 /** The addresses of the menu's pages, in menu order. */
-export function settingsPathsOf({ company, modules }: SettingsMenu): string[] {
-  return [...company, ...modules].flatMap(({ pages }) =>
+export function settingsPathsOf({ company, modules, personal }: SettingsMenu): string[] {
+  return [...company, ...modules, ...personal].flatMap(({ pages }) =>
     pages.map(({ path, to }) => path ?? String(to)),
   );
 }

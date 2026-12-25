@@ -8,6 +8,7 @@ import {
   agentActivityNextTimeChange,
   agentActivitySpansDays,
   agentActivityTime,
+  lastUsedTime,
 } from "./agentActivityTime";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -201,4 +202,13 @@ it("ignores an already expired call for the retention timer", () => {
   const calls = [callAt(now, -30 * DAY_MS - 1)];
 
   expect(agentActivityNextTimeChange(calls, now)).toBe(nextMidnightDelay(now));
+});
+
+it.each([
+  ["2026-12-15T17:21:30.000Z", "just now"],
+  ["2026-12-15T05:04:00.000Z", "today, 05:04"],
+  ["2026-12-14T18:40:00.000Z", "yesterday, 18:40"],
+  ["2026-12-02T10:00:00.000Z", "2 Dec"],
+])("says when something was last used at %s", (usedAt, words) => {
+  expect(lastUsedTime(usedAt, new Date("2026-12-15T17:22:00.000Z"), "UTC")).toBe(words);
 });
