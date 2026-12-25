@@ -187,19 +187,18 @@ test("words that are also operations' names are searched for", async ({ env }) =
   });
 });
 
-test("a sixth name answers with its line alone", async ({ env }) => {
+test("names past what a client shows of one answer come with their line alone", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
   const agent = await connectedAgent(env, browser);
 
   const named = await agent("find_operations", {
-    query: "employees, employee, employees.create, employees.update, records, departments",
+    query: "employees, records, employees.update, employees.invite, employees.publishTerms",
   });
 
   const { operations } = named.structuredContent as { operations: { values?: unknown }[] };
-  expect(operations.map(({ values }) => values !== undefined)).toEqual([
-    ...Array<boolean>(5).fill(true),
-    false,
-  ]);
+  expect(operations.at(0)).toHaveProperty("values");
+  expect(operations.at(-1)).not.toHaveProperty("values");
+  expect(JSON.stringify(operations).length).toBeLessThan(20_000);
 });
 
 test("an agent finds the file operations by a person's words", async ({ env }) => {
