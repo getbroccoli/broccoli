@@ -101,6 +101,8 @@ Use terms where a type is not offered, such as new terms.
 ## One section at a time
 
 - [ ] With unsaved changes in one section, "Edit" on another asks "Discard your changes?"; "Keep editing" stays, "Discard" opens the other.
+- [ ] With unsaved changes in a section, closing the terms with ×, Escape or Back, or following a menu link, asks "Discard your changes?" and names the terms; "Keep editing" stays with the changes, "Discard" leaves. Without changes, and while a save is on its way, nothing asks.
+- [ ] Deleting terms with an unsaved change open asks nothing.
 - [ ] Cancel in the footer closes the section without saving.
 
 ## Before time off is on

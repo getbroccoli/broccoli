@@ -456,7 +456,11 @@ const sharedEn: {
     readonly "drawer.retry": "Try again";
     readonly "drawer.save": "Save";
     readonly "discard.title": "Discard your changes?";
-    readonly "discard.detail": "Your changes won't be saved.";
+    readonly "discard.titleOne": "Discard 1 unsaved change?";
+    readonly "discard.titleCount": "Discard {count} unsaved changes?";
+    readonly "discard.detail": "Your changes won’t be saved.";
+    readonly "discard.detailOneOf": "Your change to {name} won’t be saved.";
+    readonly "discard.detailOf": "Your changes to {name} won’t be saved.";
     readonly "discard.confirm": "Discard";
     readonly "discard.keepEditing": "Keep editing";
     readonly "attachments.title": "Attachments";

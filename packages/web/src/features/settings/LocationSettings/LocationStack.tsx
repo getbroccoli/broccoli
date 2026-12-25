@@ -32,7 +32,7 @@ export function LocationStack({ locationId, onClose }: Props) {
     );
   }
   return (
-    <Drawer onClose={onClose}>
+    <Drawer loading={loading} onClose={onClose}>
       <DrawerPlaceholder
         loading={loading}
         message={t(error ? "settings.locations.loadFailed" : "settings.locations.notFound")}

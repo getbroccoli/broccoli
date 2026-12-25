@@ -1,5 +1,22 @@
 # @getbroccoli/web-sdk
 
+## 0.1.75
+
+### Added
+
+- `DiscardPrompt` takes `changes` to name the record that would lose changes, and how many when they are counted, `onDiscard` to drop them when the page stays open, and a function as `unsaved` to be asked as the person leaves. It goes on by itself when a save finishes while it asks.
+- `DiscardDialog` in `@getbroccoli/web-sdk/ui`: the same question for changes dropped without leaving the page.
+- `Drawer` takes `loading`, for a drawer that another one replaces once its record is read: focus then goes to the new drawer and not back to the page.
+
+### Changed
+
+- A dialog's close button stays in its corner when a long dialog scrolls. `DialogContent` and `AlertDialogContent` now lay their children out as a column that scrolls as one. The button's × is the one drawers use.
+
+### What to change in your module
+
+- A dialog that takes away the padding of `DialogContent` should drop `closeLabel` and place its own `DialogClose`, as the close button now takes its corner from that padding.
+- A dialog that gave its body its own scroll can drop it.
+
 ## 0.1.74
 
 ### Added

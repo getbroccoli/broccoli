@@ -1,16 +1,10 @@
 import { Briefcase, X } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CancelChangeDialog, DraftPill } from "@getbroccoli/web-sdk/terms";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Button,
+  DiscardDialog,
+  DiscardPrompt,
   SheetClose,
   SheetTitle,
 } from "@getbroccoli/web-sdk/ui";
@@ -49,6 +43,8 @@ export function TermsRecord({ terms }: Props) {
   const [publishing, setPublishing] = useState(false);
   const moduleParts = useModulePublish(terms.id, null);
   const publish = usePublishTerms(terms, moduleParts, () => setPublishing(true));
+  // Set once the terms are deleted, so closing their stack asks nothing.
+  const deleted = useRef(false);
   const { open } = editing;
   const meta = t(terms.peopleCount === 1 ? "terms.peopleOne" : "terms.people", {
     count: String(terms.peopleCount),
@@ -76,7 +72,7 @@ export function TermsRecord({ terms }: Props) {
             {t("terms.publish.publish")}
           </Button>
         )}
-        <TermsMenu terms={terms} />
+        <TermsMenu terms={terms} onDeleted={() => (deleted.current = true)} />
         <SheetClose render={<Button variant="ghost" size="icon" aria-label={t("terms.close")} />}>
           <X />
         </SheetClose>
@@ -137,23 +133,17 @@ export function TermsRecord({ terms }: Props) {
         )}
       </footer>
 
-      <AlertDialog
+      <DiscardPrompt
+        unsaved={() => !deleted.current && editing.unsaved}
+        saving={editing.saving}
+        changes={{ name: terms.name }}
+      />
+      <DiscardDialog
         open={editing.asking}
-        onOpenChange={(isOpen) => !isOpen && editing.keepEditing()}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("terms.edit.discardTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("terms.edit.discardDetail")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("terms.edit.keepEditing")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={editing.discard}>
-              {t("terms.edit.discard")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        changes={{ name: terms.name }}
+        onDiscard={editing.discard}
+        onKeepEditing={editing.keepEditing}
+      />
       <CancelChangeDialog
         body={planned.body}
         pending={planned.pending}

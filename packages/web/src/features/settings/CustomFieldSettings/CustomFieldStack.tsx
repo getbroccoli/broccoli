@@ -90,7 +90,7 @@ export function CustomFieldStack({ fieldId, onClose }: Props) {
     if (settingsField && canManageSensitive) void permissionSettings.refetch();
   };
   return (
-    <Drawer onClose={onClose}>
+    <Drawer loading={loading || waiting} onClose={onClose}>
       <DrawerPlaceholder
         loading={loading || waiting}
         message={t(failed ? "settings.customFields.loadFailed" : "settings.customFields.notFound")}

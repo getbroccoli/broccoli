@@ -31,7 +31,7 @@ export function DepartmentStack({ departmentId, onClose }: Props) {
     );
   }
   return (
-    <Drawer onClose={onClose}>
+    <Drawer loading={loading} onClose={onClose}>
       <DrawerPlaceholder
         loading={loading}
         message={t(error ? "settings.departments.loadFailed" : "settings.departments.notFound")}

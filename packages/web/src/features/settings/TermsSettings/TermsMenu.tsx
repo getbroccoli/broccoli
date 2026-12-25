@@ -24,10 +24,12 @@ type Props = {
     NonNullable<EmploymentTermsStackQuery["terms"]>,
     "id" | "name" | "deleteBlocker" | "locations"
   >;
+  /** Called before the stack closes. */
+  onDeleted: () => void;
 };
 
 /** The stack's ⋯ menu: rename and clone always, delete only when it changes nobody's start or history. */
-export function TermsMenu({ terms }: Props) {
+export function TermsMenu({ terms, onDeleted }: Props) {
   const [naming, setNaming] = useState<"rename" | "clone" | null>(null);
   const navigate = useNavigate();
   const cache = useCache();
@@ -47,6 +49,7 @@ export function TermsMenu({ terms }: Props) {
       return;
     }
     toast(t("terms.delete.done", { name: terms.name }));
+    onDeleted();
     // Closed first, so the open stack does not fetch the deleted terms again; the list drops them.
     await navigate({ to: "/settings/terms" });
     forgetTerms(cache, terms.id);

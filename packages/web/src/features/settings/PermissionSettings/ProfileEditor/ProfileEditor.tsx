@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { Tabs, TabsList, TabsPanel, TabsTab } from "@getbroccoli/web-sdk/ui";
+import { DiscardPrompt, Tabs, TabsList, TabsPanel, TabsTab } from "@getbroccoli/web-sdk/ui";
 
 import type { PermissionSettingsQuery } from "@/__generated__/graphql";
-import { DiscardChangesDialog } from "@/features/employees";
 import { RecordHistory } from "@/features/records";
 import { t } from "@/i18n";
 import { PageHeader } from "@/shell";
@@ -67,7 +66,7 @@ export function ProfileEditor({ profile, objects, operations, onEdit, onClose }:
     changedCount({ profile, objects, label, description, ticks, extraGrants }) +
     (operationDraft.changes ? 1 : 0);
 
-  const { blocker, finish } = useUnsavedChanges(changes, onClose);
+  const { unsaved, finish } = useUnsavedChanges(changes, onClose);
   const changeTicks: ChangeTicks = (object, change) => {
     onEdit();
     setTicks((current) => ({ ...current, [object]: change(current[object] ?? {}) }));
@@ -203,13 +202,7 @@ export function ProfileEditor({ profile, objects, operations, onEdit, onClose }:
         )}
       </Tabs>
 
-      <DiscardChangesDialog
-        open={blocker.status === "blocked"}
-        count={changes}
-        name={name}
-        onDiscard={() => blocker.proceed?.()}
-        onKeepEditing={() => blocker.reset?.()}
-      />
+      <DiscardPrompt unsaved={unsaved} changes={{ count: changes, name }} />
 
       <RiskyChangeDialog
         open={riskySave.lines !== null}

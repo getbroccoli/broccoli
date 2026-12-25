@@ -2,7 +2,7 @@ import { Buildings } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
-import { cn, DrawerForm, Input, Label } from "@getbroccoli/web-sdk/ui";
+import { cn, DiscardPrompt, DrawerForm, Input, Label } from "@getbroccoli/web-sdk/ui";
 
 import {
   CreateDepartmentDocument,
@@ -10,7 +10,7 @@ import {
   type DepartmentSettingsQuery,
   UpdateDepartmentDocument,
 } from "@/__generated__/graphql";
-import { type DepartmentColour, DiscardChangesDialog } from "@/features/employees";
+import { type DepartmentColour } from "@/features/employees";
 import { t } from "@/i18n";
 
 import { DeleteDepartment } from "./DeleteDepartment";
@@ -42,7 +42,7 @@ export function DepartmentEditor({ department, colour, onClose }: Props) {
   const failure = saveFailure(saving.payloadError, saving.error);
   const line = saveLine({ saved, draft });
   const changes = draft.name.trim() === (saved?.name ?? "") ? 0 : 1;
-  const { blocker, finish } = useUnsavedChanges(changes, onClose);
+  const { unsaved, finish } = useUnsavedChanges(changes, onClose);
 
   const save = async () => {
     const trimmedName = draft.name.trim();
@@ -105,12 +105,9 @@ export function DepartmentEditor({ department, colour, onClose }: Props) {
       {department && (
         <DeleteDepartment department={department} disabled={saving.loading} onDeleted={finish} />
       )}
-      <DiscardChangesDialog
-        open={blocker.status === "blocked"}
-        count={changes}
-        name={department?.name ?? t("settings.departments.new")}
-        onDiscard={() => blocker.proceed?.()}
-        onKeepEditing={() => blocker.reset?.()}
+      <DiscardPrompt
+        unsaved={unsaved}
+        changes={{ count: changes, name: department?.name ?? t("settings.departments.new") }}
       />
     </DrawerForm>
   );

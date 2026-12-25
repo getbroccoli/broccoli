@@ -3,7 +3,7 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { cn } from "./class-names";
 
 import { Button } from "./button";
-import { XIcon } from "lucide-react";
+import { X } from "@phosphor-icons/react";
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -43,9 +43,12 @@ const DIALOG_WIDTHS = {
   l: "sm:max-w-[760px]",
 } as const;
 
-/** The frame every dialog shares: a header strip, a body that scrolls, a footer strip. */
+/** The frame every dialog shares: it scrolls as one, its header and footer strips and its close button stay. */
 const DIALOG_FRAME =
-  "fixed top-1/2 left-1/2 z-50 grid max-h-[86vh] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl bg-popover px-8 py-7 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95";
+  "fixed top-1/2 left-1/2 z-50 flex max-h-[86vh] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-xl bg-popover px-8 py-7 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 *:shrink-0";
+// Shown first and last in the DOM, so the first field gets focus. The margins put it in the corner
+// and take back its own height and the gap below it.
+const DIALOG_CLOSE = "sticky -top-3 z-30 order-first -mt-3 -mr-3 -mb-8 self-end";
 // A dialog without a body keeps no empty band between its title and its buttons: its header meets
 // its footer directly, so neither draws the strip line or the gap a body needs.
 const HEADER_WITHOUT_BODY =
@@ -81,11 +84,9 @@ function DialogContent({
         {closeLabel && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            render={
-              <Button variant="ghost" className="absolute top-4 right-5 z-30" size="icon-sm" />
-            }
+            render={<Button variant="ghost" className={DIALOG_CLOSE} size="icon-sm" />}
           >
-            <XIcon />
+            <X />
             <span className="sr-only">{closeLabel}</span>
           </DialogPrimitive.Close>
         )}

@@ -13,6 +13,8 @@ type DrawerProps = {
   busy?: boolean;
   /** Closing asks first. For a drawer without its own address; one with an address asks as it is left. */
   unsaved?: boolean;
+  /** The record's own drawer replaces this one and takes focus, so focus does not go back to the page. */
+  loading?: boolean;
   /** Focused on opening instead of the first control. */
   initialFocus?: RefObject<HTMLElement | null>;
   /** Such as `max-w-md` for a short form. */
@@ -99,6 +101,7 @@ export function DrawerForm({
 export function Drawer({
   busy = false,
   unsaved = false,
+  loading = false,
   initialFocus,
   className,
   onClose,
@@ -115,6 +118,7 @@ export function Drawer({
       <SheetContent
         aria-describedby={undefined}
         initialFocus={initialFocus}
+        finalFocus={!loading}
         className={cn(
           className,
           "max-md:inset-0 max-md:w-full max-md:max-w-none max-md:rounded-none max-md:border-0",

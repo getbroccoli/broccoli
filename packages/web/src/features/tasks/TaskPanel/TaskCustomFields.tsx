@@ -1,9 +1,9 @@
-import { useBlocker } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { isFieldShown } from "@getbroccoli/sdk/customFields";
 import { PayloadFailure, useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { SECTION_LABEL } from "@getbroccoli/web-sdk/tasks";
+import { DiscardPrompt } from "@getbroccoli/web-sdk/ui";
 
 import {
   type TaskCustomFieldsFragment,
@@ -15,7 +15,6 @@ import {
   customFieldMessage,
   customRecordFields,
   customValues,
-  DiscardChangesDialog,
   PersonField,
   useCustomFieldPeople,
   valueJsonOf,
@@ -68,15 +67,6 @@ export function TaskCustomFields({ task }: Props) {
       fragmentName: "TaskCustomFields",
       id: cache.identify(task),
     }) !== null;
-  const blocker = useBlocker({
-    shouldBlockFn: unsaved,
-    enableBeforeUnload: unsaved,
-    withResolver: true,
-  });
-  // A save can finish while navigation is already waiting for the discard decision.
-  useEffect(() => {
-    if (blocker.status === "blocked" && changed.length === 0) blocker.proceed();
-  }, [blocker, changed.length]);
   // A field shows by the values as edited, so changing its controlling field shows or hides it at once.
   const current = Object.fromEntries(
     fields.map(({ key }) => [key, draftOf(key)?.value ?? saved[key]]),
@@ -191,12 +181,10 @@ export function TaskCustomFields({ task }: Props) {
           onSave={() => void save()}
         />
       )}
-      <DiscardChangesDialog
-        open={blocker.status === "blocked"}
-        count={changed.length}
-        name={task.title}
+      <DiscardPrompt
+        unsaved={unsaved}
+        changes={{ count: changed.length, name: task.title }}
         onDiscard={cancel}
-        onKeepEditing={() => blocker.reset?.()}
       />
     </section>
   );
