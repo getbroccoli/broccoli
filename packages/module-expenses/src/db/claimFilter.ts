@@ -1,5 +1,11 @@
 import { and, containsPattern, sql } from "@getbroccoli/sdk/db";
-import { recordConditionSql, type FieldKind, type RecordCondition } from "@getbroccoli/sdk/records";
+import {
+  labelConditions,
+  recordConditionSql,
+  type FieldKind,
+  type RecordCondition,
+  type RecordListArgs,
+} from "@getbroccoli/sdk/records";
 
 import { expenseClaims } from "./expenseClaimsTable";
 import type { ClaimStatus, PaymentMethod } from "./statuses";
@@ -9,19 +15,6 @@ type Sql = ReturnType<typeof sql>;
 
 /** A column or a SQL expression `and` can combine. */
 type SqlPiece = NonNullable<Parameters<typeof and>[0]>;
-
-/**
- * Label conditions core already checked. An empty `anyOf` matches nothing. `none` is unlabelled.
- * `noneOf` keeps unlabelled claims. `mustHaveLabels` requires at least one.
- */
-interface ClaimLabelFilter {
-  recordType: string;
-  anyOf?: readonly string[];
-  none?: boolean;
-  noneOf?: readonly string[];
-  mustHaveLabels?: boolean;
-  alsoAnyOf?: readonly (readonly string[])[];
-}
 
 /**
  * The claims a list or an export keeps. A null or absent list means no filter. An empty list
@@ -38,7 +31,7 @@ export interface ClaimFilter {
   paidFrom?: string | null;
   paidTo?: string | null;
   paymentMethods?: readonly PaymentMethod[] | null;
-  labels?: ClaimLabelFilter | null;
+  labels?: RecordListArgs["labels"] | null;
   titleContains?: string | null;
   searchWords?: readonly string[];
 }
@@ -54,7 +47,7 @@ export function claimWhere(filter: ClaimFilter): Sql | undefined {
     between(submittedOn(), filter.submittedFrom, filter.submittedTo),
     between(expenseClaims.paidOn, filter.paidFrom, filter.paidTo),
     oneOf(expenseClaims.paymentMethod, filter.paymentMethods),
-    labelWhere(filter.labels),
+    filter.labels ? labelConditions(expenseClaims.id, filter.labels) : undefined,
     contains(shownTitle(), filter.titleContains),
     ...(filter.searchWords ?? []).map((word) => contains(shownTitle(), word)),
   );
@@ -138,41 +131,4 @@ function between(
 function contains(column: SqlPiece, text: string | null | undefined): Sql | undefined {
   if (!text) return undefined;
   return sql`${column} ilike ${containsPattern(text)}`;
-}
-
-function labelWhere(labels: ClaimLabelFilter | null | undefined): Sql | undefined {
-  if (!labels) return undefined;
-  return and(
-    labels.none ? labelled(labels.recordType, "none") : undefined,
-    labels.mustHaveLabels ? labelled(labels.recordType, "some") : undefined,
-    labels.anyOf ? anyLabels(labels.recordType, labels.anyOf) : undefined,
-    labels.noneOf?.length ? excludingLabels(labels.recordType, labels.noneOf) : undefined,
-    ...(labels.alsoAnyOf ?? []).map((ids) => anyLabels(labels.recordType, ids)),
-  );
-}
-
-function anyLabels(recordType: string, ids: readonly string[]): Sql {
-  if (ids.length === 0) return sql`false`;
-  return labelled(recordType, "any", ids);
-}
-
-function excludingLabels(recordType: string, ids: readonly string[]): Sql {
-  return sql`not ${labelled(recordType, "any", ids)}`;
-}
-
-/** A claim's labels in `record_labels`. The module queries that core table because label filters are not on the public SDK. */
-function labelled(
-  recordType: string,
-  mode: "any" | "none" | "some",
-  ids: readonly string[] = [],
-): Sql {
-  const labelMatch =
-    mode === "any" ? sql`and label_id = any(${sql.param([...ids])}::uuid[])` : sql``;
-  const exists = sql`exists (
-    select 1 from record_labels
-    where record_type = ${recordType}
-      and record_id = ${expenseClaims.id}::text
-      ${labelMatch}
-  )`;
-  return mode === "none" ? sql`not ${exists}` : exists;
 }

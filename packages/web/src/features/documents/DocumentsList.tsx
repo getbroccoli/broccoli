@@ -1,6 +1,6 @@
-import { File, MagnifyingGlass, WarningCircle } from "@phosphor-icons/react";
+import { File, WarningCircle } from "@phosphor-icons/react";
 import { useState } from "react";
-import { Avatar } from "@getbroccoli/web-sdk/people";
+import { byteSizeText } from "@getbroccoli/web-sdk/format";
 import { Button, DataTable, type DataTableColumn, TableState } from "@getbroccoli/web-sdk/ui";
 
 import type { DocumentListQuery } from "@/__generated__/graphql";
@@ -15,8 +15,10 @@ import { DocumentLabels } from "./DocumentLabels";
 import { DocumentMenu } from "./DocumentMenu";
 import { PeopleViewSwitch } from "./DocumentPeople";
 import { DocumentPreview } from "./DocumentPreview";
+import { Person } from "./FolderNameCell";
 import { NAME_COLUMN, WIDE_ONLY } from "./folderColumns";
 import type { DocumentsListSearch } from "./documentsListSearch";
+import { NoMatches } from "./NoMatches";
 import { visibilityText } from "./visibility";
 
 /** The People tab's answer: null when the viewer's grants reach no employee's documents but their own. */
@@ -24,6 +26,9 @@ type DocumentListAnswer = NonNullable<DocumentListQuery["documentList"]>;
 
 /** One document as the People tab lists it, the employee it is about beside it. */
 type ListedDocument = DocumentListAnswer["documents"]["edges"][number]["node"];
+
+/** Shown where the person, the category and its readers leave room before the row's menu. */
+const ROOMY_ONLY = "hidden min-[1440px]:table-cell";
 
 type Props = {
   /** The answer the URL's filters ask for; undefined until it returns. */
@@ -58,32 +63,20 @@ export function DocumentsList({
   });
   const categories = (current ?? previous)?.categories ?? [];
   // Without categories there is none to name, and every file has the same readers.
-  const categorized = !categories.every(({ general }) => general);
-  const query = search.q?.trim();
+  const categorized = categories.some(({ general }) => !general);
+  const query = search.q?.trim() ?? "";
   const clear = () => writeSearch({ q: undefined, filter: [], after: undefined }, true);
-  const emptyState = search.filter.length ? (
-    <TableState
-      icon={MagnifyingGlass}
-      title={t("documents.list.noFilterMatch")}
-      action={
-        <Button variant="outline" size="sm" onClick={clear}>
-          {t("documents.list.clearFilters")}
-        </Button>
-      }
-    />
-  ) : query ? (
-    <TableState
-      icon={MagnifyingGlass}
-      title={t("documents.folders.noMatches", { query })}
-      action={
-        <Button variant="outline" size="sm" onClick={() => list.changeQuery("")}>
-          {t("documents.folders.clearSearch")}
-        </Button>
-      }
-    />
-  ) : (
-    <TableState icon={File} title={t("documents.list.empty")} />
-  );
+  const filtered = search.filter.length > 0;
+  const emptyState =
+    filtered || query ? (
+      <NoMatches
+        query={query}
+        filtered={filtered}
+        onClear={filtered ? clear : () => list.changeQuery("")}
+      />
+    ) : (
+      <TableState icon={File} title={t("documents.list.empty")} />
+    );
   const preview = list.rows?.find(({ id }) => id === previewId);
 
   const columns: DataTableColumn<ListedDocument>[] = [
@@ -99,18 +92,7 @@ export function DocumentsList({
       id: "employee",
       header: t("documents.list.person"),
       className: `w-48 ${WIDE_ONLY}`,
-      cell: ({ employee }) =>
-        employee && (
-          <span className="flex min-w-0 items-center gap-2">
-            <Avatar
-              url={null}
-              firstName={employee.firstName}
-              lastName={employee.lastName}
-              className="size-6"
-            />
-            <span className="truncate">{`${employee.firstName} ${employee.lastName}`}</span>
-          </span>
-        ),
+      cell: ({ employee }) => <Person person={employee} />,
     },
     ...(categorized ? CATEGORY_COLUMNS : []),
     {
@@ -120,10 +102,22 @@ export function DocumentsList({
       cell: (document) => <DocumentLabels document={document} />,
     },
     {
+      id: "addedBy",
+      header: t("documents.folders.addedBy"),
+      className: `w-44 ${ROOMY_ONLY}`,
+      cell: ({ addedBy }) => <Person person={addedBy} />,
+    },
+    {
       id: "added",
       header: t("documents.list.added"),
       className: `w-28 tabular-nums ${WIDE_ONLY}`,
       cell: ({ addedAt }) => documentAddedOn(addedAt) ?? "",
+    },
+    {
+      id: "size",
+      header: t("documents.folders.size"),
+      className: `w-24 text-right tabular-nums ${ROOMY_ONLY}`,
+      cell: ({ sizeBytes }) => byteSizeText(sizeBytes),
     },
     {
       id: "actions",
@@ -169,6 +163,7 @@ export function DocumentsList({
         <DocumentPreview
           employee={preview.employee}
           document={preview}
+          path={belongsTo(preview, categorized)}
           onClose={() => setPreviewId(null)}
         />
       )}
@@ -213,6 +208,12 @@ function errorNotice(retry: () => void) {
   );
 }
 
+/** "Ana Silva · Contract": whose document it is and, with categories, which one it is in. */
+function belongsTo({ employee, category }: ListedDocument, categorized: boolean): string {
+  const person = employee && `${employee.firstName} ${employee.lastName}`;
+  return [person, categorized && category.name].filter(Boolean).join(" · ");
+}
+
 /**
  * The file's icon and name, which opens the preview. A document named without its employee can still
  * be listed, but not previewed: its menu names the employee and its file is theirs.
@@ -228,8 +229,6 @@ function NameCell({
   onOpen: (id: string) => void;
 }) {
   const { employee } = document;
-  const person = employee && `${employee.firstName} ${employee.lastName}`;
-  const meta = [person, categorized && document.category.name].filter(Boolean).join(" · ");
   return (
     <div className="flex min-w-0 items-center gap-2.5">
       <DocumentFileIcon mimeType={document.mimeType} />
@@ -246,7 +245,9 @@ function NameCell({
         ) : (
           <span className="block truncate font-medium">{document.name}</span>
         )}
-        <p className="text-xs whitespace-normal text-muted-foreground sm:hidden">{meta}</p>
+        <p className="text-xs whitespace-normal text-muted-foreground sm:hidden">
+          {belongsTo(document, categorized)}
+        </p>
         {document.labels.length > 0 && (
           <div className="mt-1 sm:hidden">
             <LabelChips ids={document.labels.map(({ id }) => id)} />

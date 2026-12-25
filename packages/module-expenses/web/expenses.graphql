@@ -25,11 +25,14 @@ fragment ExpenseRowParts on Expense {
   spendDate
   merchant
   description
+  currency
   total {
     ...ExpenseMoneyParts @unmask
   }
   mileage {
     miles
+    destination
+    returnJourney
   }
   lines {
     id
@@ -255,6 +258,7 @@ query Expense($id: ID!) {
 query ExpenseReceiptHighlights($id: ID!) {
   expense(id: $id) {
     id
+    kind
     receiptHighlights {
       field
       attachmentId
@@ -419,6 +423,13 @@ mutation UpdateExpenseCategory($input: ExpenseCategoryUpdateInput!) {
 query ExpenseForm {
   expenseCurrency
   expenseReceiptReading
+  canRecordExpenses
+  me {
+    id
+    actingAs {
+      id
+    }
+  }
   expenseCategories {
     ...ExpenseCategoryParts @unmask
   }
@@ -498,8 +509,8 @@ mutation UpdateExpenseSettings($input: UpdateExpenseSettingsInput!) {
   }
 }
 
-query ExpenseExchangeRate($currency: String!, $on: Date!) {
-  expenseExchangeRate(currency: $currency, on: $on) {
+query ExpenseExchangeRate($currency: String!, $on: Date!, $into: String!) {
+  expenseExchangeRate(currency: $currency, on: $on, into: $into) {
     rate
     rateDate
   }
@@ -604,8 +615,8 @@ mutation UpdateMileage($input: MileageUpdateInput!) {
   }
 }
 
-query PerDiemQuote($input: PerDiemInput!) {
-  perDiemQuote(input: $input) {
+query PerDiemQuote($input: PerDiemInput!, $expenseId: ID) {
+  perDiemQuote(input: $input, expenseId: $expenseId) {
     lines {
       start
       end
@@ -752,6 +763,19 @@ query ExpenseClaims(
     pageInfo {
       hasNextPage
       endCursor
+    }
+  }
+}
+
+query UnpaidClaims($employeeId: ID!) {
+  expenseClaims(statuses: [SUBMITTED, TO_PAY], employeeIds: [$employeeId], first: 200) {
+    edges {
+      node {
+        id
+      }
+    }
+    pageInfo {
+      hasNextPage
     }
   }
 }

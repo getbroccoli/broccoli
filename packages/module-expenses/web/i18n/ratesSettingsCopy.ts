@@ -9,9 +9,9 @@ export const ratesSettingsCopy = {
   "settings.expenses.rates.hmrcThen": "{first}p, then {above}p",
   "settings.expenses.rates.hmrcOne": "{first}p",
   "settings.expenses.rates.warnFirst":
-    "Your car rate is {gap}p above HMRC's {hmrc}p. The extra is taxable: it shows in the lines export as taxable excess, for payroll.",
+    "Your car rate is {gap}p above HMRC’s {hmrc}p. The extra is taxable: it shows in the lines export as taxable excess, for payroll.",
   "settings.expenses.rates.warnAbove":
-    "Your car rate after 10,000 miles is {gap}p above HMRC's {hmrc}p. The extra is taxable: it shows in the lines export as taxable excess, for payroll.",
+    "Your car rate after 10,000 miles is {gap}p above HMRC’s {hmrc}p. The extra is taxable: it shows in the lines export as taxable excess, for payroll.",
   "settings.expenses.rates.saved": "Mileage rates saved",
   "settings.expenses.rates.saveFailed": "The rates couldn’t be saved. {message}",
   "settings.expenses.rates.loadFailed": "Mileage rates couldn’t load.",
@@ -21,6 +21,7 @@ export const ratesSettingsCopy = {
   "settings.perDiem.yours": "Your rate",
   "settings.perDiem.hmrcAmount": "HMRC {amount}",
   "settings.perDiem.amountInvalid": "Enter an amount of 0 or more, such as 25.00.",
+  "settings.perDiem.tooHigh": "One of these rates is too high.",
   "settings.perDiem.saveFailed": "The rates couldn’t be saved. {message}",
   "settings.perDiem.loadFailed": "Per diem rates couldn’t load.",
   "settings.perDiem.uk.title": "In the UK",
@@ -30,7 +31,7 @@ export const ratesSettingsCopy = {
   "settings.perDiem.uk.fifteenHour": "15 hours or more, still away at 8pm",
   "settings.perDiem.uk.late": "Still away after 8pm, on top of the 5 or 10 hour rate",
   "settings.perDiem.uk.hint":
-    "Seeded with HMRC benchmark rates. An amount above HMRC’s shows as taxable on the claim.",
+    "These start at HMRC’s benchmark rates. An amount above HMRC’s shows as taxable on the claim.",
   "settings.perDiem.uk.saved": "UK rates saved",
   "settings.perDiem.abroad.title": "Abroad",
   "settings.perDiem.abroad.search": "Find a country or city",
@@ -44,7 +45,7 @@ export const ratesSettingsCopy = {
   "settings.perDiem.abroad.editPlace": "Edit rates for {place}",
   "settings.perDiem.abroad.none": "No country or city matches “{search}”.",
   "settings.perDiem.abroad.hint":
-    "Seeded with HMRC overseas scale rates in local currency. Change any rate; an amount above HMRC’s shows as taxable on the claim.",
+    "These start at HMRC’s overseas rates, in local currency. An amount above HMRC’s shows as taxable on the claim.",
   "settings.perDiem.abroad.saved": "Rates for {place} saved",
   "settings.perDiem.meals.title": "Meals provided",
   "settings.perDiem.meals.summary":

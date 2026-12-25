@@ -100,6 +100,7 @@ export interface RecordChanged {
   recordType: RecordType;
   recordId: string;
   operation: RecordOperation;
+  /** The fields that changed, without one the line keeps only to say what it is about. */
   fields: string[];
   causeKind: CauseKind;
   causeRef: string | null;
@@ -114,6 +115,11 @@ declare module "@getbroccoli/sdk/events" {
   interface DomainEvents {
     "records.changed": RecordChanged;
   }
+}
+
+/** An entry with one value and one name on both sides only names what the line is about; without names it may be a change whose values stay out of history. */
+function isChanged({ oldValue, newValue, oldLabel, newLabel }: FieldChange): boolean {
+  return oldValue !== newValue || oldLabel !== newLabel || !newLabel;
 }
 
 export function createRecordHistoryService(): RecordHistoryService {
@@ -140,7 +146,7 @@ export function createRecordHistoryService(): RecordHistoryService {
         recordType,
         recordId: line.recordId,
         operation,
-        fields: line.changes.map(({ field }) => field),
+        fields: line.changes.filter(isChanged).map(({ field }) => field),
         causeKind: line.cause.kind,
         causeRef: line.cause.ref,
         ...(checkedDelete && { checkedDelete }),

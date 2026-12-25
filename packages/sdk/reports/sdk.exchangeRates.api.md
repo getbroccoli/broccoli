@@ -5,6 +5,15 @@
 ```ts
 
 // @public
+export function cardRate(chargedMinor: bigint, foreignMinor: bigint, charged: string, foreign: string): string;
+
+// @public
+export function convertMinor(sourceMinor: bigint, rate: string, source: string, target: string): bigint;
+
+// @public
+export function differsFromReference(derived: string, reference: string, tolerancePercent: number): boolean;
+
+// @public
 export interface ExchangeRate {
     // (undocumented)
     rate: string;
@@ -23,6 +32,15 @@ export interface ExchangeRates {
         on: string;
     }): Promise<ExchangeRate | null>;
 }
+
+// @public
+export function formatRate(scaled: bigint): string;
+
+// @public
+export function isUsableRate(rate: string): boolean;
+
+// @public
+export function parseRate(text: string): bigint;
 
 // (No @packageDocumentation comment for this package)
 

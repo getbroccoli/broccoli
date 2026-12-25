@@ -24,7 +24,11 @@ const TAG = z
 export const ADD_ASSET_PARAMS = z.strictObject({
   model: z.uuid("Choose a model."),
   tag: z.string().trim().max(40, "Tag can have at most 40 characters.").nullish(),
-  serialNumber: z.string().trim().max(200).nullish(),
+  serialNumber: z
+    .string()
+    .trim()
+    .max(200, "Serial number can have at most 200 characters.")
+    .nullish(),
   location: z.uuid().nullish(),
   purchaseDate: z.iso.date().nullish(),
   purchasePrice: z
@@ -51,6 +55,10 @@ export type AssetDraft = AddAssetParams & {
 };
 
 const SET_TAG_PARAMS = z.strictObject({ assetId: z.uuid(), tag: TAG });
+const SET_LOCATION_PARAMS = z.strictObject({
+  assetId: z.uuid(),
+  location: z.uuid().nullish(),
+});
 const SET_STATUS_PARAMS = z.strictObject({ assetId: z.uuid(), status: z.enum(ASSET_STATUSES) });
 const ASSET_ID_PARAMS = z.strictObject({ assetId: z.uuid() });
 
@@ -94,6 +102,25 @@ export function assetActions(records: Records, logger?: Logger) {
         logger?.info({ assetId }, "Asset tag set");
       },
     } satisfies PageActionRegistration<z.infer<typeof SET_TAG_PARAMS>>,
+    "inventory.setAssetLocation": {
+      params: SET_LOCATION_PARAMS,
+      run: async (ctx, tx, { assetId, location }) => {
+        const asset = await lockedAsset(ctx, tx, assetId);
+        if (asset.status === "ASSIGNED") {
+          const message = "This asset is handed out. Take it back to set its location.";
+          throw new ApplicationError("CONFLICT", message, [
+            { field: "location", code: "invalid", message },
+          ]);
+        }
+        await records.saveField(ctx, tx, {
+          recordType: ASSET_RECORD_TYPE,
+          recordId: assetId,
+          field: "location",
+          value: location ?? null,
+        });
+        logger?.info({ assetId }, "Asset location set");
+      },
+    } satisfies PageActionRegistration<z.infer<typeof SET_LOCATION_PARAMS>>,
     "inventory.setAssetStatus": {
       params: SET_STATUS_PARAMS,
       shownWhen: { ...STATUS_SETTABLE_ASSET, recordIdParam: "assetId" },
@@ -110,8 +137,18 @@ export function assetActions(records: Records, logger?: Logger) {
       params: ASSET_ID_PARAMS,
       run: async (ctx, tx, { assetId }) => {
         await requireEvery(ctx, ASSET, "delete");
+        const [asset] = await assetRepository(tx).findByIds([assetId]);
+        if (asset?.status === "ASSIGNED") {
+          throw new ApplicationError(
+            "CONFLICT",
+            "This asset is handed out, so it can't be deleted. Take it back, then retire it.",
+          );
+        }
         if (await assetRepository(tx).hasHoldings(assetId)) {
-          throw new ApplicationError("CONFLICT", "This asset has holders, so it can't be deleted.");
+          throw new ApplicationError(
+            "CONFLICT",
+            "This asset has been handed out before, so it can't be deleted. Retire it instead.",
+          );
         }
         await records.delete(ctx, tx, { recordType: ASSET_RECORD_TYPE, recordId: assetId });
         logger?.info({ assetId }, "Asset deleted");

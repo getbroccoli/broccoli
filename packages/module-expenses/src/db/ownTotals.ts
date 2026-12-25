@@ -10,13 +10,17 @@ export interface TotalRow {
 }
 
 /**
- * One employee's money in `currency`: expenses still to claim, one with no total counting as zero,
- * claims sent and not yet paid, and claims paid from `paidFrom` on.
+ * One employee's money in `currency`: `readable` expenses still to claim, one with no total
+ * counting as zero, claims sent and not yet paid, and claims paid from `paidFrom` on.
  */
 export async function ownTotals(
   orm: Orm,
   employeeId: string,
-  { currency, paidFrom }: { currency: string; paidFrom: string },
+  {
+    currency,
+    paidFrom,
+    readable,
+  }: { currency: string; paidFrom: string; readable: ReturnType<typeof sql> },
 ): Promise<{ toClaim: TotalRow; onItsWay: TotalRow; paid: TotalRow }> {
   const claims = and(
     eq(expenseClaims.employeeId, employeeId),
@@ -32,6 +36,7 @@ export async function ownTotals(
           eq(expenses.employeeId, employeeId),
           eq(expenses.totalCurrency, currency),
           inArray(expenses.status, ["not_claimed", "rejected"]),
+          readable,
         ),
       ),
     orm

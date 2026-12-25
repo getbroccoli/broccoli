@@ -13,19 +13,12 @@ import {
   UpdateCompanyDocument,
   type SetupWorkspaceQuery,
 } from "@/__generated__/graphql";
+import { companyNameSchema, LogoField } from "@/features/company";
 import { t } from "@/i18n";
 
-import { LogoField } from "./LogoField";
 import { useSetupPages } from "./useSetupPages";
 
-// The API's rule, so a name it refuses is caught here with the field's own message.
-const companyStepSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, t("setup.company.nameRequired"))
-    .max(100, t("setup.company.nameTooLong")),
-});
+const companyStepSchema = z.object({ name: companyNameSchema });
 
 /** The company step: the owner names the company and may add a logo. */
 export function CompanyStepForm() {
@@ -101,7 +94,7 @@ function CompanyForm({ company }: CompanyFormProps) {
             const error = field.state.meta.errors[0]?.message;
             return (
               <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <Label htmlFor="company-name">{t("setup.company.name")}</Label>
+                <Label htmlFor="company-name">{t("company.name")}</Label>
                 <Input
                   ref={nameInput}
                   id="company-name"

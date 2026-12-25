@@ -104,15 +104,28 @@ export function parseListViewIds(raw: readonly unknown[]): string[] {
 }
 
 /** A module view slug a saved override may be stored under. */
-export function parseBuiltIn(raw: string): string {
+export function parseBuiltIn(raw: string, field = "builtIn"): string {
   if (
     raw.length === 0 ||
     raw.length > MAX_BUILT_IN_LENGTH ||
     !/^[\p{L}\p{N}][\p{L}\p{N}-]*$/u.test(raw)
   ) {
-    throw invalidInput([{ field: "builtIn", code: "invalid" }]);
+    throw invalidInput([{ field, code: "invalid" }]);
   }
   return raw;
+}
+
+/** The module view a new own view copies; a view that exists keeps the one it was made with. */
+export function parseBasedOn(input: {
+  id?: string | null;
+  builtIn?: string | null;
+  basedOn?: string | null;
+}): string | null {
+  if (input.basedOn == null) return null;
+  if (input.id != null || input.builtIn != null) {
+    throw invalidInput([{ field: "basedOn", code: "invalid" }]);
+  }
+  return parseBuiltIn(input.basedOn, "basedOn");
 }
 
 /** The stored chips array after checking the same shape the filter bar parses. */

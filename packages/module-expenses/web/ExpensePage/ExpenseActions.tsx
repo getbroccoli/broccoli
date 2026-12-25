@@ -1,3 +1,4 @@
+import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { Button } from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
 
@@ -25,7 +26,7 @@ export function ExpenseActions({ expense, claimBlocked }: Props) {
       {claiming && expense.total && (
         <ClaimDialog
           expenseIds={[expense.id]}
-          total={expense.total}
+          total={formatMoneyValue(expense.total)}
           onClose={() => setClaiming(false)}
         />
       )}

@@ -16,12 +16,12 @@ import { t } from "@/i18n";
 import { useFileDrop } from "@/lib/useFileDrop";
 
 import type { DocumentCategorySection, DocumentSubject } from "../cache";
-import { documentRefusalOf, documentUploadErrorText } from "../documentRefusal";
+import { documentUploadErrorText } from "../documentRefusal";
 import { type DocumentPlace, placeKey, placeOptions, startPlaceKey } from "../folderTree";
 import { PlaceSelect } from "../PlacePicker";
 import { uploadDocument } from "../uploadDocument";
 
-import { addFiles, chosenFile } from "./addFiles";
+import { addFiles, chosenFile, isSendable } from "./addFiles";
 import { AddFooter } from "./AddFooter";
 import { addedText, notAddedText, submitText } from "./addText";
 import { DocumentChoices } from "./DocumentChoices";
@@ -30,7 +30,7 @@ import { useAddLabels } from "./useAddLabels";
 
 type Props = {
   employee: DocumentSubject;
-  /** The categories the viewer may add to, with their folders. */
+  /** The categories the viewer sees, with their folders; it offers those they may add to. */
   sections: readonly DocumentCategorySection[];
   /** The place the section is open on, which the Folder field starts on when it is offered. */
   place: DocumentPlace;
@@ -46,13 +46,13 @@ type Props = {
  * Files are sent one at a time, and the refused ones stay listed with the reason.
  */
 export function AddDocumentDialog({ employee, sections, place, dropped, onAdded, onClose }: Props) {
-  const options = placeOptions(sections);
+  const options = placeOptions(sections.filter(({ canAdd }) => canAdd));
   const [files, setFiles] = useState(() => dropped.map(chosenFile));
   // Kept from the opening: the list reloads live, and another folder must not take its place.
   const [chosenKey, setChosenKey] = useState(() => startPlaceKey(options, place));
   const target = options.find((option) => placeKey(option) === chosenKey);
   const section = sections.find(({ category }) => category.key === target?.category);
-  // Undefined while the files start with their category's own choice.
+  // Undefined while the files start with their category's own choice; another folder keeps a choice.
   const [chosenVisibility, setChosenVisibility] = useState<DocumentVisibility>();
   // Sent as shown, so a category changed meanwhile cannot give the files another access.
   const shownVisibility = chosenVisibility ?? section?.category.visibility ?? null;
@@ -75,15 +75,15 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
   );
 
   const several = files.length > 1 || batch !== undefined;
-  const sendable = files.filter(({ file }) => !documentRefusalOf(file));
-  const position = files.findIndex(({ status }) => status === "adding") + 1;
+  const sendable = files.filter(isSendable);
+  const position = sendable.findIndex(({ status }) => status === "adding") + 1;
   const adding = position > 0;
   const name = typedName ?? sendable[0]?.file.name ?? "";
   // One file's refusal shows where it belongs: on its card, under Name, or above the buttons.
   const refusal = several ? undefined : files[0]?.refusal;
   const nameError = refusal?.field === "name" ? documentUploadErrorText(refusal.code) : undefined;
   const failure = several
-    ? batch && files.some((file) => file.refusal && !documentRefusalOf(file.file))
+    ? batch && files.some((file) => file.refusal)
       ? notAddedText(batch)
       : undefined
     : refusal && !refusal.field && documentUploadErrorText(refusal.code);
@@ -110,14 +110,14 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
       setPlaceError(refusalText(options.length > 0 ? "invalid_folder" : "forbidden", !employee));
       return;
     }
-    const total = sendable.length;
+    const total = files.length;
     const { signal } = (stop.current = new AbortController());
     setPlaceError(undefined);
     if (several) setBatch({ total, left: total });
     const { category, folderId } = target;
     const visibility = section?.canChooseVisibility ? (shownVisibility ?? undefined) : undefined;
     const { left, placeRefusal } = await addFiles({
-      files: sendable,
+      files,
       signal,
       onProgress: setFiles,
       upload: async (file) => {
@@ -194,7 +194,6 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
               onChange={(option) => {
                 setChosenKey(placeKey(option));
                 setPlaceError(undefined);
-                if (option.category !== target?.category) setChosenVisibility(undefined);
               }}
             />
           </div>
@@ -215,7 +214,7 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
               : batch && !failure && notAddedText(batch)}
           </p>
           {failure && !adding && (
-            <p role="alert" className="text-sm text-destructive">
+            <p ref={scrollIntoView} role="alert" className="text-sm text-destructive">
               {failure}
             </p>
           )}
@@ -225,7 +224,7 @@ export function AddDocumentDialog({ employee, sections, place, dropped, onAdded,
             position={position}
             added={added}
             // The last file finishes either way, so there is nothing left to stop.
-            canStop={!stopping && position < files.length}
+            canStop={!stopping && position < sendable.length}
             onStop={() => {
               stop.current?.abort();
               setStopping(true);
@@ -266,4 +265,9 @@ function refusalText(code: string, company: boolean): string {
   return code === "forbidden" && company
     ? t("documents.error.companyForbidden")
     : documentUploadErrorText(code);
+}
+
+/** Shows a failure at once: at the end of a long form the footer would cover it. */
+function scrollIntoView(message: HTMLElement | null) {
+  message?.scrollIntoView({ block: "center" });
 }

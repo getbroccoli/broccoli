@@ -1,4 +1,4 @@
-import { ApplicationError, invalidInput, parseUuid } from "@getbroccoli/sdk";
+import { invalidInput, parseUuid } from "@getbroccoli/sdk";
 import {
   type Connection,
   type KeysetRow,
@@ -31,12 +31,14 @@ import type { AppendChanges } from "./pricedExpenseWrites";
 import { refreshOpenMileage } from "./mileageReprice";
 import type { MileageRateInput, MileageRateView } from "./mileageRates";
 import {
+  canRecordExpense,
   EXPENSE,
   EXPENSE_RECORD_TYPE,
   expenseProperty,
   expenseRecordValue,
   lockReadableExpense,
   readableExpenses,
+  requireNewExpense,
   requireNotClaimed,
 } from "./expenseRecordType";
 import { type ExpenseView, expenseViews } from "./expenseView";
@@ -77,7 +79,7 @@ export interface ExpenseService extends PerDiemOperations {
     expenseId: string,
     args: PageArgs,
   ): Promise<Connection<HistoryLine>>;
-  /** The company currency every expense is in, for screens that add up amounts as typed. */
+  /** The company currency, which a new expense is kept in, for screens that add up amounts as typed. */
   readCurrency(ctx: SecurityContext): Promise<string>;
   /** Records an unshared, not-claimed mileage expense of the caller. */
   createMileage(ctx: SecurityContext, input: MileageInput): Promise<ExpenseView>;
@@ -101,10 +103,10 @@ export interface ExpenseService extends PerDiemOperations {
   ): Promise<void>;
   /** True once the daily job has stored a rate. Any signed-in caller. */
   ratesAvailable(ctx: SecurityContext): Promise<boolean>;
-  /** The ECB rate into the company currency on `on`, or null. Any signed-in caller. */
+  /** The ECB rate into `into`, or the company currency, on `on`. Null without one. Any signed-in caller. */
   readExchangeRate(
     ctx: SecurityContext,
-    input: { currency: string; on: string },
+    input: { currency: string; on: string; into?: string | null },
   ): Promise<{ rate: string; rateDate: string } | null>;
   /** An empty receipt the caller can fill from a scan or by typing. */
   prepareReceipt(ctx: SecurityContext): Promise<ExpenseView>;
@@ -112,6 +114,8 @@ export interface ExpenseService extends PerDiemOperations {
   syncReceipt(ctx: SecurityContext, input: SyncReceiptInput): Promise<ExpenseView>;
   /** Applies one published receipt reading inside the caller's transaction. */
   applyReceiptRead(tx: Tx, event: { attachmentId: string } & ReceiptReadResult): Promise<void>;
+  /** Whether the caller may record an expense; no while acting as someone, as it starts private. */
+  canRecord(ctx: SecurityContext): Promise<boolean>;
   /** Whether this workspace can read receipts. Any signed-in caller. */
   receiptReadingAvailable(ctx: SecurityContext): Promise<boolean>;
 }
@@ -131,12 +135,9 @@ export function createExpenseService(dependencies: ExpensesDependencies): Expens
     readCurrency: (ctx) => companyCurrency.read(ctx),
     readHistory: (ctx, expenseId, args) =>
       records.readHistory(ctx, EXPENSE_RECORD_TYPE, expenseId, args),
+    canRecord: (ctx) => canRecordExpense(records, ctx),
     async createExpense(ctx, input) {
-      requireAgentWriteScope(ctx);
-      const employeeId = ctx.user?.employeeId;
-      if (!employeeId)
-        throw new ApplicationError("FORBIDDEN", "Only an employee records expenses.");
-      await records.requireCreate(ctx, EXPENSE, employeeId, expenseRecordValue("false"));
+      const employeeId = await requireNewExpense(records, ctx);
       const currency = await companyCurrency.read(ctx);
       const created = await transact(async (tx) => {
         const fields = await expenseFields(tx, input, currency, exchangeRates);
@@ -255,9 +256,9 @@ export function createExpenseService(dependencies: ExpensesDependencies): Expens
       await expenseSettingsRepository(orm).update(foreignRateTolerancePercent);
     },
     ratesAvailable: (ctx) => exchangeRates.available(ctx),
-    async readExchangeRate(ctx, { currency, on }) {
+    async readExchangeRate(ctx, { currency, on, into }) {
       if (!ctx.user && !ctx.isSystem) ctx.requireSystem();
-      const to = await companyCurrency.read(ctx);
+      const to = into ?? (await companyCurrency.read(ctx));
       return transact((tx) => exchangeRates.rateFor(tx, { from: currency, to, on }));
     },
     ...receiptOperations(dependencies, readOne),

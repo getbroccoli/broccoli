@@ -11,7 +11,7 @@ import { GraphQLError } from "graphql";
 import type { Logger } from "@getbroccoli/sdk";
 import { GraphqlContext, readSdl, type Resolvers } from "@getbroccoli/sdk/graphql";
 
-import { fromTab, TAB_HEADER, tabOf } from "../events";
+import { fromRequestTab } from "../events";
 import { type StopRequest, stopOf, stopOnceAfter } from "../liveStop";
 import type { SecurityResolver } from "../security";
 import { depthLimit } from "./depthLimit";
@@ -166,7 +166,3 @@ class BrowserGraphqlContext extends GraphqlContext {
     super(security, publicOrigin);
   }
 }
-
-/** Runs the rest of the request for the tab it names; after the body is read, whose stream would lose it. */
-const fromRequestTab: express.RequestHandler = (request, _response, next) =>
-  fromTab(tabOf(request.get(TAB_HEADER)), next);

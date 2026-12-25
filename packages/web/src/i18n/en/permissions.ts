@@ -30,6 +30,9 @@ export const permissionsEn = {
   "settings.permissions.deactivate.held":
     "{count} people hold {name}; they get nothing from it while it is deactivated.",
   "settings.permissions.delete": "Delete",
+  "settings.permissions.delete.title": "Delete {name}?",
+  "settings.permissions.delete.detail":
+    "Nobody has this profile. Its permissions are deleted with it. This can’t be undone.",
   "settings.permissions.deleteBlockedOne": "Remove it from 1 person first",
   "settings.permissions.deleteBlocked": "Remove it from {count} people first",
   "settings.permissions.deleted": "{name} deleted",

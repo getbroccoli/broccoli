@@ -24,6 +24,13 @@ export interface PersonTabPart {
   Component: ComponentType<{ employee: PersonTabPerson }>;
 }
 
+/**
+ * What removing a person leaves behind in a module, shown in the dialog that asks to remove them.
+ * It reads its own data once that dialog opens, warns, and shows nothing when there is nothing to
+ * warn about; it can't stop the removal.
+ */
+export type PersonRemovalPart = ComponentType<{ employee: PersonTabPerson }>;
+
 /** How a module drops what it cached about a person, after a change to them that can change it. */
 export type PersonCachePart = (cache: ApolloCache, employeeId: string) => void;
 

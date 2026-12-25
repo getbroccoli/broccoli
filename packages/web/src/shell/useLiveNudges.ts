@@ -17,8 +17,10 @@ import {
   TAB_ID,
 } from "@/apollo";
 import { AppPageDocument, TaskPanelDocument, type TaskPanelQuery } from "@/__generated__/graphql";
+import { onNewDay } from "@/lib/onNewDay";
 
 import { queueLiveRead } from "./queueLiveRead";
+import { queueRecordChanges } from "./queueRecordChanges";
 
 /** The route of a module's app page, the catch-all for any address no other route takes. */
 const APP_PAGE_ROUTE_ID = "/_authenticated/$";
@@ -52,7 +54,8 @@ type LiveMessage =
  *
  * A dropped stream reopens, and every query on screen reads again then, keeping what it shows until
  * the new answer, for a change made while it was closed; an answer no query on screen reads that
- * root field of reads from the API when it shows next.
+ * root field of reads from the API when it shows next. A new day reads everything again the same
+ * way, as a page's lists keep the date it was opened on.
  */
 export function useLiveNudges(signedIn: boolean): void {
   const apolloClient = useApolloClient();
@@ -94,19 +97,24 @@ export function useLiveNudges(signedIn: boolean): void {
         },
       });
     };
+    const recordChanges = queueRecordChanges(readChangedRecords, LIVE_READ_DELAY_MS);
     const queueAccessReset = createAccessReset(apolloClient, router);
-    const onMessage = async (message: LiveMessage) => {
-      if (message.type === "records.changed") await readChangedRecords(message.records);
+    const onMessage = (message: LiveMessage) => {
+      if (message.type === "records.changed") recordChanges.add(message.records);
       else if (message.type === "session.changed") queueAccessReset();
     };
-    const closeStream = openLiveStream(onMessage, () => {
+    const readEverything = () => {
       reconnecting = true;
       readPanel.requestNow();
-    });
+    };
+    const closeStream = openLiveStream(onMessage, readEverything);
+    const stopDays = onNewDay(readEverything);
     return () => {
+      recordChanges.dispose();
       readAppPage.dispose();
       readPanel.dispose();
       closeStream();
+      stopDays();
     };
   }, [apolloClient, router, signedIn]);
 }
@@ -159,7 +167,7 @@ async function refreshOpenPage(router: ReturnType<typeof useRouter>, apolloClien
  * the browser give up, such as a proxy's during a deploy. Returns what closes it.
  */
 function openLiveStream(
-  onMessage: (message: LiveMessage) => Promise<void>,
+  onMessage: (message: LiveMessage) => void,
   onReopened: () => void,
 ): () => void {
   let dropped = false;
@@ -168,7 +176,7 @@ function openLiveStream(
   const open = () => {
     stream = new EventSource(`/api/live?tab=${TAB_ID}`);
     stream.onmessage = (event: MessageEvent<string>) =>
-      void onMessage(JSON.parse(event.data) as LiveMessage);
+      onMessage(JSON.parse(event.data) as LiveMessage);
     stream.onopen = () => {
       if (dropped) onReopened();
       dropped = false;

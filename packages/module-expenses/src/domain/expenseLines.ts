@@ -1,6 +1,8 @@
 import { invalidInput } from "@getbroccoli/sdk";
-import { moneyAmountText, moneyText } from "@getbroccoli/sdk/money";
+import { divideHalfAway, moneyAmountText, moneyText } from "@getbroccoli/sdk/money";
 import type { FieldChange } from "@getbroccoli/sdk/records";
+
+import { sum } from "./sum";
 
 /** The UK VAT rates a line can carry; zero-rated and VAT-free both hold none but read apart in accounts. */
 export const VAT_RATES = ["standard_20", "reduced_5", "zero_rated", "no_vat"] as const;
@@ -34,17 +36,17 @@ export interface PricedLine extends LineInput {
 /** The VAT inside a gross amount, half a minor unit rounded up: £180.00 at 20% holds £30.00. */
 export function vatInside(grossMinor: bigint, rate: VatRate): bigint {
   const percent = VAT_PERCENT[rate];
-  const divisor = 100n + percent;
-  return (grossMinor * percent * 2n + divisor) / (2n * divisor);
+  return divideHalfAway(grossMinor * percent, 100n + percent);
 }
 
-/** The part of a line's VAT that belongs to what it pays, half a minor unit rounded up. */
-export function vatShare(vatMinor: bigint, amountMinor: bigint, paysMinor: bigint): bigint {
-  return (vatMinor * paysMinor * 2n + amountMinor) / (2n * amountMinor);
-}
-
-/** Numbers the lines and adds their VAT and totals; refuses no lines, too many, or one not above zero. */
-export function priceLines(lines: readonly LineInput[]): {
+/**
+ * Numbers the lines and adds their VAT and totals; refuses no lines, too many, or one not above
+ * zero. A company that is not VAT registered is never shown a rate, so its lines hold no VAT.
+ */
+export function priceLines(
+  lines: readonly LineInput[],
+  vatRegistered: boolean,
+): {
   lines: PricedLine[];
   totalMinor: bigint;
   vatMinor: bigint;
@@ -55,15 +57,19 @@ export function priceLines(lines: readonly LineInput[]): {
     amountMinor > 0n ? [] : [{ field: `lines.${index}.amount`, code: "positive" }],
   );
   if (refused.length > 0) throw invalidInput(refused);
-  const priced = lines.map((line, index) => ({
-    ...line,
-    position: index + 1,
-    vatMinor: vatInside(line.amountMinor, line.vatRate),
-  }));
+  const priced = lines.map((line, index) => {
+    const vatRate = vatRegistered ? line.vatRate : "no_vat";
+    return {
+      ...line,
+      position: index + 1,
+      vatRate,
+      vatMinor: vatInside(line.amountMinor, vatRate),
+    };
+  });
   return {
     lines: priced,
-    totalMinor: priced.reduce((sum, { amountMinor }) => sum + amountMinor, 0n),
-    vatMinor: priced.reduce((sum, { vatMinor }) => sum + vatMinor, 0n),
+    totalMinor: sum(priced.map(({ amountMinor }) => amountMinor)),
+    vatMinor: sum(priced.map(({ vatMinor }) => vatMinor)),
   };
 }
 
@@ -72,9 +78,29 @@ type HistoryLine = { categoryId: string | null; amountMinor: bigint };
 
 const KIND_NAMES = { receipt: "Expense", mileage: "Mileage", per_diem: "Per diem" } as const;
 
-/** An expense in text: its merchant, else its kind ("Mileage", "Per diem"). */
-export function expenseName(kind: keyof typeof KIND_NAMES, merchant: string | null): string {
-  return merchant ?? KIND_NAMES[kind];
+/** What a line without a category is called: "Mileage" or "Per diem". */
+export function kindName(kind: keyof typeof KIND_NAMES): string {
+  return KIND_NAMES[kind];
+}
+
+/**
+ * An expense in text, as the screens name it: its merchant, "Mileage · 38 miles to York and back"
+ * or "Per diem · Client visit".
+ */
+export function expenseName(
+  expense: {
+    kind: keyof typeof KIND_NAMES;
+    merchant: string | null;
+    description: string | null;
+  },
+  journey: { miles: string; destination: string; returnJourney: boolean } | undefined,
+): string {
+  const { kind, merchant, description } = expense;
+  if (kind === "per_diem" && description) return `${KIND_NAMES.per_diem} · ${description}`;
+  if (kind !== "mileage" || !journey) return merchant ?? KIND_NAMES[kind];
+  const miles = Number(journey.miles).toLocaleString("en-GB");
+  const back = journey.returnJourney ? " and back" : "";
+  return `${KIND_NAMES.mileage} · ${miles} miles to ${journey.destination}${back}`;
 }
 
 /**
@@ -92,8 +118,7 @@ export function expenseLinesChange(
   const text = (lines: readonly HistoryLine[]) =>
     lines
       .map(({ categoryId, amountMinor }) => {
-        const name =
-          categoryId === null ? expenseName(kind, null) : (categoryNames.get(categoryId) ?? "");
+        const name = categoryId === null ? kindName(kind) : (categoryNames.get(categoryId) ?? "");
         return `${name} ${moneyText({ minor: amountMinor, currency })}`;
       })
       .join(", ");

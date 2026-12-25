@@ -11,6 +11,7 @@
     "src/index": ["src/applicationError", "src/fieldErrors", "src/uuid"],
     "src/applicationError": [],
     "src/uuid": [],
+    "src/csv": [],
     "src/dates": [],
     "src/db": ["src/applicationError", "src/events"],
     "src/events": ["src/receiptReading"],
@@ -72,6 +73,6 @@
     "src/customFields": [],
     "src/receiptReading": [],
     "src/files": ["src/db", "src/security", "src/receiptReading"],
-    "src/exchangeRates": ["src/db", "src/security"]
+    "src/exchangeRates": ["src/db", "src/money", "src/security"]
   }
 }

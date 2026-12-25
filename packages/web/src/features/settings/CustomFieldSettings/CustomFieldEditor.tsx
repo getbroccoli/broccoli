@@ -1,6 +1,6 @@
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
-import { Button, Sheet, SheetContent } from "@getbroccoli/web-sdk/ui";
+import { DrawerForm } from "@getbroccoli/web-sdk/ui";
 
 import {
   type CustomFieldRecordsQuery,
@@ -22,7 +22,7 @@ import {
   NO_SENSITIVE_FIELD_CHOICE,
 } from "./customFieldDraft";
 import { type CustomFieldRecord, fieldTypeName, recordCopy } from "./customFieldDisplay";
-import { FieldDrawerHeader } from "./FieldDrawerHeader";
+import { FieldTypeIcon } from "./FieldTypeIcon";
 import { CustomFieldForm } from "./CustomFieldForm";
 import {
   conflictMessage,
@@ -37,10 +37,6 @@ import {
   sensitiveFieldProfiles,
 } from "./sensitiveFieldProfiles";
 import { useFieldSave } from "./useFieldSave";
-
-/** Full screen on a phone, as the other Settings drawers are. */
-export const CUSTOM_FIELD_SHEET =
-  "max-md:inset-0 max-md:w-full max-md:rounded-none max-md:border-0";
 
 type Props = {
   record: CustomFieldRecord;
@@ -111,11 +107,8 @@ export function CustomFieldEditor({
           viewsRecords: profileViewsObject(profile, objects, record.permissionObject!),
           deactivated: !profile.active,
         }));
-  // A save in flight keeps the drawer open, so its refusal still shows.
-  const close = () => !busy && onClose();
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
+  const save = async () => {
     if (!(await saveField())) return;
     toast(t(saved ? "settings.customFields.saved" : "settings.customFields.added", { label }));
     finish();
@@ -128,105 +121,85 @@ export function CustomFieldEditor({
     }));
 
   return (
-    <Sheet open onOpenChange={(open) => !open && close()}>
-      <SheetContent aria-describedby={undefined} className={CUSTOM_FIELD_SHEET}>
-        <form onSubmit={(event) => void save(event)} className="flex min-h-0 flex-1 flex-col">
-          <FieldDrawerHeader
-            type={saved?.type ?? draft.type}
-            title={saved ? draft.label.trim() || saved.label : t("settings.customFields.newTitle")}
-            subline={
-              saved && copy.sublineSettings
-                ? t(copy.sublineSettings, { type: fieldTypeName(saved.type) })
-                : null
-            }
-            closeLabel={t("settings.customFields.close")}
-            onClose={close}
+    <DrawerForm
+      icon={<FieldTypeIcon type={saved?.type ?? draft.type} />}
+      title={saved ? label || saved.label : t("settings.customFields.newTitle")}
+      subtitle={
+        saved &&
+        copy.sublineSettings &&
+        t(copy.sublineSettings, { type: fieldTypeName(saved.type) })
+      }
+      busy={busy}
+      canSave={canSave(draft, { saved: saved !== null, changes })}
+      note={saved ? undefined : saveLine}
+      actions={
+        saved && (
+          <DeleteCustomField
+            field={saved}
+            disabled={busy}
+            beforeDelete={() => forgetProfiles(saved.id)}
+            onDone={finish}
           />
-
-          <div className="subtle-scrollbar flex flex-1 flex-col gap-7 overflow-y-auto px-6 py-6">
-            {!saved && copy.note && (
-              <p className="rounded-xl bg-muted px-3.5 py-3 text-sm text-muted-foreground">
-                {t("settings.customFields.noteBefore")}{" "}
-                <strong className="font-semibold text-foreground">{record.label}</strong>{" "}
-                {t(copy.note)}
-              </p>
-            )}
-            <CustomFieldForm
-              record={record}
-              fieldId={saved?.id ?? null}
-              draft={draft}
-              onChange={setDraft}
-              saved={saved !== null}
-              disabled={busy}
-              labelError={labelErrorMessage(fieldError, {
-                label,
+        )
+      }
+      onSave={() => void save()}
+      onClose={onClose}
+    >
+      {!saved && copy.note && (
+        <p className="rounded-xl bg-muted px-3.5 py-3 text-sm text-muted-foreground">
+          {t("settings.customFields.noteBefore")}{" "}
+          <strong className="font-semibold text-foreground">{record.label}</strong> {t(copy.note)}
+        </p>
+      )}
+      <CustomFieldForm
+        record={record}
+        fieldId={saved?.id ?? null}
+        draft={draft}
+        onChange={setDraft}
+        saved={saved !== null}
+        disabled={busy}
+        labelError={labelErrorMessage(fieldError, {
+          label,
+          record: record.label.toLowerCase(),
+        })}
+        labelNote={
+          sameLabel
+            ? t("settings.customFields.otherLabel", {
+                label: sameLabel,
                 record: record.label.toLowerCase(),
-              })}
-              labelNote={
-                sameLabel
-                  ? t("settings.customFields.otherLabel", {
-                      label: sameLabel,
-                      record: record.label.toLowerCase(),
-                    })
-                  : null
-              }
-              optionsError={optionsErrorMessage(fieldError, {
-                label,
-                record: record.label,
-              })}
-              activeError={activeError}
-              canManageSensitive={canManageSensitive}
-              sensitiveProfiles={sensitiveProfiles}
-              onProfileChange={changeProfile}
-            />
-            {!activeError && (
-              <FooterRefusal
-                error={fieldError}
-                failure={fieldFailure}
-                label={label}
-                record={record.label}
-              />
-            )}
-            {profileMessage && (
-              <p role="alert" className="text-sm text-destructive">
-                {profileMessage}
-              </p>
-            )}
-          </div>
-
-          <footer className="flex flex-wrap items-center gap-3 border-t border-border px-6 py-3 max-md:sticky max-md:bottom-0 max-md:bg-background">
-            {saved ? (
-              <DeleteCustomField
-                field={saved}
-                disabled={busy}
-                beforeDelete={() => forgetProfiles(saved.id)}
-                onDone={finish}
-              />
-            ) : (
-              <p className="min-w-0 flex-[1_1_16rem] text-sm text-muted-foreground">{saveLine}</p>
-            )}
-            <div className="ml-auto flex gap-3">
-              <Button type="button" variant="outline" disabled={busy} onClick={close}>
-                {t("settings.customFields.cancel")}
-              </Button>
-              <Button
-                type="submit"
-                disabled={busy || !canSave(draft, { saved: saved !== null, changes })}
-              >
-                {t("settings.customFields.save")}
-              </Button>
-            </div>
-          </footer>
-        </form>
-        <DiscardChangesDialog
-          open={blocker.status === "blocked"}
-          count={changes}
-          name={saved?.label ?? t("settings.customFields.newTitle")}
-          onDiscard={() => blocker.proceed?.()}
-          onKeepEditing={() => blocker.reset?.()}
+              })
+            : null
+        }
+        optionsError={optionsErrorMessage(fieldError, {
+          label,
+          record: record.label,
+        })}
+        activeError={activeError}
+        canManageSensitive={canManageSensitive}
+        sensitiveProfiles={sensitiveProfiles}
+        onProfileChange={changeProfile}
+      />
+      {!activeError && (
+        <FooterRefusal
+          error={fieldError}
+          failure={fieldFailure}
+          label={label}
+          record={record.label}
         />
-      </SheetContent>
-    </Sheet>
+      )}
+      {profileMessage && (
+        <p role="alert" className="text-sm text-destructive">
+          {profileMessage}
+        </p>
+      )}
+      <DiscardChangesDialog
+        open={blocker.status === "blocked"}
+        count={changes}
+        name={saved?.label ?? t("settings.customFields.newTitle")}
+        onDiscard={() => blocker.proceed?.()}
+        onKeepEditing={() => blocker.reset?.()}
+      />
+    </DrawerForm>
   );
 }
 

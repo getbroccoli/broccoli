@@ -229,7 +229,7 @@ export { startMailTestEnv, SAVE_MAIL_SETTINGS, RESEND_CHOICE } from "./mailTestE
 export { createGraphqlContext } from "./graphqlContext";
 export { demoPeople, prepareDemoPeople } from "../../src/modules/demo";
 export { demoFillService } from "./demoFillService";
-export { deleteAllEmployees } from "./deleteAllEmployees";
+export { clearWorkspace } from "./clearWorkspace";
 export { perRequest } from "../../src/core/graphql";
 export type { ApprovalService } from "../../src/core/approvals";
 

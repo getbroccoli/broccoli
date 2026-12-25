@@ -1,6 +1,6 @@
 import { fieldFilterOf, type FilterChip, type FieldFilter } from "@getbroccoli/web-sdk/ui";
 
-import type { ManagementSearch } from "../managementSearch";
+import type { ClaimFilterSearch, ManagementSearch } from "../managementSearch";
 
 export type ClaimViewName = "to_pay" | "all" | "paid";
 
@@ -58,37 +58,6 @@ export function linesQueryOf(
   };
 }
 
-/** The core export of one row per claim, for the same claims the list shows. */
-export function claimExportOf(search: ManagementSearch, view: ClaimViewName) {
-  const query = claimQueryOf(search, view);
-  return {
-    recordType: "expenses.Claim",
-    filter: [
-      ...(query.statuses
-        ? [{ field: "status", inJson: query.statuses.map((status) => status.toLowerCase()) }]
-        : []),
-      ...(query.employeeIds ? [{ field: "employee", inJson: query.employeeIds }] : []),
-      ...(query.excludedEmployeeIds
-        ? [{ field: "employee", notInJson: query.excludedEmployeeIds }]
-        : []),
-      ...(query.submittedFrom || query.submittedTo
-        ? [
-            {
-              field: "submitted",
-              ...(query.submittedFrom ? { fromJson: query.submittedFrom } : {}),
-              ...(query.submittedTo ? { toJson: query.submittedTo } : {}),
-            },
-          ]
-        : []),
-      ...(query.labelIds ? [{ field: "labels", inJson: query.labelIds }] : []),
-      ...(query.excludedLabelIds ? [{ field: "labels", notInJson: query.excludedLabelIds }] : []),
-      ...(query.unlabelled ? [{ field: "labels", isEmpty: true }] : []),
-      ...(query.labelled ? [{ field: "labels", isEmpty: false }] : []),
-    ],
-    fields: ["title", "employee", "submitted", "status", "paidOn", "paymentMethod", "total"],
-  };
-}
-
 /** The filter chips the address is showing. */
 export function chipsOf(search: ManagementSearch): FilterChip[] {
   return [
@@ -101,28 +70,6 @@ export function chipsOf(search: ManagementSearch): FilterChip[] {
     ...labelChips(search),
   ];
 }
-
-type ClaimFilterSearch = Pick<
-  ManagementSearch,
-  | "employee"
-  | "excludeEmployee"
-  | "noEmployee"
-  | "from"
-  | "to"
-  | "labels"
-  | "excludeLabels"
-  | "unlabelled"
-  | "labelled"
-  | "noDate"
-  | "hasDate"
-  | "hasEmployee"
->;
-
-/** Chips that do not narrow the list yet, so the bar can keep them while a value is chosen. */
-export const pendingChipsOf = (
-  chips: readonly FilterChip[],
-  viewerId: string | null,
-): FilterChip[] => chips.filter((chip) => conditionOf(chip, viewerId) == null);
 
 /** The address for these chips. Tab and view stay with the caller. `is me` becomes that employee. */
 export function filterSearchOf(

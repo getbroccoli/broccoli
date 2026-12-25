@@ -7,7 +7,7 @@ import type {
   DuplicateCandidate,
   ExpenseCheck,
   SpendCheckContext,
-  UsedAmount,
+  UsedLine,
 } from "../domain";
 import { checkExpenses, paidAmounts } from "../domain";
 import { isClaimable } from "./expenseRecordType";
@@ -24,6 +24,8 @@ export interface CheckFacts {
   expenses: StoredExpense[];
   /** Every expense of the employee, so a private draft can still match as a duplicate. */
   owned: StoredExpense[];
+  /** What each owned expense is called. */
+  names: ReadonlyMap<string, string>;
   receipts: ReadonlyMap<string, ReceiptFact>;
   settings: { receiptRequiredAboveMinor: bigint; maxSpendAgeDays: number };
   limits: CategoryLimit[];
@@ -46,7 +48,7 @@ export function evaluate(
   facts: CheckFacts,
 ): BatchResult {
   const expenses = batch.flatMap((expense) => {
-    const check = toCheck(expense, lines, facts.receipts.get(expense.id));
+    const check = toCheck(expense, lines, facts);
     return check ? [check] : [];
   });
   const context = contextOf(batch, facts);
@@ -115,27 +117,24 @@ function contextOf(batch: readonly StoredExpense[], facts: CheckFacts): SpendChe
     receiptRequiredAboveMinor: facts.settings.receiptRequiredAboveMinor,
     maxSpendAgeDays: facts.settings.maxSpendAgeDays,
     limits: facts.limits,
-    used: usedAmounts(facts.counted, ids),
-    others: candidates(
-      facts.owned,
-      ids,
-      facts.receipts,
-      new Set(facts.expenses.map((expense) => expense.id)),
-    ),
+    used: usedLines(facts.counted, ids),
+    others: candidates(facts, ids),
   };
 }
 
 function toCheck(
   expense: StoredExpense,
   lines: readonly StoredLine[],
-  receipts: ReceiptFact | undefined,
+  { names, receipts }: CheckFacts,
 ): CheckExpense | null {
   // A receipt waiting on its scan has no spend yet, so age, limits and duplicates do not apply.
   const spendDate = expense.spendDate === null ? null : parseCalendarDate(expense.spendDate);
   if (!spendDate || expense.totalMinor === null) return null;
+  const files = receipts.get(expense.id);
   return {
     id: expense.id,
     kind: expense.kind,
+    name: names.get(expense.id)!,
     merchant: expense.merchant,
     spendDate,
     totalMinor: expense.totalMinor,
@@ -145,26 +144,25 @@ function toCheck(
         ? null
         : { minor: expense.receiptTotalMinor, currency: expense.receiptTotalCurrency },
     lines: lines.filter((line) => line.expenseId === expense.id),
-    receiptCount: receipts?.count ?? 0,
-    receiptHashes: receipts?.hashes ?? [],
+    receiptCount: files?.count ?? 0,
+    receiptHashes: files?.hashes ?? [],
     claimable: isClaimable(expense),
   };
 }
 
 function candidates(
-  expenses: readonly StoredExpense[],
+  { owned, expenses, names, receipts }: CheckFacts,
   batchIds: ReadonlySet<string>,
-  receipts: ReadonlyMap<string, ReceiptFact>,
-  readableIds: ReadonlySet<string>,
 ): DuplicateCandidate[] {
-  return expenses.flatMap((expense) => {
+  const readableIds = new Set(expenses.map(({ id }) => id));
+  return owned.flatMap((expense) => {
     if (batchIds.has(expense.id) || expense.totalMinor === null) return [];
     const spendDate = expense.spendDate === null ? null : parseCalendarDate(expense.spendDate);
     if (!spendDate) return [];
     return [
       {
         id: expense.id,
-        kind: expense.kind,
+        name: names.get(expense.id)!,
         merchant: expense.merchant,
         spendDate,
         totalMinor: expense.totalMinor,
@@ -176,20 +174,9 @@ function candidates(
   });
 }
 
-function usedAmounts(lines: readonly CountedLine[], batchIds: ReadonlySet<string>): UsedAmount[] {
-  const totals = new Map<string, UsedAmount>();
-  for (const line of lines) {
-    if (batchIds.has(line.expenseId)) continue;
+function usedLines(lines: readonly CountedLine[], batchIds: ReadonlySet<string>): UsedLine[] {
+  return lines.flatMap((line) => {
     const spendDate = parseCalendarDate(line.spendDate);
-    if (!spendDate) continue;
-    const key = `${line.categoryId}|${spendDate}`;
-    const current = totals.get(key);
-    totals.set(key, {
-      categoryId: line.categoryId,
-      spendDate,
-      amountMinor: (current?.amountMinor ?? 0n) + (line.claimPaid ? 0n : line.amountMinor),
-      paysMinor: (current?.paysMinor ?? 0n) + (line.paysMinor ?? line.amountMinor),
-    });
-  }
-  return [...totals.values()];
+    return spendDate && !batchIds.has(line.expenseId) ? [{ ...line, spendDate }] : [];
+  });
 }

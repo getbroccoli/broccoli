@@ -1,46 +1,40 @@
+import { parseMoneyAmount } from "@getbroccoli/sdk/money";
 import { describe, expect, it } from "vitest";
 
 import {
   accountsLineCells,
+  expenseName,
   expenseLinesChange,
   priceLines,
   vatInside,
-  vatShare,
 } from "./expenseLines";
 
 const MEALS = "019b0000-0000-7000-8000-000000000001";
 const TRAVEL = "019b0000-0000-7000-8000-000000000002";
 
-describe("vatShare", () => {
-  it("cuts the VAT by the same share as the line, half a penny up", () => {
-    expect(vatShare(525n, 3_150n, 2_000n)).toBe(333n);
-    expect(vatShare(1n, 2n, 1n)).toBe(1n);
-    expect(vatShare(525n, 3_150n, 0n)).toBe(0n);
-  });
-});
+// The same cases as web/expenseText.test.ts: change both together.
+const VAT_CASES = [
+  ["180.00", "standard_20", 3000n],
+  ["0.03", "standard_20", 1n],
+  ["0.02", "standard_20", 0n],
+  ["0.21", "reduced_5", 1n],
+  ["45.20", "zero_rated", 0n],
+  ["45.20", "no_vat", 0n],
+] as const;
 
-describe("vatInside", () => {
-  it("finds the standard-rate VAT inside a gross amount", () => {
-    expect(vatInside(18_000n, "standard_20")).toBe(3_000n);
-  });
-
-  it("rounds half a penny up", () => {
-    expect(vatInside(3n, "standard_20")).toBe(1n);
-    expect(vatInside(2n, "standard_20")).toBe(0n);
-  });
-
-  it("has no VAT on zero-rated or VAT-free amounts", () => {
-    expect(vatInside(4_520n, "zero_rated")).toBe(0n);
-    expect(vatInside(4_520n, "no_vat")).toBe(0n);
-  });
+it.each(VAT_CASES)("finds the VAT inside %s at %s: %s", (amount, rate, vat) => {
+  expect(vatInside(parseMoneyAmount(amount, "GBP")!.minor, rate)).toBe(vat);
 });
 
 describe("priceLines", () => {
   it("numbers the lines, adds their VAT and totals them", () => {
-    const priced = priceLines([
-      { categoryId: MEALS, description: "Dinner", amountMinor: 3_000n, vatRate: "standard_20" },
-      { categoryId: TRAVEL, description: null, amountMinor: 1_250n, vatRate: "zero_rated" },
-    ]);
+    const priced = priceLines(
+      [
+        { categoryId: MEALS, description: "Dinner", amountMinor: 3_000n, vatRate: "standard_20" },
+        { categoryId: TRAVEL, description: null, amountMinor: 1_250n, vatRate: "zero_rated" },
+      ],
+      true,
+    );
 
     expect(priced).toEqual({
       lines: [
@@ -66,18 +60,34 @@ describe("priceLines", () => {
     });
   });
 
+  it("holds no VAT for a company that is not VAT registered", () => {
+    const priced = priceLines(
+      [{ categoryId: MEALS, description: null, amountMinor: 12_000n, vatRate: "standard_20" }],
+      false,
+    );
+
+    expect(priced).toMatchObject({
+      lines: [{ amountMinor: 12_000n, vatRate: "no_vat", vatMinor: 0n }],
+      totalMinor: 12_000n,
+      vatMinor: 0n,
+    });
+  });
+
   it("refuses an expense without lines", () => {
-    expect(() => priceLines([])).toThrowError(
+    expect(() => priceLines([], true)).toThrowError(
       expect.objectContaining({ fieldErrors: [{ field: "lines", code: "required" }] }),
     );
   });
 
   it("refuses a line of zero or less, naming it", () => {
     expect(() =>
-      priceLines([
-        { categoryId: MEALS, description: null, amountMinor: 100n, vatRate: "no_vat" },
-        { categoryId: MEALS, description: null, amountMinor: 0n, vatRate: "no_vat" },
-      ]),
+      priceLines(
+        [
+          { categoryId: MEALS, description: null, amountMinor: 100n, vatRate: "no_vat" },
+          { categoryId: MEALS, description: null, amountMinor: 0n, vatRate: "no_vat" },
+        ],
+        true,
+      ),
     ).toThrowError(
       expect.objectContaining({ fieldErrors: [{ field: "lines.1.amount", code: "positive" }] }),
     );
@@ -222,5 +232,27 @@ describe("accountsLineCells", () => {
       "",
       "0.00",
     ]);
+  });
+});
+
+describe("expenseName", () => {
+  const receipt = { kind: "receipt" as const, merchant: "LNER", description: "Leeds visit" };
+  const mileage = { kind: "mileage" as const, merchant: null, description: null };
+  const perDiem = { kind: "per_diem" as const, merchant: null, description: "Client visit" };
+  const journey = { miles: "9880.0", destination: "York", returnJourney: false };
+
+  it("names a receipt by its merchant", () => {
+    expect(expenseName(receipt, undefined)).toBe("LNER");
+  });
+
+  it("names a journey by its miles and where it went, as the screens do", () => {
+    expect(expenseName(mileage, journey)).toBe("Mileage · 9,880 miles to York");
+    expect(expenseName(mileage, { ...journey, miles: "38.5", returnJourney: true })).toBe(
+      "Mileage · 38.5 miles to York and back",
+    );
+  });
+
+  it("names a per diem by its description", () => {
+    expect(expenseName(perDiem, undefined)).toBe("Per diem · Client visit");
   });
 });

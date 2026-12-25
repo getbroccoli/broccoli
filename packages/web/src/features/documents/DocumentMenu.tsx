@@ -47,7 +47,7 @@ export function DocumentMenu({ employee, document, onOpen, triggerSize = "icon-x
               variant="ghost"
               size={triggerSize}
               className="ml-auto"
-              aria-label={t("documents.row.menu")}
+              aria-label={t("documents.row.menu", { name: document.name })}
             />
           }
         >

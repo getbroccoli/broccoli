@@ -18,7 +18,7 @@ An app page is one entry in your module's `appPages`:
 - `menu`: its entry in the left menu. Leave it out for a page people reach another way. A path with params can't have one.
   - `label` and `position`: the text, and where it sits. Lower positions come first.
   - `icon`: `kanban`, `list-checks`, `folder`, `briefcase`, `calendar`, `clock`, `receipt`, `package`, `truck`, `laptop`, `ticket`, `bug`, `book`, `lightbulb`, `target`, `buildings`, `wrench`, `chat`, `chart` or `flag`.
-  - `requiresProfile`: one of your module's profiles. Only its holders see the entry, but others can still open the address.
+  - `requiresProfile`: one of your module's profiles. Only its holders, Admins and Owners see the entry, but others can still open the address.
   - `section`: `"MAIN"` or `"MANAGEMENT"`. Management needs `requiresProfile`.
 - `params`: which record each param in the path stands for.
   - `recordType`: the kind of record.
@@ -135,7 +135,7 @@ What it shows:
   - `equals`, `in` or `notIn`.
   - `isEmpty`: `true` or `false`.
   - `contains`: part of a text.
-  - `from`, `to` or both: a range of numbers, amounts or dates. A date can be `"$today"`.
+  - `from`, `to` or both: a range of numbers, amounts or dates. A date can be `"$today"`, the day in London; an app page left open past midnight moves to the new day by itself; a page in a process does not.
   - `isMe: true`: the person looking at the page.
 - `order`: `{ field, direction }`, with `"ASC"` or `"DESC"`.
 - `empty`: the text for a list with no rows, up to 80 characters.
@@ -189,6 +189,8 @@ These all take `recordType` and `recordId`. On a page such as `/spaces/:space`, 
 
 The record type must turn on attachments and labels before you use them. To show who created a record, use the field name `createdBy` in `RecordList`, `RecordDetail` or `Field`.
 
+If admins can add custom fields to the record type, put `custom.*` in the `fields` of a `RecordDetail` or a `RecordForm`. It stands for every field they added in Settings, in their order. Without it, those fields never show on your page. From web SDK 0.1.67.
+
 ## Forms
 
 ### RecordForm
@@ -209,7 +211,8 @@ Props:
 - `recordType` and `fields`.
 - `recordId`: the record to edit. Leave it out for a blank form.
 - `state`: the state path it writes to. Each field goes to `<state>/<field>`.
-- `hints`: a line of help per field, up to 120 characters each.
+- `hints`: a line of help per field, up to 120 characters each. `custom.*` takes none.
+- `images`: `false` keeps images out of a Markdown field. An image joins the record's attachments, which everyone who reads the record sees, so set it for a field some of them may not read. From web SDK 0.1.63.
 - `save`: `"as_you_go"` or `"on_button"`.
 
 There are three ways to save:
@@ -286,7 +289,7 @@ on: {
 `call` runs one of the functions in your module's `pageActions`. Each has:
 
 - A name that starts with your module's id, such as `acme.parking.giveSpaces`.
-- `params`: a Zod schema for the values it takes.
+- `params`: a Zod schema for the values it takes. Give a limit a message, such as `z.string().max(40, "Name can have at most 40 characters.")`: Broccoli shows it at the field.
 - `run(ctx, tx, params)`: the work, as the person who pressed the button. It checks their rights, and writes only through `tx`.
 - `shownWhen`: optional, `{ recordType, recordIdParam, field, values }`. `recordIdParam` names the param that holds the record's id. Broccoli refuses the call unless the record's field has one of the values. Give the button a matching `shownWhen`.
 

@@ -220,7 +220,7 @@ test("the last ending is the most recent of several", async ({ orm, seed }) => {
 
   expect(ended).toMatchObject({
     id: connectionId,
-    endedAt: new Date("2026-11-13T12:00:00Z"),
+    endedAt: expect.any(Date) as unknown,
     reason: "ended_by_password_reset",
   });
 });

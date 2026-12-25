@@ -31,6 +31,8 @@ test("keeps a real view, person and day, and drops anything else", () => {
     noDate: "1",
     hasEmployee: "1",
   });
+  expect(managementSearch({ after: "cursor" })).toEqual({ after: "cursor" });
+  expect(claimFiltersOf({ view: "all", after: "cursor" })).toEqual({});
   expect(claimsAreFiltered({})).toBe(false);
   expect(claimsAreFiltered({ view: "paid" })).toBe(false);
   expect(claimsAreFiltered({ from: "2026-12-19" })).toBe(true);

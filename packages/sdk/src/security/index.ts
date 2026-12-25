@@ -4,6 +4,7 @@ export { OPERATIONS, parseGivenProfiles, PERMISSION_PROFILES, profilesOf } from 
 export { inRecordScope, isInRecordScope } from "./recordScope";
 export { reachesRecordValue } from "./recordValueScope";
 export { PrincipalSecurityContext } from "./principalSecurityContext";
+export { requireEmployee } from "./requireEmployee";
 export { requireSignedIn } from "./requireSignedIn";
 export {
   AGENT_WRITE_SCOPE,

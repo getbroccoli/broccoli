@@ -2,8 +2,11 @@ import { invalidInput } from "@getbroccoli/sdk";
 import { type Orm, type Tx } from "@getbroccoli/sdk/db";
 import type { Money } from "@getbroccoli/sdk/money";
 
-import { type ExpenseFields, mileageRepository, type StoredMileageRate, tenthsOf } from "../db";
+import { type ExpenseFields, mileageRepository, type StoredMileageRate } from "../db";
 import {
+  countedTenths,
+  type DatedMiles,
+  isPayable,
   MILEAGE_VEHICLES,
   type MileageBand,
   type MileageQuote,
@@ -11,7 +14,7 @@ import {
   milesText,
   parseMilesTenths,
   quoteMileage,
-  taxYearEnd,
+  rateInForce,
   taxYearStart,
 } from "../domain";
 import { MAX_TEXT_LENGTH, spendDateRefusals } from "./expenseInput";
@@ -90,7 +93,7 @@ export interface Journey {
 
 export interface PricedFrom {
   rates: readonly StoredMileageRate[];
-  claimed: ReadonlyMap<string, ClaimedMiles[]>;
+  claimed: ReadonlyMap<string, DatedMiles[]>;
 }
 
 export async function loadRatesAndMiles(
@@ -111,7 +114,7 @@ export function quoteFrom(
   currency: string,
   extraTenths: number,
 ): MileageQuote | null {
-  const rates = inForceOne(loaded.rates, journey.vehicle, journey.spendDate);
+  const rates = rateInForce(loaded.rates, journey.vehicle, journey.spendDate);
   if (!rates) return null;
   const passenger = passengerPence(loaded.rates, journey);
   if (!passenger) return null;
@@ -176,32 +179,8 @@ export function fieldsOf(
   };
 }
 
-export function ratesInForce(rows: readonly StoredMileageRate[], day: string): StoredMileageRate[] {
-  const best = new Map<string, StoredMileageRate>();
-  for (const row of rows) {
-    if (row.effectiveFrom > day) continue;
-    const current = best.get(row.vehicle);
-    if (!current || row.effectiveFrom > current.effectiveFrom) best.set(row.vehicle, row);
-  }
-  return [...best.values()];
-}
-
-function inForceOne(
-  rows: readonly StoredMileageRate[],
-  vehicle: string,
-  day: string,
-): StoredMileageRate | null {
-  return ratesInForce(rows, day).find((row) => row.vehicle === vehicle) ?? null;
-}
-
 /** Most passengers one car or van journey carries. */
 const MAX_PASSENGERS = 8;
-
-/** The miles already claimed for one employee in the tax years a quote needs. */
-interface ClaimedMiles {
-  spendDate: string;
-  miles: string;
-}
 
 function parseMileage(input: MileageInput): Journey {
   const origin = input.origin.trim();
@@ -263,29 +242,14 @@ async function quoted(
 }
 
 function passengerPence(rates: readonly StoredMileageRate[], journey: Journey) {
-  if (journey.vehicle !== "car_or_van" || journey.passengers === 0) {
-    return { hmrc: 0, company: 0 };
-  }
-  const row = inForceOne(rates, "passenger", journey.spendDate);
+  if (journey.passengers === 0) return { hmrc: 0, company: 0 };
+  const row = rateInForce(rates, "passenger", journey.spendDate);
   return row ? { hmrc: row.hmrcFirst, company: row.companyFirst } : null;
 }
 
-function countedTenths(rows: readonly ClaimedMiles[] | undefined, spendDate: string): number {
-  const start = taxYearStart(spendDate);
-  const end = taxYearEnd(start);
-  return (rows ?? []).reduce(
-    (sum, row) =>
-      row.spendDate >= start && row.spendDate <= end ? sum + tenthsOf(row.miles) : sum,
-    0,
-  );
-}
-
-/** A quote that pays nothing cannot be stored: a line amount has to be above zero. */
 function payable(quote: MileageQuote | null): MileageQuote {
   if (!quote) throw invalidInput([{ field: "spendDate", code: "rates" }]);
-  if (quote.totalMinor <= 0n || quote.lines.some((line) => line.amountMinor <= 0n)) {
-    throw invalidInput([{ field: "miles", code: "amount" }]);
-  }
+  if (!isPayable(quote)) throw invalidInput([{ field: "miles", code: "amount" }]);
   return quote;
 }
 

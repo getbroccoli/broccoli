@@ -1,5 +1,5 @@
 import { expect, inventory, test, testTransactor } from "#test/support";
-import { inventoryModels } from "../db";
+import { inventoryCategories, inventoryModels } from "../db";
 import { CATEGORY, SEEDED_CATEGORIES } from "../domain";
 
 const ASSET_TYPE = "inventory.Asset";
@@ -94,6 +94,24 @@ test("moves a category up, leaves the first where it is, and adds the next one l
   expect(await titles(ports, admin)).toEqual([...moved, "Lab equipment"]);
 });
 
+test("moves a category past one that shares its position", async ({ orm, seed }) => {
+  const { call, asAdmin, ports } = await inventory(orm, seed);
+  const admin = await asAdmin();
+  const position = SEEDED_CATEGORIES.length + 1;
+  await orm.insert(inventoryCategories).values([
+    { id: "0197a000-0000-7000-8000-000000000001", name: "Badges", position },
+    { id: "0197a000-0000-7000-8000-000000000002", name: "Keys", position },
+  ]);
+  const page = await ports.listRecords(admin, CATEGORY_TYPE, { filter: BOTH });
+
+  await call(admin, "inventory.moveCategory", {
+    categoryId: page.edges.at(-1)!.node.id,
+    direction: "UP",
+  });
+
+  expect((await titles(ports, admin)).slice(-2)).toEqual(["Keys", "Badges"]);
+});
+
 test("adds a trimmed category and lets a model use it", async ({ orm, seed }) => {
   const { call, asAdmin, ports } = await inventory(orm, seed);
   const admin = await asAdmin();
@@ -112,32 +130,6 @@ test("adds a trimmed category and lets a model use it", async ({ orm, seed }) =>
     category: row.id,
   });
   expect(typeof model?.id).toBe("string");
-});
-
-test("refuses an empty, overlong or duplicate category name", async ({ orm, seed }) => {
-  const { call, asAdmin } = await inventory(orm, seed);
-  const admin = await asAdmin();
-  await call(admin, "inventory.addCategory", { name: "Lab equipment" });
-
-  await expect(call(admin, "inventory.addCategory", { name: "   " })).rejects.toMatchObject({
-    code: "INVALID_INPUT",
-    message: "Name the category.",
-    fieldErrors: [{ field: "name", message: "Name the category." }],
-  });
-  await expect(
-    call(admin, "inventory.addCategory", { name: "x".repeat(61) }),
-  ).rejects.toMatchObject({
-    code: "INVALID_INPUT",
-    message: "Keep the name under 60 characters.",
-    fieldErrors: [{ field: "name" }],
-  });
-  await expect(
-    call(admin, "inventory.addCategory", { name: "Lab equipment" }),
-  ).rejects.toMatchObject({
-    code: "CONFLICT",
-    message: "There is already a category called Lab equipment.",
-    fieldErrors: [{ field: "name" }],
-  });
 });
 
 test("hides an inactive category, keeps its assets, and refuses it for a model", async ({

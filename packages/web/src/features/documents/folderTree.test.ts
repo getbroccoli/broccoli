@@ -27,6 +27,13 @@ it("lists each category, then its folders depth first by name", () => {
     "2:Q1",
     "3:January",
   ]);
+  expect(options.map(({ path }) => path)).toEqual([
+    "Payslips",
+    "Payslips › 2025",
+    "Payslips › 2026",
+    "Payslips › 2026 › Q1",
+    "Payslips › 2026 › Q1 › January",
+  ]);
 });
 
 it("starts at the open folder, else at its category's top level, else at the first place", () => {
@@ -42,8 +49,8 @@ it("starts at the open folder, else at its category's top level, else at the fir
 
 it("calls the top level No folder when the company keeps documents without categories", () => {
   const options = placeOptions([
-    { category: { key: "general_employee", name: "Employee files", general: true }, folders: [] },
+    { category: { key: "general_employee", name: "Employee files", general: true }, folders },
   ]);
 
-  expect(options.map(({ name }) => name)).toEqual(["No folder"]);
+  expect(options.slice(0, 2).map(({ path }) => path)).toEqual(["No folder", "2025"]);
 });

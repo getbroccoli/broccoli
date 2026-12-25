@@ -76,8 +76,8 @@ Create a second custom profile "Reviewers" with Everyone › View on People, ope
 - [ ] Duplicate on HR again adds "HR copy 2", so a taken copy name gets the next number.
 - [ ] Duplicate on Admin adds "Admin copy" to the custom rows with 0 People; its coverage names the groups its grants reach and its operations, whereas Admin's own row reads "Everything, and workspace settings".
 - [ ] Built-in rows offer Duplicate but no Delete; Admin also offers Deactivate, while custom rows offer Duplicate, Deactivate and Delete.
-- [ ] With two owner tabs, load "HR copy 2" at 0 People in the first and, after reloading the second, give it to Ana there; Delete from the first without reloading says "Remove it from 1 person first", keeps the profile and refreshes its People to 1. Removing it from Ana in the second tab returns it to 0.
-- [ ] After reloading the list, Delete on the unused "HR copy 2" toasts "HR copy 2 deleted", removes it from the list and from the loaded picker.
+- [ ] With two owner tabs, load "HR copy 2" at 0 People in the first and, after reloading the second, give it to Ana there; Delete from the first without reloading, confirmed, says "Remove it from 1 person first", keeps the profile and refreshes its People to 1. Removing it from Ana in the second tab returns it to 0.
+- [ ] After reloading the list, Delete on the unused "HR copy 2" asks "Delete HR copy 2?" with "Nobody has this profile. Its permissions are deleted with it. This can’t be undone."; Cancel keeps it, Delete toasts "HR copy 2 deleted", removes it from the list and from the loaded picker.
 - [ ] Giving HR to Ben as well, then reloading, makes its People 2 and its Delete read "Remove it from 2 people first"; removing HR from Ben returns it to 1.
 - [ ] At desktop width, keyboard focus reaches HR's "More actions for HR" button and Duplicate does not open HR's editor. At phone width the row menu and its disabled reason stay reachable inside the screen, and the table scrolls sideways in its box.
 
@@ -86,7 +86,7 @@ Create a second custom profile "Reviewers" with Everyone › View on People, ope
 - [ ] Renaming HR to "People ops" with Rename in the header and saving toasts "People ops saved"; the list and the picker show People ops, Ana still holds it with People 1, and its URL keeps the same `custom.<id>`.
 - [ ] People ops' History shows "You changed name HR → People ops" under Today, and no permissions line.
 - [ ] Removing People ops from Ana, then reloading the list, makes its People 0, and Ana's own History records "changed permissions Employee, People ops → Employee".
-- [ ] Delete on People ops at 0 toasts "People ops deleted" and removes it from the list and the picker; after a reload, Ana's own History reads "changed permissions Employee, Deleted profile → Employee".
+- [ ] Delete on People ops at 0, confirmed, toasts "People ops deleted" and removes it from the list and the picker; after a reload, Ana's own History reads "changed permissions Employee, Deleted profile → Employee".
 - [ ] At desktop width, History sits below the panel; at phone width the header, panel and History are usable.
 
 ## Fields

@@ -22,8 +22,10 @@ import {
 
 type Props = {
   initial: ExpenseValues;
-  /** Changes are refused, such as while the expense waits in a claim. */
-  locked: boolean;
+  /** The saved expense's own currency; without one its amounts are in the company's. */
+  currency?: string;
+  /** Why the fields can't change, such as while the expense waits in a claim; without one they can. */
+  lockedReason?: string;
   saving: boolean;
   /** Why the last save failed, shown under the fields. */
   failure: string | undefined;
@@ -45,7 +47,8 @@ type Props = {
 /** An expense's fields with Save, which shows once something changed. A refetch keeps what was typed. */
 export function ExpenseEditor({
   initial,
-  locked,
+  currency,
+  lockedReason,
   saving,
   failure,
   onSave,
@@ -109,17 +112,17 @@ export function ExpenseEditor({
         limitCut={dirty ? null : limitCutText(warnings)}
         onChange={change}
         categories={data.expenseCategories}
-        currency={data.expenseCurrency}
-        disabled={locked || saving}
+        currency={currency ?? data.expenseCurrency}
+        disabled={!!lockedReason || saving}
         showVat={data.expenseSettings.vatRegistered}
       />
-      {locked && <p className="text-sm text-muted-foreground">{t("expense.lockedHint")}</p>}
+      {lockedReason && <p className="text-sm text-muted-foreground">{lockedReason}</p>}
       {failure && (
         <p role="alert" className="text-sm text-destructive">
           {t("expense.saveFailed", { message: failure })}
         </p>
       )}
-      {!locked && dirty && !formId && (
+      {!lockedReason && dirty && !formId && (
         <div className="flex justify-end gap-2">
           <Button
             type="button"

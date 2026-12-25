@@ -7,6 +7,7 @@ export {
 export { type ClaimFilter, claimConditionWhere, claimWhere } from "./claimFilter";
 export { countAccountLines, findAccountLines, type AccountLineRow } from "./claimLineRows";
 export {
+  CLAIM_SORT_TIME,
   CLAIM_SORT_VALUES,
   type ClaimRepository,
   type ClaimSortValues,
@@ -52,7 +53,6 @@ export {
   type MileageWrite,
   type StoredMileage,
   type StoredMileageRate,
-  tenthsOf,
 } from "./mileageRepository";
 export { EXPENSE_KINDS, type ExpenseKind, expenses } from "./expensesTable";
 export { expenseReceiptScans } from "./expenseReceiptScansTable";

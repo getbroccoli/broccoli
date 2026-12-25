@@ -1,7 +1,6 @@
 import { expect, it } from "vitest";
 
 import {
-  amountText,
   inputOf,
   NEW_LINE,
   newValues,
@@ -29,12 +28,6 @@ const PREMIER_INN = {
     },
   ],
 } as const;
-
-it("shows minor units as an amount to edit", () => {
-  expect(amountText({ minor: "9600", currency: "GBP" })).toBe("96.00");
-  expect(amountText({ minor: "5", currency: "GBP" })).toBe("0.05");
-  expect(amountText({ minor: "1500", currency: "JPY" })).toBe("1500");
-});
 
 it("edits a saved expense and saves it back unchanged", () => {
   const values = valuesOf(PREMIER_INN);

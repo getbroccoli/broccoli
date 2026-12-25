@@ -45,9 +45,6 @@ export type ExpenseSortValues = z.infer<typeof EXPENSE_SORT_VALUES>;
 /** A draft has no spend date, so the list uses the London day it was created. */
 const LIST_SPEND_DAY = sql<string>`coalesce(${expenses.spendDate}, (${expenses.createdAt} at time zone 'Europe/London')::date)::text`;
 
-/** What a line pays: its full amount unless a limit cut it. */
-const PAYS = sql<string>`coalesce(${expenseLines.paysMinor}, ${expenseLines.amountMinor})::text`;
-
 const NEWEST_SPEND_FIRST = keysetOrder(
   [{ expression: LIST_SPEND_DAY, descending: true }],
   sql`${expenses.id}`,
@@ -108,8 +105,8 @@ export interface ExpenseRepository {
   releaseClaim(claimId: string): Promise<string[]>;
   /** An employee's mileage expenses that are still not claimed. */
   findOpenMileage(employeeId: string): Promise<StoredExpense[]>;
-  /** What the approved expenses still in the claim pay. */
-  approvedTotal(claimId: string): Promise<bigint>;
+  /** The lines of the approved expenses still in the claim. */
+  approvedLines(claimId: string): Promise<Pick<StoredLine, "id" | "amountMinor" | "paysMinor">[]>;
   /**
    * The expenses sent back with this one: the same employee, decision time and reason. Empty when
    * this expense is not rejected.
@@ -264,13 +261,16 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
       }
       await clearPays(decisions.filter(({ status }) => status === "rejected").map(({ id }) => id));
     },
-    async approvedTotal(claimId) {
-      const rows = await orm()
-        .select({ paysMinor: PAYS })
+    approvedLines(claimId) {
+      return orm()
+        .select({
+          id: expenseLines.id,
+          amountMinor: expenseLines.amountMinor,
+          paysMinor: expenseLines.paysMinor,
+        })
         .from(expenseLines)
         .innerJoin(expenses, eq(expenseLines.expenseId, expenses.id))
         .where(and(eq(expenses.claimId, claimId), eq(expenses.status, "approved")));
-      return rows.reduce((sum, { paysMinor }) => sum + BigInt(paysMinor), 0n);
     },
     async findSentBackWith(expenseId) {
       const [expense] = await orm().select().from(expenses).where(eq(expenses.id, expenseId));

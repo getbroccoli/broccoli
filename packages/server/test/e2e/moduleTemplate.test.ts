@@ -41,7 +41,12 @@ test("runs the module that npm create scaffolds", async () => {
         { recordType: "acme.parking.Booking" },
         { recordType: "acme.parking.Rules" },
       ]) as unknown,
-      appMenu: [{ path: "/spaces" }, { path: "/parking-rules" }, { path: "/my-inventory" }],
+      appMenu: [
+        { path: "/spaces" },
+        { path: "/parking-rules" },
+        { path: "/inventory" },
+        { path: "/my-inventory" },
+      ],
     },
   });
   const result = await orm.execute(
@@ -65,7 +70,7 @@ test("refuses an employee the parking rules read and save, and the row stays unc
 });
 
 test("generates typed documents and cache policies with the packed web SDK", () => {
-  using generated = generateWithPackedCodegen(built.webSdkPack);
+  using generated = generateWithPackedCodegen(built.sdkPacks);
 
   expect(generated.documents).toContain("ItemsDocument");
   expect(generated.schemaTypes).toContain("export type Item");

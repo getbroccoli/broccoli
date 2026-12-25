@@ -1,6 +1,8 @@
+import { formatRate, parseRate } from "@getbroccoli/sdk/exchangeRates";
+import { divideHalfAway } from "@getbroccoli/sdk/money";
 import { CURRENCY_MINOR_UNITS } from "@getbroccoli/sdk/money";
 
-import { divideHalfAway, formatRate, ONE_PER_EUR, parseRate } from "./rateDecimal";
+const ONE_PER_EUR = parseRate("1");
 
 /** One stored European Central Bank rate: units of `currency` for one euro. */
 export interface EuroRateRow {

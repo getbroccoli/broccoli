@@ -53,7 +53,7 @@ test("sends the request details to the requester's manager", async ({ orm, seed 
   const { needsYou } = await tasks.listMyTasks(manager);
   expect(needsYou).toMatchObject([
     {
-      title: "Approve Amira's Annual leave, 7–9 Dec",
+      title: "Amira's Annual leave, 7–9 Dec",
       askedByEmployeeId: input.employeeId,
     },
   ]);

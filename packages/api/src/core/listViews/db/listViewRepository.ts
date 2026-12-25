@@ -63,7 +63,7 @@ export type StoredListView = typeof listViews.$inferSelect;
 export type ListViewMeta = Pick<StoredListView, "id" | "name" | "builtIn" | "hidden">;
 export type NewListView = Pick<
   typeof listViews.$inferInsert,
-  "userId" | "listId" | "builtIn" | "name" | "hidden" | "chips" | "layout"
+  "userId" | "listId" | "builtIn" | "basedOn" | "name" | "hidden" | "chips" | "layout"
 >;
 type ListViewChanges = Partial<Pick<StoredListView, "name" | "hidden" | "chips" | "layout">>;
 

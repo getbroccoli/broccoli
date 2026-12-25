@@ -38,9 +38,16 @@ export function employeeFileReaders(visibility: DocumentVisibility): EmployeeFil
   };
 }
 
-/** "HR and the employee"; null reads as left to the permission profiles. */
-export function visibilityText(visibility: DocumentVisibility | null): string {
-  return t(visibility ? VISIBILITY_TEXTS[visibility] : "documents.visibility.byPermissions");
+/** Puts who can see a file in words. */
+export type VisibilityText = (visibility: DocumentVisibility | null) => string;
+
+/**
+ * "HR and the employee", or "HR and you" to the employee themselves; null reads as left to the
+ * permission profiles.
+ */
+export function visibilityText(visibility: DocumentVisibility | null, own = false): string {
+  if (!visibility) return t("documents.visibility.byPermissions");
+  return t((own && OWN_VISIBILITY_TEXTS[visibility]) || VISIBILITY_TEXTS[visibility]);
 }
 
 const VISIBILITY_TEXTS: Record<DocumentVisibility, MessageKey> = {
@@ -49,6 +56,12 @@ const VISIBILITY_TEXTS: Record<DocumentVisibility, MessageKey> = {
   VISIBLE_TO_HR_AND_EMPLOYEE: "documents.visibility.hrAndEmployee",
   VISIBLE_TO_HR_AND_MANAGER: "documents.visibility.hrAndManager",
   VISIBLE_TO_HR_EMPLOYEE_AND_MANAGER: "documents.visibility.hrEmployeeAndManager",
+};
+
+const OWN_VISIBILITY_TEXTS: Partial<Record<DocumentVisibility, MessageKey>> = {
+  VISIBLE_TO_HR_AND_EMPLOYEE: "documents.visibility.hrAndYou",
+  VISIBLE_TO_HR_AND_MANAGER: "documents.visibility.hrAndYourManager",
+  VISIBLE_TO_HR_EMPLOYEE_AND_MANAGER: "documents.visibility.hrYouAndYourManager",
 };
 
 /** A category before it is saved. */

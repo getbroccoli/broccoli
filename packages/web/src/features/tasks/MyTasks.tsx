@@ -4,11 +4,11 @@ import { CaretRight, Check, CheckSquare, WarningCircle } from "@phosphor-icons/r
 import { Link, useNavigate, useRouteContext } from "@tanstack/react-router";
 import { Avatar } from "@getbroccoli/web-sdk/people";
 import { clearTaskDecisionDraft, taskDecisionDraftKey } from "@getbroccoli/web-sdk/tasks";
-import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { Button, cn, DataTable, type DataTableColumn, TableState } from "@getbroccoli/web-sdk/ui";
 
 import { MyTasksDocument, type MyTasksQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
+import { useToday } from "@/lib/useToday";
 
 import { TaskAction } from "./TaskAction";
 import { MAX_TASKS_PER_APPROVAL, TaskBulkApproveBar } from "./TaskBulkApproveBar";
@@ -55,7 +55,7 @@ export function MyTasks() {
       clearTaskDecisionDraft(taskDecisionDraftKey({ userId: me.id, taskId: id }));
     }
   }, [resolved, me.id]);
-  const today = companyToday();
+  const today = useToday();
   const rows =
     data && GROUPS.flatMap((group) => data.myTasks[group].map((task) => ({ group, task })));
   const canBulkApprove = (task: RowTask) =>

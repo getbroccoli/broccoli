@@ -18,7 +18,7 @@ export interface CategoryRepository {
   /** Refuses a name another category holds, whatever its case, as CONFLICT. */
   insert(fields: CategoryFields): Promise<ExpenseCategory>;
   /** The changed category, or null when there is none with the id; a taken name as `insert`. */
-  update(id: string, fields: CategoryFields): Promise<ExpenseCategory | null>;
+  update(id: string, fields: Partial<CategoryFields>): Promise<ExpenseCategory | null>;
 }
 
 const NAME_UNIQUE = "expense_categories_name_unique";

@@ -19,9 +19,25 @@ Broccoli sends no email until you choose how in **Settings → Workspace → Ema
 
 At `http://localhost`, only the computer Broccoli runs on can open it, so invites and agents elsewhere can't reach it. To give it an address others can open:
 
-- Point a name such as `broccoli.example.com` at that computer.
-- Put a [reverse proxy](#reverse-proxy) with an HTTPS certificate for the name in front, passing it to Broccoli's port, 8080 by default. Broccoli itself serves plain HTTP.
-- Set `SELF_HOSTED_PUBLIC_URL=https://broccoli.example.com` in `.env`, then apply it with `docker compose up -d`. Sign in at that address from then on; Broccoli refuses sign-ins from any other.
+- Point a name such as `broccoli.example.com` at that computer, and let ports 80 and 443 through its firewall from the internet.
+- Add these lines to `.env`, with your own name and no slash after it:
+
+  ```sh
+  COMPOSE_PROFILES=https
+  SELF_HOSTED_PUBLIC_URL=https://broccoli.example.com
+  SELF_HOSTED_TRUSTED_PROXY=uniquelocal
+  HOST_WEB_PORT=127.0.0.1:8080
+  ```
+
+- Apply them with `docker compose up -d`, and sign in at that address from then on; Broccoli refuses sign-ins from any other.
+
+This starts [Caddy](https://caddyserver.com) in front of Broccoli, which gets a free certificate and renews it. `docker compose logs caddy` says why if it can't get one. The last line keeps Broccoli's own port, which serves plain HTTP, to that computer: with `uniquelocal`, anyone else who reached it could fake their address and get past the sign-in limit.
+
+Agents' previews don't open with this option, because Caddy serves only Broccoli itself. If you want them, use your own proxy with [sandbox run hosts](#sandbox-run-hosts).
+
+To turn it off, run `docker compose --profile https rm --stop --force caddy`, take the lines out of `.env` and run `docker compose up -d`.
+
+If ports 80 and 443 are taken, or you already run a proxy, leave `COMPOSE_PROFILES` out. Put your [reverse proxy](#reverse-proxy) in front with an HTTPS certificate for the name, passing it to Broccoli's port.
 
 # Sandbox run hosts
 
@@ -32,7 +48,7 @@ Sandboxes run with no setup: the agent slot, where a person's agent starts their
 - Have the proxy pass `*.<name>` to the slot's port unchanged, keeping the `Host` header with its port, if any.
 - Set `SELF_HOSTED_PUBLIC_URL` and `SELF_HOSTED_AGENT_SANDBOX_RUN_URL=https://*.<name>` (a port may follow), then apply them with `docker compose up -d`.
 
-If you own a domain that is not on the list, the agent slot can use a name under it with `SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE=1`, such as `SELF_HOSTED_AGENT_SANDBOX_RUN_URL=https://*.sandboxes.acme-runs.example`. Its runs then keep their own hosts but share one browser site, so a run's page can reach tabs of earlier runs still open in that browser; live stays a separate site. Close an earlier run's tabs before opening a new run. The domain's registrable part, `acme-runs.example` here, must serve nothing else, since every host under it shares the site. Live logs "Agent sandbox runs share one browser site" at startup, and Settings → Sandboxes says so. The setting is for self-hosted installs and the agent slot only; it needs the agent run URL, and a bare public suffix such as `*.com` is still refused.
+If you own a domain that is not on the list, the agent slot can use a name under it with `SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE=1`, such as `SELF_HOSTED_AGENT_SANDBOX_RUN_URL=https://*.sandboxes.acme-runs.example`. Its runs then keep their own hosts but share one browser site, so a run's page can reach tabs of earlier runs still open in that browser; live stays a separate site. Close an earlier run's tabs before opening a new run. The domain's registrable part, `acme-runs.example` here, must serve nothing else, since every host under it shares the site. Live logs "Agent sandbox runs share one browser site" at startup. The setting is for self-hosted installs and the agent slot only; it needs the agent run URL, and a bare public suffix such as `*.com` is still refused.
 
 Each run then opens at `https://<run id>.<name>`. A ready run keeps the host it started with, so after changing the setting also restart the runner (`docker compose restart sandbox-agent-slot`), which gives the run its new host.
 

@@ -80,12 +80,15 @@ export function TaskDetailsHeader({
         )}
       </div>
       {canFinish && (
-        <TaskDecideControls
-          task={task}
-          chosenCode={chosenCode}
-          setChosenCode={setChosenCode}
-          actions={actions}
-        />
+        // On a phone the buttons go under the title, which they would squeeze.
+        <div className="contents max-md:order-last max-md:flex max-md:w-full max-md:flex-wrap max-md:gap-2 max-md:empty:hidden">
+          <TaskDecideControls
+            task={task}
+            chosenCode={chosenCode}
+            setChosenCode={setChosenCode}
+            actions={actions}
+          />
+        </div>
       )}
       {canDelete && (
         <DropdownMenu>

@@ -1,6 +1,6 @@
 {
   "name": "@getbroccoli/sdk",
-  "version": "0.2.5",
+  "version": "0.2.11",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
@@ -17,6 +17,11 @@
       "development": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./csv": {
+      "development": "./src/csv/index.ts",
+      "types": "./dist/csv/index.d.ts",
+      "default": "./dist/csv/index.js"
     },
     "./dates": {
       "development": "./src/dates/index.ts",

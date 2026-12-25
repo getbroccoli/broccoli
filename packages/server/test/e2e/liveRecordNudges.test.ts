@@ -9,6 +9,7 @@ import {
   databaseFor,
   expect,
   ITEM_TYPE,
+  PNG,
   REQUEST_TIME_OFF,
   setUpRequests,
   signInEmployee,
@@ -70,6 +71,26 @@ test("a change reaches every tab whose user reads the record, except the tab tha
     expect(await colleague.next(300)).toBeNull();
   } finally {
     await Promise.all([saving, other, manager, colleague].map((tab) => tab.cancel()));
+  }
+});
+
+test("a photo upload reaches every tab except the one that made it", async ({ env }) => {
+  const { amira } = await setUpRequests(env);
+  const uploading = await openTab(amira.browser, "amira-1");
+  const other = await openTab(amira.browser, "amira-2");
+  try {
+    const uploaded = await amira.browser.put(`/api/employees/${amira.id}/avatar`, PNG, {
+      "x-broccoli-tab": "amira-1",
+    });
+
+    expect(uploaded.status).toBe(200);
+    expect(JSON.parse((await other.next())!)).toEqual({
+      type: "records.changed",
+      records: [{ type: "employee", id: amira.id, operation: "UPDATED" }],
+    });
+    expect(await uploading.next(300)).toBeNull();
+  } finally {
+    await Promise.all([uploading, other].map((tab) => tab.cancel()));
   }
 });
 

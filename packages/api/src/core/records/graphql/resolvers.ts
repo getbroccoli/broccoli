@@ -35,6 +35,7 @@ export type RecordAttachmentsView = {
   recordType: RecordType;
   recordId: string;
   canChange: boolean;
+  keptReason?: string | null;
 };
 
 // eslint-disable-next-line broccoli/max-lines-per-function -- a table of the records resolvers.
@@ -85,6 +86,7 @@ export function createResolvers(
   const access = perTypeLoader(reader.readAccess, NO_ACCESS);
   const histories = historyLoader(reader);
   const creators = perTypeLoader<HistoryAuthor | null>(reader.readCreators, null);
+  const hiddenFields = perTypeLoader<ReadonlySet<string>>(reader.readHiddenFields, new Set());
   return {
     ...authorResolvers(reader, readEmployeesByUser),
     ...fieldDescriptionResolvers(companyCurrency),
@@ -113,8 +115,8 @@ export function createResolvers(
         port.readRecordsByIds(context.getActor(), readableType(recordType), ids, fields),
       recordAttachments: async (_parent, { recordType, recordId }, context) => {
         const type = readableType(recordType);
-        const canChange = await attachments.canChange(context.getActor(), type, recordId);
-        return { recordType: type, recordId, canChange };
+        const rights = await attachments.changeRights(context.getActor(), type, recordId);
+        return { recordType: type, recordId, ...rights };
       },
     },
     Mutation: {
@@ -135,7 +137,7 @@ export function createResolvers(
           async () => ({
             historyLine: await attachments.delete(context.getActor(), input.id),
           }),
-          ["NOT_FOUND"],
+          ["NOT_FOUND", "CONFLICT"],
         ),
     },
     RecordAttachments: {
@@ -169,6 +171,11 @@ export function createResolvers(
     RecordRow: {
       recordType: ({ recordType }) => publicRecordType(recordType),
       valuesJson: ({ values }) => values,
+      // A field hidden in history alone, such as who held an asset before, still shows its value.
+      hiddenFields: async ({ recordType, id, values }, _args, context) => {
+        const hidden = await hiddenFields(context).load({ recordType, recordId: id });
+        return Object.keys(values).filter((name) => values[name] === null && hidden.has(name));
+      },
       history: (row, { first, after }, context) =>
         // The field's default page size when a client sends null.
         histories(context).load({

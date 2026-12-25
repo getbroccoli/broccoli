@@ -108,7 +108,7 @@ export const processesEn = {
   "processes.list.exportFailed": "Couldn’t export this list. Try again.",
   "processes.list.exportTooManyRows":
     "This export has more than 10,000 rows. Narrow the filters and try again.",
-  "processes.list.groupEmpty": "—",
+  "processes.list.groupEmpty": "No {field}",
   "processes.list.tooManyGroups": "More than 50 values",
   "processes.list.showMore": "Show {count} more",
   "processes.list.groupRetry": "Try again",
@@ -134,6 +134,7 @@ export const processesEn = {
   "processes.form.error.fillIn": "Fill this in.",
   "processes.form.error.chooseOne": "Choose one.",
   "processes.form.error.notAnOption": "Choose one of the options.",
+  "processes.form.error.tooLong": "This is too long. Shorten it.",
   "processes.form.error.checkValue": "Check this value.",
   "processes.list.yes": "Yes",
   "processes.createdBy": "Created by",

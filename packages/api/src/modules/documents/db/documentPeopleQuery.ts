@@ -9,6 +9,7 @@ import {
   type Orm,
   orderByKeyset,
 } from "@getbroccoli/sdk/db";
+import { inRecordScope, type RecordScope } from "@getbroccoli/sdk/security";
 
 import { employees } from "../../employees/db";
 import { documents } from "./documentsTable";
@@ -26,8 +27,11 @@ export const DOCUMENT_PERSON_SORT_VALUES = z.tuple([keysetText, keysetText, z.uu
 export interface DocumentPeoplePageQuery {
   after: [string, string, string] | null;
   limit: number;
-  /** The people the caller reads new documents of; anyone holding a document they read is listed too. */
-  peopleCondition: SQL;
+  /**
+   * The people the caller reads new documents of; `inRecordScope` refuses "none". Anyone holding a
+   * document they read is listed too.
+   */
+  scopes: readonly RecordScope[];
   /** The documents the caller reads, counted per person. */
   readableCondition: SQL;
   /** Trimmed and non-blank, or null for no filter. */
@@ -49,7 +53,7 @@ export async function findDocumentPeoplePage(
   orm: Orm,
   query: DocumentPeoplePageQuery,
 ): Promise<KeysetRow<DocumentPersonRow, [string, string, string]>[]> {
-  const { after, limit, peopleCondition, readableCondition, search, excludedEmployeeId } = query;
+  const { after, limit, scopes, readableCondition, search, excludedEmployeeId } = query;
   const pattern = search && containsPattern(search);
   const rows = await orm
     .select({
@@ -64,7 +68,7 @@ export async function findDocumentPeoplePage(
     .where(
       and(
         or(
-          peopleCondition,
+          ...scopes.map((scope) => inRecordScope(scope, employees.id)),
           sql`exists (select 1 from ${documents}
             where ${documents.employeeId} = ${employees.id} and ${readableCondition})`,
         ),

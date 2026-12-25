@@ -11,18 +11,21 @@ import {
   type StoredLine,
   type StoredMileage,
   type StoredPerDiem,
-  tenthsOf,
 } from "../db";
 import type { ReceiptHighlight } from "@getbroccoli/sdk/files";
 
 import {
   type MileageVehicle,
+  milesText,
+  paysTotal,
   type PerDiemMeal,
   RECEIPT_MARKS,
   type ReceiptMark,
+  sum,
+  tenPlaces,
+  tenthsOf,
   type VatRate,
 } from "../domain";
-import { milesText } from "../domain";
 
 /** An expense line as screens show it. A receipt line may have no category yet. A mileage line has miles instead. */
 export interface LineView {
@@ -92,6 +95,8 @@ export interface ExpenseView extends Omit<
   | "receiptTotalCurrency"
   | "filledFromReceipt"
 > {
+  /** The currency it is kept in, set when it was created. */
+  currency: string;
   total: Money | null;
   /** What its claim pays when a category limit cut it. Null when it pays the total. */
   pays: Money | null;
@@ -164,6 +169,7 @@ export function expenseView(
   } = expense;
   return {
     ...fields,
+    currency,
     total: totalMinor === null ? null : { minor: totalMinor, currency },
     pays: paysOf(lines, currency),
     vat: vatOf(lines, currency),
@@ -199,13 +205,12 @@ function highlightViews(stored: StoredHighlights | null): ReceiptHighlightView[]
 
 function paysOf(lines: readonly StoredLine[], currency: string): Money | null {
   if (lines.every(({ paysMinor }) => paysMinor === null)) return null;
-  const minor = lines.reduce((sum, line) => sum + (line.paysMinor ?? line.amountMinor), 0n);
-  return { minor, currency };
+  return { minor: paysTotal(lines), currency };
 }
 
 function vatOf(lines: readonly StoredLine[], currency: string): Money | null {
   if (lines.length === 0) return null;
-  return { minor: lines.reduce((sum, { vatMinor }) => sum + vatMinor, 0n), currency };
+  return { minor: sum(lines.map(({ vatMinor }) => vatMinor)), currency };
 }
 
 function moneyOrNull(minor: bigint | null, currency: string | null): Money | null {
@@ -258,11 +263,6 @@ function foreignView(expense: {
     rateDate: expense.foreignRateDate,
     flag: expense.foreignFlag,
   };
-}
-
-function tenPlaces(rate: string): string {
-  const [whole = "0", fraction = ""] = rate.split(".");
-  return `${whole}.${fraction.padEnd(10, "0").slice(0, 10)}`;
 }
 
 function journeyView(row: StoredMileage): MileageJourneyView {

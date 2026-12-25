@@ -170,6 +170,16 @@ it("accepts a field its module declares on the record type in details and a savi
   expect(moduleFieldRefusal(jobWithModuleField("acme.fleet.vin"), "acme.fleet.Job")).toBeNull();
 });
 
+it("accepts the fields admins add, by one name, in details and a saving form", () => {
+  expect(moduleFieldRefusal(jobWithModuleField("custom.*"), "acme.fleet.Job")).toBeNull();
+});
+
+it("refuses the fields admins add on a record type that takes no custom fields", () => {
+  expect(refusal([jobs, jobDetail(["custom.*"])])).toBe(
+    "Module acme.fleet: page /jobs/:job element details shows field custom.*, which acme.fleet.Job does not describe.",
+  );
+});
+
 it("refuses a module field declared on another record type", () => {
   expect(moduleFieldRefusal(jobWithModuleField("acme.fleet.vin"), "Employee")).toBe(
     "Module acme.fleet: page /jobs/:job element details shows field acme.fleet.vin, which acme.fleet.Job does not describe.",

@@ -1,9 +1,10 @@
-import { addDays, formatShortDay, todayInLondon } from "@getbroccoli/sdk/dates";
+import { addDays, formatDay, todayInLondon } from "@getbroccoli/sdk/dates";
 
 import { expect, laptopForSam, test } from "#test/support";
 
 const TODAY = todayInLondon();
 const YESTERDAY = addDays(TODAY, -1);
+const LAST_WEEK = addDays(TODAY, -7);
 
 test("handing a laptop to Sam until yesterday puts it in Overdue and emails Sam", async ({
   orm,
@@ -15,6 +16,7 @@ test("handing a laptop to Sam until yesterday puts it in Overdue and emails Sam"
   await call(manager, "inventory.handOut", {
     assetId: laptop.id,
     holder: sam.id,
+    from: LAST_WEEK,
     returnBy: YESTERDAY,
     conditionOut: "GOOD",
   });
@@ -22,12 +24,12 @@ test("handing a laptop to Sam until yesterday puts it in Overdue and emails Sam"
   expect(await readAsset()).toMatchObject({
     status: "ASSIGNED",
     holder: sam.id,
-    holderSince: TODAY,
+    holderSince: LAST_WEEK,
     returnBy: YESTERDAY,
     location: null,
   });
   expect(await holdings()).toEqual([
-    expect.objectContaining({ holder: sam.id, from: TODAY, until: null, conditionOut: "GOOD" }),
+    expect.objectContaining({ holder: sam.id, from: LAST_WEEK, until: null, conditionOut: "GOOD" }),
   ]);
   expect(await overdue()).toEqual([laptop.id]);
   const [mail, ...others] = await delivered();
@@ -35,7 +37,7 @@ test("handing a laptop to Sam until yesterday puts it in Overdue and emails Sam"
   expect(mail).toMatchObject({ to: sam.email, subject: "Laptop · 00001 was handed to you" });
   expect(mail!.blocks).toContainEqual({
     type: "paragraph",
-    text: `Return it by ${formatShortDay(YESTERDAY)}.`,
+    text: `Return it by ${formatDay(YESTERDAY, TODAY)}.`,
   });
 });
 
@@ -48,6 +50,7 @@ test("taking it back as Worn at London office returns it to stock and closes the
   await call(manager, "inventory.handOut", {
     assetId: laptop.id,
     holder: sam.id,
+    from: LAST_WEEK,
     returnBy: YESTERDAY,
     conditionOut: "GOOD",
   });
@@ -70,7 +73,7 @@ test("taking it back as Worn at London office returns it to stock and closes the
   expect(await holdings()).toEqual([
     expect.objectContaining({
       holder: sam.id,
-      from: TODAY,
+      from: LAST_WEEK,
       until: TODAY,
       outcome: "RETURNED",
       conditionOut: "GOOD",
@@ -86,6 +89,30 @@ test("taking it back as Worn at London office returns it to stock and closes the
   expect((await delivered())[1]!.blocks).toContainEqual(
     expect.objectContaining({ type: "paragraph", text: "It came back worn." }),
   );
+});
+
+test("takes an asset back without a location", async ({ orm, seed }) => {
+  const { call, manager, sam, laptop, readAsset, holdings, history } = await laptopForSam(
+    orm,
+    seed,
+  );
+  await call(manager, "inventory.handOut", {
+    assetId: laptop.id,
+    holder: sam.id,
+    conditionOut: "GOOD",
+  });
+
+  await call(manager, "inventory.takeBack", {
+    assetId: laptop.id,
+    outcome: "RETURNED",
+    conditionIn: "WORN",
+  });
+
+  expect(await readAsset()).toMatchObject({ status: "IN_STOCK", location: null, holder: null });
+  expect(await holdings()).toEqual([
+    expect.objectContaining({ outcome: "RETURNED", conditionIn: "WORN", location: null }),
+  ]);
+  expect((await history())[0]!.reason).toBe("Taken back from Sam Carter, worn");
 });
 
 test("marks a held asset lost: Lost, nowhere, and the holding closed as lost", async ({
@@ -126,7 +153,10 @@ test("marks a held asset lost: Lost, nowhere, and the holding closed as lost", a
   const lostMail = (await delivered())[1]!;
   expect(lostMail.subject).toBe("Laptop · 00001 was marked lost");
   expect(lostMail.blocks).toContainEqual(
-    expect.objectContaining({ type: "paragraph", text: "It was marked lost." }),
+    expect.objectContaining({
+      type: "paragraph",
+      text: "It is no longer in your name. If you find it, hand it in.",
+    }),
   );
 });
 
@@ -222,7 +252,7 @@ test("lists every holding of an asset, newest first, as the Holders table shows 
     expect.objectContaining({
       holder: sam.id,
       until: addDays(TODAY, -5),
-      heldUntil: formatShortDay(addDays(TODAY, -5)),
+      heldUntil: formatDay(addDays(TODAY, -5), TODAY),
       conditionChange: "Good → Worn",
       returned: "RETURNED",
     }),
@@ -260,4 +290,30 @@ test("the holder reads their open holding and the asset, then only the closed ho
 
   expect(await holdingsOf(asSam)).toEqual([expect.objectContaining({ until: TODAY })]);
   expect(await assetsOf(asSam)).toEqual([]);
+});
+
+test("a holding and its email name the year of a day in another year", async ({ orm, seed }) => {
+  const { call, manager, sam, london, laptop, holdings, delivered } = await laptopForSam(orm, seed);
+  const nextYear = Number(TODAY.slice(0, 4)) + 1;
+  await call(manager, "inventory.handOut", {
+    assetId: laptop.id,
+    holder: sam.id,
+    from: "2023-03-10",
+    returnBy: `${nextYear}-01-05`,
+    conditionOut: "GOOD",
+  });
+  const [mail] = await delivered();
+  await call(manager, "inventory.takeBack", {
+    assetId: laptop.id,
+    until: "2024-03-12",
+    outcome: "RETURNED",
+    conditionIn: "GOOD",
+    location: london.id,
+  });
+
+  expect(mail!.blocks).toContainEqual({
+    type: "paragraph",
+    text: `Return it by 5 Jan ${nextYear}.`,
+  });
+  expect(await holdings()).toMatchObject([{ heldUntil: "12 Mar 2024" }]);
 });

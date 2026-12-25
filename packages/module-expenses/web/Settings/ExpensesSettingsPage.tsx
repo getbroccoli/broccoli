@@ -9,7 +9,7 @@ import {
   ExpenseCategoriesDocument,
   type ExpenseCategoryPartsFragment,
 } from "../__generated__/graphql";
-import type { ExpensesSettingsSearch } from "../expensesSettingsSearch";
+import { type ExpensesSettingsSearch, expensesSettingsSearch } from "../expensesSettingsSearch";
 import { t } from "../i18n";
 
 import { CategorySheet } from "./CategorySheet";
@@ -24,15 +24,12 @@ type Editing = { category: ExpenseCategoryPartsFragment | null } | null;
 
 /** The Expenses settings: options, categories, and the mileage and per diem rates the company pays. */
 export function ExpensesSettingsPage() {
-  // Typed here, not by the app's router, so the module also checks on its own.
-  const search: ExpensesSettingsSearch = useSearch({ from: "/_authenticated/settings/expenses" });
+  // Read again: the router keeps a value the route's own reading dropped.
+  const search = expensesSettingsSearch(useSearch({ from: "/_authenticated/settings/expenses" }));
   const navigate = useNavigate({ from: "/settings/expenses" });
-  const tab = search.tab ?? "categories";
-  const { data, loading, error } = useQuery(ExpenseCategoriesDocument, {
-    skip: tab !== "categories",
-  });
-  const [editing, setEditing] = useState<Editing>(null);
-  const categories = data?.expenseCategories;
+  const tab = search.tab ?? "options";
+  // Read here, not in the tab: a category saved after leaving the tab still refreshes the list.
+  const { data, loading } = useQuery(ExpenseCategoriesDocument);
 
   return (
     <>
@@ -50,14 +47,14 @@ export function ExpensesSettingsPage() {
           <TabsTab
             value="options"
             nativeButton={false}
-            render={<Link to="/settings/expenses" search={{ tab: "options" }} />}
+            render={<Link to="/settings/expenses" search={{}} />}
           >
             {t("settings.expenses.tab.options")}
           </TabsTab>
           <TabsTab
             value="categories"
             nativeButton={false}
-            render={<Link to="/settings/expenses" search={{}} />}
+            render={<Link to="/settings/expenses" search={{ tab: "categories" }} />}
           >
             {t("settings.expenses.tab.categories")}
           </TabsTab>
@@ -87,30 +84,44 @@ export function ExpensesSettingsPage() {
       ) : tab === "perDiem" ? (
         <PerDiemRates />
       ) : (
-        <section aria-labelledby="expense-categories" className="flex max-w-3xl flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <h2 id="expense-categories" className="text-[15px] font-semibold">
-              {t("settings.expenses.categories")}
-            </h2>
-            <Button variant="outline" size="sm" onClick={() => setEditing({ category: null })}>
-              <Plus aria-hidden />
-              {t("settings.expenses.add")}
-            </Button>
-          </div>
-          {categories ? (
-            <CategoryList categories={categories} onOpen={(category) => setEditing({ category })} />
-          ) : loading ? (
-            <Skeleton className="h-64 rounded-xl" />
-          ) : (
-            <p role="alert" className="text-sm text-destructive">
-              {error ? t("settings.expenses.loadFailed") : null}
-            </p>
-          )}
-        </section>
+        <ExpenseCategories categories={data?.expenseCategories} loading={loading} />
       )}
-      {editing && tab === "categories" && (
-        <CategorySheet category={editing.category} onClose={() => setEditing(null)} />
-      )}
+    </>
+  );
+}
+
+type CategoriesProps = {
+  /** Undefined until the categories are read. */
+  categories: readonly ExpenseCategoryPartsFragment[] | undefined;
+  loading: boolean;
+};
+
+/** The categories, and the drawer over them; leaving the tab forgets which one was open. */
+function ExpenseCategories({ categories, loading }: CategoriesProps) {
+  const [editing, setEditing] = useState<Editing>(null);
+  return (
+    <>
+      <section aria-labelledby="expense-categories" className="flex max-w-3xl flex-col gap-3">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="expense-categories" className="text-[15px] font-semibold">
+            {t("settings.expenses.categories")}
+          </h2>
+          <Button variant="outline" size="sm" onClick={() => setEditing({ category: null })}>
+            <Plus aria-hidden />
+            {t("settings.expenses.add")}
+          </Button>
+        </div>
+        {categories ? (
+          <CategoryList categories={categories} onOpen={(category) => setEditing({ category })} />
+        ) : loading ? (
+          <Skeleton className="h-64 rounded-xl" />
+        ) : (
+          <p role="alert" className="text-sm text-destructive">
+            {t("settings.expenses.loadFailed")}
+          </p>
+        )}
+      </section>
+      {editing && <CategorySheet category={editing.category} onClose={() => setEditing(null)} />}
     </>
   );
 }
@@ -174,7 +185,7 @@ function CategoryList({ categories, onOpen }: ListProps) {
 
 function searchOf(tab: string): ExpensesSettingsSearch {
   if (tab === "mileage") return { tab: "mileage" };
-  if (tab === "options") return { tab: "options" };
+  if (tab === "categories") return { tab: "categories" };
   if (tab === "perDiem") return { tab: "perDiem" };
   return {};
 }

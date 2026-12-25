@@ -1,5 +1,7 @@
 import { parseCalendarDate } from "@getbroccoli/sdk/dates";
 import {
+  actingAs,
+  ADMIN,
   allowOldSpends,
   decideAll,
   expect,
@@ -8,6 +10,8 @@ import {
   expensesTeam,
   financeEmployee,
   recordMeal,
+  recordMileage,
+  registeredProfiles,
   rejectLast,
   test,
 } from "#test/support";
@@ -40,6 +44,47 @@ test("adds up what is to claim, on its way and paid this year", async ({ orm, se
     toClaim: { total: { minor: 1200n, currency: "GBP" }, count: 2 },
     onItsWay: { total: { minor: 9000n, currency: "GBP" }, count: 2 },
     paid: { total: { minor: 1000n, currency: "GBP" }, count: 1 },
+  });
+});
+
+test("adds up an unclaimed journey at the new rate and a rejected one at its old rate", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const { employee, manager } = await expensesTeam(orm, seed);
+  const journey = { spendDate: "2026-12-05", miles: "10.0" };
+  const rejected = await recordMileage(services, employee.ctx, journey);
+  await services.claims.claimExpenses(employee.ctx, { expenseIds: [rejected.id], title: null });
+  await approve(services, manager, decideAll(1, "rejected", "Wrong day"));
+  await recordMileage(services, employee.ctx, journey);
+
+  await services.expenses.updateMileageRates(ADMIN, [
+    { vehicle: "car_or_van", companyFirstPence: 65, companyAbovePence: 25 },
+  ]);
+
+  expect((await services.totals.readOwnTotals(employee.ctx)).toClaim).toEqual({
+    total: { minor: 550n + 650n, currency: "GBP" },
+    count: 2,
+  });
+});
+
+test("leaves private expenses out for someone acting as the employee", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const { employee, manager } = await expensesTeam(orm, seed);
+  await allowOldSpends(services);
+  await recordMeal(services, employee.ctx, { amount: "5.00", merchant: "Greggs" });
+  await claimMeal(services, employee, { amount: "7.00", merchant: "Itsu" });
+  await approve(services, manager, rejectLast(1, "Paid by card"));
+  const acting = actingAs(orm, {
+    actor: ADMIN,
+    employeeId: employee.id,
+    definitions: registeredProfiles(),
+  });
+
+  expect((await services.totals.readOwnTotals(acting)).toClaim).toEqual({
+    total: { minor: 700n, currency: "GBP" },
+    count: 1,
   });
 });
 

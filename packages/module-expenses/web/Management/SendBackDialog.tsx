@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { type ExpenseRowPartsFragment, SendExpensesBackDocument } from "../__generated__/graphql";
 import { forgetExpenseLists } from "../cache";
 import { expenseName } from "../expenseText";
+import { failureText } from "../failureText";
 import { t } from "../i18n";
 import { PaidAmount } from "../PaidAmount";
 import { dialogActions, ManagementDialog } from "./actionDialog";
@@ -24,7 +25,7 @@ export function SendBackDialog({
   const [reason, setReason] = useState("");
   const cache = useCache();
   const [send, { loading, error, payloadError }] = usePayloadMutation(SendExpensesBackDocument);
-  const failure = payloadError?.message ?? error?.message;
+  const failure = failureText({ payloadError, error });
   const count = picked.size;
 
   const submit = async (event: FormEvent) => {
@@ -40,8 +41,8 @@ export function SendBackDialog({
   };
 
   const title =
-    count === 1
-      ? t("management.sendBackTitleOne")
+    count < 2
+      ? t(count === 0 ? "management.sendBackTitleNone" : "management.sendBackTitleOne")
       : t("management.sendBackTitle", { count: String(count) });
 
   return (
@@ -55,9 +56,7 @@ export function SendBackDialog({
                 checked={picked.has(expense.id)}
                 onChange={() => setPicked(toggle(picked, expense.id))}
               />
-              <span className="flex-1">
-                {expenseName({ ...expense, miles: expense.mileage?.miles ?? null })}
-              </span>
+              <span className="min-w-0 flex-1 wrap-anywhere">{expenseName(expense)}</span>
               <span className="text-right tabular-nums">
                 <PaidAmount expense={expense} />
               </span>

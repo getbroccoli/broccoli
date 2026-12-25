@@ -6,7 +6,6 @@ fragment DocumentCategorySettingFields on DocumentCategorySetting {
   general
   sensitive
   visibility
-  approval
   documentCount
   reachedBy {
     profileKey

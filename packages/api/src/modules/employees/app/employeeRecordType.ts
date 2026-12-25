@@ -10,7 +10,7 @@ import {
   employmentRepository,
 } from "../db";
 
-/** The fields an employee update may change, by their input names; `avatar` arrives with the photo upload. */
+/** The employee fields a caller may change, by their input names; `avatar` has its own upload. */
 const EDITABLE_FIELDS = [
   "firstName",
   "lastName",
@@ -62,9 +62,14 @@ export function employeeRecordType(orm: Orm): RecordTypeRegistration {
       documentFolder: "document",
       documentVisibility: "document",
     },
-    // A person's working week and terms name are both read under the working_pattern scope.
+    // A person's working week and terms name are both read under the working_pattern scope; the
+    // folders a document moved between may be ones its readers do not see, so who may change
+    // every ordinary document of theirs reads the names.
     hiddenFields: async (ctx, recordIds, subjects) => {
-      const workingPattern = await ctx.recordScope("working_pattern", "read");
+      const [workingPattern, changesDocuments] = await Promise.all([
+        ctx.recordScope("working_pattern", "read"),
+        ctx.recordScope("document", "update"),
+      ]);
       return new Map(
         recordIds.map((recordId) => {
           const subject = subjects?.get(recordId) ?? recordId;
@@ -73,6 +78,7 @@ export function employeeRecordType(orm: Orm): RecordTypeRegistration {
             hidden.add("workingWeek");
             hidden.add("terms");
           }
+          if (!isInRecordScope(changesDocuments, subject)) hidden.add("documentFolder");
           return [recordId, hidden];
         }),
       );

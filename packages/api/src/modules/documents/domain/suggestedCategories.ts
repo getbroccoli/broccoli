@@ -24,14 +24,17 @@ export const SUGGESTED_DOCUMENT_CATEGORIES: readonly SuggestedDocumentCategory[]
   sensitive("disciplinary", "Disciplinary and grievance", "VISIBLE_TO_HR_ONLY"),
 ];
 
+/** Where employees' files are kept without categories, and the one way they are all shared then. */
+export const GENERAL_EMPLOYEE_CATEGORY = employee(
+  GENERAL_CATEGORY_KEYS.EMPLOYEE_DOCUMENTS,
+  "Employee files",
+  "VISIBLE_TO_HR_EMPLOYEE_AND_MANAGER",
+);
+
 /** What a setup without categories creates: one place for each kind, which the app shows no category for. */
 export const GENERAL_DOCUMENT_CATEGORIES: readonly SuggestedDocumentCategory[] = [
   company(GENERAL_CATEGORY_KEYS.COMPANY_DOCUMENTS, "Company files"),
-  employee(
-    GENERAL_CATEGORY_KEYS.EMPLOYEE_DOCUMENTS,
-    "Employee files",
-    "VISIBLE_TO_HR_EMPLOYEE_AND_MANAGER",
-  ),
+  GENERAL_EMPLOYEE_CATEGORY,
 ];
 
 function company(key: string, name: string): SuggestedDocumentCategory {

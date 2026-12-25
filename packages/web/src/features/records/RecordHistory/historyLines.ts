@@ -130,6 +130,8 @@ export function summaryOf(
     case "UPDATED": {
       const labels = labelsSentenceOf(line.changes);
       if (labels) return { kind: "labels", ...labels };
+      const lineSentence = description.lineAs?.(line.changes);
+      if (lineSentence) return { kind: "sentence", text: lineSentence };
       if (line.changes.length !== 1) {
         return { kind: "updatedMany", labels: fieldLabels };
       }

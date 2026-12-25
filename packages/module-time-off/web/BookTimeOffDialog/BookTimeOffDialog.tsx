@@ -1,3 +1,4 @@
+import { PersonLine } from "@getbroccoli/web-sdk/people";
 import { useQuery } from "@getbroccoli/web-sdk/data";
 import { CaretDown } from "@phosphor-icons/react";
 import { useState } from "react";
@@ -20,7 +21,6 @@ import { BookingSummary } from "./BookingSummary";
 import { DatesPane } from "./DatesPane";
 import { DayByDayPane } from "./DayByDayPane";
 import { Field } from "./Field";
-import { PersonLine } from "./PersonLine";
 import { TypeMenu } from "./TypeMenu";
 import { WhoPicker } from "./WhoPicker";
 
@@ -85,7 +85,7 @@ export function BookTimeOffDialog({
           <DialogTitle>{words.title}</DialogTitle>
         </DialogHeader>
         <div className={cn("grid gap-6", pane && "md:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]")}>
-          <div className="flex flex-col gap-5">
+          <div className="flex min-w-0 flex-col gap-5 [overflow-wrap:anywhere]">
             <Field label={t("timeOff.dialog.who")}>
               {people.length === 1 && person ? (
                 // Someone who may only ask for their own time off has nobody else to pick.

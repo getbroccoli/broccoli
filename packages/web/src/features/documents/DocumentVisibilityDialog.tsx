@@ -5,6 +5,7 @@ import { DocumentListDocument, SetDocumentVisibilityDocument } from "@/__generat
 import { t } from "@/i18n";
 
 import { type DocumentRow, type DocumentSubject, placeDocument } from "./cache";
+import { changeFailureText } from "./documentRefusal";
 import { DocumentFieldDialog } from "./DocumentFieldDialog";
 import { VisibilityChoice } from "./VisibilityChoice";
 
@@ -17,7 +18,7 @@ type Props = {
 /** Changes who can see one employee's file. Mounted as it opens. */
 export function DocumentVisibilityDialog({ employee, document, onClose }: Props) {
   const [visibility, setVisibility] = useState(document.visibility);
-  const [change, { loading, payloadError, reset }] = usePayloadMutation(
+  const [change, { loading, error, payloadError, reset }] = usePayloadMutation(
     SetDocumentVisibilityDocument,
     {
       update: (cache, { data }) => {
@@ -46,15 +47,11 @@ export function DocumentVisibilityDialog({ employee, document, onClose }: Props)
       submitLabel={t("documents.visibility.save")}
       loading={loading}
       unchanged={visibility === document.visibility}
-      failure={payloadError?.message ?? null}
+      failure={changeFailureText({ error, payloadError })}
       onClose={close}
       onSubmit={submit}
     >
-      <VisibilityChoice
-        value={visibility}
-        firstName={employee.firstName}
-        onChange={setVisibility}
-      />
+      <VisibilityChoice value={visibility} employee={employee} onChange={setVisibility} />
     </DocumentFieldDialog>
   );
 }

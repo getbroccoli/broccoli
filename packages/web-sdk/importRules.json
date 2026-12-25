@@ -44,5 +44,7 @@
     "src/today": ["src/copy", "src/format", "src/ui"],
     "src/ui": ["src/copy", "src/format", "src/session"]
   },
+  "allowedPackages": { "src/format": ["@getbroccoli/sdk"] },
+  "allowedTestPackages": { "src/format": ["vitest"] },
   "deepImports": ["src/__generated__"]
 }

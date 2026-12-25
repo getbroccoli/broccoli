@@ -1,8 +1,8 @@
 import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import { todayInLondon, type CalendarDate } from "@getbroccoli/sdk/dates";
-import type { Money } from "@getbroccoli/sdk/money";
-import type { SecurityContext } from "@getbroccoli/sdk/security";
+import { type Money, moneyText } from "@getbroccoli/sdk/money";
+import { requireEmployee, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   categoryRepository,
@@ -13,10 +13,24 @@ import {
   type StoredExpenseSettings,
   type StoredLine,
 } from "../db";
-import { type CategoryLimit, type ExpenseCheck, expenseName, refusalMessage } from "../domain";
+import {
+  type CategoryLimit,
+  claimCurrency,
+  type ExpenseCheck,
+  paysTotal,
+  refusalMessage,
+  sum,
+} from "../domain";
 import { batchesOf, evaluate, limitsOf, type ReceiptFact } from "./checkBatch";
 import type { ExpensesDependencies } from "./dependencies";
-import { EXPENSE_RECORD_TYPE, expenseProperty, readableExpenses } from "./expenseRecordType";
+import { expenseNames } from "./expenseNames";
+import {
+  ONLY_EMPLOYEES_CLAIM,
+  EXPENSE_RECORD_TYPE,
+  expenseProperty,
+  readableExpenses,
+} from "./expenseRecordType";
+import { type JourneyPay, mileageTotalsForClaim } from "./mileageReprice";
 
 export type { ReceiptFact } from "./checkBatch";
 
@@ -26,7 +40,7 @@ export interface PreparedClaimCheck {
   currency: string;
 }
 
-/** What a claim would pay, and the expenses a category limit cuts. */
+/** What a claim would pay, and the expenses that pay less than their total. */
 export interface ClaimQuote {
   total: Money;
   cuts: { expenseId: string; name: string; text: string }[];
@@ -116,24 +130,50 @@ async function quoteClaim(
   ctx: SecurityContext,
   ids: readonly string[],
 ): Promise<ClaimQuote> {
-  const employeeId = ctx.user?.employeeId;
-  if (!employeeId) throw new ApplicationError("FORBIDDEN", "Only an employee claims expenses.");
+  const employeeId = requireEmployee(ctx, ONLY_EMPLOYEES_CLAIM);
   const facts = await loadFacts(deps, ctx, deps.orm, employeeId, null);
   const wanted = new Set(ids.map((id) => parseUuid(id)));
   const batch = facts.expenses.filter(({ id }) => wanted.has(id));
+  const currency = claimCurrency(batch) ?? facts.currency;
   const lines = facts.lines.filter(({ expenseId }) => wanted.has(expenseId));
   const { checks, pays } = evaluate(batch, lines, facts);
-  const minor = lines.reduce((sum, line) => sum + (pays.get(line.id) ?? line.amountMinor), 0n);
   const byId = new Map(batch.map((expense) => [expense.id, expense]));
+  // In the order asked for, as submitting prices them. A journey has no category, so no limit cuts it.
+  const mileage = await mileageTotalsForClaim(
+    deps.orm,
+    [...wanted].flatMap((id) => (id && byId.get(id)) || []),
+  );
+  const minor =
+    sum([...mileage.values()].map((pay) => pay.minor)) +
+    paysTotal(
+      lines.filter(({ expenseId }) => !mileage.has(expenseId)),
+      pays,
+    );
+  const cuts = [
+    ...checks.filter(({ code }) => code === "cut_to_limit"),
+    ...batch.flatMap((expense) => mileageCut(expense, mileage.get(expense.id)) ?? []),
+  ];
   return {
-    total: { minor, currency: facts.currency },
-    cuts: checks
-      .filter(({ code }) => code === "cut_to_limit")
-      .map(({ expenseId, text }) => {
-        const { kind, merchant } = byId.get(expenseId)!;
-        return { expenseId, name: expenseName(kind, merchant), text };
-      }),
+    total: { minor, currency },
+    cuts: cuts.map(({ expenseId, text }) => ({
+      expenseId,
+      name: facts.names.get(expenseId)!,
+      text,
+    })),
   };
+}
+
+/** A journey that pays less than it shows: its miles pass the full rate, or the rate went down. */
+function mileageCut(
+  { id, totalMinor, totalCurrency: currency }: StoredExpense,
+  pays: JourneyPay | undefined,
+): { expenseId: string; text: string } | null {
+  if (pays === undefined || totalMinor === null || pays.minor >= totalMinor) return null;
+  const amounts = `${moneyText({ minor: pays.minor, currency })} of ${moneyText({ minor: totalMinor, currency })}`;
+  const reason = pays.pastFullRate
+    ? "Miles after 10,000 in a tax year are paid at the lower rate."
+    : "The mileage rate has changed since you added this.";
+  return { expenseId: id, text: `You get ${amounts}. ${reason}` };
 }
 
 async function claimPays(
@@ -148,8 +188,7 @@ async function claimPays(
   const facts = await loadFacts(deps, ctx, tx, employeeId, prepared);
   const lines = await expenseRepository(tx).linesOf(expenses.map((expense) => expense.id));
   const { checks, pays } = evaluate(expenses, lines, facts);
-  const paysNothing =
-    pays.size > 0 && lines.every((line) => (pays.get(line.id) ?? line.amountMinor) === 0n);
+  const paysNothing = pays.size > 0 && paysTotal(lines, pays) === 0n;
   const message = refusalMessage(checks) ?? (paysNothing ? NOTHING_TO_PAY : null);
   if (!message) return pays;
   deps.logger.info(
@@ -166,6 +205,7 @@ const NOTHING_TO_PAY = "This claim pays nothing: its limits are used up.";
 interface Facts {
   expenses: StoredExpense[];
   owned: StoredExpense[];
+  names: ReadonlyMap<string, string>;
   lines: StoredLine[];
   receipts: ReadonlyMap<string, ReceiptFact>;
   settings: StoredExpenseSettings;
@@ -187,6 +227,7 @@ async function loadFacts(
   // A transaction has one connection, so these reads run one after another.
   const expenses = await repository.findByEmployee(employeeId, readable);
   const owned = await repository.findAllByEmployee(employeeId);
+  const names = await expenseNames(db, owned);
   const settings = await settingsRepository(db).read();
   const categories = await categoryRepository(db).list();
   const counted = await repository.countedLines(employeeId);
@@ -196,6 +237,7 @@ async function loadFacts(
   return {
     expenses,
     owned,
+    names,
     lines,
     receipts,
     settings,

@@ -19,9 +19,12 @@ import { PlacePicker } from "./PlacePicker";
 
 type Props = {
   initial: PerDiemValues;
+  /** The saved trip; none for a new one. */
+  expenseId?: string;
   /** The saved trip's lines and total, shown while the form is locked; otherwise the live quote shows. */
   stored?: { lines: readonly PerDiemLine[]; total: Money | null };
-  locked: boolean;
+  /** Why the fields can't change; without one they can. */
+  lockedReason?: string;
   saving: boolean;
   failure: string | undefined;
   invalidTimes: boolean;
@@ -34,8 +37,9 @@ type Props = {
 /** A per diem trip's times, destination and meals beside what it pays. */
 export function PerDiemForm({
   initial,
+  expenseId,
   stored,
-  locked,
+  lockedReason,
   saving,
   failure,
   invalidTimes,
@@ -45,7 +49,7 @@ export function PerDiemForm({
 }: Props) {
   const [values, setValues] = useState(initial);
   const dirty = JSON.stringify(values) !== JSON.stringify(initial);
-  const disabled = locked || saving;
+  const disabled = !!lockedReason || saving;
   const set = (change: Partial<PerDiemValues>) => {
     const next = { ...values, ...change };
     setValues(next);
@@ -123,13 +127,13 @@ export function PerDiemForm({
             ))}
           </div>
         </fieldset>
-        {locked && <p className="text-sm text-muted-foreground">{t("expense.lockedHint")}</p>}
+        {lockedReason && <p className="text-sm text-muted-foreground">{lockedReason}</p>}
         {failure && (
           <p role="alert" className="text-sm text-destructive">
             {t("expense.saveFailed", { message: failure })}
           </p>
         )}
-        {!locked && !formId && dirty && (
+        {!lockedReason && !formId && dirty && (
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" disabled={saving} onClick={() => set(initial)}>
               {t("settings.expenses.cancel")}
@@ -142,7 +146,8 @@ export function PerDiemForm({
       </form>
       <PerDiemCalculation
         values={values}
-        stored={locked && stored && stored.lines.length > 0 ? stored : null}
+        expenseId={expenseId}
+        stored={!!lockedReason && stored && stored.lines.length > 0 ? stored : null}
         disabled={disabled}
         onDayChange={setDay}
       />

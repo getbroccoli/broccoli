@@ -1,3 +1,4 @@
+import { csvTextOf } from "@getbroccoli/sdk/csv";
 import { dateInLondon, formatShortDay } from "@getbroccoli/sdk/dates";
 import { moneyAmountText } from "@getbroccoli/sdk/money";
 
@@ -28,6 +29,7 @@ export interface ClaimLineRecord {
   submittedOn: string;
   paidOn: string | null;
   paymentMethod: PaymentMethod | null;
+  paymentReference: string | null;
   expenseStatus: "submitted" | "approved";
   spendDate: string;
   merchant: string | null;
@@ -74,7 +76,7 @@ export function claimLinesFile(
 ): ClaimLineFile {
   return {
     name: FILE_NAME,
-    text: csvText([headers(fields), ...lines.map((line) => lineCells(line, fields))]),
+    text: csvTextOf([headers(fields), ...lines.map((line) => lineCells(line, fields))]),
     rowCount: lines.length,
   };
 }
@@ -93,6 +95,7 @@ const FIXED_HEADERS = [
   "Submitted",
   "Paid date",
   "Payment method",
+  "Payment reference",
   "Expense status",
   "Spend date",
   "Merchant",
@@ -151,6 +154,7 @@ function lineCells(
     line.submittedOn,
     line.paidOn ?? "",
     line.paymentMethod ? PAYMENT_LABEL[line.paymentMethod] : "",
+    line.paymentReference ?? "",
     STATUS_LABEL[line.expenseStatus],
     line.spendDate,
     line.merchant ?? "",
@@ -225,13 +229,4 @@ function fieldCells(
   fields: readonly ClaimLineField[],
 ): string[] {
   return fields.map(({ id }) => values[id] ?? "");
-}
-
-/** RFC 4180, with a UTF-8 BOM and CRLF after every row, matching core's record export. */
-function csvText(rows: readonly (readonly string[])[]): string {
-  return `\uFEFF${rows.map((row) => `${row.map(csvCell).join(",")}\r\n`).join("")}`;
-}
-
-function csvCell(cell: string): string {
-  return /[",\r\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell;
 }

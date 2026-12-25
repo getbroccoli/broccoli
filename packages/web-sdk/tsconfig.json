@@ -6,6 +6,8 @@
     "moduleResolution": "Bundler",
     "resolveJsonModule": true,
     "jsx": "react-jsx",
+    // Workspace packages resolve to their source, as in development and tests.
+    "customConditions": ["development"],
     // Where the shadcn CLI writes the aliases in components.json; lint refuses these imports in code.
     "paths": { "@getbroccoli/web-sdk/*": ["./src/*"] }
   },

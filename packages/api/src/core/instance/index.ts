@@ -30,6 +30,7 @@ export type { People, Permissions } from "./betterAuth";
 export type {
   ActingAsService,
   AddApprovedPeople,
+  ClearWorkspace,
   DemoStart,
   SetupDemo,
   AiSettingsService,

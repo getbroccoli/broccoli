@@ -1,7 +1,7 @@
 import { invalidInput } from "@getbroccoli/sdk";
 import type { Tx } from "@getbroccoli/sdk/db";
-import type { ExchangeRates } from "@getbroccoli/sdk/exchangeRates";
-import { CURRENCY_MINOR_UNITS, type Money } from "@getbroccoli/sdk/money";
+import { convertMinor, type ExchangeRates } from "@getbroccoli/sdk/exchangeRates";
+import { type Money } from "@getbroccoli/sdk/money";
 
 import {
   perDiemRepository,
@@ -11,12 +11,12 @@ import {
 } from "../db";
 import {
   abroadPeriodParts,
-  convertMinor,
   HMRC_UK_PER_DIEM,
   partsMinor,
   type PerDiemMeal,
   type PerDiemPart,
   type PerDiemPeriod,
+  taxablePart,
   ukPeriodParts,
 } from "../domain";
 
@@ -77,7 +77,7 @@ export async function pricePeriods(
       placeId,
       meals,
       amountMinor,
-      taxableMinor: amountMinor > hmrcMinor ? amountMinor - hmrcMinor : 0n,
+      taxableMinor: taxablePart(amountMinor, hmrcMinor),
       original: placeCurrency === currency ? null : { minor: ownMinor, currency: placeCurrency },
       parts: own.company,
       placeCurrency,
@@ -172,13 +172,7 @@ async function ratesOnLeaveDay(
   }
   return {
     rateOn: (from, minor) =>
-      from === currency
-        ? minor
-        : convertMinor(minor, rates.get(from)!, scale(from), scale(currency)),
+      from === currency ? minor : convertMinor(minor, rates.get(from)!, from, currency),
     conversions,
   };
-}
-
-function scale(currency: string): number {
-  return CURRENCY_MINOR_UNITS[currency] ?? 2;
 }

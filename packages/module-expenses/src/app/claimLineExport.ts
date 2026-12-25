@@ -11,8 +11,9 @@ import {
   claimLinesFile,
   type ClaimLineFile,
   type ClaimLineRecord,
-  expenseName,
-  vatShare,
+  kindName,
+  linePays,
+  linePaysVat,
 } from "../domain";
 import { CLAIM, CLAIM_RECORD_TYPE } from "./claimRecordType";
 import { claimFilterOf, type ClaimSelection } from "./claimSelection";
@@ -102,17 +103,15 @@ function lineRecord(row: AccountLineRow, employee: Employee | undefined): ClaimL
     submittedOn: dateInLondon(row.submittedAt),
     paidOn: row.paidOn,
     paymentMethod: row.paymentMethod,
+    paymentReference: row.paymentReference,
     expenseStatus: row.expenseStatus === "approved" ? "approved" : "submitted",
     spendDate: row.spendDate,
     merchant: row.merchant,
     description: row.lineDescription ?? row.expenseDescription,
-    categoryName: row.categoryName ?? expenseName(row.kind, null),
+    categoryName: row.categoryName ?? kindName(row.kind),
     ledgerCode: row.ledgerCode,
-    amountMinor: row.paysMinor ?? row.amountMinor,
-    vatMinor:
-      row.paysMinor === null
-        ? row.vatMinor
-        : vatShare(row.vatMinor, row.amountMinor, row.paysMinor),
+    amountMinor: linePays(row),
+    vatMinor: linePaysVat(row),
     receiptAmountMinor: row.amountMinor,
     vatRate: row.vatRate,
     currency: row.currency,

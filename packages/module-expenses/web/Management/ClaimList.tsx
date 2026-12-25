@@ -1,3 +1,4 @@
+import { PersonLine } from "@getbroccoli/web-sdk/people";
 import { useQuery } from "@getbroccoli/web-sdk/data";
 import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { useNavigate } from "@getbroccoli/web-sdk/router";
@@ -5,26 +6,26 @@ import { Button, DataTable, type DataTableColumn } from "@getbroccoli/web-sdk/ui
 import { useState } from "react";
 
 import { ExpenseClaimsDocument, type ExpenseClaimPartsFragment } from "../__generated__/graphql";
-import { claimColumn } from "../ExpensePage/ClaimLink";
+import { claimColumn, ClaimLink } from "../ExpensePage/ClaimLink";
 import { claimTitle, submittedDay } from "../expenseText";
 import { t } from "../i18n";
-import type { ManagementSearch } from "../managementSearch";
+import type { ClaimFilterSearch, ManagementSearch } from "../managementSearch";
 import { ClaimStatusPill } from "../ClaimStatusPill";
 import { paidSummary } from "../payText";
-import { countLabel, loadFailedNotice } from "../tableNotes";
+import { countLabel, cursorPager, loadFailedNotice } from "../tableNotes";
+import { useFirstPageWhenEmpty } from "../useFirstPageWhenEmpty";
 
 import { claimQueryOf } from "./claimFilters";
 import { ClaimEmpty } from "./ClaimEmpty";
 import { ClaimExportMenu } from "./ClaimExportMenu";
 import { ClaimToolbar } from "./ClaimToolbar";
-import { PersonLine } from "./PersonLine";
-import { personName, usePayPeople } from "./payPeople";
+import { type PayPerson, personName, usePayPeople } from "./payPeople";
+import { PhoneName } from "./PhoneName";
 import { UndoPaidDialog } from "./UndoPaidDialog";
 
 type Row = ExpenseClaimPartsFragment;
 type View = "all" | "paid";
 
-// shortcut: claimQueryOf asks for the first 200 claims; add the table pager when a company has more.
 const SORT = { key: "submitted", direction: "desc" } as const;
 
 /** Every claim, or the paid ones, with Undo paid for a payment from the last 30 days. */
@@ -34,19 +35,23 @@ export function ClaimList({
   toPayCount,
   onView,
   onSearch,
+  onAfter,
 }: {
   view: View;
   search: ManagementSearch;
-  toPayCount: number | undefined;
+  toPayCount: string | undefined;
   onView: (next: "to_pay" | "all" | "paid") => void;
-  onSearch: (filters: Omit<ManagementSearch, "tab" | "view">) => void;
+  onSearch: (filters: ClaimFilterSearch) => void;
+  onAfter: (after: string | undefined) => void;
 }) {
   const navigate = useNavigate();
   const { data, loading, error, refetch } = useQuery(ExpenseClaimsDocument, {
-    variables: claimQueryOf(search, view),
+    variables: { ...claimQueryOf(search, view), after: search.after },
   });
   const rows = data?.expenseClaims.edges.map(({ node }) => node);
-  const { people } = usePayPeople((rows ?? []).map((row) => row.employeeId));
+  useFirstPageWhenEmpty(rows, search.after);
+  const { people, namesNotice } = usePayPeople((rows ?? []).map((row) => row.employeeId));
+  const pager = cursorPager(data?.expenseClaims.pageInfo, search.after, onAfter);
   const [undoing, setUndoing] = useState<Row | null>(null);
 
   return (
@@ -80,10 +85,14 @@ export function ClaimList({
             onClear={() => onSearch({})}
           />
         }
-        notice={loadFailedNotice(error, refetch)}
-        summary={countLabel(rows, t("management.claimsCountOne"), (count) =>
-          t("management.claimsCount", { count }),
+        notice={loadFailedNotice(error, refetch) ?? namesNotice}
+        summary={countLabel(
+          rows,
+          t("management.claimsCountOne"),
+          (count) => t("management.claimsCount", { count }),
+          pager,
         )}
+        pager={pager}
       />
       {undoing && (
         <UndoPaidDialog
@@ -97,21 +106,17 @@ export function ClaimList({
   );
 }
 
-function columns(
-  people: Map<
-    string,
-    {
-      id: string;
-      firstName: string;
-      lastName: string;
-      avatarUrl: string | null;
-      bank: string | null;
-    }
-  >,
-  undo: (row: Row) => void,
-): DataTableColumn<Row>[] {
+function columns(people: Map<string, PayPerson>, undo: (row: Row) => void): DataTableColumn<Row>[] {
   return [
-    claimColumn(),
+    {
+      ...claimColumn(),
+      cell: (row) => (
+        <div className="flex flex-col items-start">
+          <ClaimLink claim={row} inRow />
+          <PhoneName person={people.get(row.employeeId)} />
+        </div>
+      ),
+    },
     {
       id: "employee",
       header: t("management.column.employee"),

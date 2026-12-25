@@ -8,7 +8,7 @@ import {
   mileageRepository,
   type StoredMileageRate,
 } from "../db";
-import { ratesInForce } from "./mileage";
+import { ratesInForce } from "../domain";
 
 /** Most pence per mile a company rate may be. */
 const MAX_PENCE = 999;

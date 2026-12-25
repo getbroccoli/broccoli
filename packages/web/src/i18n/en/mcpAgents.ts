@@ -36,7 +36,7 @@ export const mcpAgentsEn = {
   "mcpAgents.address.copied": "Copied",
   "mcpAgents.address.copyByHand": "Copy it by hand",
   "mcpAgents.selfHosted": "Agents work only at the address they connected to.",
-  "mcpAgents.selfHosted.guide": "Set SELF_HOSTED_PUBLIC_URL",
+  "mcpAgents.selfHosted.guide": "How to set the address",
   "mcpAgents.ended.disconnected": "You disconnected {client}.",
   "mcpAgents.ended.passwordReset": "{client} was disconnected when your password was reset.",
   "mcpAgents.ended.unused": "{client} was disconnected after 30 days unused.",

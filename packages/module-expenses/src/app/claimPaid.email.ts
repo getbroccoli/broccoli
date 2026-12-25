@@ -1,5 +1,5 @@
 import { parseUuid } from "@getbroccoli/sdk";
-import { formatShortDay, parseCalendarDate } from "@getbroccoli/sdk/dates";
+import { formatDay, parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Orm } from "@getbroccoli/sdk/db";
 import { moneyText } from "@getbroccoli/sdk/money";
 import type {
@@ -8,13 +8,14 @@ import type {
 } from "@getbroccoli/sdk/notifications";
 
 import { claimRepository, type StoredClaim } from "../db";
+import type { PaymentMethod } from "../domain";
 import { CLAIM_RECORD_TYPE } from "./claimRecordType";
-import { claimLabel, methodLabel } from "./paymentText";
+import { claimLabel, methodText } from "./paymentText";
 
 /** What the paid email says about one Mark paid action. */
 export interface PaidEmailValues {
   paidOn: string;
-  method: string;
+  method: PaymentMethod;
   reference: string | null;
   claims: { title: string; total: string }[];
 }
@@ -31,8 +32,8 @@ export function claimPaidEmail(orm: Orm): NotificationEmailTemplate<PaidEmailVal
       if (!paidOn) return null;
       return {
         values: {
-          paidOn: formatShortDay(paidOn),
-          method: methodLabel(first.paymentMethod),
+          paidOn: formatDay(paidOn, todayInLondon()),
+          method: first.paymentMethod,
           reference: first.paymentReference,
           claims: claims.map((claim) => ({
             title: claimLabel(claim.title),
@@ -60,7 +61,7 @@ export function renderClaimPaid({
     blocks: [
       {
         type: "paragraph",
-        text: `Finance marked ${one ? "this claim" : "these claims"} paid on ${paidOn} by ${method}.${referenceText}`,
+        text: `Finance marked ${one ? "this claim" : "these claims"} paid on ${paidOn}${methodText(method)}.${referenceText}`,
       },
       ...claims.map((claim) => ({
         type: "paragraph" as const,

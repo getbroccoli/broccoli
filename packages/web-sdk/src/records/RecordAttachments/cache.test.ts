@@ -19,6 +19,7 @@ it("forgets a deleted attachment and keeps the record's later loaded pages", () 
       recordAttachments: {
         __typename: "RecordAttachments",
         canChange: true,
+        keptReason: null,
         attachments: {
           __typename: "RecordAttachmentConnection",
           edges: ["first", "deleted", "later"].map((id, index) => ({

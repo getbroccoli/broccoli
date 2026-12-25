@@ -103,6 +103,11 @@ export interface CustomFields {
       sent: readonly CustomFieldValueInput[];
     },
   ) => Promise<{ values: CustomFieldValues; changes: FieldChange[]; reasonGuard: string[] }>;
+  /** Why each value can't be saved on a record of the type, naming its field; people go unchecked. */
+  errorsOf: (
+    recordType: RecordType,
+    values: Readonly<Record<string, unknown>>,
+  ) => readonly FieldError[];
   /**
    * Stores custom field values on one module record inside `tx`, checked as its port's update: the
    * field through `requireWrite` and the value through `change`, then the history line of each
@@ -245,6 +250,11 @@ export function createCustomFields({
       );
     },
     change,
+    errorsOf: (recordType, values) =>
+      parseSent(
+        new Map(definitions.served(recordType).map((field) => [field.id, field])),
+        Object.entries(values).map(([fieldId, valueJson]) => ({ fieldId, valueJson })),
+      ).errors,
     setFields: fields.setFields,
     definitions,
     settings,

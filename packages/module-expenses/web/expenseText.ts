@@ -1,17 +1,21 @@
 import {
   calendarDayOf,
+  divideHalfAway,
   formatMoneyValue,
   parseMoneyAmount,
   weekdayDay,
 } from "@getbroccoli/web-sdk/format";
 
 import type { ExpenseKind, ExpenseVatRate } from "./__generated__/graphql";
+import { dayText } from "./dayText";
 import { t } from "./i18n";
+import { milesLabel } from "./mileageText";
 
 /** Money as the API sends it: minor units as text, in a currency. */
 export type Money = { minor: string; currency: string };
 
-// shortcut: the server's VAT percentages and rounding repeated for the live sum; move both to the SDK when a second module needs them.
+// shortcut: the server's VAT percentages repeated for the live sum; move both to the SDK when a
+// second module needs them.
 const VAT_PERCENT: Record<ExpenseVatRate, bigint> = {
   STANDARD_20: 20n,
   REDUCED_5: 5n,
@@ -35,39 +39,37 @@ export function linesSum(
     const gross = minors[index]!;
     const percent = VAT_PERCENT[vatRate];
     total += gross;
-    vat += (gross * percent * 2n + 100n + percent) / (2n * (100n + percent));
+    vat += divideHalfAway(gross * percent, 100n + percent);
   });
   return { total: { minor: `${total}`, currency }, vat: { minor: `${vat}`, currency } };
 }
 
-/** What the selected expenses add up to; null with nothing selected. */
-export function selectedTotal(
-  rows: readonly { id: string; total: Money | null }[],
-  selectedIds: ReadonlySet<string>,
-): Money | null {
-  const picked = rows.filter(
-    (row): row is { id: string; total: Money } => selectedIds.has(row.id) && row.total !== null,
-  );
-  if (picked.length === 0) return null;
-  const minor = picked.reduce((sum, { total }) => sum + BigInt(total.minor), 0n);
-  return { minor: `${minor}`, currency: picked[0]!.total.currency };
+/** What amounts add up to, one subtotal per currency: "£61.10 + €8.00". Money is never converted. */
+export function subtotalsText(amounts: readonly Money[]): string {
+  return [...Map.groupBy(amounts, ({ currency }) => currency)]
+    .map(([currency, group]) => {
+      const minor = group.reduce((sum, amount) => sum + BigInt(amount.minor), 0n);
+      return formatMoneyValue({ minor: `${minor}`, currency });
+    })
+    .join(" + ");
 }
 
-/** A claim's money: what was submitted, and once decided what was rejected and is to pay. */
+/** A claim's money: what was submitted, and once decided what was rejected and is to pay, or was paid. */
 export function claimMoney(claim: { status: string; submittedTotal: Money; total: Money }): {
   submitted: Money;
   rejected?: Money;
   toPay?: Money;
+  paid?: Money;
 } {
   const { submittedTotal, total } = claim;
-  if (claim.status !== "TO_PAY" && claim.status !== "CLOSED") return { submitted: submittedTotal };
+  if (!["TO_PAY", "CLOSED", "PAID"].includes(claim.status)) return { submitted: submittedTotal };
   const rejectedMinor = BigInt(submittedTotal.minor) - BigInt(total.minor);
   return {
     submitted: submittedTotal,
     ...(rejectedMinor === 0n
       ? {}
       : { rejected: { minor: `${rejectedMinor}`, currency: total.currency } }),
-    toPay: total,
+    ...(claim.status === "PAID" ? { paid: total } : { toPay: total }),
   };
 }
 
@@ -81,12 +83,12 @@ export function categoryText(lines: readonly { category: { name: string } | null
 /** How often a list or an open expense refreshes while a receipt is still being read. */
 export const RECEIPT_POLL_MS = 3000;
 
-/** A receipt's merchant, "Reading receipt…" while that is still unknown, "Receipt draft" once read without one, "Mileage · 38 miles" or "Per diem · Client visit". */
+/** A receipt's merchant, "Reading receipt…" while that is still unknown, "Receipt draft" once read without one, "Mileage · 38 miles to York" or "Per diem · Client visit". */
 export function expenseName(row: {
   kind: ExpenseKind;
   merchant: string | null;
   description: string | null;
-  miles: string | null;
+  mileage: { miles: string; destination: string; returnJourney: boolean } | null;
   readingReceipt?: boolean;
 }): string {
   if (row.kind === "PER_DIEM") {
@@ -96,13 +98,15 @@ export function expenseName(row: {
   }
   if (row.readingReceipt && row.merchant === null) return t("expenses.readingReceipt");
   if (row.merchant !== null) return row.merchant;
-  if (row.miles === null) {
+  if (!row.mileage) {
     // A saved expense by hand always has a merchant, so a receipt without one is still a draft.
     return row.kind === "RECEIPT" ? t("newExpense.receiptDraft") : t("expenses.column.expense");
   }
-  const miles = row.miles;
-  const shown = miles.endsWith(".0") ? miles.slice(0, -2) : miles;
-  return t("expenses.mileageName", { miles: shown });
+  const { miles, destination, returnJourney } = row.mileage;
+  return t(returnJourney ? "expenses.mileageReturnName" : "expenses.mileageName", {
+    miles: milesLabel(miles),
+    destination,
+  });
 }
 
 /** Categories on a list row. Mileage and per diem have none; a receipt skips a line that has none yet. */
@@ -118,7 +122,7 @@ export function expenseCategories(row: {
 
 /** The London day an expense was spent, or the day it was created when it has no spend date yet. */
 export function expenseDay(spendDate: string | null, createdAt: string): string {
-  return weekdayDay(spendDate ?? calendarDayOf(new Date(createdAt), "Europe/London"));
+  return dayText(spendDate ?? londonDay(createdAt));
 }
 
 /** The warning when a receipt's total and the expense total differ, in the same currency. */
@@ -134,22 +138,32 @@ export function receiptMismatchText(receipt: Money | null, total: Money | null):
 
 /** A claim's title, or "Claim of Wed 9 Dec" without one. */
 export function claimTitle(claim: { title?: string | null; submittedAt: string }): string {
-  return claim.title ?? t("expenses.claimOf", { date: submittedDay(claim.submittedAt) });
+  return claim.title ?? t("expenses.claimOf", { date: weekdayDay(londonDay(claim.submittedAt)) });
 }
 
 /** The London day a claim was submitted, such as "Wed 9 Dec"; the company is in the UK. */
 export function submittedDay(submittedAt: string): string {
-  return weekdayDay(calendarDayOf(new Date(submittedAt), "Europe/London"));
+  return dayText(londonDay(submittedAt));
 }
 
-/** An empty expenses list's text; "every expense is claimed" only to someone who has expenses. */
+function londonDay(instant: string): string {
+  return calendarDayOf(new Date(instant), "Europe/London");
+}
+
+/**
+ * An empty expenses list's text; "every expense is claimed" only to someone who has expenses, and
+ * neither to someone acting as the person, who can't see or add unclaimed ones.
+ */
 export function emptyExpensesText({
   showAll,
   hasExpenses,
+  canRecord,
 }: {
   showAll: boolean;
   hasExpenses: boolean;
+  canRecord: boolean;
 }): string {
+  if (!canRecord) return t("expenses.emptyToShow");
   return !showAll && hasExpenses ? t("expenses.emptyNotClaimed") : t("expenses.empty");
 }
 
@@ -169,7 +183,7 @@ export function saveFailureText(error: SaveFailure | null | undefined): string |
   return explained.size > 0 ? [...explained].join(" ") : error.message;
 }
 
-/** Why a per diem quote failed: the refused fields the API sends in `fieldErrors`, else the error's message. */
+/** Why a mileage or per diem quote failed: the refused fields the API sends in `fieldErrors`, else the error's message. */
 export function quoteFailureText(error: {
   message: string;
   errors?: readonly { extensions?: { fieldErrors?: unknown } }[];
@@ -213,7 +227,15 @@ function fieldText(field: string, code: string): string[] {
   if (field === "miles" && code === "amount") return [t("mileage.milesAmount")];
   if (field === "passengers") return [t("mileage.passengersInvalid")];
   if (field === "rate" && code === "unavailable") return [t("expense.foreign.noRate")];
+  if (field === "rate") return [t("expense.foreign.rateInvalid")];
+  if (field === "chargedTotal") return [t("expense.foreign.chargedInvalid")];
+  if (field === "claimIds" && code === "too_many") return [t("management.tooManyPaid")];
+  if (field === "expenseIds" && code === "too_many") return [t("expenses.claim.tooMany")];
   if (/^lines\.\d+\.amount$/.test(field)) return [t("expense.linesInvalid")];
+  if (/^lines\.\d+\.original$/.test(field)) return [t("expense.foreign.originalInvalid")];
+  if (field === "receiptRequiredAbove") return [t("settings.expenses.options.receiptInvalid")];
+  if (field === "merchant" && code === "required") return [t("expense.merchantRequired")];
+  if (field === "maxSpendAgeDays") return [t("settings.expenses.options.ageInvalid")];
   return [];
 }
 
@@ -231,5 +253,7 @@ function perDiemFieldText(field: string, code: string): string | null {
   if (field === "returnAt" && code === "amount") return t("perDiem.paysNothing");
   if (field === "leaveAt" && code === "rate") return t("perDiem.noRate");
   if (field === "placeId") return t("perDiem.placeInvalid");
+  // The browser refuses anything that is no amount, so the server only refuses its upper limit.
+  if (field.endsWith("Minor")) return t("settings.perDiem.tooHigh");
   return null;
 }

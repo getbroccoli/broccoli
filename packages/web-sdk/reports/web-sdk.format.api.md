@@ -4,6 +4,14 @@
 
 ```ts
 
+import { cardRate } from '@getbroccoli/sdk/exchangeRates';
+import { convertMinor } from '@getbroccoli/sdk/exchangeRates';
+import { CURRENCY_MINOR_UNITS } from '@getbroccoli/sdk/money';
+import { differsFromReference } from '@getbroccoli/sdk/exchangeRates';
+import { divideHalfAway } from '@getbroccoli/sdk/money';
+import { isUsableRate } from '@getbroccoli/sdk/exchangeRates';
+import { parseRate } from '@getbroccoli/sdk/exchangeRates';
+
 // @public
 export function addDays(day: string, days: number): string;
 
@@ -19,17 +27,27 @@ export function calendarDayOf(date: Date, timeZone?: string): string;
 // @public
 export function calendarDayParts(day: string): [number, number, number];
 
+export { cardRate }
+
+export { convertMinor }
+
 // @public
 export const CURRENCY_CODES: readonly string[];
 
+export { CURRENCY_MINOR_UNITS }
+
 // @public
-export const CURRENCY_MINOR_UNITS: Readonly<Record<string, number>>;
+export function currencyLabelOf(code: string): string;
 
 // @public
 export function dateRange(from: string, until: string): string;
 
 // @public
 export function dayMonthYear(date: string): string;
+
+export { differsFromReference }
+
+export { divideHalfAway }
 
 // @public
 export function formatCalendarDate(value: string | null): string | null;
@@ -44,7 +62,7 @@ export function formatDays(days: number): string;
 export function formatMoney(value: number, currency: string): string;
 
 // @public
-export function formatMoneyValue(input: {
+export function formatMoneyValue(value: {
     minor: string;
     currency: string;
 }): string;
@@ -52,11 +70,21 @@ export function formatMoneyValue(input: {
 // @public
 export function formatNumber(value: number): string;
 
+export { isUsableRate }
+
+// @public
+export function moneyAmountText(input: {
+    minor: string;
+    currency: string;
+}): string;
+
 // @public
 export function parseMoneyAmount(text: string, currency: string): {
     minor: string;
     currency: string;
 } | null;
+
+export { parseRate }
 
 // @public
 export function utcDay(day: string): Date;

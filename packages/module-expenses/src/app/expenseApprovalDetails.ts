@@ -1,4 +1,4 @@
-import { formatShortDay, parseCalendarDate } from "@getbroccoli/sdk/dates";
+import { formatDay, parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Orm } from "@getbroccoli/sdk/db";
 import { moneyText } from "@getbroccoli/sdk/money";
 import type { ApprovalDetail } from "@getbroccoli/sdk/records";
@@ -35,7 +35,7 @@ function detailsOf(view: ExpenseView, categories: ReadonlyMap<string, string>): 
     ...detail("Merchant", view.merchant),
     ...detail("Total", view.total && moneyText(view.total)),
     ...detail("Paid in", foreign && moneyText(foreign.total)),
-    ...detail("Date", view.spendDate && dayText(view.spendDate)),
+    ...detail("Date", view.spendDate && shownDay(view.spendDate)),
     ...detail("Category", [...names].join(", ")),
     ...detail("Journey", mileage && journeyText(mileage)),
     ...detail("Purpose", mileage && mileage.purpose),
@@ -50,17 +50,17 @@ function detail(label: string, value: string | null): ApprovalDetail[] {
 
 function journeyText(journey: NonNullable<ExpenseView["mileage"]>): string {
   const { origin, destination, returnJourney, miles } = journey;
-  return `${origin} to ${destination}${returnJourney ? " and back" : ""}, ${miles} miles`;
+  return `${origin} to ${destination}${returnJourney ? " and back" : ""}, ${Number(miles).toLocaleString("en-GB")} miles`;
 }
 
 /** Local "YYYY-MM-DDTHH:mm" times as "Mon 7 Dec 08:00 to Tue 8 Dec 18:00". */
 function tripText({ leaveAt, returnAt }: NonNullable<ExpenseView["perDiem"]>): string {
   return [leaveAt, returnAt]
-    .map((at) => `${dayText(at.slice(0, 10))} ${at.slice(11, 16)}`)
+    .map((at) => `${shownDay(at.slice(0, 10))} ${at.slice(11, 16)}`)
     .join(" to ");
 }
 
-function dayText(day: string): string {
+function shownDay(day: string): string {
   const date = parseCalendarDate(day);
-  return date ? formatShortDay(date) : day;
+  return date ? formatDay(date, todayInLondon()) : day;
 }

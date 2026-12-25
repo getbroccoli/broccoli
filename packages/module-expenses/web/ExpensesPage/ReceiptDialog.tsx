@@ -9,8 +9,9 @@ import {
   DialogTitle,
   Skeleton,
 } from "@getbroccoli/web-sdk/ui";
+import { useViewer } from "@getbroccoli/web-sdk/people";
 import { useRecordAttachments } from "@getbroccoli/web-sdk/records";
-import { CircleNotch, File as FileIcon } from "@phosphor-icons/react";
+import { File as FileIcon } from "@phosphor-icons/react";
 import { type DragEvent, useRef, useState } from "react";
 
 import {
@@ -23,11 +24,15 @@ import {
 } from "../__generated__/graphql";
 import { ExpenseEditor } from "../ExpensePage/ExpenseEditor";
 import { inputOf, newValues, valuesOf } from "../ExpensePage/expenseValues";
+import { lockedReason } from "../ExpensePage/lockedReason";
 import { ReceiptPreview, useFocusedReceiptField } from "../ExpensePage/ReceiptPreview";
-import { RECEIPT_POLL_MS, saveFailureText } from "../expenseText";
+import { RECEIPT_POLL_MS } from "../expenseText";
+import { failureText } from "../failureText";
 import { t } from "../i18n";
+import { RECEIPT_TYPES } from "../receiptUpload";
 
 import { NewExpenseDialog, PHONE_SHEET } from "./NewExpenseDialog";
+import { ReadingNote } from "./ReadingNote";
 
 type Props = {
   /** Turns dropped files into drafts, one per file, and gives the draft ids. */
@@ -98,7 +103,7 @@ function DropZone({ busy, onFiles }: { busy: boolean; onFiles: (files: File[]) =
         ref={input}
         type="file"
         multiple
-        accept="application/pdf,image/jpeg,image/png,image/heic,image/heif"
+        accept={RECEIPT_TYPES}
         className="sr-only"
         aria-label={t("expense.chooseFile")}
         onChange={(event) => {
@@ -107,7 +112,14 @@ function DropZone({ busy, onFiles }: { busy: boolean; onFiles: (files: File[]) =
         }}
       />
       <p className="text-[15px] font-medium">
-        {busy ? t("newExpense.uploading") : t("newExpense.dropTitle")}
+        {busy ? (
+          t("newExpense.uploading")
+        ) : (
+          <>
+            <span className="pointer-coarse:hidden">{t("newExpense.dropTitle")}</span>
+            <span className="hidden pointer-coarse:inline">{t("newExpense.addTitle")}</span>
+          </>
+        )}
       </p>
       <p className="text-sm text-muted-foreground">{t("newExpense.dropHint")}</p>
       <Button
@@ -145,9 +157,8 @@ function HandEntry({ onBack, onClose }: { onBack: () => void; onClose: () => voi
         <ExpenseEditor
           formId={formId}
           initial={initial}
-          locked={false}
           saving={loading}
-          failure={saveFailureText(payloadError) ?? error?.message}
+          failure={failureText({ payloadError, error })}
           onDirtyChange={setChanged}
           onSave={(values) =>
             save(async () => (await create({ variables: { input: inputOf(values) } })).expense)
@@ -161,6 +172,7 @@ function HandEntry({ onBack, onClose }: { onBack: () => void; onClose: () => voi
 /** The draft a dropped receipt made: its receipt beside its fields, filling in as it is read. */
 function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: () => void }) {
   const form = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
+  const viewer = useViewer();
   const [poll, setPoll] = useState(true);
   const { data, error: loadError } = useQuery(ExpenseDocument, {
     variables: { id: expenseId },
@@ -213,25 +225,18 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
             <ReceiptFile expenseId={expenseId} />
           </div>
           <div className="flex min-w-0 flex-col gap-4" onFocusCapture={onFocusCapture}>
-            {reading && !failed && (
-              <p
-                role="status"
-                className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground"
-              >
-                <CircleNotch aria-hidden className="size-4 shrink-0 animate-spin" />
-                {t("newExpense.reading")}
-              </p>
-            )}
+            {reading && !failed && <ReadingNote />}
             {expense && form.data ? (
               <ExpenseEditor
                 formId={formId}
-                initial={valuesOf(expense, companyToday(), form.data.expenseCurrency)}
+                initial={valuesOf(expense, companyToday(), expense.currency)}
+                currency={expense.currency}
                 marks={expense.filledFromReceipt}
                 receiptTotal={expense.receiptTotal}
                 warnings={expense.warnings}
-                locked={!expense.access.canUpdate}
+                lockedReason={lockedReason(expense, viewer.employee?.id)}
                 saving={loading}
-                failure={saveFailureText(payloadError) ?? error?.message}
+                failure={failureText({ payloadError, error })}
                 onDirtyChange={setChanged}
                 onBoxFieldsChange={setBoxFields}
                 onSave={(values) =>

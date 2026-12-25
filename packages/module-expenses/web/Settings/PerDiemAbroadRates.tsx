@@ -1,3 +1,4 @@
+import { moneyAmountText } from "@getbroccoli/web-sdk/format";
 import { usePayloadMutation, useQuery } from "@getbroccoli/web-sdk/data";
 import { Input, Skeleton } from "@getbroccoli/web-sdk/ui";
 import { MagnifyingGlass } from "@phosphor-icons/react";
@@ -5,8 +6,7 @@ import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
 import { PerDiemRatesDocument, SavePerDiemRatesDocument } from "../__generated__/graphql";
-import { amountText } from "../ExpensePage/expenseValues";
-import { saveFailureText } from "../expenseText";
+import { failureText } from "../failureText";
 import { t } from "../i18n";
 
 import { PerDiemFormErrors } from "./PerDiemFormErrors";
@@ -26,7 +26,7 @@ export function PerDiemAbroadRates() {
   const [editing, setEditing] = useState<Editing>(null);
   const [invalid, setInvalid] = useState(false);
   const [save, saved] = usePayloadMutation(SavePerDiemRatesDocument);
-  const failure = saveFailureText(saved.payloadError) ?? saved.error?.message;
+  const failure = failureText(saved);
 
   const stopEditing = () => {
     setEditing(null);
@@ -137,9 +137,9 @@ export function PerDiemAbroadRates() {
 
 function draftOf(place: Place): PlaceDraft {
   return {
-    over5h: amountText(place.companyOver5h),
-    over10h: amountText(place.companyOver10h),
-    fullDay: amountText(place.companyFullDay),
+    over5h: moneyAmountText(place.companyOver5h),
+    over10h: moneyAmountText(place.companyOver10h),
+    fullDay: moneyAmountText(place.companyFullDay),
   };
 }
 

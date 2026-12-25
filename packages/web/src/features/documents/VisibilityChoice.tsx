@@ -1,23 +1,29 @@
 import { useId } from "react";
+import { useViewer } from "@getbroccoli/web-sdk/people";
 
 import type { DocumentCategoryKind, DocumentVisibility } from "@/__generated__/graphql";
 import { type MessageKey, t } from "@/i18n";
 
-import { COMPANY_VISIBILITIES, EMPLOYEE_VISIBILITIES, visibilityText } from "./visibility";
+import type { DocumentSubject } from "./cache";
+import { useVisibilityText } from "./useVisibilityText";
+import { COMPANY_VISIBILITIES, EMPLOYEE_VISIBILITIES } from "./visibility";
 
 type Props = {
   /** Employees' documents unless said. */
   kind?: DocumentCategoryKind;
   /** Null picks none, as while the permission profiles decide. */
   value: DocumentVisibility | null;
-  /** The first name of the employee one file is about, for what each choice means to them. */
-  firstName?: string;
+  /** The employee one file is about, for what each choice means to them. */
+  employee?: NonNullable<DocumentSubject>;
   onChange: (visibility: DocumentVisibility) => void;
 };
 
 /** Who can see one employee's file, or a category's files, one to pick. */
-export function VisibilityChoice({ kind, value, firstName, onChange }: Props) {
+export function VisibilityChoice({ kind, value, employee, onChange }: Props) {
   const group = useId();
+  // "HR and you" already says what each choice means to them.
+  const own = employee?.id === useViewer().employee?.id;
+  const visibilityText = useVisibilityText(employee);
   const options = kind === "COMPANY_DOCUMENTS" ? COMPANY_VISIBILITIES : EMPLOYEE_VISIBILITIES;
   return (
     <fieldset className="flex flex-col gap-2.5">
@@ -33,9 +39,9 @@ export function VisibilityChoice({ kind, value, firstName, onChange }: Props) {
           />
           <span>
             <span className="block text-sm">{visibilityText(visibility)}</span>
-            {firstName && (
+            {employee && !own && (
               <span className="block text-[13px] text-muted-foreground">
-                {t(HINTS[visibility], { name: firstName })}
+                {t(HINTS[visibility], { name: employee.firstName })}
               </span>
             )}
           </span>

@@ -1,0 +1,67 @@
+# QA: Expenses
+
+A manual check of recording, claiming, approving and paying expenses against a development stack.
+
+## Setup
+
+1. Start the stack and explore the demo company as in [QA setup](setup.md); you are the demo's owner.
+2. Invite three people with `example.com` addresses and accept each from Mailpit: an employee, their manager, and one who holds the "Finance" profile.
+3. Have a PNG or PDF receipt and a text file at hand. Receipts are read only where an AI key is set; without one the forms ask for the details.
+
+## Record
+
+- [ ] With nothing recorded, `/expenses` invites a first expense and the three totals read £0.00.
+- [ ] "New expense" offers a receipt, mileage and per diem; without receipt reading, nothing promises that a receipt fills in the form.
+- [ ] A text file as the receipt is refused with its name and "not a PDF, JPG, PNG or HEIC file."
+- [ ] An empty file and one over 10 MB are refused at once, each saying why; nothing is uploaded.
+- [ ] Saving with no category or total points at the first one missing and saves nothing.
+- [ ] Offline, Save keeps the dialog and everything typed, and says "No answer from Broccoli. Check your connection and try again."; closing it stays open and offers Discard. Online again, Save works.
+- [ ] "Paid in another currency" asks "How many pounds for 1 EUR" and works out the pounds.
+- [ ] In "In pounds", delete and type digits: the field keeps what you type, and the line below says "your rate" beside the ECB rate. With what the card charged and several lines, the claim pays exactly that amount.
+- [ ] Turn a category off in settings, then save a draft that has it: it says the category can no longer be used and to choose another.
+- [ ] Switching on "Return journey" for mileage renames the field "Distance, there and back".
+- [ ] A journey is named by its miles and where it went, such as "Mileage · 38 miles to York", or "… to York and back" for a return journey.
+- [ ] The expense page shows the receipt beside the form, and the size of a small file in KB.
+- [ ] Change the merchant, then follow a menu link: "Discard your changes?" keeps you on the page with "Keep editing" and leaves with "Discard".
+- [ ] Type a journey in New expense › Mileage, then press the browser's Back: the same question; "Keep editing" keeps what was typed.
+- [ ] Save a change offline and leave at once: a message says the expense couldn’t be saved.
+
+## Claim and approve
+
+- [ ] In the list, an expense that needs details has no checkbox and its name lines up with the others.
+- [ ] Claim two car journeys that together pass 10,000 miles in the tax year: the dialog's total is what the claim then shows, with a line saying the later one pays less.
+- [ ] Change the company currency with a pound draft open: the draft and its claim stay in pounds. Selected with a euro one, the bar reads "€8.00 + £12.40" and the claim says to claim each currency on its own.
+- [ ] Select two and Claim: the totals move from "To claim" to "On its way". A missing receipt is refused by the expense's name. More than five problems are cut to five and "The claim has more problems."
+- [ ] The manager's task lists each expense by the name its employee sees, such as "Mileage · 38 miles to York · £20.90", with its receipt; mileage reads "Mileage and per diem need no receipt."
+- [ ] Approve one, reject one with a reason and submit. The employee sees the reason in the list and on the expense, which offers Delete and Claim, and the old claim says it is "Not claimed again" until it is.
+- [ ] A submitted, approved or paid expense offers no Delete on its receipt and says why; "Add file" still works and says only "File added". After the claim is withdrawn, Delete is back.
+- [ ] Withdraw a submitted claim: its expenses go back to not claimed.
+- [ ] With more than 200 rows, My expenses and My claims have "Next page" and "First page"; their totals count every row.
+- [ ] Two expenses with the same receipt file say "Same receipt as" and name the other one.
+- [ ] When the employee's manager changes while a claim waits, the old manager's task says to ask for the claim to be withdrawn and sent again; sent again, it goes to the new manager.
+- [ ] The manager and Finance see whose claim or expense they opened; another employee's address says it can't be found and links back to Expenses.
+
+## Pay
+
+- [ ] Finance sees Management › Expenses, open on "To pay" with its count; the employee does not.
+- [ ] "Mark paid" by bank transfer is refused for someone without bank details and says what to do; Payroll with a reference goes through.
+- [ ] With the bank details grant removed from the Finance profile, "Paid to" says "You can’t see this" and "Mark paid" by bank transfer says they can't see the person's bank details; Payroll goes through.
+- [ ] The person's own claim under "To pay" says they have no bank details and links to their profile; once added, the notice is gone. Nobody else sees it.
+- [ ] The paid claim shows "Paid" for its total, the date, method and reference; the employee's "Paid" total grows.
+- [ ] Both files of Export CSV hold the reference. Offline, the export says there was no answer. A merchant or claim name that starts with "=" shows as text in a spreadsheet.
+- [ ] An expense of last year shows its year, "16 Dec 2025"; one of this year shows its weekday, "Wed 16 Dec".
+- [ ] With more than 50 claims picked, "Mark paid" says beside its buttons that 50 is the most at a time, on a phone too.
+- [ ] The "paid" email ends "by bank transfer" or "through payroll"; for another method it gives only the day.
+- [ ] Removing someone from People says how many of their claims aren't paid yet; with none, it says nothing.
+- [ ] Undo paid puts the claim back under "To pay".
+- [ ] With more than 200 rows, To pay, All, Paid and the Expenses tab have "Next page" and "First page"; a changed filter starts again at the first page.
+- [ ] Paying every claim of a later page shows the first page. Pressing Back while the payment runs leaves you where you went.
+- [ ] On a phone, All, Paid and the Expenses tab show the employee's name under each row.
+
+## Settings
+
+- [ ] Settings › Expenses opens on Options, followed by Categories, Mileage rates and Per diem rates.
+- [ ] In Categories, closing a changed category with ×, Cancel or Escape asks "Discard your changes?"; "Keep editing" stays, "Discard" closes without saving.
+- [ ] Letters in "Maximum age of a spend" are refused with "A whole number of days, such as 90."
+
+Repeat Record, Claim and Pay at 390 px wide: nothing scrolls sideways.

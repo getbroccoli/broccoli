@@ -9,6 +9,7 @@ import {
   test,
 } from "#test/support";
 
+import { sql } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 type Services = ReturnType<typeof expensesServices>;
@@ -42,6 +43,26 @@ test("a manager lists their own claims and their reports', not anyone else's", a
     "Aisha's lunch",
     "Rachel's taxi",
   ]);
+});
+
+test("the next page continues among claims submitted in the same instant", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  await claim(services, employee.ctx, "Lunch");
+  await claim(services, employee.ctx, "Taxi");
+  await orm.execute(sql`update expense_claims set submitted_at = '2026-12-01 09:00:00.123456+00'`);
+
+  const first = await services.claims.listClaims(employee.ctx, { first: 1 });
+  const second = await services.claims.listClaims(employee.ctx, {
+    first: 1,
+    after: first.pageInfo.endCursor,
+  });
+
+  const titles = [...first.edges, ...second.edges].map(({ node }) => node.title);
+  expect(titles.sort()).toEqual(["Lunch", "Taxi"]);
 });
 
 test("a caller who is not an employee lists no claims", async ({ orm, seed }) => {

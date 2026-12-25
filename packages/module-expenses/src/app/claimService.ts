@@ -9,6 +9,7 @@ import {
 import { moneyText } from "@getbroccoli/sdk/money";
 import type { FieldChange, HistoryLine } from "@getbroccoli/sdk/records";
 import {
+  requireEmployee,
   inRecordScope,
   isInRecordScope,
   requireAgentWriteScope,
@@ -29,9 +30,16 @@ import { CLAIM, CLAIM_RECORD_TYPE } from "./claimRecordType";
 import { claimFilterOf, type ClaimSelection } from "./claimSelection";
 import { toClaimViews, type ClaimView } from "./claimView";
 import type { ExpensesDependencies } from "./dependencies";
-import { EXPENSE, EXPENSE_RECORD_TYPE, expenseRecordValue, isClaimable } from "./expenseRecordType";
+import {
+  ONLY_EMPLOYEES_CLAIM,
+  EXPENSE,
+  EXPENSE_RECORD_TYPE,
+  expenseRecordValue,
+  isClaimable,
+} from "./expenseRecordType";
 import type { ExpenseCheckService } from "./expenseCheckService";
 import { refreshEmployeeMileage, repriceForClaim } from "./mileageReprice";
+import { parsedId } from "./payoutShared";
 
 /** Most expenses one claim takes. */
 const MAX_CLAIM_EXPENSES = 100;
@@ -121,7 +129,7 @@ export function createClaimService({
     readHistory: (ctx, claimId, args) => records.readHistory(ctx, CLAIM_RECORD_TYPE, claimId, args),
     async claimExpenses(caller, input) {
       requireAgentWriteScope(caller);
-      const employeeId = ownEmployeeId(caller);
+      const employeeId = requireEmployee(caller, ONLY_EMPLOYEES_CLAIM);
       const ids = claimedIds(input.expenseIds);
       const title = claimTitle(input.title);
       // Receipt hashes use another connection, so they are read before the expenses are locked.
@@ -160,7 +168,7 @@ export function createClaimService({
           record: { recordType: CLAIM_RECORD_TYPE, recordId: created.id },
           requesterEmployeeId: employeeId,
           title: approvalTitle(`${employee?.firstName} ${employee?.lastName}`, title, ids.length),
-          description: `${expensesText(ids.length)} · ${moneyText(total)}. Approve or reject each expense. Approved ones are paid as one claim.`,
+          description: `${expensesText(ids.length)} · ${moneyText(total)}. ${ids.length === 1 ? "Approve or reject it." : "Approve or reject each expense. Approved ones are paid as one claim."}`,
           items: approvalItems(expenses),
           requireRejectReason: true,
         });
@@ -238,7 +246,7 @@ export function createClaimService({
       );
     },
     async listOwnClaims(ctx, page) {
-      const employeeId = ownEmployeeId(ctx);
+      const employeeId = requireEmployee(ctx, ONLY_EMPLOYEES_CLAIM);
       return claimsPage(page, ({ after, limit }) =>
         claimRepository(orm).findPage(employeeId, { after, limit }),
       );
@@ -263,14 +271,8 @@ function isOwn(ctx: SecurityContext, claim: StoredClaim): boolean {
   return claim.employeeId === ctx.user?.employeeId;
 }
 
-function ownEmployeeId(ctx: SecurityContext): string {
-  const employeeId = ctx.user?.employeeId;
-  if (!employeeId) throw new ApplicationError("FORBIDDEN", "Only an employee claims expenses.");
-  return employeeId;
-}
-
 function claimedIds(expenseIds: readonly string[]): string[] {
-  const ids = [...new Set(expenseIds)];
+  const ids = [...new Set(expenseIds.map((id) => parsedId(id, "There is no such expense.")))];
   if (ids.length === 0) throw invalidInput([{ field: "expenseIds", code: "required" }]);
   if (ids.length > MAX_CLAIM_EXPENSES)
     throw invalidInput([{ field: "expenseIds", code: "too_many" }]);
@@ -292,13 +294,8 @@ async function lockOwnExpenses(
   employeeId: string,
   ids: readonly string[],
 ): Promise<StoredExpense[]> {
-  const parsed = ids.map((id) => parseUuid(id));
-  const expenses = await expenseRepository(tx).lockByIds(parsed.filter((id) => id !== null));
-  if (
-    parsed.includes(null) ||
-    expenses.length !== ids.length ||
-    expenses.some((e) => e.employeeId !== employeeId)
-  ) {
+  const expenses = await expenseRepository(tx).lockByIds(ids);
+  if (expenses.length !== ids.length || expenses.some((e) => e.employeeId !== employeeId)) {
     throw new ApplicationError("NOT_FOUND", "There is no such expense.");
   }
   if (!expenses.every(isClaimable)) {

@@ -22,6 +22,7 @@ export type { DocumentFolder } from "./documentFolder";
 export { DocumentFolderNameTakenError } from "./documentFolder";
 export {
   GENERAL_DOCUMENT_CATEGORIES,
+  GENERAL_EMPLOYEE_CATEGORY,
   SUGGESTED_DOCUMENT_CATEGORIES,
   type SuggestedDocumentCategory,
 } from "./suggestedCategories";

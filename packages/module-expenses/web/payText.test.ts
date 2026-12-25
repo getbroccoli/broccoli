@@ -1,6 +1,14 @@
-import { expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 
 import { paidClaimFacts, paidSummary, paymentMethodLabel, shownBankAccount } from "./payText";
+
+// A day of another year reads differently, so the year stands still.
+beforeAll(() => {
+  vi.useFakeTimers({ now: new Date("2026-12-24T12:00:00Z"), toFake: ["Date"] });
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 test("a saved account shows the sort code in pairs and the full number", () => {
   expect(shownBankAccount("201575", "31261234")).toBe("20-15-75 · 31261234");

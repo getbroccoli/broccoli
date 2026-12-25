@@ -17,7 +17,6 @@ export interface CompanyCurrency {
   read(ctx: SecurityContext): Promise<string>;
 }
 
-// shortcut: ISO scales duplicated across the SDK boundary, replace when a browser-safe shared package exists.
 const SCALES: readonly (readonly [number, string])[] = [
   [0, "BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX UYI VND VUV XAF XOF XPF"],
   [
@@ -134,14 +133,18 @@ export function multiplyMoney(money: Money, rate: string): Money {
   const match = typeof rate === "string" && DECIMAL_TEXT.exec(rate);
   if (!match) throw new Error("Money cannot be multiplied by an invalid rate");
   const [, sign, whole, fraction = ""] = match;
-  const numerator = BigInt(`${whole}${fraction}`);
-  const denominator = 10n ** BigInt(fraction.length);
-  const negative = money.minor < 0n !== (sign === "-");
-  const product = (money.minor < 0n ? -money.minor : money.minor) * numerator;
-  const quotient = product / denominator;
-  const remainder = product % denominator;
-  const rounded = remainder * 2n >= denominator ? quotient + 1n : quotient;
-  return { minor: negative ? -rounded : rounded, currency: money.currency };
+  const multiplier = BigInt(`${sign}${whole}${fraction}`);
+  const minor = divideHalfAway(money.minor * multiplier, 10n ** BigInt(fraction.length));
+  return { minor, currency: money.currency };
+}
+
+/** `numerator / denominator` as a whole number, half away from zero. */
+export function divideHalfAway(numerator: bigint, denominator: bigint): bigint {
+  const negative = numerator < 0n !== denominator < 0n;
+  const dividend = numerator < 0n ? -numerator : numerator;
+  const divisor = denominator < 0n ? -denominator : denominator;
+  const rounded = (dividend * 2n + divisor) / (divisor * 2n);
+  return negative ? -rounded : rounded;
 }
 
 /** Splits money into whole parts whose exact sum is the original; leftover minor units go to the first parts. */

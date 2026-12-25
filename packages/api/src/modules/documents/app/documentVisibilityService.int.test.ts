@@ -17,6 +17,7 @@ import {
 } from "#test/support";
 
 import type { EmployeeDocumentVisibility } from "../domain";
+import type { DocumentSections } from "./documentList";
 
 const READERS_BY_VISIBILITY: [EmployeeDocumentVisibility, string[]][] = [
   ["VISIBLE_TO_HR_ONLY", ["admin"]],
@@ -144,6 +145,7 @@ test("changing who sees a file writes a history line on the employee", async ({ 
   expect(await opens(orm, asAna, id)).toBe(true);
   const lines = await employeeHistoryOf(orm, ana);
   expect(lines[0]?.changes).toEqual([
+    expect.objectContaining({ field: "document", newLabel: "Ana Silva contract.pdf" }),
     expect.objectContaining({
       field: "documentVisibility",
       oldLabel: "VISIBLE_TO_HR_ONLY",
@@ -195,11 +197,56 @@ test("shows a manager the folders above a file shared with them, not the others"
 
   const sections = await documentService(orm).listFor(asBen, ana);
 
-  const names = sections?.categories.flatMap(({ folders: shownFolders }) =>
-    shownFolders.map(({ name }) => name),
-  );
-  expect(names).toEqual(["2026"]);
+  expect(folderNames(sections)).toEqual(["2026"]);
 });
+
+test("shows who only reads the folders holding a file they may open", async ({ orm, seed }) => {
+  const { ana, asAna, admin } = await documentReaders(orm, seed);
+  await documentCategoryService(orm).setVisibility(await hrHolder(orm, seed), {
+    key: "contract",
+    visibility: "VISIBLE_TO_HR_AND_EMPLOYEE",
+  });
+  const folders = documentFolderService(orm);
+  const place = { employeeId: ana, category: "contract", parentId: null };
+  const shared = await folders.create(admin, { ...place, name: "2026" });
+  const secret = await folders.create(admin, { ...place, name: "Disciplinary" });
+  await folders.create(admin, { ...place, name: "Empty" });
+  const documents = documentService(orm);
+  await documents.add(admin, { ...contractDocument(ana), folderId: shared.id });
+  await documents.add(admin, {
+    ...contractDocument(ana),
+    folderId: secret.id,
+    visibility: "VISIBLE_TO_HR_ONLY",
+  });
+
+  const listed = await documents.listFor(asAna, ana);
+
+  expect(folderNames(listed)).toEqual(["2026"]);
+});
+
+test.for(["create", "update"] as const)(
+  "shows who may %s documents the empty folders too",
+  async (action, { orm, seed }) => {
+    const { ana, ben, admin } = await documentReaders(orm, seed);
+    await documentFolderService(orm).create(admin, {
+      employeeId: ana,
+      category: "contract",
+      parentId: null,
+      name: "Empty",
+    });
+    const filer = signedIn(orm, {
+      employeeId: ben,
+      grants: [
+        { key: "employee.read.all", object: "employee", actions: ["read"], scope: "all" },
+        { key: "document.all", object: "document", actions: ["read", action], scope: "all" },
+      ],
+    });
+
+    const listed = await documentService(orm).listFor(filer, ana);
+
+    expect(folderNames(listed)).toEqual(["Empty"]);
+  },
+);
 
 test("offers no change to a folder shown only for a file shared inside it", async ({
   orm,
@@ -258,4 +305,8 @@ test("people lists someone whose only readable file is one shared from an HR-onl
 
 async function opens(orm: Orm, ctx: SecurityContext, id: string): Promise<boolean> {
   return (await documentService(orm).readDownload(ctx, id)) !== null;
+}
+
+function folderNames(sections: DocumentSections | null): string[] | undefined {
+  return sections?.categories.flatMap(({ folders }) => folders.map(({ name }) => name));
 }

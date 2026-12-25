@@ -55,7 +55,7 @@ it.each([
   expect(text).toBe(expected);
 });
 
-it("says nobody got them when everyone was skipped or had them", () => {
+it("says no permissions changed when everyone was skipped or had them", () => {
   const text = givePermissionsText({
     selected: 2,
     historyLines: [],
@@ -63,7 +63,7 @@ it("says nobody got them when everyone was skipped or had them", () => {
   });
 
   expect(text).toBe(
-    "Permissions given to nobody. 1 person already had them. Not invited yet: Carl Brown.",
+    "No permissions changed. 1 person already had them. Not invited yet: Carl Brown.",
   );
 });
 

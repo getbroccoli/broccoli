@@ -3,6 +3,7 @@ import type { Tx } from "@getbroccoli/sdk/db";
 import type { Money } from "@getbroccoli/sdk/money";
 
 import { expenseRepository, receiptScanRepository, type StoredExpense } from "../db";
+import { claimCurrency, paysTotal } from "../domain";
 
 /** What the claim pays: its lines, less what limits cut. INVALID_INPUT when currencies differ. */
 export async function claimTotal(
@@ -10,15 +11,9 @@ export async function claimTotal(
   expenses: readonly StoredExpense[],
   pays: ReadonlyMap<string, bigint>,
 ): Promise<Money> {
-  const currency = expenses[0]!.totalCurrency;
-  if (expenses.some(({ totalCurrency }) => totalCurrency !== currency)) {
-    throw invalidInput([{ field: "expenseIds", code: "currencies_differ" }]);
-  }
+  const currency = claimCurrency(expenses)!;
   const lines = await expenseRepository(tx).linesOf(expenses.map(({ id }) => id));
-  return {
-    minor: lines.reduce((sum, line) => sum + (pays.get(line.id) ?? line.amountMinor), 0n),
-    currency,
-  };
+  return { minor: paysTotal(lines, pays), currency };
 }
 
 /** A claim needs a merchant, date, total and category, and no reading still in progress. */

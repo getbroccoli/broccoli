@@ -139,9 +139,9 @@ export function createExpenseAgentToolService({
       };
     },
     readClaim: async (ctx, claimId, origin) => {
-      const claim = (await claims.readClaims(ctx, [claimId])).get(claimId);
+      const [claim] = (await claims.readClaims(ctx, [claimId])).values();
       if (!claim) throw new ApplicationError("NOT_FOUND", "There is no such claim.");
-      const rows = (await expenses.readClaimExpenses(ctx, [claimId])).get(claimId) ?? [];
+      const rows = (await expenses.readClaimExpenses(ctx, [claim.id])).get(claim.id) ?? [];
       return claimDetail(
         claim,
         await receiptExpenses(records, categories, ctx, origin, rows),

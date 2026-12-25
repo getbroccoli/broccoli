@@ -1,11 +1,11 @@
-import { invalidInput } from "@getbroccoli/sdk";
+import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import { todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 
 import type { ExchangeRates } from "@getbroccoli/sdk/exchangeRates";
 
 import { categoryRepository, type ExpenseFields } from "../db";
-import { type VatRate } from "../domain";
+import { parseDay, type VatRate } from "../domain";
 
 import { pricedReceipt } from "./foreignSpend";
 
@@ -64,9 +64,7 @@ export async function expenseFields(
 
 /** A spend date that is not a real day, or that is still in the future in London. */
 export function spendDateRefusals(spendDate: string): { field: string; code: string }[] {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(spendDate) || Number.isNaN(Date.parse(spendDate))) {
-    return [{ field: "spendDate", code: "invalid" }];
-  }
+  if (!parseDay(spendDate)) return [{ field: "spendDate", code: "invalid" }];
   // The company is in the UK, so its today is London's.
   return spendDate > todayInLondon() ? [{ field: "spendDate", code: "in_future" }] : [];
 }
@@ -76,15 +74,21 @@ async function requireActiveCategories(
   lines: readonly { categoryId: string | null }[],
 ): Promise<void> {
   const ids = [...new Set(lines.flatMap(({ categoryId }) => (categoryId ? [categoryId] : [])))];
-  const active = new Set(
-    (await categoryRepository(tx).findByIds(ids)).filter((c) => c.active).map(({ id }) => id),
-  );
+  const known = await categoryRepository(tx).findByIds(ids);
+  const active = new Set(known.filter((category) => category.active).map(({ id }) => id));
   const refused = lines.flatMap(({ categoryId }, index) =>
     categoryId !== null && active.has(categoryId)
       ? []
       : [{ field: `lines.${index}.category`, code: "unavailable" }],
   );
-  if (refused.length > 0) throw invalidInput(refused);
+  if (refused.length > 0) {
+    const retired = known.filter((category) => !category.active).map(({ name }) => name);
+    throw new ApplicationError(
+      "INVALID_INPUT",
+      `${retired.join(", ") || "This category"} can no longer be used. Choose another category.`,
+      refused,
+    );
+  }
 }
 
 function shortText(text: string | null, field: string): string | null {

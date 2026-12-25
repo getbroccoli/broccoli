@@ -4,6 +4,7 @@ import { type Orm, sql } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import { moneyJson, parseMoney } from "@getbroccoli/sdk/money";
 import {
+  countRecordGroups,
   countRecords,
   listRecords,
   type PortRecord,
@@ -17,6 +18,7 @@ import {
 import { inRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { type Asset, assetRepository, inventoryAssets, inventoryModels } from "../db";
+import { readsEveryAsset } from "./access";
 import { ASSET_FIELDS, EDITABLE_ASSET_FIELDS, PURCHASE_PRICE } from "./assetFields";
 import { ASSET } from "./names";
 
@@ -25,9 +27,6 @@ import { ASSET } from "./names";
  * would reach every reader.
  */
 const IN_STOCK_SUBJECT = "00000000-0000-0000-0000-000000000000";
-
-/** A reader short of "all" reads only held assets, never the stock. */
-const HELD: RecordCondition = { field: "holder", isEmpty: false };
 
 export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegistration {
   const assets = assetRepository(orm);
@@ -96,15 +95,14 @@ export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegis
     fields: ASSET_FIELDS,
     storage,
     list: async (ctx, args) => {
-      const filter = (await readsEveryAsset(ctx)) ? args.filter : [...(args.filter ?? []), HELD];
-      const page = await listRecords(ctx, { ...args, filter }, await sourceFor(ctx));
-      const shown = await priceShown(ctx);
+      const page = await listRecords(ctx, await withoutStock(ctx, args), await sourceFor(ctx));
+      const shown = await readableTo(ctx);
       return { ...page, edges: page.edges.map((edge) => ({ ...edge, node: shown(edge.node) })) };
     },
-    count: async (ctx, args) => {
-      const filter = (await readsEveryAsset(ctx)) ? args.filter : [...(args.filter ?? []), HELD];
-      return countRecords(ctx, { ...args, filter }, await sourceFor(ctx));
-    },
+    count: async (ctx, args) =>
+      countRecords(ctx, await withoutStock(ctx, args), await sourceFor(ctx)),
+    groups: async (ctx, args) =>
+      countRecordGroups(ctx, await withoutStock(ctx, args), await sourceFor(ctx)),
     read: async (ctx, ids) => {
       const scope = await ctx.recordScope(ASSET, "read");
       if (scope === "none") return new Map();
@@ -115,7 +113,7 @@ export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegis
               scope.filter((subject) => subject !== "public"),
               inventoryAssets.holderId,
             );
-      const shown = await priceShown(ctx);
+      const shown = await readableTo(ctx);
       const found = await assets.findByIds(assetIds(ids), readable);
       const leavingDays = await employees.readLeavingDates(
         ctx,
@@ -166,9 +164,16 @@ export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegis
   };
 }
 
-async function readsEveryAsset(ctx: SecurityContext): Promise<boolean> {
-  return (await ctx.recordScope(ASSET, "read")) === "all";
+/** The list's arguments for the caller: a reader short of "all" reads only held assets, never the stock. */
+async function withoutStock<Args extends { filter?: readonly RecordCondition[] }>(
+  ctx: SecurityContext,
+  args: Args,
+): Promise<Args> {
+  if (await readsEveryAsset(ctx)) return args;
+  return { ...args, filter: [...(args.filter ?? []), HELD] };
 }
+
+const HELD: RecordCondition = { field: "holder", isEmpty: false };
 
 /**
  * The caller's reports, for My team: asset read subjects other than themself and public.
@@ -181,26 +186,32 @@ async function reportHolderIds(ctx: SecurityContext): Promise<readonly string[]>
   return scope.filter((subject) => subject !== self && subject !== "public");
 }
 
-/** Price, and earlier holders, for a viewer who does not read or price every asset. */
+/** The fields whose history the caller may not read: what a row hides, and who held it earlier. */
 async function hiddenFrom(ctx: SecurityContext): Promise<readonly string[]> {
+  const unreadable = await unreadableFields(ctx);
+  return (await readsEveryAsset(ctx)) ? unreadable : [...unreadable, "holder"];
+}
+
+/**
+ * Only whoever may update every asset reads its purchase price, and only whoever reads every asset
+ * reads its notes: they may say things about the holder.
+ */
+async function unreadableFields(ctx: SecurityContext): Promise<readonly string[]> {
   return [
-    ...((await seesPrice(ctx)) ? [] : [PURCHASE_PRICE]),
-    ...((await readsEveryAsset(ctx)) ? [] : ["holder"]),
+    ...((await ctx.recordScope(ASSET, "update")) === "all" ? [] : [PURCHASE_PRICE]),
+    ...((await readsEveryAsset(ctx)) ? [] : ["notes"]),
   ];
 }
 
-/** Only whoever may update every asset reads its purchase price. */
-async function seesPrice(ctx: SecurityContext): Promise<boolean> {
-  return (await ctx.recordScope(ASSET, "update")) === "all";
-}
-
-async function priceShown(ctx: SecurityContext): Promise<(record: PortRecord) => PortRecord> {
-  if (await seesPrice(ctx)) return (record) => record;
-  return (record) => {
-    const values = { ...record.values };
-    delete values[PURCHASE_PRICE];
-    return { ...record, values };
-  };
+/** Leaves out of a record the values the caller may not read. */
+async function readableTo(ctx: SecurityContext): Promise<(record: PortRecord) => PortRecord> {
+  const unreadable = new Set(await unreadableFields(ctx));
+  return (record) => ({
+    ...record,
+    values: Object.fromEntries(
+      Object.entries(record.values).filter(([field]) => !unreadable.has(field)),
+    ),
+  });
 }
 
 function assetRecord(asset: Asset): PortRecord {

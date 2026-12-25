@@ -1,13 +1,16 @@
 import { addDays, todayInLondon } from "@getbroccoli/sdk/dates";
 
 import {
+  actingAs,
   ADMIN,
   categoryId,
   expect,
   expensesAgent,
   expensesEmployee,
   expensesServices,
+  mealInput,
   recordMeal,
+  registeredProfiles,
   test,
 } from "#test/support";
 
@@ -19,6 +22,52 @@ test("refuses a read-only agent that records an expense", async ({ orm, seed }) 
 
   await expect(recordMeal(services, agent)).rejects.toMatchObject({ code: "FORBIDDEN" });
 });
+
+test("only the person themselves may record their expenses", async ({ orm, seed }) => {
+  const { expenses } = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const acting = actingAs(orm, {
+    actor: ADMIN,
+    employeeId: employee.id,
+    definitions: registeredProfiles(),
+  });
+
+  expect(await expenses.canRecord(employee.ctx)).toBe(true);
+  expect(await expenses.canRecord(acting)).toBe(false);
+  expect(await expenses.canRecord(ADMIN)).toBe(false);
+});
+
+test.for([
+  { spend: "pounds", foreign: undefined, line: { amount: "50.00" } },
+  {
+    spend: "euros",
+    foreign: { currency: "EUR", source: "entered_rate", rate: "0.8000" },
+    line: { original: "50.00" },
+  },
+] as const)(
+  "records no VAT on $spend once the company is not VAT registered",
+  async ({ foreign, line }, { orm, seed }) => {
+    const services = expensesServices(orm);
+    const employee = await expensesEmployee(orm, seed);
+    await services.settings.update(ADMIN, {
+      vatRegistered: false,
+      receiptRequiredAbove: "10.00",
+      maxSpendAgeDays: 90,
+    });
+    const meals = await categoryId(services, "Meals");
+
+    const expense = await services.expenses.createExpense(employee.ctx, {
+      spendDate: "2026-12-08",
+      merchant: "Dinner",
+      description: null,
+      foreign,
+      lines: [{ categoryId: meals, description: null, vatRate: "standard_20", ...line }],
+    });
+
+    expect(expense.vat).toMatchObject({ minor: 0n });
+    expect(expense.lines).toMatchObject([{ vatRate: "no_vat", vat: { minor: 0n } }]);
+  },
+);
 
 test("records an expense of two lines with the VAT each holds", async ({ orm, seed }) => {
   const services = expensesServices(orm);
@@ -57,7 +106,7 @@ test("records an expense of two lines with the VAT each holds", async ({ orm, se
   });
 });
 
-test("refuses a retired category", async ({ orm, seed }) => {
+test("names a retired category and says to choose another one", async ({ orm, seed }) => {
   const services = expensesServices(orm);
   const employee = await expensesEmployee(orm, seed);
   const training = (await services.categories.listCategories(ADMIN)).find(
@@ -72,7 +121,10 @@ test("refuses a retired category", async ({ orm, seed }) => {
       description: null,
       lines: [{ categoryId: training.id, description: null, amount: "20.00", vatRate: "no_vat" }],
     }),
-  ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    message: "Training can no longer be used. Choose another category.",
+  });
 });
 
 test("refuses an amount that is not money", async ({ orm, seed }) => {
@@ -106,6 +158,19 @@ test("refuses a spend date after today in London", async ({ orm, seed }) => {
     code: "INVALID_INPUT",
     fieldErrors: [{ field: "spendDate", code: "in_future" }],
   });
+});
+
+test("refuses a spend date the calendar does not have", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+
+  for (const spendDate of ["2026-02-30", "0000-01-01"]) {
+    const input = await mealInput(services, spendDate);
+    await expect(services.expenses.createExpense(employee.ctx, input)).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+      fieldErrors: [{ field: "spendDate", code: "invalid" }],
+    });
+  }
 });
 
 test("an expense not yet claimed is read only by its employee", async ({ orm, seed }) => {

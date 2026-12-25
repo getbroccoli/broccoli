@@ -3,7 +3,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 import type { Tx } from "@getbroccoli/sdk/db";
 
 import { claimRepository, expenseRepository, type StoredClaim, type StoredExpense } from "../db";
-import { MAX_SENT_BACK, parseReason } from "../domain";
+import { decidedClaimStatus, MAX_SENT_BACK, parseReason, paysTotal } from "../domain";
 import { CLAIM_RECORD_TYPE } from "./claimRecordType";
 import type { ExpensesDependencies } from "./dependencies";
 import { EXPENSE_RECORD_TYPE } from "./expenseRecordType";
@@ -82,8 +82,8 @@ async function closeOrRetotal(
   claims: readonly StoredClaim[],
 ): Promise<void> {
   for (const claim of claims) {
-    const totalMinor = await expenseRepository(tx).approvedTotal(claim.id);
-    const status = totalMinor === 0n ? "closed" : "to_pay";
+    const totalMinor = paysTotal(await expenseRepository(tx).approvedLines(claim.id));
+    const status = decidedClaimStatus(totalMinor);
     await claimRepository(tx).decide(claim.id, status, totalMinor);
     await deps.records.trusted(tx).appendHistory(ctx, {
       recordType: CLAIM_RECORD_TYPE,

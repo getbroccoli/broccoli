@@ -1,4 +1,4 @@
-import { addDays, formatShortDay, parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import { addDays, formatDay, parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import { sql } from "@getbroccoli/sdk/db";
 import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 
@@ -7,7 +7,7 @@ import { expect, handOut, laptopForSam, signedIn, test } from "#test/support";
 const TODAY = todayInLondon();
 const YESTERDAY = addDays(TODAY, -1);
 const TOMORROW = addDays(TODAY, 1);
-const shortDay = (day: string) => formatShortDay(parseCalendarDate(day)!);
+const shortDay = (day: string) => formatDay(parseCalendarDate(day)!, TODAY);
 /** A refusal the dialog shows under one field, in its own words. */
 const refused = (field: string, message: string) => ({
   code: "INVALID_INPUT",
@@ -186,6 +186,24 @@ test("refuses days after today, and a take back before the hand out", async ({ o
   ]);
 });
 
+test.for([
+  { given: "From", from: TODAY },
+  { given: "today, which an empty From means", from: null },
+])("refuses a return day before $given", async ({ from }, { orm, seed }) => {
+  const { call, manager, sam, laptop, readAsset } = await laptopForSam(orm, seed);
+
+  await expect(
+    call(manager, "inventory.handOut", {
+      assetId: laptop.id,
+      holder: sam.id,
+      from,
+      returnBy: YESTERDAY,
+      conditionOut: "GOOD",
+    }),
+  ).rejects.toMatchObject(refused("returnBy", `Return by can't be before ${shortDay(TODAY)}.`));
+  expect(await readAsset()).toMatchObject({ status: "IN_STOCK" });
+});
+
 test("hands out again from the day the last holder gave it back, never before", async ({
   orm,
   seed,
@@ -226,7 +244,7 @@ test("hands out again from the day the last holder gave it back, never before", 
   });
 });
 
-test("asks for the condition when handing out, and the place too when taking back", async ({
+test("asks for the condition when handing out and when taking back, and for a known place", async ({
   orm,
   seed,
 }) => {
@@ -244,7 +262,7 @@ test("asks for the condition when handing out, and the place too when taking bac
     call(manager, "inventory.takeBack", { assetId: laptop.id, outcome: "RETURNED" }),
   ).rejects.toMatchObject({
     code: "INVALID_INPUT",
-    fieldErrors: [{ field: "conditionIn" }, { field: "location" }],
+    fieldErrors: [{ field: "conditionIn" }],
   });
   expect(await readAsset()).toMatchObject({ status: "ASSIGNED" });
   await expect(

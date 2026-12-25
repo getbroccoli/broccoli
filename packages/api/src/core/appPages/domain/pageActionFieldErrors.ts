@@ -4,7 +4,7 @@ import type { z } from "zod";
 /**
  * The field errors a page action's schema refusal names: each issue's path joined with dots,
  * `valuesJson` for the whole input. A union that takes one field per save names the field inside
- * the one branch whose keys match, not the whole input.
+ * the one branch whose keys match, not the whole input. An issue parsed to no message has none.
  */
 export function fieldErrorsOf(issues: readonly z.core.$ZodIssue[]): FieldError[] {
   return fieldErrorsAt(issues, []);
@@ -19,7 +19,13 @@ function fieldErrorsAt(
     const branch = issue.code === "invalid_union" ? oneKeyMatchingBranch(issue.errors) : undefined;
     return branch
       ? fieldErrorsAt(branch, path)
-      : [{ field: path.join(".") || "valuesJson", code: issue.code }];
+      : [
+          {
+            field: path.join(".") || "valuesJson",
+            code: issue.code,
+            ...(issue.message && { message: issue.message }),
+          },
+        ];
   });
 }
 

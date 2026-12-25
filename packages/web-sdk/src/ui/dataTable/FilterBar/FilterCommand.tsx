@@ -10,7 +10,7 @@ import {
   CommandList,
 } from "../../command";
 import { Popover, PopoverContent, PopoverTrigger } from "../../popover";
-import { type FilterChip, type FilterField, newChip } from "../filterChips";
+import type { FilterField } from "../filterChips";
 import { FilterPillButton } from "./FilterPillButton";
 import type { FilterBarSearch, FilterBarText, FilterBarViews } from "./FilterBar";
 
@@ -19,13 +19,22 @@ type Props = {
   text: FilterBarText;
   /** Whether field filters can be added; search and views stay offered. */
   canAdd: boolean;
-  onAdd: (chip: FilterChip) => void;
+  onAddField: (field: FilterField) => void;
+  onAddValue: (field: FilterField, value: string) => void;
   search?: FilterBarSearch;
   views?: FilterBarViews;
 };
 
 /** The pill "Filter…" field: finds typed text, adds field filters and opens saved views. */
-export function FilterCommand({ fields, text, canAdd, onAdd, search: find, views }: Props) {
+export function FilterCommand({
+  fields,
+  text,
+  canAdd,
+  onAddField,
+  onAddValue,
+  search: find,
+  views,
+}: Props) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const term = search.trim().toLocaleLowerCase();
@@ -34,11 +43,15 @@ export function FilterCommand({ fields, text, canAdd, onAdd, search: find, views
     setOpen(false);
     setSearch("");
   };
-  const select = (chip: FilterChip) => {
-    onAdd(chip);
-    close();
-  };
   const offered = canAdd ? fields : [];
+  const shownFields = offered.filter(({ label }) => matches(label));
+  const shownValues = term
+    ? offered.flatMap((field) =>
+        (field.kind === "choice" || field.kind === "labels" ? (field.options ?? []) : [])
+          .filter(({ label }) => matches(label))
+          .map((option) => ({ field, option })),
+      )
+    : [];
   const shownViews = views?.views.filter(({ name }) => matches(name)) ?? [];
   return (
     <Popover
@@ -65,7 +78,7 @@ export function FilterCommand({ fields, text, canAdd, onAdd, search: find, views
           <CommandList>
             <CommandEmpty>{text.noMatches}</CommandEmpty>
             {find && term && (
-              <CommandGroup heading={text.search}>
+              <CommandGroup>
                 <CommandItem
                   value="find"
                   onSelect={() => {
@@ -95,35 +108,37 @@ export function FilterCommand({ fields, text, canAdd, onAdd, search: find, views
                 </CommandItem>
               </CommandGroup>
             )}
-            <CommandGroup heading={text.properties}>
-              {offered
-                .filter(({ label }) => matches(label))
-                .map((field) => (
+            {shownFields.length > 0 && (
+              <CommandGroup heading={text.properties}>
+                {shownFields.map((field) => (
                   <CommandItem
                     key={field.name}
                     value={`field:${field.name}`}
-                    onSelect={() => select(newChip(field))}
+                    onSelect={() => {
+                      onAddField(field);
+                      close();
+                    }}
                   >
                     {field.label}
                   </CommandItem>
                 ))}
-            </CommandGroup>
-            {term && (
+              </CommandGroup>
+            )}
+            {shownValues.length > 0 && (
               <CommandGroup heading={text.values}>
-                {offered.flatMap((field) =>
-                  (field.kind === "choice" || field.kind === "labels" ? (field.options ?? []) : [])
-                    .filter(({ label }) => matches(label))
-                    .map((option) => (
-                      <CommandItem
-                        key={`${field.name}:${option.id}`}
-                        value={`value:${field.name}:${option.id}`}
-                        onSelect={() => select({ ...newChip(field), value: [option.id] })}
-                      >
-                        <span className="text-muted-foreground">{field.label}</span>
-                        <span className={option.className}>{option.label}</span>
-                      </CommandItem>
-                    )),
-                )}
+                {shownValues.map(({ field, option }) => (
+                  <CommandItem
+                    key={`${field.name}:${option.id}`}
+                    value={`value:${field.name}:${option.id}`}
+                    onSelect={() => {
+                      onAddValue(field, option.id);
+                      close();
+                    }}
+                  >
+                    <span className="text-muted-foreground">{field.label}</span>
+                    <span className={option.className}>{option.label}</span>
+                  </CommandItem>
+                ))}
               </CommandGroup>
             )}
             {shownViews.length > 0 && (

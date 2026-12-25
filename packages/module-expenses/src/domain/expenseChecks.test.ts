@@ -23,10 +23,10 @@ describe("checkExpenses", () => {
         expenseId: "expense-1",
         code: "missing_receipt",
         text: "Missing receipt",
-        reason: "Taxi needs a receipt: it's over £0.00.",
+        reason: "Taxi needs a receipt.",
       },
     ]);
-    expect(refusalMessage(checks)).toBe("Taxi needs a receipt: it's over £0.00.");
+    expect(refusalMessage(checks)).toBe("Taxi needs a receipt.");
   });
 
   it("allows a receipt whose total equals the threshold", () => {
@@ -132,11 +132,47 @@ describe("checkExpenses", () => {
       [claim],
       context({
         limits: [mealsLimit({ basis: "per_day" })],
-        used: [{ categoryId: MEALS, spendDate: TODAY, amountMinor: 2000n, paysMinor: 2000n }],
+        used: [
+          {
+            categoryId: MEALS,
+            spendDate: TODAY,
+            amountMinor: 2000n,
+            paysMinor: null,
+            claimPaid: false,
+          },
+        ],
       }),
     );
 
     expect(checks[0]?.reason).toBe("Meals is over its £25.00 a day limit (£30.00 used).");
+  });
+
+  it("counts the full amount of a claimed line that an earlier limit cut", () => {
+    const claim = meal({ totalMinor: 400n, lines: [line({ amountMinor: 400n })] });
+    const cut = { amountMinor: 3150n, paysMinor: 2000n, claimPaid: false };
+    const checks = checkExpenses(
+      [claim],
+      context({
+        limits: [mealsLimit({ basis: "per_day" })],
+        used: [{ categoryId: MEALS, spendDate: TODAY, ...cut }],
+      }),
+    );
+
+    expect(checks.map(({ code }) => code)).toEqual(["over_limit"]);
+  });
+
+  it("leaves paid claims out of a limit that blocks", () => {
+    const claim = meal({ totalMinor: 1000n, lines: [line({ amountMinor: 1000n })] });
+    const paid = { amountMinor: 2000n, paysMinor: null, claimPaid: true };
+    const checks = checkExpenses(
+      [claim],
+      context({
+        limits: [mealsLimit({ basis: "per_day" })],
+        used: [{ categoryId: MEALS, spendDate: TODAY, ...paid }],
+      }),
+    );
+
+    expect(checks).toEqual([]);
   });
 
   it("counts a calendar month and ignores the month before", () => {
@@ -150,13 +186,15 @@ describe("checkExpenses", () => {
             categoryId: MEALS,
             spendDate: parseCalendarDate("2026-12-01")!,
             amountMinor: 19800n,
-            paysMinor: 19800n,
+            paysMinor: null,
+            claimPaid: false,
           },
           {
             categoryId: MEALS,
             spendDate: parseCalendarDate("2026-11-30")!,
             amountMinor: 50000n,
-            paysMinor: 50000n,
+            paysMinor: null,
+            claimPaid: false,
           },
         ],
       }),
@@ -188,7 +226,15 @@ describe("checkExpenses", () => {
       [mine, sibling],
       context({
         limits: [mealsLimit()],
-        used: [{ categoryId: MEALS, spendDate: TODAY, amountMinor: 100000n, paysMinor: 100000n }],
+        used: [
+          {
+            categoryId: MEALS,
+            spendDate: TODAY,
+            amountMinor: 100000n,
+            paysMinor: null,
+            claimPaid: false,
+          },
+        ],
       }),
     );
 
@@ -229,6 +275,15 @@ describe("checkExpenses", () => {
     ]);
   });
 
+  it("says what an expense pays in its own currency after the company changed its currency", () => {
+    const parking = meal({ totalMinor: 3150n, lines: [line({ amountMinor: 3150n })] });
+    const limit = mealsLimit({ action: "pay_up_to_limit", amountMinor: 2000n, basis: "per_day" });
+
+    expect(
+      textsOf(checkExpenses([parking], context({ currency: "EUR", limits: [limit] }))),
+    ).toEqual(["You get £20.00 of £31.50. Meals pays up to €20.00 a day."]);
+  });
+
   it("tells the approver what a claimed expense pays", () => {
     const lines = [line({ amountMinor: 3150n, paysMinor: 2000n })];
     const parking = meal({ totalMinor: 3150n, lines, claimable: false });
@@ -248,6 +303,21 @@ describe("checkExpenses", () => {
     const abroad = meal({ receiptTotal: { minor: 1420n, currency: "EUR" } });
 
     expect(checkExpenses([abroad], context())).toEqual([]);
+  });
+});
+
+describe("refusalMessage", () => {
+  it("names five problems and says when there are more", () => {
+    const checks = checkExpenses(
+      ["A", "B", "C", "D", "E", "Uber"].map((merchant, index) =>
+        meal({ id: `${index}`, merchant, receiptCount: 0, receiptHashes: [] }),
+      ),
+      context(),
+    );
+
+    expect(refusalMessage(checks)).toBe(
+      "A needs a receipt. B needs a receipt. C needs a receipt. D needs a receipt. E needs a receipt. The claim has more problems.",
+    );
   });
 });
 

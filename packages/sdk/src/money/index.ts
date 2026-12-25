@@ -2,6 +2,7 @@
 export {
   addMoney,
   CURRENCY_MINOR_UNITS,
+  divideHalfAway,
   moneyAmountText,
   moneyJson,
   moneyText,

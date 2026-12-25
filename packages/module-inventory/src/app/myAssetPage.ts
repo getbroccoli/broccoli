@@ -20,7 +20,7 @@ export const myAssetPage: AppPageDeclaration = {
         type: "Page",
         props: { title: { $state: "/route/asset/title" } },
         slots: { side: ["details"] },
-        children: ["support", "files"],
+        children: ["support", "attachments"],
       },
       support: {
         type: "Section",
@@ -34,8 +34,8 @@ export const myAssetPage: AppPageDeclaration = {
         children: [],
       },
       contact: {
-        type: "Field",
-        props: { ...THIS_ASSET, field: "supportContact" },
+        type: "RecordDetail",
+        props: { ...THIS_ASSET, fields: ["supportContact"] },
         children: [],
       },
       manuals: {
@@ -58,7 +58,6 @@ export const myAssetPage: AppPageDeclaration = {
         },
         children: [],
       },
-      files: { type: "Section", props: { title: "Files" }, children: ["attachments"] },
       attachments: { type: "Attachments", props: THIS_ASSET, children: [] },
       details: {
         type: "RecordDetail",
@@ -66,7 +65,9 @@ export const myAssetPage: AppPageDeclaration = {
           ...THIS_ASSET,
           fields: [
             "status",
+            "holder",
             "holderSince",
+            "returnBy",
             "tag",
             "serialNumber",
             "condition",

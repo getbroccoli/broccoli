@@ -44,6 +44,14 @@ export const inventoryPage: AppPageDeclaration = {
         props: {
           recordType: ASSET_RECORD_TYPE,
           columns: ["title", "category", "status", "holder", "returnBy", "location"],
+          optionalColumns: [
+            "tag",
+            "model",
+            "serialNumber",
+            "condition",
+            "purchaseDate",
+            "warrantyUntil",
+          ],
           views: [
             { name: "All" },
             { name: "In stock", filter: [{ field: "status", in: ["IN_STOCK"] }] },
@@ -56,6 +64,7 @@ export const inventoryPage: AppPageDeclaration = {
               columns: ["title", "category", "holder", "leavingOn"],
             },
           ],
+          empty: "No assets yet.",
           toolbar: true,
           filterBar: true,
           selection: { $bindState: "/selected/asset" },
@@ -93,7 +102,10 @@ export const inventoryPage: AppPageDeclaration = {
         title: "New asset",
         recordType: ASSET_RECORD_TYPE,
         fields: ["model", "tag", "serialNumber", "location", "purchaseDate", "purchasePrice"],
-        hints: { tag: "Leave empty for the next number." },
+        hints: {
+          model: "Not listed? Add it in Models first.",
+          tag: "Leave empty for the next number.",
+        },
         action: "inventory.addAsset",
         page: "/inventory/assets/:asset",
         param: "asset",

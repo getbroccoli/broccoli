@@ -1,4 +1,5 @@
 export {
+  actingAs,
   createLogger,
   createRecordPortService,
   EMPLOYEE,

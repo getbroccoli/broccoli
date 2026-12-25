@@ -28,7 +28,7 @@ test("an employee's agent asks their manager for Annual leave and records who as
     status: "pending_approval",
   });
   expect((await tasks.listMyTasks(manager)).needsYou).toMatchObject([
-    { title: "Approve Amira's Annual leave, 7–9 Dec" },
+    { title: "Amira's Annual leave, 7–9 Dec" },
   ]);
   const history = await requests.readHistory(requester, saved.id, {});
   const created = history.edges

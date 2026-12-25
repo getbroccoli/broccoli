@@ -4,7 +4,7 @@ import type { AssetStatus } from "../domain";
 import { ASSET_CUSTOM_FIELDS } from "./assetCustomFields";
 import { STATUS_SETTABLE_ASSET } from "./assetActions";
 import { ASSET_RECORD_TYPE, HOLDING_RECORD_TYPE } from "./names";
-import { CATALOG } from "./pageParts";
+import { CATALOG, deleteWithDialog } from "./pageParts";
 
 const ASSET_ID = { $state: "/route/asset/id" };
 const THIS_ASSET = { recordType: ASSET_RECORD_TYPE, recordId: ASSET_ID };
@@ -24,9 +24,17 @@ export const assetPage: AppPageDeclaration = {
         props: { title: { $state: "/route/asset/title" } },
         slots: {
           actions: ["handOut", "takeBack", "menu"],
-          side: ["state", "tag", "details", "labels", "notes"],
+          side: ["state", "tag", "details", "location", "moreDetails", "labels", "notes"],
         },
-        children: ["holdersSection", "files", "history", "handOutDialog", "takeBackDialog"],
+        children: [
+          "holdersSection",
+          "files",
+          "history",
+          "handOutDialog",
+          "takeBackDialog",
+          "markLostDialog",
+          "deleteDialog",
+        ],
       },
       handOut: openWhen("Hand out", "handOut", "IN_STOCK"),
       takeBack: openWhen("Take back", "takeBack", "ASSIGNED"),
@@ -37,7 +45,7 @@ export const assetPage: AppPageDeclaration = {
         returnBy: "For a loan. Empty: theirs until taken back.",
         conditionOut: "",
       }),
-      handOutNote: note("They get an email that this asset was handed to them."),
+      handOutNote: note("They get an email about it if they have joined Broccoli."),
       handOutSave: callButton("Hand out", "primary", "inventory.handOut", {
         holder: { $state: "/form/handOut/holder" },
         from: { $state: "/form/handOut/from" },
@@ -53,18 +61,39 @@ export const assetPage: AppPageDeclaration = {
       takeBackForm: holdingForm("takeBack", {
         until: "Empty: today.",
         conditionIn: "",
-        location: "The asset goes back in stock there.",
+        location: "Empty: no location. An admin adds locations in Settings.",
       }),
       takeBackNote: note("Mark lost if it never came back: its history keeps the holder."),
-      markLost: callButton("Mark lost", "destructive", "inventory.takeBack", {
-        outcome: "LOST",
-        until: { $state: "/form/takeBack/until" },
-      }),
+      markLost: {
+        type: "Button",
+        props: { label: "Mark lost", variant: "destructive" },
+        on: { press: openDialog("markLost") },
+        children: [],
+      },
       takeBackSave: callButton("Take back", "primary", "inventory.takeBack", {
         outcome: "RETURNED",
         until: { $state: "/form/takeBack/until" },
         conditionIn: { $state: "/form/takeBack/conditionIn" },
         location: { $state: "/form/takeBack/location" },
+      }),
+      // Its own day: a refused one must show in the dialog on top, not in Take back under it.
+      markLostDialog: dialog(
+        "Mark this asset lost?",
+        "markLost",
+        ["markLostText", "markLostForm"],
+        ["markLostConfirmed"],
+      ),
+      markLostText: {
+        type: "Text",
+        props: {
+          text: "The asset becomes Lost, and its history keeps the last holder. If it turns up, set its status to In stock.",
+        },
+        children: [],
+      },
+      markLostForm: holdingForm("markLost", { until: "The day you noticed. Empty: today." }),
+      markLostConfirmed: callButton("Mark lost", "destructive", "inventory.takeBack", {
+        outcome: "LOST",
+        until: { $state: "/form/markLost/until" },
       }),
       menu: {
         type: "Menu",
@@ -92,26 +121,13 @@ export const assetPage: AppPageDeclaration = {
         },
         children: [],
       },
-      delete: {
-        type: "Button",
-        props: {
-          label: "Delete",
-          icon: "Trash",
-          variant: "destructive",
-          requires: { ...THIS_ASSET, access: "delete" },
-        },
-        on: {
-          press: {
-            action: "call",
-            params: {
-              name: "inventory.deleteAsset",
-              values: { assetId: ASSET_ID },
-              then: { navigate: { page: "/inventory" } },
-            },
-          },
-        },
-        children: [],
-      },
+      ...deleteWithDialog({
+        record: THIS_ASSET,
+        title: "Delete this asset?",
+        text: "Its files are deleted with it. This can't be undone.",
+        action: "inventory.deleteAsset",
+        values: { assetId: ASSET_ID },
+      }),
       state: {
         type: "RecordDetail",
         props: {
@@ -134,18 +150,36 @@ export const assetPage: AppPageDeclaration = {
         },
         children: [],
       },
-      details: savedFields("details", [
-        "model",
-        "serialNumber",
-        "location",
+      details: savedFields("details", ["model", "serialNumber"]),
+      location: {
+        type: "RecordForm",
+        props: { ...THIS_ASSET, fields: ["location"], state: { $bindState: "/edit/location" } },
+        on: {
+          change: {
+            action: "call",
+            params: {
+              name: "inventory.setAssetLocation",
+              values: { assetId: ASSET_ID, location: { $state: "/edit/location/location" } },
+            },
+          },
+        },
+        children: [],
+      },
+      moreDetails: savedFields("moreDetails", [
         "condition",
         ...ASSET_CUSTOM_FIELDS.map(({ id }) => id),
+        // Every field an admin added to assets in Settings.
+        "custom.*",
         "purchaseDate",
         "purchasePrice",
         "warrantyUntil",
       ]),
       labels: { type: "Labels", props: THIS_ASSET, children: [] },
-      notes: savedFields("notes", ["notes"]),
+      notes: savedFields("notes", ["notes"], {
+        hints: { notes: "The holder and their manager can't see notes." },
+        // An image would join the attachments, which the holder reads.
+        images: false,
+      }),
       holdersSection: { type: "Section", props: { title: "Holders" }, children: ["holders"] },
       holders: {
         type: "RecordList",
@@ -154,7 +188,7 @@ export const assetPage: AppPageDeclaration = {
           columns: ["holder", "from", "heldUntil", "conditionChange", "returned"],
           filter: [{ field: "asset", equals: ASSET_ID }],
           order: { field: "from", direction: "DESC" },
-          empty: "Nobody has held this asset yet.",
+          empty: "No holders to show.",
         },
         children: [],
       },
@@ -194,9 +228,13 @@ function openWhen(label: string, key: string, status: AssetStatus) {
       requires: { ...THIS_ASSET, access: "update" },
       shownWhen: { ...THIS_ASSET, field: "status", values: [status] },
     },
-    on: { press: { action: "setState", params: { statePath: `/dialog/${key}`, value: true } } },
+    on: { press: openDialog(key) },
     children: [],
   };
+}
+
+function openDialog(key: string) {
+  return { action: "setState", params: { statePath: `/dialog/${key}`, value: true } };
 }
 
 /** The dialog `key`: its form state at `/form/<key>`, opened by `/dialog/<key>`. */
@@ -243,10 +281,14 @@ function callButton(label: string, variant: string, action: string, values: obje
 }
 
 /** The asset's `fields` in a form that saves each change through Broccoli's field save. */
-function savedFields(key: string, fields: string[]) {
+function savedFields(
+  key: string,
+  fields: string[],
+  more?: { hints: Record<string, string>; images: boolean },
+) {
   return {
     type: "RecordForm",
-    props: { ...THIS_ASSET, fields, state: { $bindState: `/edit/${key}` } },
+    props: { ...THIS_ASSET, fields, state: { $bindState: `/edit/${key}` }, ...more },
     on: { change: { action: "saveField" } },
     children: [],
   };

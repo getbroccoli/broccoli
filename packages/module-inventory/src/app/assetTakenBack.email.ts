@@ -34,7 +34,7 @@ export function assetTakenBackEmail(orm: Orm): NotificationEmailTemplate<TakenBa
 function renderTakenBack({ title, conditionIn }: TakenBackValues): NotificationEmailContent {
   const [subject, text] = conditionIn
     ? [`${title} was taken back`, `It came back ${conditionWord(conditionIn)}.`]
-    : [`${title} was marked lost`, "It was marked lost."];
+    : [`${title} was marked lost`, "It is no longer in your name. If you find it, hand it in."];
   return {
     subject,
     blocks: [{ type: "paragraph", text }],

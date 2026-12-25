@@ -115,7 +115,7 @@ test("sending the only approved expense back closes the claim and emails the emp
   ]);
   expect((await expenseSentBackEmail(orm).readValues(aisha.ctx, expenseId))?.values).toMatchObject({
     reason: "This was already paid on the card.",
-    expenses: [{ merchant: "Team lunch", total: "£86.00" }],
+    expenses: [{ name: "Team lunch", total: "£86.00" }],
   });
 });
 
@@ -161,6 +161,19 @@ test("a bank transfer is refused when the employee has no bank details, and noth
   );
   expect((await services.claims.readClaims(finance.ctx, [claimId])).get(claimId)?.status).toBe(
     "to_pay",
+  );
+});
+
+test("a bank transfer by someone who may not see the bank details says so", async ({
+  orm,
+  seed,
+}) => {
+  const { finance, aisha, manager } = await payable(orm, seed);
+  const services = expensesServices(orm, { read: () => Promise.resolve(new Map()) });
+  const { claimId } = await toPay(services, aisha, manager, "Team lunch", "86.00");
+
+  await expect(mark(services, finance.ctx, [claimId])).rejects.toThrow(
+    "You can’t see Aisha Begum’s bank details, so you can’t mark this paid by bank transfer. Choose another method, or ask an admin for access.",
   );
 });
 

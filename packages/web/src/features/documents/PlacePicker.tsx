@@ -14,7 +14,7 @@ type SelectProps = {
   onChange: (option: PlaceOption) => void;
 };
 
-/** The Folder field of Add document: every category and folder, folders indented under their parent. */
+/** The Folder field of Add document: every category and folder, each by its full path, as a closed field shows only the chosen one. */
 export function PlaceSelect({ id, options, value, error, disabled, onChange }: SelectProps) {
   return (
     <>
@@ -25,7 +25,7 @@ export function PlaceSelect({ id, options, value, error, disabled, onChange }: S
         value={value}
         disabled={disabled}
         aria-invalid={Boolean(error)}
-        aria-describedby={`${id}-hint ${id}-error`}
+        aria-describedby={`${id}-error`}
         onChange={(event) => {
           const chosen = options.find((option) => placeKey(option) === event.target.value);
           if (chosen) onChange(chosen);
@@ -34,13 +34,10 @@ export function PlaceSelect({ id, options, value, error, disabled, onChange }: S
         {value === "" && <option value="" hidden />}
         {options.map((option) => (
           <option key={placeKey(option)} value={placeKey(option)}>
-            {`${"\u00a0\u00a0\u00a0".repeat(option.depth)}${option.name}`}
+            {option.path}
           </option>
         ))}
       </select>
-      <p id={`${id}-hint`} className="text-[13px] text-muted-foreground">
-        {t("documents.add.folderHint")}
-      </p>
       {error && (
         <div role="alert">
           <FieldError id={`${id}-error`} message={error} />

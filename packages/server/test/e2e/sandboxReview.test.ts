@@ -8,7 +8,7 @@ import {
   type TestEnv,
 } from "#test/support";
 
-test("a review appears in the owner's tasks with the preview name, literal note and run in its history", async ({
+test("a review appears in the owner's tasks with the preview name, the note's first line and run in its history", async ({
   env,
   slotAgent,
   live,
@@ -44,7 +44,8 @@ test("a review appears in the owner's tasks with the preview name, literal note 
             status: "TO_DO",
             title: "Try Review demo in Studio",
             assignee: { id },
-            description: `Your agent's changes are ready to try.\nNote from the agent: ${note}`,
+            description:
+              "Your agent's changes are ready to try.\nNote from the agent: Please check <service> & depot.",
             history: {
               edges: [{ node: { cause: { kind: "SANDBOX_REVIEW_REQUESTED", ref: run.runId } } }],
             },

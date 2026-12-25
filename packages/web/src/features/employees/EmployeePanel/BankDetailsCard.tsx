@@ -1,3 +1,4 @@
+import { useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { Button, FieldError, Input, Label } from "@getbroccoli/web-sdk/ui";
@@ -31,6 +32,8 @@ const EMPTY_DRAFT: BankDraft = { accountName: "", sortCode: "", accountNumber: "
 /** The person's bank details for paying them, changed in place by those who may. */
 export function BankDetailsCard({ employee, details }: Props) {
   const { account, canChange } = details;
+  const { me } = useRouteContext({ from: "/_authenticated" });
+  const isOwn = me.employee?.id === employee.id;
   const [draft, setDraft] = useState<BankDraft | null>(null);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const [setBankAccount, { loading, error, payloadError, reset }] = usePayloadMutation(
@@ -169,12 +172,15 @@ export function BankDetailsCard({ employee, details }: Props) {
       )}
       {canChange && (
         <p className="border-t border-border/60 px-3 py-2 text-xs text-muted-foreground">
-          {t("people.bankDetails.note", { name: employee.firstName })}
+          {isOwn
+            ? t("people.bankDetails.ownNote")
+            : t("people.bankDetails.note", { name: employee.firstName })}
         </p>
       )}
       <RemoveBankDetailsDialog
         open={confirmingRemove}
         firstName={employee.firstName}
+        isOwn={isOwn}
         loading={loading}
         failed={failed}
         onOpenChange={setConfirmingRemove}

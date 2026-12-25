@@ -1,6 +1,8 @@
 import { DrizzleQueryError } from "drizzle-orm";
 import { DatabaseError } from "pg";
 
+import { invalidInput } from "../applicationError";
+
 const UNIQUE_VIOLATION = "23505";
 const FOREIGN_KEY_VIOLATION = "23503";
 /** A foreign key with `ON DELETE RESTRICT`, or with `NO ACTION`, refused the write. */
@@ -17,6 +19,16 @@ export function isUniqueViolation(error: unknown, constraint: string): boolean {
     cause.code === UNIQUE_VIOLATION &&
     cause.constraint === constraint
   );
+}
+
+/**
+ * What a repository throws when a write of a unique `name` fails: `INVALID_INPUT` with `name` taken
+ * when `error` violates `constraint`, otherwise `error` itself.
+ */
+export function nameTakenOr(error: unknown, constraint: string): unknown {
+  return isUniqueViolation(error, constraint)
+    ? invalidInput([{ field: "name", code: "taken" }])
+    : error;
 }
 
 /**

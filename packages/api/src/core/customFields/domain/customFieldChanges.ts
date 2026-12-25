@@ -78,8 +78,8 @@ export function parseSent(
   const values = new Map<string, CustomFieldValue | null>();
   const errors = new Map<string, FieldError>();
   // Keyed by field, so a long list of refused fields costs one lookup each.
-  const refuse = (field: string, code: string) => {
-    if (!errors.has(field)) errors.set(field, { field, code });
+  const refuse = (field: string, code: string, message?: string) => {
+    if (!errors.has(field)) errors.set(field, { field, code, message });
   };
   for (const { fieldId, valueJson } of sent) {
     const field = fields.get(fieldId);
@@ -89,7 +89,7 @@ export function parseSent(
       refuse(fieldId, "invalid");
     } else if (valueJson !== undefined) {
       const parsed = parseCustomFieldValue(field, valueJson);
-      if ("code" in parsed) refuse(fieldId, parsed.code);
+      if ("code" in parsed) refuse(fieldId, parsed.code, parsed.message);
       else values.set(fieldId, parsed.value);
     }
   }

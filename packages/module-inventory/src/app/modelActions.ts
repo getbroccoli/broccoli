@@ -12,10 +12,22 @@ import { refuseInactiveCategory } from "./activeCategory";
 import { MODEL, MODEL_RECORD_TYPE } from "./names";
 
 const ADD_MODEL_PARAMS = z.strictObject({
-  name: z.string().trim().min(1, "Name can't be empty.").max(200),
-  manufacturer: z.string().trim().max(200).nullish(),
+  name: z
+    .string()
+    .trim()
+    .min(1, "Name can't be empty.")
+    .max(200, "Name can have at most 200 characters."),
+  manufacturer: z
+    .string()
+    .trim()
+    .max(200, "Manufacturer can have at most 200 characters.")
+    .nullish(),
   category: z.uuid("Choose a category."),
-  supportContact: z.string().trim().max(500).nullish(),
+  supportContact: z
+    .string()
+    .trim()
+    .max(500, "Support contact can have at most 500 characters.")
+    .nullish(),
 });
 type AddModelParams = z.infer<typeof ADD_MODEL_PARAMS>;
 
@@ -39,7 +51,10 @@ export function modelActions(records: Records, logger?: Logger) {
       run: async (ctx, tx, { modelId }) => {
         await requireEvery(ctx, MODEL, "delete");
         if (await modelRepository(tx).hasAssets(modelId)) {
-          throw new ApplicationError("CONFLICT", "A model with assets can't be deleted.");
+          throw new ApplicationError(
+            "CONFLICT",
+            "This model has assets, so it can't be deleted. Move them to another model first.",
+          );
         }
         await records.delete(ctx, tx, { recordType: MODEL_RECORD_TYPE, recordId: modelId });
         logger?.info({ modelId }, "Model deleted");

@@ -1,4 +1,4 @@
-import { addDays, formatShortDay, type CalendarDate } from "@getbroccoli/sdk/dates";
+import { addDays, type CalendarDate, formatDay } from "@getbroccoli/sdk/dates";
 import { type Money, moneyText } from "@getbroccoli/sdk/money";
 
 import {
@@ -8,14 +8,15 @@ import {
   cutLines,
   type LimitedExpense,
   spentOn,
-  sum,
-  type UsedAmount,
+  type UsedLine,
 } from "./categoryLimits";
-import { expenseName } from "./expenseLines";
+import { paysTotal } from "./paysTotal";
 
 /** One expense in the batch being checked. The batch is one claim, or one unclaimed expense. */
 export interface CheckExpense extends LimitedExpense {
   kind: "receipt" | "mileage" | "per_diem";
+  /** What a refusal or a duplicate warning calls it. */
+  name: string;
   merchant: string | null;
   totalMinor: bigint;
   currency: string;
@@ -33,7 +34,7 @@ export interface CheckExpense extends LimitedExpense {
  */
 export interface DuplicateCandidate {
   id: string;
-  kind: CheckExpense["kind"];
+  name: string;
   merchant: string | null;
   spendDate: CalendarDate;
   totalMinor: bigint;
@@ -49,7 +50,7 @@ export interface SpendCheckContext {
   receiptRequiredAboveMinor: bigint;
   maxSpendAgeDays: number;
   limits: readonly CategoryLimit[];
-  used: readonly UsedAmount[];
+  used: readonly UsedLine[];
   others: readonly DuplicateCandidate[];
 }
 
@@ -82,12 +83,15 @@ export function checkExpenses(
   ]);
 }
 
-/** The sentences that stop a submit, each once, in check order. */
+/** Past this many sentences a refusal only says there are more, so it stays readable. */
+const MAX_REFUSAL_REASONS = 5;
+
+/** The first sentences that stop a submit, each once, and whether there are more. */
 export function refusalMessage(checks: readonly ExpenseCheck[]): string | null {
-  const reasons = [
-    ...new Set(checks.flatMap((check) => (check.reason === null ? [] : [check.reason]))),
-  ];
-  return reasons.length === 0 ? null : reasons.join(" ");
+  const reasons = [...new Set(checks.flatMap(({ reason }) => (reason === null ? [] : [reason])))];
+  if (reasons.length === 0) return null;
+  const shown = reasons.slice(0, MAX_REFUSAL_REASONS).join(" ");
+  return reasons.length > MAX_REFUSAL_REASONS ? `${shown} The claim has more problems.` : shown;
 }
 
 /** What each cut line pays: fixed once claimed, worked out for the batch before that. */
@@ -123,8 +127,12 @@ function checksFor(
 function receiptCheck(expense: CheckExpense, context: SpendCheckContext): ExpenseCheck | null {
   if (expense.kind !== "receipt" || expense.receiptCount > 0) return null;
   if (expense.totalMinor <= context.receiptRequiredAboveMinor) return null;
-  const threshold = money(context.receiptRequiredAboveMinor, context);
-  const reason = `${nameOf(expense)} needs a receipt: it's over ${threshold}.`;
+  const needsReceipt = `${expense.name} needs a receipt`;
+  // At zero every receipt expense needs one, so there is no limit to name.
+  const reason =
+    context.receiptRequiredAboveMinor === 0n
+      ? `${needsReceipt}.`
+      : `${needsReceipt}: it's over ${money(context.receiptRequiredAboveMinor, context)}.`;
   return found(expense, "missing_receipt", "Missing receipt", reason);
 }
 
@@ -141,7 +149,7 @@ function ageCheck(expense: CheckExpense, context: SpendCheckContext): ExpenseChe
   if (!expense.claimable) return null;
   const earliest = addDays(context.today, -context.maxSpendAgeDays);
   if (expense.spendDate >= earliest) return null;
-  const reason = `${nameOf(expense)} is too old to claim: a spend can be at most ${context.maxSpendAgeDays} days old.`;
+  const reason = `${expense.name} is too old to claim: a spend can be at most ${context.maxSpendAgeDays} days old.`;
   return found(expense, "too_old", "Too old to claim", reason);
 }
 
@@ -151,7 +159,7 @@ function futureCheck(expense: CheckExpense, context: SpendCheckContext): Expense
     expense,
     "in_future",
     "In the future",
-    `${nameOf(expense)}'s spend date is in the future.`,
+    `${expense.name}'s spend date is in the future.`,
   );
 }
 
@@ -194,8 +202,9 @@ function cutCheck(
 ): ExpenseCheck[] {
   const cut = expense.lines.filter((line) => pays.has(line.id));
   if (cut.length === 0) return [];
-  const paid = sum(expense.lines.map((line) => pays.get(line.id) ?? line.amountMinor));
-  const amounts = `${money(paid, context)} of ${money(expense.totalMinor, context)}`;
+  const paid = paysTotal(expense.lines, pays);
+  const { totalMinor, currency } = expense;
+  const amounts = `${moneyText({ minor: paid, currency })} of ${moneyText({ minor: totalMinor, currency })}`;
   if (!expense.claimable) return [found(expense, "cut_to_limit", `Pays ${amounts}`, null)];
   const rules = context.limits
     .filter((limit) => cut.some((line) => line.categoryId === limit.categoryId))
@@ -217,7 +226,7 @@ function duplicateCheck(
   );
   return match === undefined
     ? null
-    : found(expense, "possible_duplicate", duplicateText(match), null);
+    : found(expense, "possible_duplicate", duplicateText(expense, match, context.today), null);
 }
 
 function namedSiblings(
@@ -228,7 +237,7 @@ function namedSiblings(
     .filter((other) => other.id !== expense.id)
     .map((other) => ({
       id: other.id,
-      kind: other.kind,
+      name: other.name,
       merchant: other.merchant,
       spendDate: other.spendDate,
       totalMinor: other.totalMinor,
@@ -254,15 +263,16 @@ function sameFile(expense: CheckExpense, other: DuplicateCandidate): boolean {
   return other.receiptHashes.some((hash) => hashes.has(hash));
 }
 
-function duplicateText(other: DuplicateCandidate): string {
+function duplicateText(
+  expense: CheckExpense,
+  other: DuplicateCandidate,
+  today: CalendarDate,
+): string {
   if (!other.readable) return "Possible duplicate";
-  const who = expenseName(other.kind, other.merchant);
   const amount = moneyText({ minor: other.totalMinor, currency: other.currency });
-  return `Maybe a duplicate of ${who} · ${amount} · ${formatShortDay(other.spendDate)}`;
-}
-
-function nameOf(expense: CheckExpense): string {
-  return expenseName(expense.kind, expense.merchant);
+  // Two expenses with one file may differ in everything else, so say what they share.
+  const link = sameSpend(expense, other) ? "Maybe a duplicate of" : "Same receipt as";
+  return `${link} ${other.name} · ${amount} · ${formatDay(other.spendDate, today)}`;
 }
 
 function money(minor: bigint, context: SpendCheckContext): string {

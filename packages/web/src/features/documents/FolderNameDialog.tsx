@@ -9,7 +9,7 @@ import {
 import { t } from "@/i18n";
 
 import { DOCUMENT_SECTIONS, type DocumentFolderRow, type DocumentSubject } from "./cache";
-import { documentUploadErrorText } from "./documentRefusal";
+import { changeFailureText, documentUploadErrorText } from "./documentRefusal";
 import { DocumentFieldDialog } from "./DocumentFieldDialog";
 
 type Props = {
@@ -19,9 +19,11 @@ type Props = {
       /** Makes a folder in this place. */
       create: {
         employee: DocumentSubject;
-        category: { key: string; name: string; general: boolean };
+        category: { key: string };
         parent: DocumentFolderRow | undefined;
       };
+      /** What the page calls that place; none at the top level of a company without categories. */
+      place: string | undefined;
     }
   | { rename: DocumentFolderRow }
 );
@@ -33,7 +35,7 @@ export function FolderNameDialog(props: Props) {
   const options = { refetch: DOCUMENT_SECTIONS };
   const [create, created] = usePayloadMutation(CreateDocumentFolderDocument, options);
   const [rename, renamed] = usePayloadMutation(RenameDocumentFolderDocument, options);
-  const { loading, payloadError, reset } = renaming ? renamed : created;
+  const { loading, error, payloadError, reset } = renaming ? renamed : created;
   const fields = payloadError?.__typename === "InvalidInputError" ? payloadError.fields : [];
   const code = fields.find(({ field }) => field === "name")?.code;
 
@@ -62,7 +64,7 @@ export function FolderNameDialog(props: Props) {
       title={t(renaming ? "documents.folders.renameTitle" : "documents.folders.newTitle")}
       submitLabel={t(renaming ? "documents.rename.submit" : "documents.folders.create")}
       loading={loading}
-      failure={payloadError && !code ? payloadError.message : null}
+      failure={code ? null : changeFailureText({ error, payloadError })}
       onClose={close}
       onSubmit={submit}
     >
@@ -77,11 +79,9 @@ export function FolderNameDialog(props: Props) {
           aria-describedby="document-folder-name-hint document-folder-name-error"
           onChange={(event) => setName(event.target.value)}
         />
-        {"create" in props && !props.create.category.general && (
+        {"create" in props && props.place && (
           <p id="document-folder-name-hint" className="text-[13px] text-muted-foreground">
-            {t("documents.folders.newHint", {
-              place: props.create.parent?.name ?? props.create.category.name,
-            })}
+            {t("documents.folders.newHint", { place: props.place })}
           </p>
         )}
         <FieldError

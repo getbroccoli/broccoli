@@ -1,4 +1,4 @@
-import { CURRENCY_MINOR_UNITS } from "@getbroccoli/web-sdk/format";
+import { moneyAmountText } from "@getbroccoli/web-sdk/format";
 
 import type {
   ExpenseCreateInput,
@@ -111,7 +111,7 @@ export function valuesOf(expense: SavedExpense, today = "", companyCurrency = ""
           currency: expense.foreign.currency,
           source: expense.foreign.source,
           rate: shownRate(expense.foreign.rate),
-          charged: expense.total ? amountText(expense.total) : "",
+          charged: expense.total ? moneyAmountText(expense.total) : "",
         }
       : unreadForeign,
     lines: linesOf(expense, unreadForeign),
@@ -159,12 +159,12 @@ function sameValues(left: ExpenseValues, right: ExpenseValues): boolean {
 function linesOf(expense: SavedExpense, unreadForeign: ForeignDraft | null): LineValues[] {
   if (expense.lines.length === 0) {
     const receipt = unreadForeign ? expense.receiptTotal : null;
-    return [receipt ? { ...NEW_LINE, amount: amountText(receipt) } : NEW_LINE];
+    return [receipt ? { ...NEW_LINE, amount: moneyAmountText(receipt) } : NEW_LINE];
   }
   return expense.lines.map((line) => ({
     categoryId: line.category?.id ?? "",
     description: line.description ?? "",
-    amount: amountText(line.original ?? line.amount),
+    amount: moneyAmountText(line.original ?? line.amount),
     vatRate: line.vatRate,
   }));
 }
@@ -202,14 +202,6 @@ export function withoutSplit(values: ExpenseValues, currency: string): ExpenseVa
     ...values,
     split: false,
     foreign: values.foreign ?? null,
-    lines: [{ ...first, description: "", amount: sum ? amountText(sum.total) : first.amount }],
+    lines: [{ ...first, description: "", amount: sum ? moneyAmountText(sum.total) : first.amount }],
   };
-}
-
-/** Minor units as an amount to edit, such as "96.00". */
-export function amountText({ minor, currency }: Money): string {
-  const scale = CURRENCY_MINOR_UNITS[currency] ?? 2;
-  if (scale === 0) return minor;
-  const digits = minor.padStart(scale + 1, "0");
-  return `${digits.slice(0, -scale)}.${digits.slice(-scale)}`;
 }

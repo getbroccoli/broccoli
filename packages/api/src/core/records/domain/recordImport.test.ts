@@ -61,6 +61,33 @@ describe("columnsByHeader", () => {
 
     expect(columnsByHeader(columns, fields)).toEqual({ status: 0 });
   });
+
+  it("matches a new linked record's field by its own name, unless a field of the row has it", () => {
+    const columns = ["Model", "Manufacturer"].map((header) => ({ header, samples: [] }));
+    const own: FieldDescription = { name: "manufacturer", label: "Manufacturer", kind: "text" };
+
+    expect(columnsByHeader(columns, [model, manufacturer])).toEqual({
+      model: 0,
+      "model.manufacturer": 1,
+    });
+    expect(columnsByHeader(columns, [model, manufacturer, own])).toEqual({
+      model: 0,
+      manufacturer: 1,
+    });
+  });
+
+  it("leaves a column that fields of two new linked records could take", () => {
+    const supplier = {
+      ...manufacturer,
+      name: "part.manufacturer",
+      label: "Part manufacturer",
+      ofNewRecord: { link: "part", field: "manufacturer" },
+    };
+
+    expect(
+      columnsByHeader([{ header: "Manufacturer", samples: [] }], [manufacturer, supplier]),
+    ).toEqual({});
+  });
 });
 
 describe("importQuestions", () => {
@@ -100,6 +127,7 @@ describe("readImportAnswers", () => {
           status: { choice: "none", confidence: 0.9 },
           points: null,
         },
+        [],
         [reference, status, points],
       ),
     ).toEqual({ reference: 1 });
@@ -112,6 +140,7 @@ describe("readImportAnswers", () => {
           reference: { choice: "A", confidence: 0.6 },
           points: { choice: "A", confidence: 0.8 },
         },
+        [],
         [reference, points],
       ),
     ).toEqual({ points: 0 });
@@ -174,19 +203,20 @@ describe("reviewImportRows", () => {
     expect(row!.values).toEqual({ reference: "I-1", status: "planned" });
   });
 
-  it("reads a currency symbol as its currency and refuses one the field does not take", () => {
-    const inEuros = (cell: string) => reviewImportRows([[cell]], { cost: 0 }, [cost], "EUR")[0]!;
+  it.each([
+    ["£1,234.5", 1234.5],
+    ["-£20", -20],
+    ["12 EUR", 12],
+  ])("reads the number field's cell %s without its currency", (cell, points) => {
+    const [row] = review([["I-1", cell]], { reference: 0, points: 1 });
 
-    expect(inEuros("€12.50").values).toEqual({ cost: { minor: "1250", currency: "EUR" } });
-    expect(inEuros("£12.50").problems).toEqual([
-      { field: "cost", code: "INVALID_CURRENCY", text: "£12.50" },
-    ]);
+    expect(row!.values.points).toBe(points);
   });
 
-  it("reads a dollar sign in the field's currency, as many currencies use it", () => {
-    const [row] = reviewImportRows([["$40"]], { cost: 0 }, [cost], "CAD");
+  it.each(["£", "1£2", "12 kg"])("refuses %s as a number", (cell) => {
+    const [row] = review([["I-1", cell]], { reference: 0, points: 1 });
 
-    expect(row!.values).toEqual({ cost: { minor: "4000", currency: "CAD" } });
+    expect(row!.problems).toEqual([{ field: "points", code: "INVALID_NUMBER", text: cell }]);
   });
 
   it("refuses a decimal comma rather than reading it as thousands", () => {
@@ -196,6 +226,22 @@ describe("reviewImportRows", () => {
       { field: "points", code: "INVALID_NUMBER", text: "12,5" },
       { field: "cost", code: "INVALID_MONEY", text: "12,50" },
     ]);
+  });
+
+  it("matches a choice's label before another option's id", () => {
+    const type: FieldDescription = {
+      name: "type",
+      label: "Type",
+      kind: "choice",
+      options: [
+        { id: "laptop", label: "Old laptop" },
+        { id: "laptop2", label: "Laptop" },
+      ],
+    };
+
+    const [row] = reviewImportRows([["Laptop"]], { type: 0 }, [type], "GBP");
+
+    expect(row!.values).toEqual({ type: "laptop2" });
   });
 
   it("reports each cell it cannot read with the cell's text", () => {

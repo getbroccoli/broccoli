@@ -65,7 +65,7 @@ function categoryName(name: string): string {
   const trimmed = name.trim();
   if (trimmed === "") return refuseName("Name the category.", "required");
   if (trimmed.length > MAX_NAME_LENGTH)
-    return refuseName("Keep the name under 60 characters.", "too_long");
+    return refuseName("Name can have at most 60 characters.", "too_long");
   return trimmed;
 }
 
@@ -73,7 +73,20 @@ function refuseName(message: string, code: string): never {
   throw new ApplicationError("INVALID_INPUT", message, [{ field: "name", code, message }]);
 }
 
+/**
+ * Refuses a name another category already has in any case, as a category can never be deleted. A
+ * category that already shares its name keeps it, so it can still be made inactive.
+ */
+async function refuseTakenName(tx: Tx, name: string, categoryId?: string): Promise<void> {
+  const same = await ormOf(tx)
+    .select({ id: inventoryCategories.id, name: inventoryCategories.name })
+    .from(inventoryCategories)
+    .where(sql`lower(${inventoryCategories.name}) = lower(${name})`);
+  if (same[0] && !same.some(({ id }) => id === categoryId)) throw nameTaken(same[0].name);
+}
+
 async function insertCategory(tx: Tx, name: string): Promise<string> {
+  await refuseTakenName(tx, name);
   const db = ormOf(tx);
   const [highest] = await db
     .select({ position: sql<number>`coalesce(max(${inventoryCategories.position}), 0)::int` })
@@ -95,6 +108,7 @@ async function renameCategory(
   { categoryId, name, active }: ChangeCategory,
 ): Promise<string> {
   const trimmed = categoryName(name);
+  await refuseTakenName(tx, trimmed, categoryId);
   try {
     const [changed] = await ormOf(tx)
       .update(inventoryCategories)
@@ -109,7 +123,10 @@ async function renameCategory(
   }
 }
 
-/** Swaps position with the neighbour in `direction`. At an end, nothing moves. */
+/**
+ * Swaps the category with its neighbour in `direction`. At an end, nothing moves. Every row is
+ * numbered by its place, as two categories added at the same moment share a position.
+ */
 async function swapCategory(
   tx: Tx,
   categoryId: string,
@@ -129,17 +146,18 @@ async function swapCategory(
     );
   const index = rows.findIndex((row) => row.id === categoryId);
   if (index < 0) throw missingCategory();
-  const neighbour = rows[index + (direction === "UP" ? -1 : 1)];
-  const current = rows[index]!;
-  if (!neighbour || neighbour.position === current.position) return false;
-  await db
-    .update(inventoryCategories)
-    .set({ position: neighbour.position })
-    .where(eq(inventoryCategories.id, current.id));
-  await db
-    .update(inventoryCategories)
-    .set({ position: current.position })
-    .where(eq(inventoryCategories.id, neighbour.id));
+  const target = index + (direction === "UP" ? -1 : 1);
+  const neighbour = rows[target];
+  if (!neighbour) return false;
+  rows[target] = rows[index]!;
+  rows[index] = neighbour;
+  for (const [place, { id, position }] of rows.entries()) {
+    if (position === place + 1) continue;
+    await db
+      .update(inventoryCategories)
+      .set({ position: place + 1 })
+      .where(eq(inventoryCategories.id, id));
+  }
   return true;
 }
 

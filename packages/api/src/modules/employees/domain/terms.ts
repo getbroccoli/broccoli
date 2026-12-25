@@ -14,14 +14,6 @@ export interface Terms extends TermsBase {
 export type TermsDeleteBlocker =
   "default_terms" | "terms_had_people" | "location_starts_people_on_terms";
 
-/** Other terms already have this name, ignoring case and surrounding spaces. */
-export class TermsNameTakenError extends Error {
-  constructor() {
-    super("Other terms already have this name");
-    this.name = "TermsNameTakenError";
-  }
-}
-
 /** A trimmed terms name; throws `INVALID_INPUT` on the `name` field when blank or too long. */
 export function parseTermsName(name: string): string {
   const result = termsSchema.safeParse({ name });

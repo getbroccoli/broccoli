@@ -1,6 +1,7 @@
 import type { StartingData, StudioQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
+import { versionBefore } from "./liveRelease";
 import { releaseMoment, TIME } from "./moment";
 import { isPublishing } from "./publishAttempt";
 
@@ -34,8 +35,8 @@ export type StudioCard = {
   dataNote: string | null;
   /** The module the preview changes, and what the agent said the version adds. */
   module: string | null;
-  /** The name the preview's agent gave it, which its card shows before the module. */
-  sandboxName: string | null;
+  /** The name its agent gave the preview, or the live module's name. */
+  name: string | null;
   note: string | null;
   noteSince: string | null;
   openPreview: ButtonState;
@@ -62,9 +63,7 @@ export function studioCard(
     };
   }
   const shown =
-    attempt && attempt.id !== dismissedAttemptId
-      ? attemptCard(attempt, overview.preview, now)
-      : null;
+    attempt && attempt.id !== dismissedAttemptId ? attemptCard(attempt, overview, now) : null;
   return shown ?? previewCard(overview, now);
 }
 
@@ -78,7 +77,11 @@ export function needsPolling({ lastPublishAttempt, preview }: Overview): boolean
   );
 }
 
-function attemptCard(attempt: Attempt, preview: Preview | null, now: Date): StudioCard | null {
+function attemptCard(
+  attempt: Attempt,
+  { preview, publishAttempts }: Overview,
+  now: Date,
+): StudioCard | null {
   const card = {
     ...base,
     version: attempt.version,
@@ -95,8 +98,9 @@ function attemptCard(attempt: Attempt, preview: Preview | null, now: Date): Stud
       return {
         ...card,
         kind: "published",
-        module: attempt.module,
+        name: attempt.moduleName,
         note: attempt.note,
+        noteSince: versionBefore(publishAttempts.edges, attempt.id),
         time: releaseMoment(attempt.releasedAt ?? attempt.requestedAt, now),
       };
     case "PUBLISH_FAILED_AND_PUT_BACK":
@@ -132,7 +136,7 @@ function previewCard({ preview, releaseRefusal }: Overview, now: Date): StudioCa
     version: preview.version,
     agentName: preview.agentOfName,
     module: preview.module,
-    sandboxName: preview.sandbox.name,
+    name: preview.sandbox.name,
     time: TIME.format(new Date(preview.readyAt ?? preview.sandbox.lastUsedAt)),
   };
   // The owner waits for the agent's link rather than opening a half-built preview.
@@ -210,7 +214,7 @@ const base: StudioCard = {
   dataText: null,
   dataNote: null,
   module: null,
-  sandboxName: null,
+  name: null,
   note: null,
   noteSince: null,
   openPreview: "hidden",

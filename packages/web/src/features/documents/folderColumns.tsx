@@ -14,8 +14,8 @@ import {
   type FolderView,
 } from "./folderRows";
 import { DocumentLabels } from "./DocumentLabels";
-import { AddedBy, FolderNameCell, Muted } from "./FolderNameCell";
-import { visibilityText } from "./visibility";
+import { FolderNameCell, Muted, Person } from "./FolderNameCell";
+import type { VisibilityText } from "./visibility";
 
 type Column = DataTableColumn<FolderRow, FolderSortKey>;
 
@@ -50,15 +50,35 @@ const CATEGORY_COLUMNS: Column[] = [
   },
 ];
 
-const VISIBILITY_COLUMN: Column = {
-  id: "visibility",
-  header: t("documents.visibility.label"),
-  className: `w-48 ${WIDE_ONLY}`,
+/** Where a search result is. */
+const FOLDER_COLUMN: Column = {
+  id: "folder",
+  header: t("documents.folders.folder"),
+  className: `w-48 max-w-48 ${WIDE_ONLY}`,
   cell: (row) =>
-    row.kind === "document" && (
-      <span className="text-muted-foreground">{visibilityText(row.document.visibility)}</span>
+    row.kind !== "category" &&
+    row.path && (
+      <span className="flex min-w-0 items-center gap-2">
+        <Folder aria-hidden className="shrink-0 text-muted-foreground" />
+        <span className="truncate" title={row.path}>
+          {row.path}
+        </span>
+      </span>
     ),
 };
+
+/** Who can see each document; it wraps in a search, whose Folder column would push the menu away. */
+function visibilityColumn(mode: FolderView["mode"], visibilityText: VisibilityText): Column {
+  return {
+    id: "visibility",
+    header: t("documents.visibility.label"),
+    className: `w-48 ${mode === "search" ? "whitespace-normal" : ""} ${WIDE_ONLY}`,
+    cell: (row) =>
+      row.kind === "document" && (
+        <span className="text-muted-foreground">{visibilityText(row.document.visibility)}</span>
+      ),
+  };
+}
 
 const LABELS_COLUMN: Column = {
   id: "labels",
@@ -70,47 +90,32 @@ const LABELS_COLUMN: Column = {
 /**
  * The table's columns for what it shows: Documents and Last added for the categories, who added a
  * file, when and its size inside a folder, and the Folder too for search results. Who can see it
- * comes where the viewer chooses it per file.
+ * comes, in these words, where the viewer chooses it per file.
  */
 export function folderColumns(
   mode: FolderView["mode"],
   open: (row: FolderRow) => void,
   menu: (row: FolderRow) => ReactNode,
-  showsVisibility: boolean,
+  visibilityText: VisibilityText | undefined,
 ): Column[] {
   const name: Column = {
     id: "name",
     header: t("documents.folders.name"),
     sortKey: mode === "root" ? undefined : "name",
     className: NAME_COLUMN,
-    cell: (row) => <FolderNameCell row={row} open={open} showsVisibility={showsVisibility} />,
+    cell: (row) => <FolderNameCell row={row} open={open} visibilityText={visibilityText} />,
   };
   if (mode === "root") return [name, ...CATEGORY_COLUMNS];
   return [
     name,
-    ...(mode === "search"
-      ? [
-          {
-            id: "folder",
-            header: t("documents.folders.folder"),
-            className: `w-48 ${WIDE_ONLY}`,
-            cell: (row: FolderRow) =>
-              row.kind === "document" && (
-                <span className="flex min-w-0 items-center gap-2">
-                  <Folder aria-hidden className="shrink-0 text-muted-foreground" />
-                  <span className="truncate">{row.path}</span>
-                </span>
-              ),
-          },
-        ]
-      : []),
-    ...(showsVisibility ? [VISIBILITY_COLUMN] : []),
+    ...(mode === "search" ? [FOLDER_COLUMN] : []),
+    ...(visibilityText ? [visibilityColumn(mode, visibilityText)] : []),
     LABELS_COLUMN,
     {
       id: "addedBy",
       header: t("documents.folders.addedBy"),
       className: `w-44 ${WIDE_ONLY}`,
-      cell: (row) => row.kind === "document" && <AddedBy row={row} />,
+      cell: (row) => row.kind === "document" && <Person person={row.document.addedBy} />,
     },
     {
       id: "added",
@@ -132,8 +137,10 @@ export function folderColumns(
 
 function sizeText(row: FolderRow): string {
   if (row.kind === "document") return byteSizeText(row.document.sizeBytes);
-  if (row.kind !== "folder") return "";
-  const count = documentsInFolder(row.section, row.folder.id);
+  const count =
+    row.kind === "folder"
+      ? documentsInFolder(row.section, row.folder.id)
+      : row.section.documents.length;
   return count === 1
     ? t("documents.folders.docsOne")
     : t("documents.folders.docs", { count: String(count) });

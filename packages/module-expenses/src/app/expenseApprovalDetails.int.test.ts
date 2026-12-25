@@ -1,3 +1,5 @@
+import { formatDay, parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+
 import {
   expect,
   expensesServices,
@@ -20,7 +22,7 @@ test("an approver reads what a claimed meal was", async ({ orm, seed }) => {
   expect(details.get(lunch.id)).toEqual([
     { label: "Merchant", value: "Pret" },
     { label: "Total", value: "£31.50" },
-    { label: "Date", value: "Thu 10 Dec" },
+    { label: "Date", value: formatDay(parseCalendarDate("2026-12-10")!, todayInLondon()) },
     { label: "Category", value: "Meals" },
   ]);
 });
@@ -30,6 +32,7 @@ test("an approver reads the journey of a mileage expense", async ({ orm, seed })
   const { employee, manager } = await expensesTeam(orm, seed);
   const journey = await recordMileage(services, employee.ctx, {
     returnJourney: true,
+    miles: "1200",
     purpose: "Client visit",
   });
   await services.claims.claimExpenses(employee.ctx, { expenseIds: [journey.id], title: null });
@@ -38,7 +41,7 @@ test("an approver reads the journey of a mileage expense", async ({ orm, seed })
 
   expect(details.get(journey.id)).toEqual(
     expect.arrayContaining([
-      { label: "Journey", value: "Leeds to York and back, 10.0 miles" },
+      { label: "Journey", value: "Leeds to York and back, 1,200 miles" },
       { label: "Purpose", value: "Client visit" },
     ]),
   );

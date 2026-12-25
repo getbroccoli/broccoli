@@ -13,7 +13,17 @@ export const labelsEn = {
   "labels.showModel": "Model",
   "labels.note":
     "The QR code opens the asset's page in Broccoli. Whoever scans it needs the right to read the asset.",
-  "labels.loadFailed": "These labels could not be loaded.",
+  "labels.loadFailed": "These labels couldn’t load.",
+} as const;
+
+/** The warning in the dialog that asks to remove a person. */
+export const removalEn = {
+  "removal.checking": "Checking whether {firstName} still holds any assets…",
+  "removal.holds.one":
+    "{firstName} still holds 1 asset. Take it back in Inventory first, or it stays assigned with no holder.",
+  "removal.holds":
+    "{firstName} still holds {count} assets. Take them back in Inventory first, or they stay assigned with no holder.",
+  "removal.failed": "Couldn’t check whether {firstName} still holds any assets.",
 } as const;
 
 /** Settings › Inventory copy. Keys are the strings the screen shows. */
@@ -38,14 +48,11 @@ export const settingsEn = {
   "settings.inventory.own.before": "Add your own in",
   "settings.inventory.own.link": "Custom fields",
   "settings.inventory.own.after": 'with "Show only when Category is {name}".',
-  "settings.inventory.cancel": "Cancel",
-  "settings.inventory.save": "Save",
   "settings.inventory.added": "Category added.",
   "settings.inventory.saved": "Category saved.",
   "settings.inventory.moveUp": "Move up",
   "settings.inventory.moveDown": "Move down",
   "settings.inventory.more": "Actions for {name}",
-  "settings.inventory.close": "Close",
-  "settings.inventory.loadFailed": "Categories could not be loaded.",
-  "settings.inventory.saveFailed": "This could not be saved. Try again.",
+  "settings.inventory.loadFailed": "Categories couldn’t load.",
+  "settings.inventory.saveFailed": "This couldn’t be saved. Try again.",
 } as const;

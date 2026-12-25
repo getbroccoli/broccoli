@@ -1,10 +1,8 @@
-import { weekdayDay } from "@getbroccoli/web-sdk/format";
-import { Link } from "@getbroccoli/web-sdk/router";
 import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { Button } from "@getbroccoli/web-sdk/ui";
 import { type FormEvent, type ReactNode, useState } from "react";
 
-import { claimTitle, type Money } from "../expenseText";
+import type { Money } from "../expenseText";
 import { t } from "../i18n";
 
 import { WarningChips } from "../WarningChips";
@@ -12,8 +10,6 @@ import { WarningChips } from "../WarningChips";
 import { MileageAmount } from "./MileageAmount";
 import { MileageFields } from "./MileageFields";
 import { quoteVariables, type MileageValues } from "./mileageValues";
-
-type ClaimLink = { id: string; title: string | null; submittedAt: string };
 
 type StoredLine = {
   id: string;
@@ -26,7 +22,8 @@ type FormProps = {
   initial: MileageValues;
   expenseId: string | null;
   claimed: boolean;
-  locked: boolean;
+  /** Why the fields can't change; without one they can. */
+  lockedReason?: string;
   stored: readonly StoredLine[];
   storedTotal: Money | null;
   saving: boolean;
@@ -39,14 +36,14 @@ type FormProps = {
 };
 
 type Props = FormProps & {
-  claim: ClaimLink | null;
+  /** Where the journey stands, under its title. */
+  state: ReactNode;
   actions?: ReactNode;
 };
 
 /** A mileage journey: its places on the left, the priced bands on the right, no receipt. */
-export function MileageScreen({ claim, actions, ...form }: Props) {
+export function MileageScreen({ state, actions, ...form }: Props) {
   const [title, setTitle] = useState(() => mileageTitle(form.initial));
-  const [date, setDate] = useState(() => spendDay(form.initial.spendDate));
   return (
     <>
       <header className="flex flex-wrap items-start justify-between gap-3 pb-6">
@@ -58,17 +55,11 @@ export function MileageScreen({ claim, actions, ...form }: Props) {
           >
             {title}
           </h1>
-          {date && <p className="text-sm text-muted-foreground">{subtitle(claim, date)}</p>}
+          <p className="text-sm text-muted-foreground">{state}</p>
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </header>
-      <MileageForm
-        {...form}
-        onValues={(values) => {
-          setTitle(mileageTitle(values));
-          setDate(spendDay(values.spendDate));
-        }}
-      />
+      <MileageForm {...form} onValues={(values) => setTitle(mileageTitle(values))} />
     </>
   );
 }
@@ -78,7 +69,7 @@ export function MileageForm({
   initial,
   expenseId,
   claimed,
-  locked,
+  lockedReason,
   stored,
   storedTotal,
   saving,
@@ -109,14 +100,14 @@ export function MileageForm({
     <div className={quote || stored.length > 0 ? "grid min-w-0 gap-8 lg:grid-cols-2" : "min-w-0"}>
       <form id={formId} onSubmit={submit} className="flex min-w-0 flex-col gap-4">
         <WarningChips warnings={warnings} />
-        <MileageFields values={values} onChange={change} disabled={locked || saving} />
-        {locked && <p className="text-sm text-muted-foreground">{t("expense.lockedHint")}</p>}
+        <MileageFields values={values} onChange={change} disabled={!!lockedReason || saving} />
+        {lockedReason && <p className="text-sm text-muted-foreground">{lockedReason}</p>}
         {failure && (
           <p role="alert" className="text-sm text-destructive">
             {t("expense.saveFailed", { message: failure })}
           </p>
         )}
-        {!locked && !formId && JSON.stringify(values) !== JSON.stringify(initial) && (
+        {!lockedReason && !formId && JSON.stringify(values) !== JSON.stringify(initial) && (
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" disabled={saving} onClick={() => change(initial)}>
               {t("settings.expenses.cancel")}
@@ -137,32 +128,4 @@ function mileageTitle(values: MileageValues): string {
   const destination = values.destination.trim();
   if (origin === "" || destination === "") return t("mileage.new");
   return t("mileage.route", { origin, destination });
-}
-
-function spendDay(spendDate: string): string {
-  return /^\d{4}-\d{2}-\d{2}$/.test(spendDate) ? weekdayDay(spendDate) : "";
-}
-
-function subtitle(claim: ClaimLink | null, date: string): ReactNode {
-  const state = claim ? (
-    <>
-      <Link
-        to="/expenses/claims/$claimId"
-        params={{ claimId: claim.id }}
-        className="hover:underline"
-      >
-        {claimTitle(claim)}
-      </Link>
-      {` · ${date}`}
-    </>
-  ) : (
-    t("expense.notClaimed", { date })
-  );
-  return (
-    <>
-      {t("expenses.mileage")}
-      {" · "}
-      {state}
-    </>
-  );
 }

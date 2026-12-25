@@ -5,12 +5,11 @@ import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { Button } from "@getbroccoli/web-sdk/ui";
 
 import {
-  type DocumentApproval,
   type DocumentCategoryKind,
   ReorderDocumentCategoriesDocument,
 } from "@/__generated__/graphql";
 import { SensitiveTag, visibilityText } from "@/features/documents";
-import { type MessageKey, t } from "@/i18n";
+import { t } from "@/i18n";
 
 import { type DocumentCategorySetting, rememberReorderedCategories } from "./cache";
 import { DocumentCategoryMenu } from "./DocumentCategoryMenu";
@@ -70,17 +69,18 @@ export function DocumentCategoryList({ kind, title, categories, onStale }: Props
         </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full min-w-[56rem] table-fixed text-sm">
+          <table className="w-full min-w-[44rem] table-fixed text-sm">
             <thead className="bg-muted/60 text-left">
               <tr className="border-b border-border">
                 <th scope="col" className="px-4 py-3 font-medium">
                   {t("settings.documents.column.category")}
                 </th>
-                <th scope="col" className="w-40 px-4 py-3 font-medium">
-                  {t("settings.documents.column.approval")}
-                </th>
                 <th scope="col" className="px-4 py-3 font-medium">
-                  {t("settings.documents.column.reach")}
+                  {t(
+                    kind === "EMPLOYEE_DOCUMENTS"
+                      ? "settings.documents.column.newFiles"
+                      : "settings.documents.column.reach",
+                  )}
                 </th>
                 <th scope="col" className="w-28 px-4 py-3 text-right font-medium">
                   {t("settings.documents.column.documents")}
@@ -100,12 +100,16 @@ export function DocumentCategoryList({ kind, title, categories, onStale }: Props
                     </span>
                   </th>
                   <td className="px-4 py-3 text-muted-foreground">
-                    {approvalWord(category.approval)}
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">
                     {category.visibility
                       ? visibilityText(category.visibility)
                       : reachLine(category.reachedBy)}
+                    {category.sensitive && category.visibility && (
+                      <span className="block text-[13px]">
+                        {t("settings.documents.reach.sensitive", {
+                          reach: reachLine(category.reachedBy),
+                        })}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">{category.documentCount}</td>
                   <td className="px-4 py-3">
@@ -142,15 +146,4 @@ export function DocumentCategoryList({ kind, title, categories, onStale }: Props
       {creating && <NewDocumentCategory kind={kind} onClose={() => setCreating(false)} />}
     </div>
   );
-}
-
-/** What each approval reads as; setting one is not part of this page. */
-const APPROVALS: Record<DocumentApproval, MessageKey> = {
-  MANAGER_APPROVAL: "settings.documents.approval.manager",
-  OWNER_APPROVAL: "settings.documents.approval.owner",
-  NO_APPROVAL: "settings.documents.approval.none",
-};
-
-function approvalWord(approval: DocumentApproval): string {
-  return t(APPROVALS[approval]);
 }

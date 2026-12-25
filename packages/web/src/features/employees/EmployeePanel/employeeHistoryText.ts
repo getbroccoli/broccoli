@@ -25,6 +25,7 @@ export function employeeChangeSentence({
 }): string | null {
   if (field === "workingWeek") return weekSentence(oldValue, newValue);
   if (field === "bankDetails") return t("people.history.bankDetailsChanged");
+  if (field === "avatar") return t("people.history.photoChanged");
   if (field === "documentVisibility") return visibilitySentence(oldLabel, newLabel);
   const fromModule = personHistoryParts
     .allParts()

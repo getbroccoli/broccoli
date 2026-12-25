@@ -22,8 +22,9 @@ import {
   PageView,
   type TrackedCallOutcome,
   usePageForms,
-} from "@/features/processes";
+} from "@/features/pageView";
 import { renamedAddress } from "./addressOf";
+import { forgetRecordReads } from "./cache";
 import { refreshPage } from "./refreshPage";
 import { partitionFieldErrors, refusalOf, refusedOutcome } from "./refusalOf";
 import { toastSaved, usePageMoves } from "./usePageMoves";
@@ -54,7 +55,7 @@ export function AppPage({ page }: Props) {
   const calling = useRef(false);
   // `calling` as a render sees it, so the page stays disabled while a call saves and reads again.
   const [busy, setBusy] = useState(false);
-  // A call answered after the viewer left the page neither moves them nor reloads.
+  // A call answered after the viewer left the page neither moves them nor toasts.
   const left = useRef(false);
   // Counts the calls that saved and kept the viewer here, so a dialog over the page closes on each.
   const [saves, setSaves] = useState(0);
@@ -82,6 +83,17 @@ export function AppPage({ page }: Props) {
   }, []);
 
   const { moveTo, moveAfter } = usePageMoves(apolloClient.cache);
+  const readAgain = () =>
+    refreshPage(router, apolloClient, page.id).catch((error: unknown) => {
+      // Only its name: an error's text may carry record values.
+      console.error("Page failed to refresh after a call", (error as Error).name);
+    });
+  /** After a save that ended once the viewer left, the page they are on may show the old value. */
+  const refreshElsewhere = async () => {
+    forgetRecordReads(apolloClient.cache);
+    await readAgain();
+    return null;
+  };
   /**
    * Reads the page again after a call saved and kept the viewer here; a page whose address read the
    * value the call changed moves to the new address first, as the old one now finds nothing.
@@ -92,10 +104,7 @@ export function AppPage({ page }: Props) {
       options.change && renamedAddress(pathname, options.change.from, options.change.to);
     if (renamed)
       await navigate({ href: `${renamed}${searchStr}${hash ? `#${hash}` : ""}`, replace: true });
-    await refreshPage(router, apolloClient, page.id).catch((error: unknown) => {
-      // Only its name: an error's text may carry record values.
-      console.error("Page failed to refresh after a call", (error as Error).name);
-    });
+    await readAgain();
     if (options.toast) toastSaved(resultJson);
   };
   /** A call a part follows on its own: the page stays usable, and several may run at once. */
@@ -114,7 +123,7 @@ export function AppPage({ page }: Props) {
         ? null
         : refusedOutcome(error, callForm, forms.snapshot().fields, options.field);
     }
-    if (left.current) return null;
+    if (left.current) return refreshElsewhere();
     if (!moveAfter(resultJson, then, options)) await refreshAfter(options, resultJson);
     return { status: "saved" };
   };
@@ -140,7 +149,7 @@ export function AppPage({ page }: Props) {
         ? null
         : refusedOutcome(error, callForm, forms.snapshot().fields, options.field);
     }
-    if (left.current) return null;
+    if (left.current) return refreshElsewhere();
     await refreshAfter(options, null);
     return { status: "saved" };
   };
@@ -193,7 +202,7 @@ export function AppPage({ page }: Props) {
       void call({ variables: { input: { action: String(name), valuesJson: values } } })
         .then(async ({ resultJson }) => {
           // A result that addresses no page still saved, so the page says so where it is.
-          if (left.current) return;
+          if (left.current) return refreshElsewhere();
           request?.onSaved();
           if (moveAfter(resultJson, then, { toast: true })) return;
           setSaves((count) => count + 1);

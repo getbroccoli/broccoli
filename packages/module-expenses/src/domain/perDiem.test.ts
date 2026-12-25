@@ -7,7 +7,17 @@ import {
   partsMinor,
   perDiemPeriods,
   ukPeriodParts,
+  taxablePart,
 } from "./perDiem";
+
+it.each([
+  { pays: 6000n, hmrc: 6000n, taxable: 0n },
+  { pays: 6001n, hmrc: 6000n, taxable: 1n },
+  { pays: 5999n, hmrc: 6000n, taxable: 0n },
+  { pays: 0n, hmrc: 0n, taxable: 0n },
+])("taxes $taxable of $pays when HMRC allows $hmrc", ({ pays, hmrc, taxable }) => {
+  expect(taxablePart(pays, hmrc)).toBe(taxable);
+});
 
 it("keeps a day trip in one period", () => {
   expect(perDiemPeriods("2027-01-04T07:30", "2027-01-04T21:15")).toEqual([

@@ -18,6 +18,7 @@ import {
 import { mainListProblem } from "./mainListProblem";
 import { childTypeProblem, MAX_ELEMENTS, nestingProblem, slotsOf } from "./nestingProblem";
 import { childKeysOf, isServerFilledPath } from "./pageState";
+import { recordFormProblem } from "./recordFormProblem";
 import { tabsProblem } from "./tabsProblem";
 
 /** A page's spec, every element a catalog component with checked props, its children filled. */
@@ -200,29 +201,13 @@ function parseBindings(
   return bindings;
 }
 
-/** Why a form that saves each change through a call holds one field. */
-const ONE_FIELD_SAVING = "saves each change, so it holds one field.";
-
-/** Why a saving form or a checked list is refused: a saving form holds one field, and a check names its field. */
+/** Why a form or a checked list is refused; a check names its field. */
 function formOrCheckProblem(
   type: PageComponent,
   props: unknown,
   bindings: Record<string, PageActionBinding>,
 ): string | null {
-  if (type === "RecordForm") {
-    const { fields, hints, save } = props as PagePropsOf<"RecordForm">;
-    const hinted = Object.keys(hints ?? {}).find((name) => !fields.includes(name));
-    if (hinted !== undefined) {
-      return `gives a hint for ${hinted}, which is not one of its fields.`;
-    }
-    if (save === "on_button" && bindings.change)
-      return 'A RecordForm with save "on_button" saves with its Save button, so it binds save, not change.';
-    if (save !== "on_button" && bindings.save)
-      return 'A RecordForm binds save only with save "on_button".';
-    if (save === "as_you_go" && !bindings.change)
-      return 'A RecordForm with save "as_you_go" needs on.change: saveField on an app page, or call for one computed field.';
-    return bindings.change?.action === "call" && fields.length > 1 ? ONE_FIELD_SAVING : null;
-  }
+  if (type === "RecordForm") return recordFormProblem(props as PagePropsOf<"RecordForm">, bindings);
   if (type !== "RecordList") return null;
   const { bulkSelection, selection, checkField, checkState } = props as PagePropsOf<"RecordList">;
   if (bulkSelection && !/^\/[^/]+(?:\/[^/]+)*$/.test(bulkSelection.$bindState))

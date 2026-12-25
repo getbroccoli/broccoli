@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import type { DocumentCategorySection } from "./cache";
 import { documentFilterOf } from "./documentFilter";
-import { folderView } from "./folderRows";
+import { contentsInWords, folderView } from "./folderRows";
 
 const BY_NAME = { key: "name", direction: "asc" } as const;
 
@@ -44,8 +44,8 @@ function names(view: ReturnType<typeof folderView>) {
     row.kind === "document"
       ? `${row.document.name} (${row.path})`
       : row.kind === "folder"
-        ? row.folder.name
-        : row.section.category.name,
+        ? `${row.folder.name}/${row.path && ` (${row.path})`}`
+        : `${row.section.category.name}/`,
   );
 }
 
@@ -58,7 +58,7 @@ it("lists a folder's subfolders, then the documents directly in it", () => {
     sort: BY_NAME,
   });
 
-  expect(names(view)).toEqual(["Q1", "December payslip ()"]);
+  expect(names(view)).toEqual(["Q1/", "December payslip ()"]);
 });
 
 it("searches the open folder and the folders below it, naming where each result is", () => {
@@ -86,11 +86,28 @@ it("searches every category when asked to look everywhere", () => {
   });
 
   expect(names(view)).toEqual([
+    "Payslips/",
     "Contract payslip note (Contracts)",
     "December payslip (Payslips › 2026)",
     "January payslip (Payslips › 2026 › Q1)",
     "Old payslip (Payslips)",
   ]);
+});
+
+it("finds folders by name below the open one, before the documents", () => {
+  const find = (query: string, folder?: string) =>
+    names(
+      folderView({
+        sections,
+        place: { category: "payslips", folder },
+        query,
+        everywhere: false,
+        sort: BY_NAME,
+      }),
+    );
+
+  expect(find("q1")).toEqual(["Q1/ (Payslips › 2026)"]);
+  expect(find("2026", "2026")).toEqual([]);
 });
 
 it("opens on the folders when the company keeps documents without categories", () => {
@@ -105,7 +122,7 @@ it("opens on the folders when the company keeps documents without categories", (
   files.category.general = true;
   const at = { sections: [files], place: {}, everywhere: false, sort: BY_NAME };
 
-  expect(names(folderView({ ...at, query: "" }))).toEqual(["Letters", "Offer ()"]);
+  expect(names(folderView({ ...at, query: "" }))).toEqual(["Letters/", "Offer ()"]);
   expect(names(folderView({ ...at, query: "offer" }))).toEqual([
     "Offer ()",
     "Offer extension (Letters)",
@@ -131,4 +148,12 @@ it("finds the documents with a label in the open folder and below it", () => {
   });
 
   expect(names(view)).toEqual(["Extension (Letters › 2026)"]);
+});
+
+it.each([
+  [1, 1, "1 folder and 1 document"],
+  [2, 0, "2 folders"],
+  [0, 3, "3 documents"],
+])("says %i folders and %i documents in words", (folders, documents, words) => {
+  expect(contentsInWords(folders, documents)).toBe(words);
 });

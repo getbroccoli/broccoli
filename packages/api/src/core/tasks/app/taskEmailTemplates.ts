@@ -52,11 +52,18 @@ export function taskEmailTemplates({
     async readValues(taskId, recipientEmployeeId) {
       const task = await readVisible(orm, taskId, recipientEmployeeId);
       if (!task) return null;
-      const { id, title, description, dueDate, askedByEmployeeId } = task;
+      const { id, title, description, dueDate, askedByEmployeeId, resultForm } = task;
       const names = await readEmployeeNames(askedByEmployeeId ? [askedByEmployeeId] : []);
       const askedByName = askedByEmployeeId ? (names.get(askedByEmployeeId) ?? null) : null;
       return {
-        values: { taskId: id, title, description, dueDate, askedByName },
+        values: {
+          taskId: id,
+          title,
+          description,
+          dueDate,
+          askedByName,
+          asksForDecision: resultForm !== null,
+        },
         senderName: askedByName,
       };
     },

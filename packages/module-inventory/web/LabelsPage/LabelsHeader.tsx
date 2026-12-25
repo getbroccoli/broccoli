@@ -20,7 +20,7 @@ export function LabelsHeader({ count }: Props) {
         >
           {title}
         </h1>
-        <p className="pt-1 text-sm text-muted-foreground">{t("labels.subtitle")}</p>
+        {count > 1 && <p className="pt-1 text-sm text-muted-foreground">{t("labels.subtitle")}</p>}
       </div>
       <div className="flex items-center gap-2">
         <Button type="button" variant="outline" onClick={back}>

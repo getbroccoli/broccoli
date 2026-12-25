@@ -1,15 +1,13 @@
-import { PayloadFailure } from "@getbroccoli/web-sdk/data";
-
 import type { ExpensePartsFragment } from "../__generated__/graphql";
 import { expenseName } from "../expenseText";
+import { caughtFailureText } from "../failureText";
 import { t } from "../i18n";
 
 /** What Claim now needs of the expense it just saved. */
 export type SavedExpense = Pick<
   ExpensePartsFragment,
-  "id" | "kind" | "merchant" | "description"
+  "id" | "kind" | "merchant" | "description" | "mileage"
 > & {
-  mileage?: { miles: string } | null;
   warnings: readonly { text: string }[];
 };
 
@@ -24,19 +22,19 @@ export async function claimSaved(
   if (expense.warnings.length > 0) {
     return { claimed: false, reason: t("newExpense.checkWarning") };
   }
-  const name = expenseName({ ...expense, miles: expense.mileage?.miles ?? null });
+  const name = expenseName(expense);
   try {
-    await claim([expense.id], name.slice(0, CLAIM_TITLE_MAX));
+    await claim([expense.id], titleOf(name));
     return { claimed: true };
   } catch (error) {
-    return { claimed: false, reason: claimFailureText(error) };
+    return { claimed: false, reason: caughtFailureText(error) };
   }
+}
+
+/** The name cut to a claim's title, without half an emoji at the end. */
+function titleOf(name: string): string {
+  return name.slice(0, CLAIM_TITLE_MAX).replace(/[\uD800-\uDBFF]$/, "");
 }
 
 /** The API's limit on a claim's title. */
 export const CLAIM_TITLE_MAX = 120;
-
-function claimFailureText(error: unknown): string {
-  if (error instanceof PayloadFailure) return (error.payloadError as { message: string }).message;
-  return error instanceof Error ? error.message : t("newExpense.claimFailed");
-}

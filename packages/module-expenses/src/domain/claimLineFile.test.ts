@@ -9,6 +9,7 @@ const MEAL: ClaimLineRecord = {
   submittedOn: "2026-12-11",
   paidOn: "2026-12-16",
   paymentMethod: "bank_transfer",
+  paymentReference: "DEC-26",
   expenseStatus: "approved",
   spendDate: "2026-12-10",
   merchant: "Pret",
@@ -66,6 +67,7 @@ describe("claimLinesFile", () => {
       "Submitted",
       "Paid date",
       "Payment method",
+      "Payment reference",
       "Expense status",
       "Spend date",
       "Merchant",
@@ -95,6 +97,7 @@ describe("claimLinesFile", () => {
       "2026-12-11",
       "2026-12-16",
       "Bank transfer",
+      "DEC-26",
       "Approved",
       "2026-12-10",
       "Pret",
@@ -124,6 +127,7 @@ describe("claimLinesFile", () => {
       "2026-12-11",
       "2026-12-16",
       "Bank transfer",
+      "DEC-26",
       "Approved",
       "2026-12-10",
       "",
@@ -188,12 +192,38 @@ describe("claimLinesFile", () => {
     expect(file.text.endsWith("\r\n")).toBe(true);
   });
 
+  it("keeps a spreadsheet from running an employee's text, and leaves a number alone", () => {
+    const file = claimLinesFile(
+      [
+        {
+          ...MEAL,
+          merchant: "=1+1",
+          description: "＠SUM(A1)",
+          claimFields: { centre: "+44 20 7946 0958" },
+          expenseFields: { project: "-5" },
+        },
+      ],
+      FIELDS,
+    );
+
+    const cells = rows(file.text)[1]!;
+    expect(cells).toEqual(
+      expect.arrayContaining(["'=1+1", "'＠SUM(A1)", "+44 20 7946 0958", "-5"]),
+    );
+  });
+
+  it("guards text that already starts with an apostrophe, so an import reads it back unchanged", () => {
+    const file = claimLinesFile([{ ...MEAL, merchant: "'=1+1" }], FIELDS);
+
+    expect(rows(file.text)[1]).toContain("''=1+1");
+  });
+
   it("is a header only when no line matches", () => {
     const file = claimLinesFile([], { claim: [], expense: [] });
 
     expect(file.rowCount).toBe(0);
     expect(file.text).toBe(
-      "\uFEFFClaim id,Claim,Employee,Submitted,Paid date,Payment method,Expense status,Spend date,Merchant,Description,Category,Ledger code,Net,VAT,Gross,Currency,VAT rate,Original amount,Original currency,Rate,Rate source,Miles,Mileage rate,Taxable excess,Receipt amount\r\n",
+      "\uFEFFClaim id,Claim,Employee,Submitted,Paid date,Payment method,Payment reference,Expense status,Spend date,Merchant,Description,Category,Ledger code,Net,VAT,Gross,Currency,VAT rate,Original amount,Original currency,Rate,Rate source,Miles,Mileage rate,Taxable excess,Receipt amount\r\n",
     );
   });
 });

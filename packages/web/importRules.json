@@ -52,6 +52,7 @@
       "src/shell"
     ],
     "src/shell": [
+      "src/lib/onNewDay",
       "src/__generated__",
       "src/apollo",
       "src/features/auth",
@@ -90,8 +91,9 @@
       "src/features/setup",
       "src/i18n"
     ],
-    "src/features/company": [],
+    "src/features/company": ["src/__generated__", "src/i18n"],
     "src/features/tasks": [
+      "src/lib/useToday",
       "src/__generated__",
       "src/apollo",
       "src/features/employees",
@@ -112,7 +114,6 @@
       "src/features/labels",
       "src/features/setup",
       "src/i18n",
-      "src/lib/filterBarText",
       "src/lib/listPage",
       "src/lib/useFileDrop"
     ],
@@ -125,7 +126,6 @@
       "src/features/records",
       "src/features/termsDisplay",
       "src/i18n",
-      "src/lib/filterBarText",
       "src/lib/listPage",
       "src/lib/modules",
       "src/lib/tenure",
@@ -138,6 +138,7 @@
       "src/lib/selfHosting"
     ],
     "src/features/today": [
+      "src/lib/useToday",
       "src/__generated__",
       "src/features/employees",
       "src/features/tasks",
@@ -196,6 +197,7 @@
       "src/__generated__",
       "src/apollo",
       "src/features/actingAs",
+      "src/features/company",
       "src/features/demo",
       "src/features/documents",
       "src/features/employees",
@@ -204,7 +206,6 @@
       "src/features/termsDisplay",
       "src/features/labels",
       "src/i18n",
-      "src/lib/currencyLabel",
       "src/lib/listPage",
       "src/lib/modules",
       "src/lib/useCopyToClipboard",
@@ -225,7 +226,6 @@
       "src/lib/useSessionChange"
     ],
     "src/lib/ChipFieldTrigger": [],
-    "src/lib/filterBarText": ["src/i18n"],
     "src/lib/listPage": ["src/apollo"],
     "src/lib/postJson": [],
     "src/lib/sameOriginPath": [],
@@ -239,7 +239,8 @@
     "src/styles.css": [],
     "src/lib/useSessionChange": [],
     "src/lib/sentenceCase": [],
-    "src/lib/currencyLabel": ["src/lib/sentenceCase"],
+    "src/lib/onNewDay": [],
+    "src/lib/useToday": ["src/lib/onNewDay"],
     "src/lib/useFavicon": [],
     "src/lib/tenure": ["src/i18n"],
     "src/lib/useFragmentToken": [],
@@ -247,13 +248,11 @@
     "src/features/appPages": [
       "src/__generated__",
       "src/apollo",
-      "src/features/processes",
+      "src/features/pageView",
       "src/i18n"
     ],
-    "src/features/processes": [
+    "src/features/pageView": [
       "src/lib/ChipFieldTrigger",
-      "src/lib/currencyLabel",
-      "src/lib/filterBarText",
       "src/lib/listPage",
       "src/__generated__",
       "src/apollo",
@@ -264,6 +263,12 @@
       "src/lib/postJson",
       "src/lib/useFileDrop",
       "src/shell"
+    ],
+    "src/features/processes": [
+      "src/__generated__",
+      "src/features/pageView",
+      "src/i18n",
+      "src/lib/postJson"
     ]
   },
   "deepImports": ["src/__generated__", "src/routes"],

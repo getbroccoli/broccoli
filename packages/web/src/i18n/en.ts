@@ -4,6 +4,7 @@ import { actingAsEn } from "./en/actingAs";
 import { appEn } from "./en/app";
 import { appPagesEn } from "./en/appPages";
 import { authEn } from "./en/auth";
+import { bankDetailsEn } from "./en/bankDetails";
 import { demoEn } from "./en/demo";
 import { documentsEn } from "./en/documents";
 import { externalAgentsEn } from "./en/externalAgents";
@@ -32,6 +33,7 @@ import { tasksEn } from "./en/tasks";
 import { termsEn } from "./en/terms";
 import { testPermissionsEn } from "./en/testPermissions";
 import { todayEn } from "./en/today";
+import { companyEn } from "./en/company";
 import { workspaceEn } from "./en/workspace";
 
 /** English copy: the web SDK's shared copy, and the app's own, one file per key prefix under `en/`. Every user-facing string is read through `t()`. */
@@ -45,12 +47,14 @@ export const en = {
   ...importsEn,
   ...externalAgentsEn,
   ...mcpAgentsEn,
+  ...companyEn,
   ...workspaceEn,
   ...navEn,
   ...demoEn,
   ...sandboxEn,
   ...studioEn,
   ...peopleEn,
+  ...bankDetailsEn,
   ...filtersEn,
   ...documentsEn,
   ...invitesEn,

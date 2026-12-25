@@ -18,6 +18,8 @@ import {
 
 type Props = {
   values: PerDiemValues;
+  /** The saved trip, whose currency the quote keeps; none for a new one. */
+  expenseId?: string;
   /** The lines and total the trip was saved with; null asks for today's price instead. */
   stored: { lines: readonly PerDiemLine[]; total: Money | null } | null;
   disabled: boolean;
@@ -25,8 +27,8 @@ type Props = {
 };
 
 /** What the trip pays, one line per 24 hours from leaving, each with its place and meals. */
-export function PerDiemCalculation({ values, stored, disabled, onDayChange }: Props) {
-  const quote = usePerDiemQuote(values, stored !== null);
+export function PerDiemCalculation({ values, expenseId, stored, disabled, onDayChange }: Props) {
+  const quote = usePerDiemQuote(values, expenseId, stored !== null);
   const lines = stored ? stored.lines : (quote.priced?.lines ?? []);
   // The rows come from the form, so a refused quote keeps the place and meals that caused it.
   const rows = perDiemRows(values, lines);
@@ -84,11 +86,11 @@ export function PerDiemCalculation({ values, stored, disabled, onDayChange }: Pr
   );
 }
 
-function usePerDiemQuote(values: PerDiemValues, skip: boolean) {
+function usePerDiemQuote(values: PerDiemValues, expenseId: string | undefined, skip: boolean) {
   const asked = !skip && values.leaveAt !== "" && values.returnAt !== "";
   const { data, previousData, error } = useQuery(PerDiemQuoteDocument, {
     // The description doesn't change the price, so typing it asks for no new quote.
-    variables: { input: { ...perDiemInput(values), description: null } },
+    variables: { input: { ...perDiemInput(values), description: null }, expenseId },
     skip: !asked,
   });
   return {

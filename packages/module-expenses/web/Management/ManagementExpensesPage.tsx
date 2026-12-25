@@ -6,7 +6,12 @@ import { Tabs, TabsList, TabsTab } from "@getbroccoli/web-sdk/ui";
 import { ExpenseClaimsDocument } from "../__generated__/graphql";
 import { canPayClaims } from "../financeAccess";
 import { t } from "../i18n";
-import { claimFiltersOf, type ManagementSearch } from "../managementSearch";
+import {
+  claimFiltersOf,
+  type ClaimFilterSearch,
+  managementSearch,
+  type ManagementSearch,
+} from "../managementSearch";
 
 import { claimQueryOf } from "./claimFilters";
 import { ClaimedExpenses } from "./ClaimedExpenses";
@@ -24,7 +29,7 @@ export function ManagementExpensesPage() {
     // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router's not-found signal is a plain object.
     throw notFound();
   }
-  const search: ManagementSearch = useSearch({ from: "/_authenticated/management/expenses" });
+  const search = managementSearch(useSearch({ from: "/_authenticated/management/expenses" }));
   const navigate = useNavigate();
   const tab = search.tab ?? "claims";
   const view = search.view ?? "to_pay";
@@ -33,11 +38,12 @@ export function ManagementExpensesPage() {
     variables: claimQueryOf(search, "to_pay"),
     skip: tab !== "claims",
   });
-  const toPayCount = toPay.data?.expenseClaims.edges.length;
+  const waiting = toPay.data?.expenseClaims;
+  const toPayCount = waiting && `${waiting.edges.length}${waiting.pageInfo.hasNextPage ? "+" : ""}`;
 
   const open = (next: ManagementSearch) =>
     void navigate({ to: "/management/expenses", search: next });
-  const onSearch = (next: Omit<ManagementSearch, "tab" | "view">) =>
+  const onSearch = (next: ClaimFilterSearch) =>
     open({
       ...(search.tab ? { tab: search.tab } : {}),
       ...(search.view ? { view: search.view } : {}),
@@ -45,6 +51,7 @@ export function ManagementExpensesPage() {
     });
   const onView = (next: "to_pay" | "all" | "paid") =>
     open({ ...filters, ...(next === "to_pay" ? {} : { view: next }) });
+  const onAfter = (after: string | undefined) => open({ ...search, after });
 
   return (
     <>
@@ -75,9 +82,17 @@ export function ManagementExpensesPage() {
         </TabsList>
       </Tabs>
       {tab === "expenses" ? (
-        <ClaimedExpenses />
+        <ClaimedExpenses after={search.after} onAfter={onAfter} />
       ) : view === "to_pay" ? (
-        <ToPayTable search={search} toPayCount={toPayCount} onView={onView} onSearch={onSearch} />
+        <ToPayTable
+          // Picked claims belong to the page they were picked on.
+          key={search.after}
+          search={search}
+          toPayCount={toPayCount}
+          onView={onView}
+          onSearch={onSearch}
+          onAfter={onAfter}
+        />
       ) : (
         <ClaimList
           view={view}
@@ -85,6 +100,7 @@ export function ManagementExpensesPage() {
           toPayCount={toPayCount}
           onView={onView}
           onSearch={onSearch}
+          onAfter={onAfter}
         />
       )}
     </>

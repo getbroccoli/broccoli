@@ -317,6 +317,7 @@ export type RecordCountArgs = Pick<RecordListArgs, "filter" | "titleContains" | 
 
 // @public
 export interface RecordCreate {
+    check?: (ctx: SecurityContext, rows: readonly Readonly<Record<string, unknown>>[]) => Promise<readonly (ApplicationError | null)[]>;
     createsMissing?: Readonly<Record<string, readonly string[]>>;
     fields: readonly string[];
     run: (ctx: SecurityContext, tx: Tx, values: Readonly<Record<string, unknown>>) => Promise<string>;

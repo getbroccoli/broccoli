@@ -257,6 +257,10 @@ input EmployeeSetPermissionProfilesInput {
   changeReason: String
 }
 
+input EmployeeRemoveAvatarInput {
+  id: ID!
+}
+
 input EmployeeDeleteInput {
   id: ID!
   "Why the employee is removed, kept on the history line as its reason; at most 500 characters."
@@ -268,6 +272,8 @@ type EmployeesMutations {
   create(input: EmployeeCreateInput!): EmployeeCreatePayload!
   "Changes an employee's fields and records the change in their history. Refused, naming each field, for a field the caller may not change; see `access`."
   update(input: EmployeeUpdateInput!): EmployeeUpdatePayload!
+  "Removes an employee's avatar and records the change in their history; changes nothing without one. Refused for whoever may not change the avatar; see `access`."
+  removeAvatar(input: EmployeeRemoveAvatarInput!): EmployeeUpdatePayload!
   "Removes an employee and their avatar; their history stays. Admins only; never the owner."
   delete(input: EmployeeDeleteInput!): EmployeeDeletePayload!
   "Sets the permission profiles of the user who signs in as this person, and records the change in their history. Admins only."

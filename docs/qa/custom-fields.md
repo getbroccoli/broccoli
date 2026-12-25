@@ -64,6 +64,7 @@ That sets the same value when setup has already linked them, so run it before th
 
 - [ ] Drawers and rows work by keyboard: Tab reaches each, Enter opens a row, Escape closes a drawer, and a refusal sits under the control it refuses.
 - [ ] Closing a changed drawer with ×, Cancel or Escape asks "Discard 1 unsaved change?"; "Keep editing" stays and "Discard" closes without saving.
+- [ ] On a slow connection, save a change, press Back while it saves, choose "Discard" and open another field: when the first save finishes, the second field's drawer stays open.
 - [ ] At 390 px the left pane becomes a "Record" picker above the list, reading "People · 5 custom", then "Tasks · 1 custom"; rows stay A–Z with their type and an Inactive or Built-in badge, and "Hide built-in fields" stays.
 - [ ] "Add field" at phone width opens a full-width drawer with its footer at the bottom, and adding and editing work there.
 

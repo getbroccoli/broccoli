@@ -519,6 +519,13 @@
       "when": 1798033462898,
       "tag": "0074_agent_activity_connection",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1798159812527,
+      "tag": "0075_list_view_based_on",
+      "breakpoints": true
     }
   ]
 }

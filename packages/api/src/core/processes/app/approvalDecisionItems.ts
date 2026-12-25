@@ -41,7 +41,10 @@ export async function decideItems({
       { taskId: task.id, runId, unreadableCount: unreadable },
       "Approval items unreadable",
     );
-    throw new ApplicationError("FORBIDDEN", "You can't open this item");
+    throw new ApplicationError(
+      "FORBIDDEN",
+      "You can't open every item, so you can't decide. Ask whoever sent this to withdraw it and send it again.",
+    );
   }
   await storeItemResults(tx, { runId, stepKey, parsed, actorEmployeeId, task, forAssignee });
   return countsOf(parsed);

@@ -15,7 +15,7 @@ export const categoryLimitCopy = {
   "settings.expenses.limit.action.BLOCK": "Block",
   "settings.expenses.limit.hint.WARN": "The approver sees it and decides.",
   "settings.expenses.limit.hint.PAY_UP_TO_LIMIT": "The employee gets the limit, not the rest.",
-  "settings.expenses.limit.hint.BLOCK": "The employee can't claim it.",
-  "expense.totalHint": "Keep the receipt's total. We work out what you get.",
+  "settings.expenses.limit.hint.BLOCK": "The employee can’t claim it.",
+  "expense.totalHint": "Keep the receipt’s total. We work out what you get.",
   "claim.paidOf": "of {total}",
 };

@@ -11,6 +11,4 @@ export { readRunnerHealth } from "./slotFiles";
 export { startSlotRunner } from "./slotRunner";
 
 // Public types.
-export type { ChildIngress } from "./childIngress";
-export type { ChildExit, ChildLauncher } from "./childLauncher";
-export type { SlotRunnerOptions } from "./slotRunner";
+export type { ChildLauncher } from "./childLauncher";

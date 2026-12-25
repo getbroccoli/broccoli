@@ -4,7 +4,7 @@ import type { ManualProcessDeclaration } from "@getbroccoli/sdk/processes";
 import {
   ADMIN,
   assignedPageProcess,
-  deleteAllEmployees,
+  clearWorkspace,
   dispatch,
   eventPageProcess,
   expect,
@@ -91,7 +91,7 @@ test.for(["reset", "answer"] as const)(
       });
     const reset = () =>
       transact(async (tx) => {
-        await deleteAllEmployees(orm)(ADMIN, tx);
+        await clearWorkspace(orm)(ADMIN, tx);
         if (first === "reset") await wait.hold(tx);
       });
     const [leading, following] =

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
-import { formatShortDay, parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import { todayInLondon } from "@getbroccoli/sdk/dates";
 import { isForeignKeyViolation, isUniqueViolation, type Tx } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import type { PageActionRegistration } from "@getbroccoli/sdk/module";
@@ -18,6 +18,7 @@ import {
 import { ASSET_CONDITIONS } from "../domain";
 import { conditionWord } from "./assetFields";
 import { lockedAsset } from "./assetActions";
+import { fieldRefusal, isCaller, requireHandOut, requireNotLater, shortDay } from "./holdingRules";
 import { namesOf } from "./namesOf";
 import { ASSET_RECORD_TYPE, HOLDING_RECORD_TYPE } from "./names";
 
@@ -41,13 +42,16 @@ const TAKE_BACK_PARAMS = z.discriminatedUnion("outcome", [
     outcome: z.literal("RETURNED"),
     until: DAY.nullish(),
     conditionIn: CONDITION,
-    location: ID,
+    location: ID.nullish(),
   }),
   z.strictObject({ assetId: z.uuid(), outcome: z.literal("LOST"), until: DAY.nullish() }),
 ]);
 type TakeBackParams = z.infer<typeof TAKE_BACK_PARAMS>;
 
-const HOLDING_LOCATION_FOREIGN_KEY = "inventory_holdings_location_id_locations_id_fk";
+const LOCATION_FOREIGN_KEYS = [
+  "inventory_holdings_location_id_locations_id_fk",
+  "inventory_assets_location_id_locations_id_fk",
+];
 
 /** The asset's port field each holding column shows as, for its history line. */
 const ASSET_HOLDING_FIELDS: Record<keyof AssetHolding, string> = {
@@ -88,7 +92,9 @@ export function holdingActions(dependencies: HoldingActionDependencies) {
         values: ["IN_STOCK"],
         recordIdParam: "assetId",
       },
-      run: (ctx, tx, params) => handOut(dependencies, ctx, tx, params),
+      // The dialog says an empty From means today; only an import may pair it with a past Return by.
+      run: (ctx, tx, params) =>
+        handOut(dependencies, ctx, tx, { ...params, from: params.from ?? todayInLondon() }),
     } satisfies PageActionRegistration<HandOutParams>,
     "inventory.takeBack": {
       params: TAKE_BACK_PARAMS,
@@ -117,11 +123,8 @@ export async function handOut(
   const names = await namesOf(employees, ctx, [holder], [asset.locationId]);
   const holderName = names.get(holder);
   if (!holderName) throw new ApplicationError("NOT_FOUND", "There is no such person.");
-  if (isCaller(ctx, holder)) {
-    throw fieldRefusal("holder", "You can't hand an asset to yourself.");
-  }
+  requireHandOut(ctx, { holder, from, returnBy });
   const since = from ?? todayInLondon();
-  requireNotLater(since, "from");
   await requireAfterLastHolder(tx, assetId, since);
   const holding = await openingHolding(() =>
     holdingRepository(tx).insert({
@@ -163,30 +166,40 @@ async function takeBack(
 ): Promise<void> {
   const asset = await lockedAsset(ctx, tx, params.assetId);
   const holding = await holdingRepository(tx).findOpen(asset.id);
-  if (!holding) throw new ApplicationError("CONFLICT", "This asset isn't handed out.");
-  if (isCaller(ctx, holding.employeeId)) {
+  // Removing a person deletes their holdings, which leaves their asset assigned with none to close.
+  if (!holding && asset.status !== "ASSIGNED") {
+    throw new ApplicationError("CONFLICT", "This asset isn't handed out.");
+  }
+  if (holding && isCaller(ctx, holding.employeeId)) {
     throw new ApplicationError("CONFLICT", "You can't take an asset back from yourself.");
   }
   const until = params.until ?? todayInLondon();
   requireNotLater(until, "until");
-  if (until < holding.from) {
+  if (holding && until < holding.from) {
     throw fieldRefusal("until", `Until can't be before ${shortDay(holding.from)}.`);
   }
   const returned = params.outcome === "RETURNED" ? params : null;
-  const names = await namesOf(employees, ctx, [holding.employeeId], [returned?.location ?? null]);
-  const holderName = names.get(holding.employeeId) ?? "someone";
+  const names = await namesOf(employees, ctx, holding ? [holding.employeeId] : [], [
+    returned?.location ?? null,
+  ]);
+  const holderName = holding ? (names.get(holding.employeeId) ?? "someone") : "a removed person";
+  const keptAt = returned?.location
+    ? `, kept at ${names.get(returned.location) ?? "a location"}`
+    : "";
   await keptAtKnownLocation(async () => {
-    await holdingRepository(tx).close(holding.id, {
-      until,
-      outcome: params.outcome,
-      conditionIn: returned?.conditionIn ?? null,
-      locationId: returned?.location ?? null,
-      takenBackById: ctx.user?.employeeId ?? null,
-    });
+    if (holding) {
+      await holdingRepository(tx).close(holding.id, {
+        until,
+        outcome: params.outcome,
+        conditionIn: returned?.conditionIn ?? null,
+        locationId: returned?.location ?? null,
+        takenBackById: ctx.user?.employeeId ?? null,
+      });
+    }
     await setHolding(records, ctx, tx, asset, names, {
       cause: returned ? "inventory.taken_back" : "inventory.marked_lost",
       reason: returned
-        ? `Taken back from ${holderName}, ${conditionWord(returned.conditionIn)}, kept at ${names.get(returned.location) ?? "a location"}`
+        ? `Taken back from ${holderName}, ${conditionWord(returned.conditionIn)}${keptAt}`
         : `Marked lost while with ${holderName}`,
       next: {
         status: returned ? "IN_STOCK" : "LOST",
@@ -199,20 +212,16 @@ async function takeBack(
     });
   });
   logger?.info(
-    { assetId: asset.id, holdingId: holding.id, outcome: params.outcome },
+    { assetId: asset.id, holdingId: holding?.id, outcome: params.outcome },
     "Asset taken back",
   );
+  if (!holding) return;
   await notifyHolder(notifications, logger, ctx, tx, asset.id, {
     recipient: { kind: "employee", employeeId: holding.employeeId },
     emailTemplateKey: TAKEN_BACK_EMAIL,
     record: { recordType: HOLDING_RECORD_TYPE, recordId: holding.id },
     key: `inventory.takeBack:${holding.id}`,
   });
-}
-
-/** Whether this is the caller, or whoever acts as them. */
-function isCaller(ctx: SecurityContext, employeeId: string): boolean {
-  return employeeId === ctx.user?.employeeId || employeeId === ctx.actor?.employeeId;
 }
 
 async function requireAfterLastHolder(tx: Tx, assetId: string, from: string): Promise<void> {
@@ -223,21 +232,6 @@ async function requireAfterLastHolder(tx: Tx, assetId: string, from: string): Pr
       `From can't be before ${shortDay(lastUntil)}, when the last holder gave it back.`,
     );
   }
-}
-
-function requireNotLater(day: string, field: "from" | "until"): void {
-  if (day > todayInLondon()) {
-    throw fieldRefusal(field, "Pick today or an earlier day.");
-  }
-}
-
-/** A refusal the dialog shows under `field`, in its own words. */
-function fieldRefusal(field: string, message: string): ApplicationError {
-  return new ApplicationError("INVALID_INPUT", message, [{ field, code: "invalid", message }]);
-}
-
-function shortDay(day: string): string {
-  return formatShortDay(parseCalendarDate(day)!);
 }
 
 async function openingHolding<Result>(write: () => Promise<Result>): Promise<Result> {
@@ -255,7 +249,7 @@ async function keptAtKnownLocation(write: () => Promise<void>): Promise<void> {
   try {
     await write();
   } catch (error) {
-    if (!isForeignKeyViolation(error, HOLDING_LOCATION_FOREIGN_KEY)) throw error;
+    if (!LOCATION_FOREIGN_KEYS.some((key) => isForeignKeyViolation(error, key))) throw error;
     throw fieldRefusal("location", "Choose a location from the list.");
   }
 }

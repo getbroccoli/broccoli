@@ -1,6 +1,6 @@
 import {
   ADMIN,
-  deleteAllEmployees,
+  clearWorkspace,
   EMPLOYEE,
   expect,
   giveTermsPolicies,
@@ -178,7 +178,7 @@ test("starting over restores deleted Annual leave with its standard name, look, 
     ),
   ).toBe(false);
 
-  await transact((tx) => deleteAllEmployees(orm)(OWNER, tx));
+  await transact((tx) => clearWorkspace(orm)(OWNER, tx));
 
   const after = await service.listTimeOffTypes(ADMIN);
   expect(

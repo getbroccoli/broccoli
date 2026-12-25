@@ -1,3 +1,4 @@
+import { PersonLine } from "@getbroccoli/web-sdk/people";
 import { useQuery } from "@getbroccoli/web-sdk/data";
 import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { useNavigate } from "@getbroccoli/web-sdk/router";
@@ -13,49 +14,47 @@ import { useState } from "react";
 
 import { ExpenseClaimsDocument, type ExpenseClaimPartsFragment } from "../__generated__/graphql";
 import { claimColumn } from "../ExpensePage/ClaimLink";
-import { claimTitle, selectedTotal, submittedDay } from "../expenseText";
+import { claimTitle, submittedDay, subtotalsText } from "../expenseText";
 import { t } from "../i18n";
-import type { ManagementSearch } from "../managementSearch";
-import { countLabel, loadFailedNotice } from "../tableNotes";
+import type { ClaimFilterSearch, ManagementSearch } from "../managementSearch";
+import { countLabel, cursorPager, loadFailedNotice } from "../tableNotes";
+import { useFirstPageWhenEmpty } from "../useFirstPageWhenEmpty";
 
 import { claimQueryOf } from "./claimFilters";
 import { ClaimEmpty } from "./ClaimEmpty";
 import { ClaimExportMenu } from "./ClaimExportMenu";
 import { ClaimToolbar } from "./ClaimToolbar";
 import { MarkPaidDialog } from "./MarkPaidDialog";
-import { PersonLine } from "./PersonLine";
 import { type PayPerson, personName, toPayGroupLabel, usePayPeople } from "./payPeople";
 
 type Row = ExpenseClaimPartsFragment;
 
-// shortcut: claimQueryOf asks for the first 200 claims; add the table pager when a company pays more.
 const SORT = { key: "submitted", direction: "desc" } as const;
 
-/** Claims waiting to be paid, grouped by the person, so Finance can mark several paid. */
-export function ToPayTable({
-  search,
-  toPayCount,
-  onView,
-  onSearch,
-}: {
+type Props = {
   search: ManagementSearch;
-  toPayCount: number | undefined;
+  toPayCount: string | undefined;
   onView: (view: "to_pay" | "all" | "paid") => void;
-  onSearch: (filters: Omit<ManagementSearch, "tab" | "view">) => void;
-}) {
+  onSearch: (filters: ClaimFilterSearch) => void;
+  onAfter: (after: string | undefined) => void;
+};
+
+/** Claims waiting to be paid, grouped by the person, so Finance can mark several paid. */
+export function ToPayTable({ search, toPayCount, onView, onSearch, onAfter }: Props) {
   const navigate = useNavigate();
   const { data, loading, error, refetch } = useQuery(ExpenseClaimsDocument, {
-    variables: claimQueryOf(search, "to_pay"),
+    variables: { ...claimQueryOf(search, "to_pay"), after: search.after },
   });
   const rows = data?.expenseClaims.edges.map(({ node }) => node);
-  const { people, namesReady } = usePayPeople(
+  const { people, namesReady, namesNotice } = usePayPeople(
     (rows ?? []).flatMap((row) => [row.employeeId, row.approvedByEmployeeId]),
   );
+  useFirstPageWhenEmpty(rows, search.after);
+  const pager = cursorPager(data?.expenseClaims.pageInfo, search.after, onAfter);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [paying, setPaying] = useState(false);
   const picked = (rows ?? []).filter((row) => selected.has(row.id));
-  const total = selectedTotal(picked, selected);
   const groups = rows && groupsOf(rows, people, namesReady, collapsed, setCollapsed);
   // Names are the only employee label at phone width, so wait instead of painting a placeholder.
   const waitingForNames = Boolean(rows?.length) && !groups;
@@ -83,21 +82,20 @@ export function ToPayTable({
         )}
         toolbarEnd={<ClaimExportMenu search={search} view="to_pay" />}
         selection={{
-          selectedIds: selected,
+          // A tick on a claim that is no longer listed does not count.
+          selectedIds: new Set(picked.map(({ id }) => id)),
           onChange: setSelected,
           rowLabel: (row) => claimTitle(row),
         }}
         bulkBar={
           <BulkBar
-            count={selected.size}
+            count={picked.length}
             onClear={() => setSelected(new Set())}
             actions={
               <>
-                {total && (
-                  <span className="text-sm font-medium tabular-nums">
-                    {formatMoneyValue(total)}
-                  </span>
-                )}
+                <span className="text-sm font-medium tabular-nums">
+                  {subtotalsText(picked.map(({ total }) => total))}
+                </span>
                 <Button type="button" size="sm" onClick={() => setPaying(true)}>
                   {t("management.markPaid")}
                 </Button>
@@ -115,10 +113,14 @@ export function ToPayTable({
             onClear={() => onSearch({})}
           />
         }
-        notice={loadFailedNotice(error, refetch)}
-        summary={countLabel(rows, t("management.claimsCountOne"), (count) =>
-          t("management.claimsCount", { count }),
+        notice={loadFailedNotice(error, refetch) ?? namesNotice}
+        summary={countLabel(
+          rows,
+          t("management.claimsCountOne"),
+          (count) => t("management.claimsCount", { count }),
+          pager,
         )}
+        pager={pager}
       />
       {paying && (
         <MarkPaidDialog
@@ -127,7 +129,7 @@ export function ToPayTable({
             title: claimTitle(row),
             employeeName: personName(people.get(row.employeeId)),
             total: row.total,
-            hasBank: !people.has(row.employeeId) || Boolean(people.get(row.employeeId)?.bank),
+            hasBank: people.get(row.employeeId)?.bank !== null,
           }))}
           onPaid={() => setSelected(new Set())}
           onClose={() => setPaying(false)}
@@ -159,6 +161,9 @@ function columns(people: Map<string, PayPerson>): DataTableColumn<Row>[] {
       cell: (row) => {
         const person = people.get(row.employeeId);
         if (!person) return null;
+        if (person.bank === undefined) {
+          return <span className="text-muted-foreground">{t("management.hiddenBankDetails")}</span>;
+        }
         return person.bank ? (
           <span className="tabular-nums">{person.bank}</span>
         ) : (

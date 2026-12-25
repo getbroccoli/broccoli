@@ -15,6 +15,7 @@ import { toast } from "sonner";
 
 import { WithdrawExpenseClaimDocument } from "../__generated__/graphql";
 import { forgetExpenseLists } from "../cache";
+import { failureText } from "../failureText";
 import { t } from "../i18n";
 
 /** Withdraws a submitted claim once confirmed; its expenses go back to not claimed. */
@@ -24,7 +25,7 @@ export function WithdrawClaimButton({ claimId }: { claimId: string }) {
   const [withdraw, { loading, error, payloadError }] = usePayloadMutation(
     WithdrawExpenseClaimDocument,
   );
-  const failure = payloadError?.message ?? error?.message;
+  const failure = failureText({ payloadError, error });
 
   const confirm = async () => {
     try {

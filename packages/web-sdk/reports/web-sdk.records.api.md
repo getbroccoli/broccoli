@@ -20,6 +20,9 @@ type MarkdownAttachment = {
     url: string;
 };
 
+// @public
+export const MAX_ATTACHMENT_BYTES: number;
+
 // @public (undocumented)
 type Props = {
     name: string;
@@ -62,6 +65,7 @@ export function RecordAttachments(input: Props_3): JSX.Element;
 type RecordAttachmentsQuery = {
     recordAttachments: {
         canChange: boolean;
+        keptReason: string | null;
         attachments: {
             edges: Array<{
                 node: {
@@ -97,6 +101,20 @@ type RecordChangeAuthorKind = 'BROCCOLI_ITSELF' |
 'PUBLIC_VISITOR' |
 /** The browser holding setup before the owner exists. */
 'SETUP_HOLDER' | 'SIGNED_IN_USER';
+
+// @public
+export function sendAttachment(file: File, recordType: string, recordId: string, onProgress?: (percent: number) => void): {
+    result: Promise<StoredAttachment | string>;
+    cancel: () => void;
+};
+
+// @public (undocumented)
+type StoredAttachment = {
+    id: string;
+    name: string;
+    url: string;
+    mimeType: string;
+};
 
 // @public
 export function useRecordAttachments(recordType: string, recordId: string, attachmentIds?: readonly string[]): {

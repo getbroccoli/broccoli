@@ -5,12 +5,14 @@ import type { CustomFields } from "../../src/core/customFields";
 import { createLogger } from "../../src/core/logger";
 import {
   createDepartmentService,
+  createEmployeeAvatarService,
   createEmployeeManagerService,
   createEmployeePermissionService,
   createEmployeeReadService,
   createEmployeeService,
   createLocationService,
   type DepartmentService,
+  type EmployeeAvatarService,
   type EmployeeManagerService,
   type EmployeePermissionService,
   type EmployeeReadService,
@@ -22,6 +24,7 @@ import { testTransactor } from "./testTransactor";
 
 /** Every employee service a person's actions reach, together. */
 export type EmployeeServices = EmployeeService &
+  EmployeeAvatarService &
   EmployeeReadService &
   EmployeeManagerService &
   EmployeePermissionService &
@@ -40,6 +43,7 @@ export function employeeServices(
   const dependencies = { orm, transact, logger: createLogger("silent") };
   return {
     ...createEmployeeService({ ...dependencies, customFields }),
+    ...createEmployeeAvatarService(dependencies),
     ...createEmployeeReadService({ ...dependencies, customFields }),
     ...createEmployeeManagerService(dependencies),
     ...createEmployeePermissionService({ ...dependencies, profiles }),

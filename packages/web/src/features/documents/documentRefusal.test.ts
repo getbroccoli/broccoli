@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { documentRefusalOf, documentUploadErrorText } from "./documentRefusal";
+import { changeFailureText, documentRefusalOf, documentUploadErrorText } from "./documentRefusal";
 
 const LIMIT = 10 * 1024 * 1024;
 
@@ -30,7 +30,7 @@ it("maps each route code to its sentence and an unknown code to the generic one"
     unknown_category: "Choose a category.",
     name_required: "Enter a name.",
     name_too_long: "Use 255 characters or fewer.",
-    forbidden: "You cannot change this employee's documents.",
+    forbidden: "You can’t change this employee’s documents.",
     not_found: "This document no longer exists.",
     unknown: "The document could not be added.",
   };
@@ -40,4 +40,14 @@ it("maps each route code to its sentence and an unknown code to the generic one"
   );
 
   expect(texts).toEqual(sentences);
+});
+
+it("says why a change failed, also when no answer came back, and nothing when it did not fail", () => {
+  const refused = { message: "A folder with this name is already here." };
+
+  expect(changeFailureText({ payloadError: refused })).toBe(refused.message);
+  expect(changeFailureText({ payloadError: null, error: new Error("Failed to fetch") })).toBe(
+    "The change couldn’t be saved. Try again.",
+  );
+  expect(changeFailureText({ payloadError: null })).toBeNull();
 });

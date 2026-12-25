@@ -68,6 +68,39 @@ test("an employee adds two receipts, claims them with a title, sees it submitted
   });
 });
 
+test("an expense and a claim are found by an id in capitals", async ({ env }) => {
+  const { browser: owner } = await env.signInAsOwner();
+  await allowClaimsWithoutAReceipt(owner);
+  const amira = await signInEmployee(env, "Amira");
+  const lines = [{ categoryId: await categoryId(amira.browser, "Meals"), amount: "9.60" }];
+  const lunch = await recordExpense(amira.browser, "Pret", lines);
+  const draft = await recordExpense(amira.browser, "Leon", lines);
+  const claimed = await amira.browser.graphql(CLAIM, {
+    input: { expenseIds: [lunch.id], title: null },
+  });
+  const { claim } = ((await claimed.json()) as ClaimResponse).data.expenses.claim;
+
+  const found = await amira.browser.graphql(
+    `query Find($expense: ID!, $claim: ID!) {
+      expense(id: $expense) { id } expenseClaim(id: $claim) { id }
+    }`,
+    { expense: lunch.id.toUpperCase(), claim: claim.id.toUpperCase() },
+  );
+  expect(await found.json()).toEqual({
+    data: { expense: { id: lunch.id }, expenseClaim: { id: claim.id } },
+  });
+
+  const deleted = await amira.browser.graphql(
+    `mutation Delete($id: ID!) { expenses {
+      delete(input: { id: $id }) { deletedId error { __typename } }
+    } }`,
+    { id: draft.id.toUpperCase() },
+  );
+  expect(await deleted.json()).toEqual({
+    data: { expenses: { delete: { deletedId: draft.id, error: null } } },
+  });
+});
+
 test("an employee marking a claim paid is told there is no such claim", async ({ env }) => {
   const amira = await signInEmployee(env, "Amira");
   const paid = await amira.browser.graphql(

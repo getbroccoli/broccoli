@@ -67,7 +67,7 @@ export function TimeOffTypeRecord({ type, onDeleted }: Props) {
   return (
     <form onSubmit={(event) => void save(event)} className="flex min-h-0 flex-1 flex-col">
       <header className="flex items-center gap-4 border-b border-border px-6 py-5">
-        <TimeOffTypeIcon icon={type.icon} colour={type.colour} />
+        <TimeOffTypeIcon icon={type.icon} colour={type.colour} large />
         <div className="min-w-0 flex-1">
           <SheetTitle className="truncate">{type.name}</SheetTitle>
           <p className="truncate text-[13px] text-muted-foreground">

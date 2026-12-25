@@ -5,7 +5,8 @@ import { RecordLabelPicker } from "@/features/labels";
 import { t } from "@/i18n";
 
 import type { DocumentCategorySection, DocumentSubject } from "../cache";
-import { visibilityText } from "../visibility";
+import { useVisibilityText } from "../useVisibilityText";
+import type { VisibilityText } from "../visibility";
 import { VisibilityChoice } from "../VisibilityChoice";
 
 type Props = {
@@ -20,23 +21,29 @@ type Props = {
   onLabelsChange: (labelIds: readonly string[]) => void;
 };
 
-/** Who can see the files, when the viewer decides that, and their labels. */
+/** Who can see the files, to choose where the viewer decides that, and their labels. */
 export function DocumentChoices({ employee, section, several, disabled, ...choices }: Props) {
   const { visibility, onVisibilityChange, labelIds, onLabelsChange } = choices;
   const mayCreateLabels = useViewer().operations.includes("MANAGE_LABELS");
+  const visibilityText = useVisibilityText(employee);
   return (
     <fieldset disabled={disabled} className="contents">
-      {employee && section?.canChooseVisibility && (
+      {employee && section?.canChooseVisibility ? (
         <div className="flex flex-col gap-2">
-          <VisibilityChoice
-            value={visibility}
-            firstName={employee.firstName}
-            onChange={onVisibilityChange}
-          />
+          <VisibilityChoice value={visibility} employee={employee} onChange={onVisibilityChange} />
           <p className="text-[13px] text-muted-foreground">
-            {startText(section.category, visibility, several)}
+            {startText(section.category, visibility, several, visibilityText)}
           </p>
         </div>
+      ) : (
+        section?.category.visibility && (
+          <div className="flex flex-col gap-1">
+            <p className="text-sm font-medium">{t("documents.visibility.label")}</p>
+            <p className="text-sm text-muted-foreground">
+              {visibilityText(section.category.visibility)}
+            </p>
+          </div>
+        )
       )}
       <div className="flex flex-col gap-2">
         <p className="text-sm font-medium">{t("documents.add.labels")}</p>
@@ -56,6 +63,7 @@ function startText(
   category: { name: string; visibility: DocumentVisibility | null },
   shown: DocumentVisibility | null,
   several: boolean,
+  visibilityText: VisibilityText,
 ): string {
   const start = t("documents.visibility.startsWith", {
     category: category.name,

@@ -141,13 +141,16 @@ export function createAppPageService({
         state,
       };
     },
-    menu: (ctx) =>
-      menu.filter(
+    menu: (ctx) => {
+      const profiles = ctx.user?.permissionProfiles ?? [];
+      // Admin and Owner run every module, so they see its entry even without its profile. The page
+      // still checks what they may read.
+      if (profiles.includes("ADMIN") || profiles.includes("OWNER")) return [...menu];
+      return menu.filter(
         (entry) =>
-          !entry.requiresProfile ||
-          ctx.user?.permissionProfiles.includes(`${entry.moduleId}.${entry.requiresProfile}`) ===
-            true,
-      ),
+          !entry.requiresProfile || profiles.includes(`${entry.moduleId}.${entry.requiresProfile}`),
+      );
+    },
     openRecordPage: async (ctx, recordType, recordsToOpen) => {
       const route = recordPageRoute(pages, recordType);
       if (!route || recordsToOpen.length === 0) return new Map();
@@ -316,7 +319,8 @@ function parsedValues(registration: PageActionRegistration<unknown>, values: unk
   if (Buffer.byteLength(JSON.stringify(values) ?? "") > MAX_VALUES_BYTES) {
     throw invalidInput([{ field: "valuesJson", code: "too_large" }]);
   }
-  const parsed = registration.params.safeParse(values);
+  // The module's own messages reach the person; zod's defaults are written for developers.
+  const parsed = registration.params.safeParse(values, { error: () => "" });
   if (parsed.success) return parsed.data;
   throw invalidInput(fieldErrorsOf(parsed.error.issues));
 }

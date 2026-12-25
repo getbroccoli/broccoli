@@ -1,5 +1,211 @@
 # @getbroccoli/web-sdk
 
+## 0.1.73
+
+### Added
+
+- `DrawerForm` in `@getbroccoli/web-sdk/ui`: a record to add or change in a drawer over its list, full screen on a phone, with Cancel and Save. It stays open while `busy`, and asks before closing when `unsaved`.
+- `Drawer`, `DrawerHeader` and `DrawerPlaceholder` in `@getbroccoli/web-sdk/ui`: the same drawer for a record that is only read, and for one that is loading, failed to load or is gone.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- Nothing. A module that built its own drawer from `Sheet` can use `DrawerForm`.
+
+## 0.1.72
+
+### Added
+
+- `filterBarText` in `@getbroccoli/web-sdk/ui`: the filter bar's own phrases, also in the shared copy as `filters.*`.
+- `Notice` in `@getbroccoli/web-sdk/ui`: the amber box that tells the reader something before they go on.
+- `RemovalWarning` in `@getbroccoli/web-sdk/people` shows what a `PersonRemovalPart` found, and that it is checking.
+- `PersonLine` in `@getbroccoli/web-sdk/people`: a small photo and a name on one line.
+- `sendAttachment` and `MAX_ATTACHMENT_BYTES` in `@getbroccoli/web-sdk/records` upload a file to a record outside `RecordAttachments`.
+- `saveFile` and `saveResponseFile` in `@getbroccoli/web-sdk/data` save a file to the viewer's downloads.
+
+### Changed
+
+- `FilterBar` no longer needs `text`; without it, the bar uses `filterBarText()`.
+
+### What to change in your module
+
+- Nothing. A module that copied the filter phrases can delete them.
+
+## 0.1.71
+
+### Added
+
+- `convertMinor`, `cardRate`, `differsFromReference`, `isUsableRate`, `parseRate` and `divideHalfAway` in `@getbroccoli/web-sdk/format`: the same arithmetic as in `@getbroccoli/sdk`, so a form shows what the server will store.
+- `currencyLabelOf` in `@getbroccoli/web-sdk/format` names a currency in a list, such as `GBP · British pound`.
+- `moneyAmountText` in `@getbroccoli/web-sdk/format`: an amount as the plain text its input shows, such as `186.40`.
+
+### Changed
+
+- The package now depends on `@getbroccoli/sdk`, whose money and rate arithmetic it re-exports.
+
+### What to change in your module
+
+- Nothing.
+
+## 0.1.70
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- A segmented `TabsList` with more tabs than fit grows by its scrollbar where scrollbars take up space, as on Windows. The scrollbar used to cover the lower half of the tabs.
+
+### What to change in your module
+
+- Nothing.
+
+## 0.1.69
+
+### Added
+
+- `ListView.basedOn` and `ListViewSaveInput.basedOn` in the core schema: the module view a person's own view was copied from.
+
+### Changed
+
+- A copy of a module's list view keeps the view's conditions that no filter shows, such as a date before `$today`. It listed more records than the view before. Renaming or removing the view in your module takes these conditions off its copies.
+
+### What to change in your module
+
+- Nothing.
+
+## 0.1.68
+
+### Added
+
+- `hiddenFields` on `RecordRow` in the core schema: the fields that are empty because the reader may not read their value. Leave them out of a form.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- Nothing.
+
+## 0.1.67
+
+### Added
+
+- `SETTINGS_FIELDS` (`custom.*`): name it in the `fields` of a `RecordDetail` or an app page's `RecordForm` to show every field admins added to the record type in Settings, in their order.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- If a record type takes custom fields, add `custom.*` to its record page, or the fields admins add there never show. Range your page's catalog at `^0.1.67`.
+
+## 0.1.66
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- The reason for rejecting an item in `TaskDecision` is a box of three lines, so a long reason stays readable.
+- `TaskResultForm` renders nothing while it has no choices or comment to show, instead of an empty form that leaves a gap.
+
+### What to change in your module
+
+- Nothing.
+
+## 0.1.65
+
+### Changed
+
+- An approval whose items the approver can no longer open, such as after a manager change, says how to get it decided.
+
+### What to change in your module
+
+- Nothing.
+
+## 0.1.64
+
+### Changed
+
+- Picking a field in a `FilterBar` opens its values at once, instead of leaving a chip that reads "select…".
+- A date filter in a `FilterBar` opens its calendar at once, and picking a day closes it.
+- While someone types in a `FilterBar`, headings without a match are left out.
+
+### What to change in your module
+
+- Nothing.
+
+## 0.1.63
+
+### Added
+
+- `parts.personRemoval` (`PersonRemovalPart`): a module's warning in the dialog that asks to remove a person, such as assets they still hold.
+- `RecordForm`'s `images`: `false` keeps images out of its Markdown fields.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- If a Markdown field is hidden from some readers of the record, set `images: false` on its form: an image joins the attachments, which they see.
+
+## 0.1.62
+
+### Added
+
+- In the core schema, `RecordAttachments.keptReason` says why nobody may delete a record's files now, and `deleteAttachment` answers `ConflictError` with that reason.
+
+### Changed
+
+- `RecordAttachments` shows that reason under the files and leaves out Delete while a record keeps its files.
+
+### What to change in your module
+
+- Nothing. To keep a record's files, return the reason from `keepAttachments` in its record type, with SDK `^0.2.6`.
+
+## 0.1.61
+
+### Added
+
+- `DiscardPrompt` from `@getbroccoli/web-sdk/ui` asks "Discard your changes?" before a page with unsaved changes is left or reloaded. With `saving` it lets the person leave while the changes are being saved.
+
+### Changed
+
+- `byteSizeText`, and so a record's attachments, shows a file between 1 KB and 1 MB in kilobytes. A small photo no longer reads "0.0 MB".
+
+### What to change in your module
+
+- Nothing.
+
+## 0.1.60
+
+### Changed
+
+- The core schema says that a document category's `folders` are the ones the caller sees. Someone who only reads documents gets the folders holding a file they may open, not every folder.
+
+### What to change in your module
+
+- Nothing.
+
+## 0.1.59
+
+### Changed
+
+- A `DataTable` whose `selection` has `canSelect` hides its checkboxes while no row shown can be picked and none is ticked. When only some can, the other rows stay in line with them.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.58
 
 ### Changed

@@ -2,7 +2,8 @@ import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { useState } from "react";
 
 import { CreatePerDiemDocument, MyExpensesDocument } from "../__generated__/graphql";
-import { invalidPerDiemTimes, saveFailureText } from "../expenseText";
+import { invalidPerDiemTimes } from "../expenseText";
+import { failureText } from "../failureText";
 import { t } from "../i18n";
 import { PerDiemForm } from "../PerDiemPage/PerDiemForm";
 import { NEW_PER_DIEM, perDiemInput } from "../PerDiemPage/perDiemValues";
@@ -19,7 +20,7 @@ export function PerDiemDialog({ onClose }: { onClose: () => void }) {
     },
   );
   const invalidTimes = invalidPerDiemTimes(payloadError);
-  const failure = saveFailureText(payloadError) ?? error?.message;
+  const failure = failureText({ payloadError, error });
   return (
     <NewExpenseDialog
       title={t("perDiem.new")}
@@ -35,7 +36,6 @@ export function PerDiemDialog({ onClose }: { onClose: () => void }) {
         <PerDiemForm
           formId={formId}
           initial={NEW_PER_DIEM}
-          locked={false}
           saving={loading}
           failure={failure}
           invalidTimes={invalidTimes}

@@ -8,7 +8,8 @@ import { toast } from "sonner";
 import { MarkClaimsPaidDocument } from "../__generated__/graphql";
 import { forgetExpenseLists } from "../cache";
 import { SELECT_CLASS } from "../ExpensePage/fieldStyles";
-import { type Money, selectedTotal } from "../expenseText";
+import type { Money } from "../expenseText";
+import { failureText } from "../failureText";
 import { t } from "../i18n";
 
 import { dialogActions, ManagementDialog } from "./actionDialog";
@@ -19,6 +20,7 @@ type PaidClaim = {
   title: string;
   employeeName: string;
   total: Money;
+  /** False only when none are saved; the server refuses the ones this person may not see. */
   hasBank: boolean;
 };
 
@@ -39,12 +41,12 @@ export function MarkPaidDialog({
   const [method, setMethod] = useState<(typeof METHODS)[number]>("BANK_TRANSFER");
   const [reference, setReference] = useState("");
   const cache = useCache();
-  const [mark, { loading, error, payloadError }] = usePayloadMutation(MarkClaimsPaidDocument);
-  const total = selectedTotal(claims, new Set(claims.map(({ id }) => id)));
+  const [mark, { loading, error, payloadError, reset }] =
+    usePayloadMutation(MarkClaimsPaidDocument);
   const missing = method === "BANK_TRANSFER" ? claims.find((claim) => !claim.hasBank) : undefined;
   const failure = missing
     ? t("management.missingBank", { name: missing.employeeName || t("management.column.employee") })
-    : (payloadError?.message ?? error?.message);
+    : failureText({ payloadError, error });
   const count = claims.length;
 
   const submit = async (event: FormEvent) => {
@@ -81,17 +83,19 @@ export function MarkPaidDialog({
 
   return (
     <ManagementDialog size="m" title={title} loading={loading} onClose={onClose} onSubmit={submit}>
-      <PaidClaimTable claims={claims} total={total} />
+      <PaidClaimTable claims={claims} />
       <div className="flex flex-col gap-2">
         <Label htmlFor="paid-on">{t("management.paidOn")}</Label>
-        <DatePicker
-          id="paid-on"
-          aria-label={t("management.paidOn")}
-          value={paidOn}
-          placeholder={t("management.paidOn")}
-          toDate={today}
-          onChange={setPaidOn}
-        />
+        <div className="flex">
+          <DatePicker
+            id="paid-on"
+            aria-label={t("management.paidOn")}
+            value={paidOn}
+            placeholder={t("management.paidOn")}
+            toDate={today}
+            onChange={setPaidOn}
+          />
+        </div>
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="paid-method">{t("management.method")}</Label>
@@ -99,8 +103,11 @@ export function MarkPaidDialog({
           id="paid-method"
           className={SELECT_CLASS}
           value={method}
-          aria-describedby="paid-method-hint"
-          onChange={(event) => setMethod(event.target.value as (typeof METHODS)[number])}
+          disabled={loading}
+          onChange={(event) => {
+            setMethod(event.target.value as (typeof METHODS)[number]);
+            reset();
+          }}
         >
           {METHODS.map((each) => (
             <option key={each} value={each}>
@@ -108,9 +115,6 @@ export function MarkPaidDialog({
             </option>
           ))}
         </select>
-        <p id="paid-method-hint" className="text-xs text-muted-foreground">
-          {t("management.methodHint")}
-        </p>
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="paid-reference">{t("management.reference")}</Label>

@@ -6,6 +6,7 @@ type Cell =
   | boolean
   | null
   | { date: string }
+  | { number: number; format: string }
   | { formula: string; value?: string | number | boolean; error?: string };
 
 type Sheet = { name: string; hidden?: "hidden" | "veryHidden" } & (
@@ -15,6 +16,7 @@ type Sheet = { name: string; hidden?: "hidden" | "veryHidden" } & (
 /** A minimal workbook with real cell types and saved formula values. */
 export function sampleXlsxFile({ sheets }: { sheets: Sheet[] }): Uint8Array {
   const strings: string[] = [];
+  const formats: string[] = [];
   const entries: Record<string, Uint8Array> = {};
   const worksheetTypes: string[] = [];
   const relationships: string[] = [];
@@ -30,7 +32,7 @@ export function sampleXlsxFile({ sheets }: { sheets: Sheet[] }): Uint8Array {
               (row, rowIndex) =>
                 `<row r="${rowIndex + 1}">${row
                   .map((cell, column) =>
-                    cellXml(cell, `${columnName(column)}${rowIndex + 1}`, strings),
+                    cellXml(cell, `${columnName(column)}${rowIndex + 1}`, strings, formats),
                   )
                   .join("")}</row>`,
             )
@@ -63,7 +65,7 @@ export function sampleXlsxFile({ sheets }: { sheets: Sheet[] }): Uint8Array {
     `<sst xmlns="${SPREADSHEET}">${strings.map((value) => `<si><t xml:space="preserve">${escapeXml(value)}</t></si>`).join("")}</sst>`,
   );
   entries["xl/styles.xml"] = strToU8(
-    `<styleSheet xmlns="${SPREADSHEET}"><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="14" applyNumberFormat="1"/></cellXfs></styleSheet>`,
+    `<styleSheet xmlns="${SPREADSHEET}"><numFmts>${formats.map((format, index) => `<numFmt numFmtId="${CUSTOM_FORMAT + index}" formatCode="${escapeXml(format)}"/>`).join("")}</numFmts><cellXfs><xf numFmtId="0"/><xf numFmtId="14" applyNumberFormat="1"/>${formats.map((_, index) => `<xf numFmtId="${CUSTOM_FORMAT + index}" applyNumberFormat="1"/>`).join("")}</cellXfs></styleSheet>`,
   );
   return zipSync(entries);
 }
@@ -84,7 +86,10 @@ const SPREADSHEET = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const DOCUMENT_RELS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const PACKAGE_RELS = "http://schemas.openxmlformats.org/package/2006/relationships";
 
-function cellXml(cell: Cell, reference: string, strings: string[]): string {
+/** The first id a workbook gives its own number formats. */
+const CUSTOM_FORMAT = 164;
+
+function cellXml(cell: Cell, reference: string, strings: string[], formats: string[]): string {
   if (cell === null) return `<c r="${reference}"/>`;
   if (typeof cell === "string") {
     strings.push(cell);
@@ -96,6 +101,10 @@ function cellXml(cell: Cell, reference: string, strings: string[]): string {
   if ("date" in cell) {
     const serial = (Date.parse(cell.date) - Date.UTC(1899, 11, 30)) / 86_400_000;
     return `<c r="${reference}" s="1"><v>${serial}</v></c>`;
+  }
+  if ("number" in cell) {
+    formats.push(cell.format);
+    return `<c r="${reference}" s="${formats.length + 1}"><v>${cell.number}</v></c>`;
   }
   const type = cell.error
     ? "e"

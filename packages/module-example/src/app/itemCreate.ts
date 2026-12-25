@@ -3,7 +3,7 @@ import { ApplicationError } from "@getbroccoli/sdk";
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import type { RecordCreate, Records } from "@getbroccoli/sdk/records";
-import type { SecurityContext } from "@getbroccoli/sdk/security";
+import { requireEmployee, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { assetRepository, ITEM_STATUSES, itemRepository } from "../db";
 import { assetChange, MAX_ITEM_NOTES_LENGTH, MAX_ITEM_POINTS } from "./itemChanges";
@@ -43,8 +43,7 @@ export function createItems(employees: Employees, records: Records): RecordCreat
     fields: Object.keys(ITEM_VALUES.shape),
     createsMissing: { asset: [] },
     run: async (ctx: SecurityContext, tx: Tx, input) => {
-      const assigneeId = ctx.user?.employeeId;
-      if (!assigneeId) throw new ApplicationError("FORBIDDEN", "You are not allowed to do this.");
+      const assigneeId = requireEmployee(ctx, "You are not allowed to do this.");
       await records.requireCreate(
         ctx,
         ITEM,

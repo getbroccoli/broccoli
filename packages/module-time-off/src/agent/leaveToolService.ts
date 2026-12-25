@@ -1,7 +1,6 @@
-import { ApplicationError } from "@getbroccoli/sdk";
 import { type CalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
-import type { SecurityContext } from "@getbroccoli/sdk/security";
+import { requireEmployee, type SecurityContext } from "@getbroccoli/sdk/security";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import type { BankHolidays } from "@getbroccoli/sdk/bankHolidays";
 import { NO_EMPLOYEE } from "@getbroccoli/sdk/agents";
@@ -75,7 +74,7 @@ export function createMcpLeaveToolService({
       };
     },
     async previewLeave(ctx, input) {
-      const employeeId = requireEmployee(ctx);
+      const employeeId = requireEmployee(ctx, NO_EMPLOYEE);
       const preview = await bookings.previewBooking(ctx, { ...bookingOf(input), employeeId });
       const asking = await whenYouAsk(ctx, [input.timeOffTypeId]);
       return previewOf(preview, asking.get(input.timeOffTypeId)!);
@@ -93,12 +92,4 @@ export function createMcpLeaveToolService({
       };
     },
   };
-}
-
-function requireEmployee(ctx: SecurityContext): string {
-  const employeeId = ctx.user?.employeeId;
-  if (!employeeId) {
-    throw new ApplicationError("FORBIDDEN", NO_EMPLOYEE);
-  }
-  return employeeId;
 }

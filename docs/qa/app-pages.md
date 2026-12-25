@@ -97,6 +97,8 @@ On the same stack, at 1440 and 390 px.
 - [ ] Rename the asset to another asset's name: the reason shows under the title with "Undo"; Undo puts the old name back, with no call.
 - [ ] Click the title, type, press Esc: the old name is back and nothing saved.
 - [ ] On an item, change the status in the side panel: rows show the label left and the value right; the status saves as you go.
+- [ ] Open the same asset in Inventory in two browsers. Change its Notes in one: the other, with nothing typed, shows the new text by itself. Text being typed there stays when the first browser saves another field, and saving your own notes never moves the cursor or reloads the editor.
+- [ ] Type in Notes, a text field or Purchase price and press the browser's Back without leaving the field: the change is saved. Type in one of them and reload: the browser asks first; with nothing typed it does not. Change the tag and press Back: the list shows the new tag.
 - [ ] Press "Edit" on an item. Save is disabled. Change the points: Save enables. Press Cancel: the old points are back.
 - [ ] Change the reference to another item's reference and press Save: "Another item has this reference." under the title; other values kept.
 - [ ] Fix it and press Save: spinner, no toast, the item page opens with the new reference; history shows one entry with every changed field.
@@ -106,7 +108,7 @@ On the same stack, at 1440 and 390 px.
 
 ## List views and side details
 
-- [ ] View tabs, "+" and the list's own actions sit above the card; the card's first row has Filter…, Group, Sort, Columns and "…", and chips take the rows below. A list whose only control is "…" (Assets) keeps its actions beside it. The full personal saved views checks are in [Personal list views](personal-list-views.md).
+- [ ] View tabs, "+" and the list's own actions sit above the card; the card's first row has Filter…, Group, Sort, Columns and "…", and chips take the rows below. A list whose only control is "…" keeps its actions beside it. The full personal saved views checks are in [Personal list views](personal-list-views.md).
 - [ ] Open a plain list address after selecting a view: the last selected built-in or own view returns without `?view=` in the address. An address with `?view=` or chips/sort/columns/group/folded overrides opens that view or the first tab and leaves the remembered view alone. A deleted or hidden remembered view falls back to the first remaining tab and updates memory.
 - [ ] Reorder own views by dragging their tab or with the open view's "…" › Move left/right: built-ins stay first in declared order, the new order persists in the account across reloads and browsers, and More, the phone dropdown and Saved views follow it. A failed order save keeps the order and shows one toast; the next move retries.
 - [ ] On a list with `views`, rename the open view from its "…" › "Rename…" to a 60-character name; the name field is prefilled with the current name, Cancel/Enter work, and the saved tab shows the new name. A taken name shows "You already have a view with this name." under the field and keeps the popover open. A fourth own view folds under "More" and opening it from More shows its name on the trigger cut off on one line.
@@ -114,6 +116,7 @@ On the same stack, at 1440 and 390 px.
 - [ ] Sort's column and Descending set `sort=-date`; the header caret agrees, and on a list with personal views the view saves the sort by itself and the address keeps no `sort`. Pressing the open view clears other address overrides and keeps any word search `q` and its chip.
 - [ ] On an asset with both open and done items, All items shows both. Open items shows the open rows for that asset. Reload `?view=open-items`; an unknown view opens All items.
 - [ ] Press Date three times. The address gets `sort=date`, then `sort=-date`, then drops `sort` and restores the original order.
+- [ ] In Filter… pick a field: its chip appears with its values open. Escape closes them and puts the focus on the chip; pressing Filter… instead opens it. A date field opens its calendar; picking a day closes it and puts the focus on the chip. Reloading or changing view opens no values. Type words that match no field: no Fields or Choice values heading shows.
 - [ ] Use Filter to add Status and a Points range. Add an Assignee filter with a person and repeat with Me. Check the chips and that the rows satisfy all active filters. Clear one chip with its remove button.
 - [ ] Filter until the list says "No matches." Verify the filter controls and chips are still available, inside the table card. Keep typing in a text chip after it matches nothing: the chip keeps focus and its text. Reload with an invalid filter alongside a valid one and check that only the valid chip applies.
 - [ ] Use Columns to add Members and hide other columns; planned rows leave the Members cell empty. The last visible column cannot be hidden. Reload to check the shown columns. Changing view replaces the filters with that view's chips, applies its own saved layout, or the module/list defaults, and takes the list back to its first page.

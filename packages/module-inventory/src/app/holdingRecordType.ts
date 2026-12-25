@@ -1,5 +1,4 @@
 import type { Orm } from "@getbroccoli/sdk/db";
-import { formatShortDay, parseCalendarDate } from "@getbroccoli/sdk/dates";
 import {
   type FieldDescription,
   type PortRecord,
@@ -9,7 +8,9 @@ import {
 } from "@getbroccoli/sdk/records";
 
 import { inventoryHoldings } from "../db";
+import { readsEveryAsset } from "./access";
 import { CONDITION_OPTIONS, conditionLabel } from "./assetFields";
+import { shortDay } from "./holdingRules";
 import { ASSET_RECORD_TYPE, HOLDING } from "./names";
 
 const OUTCOME_OPTIONS = [
@@ -32,7 +33,13 @@ const HOLDING_FIELDS: FieldDescription[] = [
     required: true,
     default: "GOOD",
   },
-  { name: "conditionIn", label: "Condition back", kind: "choice", options: CONDITION_OPTIONS },
+  {
+    name: "conditionIn",
+    label: "Condition back",
+    kind: "choice",
+    options: CONDITION_OPTIONS,
+    required: true,
+  },
   { name: "outcome", label: "Outcome", kind: "choice", options: OUTCOME_OPTIONS },
   { name: "location", label: "Kept at", kind: "link", to: "location" },
   { name: "notes", label: "Notes", kind: "text" },
@@ -42,9 +49,12 @@ const HOLDING_FIELDS: FieldDescription[] = [
   { name: "returned", label: "Returned", kind: "choice", options: OUTCOME_OPTIONS },
 ];
 
-/** Who held an asset and when, and how it came back; only handing out and taking back write it. */
+/**
+ * Who held an asset and when, and how it came back; only handing out and taking back write it. Its
+ * notes, like the asset's, reach only whoever reads every asset.
+ */
 export function holdingRecordType(orm: Orm): RecordTypeRegistration {
-  return storedRecordType(orm, {
+  const holdings = storedRecordType(orm, {
     storage: recordStorage({
       table: inventoryHoldings,
       id: inventoryHoldings.id,
@@ -66,8 +76,16 @@ export function holdingRecordType(orm: Orm): RecordTypeRegistration {
     port: { label: "Holding", labelPlural: "Holdings", title: "title", fields: HOLDING_FIELDS },
     subject: inventoryHoldings.employeeId,
     count: true,
-    complete: (records) => records.map(shownHolding),
+    complete: async (records, ctx) => {
+      const shown = records.map(shownHolding);
+      return !ctx || (await readsEveryAsset(ctx)) ? shown : shown.map(withoutNotes);
+    },
   });
+  return {
+    ...holdings,
+    hiddenFields: async (ctx, ids) =>
+      new Map((await readsEveryAsset(ctx)) ? [] : ids.map((id) => [id, new Set(["notes"])])),
+  };
 }
 
 /** "Now" while held, "Good → Worn", and the outcome the Holders table shows as Returned. */
@@ -77,8 +95,7 @@ function shownHolding(record: PortRecord): PortRecord {
     ...record,
     values: {
       ...record.values,
-      heldUntil:
-        typeof until === "string" && until ? formatShortDay(parseCalendarDate(until)!) : "Now",
+      heldUntil: typeof until === "string" && until ? shortDay(until) : "Now",
       conditionChange: [conditionOut, conditionIn]
         .flatMap((condition) =>
           typeof condition === "string" && condition ? [conditionLabel(condition)] : [],
@@ -87,4 +104,10 @@ function shownHolding(record: PortRecord): PortRecord {
       returned: outcome ?? null,
     },
   };
+}
+
+function withoutNotes(record: PortRecord): PortRecord {
+  const values = { ...record.values };
+  delete values.notes;
+  return { ...record, values };
 }

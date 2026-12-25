@@ -1,6 +1,8 @@
 import { invalidInput } from "@getbroccoli/sdk";
 import { CURRENCY_MINOR_UNITS, multiplyMoney } from "@getbroccoli/sdk/money";
 
+import { sum } from "./sum";
+
 /** A journey's vehicle. Passengers are priced on their own, not as a vehicle. */
 export const MILEAGE_VEHICLES = ["car_or_van", "motorcycle", "bicycle"] as const;
 
@@ -47,6 +49,18 @@ export interface QuotedMileageLine {
   taxableMinor: bigint;
 }
 
+/** A rate that applies from a day on, until a later one for the same vehicle. */
+export interface DatedRate {
+  vehicle: string;
+  effectiveFrom: string;
+}
+
+/** Miles as stored, such as "9880.0", on their spend date. */
+export interface DatedMiles {
+  spendDate: string;
+  miles: string;
+}
+
 /** The lines a journey stores, and where it sits against the year's 10,000 miles. */
 export interface MileageQuote {
   lines: QuotedMileageLine[];
@@ -75,14 +89,66 @@ export function quoteMileage(input: MileageQuoteInput): MileageQuote {
       hmrc: input.passengerPence.hmrc,
     });
   }
-  const lines = bands.filter((band) => band.tenths > 0).map((band) => lineOf(band, input.currency));
+  // A company may pay nothing for one band, such as passengers. The others still pay.
+  const lines = bands
+    .filter((band) => band.tenths > 0)
+    .map((band) => lineOf(band, input.currency))
+    .filter((line) => line.amountMinor > 0n);
   return {
     lines,
-    totalMinor: lines.reduce((sum, line) => sum + line.amountMinor, 0n),
-    taxableMinor: lines.reduce((sum, line) => sum + line.taxableMinor, 0n),
+    totalMinor: sum(lines.map((line) => line.amountMinor)),
+    taxableMinor: sum(lines.map((line) => line.taxableMinor)),
     milesBeforeTenths: input.countedTenths,
-    milesAfterTenths: input.countedTenths + (car ? input.milesTenths : 0),
+    milesAfterTenths: input.countedTenths + yearTenths(input),
   };
+}
+
+/** The tenths a journey adds to the year's 10,000 miles: only a car or van's count. */
+export function yearTenths({
+  vehicle,
+  milesTenths,
+}: Pick<MileageQuoteInput, "vehicle" | "milesTenths">): number {
+  return vehicle === "car_or_van" ? milesTenths : 0;
+}
+
+/** Whether this journey takes the year's car miles past the ones paid at the full rate. */
+export function isPastFullRate(vehicle: MileageVehicle, quote: MileageQuote): boolean {
+  return vehicle === "car_or_van" && quote.milesAfterTenths > TENTHS_AT_LIMIT;
+}
+
+/** A journey no line pays for is not an expense. */
+export function isPayable({ lines }: MileageQuote): boolean {
+  return lines.length > 0;
+}
+
+/** Each vehicle's rate on this day: the latest one already in effect. */
+export function ratesInForce<T extends DatedRate>(rows: readonly T[], day: string): T[] {
+  const best = new Map<string, T>();
+  for (const row of rows) {
+    if (row.effectiveFrom > day) continue;
+    const current = best.get(row.vehicle);
+    if (!current || row.effectiveFrom > current.effectiveFrom) best.set(row.vehicle, row);
+  }
+  return [...best.values()];
+}
+
+export function rateInForce<T extends DatedRate>(
+  rows: readonly T[],
+  vehicle: string,
+  day: string,
+): T | null {
+  return ratesInForce(rows, day).find((row) => row.vehicle === vehicle) ?? null;
+}
+
+/** The claimed car miles of this spend date's tax year, in tenths. */
+export function countedTenths(rows: readonly DatedMiles[] | undefined, spendDate: string): number {
+  const start = taxYearStart(spendDate);
+  const end = taxYearEnd(start);
+  return (rows ?? []).reduce(
+    (total, row) =>
+      row.spendDate >= start && row.spendDate <= end ? total + tenthsOf(row.miles) : total,
+    0,
+  );
 }
 
 /** The 6 April that opens the UK tax year of this spend date. */
@@ -93,7 +159,7 @@ export function taxYearStart(spendDate: string): string {
 }
 
 /** The 5 April that closes the tax year opening on `start`. */
-export function taxYearEnd(start: string): string {
+function taxYearEnd(start: string): string {
   return `${Number(start.slice(0, 4)) + 1}-04-05`;
 }
 
@@ -113,6 +179,13 @@ export function milesText(tenths: number): string {
   const whole = Math.trunc(tenths / 10);
   const fraction = Math.abs(tenths % 10);
   return `${whole}.${fraction}`;
+}
+
+/** A numeric miles value as tenths. "9880.0" is 98800. */
+export function tenthsOf(value: string): number {
+  const [whole = "0", fraction = ""] = value.split(".");
+  const sign = whole.startsWith("-") ? -1 : 1;
+  return sign * (Number(whole.replace("-", "")) * 10 + Number(fraction[0] ?? "0"));
 }
 
 interface Band {

@@ -1,11 +1,10 @@
-import { formatShortDay, parseCalendarDate } from "@getbroccoli/sdk/dates";
 import type { Orm } from "@getbroccoli/sdk/db";
 import type {
   NotificationEmailContent,
   NotificationEmailTemplate,
 } from "@getbroccoli/sdk/notifications";
 
-import { assetRepository } from "../db";
+import { shortDay } from "./holdingRules";
 import { HOLDING_RECORD_TYPE } from "./names";
 import { readHolding } from "./readHolding";
 
@@ -24,17 +23,9 @@ export function assetHandedOutEmail(orm: Orm): NotificationEmailTemplate<HandedO
     readValues: async (_recipient, recordId) => {
       const holding = await readHolding(orm, recordId);
       if (!holding) return null;
-      const { assetId, title, returnBy } = holding;
-      // The holding stores the composed title, not the tag the holder's page is addressed by.
-      // A holding cannot outlive its asset, so a missing row is a broken read, not another link.
-      const asset = (await assetRepository(orm).findByIds([assetId]))[0];
-      if (!asset) return null;
+      const { title, tag, returnBy } = holding;
       return {
-        values: {
-          title,
-          returnBy,
-          path: `/my-inventory/${encodeURIComponent(asset.tag)}`,
-        },
+        values: { title, returnBy, path: `/my-inventory/${encodeURIComponent(tag)}` },
         senderName: null,
       };
     },
@@ -43,12 +34,9 @@ export function assetHandedOutEmail(orm: Orm): NotificationEmailTemplate<HandedO
 }
 
 function renderHandedOut({ title, returnBy, path }: HandedOutValues): NotificationEmailContent {
-  const returnDay = returnBy && parseCalendarDate(returnBy);
   return {
     subject: `${title} was handed to you`,
-    blocks: returnDay
-      ? [{ type: "paragraph", text: `Return it by ${formatShortDay(returnDay)}.` }]
-      : [],
+    blocks: returnBy ? [{ type: "paragraph", text: `Return it by ${shortDay(returnBy)}.` }] : [],
     action: {
       label: "Open asset",
       path,

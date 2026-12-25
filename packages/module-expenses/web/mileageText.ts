@@ -1,7 +1,7 @@
 import type { MileageBand, MileageVehicle } from "./__generated__/graphql";
 import { t } from "./i18n";
 
-/** Miles the higher company rate covers in one tax year. The bar fills to this. */
+/** Full width of the higher-rate bar. Only the server's bands decide what a mile pays. */
 const HIGHER_RATE_MILES = 10_000;
 
 /** At most 99999.9 miles, one decimal, matching the journey the server accepts. */
@@ -41,17 +41,6 @@ export function higherRateFill(milesAfter: string): number {
   const miles = Number(milesAfter);
   if (!Number.isFinite(miles) || miles <= 0) return 0;
   return Math.min(100, (miles / HIGHER_RATE_MILES) * 100);
-}
-
-/**
- * True when this journey starts under 10,000 miles and finishes over that line.
- * A journey that is already past the line does not cross it.
- */
-export function crossesHigherRate(milesBefore: string, milesAfter: string): boolean {
-  const before = quoteTenths(milesBefore);
-  const after = quoteTenths(milesAfter);
-  if (before === null || after === null) return false;
-  return before < HIGHER_RATE_MILES * 10 && after > HIGHER_RATE_MILES * 10;
 }
 
 /**
@@ -117,11 +106,4 @@ export function carRateWarning(rate: CarRate): string | null {
     });
   }
   return null;
-}
-
-/** Tenths in a quote's mile string, including zero. Null when it is not one decimal. */
-function quoteTenths(miles: string): number | null {
-  const match = /^(\d+)(?:\.(\d))?$/.exec(miles);
-  if (!match) return null;
-  return Number(match[1]) * 10 + Number(match[2] ?? "0");
 }

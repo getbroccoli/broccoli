@@ -1,6 +1,6 @@
 import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 
-import type { Money } from "../expenseText";
+import { type Money, subtotalsText } from "../expenseText";
 import { t } from "../i18n";
 
 type ClaimLine = {
@@ -10,10 +10,10 @@ type ClaimLine = {
   total: Money;
 };
 
-type Props = { claims: readonly ClaimLine[]; total: Money | null };
+type Props = { claims: readonly ClaimLine[] };
 
 /** The claims in a Mark paid dialog, with their total. */
-export function PaidClaimTable({ claims, total }: Props) {
+export function PaidClaimTable({ claims }: Props) {
   return (
     <div className="overflow-x-auto rounded-lg border border-border text-sm">
       <table className="w-full">
@@ -27,7 +27,7 @@ export function PaidClaimTable({ claims, total }: Props) {
         <tbody>
           {claims.map((claim) => (
             <tr key={claim.id} className="border-b border-border">
-              <td className="px-3 py-2">{claim.title}</td>
+              <td className="px-3 py-2 wrap-anywhere">{claim.title}</td>
               <td className="px-3 py-2">{claim.employeeName}</td>
               <td className="px-3 py-2 text-right tabular-nums">{formatMoneyValue(claim.total)}</td>
             </tr>
@@ -41,7 +41,7 @@ export function PaidClaimTable({ claims, total }: Props) {
                 : t("management.claimsCount", { count: String(claims.length) })}
             </td>
             <td className="px-3 py-2 text-right font-medium tabular-nums">
-              {total && formatMoneyValue(total)}
+              {subtotalsText(claims.map(({ total }) => total))}
             </td>
           </tr>
         </tfoot>

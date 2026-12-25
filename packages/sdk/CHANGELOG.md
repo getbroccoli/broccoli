@@ -1,5 +1,95 @@
 # @getbroccoli/sdk
 
+## 0.2.11
+
+### Added
+
+- `@getbroccoli/sdk/exchangeRates` does the arithmetic of a rate exactly: `convertMinor` converts an amount, `cardRate` gives the rate a card used, `differsFromReference` compares two rates, `isUsableRate` checks a typed one, and `parseRate` and `formatRate` read and write one.
+- `divideHalfAway` in `@getbroccoli/sdk/money` divides whole numbers and rounds half away from zero, as `multiplyMoney` does.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- Nothing.
+
+## 0.2.10
+
+### Added
+
+- `csvTextOf` in the new `@getbroccoli/sdk/csv` writes rows as a CSV file a spreadsheet opens safely, and `withoutFormulaGuard` reads such a cell back.
+- `nameTakenOr` in `@getbroccoli/sdk/db` turns a write that breaks a unique name into `INVALID_INPUT` on `name`, code `taken`.
+- `requireEmployee` in `@getbroccoli/sdk/security` gives the caller's own employee id, or refuses with your message.
+
+### Changed
+
+- `labelConditions` matches nothing when it gets both `none` and `mustHaveLabels`. It used to ignore `mustHaveLabels`.
+
+### What to change in your module
+
+- Nothing.
+
+## 0.2.9
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- A field a record type's `hiddenFields` names for the reader, and whose value the record leaves out, no longer shows as an empty field in their forms, and its list cell cannot be edited. Saving used to write the empty value over the hidden one.
+
+### What to change in your module
+
+- If your port's `read` and `list` leave out a value some readers may not see, name its field in `hiddenFields`, and keep it out of a list's `bulkSetFields`.
+
+## 0.2.8
+
+### Added
+
+- `formatDay` in `@getbroccoli/sdk/dates` names a day as `formatShortDay` does, such as "Fri 20 Nov", and one of another year than today's with its year, "20 Nov 2025".
+
+### Changed
+
+- An import reads a money field with the "<label> currency" column an export writes beside it, and refuses an amount with a mark it cannot read, such as `$12` at a company in pounds, instead of taking it as the company's currency.
+
+### What to change in your module
+
+- Where a text may name a day of another year, use `formatDay` in place of `formatShortDay`.
+
+## 0.2.7
+
+### Added
+
+- A record type's `create` may give `check`: the refusal each row of an import would get, so the import's review shows it before anyone approves.
+
+### Changed
+
+- An import creates a missing linked record in the same transaction as the first row that names it. When that row is refused, the linked record is not left behind.
+- A menu entry with `requiresProfile` also shows to Admins and Owners, who hold every right on modules' objects.
+- The module guide explains `create.check` and the web part `personRemoval`.
+
+### What to change in your module
+
+- If a type's `create` has `createsMissing`, read the linked record in `run` through `tx`: another connection does not see it yet.
+- If `run` can refuse a row, such as for a value already in use, add `check`.
+
+## 0.2.6
+
+### Added
+
+- `keepAttachments` on a record type with `attachments: true` returns why a record's files may not be deleted now, or null when they may. Core refuses the delete with that sentence, and the record's attachments show it instead of Delete. Adding a file stays possible.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- Nothing. Without `keepAttachments`, files are deleted as before.
+
 ## 0.2.5
 
 ### Added

@@ -13,7 +13,7 @@ export interface DocumentCategory {
    * category starts with. Null leaves both to the permission profiles.
    */
   visibility: DocumentVisibility | null;
-  /** The one category a setup without categories keeps its files in. */
+  /** The only category of its kind, in a company that keeps those files without categories. */
   general: boolean;
 }
 

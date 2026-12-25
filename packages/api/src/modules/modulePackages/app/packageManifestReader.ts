@@ -66,7 +66,8 @@ const WORKER_LIMITS = { maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 3
 
 /**
  * From source, Node strips the worker's types but cannot resolve our extensionless imports; this
- * hook adds `.ts` or `/index.ts`. The built JavaScript needs none.
+ * hook adds `.ts` or `/index.ts`. The `development` condition reads our packages' source too, so no
+ * build is needed first. The built JavaScript needs neither.
  */
 const SOURCE_RESOLVE_HOOK = `import { registerHooks } from "node:module";
 registerHooks({ resolve(specifier, context, next) {
@@ -77,5 +78,11 @@ registerHooks({ resolve(specifier, context, next) {
   }
 } });`;
 const SOURCE_MODE_OPTIONS = FROM_SOURCE
-  ? { execArgv: ["--import", `data:text/javascript,${encodeURIComponent(SOURCE_RESOLVE_HOOK)}`] }
+  ? {
+      execArgv: [
+        "--conditions=development",
+        "--import",
+        `data:text/javascript,${encodeURIComponent(SOURCE_RESOLVE_HOOK)}`,
+      ],
+    }
   : {};

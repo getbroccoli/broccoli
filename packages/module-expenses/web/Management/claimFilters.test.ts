@@ -1,18 +1,12 @@
 import { expect, test } from "vitest";
 
-import {
-  chipsOf,
-  claimExportOf,
-  claimQueryOf,
-  filterSearchOf,
-  pendingChipsOf,
-} from "./claimFilters";
+import { chipsOf, claimQueryOf, filterSearchOf } from "./claimFilters";
 
 const AISHA = "019b0000-0000-7000-8000-000000000001";
 const SAM = "019b0000-0000-7000-8000-000000000002";
 const CLIENT = "019b0000-0000-7000-8000-000000000003";
 
-test("a person, a submitted range and a label narrow the list and both exports", () => {
+test("a person, a submitted range and a label narrow the list", () => {
   const search = filterSearchOf(
     [
       { field: "employee", operator: "isAnyOf", value: [AISHA, SAM] },
@@ -29,12 +23,6 @@ test("a person, a submitted range and a label narrow the list and both exports",
     submittedTo: "2026-12-01",
     labelIds: [CLIENT],
   });
-  expect(claimExportOf(search, "paid").filter).toEqual([
-    { field: "status", inJson: ["paid"] },
-    { field: "employee", inJson: [AISHA, SAM] },
-    { field: "submitted", fromJson: "2026-09-01", toJson: "2026-12-01" },
-    { field: "labels", inJson: [CLIENT] },
-  ]);
   expect(chipsOf(search)).toEqual([
     { field: "employee", operator: "isAnyOf", value: [AISHA, SAM] },
     { field: "submitted", operator: "between", value: ["2026-09-01", "2026-12-01"] },
@@ -94,10 +82,9 @@ test("an empty employee stays a chip", () => {
   ]);
 });
 
-test("a date chip with no day stays on the bar and off the address", () => {
+test("a date chip with no day stays off the address", () => {
   const unfinished = { field: "submitted", operator: "atLeast" as const, value: null };
   const chips = [unfinished, { field: "labels", operator: "isAnyOf" as const, value: [CLIENT] }];
-  expect(pendingChipsOf(chips, null)).toEqual([unfinished]);
   expect(filterSearchOf(chips, null)).toEqual({ labels: CLIENT });
 });
 
@@ -116,5 +103,4 @@ test("an empty label becomes unlabelled", () => {
 test("a cleared bar filters nothing", () => {
   expect(filterSearchOf([], null)).toEqual({});
   expect(claimQueryOf({}, "all").statuses).toBeNull();
-  expect(claimExportOf({}, "all").filter).toEqual([]);
 });

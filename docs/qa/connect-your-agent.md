@@ -25,7 +25,7 @@ As the Employee, with time off turned on, a manager set and Annual leave left:
 
 - [ ] "How much annual leave do I have left?" answers with the same remaining and waiting days as the person's panel.
 - [ ] "Ask for next Monday to Wednesday off, half day on Wednesday" first shows the days, the total (2.5 days) and the balance after, and asks to confirm; nothing is saved before the confirmation.
-- [ ] After confirming, the agent says it is waiting for approval; the person's panel shows the days waiting, and the manager's My tasks has "Approve …'s Annual leave, …".
+- [ ] After confirming, the agent says it is waiting for approval; the person's panel shows the days waiting, and the manager's My tasks has "…'s Annual leave, …".
 - [ ] Asking for the same days again is refused as a clash; no second request appears.
 - [ ] Sickness (No approval) is booked straight away: on the calendar at once, and the manager gets no task.
 - [ ] "What do I need to do?" lists the person's tasks with links that open them in Broccoli.

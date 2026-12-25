@@ -14,7 +14,7 @@ A manual check of the home page against a development stack: what needs you, who
 - [ ] Finishing self-hosted setup ("Create account") ends on Today (`/`), with "Today" highlighted first in the menu.
 - [ ] Finishing managed setup ("Start using Broccoli" on `/setup/ready`) ends on Today.
 - [ ] Signing out and in again without a `redirect` ends on Today.
-- [ ] The title reads "Good morning, {first name}", "Good afternoon, …" or "Good evening, …" by the computer's clock (before 12:00, before 18:00, after), with today's date under it, such as "Friday 27 November". An owner without an employee record reads "Good morning" with no name and has no "Your time off".
+- [ ] The title reads "Good morning, {first name}", "Good afternoon, …" or "Good evening, …" by the computer's clock (before 12:00, before 18:00, after), with today's date under it, such as "Friday 27 November". An owner without an employee record reads "Good morning" with no name and has no "Your time off". Left open past midnight in London, by ten past the page shows the new date.
 - [ ] No card invites you to connect your agent; "Your agent" stays in the menu.
 
 ## Needs you
@@ -44,6 +44,11 @@ A manual check of the home page against a development stack: what needs you, who
 - [ ] With nothing booked in the next two months, it reads "Nothing booked in the next 2 months."
 - [ ] With time off turned off ("Skip, turn on later" in setup), the card shows no request button.
 - [ ] "See all" opens the Time off page on this month.
+
+## Decided for you
+
+- [ ] As the manager, reject one of the report's requests with a comment and approve another. As the report, "Decided for you" lists both: the request's title, "Rejected by {manager} · {date}" with a red dot and the comment under it, and "Approved by {manager} · {date}" with a green dot. The title opens the task.
+- [ ] A decision older than a week leaves the card; without any, the card is not there.
 
 ## Coming up
 

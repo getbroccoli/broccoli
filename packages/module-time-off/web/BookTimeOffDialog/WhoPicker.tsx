@@ -1,5 +1,6 @@
 import { CaretDown } from "@phosphor-icons/react";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
+import { PersonLine } from "@getbroccoli/web-sdk/people";
 import {
   Button,
   cn,
@@ -12,8 +13,9 @@ import {
   PopoverTrigger,
 } from "@getbroccoli/web-sdk/ui";
 
-import { type Person, PersonLine } from "./PersonLine";
 import { t } from "../i18n";
+
+type Person = NonNullable<ComponentProps<typeof PersonLine>["person"]> & { id: string };
 
 type Props = {
   people: Person[];

@@ -1,49 +1,37 @@
 import { describe, expect, it } from "vitest";
 
-import { cardRate, convertMinor, differsFromReference } from "./foreignAmount";
+import { shareCharged, tenPlaces } from "./foreignAmount";
 
-describe("convertMinor", () => {
-  it("converts 50 euros at the ECB rate to pence", () => {
-    expect(convertMinor(5000n, "0.8624000000", 2, 2)).toBe(4312n);
+describe("shareCharged", () => {
+  it.each([
+    { split: "one line", charged: 999n, foreign: [1234n], shares: [999n] },
+    { split: "an even split", charged: 1000n, foreign: [500n, 500n], shares: [500n, 500n] },
+    { split: "a tie, first line", charged: 1001n, foreign: [1n, 1n], shares: [500n, 501n] },
+    {
+      split: "a penny over",
+      charged: 1000n,
+      foreign: [401n, 400n, 400n],
+      shares: [334n, 333n, 333n],
+    },
+    { split: "tiny lines", charged: 300n, foreign: [1000n, 1n, 1n], shares: [298n, 1n, 1n] },
+  ])("shares $split", ({ charged, foreign, shares }) => {
+    expect(shareCharged(charged, foreign)).toEqual(shares);
   });
 
-  it("converts 150 euros at the ECB rate to pence", () => {
-    expect(convertMinor(15000n, "0.8624000000", 2, 2)).toBe(12936n);
-  });
-
-  it("rounds 30 euros at the ECB rate half up to pence", () => {
-    expect(convertMinor(3000n, "0.8624000000", 2, 2)).toBe(2587n);
-  });
-
-  it("multiplies a zero-decimal currency by 100 for pence scale", () => {
-    expect(convertMinor(1500n, "0.0050000000", 0, 2)).toBe(750n);
-  });
-
-  it("rounds half up", () => {
-    expect(convertMinor(1n, "0.5000000000", 2, 2)).toBe(1n);
-  });
-});
-
-describe("cardRate", () => {
-  it("divides the card charge by the foreign amount to 10 places", () => {
-    expect(cardRate(16074n, 18000n, 2, 2)).toBe("0.8930000000");
-  });
-
-  it("keeps trailing zeros on a card rate", () => {
-    expect(cardRate(4000n, 5000n, 2, 2)).toBe("0.8000000000");
+  it("adds up to the charge and pays every one of 50 lines", () => {
+    const foreign = [90_000n, ...Array.from({ length: 49 }, (_, index) => BigInt(1 + (index % 7)))];
+    for (const charged of [50n, 75n, 99n, 1_000n, 77_777n]) {
+      const shares = shareCharged(charged, foreign);
+      expect(shares.reduce((sum, share) => sum + share, 0n)).toBe(charged);
+      expect(shares.every((share) => share > 0n)).toBe(true);
+    }
   });
 });
 
-describe("differsFromReference", () => {
-  it("flags a card rate more than the tolerance from the reference", () => {
-    expect(differsFromReference("0.8930000000", "0.8624000000", 2)).toBe(true);
-  });
-
-  it("does not flag a card rate within the tolerance", () => {
-    expect(differsFromReference("0.8930000000", "0.8624000000", 5)).toBe(false);
-  });
-
-  it("does not flag an equal rate with no tolerance", () => {
-    expect(differsFromReference("0.8624000000", "0.8624000000", 0)).toBe(false);
-  });
+it.each([
+  ["1", "1.0000000000"],
+  ["0.86", "0.8600000000"],
+  ["0.0000000001", "0.0000000001"],
+])("stores a rate of %s as %s", (rate, stored) => {
+  expect(tenPlaces(rate)).toBe(stored);
 });

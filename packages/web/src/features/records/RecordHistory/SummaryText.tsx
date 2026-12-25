@@ -30,6 +30,7 @@ export function SummaryText({ summary }: Props) {
         </>
       );
     case "created":
+      if (summary.labels.length === 0 && !summary.title) return t("records.history.createdPlain");
       return (
         <>
           {summary.title

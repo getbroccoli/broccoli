@@ -1,5 +1,5 @@
+import { requireEmployee } from "@getbroccoli/sdk/security";
 import { z } from "zod";
-import { ApplicationError } from "@getbroccoli/sdk";
 import type { PageActionRegistration } from "@getbroccoli/sdk/module";
 import type { Records } from "@getbroccoli/sdk/records";
 
@@ -13,8 +13,7 @@ export function itemPrivacyActions(records: Records) {
     "acme.example.createItem": {
       params: z.strictObject({ reference: z.string().trim().min(1).max(40) }),
       run: async (ctx, tx, { reference }) => {
-        const assigneeId = ctx.user?.employeeId;
-        if (!assigneeId) throw new ApplicationError("FORBIDDEN", "You are not allowed to do this.");
+        const assigneeId = requireEmployee(ctx, "You are not allowed to do this.");
         await records.requireCreate(
           ctx,
           ITEM,

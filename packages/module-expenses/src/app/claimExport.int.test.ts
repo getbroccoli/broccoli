@@ -88,6 +88,25 @@ test("an empty paid date matches only unpaid claims", async ({ orm, seed }) => {
   expect(exported.text).toBe("\uFEFFClaim\r\nUnpaid lunch\r\n");
 });
 
+test("exports the reference finance typed when it paid", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const finance = await financeEmployee(orm, seed);
+  const employee = await expensesEmployee(orm, seed);
+  const { id } = await claim(services, employee.ctx, "Lunch");
+  await orm.execute(sql`
+    update expense_claims
+    set status = 'paid', paid_on = '2026-12-01', payment_method = 'payroll',
+      payment_reference = 'DEC-26'
+    where id = ${id}
+  `);
+
+  const exported = await exportPort(orm).exportRecords(finance.ctx, CLAIM_RECORD_TYPE, {
+    fields: ["title", "paymentReference"],
+  });
+
+  expect(exported.text).toBe("\uFEFFClaim,Payment reference\r\nLunch,DEC-26\r\n");
+});
+
 test("a submitted day keeps the claims from that London day", async ({ orm, seed }) => {
   const services = expensesServices(orm);
   const finance = await financeEmployee(orm, seed);

@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import {
   categoryText,
@@ -12,9 +12,17 @@ import {
   quoteFailureText,
   receiptMismatchText,
   saveFailureText,
-  selectedTotal,
   submittedDay,
+  subtotalsText,
 } from "./expenseText";
+
+// A day of another year reads differently, so the year stands still.
+beforeAll(() => {
+  vi.useFakeTimers({ now: new Date("2026-12-24T12:00:00Z"), toFake: ["Date"] });
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 it("adds up lines and the VAT their gross amounts hold", () => {
   const lines = [
@@ -28,23 +36,33 @@ it("adds up lines and the VAT their gross amounts hold", () => {
   });
 });
 
-it("rounds half a penny of VAT up, as the server does", () => {
-  expect(linesSum([{ amount: "0.21", vatRate: "REDUCED_5" }], "GBP")?.vat.minor).toBe("1");
+// The same cases as src/domain/expenseLines.test.ts: change both together.
+const VAT_CASES = [
+  ["180.00", "STANDARD_20", "3000"],
+  ["0.03", "STANDARD_20", "1"],
+  ["0.02", "STANDARD_20", "0"],
+  ["0.21", "REDUCED_5", "1"],
+  ["45.20", "ZERO_RATED", "0"],
+  ["45.20", "NO_VAT", "0"],
+] as const;
+
+it.each(VAT_CASES)("finds the VAT inside %s at %s: %s", (amount, vatRate, vat) => {
+  expect(linesSum([{ amount, vatRate }], "GBP")?.vat.minor).toBe(vat);
 });
 
 it.each(["", "abc", "1.234", "0", "-5"])("has no sum while an amount reads %j", (amount) => {
   expect(linesSum([{ amount, vatRate: "NO_VAT" }], "GBP")).toBeNull();
 });
 
-it("adds up the selected expenses only", () => {
-  const rows = [
-    { id: "a", total: { minor: "5430", currency: "GBP" } },
-    { id: "b", total: { minor: "680", currency: "GBP" } },
-    { id: "c", total: { minor: "999", currency: "GBP" } },
+it("adds up amounts, with a subtotal for each currency", () => {
+  const pounds = [
+    { minor: "5430", currency: "GBP" },
+    { minor: "680", currency: "GBP" },
   ];
 
-  expect(selectedTotal(rows, new Set(["a", "b"]))).toEqual({ minor: "6110", currency: "GBP" });
-  expect(selectedTotal(rows, new Set())).toBeNull();
+  expect(subtotalsText(pounds)).toBe("£61.10");
+  expect(subtotalsText([...pounds, { minor: "800", currency: "EUR" }])).toBe("£61.10 + €8.00");
+  expect(subtotalsText([])).toBe("");
 });
 
 it("splits a decided claim into what was submitted, rejected and is to pay", () => {
@@ -58,6 +76,20 @@ it("splits a decided claim into what was submitted, rejected and is to pay", () 
     submitted: { minor: "21460", currency: "GBP" },
     rejected: { minor: "2820", currency: "GBP" },
     toPay: { minor: "18640", currency: "GBP" },
+  });
+});
+
+it("shows what a paid claim paid, not that it is still to pay", () => {
+  const claim = {
+    status: "PAID",
+    submittedTotal: { minor: "15671", currency: "GBP" },
+    total: { minor: "14200", currency: "GBP" },
+  };
+
+  expect(claimMoney(claim)).toEqual({
+    submitted: { minor: "15671", currency: "GBP" },
+    rejected: { minor: "1471", currency: "GBP" },
+    paid: { minor: "14200", currency: "GBP" },
   });
 });
 
@@ -105,14 +137,17 @@ it("dates a claim by its London day, not its UTC one", () => {
 });
 
 it("says every expense is claimed only to someone who has expenses", () => {
-  expect(emptyExpensesText({ showAll: false, hasExpenses: true })).toBe(
+  expect(emptyExpensesText({ showAll: false, hasExpenses: true, canRecord: true })).toBe(
     "Every expense is claimed.",
   );
-  expect(emptyExpensesText({ showAll: false, hasExpenses: false })).toBe(
+  expect(emptyExpensesText({ showAll: false, hasExpenses: false, canRecord: true })).toBe(
     "No expenses yet. Add one with New expense.",
   );
-  expect(emptyExpensesText({ showAll: true, hasExpenses: true })).toBe(
+  expect(emptyExpensesText({ showAll: true, hasExpenses: true, canRecord: true })).toBe(
     "No expenses yet. Add one with New expense.",
+  );
+  expect(emptyExpensesText({ showAll: false, hasExpenses: true, canRecord: false })).toBe(
+    "No expenses to show.",
   );
 });
 
@@ -123,9 +158,35 @@ it("explains a refused amount or date by its field", () => {
   });
 
   expect(saveFailureText(refused("lines.0.amount", "positive"))).toBe(
-    "Each amount is a number above 0, such as 12.50.",
+    "Each amount is a number above 0, without commas or extra decimals, such as 12.50.",
+  );
+  expect(saveFailureText(refused("lines.0.original", "invalid"))).toBe(
+    "Check the amount in the other currency: a number above 0, without commas or extra decimals.",
+  );
+  expect(saveFailureText(refused("chargedTotal", "invalid"))).toBe(
+    "Check what your card charged: a number above 0, without commas or extra decimals.",
+  );
+  expect(saveFailureText(refused("rate", "invalid"))).toBe(
+    "Check the exchange rate: it is a number above 0, such as 0.85.",
   );
   expect(saveFailureText(refused("spendDate", "in_future"))).toBe("The date can’t be after today.");
+  expect(saveFailureText(refused("merchant", "required"))).toBe("An expense needs a merchant.");
+});
+
+it("explains a refused company setting by its field", () => {
+  const refused = (field: string) => ({
+    message: "The input is invalid.",
+    fields: [{ field, code: "invalid" }],
+  });
+
+  expect(saveFailureText(refused("receiptRequiredAbove"))).toBe(
+    "Check “Receipt required above”: a number of 0 or more, without commas, currency signs or extra decimals.",
+  );
+  expect(saveFailureText(refused("maxSpendAgeDays"))).toBe(
+    "Enter a whole number of days up to 3650, such as 90.",
+  );
+  expect(saveFailureText(refused("fullDayMinor"))).toBe("One of these rates is too high.");
+  expect(saveFailureText(refused("ukLateMinor"))).toBe("One of these rates is too high.");
 });
 
 it.each([
@@ -177,16 +238,31 @@ it("falls back to the error's message for any other refusal", () => {
   expect(saveFailureText(null)).toBeUndefined();
 });
 
+it.each([
+  ["claimIds", "Mark at most 50 claims paid at a time."],
+  ["expenseIds", "Claim at most 100 expenses at a time."],
+])("names the limit when too many %s are picked", (field, text) => {
+  expect(
+    saveFailureText({ message: "The input is invalid.", fields: [{ field, code: "too_many" }] }),
+  ).toBe(text);
+});
+
 it("calls a line without a category Mileage", () => {
   expect(categoryText([{ category: null }])).toBe("Mileage");
 });
 
-it("names a mileage expense by its whole miles", () => {
-  expect(expenseName({ ...receipt, kind: "MILEAGE", miles: "38.0" })).toBe("Mileage · 38 miles");
+it("names a mileage expense by its whole miles and where it went", () => {
+  const mileage = { miles: "38.0", destination: "York", returnJourney: false };
+
+  expect(expenseName({ ...receipt, kind: "MILEAGE", mileage })).toBe("Mileage · 38 miles to York");
 });
 
-it("keeps a decimal of a mileage expense's miles", () => {
-  expect(expenseName({ ...receipt, kind: "MILEAGE", miles: "38.5" })).toBe("Mileage · 38.5 miles");
+it("keeps a decimal of a return journey's miles", () => {
+  const mileage = { miles: "38.5", destination: "York", returnJourney: true };
+
+  expect(expenseName({ ...receipt, kind: "MILEAGE", mileage })).toBe(
+    "Mileage · 38.5 miles to York and back",
+  );
 });
 
 it("names a receipt by its merchant", () => {
@@ -241,5 +317,5 @@ const receipt = {
   kind: "RECEIPT",
   merchant: null,
   description: null,
-  miles: null,
+  mileage: null,
 } as const;

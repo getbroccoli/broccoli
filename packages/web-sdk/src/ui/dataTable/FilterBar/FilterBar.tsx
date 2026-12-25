@@ -3,16 +3,18 @@ import { type ReactNode, useState } from "react";
 import { X } from "@phosphor-icons/react";
 
 import { Button } from "../../button";
-import { type FilterChip, type FilterField, isAvailable } from "../filterChips";
+import { type FilterChip, type FilterField, isAvailable, newChip } from "../filterChips";
 import { FilterChipControl } from "./FilterChipControl";
 import { FilterCommand } from "./FilterCommand";
+import { filterBarText } from "./filterBarText";
 
 type Props = {
   fields: readonly FilterField[];
   chips: readonly FilterChip[];
   onChange: (chips: FilterChip[]) => void;
   maxChips: number;
-  text: FilterBarText;
+  /** The bar's phrases; the shared ones unless a screen words them its own way. */
+  text?: FilterBarText;
   children?: ReactNode;
   renderPersonPicker?: (props: FilterPersonPickerProps) => ReactNode;
   personLabel?: (id: string) => string | undefined;
@@ -35,7 +37,7 @@ export function FilterBar({
   chips,
   onChange,
   maxChips,
-  text,
+  text = filterBarText(),
   children,
   renderPersonPicker,
   personLabel,
@@ -48,7 +50,9 @@ export function FilterBar({
     ({ kind }) =>
       (kind !== "person" || renderPersonPicker) && (kind !== "link" || renderLinkPicker),
   );
-  const { keys, remove } = useChipKeys(chips.length);
+  const { keys, nextKey, remove } = useChipKeys(chips.length);
+  const idOf = (field: string, key: number | undefined) => `${field}:${key}`;
+  const [openId, setOpenId] = useState<string | null>(null);
   return (
     <>
       {children}
@@ -56,7 +60,14 @@ export function FilterBar({
         fields={offered}
         text={text}
         canAdd={chips.length < maxChips && offered.length > 0}
-        onAdd={(chip) => onChange([...chips, chip])}
+        onAddField={(field) => {
+          onChange([...chips, newChip(field)]);
+          setOpenId(idOf(field.name, nextKey));
+        }}
+        onAddValue={(field, value) => {
+          onChange([...chips, { ...newChip(field), value: [value] }]);
+          setOpenId(null);
+        }}
         search={search}
         views={views}
       />
@@ -81,23 +92,28 @@ export function FilterBar({
               </Button>
             </span>
           )}
-          {chips.map((chip, index) => (
-            <FilterChipControl
-              key={`${chip.field}:${keys[index]}`}
-              chip={chip}
-              field={offered.find(({ name }) => name === chip.field)}
-              available={isAvailable(chip, offered)}
-              onChange={(next) => onChange(chips.map((item, i) => (i === index ? next : item)))}
-              onRemove={() => {
-                remove(index);
-                onChange(chips.filter((_, i) => i !== index));
-              }}
-              text={text}
-              renderPersonPicker={renderPersonPicker}
-              personLabel={personLabel}
-              renderLinkPicker={renderLinkPicker}
-            />
-          ))}
+          {chips.map((chip, index) => {
+            const id = idOf(chip.field, keys[index]);
+            return (
+              <FilterChipControl
+                key={id}
+                chip={chip}
+                field={offered.find(({ name }) => name === chip.field)}
+                available={isAvailable(chip, offered)}
+                open={id === openId}
+                onOpenChange={(open) => setOpenId(open ? id : null)}
+                onChange={(next) => onChange(chips.map((item, i) => (i === index ? next : item)))}
+                onRemove={() => {
+                  remove(index);
+                  onChange(chips.filter((_, i) => i !== index));
+                }}
+                text={text}
+                renderPersonPicker={renderPersonPicker}
+                personLabel={personLabel}
+                renderLinkPicker={renderLinkPicker}
+              />
+            );
+          })}
           <Button
             variant="ghost"
             size="sm"
@@ -136,6 +152,8 @@ function useChipKeys(count: number) {
   }
   return {
     keys: state.keys,
+    /** The key the next added chip gets. */
+    nextKey: state.nextKey,
     remove: (index: number) => setState({ ...state, removed: index }),
   };
 }

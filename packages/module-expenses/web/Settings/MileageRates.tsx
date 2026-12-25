@@ -1,6 +1,5 @@
 import { usePayloadMutation, useQuery } from "@getbroccoli/web-sdk/data";
-import { Button, Input, Skeleton } from "@getbroccoli/web-sdk/ui";
-import { Info } from "@phosphor-icons/react";
+import { Button, Input, Notice, Skeleton } from "@getbroccoli/web-sdk/ui";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
@@ -10,7 +9,7 @@ import {
   MyExpensesDocument,
   UpdateMileageRatesDocument,
 } from "../__generated__/graphql";
-import { saveFailureText } from "../expenseText";
+import { failureText } from "../failureText";
 import { t } from "../i18n";
 import { carRateWarning, hmrcRateText } from "../mileageText";
 
@@ -46,11 +45,14 @@ function RatesTable({ rates }: { rates: readonly Rate[] }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => draftOf(rates));
   const [invalid, setInvalid] = useState(false);
-  const [save, { loading, error, payloadError }] = usePayloadMutation(UpdateMileageRatesDocument, {
-    // A rate has no id, so the list query cannot be updated from the payload.
-    refetch: [MileageRatesDocument, MyExpensesDocument],
-  });
-  const failure = saveFailureText(payloadError) ?? error?.message;
+  const [save, { loading, error, payloadError, reset }] = usePayloadMutation(
+    UpdateMileageRatesDocument,
+    {
+      // A rate has no id, so the list query cannot be updated from the payload.
+      refetch: [MileageRatesDocument, MyExpensesDocument],
+    },
+  );
+  const failure = failureText({ payloadError, error });
   const shown = rates.map((rate) => displayed(rate, editing ? draft : null));
   const warning = shown.map(carRateWarning).find((text) => text !== null) ?? null;
 
@@ -83,9 +85,9 @@ function RatesTable({ rates }: { rates: readonly Rate[] }) {
               size="sm"
               disabled={loading}
               onClick={() => {
-                setDraft(draftOf(rates));
                 setEditing(false);
                 setInvalid(false);
+                reset();
               }}
             >
               {t("settings.expenses.cancel")}
@@ -95,7 +97,15 @@ function RatesTable({ rates }: { rates: readonly Rate[] }) {
             </Button>
           </div>
         ) : (
-          <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setDraft(draftOf(rates));
+              setEditing(true);
+            }}
+          >
             {t("settings.expenses.rates.edit")}
           </Button>
         )}
@@ -113,15 +123,7 @@ function RatesTable({ rates }: { rates: readonly Rate[] }) {
           {t("settings.expenses.rates.saveFailed", { message: failure })}
         </p>
       )}
-      {warning && (
-        <p
-          role="status"
-          className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
-        >
-          <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
-          <span>{warning}</span>
-        </p>
-      )}
+      {warning && <Notice>{warning}</Notice>}
       <p className="text-sm text-muted-foreground">{t("mileage.footnote")}</p>
     </form>
   );
@@ -164,18 +166,22 @@ function RateGrid({ rates, editing, draft, disabled, onChange }: GridProps) {
               <PenceCell
                 editing={editing}
                 value={editing ? draft[rate.vehicle].first : String(rate.companyFirstPence)}
-                label={t("settings.expenses.rates.first")}
+                label={`${t(`mileage.vehicle.${rate.vehicle}`)}, ${t("settings.expenses.rates.first")}`}
                 disabled={disabled}
                 onChange={(first) => onChange(setPence(draft, rate.vehicle, "first", first))}
               />
               <PenceCell
-                editing={editing}
-                value={editing ? draft[rate.vehicle].above : String(rate.companyAbovePence)}
-                label={t("settings.expenses.rates.above")}
+                editing={editing && hasTwoRates(rate.vehicle)}
+                value={
+                  editing && hasTwoRates(rate.vehicle)
+                    ? draft[rate.vehicle].above
+                    : String(rate.companyAbovePence)
+                }
+                label={`${t(`mileage.vehicle.${rate.vehicle}`)}, ${t("settings.expenses.rates.above")}`}
                 disabled={disabled}
                 onChange={(above) => onChange(setPence(draft, rate.vehicle, "above", above))}
               />
-              <td className="px-4 py-3 text-right whitespace-nowrap text-muted-foreground">
+              <td className="px-4 py-3 text-right text-muted-foreground sm:whitespace-nowrap">
                 {hmrcRateText(rate.hmrcFirstPence, rate.hmrcAbovePence)}
               </td>
             </tr>
@@ -203,7 +209,7 @@ function PenceCell({ editing, value, label, disabled, onChange }: CellProps) {
           inputMode="numeric"
           value={value}
           disabled={disabled}
-          className="ml-auto h-9 w-20 text-right"
+          className="ml-auto h-9 w-13 text-right sm:w-20"
           onChange={(event) => onChange(event.target.value)}
         />
       ) : (
@@ -222,9 +228,7 @@ function draftOf(rates: readonly Rate[]): Draft {
   for (const rate of rates) {
     draft[rate.vehicle] = {
       first: String(rate.companyFirstPence),
-      above: String(
-        rate.vehicle === "CAR_OR_VAN" ? rate.companyAbovePence : rate.companyFirstPence,
-      ),
+      above: String(hasTwoRates(rate.vehicle) ? rate.companyAbovePence : rate.companyFirstPence),
     };
   }
   return draft;
@@ -238,16 +242,20 @@ function displayed(rate: Rate, draft: Draft | null): Rate {
   return { ...rate, companyFirstPence: first, companyAbovePence: above };
 }
 
+/** Whether the rate changes above 10,000 miles; the other vehicles keep one rate. */
+function hasTwoRates(vehicle: MileageRateVehicle): boolean {
+  return vehicle === "CAR_OR_VAN";
+}
+
 function setPence(
   draft: Draft,
   vehicle: MileageRateVehicle,
   field: keyof Pence,
   value: string,
 ): Draft {
-  const mirrored =
-    vehicle === "CAR_OR_VAN"
-      ? { ...draft[vehicle], [field]: value }
-      : { first: value, above: value };
+  const mirrored = hasTwoRates(vehicle)
+    ? { ...draft[vehicle], [field]: value }
+    : { first: value, above: value };
   return { ...draft, [vehicle]: mirrored };
 }
 
@@ -256,7 +264,7 @@ function rateInput(draft: Draft) {
     const row = draft[vehicle];
     if (!row) return [];
     const companyFirstPence = wholePence(row.first);
-    const companyAbovePence = wholePence(vehicle === "CAR_OR_VAN" ? row.above : row.first);
+    const companyAbovePence = wholePence(hasTwoRates(vehicle) ? row.above : row.first);
     if (companyFirstPence === null || companyAbovePence === null) return [];
     return [{ vehicle, companyFirstPence, companyAbovePence }];
   });

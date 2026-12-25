@@ -6,7 +6,7 @@ import { SubmitTaskPageResultDocument, type TaskPageQuery } from "@/__generated_
 import { t } from "@/i18n";
 
 import { forgetTaskPage } from "./cache";
-import { PageView } from "./PageView";
+import { PageView } from "@/features/pageView";
 
 type Props = { taskPage: NonNullable<TaskPageQuery["taskPage"]> };
 

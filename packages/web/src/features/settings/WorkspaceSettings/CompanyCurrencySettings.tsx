@@ -2,7 +2,7 @@ import { useQuery } from "@apollo/client/react";
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- A successful save refreshes active currency readers, which the cache alone cannot do.
 import { useApolloClient } from "@apollo/client/react";
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
-import { CURRENCY_CODES } from "@getbroccoli/web-sdk/format";
+import { currencyLabelOf, CURRENCY_CODES } from "@getbroccoli/web-sdk/format";
 import { Button, Label, Skeleton } from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -10,7 +10,6 @@ import { toast } from "sonner";
 import { CompanyCurrencyDocument, SetCompanyCurrencyDocument } from "@/__generated__/graphql";
 import { markRecordsStale } from "@/apollo";
 import { t } from "@/i18n";
-import { currencyLabelOf } from "@/lib/currencyLabel";
 
 /** The Settings page's Company currency card: the currency new money amounts start in. */
 export function CompanyCurrencySettings() {

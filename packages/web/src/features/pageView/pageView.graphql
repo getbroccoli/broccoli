@@ -1,0 +1,317 @@
+query RecordListType {
+  recordTypes {
+    recordType
+    label
+    labelPlural
+    canCreate
+    canImport
+    titleField
+    fields {
+      name
+      label
+      kind
+      filterable
+      sortable
+      searchable
+      groupable
+      formula
+      to
+      required
+      default
+      currency
+      anyCurrency
+      options {
+        id
+        label
+        tone
+        icon
+      }
+      shownWhen {
+        field
+        values
+      }
+      pastTone
+    }
+  }
+}
+
+query RecordListRows(
+  $recordType: ID!
+  $filter: [RecordFieldFilter!]
+  $search: String
+  $fields: [String!]
+  $order: RecordOrder
+  $after: String
+  $first: Int! = 50
+  $withAccess: Boolean! = false
+  $withCreatedBy: Boolean! = false
+  $withTotalCount: Boolean! = false
+) {
+  records(
+    recordType: $recordType
+    filter: $filter
+    search: $search
+    fields: $fields
+    order: $order
+    first: $first
+    after: $after
+  ) {
+    edges {
+      node {
+        id
+        recordType
+        title
+        valuesJson
+        hiddenFields @include(if: $withAccess)
+        access @include(if: $withAccess) {
+          canUpdate
+          editableFields
+        }
+        createdBy @include(if: $withCreatedBy) {
+          kind
+          userId
+          email
+          name
+        }
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+    totalCount @include(if: $withTotalCount)
+  }
+}
+
+query RecordListLinkedTitles($recordType: ID!, $ids: [ID!]!) {
+  recordsByIds(recordType: $recordType, ids: $ids, fields: []) {
+    id
+    recordType
+    title
+  }
+}
+
+query RecordListPeople($ids: [ID!]!) {
+  employeesByIds(ids: $ids) {
+    id
+    firstName
+    lastName
+    avatarUrl
+  }
+}
+
+query ListViews($listId: String!) {
+  listViews(listId: $listId) {
+    id
+    listId
+    builtIn
+    basedOn
+    name
+    hidden
+    chips
+    layout {
+      sort
+      group
+      columns
+    }
+    position
+  }
+}
+
+mutation SaveListView($input: ListViewSaveInput!) {
+  saveListView(input: $input) {
+    listView {
+      id
+      listId
+      builtIn
+      basedOn
+      name
+      hidden
+      chips
+      layout {
+        sort
+        group
+        columns
+      }
+      position
+    }
+    error {
+      __typename
+      ... on Error {
+        message
+      }
+      ... on InvalidInputError {
+        fields {
+          field
+          code
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation DeleteListView($input: ListViewDeleteInput!) {
+  deleteListView(input: $input) {
+    listView {
+      id
+      listId
+      builtIn
+      basedOn
+      name
+      hidden
+      chips
+      layout {
+        sort
+        group
+        columns
+      }
+      position
+    }
+    deletedListViewId
+    error {
+      __typename
+      ... on Error {
+        message
+      }
+      ... on InvalidInputError {
+        fields {
+          field
+          code
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation RestoreBuiltInListViews($listId: String!) {
+  restoreBuiltInListViews(listId: $listId) {
+    deletedListViewIds
+    error {
+      __typename
+      ... on Error {
+        message
+      }
+      ... on InvalidInputError {
+        fields {
+          field
+          code
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation ReorderListViews($input: ReorderListViewsInput!) {
+  reorderListViews(input: $input) {
+    listViews {
+      id
+      position
+    }
+    error {
+      __typename
+      ... on Error {
+        message
+      }
+      ... on InvalidInputError {
+        fields {
+          field
+          code
+          message
+        }
+      }
+    }
+  }
+}
+
+fragment RecordRowTitle on RecordRow {
+  id
+  title
+}
+
+# Eight filled the seeded categories exactly, so one added after them stayed hidden until searched.
+query RecordPickerOptions($recordType: ID!, $titleContains: String) {
+  records(recordType: $recordType, titleContains: $titleContains, first: 50) {
+    edges {
+      node {
+        ...RecordRowTitle @unmask
+        recordType
+      }
+    }
+  }
+}
+
+# Every field and the viewer's access: the parts showing one record send one identical request, which Apollo sends once.
+query PageRecord($recordType: ID!, $ids: [ID!]!, $withCreatedBy: Boolean! = false) {
+  recordsByIds(recordType: $recordType, ids: $ids) {
+    id
+    recordType
+    title
+    valuesJson
+    hiddenFields
+    access {
+      canUpdate
+      canDelete
+    }
+    createdBy @include(if: $withCreatedBy) {
+      kind
+      userId
+      email
+      name
+    }
+  }
+}
+
+query PageRecordAccess($recordType: ID!, $ids: [ID!]!) {
+  recordsByIds(recordType: $recordType, ids: $ids, fields: []) {
+    id
+    recordType
+    access {
+      canUpdate
+      canDelete
+    }
+  }
+}
+
+query RecordListGroups(
+  $recordType: ID!
+  $field: String!
+  $filter: [RecordFieldFilter!]
+  $search: String
+) {
+  recordGroups(recordType: $recordType, field: $field, filter: $filter, search: $search) {
+    valueJson
+    count
+    label
+  }
+}
+
+query RecordListIds(
+  $recordType: ID!
+  $filter: [RecordFieldFilter!]
+  $search: String
+  $order: RecordOrder
+  $after: String
+) {
+  records(
+    recordType: $recordType
+    filter: $filter
+    search: $search
+    order: $order
+    fields: []
+    first: 100
+    after: $after
+  ) {
+    edges {
+      node {
+        id
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}

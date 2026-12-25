@@ -15,9 +15,20 @@ type Props = {
   actions: ReturnType<typeof useTaskActions>;
 };
 
-/** How the holder finishes a task: its form's buttons, Mark done, or its page. */
+/** How the holder finishes a task: its form's buttons, Mark done, its page, or Studio for a preview. */
 export function TaskDecideControls({ task, chosenCode, setChosenCode, actions }: Props) {
   const form = task.resultForm;
+  const markDone = () => void actions.markDone(task.id);
+  if (task.type === "SANDBOX_REVIEW_TO_DO") {
+    return (
+      <>
+        <Link to="/settings/studio" className={buttonVariants({ size: "sm" })}>
+          {t("tasks.previewInStudio")}
+        </Link>
+        <TaskFinishControl variant="outline" pending={actions.isPending} onMarkDone={markDone} />
+      </>
+    );
+  }
   if (!form) {
     // A page task is done only by giving its page a result.
     return task.type === "PROCESS_PAGE_TO_DO" ? (
@@ -29,10 +40,7 @@ export function TaskDecideControls({ task, chosenCode, setChosenCode, actions }:
         {t("tasks.openPage")}
       </Link>
     ) : (
-      <TaskFinishControl
-        pending={actions.isPending}
-        onMarkDone={() => void actions.markDone(task.id)}
-      />
+      <TaskFinishControl pending={actions.isPending} onMarkDone={markDone} />
     );
   }
   if (form.kind !== "CHOICE" || form.display !== "BUTTONS") return null;

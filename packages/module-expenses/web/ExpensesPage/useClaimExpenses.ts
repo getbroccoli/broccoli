@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { ClaimExpensesDocument } from "../__generated__/graphql";
 import { forgetExpenseLists } from "../cache";
+import { failureText } from "../failureText";
 import { t } from "../i18n";
 
 /** Claims expenses as one claim, then opens My claims. A failed claim rejects and stays on the page. */
@@ -15,7 +16,7 @@ export function useClaimExpenses() {
     await mutate({ variables: { input: { expenseIds, title } } });
     forgetExpenseLists(cache, "approval");
     toast(t("expenses.claim.done"));
-    void navigate({ to: "/expenses", search: { tab: "claims" } });
+    void navigate({ to: "/expenses", search: { tab: "claims" }, ignoreBlocker: true });
   };
-  return { claim, loading, failure: payloadError?.message ?? error?.message };
+  return { claim, loading, failure: failureText({ payloadError, error }) };
 }
