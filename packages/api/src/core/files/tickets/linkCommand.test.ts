@@ -53,6 +53,16 @@ it.each(HOSTILE_NAMES)("saves %j under a safe broccoli name", async (name) => {
   expect(result.args.every((argument) => !argument.includes(ticket))).toBe(true);
 });
 
+it("shortens a long name to what a file system takes, keeping its extension", async () => {
+  const fileName = `${"ж".repeat(251)}.pdf`;
+
+  const { args } = await run(downloadCommand({ ticket, url, fileName }));
+
+  const savedName = args[args.indexOf("-o") + 1]!;
+  expect(savedName).toMatch(/^broccoli-ж+\.pdf$/);
+  expect(Buffer.byteLength(savedName)).toBe(255);
+});
+
 async function run(command: string) {
   const root = await mkdtemp(join(tmpdir(), "agent-link-command-"));
   const folder = join(root, "folder");

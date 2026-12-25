@@ -1,3 +1,5 @@
+import { parse } from "node:path";
+
 /** A one-time link's ticket and the address it opens. */
 interface Link {
   ticket: string;
@@ -24,12 +26,22 @@ export function uploadCommand({
  * replace a file such as `.bashrc` or leave the folder, as someone else may have named the file.
  */
 export function downloadCommand({ ticket, url, fileName }: Link & { fileName: string }): string {
-  const savedName = `broccoli-${fileName.replace(/[^\p{L}\p{N} ._-]/gu, "_")}`;
   return withTicket(ticket, [
     "--fail -X POST -H @-",
-    `-o ${shellQuote(savedName)}`,
+    `-o ${shellQuote(savedNameOf(fileName))}`,
     shellQuote(url),
   ]);
+}
+
+/** What common file systems take for one name; curl fails on a longer one after using the link up. */
+const MAX_SAVED_NAME_BYTES = 255;
+
+function savedNameOf(fileName: string): string {
+  const safeName = `broccoli-${fileName.replace(/[^\p{L}\p{N} ._-]/gu, "_")}`;
+  const { name, ext } = parse(safeName);
+  const stem = [...name];
+  while (Buffer.byteLength(stem.join("") + ext) > MAX_SAVED_NAME_BYTES) stem.pop();
+  return stem.join("") + ext;
 }
 
 /** Curl reads the ticket from standard input, which keeps it out of the process list. */

@@ -53,6 +53,22 @@ test("a call refuses an unknown value, an upload without a file and a download w
   });
 });
 
+test("a file given with its folder is stored under its own name", async ({ orm, seed }) => {
+  const stored: OperationFile[] = [];
+  const agent = await connectedFileAgent(orm, seed, [uploadFileOperation(stored)]);
+  const upload = { operation: "files.upload", values: {} };
+
+  const { result, ticket } = await askFileLink(agent, "run_write", {
+    ...upload,
+    file: { name: "/home/ana/plan.pdf" },
+  });
+  await agent.useLink(ticket, Buffer.from("x"));
+  await agent.call("run_write", { ...upload, file: { name: "C:\\lists\\items.csv", text: "x" } });
+
+  expect(JSON.stringify(result)).toContain("--data-binary @/home/ana/plan.pdf");
+  expect(stored.map(({ name }) => name)).toEqual(["plan.pdf", "items.csv"]);
+});
+
 test("activity records the tool for a link request and the operation for its use", async ({
   orm,
   seed,

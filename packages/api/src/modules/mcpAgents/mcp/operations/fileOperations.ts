@@ -78,14 +78,15 @@ export function fileOperationsOf(
     if (!file) throw refused(`${name} takes a file. Give file.name, or file.name and file.text.`);
     const parsed = parsedValues(operation, values);
     const { text } = file;
+    const fileName = baseNameOf(file.name);
     if (text === undefined) {
-      await operation.authorize?.(ctx, parsed, file.name);
-      const link = await issueLink(links, caller, { operation: name, values, fileName: file.name });
+      await operation.authorize?.(ctx, parsed, fileName);
+      const link = await issueLink(links, caller, { operation: name, values, fileName });
       return () => Promise.resolve(uploadLinkOutcome(link, file.name));
     }
     await countRun(operation, ctx.user!.userId);
-    await operation.authorize?.(ctx, parsed, file.name);
-    const upload = { name: file.name, bytes: Buffer.from(text, "utf8") };
+    await operation.authorize?.(ctx, parsed, fileName);
+    const upload = { name: fileName, bytes: Buffer.from(text, "utf8") };
     return async () => answered(name, kind, { result: await operation.run(ctx, parsed, upload) });
   };
 
@@ -124,13 +125,18 @@ async function issueLink(
   return { ...link, url: `${origin}${AGENT_FILES_PATH}` };
 }
 
-function uploadLinkOutcome(link: IssuedLink, fileName: string): OperationOutcome {
+/** The name without the folders an agent may give with it, on any system. */
+function baseNameOf(path: string): string {
+  return path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
+}
+
+function uploadLinkOutcome(link: IssuedLink, path: string): OperationOutcome {
   return {
     outcome: "answered_by_broccoli",
     isLinkOnly: true,
     content: {
       link: {
-        command: uploadCommand({ ...link, path: fileName }),
+        command: uploadCommand({ ...link, path }),
         expiresAt: link.expiresAt.toISOString(),
       },
       note: "Nothing has run yet. Run the command from the folder that holds the file. It works once.",

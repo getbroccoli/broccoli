@@ -245,7 +245,8 @@ export async function startServer(
   let finishing = Promise.resolve();
   try {
     app.use(healthRouter(readiness, deployment.initStatus));
-    app.use([MCP_PATH, "/api/graphql", "/api/public-processes"], refuseUntilStarted(readiness));
+    const afterStart = [MCP_PATH, "/api/agent-files", "/api/graphql", "/api/public-processes"];
+    app.use(afterStart, refuseUntilStarted(readiness));
     app.use("/api/auth", refuseBearerAuth);
     app.use(deployment.router);
     mountReviewRouter(app, slotServers, {

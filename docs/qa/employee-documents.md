@@ -218,7 +218,7 @@ Run this on Ana's panel after the section above.
 
 ## Priya's connected agent
 
-- [ ] Connected to read and write, as [connect your agent](connect-your-agent.md#files) does, it uploads `plan.pdf` to Ana's Review and downloads it again; `tool.exe` is refused with the same sentence as in the app.
+- [ ] Connected to read and write, as [connect your agent](connect-your-agent.md#files) does, it uploads `plan.pdf` to Ana's Review and downloads it again; `tool.exe` is refused with "The input is invalid. file: unsupported_file".
 - [ ] Ana's connected agent can't download a file Ana can't open: it answers as if the file did not exist.
 
 ## Boundary checks over HTTP
