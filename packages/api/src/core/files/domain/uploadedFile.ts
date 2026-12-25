@@ -3,6 +3,9 @@ import { type ApplicationError, invalidInput } from "@getbroccoli/sdk";
 /** Ten mebibytes: the product's limit for one uploaded file, checked before the body is read. */
 export const MAX_UPLOADED_FILE_BYTES = 10 * 1024 * 1024;
 
+/** Answers for an empty file, which only a preview's copy of live holds: its bytes stay behind. */
+export const NOT_COPIED_MESSAGE = "Not copied to the preview.";
+
 /** A file as the browser named it: the displayed name, sanitised, and the type Broccoli serves it as. */
 export interface UploadedFile {
   name: string;

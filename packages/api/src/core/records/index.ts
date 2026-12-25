@@ -10,6 +10,7 @@ import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 import type { Records, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import type { AgentSecurityResolver } from "../agentAccess";
+import type { FileOperation } from "../files";
 import type { Resolvers } from "../graphql";
 import type { SecurityResolver } from "../security";
 import {
@@ -30,6 +31,7 @@ import {
 } from "./app";
 import { causeResolvers, createResolvers } from "./graphql";
 import { recordAttachmentsRouter, recordExportRouter, recordImportRouter } from "./http";
+import { type RecordFileServices, recordFileOperations } from "./recordFileOperations";
 
 // Public values.
 export {
@@ -124,24 +126,21 @@ export function recordsManifest(
   historyCauseLabels: Readonly<Record<string, string>>,
   companyCurrency: CompanyCurrency,
   imports: RecordImportInputs,
-): {
-  name: string;
-  typeDefs: string;
-  resolvers: Resolvers;
-  events: EventHandlers;
-  jobs: JobHandlers;
-  router: (
-    resolveSecurity: SecurityResolver,
-    publicOrigin: (request: express.Request) => Promise<string>,
-    resolveAgentSecurity: AgentSecurityResolver,
-  ) => express.Router;
-} {
+): RecordsManifest {
   const attachmentService = createRecordAttachmentService({ orm, registry, ...attachments });
   const reader = createRecordHistoryReaderService(orm, registry);
   const port = createRecordPortService(registry, {
     readEmployeeNames,
     exportRecords: { readEmployeesByUser, readLabels, reader, logger },
   });
+  const importService = createRecordImportService({
+    registry,
+    transact,
+    logger,
+    companyCurrency,
+    ...imports,
+  });
+  const files = { registry, attachments: attachmentService, imports: importService, port };
   const commitFieldSave = createCommitFieldSave({ saveField, transact, logger });
   return {
     name: "records",
@@ -162,19 +161,36 @@ export function recordsManifest(
       ...causeResolvers(historyCauseLabels),
     },
     router: (resolveSecurity, _publicOrigin, resolveAgentSecurity) =>
-      express
-        .Router()
-        .use(
-          recordAttachmentsRouter(attachmentService, resolveSecurity, resolveAgentSecurity, logger),
-        )
-        .use(recordExportRouter(port, resolveSecurity))
-        .use(
-          recordImportRouter(
-            createRecordImportService({ registry, transact, logger, companyCurrency, ...imports }),
-            resolveSecurity,
-          ),
-        ),
+      recordsRouter({ ...files, logger }, resolveSecurity, resolveAgentSecurity),
+    fileOperations: () => recordFileOperations(files),
   };
+}
+
+interface RecordsManifest {
+  name: string;
+  typeDefs: string;
+  resolvers: Resolvers;
+  events: EventHandlers;
+  jobs: JobHandlers;
+  router: (
+    resolveSecurity: SecurityResolver,
+    publicOrigin: (request: express.Request) => Promise<string>,
+    resolveAgentSecurity: AgentSecurityResolver,
+  ) => express.Router;
+  fileOperations: () => readonly FileOperation[];
+}
+
+/** The browser's routes that take or give a record's file. */
+function recordsRouter(
+  { attachments, imports, port, logger }: RecordFileServices & { logger: Logger },
+  resolveSecurity: SecurityResolver,
+  resolveAgentSecurity: AgentSecurityResolver,
+): express.Router {
+  return express
+    .Router()
+    .use(recordAttachmentsRouter(attachments, resolveSecurity, resolveAgentSecurity, logger))
+    .use(recordExportRouter(port, resolveSecurity))
+    .use(recordImportRouter(imports, resolveSecurity));
 }
 
 function logCheckedDeletes(logger: Logger): EventHandlers {

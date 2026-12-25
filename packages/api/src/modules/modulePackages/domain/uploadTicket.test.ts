@@ -33,8 +33,8 @@ it("refuses a ticket at the instant it expires", () => {
   expect(readUploadTicket(ticket, key, expiresAt)).toBeNull();
 });
 
-it("refuses a signed ticket over 2048 characters", () => {
-  const { ticket } = signUploadTicket({ ...subject, userId: "u".repeat(1600) }, key, now);
-  expect(ticket.length).toBeGreaterThan(2048);
+it("refuses a signed ticket over 6000 characters", () => {
+  const { ticket } = signUploadTicket({ ...subject, userId: "u".repeat(4500) }, key, now);
+  expect(ticket.length).toBeGreaterThan(6000);
   expect(readUploadTicket(ticket, key, now)).toBeNull();
 });

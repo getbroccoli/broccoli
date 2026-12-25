@@ -55,12 +55,26 @@ it("refuses an attachment ticket at its expiry", () => {
   expect(attachment.readUploadTicket(ticket, key, expiresAt)).toBeNull();
 });
 
-it("refuses an otherwise valid attachment ticket longer than 2048 characters", () => {
+it("reads an otherwise valid attachment ticket just under 6000 characters", () => {
+  const recordId = "x".repeat(4277);
+  const { ticket, expiresAt } = attachment.signUploadTicket({ ...subject, recordId }, key, now);
+
+  expect(ticket).toHaveLength(5999);
+  expect(attachment.readUploadTicket(ticket, key, now)).toEqual({
+    ...subject,
+    recordId,
+    expiresAt,
+    jti: expect.stringMatching(/\S/) as string,
+  });
+});
+
+it("refuses an otherwise valid attachment ticket longer than 6000 characters", () => {
   const { ticket } = attachment.signUploadTicket(
-    { ...subject, recordId: "x".repeat(1600) },
+    { ...subject, recordId: "x".repeat(4279) },
     key,
     now,
   );
-  expect(ticket.length).toBeGreaterThan(2048);
+
+  expect(ticket.length).toBeGreaterThan(6000);
   expect(attachment.readUploadTicket(ticket, key, now)).toBeNull();
 });

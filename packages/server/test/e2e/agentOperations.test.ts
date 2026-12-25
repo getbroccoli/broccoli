@@ -140,6 +140,33 @@ test("a read-only agent reads with run_read and can't write", async ({ env }) =>
   expect(viaWrite.status).toBe(403);
 });
 
+test("an agent finds the file operations by a person's words", async ({ env }) => {
+  const { browser } = await env.signInAsOwner();
+  const agent = await connectedAgent(env, browser);
+  const foundBy = async (query: string) => {
+    const { operations } = (await agent("find_operations", { query })).structuredContent as {
+      operations: { operation: string }[];
+    };
+    return operations.map(({ operation }) => operation);
+  };
+
+  expect
+    .soft(await foundBy("import a spreadsheet"))
+    .toEqual(
+      expect.arrayContaining([
+        "recordImports.readFile",
+        "recordImports.review",
+        "recordImports.create",
+      ]),
+    );
+  expect.soft(await foundBy("export a spreadsheet")).toContain("recordExports.download");
+  expect.soft(await foundBy("change my profile picture")).toContain("employees.setAvatar");
+  expect.soft(await foundBy("upload a photo of someone")).toContain("employees.setAvatar");
+  expect.soft(await foundBy("attach a receipt")).toContain("recordAttachments.add");
+  expect.soft(await foundBy("upload our staff list")).toContain("imports.addFile");
+  expect.soft(await foundBy("upload a contract")).toContain("documents.upload");
+});
+
 test("an agent token neither sees nor runs the app's operations", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
   const secret = await createAgentToken(browser);

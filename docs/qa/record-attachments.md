@@ -38,7 +38,7 @@ Path("plan.pdf").write_bytes(out)
 PY
 
 # diagram.png: a 1x1 PNG.
-printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lZc9WQAAAABJRU5ErkJggg==' | base64 -d > diagram.png
+printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC' | base64 -d > diagram.png
 
 # large.pdf: 12 MB, over the 10 MB limit.
 head -c 12582912 /dev/zero > large.pdf
@@ -138,6 +138,7 @@ PY
 - [ ] Run the command from the folder that holds `plan.pdf`: it answers with the attachment.
 - [ ] Back and picking I-1 again shows `plan.pdf`; `recordHistory` for I-1 names the connected agent as the change author on the add line.
 - [ ] Running the command again answers 401 "This upload link has expired or was already used.", and no second file appears.
+- [ ] "Attach plan.pdf to I-1" and "Download plan.pdf from I-1", asked without naming a tool, use `recordAttachments.add` and `recordAttachments.download`; an SVG is refused with "The input is invalid. file: unsupported_file".
 
 ## Acting as Samuel
 

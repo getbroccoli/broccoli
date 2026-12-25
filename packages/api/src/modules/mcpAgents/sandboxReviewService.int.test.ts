@@ -214,6 +214,7 @@ async function reviewOf(live: SandboxLive, copyLive?: typeof availableCopy) {
   const { eventsBeforeCommit: handler } = mcpAgentsModule({
     ...core,
     toolParts: [],
+    fileOperations: () => [],
     appPages: () => noAppPages,
     tasks,
     agentTokens: createAgentTokenService({ ...core, areas: [] }),

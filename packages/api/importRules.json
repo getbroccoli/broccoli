@@ -192,6 +192,7 @@
       "src/core/agentAccess",
       "src/core/db",
       "src/core/env",
+      "src/core/files",
       "src/core/graphql",
       "src/core/instance",
       "src/core/records",

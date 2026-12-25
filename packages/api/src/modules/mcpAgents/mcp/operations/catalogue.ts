@@ -1,10 +1,12 @@
 import { type GraphQLField, type GraphQLSchema, isNonNullType, isObjectType } from "graphql";
 import type { PageActionRegistration } from "@getbroccoli/sdk/module";
 
-/** Everything the app can do through GraphQL or a page's button, by the name an agent calls it. */
+import type { FileOperation } from "../../../../core/files";
+
+/** Everything the app can do through GraphQL, a page's button or a file, by the name an agent calls it. */
 export type OperationCatalogue = ReadonlyMap<string, AgentOperation>;
 
-export type AgentOperation = GraphqlOperation | PageActionOperation;
+export type AgentOperation = GraphqlOperation | PageActionOperation | FileOperation;
 
 interface NamedOperation {
   /** Such as `expenses.update`, `myExpenses` or `inventory.handOut`. */
@@ -32,13 +34,19 @@ export type PageActions = Readonly<
 /** Runs a page action by its name; each one is listed as its own operation instead. */
 const PAGE_ACTION_MUTATION = "appPages.call";
 
-/** Lists every query, mutation and page action; refuses two that share a name, as a call names only one. */
+/** Lists every query, mutation, page action and file operation; refuses two that share a name, as a call names only one. */
 export function createOperationCatalogue(
   schema: GraphQLSchema,
   pageActions: PageActions,
+  fileOperations: readonly FileOperation[] = [],
 ): OperationCatalogue {
   const catalogue = new Map<string, AgentOperation>();
-  for (const operation of [...queries(schema), ...mutations(schema), ...actions(pageActions)]) {
+  for (const operation of [
+    ...queries(schema),
+    ...mutations(schema),
+    ...actions(pageActions),
+    ...fileOperations.map(withMaxSize),
+  ]) {
     if (operation.name === PAGE_ACTION_MUTATION) continue;
     if (catalogue.has(operation.name)) {
       throw new Error(`Two operations are named ${operation.name}`);
@@ -76,6 +84,20 @@ function actions(pageActions: PageActions): PageActionOperation[] {
     ].join(" "),
     params,
   }));
+}
+
+/** Says the largest file an upload takes, as its service refuses a larger one. */
+function withMaxSize(operation: FileOperation): FileOperation {
+  if (operation.source === "file_download") return operation;
+  const { description, maxBytes } = operation;
+  return {
+    ...operation,
+    description: `${description} Takes a file of at most ${megabytesOf(maxBytes)}.`,
+  };
+}
+
+export function megabytesOf(bytes: number): string {
+  return `${bytes / (1024 * 1024)} MB`;
 }
 
 function graphqlOperation(

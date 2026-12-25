@@ -6,6 +6,7 @@ import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import { createCompanyService, type CompanyService } from "./app";
 import { createBrandLookup } from "../../integrations/brandLookup";
 import { createResolvers } from "./graphql";
+import { logoFileOperations } from "./logoFileOperations";
 import { logoRouter } from "./http";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
@@ -35,5 +36,6 @@ export function companyModule(company: CompanyService): BuiltInModuleManifest {
         company.detectCompanyNameAndLogo(PrincipalSecurityContext.system(), owner),
     },
     router: (resolveSecurity) => logoRouter(company, resolveSecurity),
+    fileOperations: () => logoFileOperations(company),
   };
 }

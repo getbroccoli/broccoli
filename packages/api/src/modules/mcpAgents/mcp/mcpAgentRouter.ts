@@ -10,6 +10,7 @@ import {
   type AgentSecurityResolver,
 } from "../../../core/agentAccess";
 import type { McpAgentToolService } from "../app";
+import { agentFilesRouter } from "./agentFilesRouter";
 import { refuseAgentCall, refuseForScope, refuseOutsideArea, unreached } from "./mcpAgentRefusal";
 import {
   type AgentLocals,
@@ -68,6 +69,7 @@ export function mcpAgentRouter(
   }
   // Mounted under `/api`, so this is `MCP_PATH`.
   return router
+    .use(agentFilesRouter(resolveAgentSecurity, options))
     .all("/mcp", onlyPost)
     .post(
       "/mcp",

@@ -18,6 +18,7 @@ import {
 } from "./answer";
 import type { AgentOperation, OperationCatalogue } from "./catalogue";
 import { operationDocument, refused } from "./document";
+import type { CalledFile, PrepareFile } from "./fileOperations";
 import { FULL_RETURNS_LENGTH, returnedTypesOf, SHORT_RETURNS_LENGTH } from "./returnedTypes";
 import { FIND_OPERATIONS, RUN_READ, RUN_WRITE } from "./toolDefinitions";
 import { valuesSchemaOf } from "./valuesSchema";
@@ -32,6 +33,7 @@ export interface OperationRunner {
   search: (query: string) => AgentOperation[];
   execute: (document: DocumentNode, variables: Record<string, unknown>) => Promise<GraphqlAnswer>;
   runPageAction: (action: string, values: unknown) => Promise<PageActionResult | null>;
+  prepareFile: PrepareFile;
 }
 
 interface OperationToolDependencies {
@@ -44,6 +46,7 @@ interface OperationCall {
   operation: string;
   values?: Record<string, unknown>;
   fields?: string;
+  file?: CalledFile;
 }
 
 /** Adds the three tools through which an agent finds and runs everything its person can do in the app. */
@@ -89,7 +92,6 @@ async function runOperation(
 ): Promise<CallToolResult> {
   const operation = operations.catalogue.get(call.operation);
   const name = operation?.name ?? tool;
-  const record = activityRecorder(activity, caller, name, tool === "run_read");
   const answer = await attempted(tool, operation, call, operations, (error) => {
     // Only names and codes: a message may quote the values the agent sent.
     const log = { tool: name, userId: caller.ctx.user?.userId };
@@ -99,7 +101,9 @@ async function runOperation(
       logger.error({ ...log, error: (error as Error).name }, "MCP tool failed");
     }
   });
-  await record(answer.outcome);
+  // A link has run and changed nothing yet; using it records its operation.
+  const isRead = tool === "run_read" || answer.isLinkOnly === true;
+  await activityRecorder(activity, caller, answer.isLinkOnly ? tool : name, isRead)(answer.outcome);
   return toolResultOf(answer);
 }
 
@@ -112,7 +116,7 @@ async function attempted(
 ): Promise<OperationOutcome> {
   let hasStarted = false;
   try {
-    const run = prepared(tool, operation, call, operations);
+    const run = await prepared(tool, operation, call, operations);
     hasStarted = true;
     return await run();
   } catch (error) {
@@ -130,29 +134,38 @@ async function attempted(
 }
 
 /** Checks the call and returns what runs it; a mistake is refused here, before anything runs. */
-function prepared(
+async function prepared(
   tool: "run_read" | "run_write",
   operation: AgentOperation | undefined,
-  { values = {}, fields }: OperationCall,
-  { schema, execute, runPageAction }: OperationRunner,
-): () => Promise<OperationOutcome> {
+  { values = {}, fields, file }: OperationCall,
+  { schema, execute, runPageAction, prepareFile }: OperationRunner,
+): Promise<() => Promise<OperationOutcome>> {
   if (!operation) {
     throw refused("There is no operation with this name. Use find_operations to find one.");
   }
   const { name, kind } = operation;
   if (tool !== `run_${kind}`) throw refused(`${name} is a ${kind}. Use run_${kind}.`);
+  if (operation.source !== "graphql" && fields !== undefined) {
+    throw refused(`${name} takes no fields.`);
+  }
+  if (operation.source === "file_upload" || operation.source === "file_download") {
+    return prepareFile(operation, values, file);
+  }
+  if (file) throw refused(`${name} takes no file.`);
   if (operation.source === "page_action") {
-    if (fields !== undefined) throw refused(`${name} takes no fields.`);
     return async () => answered(name, kind, { result: await runPageAction(name, values) });
   }
   const { document, variables } = operationDocument(schema, operation, values, fields);
   return async () => outcomeOf(operation, await execute(document, variables));
 }
 
-function toolResultOf({ outcome, content, message }: OperationOutcome): CallToolResult {
+function toolResultOf({ outcome, content, message, image }: OperationOutcome): CallToolResult {
   const isError = outcome !== "answered_by_broccoli";
   return {
-    content: [{ type: "text", text: message ?? JSON.stringify(content) }],
+    content: [
+      { type: "text", text: message ?? JSON.stringify(content) },
+      ...(image ? [{ type: "image" as const, ...image }] : []),
+    ],
     ...(content && { structuredContent: { ...content } }),
     ...(isError && { isError }),
   };

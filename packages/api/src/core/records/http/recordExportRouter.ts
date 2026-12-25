@@ -4,7 +4,7 @@ import { invalidInput } from "@getbroccoli/sdk";
 import type { RecordType } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { noStore, sendDownload } from "../../files";
+import { type DownloadedFile, noStore, sendDownload } from "../../files";
 import { asBrowserUser, type SecurityResolver } from "../../security";
 import type { RecordPortService } from "../app";
 import { EXPORT_TOO_MANY_ROWS_MESSAGE, recordExportRefusalOf } from "../domain";
@@ -44,7 +44,7 @@ const exportFilterSchema = z
   })
   .strict();
 
-const exportBodySchema = z
+export const exportBodySchema = z
   .object({
     recordType: z.string().min(1),
     filter: z.array(exportFilterSchema).max(20).nullish(),
@@ -82,26 +82,29 @@ function sendExport(port: RecordPortService): express.RequestHandler {
   return async (request, response) => {
     const parsed = exportBodySchema.safeParse(request.body);
     if (!parsed.success) throw invalidInput([{ field: "body", code: "invalid" }]);
-    const { filter, search, order, fields, recordType } = parsed.data;
-    const exported = await port.exportRecords(
-      response.locals.ctx as SecurityContext,
-      recordType as RecordType,
-      {
-        filter: filter ?? undefined,
-        search: search ?? undefined,
-        order: order ?? undefined,
-        fields: fields ?? undefined,
-      },
-    );
-    sendDownload(
-      {
-        name: exported.name,
-        mimeType: CSV_MIME_TYPE,
-        content: Buffer.from(exported.text, "utf8"),
-      },
-      response,
-    );
+    const { recordType, input } = exportInputOf(parsed.data);
+    const ctx = response.locals.ctx as SecurityContext;
+    sendDownload(csvDownloadOf(await port.exportRecords(ctx, recordType, input)), response);
   };
+}
+
+/** The parsed body as the export's input, an absent condition left out. */
+export function exportInputOf(body: z.infer<typeof exportBodySchema>) {
+  const { filter, search, order, fields, recordType } = body;
+  return {
+    recordType: recordType as RecordType,
+    input: {
+      filter: filter ?? undefined,
+      search: search ?? undefined,
+      order: order ?? undefined,
+      fields: fields ?? undefined,
+    },
+  };
+}
+
+/** An export as the CSV file it downloads as. */
+export function csvDownloadOf({ name, text }: { name: string; text: string }): DownloadedFile {
+  return { name, mimeType: CSV_MIME_TYPE, content: Buffer.from(text, "utf8") };
 }
 
 /** Answers the route's refusals as `{ error, code }`, and anything else as a masked failure. */

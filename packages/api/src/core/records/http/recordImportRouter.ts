@@ -15,26 +15,29 @@ import { jsonBody } from "./jsonBody";
 const ROUTE = "/record-imports";
 
 /** Large enough for a list of thousands of records, as Setup's staff files. */
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
+export const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024;
 /** The rows of a 5 MiB file, sent back as JSON with their quotes and commas. */
 const MAX_BODY_BYTES = 16 * 1024 * 1024;
 const parseJsonBody = jsonBody(MAX_BODY_BYTES);
 /** Far more than a person importing files by hand needs. */
-const REQUESTS_PER_MINUTE = 30;
+export const IMPORT_REQUESTS_PER_MINUTE = 30;
 
 const recordTypeSchema = z.string().min(1);
+
+/** Each field's column, counted from 0. */
+export const importMappingSchema = z.record(
+  z.string(),
+  z
+    .number()
+    .int()
+    .min(0)
+    .max(IMPORT_MAX_COLUMNS - 1),
+);
 
 const rowsBodySchema = z
   .object({
     recordType: recordTypeSchema,
-    mapping: z.record(
-      z.string(),
-      z
-        .number()
-        .int()
-        .min(0)
-        .max(IMPORT_MAX_COLUMNS - 1),
-    ),
+    mapping: importMappingSchema,
     rows: z.array(z.array(z.string()).max(IMPORT_MAX_COLUMNS)).max(IMPORT_MAX_ROWS),
   })
   .strict();
@@ -52,7 +55,7 @@ export function recordImportRouter(
 ): express.Router {
   const limit = rateLimit({
     windowMs: 60_000,
-    limit: REQUESTS_PER_MINUTE,
+    limit: IMPORT_REQUESTS_PER_MINUTE,
     keyGenerator: (_request, response) => contextOf(response).user?.userId ?? "system",
   });
   // Security comes before the body, so a request without a session never gets memory for it.
@@ -63,7 +66,7 @@ export function recordImportRouter(
       `${ROUTE}/file`,
       ...signedIn,
       // The content decides how the file is read, so any Content-Type is read.
-      express.raw({ type: () => true, limit: MAX_FILE_BYTES }),
+      express.raw({ type: () => true, limit: MAX_IMPORT_FILE_BYTES }),
       async (request, response) => {
         const recordType = recordTypeSchema.safeParse(request.query.recordType);
         if (!recordType.success) throw invalidInput([{ field: "recordType", code: "invalid" }]);

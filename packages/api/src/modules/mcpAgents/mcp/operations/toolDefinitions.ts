@@ -6,13 +6,15 @@ import { MAX_PAGE_SIZE } from "./valuesSchema";
 const MAX_QUERY_LENGTH = 200;
 /** Longer than any operation's name. */
 const MAX_NAME_LENGTH = 200;
+/** Longer than any file's name. */
+const MAX_FILE_NAME_LENGTH = 255;
 /** More than a request's token limit lets through. */
 const MAX_FIELDS_LENGTH = 20_000;
 
 export const FIND_OPERATIONS = {
   title: "Find operations",
   description:
-    "Finds what Broccoli's app can do when no other tool fits, such as editing an expense or handing out an asset. Search with a few words (“change an expense”), or give an operation's exact name for its full types. Each match has its values as JSON Schema and the types it returns.",
+    "Finds what Broccoli's app can do when no other tool fits, such as editing an expense, handing out an asset, or adding, importing or downloading a file. Search with a few words (“change an expense”), or give an operation's exact name for its full types. Each match has its values as JSON Schema and the types it returns.",
   inputSchema: { query: z.string().trim().min(1).max(MAX_QUERY_LENGTH) },
   outputSchema: {
     operations: z.array(
@@ -44,10 +46,26 @@ const RUN_INPUT = {
     .describe(
       "The fields to answer with, as a GraphQL selection without its outer braces, such as: edges { node { id merchant } }. Without it, Broccoli picks the plain ones.",
     ),
+  file: z
+    .object({
+      name: z.string().min(1).max(MAX_FILE_NAME_LENGTH),
+      text: z.string().optional(),
+    })
+    .strict()
+    .optional()
+    .describe(
+      "For an operation that takes a file. With name alone, Broccoli answers a shell command that sends the file. With text, such as a CSV you hold, it runs at once.",
+    ),
 };
 
 const RUN_OUTPUT = {
-  result: z.unknown(),
+  result: z.unknown().optional(),
+  link: z
+    .object({
+      command: z.string().describe("Run it in a shell once. It holds a secret: show it to nobody."),
+      expiresAt: z.string(),
+    })
+    .optional(),
   errors: z
     .array(z.object({ message: z.string(), field: z.string() }))
     .optional()
@@ -59,7 +77,7 @@ const RUN_OUTPUT = {
 export const RUN_READ = {
   title: "Run a read",
   description:
-    "Runs one read operation from find_operations as the person, with their permissions. Changes nothing.",
+    "Runs one read operation from find_operations as the person, with their permissions. Changes nothing. A file comes as a link that saves it, and a short text or small image also in the answer.",
   inputSchema: RUN_INPUT,
   outputSchema: RUN_OUTPUT,
   annotations: { readOnlyHint: true },
@@ -68,7 +86,7 @@ export const RUN_READ = {
 export const RUN_WRITE = {
   title: "Run a write",
   description:
-    "Runs one write operation from find_operations as the person, with their permissions. A list in its values usually replaces the whole list, so read the record first. Broccoli saves it at once: show the person the change first, unless they asked for exactly that.",
+    "Runs one write operation from find_operations as the person, with their permissions. A list in its values usually replaces the whole list, so read the record first. Broccoli saves it at once: show the person the change first, unless they asked for exactly that. To send a file, give file.",
   inputSchema: RUN_INPUT,
   outputSchema: RUN_OUTPUT,
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },

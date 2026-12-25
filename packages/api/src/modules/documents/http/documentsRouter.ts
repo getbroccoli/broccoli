@@ -138,7 +138,7 @@ function storeUpload(documents: DocumentService): express.RequestHandler {
     const { ctx, upload } = response.locals as UploadLocals;
     const bytes = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
     const document = await documents.add(ctx, { ...upload, bytes });
-    response.status(201).json({ document: answerOf(document) });
+    response.status(201).json({ document: documentAnswerOf(document) });
   };
 }
 
@@ -180,7 +180,7 @@ function unexpectedDocumentError(logger: Logger): express.ErrorRequestHandler {
 }
 
 /** The upload answer: the fields the panel shows, its `addedAt` as JSON's ISO string. */
-function answerOf(document: Document) {
+export function documentAnswerOf(document: Document) {
   const { id, employeeId, category, folderId, name, sizeBytes, mimeType, addedAt } = document;
   return { id, employeeId, category, folderId, name, sizeBytes, mimeType, addedAt };
 }

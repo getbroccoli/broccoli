@@ -18,6 +18,7 @@ import {
   documentRecordType,
 } from "./app";
 import { createResolvers } from "./graphql";
+import { documentFileOperations } from "./documentFileOperations";
 import { documentsRouter } from "./http";
 
 // Public values.
@@ -62,5 +63,6 @@ export function documentsModule(
     ),
     recordTypes: { document: documentRecordType(dependencies.orm) },
     router: (resolveSecurity) => documentsRouter(documents, resolveSecurity, dependencies.logger),
+    fileOperations: () => documentFileOperations(documents),
   };
 }

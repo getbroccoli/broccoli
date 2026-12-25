@@ -55,7 +55,7 @@ PY
 cp plan.pdf "Ana Silva contract.pdf"
 
 # diagram.png: a 1x1 PNG.
-printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lZc9WQAAAABJRU5ErkJggg==' | base64 -d > diagram.png
+printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC' | base64 -d > diagram.png
 
 # large.pdf: 12 MB, over the 10 MB limit.
 head -c 12582912 /dev/zero > large.pdf
@@ -215,6 +215,11 @@ Run this on Ana's panel after the section above.
 - [ ] The preview sheet fills the width; the PDF shows (iOS Safari may show the first page only: note it) and Download is reachable.
 - [ ] Repeat the Company tab's add, open and delete at 390 px: the tabs fit or scroll, Added on and Size hide, and a line under each name shows them instead.
 - [ ] On the Company tab at 390 px, Add document and the row menu stay reachable, and the preview opens full width.
+
+## Priya's connected agent
+
+- [ ] Connected to read and write, as [connect your agent](connect-your-agent.md#files) does, it uploads `plan.pdf` to Ana's Review and downloads it again; `tool.exe` is refused with "The input is invalid. file: unsupported_file".
+- [ ] Ana's connected agent can't download a file Ana can't open: it answers as if the file did not exist.
 
 ## Boundary checks over HTTP
 

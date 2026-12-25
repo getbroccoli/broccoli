@@ -424,6 +424,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
       moduleOptions,
       toolParts: agentAccess.toolParts,
       appPages: () => appPages,
+      fileOperations: () => allManifests.flatMap((module) => module.fileOperations?.() ?? []),
       agentTokens: agentAccess.tokens,
       sandboxSettings: settings,
       buildApprovals,
@@ -498,29 +499,30 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
   const pages = appPagesModule(appPages);
   problems.throwIfAny();
   const sandboxPeople = createSandboxPeopleService(core.orm, profiles);
+  const allManifests: BuiltInModuleManifest[] = [
+    ...manifests,
+    labelsManifest(labels, core.logger),
+    listViewsManifest(listViews),
+    recordsModule(
+      core,
+      allRecordTypes,
+      recordAuthorEmployees,
+      labels.list,
+      (ctx, tx, change) => records.saveField(ctx, tx, change),
+      historyCauseLabels,
+      companyCurrency,
+      {
+        decisions: aiSettings.decisions,
+        setFields,
+        customFieldIds: (recordType) => customFields.activeFields(recordType).map(({ id }) => id),
+        customFieldErrors: customFields.errorsOf,
+        employees,
+      },
+    ),
+    pages,
+  ];
   return {
-    manifests: [
-      ...manifests,
-      labelsManifest(labels, core.logger),
-      listViewsManifest(listViews),
-      recordsModule(
-        core,
-        allRecordTypes,
-        recordAuthorEmployees,
-        labels.list,
-        (ctx, tx, change) => records.saveField(ctx, tx, change),
-        historyCauseLabels,
-        companyCurrency,
-        {
-          decisions: aiSettings.decisions,
-          setFields,
-          customFieldIds: (recordType) => customFields.activeFields(recordType).map(({ id }) => id),
-          customFieldErrors: customFields.errorsOf,
-          employees,
-        },
-      ),
-      pages,
-    ],
+    manifests: allManifests,
     recordTypes: allRecordTypes,
     sandboxPeople: (query) => sandboxPeople.readPeople(system, query),
     sandboxAppMenu: () => ({

@@ -21,7 +21,8 @@ export type JsonSchema = Record<string, unknown>;
 
 /** The JSON Schema of an operation's values, for the agent that fills them in. */
 export function valuesSchemaOf(operation: AgentOperation): JsonSchema {
-  if (operation.source === "page_action") return pageActionSchema(operation.params);
+  if (operation.source === "page_action") return zodSchema(operation.params);
+  if (operation.source !== "graphql") return zodSchema(operation.values);
   const { args } = operation.field;
   const definitions = new Map<string, JsonSchema>();
   const input = soleInputOf(args);
@@ -38,8 +39,8 @@ export function soleInputOf(args: readonly GraphQLArgument[]) {
   return isInputObjectType(type) ? type : null;
 }
 
-/** A module's own schema may use what JSON Schema can't say, or another zod; the action still checks its values. */
-function pageActionSchema(params: z.ZodType): JsonSchema {
+/** A module's own schema may use what JSON Schema can't say, or another zod; the operation still checks its values. */
+function zodSchema(params: z.ZodType): JsonSchema {
   try {
     return { ...z.toJSONSchema(params, { io: "input" }), $schema: undefined };
   } catch {

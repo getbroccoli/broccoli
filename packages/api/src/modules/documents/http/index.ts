@@ -1,2 +1,2 @@
 export { documentUrl } from "./documentUrl";
-export { documentsRouter } from "./documentsRouter";
+export { documentAnswerOf, documentsRouter } from "./documentsRouter";

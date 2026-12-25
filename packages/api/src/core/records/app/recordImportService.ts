@@ -46,6 +46,8 @@ import { portGranted, takesImports } from "./recordPortService";
 export interface RecordImportService {
   /** The file's first sheet: its columns, the rows below its header and the suggested mapping. */
   readFile(ctx: SecurityContext, recordType: RecordType, bytes: Uint8Array): Promise<ImportFile>;
+  /** The rows alone, as `readFile` gives them, without suggesting a mapping. */
+  readRows(ctx: SecurityContext, recordType: RecordType, bytes: Uint8Array): Promise<string[][]>;
   /** Every row that holds a value, as the record it creates, with its problems. */
   review(ctx: SecurityContext, recordType: RecordType, input: ImportInput): Promise<ImportReview>;
   /**
@@ -171,6 +173,10 @@ export function createRecordImportService(deps: RecordImportDependencies): Recor
         labels: Object.fromEntries(fields.map(({ name, label }) => [name, label])),
         ...suggested,
       };
+    },
+    async readRows(ctx, recordType, bytes) {
+      await requireImport(ctx, registry, recordType);
+      return (await readFirstSheet(bytes)).rows.slice(1);
     },
     async review(ctx, recordType, input) {
       const rows = await reviewRows(ctx, await importable(ctx, recordType), input);

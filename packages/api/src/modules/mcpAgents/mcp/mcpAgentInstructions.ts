@@ -20,6 +20,7 @@ const INSTRUCTIONS = [
 /** For a person's connected agent; an agent token doesn't have these tools. */
 const OPERATION_INSTRUCTIONS = [
   "Prefer a tool made for the job. Otherwise find_operations finds everything else the person can do in Broccoli, for run_read and run_write.",
+  "Files work through the same tools. Without a shell, send text files as file.text, and point the person to the page in Broccoli for any other file.",
   "Show the person a change before you make it, unless they asked for exactly that change.",
 ];
 
