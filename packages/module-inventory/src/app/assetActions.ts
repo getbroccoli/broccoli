@@ -67,11 +67,11 @@ const SET_LOCATION_PARAMS = z.strictObject({
 const SET_STATUS_PARAMS = z.strictObject({ assetId: z.uuid(), status: z.enum(ASSET_STATUSES) });
 const ASSET_ID_PARAMS = z.strictObject({ assetId: z.uuid() });
 
-/** An asset not handed out: only then can its status be set or the asset deleted. An assigned one is taken back first. */
+/** An asset neither reserved nor handed out: only then can its status be set or the asset deleted. A reservation is cancelled first, an assigned asset taken back. */
 export const FREE_ASSET = {
   recordType: ASSET_RECORD_TYPE,
   field: "status",
-  values: ASSET_STATUSES.filter((status) => status !== "ASSIGNED"),
+  values: ASSET_STATUSES.filter((status) => status !== "RESERVED" && status !== "ASSIGNED"),
 } as const satisfies Omit<PageActionShownWhen, "recordIdParam">;
 
 /** The asset pages' actions, each run as the person who pressed the button. */
@@ -152,6 +152,12 @@ export function assetActions(records: Records, logger?: Logger) {
           throw new ApplicationError(
             "CONFLICT",
             "This asset is handed out, so it can't be deleted. Take it back, then retire it.",
+          );
+        }
+        if (asset?.status === "RESERVED") {
+          throw new ApplicationError(
+            "CONFLICT",
+            "This asset is reserved, so it can't be deleted. Cancel the reservation first.",
           );
         }
         if (await assetRepository(tx).hasHoldings(assetId)) {

@@ -7,6 +7,7 @@ const MINE = { manageable: true, heldByCaller: false };
 test.each([
   ["handOut", "IN_STOCK", null],
   ["handOut", "ASSIGNED", "ASSIGNED"],
+  ["handOut", "RESERVED", "RESERVED"],
   ["handOut", "RETIRED", "RETIRED"],
   ["takeBack", "ASSIGNED", null],
   ["takeBack", "IN_STOCK", "IN_STOCK"],

@@ -14,6 +14,8 @@ const ASSET = z.object({
   holder: NAMED.nullable(),
   holderSince: z.string().nullable(),
   returnBy: z.string().nullable(),
+  reservedFor: NAMED.nullable(),
+  reservedFrom: z.string().nullable(),
   location: NAMED.nullable(),
   supportContact: z.string().nullable(),
   supportInstructions: z.string().nullable(),

@@ -5,6 +5,7 @@ import type { PageActionRegistration } from "@getbroccoli/sdk/module";
 import { ASSET_IDS, bulkResult, sortAssets } from "./bulkAssets";
 import { handOutAssets, type HoldingActionDependencies } from "./handOut";
 import { HAND_OVER, RETURN } from "./holdingActions";
+import { requireNotLater } from "./holdingRules";
 import { namesOf } from "./namesOf";
 import { changeAssets, keptAtKnownLocation } from "./changeAssets";
 import { takeBackAssets } from "./takeBack";
@@ -26,6 +27,8 @@ export function bulkAssetActions(dependencies: HoldingActionDependencies) {
     "inventory.handOutAssets": {
       params: HAND_OUT_ASSETS_PARAMS,
       run: async (ctx, tx, { assetIds, ...handOver }) => {
+        // Only one asset at a time can be reserved from a later day.
+        if (handOver.from) requireNotLater(handOver.from, "from");
         const { changing, leftOut } = await sortAssets(ctx, tx, assetIds, "handOut");
         if (changing.length > 0) {
           const from = handOver.from ?? todayInLondon();

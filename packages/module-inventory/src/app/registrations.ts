@@ -26,4 +26,10 @@ declare module "@getbroccoli/sdk/security" {
   }
 }
 
+declare module "@getbroccoli/sdk/jobs" {
+  interface Jobs {
+    "inventory.handOutReserved": Record<never, never>;
+  }
+}
+
 export {};

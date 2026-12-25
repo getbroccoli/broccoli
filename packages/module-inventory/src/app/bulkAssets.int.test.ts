@@ -170,6 +170,28 @@ test("changes nothing when From is before one of the assets came back", async ({
   expect((await readAssets())[0]).toMatchObject({ status: "IN_STOCK" });
 });
 
+test("leaves out a reserved asset, and reserves none together", async ({ orm, seed }) => {
+  const { call, manager, sam, mia, laptop, phone, readAssets } = await fourAssets(orm, seed);
+  const later = { holder: sam.id, from: "2099-01-01", ...GOOD };
+  await call(manager, "inventory.handOut", { assetId: laptop.id, ...later });
+
+  const today = await call(manager, "inventory.handOutAssets", {
+    assetIds: [laptop.id],
+    holder: mia.id,
+    ...GOOD,
+  });
+  const together = call(manager, "inventory.handOutAssets", { assetIds: [phone.id], ...later });
+
+  expect(today).toMatchObject({ message: "Nothing was handed out. 1 left out: 1 reserved." });
+  await expect(together).rejects.toMatchObject({ fieldErrors: [{ field: "from" }] });
+  expect(await readAssets()).toMatchObject([
+    { status: "RESERVED" },
+    { status: "IN_STOCK" },
+    {},
+    {},
+  ]);
+});
+
 test("changes nothing when the location is gone", async ({ orm, seed }) => {
   const { call, manager, assetIds } = await fourAssets(orm, seed);
 

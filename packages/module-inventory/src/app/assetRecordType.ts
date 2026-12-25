@@ -155,6 +155,8 @@ const ASSET_STORAGE = recordStorage({
     holder: inventoryAssets.holderId,
     holderSince: inventoryAssets.holderSince,
     returnBy: inventoryAssets.returnBy,
+    reservedFor: inventoryAssets.reservedForId,
+    reservedFrom: inventoryAssets.reservedFrom,
     location: inventoryAssets.locationId,
     purchaseDate: inventoryAssets.purchaseDate,
     warrantyUntil: inventoryAssets.warrantyUntil,
@@ -193,11 +195,13 @@ async function reportHolderIds(ctx: SecurityContext): Promise<readonly string[]>
   return scope.filter((subject) => subject !== self && subject !== "public");
 }
 
-/** The fields whose history the caller may not read: what a row hides, and who held it earlier. */
+/** The fields whose history the caller may not read: what a row hides, and who held it or was to earlier. */
 async function hiddenFrom(ctx: SecurityContext): Promise<readonly string[]> {
   const unreadable = await unreadableFields(ctx);
   // History names every file ever added, and a holder sees only their own time's.
-  return (await readsEveryAsset(ctx)) ? unreadable : [...unreadable, "holder", "attachments"];
+  return (await readsEveryAsset(ctx))
+    ? unreadable
+    : [...unreadable, "holder", "reservedFor", "attachments"];
 }
 
 /**
@@ -251,6 +255,8 @@ function assetRecord(asset: Asset): PortRecord {
       holder: asset.holderId,
       holderSince: asset.holderSince,
       returnBy: asset.returnBy,
+      reservedFor: asset.reservedForId,
+      reservedFrom: asset.reservedFrom,
       location: asset.locationId,
       purchaseDate: asset.purchaseDate,
       [PURCHASE_PRICE]:

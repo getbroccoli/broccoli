@@ -65,6 +65,7 @@ export const bulkEn = {
   "bulk.reason.OUT_OF_REACH": "not yours to manage",
   "bulk.reason.HELD_BY_YOU": "held by you",
   "bulk.reason.ALREADY_THERE": "already there",
+  "bulk.reason.RESERVED": "reserved",
   "bulk.reason.ASSIGNED": "assigned",
   "bulk.reason.IN_STOCK": "in stock",
   "bulk.reason.IN_REPAIR": "in repair",

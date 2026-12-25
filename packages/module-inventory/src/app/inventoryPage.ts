@@ -49,12 +49,20 @@ export const inventoryPage: AppPageDeclaration = {
             "model",
             "serialNumber",
             "condition",
+            "reservedFor",
+            "reservedFrom",
             "purchaseDate",
             "warrantyUntil",
           ],
           views: [
             { name: "All" },
             { name: "In stock", filter: [{ field: "status", in: ["IN_STOCK"] }] },
+            {
+              name: "Reserved",
+              filter: [{ field: "status", in: ["RESERVED"] }],
+              order: { field: "reservedFrom", direction: "ASC" },
+              columns: ["title", "category", "reservedFor", "reservedFrom", "location"],
+            },
             { name: "Assigned", filter: [{ field: "status", in: ["ASSIGNED"] }] },
             { name: "Overdue", filter: OVERDUE },
             {

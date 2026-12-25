@@ -6,6 +6,7 @@ export { assetRecordType } from "./assetRecordType";
 export { bulkAssetActions } from "./bulkAssetActions";
 export { categoryActions } from "./categoryActions";
 export { categoryRecordType } from "./categoryRecordType";
+export { handOutReservedJob } from "./handOutReservedJob";
 export { holdingActions } from "./holdingActions";
 export { HANDED_OUT_EMAIL, TAKEN_BACK_EMAIL } from "./holdingEmails";
 export { HOLDING_HISTORY_CAUSES } from "./changeAssets";

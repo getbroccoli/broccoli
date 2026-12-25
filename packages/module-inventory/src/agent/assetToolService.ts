@@ -44,6 +44,9 @@ export interface AssetAgentAsset {
   holder: { id: string; name: string } | null;
   holderSince: string | null;
   returnBy: string | null;
+  /** Whom a reserved asset is kept for, and the day it becomes theirs. */
+  reservedFor: { id: string; name: string } | null;
+  reservedFrom: string | null;
   location: { id: string; name: string } | null;
   supportContact: string | null;
   supportInstructions: string | null;
@@ -143,7 +146,11 @@ async function catalogueNames(
   const [models, categories, people, places] = await Promise.all([
     named(records, ctx, MODEL_RECORD_TYPE, unique(rows.map((row) => text(row.values.model)))),
     named(records, ctx, CATEGORY_RECORD_TYPE, unique(rows.map((row) => text(row.values.category)))),
-    personNames(employees, ctx, unique(rows.map((row) => text(row.values.holder)))),
+    personNames(
+      employees,
+      ctx,
+      unique(rows.flatMap(({ values }) => [text(values.holder), text(values.reservedFor)])),
+    ),
     placeNames(employees, ctx, unique(rows.map((row) => text(row.values.location)))),
   ]);
   return { models, categories, people, places };
@@ -198,6 +205,8 @@ function toAsset(row: PortRecord, names: CatalogueNames): AssetAgentAsset {
     holder: optionalLink(text(values.holder), names.people),
     holderSince: text(values.holderSince),
     returnBy: text(values.returnBy),
+    reservedFor: optionalLink(text(values.reservedFor), names.people),
+    reservedFrom: text(values.reservedFrom),
     location: optionalLink(text(values.location), names.places),
     supportContact: text(values.supportContact),
     supportInstructions: text(values.supportInstructions),

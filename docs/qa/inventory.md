@@ -31,12 +31,12 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 
 ## The list
 
-- [ ] The list has the columns Asset, Category, Status, Holder, Return by and Location, statuses as pills (In stock grey, Assigned green, In repair amber, Lost red, Retired grey) and the footer "N assets".
+- [ ] The list has the columns Asset, Category, Status, Holder, Return by and Location, statuses as pills (In stock grey, Reserved amber, Assigned green, In repair amber, Lost red, Retired grey) and the footer "N assets".
 - [ ] The filter searches tag and serial number: `C02XG` leaves "1 asset".
-- [ ] All, In stock, Assigned and Overdue filter the list; Overdue lists an assigned asset whose return date has passed, with the date in red, and not one due today. Its chips show only "Status is any of Assigned": no "select…" and no Return by date.
+- [ ] All, In stock, Reserved, Assigned and Overdue filter the list; Reserved has the columns Asset, Category, Reserved for, Reserved from and Location, soonest first; Overdue lists an assigned asset whose return date has passed, with the date in red, and not one due today. Its chips show only "Status is any of Assigned": no "select…" and no Return by date.
 - [ ] Leave Overdue open past midnight in London without letting the computer sleep: by ten past it lists the assets that were due yesterday.
 - [ ] Holder leaving lists the assets of holders whose last day is set, soonest first, with the columns Asset, Category, Holder and Leaving on; a day already past is red. No screen sets a last day yet, so set `employments.end_date` in the database. Taking the asset back or marking it lost removes it.
-- [ ] Group offers Status, Condition and Holder; by Status the headings count the assets of the filtered list, and by Holder the assets in stock are under "No holder". Columns offers Tag, Model, Serial number, Condition, Purchase date, Warranty until and Leaving on besides the shown ones, each on one line.
+- [ ] Group offers Status, Condition and Holder; by Status the headings count the assets of the filtered list, and by Holder the assets in stock are under "No holder". Columns offers Tag, Model, Serial number, Condition, Reserved for, Reserved from, Purchase date, Warranty until and Leaving on besides the shown ones, each on one line.
 - [ ] "…" › Export CSV downloads the visible columns, one row per asset.
 - [ ] At phone width each asset is a card with the fields that have a value, and the footer stays below.
 
@@ -44,11 +44,15 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 
 Be an Admin or Owner, or hold the "Inventory manager" profile, and have a demo employee who has joined, such as one you invited, with Mailpit open.
 
-- [ ] An asset in stock shows "Hand out" beside "…"; an assigned one shows "Take back" instead; a reader without update rights sees neither.
-- [ ] "Hand out" opens a dialog with Holder ("Anyone but you."), From ("Empty: today."), Return by ("For a loan. Empty: theirs until taken back."), Condition ("Choose…", which must be chosen), the note "They get an email about it if they have joined Broccoli." and the button "Hand out".
-- [ ] Choosing yourself as the holder says "You can't hand an asset to yourself." under Holder; a From after today says "Pick today or an earlier day."; a Return by before From, or before today with From empty, says "Return by can't be before <day>."
+- [ ] An asset in stock shows "Hand out" beside "…"; a reserved one shows "Cancel reservation" and "Hand out"; an assigned one shows "Take back" instead; a reader without update rights sees neither.
+- [ ] "Hand out" opens a dialog with Holder ("Anyone but you."), From ("Empty: today. A later day reserves it."), Return by ("For a loan. Empty: as reserved, or theirs until taken back."), Condition ("Choose…", which must be chosen), the note "They get an email when it becomes theirs, if they have joined Broccoli." and the button "Hand out".
+- [ ] Choosing yourself as the holder says "You can't hand an asset to yourself." under Holder; a Return by before From, or before today with From empty, says "Return by can't be before <day>."
 - [ ] Handing it out from last week until yesterday closes the dialog: Status Assigned, the holder, Since last week and Return by yesterday in red; Location is empty; the asset is in Overdue; History reads "Handed out" with "Handed out to <name>".
 - [ ] Mailpit has "<asset> was handed to you" for the holder, with "Return it by <day>." (with its year when it is in another year) and "Open asset"; a holder who has not joined gets no email and the hand out still saves.
+- [ ] Handing it out from next week makes it Reserved: the side shows Reserved for and Reserved from, no holder, and the location it had; the asset is in Reserved; History reads "Reserved" with "Reserved for <name> from <day>"; Mailpit has nothing.
+- [ ] "Hand out" on a reserved asset to someone else says "Reserved for <name> from <day>. Cancel the reservation first." under Holder; to the same person with a later From it moves the day, and with From empty it hands it over now.
+- [ ] "Cancel reservation" puts it back in stock at its location; History reads "Reservation cancelled".
+- [ ] On the day, by just after 06:00 in London, a reserved asset is Assigned to its person, who gets "<asset> was handed to you". A removed person's, or one's whose last day has passed, is In stock instead. To check without waiting, set `inventory_assets.reserved_from` to today in the database, then `update pgboss.schedule set cron = '* * * * *' where name = 'inventory.handOutReserved'`; it runs within two minutes, and restarting the app puts the schedule back.
 - [ ] "Take back" opens a dialog with Until ("Empty: today."), Condition back, Kept at ("Empty: no location. An admin adds locations in Settings."), the note "Mark lost if it never came back.", and the buttons "Mark lost" and "Take back".
 - [ ] Take back with no condition marks that field; with no place it goes back in stock with no location, and History leaves out "kept at"; taking it back as Worn at London office makes it In stock, Worn, at London office, out of Overdue; History reads "Taken back" with "Taken back from <name>, worn, kept at London office"; Mailpit has "<asset> was taken back" with "It came back worn."
 - [ ] The Holders table lists each holding newest first, the latest recorded first when two are from the same day, with Holder, From, Until ("Now" while held), Condition ("Good → Worn" once back) and Returned (a Returned or Lost badge).

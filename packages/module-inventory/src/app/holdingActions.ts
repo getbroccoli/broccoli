@@ -5,6 +5,7 @@ import type { PageActionRegistration } from "@getbroccoli/sdk/module";
 import { ASSET_CONDITIONS } from "../domain";
 import { handOut, type HoldingActionDependencies } from "./handOut";
 import { ASSET_RECORD_TYPE } from "./names";
+import { cancelReservation, reserve } from "./reservation";
 import { takeBack } from "./takeBack";
 
 const DAY = z.iso.date();
@@ -19,7 +20,16 @@ export const HAND_OVER = {
   returnBy: DAY.nullish(),
   conditionOut: CONDITION,
 };
-const HAND_OUT_PARAMS = z.strictObject({ assetId: z.uuid(), ...HAND_OVER });
+const HAND_OUT_PARAMS = z.strictObject({
+  assetId: z.uuid(),
+  ...HAND_OVER,
+  from: HAND_OVER.from.describe(
+    "The day it becomes theirs; empty is today. A later day reserves the asset for them: nobody else can be given it, and it is handed over and they are emailed on that day.",
+  ),
+  returnBy: HAND_OVER.returnBy.describe(
+    "The day a loan ends. Empty keeps the day already reserved for this person; cancel the reservation first to clear it.",
+  ),
+});
 type HandOutParams = z.infer<typeof HAND_OUT_PARAMS>;
 
 /** What a return states besides the assets. */
@@ -30,7 +40,9 @@ const TAKE_BACK_PARAMS = z.discriminatedUnion("outcome", [
 ]);
 type TakeBackParams = z.infer<typeof TAKE_BACK_PARAMS>;
 
-/** Handing an asset to a person and taking it back, each run as the person who pressed the button. */
+const CANCEL_RESERVATION_PARAMS = z.strictObject({ assetId: z.uuid() });
+
+/** Handing an asset to a person, now or from a later day, and taking it back, each run as the person who pressed the button. */
 export function holdingActions(dependencies: HoldingActionDependencies) {
   return {
     "inventory.handOut": {
@@ -38,13 +50,26 @@ export function holdingActions(dependencies: HoldingActionDependencies) {
       shownWhen: {
         recordType: ASSET_RECORD_TYPE,
         field: "status",
-        values: ["IN_STOCK"],
+        values: ["IN_STOCK", "RESERVED"],
         recordIdParam: "assetId",
       },
-      // The dialog says an empty From means today; only an import may pair it with a past Return by.
-      run: (ctx, tx, params) =>
-        handOut(dependencies, ctx, tx, { ...params, from: params.from ?? todayInLondon() }),
+      run: (ctx, tx, params) => {
+        // The dialog says an empty From means today; only an import may pair it with a past Return by.
+        const from = params.from ?? todayInLondon();
+        const give = from > todayInLondon() ? reserve : handOut;
+        return give(dependencies, ctx, tx, { ...params, from });
+      },
     } satisfies PageActionRegistration<HandOutParams>,
+    "inventory.cancelReservation": {
+      params: CANCEL_RESERVATION_PARAMS,
+      shownWhen: {
+        recordType: ASSET_RECORD_TYPE,
+        field: "status",
+        values: ["RESERVED"],
+        recordIdParam: "assetId",
+      },
+      run: (ctx, tx, { assetId }) => cancelReservation(dependencies, ctx, tx, assetId),
+    } satisfies PageActionRegistration<z.infer<typeof CANCEL_RESERVATION_PARAMS>>,
     "inventory.takeBack": {
       params: TAKE_BACK_PARAMS,
       shownWhen: {

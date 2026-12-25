@@ -41,6 +41,9 @@ export const inventoryAssets = pgTable(
     holderId: uuid("holder_id"),
     holderSince: date("holder_since", { mode: "string" }),
     returnBy: date("return_by", { mode: "string" }),
+    /** Whom a reserved asset waits for, until `reservedFrom`; removing the person clears it. */
+    reservedForId: uuid("reserved_for_id"),
+    reservedFrom: date("reserved_from", { mode: "string" }),
     locationId: uuid("location_id"),
     purchaseDate: date("purchase_date", { mode: "string" }),
     purchasePriceMinor: bigint("purchase_price_minor", { mode: "bigint" }),

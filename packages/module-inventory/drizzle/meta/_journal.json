@@ -43,6 +43,13 @@
       "when": 1798228693820,
       "tag": "0005_holding_closed_at",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798237639567,
+      "tag": "0006_asset_reservation",
+      "breakpoints": true
     }
   ]
 }
