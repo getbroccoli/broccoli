@@ -643,7 +643,7 @@ keepAttachments: (record) =>
 
 It receives the record as `loadRecords`, or the property's `readRecords`, returns it. While it returns a sentence, core refuses every delete with that sentence and the attachments show it instead of **Delete**; adding a file stays possible. Deleting the record itself still deletes its files.
 
-When someone may read a record but not the files from before their time, such as the new holder of a laptop, return the moment their time began from `attachmentsReadableSince` (SDK `^0.2.18`):
+When someone may read a record but not the files from before their time, such as the new holder of a laptop, return the moment their time began from `attachmentsReadableSince` (SDK `^0.2.19`):
 
 ```ts
 attachments: true,
