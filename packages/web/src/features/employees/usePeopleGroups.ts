@@ -8,6 +8,7 @@ import {
   type EmployeesQueryVariables,
   PeopleDepartmentGroupsDocument,
 } from "@/__generated__/graphql";
+import { recordListsRevision } from "@/apollo";
 import { t } from "@/i18n";
 import { FRESH_READ, groupMoreOf, useGroupRows } from "@/lib/listPage";
 
@@ -47,8 +48,8 @@ function usePeopleGroups({
     counts: skip || !grouped ? null : groups,
     groupIds: counted?.map(({ department }) => department?.id ?? NO_DEPARTMENT),
     folded,
-    // A saved person may have moved department.
-    revision: useReactiveVar(employeeListsRevision),
+    // A person saved here or by someone else may have moved department.
+    revision: useReactiveVar(employeeListsRevision) + useReactiveVar(recordListsRevision),
     readPage: async (groupId, page) => {
       const department =
         groupId === NO_DEPARTMENT
