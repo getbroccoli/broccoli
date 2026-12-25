@@ -107,7 +107,7 @@ export function requireConfirmedLosses(
   throw refuseCategory(
     logger,
     "CONFLICT",
-    `These profiles would lose access to a sensitive category: ${labels}. Check the list and confirm.`,
+    `Not confirmed yet: ${labels} would lose this category when it is sensitive. Check who loses it and confirm.`,
     "losing_profiles_unconfirmed",
     { categoryKey },
   );

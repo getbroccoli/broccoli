@@ -213,7 +213,7 @@ type DocumentsMutation {
   setDocumentVisibility(input: SetDocumentVisibilityInput!): SetDocumentVisibilityPayload!
   "Sets documents up with folders and labels only; ConflictError when they are set up already."
   setUpWithoutCategories: DocumentSetupPayload!
-  "Sets documents up with the chosen categories, at least one; ConflictError when they are set up already."
+  "Sets documents up with the chosen categories, at least one; ConflictError when they are set up already, or when a sensitive own category's losing profiles are not all confirmed."
   setUpWithCategories(input: SetUpDocumentCategoriesInput!): DocumentSetupPayload!
   createDocumentFolder(input: CreateDocumentFolderInput!): DocumentFolderPayload!
   renameDocumentFolder(input: RenameDocumentFolderInput!): DocumentFolderPayload!

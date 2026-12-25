@@ -14,7 +14,7 @@ import { rememberCategory } from "./cache";
 
 type Props = { kind: DocumentCategoryKind; onClose: () => void };
 
-/** Asks for a new category and saves it; a refused name shows under the field. */
+/** Asks for a new category and saves it; a refused name shows under its field. */
 export function NewDocumentCategory({ kind, onClose }: Props) {
   const cache = useCache();
   const refetchQueries = useRefetchQueries();
@@ -42,9 +42,10 @@ export function NewDocumentCategory({ kind, onClose }: Props) {
     <NewCategoryDialog
       kind={kind}
       saving={creation.loading}
-      error={
+      nameError={code ? categoryNameMessage(code) : null}
+      failure={
         code
-          ? categoryNameMessage(code)
+          ? null
           : (refusal?.message ?? (creation.error ? t("documents.error.changeFailed") : null))
       }
       onAdd={(draft) => void add(draft)}

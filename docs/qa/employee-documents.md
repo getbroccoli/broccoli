@@ -80,6 +80,7 @@ A new workspace has no document category. The Simple check needs a workspace of 
 - [ ] As Priya, Documents opens "Set up documents" with Simple chosen and With categories beside it. Set up later returns to the app, and Documents opens the setup again.
 - [ ] With categories, Continue: company and employee categories side by side, none ticked, Set up documents disabled until one is.
 - [ ] Add your own under employee categories: "Other", HR and the employee; it lists ticked. The same name again says "Another category already has this name.".
+- [ ] Add your own "Visas" with Sensitive ticked: "These profiles won’t see it: Admin." shows before Add. Untick it in the list and add "Visas" again: it is listed once.
 - [ ] Tick every category and Set up documents: toast "Documents are ready", and Documents opens on the Company tab, which lists the company ones.
 - [ ] In a new workspace, choose Simple and Set up documents: one step, no question about access. A person's Documents show their folders at the top with no category; Add document asks for File, Folder, Name and Labels, and says "HR, the employee and their manager" under Who can see it, or "Everyone" for the company's; All documents has no Category or Who can see it column.
 - [ ] In that workspace, Settings → Documents: each kind says its files are kept in folders and who can see them, with no category to change until you add one.

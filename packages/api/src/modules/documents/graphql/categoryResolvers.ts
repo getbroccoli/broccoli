@@ -47,7 +47,6 @@ export function documentCategoryResolvers(categories: DocumentCategoryService) {
             documentCategorySetting: await categories.setSensitive(context.getActor(), {
               ...input,
               confirmedGainingProfileKeys: input.confirmedGainingProfileKeys ?? null,
-              confirmedLosingProfileKeys: input.confirmedLosingProfileKeys ?? null,
             }),
           }),
           SENSITIVE_ERRORS,

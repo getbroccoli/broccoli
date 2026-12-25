@@ -1,6 +1,11 @@
 import { expect, test } from "vitest";
 
-import { type CategoryChoice, ownNameRefusal, setUpInputOf } from "./categoryChoices";
+import {
+  type CategoryChoice,
+  ownNameRefusal,
+  setUpInputOf,
+  withOwnChoice,
+} from "./categoryChoices";
 
 const contract: CategoryChoice = {
   suggestionKey: "contract",
@@ -39,6 +44,18 @@ test("only the ticked categories are set up", () => {
       },
     ],
   });
+});
+
+test("an unticked own category gives way to a new one with its name", () => {
+  const unticked = { ...visaLetters, chosen: false };
+  const again = { ...visaLetters, confirmedLosingProfileKeys: ["ADMIN", "MANAGERS"] };
+
+  expect(ownNameRefusal("visa letters", [contract, unticked])).toBeNull();
+  expect(withOwnChoice(again, [contract, unticked])).toEqual([contract, again]);
+});
+
+test("a ticked own category keeps its name", () => {
+  expect(ownNameRefusal("visa letters", [contract, visaLetters])).toBe("taken");
 });
 
 test.each([

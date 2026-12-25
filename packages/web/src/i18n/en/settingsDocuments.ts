@@ -60,7 +60,7 @@ export const settingsDocumentsEn = {
     "It has no documents. Any empty folders in it are deleted too. This can’t be undone.",
   "settings.documents.sensitiveTitle": "Make {name} sensitive?",
   "settings.documents.sensitiveBody":
-    "Only the owner and profiles given this category will see its documents.",
+    "Profiles that see all documents lose this category until you give it to them. Files shared with the employee, their manager or everyone stay shared.",
   "settings.documents.sensitiveLoses": "These profiles would lose it:",
   "settings.documents.ordinaryTitle": "Make {name} ordinary?",
   "settings.documents.ordinaryBody":

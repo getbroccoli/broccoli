@@ -137,7 +137,7 @@ test("refuses to turn a category sensitive until the caller confirms everyone wh
   ).rejects.toMatchObject({
     code: "CONFLICT",
     message:
-      "These profiles would lose access to a sensitive category: Managers. Check the list and confirm.",
+      "Not confirmed yet: Managers would lose this category when it is sensitive. Check who loses it and confirm.",
   });
   expect(payslipsOf(await categories.listSettings(hr)).sensitive).toBe(false);
 

@@ -5,7 +5,7 @@ import { t } from "@/i18n";
 
 import { categoryNameMessage, NewCategoryDialog } from "../NewCategoryDialog";
 import type { CategoryDraft } from "../visibility";
-import { type CategoryChoice, ownNameRefusal } from "./categoryChoices";
+import { type CategoryChoice, ownNameRefusal, withOwnChoice } from "./categoryChoices";
 import { CategoryChecklist } from "./CategoryChecklist";
 
 type Props = {
@@ -24,7 +24,7 @@ export function ChooseCategories({ choices, onChange }: Props) {
       setNameError(categoryNameMessage(refusal));
       return;
     }
-    onChange([...choices, { ...draft, suggestionKey: null, chosen: true }]);
+    onChange(withOwnChoice(draft, choices));
     close();
   };
   const close = () => {
@@ -56,7 +56,9 @@ export function ChooseCategories({ choices, onChange }: Props) {
           onAddOwn={() => setAdding("EMPLOYEE_DOCUMENTS")}
         />
       </div>
-      {adding && <NewCategoryDialog kind={adding} error={nameError} onAdd={add} onClose={close} />}
+      {adding && (
+        <NewCategoryDialog kind={adding} nameError={nameError} onAdd={add} onClose={close} />
+      )}
     </>
   );
 }
