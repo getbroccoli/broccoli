@@ -19,7 +19,7 @@ A manual check of acting as someone from their panel, the banner, and stopping, 
 ## While acting
 
 - [ ] The ⋯ menu of other people shows no "Act as", no invite actions and no Remove; the panel offers no Permissions change.
-- [ ] Your agent says to stop acting first, with no connection steps; an agent's Allow page opens Today instead.
+- [ ] Your agent says to stop acting first, with no connection steps; Settings has no Personal tokens; an agent's Allow page opens Today instead.
 - [ ] The profile menu shows the person's name without your sign-in email.
 - [ ] Signed in as a user who sees "Password" before acting, the profile menu offers no "Password" while acting, and offers it again after stopping.
 - [ ] In the demo, the green banner still counts down the demo's days, and the profile menu offers no Sign out.

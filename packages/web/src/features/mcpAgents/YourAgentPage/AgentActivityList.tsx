@@ -22,7 +22,6 @@ export type ActivityArrival = {
 
 type Props = {
   rows: ActivityRow[];
-  showCallers: boolean;
   now: Date;
   freshCalls: ReadonlyMap<string, number>;
   arrival: ActivityArrival | null;
@@ -45,7 +44,6 @@ type ScrollPosition = {
 /** The bounded recent activity list: rows, older-page footer and the scrolled-down new-calls pill. */
 export function AgentActivityList({
   rows,
-  showCallers,
   now,
   freshCalls,
   arrival,
@@ -162,7 +160,6 @@ export function AgentActivityList({
               key={row.key}
               rowKey={row.key}
               row={row}
-              showCaller={showCallers}
               now={now}
               freshCalls={freshCalls}
             />

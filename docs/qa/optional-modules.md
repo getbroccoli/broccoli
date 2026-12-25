@@ -32,4 +32,4 @@ A manual check that Broccoli sets up and runs with the time off module turned of
 ## Today and Your agent
 
 - [ ] Today shows Tasks and Coming up, with no Who's out or Your time off.
-- [ ] Your agent suggests only the tasks prompt; an agent's Allow page with write access promises no leave requests.
+- [ ] An agent's Allow page with write access promises no leave requests.

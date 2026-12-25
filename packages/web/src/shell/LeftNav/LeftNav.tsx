@@ -137,6 +137,22 @@ export function LeftNav() {
               />
             </>
           )}
+          {settingsMenu.personal.length > 0 && (
+            <>
+              <span
+                className={cn(
+                  groupLabelClass,
+                  settingsMenu.company.length + settingsMenu.modules.length > 0 && "md:pt-4",
+                )}
+              >
+                {t("settings.group.personal")}
+              </span>
+              <NavList
+                label={t("settings.group.personal")}
+                {...settingsList(settingsMenu.personal)}
+              />
+            </>
+          )}
           <ProfileMenu />
         </div>
       </div>

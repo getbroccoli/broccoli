@@ -125,8 +125,6 @@ export const timeOffWebModule: WebModuleDefinition<typeof timeOffPages> = define
       forget: clearTimeOffSetup,
     },
     agent: {
-      prompts: [t("mcpAgents.prompts.balance"), t("mcpAgents.prompts.askForLeave")],
-      abilities: [t("mcpAgents.ability.checkLeave"), t("mcpAgents.ability.askForDaysOff")],
       change: t("mcpAgents.connected.askForLeave"),
       writePromise: t("mcpAgents.allow.asksForLeave"),
       toolLabels: {

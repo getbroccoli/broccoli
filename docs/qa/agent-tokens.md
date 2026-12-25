@@ -1,6 +1,6 @@
 # QA: agent tokens
 
-A manual check that a person without admin rights creates a scoped token on Your agent for an agent that runs unattended, that the agent uses it without a browser, that it reaches only the token's areas and access, that revoking it stops it at once, and that activity names it. Check at 1440 px and repeat the Your agent steps at 390 px. Never keep a token in evidence.
+A manual check that a person without admin rights creates a scoped token in Settings › Personal tokens for an agent that runs unattended, that the agent uses it without a browser, that it reaches only the token's areas and access, that revoking it stops it at once, and that activity names it. Check at 1440 px and repeat the Personal tokens steps at 390 px. Never keep a token in evidence.
 
 ## Setup
 
@@ -25,11 +25,11 @@ call '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"who_am_i",
 
 ## Create a token
 
-- [ ] Your agent shows Tokens below the address and connect steps, with "No tokens yet. Create one for an agent that runs without you." and **Create token**.
+- [ ] The person without admin rights opens Settings from the workspace menu: it holds only Personal › Personal tokens. The page shows **Create token** beside its title and "No tokens yet", whose "connect your agent" opens Your agent.
 - [ ] Create token shows Name, Areas, Access and Expires after; Areas lists Time off, People, Tasks, Module options and Sandboxes; Read only is chosen, Expires after is 90 days, and Create token stays disabled until there is a name and an area.
 - [ ] Name "Factory", tick Time off, choose Read and write, keep 90 days, Create token: "Copy Factory" shows the token once, its **Copy** button, named Copy token, copies it, and the example MCP config holds this address plus `/api/mcp` with `Authorization: Bearer <token>`, above "You will not see it again." and **Done**.
 - [ ] Done: the list shows Factory with "Time off · Read and write", "Expires in 90 days" and "Never used"; the secret is gone, also after a reload.
-- [ ] With no token calls yet and no connected agent, Your agent shows "Recent activity" with "No calls yet." in a dashed box and no "Last 30 days"; a person with no tokens and no token calls does not see the section.
+- [ ] With no token calls yet, the page has no "Recent activity".
 - [ ] As the owner, under Access a "Can publish" box shows, greyed out and unticked until Read and write and Sandboxes are both chosen; choosing Read only or unticking Sandboxes greys it again and the token is made without it. A token made with it lists "Read and write · Can publish". A person who is not the owner sees no such box.
 
 ## The token's calls
@@ -38,8 +38,9 @@ call '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"who_am_i",
 - [ ] `who_am_i` answers with the person, and `my_leave_balance` answers their Annual leave figures.
 - [ ] `find_people` with `{"query":"Sam"}` answers 403 "This token does not reach employees.", and `tools/list` never listed it.
 - [ ] `claude mcp add --transport http --header "Authorization: Bearer $TOKEN" broccoli $URL/api/mcp`, then `/mcp`, shows the same tools, and "Who am I in Broccoli?" names the person.
-- [ ] With Your agent open, another `who_am_i` call appears at the top of "Recent activity" within a second with a soft tint that fades once over about 1.2 s; the hidden polite status line says "1 new call".
-- [ ] Reload Your agent: Factory shows "Last used …". With no connected agent, "Recent activity" lists the newest calls first, each with its plain action, a quiet eye tile and no status word for a read, its time and a Details button or a count button such as "2 calls". Rows name the caller, such as "Token “Factory” acting as Sam", because no connected card identifies them. Opening Details on a successful read (`who_am_i`, `my_leave_balance`) shows the exact time to the second, the tool name and "Done". A refused call (such as `find_people`) is its own row marked "Not allowed" in ink, and its Details panel shows the exact time to the second, the tool name and "Not allowed", with no values. The successful-change row (green pencil, "Changed") is checked with the connected agent in [QA: connect your agent](connect-your-agent.md).
+- [ ] With Personal tokens open, another `who_am_i` call appears at the top of "Recent activity" within a second with a soft tint that fades once over about 1.2 s; the hidden polite status line says "1 new call".
+- [ ] After that call the token's row says "Last used just now", and a minute later "Last used today, 17:21", both without a reload. A call made while another page is open shows on the row when Personal tokens is opened again.
+- [ ] Without a reload, Factory shows when it was last used. "Recent activity" lists the newest calls first, each with its plain action, a quiet eye tile and no status word for a read, its time and a Details button or a count button such as "2 calls". Rows name the token, such as "Factory". Your agent lists none of these calls, and a connected agent's calls do not show here. Opening Details on a successful read (`who_am_i`, `my_leave_balance`) shows the exact time to the second, the tool name and "Done". A refused call (such as `find_people`) is its own row marked "Not allowed" in ink, and its Details panel shows the exact time to the second, the tool name and "Not allowed", with no values. The successful-change row (green pencil, "Changed") is checked with the connected agent in [QA: connect your agent](connect-your-agent.md).
 - [ ] `tools/list` has no `find_operations`, `run_read` or `run_write`, so a token can't send, import or read a file.
 
 ## Duplicate and revoke
@@ -52,7 +53,7 @@ call '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"who_am_i",
 
 - [ ] Create "Reporting", tick Time off, choose Read only, keep 90 days: the list shows it with "Time off · Read only" and "Never used".
 - [ ] `my_leave_balance` answers with `TOKEN` set to Reporting's secret, while `request_leave` answers 403 with `insufficient_scope` in `WWW-Authenticate`; Reload shows the refused call as its own row marked "Not allowed", and its Details panel names the tool and the result word "Not allowed".
-- [ ] Reload: because the list now has two callers, every row shows its caller, such as "Token “Reporting” acting as Sam" and "Token “Factory” acting as Sam", beside Factory's and Reporting's calls; no call is credited to another caller.
+- [ ] Reload: every row names its token, "Reporting" or "Factory"; no call is credited to another token.
 
 ## GraphQL and sign-in
 
@@ -71,16 +72,16 @@ await fetch("/api/graphql", {
 
 ## Acting as the person
 
-- [ ] As the owner, act as the person from People, as [acting as](act-as.md) does: Your agent shows "Stop acting as someone else to connect your agent." and no Tokens section; stop acting.
+- [ ] As the owner, act as the person from People, as [acting as](act-as.md) does: Your agent shows "Stop acting as someone else to connect your agent.", Settings has no Personal tokens, and opening `/settings/tokens` leads elsewhere; stop acting.
 
 ## Password reset
 
-- [ ] Reset the person's password by email as [email settings](email-settings.md#reset-password) does, and sign in with the new one: Your agent lists no tokens.
+- [ ] Reset the person's password by email as [email settings](email-settings.md#reset-password) does, and sign in with the new one: Personal tokens lists none.
 - [ ] Reporting's next call answers 401.
 
 ## At 390 px
 
-- [ ] The Tokens heading and Create token stack without sideways scroll, and the dialog's fields scroll inside it with Create token reachable.
+- [ ] **Create token** is full width below the description, without sideways scroll, and the dialog's fields scroll inside it with Create token reachable.
 - [ ] The secret wraps or scrolls inside its box, and Copy and Done stay reachable.
 - [ ] A token row wraps its name, areas, access, expiry and last use without overflow, and Revoke stays reachable.
 - [ ] "Recent activity" fits without sideways scroll; titles wrap to at most two lines, the time is in the meta line, and Details buttons are at least 44 px tall.

@@ -64,12 +64,12 @@ it("opens a report by id under its settings page", async () => {
   expect(matches.at(-1)).toMatchObject({ status: "success", params: { reportId: "weekly" } });
 });
 
-it("sends a member without workspace management away from module settings", async () => {
+it("sends a member without workspace management to their own settings", async () => {
   const { redirect } = await openPage("/settings/reports", {
     me: { ...admin, operations: [], permissionProfiles: ["EMPLOYEE"] },
   });
 
-  expect(redirect).toBe("/");
+  expect(redirect).toBe("/settings/tokens");
 });
 
 it("opens a module's setup page for the holder at its step", async () => {

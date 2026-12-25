@@ -5,10 +5,8 @@ import {
   agentActivityAnnouncement,
   agentActivityCaller,
   agentActivityDetailWord,
-  agentActivityHasMixedCallers,
   agentActivityLabel,
   agentActivityRowWord,
-  agentActivityShowsCallers,
 } from "./agentActivityLabel";
 import { agentParts } from "./agentParts";
 
@@ -68,8 +66,6 @@ it.each([
 
 it("uses a module's label for its tool", () => {
   agentParts.add("activity-label-test", {
-    prompts: [],
-    abilities: [],
     change: "",
     writePromise: "",
     toolLabels: { request_leave: "Requested leave" },
@@ -78,174 +74,48 @@ it("uses a module's label for its tool", () => {
   expect(agentActivityLabel({ tool: "request_leave" })).toBe("Requested leave");
 });
 
-it("names the person and the token for a token's call", () => {
-  expect(agentActivityAgent({ clientName: null, tokenName: "Factory" }, "Sam")).toBe(
-    "Token “Factory” acting as Sam",
-  );
+it("names the token for its call", () => {
+  expect(agentActivityAgent({ clientName: null, tokenName: "Factory" })).toBe("Factory");
 });
 
 it("names the token even when the client is named", () => {
-  expect(agentActivityAgent({ clientName: "Claude Code", tokenName: "Factory" }, "Sam")).toBe(
-    "Token “Factory” acting as Sam",
-  );
+  expect(agentActivityAgent({ clientName: "Claude Code", tokenName: "Factory" })).toBe("Factory");
 });
 
 it("names the connected agent for its call", () => {
-  expect(agentActivityAgent({ clientName: "Claude Code", tokenName: null }, "Sam")).toBe(
-    "Claude Code",
-  );
+  expect(agentActivityAgent({ clientName: "Claude Code", tokenName: null })).toBe("Claude Code");
 });
 
 it("names an agent that gave no name as your agent", () => {
-  expect(agentActivityAgent({ clientName: null, tokenName: null }, "Sam")).toBe("Your agent");
+  expect(agentActivityAgent({ clientName: null, tokenName: null })).toBe("Your agent");
 });
 
 it("uses a token caller key and label for a token call", () => {
-  expect(agentActivityCaller({ clientName: null, tokenName: "Factory" }, "Sam")).toEqual({
+  expect(agentActivityCaller({ clientName: null, tokenName: "Factory" })).toEqual({
     key: "token:Factory",
-    label: "Token “Factory” acting as Sam",
+    label: "Factory",
   });
 });
 
 it("prefers the token caller when the client is also named", () => {
-  expect(agentActivityCaller({ clientName: "Claude Code", tokenName: "Factory" }, "Sam")).toEqual({
+  expect(agentActivityCaller({ clientName: "Claude Code", tokenName: "Factory" })).toEqual({
     key: "token:Factory",
-    label: "Token “Factory” acting as Sam",
+    label: "Factory",
   });
 });
 
 it("uses a client caller key and label for a connected client", () => {
-  expect(agentActivityCaller({ clientName: "Claude Code", tokenName: null }, "Sam")).toEqual({
+  expect(agentActivityCaller({ clientName: "Claude Code", tokenName: null })).toEqual({
     key: "client:Claude Code",
     label: "Claude Code",
   });
 });
 
 it("uses an unnamed caller key and label when the caller has no name", () => {
-  expect(agentActivityCaller({ clientName: null, tokenName: null }, "Sam")).toEqual({
+  expect(agentActivityCaller({ clientName: null, tokenName: null })).toEqual({
     key: "client:",
     label: "Your agent",
   });
-});
-
-it("reports no mixed callers without calls", () => {
-  expect(agentActivityHasMixedCallers([], "Sam")).toBe(false);
-});
-
-it("reports no mixed callers for the same caller repeated", () => {
-  const tokenCall = { clientName: null, tokenName: "Factory" };
-
-  expect(agentActivityHasMixedCallers([tokenCall, tokenCall], "Sam")).toBe(false);
-});
-
-it("reports mixed callers for a connected agent and a token", () => {
-  expect(
-    agentActivityHasMixedCallers(
-      [
-        { clientName: "Claude Code", tokenName: null },
-        { clientName: null, tokenName: "Factory" },
-      ],
-      "Sam",
-    ),
-  ).toBe(true);
-});
-
-it("reports mixed callers for two tokens", () => {
-  expect(
-    agentActivityHasMixedCallers(
-      [
-        { clientName: null, tokenName: "Factory" },
-        { clientName: null, tokenName: "Personal" },
-      ],
-      "Sam",
-    ),
-  ).toBe(true);
-});
-
-it("reports mixed callers for a token and a client with the same name", () => {
-  expect(
-    agentActivityHasMixedCallers(
-      [
-        { clientName: "Factory", tokenName: null },
-        { clientName: null, tokenName: "Factory" },
-      ],
-      "Sam",
-    ),
-  ).toBe(true);
-});
-
-it("reports mixed callers for a named client and an unnamed caller", () => {
-  expect(
-    agentActivityHasMixedCallers(
-      [
-        { clientName: "Claude Code", tokenName: null },
-        { clientName: null, tokenName: null },
-      ],
-      "Sam",
-    ),
-  ).toBe(true);
-});
-
-it("hides callers without calls", () => {
-  expect(agentActivityShowsCallers([], "Sam", "Claude Code")).toBe(false);
-});
-
-it("shows callers for two distinct callers", () => {
-  expect(
-    agentActivityShowsCallers(
-      [
-        { clientName: "Claude Code", tokenName: null },
-        { clientName: null, tokenName: "Factory" },
-      ],
-      "Sam",
-      "Claude Code",
-    ),
-  ).toBe(true);
-});
-
-it("hides a sole connected caller that matches the connected card", () => {
-  expect(
-    agentActivityShowsCallers(
-      [{ clientName: "Claude Code", tokenName: null }],
-      "Sam",
-      "Claude Code",
-    ),
-  ).toBe(false);
-});
-
-it("hides a sole unnamed caller that matches the connected card", () => {
-  expect(
-    agentActivityShowsCallers([{ clientName: null, tokenName: null }], "Sam", "Your agent"),
-  ).toBe(false);
-});
-
-it("keeps a token visible even when the agent chose the same label", () => {
-  const token = { clientName: null, tokenName: "Factory" };
-  const label = agentActivityAgent(token, "Sam");
-
-  expect(agentActivityShowsCallers([token], "Sam", label)).toBe(true);
-});
-
-it("shows a sole token caller even when the connected card names another client", () => {
-  expect(
-    agentActivityShowsCallers([{ clientName: null, tokenName: "Factory" }], "Sam", "Claude Code"),
-  ).toBe(true);
-});
-
-it("shows a sole named caller without a connected card", () => {
-  expect(agentActivityShowsCallers([{ clientName: "Claude Code", tokenName: null }], "Sam")).toBe(
-    true,
-  );
-});
-
-it("shows a sole token caller without a connected card", () => {
-  expect(agentActivityShowsCallers([{ clientName: null, tokenName: "Factory" }], "Sam")).toBe(true);
-});
-
-it("shows a sole connected caller when the connected card names another client", () => {
-  expect(
-    agentActivityShowsCallers([{ clientName: "Claude Code", tokenName: null }], "Sam", "Codex"),
-  ).toBe(true);
 });
 
 it("gives an answered read row no row word", () => {

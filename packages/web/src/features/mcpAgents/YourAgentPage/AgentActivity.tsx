@@ -1,22 +1,18 @@
 import { useLazyQuery, useQuery } from "@apollo/client/react";
-import { Robot } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 
 import {
-  AgentTokensDocument,
+  type AgentActivityCaller,
   YourAgentActivityDocument,
   YourAgentActivityHistoryDocument,
 } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import "./agentActivity.css";
-import { agentActivityShowsCallers } from "../agentActivityLabel";
 import { AgentActivityError } from "./AgentActivityError";
 import { AgentActivityList } from "./AgentActivityList";
-import { AgentActivityLoading } from "./AgentActivityLoading";
 import {
   ACTIVITY_MAX_RETAINED_CALLS,
-  agentActivityShowsSection,
   filterRecentAgentActivityCalls,
   isRecentAgentActivityCall,
   mergeAgentActivityPage,
@@ -26,7 +22,6 @@ import {
   groupAgentActivity,
   mergeAgentActivityCalls,
 } from "./agentActivityRows";
-import { PromptIdea } from "./PromptIdea";
 import {
   useAgentActivityClock,
   useAgentActivityLive,
@@ -68,21 +63,17 @@ const NO_STORED_PAGE: StoredPage = {
 };
 
 type Props = {
-  /** The connected agent's name; absent for a person with tokens only. */
-  client?: string;
-  /** Who the agent acts as: the person's name, or their email without an employee. */
-  personName: string;
-  /** Shows token activity when there is no connected agent; hidden without tokens or calls. */
-  tokenOnly?: boolean;
+  /** Whose calls to list: the person's connected agent's, or their personal tokens'. */
+  caller: AgentActivityCaller;
 };
 
 /** One Recent activity list: stored calls on arrival, new calls at the top, and older pages on request. */
-export function AgentActivity({ client, personName, tokenOnly = false }: Props) {
+export function AgentActivity({ caller }: Props) {
   const { data, error, loading, refetch } = useQuery(YourAgentActivityDocument, {
+    variables: { caller },
     // A refetch on completion must not join the request whose result was already stale.
     context: { queryDeduplication: false },
   });
-  const { data: tokenData } = useQuery(AgentTokensDocument, { skip: !tokenOnly });
   const [readOlder] = useLazyQuery(YourAgentActivityHistoryDocument, {
     // Older pages are read once for Show older; a live nudge must not refetch them.
     fetchPolicy: "no-cache",
@@ -120,9 +111,7 @@ export function AgentActivity({ client, personName, tokenOnly = false }: Props) 
     retainedOlder,
   );
   const recentCalls = filterRecentAgentActivityCalls(calls, now);
-  const rows = groupAgentActivity(recentCalls, personName);
-  const showCallers = agentActivityShowsCallers(recentCalls, personName, client);
-  const hasTokens = (tokenData?.myAgentTokens.edges.length ?? 0) > 0;
+  const rows = groupAgentActivity(recentCalls);
   const hasNextPage = older.loaded ? older.hasNextPage : storedPage.hasNextPage;
   const nextCursor = older.loaded ? older.endCursor : storedPage.endCursor;
   const oldestCall = (older.loaded ? older.calls : pageCalls).at(-1);
@@ -133,7 +122,6 @@ export function AgentActivity({ client, personName, tokenOnly = false }: Props) 
   const showEnd =
     !hasMoreRecentPages && rows.length > 0 && (older.loaded || rows.length > FITTED_ROWS);
   const isEmpty = Boolean(data) && recentCalls.length === 0;
-  const showSection = agentActivityShowsSection({ tokenOnly, hasTokens, calls: recentCalls });
   const loadingOlder = older.pendingId !== null;
   const olderFailed = older.failed;
   useAgentActivityClock(recentCalls, now);
@@ -142,7 +130,7 @@ export function AgentActivity({ client, personName, tokenOnly = false }: Props) 
     if (!nextCursor || older.pendingId !== null) return;
     const requestId = ++olderRequestSeq.current;
     setOlder((current) => ({ ...current, pendingId: requestId, failed: false }));
-    void readOlder({ variables: { after: nextCursor } }).then(
+    void readOlder({ variables: { caller, after: nextCursor } }).then(
       ({ data: olderData }) => {
         setOlder((current) => {
           if (current.pendingId !== requestId) return current;
@@ -168,7 +156,7 @@ export function AgentActivity({ client, personName, tokenOnly = false }: Props) 
     );
   };
 
-  if (!showSection) return null;
+  if (isEmpty || (!data && !error)) return null;
 
   return (
     <section aria-labelledby="agent-activity" className="flex flex-col gap-2.5">
@@ -176,38 +164,17 @@ export function AgentActivity({ client, personName, tokenOnly = false }: Props) 
         <h2 id="agent-activity" className="text-[15px] leading-[22px] font-semibold">
           {t("mcpAgents.activity.title")}
         </h2>
-        {!isEmpty && (
+        {data && (
           <span className="agent-activity-muted text-[12.5px] leading-[18px]">
             {t("mcpAgents.activity.range")}
           </span>
         )}
       </div>
-      {!data && error ? (
+      {!data ? (
         <AgentActivityError onRetry={() => void refetch().catch(() => undefined)} />
-      ) : !data ? (
-        <AgentActivityLoading />
-      ) : isEmpty ? (
-        tokenOnly ? (
-          <p className="agent-activity-muted rounded-2xl border border-dashed px-6 py-5 text-sm">
-            {t("mcpAgents.activity.tokenEmpty")}
-          </p>
-        ) : (
-          <div className="flex flex-col items-start gap-3.5 rounded-2xl border border-dashed p-7">
-            <span className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand-deep">
-              <Robot size={20} aria-hidden />
-            </span>
-            <p className="text-base font-semibold">
-              {t("mcpAgents.activity.empty", {
-                client: client ?? t("mcpAgents.unnamedClient"),
-              })}
-            </p>
-            <PromptIdea text={t("mcpAgents.prompts.tasks")} />
-          </div>
-        )
       ) : (
         <AgentActivityList
           rows={rows}
-          showCallers={showCallers}
           now={now}
           freshCalls={freshCalls}
           arrival={arrival}

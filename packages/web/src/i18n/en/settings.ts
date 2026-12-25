@@ -5,6 +5,7 @@ export const settingsEn = {
   "settings.group.fieldsAndLabels": "Fields & labels",
   "settings.group.workspace": "Workspace",
   "settings.group.modules": "Modules",
+  "settings.group.personal": "Personal",
   "settings.locations.title": "Locations",
   "settings.locations.description":
     "Where people work. New people start on their location's terms.",

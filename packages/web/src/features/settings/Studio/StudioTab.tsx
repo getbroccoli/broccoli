@@ -18,7 +18,6 @@ type Props = {
   personName: string;
   /** Whether the owner's agent can sign in and build. */
   connected: boolean;
-  selfHosted: boolean;
   dismissedAttemptId: string | null;
   publishRequested: boolean;
   unreachable: boolean;
@@ -31,7 +30,6 @@ export function StudioTab({
   overview,
   personName,
   connected,
-  selfHosted,
   dismissedAttemptId,
   publishRequested,
   unreachable,
@@ -42,7 +40,7 @@ export function StudioTab({
   const card = studioCard(overview, new Date(), dismissedAttemptId, publishRequested);
   // Undo ends every agent's sign-in, so a half-built preview waits for one to connect again.
   if (!connected && (card.kind === "none" || card.kind === "working")) {
-    return <StudioIntro selfHosted={selfHosted} reconnect />;
+    return <StudioIntro reconnect />;
   }
   if (card.kind === "none") {
     return <FirstChange personName={personName} title={card.message ?? ""} />;

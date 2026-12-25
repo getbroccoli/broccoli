@@ -17,6 +17,17 @@ export function agentActivityTime(calledAt: string, now: Date, timeZone?: string
   return format(called, DATE_AND_TIME, timeZone);
 }
 
+/** When something was last used, inside a sentence: "today, 17:21", "yesterday, 18:40" or "2 Dec". */
+export function lastUsedTime(usedAt: string, now: Date, timeZone?: string): string {
+  const used = new Date(usedAt);
+  if (now.getTime() - used.getTime() < JUST_NOW_MS) return "just now";
+  const day = calendarDayOf(used, timeZone);
+  const today = calendarDayOf(now, timeZone);
+  if (day === today) return `today, ${format(used, TIME, timeZone)}`;
+  if (day === addDays(today, -1)) return `yesterday, ${format(used, TIME, timeZone)}`;
+  return format(used, DATE, timeZone);
+}
+
 /** A call's exact time to the second: "17:18:42". */
 export function agentActivityExactTime(calledAt: string, timeZone?: string): string {
   return format(new Date(calledAt), EXACT_TIME, timeZone);
@@ -66,9 +77,10 @@ const TIME: Intl.DateTimeFormatOptions = {
   hourCycle: "h23",
 };
 
+const DATE: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" };
+
 const DATE_AND_TIME: Intl.DateTimeFormatOptions = {
-  day: "numeric",
-  month: "short",
+  ...DATE,
   ...TIME,
 };
 
@@ -78,8 +90,7 @@ const EXACT_TIME: Intl.DateTimeFormatOptions = {
 };
 
 const DATE_AND_TIME_SECONDS: Intl.DateTimeFormatOptions = {
-  day: "numeric",
-  month: "short",
+  ...DATE,
   ...EXACT_TIME,
 };
 

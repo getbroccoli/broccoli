@@ -83,7 +83,7 @@ The reports follow the newest Broccoli. For the exact types of the version you i
 - [`@getbroccoli/web-sdk/tasks`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.tasks.api.md): show a task and let people answer it.
 - [`@getbroccoli/web-sdk/terms`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.terms.api.md): add your own terms to a person's employment and to Settings.
 - [`@getbroccoli/web-sdk/setup`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.setup.api.md): a step in Broccoli's setup.
-- [`@getbroccoli/web-sdk/agents`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.agents.api.md): what the Your agent page says about your module: example prompts and what an agent may do.
+- [`@getbroccoli/web-sdk/agents`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.agents.api.md): what the Your agent page and the Allow page say about your module: what an agent may change, and how each tool call reads in the activity.
 
 ### Checks and builds
 

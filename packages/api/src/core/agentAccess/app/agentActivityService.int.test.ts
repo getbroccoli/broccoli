@@ -222,6 +222,21 @@ test("a revoked token's line keeps its name", async ({ orm, seed }) => {
   expect(activity.edges.map(({ node }) => node.tokenName)).toEqual(["Factory"]);
 });
 
+test("activity can be read for the connected agent or for tokens alone", async ({ orm, seed }) => {
+  const userId = OWNER.user!.userId;
+  const { clientId } = await seed.agentConnection({ userId });
+  const { id: agentTokenId } = await seed.agentToken({ userId, name: "Factory" });
+  const service = agentActivityService(orm);
+  await service.recordCall(OWNER, answeredCall(clientId));
+  await service.recordCall(OWNER, { ...answeredCall(AGENT_TOKEN_CLIENT_ID), agentTokenId });
+
+  const ofAgent = await service.listMyActivity(OWNER, { caller: "connected_agent" });
+  const ofTokens = await service.listMyActivity(OWNER, { caller: "agent_token" });
+
+  expect(ofAgent.edges.map(({ node }) => node.tokenName)).toEqual([null]);
+  expect(ofTokens.edges.map(({ node }) => node.tokenName)).toEqual(["Factory"]);
+});
+
 test("activity is paged newest first", async ({ orm, seed }) => {
   const { clientId } = await seed.agentConnection({ userId: OWNER.user!.userId });
   const service = agentActivityService(orm);

@@ -11,10 +11,6 @@ query YourAgent {
       id
     }
   }
-  setup {
-    id
-    mode
-  }
   myAgentConnection {
     id
     clientName
@@ -41,8 +37,8 @@ mutation DisconnectAgent {
   }
 }
 
-query YourAgentActivity {
-  myAgentActivity(first: 50) {
+query YourAgentActivity($caller: AgentActivityCaller!) {
+  myAgentActivity(first: 50, caller: $caller) {
     edges {
       node {
         id
@@ -63,8 +59,8 @@ query YourAgentActivity {
 }
 
 # Older pages are read on request; live nudges only refetch YourAgentActivity.
-query YourAgentActivityHistory($after: String) {
-  myAgentActivity(first: 30, after: $after) {
+query YourAgentActivityHistory($caller: AgentActivityCaller!, $after: String) {
+  myAgentActivity(first: 30, after: $after, caller: $caller) {
     edges {
       node {
         id

@@ -19,7 +19,10 @@ export function createResolvers(
   return {
     Query: {
       myAgentActivity: async (_parent, args, context) => {
-        const page = await activity.listMyActivity(context.getActor(), args);
+        const page = await activity.listMyActivity(context.getActor(), {
+          ...args,
+          caller: args.caller && ACTIVITY_CALLERS[args.caller],
+        });
         return {
           ...page,
           edges: page.edges.map(({ cursor, node }) => ({
@@ -73,6 +76,11 @@ export function createResolvers(
     },
   };
 }
+
+const ACTIVITY_CALLERS = {
+  CONNECTED_AGENT: "connected_agent",
+  AGENT_TOKEN: "agent_token",
+} as const;
 
 /** A stored token as the API shows it, with whether its expiry has passed. */
 function agentTokenOf(token: StoredAgentToken) {

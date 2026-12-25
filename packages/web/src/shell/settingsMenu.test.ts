@@ -24,6 +24,7 @@ it("groups an owner's settings, with the modules from A to Z before Manage modul
       "Manage modules": ["Manage modules"],
       Studio: ["Studio"],
     },
+    personal: { "Personal tokens": ["Personal tokens"] },
   });
 });
 
@@ -33,6 +34,7 @@ it("names an entry after its page when the person may open only that one", () =>
   expect(outlineOf(menu)).toEqual({
     company: { "Employment terms": ["Employment terms"], Labels: ["Labels"] },
     modules: {},
+    personal: { "Personal tokens": ["Personal tokens"] },
   });
 });
 
@@ -40,8 +42,8 @@ it("shows a module's settings to holders of its operation only", () => {
   const holder = menuFor({ operations: ["timeOff.MANAGE_SETTINGS"] }, [TIME_OFF]);
   const other = menuFor({ operations: ["MANAGE_LABELS"] }, [TIME_OFF]);
 
-  expect(settingsPathsOf(holder)).toEqual(["/settings/time-off"]);
-  expect(settingsPathsOf(other)).toEqual(["/settings/labels"]);
+  expect(settingsPathsOf(holder)).toEqual(["/settings/time-off", "/settings/tokens"]);
+  expect(settingsPathsOf(other)).toEqual(["/settings/labels", "/settings/tokens"]);
 });
 
 it("lists the paths a person may open in menu order", () => {
@@ -54,10 +56,15 @@ it("lists the paths a person may open in menu order", () => {
     "/settings/permissions",
     "/settings/modules/acme.example",
     "/settings/time-off",
+    "/settings/tokens",
   ]);
 });
 
-it("drops Documents and Permissions while acting as someone else", () => {
+it("offers a person without operations their own tokens", () => {
+  expect(settingsPathsOf(menuFor({ operations: [] }))).toEqual(["/settings/tokens"]);
+});
+
+it("drops Documents, Permissions and tokens while acting as someone else", () => {
   const me = {
     operations: ["documents.MANAGE_CATEGORIES", "MANAGE_PERMISSIONS"],
     actingAs: { id: "1" },
@@ -110,8 +117,8 @@ function menuFor(
 }
 
 /** The menu as its labels: each entry with its pages. */
-function outlineOf({ company, modules }: ReturnType<typeof settingsMenuOf>) {
+function outlineOf({ company, modules, personal }: ReturnType<typeof settingsMenuOf>) {
   const labels = (entries: typeof company) =>
     Object.fromEntries(entries.map(({ label, pages }) => [label, pages.map((page) => page.label)]));
-  return { company: labels(company), modules: labels(modules) };
+  return { company: labels(company), modules: labels(modules), personal: labels(personal) };
 }

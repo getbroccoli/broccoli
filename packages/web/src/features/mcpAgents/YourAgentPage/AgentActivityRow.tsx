@@ -13,13 +13,12 @@ import { activityRowLook } from "./outcomeLooks";
 type Props = {
   row: ActivityRow;
   rowKey: string;
-  showCaller: boolean;
   now: Date;
   freshCalls: ReadonlyMap<string, number>;
 };
 
 /** One call or group of identical answered calls, with its details disclosure. */
-export function AgentActivityRow({ row, rowKey, showCaller, now, freshCalls }: Props) {
+export function AgentActivityRow({ row, rowKey, now, freshCalls }: Props) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const newest = row.calls[0];
@@ -36,7 +35,6 @@ export function AgentActivityRow({ row, rowKey, showCaller, now, freshCalls }: P
   const time = agentActivityTime(newest.calledAt, now);
   const word = agentActivityRowWord({ outcome: row.outcome, readOnly: row.readOnly });
   const read = row.outcome === "ANSWERED_BY_BROCCOLI" && row.readOnly;
-  const hasMeta = showCaller || word !== "";
   const countLabel = t("mcpAgents.activity.callCount", { count: String(count) });
   const buttonLabel = grouped
     ? open
@@ -63,25 +61,20 @@ export function AgentActivityRow({ row, rowKey, showCaller, now, freshCalls }: P
           {row.title}
         </div>
         {read && <span className="sr-only">{t("mcpAgents.activity.read")}</span>}
-        <div
-          className={cn(
-            "agent-activity-muted min-w-0 gap-x-1.5 text-[12.5px] leading-[18px]",
-            hasMeta
-              ? "flex flex-nowrap items-center max-sm:flex-wrap"
-              : "hidden max-sm:flex max-sm:flex-wrap max-sm:items-center",
-          )}
-        >
-          {showCaller && (
-            <span title={row.caller.label} className="min-w-0 wrap-anywhere sm:truncate">
+        {/* Each part starts with a dot, and the one that starts a line is clipped. */}
+        <div className="agent-activity-muted overflow-hidden text-[12.5px] leading-[18px]">
+          <div className="-ml-4 flex items-center max-sm:flex-wrap">
+            <span
+              title={row.caller.label}
+              className={cn(partClass, "min-w-0 wrap-anywhere sm:truncate")}
+            >
               {row.caller.label}
             </span>
-          )}
-          {word !== "" && (
-            <span className="flex shrink-0 items-center gap-x-1.5 whitespace-nowrap">
-              {showCaller && <span aria-hidden>·</span>}
+            {word !== "" && (
               <span
                 className={cn(
-                  "shrink-0",
+                  partClass,
+                  "shrink-0 whitespace-nowrap",
                   row.outcome === "ANSWERED_BY_BROCCOLI"
                     ? "font-semibold text-brand-deep"
                     : "font-medium text-foreground",
@@ -89,12 +82,11 @@ export function AgentActivityRow({ row, rowKey, showCaller, now, freshCalls }: P
               >
                 {word}
               </span>
+            )}
+            <span className={cn(partClass, "shrink-0 whitespace-nowrap tabular-nums sm:hidden")}>
+              {time}
             </span>
-          )}
-          <span className="flex shrink-0 items-center gap-x-1.5 whitespace-nowrap tabular-nums sm:hidden">
-            {hasMeta && <span aria-hidden>·</span>}
-            {time}
-          </span>
+          </div>
         </div>
       </div>
       <span className="agent-activity-muted hidden shrink-0 text-[12.5px] leading-[18px] tabular-nums sm:block">
@@ -125,3 +117,6 @@ export function AgentActivityRow({ row, rowKey, showCaller, now, freshCalls }: P
     </li>
   );
 }
+
+const partClass =
+  "before:inline-block before:w-4 before:text-center before:font-normal before:text-muted-foreground before:content-['·'_/_'']";
