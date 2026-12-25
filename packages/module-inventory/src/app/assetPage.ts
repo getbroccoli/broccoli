@@ -29,6 +29,7 @@ export const assetPage: AppPageDeclaration = {
         children: [
           "holdersSection",
           "files",
+          "filesNote",
           "history",
           "handOutDialog",
           "takeBackDialog",
@@ -193,6 +194,12 @@ export const assetPage: AppPageDeclaration = {
         children: [],
       },
       files: { type: "Attachments", props: THIS_ASSET, children: [] },
+      // An invoice would show the price their page hides.
+      filesNote: {
+        type: "Text",
+        props: { text: "The holder and their manager can see these files." },
+        children: [],
+      },
       history: { type: "History", props: THIS_ASSET, children: [] },
     },
   },
