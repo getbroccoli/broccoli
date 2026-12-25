@@ -1,7 +1,7 @@
 import { asc, count, eq, sql } from "drizzle-orm";
-import { isUniqueViolation, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
+import { nameTakenOr, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 
-import { type Department, DepartmentNameTakenError } from "../domain";
+import type { Department } from "../domain";
 import { DEPARTMENT_NAME_UNIQUE, departments } from "./departmentsTable";
 import { employees } from "./employeesTable";
 
@@ -13,9 +13,9 @@ export interface DepartmentRepository {
   findByIds(ids: readonly string[]): Promise<Department[]>;
   /** The department, held until the caller commits so nobody deletes it meanwhile; null when there is none. */
   findAndHold(id: string): Promise<Department | null>;
-  /** Throws `DepartmentNameTakenError` when another department has the name. */
+  /** Throws `INVALID_INPUT` on `name` when another department has the name. */
   insert(name: string): Promise<Department>;
-  /** Writes the changes given; throws `DepartmentNameTakenError` like `insert`. */
+  /** Writes the changes given; throws `INVALID_INPUT` on `name` like `insert`. */
   update(id: string, changes: { name: string }): Promise<void>;
   /**
    * Holds the department's row until the caller commits, so nobody moves into it while it is
@@ -59,7 +59,7 @@ export function departmentRepository(db: Orm | Tx): DepartmentRepository {
         const [department] = await orm().insert(departments).values({ name }).returning(DEPARTMENT);
         return department!;
       } catch (error) {
-        throw nameTakenOr(error);
+        throw nameTakenOr(error, DEPARTMENT_NAME_UNIQUE);
       }
     },
 
@@ -67,7 +67,7 @@ export function departmentRepository(db: Orm | Tx): DepartmentRepository {
       try {
         await orm().update(departments).set({ name }).where(eq(departments.id, id));
       } catch (error) {
-        throw nameTakenOr(error);
+        throw nameTakenOr(error, DEPARTMENT_NAME_UNIQUE);
       }
     },
 
@@ -99,7 +99,3 @@ export function departmentRepository(db: Orm | Tx): DepartmentRepository {
 
 /** A department's own columns. */
 const DEPARTMENT = { id: departments.id, name: departments.name };
-
-function nameTakenOr(error: unknown): unknown {
-  return isUniqueViolation(error, DEPARTMENT_NAME_UNIQUE) ? new DepartmentNameTakenError() : error;
-}

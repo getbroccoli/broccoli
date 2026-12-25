@@ -1,8 +1,8 @@
-import type { SecurityContext } from "@getbroccoli/sdk/security";
+import { requireEmployee, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { MANAGE_SETTINGS } from "./categoryService";
 import type { ExpensesDependencies } from "./dependencies";
-import { requireEmployee } from "./expenseRecordType";
+import { ONLY_EMPLOYEES_RECORD } from "./expenseRecordType";
 import type { ExpenseView } from "./expenseView";
 import {
   type MileageInput,
@@ -36,7 +36,7 @@ export function mileageOperations(
         mileageFields(tx, employeeId, input, currency, excludeId),
       ),
     async mileageQuote(ctx: SecurityContext, input: MileageQuoteRequest) {
-      const employeeId = requireEmployee(ctx);
+      const employeeId = requireEmployee(ctx, ONLY_EMPLOYEES_RECORD);
       const saved = await savedExpense(orm, employeeId, input.expenseId);
       const currency = saved?.totalCurrency ?? (await companyCurrency.read(ctx));
       return mileageQuoteFor(orm, employeeId, input, currency, saved?.id ?? null);

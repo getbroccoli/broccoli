@@ -1,4 +1,6 @@
-import { parseCsv, withoutFormulaGuard } from "./csv";
+import { withoutFormulaGuard } from "@getbroccoli/sdk/csv";
+
+import { parseCsv } from "./csv";
 import { parseXlsx } from "./xlsx";
 
 /** A sheet of a spreadsheet file, its rows of cells as a spreadsheet shows them; a CSV's has no name. */

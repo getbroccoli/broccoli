@@ -40,8 +40,8 @@ export function claimFilterOf(
             recordType: CLAIM_RECORD_TYPE,
             ...(labelIds ? { anyOf: labelIds } : {}),
             ...(excludedLabelIds?.length ? { noneOf: excludedLabelIds } : {}),
-            ...(unlabelled ? { none: true } : {}),
-            ...(labelled ? { mustHaveLabels: true } : {}),
+            ...(unlabelled ? { none: true as const } : {}),
+            ...(labelled ? { mustHaveLabels: true as const } : {}),
           }
         : null,
   };

@@ -41,7 +41,7 @@ export { containsPattern } from "./likePattern";
 export { afterKeyset, keysetOrder, keysetText, nullsLast, orderByKeyset } from "./keyset";
 export { paginate } from "./paginate";
 export { ormOf, Transaction } from "./transaction";
-export { isForeignKeyViolation, isUniqueViolation } from "./uniqueViolation";
+export { isForeignKeyViolation, isUniqueViolation, nameTakenOr } from "./uniqueViolation";
 
 // Public types.
 export type { KeysetColumn, KeysetOrder } from "./keyset";

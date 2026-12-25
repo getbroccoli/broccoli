@@ -8,6 +8,7 @@ import {
   recordValueOf,
 } from "@getbroccoli/sdk/records";
 import {
+  requireEmployee,
   isInRecordScope,
   requireAgentWriteScope,
   type SecurityContext,
@@ -136,12 +137,11 @@ export function expenseRecordType(orm: Orm): RecordTypeRegistration {
   };
 }
 
-/** The employee recording an expense; refuses a caller who isn't one. */
-export function requireEmployee(ctx: SecurityContext): string {
-  const employeeId = ctx.user?.employeeId;
-  if (!employeeId) throw new ApplicationError("FORBIDDEN", "Only an employee records expenses.");
-  return employeeId;
-}
+/** Why a caller who isn't an employee can't record an expense. */
+export const ONLY_EMPLOYEES_RECORD = "Only an employee records expenses.";
+
+/** Why a caller who isn't an employee can't claim expenses. */
+export const ONLY_EMPLOYEES_CLAIM = "Only an employee claims expenses.";
 
 /** The employee whose new expense this is; it starts unshared, so nobody records it for them. */
 export async function requireNewExpense(
@@ -149,7 +149,7 @@ export async function requireNewExpense(
   ctx: SecurityContext,
 ): Promise<string> {
   requireAgentWriteScope(ctx);
-  const employeeId = requireEmployee(ctx);
+  const employeeId = requireEmployee(ctx, ONLY_EMPLOYEES_RECORD);
   await records.requireCreate(ctx, EXPENSE, employeeId, expenseRecordValue("false"));
   return employeeId;
 }

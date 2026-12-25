@@ -2,7 +2,7 @@ import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import { todayInLondon, type CalendarDate } from "@getbroccoli/sdk/dates";
 import { type Money, moneyText } from "@getbroccoli/sdk/money";
-import type { SecurityContext } from "@getbroccoli/sdk/security";
+import { requireEmployee, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   categoryRepository,
@@ -24,7 +24,12 @@ import {
 import { batchesOf, evaluate, limitsOf, type ReceiptFact } from "./checkBatch";
 import type { ExpensesDependencies } from "./dependencies";
 import { expenseNames } from "./expenseNames";
-import { EXPENSE_RECORD_TYPE, expenseProperty, readableExpenses } from "./expenseRecordType";
+import {
+  ONLY_EMPLOYEES_CLAIM,
+  EXPENSE_RECORD_TYPE,
+  expenseProperty,
+  readableExpenses,
+} from "./expenseRecordType";
 import { type JourneyPay, mileageTotalsForClaim } from "./mileageReprice";
 
 export type { ReceiptFact } from "./checkBatch";
@@ -125,8 +130,7 @@ async function quoteClaim(
   ctx: SecurityContext,
   ids: readonly string[],
 ): Promise<ClaimQuote> {
-  const employeeId = ctx.user?.employeeId;
-  if (!employeeId) throw new ApplicationError("FORBIDDEN", "Only an employee claims expenses.");
+  const employeeId = requireEmployee(ctx, ONLY_EMPLOYEES_CLAIM);
   const facts = await loadFacts(deps, ctx, deps.orm, employeeId, null);
   const wanted = new Set(ids.map((id) => parseUuid(id)));
   const batch = facts.expenses.filter(({ id }) => wanted.has(id));

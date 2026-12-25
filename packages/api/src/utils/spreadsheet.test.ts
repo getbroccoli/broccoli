@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 
-import { csvTextOf, readSpreadsheet } from ".";
+import { csvTextOf } from "@getbroccoli/sdk/csv";
+
+import { readSpreadsheet } from ".";
 
 it("reads an exported CSV back as the text it was made from", async () => {
   const rows = [

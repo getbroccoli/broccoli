@@ -1,3 +1,4 @@
+import { csvTextOf } from "@getbroccoli/sdk/csv";
 import { ApplicationError } from "@getbroccoli/sdk";
 import type {
   FieldDescription,
@@ -10,7 +11,6 @@ import type {
 } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { csvTextOf } from "../../../utils";
 import {
   EXPORT_MAX_ROWS,
   ExportTooManyRowsError,

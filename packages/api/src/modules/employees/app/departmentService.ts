@@ -1,10 +1,10 @@
-import { ApplicationError, invalidInput, parseUuid } from "@getbroccoli/sdk";
+import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { createRecordHistoryService } from "../../../core/records";
 import { departmentRepository } from "../db";
-import { type Department, DepartmentNameTakenError, parseDepartmentName } from "../domain";
+import { type Department, parseDepartmentName } from "../domain";
 import { requireEmployeeRead } from "./requireEmployeeRead";
 
 /** A department with how many people are in it now. */
@@ -52,18 +52,16 @@ export function createDepartmentService({
     async createDepartment(ctx, input) {
       ctx.require("MANAGE_WORKSPACE");
       const name = parseDepartmentName(input.name);
-      const department = await refuseTakenName(() =>
-        transact(async (tx) => {
-          const department = await departmentRepository(tx).insert(name);
-          await recordHistory.appendEdits(ctx, tx, "department", "CREATED", [
-            {
-              recordId: department.id,
-              changes: [{ field: "name", oldValue: null, newValue: name }],
-            },
-          ]);
-          return department;
-        }),
-      );
+      const department = await transact(async (tx) => {
+        const department = await departmentRepository(tx).insert(name);
+        await recordHistory.appendEdits(ctx, tx, "department", "CREATED", [
+          {
+            recordId: department.id,
+            changes: [{ field: "name", oldValue: null, newValue: name }],
+          },
+        ]);
+        return department;
+      });
       logger.info({ departmentId: department.id }, "Added a department");
       return department;
     },
@@ -72,25 +70,23 @@ export function createDepartmentService({
       const id = parseDepartmentId(input.id);
       // A department always has a name, so null is refused as a blank one.
       const name = input.name === undefined ? undefined : parseDepartmentName(input.name ?? "");
-      const { before, changes } = await refuseTakenName(() =>
-        transact(async (tx) => {
-          const before = await departmentRepository(tx).lockWithPeopleCount(id);
-          if (!before) {
-            throw departmentNotFound();
-          }
-          const changes = name !== undefined && name !== before.name ? { name } : {};
-          if (changes.name !== undefined) {
-            await departmentRepository(tx).update(id, changes);
-            await recordHistory.appendEdits(ctx, tx, "department", "UPDATED", [
-              {
-                recordId: id,
-                changes: [{ field: "name", oldValue: before.name, newValue: changes.name }],
-              },
-            ]);
-          }
-          return { before, changes };
-        }),
-      );
+      const { before, changes } = await transact(async (tx) => {
+        const before = await departmentRepository(tx).lockWithPeopleCount(id);
+        if (!before) {
+          throw departmentNotFound();
+        }
+        const changes = name !== undefined && name !== before.name ? { name } : {};
+        if (changes.name !== undefined) {
+          await departmentRepository(tx).update(id, changes);
+          await recordHistory.appendEdits(ctx, tx, "department", "UPDATED", [
+            {
+              recordId: id,
+              changes: [{ field: "name", oldValue: before.name, newValue: changes.name }],
+            },
+          ]);
+        }
+        return { before, changes };
+      });
       if (changes.name !== undefined) {
         logger.info({ departmentId: id }, "Renamed a department");
       }
@@ -124,17 +120,6 @@ function parseDepartmentId(id: string): string {
     throw departmentNotFound();
   }
   return parsed;
-}
-
-async function refuseTakenName<T>(write: () => Promise<T>): Promise<T> {
-  try {
-    return await write();
-  } catch (error) {
-    if (error instanceof DepartmentNameTakenError) {
-      throw invalidInput([{ field: "name", code: "taken" }]);
-    }
-    throw error;
-  }
 }
 
 function departmentNotFound(): ApplicationError {

@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from "@getbroccoli/sdk/db";
 import type { CalendarDate } from "@getbroccoli/sdk/dates";
-import { anyOf, isUniqueViolation, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
+import { anyOf, nameTakenOr, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 import type { Assignment, VersionStatus } from "@getbroccoli/sdk/employees";
 
 import {
@@ -11,7 +11,6 @@ import {
   type TimeOffTypeIdentity,
   type TimeOffTypeKey,
   TimeOffTypeBookedError,
-  TimeOffTypeNameTakenError,
 } from "../domain";
 import { allowances } from "./allowancesTable";
 import { timeOffAllowanceRules } from "./timeOffAllowanceRulesTable";
@@ -39,9 +38,9 @@ export interface PolicyAssignment extends Assignment {
 export interface TimeOffPolicyRepository {
   /** Every time off type, with or without a policy. */
   findAllTypes(): Promise<TimeOffType[]>;
-  /** Adds a company type; throws `TimeOffTypeNameTakenError` when another type has the name. */
+  /** Adds a company type; throws `INVALID_INPUT` on `name` when another type has the name. */
   insertType(identity: TimeOffTypeIdentity): Promise<TimeOffType>;
-  /** The changed type, or null when no type has the id; throws `TimeOffTypeNameTakenError` like `insertType`. */
+  /** The changed type, or null when no type has the id; throws `INVALID_INPUT` on `name` like `insertType`. */
   updateType(id: string, changes: Partial<TimeOffTypeIdentity>): Promise<TimeOffType | null>;
   /**
    * Deletes a type with its policies, assignments and allowances: false when no type has the id.
@@ -112,7 +111,7 @@ export function timeOffPolicyRepository(db: Orm | Tx): TimeOffPolicyRepository {
           .returning();
         return toTimeOffType(type!);
       } catch (error) {
-        throw nameTakenOr(error);
+        throw nameTakenOr(error, TIME_OFF_TYPE_NAME_UNIQUE);
       }
     },
 
@@ -125,7 +124,7 @@ export function timeOffPolicyRepository(db: Orm | Tx): TimeOffPolicyRepository {
           .returning();
         return type ? toTimeOffType(type) : null;
       } catch (error) {
-        throw nameTakenOr(error);
+        throw nameTakenOr(error, TIME_OFF_TYPE_NAME_UNIQUE);
       }
     },
 
@@ -345,9 +344,3 @@ export function timeOffPolicyRepository(db: Orm | Tx): TimeOffPolicyRepository {
 }
 
 const HAS_VERSION = isNotNull(timeOffPolicyAssignments.timeOffPolicyVersionId);
-
-function nameTakenOr(error: unknown): unknown {
-  return isUniqueViolation(error, TIME_OFF_TYPE_NAME_UNIQUE)
-    ? new TimeOffTypeNameTakenError()
-    : error;
-}

@@ -212,6 +212,12 @@ describe("claimLinesFile", () => {
     );
   });
 
+  it("guards text that already starts with an apostrophe, so an import reads it back unchanged", () => {
+    const file = claimLinesFile([{ ...MEAL, merchant: "'=1+1" }], FIELDS);
+
+    expect(rows(file.text)[1]).toContain("''=1+1");
+  });
+
   it("is a header only when no line matches", () => {
     const file = claimLinesFile([], { claim: [], expense: [] });
 

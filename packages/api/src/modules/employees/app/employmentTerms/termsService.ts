@@ -14,7 +14,7 @@ import {
   createRecordHistoryService,
 } from "../../../../core/records";
 import { termsRepository, workingPatternRepository } from "../../db";
-import { deleteRefusal, parseTermsName, TermsNameTakenError } from "../../domain";
+import { deleteRefusal, parseTermsName } from "../../domain";
 import { readTermsOverviews, type TermsOverview } from "./readTermsOverviews";
 import { termsRecordType } from "./termsRecordType";
 
@@ -87,17 +87,15 @@ export function createTermsService({
     async createTerms(ctx, { name: givenName, bankHolidayCalendar }) {
       ctx.require("employees.MANAGE_TERMS");
       const name = parseTermsName(givenName);
-      const termsId = await refuseTakenName(() =>
-        transact(async (tx) => {
-          const id = await termsRepository(tx).insert(name);
-          await addUnpublishedWeek(tx, id, {
-            ...STANDARD_WEEKS.monday_to_friday_7_5_hours,
-            bankHolidayCalendar,
-          });
-          await recordNameChange(ctx, tx, "CREATED", id, { from: null, to: name });
-          return id;
-        }),
-      );
+      const termsId = await transact(async (tx) => {
+        const id = await termsRepository(tx).insert(name);
+        await addUnpublishedWeek(tx, id, {
+          ...STANDARD_WEEKS.monday_to_friday_7_5_hours,
+          bankHolidayCalendar,
+        });
+        await recordNameChange(ctx, tx, "CREATED", id, { from: null, to: name });
+        return id;
+      });
       logger.info({ termsId, bankHolidayCalendar }, "Created terms");
       return (await readOverview(orm, today(), termsId))!;
     },
@@ -106,20 +104,18 @@ export function createTermsService({
       ctx.require("employees.MANAGE_TERMS");
       const termsId = parseTermsId(input.id);
       const name = parseNameChange(input.name);
-      const renamed = await refuseTakenName(() =>
-        transact(async (tx) => {
-          const terms = await termsRepository(tx).lock(termsId);
-          if (!terms) {
-            throw termsNotFound();
-          }
-          if (name === undefined || name === terms.name) {
-            return false;
-          }
-          await termsRepository(tx).rename(termsId, name);
-          await recordNameChange(ctx, tx, "UPDATED", termsId, { from: terms.name, to: name });
-          return true;
-        }),
-      );
+      const renamed = await transact(async (tx) => {
+        const terms = await termsRepository(tx).lock(termsId);
+        if (!terms) {
+          throw termsNotFound();
+        }
+        if (name === undefined || name === terms.name) {
+          return false;
+        }
+        await termsRepository(tx).rename(termsId, name);
+        await recordNameChange(ctx, tx, "UPDATED", termsId, { from: terms.name, to: name });
+        return true;
+      });
       if (renamed) {
         logger.info({ termsId }, "Renamed terms");
       }
@@ -162,7 +158,7 @@ export function createTermsService({
       if (!(await termsRepository(tx).keep(sourceId))) {
         throw termsNotFound();
       }
-      const cloneId = await refuseTakenName(() => termsRepository(tx).insert(name));
+      const cloneId = await termsRepository(tx).insert(name);
       // Before the week: editing time off rules holds the policies, then reads working patterns.
       for (const part of termsParts) {
         await part.copy(ctx, tx, { fromTermsId: sourceId, toTermsId: cloneId });
@@ -247,17 +243,6 @@ function parseTermsId(id: string): string {
     throw termsNotFound();
   }
   return parsed;
-}
-
-async function refuseTakenName<T>(write: () => Promise<T>): Promise<T> {
-  try {
-    return await write();
-  } catch (error) {
-    if (error instanceof TermsNameTakenError) {
-      throw invalidInput([{ field: "name", code: "taken" }]);
-    }
-    throw error;
-  }
 }
 
 function termsNotFound(): ApplicationError {

@@ -230,6 +230,9 @@ export interface RecordValue {
 export function requireAgentWriteScope(ctx: SecurityContext): void;
 
 // @public
+export function requireEmployee(ctx: SecurityContext, refusal: string): string;
+
+// @public
 export function requireSignedIn(security: SecurityContext | null): SecurityContext;
 
 // @public
