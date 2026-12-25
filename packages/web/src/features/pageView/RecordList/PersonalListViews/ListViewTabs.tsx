@@ -26,7 +26,7 @@ export function ListViewTabs({ personal }: Props) {
     const tab = openTabRef.current.getBoundingClientRect();
     stripRef.current.scrollLeft +=
       Math.max(0, tab.right - strip.right) || Math.min(0, tab.left - strip.left);
-  }, [openTab?.slug, stripRef]);
+  }, [openTab?.slug, moveState.position, stripRef]);
   const { builtIn, own, more } = splitListViewTabs(tabs);
   const inMore = more.some(({ slug }) => slug === openTab?.slug);
   const tabItem = (tab: ResolvedListView) => {
