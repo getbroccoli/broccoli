@@ -1,0 +1,34 @@
+{
+  "addedDays": [],
+  "removedDays": [],
+  "extraCalendars": {
+    "DE": [
+      {
+        "code": "DE-BY-CATHOLIC",
+        "name": "Bavaria (Catholic municipality)",
+        "subdivision": "BY",
+        "categories": ["public", "catholic"]
+      }
+    ]
+  },
+  "regionRequired": ["GB"],
+  "skippedSubdivisions": {
+    "BE": ["Flemish", "French", "German"],
+    "FR": ["Zone A", "Zone B", "Zone C"],
+    "GB": ["WLS"],
+    "NL": ["Midden", "Noord", "Zuid"]
+  },
+  "regionCodes": { "DE-AUGSBURG": "DE-BY-AUGSBURG" },
+  "regionNames": {
+    "DE-BY": "Bavaria",
+    "DE-HE": "Hesse",
+    "DE-MV": "Mecklenburg-Western Pomerania",
+    "DE-NI": "Lower Saxony",
+    "DE-NW": "North Rhine-Westphalia",
+    "DE-RP": "Rhineland-Palatinate",
+    "DE-SN": "Saxony",
+    "DE-ST": "Saxony-Anhalt",
+    "DE-TH": "Thuringia",
+    "GB-ENG": "England and Wales"
+  }
+}

@@ -8,3 +8,5 @@ __generated__/
 # The Markdown round trip keeps these bytes; Prettier would rewrite them.
 *.fixture.md
 *.expected.md
+# The holiday generator writes one day per line, so an update reads as a short diff.
+*.holidays.json
