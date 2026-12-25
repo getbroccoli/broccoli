@@ -18,6 +18,7 @@ import {
   yearTenths,
 } from "../domain";
 import { refusedClaim } from "./claimReady";
+import { expenseNames } from "./expenseNames";
 import { fieldsOf, type Journey, loadRatesAndMiles, type PricedFrom, quoteFrom } from "./mileage";
 
 /**
@@ -60,12 +61,14 @@ export async function refreshEmployeeMileage(tx: Tx, employeeId: string): Promis
 export interface JourneyPay {
   minor: bigint;
   pastFullRate: boolean;
-  /** False when submitting refuses it with `UNPAID_JOURNEY`. */
+  /** False when submitting refuses it with `unpaidJourney`. */
   payable: boolean;
 }
 
-export const UNPAID_JOURNEY =
-  "A journey here pays nothing at the current mileage rates, so it can’t be claimed.";
+/** Why a claim with this journey, which pays nothing, is refused. */
+export function unpaidJourney(name: string): string {
+  return `${name} pays nothing at the current mileage rates, so it can’t be claimed.`;
+}
 
 /** What each journey would pay in one claim of these expenses, priced as submitting prices them. */
 export async function mileageTotalsForClaim(
@@ -92,7 +95,10 @@ async function repriceEach(
 ): Promise<Map<string, StoredExpense>> {
   const updated = new Map<string, StoredExpense>();
   for (const { expense, change } of await priceEach(tx, ordered, running)) {
-    if (change && !change.payable && running) throw refusedClaim(UNPAID_JOURNEY);
+    if (change && !change.payable && running) {
+      const names = await expenseNames(tx, [expense]);
+      throw refusedClaim(unpaidJourney(names.get(expense.id)!));
+    }
     // An expense of nothing cannot be stored, so an open one keeps the lines already there.
     updated.set(
       expense.id,

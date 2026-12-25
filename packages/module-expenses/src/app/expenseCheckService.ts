@@ -31,7 +31,7 @@ import {
   expenseProperty,
   readableExpenses,
 } from "./expenseRecordType";
-import { type JourneyPay, mileageTotalsForClaim, UNPAID_JOURNEY } from "./mileageReprice";
+import { type JourneyPay, mileageTotalsForClaim, unpaidJourney } from "./mileageReprice";
 
 export type { ReceiptFact } from "./checkBatch";
 
@@ -151,6 +151,7 @@ async function quoteClaim(
       lines.filter(({ expenseId }) => !mileage.has(expenseId)),
       pays,
     );
+  const unpaid = batch.find(({ id }) => mileage.get(id)?.payable === false);
   const cuts = [
     ...checks.filter(({ code }) => code === "cut_to_limit"),
     ...batch.flatMap((expense) => mileageCut(expense, mileage.get(expense.id)) ?? []),
@@ -165,9 +166,7 @@ async function quoteClaim(
     refusal:
       notClaimable(ids, batch)?.message ??
       (await claimNeeds(deps.orm, batch)) ??
-      ([...mileage.values()].every(({ payable }) => payable)
-        ? claimRefusal(checks, pays, minor)
-        : UNPAID_JOURNEY),
+      (unpaid ? unpaidJourney(facts.names.get(unpaid.id)!) : claimRefusal(checks, pays, minor)),
   };
 }
 

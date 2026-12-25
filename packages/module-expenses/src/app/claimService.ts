@@ -25,6 +25,7 @@ import {
   type StoredClaim,
   type StoredExpense,
 } from "../db";
+import { claimCurrency } from "../domain";
 import { claimedIds, claimNeeds, claimTotal, notClaimable, refusedClaim } from "./claimReady";
 import { CLAIM, CLAIM_RECORD_TYPE } from "./claimRecordType";
 import { claimFilterOf, type ClaimSelection } from "./claimSelection";
@@ -283,10 +284,10 @@ async function lockOwnExpenses(
   ids: readonly string[],
 ): Promise<StoredExpense[]> {
   const expenses = await expenseRepository(tx).lockByIds(ids);
-  const refused = notClaimable(
-    ids,
-    expenses.filter((expense) => expense.employeeId === employeeId),
-  );
+  const own = expenses.filter((expense) => expense.employeeId === employeeId);
+  // First, as the quote refuses them: it has no total to show for two currencies.
+  claimCurrency(own);
+  const refused = notClaimable(ids, own);
   if (refused) throw refused;
   for (const shared of new Set(expenses.map((expense) => expense.shared))) {
     await ctx.requireInScope(EXPENSE, "update", employeeId, expenseRecordValue(shared));

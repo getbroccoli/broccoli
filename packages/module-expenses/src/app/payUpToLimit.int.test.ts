@@ -108,6 +108,23 @@ test("a quote refuses an expense already in a claim, as submitting does", async 
   await expect(claimMeals(services, employee, [lunch.id])).rejects.toThrow(refusal);
 });
 
+test("two currencies are refused before anything else, by the quote and by submitting", async ({
+  orm,
+  seed,
+}) => {
+  const employee = await expensesEmployee(orm, seed);
+  const inPounds = expensesServices(orm);
+  const inEuros = expensesServices(orm, undefined, { currency: "EUR" });
+  const claimed = await recordMeal(inPounds, employee.ctx);
+  await claimMeals(inPounds, employee, [claimed.id]);
+  const metro = await recordMeal(inEuros, employee.ctx);
+  const ids = [claimed.id, metro.id];
+  const refusal = "These expenses are in different currencies. Claim each currency on its own.";
+
+  await expect(inEuros.checks.quoteClaim(employee.ctx, ids)).rejects.toThrow(refusal);
+  await expect(claimMeals(inEuros, employee, ids)).rejects.toThrow(refusal);
+});
+
 test("a quote refuses more than 100 expenses, as submitting does", async ({ orm, seed }) => {
   const services = expensesServices(orm);
   const employee = await expensesEmployee(orm, seed);

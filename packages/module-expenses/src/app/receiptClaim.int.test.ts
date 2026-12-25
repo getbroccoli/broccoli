@@ -26,7 +26,7 @@ test("refuses to claim a receipt with no merchant, date or total", async ({ orm,
     services,
     employee.ctx,
     receipt.id,
-    "Add a date and a total to each expense before you claim it.",
+    "Expense needs a date, a total and a merchant.",
   );
   expect(await expenseOf(services, employee.ctx, receipt.id)).toMatchObject({
     status: "not_claimed",
@@ -39,17 +39,17 @@ test.for([
   {
     missing: "a merchant",
     reading: pretReading({ merchant: UNREAD }),
-    refusal: "Add a merchant to each expense before you claim it.",
+    refusal: "Expense needs a merchant.",
   },
   {
     missing: "a spend date",
     reading: pretReading({ date: UNREAD }),
-    refusal: "Add a date and a total to each expense before you claim it.",
+    refusal: "Pret needs a date.",
   },
   {
     missing: "a total",
     reading: pretReading({ total: UNREAD, currency: UNREAD }),
-    refusal: "Add a date and a total to each expense before you claim it.",
+    refusal: "Pret needs a total.",
   },
 ])(
   "refuses to claim a receipt missing $missing",
@@ -76,12 +76,7 @@ test("refuses to claim a receipt whose line has no category", async ({ orm, seed
     reading: pretReading({ categoryName: UNREAD }),
   });
 
-  await expectRefused(
-    services,
-    employee.ctx,
-    expenseId,
-    "Choose a category for each expense before you claim it.",
-  );
+  await expectRefused(services, employee.ctx, expenseId, "Pret needs a category.");
   expect(await expenseOf(services, employee.ctx, expenseId)).toMatchObject({
     status: "not_claimed",
     claimId: null,
@@ -98,11 +93,30 @@ test("refuses to claim a complete receipt while its scan is pending", async ({
   const { expenseId } = await preparedScan(services, employee.ctx, transact);
   await changePret(services, employee.ctx, expenseId, {});
 
-  await expectRefused(services, employee.ctx, expenseId, "A receipt is still being read.");
+  await expectRefused(
+    services,
+    employee.ctx,
+    expenseId,
+    "Pret has a receipt that is still being read.",
+  );
   expect(await expenseOf(services, employee.ctx, expenseId)).toMatchObject({
     status: "not_claimed",
     claimId: null,
   });
+});
+
+test("names every expense that needs something", async ({ orm, seed, transact }) => {
+  const { services } = servicesWith(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const undated = await filledReceipt(services, employee, transact, { date: UNREAD });
+  const unnamed = await filledReceipt(services, employee, transact, { merchant: UNREAD });
+
+  const quote = await services.checks.quoteClaim(employee.ctx, [
+    undated.expenseId,
+    unnamed.expenseId,
+  ]);
+
+  expect(quote.refusal).toBe("Pret needs a date. Expense needs a merchant.");
 });
 
 test("claims a filled receipt with no pending scan", async ({ orm, seed, transact }) => {

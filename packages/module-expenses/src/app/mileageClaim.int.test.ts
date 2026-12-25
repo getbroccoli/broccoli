@@ -299,7 +299,8 @@ test("refuses to claim a journey whose rate became nothing", async ({ orm, seed 
   expect(await services.checks.quoteClaim(employee.ctx, [journey.id])).toMatchObject({
     total: { minor: 0n },
     cuts: [{ text: "You get £0.00 of £5.50. The mileage rate has changed since you added this." }],
-    refusal: "A journey here pays nothing at the current mileage rates, so it can’t be claimed.",
+    refusal:
+      "Mileage · 10 miles to York pays nothing at the current mileage rates, so it can’t be claimed.",
   });
   const claiming = services.claims.claimExpenses(employee.ctx, {
     expenseIds: [journey.id],
@@ -307,7 +308,8 @@ test("refuses to claim a journey whose rate became nothing", async ({ orm, seed 
   });
 
   await expect(claiming).rejects.toMatchObject({
-    message: "A journey here pays nothing at the current mileage rates, so it can’t be claimed.",
+    message:
+      "Mileage · 10 miles to York pays nothing at the current mileage rates, so it can’t be claimed.",
   });
   const read = (await services.expenses.readExpenses(employee.ctx, [journey.id])).get(journey.id)!;
   expect(read).toMatchObject({ status: "not_claimed", total: { minor: 550n, currency: "GBP" } });

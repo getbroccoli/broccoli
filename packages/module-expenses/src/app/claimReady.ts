@@ -2,8 +2,14 @@ import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { Money } from "@getbroccoli/sdk/money";
 
-import { expenseRepository, receiptScanRepository, type StoredExpense } from "../db";
-import { claimCurrency, paysTotal } from "../domain";
+import {
+  expenseRepository,
+  receiptScanRepository,
+  type StoredExpense,
+  type StoredLine,
+} from "../db";
+import { claimCurrency, joinedReasons, paysTotal } from "../domain";
+import { expenseNames } from "./expenseNames";
 import { isClaimable } from "./expenseRecordType";
 import { parsedId } from "./payoutShared";
 
@@ -54,24 +60,36 @@ export async function claimTotal(
   return { minor: paysTotal(lines, pays), currency };
 }
 
-/** What these expenses still need before a claim: read receipts, dates, totals, merchants and categories. */
+/**
+ * What each expense still needs before a claim, by name: "Pret needs a date and a category." Null
+ * when they are ready.
+ */
 export async function claimNeeds(
   db: Orm | Tx,
   expenses: readonly StoredExpense[],
 ): Promise<string | null> {
   const ids = expenses.map(({ id }) => id);
-  if ((await receiptScanRepository(db).pendingIds(ids)).size > 0) {
-    return "A receipt is still being read.";
-  }
-  if (expenses.some((expense) => expense.spendDate === null || expense.totalMinor === null)) {
-    return "Add a date and a total to each expense before you claim it.";
-  }
-  const receipts = expenses.filter(({ kind }) => kind === "receipt");
-  if (receipts.some(({ merchant }) => merchant === null)) {
-    return "Add a merchant to each expense before you claim it.";
-  }
-  const lines = await expenseRepository(db).linesOf(receipts.map(({ id }) => id));
-  return lines.some(({ categoryId }) => categoryId === null)
-    ? "Choose a category for each expense before you claim it."
-    : null;
+  const pending = await receiptScanRepository(db).pendingIds(ids);
+  const lines = Map.groupBy(await expenseRepository(db).linesOf(ids), (line) => line.expenseId);
+  const names = await expenseNames(db, expenses);
+  return joinedReasons(
+    expenses.flatMap((expense) => {
+      const name = names.get(expense.id)!;
+      if (pending.has(expense.id)) return `${name} has a receipt that is still being read.`;
+      const missing = missingDetails(expense, lines.get(expense.id) ?? []);
+      return missing.length > 0 ? `${name} needs ${LIST.format(missing)}.` : [];
+    }),
+  );
+}
+
+const LIST = new Intl.ListFormat("en-GB", { type: "conjunction" });
+
+function missingDetails(expense: StoredExpense, lines: readonly StoredLine[]): string[] {
+  const isReceipt = expense.kind === "receipt";
+  return [
+    ...(expense.spendDate === null ? ["a date"] : []),
+    ...(expense.totalMinor === null ? ["a total"] : []),
+    ...(isReceipt && expense.merchant === null ? ["a merchant"] : []),
+    ...(isReceipt && lines.some(({ categoryId }) => categoryId === null) ? ["a category"] : []),
+  ];
 }
