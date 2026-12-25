@@ -1,7 +1,7 @@
 extend type Employee {
   "Who's out: this person's dates and time off from `from` to `until`, at most 62 days: approved for everyone signed in, requested only for who may read this person's time off. A private type, the cost and the note only who may read this person's time off."
   whosOut(from: Date!, until: Date!): EmployeeWhosOut!
-  "One per time off type with a policy for this person, in the leave year containing today (or their start, when later), Annual leave first; empty when there is none, such as while time off is off; null for callers who may not read this person's time off."
+  "One per time off type with a policy for this person, in the leave year containing today (or the day it starts for them, when later), Annual leave first; empty when there is none, such as while time off is off; null for callers who may not read this person's time off."
   timeOffTypes: [EmployeeTimeOffType!]
   "This person's requests with a day in the current leave year of their type or later, whatever their status, newest first; null for callers who may not read this person's time off."
   timeOffRequests: [TimeOff!]
@@ -563,6 +563,8 @@ type Query {
   carriedOverDaysPreview(input: CarriedOverDaysPreviewInput!): AllowanceSetPreview!
   "What setOpeningBalance would do; saves nothing. Admins only."
   openingBalancePreview(input: OpeningBalancePreviewInput!): AllowanceSetPreview!
+  "What setOwnRules would do to the person's balances of the type, with the same refusals; saves nothing. Admins only."
+  ownRulesPreview(input: TimeOffOwnRulesSetInput!): OwnRulesPreview!
 }
 
 "One person's dates and time off over a range."
@@ -934,6 +936,27 @@ union TimeOffTypeDeleteError = NotFoundError | ConflictError
 extend type EmployeeEmploymentTerms {
   "Every company time off type in list order, with the person's rules for it from `from` (default: today) on; null for callers who may not read the person's time off."
   timeOff(from: Date): [PersonTimeOff!]
+  "The person's balances for each leave year that has not ended, and the one `from` is in, by type and then oldest first; in a preview, as the change would leave them. Saves nothing; null for callers who may not read the person's time off."
+  leaveYears(from: Date): [LeaveYearBalance!]
+}
+
+"A person's balance of a time off type for one leave year, in days."
+type LeaveYearBalance {
+  timeOffType: TimeOffType!
+  periodStart: Date!
+  periodEnd: Date!
+  "Everything granted for the leave year, bank holidays on top and adjustments included; not the days carried over."
+  entitlement: Float!
+  "Days carried over from the leave year before that have not expired."
+  carriedOver: Float!
+  "What is left after the days carried over, bank holidays taken and time off booked."
+  remaining: Float!
+}
+
+"A person's balances of a type around a change of their own rules, by leave year, oldest first; a leave year only one of them has is missing from the other."
+type OwnRulesPreview {
+  before: [LeaveYearBalance!]!
+  after: [LeaveYearBalance!]!
 }
 
 "A company time off type with a person's rules for it from today on."

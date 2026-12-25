@@ -29,7 +29,8 @@ import { requestResolvers } from "./requestResolvers";
 import { BALANCE_KINDS, toGraphqlTimeOffTypeRow, toGraphqlType } from "./graphqlValues";
 import { ownRulesResolvers, type OwnRulesServices } from "./ownRulesResolvers";
 import { toStoredRules } from "./storedRules";
-import { previewTimeOffLoader } from "./previewTimeOffLoader";
+import { leaveYearResolvers } from "./leaveYearResolvers";
+import { previewLoader } from "./previewLoader";
 
 type TimeOffTypeRow = ResolversTypes["EmployeeTimeOffType"];
 
@@ -64,13 +65,17 @@ export function createResolvers({
   const bookings = bookingResolvers(booking, whosOut, perRequest);
   const allowanceChanges = allowanceResolvers({ ...balances, perRequest });
   const requested = requestResolvers(requests, ownRules.employees, tasks, perRequest);
+  const leaveYears = leaveYearResolvers(timeOff, ownRules.ownRules, perRequest);
   const loaders = timeOffLoaders(timeOff, perRequest);
   return {
     ...bookings,
     ...allowanceChanges,
+    ...leaveYears,
+    ...RULE_RESOLVERS,
     Query: {
       ...bookings.Query,
       ...allowanceChanges.Query,
+      ...leaveYears.Query,
       timeOffSettings: async (_parent, _args, context) => {
         const list = await timeOff.listTimeOffTypes(context.getActor());
         return {
@@ -167,6 +172,7 @@ export function createResolvers({
       ...requested.Employee,
     },
     EmployeeEmploymentTerms: {
+      ...leaveYears.EmployeeEmploymentTerms,
       timeOff: ({ employeeId, move, from }, args, context) => {
         // The Date scalar has checked the argument.
         const date = from ?? (args.from as CalendarDate | null | undefined);
@@ -174,17 +180,6 @@ export function createResolvers({
           ? loaders(context).previewTimeOff.load({ employeeId, move, from: date })
           : loaders(context).personTimeOff.load(employeeId);
       },
-    },
-    PersonTimeOff: {
-      timeOffType: ({ timeOffType }) => toGraphqlType(timeOffType),
-      versions: ({ versions }) =>
-        versions.map(({ source, startDate, endDate, version, yearlyEntitlement }) => ({
-          source: toEnum(source),
-          startDate,
-          endDate,
-          yearlyEntitlement,
-          rules: version && { ...toGraphqlRules(version), id: version.id, startDate, endDate },
-        })),
     },
     Terms: {
       timeOff: async (terms, { timeOffTypeId }, context) => {
@@ -194,25 +189,40 @@ export function createResolvers({
           : rows;
       },
     },
-    TimeOffWithPolicies: {
-      timeOffType: ({ timeOffType }) => toGraphqlType(timeOffType),
-      versions: ({ versions }) =>
-        versions.map(({ id, startDate, endDate, version }) => ({
-          ...toGraphqlRules(version),
-          id,
-          startDate,
-          endDate,
-        })),
-      unpublished: ({ unpublished }) => unpublished,
-    },
-    UnpublishedTimeOffRules: {
-      balance: ({ balance }) => BALANCE_KINDS[balance],
-      bankHolidays: ({ bankHolidays }) => bankHolidays && toEnum(bankHolidays),
-      leaveYearStart: (version) => toGraphqlRules(version).leaveYearStart,
-      yearlyEntitlement: (version) => toGraphqlRules(version).yearlyEntitlement,
-    },
   };
 }
+
+/** A type's rules in the schema's words, which need no service. */
+const RULE_RESOLVERS = {
+  PersonTimeOff: {
+    timeOffType: ({ timeOffType }) => toGraphqlType(timeOffType),
+    versions: ({ versions }) =>
+      versions.map(({ source, startDate, endDate, version, yearlyEntitlement }) => ({
+        source: toEnum(source),
+        startDate,
+        endDate,
+        yearlyEntitlement,
+        rules: version && { ...toGraphqlRules(version), id: version.id, startDate, endDate },
+      })),
+  },
+  TimeOffWithPolicies: {
+    timeOffType: ({ timeOffType }) => toGraphqlType(timeOffType),
+    versions: ({ versions }) =>
+      versions.map(({ id, startDate, endDate, version }) => ({
+        ...toGraphqlRules(version),
+        id,
+        startDate,
+        endDate,
+      })),
+    unpublished: ({ unpublished }) => unpublished,
+  },
+  UnpublishedTimeOffRules: {
+    balance: ({ balance }) => BALANCE_KINDS[balance],
+    bankHolidays: ({ bankHolidays }) => bankHolidays && toEnum(bankHolidays),
+    leaveYearStart: (version) => toGraphqlRules(version).leaveYearStart,
+    yearlyEntitlement: (version) => toGraphqlRules(version).yearlyEntitlement,
+  },
+} satisfies Resolvers;
 
 /** Per-request loaders batching each person's or terms' time off reads. */
 function timeOffLoaders(timeOff: TimeOffService, perRequest: PerRequest) {
@@ -225,7 +235,9 @@ function timeOffLoaders(timeOff: TimeOffService, perRequest: PerRequest) {
       const read = await timeOff.readPersonTimeOff(context.getActor(), { employeeIds });
       return employeeIds.map((id) => read.get(id) ?? null);
     }),
-    previewTimeOff: previewTimeOffLoader(timeOff, context),
+    previewTimeOff: previewLoader<PersonTimeOff[]>((input) =>
+      timeOff.readPersonTimeOff(context.getActor(), input),
+    ),
     termsTimeOff: new DataLoader<string, TimeOffWithPolicies[]>(async (termsIds) => {
       const read = await timeOff.readTermsTimeOff(context.getActor(), termsIds);
       return termsIds.map((id) => read.get(id)!);

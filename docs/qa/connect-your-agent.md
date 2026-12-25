@@ -31,6 +31,15 @@ As the Employee, with time off turned on, a manager set and Annual leave left:
 - [ ] "What do I need to do?" lists the person's tasks with links that open them in Broccoli.
 - [ ] Your agent shows "Checked your leave", "Worked out a leave request" and "Listed your tasks · N found" as reads with a quiet eye tile and no status word, and "Asked for leave" as a change with a green pencil tile and "Changed"; never dates or names.
 
+## Setting up leave
+
+As the owner, with an agent connected to read and write and one employee who has annual leave.
+
+- [ ] "Give Ana 5.5 days for next year" makes the agent ask whether that is all Ana has left or extra days, and changes nothing yet.
+- [ ] "Ana has 5.5 days left in total on 1 January" shows the balance before and after, and asks before saving. After "Yes", Ana's card on Time off shows the same balance as the agent.
+- [ ] "Move Ana to 25 days plus public holidays from 1 January" shows Ana's balances before and after without changing them; after "No", nothing changed on Ana's card.
+- [ ] With Time off off in Settings › Manage modules, "Can people book holiday?" is answered with Time off being switched off. After "Turn it on", Broccoli restarts and the agent goes on when asked again.
+
 ## Files
 
 As the owner, with a coding agent (Claude Code or Codex) connected to read and write. Use the sample files of [record attachments](record-attachments.md#sample-files) and a CSV of people or items in which one row has a problem.

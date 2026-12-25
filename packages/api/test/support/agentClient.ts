@@ -5,7 +5,10 @@ import { expect } from "vitest";
 import type { Browser } from "./browser";
 import type { TestEnv } from "./testEnv";
 
-export async function registerAgentClient(env: TestEnv, name: string): Promise<string> {
+export async function registerAgentClient(
+  env: Pick<TestEnv, "url">,
+  name: string,
+): Promise<string> {
   const response = await fetch(`${env.url}/api/auth/oauth2/register`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -23,7 +26,7 @@ export async function registerAgentClient(env: TestEnv, name: string): Promise<s
 }
 
 export async function connectAgent(
-  env: TestEnv,
+  env: Pick<TestEnv, "url">,
   browser: Browser,
   options: { clientId: string; scope?: string; resource?: string },
 ): Promise<{ accessToken: string; refreshToken: string; scope: string }> {
@@ -50,7 +53,7 @@ export async function connectAgent(
 }
 
 export async function authorizeAgent(
-  env: TestEnv,
+  env: Pick<TestEnv, "url">,
   browser: Browser,
   {
     clientId,
@@ -88,7 +91,7 @@ export async function authorizeAgent(
 }
 
 export function exchangeAgentCode(
-  env: TestEnv,
+  env: Pick<TestEnv, "url">,
   {
     clientId,
     code,
@@ -111,7 +114,7 @@ export function exchangeAgentCode(
 }
 
 export function refreshAgent(
-  env: TestEnv,
+  env: Pick<TestEnv, "url">,
   {
     clientId,
     refreshToken,
@@ -192,7 +195,7 @@ export function callMcpMethod(
  * endpoint answers with the redirect as JSON, as it does for a page's fetch.
  */
 export async function authorize(
-  env: TestEnv,
+  env: Pick<TestEnv, "url">,
   browser: Browser,
   params: URLSearchParams,
 ): Promise<URL> {

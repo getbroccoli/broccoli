@@ -28,7 +28,7 @@ import {
   nextCarryOver,
   readUnusedCarriedDays,
 } from "./carriedDays";
-import { type Person, readPeople } from "./readPeople";
+import { currentDayOf, type Person, readPeople } from "./readPeople";
 
 /** One time off type a person has in their current leave year, with its figures in days. */
 export interface EmployeeTimeOffType {
@@ -87,8 +87,8 @@ interface Figures {
 const TYPE_ORDER: readonly TimeOffTypeKey[] = ["annual_leave", "sickness", "family_leave", "other"];
 
 /**
- * Each in-scope employee's time off types for the leave year containing today, or their start
- * when it is later, by id; ids the caller may not read are left out.
+ * Each in-scope employee's time off types for the leave year containing today, or the day the type
+ * starts for them when it is later, by id; ids the caller may not read are left out.
  */
 export async function readTimeOffTypes(
   { transact, employees, today }: Dependencies,
@@ -144,15 +144,15 @@ async function readableIds(
   );
 }
 
-/** The person's types on today, or on their start when it is later, Annual leave first. */
+/** The person's types today, or when each starts for them later, Annual leave first. */
 function shownTypes(
   person: Person,
   policies: readonly TimeOffPolicy[],
   today: CalendarDate,
 ): ShownType[] {
-  const date = person.serviceStart && person.serviceStart > today ? person.serviceStart : today;
   const types = new Map(policies.map(({ timeOffType }) => [timeOffType.id, timeOffType]));
   return [...types.values()].sort(byTypeOrder).flatMap((type) => {
+    const date = currentDayOf(person, type.id, today);
     const version = person.timelineOf(type.id).getVersionOnDate(date);
     const shown =
       version && shownType(person, { timeOffType: type, balance: version.balance }, date);

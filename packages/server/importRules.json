@@ -8,6 +8,7 @@
     "test/support": ["src/modules"],
     "test/demo": [],
     "test/e2e": [],
+    "test/evals": [],
     "test/employees": [],
     "test/instance": [],
     "test/mcpAgents": [],

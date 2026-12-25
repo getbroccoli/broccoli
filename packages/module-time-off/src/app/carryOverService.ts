@@ -17,6 +17,7 @@ import {
   openingBalanceChange,
 } from "./parseBalanceChange";
 import type { EmployeeTimeOffType } from "./readTimeOffTypes";
+import { rolledBack } from "./rolledBack";
 
 /** What a person starts a leave year with, when an admin enters it. Admins only. */
 export interface CarryOverService {
@@ -149,30 +150,15 @@ async function preview(
   await ctx.requireInScope("time_off", "update", allowance.employeeId);
   const change = parseChange(allowance, dependencies.today());
   const request = { comment: "Preview", requestId: crypto.randomUUID() };
-  try {
-    await dependencies.transact(async (tx) => {
-      const { result } = await changeCurrentCard(dependencies, tx, allowance, () =>
-        applyBalanceChange(dependencies, ctx, tx, { allowance, change, request }),
-      );
-      throw new ChangePreviewed({
-        leaveYearStart: result.target.leaveYearStart,
-        leaveYearEnd: result.target.leaveYearEnd,
-        before: result.before,
-        after: await readFigures(tx, result.target),
-      });
-    });
-  } catch (error) {
-    if (error instanceof ChangePreviewed) {
-      return error.change;
-    }
-    throw error;
-  }
-  throw new Error("A preview ends by rolling its change back.");
-}
-
-/** Thrown to roll a preview's writes back, carrying what it found. */
-class ChangePreviewed extends Error {
-  constructor(readonly change: LeaveYearChange) {
-    super("Change previewed");
-  }
+  return rolledBack(dependencies.transact, async (tx) => {
+    const { result } = await changeCurrentCard(dependencies, tx, allowance, () =>
+      applyBalanceChange(dependencies, ctx, tx, { allowance, change, request }),
+    );
+    return {
+      leaveYearStart: result.target.leaveYearStart,
+      leaveYearEnd: result.target.leaveYearEnd,
+      before: result.before,
+      after: await readFigures(tx, result.target),
+    };
+  });
 }

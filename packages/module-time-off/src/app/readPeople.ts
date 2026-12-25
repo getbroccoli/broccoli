@@ -1,4 +1,4 @@
-import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import { type CalendarDate, laterOf } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 import {
   createPersonTimeline,
@@ -87,6 +87,25 @@ export async function readPeople(
     };
   });
   return { people, policies, stopsOf };
+}
+
+/** A date after every rule, to read a timeline to its end. */
+export const LAST_DATE = "9999-12-31" as CalendarDate;
+
+/**
+ * The day whose leave year is the person's current one for a type: today, their later start, or the
+ * first later day the type is offered to them.
+ */
+export function currentDayOf(
+  { serviceStart, timelineOf }: Person,
+  timeOffTypeId: string,
+  today: CalendarDate,
+): CalendarDate {
+  const day = serviceStart ? laterOf(serviceStart, today) : today;
+  const timeline = timelineOf(timeOffTypeId);
+  return timeline.getVersionOnDate(day)
+    ? day
+    : (timeline.getVersions(day, LAST_DATE)[0]?.startDate ?? day);
 }
 
 /** One owner's assignments for one type, as a key. */

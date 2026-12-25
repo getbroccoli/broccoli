@@ -15,12 +15,18 @@ export type ToolAgent = (tool: string, input: Record<string, unknown>) => Promis
 
 /** An agent connected to the real server as the browser's person. */
 export async function connectedToolAgent(env: TestEnv, browser: Browser): Promise<ToolAgent> {
-  const clientId = await registerAgentClient(env, "Test agent");
-  const { accessToken } = await connectAgent(env, browser, {
-    clientId,
-    scope: READ_AND_WRITE,
-  });
+  const accessToken = await connectReadAndWriteAgent(env, browser);
   return async (tool, input) => toolResultOf(await callMcpTool(env, accessToken, tool, input));
+}
+
+/** The access token of a new agent that may read and write as the browser's person. */
+export async function connectReadAndWriteAgent(
+  env: Pick<TestEnv, "url">,
+  browser: Browser,
+): Promise<string> {
+  const clientId = await registerAgentClient(env, "Test agent");
+  const { accessToken } = await connectAgent(env, browser, { clientId, scope: READ_AND_WRITE });
+  return accessToken;
 }
 
 /** The ticket in an answer's one-time file link. */
