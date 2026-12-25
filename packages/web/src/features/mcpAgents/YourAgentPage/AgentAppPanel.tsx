@@ -43,20 +43,18 @@ export function AgentAppPanel({ client, address }: Props) {
         )}
       </div>
       <WaitingForAgent client={name}>
-        {shared ? (
+        {saved && (
           <FootLink
-            label={t("mcpAgents.shared.without")}
-            expanded={false}
-            onClick={() => setWithoutPlugin(true)}
+            label={t(withoutPlugin ? "mcpAgents.shared.with" : "mcpAgents.shared.without")}
+            onClick={() => setWithoutPlugin((without) => !without)}
           />
-        ) : (
-          client === "CHATGPT" && (
-            <FootLink
-              label={t("mcpAgents.connect.cantSee")}
-              expanded={helping}
-              onClick={() => setHelping((shown) => !shown)}
-            />
-          )
+        )}
+        {!shared && client === "CHATGPT" && (
+          <FootLink
+            label={t("mcpAgents.connect.cantSee")}
+            expanded={helping}
+            onClick={() => setHelping((shown) => !shown)}
+          />
         )}
       </WaitingForAgent>
     </>

@@ -6,7 +6,7 @@ import "./waitingForAgent.css";
 
 type Props = {
   client: string;
-  /** Another way to connect, at the end of the strip. */
+  /** Other ways to connect, at the end of the strip. */
   children?: ReactNode;
 };
 
@@ -21,7 +21,7 @@ export function WaitingForAgent({ client, children }: Props) {
         />
         {t("mcpAgents.waiting", { client })}
       </p>
-      {children}
+      <div className="flex gap-x-5 max-sm:flex-col max-sm:items-start">{children}</div>
     </div>
   );
 }

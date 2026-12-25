@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.79
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- `prompts` and `abilities` of `AgentPart` in `@getbroccoli/web-sdk/agents` are optional and deprecated: no page shows them any more.
+
+### What to change in your module
+
+- Nothing. You can delete `prompts` and `abilities`, and their copy.
+
 ## 0.1.78
 
 ### Added

@@ -199,6 +199,7 @@ export const mcpAgentsEn = {
   "mcpAgents.shared.detail": "Press Connect there, then Allow when Broccoli asks.",
   "mcpAgents.shared.open": "Open Broccoli in {client}",
   "mcpAgents.shared.without": "Set up without the plugin",
+  "mcpAgents.shared.with": "Use the team plugin",
   "mcpAgents.secure.title": "{client} needs a secure address",
   "mcpAgents.secure.detail": "Open Broccoli at its public HTTPS address to connect it.",
   "mcpAgents.secure.guide": "How to set the address",

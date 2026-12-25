@@ -66,8 +66,6 @@ it.each([
 
 it("uses a module's label for its tool", () => {
   agentParts.add("activity-label-test", {
-    prompts: [],
-    abilities: [],
     change: "",
     writePromise: "",
     toolLabels: { request_leave: "Requested leave" },

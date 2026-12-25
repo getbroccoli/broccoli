@@ -6,9 +6,11 @@
 
 // @public
 export interface AgentPart {
-    abilities: string[];
+    // @deprecated (undocumented)
+    abilities?: string[];
     change: string;
-    prompts: string[];
+    // @deprecated (undocumented)
+    prompts?: string[];
     toolLabels: Record<string, string>;
     writePromise: string;
 }

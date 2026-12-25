@@ -7,6 +7,7 @@ import { t } from "@/i18n";
 import { agentChanges } from "../agentChanges";
 import { agentParts } from "../agentParts";
 import { AgentActivity } from "./AgentActivity";
+import { isRecentAgentActivityCall } from "./agentActivityPage";
 import { lastUsedTime } from "./agentActivityTime";
 import { agentAppOf } from "./agentApps";
 import { AgentTile } from "./AgentTile";
@@ -27,6 +28,8 @@ export function ConnectedAgentCard({ connection, personName }: Props) {
   const [confirming, setConfirming] = useState(false);
   const now = new Date();
   const { lastAnsweredAt } = connection;
+  // An older connection may have answered before the 30 days the API remembers.
+  const untried = !lastAnsweredAt && isRecentAgentActivityCall(connection.connectedAt, now);
   useAgentActivityClock(lastAnsweredAt ? [{ calledAt: lastAnsweredAt }] : [], now);
   const client = connection.clientName ?? t("mcpAgents.unnamedClient");
   const facts = [
@@ -58,9 +61,9 @@ export function ConnectedAgentCard({ connection, personName }: Props) {
             {t("mcpAgents.disconnect.open")}
           </Button>
         </div>
-        {!lastAnsweredAt && <TryAgent client={client} />}
+        {untried && <TryAgent client={client} />}
       </section>
-      {!lastAnsweredAt && agentAppOf(client) === "CHATGPT" && <SharePluginCard />}
+      {untried && agentAppOf(client) === "CHATGPT" && <SharePluginCard />}
       <AgentActivity caller="CONNECTED_AGENT" />
       <DisconnectAgentDialog
         open={confirming}

@@ -6,7 +6,7 @@ import { AgentTokensDocument, type AgentTokensQuery } from "@/__generated__/grap
 import { t } from "@/i18n";
 import { PageHeader } from "@/shell";
 
-import { AgentActivity } from "../YourAgentPage";
+import { AgentActivity, useAgentActivityRefresh } from "../YourAgentPage";
 import { AgentTokenRow } from "./AgentTokenRow";
 import { CreateAgentTokenDialog } from "./CreateAgentTokenDialog";
 import { NoAgentTokens } from "./NoAgentTokens";
@@ -16,7 +16,9 @@ type Token = AgentTokensQuery["myAgentTokens"]["edges"][number]["node"];
 
 /** The person's tokens for scripts and agents that run without them, and what those did. */
 export function AgentTokensPage() {
-  const { data, error } = useQuery(AgentTokensDocument);
+  const { data, error, loading, refetch } = useQuery(AgentTokensDocument);
+  // A call changes its token's "Last used".
+  useAgentActivityRefresh(loading, refetch);
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<Token | null>(null);
   const options = data?.agentTokenOptions;

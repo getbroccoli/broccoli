@@ -3,8 +3,6 @@ import { expect, it } from "vitest";
 import { agentChanges } from "./agentChanges";
 
 const leave = {
-  prompts: [],
-  abilities: ["check your leave", "ask for days off"],
   change: "ask for leave",
   writePromise: "It asks for leave for you.",
   toolLabels: {},

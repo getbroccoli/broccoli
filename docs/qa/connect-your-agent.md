@@ -95,8 +95,8 @@ As an admin over HTTPS, Settings › Workspace › General. Over HTTP the sectio
 
 - [ ] ChatGPT reads "Not shared" with three steps: create the plugin, share it with the team, paste its link. A link to another host or a sign-in URL is refused and the saved one stays.
 - [ ] After Save, ChatGPT reads "Shared" with **Change**, and the steps are gone, also after a reload. The employee's ChatGPT tab shows "Acme Corp has Broccoli ready in ChatGPT" with "Open Broccoli in ChatGPT"; their Claude tab still shows its steps.
-- [ ] "Set up without the plugin" shows the employee the three ChatGPT steps instead.
-- [ ] **Change**, an empty link and "Remove link" bring back "Not shared"; agents already connected keep answering.
+- [ ] "Set up without the plugin" shows the employee the three ChatGPT steps instead, and "Use the team plugin" brings the plugin back. With the keyboard, focus stays on that button.
+- [ ] **Change**, an empty link and "Remove link" bring back "Not shared"; after each save by keyboard, Tab continues inside the ChatGPT card; agents already connected keep answering.
 - [ ] Claude shows how an owner adds Broccoli to the Claude organisation and how each person then connects. A Claude link saved earlier shows as "Shared" and can be changed or removed.
 - [ ] After an admin allows ChatGPT and before a plugin is shared, Your agent also shows "Save your team the setup", whose button opens Workspace settings. An employee never sees it.
 
@@ -108,7 +108,7 @@ As an admin over HTTPS, Settings › Workspace › General. Over HTTP the sectio
 - [ ] Block pop-ups and press Enter on "Copy and open ChatGPT". The focus stays on the button, and a line below offers "open ChatGPT" as a plain link.
 - [ ] Block clipboard access. "Copy and open ChatGPT" keeps you in Broccoli, selects the whole address and says to copy it by hand, with a link that opens the same page.
 - [ ] Choose Allow for Claude Code. Within a second, Your agent (left open, not focused) shows "Access granted" and "Acts as you, … · Can read", and "Try it in a new chat" with a question to copy. The menu item gains a dot labelled "Access granted". Listing tools, a refused call and a successful token call all leave that status unchanged.
-- [ ] After the first successful tool call by Claude Code, the card adds "Last used just now", later "Last used today, 17:21", and "Try it in a new chat" disappears without a reload. Disconnect and allow the same client again. Its earlier calls stay in Recent activity and the question is back.
+- [ ] After the first successful tool call by Claude Code, the card adds "Last used just now", later "Last used today, 17:21", and "Try it in a new chat" disappears without a reload. Disconnect and allow the same client again. Its earlier calls stay in Recent activity and the question is back. A connection older than the 30-day activity window does not get the question again when its last call expires.
 - [ ] Reopen Your agent a day after Allow without a successful call. "Try it in a new chat" is still there.
 - [ ] Replace the client without closing the page. The new client gets its own question to try and a closed Disconnect dialog.
 - [ ] Hold the first activity response in the browser, make a successful tool call, then release the older response. The page shows the call and its time without a reload. When the call leaves the 30-day window, the card and the list both drop it.

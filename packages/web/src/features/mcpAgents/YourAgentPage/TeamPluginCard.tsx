@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button, StatusPill } from "@getbroccoli/web-sdk/ui";
 
 import type { AgentPluginClient } from "@/__generated__/graphql";
@@ -16,9 +16,15 @@ type Props = { client: AgentPluginClient; saved: string | null; address: string 
 export function TeamPluginCard({ client, saved, address }: Props) {
   const [changing, setChanging] = useState(false);
   const { name, connectUrl } = AGENT_APPS[client];
-  const form = <TeamPluginForm client={client} saved={saved} onSaved={() => setChanging(false)} />;
+  const card = useRef<HTMLElement>(null);
+  function closeForm() {
+    setChanging(false);
+    // The focused form goes away with the save, so keyboard users continue from its card.
+    card.current?.focus();
+  }
+  const form = <TeamPluginForm client={client} saved={saved} onSaved={closeForm} />;
   return (
-    <section aria-label={name} className="rounded-2xl border">
+    <section ref={card} tabIndex={-1} aria-label={name} className="rounded-2xl border outline-none">
       <div className="flex items-center gap-3 px-6 py-4 max-sm:px-4">
         <AgentTile client={name} />
         <h4 className="flex-1 text-base font-semibold">{name}</h4>

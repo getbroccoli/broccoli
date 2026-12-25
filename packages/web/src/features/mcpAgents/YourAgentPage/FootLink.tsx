@@ -1,11 +1,11 @@
 type Props = {
   label: string;
-  /** Whether what the button reveals is showing. */
-  expanded: boolean;
+  /** Whether the help this button reveals is showing; absent when it switches the steps instead. */
+  expanded?: boolean;
   onClick: () => void;
 };
 
-/** A quiet button in the connect card's foot that reveals another way to connect. */
+/** A quiet button in the connect card's foot for connecting another way. */
 export function FootLink({ label, expanded, onClick }: Props) {
   return (
     <button
