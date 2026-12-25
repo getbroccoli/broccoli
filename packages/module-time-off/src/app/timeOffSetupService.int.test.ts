@@ -68,8 +68,8 @@ test("asks once with only unmasked location names and positional question ids", 
 
   expect(decisions.requests).toHaveLength(1);
   const [state, questions, options] = decisions.requests[0]!;
-  expect(state).toEqual({ locations: ["Glasgow", "Leeds"] });
-  expect(options).toEqual({ unmaskedKeys: ["locations"] });
+  expect(state).toEqual({ location_1: "Glasgow", location_2: "Leeds" });
+  expect(options).toEqual({ unmaskedKeys: ["location_1", "location_2"] });
   expect(Object.keys(questions)).toEqual(["location_1", "location_2"]);
   for (const { options } of Object.values(questions)) {
     const german = Object.keys(options).filter((key) => key.startsWith("germany_"));
@@ -105,7 +105,7 @@ test("asks for only the first hundred locations and marks the rest unsure", asyn
   );
 
   expect(decisions.requests).toHaveLength(1);
-  expect(decisions.requests[0]![0]).toEqual({ locations: locationNames.slice(0, 100) });
+  expect(Object.values(decisions.requests[0]![0])).toEqual(locationNames.slice(0, 100));
   expect(Object.keys(decisions.requests[0]![1])).toHaveLength(100);
   expect(suggestions).toEqual(
     locationNames.map((locationName, index) => ({

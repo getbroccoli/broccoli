@@ -113,7 +113,8 @@ const PLACES: { key: string; calendar: BankHolidayCalendar | null; description: 
   {
     key: "northern_ireland",
     calendar: "GB-NIR",
-    description: "A place in Northern Ireland, such as Newry office or Lisburn site.",
+    description:
+      "A place in Northern Ireland (United Kingdom), such as Newry office or Lisburn site.",
   },
   germanState("DE-BW", "Baden-Württemberg"),
   { ...germanState("DE-BY", "Bavaria"), calendar: null },
@@ -136,7 +137,7 @@ const PLACES: { key: string; calendar: BankHolidayCalendar | null; description: 
 const PLACE_OPTIONS = {
   ...Object.fromEntries(PLACES.map(({ key, description }) => [key, description])),
   another_country_or_unclear:
-    "A place in any other country, or no place at all, such as Remote or Head office.",
+    "A place outside the United Kingdom and Germany, or no place at all, such as Remote or Head office.",
 };
 
 function germanState(calendar: BankHolidayCalendar, name: string) {
@@ -150,24 +151,28 @@ async function askModel(
   logger: Logger,
   locationNames: readonly string[],
 ): Promise<(string | null)[]> {
+  // A key for each location, since the model miscounts in a list and answers for the next one.
+  const locations = Object.fromEntries(
+    locationNames.map((name, index) => [`location_${index + 1}`, name]),
+  );
+  const keys = Object.keys(locations);
   const questions = Object.fromEntries(
-    locationNames.map((_name, index) => [
-      `location_${index + 1}`,
+    keys.map((key) => [
+      key,
       {
         instructions:
-          `Location ${index + 1} of \`locations\` is where some of a company's people work. ` +
+          `\`${key}\` is where some of a company's people work. ` +
           "Its name may add a word such as office, site or HQ to a town or city; the town or city " +
-          "decides. Where is it?",
+          "decides. Which UK nation or German state is it in? When places share the name, take the " +
+          "best known one.",
         options: PLACE_OPTIONS,
       },
     ]),
   );
   try {
     // Place names identify no one, so they leave as they are; nothing else is sent.
-    const answers = await decisions.decide({ locations: [...locationNames] }, questions, {
-      unmaskedKeys: ["locations"],
-    });
-    return locationNames.map((_name, index) => answers[`location_${index + 1}`]?.choice ?? null);
+    const answers = await decisions.decide(locations, questions, { unmaskedKeys: keys });
+    return keys.map((key) => answers[key]?.choice ?? null);
   } catch (error) {
     if (!(error instanceof DecisionsError)) {
       throw error;
