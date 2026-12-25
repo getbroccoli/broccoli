@@ -153,7 +153,7 @@ test("a search answers with a line for each operation", async ({ env }) => {
         kind: "read",
         description: 'Reads Assets, with recordType "inventory.Asset".',
       },
-    ]),
+    ]) as unknown,
   });
 });
 
@@ -165,8 +165,11 @@ test("names with commas between them answer with their values and types", async 
 
   expect(named.structuredContent).toEqual({
     operations: [
-      expect.objectContaining({ operation: "inventory.handOut", values: expect.anything() }),
-      expect.objectContaining({ operation: "records", returns: expect.any(String) }),
+      expect.objectContaining({
+        operation: "inventory.handOut",
+        values: expect.anything() as unknown,
+      }),
+      expect.objectContaining({ operation: "records", returns: expect.any(String) as unknown }),
     ],
   });
 });
@@ -178,7 +181,9 @@ test("words that are also operations' names are searched for", async ({ env }) =
   const searched = await agent("find_operations", { query: "import employees" });
 
   expect(searched.structuredContent).toMatchObject({
-    operations: expect.arrayContaining([expect.objectContaining({ operation: "imports.addFile" })]),
+    operations: expect.arrayContaining([
+      expect.objectContaining({ operation: "imports.addFile" }),
+    ]) as unknown,
   });
 });
 
