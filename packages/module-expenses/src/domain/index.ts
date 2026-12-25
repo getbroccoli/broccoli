@@ -1,11 +1,4 @@
-export {
-  cardRate,
-  convertMinor,
-  differsFromReference,
-  isUsableRate,
-  shareCharged,
-  tenPlaces,
-} from "./foreignAmount";
+export { shareCharged, tenPlaces } from "./foreignAmount";
 export {
   type CategoryLimit,
   type CheckLine,

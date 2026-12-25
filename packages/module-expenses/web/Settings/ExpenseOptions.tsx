@@ -1,3 +1,4 @@
+import { moneyAmountText } from "@getbroccoli/web-sdk/format";
 import { usePayloadMutation, useQuery } from "@getbroccoli/web-sdk/data";
 import { Button, Input, Label, Skeleton, Switch } from "@getbroccoli/web-sdk/ui";
 import { type FormEvent, type ReactNode, useState } from "react";
@@ -8,7 +9,6 @@ import {
   ExpenseSettingsDocument,
   UpdateExpenseSettingsDocument,
 } from "../__generated__/graphql";
-import { amountText } from "../ExpensePage/expenseValues";
 import { failureText } from "../failureText";
 import { t } from "../i18n";
 
@@ -41,7 +41,7 @@ type Settings = {
 
 function OptionsForm({ settings }: { settings: Settings }) {
   const [vatRegistered, setVatRegistered] = useState(settings.vatRegistered);
-  const [receipt, setReceipt] = useState(amountText(settings.receiptRequiredAbove));
+  const [receipt, setReceipt] = useState(moneyAmountText(settings.receiptRequiredAbove));
   const [age, setAge] = useState(String(settings.maxSpendAgeDays));
   const [update, updated] = usePayloadMutation(UpdateExpenseSettingsDocument, {
     refetch: [ExpenseSettingsDocument, ExpenseFormDocument],
@@ -132,7 +132,7 @@ function OptionsForm({ settings }: { settings: Settings }) {
           disabled={updated.loading}
           onClick={() => {
             setVatRegistered(settings.vatRegistered);
-            setReceipt(amountText(settings.receiptRequiredAbove));
+            setReceipt(moneyAmountText(settings.receiptRequiredAbove));
             setAge(String(settings.maxSpendAgeDays));
           }}
         >

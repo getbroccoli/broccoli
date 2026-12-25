@@ -1,5 +1,5 @@
 import { invalidInput } from "@getbroccoli/sdk";
-import { moneyAmountText, moneyText } from "@getbroccoli/sdk/money";
+import { divideHalfAway, moneyAmountText, moneyText } from "@getbroccoli/sdk/money";
 import type { FieldChange } from "@getbroccoli/sdk/records";
 
 import { sum } from "./sum";
@@ -36,8 +36,7 @@ export interface PricedLine extends LineInput {
 /** The VAT inside a gross amount, half a minor unit rounded up: £180.00 at 20% holds £30.00. */
 export function vatInside(grossMinor: bigint, rate: VatRate): bigint {
   const percent = VAT_PERCENT[rate];
-  const divisor = 100n + percent;
-  return (grossMinor * percent * 2n + divisor) / (2n * divisor);
+  return divideHalfAway(grossMinor * percent, 100n + percent);
 }
 
 /**

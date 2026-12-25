@@ -1,4 +1,5 @@
 import { ApplicationError } from "@getbroccoli/sdk";
+import { divideHalfAway } from "@getbroccoli/sdk/money";
 
 import { sum } from "./sum";
 
@@ -24,7 +25,7 @@ export function linePays({ amountMinor, paysMinor }: PayingLine): bigint {
 export function linePaysVat(line: PayingLine & { vatMinor: bigint }): bigint {
   const { vatMinor, amountMinor, paysMinor } = line;
   if (paysMinor === null) return vatMinor;
-  return (vatMinor * paysMinor * 2n + amountMinor) / (2n * amountMinor);
+  return divideHalfAway(vatMinor * paysMinor, amountMinor);
 }
 
 /** Where a decided claim goes: to be paid, or closed when what was approved pays nothing. */

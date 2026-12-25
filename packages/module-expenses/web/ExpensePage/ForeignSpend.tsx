@@ -1,5 +1,12 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
-import { CURRENCY_CODES, formatMoneyValue } from "@getbroccoli/web-sdk/format";
+import {
+  currencyLabelOf,
+  differsFromReference,
+  isUsableRate,
+  CURRENCY_CODES,
+  formatMoneyValue,
+  moneyAmountText,
+} from "@getbroccoli/web-sdk/format";
 import { Button, Input } from "@getbroccoli/web-sdk/ui";
 import { Info } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
@@ -11,11 +18,10 @@ import {
 } from "../__generated__/graphql";
 import { dayText } from "../dayText";
 import { linesSum } from "../expenseText";
-import { rateDiffers } from "../foreignMoney";
-import { currencyOptionLabel, differencePercentText, shownRate } from "../foreignText";
+import { differencePercentText, shownRate } from "../foreignText";
 import { t } from "../i18n";
 
-import { amountText, type ExpenseValues, type ForeignDraft } from "./expenseValues";
+import type { ExpenseValues, ForeignDraft } from "./expenseValues";
 import { SELECT_CLASS } from "./fieldStyles";
 import { chargedDraft, companyText, rateDraft, rateText } from "./foreignDraft";
 
@@ -52,7 +58,8 @@ export function ForeignSpend({ values, onChange, companyCurrency, disabled }: Pr
     foreign.source === "CARD_STATEMENT" &&
     reference !== null &&
     tolerance !== undefined &&
-    rateDiffers(rateShown, reference.rate, tolerance);
+    isUsableRate(rateShown) &&
+    differsFromReference(rateShown, reference.rate, tolerance);
   const apply = (next: ForeignDraft) => onChange({ ...values, foreign: next });
 
   return (
@@ -89,7 +96,7 @@ export function ForeignSpend({ values, onChange, companyCurrency, disabled }: Pr
           >
             {currencyCodes(companyCurrency).map((code) => (
               <option key={code} value={code}>
-                {currencyOptionLabel(code)}
+                {currencyLabelOf(code)}
               </option>
             ))}
           </select>
@@ -247,7 +254,7 @@ function Field({
 function totalText(values: ExpenseValues): string {
   if (!values.split) return values.lines[0]?.amount ?? "";
   const sum = values.foreign ? linesSum(values.lines, values.foreign.currency) : null;
-  return sum ? amountText(sum.total) : "";
+  return sum ? moneyAmountText(sum.total) : "";
 }
 
 function moneyText(values: ExpenseValues, currency: string): string {

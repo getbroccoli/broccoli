@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { CURRENCY_CODES, formatMoneyValue, parseMoneyAmount } from "./index";
+import { CURRENCY_CODES, formatMoneyValue, moneyAmountText, parseMoneyAmount } from "./index";
 
 it.for([
   ["18640", "GBP", "£186.40"],
@@ -13,6 +13,14 @@ it.for([
   ["9007199254740993", "GBP", "£90,071,992,547,409.93"],
 ] as const)("shows %s %s as %s", ([minor, currency, text]) => {
   expect(formatMoneyValue({ minor, currency })).toBe(text);
+});
+
+it.for([
+  ["9600", "GBP", "96.00"],
+  ["5", "GBP", "0.05"],
+  ["1500", "JPY", "1500"],
+] as const)("shows %s %s to edit as %s", ([minor, currency, text]) => {
+  expect(moneyAmountText({ minor, currency })).toBe(text);
 });
 
 it("distinguishes equal amounts in US and Canadian dollars", () => {

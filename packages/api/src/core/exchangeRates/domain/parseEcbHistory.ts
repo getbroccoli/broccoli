@@ -1,7 +1,7 @@
+import { formatRate, parseRate } from "@getbroccoli/sdk/exchangeRates";
 import { CURRENCY_MINOR_UNITS } from "@getbroccoli/sdk/money";
 
 import { xmlParser } from "../../../utils";
-import { formatRate, parseRate } from "./rateDecimal";
 
 /** One positive rate the daily history keeps. */
 export interface ParsedEuroRate {
