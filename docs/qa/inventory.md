@@ -21,7 +21,7 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 - [ ] On Assets, "New asset" opens a dialog with Model ("Not listed? Add it in Models first."), Tag ("Leave empty for the next number."), Serial number, Location, Purchase date, Purchase price and its Currency.
 - [ ] Saving a MacBook Pro 14 with the tag empty opens "MacBook Pro 14 · 00001": status "In stock", condition "Good", category "Electronic device". Its History starts with "You added this record".
 - [ ] A new asset with tag `00001` says "Tag 00001 is taken." and keeps the dialog open; emptying the tag saves it as `00002`.
-- [ ] The asset page shows Holders ("No holders to show.", with no "…" menu above it), Attachments ("Add file") and History; at the side Status, Category, Tag, Model, Serial number, Location, Condition, the category's fields, Purchase date, Purchase price and its currency, Warranty until, Labels and Notes.
+- [ ] The asset page shows Holders ("No holders to show.", with no "…" menu above it), Attachments ("Add file", and "The holder and their manager can see these files.") and History; at the side Status, Category, Tag, Model, Serial number, Location, Condition, the category's fields, Purchase date, Purchase price and its currency, Warranty until, Labels and Notes.
 - [ ] Saving -1.00 as the Purchase price on the asset page is refused with "A purchase price can't be below zero." and the old price stays; 0.00 saves.
 - [ ] An electronic device shows Operating system and no vehicle fields; setting it to macOS adds "You set operating system to macOS" to History.
 - [ ] A Ford Transit Custom shows VIN, Registration, Model year, Fuel, Insurer, Insurer contact and Policy number and no Operating system; each saves as you go and appears in History by its label.
@@ -82,6 +82,7 @@ Be an Admin or Owner, or hold the "Inventory manager" profile. AI is off, so col
 - [ ] Review also shows a holder who is you, a Since after today, a Return by before Since, and a Location on a row with a holder.
 - [ ] A blank Model category on an asset row files that new model under Other. Models "…" also offers Import. A Models spreadsheet with an empty Category cell stays a problem, because that field is still required.
 - [ ] Importing the same Models spreadsheet again creates nothing: each row reads "There is already a model called <name>.". A name twice in one file reads "<name> is in this file twice." on the later row. New model and renaming a model refuse a taken name on Name with the first sentence.
+- [ ] Importing the same Assets spreadsheet again, with serial numbers and no tags, creates nothing: each row reads "Serial number <number> is already on asset <tag>.". Rows without a serial number, or with "n/a", are ready and are added again. The same number on another model is ready too.
 - [ ] An Excel workbook keeps what its number formats show: a serial number formatted `000000` imports as `000071`, a purchase price formatted in euros is refused as another currency when the company uses pounds, and a price a formula calculates reads without a long tail of decimals.
 - [ ] With an admin's text field on Asset mapped, a cell over 1,000 characters is a problem that names the field ("Supplier: Use at most 1000 characters") and its asset is not created. A cell with a line break is ready and saves as one line.
 

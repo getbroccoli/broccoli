@@ -29,6 +29,8 @@ export interface AssetRepository {
   nextTagNumber(): Promise<number>;
   /** Those of these tags an asset holds. */
   takenTags(tags: readonly string[]): Promise<Set<string>>;
+  /** The assets with one of these serial numbers. */
+  findBySerialNumbers(serialNumbers: readonly string[]): Promise<Asset[]>;
   /** Sets the tag and the title with it; a taken tag fails on `ASSET_TAG_INDEX`. */
   setTag(id: string, tag: string): Promise<void>;
   setStatus(id: string, status: AssetStatus): Promise<void>;
@@ -88,6 +90,8 @@ export function assetRepository(db: Orm | Tx): AssetRepository {
         .where(anyOf(inventoryAssets.tag, tags));
       return new Set(taken.map(({ tag }) => tag));
     },
+    findBySerialNumbers: (serialNumbers) =>
+      orm.select().from(inventoryAssets).where(anyOf(inventoryAssets.serialNumber, serialNumbers)),
     setTag: async (id, tag) => {
       await orm
         .update(inventoryAssets)

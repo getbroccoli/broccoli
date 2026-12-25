@@ -4,8 +4,8 @@ import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { RecordCreate } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { assetRepository } from "../db";
-import { ASSET_CONDITIONS, importedTag } from "../domain";
+import { type Asset, assetRepository } from "../db";
+import { ASSET_CONDITIONS, importedTag, isTellingSerialNumber } from "../domain";
 import { requireEvery } from "./access";
 import { ADD_ASSET_PARAMS, addAsset } from "./assetActions";
 import { takenTag } from "./assetTag";
@@ -66,7 +66,7 @@ export function createAssets(
   };
 }
 
-/** Why each row can't be added, before any is: its own values, or a tag in use or on an earlier row. */
+/** Why each row can't be added, before any is: its own values, a tag in use or on an earlier row, or an asset that is here already. */
 async function rowRefusals(
   orm: Orm | Tx,
   ctx: SecurityContext,
@@ -77,15 +77,46 @@ async function rowRefusals(
   const checked = rows.map((row) => checkedRow(ctx, { ...row, model: row.model ?? NEW_MODEL }));
   const tags = checked.flatMap((row) => (row instanceof ApplicationError ? [] : (row.tag ?? [])));
   const taken = await assetRepository(orm).takenTags(tags);
+  const added = await assetsAlreadyAdded(orm, checked);
   const seen = new Set<string>();
   return checked.map((row) => {
     if (row instanceof ApplicationError) return row;
+    if (row.tag && taken.has(row.tag)) return takenTag(row.tag);
+    const existing = added.get(deviceKey(row.model, row.serialNumber));
+    if (existing) {
+      return refusal(
+        "serialNumber",
+        `Serial number ${row.serialNumber} is already on asset ${existing.tag}.`,
+      );
+    }
     if (!row.tag) return null;
-    if (taken.has(row.tag)) return takenTag(row.tag);
     if (seen.has(row.tag)) return refusal("tag", `Tag ${row.tag} is in this file twice.`);
     seen.add(row.tag);
     return null;
   });
+}
+
+/**
+ * The assets the rows describe a second time, by model and serial number: a sheet without tags
+ * would add every one of them again.
+ */
+async function assetsAlreadyAdded(
+  orm: Orm | Tx,
+  rows: readonly (ImportedAsset | ApplicationError)[],
+): Promise<Map<string, Asset>> {
+  const serialNumbers = rows.flatMap((row) =>
+    !(row instanceof ApplicationError) &&
+    row.serialNumber &&
+    isTellingSerialNumber(row.serialNumber)
+      ? [row.serialNumber]
+      : [],
+  );
+  const assets = await assetRepository(orm).findBySerialNumbers(serialNumbers);
+  return new Map(assets.map((asset) => [deviceKey(asset.modelId, asset.serialNumber), asset]));
+}
+
+function deviceKey(modelId: string, serialNumber: string | null | undefined): string {
+  return `${modelId} ${serialNumber}`;
 }
 
 function checkedRow(

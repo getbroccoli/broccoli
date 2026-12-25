@@ -71,7 +71,7 @@ The manager then saves the vehicle's details on the asset page (mutation `record
 - Handing out an asset in stock opens a holding, which records one person's time with it; its return-by date can't be before its start day. A hand-out without a start day starts today; only an imported row without one may have a return-by date that has passed. Taking the asset back, or marking it lost, closes the holding. Nobody hands an asset to themselves or takes one back from themselves.
 - An assigned asset is with its holder, so it has no location, and setting one is refused until it is taken back.
 - Removing a person deletes their holdings. An asset they still held stays assigned with no holder until it is taken back or marked lost. The dialog that removes the person warns first, with how many they hold.
-- An import's review refuses what adding the row would: a tag or a model's name taken or twice in the file, and a hand-out the rules above refuse. A new model is added with the first row that names it, so a refused row leaves none behind.
+- An import's review refuses what adding the row would: a tag or a model's name taken or twice in the file, and a hand-out the rules above refuse. It also refuses a row whose model and serial number an asset already has, so a list without tags can be imported again; a serial number with no digit from 1 to 9, such as "n/a", doesn't count. A new model is added with the first row that names it, so a refused row leaves none behind.
 
 ## Data model
 
