@@ -20,7 +20,8 @@ export type ImportStep = "file" | "columns" | "review";
 
 /**
  * One import's steps: read a file and take its suggested mapping, change the mapping, review every
- * row, then create the ready ones; a refusal shows as `error` and keeps the step.
+ * row, then create the ready ones; a refusal shows as `error` and keeps the step, or asks for the file again
+ * when a matched field is gone.
  */
 export interface RecordImport {
   step: ImportStep;
@@ -62,9 +63,12 @@ export function useRecordImport(
     setError(null);
     const answer = await request();
     setBusy(null);
-    if (answer.ok) return answer.value;
-    setError(t(`records.import.refusal.${answer.refusal}` as const));
-    return null;
+    if (!answer.ok) {
+      setError(t(`records.import.refusal.${answer.refusal}` as const));
+      // Only reading the file again can match the fields the list has now.
+      if (answer.refusal === "fieldGone") setStep("file");
+    }
+    return answer;
   };
 
   return {
@@ -79,9 +83,9 @@ export function useRecordImport(
     async choose(chosen) {
       const reading = t("records.import.reading", { name: chosen.name });
       const file = await run(reading, () => readImportFile(recordType, chosen));
-      if (!file) return;
-      setRead({ name: chosen.name, file });
-      setMapping(file.mapping);
+      if (!file.ok) return;
+      setRead({ name: chosen.name, file: file.value });
+      setMapping(file.value.mapping);
       setStep("columns");
     },
     mapColumn(column, field) {
@@ -93,22 +97,24 @@ export function useRecordImport(
       const review = await run(t("records.import.checking"), () =>
         reviewImport(recordType, mapping, read.file.rows),
       );
-      if (!review) return;
-      setReviews(review.rows);
-      setNewRecords(review.newRecords);
+      if (!review.ok) return;
+      setReviews(review.value.rows);
+      setNewRecords(review.value.newRecords);
       setStep("review");
     },
     async create() {
       if (!read) return;
-      const result = await run(t("records.import.creating"), () =>
+      const answer = await run(t("records.import.creating"), () =>
         createImport(recordType, mapping, read.file.rows),
       );
       recordListsRevision(recordListsRevision() + 1);
-      // Rows may have been created before the answer was lost, so a second Create could repeat them.
-      if (!result) {
+      if (!answer.ok) {
+        if (answer.refusal !== "failed") return;
+        // Rows may have been created before the answer was lost, so a second Create could repeat them.
         toast.error(t("records.import.createFailed"));
         return onClose();
       }
+      const result = answer.value;
       toast.success(countText(result.created, "records.import.created", names));
       if (result.problems.length === 0) return onClose();
       setCreated(result.created);

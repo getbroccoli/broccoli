@@ -32,6 +32,7 @@ export function ListViewForm({ personal, form }: Props) {
           id={nameId}
           className="h-11 md:h-8"
           value={form.name}
+          maxLength={MAX_LIST_VIEW_NAME_LENGTH}
           aria-invalid={Boolean(form.error)}
           aria-describedby={form.error ? errorId : isNew ? helpId : undefined}
           autoFocus

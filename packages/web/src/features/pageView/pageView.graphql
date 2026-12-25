@@ -25,6 +25,7 @@ query RecordListType {
         label
         tone
         icon
+        active
       }
       shownWhen {
         field
@@ -254,6 +255,7 @@ query PageRecord($recordType: ID!, $ids: [ID!]!, $withCreatedBy: Boolean! = fals
     access {
       canUpdate
       canDelete
+      editableFields
     }
     createdBy @include(if: $withCreatedBy) {
       kind
@@ -271,6 +273,7 @@ query PageRecordAccess($recordType: ID!, $ids: [ID!]!) {
     access {
       canUpdate
       canDelete
+      editableFields
     }
   }
 }

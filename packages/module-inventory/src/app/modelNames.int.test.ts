@@ -15,6 +15,9 @@ test("refuses adding a model under a taken name", async ({ orm, seed }) => {
     code: "CONFLICT",
     fieldErrors: [{ field: "name", code: "taken", message: TAKEN }],
   });
+  await expect(
+    call(manager, "inventory.addModel", { ...LAPTOP, name: "DELL xps 13" }),
+  ).rejects.toMatchObject({ fieldErrors: [{ field: "name", message: TAKEN }] });
 });
 
 test("importing the same models again creates none of them twice", async ({ orm, seed }) => {
@@ -23,9 +26,9 @@ test("importing the same models again creates none of them twice", async ({ orm,
   await call(manager, "inventory.addModel", LAPTOP);
   const sheet = [
     "Name,Category",
-    "Dell XPS 13,Electronic device",
+    "dell xps 13,Electronic device",
     "Desk lamp,Furniture",
-    "Desk lamp,Furniture",
+    "desk LAMP,Furniture",
   ].join("\n");
 
   const file = await imports.readFile(manager, MODEL_RECORD_TYPE, new TextEncoder().encode(sheet));
@@ -35,13 +38,16 @@ test("importing the same models again creates none of them twice", async ({ orm,
   expect(reviewed.rows.map(({ problems }) => problems.map(({ text }) => text))).toEqual([
     [TAKEN],
     [],
-    ["Desk lamp is in this file twice."],
+    ["desk LAMP is in this file twice."],
   ]);
   expect(result.created).toBe(1);
   expect(await orm.select().from(inventoryModels)).toHaveLength(2);
 });
 
-test("refuses renaming a model to a taken name", async ({ orm, seed }) => {
+test("refuses renaming a model to a taken name, but not to its own in another case", async ({
+  orm,
+  seed,
+}) => {
   const { call, records, transact, as } = await inventory(orm, seed);
   const manager = await as("inventory.MANAGER");
   await call(manager, "inventory.addModel", LAPTOP);
@@ -62,5 +68,5 @@ test("refuses renaming a model to a taken name", async ({ orm, seed }) => {
   await expect(rename("Dell XPS 13")).rejects.toMatchObject({
     fieldErrors: [{ field: "name", message: TAKEN }],
   });
-  await rename("Reading lamp");
+  await rename("DESK LAMP");
 });

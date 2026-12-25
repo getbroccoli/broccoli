@@ -10,7 +10,7 @@ import {
 
 /**
  * Per link or person field, the ids each cell text names: the linked records whose title is the
- * text exactly, or the person whose work email it is, keyed in lower case.
+ * text, or the person whose work email it is, keyed in lower case.
  */
 export type ImportMatches = Readonly<Record<string, ReadonlyMap<string, readonly string[]>>>;
 
@@ -62,9 +62,9 @@ export function newLinkedRecords(rows: readonly ImportRowReview[]): NewLinkedRec
   return [...records.values()];
 }
 
-/** What names one new linked record across rows: its link field and title. */
+/** What names one new linked record across rows: its link field and its title, in any case. */
 export function newRecordKey({ field, title }: Pick<NewLinkedRecord, "field" | "title">): string {
-  return JSON.stringify([field, title]);
+  return JSON.stringify([field, title.toLowerCase()]);
 }
 
 /**

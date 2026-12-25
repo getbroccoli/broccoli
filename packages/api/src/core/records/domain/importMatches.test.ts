@@ -25,7 +25,7 @@ describe("importCellTexts", () => {
 });
 
 describe("newLinkedRecords", () => {
-  it("lists each new linked record once, from rows without problems, with the first row's values", () => {
+  it("lists each new linked record once, in any letter case, from rows without problems, with the first row's values", () => {
     const pump = { field: "model", title: "Pump", values: { maker: "Acme" } };
     const valve = { field: "model", title: "Valve", values: {} };
     const problem = { field: "notes", code: "INVALID_NUMBER" as const, text: "x" };
@@ -33,7 +33,7 @@ describe("newLinkedRecords", () => {
     const records = newLinkedRecords([
       { row: 2, values: {}, problems: [problem], newRecords: [valve] },
       { row: 3, values: {}, problems: [], newRecords: [pump] },
-      { row: 4, values: {}, problems: [], newRecords: [{ ...pump, values: { maker: "Other" } }] },
+      { row: 4, values: {}, problems: [], newRecords: [{ ...pump, title: "PUMP", values: {} }] },
     ]);
 
     expect(records).toEqual([pump]);

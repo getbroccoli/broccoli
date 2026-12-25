@@ -10,8 +10,6 @@ import { PageCall, type PageFieldError, PageFieldWrite } from "./pageCall";
 export type FieldSaveControls = {
   /** The save of `field`: its newest call, or idle when it saved or changed nothing. */
   saveOf: (field: string) => FieldSave;
-  /** True while any of the form's fields saves; the form saves one change at a time. */
-  saving: boolean;
   /**
    * Saves `field` by the call `emit` starts, changing the page's title as `change` says, if it does; `describe` words
    * an error that names the field; `onSettled` reports whether the save landed.
@@ -35,7 +33,6 @@ export function useFieldSave(): FieldSaveControls {
   const calls = useRef(new Map<string, number>());
   return {
     saveOf: (field) => saves.get(field) ?? IDLE,
-    saving: [...saves.values()].some(({ status }) => status === "saving"),
     start: (field, emit, change, describe, onSettled) => {
       const call = (calls.current.get(field) ?? 0) + 1;
       calls.current.set(field, call);
@@ -62,6 +59,14 @@ export function useFieldSave(): FieldSaveControls {
   };
 }
 
+/** Whether a form's change saves the field itself, rather than calling an action of its module. */
+export function savesByField(bindings: ComponentRenderProps["element"]["on"]): boolean {
+  const change = bindings?.change;
+  return (Array.isArray(change) ? change : [change]).some(
+    (binding) => binding?.action === "saveField",
+  );
+}
+
 /** Supplies the app page's saveField handler with the field for this change event. */
 export function useFieldEmitter(
   bindings: ComponentRenderProps["element"]["on"],
@@ -70,10 +75,7 @@ export function useFieldEmitter(
   emit: () => void,
 ) {
   const write = use(PageFieldWrite);
-  const change = bindings?.change;
-  const savesField = (Array.isArray(change) ? change : [change]).some(
-    (binding) => binding?.action === "saveField",
-  );
+  const savesField = savesByField(bindings);
   return (field: string, value: unknown) => {
     write.current = savesField && recordId ? { recordType, recordId, field, value } : null;
     try {

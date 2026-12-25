@@ -86,6 +86,7 @@ export type FieldKind = "text" | "number" | "money" | "date" | "datetime" | "boo
 
 // @public
 export interface FieldOption {
+    active?: boolean;
     icon?: string;
     // (undocumented)
     id: string;

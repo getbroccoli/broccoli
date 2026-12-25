@@ -23,6 +23,8 @@ export type PageRecord =
       labels: LinkedLabels;
       /** Whether the viewer may update the record, so a saving form is enabled. */
       canUpdate: boolean;
+      /** The fields a saving form may change one by one. */
+      editableFields: readonly string[];
     }
   | { status: "loading" | "refused" | "missing" }
   | { status: "failed"; retry: () => void };
@@ -63,14 +65,15 @@ export function usePageRecord(
   const ready = { status: "ready", type, names, fields, labels } as const;
   if (!recordId)
     return blankWithoutId
-      ? { ...ready, values: defaultsOf(fields), canUpdate: false }
+      ? { ...ready, values: defaultsOf(fields), canUpdate: false, editableFields: [] }
       : { status: "missing" };
   if (records.error && !records.data) {
     return { status: "failed", retry: () => void records.refetch() };
   }
   if (!records.data) return { status: "loading" };
   if (!values) return { status: "missing" };
-  return { ...ready, values, canUpdate: record?.access.canUpdate ?? false };
+  const { canUpdate, editableFields } = record.access;
+  return { ...ready, values, canUpdate, editableFields };
 }
 
 /** A record's values, with who created it under `createdBy` when it was asked for. */

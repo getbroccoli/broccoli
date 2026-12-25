@@ -8,6 +8,7 @@ import { fieldErrorText } from "../fieldErrorText";
 import { formPersonName, type ListField } from "../listField";
 import type { PageFieldError } from "../pageCall";
 import { type FormValue, RecordFormField } from "../RecordFormField";
+import { useFocusKept } from "../useFocusKept";
 import { useFieldEmitter, useFieldSave } from "../useFieldSave";
 import type { LinkedLabels } from "../useLinkedLabels";
 
@@ -38,10 +39,13 @@ export function EditableCell({ field, recordType, recordId, value, labels, on, e
   if (edited && edited.base !== value) setEdited(undefined);
   const shown = edited && edited.base === value ? edited.value : (value as FormValue);
   const save = fieldSave.saveOf(field.name);
+  const saving = save.status === "saving";
+  const holdFocus = useFocusKept(saving);
   const personOf = (personId: string) => picked.get(personId) ?? labels.people.get(personId);
   const describe = (sent: FormValue) => (error: PageFieldError) =>
     fieldErrorText(error, { choice: field.kind === "CHOICE", value: sent });
   const change = (next: FormValue) => {
+    holdFocus();
     setEdited({ base: value, value: next });
     fieldSave.start(
       field.name,
@@ -73,7 +77,7 @@ export function EditableCell({ field, recordType, recordId, value, labels, on, e
           error={save.status === "refused" ? save.reason : undefined}
           shown={(personId) => formPersonName(personOf(personId), labels.peopleLoading)}
           personOf={personOf}
-          disabled={save.status === "saving"}
+          disabled={saving}
           onChange={change}
           onPersonPicked={(person) => setPicked((names) => new Map(names).set(person.id, person))}
         />

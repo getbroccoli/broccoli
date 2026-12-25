@@ -374,6 +374,11 @@ export interface FieldOption {
    * status. A name that is not one is refused at startup.
    */
   icon?: string;
+  /**
+   * `false` for an option records may still hold but nobody can pick any more: forms and imports
+   * leave it out, while lists, history and filters still name it. Absent: offered.
+   */
+  active?: boolean;
 }
 
 /** How a choice option reads in colour: positive green, negative red, pending amber, neutral grey. */

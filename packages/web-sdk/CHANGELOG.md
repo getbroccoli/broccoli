@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.77
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- `RecordAttachments` names the file it refuses.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.76
 
 ### Added

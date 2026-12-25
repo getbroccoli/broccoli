@@ -27,6 +27,8 @@ type Props = {
   commitRef?: Ref<() => boolean>;
 };
 
+type TypedMoney = { text: string; currency: string; invalid: boolean; from: MoneyValue | null };
+
 /** A money field: an amount typed in a chosen currency, committed on blur or Enter. */
 export function MoneyInput({
   id,
@@ -40,17 +42,17 @@ export function MoneyInput({
 }: Props) {
   const current = moneyValueOf(value);
   const fallbackCurrency = field.currency ?? "";
-  const sourceKey = current ? `${current.currency}:${current.minor}` : fallbackCurrency;
-  const initial = {
-    sourceKey,
+  // The currency picked for an amount still empty.
+  const [picked, setPicked] = useState(current?.currency ?? fallbackCurrency);
+  // The amount being typed and the value it began from, which a value a refetch brings leaves alone;
+  // null shows the value.
+  const [typed, setTyped] = useState<TypedMoney | null>(null);
+  const draft = typed ?? {
     text: moneyAmountTextOf(current),
-    currency: current?.currency ?? fallbackCurrency,
+    currency: hasMoneyAmount(current) ? current.currency : picked,
     invalid: false,
+    from: current,
   };
-  // The text and currency the person typed; a saved value or refetch replaces them.
-  const [typed, setTyped] = useState(initial);
-  if (typed.sourceKey !== sourceKey) setTyped(initial);
-  const draft = typed.sourceKey === sourceKey ? typed : initial;
   const fixed = field.anyCurrency === false;
   const scale = CURRENCY_MINOR_UNITS[draft.currency];
   const message = draft.invalid ? amountError(draft.text, draft.currency, scale) : error;
@@ -62,8 +64,9 @@ export function MoneyInput({
     const { text, currency } = draft;
     const amountText = text.trim();
     if (amountText === "") {
-      if (hasMoneyAmount(current)) onChange(null);
-      setTyped({ ...draft, text: "", invalid: false });
+      setPicked(currency);
+      setTyped(null);
+      if (hasMoneyAmount(current) && hasMoneyAmount(draft.from)) onChange(null);
       return true;
     }
     const money = parseMoneyAmount(amountText, currency);
@@ -71,16 +74,9 @@ export function MoneyInput({
       setTyped({ ...draft, invalid: true });
       return false;
     }
-    if (
-      current &&
-      hasMoneyAmount(current) &&
-      current.minor === money.minor &&
-      current.currency === money.currency
-    ) {
-      setTyped({ ...draft, text: moneyAmountTextOf(money), invalid: false });
-      return true;
-    }
-    onChange(money);
+    setTyped(null);
+    // An amount typed back to what it was changes nothing, so a newer one stays.
+    if (!isSameMoney(money, current) && !isSameMoney(money, draft.from)) onChange(money);
     return true;
   };
   useImperativeHandle(commitRef, () => () => {
@@ -110,13 +106,11 @@ export function MoneyInput({
           aria-describedby={describedBy}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;
-            if (event.key === "Enter") {
-              event.preventDefault();
-              commit();
-            }
-            if (event.key === "Escape") {
+            // In a Dialog, Enter goes on to press its primary action with the committed amount.
+            if (event.key === "Enter" && !commit()) event.preventDefault();
+            if (event.key === "Escape" && typed) {
               event.stopPropagation();
-              setTyped(initial);
+              setTyped(null);
             }
           }}
         />
@@ -130,7 +124,7 @@ export function MoneyInput({
           aria-invalid={message !== undefined}
           aria-describedby={describedBy}
           onChange={(event) => setTyped({ ...draft, currency: event.target.value, invalid: false })}
-          className="h-9 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+          className="h-9 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:bg-input/50 disabled:opacity-50"
         >
           <option value="" disabled>
             {t("processes.form.chooseCurrency")}
@@ -145,6 +139,10 @@ export function MoneyInput({
       <FieldError id={`${id}-error`} message={message} />
     </div>
   );
+}
+
+function isSameMoney(money: MoneyValue, other: MoneyValue | null): boolean {
+  return money.minor === other?.minor && money.currency === other.currency;
 }
 
 function amountError(text: string, currency: string, scale: number | undefined): string {

@@ -33,7 +33,10 @@ import { useListViewAutosave } from "./useListViewAutosave";
 import type { ListViewQueue } from "./useListViewQueue";
 import { useStillOpen } from "./useStillOpen";
 
-export type ListViewSaveResult = { ok: true; id: string } | { ok: false; error: string };
+/** Why a view was not saved; `gone` when it was deleted elsewhere, so saving again can't work. */
+type ListViewSaveRefusal = { ok: false; error: string; gone?: boolean };
+
+export type ListViewSaveResult = { ok: true; id: string } | ListViewSaveRefusal;
 
 type Input = {
   enabled: boolean;
@@ -147,6 +150,7 @@ async function saveChanges(page: Page, offerUndo: (savedId: string) => void): Pr
   });
   if (!saved) return;
   if (!saved.ok) {
+    if (saved.gone) return void toast.error(saved.error);
     const onClick = () => void saveChanges(page, offerUndo);
     const action = { label: t("processes.list.saveAgain"), onClick };
     // Nothing else says the change is not saved, so it stays while the view is open.
@@ -193,7 +197,7 @@ async function undoChanges({ input, save, stillOpen }: Page, savedId: string): P
     if (result.ok) now.browser.clearUnsaved(now.browser.unsaved);
     return result;
   });
-  if (!saved.ok) toast.error(saved.error, { id: FAILED_TOAST });
+  if (!saved.ok) toast.error(saved.error, saved.gone ? undefined : { id: FAILED_TOAST });
 }
 
 async function createView(
@@ -235,9 +239,12 @@ function useSaveListView({ cache, listId, refetchViews }: Input) {
     } catch (error) {
       const refusal =
         error instanceof PayloadFailure
-          ? (error.payloadError as { message?: string }).message
+          ? (error.payloadError as { __typename?: string; message?: string })
           : undefined;
-      return { ok: false, error: refusal ?? t("processes.list.saveViewFailed") };
+      const gone = refusal?.__typename === "NotFoundError";
+      // Its tab goes away, and the toasts about it with the tab.
+      if (gone) refetchViews();
+      return { ok: false, error: refusal?.message ?? t("processes.list.saveViewFailed"), gone };
     }
   };
 }

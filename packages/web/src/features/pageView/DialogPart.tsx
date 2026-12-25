@@ -7,12 +7,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@getbroccoli/web-sdk/ui";
-import { use, useEffect, useRef } from "react";
+import { use, useEffect, useLayoutEffect, useRef } from "react";
 
 import { t } from "@/i18n";
 
 import { BulkDialogs, ClearBulkSelection } from "./bulkAction";
 import { InDialog } from "./inDialog";
+import { menuTriggerOf } from "./menuTriggerOf";
 import { DialogForm, PageCall } from "./pageCall";
 
 type Props = { title: string; open?: boolean; form?: unknown };
@@ -59,11 +60,27 @@ export function DialogPart({ element, bindings, children, slots }: ComponentRend
 
   useEffect(() => (open ? takeRefusal() : undefined), [open, takeRefusal]);
 
+  // A menu's item is gone when the dialog closes, so the menu's button, found on opening, takes focus.
+  const opener = useRef<HTMLElement | null>(null);
+  const closedBySave = useRef(false);
+  useLayoutEffect(() => {
+    const focused = document.activeElement;
+    if (open) opener.current = menuTriggerOf(focused) ?? (focused as HTMLElement | null);
+  }, [open]);
+  // A save closes the dialog while the page behind is still disabled, so its focus returns after.
+  useLayoutEffect(() => {
+    if (busy || !closedBySave.current) return;
+    closedBySave.current = false;
+    if (document.activeElement === document.body) opener.current?.focus();
+  }, [busy]);
+
   const seenSaves = useRef(saves);
   useEffect(() => {
     if (saves === seenSaves.current) return;
     seenSaves.current = saves;
-    if (open && openPath) set(openPath, false);
+    if (!open || !openPath) return;
+    closedBySave.current = true;
+    set(openPath, false);
   }, [saves, open, openPath, set]);
 
   const dismiss = () => {
@@ -72,7 +89,10 @@ export function DialogPart({ element, bindings, children, slots }: ComponentRend
   return (
     <DialogForm value={formPath}>
       <Dialog open={open} onOpenChange={(next) => !next && dismiss()}>
-        <DialogContent closeLabel={t("processes.page.dialogClose")}>
+        <DialogContent
+          closeLabel={t("processes.page.dialogClose")}
+          finalFocus={() => opener.current ?? true}
+        >
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
           </DialogHeader>

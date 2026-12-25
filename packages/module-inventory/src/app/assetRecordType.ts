@@ -1,8 +1,8 @@
-import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
+import { parseUuid } from "@getbroccoli/sdk";
 import type { CalendarDate } from "@getbroccoli/sdk/dates";
 import { type Orm, sql } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
-import { moneyJson, parseMoney } from "@getbroccoli/sdk/money";
+import { moneyJson } from "@getbroccoli/sdk/money";
 import {
   countRecordGroups,
   countRecords,
@@ -154,8 +154,8 @@ export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegis
       if (field === "serialNumber") {
         refuseInvalidValue(ADD_ASSET_PARAMS.shape.serialNumber, field, newValue);
       }
-      if (field === PURCHASE_PRICE && (parseMoney(newValue)?.minor ?? 0n) < 0n) {
-        throw new ApplicationError("INVALID_INPUT", "A purchase price can't be below zero.");
+      if (field === PURCHASE_PRICE) {
+        refuseInvalidValue(ADD_ASSET_PARAMS.shape.purchasePrice, field, newValue);
       }
     },
     customFields: recordCustomFields({

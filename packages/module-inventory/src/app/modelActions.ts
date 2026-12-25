@@ -102,9 +102,11 @@ async function rowRefusals(
   return checked.map((row) => {
     if (row instanceof ApplicationError) return row;
     if (inactive.has(row.category ?? CATEGORY.OTHER)) return inactiveCategory();
-    if (taken.has(row.name)) return takenModelName(row.name);
-    if (seen.has(row.name)) return nameRepeated(row.name);
-    seen.add(row.name);
+    const key = row.name.toLowerCase();
+    const takenName = taken.get(key);
+    if (takenName !== undefined) return takenModelName(takenName);
+    if (seen.has(key)) return nameRepeated(row.name);
+    seen.add(key);
     return null;
   });
 }

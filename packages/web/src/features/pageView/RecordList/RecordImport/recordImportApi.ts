@@ -52,6 +52,7 @@ export type ImportRefusal =
   | "tooManyRows"
   | "tooManyColumns"
   | "tooLarge"
+  | "fieldGone"
   | "forbidden"
   | "failed";
 
@@ -106,7 +107,9 @@ async function refusalOf(response: Response): Promise<ImportRefusal> {
   if (response.status === 413) return "tooLarge";
   if (response.status === 403) return "forbidden";
   const body = (await response.json().catch(() => null)) as {
-    fieldErrors?: { code: string }[];
+    fieldErrors?: { field: string; code: string }[];
   } | null;
-  return REFUSAL_BY_FIELD_CODE[body?.fieldErrors?.[0]?.code ?? ""] ?? "failed";
+  const refused = body?.fieldErrors?.[0];
+  if (refused?.field === "mapping") return "fieldGone";
+  return REFUSAL_BY_FIELD_CODE[refused?.code ?? ""] ?? "failed";
 }

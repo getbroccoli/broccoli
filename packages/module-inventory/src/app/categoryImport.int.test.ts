@@ -75,6 +75,25 @@ test("an import checks a new model with the row that will add it, not one alread
   ]);
 });
 
+test("an import finds a model whose name differs only in letter case, and adds a new one once", async ({
+  orm,
+  seed,
+}) => {
+  const { call, as, imports } = await inventory(orm, seed);
+  const manager = await as("inventory.MANAGER");
+  await call(manager, "inventory.addModel", {
+    name: "Phone",
+    category: CATEGORY.ELECTRONIC_DEVICE,
+  });
+  const file = await imports.readFile(manager, ASSET_TYPE, bytes("Model\nPHONE\nDesk\ndesk"));
+
+  const result = await imports.create(manager, ASSET_TYPE, file);
+
+  expect(result.created).toBe(3);
+  const models = await orm.select({ name: inventoryModels.name }).from(inventoryModels);
+  expect(models.map(({ name }) => name).sort()).toEqual(["Desk", "Phone"]);
+});
+
 function bytes(text: string): Uint8Array {
   return new TextEncoder().encode(text);
 }

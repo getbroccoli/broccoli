@@ -98,7 +98,7 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
   const upload = (file: File) => {
     const refusal = attachmentRefusalOf(file);
     if (refusal) {
-      toast.error(attachmentUploadErrorText(refusal));
+      toast.error(file.name, { description: attachmentUploadErrorText(refusal) });
       return;
     }
     const id = `upload-${nextRowId.current++}`;

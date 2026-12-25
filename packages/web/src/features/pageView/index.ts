@@ -10,4 +10,5 @@ export type {
 export { PageNotice } from "./pageNotice";
 export { PageTrail } from "./pageTrail";
 export { PageView } from "./PageView";
+export { useFocusKept } from "./useFocusKept";
 export type { AppPageHandlers } from "./CheckedPage";

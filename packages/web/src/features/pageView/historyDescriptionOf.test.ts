@@ -28,7 +28,7 @@ const type = {
       anyCurrency: false,
       shownWhen: null,
       pastTone: null,
-      options: [{ id: "in_progress", label: "In progress", tone: null, icon: null }],
+      options: [{ id: "in_progress", label: "In progress", tone: null, icon: null, active: true }],
     },
   ],
 } satisfies RecordListTypeQuery["recordTypes"][number];

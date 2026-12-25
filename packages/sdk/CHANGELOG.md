@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.2.15
+
+### Added
+
+- `active` on a choice field's option: `false` keeps the option's name on records that hold it, while forms and imports no longer offer it.
+
+### Changed
+
+- An import finds a linked record by its title in any letter case, an exact title first, and adds a missing one once however the rows write it.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.2.14
 
 ### Added

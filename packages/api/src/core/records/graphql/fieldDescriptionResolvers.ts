@@ -11,7 +11,8 @@ export function fieldDescriptionResolvers(
   return {
     FieldDescriptionInfo: {
       kind: ({ kind }) => FIELD_KINDS[kind],
-      options: ({ options }) => [...(options ?? [])],
+      options: ({ options }) =>
+        (options ?? []).map((option) => ({ ...option, active: option.active ?? true })),
       required: ({ required }) => required ?? false,
       default: (field) => field.default ?? null,
       currency: (field, _args, context) =>

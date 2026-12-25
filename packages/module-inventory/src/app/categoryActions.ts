@@ -61,9 +61,9 @@ export function categoryActions(logger: Logger) {
   };
 }
 
-/** The name, trimmed, or a refusal when it is empty or longer than 60 characters. */
+/** The name with single spaces, or a refusal when it is empty or longer than 60 characters. */
 function categoryName(name: string): string {
-  const trimmed = name.trim();
+  const trimmed = name.trim().replace(/\s+/g, " ");
   if (trimmed === "") return refuseName("Name the category.", "required");
   if (trimmed.length > MAX_NAME_LENGTH)
     return refuseName("Name can have at most 60 characters.", "too_long");

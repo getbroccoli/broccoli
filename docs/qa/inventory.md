@@ -22,7 +22,7 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 - [ ] Saving a MacBook Pro 14 with the tag empty opens "MacBook Pro 14 · 00001": status "In stock", condition "Good", category "Electronic device". Its History starts with "You added this record".
 - [ ] A new asset with tag `00001` says "Tag 00001 is taken." and keeps the dialog open; emptying the tag saves it as `00002`.
 - [ ] The asset page shows Holders ("No holders to show.", with no "…" menu above it), Attachments ("Add file", and "The holder and their manager can see these files.") and History; at the side Status, Category, Tag, Model, Serial number, Location, Condition, the category's fields, Purchase date, Purchase price and its currency, Warranty until, Labels and Notes.
-- [ ] Saving -1.00 as the Purchase price on the asset page is refused with "A purchase price can't be below zero." and the old price stays; 0.00 saves.
+- [ ] Saving -1.00 as the Purchase price on the asset page or in New asset is refused with "A purchase price can't be below zero." and the old price stays; 0.00 saves.
 - [ ] An electronic device shows Operating system and no vehicle fields; setting it to macOS adds "You set operating system to macOS" to History.
 - [ ] A Ford Transit Custom shows VIN, Registration, Model year, Fuel, Insurer, Insurer contact and Policy number and no Operating system; each saves as you go and appears in History by its label.
 - [ ] In Settings › Fields & labels › Custom fields, add a text field, a person field and a yes/no field to Assets, and a number field with "Show only when Category is Office equipment". Every asset page shows the first three after the category's own fields, and only office equipment shows the number. Each saves as you go and appears in History. Pasting more than 1000 characters into an empty text field says "Use at most 1000 characters." and Undo empties it again. Made inactive, a field leaves the page. The page a holder opens from My inventory doesn't show them.
@@ -88,7 +88,19 @@ Be an Admin or Owner, or hold the "Inventory manager" profile. AI is off, so col
 - [ ] A CSV serial number written as `="00123"`, as Excel keeps leading zeros, imports as `00123`.
 - [ ] Importing as someone who may add assets but not update every asset: a row with a holder reads "You can't hand out assets, so leave Holder empty." in Review.
 - [ ] On a phone, Columns shows each file column with its example under it and the whole field picker beside it.
+- [ ] "macbook pro 14" finds the model MacBook Pro 14, whatever its capitals, instead of adding a second one. An inactive option of an admin's choice field is a problem on its row.
+- [ ] With an admin's field matched, make that field inactive in another tab and press Create: the sheet goes back to the File step and reads "A field you matched is no longer there. Choose the file again."
 - [ ] With an admin's text field on Asset mapped, a cell over 1,000 characters is a problem that names the field ("Supplier: Use at most 1000 characters") and its asset is not created. A cell with a line break is ready and saves as one line.
+
+## Editing an asset
+
+Open one asset in two browsers, as the owner and as an Inventory manager. Add a choice field with one inactive option to Assets.
+
+- [ ] Changing Tag and pressing Tab moves on to the next field at once, also while the save is still running, and nothing typed is lost.
+- [ ] While text is being typed into Serial number or Purchase price, a save of the same field in the other browser does not replace it. Leaving the field saves the typed text; Escape shows the other person's.
+- [ ] An inactive option shows on an asset that holds it, and no other asset offers it. The list's filter still does.
+- [ ] Someone whose profile may change only some fields sees the others greyed out, not refused after typing.
+- [ ] In New asset, Enter in Purchase price saves. After a refused Save the cursor is still in the same field, and Tab goes to the next one.
 
 ## My assets and My team
 

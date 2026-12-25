@@ -26,7 +26,7 @@ import { typedText } from "./typedText";
 import { useButtonSave } from "./useButtonSave";
 import { useFieldErrors } from "./useFieldErrors";
 import { useMoneyCommits } from "./useMoneyCommits";
-import { useFieldEmitter, useFieldSave, useQueuedFieldWrites } from "./useFieldSave";
+import { savesByField, useFieldEmitter, useFieldSave, useQueuedFieldWrites } from "./useFieldSave";
 import { type PageRecord, usePageRecord } from "./usePageRecord";
 
 /** Each field's value, as the form writes it into its state. */
@@ -98,8 +98,10 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   // The draft holds only the fields the person changed, so a saved field shows the record's own value again.
   const values = form === undefined ? start : { ...start, ...form };
   const changed = changedFieldsOf(start, values).length > 0;
-  const locked = asYouGo ? fieldSave.saving : buttonSave.saving;
-  const readOnly = (asYouGo || withButtons) && !record.canUpdate;
+  const byField = asYouGo && savesByField(element.on);
+  const isReadOnly = ({ name }: ListField) =>
+    ((asYouGo || withButtons) && !record.canUpdate) ||
+    (byField && !record.editableFields.includes(name));
   const personOf = (id: string) => picked.get(id) ?? record.labels.people.get(id);
   const describe = (field: ListField, value: FormValue) => (error: PageFieldError) =>
     fieldErrorText(error, { choice: field.kind === "CHOICE", value });
@@ -121,18 +123,15 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
           describe(field, value),
           settle,
         ),
-      () => {
-        if (field.kind === "MARKDOWN") saveMarkdown(field);
-        else saveAsYouGo(field, value);
-      },
+      () => saveChange(field, value),
     );
   const edit = (field: ListField, value: FormValue) => {
     markChanged(field.name);
     setForm({ ...(asYouGo ? draft() : (draft() ?? values)), [field.name]: value });
-    if (!asYouGo) return;
-    if (field.kind === "MARKDOWN") saveMarkdown(field);
-    else saveAsYouGo(field, value);
+    if (asYouGo) saveChange(field, value);
   };
+  const saveChange = (field: ListField, value: FormValue) =>
+    field.kind === "MARKDOWN" ? saveMarkdown(field) : saveAsYouGo(field, value);
   const saveMarkdown = (field: ListField, focus = document.activeElement) => {
     const row = document.getElementById(`${fieldId(field)}-row`);
     if (!row || row.contains(focus) || uploads.getSnapshot().has(fieldId(field))) return;
@@ -167,8 +166,8 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
           <TitleInput
             value={textOf(values[titleField.name])}
             error={errorTextOf(titleField)}
-            editable={record.canUpdate}
-            disabled={locked}
+            editable={record.canUpdate && !isReadOnly(titleField)}
+            disabled={buttonSave.saving}
             save={
               asYouGo
                 ? { state: fieldSave.saveOf(titleField.name), onUndo: () => undo(titleField) }
@@ -182,8 +181,8 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
         // A form never shows a formula field; a field shows by the values as edited.
         .filter((field) => field !== titleField && !field.formula)
         .filter((field) => isFieldShown(field, { ...record.values, ...values }))
-        // A form its viewer may not change leaves out an empty field, as a detail does.
-        .filter((field) => !readOnly || hasValue(values[field.name]))
+        // An empty field its viewer may not change is left out, as in a detail.
+        .filter((field) => !isReadOnly(field) || hasValue(record.values[field.name]))
         .map((field) => (
           <div
             key={`${id}-${field.name}`}
@@ -202,7 +201,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
               hint={hints?.[field.name]}
               shown={(id) => formPersonName(personOf(id), record.labels.peopleLoading)}
               personOf={personOf}
-              disabled={readOnly || ((asYouGo || withButtons) && locked)}
+              disabled={isReadOnly(field) || buttonSave.saving}
               onChange={(value) => edit(field, value)}
               commitMoney={moneyCommitRef(field)}
               onImagePendingChange={(pending) =>
