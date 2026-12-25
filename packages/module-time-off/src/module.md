@@ -2,7 +2,7 @@
 
 Time off lets a company run its leave from one choice, with the public holidays of any country; the statutory minimum it knows is the UK's. A fresh workspace that runs time off has Annual leave, Sickness, Family leave and Other but no policy: time off is off, and nobody has a time off type until the owner turns time off on in setup, or the demo does. A company can then add its own types, policies, terms with different rules and one person's own policy without new code.
 
-Hours, accrual, carry-over and other countries' statutory rules arrive later as new columns, values or tables, without rewriting stored rows.
+Hours, accrual and other countries' statutory rules arrive later as new columns, values or tables, without rewriting stored rows.
 
 ## Rules
 
@@ -42,14 +42,56 @@ Code constants (`domain/standardLeavePolicies.ts`) that turning time off on copi
 
 ## Allowance engine
 
-`TimeOffService.ensureAllowances` is the only code that writes allowances and their engine lines (grants, bank holidays taken, rounding). It joins the caller's transaction and is trusted, so the caller checks permissions and logs the outcome after commit. It locks existing employee rows in id order until the transaction ends and skips missing employees, so concurrent runs for one person take turns with employee changes and deletion. For each person and type:
+`TimeOffService.ensureAllowances` is the only code that writes allowances and their engine lines (grants, bank holidays taken, rounding, booked days, days carried over by a policy and carried days that expired). It joins the caller's transaction and is trusted, so the caller checks permissions and logs the outcome after commit. It locks existing employee rows in id order until the transaction ends and skips missing employees, so concurrent runs for one person take turns with employee changes and deletion. For each person and type:
 
 1. Every allowance whose leave year has not ended is recalculated; a closed leave year never is.
 2. An allowance is created for the leave year of the policy that applies on the later of today (London) and the person's start, unless one already overlaps it or the person is employed on none of its days. A `no_balance` policy gets none; an `unlimited_balance` one gets no lines.
 3. The target (`domain/allowanceCalculator.ts`) splits the leave year wherever the employment, policy version, working week or service step changes, and pro-rates each rule by the part's days per week and share of the year. Under a UK calendar, on-top policies add the year's bank holidays for the days per week and take each one that falls on a working day; under any other calendar they add and take nothing, since those days are free without using leave. Someone who moves between the two mid-year gets each rule for its part of the year; days per week is the number of weekdays with minutes above 0, and each bank holiday on such a working day is taken as 1 day. The grants are rounded up once to the half day.
 4. Each line identity (a rule's grant, the bank holiday grant, one bank holiday, the rounding) whose lines add up to something else gets one line with the difference, author Broccoli itself, cause and ref from the call. A bank holiday's line takes effect on its date. Initial grants take effect on their first contributing day. Start-date corrections use the earlier of the previous and new starts (the year start if either is unknown), but never before the grant's first contributing day in either calculation; rounding follows the earliest changed grant. Working-pattern corrections use the later of the change date and the first contributing day. All dates stay within the allowance year. The idempotency key is `allowanceId:identity:n`, `n` the identity's existing lines: a repeat appends nothing.
 
-Causes (`cause_kind`, with `cause_ref`): `time_off_turned_on` (no ref), `time_off_booked` and `time_off_cancelled` (time off id), `employee_added`, `start_date_changed` (new date), `working_pattern_changed` (from date), `time_off_rules_changed` (`<policy id>:<from date>`; corrections start from the later of that date and the first contributing day), `leave_year_started` and `daily_check` (the run's date). Amounts carry six decimal places.
+### Days carried over
+
+A policy version that counts from an allowance says how many unused days carry into the next leave year (`carry_over_max_days`: 0 none, empty no limit) and, optionally, the day and month they must be used by (`carry_over_expiry_month`, `carry_over_expiry_day`).
+
+- The first run after a leave year ends fixes the days once: what was left, never below 0, up to the limit of the policy that applied on the year's last day. They become one `carried_over` line on the new year's first day, and `allowances.carry_over_expires_on` keeps their last day. Later changes to the old year or the policy do not work them out again.
+- Leave up to that last day uses carried days first. The day after, the unused ones leave as a `carry_over_expired` line. Leave booked or cancelled later for a date up to the last day corrects that line. Public holidays never use carried days.
+- Carried days whose last day is the leave year's last do not carry on again.
+- Days an admin set (see Starting balance) win over the policy.
+
+With 5.5 days left from 2026, use by 31 March, and two days' leave in February, 2027 starts at 33.5 on 28 days plus bank holidays, and is 31.5 after the leave and 28 from 1 April:
+
+```json
+[
+  {
+    "kind": "carried_over",
+    "amount": "5.5",
+    "effective_date": "2027-01-01",
+    "cause_kind": "days_carried_over"
+  },
+  {
+    "kind": "time_off_booked",
+    "amount": "-1",
+    "effective_date": "2027-02-10",
+    "cause_kind": "time_off_booked"
+  },
+  {
+    "kind": "time_off_booked",
+    "amount": "-1",
+    "effective_date": "2027-02-11",
+    "cause_kind": "time_off_booked"
+  },
+  {
+    "kind": "carry_over_expired",
+    "amount": "-3.5",
+    "effective_date": "2027-04-01",
+    "cause_kind": "carried_over_days_expired"
+  }
+]
+```
+
+### Causes and runs
+
+Causes (`cause_kind`, with `cause_ref`): `time_off_turned_on` (no ref), `time_off_booked` and `time_off_cancelled` (time off id), `employee_added`, `start_date_changed` (new date), `working_pattern_changed` (from date), `time_off_rules_changed` (`<policy id>:<from date>`; corrections start from the later of that date and the first contributing day), `leave_year_started` and `daily_check` (the run's date), `carried_over_days_set` and `opening_balance_set` (an admin's change). Carried days always have the cause `days_carried_over` and expired ones `carried_over_days_expired`, whatever made the engine run. Amounts carry six decimal places.
 
 What runs the engine; none writes lines itself, and while no policy applies each run writes nothing:
 
@@ -66,7 +108,7 @@ Full-timer in England and Wales employed all of 2026 on the statutory minimum: g
 
 - The date read is today, or the person's start when it is later, so a future starter sees their first leave year.
 - A type shows when a policy applies to the person on that date (see below), Annual leave first, then Sickness, Family leave, Other and the company's own types by name.
-- `balance_from_allowance`: the allowance whose leave year holds the date, summed by line kind over the whole year. Entitlement is the grants, rounding and manual adjustments; bank holidays are those taken; used is the days booked; remaining is entitlement − bank holidays − used. Each is rounded to two decimals and remaining is worked out from the rounded figures, so a row adds up.
+- `balance_from_allowance`: the allowance whose leave year holds the date, summed by line kind over the whole year. Entitlement is the grants, rounding and manual adjustments; bank holidays are those taken; used is the days booked; carried over is the days carried in minus those that expired; remaining is entitlement + carried over − bank holidays − used. Each is rounded to two decimals and remaining is worked out from the rounded figures, so a row adds up. It also says how many carried days are still unused and their last day, and what carries into the next leave year: the days an admin set for it, or else what the policy allows.
 - `unlimited_balance`: only the days booked on its allowance.
 - `no_balance`: no leave year exists, so the calendar year; the days of approved time off of that type, a half day 0.5; shown only when the person is employed on some day of that year.
 - No allowance for the year (the person left before it) or no policy at all (time off is off) gives no row; while time off is off the list is empty for everyone.
@@ -91,6 +133,14 @@ Full-timer in England and Wales employed all of 2026 on the statutory minimum: g
   "author_id": "usr_hannah"
 }
 ```
+
+## Starting balance
+
+`CarryOverService` (the same scope as `adjustAllowance`) enters what a person starts a leave year with, such as when a company moves to Broccoli mid-year. Each change needs a comment, and a repeated `requestId` changes nothing.
+
+- `setCarriedOverDays` sets the total carried into the current or the next leave year and its last day, or none. It replaces what the policy carried or would carry, may exceed the policy's limit, and gives back days that had expired if the new last day is later. 0 stops the policy from carrying any.
+- `setOpeningBalance` sets all the days a person has left on a date: in the current leave year up to today, or the first day of the next. The number is what is left after the whole leave year's public holidays. An `opening_balance` line makes up the difference and may be negative: 5.5 days left on 1 January with 28 granted is −22.5. It replaces any carried days. Leave from that date on lowers the balance; leave before it is already in the number.
+- `previewCarriedOverDays` and `previewOpeningBalance` make the change in a transaction they roll back, and return the leave year's figures before and after.
 
 ## Terms changes and booked time off
 

@@ -159,6 +159,20 @@ Add terms "Scotland" in Settings › People › Employment terms first, and a lo
 - [ ] Adjusting your own balance says "You, your managers and admins see this." under Why.
 - [ ] At phone width the Adjust dialog fills the screen and History rows wrap without scrolling sideways.
 
+### Starting balance and carried-over days
+
+Use a person who started before this year, on the 28-day Annual leave rules.
+
+- [ ] ⋯ on the Annual leave card offers "Set carried-over days" and "Set opening balance" to the owner only; both open "Set <first name>’s starting balance · Annual leave", on "Extra days from last year" and "All they have left".
+- [ ] Extra days: 5.5 for this leave year with a last day later this year shows the days left before and after, 5.5 apart; "Set balance" stays disabled until "Why" has text. Saving toasts "<first name>’s Annual leave starting balance set."; the card gains "+ Carried over 5.5", its figures add up to Left, and it says how many are still to use and by when.
+- [ ] Setting 3 replaces the 5.5: Left drops by 2.5. Changing only the last day shows in History with its reason and no change in days.
+- [ ] A last day that has passed takes the unused days away: Carried over leaves the card, and History reads "Carried-over days expired". A later last day gives them back.
+- [ ] Extra days for the next leave year change nothing this year; the card reads "Into the next leave year: 5.5 days, to use by <date>."
+- [ ] All they have left: 5.5 on the first day of this leave year makes Left 5.5 minus the leave booked since then; −2 is accepted; 1.234, 367 or a last day outside the leave year is refused beside its field.
+- [ ] Booking leave this year for after the last day says how many carried-over days expire before it.
+- [ ] As that person and as their manager: the figures and History show, and neither action does.
+- [ ] At phone width the figures wrap without scrolling sideways and the dialog fits the screen.
+
 ## Bank details
 
 Seed as `docs/qa/setup.md` says, with the example module on: Lena holds Finance (`acme.example.FINANCE`), Tom manages Aisha.

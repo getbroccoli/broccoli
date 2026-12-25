@@ -96,6 +96,7 @@ function operation(): fc.Arbitrary<Operation> {
     OWN_RULES,
     { ...OWN_RULES, entitlementDays: 30, bankHolidays: "bank_holidays_included_in_allowance" },
     { ...OWN_RULES, entitlementDays: 0 },
+    { ...OWN_RULES, carryOver: { maxDays: 5, useBy: { month: 3, day: 31 } } },
     UNLIMITED,
     { balance: "no_balance", entitlementDays: null, bankHolidays: null, carryOver: null },
   );
@@ -161,7 +162,8 @@ function applyToModel(model: Model, command: Operation): Model {
       previous !== null &&
       rules.balance === previous.balance &&
       rules.entitlementDays === previous.entitlementDays &&
-      rules.bankHolidays === previous.bankHolidays
+      rules.bankHolidays === previous.bankHolidays &&
+      JSON.stringify(rules.carryOver) === JSON.stringify(previous.carryOver)
     ) {
       continue;
     }
@@ -202,6 +204,7 @@ function assertTimeline(versions: PersonTimeOff["versions"], model: Model) {
       balance: row?.version?.balance,
       entitlementDays: yearly?.entitlementDays ?? null,
       bankHolidays: row?.version?.bankHolidays,
+      carryOver: row?.version?.carryOver,
     });
     expected.push({ source: own ? "their_own" : "from_their_terms", ...(own ?? TERMS_RULES) });
   }
