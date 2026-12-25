@@ -256,6 +256,8 @@ test("refuses a compressed upload body", async ({ orm, seed }) => {
     code: "ENCODED",
   });
   expect(stored).toEqual([]);
+  const [refused] = await agentActivityOf(orm, agent.userId);
+  expect(refused).toMatchObject({ outcome: "mistake_in_agent_call" });
 });
 
 test("link uses and text calls share runsPerMinute, then refuse", async ({ orm, seed }) => {
