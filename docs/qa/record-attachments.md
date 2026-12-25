@@ -138,6 +138,7 @@ PY
 - [ ] Run the command from the folder that holds `plan.pdf`: it answers with the attachment.
 - [ ] Back and picking I-1 again shows `plan.pdf`; `recordHistory` for I-1 names the connected agent as the change author on the add line.
 - [ ] Running the command again answers 401 "This upload link has expired or was already used.", and no second file appears.
+- [ ] "Attach plan.pdf to I-1" and "Download plan.pdf from I-1", asked without naming a tool, use `recordAttachments.add` and `recordAttachments.download`; an SVG is refused with the same sentence as in the app.
 
 ## Acting as Samuel
 

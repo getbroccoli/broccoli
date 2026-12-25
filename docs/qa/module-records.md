@@ -49,6 +49,7 @@ A manual check that screens' generic record queries list and read a module's rec
 - [ ] `{ recordsByIds(recordType: "acme.example.Asset", ids: ["<asset id>"]) { title access { canUpdate canDelete editableFields } } }` returns Asset 1 with `canUpdate: false` and `canDelete: true`: the owner holds every action on the example module's objects, though nothing offers a delete.
 - [ ] `recordHistory(recordType: "acme.example.Item", recordId: "<I-1>")` returns an empty page; `"acme.example.item"` and `"CONSTRUCTOR"` are refused as forbidden.
 - [ ] `recordHistory(recordType: "EMPLOYEE", recordId: "<Samuel>")` still returns Samuel's history, and a person's History tab in the app still shows it.
+- [ ] The owner's connected agent, as in [connect your agent](connect-your-agent.md#files), imports a CSV into Items with `recordImports.readFile`, `recordImports.review` and `recordImports.create`, and `recordExports.download` saves the same rows as Export in the app.
 
 ## As Samuel
 

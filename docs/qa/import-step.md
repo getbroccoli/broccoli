@@ -44,6 +44,7 @@ On any instance. A self-hosted one without `OPENROUTER_API_KEY` reads files thro
 - [ ] A CSV without a name or email column ends as an amber card "Couldn’t map it from masked rows" with "Retry", the text that AI can read the original file instead and where its personal details go, and "Read the original file".
 - [ ] When Broccoli AI refuses (its free period is over), the card shows the refusal's own words with "Retry".
 - [ ] "Remove" in a card's menu removes the card and its people.
+- [ ] The owner's connected agent adds the same CSV with `imports.addFile`, as [connect your agent](connect-your-agent.md#files) does: its card appears and reads the same people.
 - [ ] While a card reads "Reading columns…", the footer's button reads "Reading your files…" and is disabled; afterwards it reads "Review your people" again.
 
 ## Reading the original file

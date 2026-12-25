@@ -32,8 +32,8 @@ export function createUploadTicketSigner<T extends object>(
 /** Long enough to build and upload a file, short enough that a leaked link is stale. */
 const UPLOAD_TICKET_LIFETIME_MS = 600_000;
 
-/** A ticket is a few hundred characters; anything far longer is refused before any work. */
-const MAX_UPLOAD_TICKET_LENGTH = 2048;
+/** Holds a spreadsheet's whole column mapping, and still fits the 8 KB header of common proxies. */
+const MAX_UPLOAD_TICKET_LENGTH = 6000;
 
 const TICKET_ENVELOPE = z.object({
   v: z.literal(1),

@@ -21,6 +21,10 @@ export function returnedTypesOf(operation: AgentOperation, maxLength: number): s
   if (operation.source === "page_action") {
     return "Null, or the action's own result as plain values.";
   }
+  if (operation.source === "file_upload") return operation.returns;
+  if (operation.source === "file_download") {
+    return "file { name mimeType sizeBytes text }, with text for a short text file only, and a link that saves the file.";
+  }
   const { type } = operation.field;
   const parts = [`Returns ${String(type)}`];
   const leftOut: string[] = [];

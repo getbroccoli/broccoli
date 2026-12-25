@@ -261,6 +261,8 @@ export {
 } from "./assignedItemReview";
 export { seedLiveSettings } from "./liveSettingsFixture";
 export { ITEM_TYPE, itemForSam, uploadPath } from "./recordAttachments";
+export { connectedToolAgent, downloadByLink, fileLinkTicket, uploadByLink } from "./agentFiles";
+export { setUpHandbookDocument, useFileLink } from "./agentFiles";
 export { ADMIN, OWNER } from "./securityContexts";
 export { listenForEcho } from "./echoSocket";
 export { INVENTORY_MENU_WARNINGS } from "./inventoryMenuWarnings";

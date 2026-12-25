@@ -12,6 +12,7 @@ import type {
   AgentSecurityResolver,
   AgentTokenService,
 } from "./agentAccess";
+import type { FileOperation } from "./files";
 import type { StopRequest } from "./liveStop";
 import { CORE_JOURNAL_TABLE, type ModuleJournal, postgresName, SANDBOX_JOURNAL_TABLE } from "./db";
 import { checkEach, ModuleDefinitionInvalid } from "../utils";
@@ -49,6 +50,11 @@ export interface BuiltInModuleManifest extends ModuleManifest {
     requestStop: (request: StopRequest) => void | Promise<void>,
     graphql: GraphqlRunner,
   ) => express.Router;
+  /**
+   * What a person does with files here, which their agent runs as operations; read once every
+   * module is composed. A new route that takes or gives a file adds one.
+   */
+  fileOperations?: () => readonly FileOperation[];
   /** Endpoints under `/api/auth/` that sign people in, on both modes; the module's router mounts first. */
   authPlugin?: BetterAuthPlugin;
 }

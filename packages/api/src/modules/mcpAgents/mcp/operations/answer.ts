@@ -11,10 +11,15 @@ export interface OperationOutcome {
   /** Only an answer, whole or cut, has content; a refusal or failure without one has its message. */
   content?: OperationContent;
   message?: string;
+  /** Shown next to the content, base64. */
+  image?: { mimeType: string; data: string };
+  /** The operation has not run: the agent only got the link that runs it. */
+  isLinkOnly?: true;
 }
 
 export interface OperationContent {
-  result: unknown;
+  result?: unknown;
+  link?: { command: string; expiresAt: string };
   errors?: { message: string; field: string }[];
   resultOmitted?: true;
   note?: string;
@@ -23,7 +28,7 @@ export interface OperationContent {
 export const READ_BEFORE_RETRY = "Read the record before trying again.";
 
 /** The largest answer an agent gets, in bytes of JSON. */
-const MAX_ANSWER_BYTES = 100 * 1024;
+export const MAX_ANSWER_BYTES = 100 * 1024;
 /** The most rows of each list a cut answer names. */
 const MAX_RECEIPT_ROWS = 500;
 /** The most errors a cut answer keeps. */

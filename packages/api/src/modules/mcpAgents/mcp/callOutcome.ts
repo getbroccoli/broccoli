@@ -18,7 +18,7 @@ export function agentTokenIdOf({
 /** Records a tool call's outcome; only an answered call whose tool declared read-only counts as a read. */
 export function activityRecorder(
   activity: AgentActivityService,
-  caller: AgentCaller,
+  caller: Pick<AgentCaller, "ctx" | "clientId">,
   tool: string,
   readOnly: boolean,
 ) {

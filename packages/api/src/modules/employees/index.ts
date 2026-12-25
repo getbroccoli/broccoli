@@ -33,6 +33,7 @@ import {
   termsRecordType,
 } from "./app";
 import { invitePlugin } from "./betterAuth";
+import { avatarFileOperations } from "./avatarFileOperations";
 import { createResolvers, employeeLoaders, withBankAccountResolvers } from "./graphql";
 import { avatarRouter, inviteRateLimit } from "./http";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
@@ -180,6 +181,7 @@ export function employeesModule({
         .Router()
         .use(inviteRateLimit(mode, dependencies.logger))
         .use(avatarRouter(services, resolveSecurity)),
+    fileOperations: () => avatarFileOperations(services),
   };
 }
 export { prepareEmployeeSandboxImport, readEmployeeSandboxSeed } from "./db";

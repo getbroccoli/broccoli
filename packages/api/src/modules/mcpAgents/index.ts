@@ -10,7 +10,7 @@ import {
 } from "../../core/agentAccess";
 import type { AppPageService } from "../../core/appPages";
 import type { Deployment } from "../../core/env";
-import { createFileStorageService } from "../../core/files";
+import { createFileStorageService, type FileOperation } from "../../core/files";
 import {
   managedSlotPreparation,
   type BuildApprovals,
@@ -23,7 +23,12 @@ import type { ModuleOptionsService } from "../../core/moduleOptions";
 import type { TaskService } from "../../core/tasks";
 import { employeeDirectory } from "../employees";
 import { createModulePackageService } from "../modulePackages";
-import { closeReviewOnPublish, createMcpAgentToolService, createSandboxReviewService } from "./app";
+import {
+  closeReviewOnPublish,
+  createAgentFileLinkService,
+  createMcpAgentToolService,
+  createSandboxReviewService,
+} from "./app";
 import { createResolvers } from "./graphql";
 import { createAgentOperations, mcpAgentRouter, type ModuleToolPart } from "./mcp";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
@@ -40,6 +45,8 @@ type McpAgentsDependencies = Pick<
   toolParts: readonly ModuleToolPart[];
   /** The pages' actions, which an agent runs as operations; read once the modules are composed. */
   appPages: () => Pick<AppPageService, "actions" | "call">;
+  /** What sends or gets a file in every module, which an agent runs as operations; read once composed. */
+  fileOperations: () => readonly FileOperation[];
   /** The caller's tokens, for their list, options, creation and revocation. */
   agentTokens: AgentTokenService;
   tasks: Pick<
@@ -73,7 +80,8 @@ export function mcpAgentsModule(dependencies: McpAgentsDependencies): BuiltInMod
   const tools = createMcpAgentToolService(dependencies);
   const activity = createAgentActivityService(dependencies);
   const connections = createAgentConnectionService(dependencies);
-  const sandboxTools = sandboxToolsOf(dependencies, connections);
+  const uploadKey = () => ensureSecret(dependencies.dataDir, "encryption-key");
+  const sandboxTools = sandboxToolsOf({ ...dependencies, uploadKey }, connections);
   return {
     name: "mcpAgents",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
@@ -82,7 +90,10 @@ export function mcpAgentsModule(dependencies: McpAgentsDependencies): BuiltInMod
       mcpAgentRouter(publicOrigin, resolveAgentSecurity, {
         tools,
         toolParts: dependencies.toolParts,
-        operations: createAgentOperations(graphql, dependencies.appPages()),
+        operations: createAgentOperations(graphql, dependencies.appPages(), {
+          operations: dependencies.fileOperations(),
+          links: createAgentFileLinkService({ orm: dependencies.orm, uploadKey }),
+        }),
         activity,
         logger,
         sandboxes: sandboxTools,
@@ -94,7 +105,7 @@ export function mcpAgentsModule(dependencies: McpAgentsDependencies): BuiltInMod
 }
 
 function sandboxToolsOf(
-  dependencies: McpAgentsDependencies,
+  dependencies: McpAgentsDependencies & { uploadKey: () => Promise<string> },
   connections: ReturnType<typeof createAgentConnectionService>,
 ) {
   const { deployment, sandboxes, sandboxReadouts } = dependencies.sandboxSettings;
@@ -120,7 +131,6 @@ function sandboxToolsOf(
       ...dependencies,
       files: createFileStorageService(),
       connections,
-      uploadKey: () => ensureSecret(dependencies.dataDir, "encryption-key"),
     }),
     review: createSandboxReviewService({
       ...dependencies,

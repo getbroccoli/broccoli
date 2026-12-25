@@ -6,6 +6,7 @@ import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 
 import type { ImportServices } from "./app";
 import { createResolvers } from "./graphql";
+import { importFileOperations } from "./importFileOperations";
 import { filesRouter, photoRouter } from "./http";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
@@ -40,6 +41,7 @@ export function importsModule(
         .Router()
         .use(filesRouter(services, resolveSecurity))
         .use(photoRouter(services, resolveSecurity)),
+    fileOperations: () => importFileOperations(services),
     events: {
       "instance.setup_completed": () => services.finishImport(PrincipalSecurityContext.system()),
       "imports.people_added": (added) => Promise.resolve(services.reportAddedPeople(added)),

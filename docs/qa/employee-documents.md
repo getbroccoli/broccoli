@@ -216,6 +216,11 @@ Run this on Ana's panel after the section above.
 - [ ] Repeat the Company tab's add, open and delete at 390 px: the tabs fit or scroll, Added on and Size hide, and a line under each name shows them instead.
 - [ ] On the Company tab at 390 px, Add document and the row menu stay reachable, and the preview opens full width.
 
+## Priya's connected agent
+
+- [ ] Connected to read and write, as [connect your agent](connect-your-agent.md#files) does, it uploads `plan.pdf` to Ana's Review and downloads it again; `tool.exe` is refused with the same sentence as in the app.
+- [ ] Ana's connected agent can't download a file Ana can't open: it answers as if the file did not exist.
+
 ## Boundary checks over HTTP
 
 Copy each document's id from the Network tab and each browser's cookie from its DevTools; `$URL` is the address `pnpm dev` printed, and `not-a-document` stands for a malformed id.

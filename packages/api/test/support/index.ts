@@ -77,19 +77,13 @@ export { type DeclaringModule, registerTestModule, registeredProfiles } from "./
 export { approveReviewedImport } from "./approveReviewedImport";
 export { createExternalAgentCode, exchangeExternalAgentCode } from "./createExternalAgentCode";
 export { createBrowser, type Browser } from "./browser";
-export {
-  authorize,
-  authorizeAgent,
-  callMcpMethod,
-  callMcpTool,
-  connectAgent,
-  exchangeAgentCode,
-  refreshAgent,
-  registerAgentClient,
-} from "./agentClient";
+export { authorize, authorizeAgent, callMcpMethod, callMcpTool } from "./agentClient";
+export { connectAgent, exchangeAgentCode, refreshAgent, registerAgentClient } from "./agentClient";
 export { agentConnectionService } from "./agentConnectionService";
 export { agentActivityOf, agentActivityService } from "./agentActivityService";
 export { agentTokenService } from "./agentTokenService";
+export { connectedFileAgent, sendToLink, ticketOf } from "./agentFiles";
+export { askFileLink, downloadFileOperation, uploadFileOperation } from "./agentFileOperations";
 export { mcpAgentToolService, ownerAgent, startAgentMcpServer } from "./mcpAgentToolService";
 export { startDisconnectingProxy, type DisconnectingProxy } from "./disconnectingProxy";
 export { employeesHandle, locationRecordType } from "./employeesHandle";
@@ -298,7 +292,6 @@ export { RESTORE_FAILED_MIGRATION } from "./releaseRestoreFixture";
 export { sandboxRows, sandboxRunState, sandboxStateSnapshot } from "./sandboxRows";
 export { storeExamplePackage } from "./examplePackage";
 export { uploadTicket } from "./modulePackageUpload";
-export { createMailSettingsService } from "../../src/core/instance";
 export { createCaptureMailer, renderEmail } from "../../src/integrations/mail";
 
 export {
@@ -310,3 +303,4 @@ export {
 export { leftoverAttachmentService, recordAttachmentService } from "./recordAttachmentService";
 export { createTestBucket } from "./objectStorageServer";
 export { READ_MANAGERS, READ_REPORTS, READ_SELF, reportingLine } from "./employeeReadScopeFixture";
+export { createMailSettingsService } from "../../src/core/instance";

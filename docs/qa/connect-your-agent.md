@@ -31,6 +31,25 @@ As the Employee, with time off turned on, a manager set and Annual leave left:
 - [ ] "What do I need to do?" lists the person's tasks with links that open them in Broccoli.
 - [ ] Your agent shows "Checked your leave", "Worked out a leave request" and "Listed your tasks · N found" as reads with a quiet eye tile and no status word, and "Asked for leave" as a change with a green pencil tile and "Changed"; never dates or names.
 
+## Files
+
+As the owner, with a coding agent (Claude Code or Codex) connected to read and write. Use the sample files of [record attachments](record-attachments.md#sample-files) and a CSV of people or items in which one row has a problem.
+
+- [ ] "Attach plan.pdf to I-1" adds the file to the record; the agent runs one `curl` command, and the command shows no ticket among the arguments of the running process.
+- [ ] "Add plan.pdf to Ana's documents", "Set my photo to diagram.png" and "Use diagram.png as the company logo" each show in the app without another step.
+- [ ] "Import items.csv into Items" reads the columns, reviews the rows and names the row with a problem before it creates anything; after the import the list shows the same records as importing that file in the web app.
+- [ ] "Download Ana's contract" saves `broccoli-<file name>` in the agent's folder, and the file opens.
+- [ ] A PDF over 10 MB sent to a document is refused with "This file is larger than 10 MB."
+- [ ] Running a used command again answers "This link has expired or was already used.", and no second file appears.
+- [ ] Ask for an upload command without running it, then press Disconnect on Your agent. Running the command answers the same sentence, and nothing is stored.
+- [ ] Connected to read only, the agent downloads a file and can't upload one.
+- [ ] Recent activity lists the operations by name, never a file name.
+
+With a chat app (Claude or ChatGPT) connected to read and write:
+
+- [ ] Pasting a short CSV and asking to import it creates the records without a command to run.
+- [ ] "Show me the receipt on this record" shows a small PNG or JPEG in the chat.
+
 ## Approving from the chat
 
 On a public address, as the manager. Each case below needs its own waiting request: ask for new days as the employee first.
