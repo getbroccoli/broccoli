@@ -3,11 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button, Skeleton } from "@getbroccoli/web-sdk/ui";
 
-import {
-  type BankHolidayCalendar,
-  EmploymentTermsDocument,
-  type EmploymentTermsQuery,
-} from "@/__generated__/graphql";
+import { EmploymentTermsDocument, type EmploymentTermsQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { NewTermsDialog } from "./NewTermsDialog";
@@ -103,7 +99,7 @@ export function TermsSettings() {
 }
 
 /** The default terms' bank holidays today, which new terms start with; England and Wales without any. */
-function defaultCalendarOf(allTerms: EmploymentTermsQuery["allTerms"]): BankHolidayCalendar {
+function defaultCalendarOf(allTerms: EmploymentTermsQuery["allTerms"]): string {
   const today = allTerms.find(({ isDefault }) => isDefault)?.workingWeek[0];
-  return today?.bankHolidayCalendar ?? "ENGLAND_AND_WALES";
+  return today?.bankHolidayCalendar ?? "GB-ENG";
 }

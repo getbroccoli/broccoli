@@ -1,4 +1,4 @@
-import { ApplicationError } from "@getbroccoli/sdk";
+import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import { type CalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
@@ -17,6 +17,7 @@ import type { Records } from "@getbroccoli/sdk/records";
 import { timeOffPolicyRepository } from "../db";
 import {
   type AllowanceCause,
+  isUkCalendar,
   type NewPolicyVersion,
   parseStandardLeavePolicyKey,
   RECORD_ONLY_POLICY,
@@ -54,7 +55,7 @@ export interface TimeOffService {
   /**
    * Turns time off on, joining the caller's transaction: sets up each nation's terms on its working
    * week (`EmployeeSetupService.setUpTerms`), gives each a copy of its standard Annual leave policy
-   * and a record-only policy for every other type, makes the default nation's Annual leave policy
+   * and a record-only policy for every other type, makes the default calendar's Annual leave policy
    * Annual leave's default rules, and ensures their people's allowances. Refuses
    * with CONFLICT once any terms have a time off policy.
    */
@@ -154,6 +155,7 @@ export function createTimeOffService({
       const annualLeaveKeys = input.terms.map(({ annualLeavePolicyKey }) =>
         parseStandardLeavePolicyKey(annualLeavePolicyKey),
       );
+      refuseUkMinimumAbroad(setup, annualLeaveKeys);
       const repository = timeOffPolicyRepository(tx);
       await repository.lockPolicies();
       if (await repository.hasAnyTermsPolicies()) {
@@ -227,7 +229,7 @@ async function givePolicy(
   });
 }
 
-/** Annual leave, unless it was deleted, offers the default nation's standard policy from now on. */
+/** Annual leave, unless it was deleted, offers the default calendar's standard policy from now on. */
 async function setAnnualLeaveDefault(
   tx: Tx,
   types: readonly TimeOffType[],
@@ -241,7 +243,21 @@ async function setAnnualLeaveDefault(
   }
 }
 
-/** Where the default nation's terms are among the parsed setup's, which always has them. */
+/**
+ * The UK statutory minimum counts bank holidays among its 28 days, which can leave less than
+ * another country's own minimum, so setup offers it to UK companies only.
+ */
+function refuseUkMinimumAbroad(
+  { terms }: TermsSetup,
+  annualLeaveKeys: readonly StandardLeavePolicyKey[],
+): void {
+  const abroad = terms.some(({ bankHolidayCalendar }) => !isUkCalendar(bankHolidayCalendar));
+  if (abroad && annualLeaveKeys.includes("uk_statutory_minimum")) {
+    throw invalidInput([{ field: "annualLeavePolicyKey", code: "invalid" }]);
+  }
+}
+
+/** Where the default calendar's terms are among the parsed setup's, which always has them. */
 function defaultTermsIndex({ terms, defaultBankHolidayCalendar }: TermsSetup): number {
   return terms.findIndex(
     ({ bankHolidayCalendar }) => bankHolidayCalendar === defaultBankHolidayCalendar,

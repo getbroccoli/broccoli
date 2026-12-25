@@ -44,11 +44,11 @@ test("reads today's week from the terms followed by the week after a planned mov
   const employee = await seed.employee();
   const scotland = await termsService(orm, { today: "2026-06-01" }).createTerms(OWNER, {
     name: "Scotland",
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   await seedTermsWeek(orm, {
     termsId: scotland.id,
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
     startDate: "2026-01-01",
   });
   await seedTermsPeriods(orm, employee.id, [
@@ -70,14 +70,14 @@ test("reads today's week from the terms followed by the week after a planned mov
       endDate: "2026-08-31",
       version: {
         minutes: [450, 450, 450, 450, 450, 0, 0],
-        bankHolidayCalendar: "england_and_wales",
+        bankHolidayCalendar: "GB-ENG",
       },
     },
     {
       source: "from_their_terms",
       startDate: "2026-09-01",
       endDate: null,
-      version: { minutes: [450, 450, 450, 450, 450, 0, 0], bankHolidayCalendar: "scotland" },
+      version: { minutes: [450, 450, 450, 450, 450, 0, 0], bankHolidayCalendar: "GB-SCT" },
     },
   ]);
 });
@@ -103,7 +103,7 @@ test("reads an own week until it ends, then the terms' week", async ({ orm, seed
       source: "their_own",
       startDate: "2026-06-01",
       endDate: "2026-08-31",
-      version: { minutes: [480, 480, 480, 480, 0, 0, 0], bankHolidayCalendar: "england_and_wales" },
+      version: { minutes: [480, 480, 480, 480, 0, 0, 0], bankHolidayCalendar: "GB-ENG" },
     },
     {
       source: "from_their_terms",
@@ -111,7 +111,7 @@ test("reads an own week until it ends, then the terms' week", async ({ orm, seed
       endDate: null,
       version: {
         minutes: [450, 450, 450, 450, 450, 0, 0],
-        bankHolidayCalendar: "england_and_wales",
+        bankHolidayCalendar: "GB-ENG",
       },
     },
   ]);
@@ -145,11 +145,11 @@ test("reads the working week after a previewed move without writing the move", a
   const employee = await seed.employee({ startDate: "2024-03-01" });
   const scotland = await termsService(orm, { today: "2026-11-09" }).createTerms(OWNER, {
     name: "Scotland",
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   await seedTermsWeek(orm, {
     termsId: scotland.id,
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
     startDate: "2026-01-01",
   });
   const service = workingPatternService(orm, { today: "2026-11-09" });
@@ -165,13 +165,13 @@ test("reads the working week after a previewed move without writing the move", a
       source: "from_their_terms",
       startDate: "2026-11-09",
       endDate: "2026-11-30",
-      version: { bankHolidayCalendar: "england_and_wales" },
+      version: { bankHolidayCalendar: "GB-ENG" },
     },
     {
       source: "from_their_terms",
       startDate: "2026-12-01",
       endDate: null,
-      version: { minutes: [450, 450, 450, 450, 450, 0, 0], bankHolidayCalendar: "scotland" },
+      version: { minutes: [450, 450, 450, 450, 450, 0, 0], bankHolidayCalendar: "GB-SCT" },
     },
   ]);
   expect(preview.get(employee.id)?.periods).toMatchObject([
@@ -185,7 +185,7 @@ test("keeps a person's own week across a previewed move", async ({ orm, seed }) 
   const employee = await seed.employee({ startDate: "2024-03-01" });
   const scotland = await termsService(orm, { today: "2026-11-09" }).createTerms(OWNER, {
     name: "Scotland",
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   const service = workingPatternService(orm, { today: "2026-11-09" });
   const own = await seedWorkingPattern(orm, {
@@ -249,7 +249,7 @@ test("a person moved onto unpublished terms has no working week there", async ({
   const employee = await seed.employee({ startDate: "2025-01-01" });
   const created = await termsService(orm).createTerms(OWNER, {
     name: "New terms",
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   await seed.moveToTerms(employee.id, created.id, "2026-01-01");
 

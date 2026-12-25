@@ -92,7 +92,7 @@ test("drops a planned own change for good when going back to the terms before it
     employeeId: employee.id,
     startDate: "2026-11-25",
     minutes: [360, 360, 360, 360, 360, 0, 0],
-    bankHolidayCalendar: "england_and_wales",
+    bankHolidayCalendar: "GB-ENG",
   });
 
   const terms = await service.readEmploymentTerms(OWNER, { employeeIds: [employee.id] });
@@ -160,9 +160,9 @@ test("refuses a date after the person leaves", async ({ orm, seed }) => {
 
 const fourDays = {
   minutes: [480, 480, 480, 480, 0, 0, 0] as const,
-  bankHolidayCalendar: "england_and_wales",
+  bankHolidayCalendar: "GB-ENG",
 };
 const sevenHours = {
   minutes: [420, 420, 420, 420, 420, 0, 0] as const,
-  bankHolidayCalendar: "england_and_wales",
+  bankHolidayCalendar: "GB-ENG",
 };

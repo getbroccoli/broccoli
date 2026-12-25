@@ -1,5 +1,5 @@
 import type { TurnOnTimeOffInput } from "../__generated__/schema";
-import { DEFAULT_ANNUAL_LEAVE_POLICY_KEY, DEFAULT_NATION, DEFAULT_WEEK } from "./timeOffOptions";
+import { DEFAULT_ANNUAL_LEAVE_POLICY_KEY, DEFAULT_CALENDAR, DEFAULT_WEEK } from "./timeOffOptions";
 
 /**
  * What setup sends for a fresh company, whose "Company defaults" page never comes up: the same
@@ -9,12 +9,12 @@ export function defaultTimeOffChoice(): TurnOnTimeOffInput {
   return {
     terms: [
       {
-        bankHolidayCalendar: DEFAULT_NATION,
+        bankHolidayCalendar: DEFAULT_CALENDAR,
         workingWeek: DEFAULT_WEEK,
         annualLeavePolicyKey: DEFAULT_ANNUAL_LEAVE_POLICY_KEY,
       },
     ],
     locationTerms: [],
-    defaultBankHolidayCalendar: DEFAULT_NATION,
+    defaultBankHolidayCalendar: DEFAULT_CALENDAR,
   };
 }

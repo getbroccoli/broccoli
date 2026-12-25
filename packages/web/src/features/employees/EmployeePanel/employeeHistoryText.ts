@@ -1,8 +1,8 @@
 import { DAY_FIELDS, shortDate, type WeekMinutes, weekSummary } from "@getbroccoli/web-sdk/terms";
 
-import type { BankHolidayCalendar, DocumentVisibility } from "@/__generated__/graphql";
+import type { DocumentVisibility } from "@/__generated__/graphql";
 import { visibilityText } from "@/features/documents";
-import { calendarName } from "@/features/termsDisplay";
+import { changedHolidays } from "@/features/termsDisplay";
 import { t } from "@/i18n";
 import { personHistoryParts } from "./moduleParts";
 
@@ -23,7 +23,7 @@ export function employeeChangeSentence({
   oldLabel?: string | null;
   newLabel?: string | null;
 }): string | null {
-  if (field === "workingWeek") return weekSentence(oldValue, newValue);
+  if (field === "workingWeek") return weekSentence(oldValue, newValue, newLabel);
   if (field === "bankDetails") return t("people.history.bankDetailsChanged");
   if (field === "avatar") return t("people.history.photoChanged");
   if (field === "documentVisibility") return visibilitySentence(oldLabel, newLabel);
@@ -66,7 +66,11 @@ function visibilitySentence(
  * A change to the person's own week: given, changed, given back to the terms, or a planned change
  * cancelled (no new value).
  */
-function weekSentence(oldValue: string | null, newValue: string | null): string | null {
+function weekSentence(
+  oldValue: string | null,
+  newValue: string | null,
+  calendarName: string | null | undefined,
+): string | null {
   const before = parseWeekChange(oldValue);
   const after = parseWeekChange(newValue);
   if (!after) {
@@ -76,9 +80,7 @@ function weekSentence(oldValue: string | null, newValue: string | null): string 
   if (!after.week) return t("ownWeek.history.back", { date });
   const week = [
     weekSummary(minutesOf(after.week.minutes)),
-    t("people.panel.terms.bankHolidays", {
-      calendar: calendarName(after.week.bankHolidayCalendar.toUpperCase() as BankHolidayCalendar),
-    }),
+    changedHolidays(after.week.bankHolidayCalendar, calendarName),
   ].join(" · ");
   return t(before?.week ? "ownWeek.history.changed" : "ownWeek.history.gave", { week, date });
 }

@@ -18,7 +18,7 @@ test("saving refuses unknown terms", async ({ orm }) => {
     workingPatternService(orm).saveWorkingPattern(OWNER, {
       termsId: "00000000-0000-4000-8000-000000000001",
       minutes: [450, 450, 450, 450, 450, 0, 0],
-      bankHolidayCalendar: "england_and_wales",
+      bankHolidayCalendar: "GB-ENG",
     }),
   ).rejects.toMatchObject({
     code: "INVALID_INPUT",
@@ -36,7 +36,7 @@ test.for([
       workingPatternService(orm).saveWorkingPattern(OWNER, {
         termsId: await seed.defaultTermsId(),
         minutes,
-        bankHolidayCalendar: "england_and_wales",
+        bankHolidayCalendar: "GB-ENG",
       }),
     ).rejects.toMatchObject({ code: "INVALID_INPUT", fieldErrors: [{ field: "minutes", code }] });
   },
@@ -47,7 +47,7 @@ test("an employee cannot save an unpublished week", async ({ orm, seed }) => {
     workingPatternService(orm).saveWorkingPattern(EMPLOYEE, {
       termsId: await seed.defaultTermsId(),
       minutes: [450, 450, 450, 450, 450, 0, 0],
-      bankHolidayCalendar: "england_and_wales",
+      bankHolidayCalendar: "GB-ENG",
     }),
   ).rejects.toMatchObject({ code: "FORBIDDEN" });
 });
@@ -57,7 +57,7 @@ test("an employee cannot discard an unpublished week", async ({ orm, seed }) => 
   const draft = await service.saveWorkingPattern(OWNER, {
     termsId: await seed.defaultTermsId(),
     minutes: [450, 450, 450, 450, 450, 0, 0],
-    bankHolidayCalendar: "england_and_wales",
+    bankHolidayCalendar: "GB-ENG",
   });
 
   await expect(

@@ -9,6 +9,7 @@ import { demoEn } from "./en/demo";
 import { documentsEn } from "./en/documents";
 import { externalAgentsEn } from "./en/externalAgents";
 import { filtersEn } from "./en/filters";
+import { holidaysEn } from "./en/holidays";
 import { importsEn } from "./en/imports";
 import { invitesEn } from "./en/invites";
 import { labelsEn } from "./en/labels";
@@ -57,6 +58,7 @@ export const en = {
   ...bankDetailsEn,
   ...filtersEn,
   ...documentsEn,
+  ...holidaysEn,
   ...invitesEn,
   ...labelsEn,
   ...recordsEn,

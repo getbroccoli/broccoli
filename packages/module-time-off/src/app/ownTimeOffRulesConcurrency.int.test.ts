@@ -58,7 +58,7 @@ test("returning to inherited rules and saving an own working week both finish wi
     employeeId: person.employeeId,
     startDate,
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "england_and_wales",
+    bankHolidayCalendar: "GB-ENG",
   });
   const blocked = expectBlockedBy(orm, blockingPid).finally(resume.resolve);
   await Promise.allSettled([returning, saving, blocked]);

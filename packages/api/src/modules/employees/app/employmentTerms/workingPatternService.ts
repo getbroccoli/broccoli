@@ -4,7 +4,6 @@ import { type CalendarDate, coversDate, todayInLondon } from "@getbroccoli/sdk/d
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
-import { parseBankHolidayCalendar } from "@getbroccoli/sdk/bankHolidays";
 import {
   applyAssignmentPlan,
   type Assignment,
@@ -18,6 +17,7 @@ import {
   type WeekdayMinutes,
 } from "@getbroccoli/sdk/employees";
 
+import { parseHolidayCalendar } from "../../../holidays";
 import { termsRepository, workingPatternRepository } from "../../db";
 import { publishWorkingPatternChange } from "./publishWorkingPatternChange";
 import { appendWorkingWeekHistory } from "./workingWeekHistory";
@@ -86,7 +86,7 @@ export function createWorkingPatternService({
       const termsId = parseUuid(input.termsId);
       const week = {
         ...parseWeek(input),
-        bankHolidayCalendar: parseBankHolidayCalendar(input.bankHolidayCalendar),
+        bankHolidayCalendar: parseHolidayCalendar(input.bankHolidayCalendar),
       };
       const saved = await transact(async (tx) => {
         const repository = workingPatternRepository(tx);

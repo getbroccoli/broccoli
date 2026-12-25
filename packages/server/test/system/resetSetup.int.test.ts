@@ -37,7 +37,7 @@ test("resetting setup restores only the default terms on their seeded week with 
   const service = timeOffService(orm);
   const termsId = await seed.defaultTermsId();
   const input = scotlandTimeOffSetup();
-  input.defaultBankHolidayCalendar = "scotland";
+  input.defaultBankHolidayCalendar = "GB-SCT";
   input.terms[0]!.workingWeek = "monday_to_friday_8_hours";
   await transact((tx) => service.turnOnTimeOff(OWNER, tx, input));
   expect(await readTimeOffTerms(orm)).toMatchObject([
@@ -63,7 +63,7 @@ test("resetting setup restores only the default terms on their seeded week with 
           status: "published",
           termsId: null,
           minutes: [450, 450, 450, 450, 450, 0, 0],
-          bankHolidayCalendar: "england_and_wales",
+          bankHolidayCalendar: "GB-ENG",
         },
       ],
     },

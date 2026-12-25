@@ -76,7 +76,7 @@ export function employmentTermsResolvers(
               input.saturdayMinutes,
               input.sundayMinutes,
             ],
-            bankHolidayCalendar: input.bankHolidayCalendar.toLowerCase(),
+            bankHolidayCalendar: input.bankHolidayCalendar,
           }),
         ),
       useTermsWorkingWeek: (_parent, { input }, context) =>

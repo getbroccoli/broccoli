@@ -195,9 +195,9 @@ it.each(["2026-11-08", "2026-11-09"])(
 
 const weekA: PatternWeek = {
   minutes: [420, 420, 420, 420, 420, 0, 0],
-  bankHolidayCalendar: "england_and_wales",
+  bankHolidayCalendar: "GB-ENG",
 };
 const weekB: PatternWeek = {
   minutes: [480, 480, 480, 480, 0, 0, 0],
-  bankHolidayCalendar: "scotland",
+  bankHolidayCalendar: "GB-SCT",
 };

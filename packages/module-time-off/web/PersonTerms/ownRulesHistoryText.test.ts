@@ -12,7 +12,7 @@ it("describes giving a person their own time off rules", () => {
   });
 
   expect(sentence).toBe(
-    "gave them their own Annual leave, 25 days a year, bank holidays on top, from 1 Jan 2027",
+    "gave them their own Annual leave, 25 days a year, public holidays on top, from 1 Jan 2027",
   );
 });
 
@@ -29,7 +29,7 @@ it("describes changing a person's own time off rules", () => {
   });
 
   expect(sentence).toBe(
-    "changed their own Annual leave to 25 days a year, bank holidays on top, from 1 Jan 2027",
+    "changed their own Annual leave to 25 days a year, public holidays on top, from 1 Jan 2027",
   );
 });
 

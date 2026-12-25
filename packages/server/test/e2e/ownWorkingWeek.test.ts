@@ -65,5 +65,5 @@ const fourDays = {
   fridayMinutes: 0,
   saturdayMinutes: 0,
   sundayMinutes: 0,
-  bankHolidayCalendar: "ENGLAND_AND_WALES",
+  bankHolidayCalendar: "GB-ENG",
 };

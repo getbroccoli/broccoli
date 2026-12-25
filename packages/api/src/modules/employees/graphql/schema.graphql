@@ -344,7 +344,8 @@ input EmployeeOwnWorkingWeekSetInput {
   fridayMinutes: Int!
   saturdayMinutes: Int!
   sundayMinutes: Int!
-  bankHolidayCalendar: BankHolidayCalendar!
+  "Whose public holidays apply, by the code of a `HolidayCalendar`, such as `GB-ENG`."
+  bankHolidayCalendar: String!
 }
 
 input EmployeeTermsWorkingWeekUseInput {
@@ -447,7 +448,8 @@ input WorkingPatternSaveInput {
   fridayMinutes: Int!
   saturdayMinutes: Int!
   sundayMinutes: Int!
-  bankHolidayCalendar: BankHolidayCalendar!
+  "Whose public holidays apply, by the code of a `HolidayCalendar`, such as `GB-ENG`."
+  bankHolidayCalendar: String!
 }
 
 input WorkingPatternDiscardInput {
@@ -671,6 +673,8 @@ type Query {
   allTerms: [Terms!]!
   "One set of terms; null when none has this id. Admins only."
   terms(id: ID!): Terms
+  "The code of the `HolidayCalendar` the signed-in person has today; the default terms' when they have no working week."
+  myHolidayCalendar: String!
   "What changeTerms would do with this input, writing nothing. Admins only."
   termsChangePreview(input: EmployeeTermsChangeInput!): EmployeeTermsChangePreview!
 }
@@ -725,7 +729,8 @@ enum TermsDeleteBlocker {
 input TermsCreateInput {
   "1 to 100 characters; unique, ignoring case and surrounding spaces."
   name: String!
-  bankHolidayCalendar: BankHolidayCalendar!
+  "Whose public holidays apply, by the code of a `HolidayCalendar`, such as `GB-ENG`."
+  bankHolidayCalendar: String!
 }
 
 "The fields to change; a field left out stays as it is, and null clears a field that may be empty."
@@ -777,7 +782,10 @@ type WorkingWeekVersion {
   fridayMinutes: Int!
   saturdayMinutes: Int!
   sundayMinutes: Int!
-  bankHolidayCalendar: BankHolidayCalendar!
+  "Whose public holidays apply, by the code of a `HolidayCalendar`, such as `GB-ENG`."
+  bankHolidayCalendar: String!
+  "The calendar's name, such as `England and Wales` or `Germany – Bavaria`."
+  bankHolidayCalendarName: String!
 }
 
 "A working week saved on terms and not published yet."
@@ -792,7 +800,10 @@ type UnpublishedWorkingWeek {
   fridayMinutes: Int!
   saturdayMinutes: Int!
   sundayMinutes: Int!
-  bankHolidayCalendar: BankHolidayCalendar!
+  "Whose public holidays apply, by the code of a `HolidayCalendar`, such as `GB-ENG`."
+  bankHolidayCalendar: String!
+  "The calendar's name, such as `England and Wales` or `Germany – Bavaria`."
+  bankHolidayCalendarName: String!
 }
 
 type Mutation {
@@ -961,13 +972,6 @@ extend type Task {
   subject: Employee
   "Null once that person is removed."
   doneBy: Employee
-}
-
-"Whose bank holidays apply: one nation's, as GOV.UK publishes them."
-enum BankHolidayCalendar {
-  ENGLAND_AND_WALES
-  SCOTLAND
-  NORTHERN_IRELAND
 }
 
 "What publishing a set of terms from a date would do."

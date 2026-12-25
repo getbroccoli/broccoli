@@ -14,7 +14,7 @@ test("an employee can read their own working weeks", async ({ orm, seed }) => {
     {
       startDate: "2026-09-01",
       minutes: [450, 450, 450, 450, 450, 0, 0],
-      bankHolidayCalendar: "england_and_wales",
+      bankHolidayCalendar: "GB-ENG",
     },
   ]);
 });
@@ -40,7 +40,7 @@ test("a manager above the direct manager can read the employee's working weeks",
     {
       startDate: "2026-09-01",
       minutes: [450, 450, 450, 450, 450, 0, 0],
-      bankHolidayCalendar: "england_and_wales",
+      bankHolidayCalendar: "GB-ENG",
     },
   ]);
 });
@@ -58,7 +58,7 @@ test("an admin can read an unrelated employee's working weeks", async ({ orm, se
     {
       startDate: "2026-09-01",
       minutes: [450, 450, 450, 450, 450, 0, 0],
-      bankHolidayCalendar: "england_and_wales",
+      bankHolidayCalendar: "GB-ENG",
     },
   ]);
 });

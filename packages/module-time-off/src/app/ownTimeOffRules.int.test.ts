@@ -227,7 +227,7 @@ test("keeps a person's own rules through a move to other terms", async ({
   const employee = await seed.employee({ startDate: "2024-03-01" });
   const scotland = await termsService(orm, { today: "2026-11-09" }).createTerms(OWNER, {
     name: "Scotland",
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   const termsId = await seed.defaultTermsId();
   await giveTermsPolicies(orm, transact, {

@@ -9,10 +9,10 @@ import {
 } from "./termsRulesDraft";
 import { type RuleText } from "../Rules/rulesText";
 
-it("summarises a days-only change and the bank holidays that stay on top", () => {
+it("summarises a days-only change and the public holidays that stay on top", () => {
   expect(rulesChangeBox("Annual leave", nextRules, currentRules, "2027-01-01")).toEqual({
     title: "Annual leave: 20 → 22 days",
-    detail: "From 1 Jan 2027, bank holidays still on top",
+    detail: "From 1 Jan 2027, public holidays still on top",
   });
 });
 
@@ -43,7 +43,7 @@ it("summarises a change to unlimited leave", () => {
   });
 });
 
-it("recognises a days-only change when counting and bank holidays stay the same", () => {
+it("recognises a days-only change when counting and public holidays stay the same", () => {
   expect(changesOnlyDays(nextRules, currentRules)).toBe(true);
 });
 

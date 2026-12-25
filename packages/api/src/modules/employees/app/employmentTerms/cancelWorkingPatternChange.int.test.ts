@@ -64,7 +64,7 @@ test("cancelling a planned week writes one history line for the cancelled settin
   expect(JSON.parse(line.changes[0]!.oldValue!)).toEqual({
     startDate: "2026-12-01",
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "england_and_wales",
+    bankHolidayCalendar: "GB-ENG",
   });
 });
 

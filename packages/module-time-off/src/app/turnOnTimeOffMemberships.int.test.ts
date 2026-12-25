@@ -20,7 +20,7 @@ test("a new person starts on terms configured before their location existed", as
   transact,
 }) => {
   const input = scotlandTimeOffSetup();
-  input.locationTerms = [{ locationName: "  gLaSgOw  ", bankHolidayCalendar: "scotland" }];
+  input.locationTerms = [{ locationName: "  gLaSgOw  ", bankHolidayCalendar: "GB-SCT" }];
   const result = await transact((tx) => timeOffService(orm).turnOnTimeOff(OWNER, tx, input));
   const employees = employeeServices(orm);
 
@@ -138,7 +138,7 @@ test("turning time off on preserves existing default memberships and own pattern
     {
       startDate: "2026-01-01",
       minutes: [450, 0, 0, 0, 0, 0, 0],
-      bankHolidayCalendar: "england_and_wales",
+      bankHolidayCalendar: "GB-ENG",
     },
   ]);
 });

@@ -4,15 +4,15 @@ import { type BankHolidayCalendar, parseBankHolidayCalendar } from "../bankHolid
 import { parseLocationName } from "./locationName";
 import { parseStandardWorkingWeek, type StandardWorkingWeek } from "./standardWorkingWeek";
 
-/** One entry per nation's terms, the default nation's among them, and which nation's terms each location's people get. */
+/** One entry per holiday calendar's terms, the default one's among them, and whose terms each location's people get. */
 export interface TermsSetup {
   terms: readonly { bankHolidayCalendar: BankHolidayCalendar; workingWeek: StandardWorkingWeek }[];
   locationTerms: readonly { locationName: string; bankHolidayCalendar: BankHolidayCalendar }[];
-  /** The nation of the default terms, which people without a location start on. */
+  /** The calendar of the default terms, which people without a location start on. */
   defaultBankHolidayCalendar: BankHolidayCalendar;
 }
 
-/** Each nation's terms, as sent: its bank holiday calendar and standard working week. */
+/** Each calendar's terms, as sent: whose holidays apply and the standard working week. */
 export interface TermsSetupInput {
   terms: readonly { bankHolidayCalendar: string; workingWeek: string }[];
   locationTerms: readonly { locationName: string; bankHolidayCalendar: string }[];
@@ -21,8 +21,8 @@ export interface TermsSetupInput {
 }
 
 /**
- * The owner's terms as sent, refused unless each nation and week is known, the default nation
- * (England and Wales unless sent) is among them, each once, and every location gets one of them.
+ * The owner's terms as sent, refused unless each calendar is a code, each week is known, the default
+ * calendar (England and Wales unless sent) is among them, each once, and every location gets one of them.
  */
 export function parseTermsSetup(input: TermsSetupInput): TermsSetup {
   const terms = input.terms.map(({ bankHolidayCalendar, workingWeek }) => ({
@@ -31,7 +31,7 @@ export function parseTermsSetup(input: TermsSetupInput): TermsSetup {
   }));
   const calendars = terms.map(({ bankHolidayCalendar }) => bankHolidayCalendar);
   const defaultBankHolidayCalendar = parseBankHolidayCalendar(
-    input.defaultBankHolidayCalendar ?? "england_and_wales",
+    input.defaultBankHolidayCalendar ?? "GB-ENG",
     "defaultBankHolidayCalendar",
   );
   if (!calendars.includes(defaultBankHolidayCalendar)) {

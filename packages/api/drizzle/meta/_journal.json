@@ -533,6 +533,13 @@
       "when": 1798180744488,
       "tag": "0076_company_plugin_links",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1798231700889,
+      "tag": "0077_holiday_calendar_codes",
+      "breakpoints": true
     }
   ]
 }

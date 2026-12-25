@@ -146,7 +146,7 @@ withoutTimeOff(
       timeOff: {
         terms: [
           {
-            bankHolidayCalendar: "england_and_wales",
+            bankHolidayCalendar: "GB-ENG",
             workingWeek: "monday_to_friday_7_5_hours",
             annualLeavePolicyKey: "uk_statutory_minimum",
           },

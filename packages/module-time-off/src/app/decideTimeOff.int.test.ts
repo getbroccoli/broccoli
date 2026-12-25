@@ -74,7 +74,7 @@ test("approval charges the eight days the employee still works after their week 
     employeeId,
     startDate: today,
     minutes: [450, 450, 450, 0, 450, 0, 0],
-    bankHolidayCalendar: "england_and_wales",
+    bankHolidayCalendar: "GB-ENG",
   });
   expect(
     (await timeOff.readTimeOffTypes(requester, { employeeIds })).get(employeeId),

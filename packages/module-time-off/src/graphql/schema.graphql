@@ -386,7 +386,6 @@ enum StandardWorkingWeek {
 type TimeOffSetup {
   "The standard Annual leave policies, most common first."
   annualLeavePolicies: [AnnualLeavePolicy!]!
-  bankHolidayCalendars: [BankHolidayCalendarYear!]!
 }
 
 "A standard Annual leave policy, which turning time off on copies into terms."
@@ -395,7 +394,7 @@ type AnnualLeavePolicy {
   name: String!
   "The yearly allowance for a Monday-to-Friday week."
   daysForFiveDayWeek: Float!
-  "True when bank holidays come on top of those days, false when they are taken from them."
+  "True when public holidays come on top of those days, false when they are taken from them."
   bankHolidaysOnTop: Boolean!
 }
 
@@ -409,16 +408,10 @@ enum StandardLeavePolicyKey {
   UK_STATUTORY_MINIMUM
 }
 
-"How many bank holidays a nation has this year."
-type BankHolidayCalendarYear {
-  calendar: BankHolidayCalendar!
-  countThisYear: Int!
-}
-
-"Whose bank holidays Broccoli's AI thinks apply at a location; unsure ones are England and Wales."
+"Whose public holidays Broccoli's AI thinks apply at a location; unsure ones are England and Wales."
 type LocationCalendarSuggestion {
   locationName: String!
-  bankHolidayCalendar: BankHolidayCalendar!
+  bankHolidayCalendar: String!
   unsure: Boolean!
 }
 
@@ -615,24 +608,24 @@ enum TimeOffBookingRefusalReason {
 
 "How time off is turned on."
 input TurnOnTimeOffInput {
-  "One per nation's terms; the default nation's is required."
+  "One per holiday calendar's terms; the default calendar's is required."
   terms: [TermsSetupInput!]!
-  "Which nation's terms each location's people get; any other location's get the default nation's."
+  "Which calendar's terms each location's people get; any other location's get the default calendar's."
   locationTerms: [LocationTermsInput!]!
-  "The nation of the default terms, which people without a location start on; England and Wales when left out."
-  defaultBankHolidayCalendar: BankHolidayCalendar
+  "The calendar of the default terms, which people without a location start on; England and Wales when left out."
+  defaultBankHolidayCalendar: String
 }
 
-"One nation's terms: its working week and Annual leave policy."
+"One holiday calendar's terms: its working week and Annual leave policy."
 input TermsSetupInput {
-  bankHolidayCalendar: BankHolidayCalendar!
+  bankHolidayCalendar: String!
   workingWeek: StandardWorkingWeek!
   annualLeavePolicyKey: StandardLeavePolicyKey!
 }
 
 input LocationTermsInput {
   locationName: String!
-  bankHolidayCalendar: BankHolidayCalendar!
+  bankHolidayCalendar: String!
 }
 
 type Mutation {

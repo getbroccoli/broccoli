@@ -2,18 +2,18 @@ import { expect, it } from "vitest";
 
 import { annualLeaveSummary, plannedLine, ruleLine } from "./rulesText";
 
-it("summarises annual leave with bank holidays on top", () => {
-  expect(annualLeaveSummary(policy)).toBe("20 days + bank holidays");
+it("summarises annual leave with public holidays on top", () => {
+  expect(annualLeaveSummary(policy)).toBe("20 days + public holidays");
 });
 
-it("summarises annual leave with bank holidays included", () => {
+it("summarises annual leave with public holidays included", () => {
   expect(
     annualLeaveSummary({
       ...policy,
       bankHolidays: "BANK_HOLIDAYS_INCLUDED_IN_ALLOWANCE",
       yearlyEntitlement: { days: 28, daysPerWeek: 5 },
     }),
-  ).toBe("28 days incl. bank holidays");
+  ).toBe("28 days incl. public holidays");
 });
 
 it("summarises unlimited annual leave", () => {
@@ -28,20 +28,20 @@ it("shows not offered when annual leave has no current version", () => {
   expect(annualLeaveSummary(null)).toBe("Not offered");
 });
 
-it("describes a balance with bank holidays on top and a fixed leave year", () => {
+it("describes a balance with public holidays on top and a fixed leave year", () => {
   expect(ruleLine(policy)).toBe(
-    "From a balance · 20 days a year, bank holidays on top · Leave year from 1 January",
+    "From a balance · 20 days a year, public holidays on top · Leave year from 1 January",
   );
 });
 
-it("describes a balance with bank holidays included", () => {
+it("describes a balance with public holidays included", () => {
   expect(
     ruleLine({
       ...policy,
       bankHolidays: "BANK_HOLIDAYS_INCLUDED_IN_ALLOWANCE",
       yearlyEntitlement: { days: 28, daysPerWeek: 5 },
     }),
-  ).toBe("From a balance · 28 days a year, bank holidays included · Leave year from 1 January");
+  ).toBe("From a balance · 28 days a year, public holidays included · Leave year from 1 January");
 });
 
 it("describes a leave year from the person's start date", () => {
@@ -51,7 +51,7 @@ it("describes a leave year from the person's start date", () => {
       leaveYearStart: { kind: "LEAVE_YEAR_FROM_EMPLOYEE_START_DATE", month: null, day: null },
     }),
   ).toBe(
-    "From a balance · 20 days a year, bank holidays on top · Leave year from each person's start date",
+    "From a balance · 20 days a year, public holidays on top · Leave year from each person's start date",
   );
 });
 
@@ -65,13 +65,13 @@ it("describes recorded leave that does not count", () => {
 
 it("describes a planned allowance with its start date", () => {
   expect(plannedLine({ ...policy, yearlyEntitlement: { days: 22, daysPerWeek: 5 } })).toBe(
-    "From 1 Jan 2027: 22 days a year, bank holidays on top",
+    "From 1 Jan 2027: 22 days a year, public holidays on top",
   );
 });
 
-it("describes a planned allowance with bank holidays included", () => {
+it("describes a planned allowance with public holidays included", () => {
   expect(plannedLine({ ...policy, bankHolidays: "BANK_HOLIDAYS_INCLUDED_IN_ALLOWANCE" })).toBe(
-    "From 1 Jan 2027: 20 days a year, bank holidays included",
+    "From 1 Jan 2027: 20 days a year, public holidays included",
   );
 });
 

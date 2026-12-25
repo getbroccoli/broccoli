@@ -74,7 +74,7 @@ test("leaving out a newly saved section refuses the whole publish", async ({ orm
   await workingPatternService(orm).saveWorkingPattern(OWNER, {
     termsId,
     minutes: [450, 450, 450, 450, 0, 0, 0],
-    bankHolidayCalendar: "england_and_wales",
+    bankHolidayCalendar: "GB-ENG",
   });
 
   await expect(

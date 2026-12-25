@@ -2,7 +2,6 @@ import { parseUuid } from "@getbroccoli/sdk";
 import { type CalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
-import { parseBankHolidayCalendar } from "@getbroccoli/sdk/bankHolidays";
 import {
   cancelOwnChange,
   employeeNotFound,
@@ -18,9 +17,11 @@ import {
 } from "@getbroccoli/sdk/employees";
 
 import { createRecordHistoryService } from "../../../../core/records";
+import { parseHolidayCalendar } from "../../../holidays";
 import { employeeRepository, employmentRepository, workingPatternRepository } from "../../db";
 import { readOwnWeeks, saveOwnWeeks } from "./ownWeeksStore";
 import { publishWorkingPatternChange } from "./publishWorkingPatternChange";
+import { calendarLabels } from "./workingWeekHistory";
 
 const recordHistory = createRecordHistoryService();
 
@@ -73,7 +74,7 @@ export function createOwnWorkingWeekService({
       ctx.require("employees.MANAGE_TERMS");
       const week = {
         ...parseWeek(input),
-        bankHolidayCalendar: parseBankHolidayCalendar(input.bankHolidayCalendar),
+        bankHolidayCalendar: parseHolidayCalendar(input.bankHolidayCalendar),
       };
       const changed = await change(ctx, input, (weeks, from) => ({
         weeks: withOwnStretch(weeks, from, week),
@@ -164,6 +165,7 @@ async function changeOwnWeeks(
               field: "workingWeek",
               oldValue: weekValue(applied.before, from),
               newValue: applied.cancelled ? null : weekValue(applied.after ?? null, from),
+              ...calendarLabels(applied.before, applied.after ?? null),
             },
           ],
         },

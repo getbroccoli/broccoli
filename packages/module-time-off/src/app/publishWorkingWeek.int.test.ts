@@ -35,7 +35,7 @@ test("publishing a working week keeps earlier days and a later unrelated assignm
   const draft = await workingPatternService(orm).saveWorkingPattern(OWNER, {
     termsId,
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
 
   await termsPublishService(orm).publishTerms(OWNER, {
@@ -78,11 +78,11 @@ test("publishing a working week keeps earlier days and a later unrelated assignm
       minutes: original.minutes,
       bankHolidayCalendar: original.bankHolidayCalendar,
     },
-    { startDate: "2026-07-01", minutes: draft.minutes, bankHolidayCalendar: "scotland" },
+    { startDate: "2026-07-01", minutes: draft.minutes, bankHolidayCalendar: "GB-SCT" },
     {
       startDate: "2026-10-01",
       minutes: [300, 300, 300, 300, 300, 0, 0],
-      bankHolidayCalendar: "england_and_wales",
+      bankHolidayCalendar: "GB-ENG",
     },
   ]);
 });
@@ -104,7 +104,7 @@ test("publishing reaches a person using an older version of the same working pat
   const first = await patterns.saveWorkingPattern(OWNER, {
     termsId,
     minutes: [420, 420, 420, 420, 420, 0, 0],
-    bankHolidayCalendar: "england_and_wales",
+    bankHolidayCalendar: "GB-ENG",
   });
   await publisher.publishTerms(OWNER, {
     termsId,
@@ -115,7 +115,7 @@ test("publishing reaches a person using an older version of the same working pat
   const next = await patterns.saveWorkingPattern(OWNER, {
     termsId,
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
 
   await publisher.publishTerms(OWNER, {

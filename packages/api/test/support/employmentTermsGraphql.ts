@@ -15,7 +15,7 @@ export async function setUpEmploymentTerms(env: TestEnv) {
     timeOff: {
       terms: [
         {
-          bankHolidayCalendar: "england_and_wales",
+          bankHolidayCalendar: "GB-ENG",
           workingWeek: "monday_to_friday_7_5_hours",
           annualLeavePolicyKey: "uk_20_days_plus_bank_holidays",
         },
@@ -76,7 +76,7 @@ export async function saveTermsWeek(browser: Browser, termsId: string, mondayMin
     employees { saveWorkingPattern(input: {
       termsId: $id, mondayMinutes: $mondayMinutes, tuesdayMinutes: 480, wednesdayMinutes: 480,
       thursdayMinutes: 480, fridayMinutes: 0, saturdayMinutes: 0, sundayMinutes: 0,
-      bankHolidayCalendar: ENGLAND_AND_WALES
+      bankHolidayCalendar: "GB-ENG"
     }) { workingWeek { id revision } error { __typename } } }
   }`,
     { id: termsId, mondayMinutes },

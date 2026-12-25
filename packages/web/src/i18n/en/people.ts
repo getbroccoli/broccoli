@@ -97,7 +97,6 @@ export const peopleEn = {
   "people.panel.terms.since": "since {date}",
   "people.panel.terms.sinceStart": "since they started",
   "people.panel.terms.workingWeek": "Working week",
-  "people.panel.terms.bankHolidays": "{calendar} bank holidays",
   "people.panel.terms.plannedFrom": "From {date}:",
   "people.panel.terms.noWeek": "No working week yet.",
   "people.panel.terms.noWeekLower": "no working week",

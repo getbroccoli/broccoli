@@ -39,8 +39,7 @@ export async function storedTextProbe(
       expected,
       act: async () => {
         if (entry === "terms.create")
-          id = (await terms.createTerms(OWNER, { name: value, bankHolidayCalendar: "scotland" }))
-            .id;
+          id = (await terms.createTerms(OWNER, { name: value, bankHolidayCalendar: "GB-SCT" })).id;
         else if (entry === "terms.update") await terms.updateTerms(OWNER, { id, name: value });
         else
           id = (

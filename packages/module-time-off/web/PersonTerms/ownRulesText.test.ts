@@ -172,8 +172,8 @@ it("reads an allowance in days for the person's own working week", () => {
 
   expect(
     describeRules({ rules, yearlyEntitlement: { days: 16, daysPerWeek: 4 } }, "Not offered").text,
-  ).toBe("16 days a year for a 4-day week, bank holidays on top");
+  ).toBe("16 days a year for a 4-day week, public holidays on top");
   expect(describeRules({ rules, yearlyEntitlement: null }, "Not offered").text).toBe(
-    "20 days a year, bank holidays on top",
+    "20 days a year, public holidays on top",
   );
 });

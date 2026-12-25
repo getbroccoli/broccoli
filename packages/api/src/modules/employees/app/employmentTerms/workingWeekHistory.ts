@@ -4,6 +4,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 import type { AssignmentOwner, PatternWeek } from "@getbroccoli/sdk/employees";
 
 import { createRecordHistoryService } from "../../../../core/records";
+import { holidayCalendarName } from "../../../holidays";
 
 const recordHistory = createRecordHistoryService();
 
@@ -26,6 +27,7 @@ export async function appendWorkingWeekHistory(
     field: "workingWeek",
     oldValue: before && weekValue(before),
     newValue: after && weekValue(after),
+    ...calendarLabels(before, after),
   };
   await recordHistory.append(ctx, tx, {
     recordType: "termsId" in owner ? "terms" : "working_pattern",
@@ -35,6 +37,12 @@ export async function appendWorkingWeekHistory(
       { recordId: "termsId" in owner ? owner.termsId : owner.employeeId, changes: [change] },
     ],
   });
+}
+
+/** The names of the calendars before and after, which history shows without knowing the codes. */
+export function calendarLabels(before: PatternWeek | null, after: PatternWeek | null) {
+  const label = (week: PatternWeek | null) => week && holidayCalendarName(week.bankHolidayCalendar);
+  return { oldLabel: label(before), newLabel: label(after) };
 }
 
 /** A week as history keeps it: a JSON object with its start date. */

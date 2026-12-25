@@ -272,7 +272,6 @@ export function transactWithTimeOffEvents(orm: Orm, { today }: { today?: string 
       timeOffSetup: createTimeOffSetupService({
         logger: createLogger("silent"),
         decisions: { decide: () => Promise.reject(new Error("Unexpected model request")) },
-        bankHolidays: bankHolidayService(),
       }),
       bankHolidays: bankHolidayService(),
       approvals: approvalService(orm),

@@ -1,23 +1,33 @@
 import { expect, timeOffSetupService, OWNER, startLiveDecisions, test } from "#test/support";
 
 /**
- * Whose bank holidays apply at each location, written by hand from the rules: a UK place is its
- * nation, and anything else (no place, a team word, a place abroad) is unsure on England and Wales.
+ * Whose public holidays apply at each location, written by hand from the rules: a UK place is its
+ * nation and a German place its state. Bavaria, where the town decides, and anything else (no
+ * place, a team word, another country) are unsure on England and Wales.
  */
 const LOCATIONS = [
-  { locationName: "Glasgow", bankHolidayCalendar: "scotland", unsure: false },
-  { locationName: "Edinburgh office", bankHolidayCalendar: "scotland", unsure: false },
-  { locationName: "Aberdeen site", bankHolidayCalendar: "scotland", unsure: false },
-  { locationName: "Belfast", bankHolidayCalendar: "northern_ireland", unsure: false },
-  { locationName: "Derry", bankHolidayCalendar: "northern_ireland", unsure: false },
-  { locationName: "Leeds", bankHolidayCalendar: "england_and_wales", unsure: false },
-  { locationName: "Cardiff", bankHolidayCalendar: "england_and_wales", unsure: false },
-  { locationName: "London HQ", bankHolidayCalendar: "england_and_wales", unsure: false },
-  { locationName: "Remote", bankHolidayCalendar: "england_and_wales", unsure: true },
-  { locationName: "Berlin", bankHolidayCalendar: "england_and_wales", unsure: true },
+  { locationName: "Glasgow", bankHolidayCalendar: "GB-SCT", unsure: false },
+  { locationName: "Edinburgh office", bankHolidayCalendar: "GB-SCT", unsure: false },
+  { locationName: "Aberdeen site", bankHolidayCalendar: "GB-SCT", unsure: false },
+  { locationName: "Belfast", bankHolidayCalendar: "GB-NIR", unsure: false },
+  { locationName: "Derry", bankHolidayCalendar: "GB-NIR", unsure: false },
+  { locationName: "Leeds", bankHolidayCalendar: "GB-ENG", unsure: false },
+  { locationName: "Cardiff", bankHolidayCalendar: "GB-ENG", unsure: false },
+  { locationName: "London HQ", bankHolidayCalendar: "GB-ENG", unsure: false },
+  { locationName: "Remote", bankHolidayCalendar: "GB-ENG", unsure: true },
+  { locationName: "Berlin", bankHolidayCalendar: "DE-BE", unsure: false },
+  { locationName: "Hamburg office", bankHolidayCalendar: "DE-HH", unsure: false },
+  { locationName: "Köln", bankHolidayCalendar: "DE-NW", unsure: false },
+  { locationName: "Frankfurt am Main", bankHolidayCalendar: "DE-HE", unsure: false },
+  { locationName: "Stuttgart", bankHolidayCalendar: "DE-BW", unsure: false },
+  { locationName: "Dresden", bankHolidayCalendar: "DE-SN", unsure: false },
+  { locationName: "Munich", bankHolidayCalendar: "GB-ENG", unsure: true },
+  { locationName: "Augsburg", bankHolidayCalendar: "GB-ENG", unsure: true },
+  { locationName: "Paris", bankHolidayCalendar: "GB-ENG", unsure: true },
+  { locationName: "Vienna", bankHolidayCalendar: "GB-ENG", unsure: true },
 ] as const;
 
-test("suggests each UK location's nation and leaves the others to the owner", async ({
+test("suggests each UK location's nation and German location's state and leaves the others to the owner", async ({
   orm,
   onTestFinished,
 }) => {

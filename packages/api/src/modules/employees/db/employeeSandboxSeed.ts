@@ -42,7 +42,7 @@ const employeeSeed = z.strictObject({
       fridayMinutes: minutes,
       saturdayMinutes: minutes,
       sundayMinutes: minutes,
-      bankHolidayCalendar: z.enum(workingPatternVersions.bankHolidayCalendar.enumValues),
+      bankHolidayCalendar: z.string(),
     }),
   ),
   workingPatternAssignments: z.array(
@@ -234,7 +234,7 @@ function isBaselineVersion(
     version.status === "published" &&
     version.termsId === null &&
     version.revision === 1 &&
-    version.bankHolidayCalendar === "england_and_wales" &&
+    version.bankHolidayCalendar === "GB-ENG" &&
     version.mondayMinutes === minutes[0] &&
     version.tuesdayMinutes === minutes[1] &&
     version.wednesdayMinutes === minutes[2] &&

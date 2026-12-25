@@ -5,7 +5,7 @@ export interface HolidayCountry {
   /** Two letters, such as `DE`. */
   code: string;
   name: string;
-  calendars: readonly HolidayCalendar[];
+  calendars: HolidayCalendar[];
 }
 
 /** The public holidays of a region, or of the whole country. */

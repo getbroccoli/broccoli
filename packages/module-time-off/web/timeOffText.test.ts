@@ -175,7 +175,7 @@ it.each([
   ["FULL_DAY", 1, "WORKING_DAY", "Full day · 1 day"],
   ["MORNING", 0.5, "WORKING_DAY", "Morning · 0.5 days"],
   ["MORNING", 0, "NOT_A_WORKING_DAY", "Non-working day · 0 days"],
-  ["FULL_DAY", 0, "BANK_HOLIDAY", "Bank holiday · 0 days"],
+  ["FULL_DAY", 0, "BANK_HOLIDAY", "Public holiday · 0 days"],
 ] as const)("describes %s costing %s days on %s", (dayPart, cost, reason, expected) => {
   expect(dayCostLine({ dayPart, cost, reason })).toBe(expected);
 });

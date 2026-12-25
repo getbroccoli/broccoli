@@ -24,7 +24,7 @@ test("publishing a working week publishes its affected employees and earliest da
   const draft = await workingPatternService(orm, { transact }).saveWorkingPattern(OWNER, {
     termsId,
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "england_and_wales",
+    bankHolidayCalendar: "GB-ENG",
   });
 
   await termsPublishService(orm, { transact }).publishTerms(OWNER, {
@@ -48,7 +48,7 @@ test("saving and discarding an unpublished week publish no working pattern event
   const draft = await patterns.saveWorkingPattern(OWNER, {
     termsId: await seed.defaultTermsId(),
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
 
   await patterns.discardWorkingPattern(OWNER, { versionId: draft.id });
@@ -66,7 +66,7 @@ test("publishing only a calendar change publishes affected employees and its dat
   const draft = await workingPatternService(orm, { transact }).saveWorkingPattern(OWNER, {
     termsId,
     minutes: [450, 450, 450, 450, 450, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
 
   await termsPublishService(orm, { transact }).publishTerms(OWNER, {

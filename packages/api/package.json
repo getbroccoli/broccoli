@@ -63,6 +63,7 @@
     "@better-auth/core": "1.7.7",
     "@better-auth/drizzle-adapter": "1.7.7",
     "@better-auth/oauth-provider": "1.7.7",
+    "@getbroccoli/holidays": "workspace:*",
     "@getbroccoli/sdk": "workspace:*",
     "@getbroccoli/web-sdk": "workspace:*",
     "@graphql-tools/schema": "10.1.1",

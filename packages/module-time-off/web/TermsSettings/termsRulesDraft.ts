@@ -91,7 +91,7 @@ export function rulesChangeBox(
   };
 }
 
-/** "From 1 Jan 2027, bank holidays still on top". */
+/** "From 1 Jan 2027, public holidays still on top". */
 function bankHolidaysStay(current: RuleText, startDate: string): string {
   const included = current.bankHolidays === "BANK_HOLIDAYS_INCLUDED_IN_ALLOWANCE";
   return t(included ? "terms.edit.rules.fromDateIncluded" : "terms.edit.rules.fromDateOnTop", {

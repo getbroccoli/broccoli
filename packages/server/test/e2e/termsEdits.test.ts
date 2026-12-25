@@ -64,7 +64,7 @@ test("an admin can create, rename and delete terms while the default terms repor
 
   const createdResponse = await browser.graphql(`mutation {
     employees {
-      createTerms(input: { name: "Senior staff", bankHolidayCalendar: SCOTLAND }) {
+      createTerms(input: { name: "Senior staff", bankHolidayCalendar: "GB-SCT" }) {
         terms { id name deleteBlocker }
         error { __typename }
       }

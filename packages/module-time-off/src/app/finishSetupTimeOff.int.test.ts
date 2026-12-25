@@ -59,7 +59,7 @@ test("finishing setup gives Glasgow and Leeds their chosen terms and Annual leav
     {
       startDate: "2026-01-01",
       minutes: [480, 480, 480, 480, 0, 0, 0],
-      bankHolidayCalendar: "scotland",
+      bankHolidayCalendar: "GB-SCT",
     },
   ]);
   // 25 × 4/5 + 10 Scottish bank holidays × 4/5 − 7 falling Mon–Thu = 21 days.
@@ -159,7 +159,7 @@ test("finishing a fresh company with time off on puts the owner on the default t
       timeOff: {
         terms: [
           {
-            bankHolidayCalendar: "england_and_wales",
+            bankHolidayCalendar: "GB-ENG",
             workingWeek: "monday_to_friday_7_5_hours",
             annualLeavePolicyKey: "uk_statutory_minimum",
           },

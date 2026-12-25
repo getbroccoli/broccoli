@@ -59,7 +59,7 @@ import {
   registrationOf,
 } from "../core/records";
 import { bankAccountsHandle } from "./bankAccountsHandle";
-import { createBankHolidayService, createStaticBankHolidaySource } from "./bankHolidays";
+import { createHolidayService, holidaysModule } from "./holidays";
 import { boundNotifications } from "./boundNotifications";
 import { createClearWorkspace } from "./clearWorkspace";
 import { companyModule, createCompany } from "./company";
@@ -145,9 +145,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
   const aiSettings = createAiSettingsService({ ...core, deployment, openRouter, broccoliAiUrl });
   const mail = createInstanceMail(core, { deployment, resendApiUrl });
   const company = createCompany({ ...core, brandLookupUrl });
-  const bankHolidays = createBankHolidayService({
-    bankHolidaySource: createStaticBankHolidaySource(),
-  });
+  const bankHolidays = createHolidayService();
   // Assembled below; the employees handle and a package's demo part read them once the start has.
   let buildProfiles: ProfileDefinitions = PERMISSION_PROFILES;
   // Other modules read, set up and lock employees through this handle.
@@ -414,6 +412,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     }),
     documentsModule({ ...core, employees, profiles, records }),
     companyModule(company),
+    holidaysModule(bankHolidays),
     demoModule({ orm: core.orm, transact: core.transact, clearWorkspace }),
     slackModule(slackConnection),
     importsModule(importServices),

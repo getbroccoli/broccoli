@@ -7,24 +7,19 @@ import {
   SetupStepForm,
   useSetupFrame,
 } from "@getbroccoli/web-sdk/setup";
+import { HolidayCalendarPicker, isUkCalendar } from "@getbroccoli/web-sdk/terms";
 import { Button } from "@getbroccoli/web-sdk/ui";
 
-import { type BankHolidayCalendar, TimeOffStepDocument } from "../__generated__/graphql";
-import type { TurnOnTimeOffInput } from "../__generated__/schema";
+import { BankHolidaysOfYearDocument, TimeOffStepDocument } from "../__generated__/graphql";
 
 import { AllowanceCards } from "./AllowanceCards";
 import { AlsoReady } from "./AlsoReady";
 import { LocationCalendars } from "./LocationCalendars";
-import { NationCards } from "./NationCards";
 import { Question } from "./Question";
+import { mostUsedCalendar, timeOffChoiceOf } from "./setupCalendars";
 import { readTimeOffSetup, saveTimeOffSetup, type TimeOffSetupState } from "./timeOffChoice";
-import {
-  DEFAULT_ANNUAL_LEAVE_POLICY_KEY,
-  DEFAULT_NATION,
-  DEFAULT_WEEK,
-  NATIONS,
-} from "./timeOffOptions";
-import { useLocationNations } from "./useLocationNations";
+import { DEFAULT_ANNUAL_LEAVE_POLICY_KEY, DEFAULT_WEEK } from "./timeOffOptions";
+import { useLocationCalendars } from "./useLocationCalendars";
 import { WeekCards } from "./WeekCards";
 import { t } from "../i18n";
 
@@ -35,14 +30,14 @@ type Props = {
 
 /**
  * "Company defaults", after Approve: the company's defaults, one holiday allowance and working week
- * for everyone, and whose bank holidays apply: one nation for everyone when the staff file has no
+ * for everyone, and whose public holidays apply: one calendar for everyone when the staff file has no
  * locations, else each location's, Broccoli's AI suggesting them from the names. Nothing is saved
  * on the server here: the choice goes with setup's last page.
  */
 export function TimeOffStep({ search }: Props) {
   // Kept in the tab on every change, so a reload or Back to the review keeps the owner's choices.
   const [state, setState] = useState(readTimeOffSetup);
-  const [nationMissing, setNationMissing] = useState(false);
+  const [calendarMissing, setCalendarMissing] = useState(false);
   const questions = useRef<HTMLDivElement>(null);
   const { picked } = state;
   const change = (next: Partial<TimeOffSetupState>) => {
@@ -56,53 +51,49 @@ export function TimeOffStep({ search }: Props) {
 
   const locations = data?.import.readyLocations ?? [];
   const hasLocations = locations.length > 0;
-  const { nationOf, checking, suggested } = useLocationNations(locations, picked);
+  const { calendarOf, checking, suggested } = useLocationCalendars(locations, picked);
 
-  const policies = data?.timeOffSetup.annualLeavePolicies ?? [];
+  const chosen = locations.flatMap(({ name }) => {
+    const calendar = calendarOf(name);
+    return calendar ? [{ name, calendar }] : [];
+  });
+  const peopleCount = data?.import.readyEmployeeCount ?? 0;
+  const withoutLocation =
+    peopleCount - locations.reduce((sum, { peopleCount: count }) => sum + count, 0);
+  const defaultCalendar =
+    state.calendar ?? mostUsedCalendar(chosen.map(({ calendar }) => calendar));
+  const calendars = new Set([defaultCalendar, ...chosen.map(({ calendar }) => calendar)]);
+  const everyoneInUk = [...calendars].every(isUkCalendar);
+  const { data: bankHolidays } = useQuery(BankHolidaysOfYearDocument, {
+    variables: { calendar: defaultCalendar, year: new Date().getFullYear() },
+    skip: !everyoneInUk || calendars.size > 1 || chosen.length < locations.length,
+  });
+
+  // The policy with public holidays included is the UK's legal minimum, so only the UK is offered it.
+  const policies = (data?.timeOffSetup.annualLeavePolicies ?? []).filter(
+    ({ bankHolidaysOnTop }) => everyoneInUk || bankHolidaysOnTop,
+  );
   const policyKey =
     policies.find(({ key }) => key === state.policyKey)?.key ??
     policies[0]?.key ??
     DEFAULT_ANNUAL_LEAVE_POLICY_KEY;
   const week = state.week ?? DEFAULT_WEEK;
-  const nation = state.nation ?? DEFAULT_NATION;
-  const holidaysOf = (calendar: BankHolidayCalendar) =>
-    data?.timeOffSetup.bankHolidayCalendars.find((entry) => entry.calendar === calendar)
-      ?.countThisYear ?? 0;
-  const peopleCount = data?.import.readyEmployeeCount ?? 0;
-  const withoutLocation =
-    peopleCount - locations.reduce((sum, { peopleCount: count }) => sum + count, 0);
-  const peopleIn = (calendar: BankHolidayCalendar) =>
-    locations
-      .filter(({ name }) => nationOf(name) === calendar)
-      .reduce((sum, { peopleCount: count }) => sum + count, 0) +
-    (calendar === DEFAULT_NATION ? withoutLocation : 0);
-  // People without a location start on England and Wales whenever the file has locations.
-  const defaultNation = hasLocations ? DEFAULT_NATION : nation;
-  const calendarsInUse = hasLocations
-    ? NATIONS.filter((calendar) => peopleIn(calendar) > 0)
-    : [nation];
-
-  const nationsKnown = locations.every(({ name }) => nationOf(name));
 
   const go = (next: Partial<TimeOffSetupState>) => {
     change(next);
     goNext(search);
   };
   const turnOn = () => {
-    const chosen = locations.flatMap(({ name }) => {
-      const calendar = nationOf(name);
-      return calendar ? [{ name, calendar }] : [];
-    });
     if (chosen.length < locations.length) {
-      setNationMissing(true);
+      setCalendarMissing(true);
       // The locations sit below the fold; focus scrolls the first one still to choose into view.
-      questions.current?.querySelector<HTMLSelectElement>("select:invalid")?.focus();
+      questions.current?.querySelector<HTMLElement>("[data-missing] button")?.focus();
       return;
     }
     go({
-      // The nations on screen become the owner's, so a later visit keeps them whatever the model says then.
+      // The calendars on screen become the owner's, so a later visit keeps them whatever the model says then.
       picked: Object.fromEntries(chosen.map(({ name, calendar }) => [name, calendar])),
-      timeOff: choiceOf(chosen, defaultNation, {
+      timeOff: timeOffChoiceOf(chosen, defaultCalendar, {
         workingWeek: week,
         annualLeavePolicyKey: policyKey,
       }),
@@ -129,7 +120,7 @@ export function TimeOffStep({ search }: Props) {
               <Button type="button" variant="ghost" size="lg" onClick={() => go({ timeOff: null })}>
                 {t("setup.timeOff.skip")}
               </Button>
-              {/* Not before the suggestions arrive, so it never saves a nation the owner hasn't seen. */}
+              {/* Not before the suggestions arrive, so it never saves a calendar the owner hasn't seen. */}
               <Button
                 type="submit"
                 size="lg"
@@ -157,11 +148,8 @@ export function TimeOffStep({ search }: Props) {
               <AllowanceCards
                 policies={policies}
                 selectedKey={policyKey}
-                bankHolidays={
-                  nationsKnown && calendarsInUse.length === 1
-                    ? holidaysOf(calendarsInUse[0]!)
-                    : null
-                }
+                everyoneInUk={everyoneInUk}
+                bankHolidays={bankHolidays?.publicHolidays.length ?? null}
                 onSelect={(key) => change({ policyKey: key })}
               />
             </Question>
@@ -188,23 +176,26 @@ export function TimeOffStep({ search }: Props) {
               {hasLocations ? (
                 <LocationCalendars
                   locations={locations}
-                  nationOf={nationOf}
+                  calendarOf={calendarOf}
                   checking={checking}
-                  holidaysOf={holidaysOf}
                   onPick={(name, next) => change({ picked: { ...picked, [name]: next } })}
-                  withoutLocation={withoutLocation}
+                  withoutLocation={{
+                    peopleCount: withoutLocation,
+                    calendar: defaultCalendar,
+                    onPick: (calendar) => change({ calendar }),
+                  }}
                 />
               ) : (
-                <NationCards
-                  selected={nation}
-                  holidaysOf={holidaysOf}
-                  onSelect={(next) => change({ nation: next })}
+                <HolidayCalendarPicker
+                  label={t("setup.timeOff.everyoneCalendar")}
+                  value={defaultCalendar}
+                  onChange={(calendar) => change({ calendar })}
                 />
               )}
             </Question>
-            {nationMissing && locations.some(({ name }) => !nationOf(name)) && (
+            {calendarMissing && chosen.length < locations.length && (
               <p role="alert" className="text-sm text-destructive">
-                {t("setup.timeOff.nationMissing")}
+                {t("setup.timeOff.calendarMissing")}
               </p>
             )}
             <AlsoReady />
@@ -218,24 +209,4 @@ export function TimeOffStep({ search }: Props) {
       </SetupStepForm>
     </Layout>
   );
-}
-
-/** What setup's last page sends: terms for each nation in use, and each location's nation. */
-function choiceOf(
-  locations: readonly { name: string; calendar: BankHolidayCalendar }[],
-  defaultNation: BankHolidayCalendar,
-  defaults: Pick<TurnOnTimeOffInput["terms"][number], "workingWeek" | "annualLeavePolicyKey">,
-): TurnOnTimeOffInput {
-  const inUse = new Set([defaultNation, ...locations.map(({ calendar }) => calendar)]);
-  return {
-    terms: NATIONS.filter((nation) => inUse.has(nation)).map((nation) => ({
-      bankHolidayCalendar: nation,
-      ...defaults,
-    })),
-    locationTerms: locations.map(({ name, calendar }) => ({
-      locationName: name,
-      bankHolidayCalendar: calendar,
-    })),
-    defaultBankHolidayCalendar: defaultNation,
-  };
 }

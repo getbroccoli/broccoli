@@ -91,3 +91,4 @@ export {
   type TimeOffTypeColour,
   type TimeOffTypeIcon,
 } from "./timeOffTypeLook";
+export { isUkCalendar } from "./ukCalendar";

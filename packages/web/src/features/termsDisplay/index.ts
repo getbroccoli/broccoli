@@ -1,2 +1,2 @@
-export { calendarName } from "./calendarName";
+export { changedHolidays } from "./changedHolidays";
 export { WeekEditor } from "./WeekEditor";
