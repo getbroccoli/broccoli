@@ -2,7 +2,7 @@ import { todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Orm } from "@getbroccoli/sdk/db";
 import { createRecordHistoryReaderService, SYSTEM, type TestSeed } from "@getbroccoli/api/testing";
 
-import { OVERDUE } from "../../src/app";
+import { HOLDERS_ORDER, OVERDUE } from "../../src/app";
 import { inventory } from "./inventory";
 
 /** Inventory with a manager, a joined Sam Carter, a London office and an in-stock laptop. */
@@ -16,11 +16,12 @@ export async function laptopForSam(orm: Orm, seed: TestSeed) {
   const laptop = await kit.addAsset(manager);
   const readAsset = async () =>
     (await kit.ports.readRecordsByIds(manager, "inventory.Asset", [laptop.id]))[0]!.values;
+  /** The laptop's holdings in the order its page lists them. */
   const holdings = async () =>
     (
       await kit.ports.listRecords(manager, "inventory.Holding", {
         filter: [{ field: "asset", inJson: [laptop.id] }],
-        order: { field: "from", direction: "DESC" },
+        order: HOLDERS_ORDER,
       })
     ).edges.map(({ node }) => node.values);
   /** The assets the Overdue view lists. */

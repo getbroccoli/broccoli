@@ -1,3 +1,4 @@
+export { AppPageNotFound } from "./AppPageNotFound";
 export { AppShell } from "./AppShell";
 export { AuthCard } from "./AuthCard";
 export { FullScreenFrame } from "./FullScreenFrame";

@@ -70,6 +70,7 @@ export function LabelChoices({ record, selectedIds, canChange, busy, save }: Pro
   return (
     <div className="flex flex-col gap-2">
       <Input
+        autoFocus
         value={search}
         readOnly={busy}
         placeholder={t("labels.searchOrCreate")}

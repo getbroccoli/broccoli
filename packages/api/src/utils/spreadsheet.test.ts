@@ -14,3 +14,11 @@ it("reads an exported CSV back as the text it was made from", async () => {
 
   expect(await readSpreadsheet(Buffer.from(csvTextOf(rows)))).toEqual([{ name: null, rows }]);
 });
+
+it("reads a CSV cell written as quoted formula text as that text", async () => {
+  const csv = Buffer.from('Serial number\n"=""00123"""');
+
+  expect(await readSpreadsheet(csv)).toEqual([
+    { name: null, rows: [["Serial number"], ["00123"]] },
+  ]);
+});

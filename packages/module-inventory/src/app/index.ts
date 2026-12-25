@@ -1,7 +1,7 @@
 export { assetActions } from "./assetActions";
 export { createAssets } from "./assetCreate";
 export { ASSET_CUSTOM_FIELDS } from "./assetCustomFields";
-export { assetPage } from "./assetPage";
+export { assetPage, HOLDERS_ORDER } from "./assetPage";
 export { assetRecordType } from "./assetRecordType";
 export { categoryActions } from "./categoryActions";
 export { categoryRecordType } from "./categoryRecordType";

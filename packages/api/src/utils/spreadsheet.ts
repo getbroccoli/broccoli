@@ -40,16 +40,18 @@ function csvSheet(bytes: Uint8Array): SpreadsheetSheet[] | null {
 }
 
 /**
- * Formula text worked out, never evaluated or fetched: a HYPERLINK's literal label, or its
- * literal link without one; blank for any other formula, whose result is unknown.
+ * Formula text worked out, never evaluated or fetched: a quoted text such as `="00123"`, which
+ * keeps its leading zeros in Excel, a HYPERLINK's literal label, or its literal link without one;
+ * blank for any other formula, whose result is unknown.
  */
 function displayedText(cell: string): string {
   if (!cell.startsWith("=")) {
     return cell;
   }
   const hyperlink = HYPERLINK.exec(cell);
-  const shown = hyperlink?.[2] ?? hyperlink?.[1] ?? "";
+  const shown = QUOTED_TEXT.exec(cell)?.[1] ?? hyperlink?.[2] ?? hyperlink?.[1] ?? "";
   return shown.replaceAll('""', '"').trim();
 }
 
+const QUOTED_TEXT = /^=\s*"((?:[^"]|"")*)"\s*$/;
 const HYPERLINK = /^=\s*HYPERLINK\s*\(\s*"((?:[^"]|"")*)"\s*(?:[,;]\s*"((?:[^"]|"")*)"\s*)?\)$/i;

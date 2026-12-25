@@ -24,6 +24,7 @@ const HOLDING_FIELDS: FieldDescription[] = [
   { name: "holder", label: "Holder", kind: "person", filterable: true },
   { name: "from", label: "From", kind: "date", sortable: true },
   { name: "until", label: "Until", kind: "date", sortable: true },
+  { name: "handedOutAt", label: "Handed out", kind: "datetime", sortable: true },
   { name: "returnBy", label: "Return by", kind: "date", pastTone: "NEGATIVE" },
   {
     name: "conditionOut",
@@ -64,6 +65,7 @@ export function holdingRecordType(orm: Orm): RecordTypeRegistration {
         holder: inventoryHoldings.employeeId,
         from: inventoryHoldings.from,
         until: inventoryHoldings.until,
+        handedOutAt: inventoryHoldings.createdAt,
         returnBy: inventoryHoldings.returnBy,
         conditionOut: inventoryHoldings.conditionOut,
         conditionIn: inventoryHoldings.conditionIn,

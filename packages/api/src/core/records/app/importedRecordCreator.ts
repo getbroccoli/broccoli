@@ -1,5 +1,5 @@
 import { ApplicationError, type FieldError, type Logger } from "@getbroccoli/sdk";
-import type { Transact, Tx } from "@getbroccoli/sdk/db";
+import type { Transact } from "@getbroccoli/sdk/db";
 import type {
   RecordType,
   RecordTypeRegistration,
@@ -9,18 +9,23 @@ import type {
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
-  registrationOf,
+  newLinkedRecords,
+  newRecordKey,
   type ImportProblem,
   type ImportRowReview,
   type NewLinkedRecord,
 } from "../domain";
+import { createLinkedRecordCreator, type LinkTypes } from "./linkedRecordCreator";
 
 /**
  * Creates one reviewed import row's record through its type, with the new linked records it names
  * through theirs, then its custom field values.
  */
 export interface ImportedRecordCreator {
-  /** The rows, each ready one with its custom field values no save takes, or what its type's `check` finds. */
+  /**
+   * The rows, each ready one with its custom field values no save takes, what its type's `check`
+   * finds, or what the `check` of a new linked record's type finds about that record.
+   */
   check(
     ctx: SecurityContext,
     target: ImportTarget,
@@ -35,7 +40,7 @@ export interface ImportedRecordCreator {
     ctx: SecurityContext,
     target: ImportTarget,
     values: ImportRowReview["values"],
-    linked: readonly LinkedToCreate[],
+    linked: readonly NewLinkedRecord[],
   ): Promise<{ created: boolean; linkedIds: string[]; problem: ImportProblem | null }>;
 }
 
@@ -44,12 +49,7 @@ export interface ImportTarget {
   registration: RecordTypeRegistration;
   /** The type's custom field ids; core saves those, never the module. */
   customIds: ReadonlySet<string>;
-}
-
-/** A new linked record and its type. */
-export interface LinkedToCreate {
-  recordType: RecordType;
-  record: NewLinkedRecord;
+  linkTypes: LinkTypes;
 }
 
 export interface ImportedRecordCreatorDependencies {
@@ -71,8 +71,9 @@ export function createImportedRecordCreator({
   setFields,
   customFieldErrors,
 }: ImportedRecordCreatorDependencies): ImportedRecordCreator {
+  const linkedRecords = createLinkedRecordCreator(registry);
   return {
-    async check(ctx, { recordType, registration, customIds }, rows) {
+    async check(ctx, { recordType, registration, customIds, linkTypes }, rows) {
       const checked = rows.map((row) =>
         row.problems.length > 0
           ? row
@@ -83,24 +84,33 @@ export function createImportedRecordCreator({
         ctx,
         ready.map(({ values }) => splitValues(values, customIds).own),
       );
-      if (!refusals) return checked;
-      const refused = new Map(ready.map((row, index) => [row, refusals[index]]));
+      const refused = new Map(ready.map((row, index) => [row, refusals?.[index]]));
+      const accepted = ready.filter((row) => !refused.get(row));
+      const linkedRefused = await linkedRecords.check(ctx, linkTypes, newLinkedRecords(accepted));
       return checked.map((row) => {
+        if (row.problems.length > 0) return row;
         const refusal = refused.get(row);
-        return refusal ? { ...row, problems: [refusalOf(refusal, recordType, row.values)] } : row;
+        if (refusal) return { ...row, problems: [refusalOf(refusal, recordType, row.values)] };
+        const problems = row.newRecords.flatMap((record) => {
+          const linkedRefusal = linkedRefused.get(newRecordKey(record));
+          return linkedRefusal ? [linkedRefusalOf(linkedRefusal, linkTypes, record)] : [];
+        });
+        return { ...row, problems };
       });
     },
-    async createRow(ctx, { recordType, registration, customIds }, values, linked) {
+    async createRow(ctx, { recordType, registration, customIds, linkTypes }, values, linked) {
       const { own, custom } = splitValues(values, customIds);
       let id: string;
       let linkedIds: string[];
-      let creating: LinkedToCreate | null = null;
+      let creating: NewLinkedRecord | null = null;
       try {
         ({ id, linkedIds } = await transact(async (tx) => {
           const ids: string[] = [];
-          for (creating of linked) ids.push(await createLinked(ctx, tx, creating));
+          for (creating of linked) {
+            ids.push(await linkedRecords.create(ctx, tx, linkTypes, creating));
+          }
           creating = null;
-          const links = Object.fromEntries(linked.map(({ record }, i) => [record.field, ids[i]]));
+          const links = Object.fromEntries(linked.map(({ field }, i) => [field, ids[i]]));
           return {
             id: await registration.create!.run(ctx, tx, { ...own, ...links }),
             linkedIds: ids,
@@ -111,7 +121,7 @@ export function createImportedRecordCreator({
           created: false,
           linkedIds: [],
           problem: creating
-            ? linkedRefusalOf(error, creating)
+            ? linkedRefusalOf(error, linkTypes, creating)
             : refusalOf(error, recordType, values),
         };
       }
@@ -142,19 +152,14 @@ export function createImportedRecordCreator({
     );
   }
 
-  async function createLinked(
-    ctx: SecurityContext,
-    tx: Tx,
-    { recordType, record }: LinkedToCreate,
-  ) {
-    const { port, create } = registrationOf(registry, recordType)!;
-    return create!.run(ctx, tx, { ...record.values, [port!.title]: record.title });
-  }
-
   /** The problem, on its link field, of a new linked record its type refused. */
-  function linkedRefusalOf(error: unknown, { recordType, record }: LinkedToCreate): ImportProblem {
-    const { text } = refusalOf(error, recordType, {});
-    return { field: record.field, code: "LINKED_RECORD_REFUSED", text };
+  function linkedRefusalOf(
+    error: unknown,
+    linkTypes: LinkTypes,
+    { field }: NewLinkedRecord,
+  ): ImportProblem {
+    const { text } = refusalOf(error, linkTypes.get(field)!, {});
+    return { field, code: "LINKED_RECORD_REFUSED", text };
   }
 
   /**

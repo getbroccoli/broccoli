@@ -12,8 +12,20 @@ export async function refuseInactiveCategory(db: Orm | Tx, categoryId: string): 
     .from(inventoryCategories)
     .where(eq(inventoryCategories.id, categoryId))
     .limit(1);
-  if (!row || row.active) return;
-  throw new ApplicationError("INVALID_INPUT", INACTIVE, [
+  if (row?.active === false) throw inactiveCategory();
+}
+
+/** The ids of the categories that are switched off. */
+export async function inactiveCategories(db: Orm | Tx): Promise<ReadonlySet<string>> {
+  const rows = await ormOf(db)
+    .select({ id: inventoryCategories.id })
+    .from(inventoryCategories)
+    .where(eq(inventoryCategories.active, false));
+  return new Set(rows.map(({ id }) => id));
+}
+
+export function inactiveCategory(): ApplicationError {
+  return new ApplicationError("INVALID_INPUT", INACTIVE, [
     { field: "category", code: "inactive", message: INACTIVE },
   ]);
 }

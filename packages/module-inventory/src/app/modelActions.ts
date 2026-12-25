@@ -8,11 +8,11 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 import { modelRepository } from "../db";
 import { CATEGORY } from "../domain";
 import { requireEvery } from "./access";
-import { refuseInactiveCategory } from "./activeCategory";
+import { inactiveCategories, inactiveCategory, refuseInactiveCategory } from "./activeCategory";
 import { refuseTakenModelName, takenModelName } from "./modelNames";
 import { MODEL, MODEL_RECORD_TYPE } from "./names";
 
-const ADD_MODEL_PARAMS = z.strictObject({
+export const ADD_MODEL_PARAMS = z.strictObject({
   name: z
     .string()
     .trim()
@@ -84,7 +84,10 @@ export function createModels(orm: Orm | Tx, records: Records, logger?: Logger): 
   };
 }
 
-/** Why each row can't be added, before any is: its own values, or a name in use or on an earlier row. */
+/**
+ * Why each row can't be added, before any is: its own values, an inactive category, or a name in
+ * use or on an earlier row.
+ */
 async function rowRefusals(
   orm: Orm | Tx,
   ctx: SecurityContext,
@@ -94,9 +97,11 @@ async function rowRefusals(
   const checked = rows.map(checkedRow);
   const names = checked.flatMap((row) => (row instanceof ApplicationError ? [] : [row.name]));
   const taken = await modelRepository(orm).takenNames(names);
+  const inactive = await inactiveCategories(orm);
   const seen = new Set<string>();
   return checked.map((row) => {
     if (row instanceof ApplicationError) return row;
+    if (inactive.has(row.category ?? CATEGORY.OTHER)) return inactiveCategory();
     if (taken.has(row.name)) return takenModelName(row.name);
     if (seen.has(row.name)) return nameRepeated(row.name);
     seen.add(row.name);
