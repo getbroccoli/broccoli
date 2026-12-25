@@ -20,7 +20,6 @@ export function LabelsPage() {
   });
   if (!data) return loading ? <Skeleton className="h-96 rounded-xl" /> : <LoadFailed />;
   if (!data.appPage) {
-    // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router's not-found signal is a plain object.
     throw notFound();
   }
   const labels = assetLabels(data.recordsByIds, ids, window.location.origin);

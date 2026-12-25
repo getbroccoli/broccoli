@@ -1,5 +1,3 @@
-/* eslint-disable max-lines -- Keep the app-page HTTP contracts on the shared page fixtures. */
-
 import { onTestFinished } from "vitest";
 import { exampleModule, exampleMigrations } from "@getbroccoli/module-example";
 import type { AppPageDeclaration } from "@getbroccoli/sdk/module";

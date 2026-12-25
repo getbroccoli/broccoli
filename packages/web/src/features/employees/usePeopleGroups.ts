@@ -1,5 +1,4 @@
-// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Each group reads its own pages on demand, which a rendered query cannot.
-import { useApolloClient, useQuery, useReactiveVar } from "@apollo/client/react";
+import { useQuery, useReactiveVar } from "@apollo/client/react";
 import type { DataTableGroup } from "@getbroccoli/web-sdk/ui";
 
 import {
@@ -8,7 +7,7 @@ import {
   type EmployeesQueryVariables,
   PeopleDepartmentGroupsDocument,
 } from "@/__generated__/graphql";
-import { recordListsRevision } from "@/apollo";
+import { recordListsRevision, useReadQuery } from "@/apollo";
 import { t } from "@/i18n";
 import { FRESH_READ, groupMoreOf, useGroupRows } from "@/lib/listPage";
 
@@ -34,7 +33,7 @@ function usePeopleGroups({
   variables: EmployeesQueryVariables;
   skip: boolean;
 }) {
-  const client = useApolloClient();
+  const readQuery = useReadQuery();
   const groups = useQuery(PeopleDepartmentGroupsDocument, {
     variables: { filter: variables.filter },
     skip: skip || !grouped,
@@ -56,7 +55,7 @@ function usePeopleGroups({
           ? { field: "department", isEmpty: true }
           : { field: "department", equalsJson: groupId };
       // Through the cache, so a selected person's row is there for the bulk bar.
-      const { data } = await client.query({
+      const { data } = await readQuery({
         query: EmployeesDocument,
         variables: {
           ...variables,

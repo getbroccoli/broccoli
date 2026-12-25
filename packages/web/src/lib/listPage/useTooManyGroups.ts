@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { applicationErrorOf } from "@/apollo";
 
@@ -13,9 +13,9 @@ export function useTooManyGroups(error: unknown, field: string | undefined, clea
     applicationErrorOf(error)?.fieldErrors.some(({ code }) => code === "too_many_groups") ?? false;
   // Remembered while rendering, as the refusal goes away with the grouping it refused.
   if (refused && field && !tooMany.has(field)) setTooMany(new Set([...tooMany, field]));
+  const onRefused = useEffectEvent(clear);
   useEffect(() => {
-    if (refused) clear();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new refusal drops the grouping
+    if (refused) onRefused();
   }, [refused]);
   return tooMany;
 }

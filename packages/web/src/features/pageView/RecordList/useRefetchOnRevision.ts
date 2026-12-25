@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 
 import { listReadsAgain } from "./recordListTotal";
 
@@ -14,13 +14,12 @@ export function useRefetchOnRevision(
   resetting: boolean,
 ) {
   const at = useRef({ revision, reset, resetting });
+  const readAgain = useEffectEvent(refetch);
   useEffect(() => {
     const next = { revision, reset, resetting };
     const changed = listReadsAgain(at.current, next);
     if (changed && loading) return;
     at.current = next;
-    if (changed) void refetch();
-    // Only a new live revision or the end of an access reset re-reads the rows and total.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (changed) void readAgain();
   }, [revision, reset, resetting, loading]);
 }

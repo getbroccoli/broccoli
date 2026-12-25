@@ -295,14 +295,22 @@ test("allows a listed element through its index and refuses its inner files", ()
 
 test("refuses an element the list does not name, a file in no element and a test file", () => {
   const messages = lintElements(
-    'import "../tax";\nimport "../../package.json";\nimport "./billing.test";',
+    'import "../tax";\nimport "../../notes.json";\nimport "./billing.test";',
   );
 
   expect(messages).toMatchObject([
     importRefusal("../tax", 1),
-    importRefusal("../../package.json", 2),
+    importRefusal("../../notes.json", 2),
     importRefusal("./billing.test", 3),
   ]);
+});
+
+test("lets a package read its own manifests, but not another package's", () => {
+  const messages = lintElements(
+    'import "../../package.json";\nimport "../../broccoli-module.json";\nimport "../payroll/package.json";',
+  );
+
+  expect(messages).toMatchObject([importRefusal("../payroll/package.json", 3)]);
 });
 
 test("lets an element's tests import what testsMayImport lists for them", () => {
@@ -375,7 +383,14 @@ function lintElements(code, filename = "src/billing/index.ts") {
   ]) {
     writeFileSync(join(packageDir, "src", file), "export {};");
   }
-  writeFileSync(join(packageDir, "package.json"), "{}");
+  for (const file of [
+    "package.json",
+    "broccoli-module.json",
+    "notes.json",
+    "src/payroll/package.json",
+  ]) {
+    writeFileSync(join(packageDir, file), "{}");
+  }
   return new Linter({ cwd: packageDir }).verify(
     code,
     [...importRulesConfig(packageDir), { languageOptions: { parser: tseslint.parser } }],

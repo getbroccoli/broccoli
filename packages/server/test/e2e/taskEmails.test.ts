@@ -27,9 +27,8 @@ import {
   TEST_OWNER,
   type TestEnv,
   transactWithApprovals,
+  approvalExample,
 } from "#test/support";
-// eslint-disable-next-line broccoliImports/import-rules -- Share the approval page fixture with the approvals test.
-import { approvalExample } from "../support/example";
 
 test("a manager and starter receive distinct task emails and the manager can open their task", async () => {
   const relay = await startFakeMailRelay();

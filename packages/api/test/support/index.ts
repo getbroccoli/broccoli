@@ -290,7 +290,7 @@ export { holdTableLock, liveState, PG_RESTORE, snapshot, tableExists } from "./l
 export { addFailedStartResidue, liveWithRequestedRelease } from "./releaseRestoreFixture";
 export { RESTORE_FAILED_MIGRATION } from "./releaseRestoreFixture";
 export { sandboxRows, sandboxRunState, sandboxStateSnapshot } from "./sandboxRows";
-export { storeExamplePackage } from "./examplePackage";
+export { buildExamplePackage, buildExampleVersion, storeExamplePackage } from "./examplePackage";
 export { uploadTicket } from "./modulePackageUpload";
 export { createCaptureMailer, renderEmail } from "../../src/integrations/mail";
 

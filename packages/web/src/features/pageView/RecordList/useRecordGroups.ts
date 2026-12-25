@@ -1,5 +1,4 @@
-// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Each group reads its own pages on demand, which a rendered query cannot.
-import { useApolloClient, useQuery, useReactiveVar } from "@apollo/client/react";
+import { useQuery, useReactiveVar } from "@apollo/client/react";
 
 import {
   type RecordFieldFilter,
@@ -8,7 +7,7 @@ import {
   RecordListRowsDocument,
   type RecordListRowsQueryVariables,
 } from "@/__generated__/graphql";
-import { recordListsRevision } from "@/apollo";
+import { recordListsRevision, useReadQuery } from "@/apollo";
 import { FRESH_READ, type GroupRows, useGroupRows } from "@/lib/listPage";
 
 type Edge = RecordListRowsQuery["records"]["edges"][number];
@@ -36,7 +35,7 @@ export function useRecordGroups({
   rows: Omit<RecordListRowsQueryVariables, "after" | "first">;
   skip: boolean;
 }) {
-  const client = useApolloClient();
+  const readQuery = useReadQuery();
   const groups = useQuery(RecordListGroupsDocument, {
     variables: {
       recordType: variables.recordType,
@@ -61,7 +60,7 @@ export function useRecordGroups({
     readPage: async (groupId, page) => {
       const group = groupFilterOf(field!, valueById.get(groupId));
       const filter = [...[variables.filter ?? []].flat(), group];
-      const { data } = await client.query({
+      const { data } = await readQuery({
         query: RecordListRowsDocument,
         variables: {
           ...variables,

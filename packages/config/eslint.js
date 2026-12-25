@@ -16,6 +16,8 @@ export {
 } from "./webDocuments.js";
 
 const MAX_LINES_PER_FILE = 300;
+// Cases that share fixtures stay together, so a test file may run longer.
+const MAX_LINES_PER_TEST_FILE = 600;
 
 // Letters and digits only: camelCase, or PascalCase for React components and their folders.
 const CAMEL_OR_PASCAL_CASE = "+([a-zA-Z0-9])";
@@ -68,12 +70,30 @@ export function eslintConfig(packageDir) {
         parserOptions: { projectService: true, tsconfigRootDir: packageDir },
       },
       rules: {
-        "max-lines": [
+        "max-lines": maxLines(MAX_LINES_PER_FILE),
+        // Modules fill interfaces such as Jobs by declaration merging (RULE65).
+        "@typescript-eslint/no-empty-object-type": ["error", { allowInterfaces: "always" }],
+        // Vitest reads a fixture's dependencies from its first parameter, `{}` for none.
+        "no-empty-pattern": ["error", { allowObjectPatternsAsParameters: true }],
+        // TanStack Router's redirect and not-found signals are thrown, but are no errors.
+        "@typescript-eslint/only-throw-error": [
           "error",
-          { max: MAX_LINES_PER_FILE, skipBlankLines: true, skipComments: true },
+          {
+            allow: [
+              {
+                from: "package",
+                package: "@tanstack/router-core",
+                name: ["Redirect", "NotFoundError"],
+              },
+            ],
+          },
         ],
         "no-restricted-syntax": restrictedSyntax(),
       },
+    },
+    {
+      files: ["**/*.test.{ts,tsx}"],
+      rules: { "max-lines": maxLines(MAX_LINES_PER_TEST_FILE) },
     },
     {
       files: ["**/*.email.ts"],
@@ -114,4 +134,8 @@ export function eslintConfig(packageDir) {
     // What each folder may import: see the package's importRules.json.
     importRulesConfig(packageDir),
   );
+}
+
+function maxLines(max) {
+  return ["error", { max, skipBlankLines: true, skipComments: true }];
 }

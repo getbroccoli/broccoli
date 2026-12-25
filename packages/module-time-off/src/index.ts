@@ -7,7 +7,6 @@ import type { Employees } from "@getbroccoli/sdk/employees";
 import type { Records, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 import type { ModulePermissions } from "@getbroccoli/sdk/security";
 
-// eslint-disable-next-line broccoliImports/import-rules -- the package's own metadata, outside its source folders.
 import packageJson from "../package.json" with { type: "json" };
 
 import {

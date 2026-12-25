@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Keep the setup gate cases on the shared flow fixtures. */
 import { isRedirect } from "@tanstack/react-router";
 import { assert, expect, it } from "vitest";
 

@@ -1,5 +1,5 @@
 import { NetworkStatus } from "@apollo/client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 /** How many rows a group shows at first, and how many more each "Show more" adds. */
 const GROUP_PAGE_SIZE = 20;
@@ -148,11 +148,11 @@ export function useGroupRows<Row>({
 
   const toLoad = groupsToRead(shown, groupIds ?? [], folded);
   const toLoadKey = toLoad.join("\n");
-  useEffect(() => {
+  const loadFirstRows = useEffectEvent(() => {
     for (const id of toLoad) load(id, null);
-    // Keyed by the groups to load, so a render that needs the same ones starts nothing new.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [toLoadKey, shown.epoch]);
+  });
+  // Keyed by the groups to load, so a render that needs the same ones starts nothing new.
+  useEffect(() => loadFirstRows(), [toLoadKey, shown.epoch]);
 
   return {
     rowsOf: (groupId: string) => byGroup.get(groupId),
@@ -164,12 +164,11 @@ export function useGroupRows<Row>({
 /** Reads a grouped list's counts again when a change gives its rows a new revision. */
 function useCountsRefetch(revision: number, refetch: () => void) {
   const countedAt = useRef(revision);
+  const readAgain = useEffectEvent(refetch);
   useEffect(() => {
     if (countedAt.current === revision) return;
     countedAt.current = revision;
-    refetch();
-    // Only a new revision reads the counts again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    readAgain();
   }, [revision]);
 }
 

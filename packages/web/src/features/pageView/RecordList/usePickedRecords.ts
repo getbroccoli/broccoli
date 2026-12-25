@@ -1,10 +1,9 @@
-// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Chips may pick records of several types, and one rendered query reads only one.
-import { useApolloClient } from "@apollo/client/react";
 import { useCache } from "@getbroccoli/web-sdk/data";
 import type { FilterChip, FilterFieldOption } from "@getbroccoli/web-sdk/ui";
 import { useEffect, useState } from "react";
 
 import { RecordListLinkedTitlesDocument } from "@/__generated__/graphql";
+import { useReadQuery } from "@/apollo";
 
 import { cachedRecordTitle } from "./cache";
 import type { ListField } from "../listField";
@@ -18,7 +17,7 @@ export function usePickedRecords(
   fields: readonly ListField[],
   chips: readonly FilterChip[],
 ): (field: ListField) => FilterFieldOption[] {
-  const client = useApolloClient();
+  const readQuery = useReadQuery();
   const cache = useCache();
   const [reads, setReads] = useState<ReadonlyMap<string, RecordNameRead>>(new Map());
   const missing = fields.flatMap(({ kind, name, to }) => {
@@ -40,12 +39,12 @@ export function usePickedRecords(
               ...variables.ids.map((id) => [readKey(variables.recordType, id), read] as const),
             ]),
         );
-      client.query({ query: RecordListLinkedTitlesDocument, variables }).then(
+      readQuery({ query: RecordListLinkedTitlesDocument, variables }).then(
         () => finish("answered"),
         () => finish("failed"),
       );
     }
-  }, [client, missingKey]);
+  }, [readQuery, missingKey]);
   const chipsKey = JSON.stringify(chips);
   useEffect(() => {
     const retryFailed = () =>

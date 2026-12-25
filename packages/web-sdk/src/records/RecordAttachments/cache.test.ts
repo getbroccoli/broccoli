@@ -11,7 +11,6 @@ const variables = { recordType: "acme.example.Item", recordId: "item-1" };
 
 it("forgets a deleted attachment and keeps the record's later loaded pages", () => {
   const cache = new InMemoryCache();
-  // eslint-disable-next-line no-restricted-properties -- Seed the cache as if the attachments query had returned.
   cache.writeQuery({
     query: RecordAttachmentsDocument,
     variables,

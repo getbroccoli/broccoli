@@ -7,7 +7,6 @@ import { lazyRouteComponent } from "@getbroccoli/web-sdk/router";
 import { Receipt } from "@phosphor-icons/react";
 import { lazy } from "react";
 
-// eslint-disable-next-line broccoliImports/import-rules -- the package's own metadata, outside its source folders.
 import { broccoli } from "../package.json";
 import introspection from "./__generated__/possible-types";
 import { connectionTypes, typePolicies } from "./__generated__/type-policies";

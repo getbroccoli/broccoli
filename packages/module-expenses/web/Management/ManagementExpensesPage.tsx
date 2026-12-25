@@ -26,7 +26,6 @@ export function ManagementExpensesPage() {
   const viewer = useViewer();
   // A direct address without Finance, Admin or Owner is not this page.
   if (!canPayClaims(viewer)) {
-    // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router's not-found signal is a plain object.
     throw notFound();
   }
   const search = managementSearch(useSearch({ from: "/_authenticated/management/expenses" }));

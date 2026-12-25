@@ -56,13 +56,13 @@ const APOLLO_HOOKS = [
 ];
 
 /**
- * RULE63 in docs/code-quality.md: a web package's feature writes the Apollo cache only in its `cache.ts`.
+ * RULE63 in docs/code-quality.md: a web package's feature writes the Apollo cache only in its `cache.ts`; its tests may stand in for one.
  * @param {{ folder: string; ignores?: string[] }} options The source folder, and other files that may write it.
  */
 export function cacheWritesConfig({ folder, ignores = [] }) {
   return {
     files: [`${folder}/**/*.{ts,tsx}`],
-    ignores: [`${folder}/**/cache.ts`, ...ignores],
+    ignores: [`${folder}/**/cache.ts`, `${folder}/**/*.test.{ts,tsx}`, ...ignores],
     rules: {
       "no-restricted-properties": [
         "error",

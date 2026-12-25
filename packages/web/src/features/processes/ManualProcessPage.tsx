@@ -135,7 +135,6 @@ export function ManualProcessPage({ moduleId, processKey, recordId, runId }: Pro
   }, [endedRunId, handedToViewer, checkEnded, navigate, moduleId, processKey]);
 
   const opened = runId ? resumed : started;
-  // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router's not-found signal is a plain object.
   if (opened.payloadError?.__typename === "NotFoundError") throw notFound();
   // eslint-disable-next-line @typescript-eslint/only-throw-error -- Apollo's errors are Error instances typed as ErrorLike.
   if (opened.error && !opened.payloadError) throw opened.error;

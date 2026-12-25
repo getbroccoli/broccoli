@@ -14,7 +14,6 @@ export const EXAMPLE_MODULES = [
 ];
 
 export const exampleTest = test.extend<{ env: TestEnv }>({
-  // eslint-disable-next-line no-empty-pattern -- Vitest reads fixture dependencies from this pattern.
   env: async ({}, use) => {
     const env = await TestEnv.start({ modules: EXAMPLE_MODULES });
     try {

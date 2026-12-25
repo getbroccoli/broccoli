@@ -1,5 +1,3 @@
-/* eslint-disable max-lines -- Keep the runner cases on the shared claim fixture. */
-
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";

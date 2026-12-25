@@ -1,5 +1,3 @@
-// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Select all reads the matching ids once, outside any rendered query.
-import { useApolloClient } from "@apollo/client/react";
 import { useCallback } from "react";
 
 import {
@@ -7,6 +5,7 @@ import {
   type RecordListIdsQuery,
   type RecordListIdsQueryVariables,
 } from "@/__generated__/graphql";
+import { useReadQuery } from "@/apollo";
 import { FRESH_READ } from "@/lib/listPage";
 
 /** Reads the ids of the first `limit` records the list matches, in its order, a hundred at a time. */
@@ -16,13 +15,13 @@ export function useReadIds({
   order,
   search,
 }: Pick<RecordListIdsQueryVariables, "recordType" | "filter" | "order" | "search">) {
-  const client = useApolloClient();
+  const readQuery = useReadQuery();
   const queryKey = JSON.stringify({ recordType, filter, order, search });
   return useCallback(
     async (limit: number) => {
       const ids: string[] = [];
       const read = (after: string | null) =>
-        client.query({
+        readQuery({
           query: RecordListIdsDocument,
           variables: { ...(JSON.parse(queryKey) as RecordListIdsQueryVariables), after },
           // The ids must match the server now; they never need the cache.
@@ -37,6 +36,6 @@ export function useReadIds({
       } while (after && ids.length < limit);
       return ids.slice(0, limit);
     },
-    [client, queryKey],
+    [readQuery, queryKey],
   );
 }

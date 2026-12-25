@@ -17,7 +17,6 @@ import { declaredOperations } from "../../../core/security";
 
 /** Time off as its manifest declares its operation. */
 const TIME_OFF = {
-  // eslint-disable-next-line broccoli-modules/module-id -- the test declares a module manifest.
   id: "timeOff",
   permissions: {
     operations: [

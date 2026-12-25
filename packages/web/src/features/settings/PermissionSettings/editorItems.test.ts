@@ -162,6 +162,5 @@ const OPERATIONS = [
   { key: "MANAGE_WORKSPACE", module: null, label: null },
   { key: "MANAGE_PERMISSIONS", module: null, label: null },
   { key: "employees.MANAGE_TERMS", module: "employees", label: "Terms and working weeks" },
-  // eslint-disable-next-line broccoli-modules/module-id -- the test names a module id to group its operation.
   { key: "timeOff.MANAGE_SETTINGS", module: "timeOff", label: "Time off settings" },
 ];

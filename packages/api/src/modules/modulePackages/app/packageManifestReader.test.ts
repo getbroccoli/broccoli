@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { beforeAll, expect, it } from "vitest";
-import { migrationPackage, prepareClaimedPackageMigrations } from "#test/support";
+import {
+  migrationPackage,
+  prepareClaimedPackageMigrations,
+  buildExamplePackage,
+} from "#test/support";
 import { MAX_MIGRATION_PLAN_BYTES } from "../domain";
 
-// eslint-disable-next-line broccoliImports/import-rules -- Package the example fixture without a runtime dependency.
-import { buildExamplePackage } from "../../../../../module-example/test/support/buildExamplePackage";
 import { measurePackageMigrationPlan, readPackageManifest } from "./packageManifestReader";
 
 let archive: Buffer;

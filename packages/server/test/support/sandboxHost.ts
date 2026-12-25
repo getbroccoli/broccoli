@@ -40,7 +40,6 @@ export const sandboxSettingsTest = sandboxAgentTest.extend<{
   browser: Browser;
   runServing: (origin: string) => Promise<boolean>;
 }>({
-  // eslint-disable-next-line no-empty-pattern -- Vitest reads fixture dependencies from this pattern.
   runServing: async ({}, use) => {
     await use(() => Promise.resolve(true));
   },

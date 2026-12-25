@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Keep the filter chip and value cases on the shared field fixtures. */
 import { expect, it } from "vitest";
 
 import { formatCalendarDate } from "../../format";

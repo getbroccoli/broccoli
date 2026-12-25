@@ -1,6 +1,6 @@
 import { useReactiveVar } from "@apollo/client/react";
 import type { BulkSelectAll } from "@getbroccoli/web-sdk/ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { recordListsRevision } from "@/apollo";
 
@@ -57,11 +57,13 @@ export function useSelectAll({
       // Without the ids the bar keeps to the rows on screen; the next query tries again.
       .catch(() => asked.current === ask && setRead(undefined));
   }, [reads, readIds, revision]);
-  useEffect(() => {
-    const kept = current && withoutLeft(selectedIds, current.before, current.ids);
+  // Only new ids can show that a row left; ticking rows never does.
+  const dropLeft = useEffectEvent(({ before, ids }: { before: string[]; ids: string[] }) => {
+    const kept = withoutLeft(selectedIds, before, ids);
     if (kept) select(kept);
-    // Only new ids can show that a row left; ticking rows never does.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => {
+    if (current) dropLeft(current);
   }, [current]);
   return offer;
 }

@@ -1,7 +1,6 @@
 import { defineWebModule } from "@getbroccoli/web-sdk/module";
 import { lazyRouteComponent } from "@getbroccoli/web-sdk/router";
 
-// eslint-disable-next-line broccoliImports/import-rules -- the package's own manifest, outside its source folders.
 import manifest from "../broccoli-module.json" with { type: "json" };
 
 /** The module's package-only route exercises lazy loading in the app. */

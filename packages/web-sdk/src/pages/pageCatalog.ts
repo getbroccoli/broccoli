@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-// eslint-disable-next-line broccoliImports/import-rules -- the package's own metadata, outside its source folders.
 import packageJson from "../../package.json" with { type: "json" };
 import { inputFormPropsSchema } from "./inputForm";
 import { dynamicText, menuPropsSchema, phosphorIcon, stateReadSchema } from "./textSchema";

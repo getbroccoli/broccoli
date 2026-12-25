@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Keep the export cases on the shared field fixtures. */
 import { expect, it } from "vitest";
 import type { FieldError } from "@getbroccoli/sdk";
 import type { FieldDescription, HistoryAuthor } from "@getbroccoli/sdk/records";

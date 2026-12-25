@@ -1,8 +1,8 @@
-// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Select all reads the matching people's ids once, outside any rendered query.
-import { useApolloClient, useReactiveVar } from "@apollo/client/react";
+import { useReactiveVar } from "@apollo/client/react";
 import { useCallback, useState } from "react";
 
 import { EmployeesDocument, type EmployeesQueryVariables } from "@/__generated__/graphql";
+import { useReadQuery } from "@/apollo";
 import { FRESH_READ, useSelectAll } from "@/lib/listPage";
 
 import { employeeListsRevision } from "./cache";
@@ -69,14 +69,16 @@ export function usePeopleSelectAll({
 
 /** Reads the ids of the first `limit` people the list matches; it also caches their rows for the bulk bar. */
 function useReadEmployeeIds({ filter, orderBy }: EmployeesQueryVariables) {
-  const client = useApolloClient();
+  const readQuery = useReadQuery();
   // A save that changes the list reads the ids again.
-  const key = JSON.stringify([filter, orderBy, useReactiveVar(employeeListsRevision)]);
+  const revision = useReactiveVar(employeeListsRevision);
+  const queryKey = JSON.stringify({ filter, orderBy, revision });
   return useCallback(
     async (limit: number) => {
-      const { data } = await client.query({
+      const query = JSON.parse(queryKey) as EmployeesQueryVariables;
+      const { data } = await readQuery({
         query: EmployeesDocument,
-        variables: { filter, orderBy, first: limit },
+        variables: { filter: query.filter, orderBy: query.orderBy, first: limit },
         // The ids must match the server now, not an older page in the cache.
         fetchPolicy: "network-only",
         context: FRESH_READ,
@@ -84,7 +86,6 @@ function useReadEmployeeIds({ filter, orderBy }: EmployeesQueryVariables) {
       return data!.employees.edges.map(({ node }) => node.id);
     },
     // Keyed by the query's text, as the variables are a new object on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [client, key],
+    [readQuery, queryKey],
   );
 }

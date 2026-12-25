@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Keep the export contracts on the shared example module registry. */
 import type { CustomFieldDeclaration } from "@getbroccoli/sdk/customFields";
 import { sql, type Orm, type Transact } from "@getbroccoli/sdk/db";
 import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";

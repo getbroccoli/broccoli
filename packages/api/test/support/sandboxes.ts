@@ -44,7 +44,6 @@ export const demoSandbox = {
 } as const;
 export const sandboxTest = test.extend<{ live: SandboxLive; databaseUrl: string; orm: Orm }>({
   // The live database must outlast the runner and control socket's onTestFinished hooks.
-  // eslint-disable-next-line no-empty-pattern -- Vitest reads fixture dependencies from this pattern.
   databaseUrl: async ({}, use) => {
     const db = await createTestDatabase(inject("testRun"));
     onTestFinished(() => db.drop());
@@ -79,7 +78,6 @@ export const sandboxAgentTest = sandboxTest.extend<{
   live: SandboxLive;
   slotAgent: Awaited<ReturnType<typeof connectSlotAgent>>;
 }>({
-  // eslint-disable-next-line no-empty-pattern -- Vitest reads fixture dependencies from this pattern.
   env: async ({}, use) => {
     const env = await TestEnv.start();
     onTestFinished(() => env.stop());

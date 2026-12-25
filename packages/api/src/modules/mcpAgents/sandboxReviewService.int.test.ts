@@ -19,9 +19,8 @@ import {
   taskService,
   testLiveImage,
   transactor,
+  buildExampleVersion,
 } from "#test/support";
-// eslint-disable-next-line broccoliImports/import-rules -- Package the Example fixture for a second preview version.
-import { buildExampleVersion } from "../../../../module-example/test/support/buildExampleVersion";
 import { createAgentTokenService } from "../../core/agentAccess";
 import { createModuleOptionsService } from "../../core/moduleOptions";
 import { createBuildApprovals } from "../../core/sandboxes";

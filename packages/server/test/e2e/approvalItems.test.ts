@@ -18,9 +18,8 @@ import {
   TEST_OWNER,
   type TestEnv,
   transactWithApprovals,
+  approvalExample,
 } from "#test/support";
-// eslint-disable-next-line broccoliImports/import-rules -- Share the approval page fixture with the approvals test.
-import { approvalExample } from "../support/example";
 
 test("the manager decides each expense and the requester sees it partly approved", async () => {
   const { rachel, megan, id, itemIds } = await expenseApproval();

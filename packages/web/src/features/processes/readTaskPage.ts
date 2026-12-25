@@ -13,7 +13,6 @@ export async function readTaskPage(apolloClient: ApolloClient, taskId: string) {
     query: TaskPageDocument,
     variables: { taskId },
   });
-  // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router's not-found signal is a plain object.
   if (!data?.taskPage) throw notFound();
   return data.taskPage;
 }
