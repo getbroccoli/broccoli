@@ -97,7 +97,8 @@ export function importColumnsOf(rows: readonly (readonly string[])[]): ImportCol
 }
 
 /**
- * Each field whose label or name a header spells, ignoring case, spaces and punctuation. A plain
+ * Each field whose label or name a header spells, ignoring case, spaces and punctuation. A header
+ * left over may spell just the linked type's field: "Category" fills "Model category". A plain
  * "Currency" is the currency of the only money field.
  */
 export function columnsByHeader(
@@ -108,6 +109,13 @@ export function columnsByHeader(
   for (const field of fields.filter(({ currencyOf }) => !currencyOf)) {
     const column = headerColumn(columns, [field.label, field.name]);
     if (column !== -1) mapping[field.name] = column;
+  }
+  const extras = fields.filter(({ ofNewRecord }) => ofNewRecord);
+  for (const { name, ofNewRecord } of extras) {
+    const column = headerColumn(columns, [ofNewRecord!.field]);
+    const alone = extras.filter((extra) => extra.ofNewRecord!.field === ofNewRecord!.field);
+    if (column === -1 || alone.length > 1 || name in mapping) continue;
+    if (!Object.values(mapping).includes(column)) mapping[name] = column;
   }
   return withCurrencyColumns(mapping, columns, fields);
 }
