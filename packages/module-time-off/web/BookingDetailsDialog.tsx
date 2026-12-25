@@ -117,7 +117,7 @@ export function BookingDetailsDialog({
               />
             )}
           </DialogHeader>
-          <div className="text-sm">
+          <div className="min-w-0 text-sm">
             <PersonLine person={person} />
           </div>
           <p className="text-sm">
