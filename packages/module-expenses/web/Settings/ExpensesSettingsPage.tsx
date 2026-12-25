@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import {
   ExpenseCategoriesDocument,
+  type ExpenseCategoriesQuery,
   type ExpenseCategoryPartsFragment,
 } from "../__generated__/graphql";
 import { type ExpensesSettingsSearch, expensesSettingsSearch } from "../expensesSettingsSearch";
@@ -28,6 +29,8 @@ export function ExpensesSettingsPage() {
   const search = expensesSettingsSearch(useSearch({ from: "/_authenticated/settings/expenses" }));
   const navigate = useNavigate({ from: "/settings/expenses" });
   const tab = search.tab ?? "options";
+  // Read here, not in the tab: a category saved after leaving the tab still refreshes the list.
+  const categories = useQuery(ExpenseCategoriesDocument);
 
   return (
     <>
@@ -82,15 +85,18 @@ export function ExpensesSettingsPage() {
       ) : tab === "perDiem" ? (
         <PerDiemRates />
       ) : (
-        <ExpenseCategories />
+        <ExpenseCategories read={categories} />
       )}
     </>
   );
 }
 
+type CategoriesProps = {
+  read: Pick<useQuery.Result<ExpenseCategoriesQuery>, "data" | "loading" | "error">;
+};
+
 /** The categories, and the drawer over them; leaving the tab forgets which one was open. */
-function ExpenseCategories() {
-  const { data, loading, error } = useQuery(ExpenseCategoriesDocument);
+function ExpenseCategories({ read: { data, loading, error } }: CategoriesProps) {
   const [editing, setEditing] = useState<Editing>(null);
   const categories = data?.expenseCategories;
   return (
