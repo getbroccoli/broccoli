@@ -1,6 +1,6 @@
 import { Plus } from "@phosphor-icons/react";
 import { Button, cn, PopoverTrigger, Tabs, TabsList, TabsTab } from "@getbroccoli/web-sdk/ui";
-import { type CSSProperties, useRef } from "react";
+import { type CSSProperties, useEffect, useRef } from "react";
 
 import { t } from "@/i18n";
 
@@ -18,6 +18,15 @@ export function ListViewTabs({ personal }: Props) {
   const { tabs, openTab, changeView, form, formOpen, moveState } = personal;
   const { stripRef, drag, moving, startDrag } = useListViewDrag(personal);
   const openTabRef = useRef<HTMLDivElement>(null);
+  // A narrow strip scrolls: the open tab holds the view's menu, so it must be in sight.
+  // scrollIntoView would also move the page down to a list below the fold.
+  useEffect(() => {
+    if (!stripRef.current || !openTabRef.current) return;
+    const strip = stripRef.current.getBoundingClientRect();
+    const tab = openTabRef.current.getBoundingClientRect();
+    stripRef.current.scrollLeft +=
+      Math.max(0, tab.right - strip.right) || Math.min(0, tab.left - strip.left);
+  }, [openTab?.slug, stripRef]);
   const { builtIn, own, more } = splitListViewTabs(tabs);
   const inMore = more.some(({ slug }) => slug === openTab?.slug);
   const tabItem = (tab: ResolvedListView) => {

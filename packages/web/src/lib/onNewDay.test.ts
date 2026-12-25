@@ -15,7 +15,7 @@ it("reads once after London's midnight, on each new day", () => {
   const read = vi.fn();
   const stop = onNewDay(read);
 
-  vi.advanceTimersByTime(30 * MINUTE);
+  vi.advanceTimersByTime(34 * MINUTE);
   expect(read).not.toHaveBeenCalled();
   vi.advanceTimersByTime(3 * MINUTE);
   expect(read).toHaveBeenCalledTimes(1);

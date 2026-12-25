@@ -17,8 +17,8 @@ import {
   TAB_ID,
 } from "@/apollo";
 import { AppPageDocument, TaskPanelDocument, type TaskPanelQuery } from "@/__generated__/graphql";
+import { onNewDay } from "@/lib/onNewDay";
 
-import { onNewDay } from "./onNewDay";
 import { queueLiveRead } from "./queueLiveRead";
 import { queueRecordChanges } from "./queueRecordChanges";
 
