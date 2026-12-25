@@ -48,7 +48,7 @@ async function fillInventory(
   const modelIds = await createDemoModels(dependencies, ctx, tx);
   const places = await stockPlaces(dependencies.employees, ctx, people);
   const written = await writeAssets(dependencies, ctx, tx, people, today, modelIds, places);
-  await tryCategoryFields(dependencies, ctx, tx, written);
+  await saveOperatingSystems(dependencies, ctx, tx, written);
   return {
     modelCount: DEMO_MODELS.length,
     assetCount: written.length,
@@ -187,28 +187,17 @@ async function writeStock(
   return { id, operatingSystem: model.operatingSystem ?? null };
 }
 
-/**
- * Category fields are saved after the row commits, because the field write reads it outside this
- * transaction. A demo fill is still inside it, so the read misses the asset and the fields stay
- * empty rather than the fill growing a private save path.
- */
-async function tryCategoryFields(
-  { records, logger }: DemoDependencies,
+async function saveOperatingSystems(
+  { records }: DemoDependencies,
   ctx: SecurityContext,
   tx: Tx,
   written: readonly { id: string; operatingSystem: string | null }[],
 ): Promise<void> {
-  for (const asset of written) {
-    if (!asset.operatingSystem) continue;
-    try {
-      await records.setFields(ctx, tx, ASSET_RECORD_TYPE, asset.id, {
-        "inventory.operatingSystem": asset.operatingSystem,
-      });
-    } catch (error) {
-      if (!(error instanceof ApplicationError) || error.code !== "NOT_FOUND") throw error;
-      logger.info({ code: error.code }, "Demo assets left without category fields");
-      return;
-    }
+  for (const { id, operatingSystem } of written) {
+    if (!operatingSystem) continue;
+    await records.setFields(ctx, tx, ASSET_RECORD_TYPE, id, {
+      "inventory.operatingSystem": operatingSystem,
+    });
   }
 }
 

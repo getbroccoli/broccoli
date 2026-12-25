@@ -45,8 +45,8 @@ export function employeeRecordType(orm: Orm): RecordTypeRegistration {
   return {
     graphqlType: "Employee",
     canonicalId: parseUuid,
-    subjectsOf: async (ids) => {
-      const employees = await employeeRepository(orm).findByIds(ids);
+    subjectsOf: async (ids, tx) => {
+      const employees = await employeeRepository(tx ?? orm).findByIds(ids);
       return new Map(employees.map(({ id }) => [id, id]));
     },
     subjectOf: (id) => id,

@@ -80,7 +80,7 @@ export function storedRecordType<Table extends PgTable>(
     graphqlType: "RecordRow",
     canonicalId: parseUuid,
     loadRecords: async (ids) => reads.byId(await reads.rows(db, canonicalIds(ids))),
-    subjectsOf: (ids) => reads.people(db, canonicalIds(ids), "public"),
+    subjectsOf: (ids, tx) => reads.people(tx ?? db, canonicalIds(ids), "public"),
     permissions: input.permissions,
     ...(input.property && { property: input.property }),
     ...(input.processes && {

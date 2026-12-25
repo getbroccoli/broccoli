@@ -104,9 +104,12 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
     canonicalId: parseUuid,
     loadRecords: async (ids) =>
       new Map((await items.findByIds(ids)).map((item) => [item.id, itemRecord(item)])),
-    subjectsOf: async (ids) =>
+    subjectsOf: async (ids, tx) =>
       new Map(
-        (await items.findByIds(ids)).map(({ id, assigneeId }) => [id, assigneeId ?? "public"]),
+        (await itemRepository(tx ?? orm).findByIds(ids)).map(({ id, assigneeId }) => [
+          id,
+          assigneeId ?? "public",
+        ]),
       ),
     permissions: {
       object: ITEM,

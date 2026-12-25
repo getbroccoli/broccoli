@@ -100,8 +100,8 @@ export interface Records {
   /**
    * Saves one of a module record's plain fields inside `tx`, checked against the type's
    * `editableFields` and `editableIds` or its grants. Refuses with INVALID_INPUT a field it does not
-   * belong to, a value its kind refuses, and a record the caller may not change; an unchanged value
-   * writes nothing. Writes the column, one UPDATED history line with EDITED_DIRECTLY, and calls the
+   * belong to, a value its kind refuses, a record the caller may not change, and a field the type
+   * hides from them; an unchanged value writes nothing. Writes the column, one UPDATED history line with EDITED_DIRECTLY, and calls the
    * type's `fieldSaved` in the same transaction.
    */
   saveField(ctx: SecurityContext, tx: Tx, change: RecordFieldSave): Promise<void>;

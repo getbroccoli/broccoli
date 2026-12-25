@@ -77,7 +77,7 @@ test("fills models and assets, some handed out", async ({ orm, seed }) => {
   });
   expect(titled(assets, "Ergonomic office chair")!.values.purchasePrice).toBeNull();
   expect(titled(assets, "MacBook Pro 14")!.values.supportContact).toBe("it@example.com");
-  expect(titled(assets, "MacBook Pro 14")!.values["inventory.operatingSystem"] ?? null).toBeNull();
+  expect(titled(assets, "MacBook Pro 14")!.values["inventory.operatingSystem"]).toBe("macos");
   expect(kit.flow.queuedJobs).toEqual([]);
   expect(kit.flow.mail.messages).toEqual([]);
 });

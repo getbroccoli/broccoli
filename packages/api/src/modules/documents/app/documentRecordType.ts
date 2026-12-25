@@ -56,9 +56,9 @@ export function documentRecordType(orm: Orm): RecordTypeRegistration {
       const documents = await documentRepository(orm).findByIds(ids);
       return new Map(documents.map((document) => [document.id, document]));
     },
-    subjectsOf: async (ids) =>
+    subjectsOf: async (ids, tx) =>
       new Map(
-        (await documentRepository(orm).findByIds(ids)).map(({ id, employeeId }) => [
+        (await documentRepository(tx ?? orm).findByIds(ids)).map(({ id, employeeId }) => [
           id,
           employeeId ?? COMPANY_DOCUMENT_SUBJECT,
         ]),

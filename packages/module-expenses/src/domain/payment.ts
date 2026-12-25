@@ -1,7 +1,5 @@
 import { invalidInput } from "@getbroccoli/sdk";
-import { addDays, type CalendarDate } from "@getbroccoli/sdk/dates";
-
-import { parseDay } from "./day";
+import { addDays, type CalendarDate, parseCalendarDate } from "@getbroccoli/sdk/dates";
 
 /** How Finance paid a claim, outside Broccoli. */
 export const PAYMENT_METHODS = ["bank_transfer", "payroll", "other"] as const;
@@ -33,7 +31,7 @@ export function paidToSnapshot(sortCode: string, accountNumber: string): string 
 
 /** A paid-on day that is not after `today`; a missing or future day is refused. */
 export function parsePaidOn(value: string, today: CalendarDate): CalendarDate {
-  const paidOn = parseDay(value);
+  const paidOn = parseCalendarDate(value);
   if (!paidOn) throw invalidInput([{ field: "paidOn", code: "date" }]);
   if (paidOn > today) throw invalidInput([{ field: "paidOn", code: "future" }]);
   return paidOn;

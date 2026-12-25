@@ -1,4 +1,5 @@
-const DATE_FORMAT = /^\d{4}-\d{2}-\d{2}$/;
+// Without year 0, which Postgres cannot hold.
+const DATE_FORMAT = /^(?!0000)\d{4}-\d{2}-\d{2}$/;
 
 /** A `YYYY-MM-DD` day that exists; only `parseCalendarDate` makes one. */
 export type CalendarDate = string & { readonly __brand: "CalendarDate" };

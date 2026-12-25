@@ -14,9 +14,9 @@ export function termsRecordType(
   return {
     graphqlType: "Terms",
     canonicalId: parseUuid,
-    subjectsOf: async (ids) =>
+    subjectsOf: async (ids, tx) =>
       new Map(
-        (await termsRepository(orm).findAll())
+        (await termsRepository(tx ?? orm).findAll())
           .filter(({ id }) => ids.includes(id))
           .map(({ id }) => [id, "public"]),
       ),

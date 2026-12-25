@@ -1,8 +1,8 @@
 import { invalidInput, parseUuid } from "@getbroccoli/sdk";
+import { parseCalendarDate } from "@getbroccoli/sdk/dates";
 
 import type { ClaimFilter } from "../db";
 import type { ClaimStatus } from "../db";
-import { parseDay } from "../domain";
 import { CLAIM_RECORD_TYPE } from "./claimRecordType";
 
 /** Which claims a list or a lines export keeps, as the screen sends them. */
@@ -56,6 +56,6 @@ function uuids(field: string, ids: readonly string[] | null | undefined): string
 
 function day(field: string, value: string | null | undefined): string | null {
   if (value == null) return null;
-  if (!parseDay(value)) throw invalidInput([{ field, code: "invalid" }]);
+  if (!parseCalendarDate(value)) throw invalidInput([{ field, code: "invalid" }]);
   return value;
 }

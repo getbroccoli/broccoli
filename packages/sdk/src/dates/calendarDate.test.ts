@@ -26,6 +26,10 @@ it("refuses a day that does not exist", () => {
   expect(parseCalendarDate("2026-04-31")).toBeUndefined();
 });
 
+it("refuses year 0, which Postgres cannot hold", () => {
+  expect(parseCalendarDate("0000-01-01")).toBeUndefined();
+});
+
 it("refuses month 13", () => {
   expect(parseCalendarDate("2026-13-01")).toBeUndefined();
 });
@@ -115,17 +119,6 @@ it("covers inclusive boundaries and treats null boundaries as open", () => {
   expect(coversDate(range, "2026-09-30" as CalendarDate)).toBe(true);
   expect(coversDate(range, "2026-10-01" as CalendarDate)).toBe(false);
   expect(coversDate({ startDate: null, endDate: null }, "2026-09-01" as CalendarDate)).toBe(true);
-});
-
-it("should leave 0000-01-01 unchanged when adding zero days", () => {
-  // Arrange
-  const date = parseCalendarDate("0000-01-01")!;
-
-  // Act
-  const result = addDays(date, 0);
-
-  // Assert
-  expect(result).toBe(date);
 });
 
 it("finds no working day when none comes within the search", () => {

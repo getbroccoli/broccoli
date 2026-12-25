@@ -27,7 +27,7 @@ export function claimRecordType(orm: Orm): RecordTypeRegistration {
     canonicalId: parseUuid,
     loadRecords: async (ids) =>
       new Map((await claimRepository(orm).findByIds(ids)).map((row) => [row.id, row])),
-    subjectsOf: (ids) => employeesOf(orm, ids),
+    subjectsOf: (ids, tx) => employeesOf(tx ?? orm, ids),
     permissions: { object: CLAIM, editableFields: [] },
     labels: true,
     port: claimPort(orm),

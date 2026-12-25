@@ -14,8 +14,8 @@ export function timeOffRecordType(orm: Orm): RecordTypeRegistration {
   return {
     graphqlType: "TimeOff",
     canonicalId: parseUuid,
-    subjectsOf: async (ids) => {
-      const found = await timeOffRequestRepository(orm).findByIds(ids);
+    subjectsOf: async (ids, tx) => {
+      const found = await timeOffRequestRepository(tx ?? orm).findByIds(ids);
       return new Map(found.map(({ id, employeeId }) => [id, employeeId]));
     },
     loadRecords: async (ids) => {

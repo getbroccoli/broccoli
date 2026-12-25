@@ -62,20 +62,14 @@ export function createRecordFieldWriteService({
       const id = registration.canonicalId(recordId);
       if (!id) throw recordNotFound();
       const { object } = registration.permissions;
-      if (!registration.property && !(await registration.port.read(ctx, [id])).has(id)) {
-        throw recordNotFound();
-      }
       const facts = await recordFacts(registration, id, tx);
       if (!facts) throw recordNotFound();
       const checked = securityForWrite(ctx, tx);
-      if (registration.property) {
-        try {
-          await checked.requireInScope(object, "read", facts.subject, facts.record);
-        } catch (error) {
-          if (error instanceof ApplicationError && error.code === "FORBIDDEN")
-            throw recordNotFound();
-          throw error;
-        }
+      try {
+        await checked.requireInScope(object, "read", facts.subject, facts.record);
+      } catch (error) {
+        if (error instanceof ApplicationError && error.code === "FORBIDDEN") throw recordNotFound();
+        throw error;
       }
       refuseUnknownFields(served(recordType), values);
       await checked.requireWrite(object, [facts.subject], Object.keys(values), {
