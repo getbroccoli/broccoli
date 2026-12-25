@@ -70,7 +70,7 @@ test("refuses an employee the parking rules read and save, and the row stays unc
 });
 
 test("generates typed documents and cache policies with the packed web SDK", () => {
-  using generated = generateWithPackedCodegen(built.webSdkPack);
+  using generated = generateWithPackedCodegen(built.sdkPacks);
 
   expect(generated.documents).toContain("ItemsDocument");
   expect(generated.schemaTypes).toContain("export type Item");

@@ -124,7 +124,7 @@
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
-    "@getbroccoli/sdk": "workspace:*",
+    "@getbroccoli/sdk": "workspace:^",
     "@graphql-codegen/plugin-helpers": "7.4.2",
     "@json-render/core": "0.23.0",
     "@milkdown/core": "7.24.0",

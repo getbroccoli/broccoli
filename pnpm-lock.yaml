@@ -783,7 +783,7 @@ importers:
         specifier: ^10.0.0
         version: 10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)
       '@getbroccoli/sdk':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../sdk
       '@graphql-codegen/plugin-helpers':
         specifier: 7.4.2
