@@ -45,7 +45,7 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 Be an Admin or Owner, or hold the "Inventory manager" profile, and have a demo employee who has joined, such as one you invited, with Mailpit open.
 
 - [ ] An asset in stock shows "Hand out" beside "…"; an assigned one shows "Take back" instead; a reader without update rights sees neither.
-- [ ] "Hand out" opens a dialog with Holder ("Anyone but you."), From ("Empty: today."), Return by ("For a loan. Empty: theirs until taken back."), Condition (Good), the note "They get an email about it if they have joined Broccoli." and the button "Hand out".
+- [ ] "Hand out" opens a dialog with Holder ("Anyone but you."), From ("Empty: today."), Return by ("For a loan. Empty: theirs until taken back."), Condition ("Choose…", which must be chosen), the note "They get an email about it if they have joined Broccoli." and the button "Hand out".
 - [ ] Choosing yourself as the holder says "You can't hand an asset to yourself." under Holder; a From after today says "Pick today or an earlier day."; a Return by before From, or before today with From empty, says "Return by can't be before <day>."
 - [ ] Handing it out from last week until yesterday closes the dialog: Status Assigned, the holder, Since last week and Return by yesterday in red; Location is empty; the asset is in Overdue; History reads "Handed out" with "Handed out to <name>".
 - [ ] Mailpit has "<asset> was handed to you" for the holder, with "Return it by <day>." (with its year when it is in another year) and "Open asset"; a holder who has not joined gets no email and the hand out still saves.
@@ -124,6 +124,7 @@ Sign in as an employee who holds an asset, as their line manager, as another emp
 Have at least three assets of two models. Be an Admin or Owner, or hold the Inventory manager profile.
 
 - [ ] On Assets, tick three rows. A bar reads "3 selected" with "Print labels" and Clear. The side panel does not open.
+- [ ] With more assets than one page, tick the header so the bar offers "Select all <count>". In another browser, take back an asset from the second page: the bar then offers one fewer, and choosing it leaves that asset out of Print labels.
 - [ ] "Print labels" opens "Print 3 labels", "From your selection in Assets", with Back and Print. The preview shows those three labels first, each with a QR code, the company name, the model and the tag.
 - [ ] Each QR code opens that asset's page.
 - [ ] The asset's "…" menu has "Print label" between Set status and Delete. It opens one label for that asset, without the line "From your selection in Assets".

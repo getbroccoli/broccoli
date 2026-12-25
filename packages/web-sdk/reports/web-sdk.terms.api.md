@@ -371,6 +371,8 @@ const sharedEn: {
     readonly "table.moveUp": "Move {name} up";
     readonly "table.moveDown": "Move {name} down";
     readonly "table.resizeColumn": "Resize {name}";
+    readonly "table.automaticWidth": "Automatic width";
+    readonly "table.columnWidth": "{width} pixels wide";
     readonly "table.loading": "Loading…";
     readonly "table.firstPage": "First page";
     readonly "table.nextPage": "Next page";

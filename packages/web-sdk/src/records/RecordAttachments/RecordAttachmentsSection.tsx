@@ -202,8 +202,7 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
         type="file"
         accept={ACCEPT}
         multiple
-        className="sr-only"
-        tabIndex={-1}
+        hidden
         onChange={(event) => {
           const files = [...(event.target.files ?? [])];
           event.target.value = "";

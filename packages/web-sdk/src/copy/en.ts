@@ -86,6 +86,8 @@ export const sharedEn = {
   "table.moveUp": "Move {name} up",
   "table.moveDown": "Move {name} down",
   "table.resizeColumn": "Resize {name}",
+  "table.automaticWidth": "Automatic width",
+  "table.columnWidth": "{width} pixels wide",
   "table.loading": "Loading…",
   "table.firstPage": "First page",
   "table.nextPage": "Next page",

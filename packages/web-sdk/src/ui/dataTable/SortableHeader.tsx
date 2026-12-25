@@ -83,6 +83,8 @@ export function SortableHeader<SortKey extends string>({
       ref={setNodeRef}
       style={headStyle}
       className={headClassName}
+      // Its name is the label alone, not the checkbox and the resize handle beside it.
+      aria-label={label || undefined}
       aria-sort={
         sortKey === undefined
           ? undefined
@@ -101,7 +103,7 @@ export function SortableHeader<SortKey extends string>({
       >
         <HeadContent leading={leading}>{content}</HeadContent>
       </div>
-      {resize && <ResizeHandle {...resize} />}
+      {resize && <ResizeHandle {...resize} width={width} />}
     </TableHead>
   );
 }
