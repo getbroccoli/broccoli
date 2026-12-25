@@ -12,6 +12,7 @@ import {
   readsCompanyCurrency,
   startCurrencyRefresh,
 } from "./companyCurrency";
+import { recordListsRevision } from "./liveRecords";
 import { readLiveQuery } from "./readLiveQuery";
 
 /** What the cache holds under a query's variables: the values a store field name is made from. */
@@ -27,6 +28,8 @@ type QueryVariables = Record<string, unknown> | undefined;
  * would empty the screen too.
  */
 export async function readAfterReconnect(client: ApolloClient): Promise<void> {
+  // What a list reads outside its query, such as its groups' rows, reads again too.
+  recordListsRevision(recordListsRevision() + 1);
   const cache = client.cache as InMemoryCache;
   const shown = rootFieldsShown(client);
   const attempted = new Set<string>();
