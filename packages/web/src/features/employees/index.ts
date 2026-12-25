@@ -9,7 +9,6 @@ export { useFilterPeopleNames } from "./useFilterPeopleNames";
 export {
   CORE_PERSON_TAB_IDS,
   DEFAULT_EMPLOYEE_PANEL_SEARCH,
-  DiscardChangesDialog,
   EmployeePanel,
   employeePanelSearch,
   listSearchOf,

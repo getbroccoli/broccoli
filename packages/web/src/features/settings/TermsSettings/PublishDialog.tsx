@@ -95,11 +95,11 @@ export function PublishDialog({ terms, open, onClose, publish, publishing }: Pro
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && !publishing && onClose()}>
-      <DialogContent className="flex flex-col" size="m" closeLabel={t("terms.close")}>
+      <DialogContent size="m" closeLabel={t("terms.close")}>
         <DialogHeader>
           <DialogTitle>{t("terms.publish.title", { terms: terms.name })}</DialogTitle>
         </DialogHeader>
-        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
+        <div className="flex flex-col gap-5">
           {owners.length > 0 && (
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-2 text-sm font-semibold">{t("terms.publish.applyTo")}</legend>

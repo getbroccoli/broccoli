@@ -97,6 +97,12 @@ type CalendarProps = React_2.ComponentProps<typeof DayPicker>;
 export function Card(input: Props_2): JSX.Element;
 
 // @public (undocumented)
+type Changes = {
+    count: number;
+    name: string;
+};
+
+// @public (undocumented)
 export function Checkbox(input: Checkbox_2.Root.Props): JSX.Element;
 
 // @public
@@ -241,6 +247,14 @@ export function DialogHeader(input: React_2.ComponentProps<"div">): React_2.JSX.
 
 // @public (undocumented)
 export function DialogTitle(input: Dialog_2.Title.Props): React_2.JSX.Element;
+
+// @public
+export function DiscardDialog(input: {
+    open: boolean;
+    changes?: Changes;
+    onDiscard: () => void;
+    onKeepEditing: () => void;
+}): JSX.Element;
 
 // @public
 export function DiscardPrompt(input: Props_4): JSX.Element;
@@ -603,8 +617,10 @@ type Props_3 = {
 
 // @public (undocumented)
 type Props_4 = {
-    unsaved: boolean;
+    unsaved: boolean | (() => boolean);
     saving?: boolean;
+    changes?: Changes;
+    onDiscard?: () => void;
 };
 
 // @public (undocumented)

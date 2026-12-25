@@ -9,7 +9,9 @@ import { DocumentCategoryList } from "./DocumentCategoryList";
 /** Settings › Documents: the categories company and employee documents belong in, and who reaches each. */
 export function DocumentCategorySettings() {
   // Who reaches a category and its document count change elsewhere, so the list reloads whenever shown.
-  const { data, error, refetch } = useQuery(DocumentCategorySettingsDocument, {});
+  const { data, error, refetch } = useQuery(DocumentCategorySettingsDocument, {
+    fetchPolicy: "cache-and-network",
+  });
 
   return (
     <section className="flex flex-col gap-6">

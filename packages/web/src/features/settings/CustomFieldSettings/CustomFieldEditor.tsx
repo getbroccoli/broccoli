@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { DrawerForm } from "@getbroccoli/web-sdk/ui";
+import { DiscardPrompt, DrawerForm } from "@getbroccoli/web-sdk/ui";
 
 import {
   type CustomFieldRecordsQuery,
   type PermissionSettingsQuery,
 } from "@/__generated__/graphql";
-import { DiscardChangesDialog } from "@/features/employees";
 import { t } from "@/i18n";
 
 import type { PermissionProfile } from "../cache";
@@ -89,7 +88,7 @@ export function CustomFieldEditor({
     refetchSettings,
   });
   const changes = changeCount(saved, draft, savedProfiles);
-  const { blocker, finish } = useUnsavedChanges(changes, onClose);
+  const { unsaved, finish } = useUnsavedChanges(changes, onClose);
   const copy = recordCopy(record.recordType);
   const label = draft.label.trim();
   const conflict = conflictMessage(fieldError);
@@ -192,12 +191,9 @@ export function CustomFieldEditor({
           {profileMessage}
         </p>
       )}
-      <DiscardChangesDialog
-        open={blocker.status === "blocked"}
-        count={changes}
-        name={saved?.label ?? t("settings.customFields.newTitle")}
-        onDiscard={() => blocker.proceed?.()}
-        onKeepEditing={() => blocker.reset?.()}
+      <DiscardPrompt
+        unsaved={unsaved}
+        changes={{ count: changes, name: saved?.label ?? t("settings.customFields.newTitle") }}
       />
     </DrawerForm>
   );

@@ -2,7 +2,7 @@ import { MapPin } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
-import { DrawerForm, Input, Label, Notice } from "@getbroccoli/web-sdk/ui";
+import { DiscardPrompt, DrawerForm, Input, Label, Notice } from "@getbroccoli/web-sdk/ui";
 
 import {
   CreateLocationDocument,
@@ -10,7 +10,6 @@ import {
   type LocationSettingsQuery,
   UpdateLocationDocument,
 } from "@/__generated__/graphql";
-import { DiscardChangesDialog } from "@/features/employees";
 import { t } from "@/i18n";
 
 import { DeleteLocation } from "./DeleteLocation";
@@ -56,7 +55,7 @@ export function LocationEditor({ location, allTerms, onClose }: Props) {
     draft.termsId !== (saved?.termsId ?? defaultTermsId),
   ].filter(Boolean).length;
 
-  const { blocker, finish } = useUnsavedChanges(changes, onClose);
+  const { unsaved, finish } = useUnsavedChanges(changes, onClose);
 
   const save = async () => {
     const name = draft.name.trim();
@@ -138,12 +137,9 @@ export function LocationEditor({ location, allTerms, onClose }: Props) {
       {location && (
         <DeleteLocation location={location} disabled={saving.loading} onDeleted={finish} />
       )}
-      <DiscardChangesDialog
-        open={blocker.status === "blocked"}
-        count={changes}
-        name={location?.name ?? t("settings.locations.new")}
-        onDiscard={() => blocker.proceed?.()}
-        onKeepEditing={() => blocker.reset?.()}
+      <DiscardPrompt
+        unsaved={unsaved}
+        changes={{ count: changes, name: location?.name ?? t("settings.locations.new") }}
       />
     </DrawerForm>
   );

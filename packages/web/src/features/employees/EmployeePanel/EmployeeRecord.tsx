@@ -1,5 +1,6 @@
-import { useBlocker, useRouteContext } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useRouteContext } from "@tanstack/react-router";
+import { useRef, useState } from "react";
+import { DiscardPrompt } from "@getbroccoli/web-sdk/ui";
 
 import type {
   EmployeePanel_EmployeeFragment,
@@ -14,7 +15,6 @@ import {
 import { EditBar } from "@/features/records";
 import { t } from "@/i18n";
 
-import { DiscardChangesDialog } from "./DiscardChangesDialog";
 import { EmployeeHeader } from "./EmployeeHeader";
 import { EmployeeTabs } from "./EmployeeTabs";
 import { TermsTabFooter } from "./TermsTabFooter";
@@ -45,15 +45,6 @@ export function EmployeeRecord({ employee, onClose }: Props) {
   const [copiedLink, setCopiedLink] = useState<CopiedLink | null>(null);
   // Set once the employee is removed, so closing their panel asks nothing.
   const removed = useRef(false);
-  const blocker = useBlocker({
-    shouldBlockFn: () => !removed.current && unsaved,
-    enableBeforeUnload: () => !removed.current && unsaved,
-    withResolver: true,
-  });
-  // A save can finish while navigation is already waiting for the discard decision.
-  useEffect(() => {
-    if (blocker.status === "blocked" && !unsaved) blocker.proceed();
-  }, [blocker, unsaved]);
   const fullName = `${employee.firstName} ${employee.lastName}`;
   const { me } = useRouteContext({ from: "/_authenticated" });
   const { operations } = me;
@@ -117,16 +108,14 @@ export function EmployeeRecord({ employee, onClose }: Props) {
         </div>
       )}
 
-      <DiscardChangesDialog
-        open={blocker.status === "blocked"}
-        count={draft.changed.length + tabEdits}
-        name={fullName}
-        // Navigation goes on once nothing is changed; a tab switch keeps the record open.
+      <DiscardPrompt
+        unsaved={() => !removed.current && unsaved}
+        changes={{ count: draft.changed.length + tabEdits, name: fullName }}
+        // A tab switch keeps the record open.
         onDiscard={() => {
           draft.cancel();
           edits.close();
         }}
-        onKeepEditing={() => blocker.reset?.()}
       />
       <InviteDialog people={[employee]} open={inviting} onOpenChange={setInviting} />
       <CopiedLinkDialog link={copiedLink} onClose={() => setCopiedLink(null)} />

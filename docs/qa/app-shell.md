@@ -52,6 +52,8 @@ A manual check of the left menu, the workspace menu, Settings and the profile me
 - [ ] While a Set or Change request is pending, the inputs and Show/Copy/Generate controls are disabled, the submit and Cancel buttons are disabled, the corner Close is hidden, Enter does not submit again, and Escape is ignored.
 - [ ] On the idle form or after a failure, Escape, Cancel and Close close the dialog; after a successful change, Done closes it; each returns focus to the profile button.
 - [ ] A validation error keeps focus in the Change dialog, and a failed Change leaves focus in the dialog for retry.
+- [ ] In a window low enough for a dialog to scroll, such as Create token under Agent tokens, scrolling to its end keeps the title, the × and the buttons in place.
+- [ ] Opening a record that has its own address, such as New department, keeps focus inside its drawer: Tab moves through the drawer. Following a menu link still focuses the new page's heading.
 
 ## Narrow screens
 

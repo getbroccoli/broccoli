@@ -1,5 +1,20 @@
 # @getbroccoli/web-sdk
 
+## 0.1.75
+
+### Added
+
+- `DiscardPrompt` takes `changes` to say how many changes would be lost and to what, `onDiscard` to drop them when the page stays open, and a function as `unsaved` to be asked as the person leaves. It goes on by itself when a save finishes while it asks.
+- `DiscardDialog` in `@getbroccoli/web-sdk/ui`: the same question for changes dropped without leaving the page.
+
+### Changed
+
+- A dialog's close button stays in its corner when a long dialog scrolls. `DialogContent` and `AlertDialogContent` now lay their children out as a column that scrolls as one.
+
+### What to change in your module
+
+- Nothing. A dialog that gave its body its own scroll can drop it.
+
 ## 0.1.74
 
 ### Added

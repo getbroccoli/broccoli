@@ -66,7 +66,7 @@ export {
   DialogHeader,
   DialogTitle,
 } from "./dialog";
-export { DiscardPrompt } from "./DiscardPrompt";
+export { DiscardDialog, DiscardPrompt } from "./DiscardPrompt";
 export { Drawer, DrawerForm, DrawerHeader, DrawerPlaceholder } from "./Drawer";
 export {
   DropdownMenu,
