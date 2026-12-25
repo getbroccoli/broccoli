@@ -1,10 +1,10 @@
-import { dayText } from "./dayText";
+import { dayMonthYear } from "@getbroccoli/web-sdk/format";
 
 import { submittedDay } from "./expenseText";
 import { t } from "./i18n";
 
 /**
- * Who a claim waits for and since when, such as "Finance" and "since Wed 16 Dec"; null when over.
+ * Who a claim waits for and since when, such as "Finance" and "since 16 Dec 2026"; null when over.
  * `withWho` is the same where no "Waiting for" heading shows, such as "With Finance".
  */
 export function claimWait(
@@ -35,7 +35,7 @@ export function claimWait(
     return {
       who: t("claim.wait.nobody"),
       withWho: "",
-      when: t("claim.wait.paid", { date: dayText(paidOn) }),
+      when: t("claim.wait.paid", { date: dayMonthYear(paidOn) }),
     };
   }
   return null;

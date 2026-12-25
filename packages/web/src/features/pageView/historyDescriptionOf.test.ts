@@ -33,26 +33,23 @@ const type = {
   ],
 } satisfies RecordListTypeQuery["recordTypes"][number];
 
-const today = "2026-12-11";
-
 it("describes the title and port fields used by history", () => {
-  expect(historyDescriptionOf(type, today)).toMatchObject({
+  expect(historyDescriptionOf(type)).toMatchObject({
     titleField: "reference",
     fields: [{ key: "status", label: "Item status", editor: "text" }],
   });
 });
 
 it("shows a choice's label", () => {
-  expect(historyDescriptionOf(type, today).fields[0]!.format("in_progress")).toBe("In progress");
+  expect(historyDescriptionOf(type).fields[0]!.format("in_progress")).toBe("In progress");
 });
 
 it("shows the stored id for an unknown choice", () => {
-  expect(historyDescriptionOf(type, today).fields[0]!.format("retired")).toBe("retired");
+  expect(historyDescriptionOf(type).fields[0]!.format("retired")).toBe("retired");
 });
 
 it.for([
-  { kind: "DATE", stored: "2026-12-08", shown: "Tue 8 Dec" },
-  { kind: "DATE", stored: "2025-12-08", shown: "8 Dec 2025" },
+  { kind: "DATE", stored: "2026-12-08", shown: "8 Dec 2026" },
   { kind: "DATE", stored: "TBD", shown: "TBD" },
   { kind: "DATE", stored: "2026-02-30", shown: "2026-02-30" },
   { kind: "BOOLEAN", stored: "true", shown: "Yes" },
@@ -79,9 +76,7 @@ it.for([
     pastTone: null,
     options: [],
   };
-  expect(historyDescriptionOf({ ...type, fields: [field] }, today).fields[0]!.format(stored)).toBe(
-    shown,
-  );
+  expect(historyDescriptionOf({ ...type, fields: [field] }).fields[0]!.format(stored)).toBe(shown);
 });
 
 const dateTimeField: RecordListTypeQuery["recordTypes"][number]["fields"][number] = {
@@ -107,12 +102,12 @@ it("formats a date-time with its exact instant", () => {
   const instant = new Date(2026, 11, 15, 14, 32).toISOString();
 
   expect(
-    historyDescriptionOf({ ...type, fields: [dateTimeField] }, today).fields[0]!.format(instant),
+    historyDescriptionOf({ ...type, fields: [dateTimeField] }).fields[0]!.format(instant),
   ).toBe("15 Dec 2026, 14:32");
 });
 
 it("keeps invalid stored date-time text unchanged", () => {
-  const description = historyDescriptionOf({ ...type, fields: [dateTimeField] }, today);
+  const description = historyDescriptionOf({ ...type, fields: [dateTimeField] });
 
   expect(description.fields[0]!.format("TBD")).toBe("TBD");
   expect(description.fields[0]!.format("2026-02-30T14:32:00.000Z")).toBe(

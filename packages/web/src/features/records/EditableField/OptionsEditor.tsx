@@ -1,16 +1,7 @@
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@getbroccoli/web-sdk/ui";
-
 import { t } from "@/i18n";
 
 import type { FieldEditorProps } from "../recordDescription";
-import { PickerButton } from "./PickerButton";
+import { OptionPicker } from "./OptionPicker";
 
 type Props = FieldEditorProps & {
   /** What an empty field reads as; "None" by default. */
@@ -31,9 +22,14 @@ export function OptionsEditor({
   noneLabel = t("records.field.none"),
   clearLabel = t("records.field.clear"),
 }: Props) {
-  const shown = value ? field.format(value) : noneLabel;
   return (
-    <DropdownMenu
+    <OptionPicker
+      label={field.label}
+      shown={value ? field.format(value) : noneLabel}
+      value={value}
+      options={field.options ?? []}
+      clearLabel={clearLabel}
+      onPick={onChange}
       // Opened by a click on the field; a field shown for its refusal stays shut so the reason shows.
       defaultOpen={!invalid}
       onOpenChange={(open, { reason }) => {
@@ -41,30 +37,8 @@ export function OptionsEditor({
         if (reason === "escape-key") onRevert();
         else onDone();
       }}
-    >
-      <DropdownMenuTrigger
-        render={
-          <PickerButton
-            label={field.label}
-            shown={shown}
-            aria-invalid={invalid}
-            aria-describedby={describedBy}
-          />
-        }
-      />
-      <DropdownMenuContent align="start">
-        <DropdownMenuRadioGroup value={value} onValueChange={(next: string) => onChange(next)}>
-          {field.options?.map((option) => (
-            <DropdownMenuRadioItem key={option.value} value={option.value} closeOnClick>
-              {option.label}
-            </DropdownMenuRadioItem>
-          ))}
-          {field.options?.length ? <DropdownMenuSeparator /> : null}
-          <DropdownMenuRadioItem value="" closeOnClick>
-            {clearLabel}
-          </DropdownMenuRadioItem>
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      aria-invalid={invalid}
+      aria-describedby={describedBy}
+    />
   );
 }

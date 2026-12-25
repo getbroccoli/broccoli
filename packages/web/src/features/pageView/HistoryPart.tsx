@@ -1,5 +1,4 @@
 import type { ComponentRenderProps } from "@json-render/react";
-import { companyToday } from "@getbroccoli/web-sdk/terms";
 
 import { RecordHistory } from "@/features/records";
 
@@ -20,7 +19,7 @@ export function HistoryPart({ element }: ComponentRenderProps<Props>) {
     <RecordHistory
       recordType={recordType}
       recordId={id}
-      description={historyDescriptionOf(record.type, companyToday())}
+      description={historyDescriptionOf(record.type)}
       titled
       freshOnOpen
     />

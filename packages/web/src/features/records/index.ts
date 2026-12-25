@@ -1,5 +1,12 @@
-export { EditableField, FieldValue, OptionsEditor, PickerButton } from "./EditableField";
+export {
+  EditableField,
+  FieldValue,
+  OptionPicker,
+  OptionsEditor,
+  PickerButton,
+} from "./EditableField";
 export { EditBar } from "./EditBar";
+export { dateText, isCalendarDay } from "./valueText";
 export type {
   FieldEditorProps,
   HistoryChange,

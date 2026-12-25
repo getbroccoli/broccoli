@@ -51,6 +51,9 @@ export const DAY_FIELDS: readonly ["mondayMinutes", "tuesdayMinutes", "wednesday
 export const DAY_NAMES: MessageKey[];
 
 // @public
+function dayMonthYear(date: string): string;
+
+// @public
 export const DEFAULT_WEEK: WeekVersion;
 
 // @public
@@ -503,7 +506,7 @@ const sharedEn: {
 };
 
 // @public
-export function shortDate(value: string): string;
+export const shortDate: typeof dayMonthYear;
 
 // @public
 export function splitVersions<V extends {

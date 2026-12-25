@@ -1,4 +1,3 @@
-import { companyToday } from "@getbroccoli/web-sdk/terms";
 import type { DataTableGroup } from "@getbroccoli/web-sdk/ui";
 
 import type { RecordListRowsQuery } from "@/__generated__/graphql";
@@ -116,7 +115,7 @@ function groupLabelOf(group: RecordGroupState, field: ListField): string {
     return t("processes.list.groupEmpty", { field: labelInSentence(field.label) });
   }
   const value = typeof group.value === "string" ? group.value : JSON.stringify(group.value);
-  return textValueOf(field, value, companyToday());
+  return textValueOf(field, value);
 }
 
 function toggled(ids: readonly string[], id: string): string[] | undefined {

@@ -1,14 +1,6 @@
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 
 import { claimWait } from "./claimWait";
-
-// A day of another year reads differently, so the year stands still.
-beforeAll(() => {
-  vi.useFakeTimers({ now: new Date("2026-12-24T12:00:00Z"), toFake: ["Date"] });
-});
-afterAll(() => {
-  vi.useRealTimers();
-});
 
 const CLAIM = {
   status: "SUBMITTED",
@@ -21,7 +13,7 @@ it("names who holds a submitted claim's approval, and since when", () => {
   expect(claimWait(CLAIM, "Oliver Bennett")).toEqual({
     who: "Oliver Bennett",
     withWho: "With Oliver Bennett",
-    when: "since Fri 18 Dec",
+    when: "since 18 Dec 2026",
   });
 });
 
@@ -44,14 +36,14 @@ it("waits for Finance from the day an approved claim was approved", () => {
   expect(claimWait(claim, "")).toEqual({
     who: "Finance",
     withWho: "With Finance",
-    when: "since Wed 16 Dec",
+    when: "since 16 Dec 2026",
   });
 });
 
 it("waits for nobody once paid", () => {
   const claim = { ...CLAIM, status: "PAID", approvalHolder: null, paidOn: "2026-12-19" };
 
-  expect(claimWait(claim, "")).toEqual({ who: "Nobody", withWho: "", when: "paid Sat 19 Dec" });
+  expect(claimWait(claim, "")).toEqual({ who: "Nobody", withWho: "", when: "paid 19 Dec 2026" });
 });
 
 it.each(["WITHDRAWN", "CLOSED"])("says nothing for a %s claim", (status) => {

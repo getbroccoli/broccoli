@@ -1,7 +1,5 @@
-import { formatCalendarDate } from "@getbroccoli/web-sdk/format";
-
 import type { ModuleProfile } from "@/features/invites";
-import type { RecordDescription } from "@/features/records";
+import { dateText, type RecordDescription } from "@/features/records";
 import { t } from "@/i18n";
 
 import { type CustomField, customRecordFields } from "./customFieldDescription";
@@ -62,7 +60,7 @@ export const EMPLOYEE_DESCRIPTION = {
       label: t("people.panel.field.startDate"),
       section: t("people.panel.section.job"),
       editor: "date",
-      format: (value) => formatCalendarDate(value) ?? value,
+      format: dateText,
     },
     // The panel edits the work email in its key facts, not among these sections.
     {

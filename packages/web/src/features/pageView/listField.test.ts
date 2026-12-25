@@ -21,36 +21,32 @@ afterEach(() => {
 });
 
 it("shows a money field with its currency", () => {
-  expect(textValueOf(fieldOf({ kind: "NUMBER", currency: "GBP" }), "1650", today)).toBe("£1,650");
+  expect(textValueOf(fieldOf({ kind: "NUMBER", currency: "GBP" }), "1650")).toBe("£1,650");
 });
 
 it("shows a money field's pence", () => {
-  expect(textValueOf(fieldOf({ kind: "NUMBER", currency: "GBP" }), "137.5", today)).toBe("£137.50");
+  expect(textValueOf(fieldOf({ kind: "NUMBER", currency: "GBP" }), "137.5")).toBe("£137.50");
 });
 
 it("shows stored money text as it is", () => {
-  expect(textValueOf(moneyField, "£186.40", today)).toBe("£186.40");
+  expect(textValueOf(moneyField, "£186.40")).toBe("£186.40");
 });
 
 it("shows JSON money in its own currency", () => {
-  expect(textValueOf(moneyField, '{"minor":"18640","currency":"GBP"}', today)).toBe("£186.40");
+  expect(textValueOf(moneyField, '{"minor":"18640","currency":"GBP"}')).toBe("£186.40");
 });
 
 it("shows a plain number with grouping and at most two decimals", () => {
-  expect(textValueOf(fieldOf({ kind: "NUMBER" }), "1650", today)).toBe("1,650");
-  expect(textValueOf(fieldOf({ kind: "NUMBER" }), "137.567", today)).toBe("137.57");
+  expect(textValueOf(fieldOf({ kind: "NUMBER" }), "1650")).toBe("1,650");
+  expect(textValueOf(fieldOf({ kind: "NUMBER" }), "137.567")).toBe("137.57");
 });
 
-it("shows a date this year as its weekday, day and month", () => {
-  expect(textValueOf(fieldOf({ kind: "DATE" }), "2026-12-11", today)).toBe("Fri 11 Dec");
-});
-
-it("shows another year's date with its year", () => {
-  expect(textValueOf(fieldOf({ kind: "DATE" }), "2025-12-11", today)).toBe("11 Dec 2025");
+it("shows a date as its day, month and year", () => {
+  expect(textValueOf(fieldOf({ kind: "DATE" }), "2026-12-11")).toBe("11 Dec 2026");
 });
 
 it("shows stored text that is no day as it is", () => {
-  expect(textValueOf(fieldOf({ kind: "DATE" }), "TBD", today)).toBe("TBD");
+  expect(textValueOf(fieldOf({ kind: "DATE" }), "TBD")).toBe("TBD");
 });
 
 it("marks a date before today negative when the field says so", () => {
@@ -64,27 +60,18 @@ it("leaves today, a future date and a date without a past tone plain", () => {
   expect(dateToneOf("NEGATIVE", "TBD", today)).toBeNull();
 });
 
-it("shows a date-time's local date this year and exact time", () => {
+it("shows a date-time's local date and exact time", () => {
   const instant = new Date(2026, 11, 15, 0, 30).toISOString();
 
-  expect(dateTimeOf(instant, "2026-12-15")).toEqual({
-    date: "Tue 15 Dec",
+  expect(dateTimeOf(instant)).toEqual({
+    date: "15 Dec 2026",
     exact: "15 Dec 2026, 00:30",
   });
 });
 
-it("shows another year's date-time with its year", () => {
-  const instant = new Date(2025, 11, 11, 12).toISOString();
-
-  expect(dateTimeOf(instant, "2026-12-15")).toEqual({
-    date: "11 Dec 2025",
-    exact: "11 Dec 2025, 12:00",
-  });
-});
-
 it("returns null for stored date-time text that is no instant", () => {
-  expect(dateTimeOf("TBD", "2026-12-15")).toBeNull();
-  expect(dateTimeOf("2026-02-30T14:32:00.000Z", "2026-12-15")).toBeNull();
+  expect(dateTimeOf("TBD")).toBeNull();
+  expect(dateTimeOf("2026-02-30T14:32:00.000Z")).toBeNull();
 });
 
 it("shows a date-time in the viewer's time zone", async () => {
@@ -92,8 +79,8 @@ it("shows a date-time in the viewer's time zone", async () => {
   vi.resetModules();
   const listField = await import("./listField");
 
-  expect(listField.dateTimeOf("2026-12-15T00:30:00.000Z", "2026-12-14")).toEqual({
-    date: "Mon 14 Dec",
+  expect(listField.dateTimeOf("2026-12-15T00:30:00.000Z")).toEqual({
+    date: "14 Dec 2026",
     exact: "14 Dec 2026, 16:30",
   });
 });

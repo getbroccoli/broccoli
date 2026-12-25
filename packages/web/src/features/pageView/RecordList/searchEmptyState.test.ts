@@ -169,22 +169,22 @@ it.for<{ name: string; filter: FilterChip; description: string }>([
   {
     name: "date is",
     filter: { field: "due", operator: "is", value: "2026-12-04" },
-    description: "Due is 04/12/2026",
+    description: "Due is 4 Dec 2026",
   },
   {
     name: "date on or after",
     filter: { field: "due", operator: "atLeast", value: "2026-01-01" },
-    description: "Due on or after 01/01/2026",
+    description: "Due on or after 1 Jan 2026",
   },
   {
     name: "date on or before",
     filter: { field: "due", operator: "atMost", value: "2026-01-31" },
-    description: "Due on or before 31/01/2026",
+    description: "Due on or before 31 Jan 2026",
   },
   {
     name: "date between",
     filter: { field: "due", operator: "between", value: ["2026-01-01", "2026-01-31"] },
-    description: "Due between 01/01/2026 – 31/01/2026",
+    description: "Due between 1 Jan 2026 – 31 Jan 2026",
   },
 ])("describes a $name filter", ({ filter, description }) => {
   const state = searchEmptyStateOf(input({ filters: [filter] }));

@@ -1,5 +1,6 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
 import {
+  dayMonthYear,
   currencyLabelOf,
   differsFromReference,
   isUsableRate,
@@ -15,7 +16,6 @@ import {
   ExpenseExchangeRateDocument,
   ExpenseSettingsDocument,
 } from "../__generated__/graphql";
-import { dayText } from "../dayText";
 import { linesSum } from "../expenseText";
 import { differencePercentText, shownRate } from "../foreignText";
 import { t } from "../i18n";
@@ -213,9 +213,9 @@ function RateCopy({
         className="mx-0.5 w-28 rounded border border-input bg-background px-1.5 py-0.5 text-sm tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
       />
       {foreign.source === "ECB_DAILY"
-        ? t("expense.foreign.ecbAfter", { rateDay: dayText(reference.rateDate) })
+        ? t("expense.foreign.ecbAfter", { rateDay: dayMonthYear(reference.rateDate) })
         : t("expense.foreign.ownAfter", {
-            rateDay: dayText(reference.rateDate),
+            rateDay: dayMonthYear(reference.rateDate),
             rate: shownRate(reference.rate),
           })}
     </p>

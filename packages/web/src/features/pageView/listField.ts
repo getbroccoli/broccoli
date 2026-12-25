@@ -1,16 +1,15 @@
 import {
   calendarDayOf,
-  dayMonthYear,
+  formatCalendarDate,
   formatMoney,
   formatNumber,
-  utcDay,
-  weekdayDay,
 } from "@getbroccoli/web-sdk/format";
 import { CREATED_BY_FIELD, SETTINGS_FIELDS } from "@getbroccoli/web-sdk/pages";
 import { z } from "zod";
 
 import type { RecordListTypeQuery } from "@/__generated__/graphql";
 import { personName } from "@/features/employees";
+import { dateText, isCalendarDay } from "@/features/records";
 import { t } from "@/i18n";
 
 import { moneyTextOf } from "./moneyValue";
@@ -63,18 +62,18 @@ export function namedFieldsOf(
 }
 
 /**
- * A value in a list or history, by its field's kind: a choice's label, a date as "Fri 11 Dec" this
- * year and "11 Dec 2025" otherwise, a number with grouping, a money field with its currency, yes or
+ * A value in a list or history, by its field's kind: a choice's label, a date as "11 Dec 2026",
+ * a number with grouping, a money field with its currency, yes or
  * no. Stored text that is not a day or number, or a boolean that is not true or false, shows as it is.
  */
-export function textValueOf(field: ListField, value: string, today = ""): string {
+export function textValueOf(field: ListField, value: string): string {
   switch (field.kind) {
     case "CHOICE":
       return field.options.find((option) => option.id === value)?.label ?? value;
     case "DATE":
-      return isCalendarDay(value) ? dateTextOf(value, today) : value;
+      return dateText(value);
     case "NUMBER":
-      return numberTextOf(field, value);
+      return numberText(value, field.currency);
     case "MONEY":
       return moneyDisplayTextOf(value);
     case "BOOLEAN": {
@@ -113,22 +112,12 @@ export function instantOf(value: string): Date | null {
 }
 
 /** A stored date-time's local date label and exact time, or null when the text is no instant. */
-export function dateTimeOf(value: string, today: string): { date: string; exact: string } | null {
+export function dateTimeOf(value: string): { date: string; exact: string } | null {
   const instant = instantOf(value);
   return instant
-    ? { date: dateTextOf(calendarDayOf(instant), today), exact: DATE_TIME_FORMAT.format(instant) }
+    ? { date: formatCalendarDate(calendarDayOf(instant))!, exact: DATE_TIME_FORMAT.format(instant) }
     : null;
 }
-
-/** Today's date in the viewer's time zone. */
-export function viewerToday(): string {
-  const now = new Date();
-  const key = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
-  if (viewerDay?.key !== key) viewerDay = { key, day: calendarDayOf(now) };
-  return viewerDay.day;
-}
-
-let viewerDay: { key: string; day: string } | undefined;
 
 /** "15 Dec 2026, 14:32" for an instant in the viewer's time zone, or the stored text as it is. */
 export function dateTimeTextOf(value: string): string {
@@ -146,23 +135,12 @@ export function hasValue(value: unknown): boolean {
   return !Array.isArray(value) || value.length > 0;
 }
 
-/** "Fri 11 Dec" for a day of `today`'s year, "11 Dec 2025" for another's. */
-function dateTextOf(value: string, today: string): string {
-  return value.slice(0, 4) === today.slice(0, 4) ? weekdayDay(value) : dayMonthYear(value);
-}
-
-/** Money in its field's currency, a plain number with grouping; stored text that is no number as it is. */
-function numberTextOf(field: ListField, value: string): string {
+/** A stored number with grouping, in its field's currency when it has one; text that is no number as it is. */
+function numberText(value: string, currency?: string | null): string {
   const number = Number(value);
   if (value.trim() === "" || !Number.isFinite(number)) return value;
-  return field.currency ? formatMoney(number, field.currency) : formatNumber(number);
+  return currency ? formatMoney(number, currency) : formatNumber(number);
 }
-
-/**
- * A calendar date in the API's `YYYY-MM-DD` form. History also holds the text a DATE field held
- * before its kind changed, such as "TBD", which a date format cannot show.
- */
-const calendarDate = /^\d{4}-\d{2}-\d{2}$/;
 
 /** An ISO 8601 instant with a time zone, at or after year 1. */
 const instantText = z.iso.datetime({ offset: true }).refine((value) => value >= "0001");
@@ -175,11 +153,6 @@ const DATE_TIME_FORMAT = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
   minute: "2-digit",
 });
-
-/** Whether `value` is a `YYYY-MM-DD` day that exists, so not "2026-02-30". */
-function isCalendarDay(value: string): boolean {
-  return calendarDate.test(value) && calendarDayOf(utcDay(value), "UTC") === value;
-}
 
 /** The kinds of field a list cell changes in place; text, numbers, Markdown and date-times stay read-only. */
 export const CELL_EDIT_KINDS: ReadonlySet<ListField["kind"]> = new Set([

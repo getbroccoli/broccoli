@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.76
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- `formatCalendarDate`, and so `DatePicker` and every list, form and history of the app, shows a date as "11 Dec 2026". It was "11/12/2026" in some places and "Fri 11 Dec" in others.
+
+### What to change in your module
+
+- Nothing, unless a test expects "11/12/2026" from `formatCalendarDate`.
+
 ## 0.1.75
 
 ### Added
