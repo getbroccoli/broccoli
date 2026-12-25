@@ -13,6 +13,15 @@ it("names the field and the cell it could not read", () => {
   );
 });
 
+it("says how to write a date it cannot read", () => {
+  expect(
+    importProblemText(
+      { field: "bought", code: "INVALID_DATE", text: "05/01/2026" },
+      { bought: "Bought" },
+    ),
+  ).toBe("Bought: can’t read the date “05/01/2026”. Write it like 2026-01-31");
+});
+
 it("says an amount is in another currency", () => {
   expect(
     importProblemText(
