@@ -28,7 +28,7 @@ import {
 import { createRecordHistoryService } from "./recordHistoryService";
 import { MAX_RECORD_READ_IDS } from "./recordPortService";
 import { describeRecords } from "./recordDescriptions";
-import { withoutFormulaFields } from "./withFormulaFields";
+import { comesFromLinked, withoutFormulaFields } from "./withFormulaFields";
 import { createWriteModeService } from "./writeModeService";
 
 const MIXED_SAVE = "Save custom fields apart from the record's own fields.";
@@ -45,6 +45,14 @@ function routedFieldSaves(
 ): Records["saveFields"] {
   return async (ctx, tx, change) => {
     const values = withoutFormulaFields(recordTypes(), change.recordType, change.values);
+    const sent = Object.keys(change.values);
+    if (sent.length > 0 && Object.keys(values).length === 0) {
+      logger.info(
+        { recordType: change.recordType, recordId: change.recordId, fields: sent },
+        "Record field save refused: only fields of linked records",
+      );
+      throw comesFromLinked(recordTypes(), change.recordType, change.values);
+    }
     const custom = customFieldsAmong(recordTypes(), change.recordType, Object.keys(values));
     if (custom.length === 0) return fieldSaves.saveFields(ctx, tx, { ...change, values });
     if (custom.length < Object.keys(values).length) {

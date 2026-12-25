@@ -1,5 +1,20 @@
 # @getbroccoli/sdk
 
+## 0.2.16
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- `records.saveField` and `records.saveFields` refuse a save of formula fields alone with `INVALID_INPUT`. It answered as saved and changed nothing. Formula fields sent beside others are still dropped.
+- They also refuse with `INVALID_INPUT` values the table's own `CHECK` constraint turns down, and the transaction stays usable. It ended as an unexpected error.
+
+### What to change in your module
+
+- Save a formula field on the linked record it comes from.
+
 ## 0.2.15
 
 ### Added

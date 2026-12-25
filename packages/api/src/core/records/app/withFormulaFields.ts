@@ -26,28 +26,25 @@ export function withFormulaFields(registry: RecordTypeRegistry): RecordTypeRegis
   );
 }
 
-/**
- * These values but the type's formula fields, which a save drops as they read the linked record; a
- * save of nothing else is refused, so it never answers "saved" for a value it left alone.
- */
+/** These values but the type's formula fields, which a save drops as they read the linked record. */
 export function withoutFormulaFields(
   registry: RecordTypeRegistry,
   recordType: RecordType,
   values: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
   const fields = registrationOf(registry, recordType)?.port?.fields ?? [];
-  const formulas = fields.filter(({ name, formula }) => formula && name in values);
-  const names = new Set(formulas.map(({ name }) => name));
-  const stored = Object.entries(values).filter(([field]) => !names.has(field));
-  if (formulas.length > 0 && stored.length === 0) throw comesFromLinked(fields, formulas);
-  return Object.fromEntries(stored);
+  const names = new Set(formulaFieldsAmong(fields, values).map(({ name }) => name));
+  return Object.fromEntries(Object.entries(values).filter(([field]) => !names.has(field)));
 }
 
-function comesFromLinked(
-  fields: readonly FieldDescription[],
-  formulas: readonly FieldDescription[],
+/** The refusal of a save of formula fields alone, so it never answers "saved" for a value it left. */
+export function comesFromLinked(
+  registry: RecordTypeRegistry,
+  recordType: RecordType,
+  values: Readonly<Record<string, unknown>>,
 ): ApplicationError {
-  const refused = formulas.map(({ name, label, formula }) => {
+  const fields = registrationOf(registry, recordType)?.port?.fields ?? [];
+  const refused = formulaFieldsAmong(fields, values).map(({ name, label, formula }) => {
     const link = formula!.split(".")[0];
     const linked = fields.find((field) => field.name === link)?.label ?? "record";
     const message = `${label} comes from the linked ${linked}. Change it there.`;
@@ -55,6 +52,13 @@ function comesFromLinked(
   });
   const message = refused.map((each) => each.message).join(" ");
   return new ApplicationError("INVALID_INPUT", message, refused);
+}
+
+function formulaFieldsAmong(
+  fields: readonly FieldDescription[],
+  values: Readonly<Record<string, unknown>>,
+): FieldDescription[] {
+  return fields.filter(({ name, formula }) => formula && name in values);
 }
 
 /** A formula field by its name, the link field its path starts with and the linked field it reads. */

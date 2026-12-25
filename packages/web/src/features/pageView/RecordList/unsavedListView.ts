@@ -1,3 +1,4 @@
+import { MAX_LIST_FILTERS } from "@getbroccoli/web-sdk/pages";
 import { fieldFilterOf, type FilterChip, filterChipSchema } from "@getbroccoli/web-sdk/ui";
 
 import type { ListSearch } from "./listQueryOf";
@@ -84,7 +85,7 @@ export function savedListViewSettings({
 
 /**
  * The filters after a change on the bar, with those the view holds and the bar did not show, as
- * while labels load or for an inactive field.
+ * while labels load or for an inactive field, up to as many as a view can save.
  */
 export function withUnshownChips(
   chips: readonly FilterChip[],
@@ -101,7 +102,8 @@ export function withUnshownChips(
   const held = shownSearch.chips ?? storedChipsOf(openTab);
   if (!Array.isArray(held)) return [...chips];
   const shown = new Set(query.chips.map(chipKey));
-  return [...chips, ...chipsOf(held).filter((chip) => !shown.has(chipKey(chip)))];
+  const unshown = chipsOf(held).filter((chip) => !shown.has(chipKey(chip)));
+  return [...chips, ...unshown].slice(0, MAX_LIST_FILTERS);
 }
 
 /** The filters stored for a view, also those the list cannot show now. */

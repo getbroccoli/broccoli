@@ -161,6 +161,13 @@ it("keeps a filter that cannot be shown yet when a second one changes", () => {
   expect(withUnshownChips([], view)).toEqual([LABELS_CHIP]);
 });
 
+it("keeps no more filters than a view can save", () => {
+  const view = openViewOf({}, [LABELS_CHIP]);
+  const full = Array.from({ length: 20 }, () => OWNER_CHIP);
+
+  expect(withUnshownChips(full, view)).toEqual(full);
+});
+
 it("does not bring back a stored filter once filters were changed", () => {
   const view = openViewOf({ chips: [] }, [TITLE_CHIP]);
 

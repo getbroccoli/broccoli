@@ -163,7 +163,7 @@ async function changedFieldsOf(
   );
 }
 
-/** A refused property change rolls back the write even if the caller continues the transaction. */
+/** A refused write or property change rolls back even if the caller continues the transaction. */
 async function writeAndCheckDestination(
   ctx: SecurityContext,
   tx: Tx,
@@ -172,14 +172,12 @@ async function writeAndCheckDestination(
   changed: readonly ChangedField[],
   before: Awaited<ReturnType<typeof requireEditable>>,
 ): Promise<void> {
-  if (!before || !("permissions" in registration) || !registration.property) {
-    return writeFields(tx, storage, id, label, changed);
-  }
-  // The property's expression can depend on several columns or database normalization.
   await ormOf(tx).transaction(async (orm) => {
     const pending = new Transaction(orm, tx.hop);
     try {
       await writeFields(pending, storage, id, label, changed);
+      if (!before || !("permissions" in registration) || !registration.property) return;
+      // The property's expression can depend on several columns or database normalization.
       const after = await recordFacts(registration, id, pending);
       if (!after) throw cannotChange(label, fields[0] ?? "");
       if (after.storedValue !== before.storedValue) {
