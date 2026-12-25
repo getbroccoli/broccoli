@@ -6,7 +6,7 @@ import { AgentTokensDocument, type AgentTokensQuery } from "@/__generated__/grap
 import { t } from "@/i18n";
 import { PageHeader } from "@/shell";
 
-import { AgentActivity, useAgentActivityRefresh } from "../YourAgentPage";
+import { AgentActivity, useAgentActivityClock, useAgentActivityRefresh } from "../YourAgentPage";
 import { AgentTokenRow } from "./AgentTokenRow";
 import { CreateAgentTokenDialog } from "./CreateAgentTokenDialog";
 import { NoAgentTokens } from "./NoAgentTokens";
@@ -16,13 +16,21 @@ type Token = AgentTokensQuery["myAgentTokens"]["edges"][number]["node"];
 
 /** The person's tokens for scripts and agents that run without them, and what those did. */
 export function AgentTokensPage() {
-  const { data, error, loading, refetch } = useQuery(AgentTokensDocument);
+  const { data, error, loading, refetch } = useQuery(AgentTokensDocument, {
+    // No nudge marks tokens stale when one is used, so a visit reads them again.
+    fetchPolicy: "cache-and-network",
+    context: { queryDeduplication: false },
+  });
   // A call changes its token's "Last used".
   useAgentActivityRefresh(loading, refetch);
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<Token | null>(null);
   const options = data?.agentTokenOptions;
   const tokens = data?.myAgentTokens.edges.map(({ node }) => node) ?? [];
+  useAgentActivityClock(
+    tokens.flatMap(({ lastUsedAt }) => (lastUsedAt ? [{ calledAt: lastUsedAt }] : [])),
+    new Date(),
+  );
   const createButton = (className: string) => (
     <Button className={cn("h-9", className)} disabled={!options} onClick={() => setCreating(true)}>
       {t("mcpAgents.tokens.create")}

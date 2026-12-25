@@ -2,4 +2,4 @@ export { AgentActivity } from "./AgentActivity";
 export { ConnectAgentBlock } from "./ConnectAgentBlock";
 export { YourAgentPage } from "./YourAgentPage";
 export { AgentPluginSettings } from "./AgentPluginSettings";
-export { useAgentActivityRefresh } from "./useAgentActivityLive";
+export { useAgentActivityClock, useAgentActivityRefresh } from "./useAgentActivityLive";
