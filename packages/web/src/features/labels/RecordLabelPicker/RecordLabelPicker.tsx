@@ -116,8 +116,7 @@ export function RecordLabelPicker({ record, labelIds, canChange, refetch, border
             />
           )}
         </div>
-        {/* Not while loading, or it is the only stop and takes the focus the search is due. */}
-        {mayManage && refresh !== "loading" && (
+        {mayManage && (
           <div className="border-t border-border p-1">
             <Link
               to="/settings/labels"
