@@ -29,7 +29,7 @@ export function AllowAgentPage({ signedRequest }: Props) {
   const scopes = new Set((request.get("scope") ?? "").split(" "));
   const clientName = useAgentClientName(clientId);
   const { data, error } = useQuery(AllowAgentDocument);
-  const writePromises = agentParts.useParts().map(({ writePromise }) => writePromise);
+  const writePromises = agentParts.useParts().flatMap(({ writePromise }) => writePromise ?? []);
   const canDevelopModules = (data?.me?.operations ?? []).includes(DEVELOP_MODULES);
   const [answering, setAnswering] = useState(false);
   const [outcome, setOutcome] = useState<"expired" | "failed" | null>(null);

@@ -93,7 +93,7 @@ function AlertDialogTitle({
   return (
     <AlertDialogPrimitive.Title
       data-slot="alert-dialog-title"
-      className={cn(DIALOG_TITLE, "wrap-anywhere", className)}
+      className={cn(DIALOG_TITLE, className)}
       {...props}
     />
   );

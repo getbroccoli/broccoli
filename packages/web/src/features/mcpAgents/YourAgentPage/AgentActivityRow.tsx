@@ -119,4 +119,4 @@ export function AgentActivityRow({ row, rowKey, now, freshCalls }: Props) {
 }
 
 const partClass =
-  "before:inline-block before:w-4 before:text-center before:font-normal before:text-muted-foreground before:content-['·'_/_'']";
+  "relative pl-4 before:absolute before:left-0 before:w-4 before:text-center before:font-normal before:text-muted-foreground before:content-['·'_/_'']";

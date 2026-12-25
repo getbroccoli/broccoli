@@ -44,6 +44,12 @@ export const inventoryWebModule: WebModuleDefinition<typeof labelsPages> = defin
       },
     ],
     personRemoval: HeldAssetsWarning,
+    agent: {
+      toolLabels: {
+        inventory_list_my_assets: t("agent.listMyAssets"),
+        inventory_find_assets: t("agent.findAssets"),
+      },
+    },
   },
   pages: labelsPages,
   cache: { possibleTypes: introspection.possibleTypes, typePolicies, connectionTypes },

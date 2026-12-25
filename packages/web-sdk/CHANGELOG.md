@@ -1,5 +1,21 @@
 # @getbroccoli/web-sdk
 
+## 0.1.81
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- `change` and `writePromise` of `AgentPart` in `@getbroccoli/web-sdk/agents` are optional, so a module can name its tools' calls with `toolLabels` alone.
+- A long unbroken name wraps in the header of a `Dialog` and an `AlertDialog`, in the title and the description.
+- A long unbroken name wraps in the suggestions of a list's filter box and in a menu.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.80
 
 ### Added

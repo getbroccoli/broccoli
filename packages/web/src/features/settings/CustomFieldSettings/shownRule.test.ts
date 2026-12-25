@@ -18,10 +18,10 @@ it("reads a rule as the controlling field and its value labels", () => {
   expect(shownText(rule, record, {})).toBe("Right to work is Visa or Settled status");
 });
 
-it("names a link value by its record title, or its id until the title loads", () => {
+it("names a link value by its record title, or an ellipsis, never its id, until the title loads", () => {
   const rule = { field: "categoryId", values: ["vehicle", "phone"] };
 
-  expect(shownText(rule, record, { vehicle: "Vehicle" })).toBe("Category is Vehicle or phone");
+  expect(shownText(rule, record, { vehicle: "Vehicle" })).toBe("Category is Vehicle or …");
 });
 
 it("offers a choice's active options and the inactive ones the rule already names", () => {

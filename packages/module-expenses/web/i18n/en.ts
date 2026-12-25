@@ -1,3 +1,4 @@
+import { agentEn } from "./agentCopy";
 import { categoryLimitCopy } from "./categoryLimitCopy";
 import { newExpenseCopy } from "./newExpenseCopy";
 import { optionsCopy } from "./optionsCopy";
@@ -7,6 +8,7 @@ import { receiptCopy } from "./receiptCopy";
 
 /** English copy of the expenses module, which it brings with it. */
 export const expensesEn = {
+  ...agentEn,
   ...receiptCopy,
   ...categoryLimitCopy,
   ...ownMoneyCopy,

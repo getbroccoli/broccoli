@@ -40,9 +40,8 @@ export function LabelChoices({ record, selectedIds, canChange, busy, save }: Pro
       (!label.archived || selectedIds.includes(label.id)) &&
       label.name.toLowerCase().includes(match),
   );
-  const offerCreate = Boolean(
-    canChange && catalogue.data && name && !all.some((label) => label.name.toLowerCase() === match),
-  );
+  const existing = all.find((label) => label.name.toLowerCase() === match);
+  const offerCreate = Boolean(canChange && catalogue.data && name && !existing);
   const colours = labelColoursForNew(all.map((label) => label.colour));
   const chosen = colour && colours.includes(colour) ? colour : colours[0];
   const error =
@@ -110,8 +109,12 @@ export function LabelChoices({ record, selectedIds, canChange, busy, save }: Pro
           </label>
         ))}
         {catalogue.data && !matches.length && !offerCreate && (
-          <p className="px-2 py-1.5 text-sm text-muted-foreground">
-            {all.length === 0 && canChange ? t("labels.noLabels") : t("labels.noMatches")}
+          <p className="px-2 py-1.5 text-sm wrap-anywhere text-muted-foreground">
+            {existing
+              ? t("labels.archivedMatch", { name: existing.name })
+              : all.length === 0 && canChange
+                ? t("labels.noLabels")
+                : t("labels.noMatches")}
           </p>
         )}
       </div>
@@ -145,6 +148,7 @@ export function LabelChoices({ record, selectedIds, canChange, busy, save }: Pro
             type="button"
             variant="outline"
             size="sm"
+            className="h-auto min-h-7 shrink py-1 text-left wrap-anywhere whitespace-normal"
             disabled={busy}
             onClick={() => save(create)}
           >

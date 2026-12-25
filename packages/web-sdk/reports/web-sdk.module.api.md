@@ -16,11 +16,11 @@ import { SearchMiddleware } from '@tanstack/react-router';
 interface AgentPart {
     // @deprecated (undocumented)
     abilities?: string[];
-    change: string;
+    change?: string;
     // @deprecated (undocumented)
     prompts?: string[];
     toolLabels: Record<string, string>;
-    writePromise: string;
+    writePromise?: string;
 }
 
 // @public

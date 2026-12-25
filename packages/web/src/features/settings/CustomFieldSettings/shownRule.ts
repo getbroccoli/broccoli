@@ -68,7 +68,7 @@ export function shownText(
 ): string {
   const controller = controllerOf(record, rule.field);
   const labelOf = (value: string) =>
-    controller?.options.find((option) => option.id === value)?.label ?? titles[value] ?? value;
+    controller?.options.find((option) => option.id === value)?.label ?? titles[value] ?? "…";
   return t("settings.customFields.shown.rule", {
     field: shownFieldLabel(record, rule.field),
     values: rule.values.map(labelOf).join(t("settings.customFields.shown.or")),

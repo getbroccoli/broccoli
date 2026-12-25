@@ -26,6 +26,12 @@ export const removalEn = {
   "removal.failed": "Couldn’t check whether {firstName} still holds any assets.",
 } as const;
 
+/** What the person's agent did in Inventory, in its activity. */
+export const agentEn = {
+  "agent.listMyAssets": "Listed your assets",
+  "agent.findAssets": "Searched assets",
+} as const;
+
 /** Settings › Inventory copy. Keys are the strings the screen shows. */
 export const settingsEn = {
   "settings.inventory.title": "Inventory",
