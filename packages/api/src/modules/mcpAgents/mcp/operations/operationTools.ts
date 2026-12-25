@@ -158,7 +158,7 @@ async function attempted(
         ? READ_BEFORE_RETRY
         : "";
     return {
-      outcome: refusalOutcomeOf(error.code),
+      outcome: refusalOutcomeOf(error.code, error.fieldErrors),
       message: `${refusalText(error)} ${next}`.trim(),
     };
   }

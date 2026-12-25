@@ -123,7 +123,7 @@ interface ToolAnswer {
 
 /**
  * Answers the call with a fresh MCP server holding the tools, acting as the call's person. A tool
- * call the server refused before the tool ran, such as for invalid input, is recorded as refused.
+ * call the server refused before the tool ran is recorded as a mistake in the call.
  */
 function answerWithTools(answer: ToolAnswer): express.RequestHandler {
   return (request, response) => answerCall({ request, response, ...answer });

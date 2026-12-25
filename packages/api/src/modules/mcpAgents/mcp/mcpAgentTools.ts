@@ -312,7 +312,7 @@ async function resultOf<T extends object>(
   } catch (error) {
     if (error instanceof ApplicationError) {
       logger.warn({ tool: name, userId, code: error.code }, "MCP tool refused");
-      await record(refusalOutcomeOf(error.code));
+      await record(refusalOutcomeOf(error.code, error.fieldErrors));
     } else {
       // Only the name: a message may carry the data the tool read.
       logger.error({ error: (error as Error).name, tool: name, userId }, "MCP tool failed");

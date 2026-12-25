@@ -99,7 +99,7 @@ function withoutResult(
   const fieldErrors = (extensions?.fieldErrors ?? []) as FieldError[];
   const text = refusalText({ message, fieldErrors });
   return {
-    outcome: refusalOutcomeOf(extensions?.code),
+    outcome: refusalOutcomeOf(extensions?.code, fieldErrors),
     message: kind === "write" ? `${text} ${READ_BEFORE_RETRY}` : text,
   };
 }
@@ -123,7 +123,11 @@ function savedNothing(result: unknown): boolean {
 /** A payload names its error by type, where a failed query has a code. */
 function payloadRefusalOf(result: unknown): AgentActivityOutcome {
   const error = isObject(result) ? result.error : null;
-  return refusalOutcomeOf(isObject(error) ? CODE_OF_ERROR_TYPE.get(error.__typename) : null);
+  if (!isObject(error)) return refusalOutcomeOf(null);
+  return refusalOutcomeOf(
+    CODE_OF_ERROR_TYPE.get(error.__typename),
+    error.fields as FieldError[] | undefined,
+  );
 }
 
 const CODE_OF_ERROR_TYPE = new Map<unknown, ApplicationErrorCode>([

@@ -91,6 +91,15 @@ describe("a write's payload", () => {
     },
   );
 
+  it("is a refusal when its invalid input is a field the person may not change", () => {
+    const fields = [{ field: "price", code: "not_editable" }];
+    const error = { __typename: "InvalidInputError", message: "You can't change this.", fields };
+
+    const { outcome } = answered("books.lendMany", "write", { result: { saved: [], error } });
+
+    expect(outcome).toBe("refused_by_broccoli");
+  });
+
   it("is a refusal when it left every row alone", () => {
     const result = { saved: [], refusedIds: ["b1"], error: null };
 

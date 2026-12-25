@@ -191,7 +191,14 @@ function linkErrorHandler(
       await recorderOf(
         activity,
         use,
-      )(refusal ? refusalOutcomeOf(refusal.code) : "failed_in_broccoli");
+      )(
+        refusal
+          ? refusalOutcomeOf(
+              refusal.code,
+              error instanceof ApplicationError ? error.fieldErrors : [],
+            )
+          : "failed_in_broccoli",
+      );
     }
     const { status, ...body } = refusal ?? FAILED;
     // The limiters set their own; an operation's limit has a window of the same length.
