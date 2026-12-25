@@ -11,9 +11,10 @@ import type {
 } from "@getbroccoli/sdk/records";
 import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
+import { databaseFailureOf } from "../../db";
 import { lockRecordRow } from "../db";
 import { editableFieldsOf, recordFacts } from "../domain";
-import { cannotChange, requireEditable } from "./recordFieldRights";
+import { cannotChange, notAllowedNow, requireEditable } from "./recordFieldRights";
 import {
   type FieldColumns,
   columnsOfField,
@@ -172,13 +173,13 @@ async function writeAndCheckDestination(
   before: Awaited<ReturnType<typeof requireEditable>>,
 ): Promise<void> {
   if (!before || !("permissions" in registration) || !registration.property) {
-    return writeFieldColumns(tx, storage, id, changed);
+    return writeFields(tx, storage, id, label, changed);
   }
   // The property's expression can depend on several columns or database normalization.
   await ormOf(tx).transaction(async (orm) => {
     const pending = new Transaction(orm, tx.hop);
     try {
-      await writeFieldColumns(pending, storage, id, changed);
+      await writeFields(pending, storage, id, label, changed);
       const after = await recordFacts(registration, id, pending);
       if (!after) throw cannotChange(label, fields[0] ?? "");
       if (after.storedValue !== before.storedValue) {
@@ -191,6 +192,27 @@ async function writeAndCheckDestination(
     }
   });
 }
+
+/** Writes the changed columns; values the table's own checks turn down are refused, not a failure. */
+async function writeFields(
+  tx: Tx,
+  storage: RecordStorage,
+  id: string,
+  label: string,
+  changed: readonly ChangedField[],
+): Promise<void> {
+  try {
+    await writeFieldColumns(tx, storage, id, changed);
+  } catch (error) {
+    if (databaseFailureOf(error).pgCode !== CHECK_VIOLATION) throw error;
+    throw notAllowedNow(
+      label,
+      changed.map(({ description }) => description),
+    );
+  }
+}
+
+const CHECK_VIOLATION = "23514";
 
 /** Appends one UPDATED history line for every changed field, with its labels. */
 async function appendHistory(

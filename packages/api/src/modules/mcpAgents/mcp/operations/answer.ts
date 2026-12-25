@@ -1,3 +1,5 @@
+import type { FieldError } from "@getbroccoli/sdk";
+
 import type { AgentActivityOutcome } from "../../../../core/agentAccess";
 import type { GraphqlAnswer } from "../../../../core/graphql";
 import { refusalText } from "../callOutcome";
@@ -94,7 +96,7 @@ function withoutResult(
   if (extensions?.code === "INTERNAL_SERVER_ERROR") {
     return { outcome: "failed_in_broccoli", message: failureText(kind) };
   }
-  const fieldErrors = (extensions?.fieldErrors ?? []) as { field: string; code: string }[];
+  const fieldErrors = (extensions?.fieldErrors ?? []) as FieldError[];
   const text = refusalText({ message, fieldErrors });
   return {
     outcome: "refused_by_broccoli",

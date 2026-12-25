@@ -64,7 +64,7 @@ export function usePersonalListViews({
     refetchViews: state.refetchViews,
     browserRevision: state.browser.revision,
     setChips: (chips: FilterChip[]) =>
-      navigation.changeSearch({ chips: withUnshownChips(chips, state.openTab, state.shownSearch) }),
+      navigation.changeSearch({ chips: withUnshownChips(chips, state) }),
     /** Ungroups a list with too many groups; a module's own view, and one a link changed, keep theirs. */
     clearGroup: () => {
       const picked = state.draftQuery.group?.name !== state.savedQuery.group?.name;

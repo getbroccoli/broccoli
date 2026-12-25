@@ -45,7 +45,10 @@ export const ADD_ASSET_PARAMS = z.strictObject({
       });
       return z.NEVER;
     })
-    .optional(),
+    .optional()
+    .describe(
+      'The price in minor units and its currency: {"minor":"18640","currency":"GBP"} is £186.40.',
+    ),
 });
 type AddAssetParams = z.infer<typeof ADD_ASSET_PARAMS>;
 

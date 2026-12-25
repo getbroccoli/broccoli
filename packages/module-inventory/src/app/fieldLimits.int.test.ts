@@ -1,4 +1,4 @@
-import { expect, inventory, test } from "#test/support";
+import { expect, handOut, inventory, test } from "#test/support";
 import { CATEGORY } from "../domain";
 import { ASSET_RECORD_TYPE, MODEL_RECORD_TYPE } from "./names";
 
@@ -56,5 +56,49 @@ test("refuses a serial number on an asset's page that New asset would refuse", a
     fieldErrors: [
       { field: "serialNumber", message: "Serial number can have at most 200 characters." },
     ],
+  });
+});
+
+test("refuses a location on a handed-out asset as a value it can't take", async ({ orm, seed }) => {
+  const { addAsset, as, records, transact } = await inventory(orm, seed);
+  const manager = await as("inventory.MANAGER");
+  const office = await seed.location("London office");
+  const asset = await addAsset(manager);
+  await handOut(orm, asset.id, (await seed.employee()).id);
+
+  const save = transact((tx) =>
+    records.saveField(manager, tx, {
+      recordType: ASSET_RECORD_TYPE,
+      recordId: asset.id,
+      field: "location",
+      value: office.id,
+    }),
+  );
+
+  await expect(save).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    message: "This asset can't take that Location as it is now.",
+    fieldErrors: [{ field: "location", code: "not_allowed_now" }],
+  });
+});
+
+test("refuses to save a field an asset shows from its model", async ({ orm, seed }) => {
+  const { addAsset, as, records, transact } = await inventory(orm, seed);
+  const manager = await as("inventory.MANAGER");
+  const asset = await addAsset(manager);
+
+  const save = transact((tx) =>
+    records.saveField(manager, tx, {
+      recordType: ASSET_RECORD_TYPE,
+      recordId: asset.id,
+      field: "category",
+      value: CATEGORY.FURNITURE,
+    }),
+  );
+
+  await expect(save).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    message: "Category comes from the linked Model. Change it there.",
+    fieldErrors: [{ field: "category", code: "not_editable" }],
   });
 });
