@@ -8,7 +8,7 @@
 
 ### Changed
 
-- A copy of a module's list view keeps the view's conditions that no filter shows, such as a date before `$today`. It listed more records than the view before.
+- A copy of a module's list view keeps the view's conditions that no filter shows, such as a date before `$today`. It listed more records than the view before. Renaming or removing the view in your module takes these conditions off its copies.
 
 ### What to change in your module
 

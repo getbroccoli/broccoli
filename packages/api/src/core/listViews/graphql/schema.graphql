@@ -4,7 +4,7 @@ type ListView {
   listId: String!
   "The declared module view's slug, or the stored slug of an orphaned override; null for a personal view."
   builtIn: String
-  "The slug of the module view a personal view was copied from. It keeps that view's conditions the filter bar cannot show."
+  "The slug of the module view a personal view was copied from. It keeps that view's conditions the filter bar cannot show, while the module declares a view of that name."
   basedOn: String
   "The saved name; null only for a hidden built-in row with no saved name."
   name: String

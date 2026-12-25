@@ -36,6 +36,18 @@ it("keeps the conditions a filter bar cannot show in a copy of a module view", (
   expect(tabs.at(-1)).toMatchObject({ name: "Overdue copy", own: true, hidden: beforeToday });
 });
 
+it("leaves a filter whose label was deleted out of a copy", () => {
+  const labels: FilterField = { name: "labels", label: "Labels", kind: "labels", options: [] };
+  const urgent: DeclaredListView = {
+    name: "Overdue",
+    filter: [{ field: "labels", in: ["01a2aaaa-0000-7000-8000-000000000001"] }],
+  };
+
+  const tabs = resolveListViewTabs([urgent], [copy], [...chipFields, labels], true);
+
+  expect(tabs.at(-1)?.hidden).toEqual([]);
+});
+
 it("lists a copy without a filter bar by the module view's conditions and its own", () => {
   const tabs = resolveListViewTabs(declared, [copy], chipFields, false);
 

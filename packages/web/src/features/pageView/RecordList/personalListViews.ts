@@ -8,6 +8,7 @@ import {
   fieldFilterOf,
   filterChipSchema,
   isAvailable,
+  isOffered,
   type FilterChip,
   type FilterField,
 } from "@getbroccoli/web-sdk/ui";
@@ -249,7 +250,8 @@ function ownTabOf(
   if (row.hidden) return [];
   if (row.builtIn !== null && declaredBySlug.has(row.builtIn)) return [];
   const origin = declaredBySlug.get(row.basedOn ?? "");
-  const { hidden } = viewChipsOf(origin?.filter ?? [], chipFields);
+  // A filter whose label or option is gone was a chip once, which the person may have removed.
+  const { hidden } = viewChipsOf(origin?.filter ?? [], chipFields, isOffered);
   const chips = validAccountChips(row.chips, chipFields);
   return [
     {
