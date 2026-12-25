@@ -57,7 +57,7 @@
     "vitest": "5.0.3"
   },
   "peerDependencies": {
-    "@getbroccoli/sdk": "^0.2.10"
+    "@getbroccoli/sdk": "^0.2.11"
   },
   "peerDependenciesMeta": {
     "@getbroccoli/sdk": {
@@ -65,7 +65,7 @@
     }
   },
   "broccoli": {
-    "webSdk": "^0.1.61"
+    "webSdk": "^0.1.71"
   },
   "dependencies": {
     "@getbroccoli/sdk": "workspace:*",

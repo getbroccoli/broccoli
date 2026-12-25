@@ -1,8 +1,8 @@
+import { convertMinor } from "@getbroccoli/sdk/exchangeRates";
 import type { ReceiptField, ReceiptReadResult, ReceiptReading } from "@getbroccoli/sdk/files";
 import { parseCurrencyCode, parseMoneyAmount } from "@getbroccoli/sdk/money";
 
 import { type VatRate, vatInside } from "./expenseLines";
-import { convertMinor } from "./foreignAmount";
 
 /** A field a receipt reading may write. The client never sends these. */
 export const RECEIPT_MARKS = [

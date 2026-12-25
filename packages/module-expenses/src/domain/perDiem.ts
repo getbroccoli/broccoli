@@ -1,3 +1,5 @@
+import { divideHalfAway } from "@getbroccoli/sdk/money";
+
 import { sum } from "./sum";
 
 /** Meals a trip's host provided, which lower its day rate. */
@@ -141,7 +143,7 @@ export function abroadPeriodParts(
   const off = PER_DIEM_MEALS.filter((meal) => meals.includes(meal)).map((meal): PerDiemPart => ({
     rule: "abroad_meal_provided",
     meal,
-    minor: -((rates.fullDayMinor * BigInt(percents[meal]) + 50n) / 100n),
+    minor: -divideHalfAway(rates.fullDayMinor * BigInt(percents[meal]), 100n),
   }));
   return [base, ...off];
 }

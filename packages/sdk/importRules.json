@@ -73,6 +73,6 @@
     "src/customFields": [],
     "src/receiptReading": [],
     "src/files": ["src/db", "src/security", "src/receiptReading"],
-    "src/exchangeRates": ["src/db", "src/security"]
+    "src/exchangeRates": ["src/db", "src/money", "src/security"]
   }
 }

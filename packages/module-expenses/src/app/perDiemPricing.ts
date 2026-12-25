@@ -1,6 +1,6 @@
 import { invalidInput } from "@getbroccoli/sdk";
 import type { Tx } from "@getbroccoli/sdk/db";
-import type { ExchangeRates } from "@getbroccoli/sdk/exchangeRates";
+import { convertMinor, type ExchangeRates } from "@getbroccoli/sdk/exchangeRates";
 import { type Money } from "@getbroccoli/sdk/money";
 
 import {
@@ -11,7 +11,6 @@ import {
 } from "../db";
 import {
   abroadPeriodParts,
-  convertMinor,
   HMRC_UK_PER_DIEM,
   partsMinor,
   type PerDiemMeal,

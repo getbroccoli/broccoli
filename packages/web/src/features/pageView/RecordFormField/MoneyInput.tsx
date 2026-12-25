@@ -1,4 +1,5 @@
 import {
+  currencyLabelOf,
   CURRENCY_CODES,
   CURRENCY_MINOR_UNITS,
   parseMoneyAmount,
@@ -7,7 +8,6 @@ import { FieldError, Input, Label } from "@getbroccoli/web-sdk/ui";
 import { useImperativeHandle, useRef, useState, type Ref } from "react";
 
 import { t } from "@/i18n";
-import { currencyLabelOf } from "@/lib/currencyLabel";
 
 import { describedByOf } from "../describedByOf";
 import { FieldLabel } from "../FieldLabel";

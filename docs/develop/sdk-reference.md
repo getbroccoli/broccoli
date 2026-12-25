@@ -30,7 +30,7 @@ The reports follow the newest Broccoli. For the exact types of the version you i
 - [`@getbroccoli/sdk/csv`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.csv.api.md): write CSV files a spreadsheet opens safely.
 - [`@getbroccoli/sdk/dates`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.dates.api.md): calendar dates and working days.
 - [`@getbroccoli/sdk/money`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.money.api.md): amounts and currencies, without rounding surprises.
-- [`@getbroccoli/sdk/exchangeRates`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.exchangeRates.api.md): the European Central Bank's daily exchange rates.
+- [`@getbroccoli/sdk/exchangeRates`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.exchangeRates.api.md): the European Central Bank's daily exchange rates, and exact conversion with a rate.
 
 ### People and permissions
 
@@ -70,7 +70,7 @@ The reports follow the newest Broccoli. For the exact types of the version you i
 
 ### Showing things
 
-- [`@getbroccoli/web-sdk/format`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.format.api.md): dates, money and numbers as text.
+- [`@getbroccoli/web-sdk/format`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.format.api.md): dates, money and numbers as text, and exact conversion with an exchange rate.
 - [`@getbroccoli/web-sdk/i18n`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.i18n.api.md): keep your screens' words in one place.
 - [`@getbroccoli/web-sdk/markdown`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.markdown.api.md): show and edit formatted text.
 - [`@getbroccoli/web-sdk/people`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.people.api.md): avatars, who is signed in, and tabs on a person.

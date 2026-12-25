@@ -1,5 +1,21 @@
 # @getbroccoli/web-sdk
 
+## 0.1.71
+
+### Added
+
+- `convertMinor`, `cardRate`, `differsFromReference`, `isUsableRate`, `parseRate` and `divideHalfAway` in `@getbroccoli/web-sdk/format`: the same arithmetic as in `@getbroccoli/sdk`, so a form shows what the server will store.
+- `currencyLabelOf` in `@getbroccoli/web-sdk/format` names a currency in a list, such as `GBP · British pound`.
+- `moneyAmountText` in `@getbroccoli/web-sdk/format`: an amount as the plain text its input shows, such as `186.40`.
+
+### Changed
+
+- The package now depends on `@getbroccoli/sdk`, whose money and rate arithmetic it re-exports.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.70
 
 ### Added

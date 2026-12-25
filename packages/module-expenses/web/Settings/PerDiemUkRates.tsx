@@ -1,8 +1,7 @@
-import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
+import { formatMoneyValue, moneyAmountText } from "@getbroccoli/web-sdk/format";
 import { Input } from "@getbroccoli/web-sdk/ui";
 
 import type { PerDiemSettingsQuery } from "../__generated__/graphql";
-import { amountText } from "../ExpensePage/expenseValues";
 import { t } from "../i18n";
 
 import { PerDiemFormErrors } from "./PerDiemFormErrors";
@@ -106,10 +105,10 @@ export function PerDiemUkRates({ settings }: Props) {
 
 function draftOf(settings: Settings): Record<Row, string> {
   return {
-    ukFiveHour: amountText(settings.ukFiveHour),
-    ukTenHour: amountText(settings.ukTenHour),
-    ukFifteenHour: amountText(settings.ukFifteenHour),
-    ukLate: amountText(settings.ukLate),
+    ukFiveHour: moneyAmountText(settings.ukFiveHour),
+    ukTenHour: moneyAmountText(settings.ukTenHour),
+    ukFifteenHour: moneyAmountText(settings.ukFifteenHour),
+    ukLate: moneyAmountText(settings.ukLate),
   };
 }
 

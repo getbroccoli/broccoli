@@ -1,5 +1,20 @@
 # @getbroccoli/sdk
 
+## 0.2.11
+
+### Added
+
+- `@getbroccoli/sdk/exchangeRates` does the arithmetic of a rate exactly: `convertMinor` converts an amount, `cardRate` gives the rate a card used, `differsFromReference` compares two rates, `isUsableRate` checks a typed one, and `parseRate` and `formatRate` read and write one.
+- `divideHalfAway` in `@getbroccoli/sdk/money` divides whole numbers and rounds half away from zero, as `multiplyMoney` does.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.2.10
 
 ### Added

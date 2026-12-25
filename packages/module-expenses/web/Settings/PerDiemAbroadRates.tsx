@@ -1,3 +1,4 @@
+import { moneyAmountText } from "@getbroccoli/web-sdk/format";
 import { usePayloadMutation, useQuery } from "@getbroccoli/web-sdk/data";
 import { Input, Skeleton } from "@getbroccoli/web-sdk/ui";
 import { MagnifyingGlass } from "@phosphor-icons/react";
@@ -5,7 +6,6 @@ import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
 import { PerDiemRatesDocument, SavePerDiemRatesDocument } from "../__generated__/graphql";
-import { amountText } from "../ExpensePage/expenseValues";
 import { failureText } from "../failureText";
 import { t } from "../i18n";
 
@@ -137,9 +137,9 @@ export function PerDiemAbroadRates() {
 
 function draftOf(place: Place): PlaceDraft {
   return {
-    over5h: amountText(place.companyOver5h),
-    over10h: amountText(place.companyOver10h),
-    fullDay: amountText(place.companyFullDay),
+    over5h: moneyAmountText(place.companyOver5h),
+    over10h: moneyAmountText(place.companyOver10h),
+    fullDay: moneyAmountText(place.companyFullDay),
   };
 }
 

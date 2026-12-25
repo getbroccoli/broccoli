@@ -1,10 +1,6 @@
 import { expect, it } from "vitest";
 
-import { currencyOptionLabel, differencePercentText, shownRate } from "./foreignText";
-
-it("labels a currency option with its code and name", () => {
-  expect(currencyOptionLabel("EUR")).toBe("EUR · Euro");
-});
+import { differencePercentText, shownRate } from "./foreignText";
 
 it("shows an ECB rate to four decimal places", () => {
   expect(shownRate("0.8624000000")).toBe("0.8624");

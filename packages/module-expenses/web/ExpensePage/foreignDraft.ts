@@ -1,7 +1,9 @@
+import { moneyAmountText } from "@getbroccoli/web-sdk/format";
+
 import { companyMinor, impliedCardRate } from "../foreignMoney";
 import { shownRate } from "../foreignText";
 
-import { amountText, type ExpenseValues, type ForeignDraft } from "./expenseValues";
+import type { ExpenseValues, ForeignDraft } from "./expenseValues";
 
 /** The draft after the rate field changes. */
 export function rateDraft(
@@ -59,7 +61,9 @@ export function companyText(
   rate: string,
 ): string {
   const minor = companyMinor(amounts(values), currency, companyCurrency, rate);
-  return minor === null ? "" : amountText({ minor: minor.toString(), currency: companyCurrency });
+  return minor === null
+    ? ""
+    : moneyAmountText({ minor: minor.toString(), currency: companyCurrency });
 }
 
 function amounts(values: ExpenseValues): string[] {

@@ -6,6 +6,9 @@ import { fileURLToPath } from "node:url";
 
 const packages = fileURLToPath(new URL("../../../", import.meta.url));
 
+/** The paths of this checkout's packed SDKs. */
+type SdkPacks = { sdk: string; webSdk: string };
+
 /**
  * Scaffolds a module with the packed create-module, as `npm create @getbroccoli/module` does,
  * installs this checkout's built SDKs into it, then type-checks and packages it, in a scratch
@@ -15,7 +18,7 @@ export function buildTemplatePackage(): {
   path: string;
   cwd: string;
   digest: string;
-  webSdkPack: string;
+  sdkPacks: SdkPacks;
   [Symbol.dispose](): void;
 } {
   const folder = mkdtempDisposableSync(join(tmpdir(), "broccoli-template-"));
@@ -27,10 +30,7 @@ export function buildTemplatePackage(): {
     const cwd = join(folder.path, "module");
     execFileSync(process.execPath, [join(folder.path, "package/index.mjs"), cwd]);
     // Appended, so any pnpm settings the template ships stay.
-    appendFileSync(
-      join(cwd, "pnpm-workspace.yaml"),
-      `\noverrides:\n  "@getbroccoli/sdk": "file:${sdk}"\n  "@getbroccoli/web-sdk": "file:${webSdk}"\n`,
-    );
+    appendFileSync(join(cwd, "pnpm-workspace.yaml"), overridesOf({ sdk, webSdk }));
     execFileSync("pnpm", ["install"], { cwd, stdio: ["ignore", "ignore", "inherit"] });
     execFileSync("pnpm", ["typecheck"], { cwd, stdio: ["ignore", "inherit", "inherit"] });
     const output = execFileSync("pnpm", ["--silent", "package"], { cwd, encoding: "utf8" });
@@ -40,7 +40,7 @@ export function buildTemplatePackage(): {
       path: result[1]!,
       cwd,
       digest: result[2]!,
-      webSdkPack: webSdk,
+      sdkPacks: { sdk, webSdk },
       [Symbol.dispose]: () => folder.remove(),
     };
   } catch (error) {
@@ -53,7 +53,7 @@ export function buildTemplatePackage(): {
  * Generates documents, schema types and cache policies with the codegen CLI installed beside the
  * packed web SDK, as an outside author would, in a scratch directory owned by the caller.
  */
-export function generateWithPackedCodegen(webSdkPack: string): {
+export function generateWithPackedCodegen(sdkPacks: SdkPacks): {
   documents: string;
   schemaTypes: string;
   policies: string;
@@ -68,7 +68,7 @@ export function generateWithPackedCodegen(webSdkPack: string): {
         private: true,
         type: "module",
         dependencies: {
-          "@getbroccoli/web-sdk": `file:${webSdkPack}`,
+          "@getbroccoli/web-sdk": `file:${sdkPacks.webSdk}`,
           graphql: "16.14.2",
           "@graphql-codegen/cli": "7.4.3",
           "@graphql-codegen/client-preset": "6.2.2",
@@ -79,6 +79,8 @@ export function generateWithPackedCodegen(webSdkPack: string): {
         },
       }),
     );
+    // The web SDK depends on the SDK, whose version here may not be on npm yet.
+    writeFileSync(join(folder.path, "pnpm-workspace.yaml"), overridesOf(sdkPacks));
     writeFileSync(
       join(folder.path, "schema.graphql"),
       `type Query {
@@ -157,4 +159,9 @@ function pack(name: string, destination: string): string {
     encoding: "utf8",
   });
   return (JSON.parse(output) as { filename: string }).filename;
+}
+
+/** The pnpm settings that install the packed SDKs in place of the published ones. */
+function overridesOf({ sdk, webSdk }: SdkPacks): string {
+  return `\noverrides:\n  "@getbroccoli/sdk": "file:${sdk}"\n  "@getbroccoli/web-sdk": "file:${webSdk}"\n`;
 }

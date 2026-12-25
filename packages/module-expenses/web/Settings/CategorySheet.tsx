@@ -1,3 +1,4 @@
+import { moneyAmountText } from "@getbroccoli/web-sdk/format";
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   Button,
@@ -21,7 +22,6 @@ import {
   ExpenseFormDocument,
   UpdateExpenseCategoryDocument,
 } from "../__generated__/graphql";
-import { amountText } from "../ExpensePage/expenseValues";
 import { SELECT_CLASS } from "../ExpensePage/fieldStyles";
 import { failureText } from "../failureText";
 import { t } from "../i18n";
@@ -165,7 +165,7 @@ type SavedLimit = {
 
 function limitDraft(limit: SavedLimit | null): LimitDraft {
   return {
-    amount: limit ? amountText(limit.amount) : "",
+    amount: limit ? moneyAmountText(limit.amount) : "",
     basis: limit?.basis ?? "PER_EXPENSE",
     action: limit?.action ?? "WARN",
   };
