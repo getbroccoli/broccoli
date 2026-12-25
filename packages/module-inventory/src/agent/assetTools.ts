@@ -1,4 +1,4 @@
-import type { AgentToolPart } from "@getbroccoli/sdk/agents";
+import { agentTool, agentToolPart, type AgentToolPart } from "@getbroccoli/sdk/agents";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import type { RecordPort, Records } from "@getbroccoli/sdk/records";
 
@@ -15,25 +15,21 @@ export function inventoryAgentTools(dependencies: {
   assets: Pick<RecordPort, "list">;
 }): AgentToolPart {
   const assets = createAssetAgentToolService(dependencies);
-  return {
+  return agentToolPart({
     instruction: INSTRUCTION,
-    scopes: {
-      inventory_list_my_assets: { scope: "broccoli:read" },
-      inventory_find_assets: { scope: "broccoli:read" },
-    },
-    register(server, ctx, run) {
-      server.registerTool("inventory_list_my_assets", LIST_MY_ASSETS, () =>
-        run({
-          tool: "inventory_list_my_assets",
-          answer: () => assets.listMyAssets(ctx),
-        }),
-      );
-      server.registerTool("inventory_find_assets", FIND_ASSETS, (input) =>
-        run({
-          tool: "inventory_find_assets",
-          answer: () => assets.findAssets(ctx, input),
-        }),
-      );
-    },
-  };
+    tools: [
+      agentTool({
+        ...LIST_MY_ASSETS,
+        name: "inventory_list_my_assets",
+        scope: "broccoli:read",
+        answer: assets.listMyAssets,
+      }),
+      agentTool({
+        ...FIND_ASSETS,
+        name: "inventory_find_assets",
+        scope: "broccoli:read",
+        answer: assets.findAssets,
+      }),
+    ],
+  });
 }

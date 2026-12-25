@@ -1,5 +1,5 @@
 import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
-import type { AgentToolPart } from "@getbroccoli/sdk/agents";
+import { agentTool, agentToolPart, type AgentToolPart } from "@getbroccoli/sdk/agents";
 import { isFieldShown } from "@getbroccoli/sdk/customFields";
 import type { Records } from "@getbroccoli/sdk/records";
 import { z } from "zod";
@@ -34,43 +34,39 @@ const READ_ITEM = {
 
 /** Example agent tools that use the same record access checks as pages. */
 export function itemAgentTools(records: Records): AgentToolPart {
-  return {
-    scopes: {
-      example_attach_file: { scope: "broccoli:write" },
-      example_read_item: { scope: "broccoli:read" },
-    },
-    register(server, ctx, run, call) {
-      server.registerTool("example_read_item", READ_ITEM, ({ recordId }) =>
-        run({
-          tool: "example_read_item",
-          answer: async () => {
-            const id = parseUuid(recordId);
-            const item = id ? (await records.read(ctx, ITEM_RECORD_TYPE, [id])).get(id) : undefined;
-            if (!item) throw new ApplicationError("NOT_FOUND", "Record not found.");
-            const assetName = item.values.assetName;
-            const shown = ITEM_FIELDS.filter((field) => isFieldShown(field, item.values));
-            const values = Object.fromEntries(shown.map(({ name }) => [name, item.values[name]]));
-            return {
-              id: item.id,
-              title: item.title,
-              assetName: typeof assetName === "string" ? assetName : null,
-              values,
-            };
-          },
-        }),
-      );
-      server.registerTool("example_attach_file", ATTACH_FILE, (input) =>
-        run({
-          tool: "example_attach_file",
-          answer: () =>
-            records.attachmentUploadLink(ctx, {
-              recordType: ITEM_RECORD_TYPE,
-              recordId: input.recordId,
-              fileName: input.fileName,
-              origin: call.origin,
-            }),
-        }),
-      );
-    },
-  };
+  return agentToolPart({
+    tools: [
+      agentTool({
+        ...READ_ITEM,
+        name: "example_read_item",
+        scope: "broccoli:read",
+        answer: async (ctx, { recordId }) => {
+          const id = parseUuid(recordId);
+          const item = id ? (await records.read(ctx, ITEM_RECORD_TYPE, [id])).get(id) : undefined;
+          if (!item) throw new ApplicationError("NOT_FOUND", "Record not found.");
+          const assetName = item.values.assetName;
+          const shown = ITEM_FIELDS.filter((field) => isFieldShown(field, item.values));
+          const values = Object.fromEntries(shown.map(({ name }) => [name, item.values[name]]));
+          return {
+            id: item.id,
+            title: item.title,
+            assetName: typeof assetName === "string" ? assetName : null,
+            values,
+          };
+        },
+      }),
+      agentTool({
+        ...ATTACH_FILE,
+        name: "example_attach_file",
+        scope: "broccoli:write",
+        answer: (ctx, { recordId, fileName }, { origin }) =>
+          records.attachmentUploadLink(ctx, {
+            recordType: ITEM_RECORD_TYPE,
+            recordId,
+            fileName,
+            origin,
+          }),
+      }),
+    ],
+  });
 }

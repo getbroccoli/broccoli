@@ -1,5 +1,19 @@
 # @getbroccoli/create-module
 
+## 0.1.15
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- The template's agent tool uses `agentToolPart`, and the template asks for `@getbroccoli/sdk` `^0.2.12`.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.14
 
 ### Added

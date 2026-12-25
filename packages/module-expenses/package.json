@@ -57,7 +57,7 @@
     "vitest": "5.0.3"
   },
   "peerDependencies": {
-    "@getbroccoli/sdk": "^0.2.11"
+    "@getbroccoli/sdk": "^0.2.12"
   },
   "peerDependenciesMeta": {
     "@getbroccoli/sdk": {
