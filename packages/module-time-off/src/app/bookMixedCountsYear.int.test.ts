@@ -90,6 +90,7 @@ test("previews no used days for an Unlimited-only booking in a year with allowan
       remainingAfter: null,
       usedBefore: 0,
       usedAfter: 0,
+      expiringCarriedOver: null,
     },
   ]);
 });

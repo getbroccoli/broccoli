@@ -16,6 +16,9 @@ export interface TimeOffRules {
   carryOver: CarryOverRule | null;
 }
 
+/** The rules a type suggests to a policy that starts to offer it; carrying over is the policy's own. */
+export type DefaultRules = Omit<TimeOffRules, "carryOver">;
+
 /** What the rules may come in as. */
 export interface TimeOffRulesInput {
   balance: string;
@@ -144,14 +147,13 @@ export function versionFromRules(
   };
 }
 
-/** The rules a version holds, as the Settings form shows them. */
-export function rulesOfVersion(version: NewPolicyVersion): TimeOffRules {
+/** The rules a version holds that a type can suggest. */
+export function rulesOfVersion(version: NewPolicyVersion): DefaultRules {
   const yearly = version.rules.find((rule) => rule.kind === "yearly_entitlement");
   return {
     balance: version.balance,
     entitlementDays: yearly?.entitlementDays ?? null,
     bankHolidays: version.bankHolidays,
-    carryOver: version.carryOver,
   };
 }
 

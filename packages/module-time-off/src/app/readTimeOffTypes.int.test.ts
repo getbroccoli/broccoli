@@ -180,6 +180,9 @@ test("returns used days and null figures for a person's unlimited policy", async
       used: 0,
       waiting: 0,
       remaining: null,
+      carriedOver: null,
+      carryOverExpiry: null,
+      nextCarryOver: null,
     },
   ]);
 });

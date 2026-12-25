@@ -88,7 +88,7 @@ export function ledgerDifference(
     const changedFrom =
       current.length > 0 && !isCarryOver(kind)
         ? correctionDate(cause, contributedFrom, allowance.leaveYearStart)
-        : firstDate;
+        : (line?.firstDate ?? firstDate);
     return [
       {
         allowanceId: allowance.id,

@@ -57,5 +57,8 @@ export async function appendOwnRulesHistory(
 function rulesValue(rules: OwnRules | null, startDate: CalendarDate): string {
   return rules === NOT_OFFERED
     ? JSON.stringify({ startDate, notOffered: true })
-    : JSON.stringify({ startDate, rules: rules && rulesOfVersion(rules) });
+    : JSON.stringify({
+        startDate,
+        rules: rules && { ...rulesOfVersion(rules), carryOver: rules.carryOver },
+      });
 }

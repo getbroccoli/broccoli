@@ -4,7 +4,7 @@ import type { ApprovalProcessKey } from "@getbroccoli/sdk/approvals";
 
 import type { AllowanceRule, DatedPolicy } from "./allowanceCalculator";
 import type { CarryOverRule } from "./carryOver";
-import type { TimeOffRules } from "./policyChange";
+import type { DefaultRules } from "./policyChange";
 import type { TimeOffTypeColour, TimeOffTypeIcon } from "./timeOffTypeLook";
 
 /** The keys of the four seeded time off types. */
@@ -27,7 +27,7 @@ export interface TimeOffType {
   /** The approval a person's own time off of it asks; null when they book it straight away, as Sickness. */
   approvalProcessKey: ApprovalProcessKey | null;
   /** The rules offering the type on terms starts from; the terms' policy holds the ones people get. */
-  defaultRules: TimeOffRules;
+  defaultRules: DefaultRules;
 }
 
 /** A policy for one type: what its versions share. */
