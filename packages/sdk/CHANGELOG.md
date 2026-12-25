@@ -12,7 +12,7 @@
 
 ### What to change in your module
 
-- If `loadRecords` leaves out a value some readers may not see, name its field in `hiddenFields`.
+- If your port's `read` and `list` leave out a value some readers may not see, name its field in `hiddenFields`, and keep it out of a list's `bulkSetFields`.
 
 ## 0.2.8
 
