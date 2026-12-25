@@ -226,7 +226,7 @@ function duplicateCheck(
   );
   return match === undefined
     ? null
-    : found(expense, "possible_duplicate", duplicateText(expense, match, context.today), null);
+    : found(expense, "possible_duplicate", duplicateText(expense, match), null);
 }
 
 function namedSiblings(
@@ -263,16 +263,12 @@ function sameFile(expense: CheckExpense, other: DuplicateCandidate): boolean {
   return other.receiptHashes.some((hash) => hashes.has(hash));
 }
 
-function duplicateText(
-  expense: CheckExpense,
-  other: DuplicateCandidate,
-  today: CalendarDate,
-): string {
+function duplicateText(expense: CheckExpense, other: DuplicateCandidate): string {
   if (!other.readable) return "Possible duplicate";
   const amount = moneyText({ minor: other.totalMinor, currency: other.currency });
   // Two expenses with one file may differ in everything else, so say what they share.
   const link = sameSpend(expense, other) ? "Maybe a duplicate of" : "Same receipt as";
-  return `${link} ${other.name} · ${amount} · ${formatDay(other.spendDate, today)}`;
+  return `${link} ${other.name} · ${amount} · ${formatDay(other.spendDate)}`;
 }
 
 function money(minor: bigint, context: SpendCheckContext): string {

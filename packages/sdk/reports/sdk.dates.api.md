@@ -37,7 +37,7 @@ export type DateOrder = "dayFirst" | "monthFirst";
 export function daysBetween(from: CalendarDate, until: CalendarDate): number;
 
 // @public
-export function formatDay(date: CalendarDate, today: CalendarDate): string;
+export function formatDay(date: CalendarDate): string;
 
 // @public
 export function formatShortDay(date: CalendarDate): string;

@@ -1,4 +1,4 @@
-import { formatDay, parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import { formatDay, parseCalendarDate } from "@getbroccoli/sdk/dates";
 import type { Orm } from "@getbroccoli/sdk/db";
 import { moneyText } from "@getbroccoli/sdk/money";
 import type { ApprovalDetail } from "@getbroccoli/sdk/records";
@@ -53,7 +53,7 @@ function journeyText(journey: NonNullable<ExpenseView["mileage"]>): string {
   return `${origin} to ${destination}${returnJourney ? " and back" : ""}, ${Number(miles).toLocaleString("en-GB")} miles`;
 }
 
-/** Local "YYYY-MM-DDTHH:mm" times as "Mon 7 Dec 08:00 to Tue 8 Dec 18:00". */
+/** Local "YYYY-MM-DDTHH:mm" times as "7 Dec 2026 08:00 to 8 Dec 2026 18:00". */
 function tripText({ leaveAt, returnAt }: NonNullable<ExpenseView["perDiem"]>): string {
   return [leaveAt, returnAt]
     .map((at) => `${shownDay(at.slice(0, 10))} ${at.slice(11, 16)}`)
@@ -62,5 +62,5 @@ function tripText({ leaveAt, returnAt }: NonNullable<ExpenseView["perDiem"]>): s
 
 function shownDay(day: string): string {
   const date = parseCalendarDate(day);
-  return date ? formatDay(date, todayInLondon()) : day;
+  return date ? formatDay(date) : day;
 }

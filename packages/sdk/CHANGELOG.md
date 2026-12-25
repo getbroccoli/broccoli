@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.2.14
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- `formatDay` in `@getbroccoli/sdk/dates` always names a day with its year and no weekday, such as "20 Nov 2026", as every screen does. It no longer takes today.
+
+### What to change in your module
+
+- Call `formatDay(date)` without `today`; a module built before keeps working. Update a test that expects "Fri 20 Nov" from it. Use `formatShortDay` where a text should still name the weekday.
+
 ## 0.2.13
 
 ### Added

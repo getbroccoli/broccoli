@@ -133,11 +133,14 @@ export function formatShortDay(date: CalendarDate): string {
   });
 }
 
-/** The day as `formatShortDay` names it, or "20 Nov 2025" when its year is not today's. */
-export function formatDay(date: CalendarDate, today: CalendarDate): string {
-  const year = date.slice(0, 4);
-  const short = formatShortDay(date);
-  return year === today.slice(0, 4) ? short : `${short.slice(short.indexOf(" ") + 1)} ${year}`;
+/** The day as every screen shows it, such as "20 Nov 2026". */
+export function formatDay(date: CalendarDate): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 /**

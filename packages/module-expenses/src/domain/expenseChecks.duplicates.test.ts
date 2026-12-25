@@ -1,4 +1,4 @@
-import { addDays, formatShortDay, parseCalendarDate } from "@getbroccoli/sdk/dates";
+import { addDays, formatDay, parseCalendarDate } from "@getbroccoli/sdk/dates";
 import { describe, expect, it } from "vitest";
 
 import { checkExpenses } from "./expenseChecks";
@@ -35,7 +35,7 @@ describe("checkExpenses duplicates", () => {
       {
         expenseId: "expense-1",
         code: "possible_duplicate",
-        text: `Maybe a duplicate of Taxi · £28.20 · ${formatShortDay(day)}`,
+        text: `Maybe a duplicate of Taxi · £28.20 · ${formatDay(day)}`,
         reason: null,
       },
     ]);
@@ -63,7 +63,7 @@ describe("checkExpenses duplicates", () => {
 
     expect(checks[0]).toMatchObject({
       code: "possible_duplicate",
-      text: `Same receipt as Different · £9.99 · ${formatShortDay(otherDay)}`,
+      text: `Same receipt as Different · £9.99 · ${formatDay(otherDay)}`,
       reason: null,
     });
   });

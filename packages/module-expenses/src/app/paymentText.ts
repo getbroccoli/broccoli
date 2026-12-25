@@ -6,7 +6,7 @@ const METHOD_TEXT: Record<PaymentMethod, string> = {
   other: "",
 };
 
-/** How a payment method ends "paid on Wed 16 Dec" in an email; nothing for another method. */
+/** How a payment method ends "paid on 16 Dec 2026" in an email; nothing for another method. */
 export function methodText(method: PaymentMethod): string {
   return METHOD_TEXT[method];
 }

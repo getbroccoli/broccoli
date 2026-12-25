@@ -1,5 +1,5 @@
 import { parseUuid } from "@getbroccoli/sdk";
-import { formatDay, parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import { formatDay, parseCalendarDate } from "@getbroccoli/sdk/dates";
 import type { Orm } from "@getbroccoli/sdk/db";
 import { moneyText } from "@getbroccoli/sdk/money";
 import type {
@@ -32,7 +32,7 @@ export function claimPaidEmail(orm: Orm): NotificationEmailTemplate<PaidEmailVal
       if (!paidOn) return null;
       return {
         values: {
-          paidOn: formatDay(paidOn, todayInLondon()),
+          paidOn: formatDay(paidOn),
           method: first.paymentMethod,
           reference: first.paymentReference,
           claims: claims.map((claim) => ({
