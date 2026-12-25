@@ -119,7 +119,7 @@ export const mcpAgentsEn = {
   "mcpAgents.plugin.workspace":
     "The official Broccoli plugin is coming soon. Use this private one for {host}.",
   "mcpAgents.chatgpt.signIn":
-    "Sign in and confirm read access for your company. Changes and Studio builds need separate approval.",
+    "Sign in, check your company and allow read access. Changes and Studio builds need separate approval.",
   "mcpAgents.plugin.signIn": "Sign in, check your company and permissions, then choose Allow.",
   "mcpAgents.plugin.team": "Share with your team",
   "mcpAgents.plugin.manage": "Manage team plugins",
@@ -131,7 +131,7 @@ export const mcpAgentsEn = {
   "mcpAgents.plugin.install": "Install or enable your team’s plugin.",
   "mcpAgents.plugin.label": "{client} plugin link",
   "mcpAgents.plugin.existing":
-    "Paste the link here. Each person opens it from Your agent and signs in. Clear it to restore downloads.",
+    "Share a plugin and paste its link below. Each person signs in separately. Clear the link to restore downloads.",
   "mcpAgents.plugin.loadFailed": "Couldn’t load your team’s plugins.",
   "mcpAgents.plugin.invalid": "Paste a {client} plugin link without a query or a sign-in code.",
   "mcpAgents.plugin.saved": "{client} plugin link saved",
