@@ -36,3 +36,8 @@ it("drops a row that left the list once every row was selected, and never adds o
 it("keeps rows ticked one by one, even after they left the list", () => {
   expect(withoutLeft(new Set(["a"]), ["a", "b"], ["b"])).toBeUndefined();
 });
+
+it("keeps the first 500 of a longer list, as a row past what was read may still be listed", () => {
+  const picked = new Set(ids(500));
+  expect(withoutLeft(picked, ids(501), ["new1", "new2", ...ids(499)])).toBeUndefined();
+});

@@ -72,6 +72,8 @@ export function withoutLeft(
   before: readonly string[],
   ids: readonly string[],
 ): ReadonlySet<string> | undefined {
+  // A longer list is read only in part, so a row missing from it may still be listed.
+  if (ids.length > SELECT_ALL_MAX) return undefined;
   if (!before.length || !isAllOf(before.slice(0, SELECT_ALL_MAX), selectedIds)) return undefined;
   const listed = new Set(ids);
   const kept = new Set([...selectedIds].filter((id) => listed.has(id)));
