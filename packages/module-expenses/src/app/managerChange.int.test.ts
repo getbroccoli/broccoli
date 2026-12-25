@@ -147,6 +147,32 @@ test("a manager change does not wait for someone who holds the claim, so neither
   expect(await waitingOn(services, newManager.ctx)).toHaveLength(1);
 });
 
+test("withdrawing a claim while its manager changes leaves the new manager no task", async ({
+  orm,
+  seed,
+}) => {
+  const { services, employee, people, claim } = await waitingClaim(orm, seed);
+  const newManager = await expensesEmployee(orm, seed);
+
+  // Both queue for the held task, the manager change first, so the withdrawal finds it replaced.
+  const both = await orm.transaction(async (tx) => {
+    await tx.execute(sql`select 1 from tasks for update`);
+    const changing = people.setManagers(OWNER, {
+      employeeIds: [employee.id],
+      managerId: newManager.id,
+    });
+    await expect.poll(() => countWaitingForLocks(orm)).toBe(1);
+    const withdrawing = services.claims.withdrawClaim(employee.ctx, claim.id);
+    await expect.poll(() => countWaitingForLocks(orm)).toBe(2);
+    return { settled: Promise.allSettled([changing, withdrawing]) };
+  });
+
+  expect(await both.settled).toMatchObject([{ status: "fulfilled" }, { status: "fulfilled" }]);
+  const claims = await services.claims.readClaims(employee.ctx, [claim.id]);
+  expect(claims.get(claim.id)?.status).toBe("withdrawn");
+  expect(await waitingOn(services, newManager.ctx)).toEqual([]);
+});
+
 type Seed = Parameters<typeof expensesTeam>[1];
 type Services = ReturnType<typeof expensesServices>;
 
@@ -182,4 +208,12 @@ async function decide(services: Services, ctx: SecurityContext) {
 async function waitingOn(services: Services, ctx: SecurityContext) {
   const { needsYou } = await services.tasks.listMyTasks(ctx);
   return needsYou.map(({ title, description }) => ({ title, description }));
+}
+
+async function countWaitingForLocks(orm: Orm): Promise<number> {
+  const { rows } = await orm.execute<{ waiting: number }>(sql`
+    select count(*)::int as waiting from pg_stat_activity
+    where datname = current_database() and wait_event_type = 'Lock'
+  `);
+  return rows[0]!.waiting;
 }
