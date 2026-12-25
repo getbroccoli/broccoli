@@ -1,3 +1,4 @@
+import { useQuery } from "@apollo/client/react";
 import { useState } from "react";
 import {
   Button,
@@ -12,7 +13,10 @@ import {
   Label,
 } from "@getbroccoli/web-sdk/ui";
 
-import type { DocumentCategoryKind } from "@/__generated__/graphql";
+import {
+  type DocumentCategoryKind,
+  ProfilesLosingNewSensitiveCategoryDocument,
+} from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { type CategoryDraft, HR_ONLY } from "../visibility";
@@ -22,18 +26,33 @@ import { VisibilityFields } from "./VisibilityFields";
 type Props = {
   kind: DocumentCategoryKind;
   saving?: boolean;
-  /** Why the last Add was refused. */
-  error: string | null;
+  /** Why the last Add refused the name. */
+  nameError: string | null;
+  /** Why the last Add failed otherwise. */
+  failure?: string | null;
   onAdd: (draft: CategoryDraft) => void;
   onClose: () => void;
 };
 
 /** Asks for a new category's name, who can see its files, and whether it is sensitive. */
-export function NewCategoryDialog({ kind, saving = false, error, onAdd, onClose }: Props) {
+export function NewCategoryDialog({
+  kind,
+  saving = false,
+  nameError,
+  failure,
+  onAdd,
+  onClose,
+}: Props) {
   const [name, setName] = useState("");
   const [visibility, setVisibility] = useState(HR_ONLY);
   const [sensitive, setSensitive] = useState(false);
   const forEveryone = visibility === "VISIBLE_TO_EVERYONE";
+  const losing = useQuery(ProfilesLosingNewSensitiveCategoryDocument, {
+    // Computed on the server from the profiles, which no nudge names.
+    fetchPolicy: "cache-and-network",
+  });
+  const losingProfiles = losing.data?.profilesLosingNewSensitiveCategory;
+  const startsSensitive = sensitive && !forEveryone;
 
   return (
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
@@ -49,7 +68,10 @@ export function NewCategoryDialog({ kind, saving = false, error, onAdd, onClose 
               name: name.trim(),
               kind,
               visibility,
-              sensitive: sensitive && !forEveryone,
+              sensitive: startsSensitive,
+              confirmedLosingProfileKeys: startsSensitive
+                ? (losingProfiles ?? []).map(({ profileKey }) => profileKey)
+                : [],
             });
           }}
         >
@@ -68,16 +90,16 @@ export function NewCategoryDialog({ kind, saving = false, error, onAdd, onClose 
               id="new-category-name"
               value={name}
               autoFocus
-              aria-invalid={error !== null}
+              aria-invalid={nameError !== null}
               aria-describedby="new-category-name-error"
               onChange={(event) => setName(event.target.value)}
             />
-            <FieldError id="new-category-name-error" message={error ?? undefined} />
+            <FieldError id="new-category-name-error" message={nameError ?? undefined} />
           </div>
           <VisibilityFields
             kind={kind}
             value={visibility}
-            sensitive={sensitive && !forEveryone}
+            sensitive={startsSensitive}
             onChange={setVisibility}
           />
           {!forEveryone && (
@@ -88,13 +110,40 @@ export function NewCategoryDialog({ kind, saving = false, error, onAdd, onClose 
                 checked={sensitive}
                 onChange={setSensitive}
               />
+              <div role="status" className="pl-6.5 text-sm">
+                {sensitive && losingProfiles && losingProfiles.length > 0 && (
+                  <p className="pt-2">
+                    {t("documents.newCategory.sensitiveLoses", {
+                      profiles: losingProfiles.map(({ profileLabel }) => profileLabel).join(", "),
+                    })}
+                  </p>
+                )}
+                {sensitive && !losingProfiles && losing.error && (
+                  <p className="pt-2 text-destructive">
+                    {t("documents.newCategory.sensitiveLosesFailed")}{" "}
+                    <Button
+                      type="button"
+                      variant="link"
+                      className="h-auto p-0"
+                      onClick={() => void losing.refetch().catch(() => null)}
+                    >
+                      {t("documents.section.retry")}
+                    </Button>
+                  </p>
+                )}
+              </div>
             </div>
+          )}
+          {failure && (
+            <p role="alert" className="text-sm text-destructive">
+              {failure}
+            </p>
           )}
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="ghost" disabled={saving} />}>
               {t("documents.add.cancel")}
             </DialogClose>
-            <Button type="submit" disabled={saving}>
+            <Button type="submit" disabled={saving || (startsSensitive && !losingProfiles)}>
               {t("documents.add.submit")}
             </Button>
           </DialogFooter>

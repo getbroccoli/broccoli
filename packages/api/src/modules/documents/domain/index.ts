@@ -15,6 +15,7 @@ export {
   gainsIfOrdinary,
   isGeneralCategory,
   keepsCategories,
+  losesIfSensitive,
   parseFolderName,
 } from "./documentCategory";
 export type { DocumentCategoryReach } from "./documentCategory";

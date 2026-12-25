@@ -1,7 +1,8 @@
 import { invalidInput, type Logger } from "@getbroccoli/sdk";
 import type { Orm, Transact } from "@getbroccoli/sdk/db";
-import type { SecurityContext } from "@getbroccoli/sdk/security";
+import type { ProfileDefinitions, SecurityContext } from "@getbroccoli/sdk/security";
 
+import { readProfileDefinitions } from "../../../core/security";
 import { documentCategoryRepository, type NewDocumentCategory } from "../db";
 import {
   GENERAL_DOCUMENT_CATEGORIES,
@@ -47,11 +48,14 @@ export function createFirstDocumentCategoriesService({
   orm,
   transact,
   logger,
+  profiles,
   newId,
 }: {
   orm: Orm;
   transact: Transact;
   logger: Logger;
+  /** The built-in profiles; a request reads the workspace's own on top of them. */
+  profiles: ProfileDefinitions;
   newId: () => string;
 }): FirstDocumentCategoriesService {
   const readSetup = async (ctx: SecurityContext): Promise<DocumentSetup> => {
@@ -96,7 +100,10 @@ export function createFirstDocumentCategoriesService({
         logCategoryRefusal(logger, "unknown_suggestion");
         throw invalidInput([{ field: "suggestionKeys", code: "invalid" }]);
       }
-      const own = ownCategories.map((category) => newDocumentCategory(category, newId(), logger));
+      const definitions = await readProfileDefinitions(orm, profiles);
+      const own = ownCategories.map((category) =>
+        newDocumentCategory(category, newId(), definitions, logger),
+      );
       if (chosen.length + own.length === 0) {
         logCategoryRefusal(logger, "none_chosen");
         throw invalidInput([{ field: "suggestionKeys", code: "required" }]);

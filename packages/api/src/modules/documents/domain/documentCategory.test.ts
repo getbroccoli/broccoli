@@ -6,7 +6,12 @@ import {
   type ProfileDefinitions,
 } from "@getbroccoli/sdk/security";
 
-import { categoryReach, gainsIfOrdinary, parseFolderName } from "./documentCategory";
+import {
+  categoryReach,
+  gainsIfOrdinary,
+  losesIfSensitive,
+  parseFolderName,
+} from "./documentCategory";
 
 it("trims and normalises a name and refuses an empty, long or control-character one", () => {
   expect(parseFolderName("  Visa letters  ")).toBe("Visa letters");
@@ -41,6 +46,37 @@ it("lists Admin and a broad managers profile as gaining Payslips, not Employee",
 
 it("lists nobody as gaining an ordinary category", () => {
   expect(gainsIfOrdinary(WITH_MANAGERS, { key: "payslips", sensitive: false })).toEqual([]);
+});
+
+it("lists Admin and a broad managers profile as losing Payslips, not Employee", () => {
+  expect(losesIfSensitive(WITH_MANAGERS, { key: "payslips", sensitive: false })).toEqual([
+    { profileKey: "ADMIN", profileLabel: "Admin", scopes: ["all"] },
+    { profileKey: "custom.managers", profileLabel: "Managers", scopes: ["direct_reports"] },
+  ]);
+});
+
+it("lists only the scopes a profile loses when it names the category for others", () => {
+  const withOwnPayslips: ProfileDefinitions = {
+    ...WITH_MANAGERS,
+    "custom.managers": {
+      builtIn: false,
+      label: "Managers",
+      grants: [
+        MANAGERS_READ,
+        { ...MANAGERS_READ, scope: "self", onlyRecords: { category: ["payslips"] } },
+      ],
+      operations: [],
+    },
+  };
+
+  expect(losesIfSensitive(withOwnPayslips, { key: "payslips", sensitive: false })).toEqual([
+    { profileKey: "ADMIN", profileLabel: "Admin", scopes: ["all"] },
+    { profileKey: "custom.managers", profileLabel: "Managers", scopes: ["direct_reports"] },
+  ]);
+});
+
+it("lists nobody as losing a sensitive category", () => {
+  expect(losesIfSensitive(WITH_MANAGERS, { key: "payslips", sensitive: true })).toEqual([]);
 });
 
 it("leaves out a deactivated profile and the owner", () => {

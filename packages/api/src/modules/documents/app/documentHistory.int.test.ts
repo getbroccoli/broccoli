@@ -278,7 +278,11 @@ test("a deleted document from a deleted sensitive category stays hidden from Adm
   const categories = documentCategoryService(orm, () => VISA_CATEGORY_ID);
   await categories.create(hr, { name: "Visa letters", kind: "EMPLOYEE_DOCUMENTS" });
   const ids = await addDocuments(orm, admin, ana, [VISA_CATEGORY_KEY]);
-  await categories.setSensitive(hr, { key: VISA_CATEGORY_KEY, sensitive: true });
+  await categories.setSensitive(hr, {
+    key: VISA_CATEGORY_KEY,
+    sensitive: true,
+    confirmedLosingProfileKeys: ["ADMIN"],
+  });
   await documentService(orm).delete(owner, ids[VISA_CATEGORY_KEY]!);
   await categories.delete(hr, VISA_CATEGORY_KEY);
   const lines = await employeeHistoryOf(orm, ana);

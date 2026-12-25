@@ -70,6 +70,22 @@ export function gainsIfOrdinary(
   return withMissingScopes(ordinary, profilesReaching(definitions, category.key, true));
 }
 
+/**
+ * The profiles that would reach the category, or some of it, no longer if it were sensitive, each
+ * with the scopes it would lose; empty while the category is sensitive.
+ */
+export function losesIfSensitive(
+  definitions: ProfileDefinitions,
+  category: DocumentCategoryValue,
+): DocumentCategoryReach[] {
+  if (category.sensitive) return [];
+  const kept = scopesByProfile(profilesReaching(definitions, category.key, true));
+  return profilesReaching(definitions, category.key, false).flatMap((reach) => {
+    const scopes = reach.scopes.filter((scope) => !kept.get(reach.profileKey)?.includes(scope));
+    return scopes.length === 0 ? [] : [{ ...reach, scopes }];
+  });
+}
+
 /** The profiles whose document read grants reach this record value, a profile reaching none left out. */
 function profilesReaching(
   definitions: ProfileDefinitions,
@@ -97,8 +113,12 @@ function withMissingScopes(
   ordinary: readonly DocumentCategoryReach[],
   current: readonly DocumentCategoryReach[],
 ): DocumentCategoryReach[] {
-  const now = new Map(current.map(({ profileKey, scopes }) => [profileKey, scopes]));
+  const now = scopesByProfile(current);
   return ordinary.filter(({ profileKey, scopes }) =>
     scopes.some((scope) => !now.get(profileKey)?.includes(scope)),
   );
+}
+
+function scopesByProfile(reach: readonly DocumentCategoryReach[]): Map<string, Scope[]> {
+  return new Map(reach.map(({ profileKey, scopes }) => [profileKey, scopes]));
 }

@@ -213,7 +213,7 @@ type DocumentsMutation {
   setDocumentVisibility(input: SetDocumentVisibilityInput!): SetDocumentVisibilityPayload!
   "Sets documents up with folders and labels only; ConflictError when they are set up already."
   setUpWithoutCategories: DocumentSetupPayload!
-  "Sets documents up with the chosen categories, at least one; ConflictError when they are set up already."
+  "Sets documents up with the chosen categories, at least one; ConflictError when they are set up already, or when a sensitive own category's losing profiles are not all confirmed."
   setUpWithCategories(input: SetUpDocumentCategoriesInput!): DocumentSetupPayload!
   createDocumentFolder(input: CreateDocumentFolderInput!): DocumentFolderPayload!
   renameDocumentFolder(input: RenameDocumentFolderInput!): DocumentFolderPayload!
@@ -330,6 +330,8 @@ union DocumentError = InvalidInputError | NotFoundError
 extend type Query {
   "Every document category, by kind and position, as Settings → Documents shows it; FORBIDDEN without documents.MANAGE_CATEGORIES or while acting."
   documentCategorySettings: [DocumentCategorySetting!]!
+  "The profiles that would see a new document category, but not if it starts sensitive: tell the person who they are before creating one. FORBIDDEN without documents.MANAGE_CATEGORIES or while acting."
+  profilesLosingNewSensitiveCategory: [DocumentCategoryReach!]!
 }
 
 "A document category with what managing it needs."
@@ -352,6 +354,8 @@ type DocumentCategorySetting {
   reachedBy: [DocumentCategoryReach!]!
   "The profiles that would reach it, or reach more of it, if it turned ordinary; empty while it is ordinary."
   gainsIfOrdinary: [DocumentCategoryReach!]!
+  "The profiles that would lose it, each with the scopes it would lose, if it turned sensitive; empty while it is sensitive."
+  losesIfSensitive: [DocumentCategoryReach!]!
 }
 
 "A profile and whose documents in a category its read grants reach."
@@ -388,8 +392,10 @@ extend type DocumentsMutation {
 input CreateDocumentCategoryInput {
   name: String!
   kind: DocumentCategoryKind!
-  "Ordinary when absent."
+  "Ordinary when absent. A sensitive category is seen only by the owner and profiles naming it, so Admin does not see a new one."
   sensitive: Boolean
+  "When sensitive: the profile keys the caller saw in profilesLosingNewSensitiveCategory; ConflictError until all are here."
+  confirmedLosingProfileKeys: [ID!]
   "Left to the permission profiles when absent."
   visibility: DocumentVisibility
 }
@@ -415,6 +421,8 @@ input SetDocumentCategorySensitiveInput {
   sensitive: Boolean!
   "When turning it ordinary: the profile keys the caller saw in gainsIfOrdinary."
   confirmedGainingProfileKeys: [ID!]
+  "When turning it sensitive: the profile keys the caller saw in losesIfSensitive; ConflictError until all are here."
+  confirmedLosingProfileKeys: [ID!]
 }
 
 input DeleteDocumentCategoryInput {
@@ -451,7 +459,7 @@ type DocumentCategoryDeletePayload {
   error: DocumentCategoryDeleteError
 }
 
-union DocumentCategoryCreateError = InvalidInputError
+union DocumentCategoryCreateError = InvalidInputError | ConflictError
 union DocumentCategoryRenameError = InvalidInputError | NotFoundError
 union DocumentCategoryReorderError = ConflictError
 union DocumentCategorySensitiveError = ConflictError | NotFoundError

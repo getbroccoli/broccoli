@@ -1,6 +1,11 @@
 import { expect, test } from "vitest";
 
-import { type CategoryChoice, ownNameRefusal, setUpInputOf } from "./categoryChoices";
+import {
+  type CategoryChoice,
+  ownNameRefusal,
+  setUpInputOf,
+  withOwnChoice,
+} from "./categoryChoices";
 
 const contract: CategoryChoice = {
   suggestionKey: "contract",
@@ -8,6 +13,7 @@ const contract: CategoryChoice = {
   kind: "EMPLOYEE_DOCUMENTS",
   sensitive: false,
   visibility: "VISIBLE_TO_HR_AND_EMPLOYEE",
+  confirmedLosingProfileKeys: [],
   chosen: true,
 };
 const visaLetters: CategoryChoice = {
@@ -15,6 +21,7 @@ const visaLetters: CategoryChoice = {
   suggestionKey: null,
   name: "Visa letters",
   sensitive: true,
+  confirmedLosingProfileKeys: ["ADMIN"],
 };
 
 test("only the ticked categories are set up", () => {
@@ -33,9 +40,22 @@ test("only the ticked categories are set up", () => {
         kind: "EMPLOYEE_DOCUMENTS",
         sensitive: true,
         visibility: "VISIBLE_TO_HR_AND_EMPLOYEE",
+        confirmedLosingProfileKeys: ["ADMIN"],
       },
     ],
   });
+});
+
+test("an unticked own category gives way to a new one with its name", () => {
+  const unticked = { ...visaLetters, chosen: false };
+  const again = { ...visaLetters, confirmedLosingProfileKeys: ["ADMIN", "MANAGERS"] };
+
+  expect(ownNameRefusal("visa letters", [contract, unticked])).toBeNull();
+  expect(withOwnChoice(again, [contract, unticked])).toEqual([contract, again]);
+});
+
+test("a ticked own category keeps its name", () => {
+  expect(ownNameRefusal("visa letters", [contract, visaLetters])).toBe("taken");
 });
 
 test.each([

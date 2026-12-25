@@ -3,7 +3,7 @@ import { mutationPayload, toEnum } from "@getbroccoli/sdk/graphql";
 import type { Resolvers, ResolversTypes } from "../../../core/graphql";
 import type { DocumentCategoryService } from "../app";
 
-const CREATE_ERRORS = ["INVALID_INPUT"] as const;
+const CREATE_ERRORS = ["CONFLICT", "INVALID_INPUT"] as const;
 const RENAME_ERRORS = ["INVALID_INPUT", "NOT_FOUND"] as const;
 const REORDER_ERRORS = ["CONFLICT"] as const;
 const SENSITIVE_ERRORS = ["CONFLICT", "NOT_FOUND"] as const;
@@ -16,6 +16,8 @@ export function documentCategoryResolvers(categories: DocumentCategoryService) {
     Query: {
       documentCategorySettings: (_parent, _args, context) =>
         categories.listSettings(context.getActor()),
+      profilesLosingNewSensitiveCategory: (_parent, _args, context) =>
+        categories.listLosingNewSensitive(context.getActor()),
     },
     DocumentsMutation: {
       createCategory: (_parent, { input }, context) =>

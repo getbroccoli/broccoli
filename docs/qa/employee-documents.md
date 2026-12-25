@@ -80,7 +80,8 @@ A new workspace has no document category. The Simple check needs a workspace of 
 - [ ] As Priya, Documents opens "Set up documents" with Simple chosen and With categories beside it. Set up later returns to the app, and Documents opens the setup again.
 - [ ] With categories, Continue: company and employee categories side by side, none ticked, Set up documents disabled until one is.
 - [ ] Add your own under employee categories: "Other", HR and the employee; it lists ticked. The same name again says "Another category already has this name.".
-- [ ] Tick every category and Set up documents: toast "Documents are ready", and Documents opens on the Company tab, which lists the company ones.
+- [ ] Add your own "Visas" with Sensitive ticked: "These profiles won’t see it: Admin." shows before Add. Untick it in the list and add "Visas" again: it is listed once. Untick it.
+- [ ] Tick every category but Visas and Set up documents: toast "Documents are ready", and Documents opens on the Company tab, which lists the company ones.
 - [ ] In a new workspace, choose Simple and Set up documents: one step, no question about access. A person's Documents show their folders at the top with no category; Add document asks for File, Folder, Name and Labels, and says "HR, the employee and their manager" under Who can see it, or "Everyone" for the company's; All documents has no Category or Who can see it column.
 - [ ] In that workspace, Settings → Documents: each kind says its files are kept in folders and who can see them, with no category to change until you add one.
 - [ ] There, Ana and her manager Ben open a file added to Ana, and Chris does not; everyone opens a company file.
@@ -275,12 +276,13 @@ As Chris, who holds only the categories operation:
 - [ ] Contract shows 1 document and "Admin · Employee: own"; Right to work shows the Sensitive badge and "Admin"; Certificates and training shows "Admin · Employee: own, all reports"; Company documents lists Policies and Handbook, each "Admin · Employee: own".
 - [ ] New category in Employee documents, named "Visa letters", Only HR: the toast reads "Visa letters added" and it lists last with 0 documents and "Admin".
 - [ ] New category named " payslips ": "Another category already has this name." shows under Name, and nothing is added.
+- [ ] New category in Employee documents with Sensitive ticked: "These profiles won’t see it: Admin." shows under it, and unticking hides it. Cancel adds nothing.
 - [ ] Rename "Visa letters" from its ⋯ menu: the row reads "Visa and residence letters" and keeps its place.
 - [ ] Move it up until it sits above Payslips; reloading the page keeps the order.
 - [ ] As Priya, Ana's panel lists "Visa and residence letters" above Payslips.
 - [ ] Contract's ⋯ menu shows Delete disabled with "Delete or move this category’s documents first.", where an empty category's Delete is enabled.
 - [ ] Delete "Visa and residence letters": the dialog "Delete Visa and residence letters?" reads "It has no documents. Any empty folders in it are deleted too. This can’t be undone.", Delete toasts "Visa and residence letters deleted" and the row is gone.
-- [ ] Make Payslips sensitive from its ⋯ menu: the toast reads "Payslips is now sensitive.", its badge shows, and its line reads "Employee: own".
+- [ ] Make Payslips sensitive from its ⋯ menu: the dialog "Make Payslips sensitive?" lists "Admin · all" before anything changes; Cancel keeps it ordinary, and confirming toasts "Payslips is now sensitive.", its badge shows, and its line reads "Employee: own".
 - [ ] As Priya, an admin and not the owner, Ana's panel no longer lists Payslips, the payslip's URL copied from its preview sheet answers 404 in a new tab, and Ana's History has no line about the payslip.
 - [ ] As the owner, Ana's panel still lists the payslip, and as Ana her own payslip lists.
 - [ ] Make Payslips ordinary: the dialog "Make Payslips ordinary?" lists "Admin · all" before anything changes; Cancel keeps it sensitive, and confirming toasts "Payslips is ordinary again." and shows it to Priya again.
@@ -288,7 +290,7 @@ As Chris, who holds only the categories operation:
 At 390 px, as Chris:
 
 - [ ] Both lists scroll sideways inside their frame, never the page, and the move buttons and the ⋯ menu stay reachable.
-- [ ] The name, delete and make-ordinary dialogs fit the screen and wrap their errors.
+- [ ] The name, delete, make-sensitive and make-ordinary dialogs fit the screen and wrap their errors.
 
 Boundary checks over GraphQL:
 
@@ -297,6 +299,7 @@ Boundary checks over GraphQL:
 - [ ] `curl -i -H "Authorization: Bearer <agent token>" -H "content-type: application/json" "$URL/api/graphql" -d '{"query":"{ documentCategorySettings { key } }"}'`, with a token from Settings → Agent tokens, answers 401.
 - [ ] As Priya, Act as Ana, then with Priya's cookie `{ documentCategorySettings { key } }` answers FORBIDDEN and Settings has no Documents entry; Stop acting as brings it back.
 - [ ] Make Contract sensitive from its ⋯ menu, then with Chris's cookie `mutation { documents { setCategorySensitive(input: { key: "contract", sensitive: false }) { error { __typename ... on ConflictError { message } } } } }` answers ConflictError, and Contract stays sensitive.
+- [ ] With Chris's cookie, `mutation { documents { setCategorySensitive(input: { key: "payslips", sensitive: true }) { error { __typename ... on ConflictError { message } } } } }` answers ConflictError naming Admin, and Payslips stays ordinary.
 - [ ] With Chris's cookie, `mutation { documents { deleteCategory(input: { key: "contract" }) { error { __typename } } } }` answers ConflictError, and Contract stays.
 - [ ] With Chris's cookie, `reorderCategories` sending every employee category key but `other`, in the order the page shows, answers ConflictError, and reloading the page shows the same order.
 - [ ] With Chris's cookie, `renameCategory` with a name of 101 characters answers InvalidInputError on `name` with `too_long`.

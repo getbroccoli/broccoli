@@ -34,7 +34,11 @@ test("hides a report's payslips from a broad managers profile once Payslips turn
   const documents = documentService(orm);
   expect(listedIds(await documents.listFor(asBen, ana))).toContain(ids.payslips);
 
-  await documentCategoryService(orm).setSensitive(hr, { key: "payslips", sensitive: true });
+  await documentCategoryService(orm).setSensitive(hr, {
+    key: "payslips",
+    sensitive: true,
+    confirmedLosingProfileKeys: ["ADMIN", managers.key],
+  });
 
   expect(listedIds(await documents.listFor(asBen, ana))).not.toContain(ids.payslips);
   expect((await documents.list(asBen, {})).edges.map(({ node }) => node.id)).not.toContain(
@@ -51,7 +55,11 @@ test("keeps every category within the owner's reach", async ({ orm, seed }) => {
   const ids = await addDocuments(orm, admin, ana, [VISA_CATEGORY_KEY]);
   const owner = signedIn(orm, { employeeId: null, profiles: ["EMPLOYEE", "OWNER"] });
 
-  await categories.setSensitive(hr, { key: VISA_CATEGORY_KEY, sensitive: true });
+  await categories.setSensitive(hr, {
+    key: VISA_CATEGORY_KEY,
+    sensitive: true,
+    confirmedLosingProfileKeys: ["ADMIN"],
+  });
 
   const documents = documentService(orm);
   expect(listedIds(await documents.listFor(owner, ana))).toContain(ids[VISA_CATEGORY_KEY]);
@@ -71,7 +79,11 @@ test("refuses to turn a category ordinary until the caller confirms who gains it
     grants: [{ object: "document", actions: ["read"], scope: "direct_reports" }],
   });
   const categories = documentCategoryService(orm);
-  await categories.setSensitive(hr, { key: "payslips", sensitive: true });
+  await categories.setSensitive(hr, {
+    key: "payslips",
+    sensitive: true,
+    confirmedLosingProfileKeys: ["ADMIN", managers.key],
+  });
   const gaining = payslipsOf(await categories.listSettings(hr)).gainsIfOrdinary.map(
     ({ profileKey }) => profileKey,
   );
@@ -100,6 +112,64 @@ test("refuses to turn a category ordinary until the caller confirms who gains it
 
   expect(gaining).toEqual(["ADMIN", managers.key]);
   expect(ordinary).toMatchObject({ key: "payslips", sensitive: false, gainsIfOrdinary: [] });
+});
+
+test("refuses to turn a category sensitive until the caller confirms everyone who loses it", async ({
+  orm,
+  seed,
+}) => {
+  const hr = await hrHolder(orm, seed);
+  const managers = await seed.permissionProfile({
+    label: "Managers",
+    grants: [{ object: "document", actions: ["read"], scope: "direct_reports" }],
+  });
+  const categories = documentCategoryService(orm);
+  const losing = payslipsOf(await categories.listSettings(hr)).losesIfSensitive.map(
+    ({ profileKey }) => profileKey,
+  );
+
+  await expect(
+    categories.setSensitive(hr, {
+      key: "payslips",
+      sensitive: true,
+      confirmedLosingProfileKeys: ["ADMIN"],
+    }),
+  ).rejects.toMatchObject({
+    code: "CONFLICT",
+    message:
+      "Not confirmed yet: Managers would lose Payslips when it is sensitive. Check who loses it and confirm.",
+  });
+  expect(payslipsOf(await categories.listSettings(hr)).sensitive).toBe(false);
+
+  const sensitive = await categories.setSensitive(hr, {
+    key: "payslips",
+    sensitive: true,
+    confirmedLosingProfileKeys: losing,
+  });
+
+  expect(losing).toEqual(["ADMIN", managers.key]);
+  expect(sensitive).toMatchObject({ key: "payslips", sensitive: true, losesIfSensitive: [] });
+});
+
+test("refuses a new sensitive category until the caller confirms who won't see it", async ({
+  orm,
+  seed,
+}) => {
+  const hr = await hrHolder(orm, seed);
+  const categories = documentCategoryService(orm);
+  const visas = { name: "Visas", kind: "EMPLOYEE_DOCUMENTS", sensitive: true } as const;
+
+  await expect(categories.create(hr, visas)).rejects.toMatchObject({
+    code: "CONFLICT",
+    message:
+      "Not confirmed yet: Admin would lose Visas when it is sensitive. Check who loses it and confirm.",
+  });
+
+  const losing = await categories.listLosingNewSensitive(hr);
+  expect(losing).toEqual([{ profileKey: "ADMIN", profileLabel: "Admin", scopes: ["all"] }]);
+  expect(
+    await categories.create(hr, { ...visas, confirmedLosingProfileKeys: ["ADMIN"] }),
+  ).toMatchObject({ name: "Visas", sensitive: true });
 });
 
 type Categories = ReturnType<typeof documentCategoryService>;

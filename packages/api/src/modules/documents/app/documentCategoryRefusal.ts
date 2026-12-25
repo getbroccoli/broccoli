@@ -10,6 +10,7 @@ import type { DocumentCategoryKind } from "../db";
 import {
   DocumentCategoryNameTakenError,
   fitsCategoryKind,
+  type DocumentCategoryReach,
   type DocumentVisibility,
 } from "../domain";
 
@@ -28,6 +29,7 @@ type DocumentCategoryRefusalReason =
   | "gaining_profiles_changed"
   | "has_documents"
   | "invalid_visibility"
+  | "losing_profiles_unconfirmed"
   | "name_taken"
   | "none_chosen"
   | "not_found"
@@ -88,4 +90,25 @@ export function requireFittingVisibility(
   if (fitsCategoryKind(visibility, kind)) return;
   logCategoryRefusal(logger, "invalid_visibility", { kind });
   throw invalidInput([{ field: "visibility", code: "invalid_visibility" }]);
+}
+
+/** Refuses to hide a category until the caller confirmed every profile that would lose it. */
+export function requireConfirmedLosses(
+  logger: Logger,
+  losing: readonly DocumentCategoryReach[],
+  confirmedProfileKeys: readonly string[] | null | undefined,
+  category: { key?: string; name: string | null },
+): void {
+  const unconfirmed = losing.filter(
+    ({ profileKey }) => !confirmedProfileKeys?.includes(profileKey),
+  );
+  if (unconfirmed.length === 0) return;
+  const labels = unconfirmed.map(({ profileLabel }) => profileLabel).join(", ");
+  throw refuseCategory(
+    logger,
+    "CONFLICT",
+    `Not confirmed yet: ${labels} would lose ${category.name ?? "this category"} when it is sensitive. Check who loses it and confirm.`,
+    "losing_profiles_unconfirmed",
+    { categoryKey: category.key },
+  );
 }
