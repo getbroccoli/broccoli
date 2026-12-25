@@ -3,16 +3,9 @@ import type { Orm, Tx } from "@getbroccoli/sdk/db";
 
 import { modelRepository } from "../db";
 
-/**
- * Refuses a name another model has in any case: an import finds an asset's model by its name, so
- * two alike could never be imported to. `modelId` is the model being renamed.
- */
-export async function refuseTakenModelName(
-  db: Orm | Tx,
-  name: string,
-  modelId?: string,
-): Promise<void> {
-  const [taken] = (await modelRepository(db).takenNames([name], modelId)).values();
+/** Refuses a new model's name another model has in any case, showing it as that model has it. */
+export async function refuseTakenModelName(db: Orm | Tx, name: string): Promise<void> {
+  const [taken] = (await modelRepository(db).takenNames([name])).values();
   if (taken !== undefined) throw takenModelName(taken);
 }
 

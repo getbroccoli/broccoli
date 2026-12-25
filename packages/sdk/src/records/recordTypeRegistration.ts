@@ -46,6 +46,16 @@ interface RecordTypeBasics {
    */
   keepAttachments?(record: unknown): string | null;
   /**
+   * The earliest time from which this caller may see each record's files, by canonical id: one
+   * added before it is left out of lists and refused by id, as if it were not there. A record left
+   * out shows every file. Called only for records the caller may read; history still names the
+   * files unless `hiddenFields` includes "attachments". Absent when readers see every file.
+   */
+  attachmentsReadableSince?(
+    ctx: SecurityContext,
+    recordIds: readonly string[],
+  ): Promise<ReadonlyMap<string, Date>>;
+  /**
    * Short notes for an approval of these records, as this reader may see them. Absent when the
    * type has none. Core does not call it for a title-only read.
    */

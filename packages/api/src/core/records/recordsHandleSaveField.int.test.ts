@@ -56,6 +56,23 @@ test("saves assignee through the assigneeId column property", async ({ orm, seed
   expect(await read()).toMatchObject({ assignee: assignee.id });
 });
 
+test("refuses a value the table keeps unique and another record has", async ({ orm, transact }) => {
+  const { records, recordId, read } = await issueRecords(orm);
+  await orm.execute(sql`create unique index on test_issues (lower(description))`);
+  await orm.insert(issues).values({ title: "Other", description: "Fixed", status: "planned" });
+
+  const save = transact((tx) =>
+    records.saveField(OWNER, tx, fieldChange(recordId, "description", "FIXED")),
+  );
+
+  await expect(save).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    message: "Another issue already has this description.",
+    fieldErrors: [{ field: "description", code: "taken" }],
+  });
+  expect(await read()).toMatchObject({ description: "Open" });
+});
+
 test("refuses an owner's agent with only read scope", async ({ orm, transact }) => {
   const { records, recordId, read } = await issueRecords(orm);
   const agent = signedIn(orm, {

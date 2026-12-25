@@ -137,7 +137,7 @@ test("an add that fails takes no number", async ({ orm, seed }) => {
   expect(asset!.tag).toBe("00001");
 });
 
-test("refuses a tag another asset holds, when adding and when changing it", async ({
+test("refuses a tag another asset holds in any case, when adding and when changing it", async ({
   orm,
   seed,
 }) => {
@@ -147,15 +147,15 @@ test("refuses a tag another asset holds, when adding and when changing it", asyn
     name: "Laptop",
     category: CATEGORY.OTHER,
   });
-  await call(manager, "inventory.addAsset", { model: model!.id, tag: "00042" });
+  await call(manager, "inventory.addAsset", { model: model!.id, tag: "Lap-42" });
   const other = await call(manager, "inventory.addAsset", { model: model!.id, tag: "00043" });
-  const taken = { code: "CONFLICT", message: "Tag 00042 is taken." };
+  const taken = { code: "CONFLICT", message: "Tag LAP-42 is taken." };
 
   await expect(
-    call(manager, "inventory.addAsset", { model: model!.id, tag: "00042" }),
+    call(manager, "inventory.addAsset", { model: model!.id, tag: "LAP-42" }),
   ).rejects.toMatchObject(taken);
   await expect(
-    call(manager, "inventory.setAssetTag", { assetId: other!.id, tag: "00042" }),
+    call(manager, "inventory.setAssetTag", { assetId: other!.id, tag: "LAP-42" }),
   ).rejects.toMatchObject(taken);
 });
 

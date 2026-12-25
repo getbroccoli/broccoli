@@ -14,7 +14,7 @@ import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/s
 import { databaseFailureOf } from "../../db";
 import { lockRecordRow } from "../db";
 import { editableFieldsOf, recordFacts } from "../domain";
-import { cannotChange, notAllowedNow, requireEditable } from "./recordFieldRights";
+import { cannotChange, notAllowedNow, requireEditable, takenByAnother } from "./recordFieldRights";
 import {
   type FieldColumns,
   columnsOfField,
@@ -191,7 +191,7 @@ async function writeAndCheckDestination(
   });
 }
 
-/** Writes the changed columns; values the table's own checks turn down are refused, not a failure. */
+/** Writes the changed columns; values the table's own checks or unique indexes turn down are refused, not a failure. */
 async function writeFields(
   tx: Tx,
   storage: RecordStorage,
@@ -202,15 +202,16 @@ async function writeFields(
   try {
     await writeFieldColumns(tx, storage, id, changed);
   } catch (error) {
-    if (databaseFailureOf(error).pgCode !== CHECK_VIOLATION) throw error;
-    throw notAllowedNow(
-      label,
-      changed.map(({ description }) => description),
-    );
+    const { pgCode } = databaseFailureOf(error);
+    const fields = changed.map(({ description }) => description);
+    if (pgCode === UNIQUE_VIOLATION) throw takenByAnother(label, fields);
+    if (pgCode === CHECK_VIOLATION) throw notAllowedNow(label, fields);
+    throw error;
   }
 }
 
 const CHECK_VIOLATION = "23514";
+const UNIQUE_VIOLATION = "23505";
 
 /** Appends one UPDATED history line for every changed field, with its labels. */
 async function appendHistory(

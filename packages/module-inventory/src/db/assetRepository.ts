@@ -21,21 +21,21 @@ export type AssetHolding = Pick<
 export interface AssetRepository {
   /** The assets among these ids that `readable` reaches, every one without it. */
   findByIds(ids: readonly string[], readable?: Sql): Promise<Asset[]>;
-  /** The asset with this id, locked until the transaction ends. */
-  lock(id: string): Promise<Asset | null>;
+  /** The assets with these ids, locked until the transaction ends. */
+  lock(ids: readonly string[]): Promise<Asset[]>;
   /** Adds an asset titled after its model; a taken tag fails on `ASSET_TAG_INDEX`. */
   insert(asset: NewAsset): Promise<Asset>;
   /** The next number of the tag counter, counted in the caller's transaction. */
   nextTagNumber(): Promise<number>;
-  /** Those of these tags an asset holds. */
+  /** Those of these tags an asset holds in any case, in lower case. */
   takenTags(tags: readonly string[]): Promise<Set<string>>;
   /** The assets with one of these serial numbers. */
   findBySerialNumbers(serialNumbers: readonly string[]): Promise<Asset[]>;
   /** Sets the tag and the title with it; a taken tag fails on `ASSET_TAG_INDEX`. */
   setTag(id: string, tag: string): Promise<void>;
   setStatus(id: string, status: AssetStatus): Promise<void>;
-  /** Writes who holds the asset, where it is kept and how it stands, as handing it out or taking it back leaves it. */
-  setHolding(id: string, holding: AssetHolding): Promise<void>;
+  /** Writes who holds these assets, where they are kept and how they stand; what is left out stays. */
+  setHolding(ids: readonly string[], holding: Partial<AssetHolding>): Promise<void>;
   /** Titles these assets, or every asset of `modelId`, after their model's current name. */
   retitle(where: { id: string } | { modelId: string }): Promise<void>;
   hasHoldings(id: string): Promise<boolean>;
@@ -61,14 +61,14 @@ export function assetRepository(db: Orm | Tx): AssetRepository {
         .select()
         .from(inventoryAssets)
         .where(and(anyOf(inventoryAssets.id, ids), readable)),
-    lock: async (id) => {
-      const [asset] = await orm
+    // In one order, so two people changing the same assets wait for each other.
+    lock: (ids) =>
+      orm
         .select()
         .from(inventoryAssets)
-        .where(eq(inventoryAssets.id, id))
-        .for("update");
-      return asset ?? null;
-    },
+        .where(anyOf(inventoryAssets.id, ids))
+        .orderBy(inventoryAssets.id)
+        .for("update"),
     insert: async (asset) => {
       const [added] = await orm
         .insert(inventoryAssets)
@@ -85,10 +85,12 @@ export function assetRepository(db: Orm | Tx): AssetRepository {
     },
     takenTags: async (tags) => {
       const taken = await orm
-        .select({ tag: inventoryAssets.tag })
+        .select({ key: sql<string>`lower(${inventoryAssets.tag})` })
         .from(inventoryAssets)
-        .where(anyOf(inventoryAssets.tag, tags));
-      return new Set(taken.map(({ tag }) => tag));
+        .where(
+          sql`lower(${inventoryAssets.tag}) = any(${sql.param(tags.map((tag) => tag.toLowerCase()))}::text[])`,
+        );
+      return new Set(taken.map(({ key }) => key));
     },
     findBySerialNumbers: (serialNumbers) =>
       orm.select().from(inventoryAssets).where(anyOf(inventoryAssets.serialNumber, serialNumbers)),
@@ -101,8 +103,8 @@ export function assetRepository(db: Orm | Tx): AssetRepository {
     setStatus: async (id, status) => {
       await orm.update(inventoryAssets).set({ status }).where(eq(inventoryAssets.id, id));
     },
-    setHolding: async (id, holding) => {
-      await orm.update(inventoryAssets).set(holding).where(eq(inventoryAssets.id, id));
+    setHolding: async (ids, holding) => {
+      await orm.update(inventoryAssets).set(holding).where(anyOf(inventoryAssets.id, ids));
     },
     retitle: async (where) => {
       await orm

@@ -1,0 +1,33 @@
+query BulkChange($path: String!, $ids: [ID!]!) {
+  appPage(path: $path) {
+    id
+  }
+  recordsByIds(recordType: "inventory.Asset", ids: $ids, fields: ["status", "holder", "location"]) {
+    id
+    # The cache keys a record by its type and id, so a read without the type is dropped.
+    recordType
+    title
+    valuesJson
+    access {
+      canUpdate
+    }
+  }
+  locations {
+    id
+    name
+  }
+}
+
+query BulkChangePeople($search: String) {
+  employees(filter: { search: $search }, first: 20) {
+    edges {
+      node {
+        id
+        firstName
+        lastName
+        avatarUrl
+        jobTitle
+      }
+    }
+  }
+}

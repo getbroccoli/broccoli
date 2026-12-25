@@ -53,6 +53,20 @@ export function notAllowedNow(
   );
 }
 
+/** A refusal of a value the table keeps unique and another record has. */
+export function takenByAnother(
+  label: string,
+  fields: readonly { name: string; label: string }[],
+): ApplicationError {
+  const named = fields.map((field) => field.label.toLowerCase()).join(", ");
+  const message = `Another ${label.toLowerCase()} already has this ${named}.`;
+  return new ApplicationError(
+    "INVALID_INPUT",
+    message,
+    fields.map(({ name }) => ({ field: name, code: "taken", message })),
+  );
+}
+
 async function requireChangeable(
   ctx: SecurityContext,
   tx: Tx,

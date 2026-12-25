@@ -123,21 +123,21 @@ test("leaves a taken tag as a problem and creates the other rows", async ({ orm,
   expect(assets.map(({ tag }) => tag).sort()).toEqual(["00042", "LAP-9"]);
 });
 
-test("the review refuses a tag in use, or used twice in the file, and its model is not added", async ({
+test("the review refuses a tag in use or used twice in the file, in any case, and its model is not added", async ({
   orm,
   seed,
 }) => {
   const { addAsset, imports, as } = await inventory(orm, seed);
   const manager = await as("inventory.MANAGER");
-  await addAsset(manager, { name: "Laptop", tag: "00042" });
-  const sheet = "Model,Tag\nNew phone,42\nLaptop,LAP-9\nNew tablet,LAP-9";
+  await addAsset(manager, { name: "Laptop", tag: "BR-42" });
+  const sheet = "Model,Tag\nNew phone,br-42\nLaptop,LAP-9\nNew tablet,lap-9";
   const file = await imports.readFile(manager, ASSET_TYPE, bytes(sheet));
 
   const reviewed = await imports.review(manager, ASSET_TYPE, file);
   const result = await imports.create(manager, ASSET_TYPE, file);
 
-  const taken = { field: "tag", code: "RECORD_REFUSED", text: "Tag 00042 is taken." };
-  const twice = { field: "tag", code: "RECORD_REFUSED", text: "Tag LAP-9 is in this file twice." };
+  const taken = { field: "tag", code: "RECORD_REFUSED", text: "Tag br-42 is taken." };
+  const twice = { field: "tag", code: "RECORD_REFUSED", text: "Tag lap-9 is in this file twice." };
   expect(reviewed.newRecords).toEqual([]);
   expect(reviewed.rows.map(({ problems }) => problems)).toEqual([[taken], [], [twice]]);
   expect(result).toMatchObject({ created: 1, problems: [{ row: 2 }, { row: 4 }] });

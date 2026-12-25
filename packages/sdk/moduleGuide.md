@@ -643,6 +643,16 @@ keepAttachments: (record) =>
 
 It receives the record as `loadRecords`, or the property's `readRecords`, returns it. While it returns a sentence, core refuses every delete with that sentence and the attachments show it instead of **Delete**; adding a file stays possible. Deleting the record itself still deletes its files.
 
+When someone may read a record but not the files from before their time, such as the new holder of a laptop, return the moment their time began from `attachmentsReadableSince` (SDK `^0.2.18`):
+
+```ts
+attachments: true,
+attachmentsReadableSince: async (ctx, recordIds) =>
+  ctx.recordScope("acme.fleet.Job", "read") === "all" ? new Map() : handedOverAt(recordIds),
+```
+
+It gets the ids of records the reader may read and returns a `Date` by id; a record left out shows every file. Core leaves the older files out of every list and refuses them by id. The record's history still names them unless `hiddenFields` includes `attachments`.
+
 In web SDK `^0.1.22`, a Markdown field in a `RecordForm` editing an existing record with attachments enabled lets an editor paste, drop or pick a PNG or JPEG. Save a new record before adding images. The upload inserts the attachment reference into the Markdown. Deleting that reference leaves the file under Attachments. Everyone who reads the record sees its attachments, so from web SDK 0.1.63 set the form's `images` to `false` for a field some of them may not read, such as one in `hiddenFields`.
 
 When your port's `read` and `list` leave out a value the reader may not see, name the field in `hiddenFields`: the reader's forms then leave the field out, lists do not let them edit its cell, and Broccoli refuses to save it for them, from a list's `bulkSetFields` or an agent too, so nobody writes over a value they cannot see.

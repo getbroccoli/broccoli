@@ -12,6 +12,7 @@ import {
   assetPage,
   assetRecordType,
   assetTakenBackEmail,
+  bulkAssetActions,
   CATEGORY_RECORD_TYPE,
   categoryActions,
   categoryRecordType,
@@ -25,6 +26,7 @@ import {
   inventoryPermissions,
   inventoryReset,
   labelsPage,
+  bulkPages,
   MODEL_RECORD_TYPE,
   createModels,
   modelActions,
@@ -40,6 +42,16 @@ import { inventoryMigrations } from "./migrations";
 export { inventoryMigrations } from "./migrations";
 export { MANAGER_PROFILE_KEY } from "./app";
 export { CATEGORY } from "./domain";
+
+const INVENTORY_PAGES = [
+  inventoryPage,
+  assetPage,
+  modelPage,
+  myInventoryPage,
+  myAssetPage,
+  labelsPage,
+  ...bulkPages,
+];
 
 /** Inventory: the company's assets and their models, who holds each and where it is. */
 export const inventoryModule = defineModule({
@@ -73,11 +85,12 @@ export const inventoryModule = defineModule({
       },
       fields: ASSET_CUSTOM_FIELDS,
       permissions: inventoryPermissions,
-      appPages: [inventoryPage, assetPage, modelPage, myInventoryPage, myAssetPage, labelsPage],
+      appPages: INVENTORY_PAGES,
       pageActions: {
         ...assetActions(records, logger),
         ...modelActions(records, logger),
         ...holdingActions({ records, employees, notifications, logger }),
+        ...bulkAssetActions({ records, employees, notifications, logger }),
         ...categoryActions(logger),
       },
       historyCauses: HOLDING_HISTORY_CAUSES,

@@ -16,7 +16,7 @@ import { customFieldsColumn } from "@getbroccoli/sdk/records";
 import { ASSET_CONDITIONS, ASSET_STATUSES } from "../domain";
 import { inventoryModels } from "./inventoryModelsTable";
 
-/** The unique index on tags, which a taken tag fails on. */
+/** The unique index on tags in any case, which a taken tag fails on. */
 export const ASSET_TAG_INDEX = "inventory_assets_tag_idx";
 
 /**
@@ -52,7 +52,7 @@ export const inventoryAssets = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    uniqueIndex(ASSET_TAG_INDEX).on(table.tag),
+    uniqueIndex(ASSET_TAG_INDEX).on(sql`lower(${table.tag})`),
     // The port's default order, title then id, pages through this index.
     index("inventory_assets_title_idx").on(table.title, table.id),
     index("inventory_assets_model_idx").on(table.modelId),

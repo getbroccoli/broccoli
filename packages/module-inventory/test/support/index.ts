@@ -2,6 +2,7 @@ export {
   ADMIN,
   createLogger,
   createRecordHistoryReaderService,
+  recordAttachmentService,
   testTransactor,
   expect,
   seedEmploymentEnd,

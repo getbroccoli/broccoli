@@ -9,7 +9,7 @@ import { ASSET_CONDITIONS, importedTag, isTellingSerialNumber } from "../domain"
 import { requireEvery } from "./access";
 import { ADD_ASSET_PARAMS, addAsset } from "./assetActions";
 import { takenTag } from "./assetTag";
-import { handOut, type HoldingActionDependencies } from "./holdingActions";
+import { handOut, type HoldingActionDependencies } from "./handOut";
 import { requireHandOut } from "./holdingRules";
 import { ASSET, ASSET_RECORD_TYPE } from "./names";
 
@@ -88,7 +88,8 @@ async function rowRefusals(
     if (row.holder && !handsOut) {
       return refusal("holder", "You can't hand out assets, so leave Holder empty.");
     }
-    if (row.tag && taken.has(row.tag)) return takenTag(row.tag);
+    const tagKey = row.tag?.toLowerCase();
+    if (row.tag && tagKey && taken.has(tagKey)) return takenTag(row.tag);
     const existing = added.get(deviceKey(row.model, row.serialNumber));
     if (existing) {
       return refusal(
@@ -96,9 +97,9 @@ async function rowRefusals(
         `Serial number ${row.serialNumber} is already on asset ${existing.tag}.`,
       );
     }
-    if (!row.tag) return null;
-    if (seen.has(row.tag)) return refusal("tag", `Tag ${row.tag} is in this file twice.`);
-    seen.add(row.tag);
+    if (!tagKey) return null;
+    if (seen.has(tagKey)) return refusal("tag", `Tag ${row.tag} is in this file twice.`);
+    seen.add(tagKey);
     return null;
   });
 }

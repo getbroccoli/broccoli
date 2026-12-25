@@ -29,6 +29,20 @@
       "when": 1797712544170,
       "tag": "0003_category_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798227963098,
+      "tag": "0004_unique_names",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798228693820,
+      "tag": "0005_holding_closed_at",
+      "breakpoints": true
     }
   ]
 }

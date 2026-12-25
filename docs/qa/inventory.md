@@ -20,8 +20,8 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 - [ ] With no assets yet, the Assets tab reads "No assets yet."; a new model's own Assets tab reads "No assets of this model yet."
 - [ ] On Assets, "New asset" opens a dialog with Model ("Not listed? Add it in Models first."), Tag ("Leave empty for the next number."), Serial number, Location, Purchase date, Purchase price and its Currency.
 - [ ] Saving a MacBook Pro 14 with the tag empty opens "MacBook Pro 14 · 00001": status "In stock", condition "Good", category "Electronic device". Its History starts with "You added this record".
-- [ ] A new asset with tag `00001` says "Tag 00001 is taken." and keeps the dialog open; emptying the tag saves it as `00002`.
-- [ ] The asset page shows Holders ("No holders to show.", with no "…" menu above it), Attachments ("Add file", and "The holder and their manager can see these files.") and History; at the side Status, Category, Tag, Model, Serial number, Location, Condition, the category's fields, Purchase date, Purchase price and its currency, Warranty until, Labels and Notes.
+- [ ] A new asset with tag `00001`, or an existing tag in other letter case, says "Tag 00001 is taken." and keeps the dialog open; emptying the tag saves it as `00002`.
+- [ ] The asset page shows Holders ("No holders to show.", with no "…" menu above it), Attachments ("Add file", and "The holder and their manager see the files added after the hand-out.") and History; at the side Status, Category, Tag, Model, Serial number, Location, Condition, the category's fields, Purchase date, Purchase price and its currency, Warranty until, Labels and Notes.
 - [ ] Saving -1.00 as the Purchase price on the asset page or in New asset is refused with "A purchase price can't be below zero." and the old price stays; 0.00 saves.
 - [ ] An electronic device shows Operating system and no vehicle fields; setting it to macOS adds "You set operating system to macOS" to History.
 - [ ] A Ford Transit Custom shows VIN, Registration, Model year, Fuel, Insurer, Insurer contact and Policy number and no Operating system; each saves as you go and appears in History by its label.
@@ -63,6 +63,30 @@ Be an Admin or Owner, or hold the "Inventory manager" profile, and have a demo e
 - [ ] Only for whoever may update every asset: Purchase price is left out of the page, history and export for everyone else, holders and managers included. Acting as the holder, the page has no Purchase price row, nor any other empty field.
 - [ ] Someone whose custom profile may change only their reports' assets sees no Purchase price or Notes on a report's asset, not even as empty fields. After they save another field, an Inventory manager still sees the old price and notes.
 - [ ] Acting as the holder, the model page's Assets tab counts none of the stock.
+
+### Several at once
+
+Tick assets in the list: some in stock, one assigned to someone, one retired.
+
+- [ ] "Hand out" in the bar opens "Hand out assets", with Holder, From, Return by, Condition and the note "They get one email about it if they have joined Broccoli." Above the buttons it says "N of M assets will be handed out." and "Left out: 1 assigned, 1 retired."; the lists "Left out" and "Will change" name each asset.
+- [ ] Without a holder it says "Pick who gets the assets."; you are not among the people offered.
+- [ ] Handing out says how many were handed out and left out, "Back to assets" returns to the list with the new statuses, and Mailpit has one email that names every asset handed over.
+- [ ] A From before one of the assets last came back is refused with a sentence naming that asset, and nothing changes.
+- [ ] "Take back" leaves out assets in stock, retired and held by you; each person who held some gets one email.
+- [ ] "Set location" leaves out assigned assets and, once a location is chosen, those already there; "No location" clears it.
+- [ ] When nothing can change, the button is disabled and the reasons show.
+- [ ] Ticking more than 100 shows "Select at most 100 rows to open them on a page.".
+- [ ] All three work with the keyboard alone, and at phone width the lists sit below the form.
+
+### Files from before
+
+- [ ] Add a file to an asset, hand it out, then add another. The holder and their manager see only the second, on the page and by a copied link; an inventory manager sees both.
+
+### A manager limited to their team
+
+Give someone with reports a profile that may update assets of their reports only.
+
+- [ ] They see "Take back" and Set status for an asset a report holds, and can use both. Another team's asset is not found, and in a bulk change they can't reach it.
 
 ## Import
 
@@ -123,7 +147,7 @@ Sign in as an employee who holds an asset, as their line manager, as another emp
 
 Have at least three assets of two models. Be an Admin or Owner, or hold the Inventory manager profile.
 
-- [ ] On Assets, tick three rows. A bar reads "3 selected" with "Print labels" and Clear. The side panel does not open.
+- [ ] On Assets, tick three rows. A bar reads "3 selected" with "Hand out", "Take back", "Set location", "Print labels" and Clear. The side panel does not open.
 - [ ] "Print labels" opens "Print 3 labels", "From your selection in Assets", with Back and Print. The preview shows those three labels first, each with a QR code, the company name, the model and the tag.
 - [ ] Each QR code opens that asset's page.
 - [ ] The asset's "…" menu has "Print label" between Set status and Delete. It opens one label for that asset, without the line "From your selection in Assets".

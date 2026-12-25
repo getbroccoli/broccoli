@@ -19,8 +19,24 @@ export const myAssetPage: AppPageDeclaration = {
       page: {
         type: "Page",
         props: { title: { $state: "/route/asset/title" } },
-        slots: { side: ["details"] },
+        slots: { actions: ["manage"], side: ["details"] },
         children: ["support", "attachments"],
+      },
+      // For a manager of only their team, whose assets they find here.
+      manage: {
+        type: "Button",
+        props: {
+          label: "Manage asset",
+          variant: "secondary",
+          requires: { ...THIS_ASSET, access: "update" },
+        },
+        on: {
+          press: {
+            action: "navigate",
+            params: { page: "/inventory/assets/:asset", params: { asset: ASSET_ID } },
+          },
+        },
+        children: [],
       },
       support: {
         type: "Section",

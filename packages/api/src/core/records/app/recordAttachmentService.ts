@@ -1,4 +1,4 @@
-import { invalidInput, parseUuid } from "@getbroccoli/sdk";
+import { ApplicationError, invalidInput, parseUuid } from "@getbroccoli/sdk";
 import { paginate, type Connection, type PageArgs, type Tx } from "@getbroccoli/sdk/db";
 import type {
   HistoryLine,
@@ -18,6 +18,7 @@ import {
   type RecordAttachmentLinkService,
 } from "./recordAttachmentLinkService";
 import {
+  attachmentsVisibleTo,
   canChange as canChangeRecord,
   canRead,
   checkedAttachmentTarget,
@@ -145,6 +146,9 @@ export function createRecordAttachmentService(
     ...link,
     list: async (ctx, recordType, recordId, args) => {
       const canonicalId = await requireReadableRecord(ctx, recordType, recordId);
+      const since = await registrationOf(registry, recordType)?.attachmentsReadableSince?.(ctx, [
+        canonicalId,
+      ]);
       return paginate(
         { ...args, first: args.first ?? ATTACHMENT_PAGE_SIZE },
         {
@@ -153,6 +157,7 @@ export function createRecordAttachmentService(
             recordAttachmentRepository(orm).findPage({
               recordType,
               recordId: canonicalId,
+              since: since?.get(canonicalId),
               after,
               limit,
             }),
@@ -165,7 +170,13 @@ export function createRecordAttachmentService(
       if (ids.length > 1_000) throw invalidInput([{ field: "ids", code: "too_many" }]);
       const canonicalId = await requireReadableRecord(ctx, recordType, recordId);
       const parsed = [...new Set(ids.flatMap((id) => parseUuid(id) ?? []))];
-      return recordAttachmentRepository(orm).findForRecordByIds(recordType, canonicalId, parsed);
+      const found = await recordAttachmentRepository(orm).findForRecordByIds(
+        recordType,
+        canonicalId,
+        parsed,
+      );
+      const registration = registrationOf(registry, recordType);
+      return found.filter(await attachmentsVisibleTo(ctx, registration, [canonicalId]));
     },
 
     listMany: (ctx, recordType, recordIds) =>
@@ -243,25 +254,11 @@ export function createRecordAttachmentService(
     },
 
     readDownload: async (ctx, id) => {
-      const parsed = parseUuid(id);
-      const attachment = parsed ? await recordAttachmentRepository(orm).findById(parsed) : null;
-      const registration = attachment && enabledRegistration(registry, attachment.recordType);
-      if (!attachment || !registration) {
-        logger.warn({ reason: "NOT_FOUND", attachmentId: parsed }, "Record attachment refused");
-        return null;
-      }
-      if (!(await canRead(ctx, reader, attachment.recordType, attachment.recordId))) {
-        logger.warn(
-          {
-            reason: "NOT_FOUND",
-            attachmentId: attachment.id,
-            recordType: attachment.recordType,
-            ...(await recordRefusalDetails(registration, attachment.recordId, "read")),
-          },
-          "Record attachment refused",
-        );
-        return null;
-      }
+      const attachment = await visibleAttachment(ctx, id, lookup).catch((error: unknown) => {
+        if (error instanceof ApplicationError && error.code === "NOT_FOUND") return null;
+        throw error;
+      });
+      if (!attachment) return null;
       const file = await files.readFile(orm, attachment.fileId);
       if (!file) {
         logger.warn(
@@ -332,8 +329,12 @@ async function listMany(
     registration.loadRecords(canonical),
   ]);
   const visible = canonical.filter((id) => readable.includes(id) && records.has(id));
-  const stored = await recordAttachmentRepository(orm).findByRecords(recordType, visible);
+  const [stored, isVisible] = await Promise.all([
+    recordAttachmentRepository(orm).findByRecords(recordType, visible),
+    attachmentsVisibleTo(ctx, registration, visible),
+  ]);
   const byRecord = new Map(visible.map((id) => [id, [] as RecordAttachment[]]));
-  for (const attachment of stored) byRecord.get(attachment.recordId)?.push(attachment);
+  for (const attachment of stored.filter(isVisible))
+    byRecord.get(attachment.recordId)?.push(attachment);
   return byRecord;
 }

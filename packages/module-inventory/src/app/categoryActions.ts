@@ -1,13 +1,10 @@
 import { z } from "zod";
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
-import { asc, eq, isUniqueViolation, ormOf, sql, type Tx } from "@getbroccoli/sdk/db";
+import { and, asc, eq, isUniqueViolation, ne, ormOf, sql, type Tx } from "@getbroccoli/sdk/db";
 import type { PageActionRegistration } from "@getbroccoli/sdk/module";
 
-import { inventoryCategories } from "../db";
+import { CATEGORY_NAME_INDEX, inventoryCategories } from "../db";
 import { MANAGE_CATEGORIES } from "./names";
-
-/** The unique index on a category's name. */
-const NAME_INDEX = "inventory_categories_name_idx";
 
 /** Most characters of a category name. */
 const MAX_NAME_LENGTH = 60;
@@ -74,16 +71,18 @@ function refuseName(message: string, code: string): never {
   throw new ApplicationError("INVALID_INPUT", message, [{ field: "name", code, message }]);
 }
 
-/**
- * Refuses a name another category already has in any case, as a category can never be deleted. A
- * category that already shares its name keeps it, so it can still be made inactive.
- */
+/** Refuses a name another category has in any case, showing it as that category has it. */
 async function refuseTakenName(tx: Tx, name: string, categoryId?: string): Promise<void> {
-  const same = await ormOf(tx)
-    .select({ id: inventoryCategories.id, name: inventoryCategories.name })
+  const [taken] = await ormOf(tx)
+    .select({ name: inventoryCategories.name })
     .from(inventoryCategories)
-    .where(sql`lower(${inventoryCategories.name}) = lower(${name})`);
-  if (same[0] && !same.some(({ id }) => id === categoryId)) throw nameTaken(same[0].name);
+    .where(
+      and(
+        sql`lower(${inventoryCategories.name}) = lower(${name})`,
+        categoryId === undefined ? undefined : ne(inventoryCategories.id, categoryId),
+      ),
+    );
+  if (taken) throw nameTaken(taken.name);
 }
 
 async function insertCategory(tx: Tx, name: string): Promise<string> {
@@ -99,7 +98,7 @@ async function insertCategory(tx: Tx, name: string): Promise<string> {
       .returning({ id: inventoryCategories.id });
     return added!.id;
   } catch (error) {
-    if (isUniqueViolation(error, NAME_INDEX)) throw nameTaken(name);
+    if (isUniqueViolation(error, CATEGORY_NAME_INDEX)) throw nameTaken(name);
     throw error;
   }
 }
@@ -120,7 +119,7 @@ async function updateCategory(
     if (!changed) throw missingCategory();
     return changed.id;
   } catch (error) {
-    if (trimmed && isUniqueViolation(error, NAME_INDEX)) throw nameTaken(trimmed);
+    if (trimmed && isUniqueViolation(error, CATEGORY_NAME_INDEX)) throw nameTaken(trimmed);
     throw error;
   }
 }

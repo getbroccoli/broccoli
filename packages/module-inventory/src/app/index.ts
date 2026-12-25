@@ -3,14 +3,12 @@ export { createAssets } from "./assetCreate";
 export { ASSET_CUSTOM_FIELDS } from "./assetCustomFields";
 export { assetPage, HOLDERS_ORDER } from "./assetPage";
 export { assetRecordType } from "./assetRecordType";
+export { bulkAssetActions } from "./bulkAssetActions";
 export { categoryActions } from "./categoryActions";
 export { categoryRecordType } from "./categoryRecordType";
-export {
-  HANDED_OUT_EMAIL,
-  HOLDING_HISTORY_CAUSES,
-  holdingActions,
-  TAKEN_BACK_EMAIL,
-} from "./holdingActions";
+export { holdingActions } from "./holdingActions";
+export { HANDED_OUT_EMAIL, TAKEN_BACK_EMAIL } from "./holdingEmails";
+export { HOLDING_HISTORY_CAUSES } from "./changeAssets";
 export { assetHandedOutEmail } from "./assetHandedOut.email";
 export { assetTakenBackEmail } from "./assetTakenBack.email";
 export { holdingRecordType } from "./holdingRecordType";
@@ -35,3 +33,4 @@ export {
 export { inventoryDemo } from "./inventoryDemo";
 export { inventoryReset } from "./inventoryReset";
 export { inventoryPermissions, MANAGER_PROFILE_KEY } from "./permissions";
+export { bulkPages } from "./bulkPages";
