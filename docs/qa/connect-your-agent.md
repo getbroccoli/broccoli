@@ -10,7 +10,7 @@ A manual check of connecting a person's own agent over MCP against a development
 ## Connect
 
 - [ ] `claude mcp add --transport http broccoli $URL/api/mcp`, then `/mcp` in Claude Code, opens the browser on sign-in when signed out; signing in leads to "Allow Claude Code to act as you in Broccoli?" with the person's name and email.
-- [ ] The Allow page lists "It reads what you can read in Broccoli, as you.", "It asks for leave for you, or books it when you’d book it yourself, after showing you the dates and cost." and "You can disconnect it at any time on Your agent."
+- [ ] The Allow page lists "Your agent sees your company’s data that you can read in Broccoli, including in previews.", "It can change anything you can change in Broccoli.", "It asks for leave for you, or books it when you’d book it yourself." and "You can disconnect it at any time on Your agent."
 - [ ] As the owner, connecting the same agent lists the same promises, then "As the owner, you can also ask it to build new parts of Broccoli. You try them in a private preview and choose what your team gets." after the module's bullet, and the employee's page never shows it.
 - [ ] "Allow" returns to Claude Code, which shows Broccoli connected; asking "Who am I in Broccoli?" answers with the signed-in person.
 - [ ] Asking it to find people lists the same people the People page shows that person, and searching by name narrows the list.
