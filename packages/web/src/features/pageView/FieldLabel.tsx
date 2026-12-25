@@ -15,7 +15,7 @@ type Props = {
 export function FieldLabel({ htmlFor, label, hint }: Props) {
   const hidden = use(LabelHidden);
   return (
-    <div className={cn("grid gap-0.5", hidden && "sr-only")}>
+    <div className={cn("grid min-w-0 gap-0.5 wrap-anywhere", hidden && "sr-only")}>
       <Label id={`${htmlFor}-label`} htmlFor={htmlFor}>
         {label}
       </Label>

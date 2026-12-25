@@ -33,7 +33,7 @@ export function RecordDetailPart({ element }: ComponentRenderProps<Props>) {
         {shown.map((field) => (
           <div key={field.name} className="min-w-0">
             <dl className="grid">
-              <dt>{field.label}</dt>
+              <dt className="min-w-0 wrap-anywhere">{field.label}</dt>
               <dd className="min-w-0 wrap-anywhere">
                 <FieldValue
                   field={field}
@@ -54,7 +54,7 @@ export function RecordDetailPart({ element }: ComponentRenderProps<Props>) {
       {shown.map((field) => (
         // Stacked on a phone, each label sits close above its value; side by side from `sm`.
         <div key={field.name} className="grid min-h-5 gap-0.5 sm:contents">
-          <dt className="text-muted-foreground">{field.label}</dt>
+          <dt className="min-w-0 wrap-anywhere text-muted-foreground">{field.label}</dt>
           <dd className="min-w-0 font-medium wrap-anywhere">
             <FieldValue
               field={field}

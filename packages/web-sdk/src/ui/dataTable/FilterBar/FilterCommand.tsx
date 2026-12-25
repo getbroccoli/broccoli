@@ -135,7 +135,7 @@ export function FilterCommand({
                       close();
                     }}
                   >
-                    <span className="wrap-break-word text-muted-foreground">{field.label}</span>
+                    <span className="max-w-40 shrink-0 text-muted-foreground">{field.label}</span>
                     <span className={option.className}>{option.label}</span>
                   </CommandItem>
                 ))}

@@ -107,7 +107,7 @@ export function RecordListRows({
           <dl className="flex flex-wrap gap-x-4 gap-y-1">
             {shownRest(row).map((field) => (
               <div key={field.name} className="flex min-w-0 items-center gap-1.5">
-                <dt className="wrap-break-word text-muted-foreground">{field.label}</dt>
+                <dt className="max-w-40 shrink-0 text-muted-foreground">{field.label}</dt>
                 <dd className="min-w-0">{value(field, row)}</dd>
               </div>
             ))}
