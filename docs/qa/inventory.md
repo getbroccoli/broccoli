@@ -34,6 +34,7 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 - [ ] The list has the columns Asset, Category, Status, Holder, Return by and Location, statuses as pills (In stock grey, Assigned green, In repair amber, Lost red, Retired grey) and the footer "N assets".
 - [ ] The filter searches tag and serial number: `C02XG` leaves "1 asset".
 - [ ] All, In stock, Assigned and Overdue filter the list; Overdue lists an assigned asset whose return date has passed, with the date in red, and not one due today. Its chips show only "Status is any of Assigned": no "select…" and no Return by date.
+- [ ] Leave Overdue open past midnight in London without letting the computer sleep: within two minutes it lists the assets that were due yesterday.
 - [ ] Holder leaving lists the assets of holders whose last day is set, soonest first, with the columns Asset, Category, Holder and Leaving on; a day already past is red. No screen sets a last day yet, so set `employments.end_date` in the database. Taking the asset back or marking it lost removes it.
 - [ ] Group offers Status, Condition and Holder; by Status the headings count the assets of the filtered list, and by Holder the assets in stock are under "No holder". Columns offers Tag, Model, Serial number, Condition, Purchase date, Warranty until and Leaving on besides the shown ones, each on one line.
 - [ ] "…" › Export CSV downloads the visible columns, one row per asset.

@@ -18,6 +18,7 @@ import {
 } from "@/apollo";
 import { AppPageDocument, TaskPanelDocument, type TaskPanelQuery } from "@/__generated__/graphql";
 
+import { onNewDay } from "./onNewDay";
 import { queueLiveRead } from "./queueLiveRead";
 import { queueRecordChanges } from "./queueRecordChanges";
 
@@ -53,7 +54,8 @@ type LiveMessage =
  *
  * A dropped stream reopens, and every query on screen reads again then, keeping what it shows until
  * the new answer, for a change made while it was closed; an answer no query on screen reads that
- * root field of reads from the API when it shows next.
+ * root field of reads from the API when it shows next. A new day reads everything again the same
+ * way, as a page's lists keep the date it was opened on.
  */
 export function useLiveNudges(signedIn: boolean): void {
   const apolloClient = useApolloClient();
@@ -101,15 +103,18 @@ export function useLiveNudges(signedIn: boolean): void {
       if (message.type === "records.changed") recordChanges.add(message.records);
       else if (message.type === "session.changed") queueAccessReset();
     };
-    const closeStream = openLiveStream(onMessage, () => {
+    const readEverything = () => {
       reconnecting = true;
       readPanel.requestNow();
-    });
+    };
+    const closeStream = openLiveStream(onMessage, readEverything);
+    const stopDays = onNewDay(readEverything);
     return () => {
       recordChanges.dispose();
       readAppPage.dispose();
       readPanel.dispose();
       closeStream();
+      stopDays();
     };
   }, [apolloClient, router, signedIn]);
 }
