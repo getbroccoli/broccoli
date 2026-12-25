@@ -1,6 +1,6 @@
+export type { HistoryFieldFilter, HistoryValueLimit } from "./historyLineFilters";
 export {
   HISTORY_SORT_VALUES,
-  type HistoryFieldFilter,
   type NewestListAdditionQuery,
   type RecordTypeChanges,
   recordHistoryRepository,
@@ -19,3 +19,4 @@ export { recordAttachments } from "./recordAttachmentsTable";
 export { deleteRecordRow, lockRecordRow, recordVersion } from "./recordStorage";
 export { type Author, findAuthors } from "./findAuthors";
 export { findCreators } from "./findCreators";
+export { findHistoryValues } from "./findHistoryValues";

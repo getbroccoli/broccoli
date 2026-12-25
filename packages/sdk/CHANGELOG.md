@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.2.17
+
+### Added
+
+- `RecordTypeRegistration.omitsLinesAbout`: a record type among `references` whose lines a history page leaves out for a reader who may not read the record they name, instead of showing them with hidden values.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.2.16
 
 ### Added

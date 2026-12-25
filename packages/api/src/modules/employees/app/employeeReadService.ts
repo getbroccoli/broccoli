@@ -4,7 +4,7 @@ import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
 import type { Connection, PageArgs } from "@getbroccoli/sdk/db";
 import type { Employee } from "@getbroccoli/sdk/employees";
-import type { HistoryLine } from "@getbroccoli/sdk/records";
+import type { HistoryLine, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import type { CustomField, CustomFields } from "../../../core/customFields";
 import { createFileStorageService, type StoredFile } from "../../../core/files";
@@ -100,12 +100,14 @@ export interface EmployeeReadService {
 export function createEmployeeReadService({
   orm,
   customFields,
+  recordTypes = () => ({ employee: employeeRecordType(orm) }),
 }: Pick<ModuleDependencies, "orm"> & {
   /** The custom fields the list filters and sorts by; without them, it refuses every one. */
   customFields?: CustomFields;
+  /** Every record type a history line may name; without them, no history tells of a document. */
+  recordTypes?: () => RecordTypeRegistry;
 }): EmployeeReadService {
   const employees = employeeRepository(orm);
-  const history = createRecordHistoryReaderService(orm, { employee: employeeRecordType(orm) });
 
   /** The list's filters as the repository takes them, and the custom fields they and a sort need. */
   async function filterQuery(
@@ -222,7 +224,12 @@ export function createEmployeeReadService({
       );
     },
     readEmployeeHistory: (ctx, employeeId, args) =>
-      history.readHistory(ctx, "employee", employeeId, args),
+      createRecordHistoryReaderService(orm, recordTypes()).readHistory(
+        ctx,
+        "employee",
+        employeeId,
+        args,
+      ),
     async readAvatar(ctx, fileId) {
       const id = parseUuid(fileId);
       const employeeIds = id ? await employees.findIdsByAvatar(id) : [];

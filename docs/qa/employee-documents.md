@@ -117,7 +117,7 @@ A new workspace has no document category. The Simple check needs a workspace of 
 - [ ] Rename the contract to "Contract 2026"; the row and preview update; Download of it saves "Contract 2026.pdf".
 - [ ] Its ⋯ menu offers Open, Download, Rename, Move to… and Delete. Move to… opens "Move “Contract 2026” to…" with a tree of the categories, Contract marked "Current folder" and the hint "Moving it doesn’t change who can see it."; choose Other; it lists in Other.
 - [ ] Delete it; the confirmation names it and Ana; toast "Document deleted"; it is gone.
-- [ ] Ana's History tab: as the owner, "added “Ana Silva contract.pdf” to Contract", "renamed “…” to “Contract 2026”", "moved “Contract 2026” from Contract to Other" and "deleted “Contract 2026” from Other", with Priya as author. As Priya, an admin and not the owner, a deleted document's lines name nothing: "added a document you can’t see".
+- [ ] Ana's History tab: as the owner, "added “Ana Silva contract.pdf” to Contract", "renamed “…” to “Contract 2026”", "moved “Contract 2026” from Contract to Other" and "deleted “Contract 2026” from Other", with Priya as author. As Priya, an admin and not the owner, the deleted document has no lines at all.
 - [ ] Opening the deleted document's old URL in a new tab answers 404.
 - [ ] Removing Ana while she has `diagram.png` shows "Delete this employee's documents first." and keeps her.
 
@@ -175,7 +175,7 @@ Run this on Ana's panel after the section above.
 - [ ] Searching "payslip" lists nothing.
 - [ ] Previewing Ana's performance review opens it; its row's ⋯ menu offers only Open and Download, because Ben may not change a document.
 - [ ] On Ana's panel, Documents shows the Certificates and training (0) and Performance review folders only. Chris's panel has no Documents tab.
-- [ ] Ana's History tab says "added a document you can’t see" for the Fit notes and Disciplinary and grievance files, and names the performance review.
+- [ ] Ana's History tab names the performance review and has no line about the Fit notes and Disciplinary and grievance files.
 
 ## As Priya, the People tab
 
@@ -251,7 +251,7 @@ Post each query to `/api/graphql` with a cookie, as [QA setup](setup.md#name-the
 - [ ] As Ben, `{ documentList { categories { key } documents(first: 1) { edges { node { id category { key } } } pageInfo { hasNextPage } } } }` holds only `certificates` and `performance_review` keys; paging with `after` never shows a payslip.
 - [ ] As Ana, `{ documentList { categories { key } } }` answers `{ "data": { "documentList": null } }`.
 - [ ] As Ben, `{ documentList { documents(filter: { category: "fit_notes" }) { edges { node { id } } } } }` has no edges.
-- [ ] As Ben, `{ employee(id: "<Ana id>") { history(first: 50) { edges { node { changes { field oldHidden newHidden } } } } } }`: the fit note's `document` and `documentCategory` changes are hidden, the performance review's are not.
+- [ ] As Ben, `{ employee(id: "<Ana id>") { history(first: 50) { edges { node { changes { field oldHidden newHidden } } } } } }`: the performance review's line is there and none is about the fit note; with `first: 1`, paging with `after` never gives an empty page.
 - [ ] As Ben, `{ recordHistory(recordType: "DOCUMENT", recordId: "<Ana fit note id>") { edges { node { id } } } }` answers `FORBIDDEN`.
 - [ ] As Ben, `{ employee(id: "<Ana id>") { documents { categories { documents { name access { canUpdate canDelete } } } } } }` gives the performance review `canUpdate: false` and `canDelete: false`.
 - [ ] As Ana, `mutation { documents { renameDocument(input: { id: "<handbook id>", name: "x" }) { document { id } } } }` answers a top-level `FORBIDDEN`; `moveDocument(input: { id: "<handbook id>", category: "policies" })` and `deleteDocument(input: { id: "<handbook id>" })` answer it too.
@@ -281,7 +281,7 @@ As Chris, who holds only the categories operation:
 - [ ] Contract's ⋯ menu shows Delete disabled with "Delete or move this category’s documents first.", where an empty category's Delete is enabled.
 - [ ] Delete "Visa and residence letters": the dialog "Delete Visa and residence letters?" reads "It has no documents. Any empty folders in it are deleted too. This can’t be undone.", Delete toasts "Visa and residence letters deleted" and the row is gone.
 - [ ] Make Payslips sensitive from its ⋯ menu: the toast reads "Payslips is now sensitive.", its badge shows, and its line reads "Employee: own".
-- [ ] As Priya, an admin and not the owner, Ana's panel no longer lists Payslips, the payslip's URL copied from its preview sheet answers 404 in a new tab, and Ana's History says "added a document you can’t see" for the payslip.
+- [ ] As Priya, an admin and not the owner, Ana's panel no longer lists Payslips, the payslip's URL copied from its preview sheet answers 404 in a new tab, and Ana's History has no line about the payslip.
 - [ ] As the owner, Ana's panel still lists the payslip, and as Ana her own payslip lists.
 - [ ] Make Payslips ordinary: the dialog "Make Payslips ordinary?" lists "Admin · all" before anything changes; Cancel keeps it sensitive, and confirming toasts "Payslips is ordinary again." and shows it to Priya again.
 

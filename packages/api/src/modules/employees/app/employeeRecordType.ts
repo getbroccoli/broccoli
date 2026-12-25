@@ -62,6 +62,7 @@ export function employeeRecordType(orm: Orm): RecordTypeRegistration {
       documentFolder: "document",
       documentVisibility: "document",
     },
+    omitsLinesAbout: "document",
     // A person's working week and terms name are both read under the working_pattern scope; the
     // folders a document moved between may be ones its readers do not see, so who may change
     // every ordinary document of theirs reads the names.

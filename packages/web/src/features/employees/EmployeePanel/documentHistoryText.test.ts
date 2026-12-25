@@ -48,14 +48,10 @@ it("names the document whose readers changed", () => {
   );
 });
 
-it.each([
-  ["added", { oldHidden: false }],
-  ["deleted", { newHidden: false }],
-  ["changed", {}],
-])("says a document the reader may not see was %s, without its name", (verb, sides) => {
-  const changes = [{ ...hidden("document"), ...sides }, hidden("documentCategory")];
-
-  expect(documentChangeSentence(changes)).toBe(`${verb} a document you can’t see`);
+it("says a document hidden meanwhile was changed, without its name", () => {
+  expect(documentChangeSentence([hidden("document"), hidden("documentCategory")])).toBe(
+    "changed a document you can’t see",
+  );
 });
 
 it("leaves other changes, and moves stored without the document's name, to the usual wording", () => {

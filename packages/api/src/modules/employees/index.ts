@@ -133,7 +133,7 @@ export function employeesModule({
   const services = {
     ...createEmployeeService({ ...dependencies, customFields }),
     ...createEmployeeAvatarService(dependencies),
-    ...createEmployeeReadService({ ...dependencies, customFields }),
+    ...createEmployeeReadService({ ...dependencies, customFields, recordTypes }),
     ...createEmployeeManagerService(dependencies),
     ...createEmployeePermissionService({ ...dependencies, profiles }),
     ...createDepartmentService(dependencies),

@@ -16,7 +16,8 @@ export function documentChangeSentence(changes: readonly LabelledChange[]): stri
   const changeOf = (field: string) => changes.find((change) => change.field === field);
   const document = changeOf("document");
   if (!document) return null;
-  if (document.oldHidden || document.newHidden) return hiddenSentence(document);
+  // Such lines are left out of the history, unless the document was hidden while the page was read.
+  if (document.oldHidden || document.newHidden) return t("people.history.document.hidden");
 
   const { oldLabel: oldName, newLabel: name } = document;
   const category = changeOf("documentCategory");
@@ -43,13 +44,6 @@ export function documentChangeSentence(changes: readonly LabelledChange[]): stri
   const folder = changeOf("documentFolder");
   if (!category && !folder) return t("people.history.document.renamed", { from: oldName, name });
   return movedSentence(name, category, folder);
-}
-
-function hiddenSentence({ oldHidden, newHidden }: LabelledChange): string {
-  if (!oldHidden) return t("people.history.document.hiddenAdded");
-  return t(
-    newHidden ? "people.history.document.hiddenChanged" : "people.history.document.hiddenDeleted",
-  );
 }
 
 /** A folder's line names the category for its top level, so only a folder entered adds to a category's. */
