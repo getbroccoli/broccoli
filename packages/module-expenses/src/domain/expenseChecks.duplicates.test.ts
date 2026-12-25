@@ -1,7 +1,7 @@
 import { addDays, formatShortDay, parseCalendarDate } from "@getbroccoli/sdk/dates";
 import { describe, expect, it } from "vitest";
 
-import { checkExpenses, refusalMessage } from "./expenseChecks";
+import { checkExpenses } from "./expenseChecks";
 import { context, line, meal, TODAY } from "./expenseCheckSamples";
 
 describe("checkExpenses duplicates", () => {
@@ -39,7 +39,6 @@ describe("checkExpenses duplicates", () => {
         reason: null,
       },
     ]);
-    expect(refusalMessage(checks)).toBeNull();
   });
 
   it("warns when another expense has the same receipt file", () => {

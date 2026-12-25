@@ -231,6 +231,7 @@ query ExpenseClaimQuote($expenseIds: [ID!]!) {
       name
       text
     }
+    refusal
   }
 }
 

@@ -1,4 +1,3 @@
-import { ApplicationError } from "@getbroccoli/sdk";
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
 
 import {
@@ -60,6 +59,8 @@ export async function refreshEmployeeMileage(tx: Tx, employeeId: string): Promis
 export interface JourneyPay {
   minor: bigint;
   pastFullRate: boolean;
+  /** False when it pays nothing at the current rates, so it cannot be claimed. */
+  payable: boolean;
 }
 
 /** What each journey would pay in one claim of these expenses, priced as submitting prices them. */
@@ -74,6 +75,7 @@ export async function mileageTotalsForClaim(
       {
         minor: change?.fields.totalMinor ?? expense.totalMinor ?? 0n,
         pastFullRate: change?.pastFullRate ?? false,
+        payable: change?.payable ?? true,
       },
     ]),
   );
@@ -86,7 +88,6 @@ async function repriceEach(
 ): Promise<Map<string, StoredExpense>> {
   const updated = new Map<string, StoredExpense>();
   for (const { expense, change } of await priceEach(tx, ordered, running)) {
-    if (change && !change.payable && running) refuseUnpaidJourney();
     // An expense of nothing cannot be stored, so an open one keeps the lines already there.
     updated.set(
       expense.id,
@@ -94,14 +95,6 @@ async function repriceEach(
     );
   }
   return updated;
-}
-
-function refuseUnpaidJourney(): never {
-  const message =
-    "A journey here pays nothing at the current mileage rates, so it can’t be claimed.";
-  throw new ApplicationError("INVALID_INPUT", message, [
-    { field: "expenseIds", code: "checks", message },
-  ]);
 }
 
 interface PricedJourney {

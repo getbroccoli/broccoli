@@ -75,14 +75,19 @@ export async function lockReadableExpense(
 ): Promise<StoredExpense> {
   const id = parseUuid(expenseId);
   const [expense] = id ? await expenseRepository(tx).lockByIds([id]) : [];
-  if (!expense || !(await mayRead(ctx, expense))) {
+  if (!expense || !(await mayDo(ctx, "read", expense))) {
     throw new ApplicationError("NOT_FOUND", "There is no such expense.");
   }
   return expense;
 }
 
-async function mayRead(ctx: SecurityContext, expense: StoredExpense): Promise<boolean> {
-  const scope = await ctx.recordValueScope(EXPENSE, "read", expenseRecordValue(expense.shared));
+/** Whether the caller's grants reach this expense for the action. */
+export async function mayDo(
+  ctx: SecurityContext,
+  action: "read" | "update",
+  expense: StoredExpense,
+): Promise<boolean> {
+  const scope = await ctx.recordValueScope(EXPENSE, action, expenseRecordValue(expense.shared));
   return isInRecordScope(scope, expense.employeeId);
 }
 

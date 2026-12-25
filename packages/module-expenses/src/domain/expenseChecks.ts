@@ -86,9 +86,9 @@ export function checkExpenses(
 /** Past this many sentences a refusal only says there are more, so it stays readable. */
 const MAX_REFUSAL_REASONS = 5;
 
-/** The first sentences that stop a submit, each once, and whether there are more. */
-export function refusalMessage(checks: readonly ExpenseCheck[]): string | null {
-  const reasons = [...new Set(checks.flatMap(({ reason }) => (reason === null ? [] : [reason])))];
+/** The first of these reasons, each once, and whether there are more; null for none. */
+export function refusalMessage(all: readonly string[]): string | null {
+  const reasons = [...new Set(all)];
   if (reasons.length === 0) return null;
   const shown = reasons.slice(0, MAX_REFUSAL_REASONS).join(" ");
   return reasons.length > MAX_REFUSAL_REASONS ? `${shown} The claim has more problems.` : shown;

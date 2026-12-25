@@ -23,6 +23,8 @@ export function forgetRecordReads(cache: ApolloCache): void {
 // A page is JSON the graph cannot link to a record, so a change to a record it names drops it:
 // another person's rename shows on the page's next visit, as reading the server each time did.
 onRecordChanged((cache, record) => {
+  // Any other record may link to the deleted one, by an id in its JSON values.
+  if (record.operation === "DELETED") forgetRecordReads(cache);
   if (record.id || hasBroadRecordChange([record])) forgetAppPagesShowing(cache, record.id);
 });
 

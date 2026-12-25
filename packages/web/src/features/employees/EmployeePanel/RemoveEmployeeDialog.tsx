@@ -1,6 +1,8 @@
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- A removal reads the open queries again, not just the cache.
+import { useApolloClient } from "@apollo/client/react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -39,7 +41,7 @@ export function RemoveEmployeeDialog({ open, onOpenChange, employee, onRemoved }
   );
   const removalParts = personRemovalParts.useParts();
   const failed = Boolean(error || payloadError);
-  const cache = useCache();
+  const client = useApolloClient();
   // The panel may close while a removal is pending, such as on browser Back.
   const mounted = useRef(false);
   const fullName = `${employee.firstName} ${employee.lastName}`;
@@ -62,7 +64,7 @@ export function RemoveEmployeeDialog({ open, onOpenChange, employee, onRemoved }
     }
     toast(t("people.panel.remove.done", { name: fullName }));
     if (mounted.current) onRemoved();
-    forgetEmployee(cache, employee.id);
+    void forgetEmployee(client, employee.id);
   };
 
   return (

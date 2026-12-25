@@ -12,6 +12,7 @@ import { broccoli } from "../package.json";
 import introspection from "./__generated__/possible-types";
 import { connectionTypes, typePolicies } from "./__generated__/type-policies";
 
+import { forgetExpenseLists } from "./cache";
 import { expensesSearch } from "./expensesSearch";
 import { expensesSettingsSearch } from "./expensesSettingsSearch";
 import { t } from "./i18n";
@@ -84,6 +85,7 @@ export const expensesWebModule: WebModuleDefinition<typeof expensesPages> = defi
       },
     ],
     personRemoval: UnpaidClaimsWarning,
+    personCache: (cache) => forgetExpenseLists(cache),
     approvalPreviews: [
       {
         recordType: "expenses.Expense",

@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.74
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- `parts.personCache` also runs after a person is removed, so a module drops the rows it cached about them.
+
+### What to change in your module
+
+- Nothing. A module that caches a person's rows can set `personCache` to drop them.
+
 ## 0.1.73
 
 ### Added

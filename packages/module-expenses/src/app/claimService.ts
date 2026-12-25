@@ -25,24 +25,15 @@ import {
   type StoredClaim,
   type StoredExpense,
 } from "../db";
-import { assertClaimReady, claimTotal } from "./claimReady";
+import { claimCurrency } from "../domain";
+import { claimedIds, claimTotal, notClaimable } from "./claimReady";
 import { CLAIM, CLAIM_RECORD_TYPE } from "./claimRecordType";
 import { claimFilterOf, type ClaimSelection } from "./claimSelection";
 import { toClaimViews, type ClaimView } from "./claimView";
 import type { ExpensesDependencies } from "./dependencies";
-import {
-  ONLY_EMPLOYEES_CLAIM,
-  EXPENSE,
-  EXPENSE_RECORD_TYPE,
-  expenseRecordValue,
-  isClaimable,
-} from "./expenseRecordType";
+import { ONLY_EMPLOYEES_CLAIM, EXPENSE_RECORD_TYPE } from "./expenseRecordType";
 import type { ExpenseCheckService } from "./expenseCheckService";
 import { refreshEmployeeMileage, repriceForClaim } from "./mileageReprice";
-import { parsedId } from "./payoutShared";
-
-/** Most expenses one claim takes. */
-const MAX_CLAIM_EXPENSES = 100;
 
 /** Most characters of a claim's title. */
 const MAX_TITLE_LENGTH = 120;
@@ -137,13 +128,8 @@ export function createClaimService({
       const claim = await transact(async (tx) => {
         const ctx = records.securityForWrite(caller, tx);
         const locked = await lockOwnExpenses(ctx, tx, employeeId, ids);
-        await assertClaimReady(tx, locked);
-        const byId = new Map(locked.map((expense) => [expense.id, expense]));
-        const expenses = await repriceForClaim(
-          tx,
-          ids.map((id) => byId.get(id)!),
-        );
-        const pays = await checks.claimPays(ctx, tx, expenses, prepared);
+        const pays = await checks.claimPays(ctx, tx, locked, prepared);
+        const expenses = await repriceForClaim(tx, locked);
         const total = await claimTotal(tx, expenses, pays);
         const created = await claimRepository(tx).insert({
           employeeId,
@@ -271,14 +257,6 @@ function isOwn(ctx: SecurityContext, claim: StoredClaim): boolean {
   return claim.employeeId === ctx.user?.employeeId;
 }
 
-function claimedIds(expenseIds: readonly string[]): string[] {
-  const ids = [...new Set(expenseIds.map((id) => parsedId(id, "There is no such expense.")))];
-  if (ids.length === 0) throw invalidInput([{ field: "expenseIds", code: "required" }]);
-  if (ids.length > MAX_CLAIM_EXPENSES)
-    throw invalidInput([{ field: "expenseIds", code: "too_many" }]);
-  return ids;
-}
-
 function claimTitle(title: string | null): string | null {
   const trimmed = title?.trim() || null;
   if ((trimmed?.length ?? 0) > MAX_TITLE_LENGTH) {
@@ -287,7 +265,7 @@ function claimTitle(title: string | null): string | null {
   return trimmed;
 }
 
-/** The caller's own expenses, locked; NOT_FOUND for any other, CONFLICT for one already claimed. */
+/** The caller's own expenses, locked, in the order asked for; refused as `notClaimable` says. */
 async function lockOwnExpenses(
   ctx: SecurityContext,
   tx: Tx,
@@ -295,16 +273,13 @@ async function lockOwnExpenses(
   ids: readonly string[],
 ): Promise<StoredExpense[]> {
   const expenses = await expenseRepository(tx).lockByIds(ids);
-  if (expenses.length !== ids.length || expenses.some((e) => e.employeeId !== employeeId)) {
-    throw new ApplicationError("NOT_FOUND", "There is no such expense.");
-  }
-  if (!expenses.every(isClaimable)) {
-    throw new ApplicationError("CONFLICT", "An expense is already in a claim.");
-  }
-  for (const shared of new Set(expenses.map((expense) => expense.shared))) {
-    await ctx.requireInScope(EXPENSE, "update", employeeId, expenseRecordValue(shared));
-  }
-  return expenses;
+  const own = expenses.filter((expense) => expense.employeeId === employeeId);
+  // First, as the quote refuses them: it has no total to show for two currencies.
+  claimCurrency(own);
+  const refused = await notClaimable(ctx, ids, own);
+  if (refused) throw refused;
+  const byId = new Map(own.map((expense) => [expense.id, expense]));
+  return ids.map((id) => byId.get(id)!);
 }
 
 function claimedChanges(expense: StoredExpense): FieldChange[] {

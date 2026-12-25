@@ -66,10 +66,13 @@ test("two meals claimed together on one day can cross a daily limit", async ({ o
     merchant: "Cafe",
     spendDate: AS_OF,
   });
+  const expenseIds = [first.id, second.id];
+  const refusal = "Meals is over its £25.00 a day limit (£30.00 used).";
 
+  expect(await services.checks.quoteClaim(employee.ctx, expenseIds)).toMatchObject({ refusal });
   await expect(
-    services.claims.claimExpenses(employee.ctx, { expenseIds: [first.id, second.id], title: null }),
-  ).rejects.toThrow("Meals is over its £25.00 a day limit (£30.00 used).");
+    services.claims.claimExpenses(employee.ctx, { expenseIds, title: null }),
+  ).rejects.toThrow(refusal);
 });
 
 test("a submitted meal counts toward the next claim on that day", async ({ orm, seed }) => {
