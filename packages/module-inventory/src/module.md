@@ -62,7 +62,7 @@ The manager then saves the vehicle's details on the asset page (mutation `record
 ## Rules
 
 - Tags count up from 00001 in one transaction with the add, skipping any tag already taken, so a failed add takes no number. A manager may set any tag; a taken one is refused with "Tag 00042 is taken.".
-- Two models can't share a name, and two assets can't share a tag, in any case, as an import finds an asset's model by its name. The database enforces both, and category names too. Adding, renaming or importing one under a taken name is refused with "There is already a model called Dell XPS 13.".
+- Two models can't share a name, and two assets can't share a tag, in any case, as an import finds an asset's model by its name. The database enforces both, and category names too. Adding or importing a model under a taken name is refused with "There is already a model called Dell XPS 13.", and renaming one to it with "Another model already has this name.".
 - An asset's title is its model's name and its tag, kept in step when either changes.
 - Status: an asset in stock goes to In repair, Lost or Retired, and from those back to In stock. Only handing it out makes it Assigned, and an assigned asset changes status only once it is taken back.
 - An asset with holders can't be deleted, only retired. A model with assets can't be deleted.
@@ -85,7 +85,7 @@ The manager then saves the vehicle's details on the asset page (mutation `record
 ## Access
 
 - A holder and their manager see the files added since the asset was handed to its current holder, not the ones from before. Whoever reads every asset sees all files.
-- Whoever may update only the assets their reports hold takes those back, marks them lost and changes them, and hands an asset only to someone in their reach. Stock is with nobody, so it is out of their reach.
+- Whoever may update only the assets their reports hold takes those back, marks them lost and changes them, except their tags. Stock is with nobody, so it is out of their reach, and handing out needs rights over every asset.
 - Inventory manager (`inventory.MANAGER`): creates, reads, updates and deletes every asset and model; reads every holding and category. Does not manage categories.
 - Employee: reads the assets and holdings of themselves and their reports, and every model and category.
 - Inventory categories (`inventory.MANAGE_CATEGORIES`): add, rename, reorder and make inactive the categories of assets. Admin and Owner hold it.

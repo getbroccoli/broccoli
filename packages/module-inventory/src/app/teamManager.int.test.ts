@@ -109,6 +109,20 @@ test("refuses a team's manager an asset in stock, even for a report", async ({ o
   expect(await readAsset()).toMatchObject({ status: "IN_STOCK", holder: null });
 });
 
+test("refuses a team's manager a report's tag", async ({ orm, seed }) => {
+  const { call, teamManager, sam, laptop, readAsset } = await teamOfMia(orm, seed);
+  await handOut(orm, laptop.id, sam.id);
+
+  await expect(
+    call(teamManager, "inventory.setAssetTag", { assetId: laptop.id, tag: "MINE-1" }),
+  ).rejects.toMatchObject({
+    ...FORBIDDEN,
+    message: "Only someone who manages every asset can change a tag.",
+  });
+
+  expect((await readAsset()).tag).toBe(laptop.tag);
+});
+
 test("refuses a manager who only reads the team's assets", async ({ orm, seed }) => {
   const { call, as, teamManager, sam, laptop, readAsset } = await teamOfMia(orm, seed);
   await handOut(orm, laptop.id, sam.id);

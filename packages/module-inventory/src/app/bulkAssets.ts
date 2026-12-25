@@ -4,7 +4,7 @@ import type { Tx } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { type Asset, assetRepository } from "../db";
-import { type BulkChange, leftOutReason, type LeftOutReason } from "../domain";
+import { type BulkChange, CHANGED_FIELDS, leftOutReason, type LeftOutReason } from "../domain";
 import { holdersInReach } from "./access";
 import { isCaller } from "./holdingRules";
 import { ASSET } from "./names";
@@ -45,6 +45,7 @@ export async function sortAssets(
   const inReach = await holdersInReach(
     ctx,
     assets.map(({ holderId }) => holderId),
+    CHANGED_FIELDS[change],
   );
   const changing: Asset[] = [];
   const leftOut = Array<LeftOutReason>(ids.size - assets.length).fill("OUT_OF_REACH");

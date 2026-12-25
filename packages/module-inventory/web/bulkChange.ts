@@ -1,13 +1,14 @@
 import {
   type AssetStatus,
   type BulkChange,
+  CHANGED_FIELDS,
   leftOutReason,
   type LeftOutReason,
 } from "../src/domain";
 import type { BulkChangeQuery } from "./__generated__/graphql";
 
 type AssetRow = Pick<BulkChangeQuery["recordsByIds"][number], "id" | "title" | "valuesJson"> & {
-  access: { canUpdate: boolean };
+  access: { editableFields: string[] };
 };
 
 export interface LeftOutAsset {
@@ -32,7 +33,7 @@ export function previewOf(
     };
     const reason = leftOutReason(change, {
       status,
-      manageable: access.canUpdate,
+      manageable: CHANGED_FIELDS[change].every((field) => access.editableFields.includes(field)),
       heldByCaller: holder !== null && holder === viewer.employeeId,
       alreadyThere: viewer.location === location,
     });

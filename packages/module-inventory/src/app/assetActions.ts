@@ -95,6 +95,10 @@ export function assetActions(records: Records, logger?: Logger) {
     "inventory.setAssetTag": {
       params: SET_TAG_PARAMS,
       run: async (ctx, tx, { assetId, tag }) => {
+        if ((await ctx.recordScope(ASSET, "update")) !== "all") {
+          const message = "Only someone who manages every asset can change a tag.";
+          throw new ApplicationError("FORBIDDEN", message);
+        }
         const asset = await lockedAsset(ctx, tx, assetId);
         if (!tag) {
           throw new ApplicationError("INVALID_INPUT", "Tag can't be empty.", [

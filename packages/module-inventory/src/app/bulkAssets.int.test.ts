@@ -218,6 +218,36 @@ test("a team's manager changes only what their reports hold", async ({ orm, seed
   ]);
 });
 
+test("moves nothing for someone who may only change notes", async ({ orm, seed }) => {
+  const { call, module, london, laptop, phone, readAssets } = await fourAssets(orm, seed);
+  const before = await readAssets();
+  const noteTaker = signedIn(orm, {
+    employeeId: (await seed.employee()).id,
+    grants: [
+      ...PERMISSION_PROFILES.EMPLOYEE.grants,
+      ...module.permissions.grants!.EMPLOYEE!,
+      {
+        key: "t.notes",
+        object: "inventory.asset",
+        actions: ["read", "update"],
+        scope: "all",
+        fields: ["notes"],
+      },
+    ],
+  });
+
+  const result = await call(noteTaker, "inventory.setAssetsLocation", {
+    assetIds: [laptop.id, phone.id],
+    location: london.id,
+  });
+
+  expect(result).toMatchObject({
+    changed: 0,
+    message: "Nothing was moved. 2 left out: 2 not yours to manage.",
+  });
+  expect(await readAssets()).toEqual(before);
+});
+
 test("refuses an employee every bulk change", async ({ orm, seed }) => {
   const { call, as, sam, assetIds } = await fourAssets(orm, seed);
   const employee = await as("EMPLOYEE");

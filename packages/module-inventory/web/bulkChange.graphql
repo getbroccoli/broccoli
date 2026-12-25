@@ -9,7 +9,7 @@ query BulkChange($path: String!, $ids: [ID!]!) {
     title
     valuesJson
     access {
-      canUpdate
+      editableFields
     }
   }
   locations {

@@ -82,7 +82,6 @@ async function isGone(
     await readAppPage(apolloClient, pageAddress);
     return false;
   } catch (error) {
-    if (isNotFound(error)) return true;
-    throw error;
+    return isNotFound(error);
   }
 }

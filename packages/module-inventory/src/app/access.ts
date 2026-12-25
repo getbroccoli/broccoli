@@ -7,6 +7,7 @@ import {
   type Subject,
 } from "@getbroccoli/sdk/security";
 
+import { CHANGED_FIELDS } from "../domain";
 import { ASSET } from "./names";
 
 /** Refuses a caller whose grants for `action` on `object` do not reach every record. */
@@ -28,32 +29,30 @@ export function assetSubject(holderId: string | null | undefined): Subject {
   return holderId ?? "00000000-0000-0000-0000-000000000000";
 }
 
-/** What managing an asset changes: a grant must cover these fields too. */
-const MANAGED_FIELDS = ["condition", "location"];
-
-/**
- * Which of these holders' assets the caller may manage, null for stock: update rights that reach
- * only some people must reach the holder and allow what taking back writes.
- */
+/** For which of these holders, null for stock, the caller may change all of `fields` on their assets. */
 export async function holdersInReach(
   ctx: SecurityContext,
   holderIds: readonly (string | null)[],
+  fields: readonly string[],
 ): Promise<(holderId: string | null) => boolean> {
-  if ((await ctx.recordScope(ASSET, "update")) === "all") return () => true;
   const access = await ctx.recordAccess(ASSET, [...new Set(holderIds.map(assetSubject))]);
   return (holderId) => {
     const { canUpdate, writableFields } = access.get(assetSubject(holderId))!;
-    return canUpdate && MANAGED_FIELDS.every((field) => isWritableField(writableFields, field));
+    return canUpdate && fields.every((field) => isWritableField(writableFields, field));
   };
 }
 
-/** Refuses a caller who may not manage an asset `holderId` holds, as `holdersInReach` decides. */
+/**
+ * Refuses a caller who may not manage an asset `holderId` holds: update rights that reach only some
+ * people must reach the holder and allow what taking back writes.
+ */
 export async function requireHolderInReach(
   ctx: SecurityContext,
   holderId: string | null | undefined,
 ): Promise<void> {
+  if ((await ctx.recordScope(ASSET, "update")) === "all") return;
   const holder = holderId ?? null;
-  if (!(await holdersInReach(ctx, [holder]))(holder)) {
+  if (!(await holdersInReach(ctx, [holder], CHANGED_FIELDS.takeBack))(holder)) {
     throw new ApplicationError("FORBIDDEN", "You are not allowed to do this.");
   }
 }

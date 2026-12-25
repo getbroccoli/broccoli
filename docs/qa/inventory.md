@@ -87,7 +87,7 @@ Tick assets in the list: some in stock, one assigned to someone, one retired.
 
 Give someone with reports a profile that may update assets of their reports only.
 
-- [ ] They see "Take back" and Set status for an asset a report holds, and can use both. After Take back or Mark lost the asset is out of their reach, so they land on Inventory with "Asset taken back." or "Asset marked lost." Another team's asset is not found, and in a bulk change they can't reach it.
+- [ ] They see "Take back" and Set status for an asset a report holds, and can use both. After Take back or Mark lost the asset is out of their reach, so they land on Inventory with "Asset taken back." or "Asset marked lost." Changing the tag is refused with "Only someone who manages every asset can change a tag." Another team's asset is not found, and in a bulk change they can't reach it.
 
 ## Import
 
@@ -107,7 +107,7 @@ Be an Admin or Owner, or hold the "Inventory manager" profile. AI is off, so col
 - [ ] Review also shows a holder who is you, a Since after today, a Return by before Since, and a Location on a row with a holder.
 - [ ] A blank Model category on an asset row files that new model under Other. Models "…" also offers Import. A Models spreadsheet with an empty Category cell stays a problem, because that field is still required.
 - [ ] With Other inactive, a row whose new model has a blank Model category reads "New model not added: This category is inactive: choose another" in Review. A row that names an inactive category reads "No model category “X”", or "No category “X”" in a Models spreadsheet.
-- [ ] Importing the same Models spreadsheet again creates nothing: each row reads "There is already a model called <name>.". A name twice in one file reads "<name> is in this file twice." on the later row. New model and renaming a model refuse a taken name on Name with the first sentence.
+- [ ] Importing the same Models spreadsheet again creates nothing: each row reads "There is already a model called <name>.". A name twice in one file reads "<name> is in this file twice." on the later row. New model refuses a taken name on Name with the first sentence, and renaming a model with "Another model already has this name."
 - [ ] Importing the same Assets spreadsheet again, with serial numbers and no tags, creates nothing: each row reads "Serial number <number> is already on asset <tag>.". Rows without a serial number, or with "n/a", are ready and are added again. The same number on another model is ready too.
 - [ ] An Excel workbook keeps what its number formats show: a serial number formatted `000000` imports as `000071`, a purchase price formatted in euros is refused as another currency when the company uses pounds, and a price a formula calculates reads without a long tail of decimals.
 - [ ] A CSV serial number written as `="00123"`, as Excel keeps leading zeros, imports as `00123`.

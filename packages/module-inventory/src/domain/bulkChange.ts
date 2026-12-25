@@ -3,6 +3,13 @@ import type { AssetStatus } from "./assetStatus";
 /** A change one person makes to several assets at once. */
 export type BulkChange = "handOut" | "takeBack" | "setLocation";
 
+/** The asset fields each change writes, which the caller must be allowed to change. */
+export const CHANGED_FIELDS: Record<BulkChange, readonly string[]> = {
+  handOut: ["condition"],
+  takeBack: ["condition", "location"],
+  setLocation: ["location"],
+};
+
 /** Why a bulk change leaves an asset out: its status, or something about the caller or the place. */
 export type LeftOutReason = AssetStatus | "OUT_OF_REACH" | "HELD_BY_YOU" | "ALREADY_THERE";
 
