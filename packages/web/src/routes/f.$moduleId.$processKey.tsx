@@ -12,7 +12,6 @@ export const Route = createFileRoute("/f/$moduleId/$processKey")({
   loader: async ({ params }) => {
     // A start that never reached Broccoli fails the load: the app's unreachable page offers Retry.
     const start = await startPublicScreenRun(params.moduleId, params.processKey);
-    // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router's not-found signal is a plain object.
     if (start.outcome === "refused" && start.status === 404) throw notFound();
     return start;
   },

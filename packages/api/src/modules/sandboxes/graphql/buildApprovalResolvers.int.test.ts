@@ -19,9 +19,8 @@ import {
   storeExamplePackage,
   SYSTEM,
   testLiveImage,
+  buildExampleVersion,
 } from "#test/support";
-// eslint-disable-next-line broccoliImports/import-rules -- Exercise two published versions of Example with its test packager.
-import { buildExampleVersion } from "../../../../../module-example/test/support/buildExampleVersion";
 import { createBuildApprovals } from "../../../core/sandboxes";
 import { buildApprovalResolvers } from "./buildApprovalResolvers";
 import { createResolvers } from "./resolvers";

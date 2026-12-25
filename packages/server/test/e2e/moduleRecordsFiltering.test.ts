@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Keep the record filtering contracts on the shared item fixtures. */
 import { seedItem } from "@getbroccoli/module-example/testing";
 
 import {

@@ -62,6 +62,8 @@ jobs:
           fetch-depth: 0
       # Fails when a pull request changes what an npm package publishes and leaves its version.
       - run: .github/scripts/checkPackageVersions.sh "origin/${{ github.base_ref }}"
+      # Fails when a pull request adds more lint exceptions than it removes, without a reason.
+      - run: .github/scripts/checkRuleExceptions.sh "origin/${{ github.base_ref }}"
 
   e2e:
     name: ${{ matrix.name }}

@@ -7,7 +7,6 @@ const test = sandboxSettingsTest;
 const notServingTest = sandboxSettingsTest.extend<{
   runServing: (origin: string) => Promise<boolean>;
 }>({
-  // eslint-disable-next-line no-empty-pattern -- Vitest reads fixture dependencies from this pattern.
   runServing: async ({}, use) => {
     await use(() => Promise.resolve(false));
   },

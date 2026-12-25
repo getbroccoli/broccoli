@@ -7,6 +7,5 @@ it("calls the employees section People", () => {
 });
 
 it("names another module's section after its id in words", () => {
-  // eslint-disable-next-line broccoli-modules/module-id -- the test names a module id to check its section label.
   expect(moduleSectionLabel("timeOff")).toBe("Time off");
 });

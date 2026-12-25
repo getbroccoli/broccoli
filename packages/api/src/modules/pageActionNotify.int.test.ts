@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Keep the page-action email cases on the shared page flow. */
 import type { Orm } from "@getbroccoli/sdk/db";
 import type { NotificationEmailTemplate, PageNotice } from "@getbroccoli/sdk/notifications";
 import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";

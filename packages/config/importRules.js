@@ -4,6 +4,8 @@ import { dirname, join, matchesGlob, relative } from "node:path";
 import { createTypeScriptImportResolver } from "eslint-import-resolver-typescript";
 
 const RULES_FILE = "importRules.json";
+// What a package says about itself, which its own code may read.
+const OWN_MANIFESTS = ["package.json", "broccoli-module.json"];
 const SOURCE_EXTENSIONS = ["ts", "tsx"];
 const ALL_TESTS = "*";
 // Import, export, require and import() sources, in a string literal or a template without
@@ -102,6 +104,7 @@ function importRule(packageDir, elements, rules) {
     // Another workspace package is a dependency like any other, reached by its name.
     if (source.startsWith("@getbroccoli/")) return packageRefusal(from, source, true);
     const path = resolve(source, filename);
+    if (path && OWN_MANIFESTS.includes(relative(packageDir, path))) return null;
     const isPackage = path ? path.includes("node_modules") : /^(\w|@)/.test(source);
     return isPackage
       ? packageRefusal(from, source, true)

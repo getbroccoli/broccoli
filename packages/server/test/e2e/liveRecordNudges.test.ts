@@ -15,9 +15,8 @@ import {
   signInEmployee,
   sseMessages,
   test,
+  approvalExample,
 } from "#test/support";
-// eslint-disable-next-line broccoliImports/import-rules -- Read the item by id through the shared approval page fixture.
-import { approvalExample } from "../support/example";
 
 const SET_MANAGERS = `mutation SetManagers($input: EmployeeSetManagersInput!) {
   employees { setManagers(input: $input) { error { __typename } } }

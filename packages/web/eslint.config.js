@@ -43,16 +43,6 @@ export default defineConfig(
     ],
   },
   {
-    // Route guards throw TanStack Router's redirect, which narrows the route context.
-    files: ["src/routes/**", "src/features/setup/SetupLayout/setupSteps.ts"],
-    rules: {
-      "@typescript-eslint/only-throw-error": [
-        "error",
-        { allow: [{ from: "package", package: "@tanstack/router-core", name: "Redirect" }] },
-      ],
-    },
-  },
-  {
     // Named by their tool: route file names are URLs.
     files: ["src/routes/**"],
     rules: {
@@ -64,7 +54,7 @@ export default defineConfig(
     files: ["src/modules.ts"],
     rules: { "no-restricted-syntax": restrictedSyntax(MODULE_SERVER_ENTRY) },
   },
-  apolloHooksConfig({ folder: "src" }),
+  apolloHooksConfig({ folder: "src", ignores: ["src/apollo/clientHooks.ts"] }),
   cacheWritesConfig({ folder: "src", ignores: ["src/apollo/**"] }),
   fetchPolicyConfig({ folder: "src" }),
   webDocumentsConfig({ folder: "src", schema: CORE_SCHEMA }),

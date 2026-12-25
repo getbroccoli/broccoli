@@ -1,6 +1,5 @@
 import { defineModule, type ModuleCreateDependencies } from "@getbroccoli/sdk/module";
 
-// eslint-disable-next-line broccoliImports/import-rules -- the package's own metadata, outside its source folders.
 import packageJson from "../package.json" with { type: "json" };
 
 import { inventoryAgentTools } from "./agent";

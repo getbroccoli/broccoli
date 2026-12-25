@@ -6,6 +6,12 @@ import { fileStorage } from "./statelessServices";
 import { modulePackages } from "../../src/modules/modulePackages";
 import type { SandboxLive } from "./sandboxes";
 
+// The API depends on no module, so Example's packager comes by path and only here.
+// eslint-disable-next-line broccoliImports/import-rules
+export { buildExamplePackage } from "../../../module-example/test/support/buildExamplePackage";
+// eslint-disable-next-line broccoliImports/import-rules
+export { buildExampleVersion } from "../../../module-example/test/support/buildExampleVersion";
+
 /** Stores a built package as an agent's upload and returns the row's fields. */
 export async function storeExamplePackage(
   orm: Orm,

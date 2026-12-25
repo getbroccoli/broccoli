@@ -7,7 +7,6 @@ import { readProfileDefinitions, readRemovedBuiltInGrants } from "./profileDefin
 const WITH_TIME_OFF = assembleProfiles(
   [
     {
-      // eslint-disable-next-line broccoli-modules/module-id -- the test declares a module manifest.
       id: "timeOff",
       permissions: {
         operations: [

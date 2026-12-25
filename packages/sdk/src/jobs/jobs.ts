@@ -1,7 +1,6 @@
 import type { Tx } from "../db";
 
 /** Every job by name and payload; modules add theirs by declaration merging. */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- filled by declaration merging.
 export interface Jobs {}
 
 export type JobName = keyof Jobs;

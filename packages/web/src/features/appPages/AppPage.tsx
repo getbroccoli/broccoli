@@ -1,7 +1,5 @@
-// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- A call reads the page's lists and records again, which the cache alone cannot.
-import { useApolloClient } from "@apollo/client/react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import {
@@ -26,7 +24,7 @@ import {
 } from "@/features/pageView";
 import { renamedAddress } from "./addressOf";
 import { forgetRecordReads } from "./cache";
-import { refreshPage } from "./refreshPage";
+import { useReadPageAgain } from "./refreshPage";
 import { partitionFieldErrors, refusalOf, refusedOutcome } from "./refusalOf";
 import { toastSaved, usePageMoves } from "./usePageMoves";
 
@@ -39,7 +37,8 @@ type Props = { page: NonNullable<AppPageQuery["appPage"]> };
 export function AppPage({ page }: Props) {
   const navigate = useNavigate();
   const router = useRouter();
-  const apolloClient = useApolloClient();
+  const cache = useCache();
+  const readAgain = useReadPageAgain(page.id);
   const [call, called] = usePayloadMutation(CallPageActionDocument);
   // The page's forms, so a refusal reaches the form that submitted it and no other.
   const forms = usePageForms();
@@ -77,15 +76,10 @@ export function AppPage({ page }: Props) {
       setDialogs((count) => count - 1);
     };
   }, [reset]);
-  const { moveTo, moveAfter } = usePageMoves(apolloClient.cache);
-  const readAgain = () =>
-    refreshPage(router, apolloClient, page.id).catch((error: unknown) => {
-      // Only its name: an error's text may carry record values.
-      console.error("Page failed to refresh after a call", (error as Error).name);
-    });
+  const { moveTo, moveAfter } = usePageMoves(cache);
   /** After a save that ended once the viewer left, the page they are on may show the old value. */
   const refreshElsewhere = async () => {
-    forgetRecordReads(apolloClient.cache);
+    forgetRecordReads(cache);
     await readAgain();
     return null;
   };

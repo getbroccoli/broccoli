@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Keep the port refusal cases on the shared port fixtures. */
 import { pgTable, sql, text, uuid } from "@getbroccoli/sdk/db";
 import { expect, it } from "vitest";
 import {

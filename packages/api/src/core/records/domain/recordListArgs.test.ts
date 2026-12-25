@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Keep the list parsing cases together. */
 import { expect, it } from "vitest";
 import { parseUuid, type FieldError } from "@getbroccoli/sdk";
 import type { FieldDescription } from "@getbroccoli/sdk/records";

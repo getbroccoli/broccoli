@@ -1,5 +1,4 @@
-// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Reconcile reads a fresh list snapshot without writing it into the cache.
-import { useApolloClient, useQuery } from "@apollo/client/react";
+import { useQuery } from "@apollo/client/react";
 import { type ApolloCache, useCache } from "@getbroccoli/web-sdk/data";
 import type { RecordListProps } from "@getbroccoli/web-sdk/pages";
 import { ViewerProvider } from "@getbroccoli/web-sdk/people";
@@ -7,6 +6,7 @@ import type { FilterField } from "@getbroccoli/web-sdk/ui";
 import { useContext, useMemo } from "react";
 
 import { ListViewsDocument } from "@/__generated__/graphql";
+import { useReadQuery } from "@/apollo";
 
 import { type ListField } from "../listField";
 import { listQueryOf, type ListSearch } from "./listQueryOf";
@@ -165,7 +165,7 @@ function useListViewRows(
   refetch: () => void;
   reconcile: () => Promise<readonly ListViewRow[] | null>;
 } {
-  const client = useApolloClient();
+  const readQuery = useReadQuery();
   const { data, loading, error, refetch } = useQuery(ListViewsDocument, {
     variables: { listId },
     skip: !enabled,
@@ -178,7 +178,7 @@ function useListViewRows(
     refetch: () => void refetch(),
     reconcile: async () => {
       try {
-        const result = await client.query({
+        const result = await readQuery({
           query: ListViewsDocument,
           variables: { listId },
           // The reconciled rows must come from the server, not an older cached list.

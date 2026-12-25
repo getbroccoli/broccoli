@@ -35,14 +35,14 @@ export function optionalModuleConfig({ ids, schema, moduleSdl, entryPoints }) {
 }
 
 /**
- * ESLint config that reports optional modules' ids in source code outside `ignores`, such as the
+ * ESLint config that reports optional modules' ids in source code outside tests and `ignores`, such as the
  * API's core, which takes every optional module's parts through extension points.
  * @param {{ ids: string[]; ignores?: string[] }} options
  */
 export function moduleIdConfig({ ids, ignores = [] }) {
   return {
     files: ["src/**/*.{ts,tsx}"],
-    ignores,
+    ignores: ["src/**/*.test.{ts,tsx}", ...ignores],
     plugins: PLUGINS,
     rules: { "broccoli-modules/module-id": ["error", { ids }] },
   };

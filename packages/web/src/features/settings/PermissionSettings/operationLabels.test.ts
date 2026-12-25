@@ -3,7 +3,6 @@ import { expect, it } from "vitest";
 import { operationDescription, operationLabel, operationNameOf } from "./operationLabels";
 
 const CATALOG = [
-  // eslint-disable-next-line broccoli-modules/module-id -- the test names a module id to give its operation a label.
   { key: "timeOff.APPROVE", module: "timeOff", label: "Approve time off", description: null },
   { key: "MANAGE_PERMISSIONS", module: null, label: null, description: null },
 ];

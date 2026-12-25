@@ -1,5 +1,6 @@
 export { applicationErrorOf } from "./applicationError";
 export { createApolloClient } from "./client";
+export { useReadQuery, useRefetchQueries } from "./clientHooks";
 export {
   clearCacheForAccess,
   clearRecordListTotals,

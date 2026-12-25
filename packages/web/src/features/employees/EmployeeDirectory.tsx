@@ -6,7 +6,7 @@ import {
   useRouterState,
   useSearch,
 } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { Button, DataTable, TableState, type FilterChip } from "@getbroccoli/web-sdk/ui";
 
 import { InviteDialog, useCanInvite } from "@/features/invites";
@@ -232,9 +232,9 @@ function usePeopleColumns(
 
 /** Calls `reset` whenever `gone` turns true. */
 function useResetOnce(gone: boolean, reset: () => void) {
+  const onGone = useEffectEvent(reset);
   useEffect(() => {
-    if (gone) reset();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a change of `gone` resets
+    if (gone) onGone();
   }, [gone]);
 }
 

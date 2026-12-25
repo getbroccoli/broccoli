@@ -212,7 +212,6 @@ it("rewrites cached views in the returned order with their returned positions", 
 
 function seededCache(rows: CachedListView[]): InMemoryCache {
   const cache = new InMemoryCache();
-  // eslint-disable-next-line no-restricted-properties -- Seed the cache as if the listViews query had returned.
   cache.writeQuery({
     query: ListViewsDocument,
     variables: { listId: LIST_ID },

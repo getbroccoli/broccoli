@@ -23,7 +23,6 @@ it("keeps the records a rule offers, as the server answers them", () => {
     rootValue: { records: { edges: [{ node }] } },
   });
 
-  // eslint-disable-next-line no-restricted-properties -- Seed the cache as if the query had returned.
   cache.writeQuery({
     query: ShownLinkRecordsDocument,
     variables,

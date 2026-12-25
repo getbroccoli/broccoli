@@ -1,5 +1,4 @@
-// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Reading the menu again needs refetchQueries, which the cache alone cannot do.
-import { useApolloClient, useQuery } from "@apollo/client/react";
+import { useQuery } from "@apollo/client/react";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -8,6 +7,7 @@ import {
   StudioDocument,
   type StudioQuery,
 } from "@/__generated__/graphql";
+import { useRefetchQueries } from "@/apollo";
 
 import { type LiveRelease, liveReleaseChanged } from "./liveRelease";
 import { isPublishing, shouldReload } from "./publishAttempt";
@@ -74,7 +74,7 @@ export function useStudioPolling(lostUndo: object | null) {
  * publish that finished while the owner was not on Studio.
  */
 function useMenuWhenLiveChanges(overview: NonNullable<StudioQuery["sandboxes"]> | undefined) {
-  const apolloClient = useApolloClient();
+  const refetchQueries = useRefetchQueries();
   useEffect(() => {
     if (!overview) return;
     const live = overview.activeRelease ?? null;
@@ -85,11 +85,11 @@ function useMenuWhenLiveChanges(overview: NonNullable<StudioQuery["sandboxes"]> 
     }
     if (!liveReleaseChanged(startedWith, live)) return;
     rememberStartedWith(live);
-    void apolloClient.refetchQueries({
+    void refetchQueries({
       include: [AppMenuDocument, ManualProcessesDocument],
       onQueryUpdated: (query) => query.options.fetchPolicy !== "standby",
     });
-  }, [overview, apolloClient]);
+  }, [overview, refetchQueries]);
 }
 
 /** The release this tab's Studio started from; undefined before its first read in this tab. */

@@ -16,7 +16,6 @@ const DOCUMENT_LABELS = gql`
 
 it("shows a document's changed labels in the lists that hold the document", () => {
   const cache = new InMemoryCache();
-  // eslint-disable-next-line no-restricted-properties -- Seed the cache as if a document list had loaded.
   cache.writeFragment({
     fragment: DOCUMENT_LABELS,
     data: { __typename: "Document", id: "contract", labels: [] },

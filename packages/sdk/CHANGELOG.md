@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.2.16
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- Nothing a module sees: lint comments left the source.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.2.15
 
 ### Added

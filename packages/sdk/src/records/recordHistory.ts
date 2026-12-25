@@ -1,7 +1,6 @@
 import type { SecurityContext } from "../security";
 
 /** The record types that keep history; a module adds its own by declaration merging (`employee: true`). */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- filled by declaration merging.
 export interface RecordTypes {}
 
 export type RecordType = keyof RecordTypes;

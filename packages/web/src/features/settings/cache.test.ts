@@ -26,7 +26,6 @@ it("does not classify a built-in profile as a module profile", () => {
 
 it("forgets the cached record types when a custom field changes, so page parts see its fields", () => {
   const cache = new InMemoryCache();
-  // eslint-disable-next-line no-restricted-properties -- Seed the cache as if the record types query had returned.
   cache.writeQuery({
     query: gql`
       query RecordTypes {

@@ -22,7 +22,6 @@ it("reads tasks and a module's rows about a removed person again, and shows nobo
 
 /** How a module with rows about people drops them. */
 function forgetBadges(cache: ApolloCache): void {
-  // eslint-disable-next-line no-restricted-properties -- stands in for a module's own cache.ts.
   cache.evict({ fieldName: "badges" });
 }
 

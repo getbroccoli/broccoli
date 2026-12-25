@@ -1,5 +1,3 @@
-/* eslint-disable max-lines -- Keep the live and retained readout cases on the same fixtures. */
-
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";

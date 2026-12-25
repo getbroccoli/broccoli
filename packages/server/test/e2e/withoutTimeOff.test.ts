@@ -22,7 +22,6 @@ import {
 } from "#test/support";
 
 const withoutTimeOff = test.extend<{ env: TestEnv }>({
-  // eslint-disable-next-line no-empty-pattern -- Vitest reads fixture dependencies from this pattern.
   env: async ({}, use) => {
     const env = await TestEnv.start({ modules: optionalModules({ timeOff: false }) });
     try {

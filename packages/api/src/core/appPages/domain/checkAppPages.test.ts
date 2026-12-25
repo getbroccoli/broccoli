@@ -1,5 +1,3 @@
-/* eslint-disable max-lines -- Keep the menu entry cases on the shared fleet fixtures. */
-
 import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
 import { expect, it } from "vitest";
 import { z } from "zod";

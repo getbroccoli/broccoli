@@ -10,9 +10,8 @@ import {
   sandboxRows,
   sandboxTest as test,
   SYSTEM,
+  buildExampleVersion,
 } from "#test/support";
-// eslint-disable-next-line broccoliImports/import-rules -- Exercise an edit to Example’s applied migration with its test packager.
-import { buildExampleVersion } from "../../../../../module-example/test/support/buildExampleVersion";
 import { createSandboxService } from "../app";
 import { sandboxes, sandboxRuns } from "../db";
 

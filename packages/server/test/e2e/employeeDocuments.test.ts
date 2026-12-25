@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Keep the document e2e contracts on the shared staff fixtures. */
 import { sql } from "@getbroccoli/sdk/db";
 
 import {

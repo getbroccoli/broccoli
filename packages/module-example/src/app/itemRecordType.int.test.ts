@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Keep the item port cases on the shared item fixtures. */
 import type { Orm } from "@getbroccoli/sdk/db";
 import type { FieldChange } from "@getbroccoli/sdk/records";
 import { queryCounter } from "@getbroccoli/sdk/testing";

@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Keep the list query cases on the shared list fixtures. */
 import { expect, it } from "vitest";
 
 import type { RecordListFilter, RecordListProps } from "@getbroccoli/web-sdk/pages";
