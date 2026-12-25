@@ -130,7 +130,7 @@ export const recordsEn = {
   "records.import.problem.number": "{field}: “{cell}” isn’t a number",
   "records.import.problem.money": "{field}: can’t read the amount “{cell}”",
   "records.import.problem.currency": "{field}: “{cell}” is in another currency",
-  "records.import.problem.date": "{field}: “{cell}” isn’t a date",
+  "records.import.problem.date": "{field}: write “{cell}” like 2026-01-31",
   "records.import.problem.flag": "{field}: “{cell}” isn’t yes or no",
   "records.import.problem.notCreated": "Couldn’t create this row",
   "records.import.problem.ambiguous": "More than one {lowerField} “{cell}”",

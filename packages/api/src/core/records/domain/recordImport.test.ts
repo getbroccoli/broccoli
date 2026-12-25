@@ -61,6 +61,33 @@ describe("columnsByHeader", () => {
 
     expect(columnsByHeader(columns, fields)).toEqual({ status: 0 });
   });
+
+  it("matches a new linked record's field by its own name, unless a field of the row has it", () => {
+    const columns = ["Model", "Manufacturer"].map((header) => ({ header, samples: [] }));
+    const own: FieldDescription = { name: "manufacturer", label: "Manufacturer", kind: "text" };
+
+    expect(columnsByHeader(columns, [model, manufacturer])).toEqual({
+      model: 0,
+      "model.manufacturer": 1,
+    });
+    expect(columnsByHeader(columns, [model, manufacturer, own])).toEqual({
+      model: 0,
+      manufacturer: 1,
+    });
+  });
+
+  it("leaves a column that fields of two new linked records could take", () => {
+    const supplier = {
+      ...manufacturer,
+      name: "part.manufacturer",
+      label: "Part manufacturer",
+      ofNewRecord: { link: "part", field: "manufacturer" },
+    };
+
+    expect(
+      columnsByHeader([{ header: "Manufacturer", samples: [] }], [manufacturer, supplier]),
+    ).toEqual({});
+  });
 });
 
 describe("importQuestions", () => {
