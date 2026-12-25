@@ -17,6 +17,7 @@ import { ForeignSpend } from "./ForeignSpend";
 import { LinesEditor } from "./LinesEditor";
 import { PeopleRow } from "./PeopleRow";
 import { Row } from "./Row";
+import { SplitButton } from "./SplitButton";
 import { VatRateSelect } from "./VatRateSelect";
 
 type Props = {
@@ -140,13 +141,7 @@ export function ExpenseFields({
           )}
         </>
       )}
-      <PeopleRow
-        values={values}
-        baseline={baseline}
-        categories={categories}
-        disabled={disabled}
-        onChange={onChange}
-      />
+      <PeopleRow values={values} categories={categories} disabled={disabled} onChange={onChange} />
       {limitCut && <LimitNotice text={limitCut} />}
       <Row id="expense-description" label={t("expense.description")}>
         <textarea
@@ -252,14 +247,6 @@ function LineActions({
       <SplitButton onClick={() => onChange({ ...values, split: true, lines: [line, NEW_LINE] })} />
       <ForeignButton values={values} currency={currency} onChange={onChange} />
     </div>
-  );
-}
-
-function SplitButton({ onClick }: { onClick: () => void }) {
-  return (
-    <Button type="button" variant="outline" size="sm" className="w-fit" onClick={onClick}>
-      {t("expense.split")}
-    </Button>
   );
 }
 
