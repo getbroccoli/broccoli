@@ -137,7 +137,7 @@ test("refuses to turn a category sensitive until the caller confirms everyone wh
   ).rejects.toMatchObject({
     code: "CONFLICT",
     message:
-      "Not confirmed yet: Managers would lose this category when it is sensitive. Check who loses it and confirm.",
+      "Not confirmed yet: Managers would lose Payslips when it is sensitive. Check who loses it and confirm.",
   });
   expect(payslipsOf(await categories.listSettings(hr)).sensitive).toBe(false);
 
@@ -159,7 +159,11 @@ test("refuses a new sensitive category until the caller confirms who won't see i
   const categories = documentCategoryService(orm);
   const visas = { name: "Visas", kind: "EMPLOYEE_DOCUMENTS", sensitive: true } as const;
 
-  await expect(categories.create(hr, visas)).rejects.toMatchObject({ code: "CONFLICT" });
+  await expect(categories.create(hr, visas)).rejects.toMatchObject({
+    code: "CONFLICT",
+    message:
+      "Not confirmed yet: Admin would lose Visas when it is sensitive. Check who loses it and confirm.",
+  });
 
   const losing = await categories.listLosingNewSensitive(hr);
   expect(losing).toEqual([{ profileKey: "ADMIN", profileLabel: "Admin", scopes: ["all"] }]);

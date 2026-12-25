@@ -97,7 +97,7 @@ export function requireConfirmedLosses(
   logger: Logger,
   losing: readonly DocumentCategoryReach[],
   confirmedProfileKeys: readonly string[] | null | undefined,
-  categoryKey?: string,
+  category: { key?: string; name: string | null },
 ): void {
   const unconfirmed = losing.filter(
     ({ profileKey }) => !confirmedProfileKeys?.includes(profileKey),
@@ -107,8 +107,8 @@ export function requireConfirmedLosses(
   throw refuseCategory(
     logger,
     "CONFLICT",
-    `Not confirmed yet: ${labels} would lose this category when it is sensitive. Check who loses it and confirm.`,
+    `Not confirmed yet: ${labels} would lose ${category.name ?? "this category"} when it is sensitive. Check who loses it and confirm.`,
     "losing_profiles_unconfirmed",
-    { categoryKey },
+    { categoryKey: category.key },
   );
 }

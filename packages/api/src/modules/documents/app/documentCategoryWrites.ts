@@ -25,7 +25,7 @@ export function newDocumentCategory(
   const storedName = parseFolderName(name);
   if (sensitive) {
     const losing = losesIfSensitive(definitions, { key, sensitive: false });
-    requireConfirmedLosses(logger, losing, confirmedLosingProfileKeys);
+    requireConfirmedLosses(logger, losing, confirmedLosingProfileKeys, { name: storedName });
   }
   return {
     key,

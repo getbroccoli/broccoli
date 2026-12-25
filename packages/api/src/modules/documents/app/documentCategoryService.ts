@@ -228,7 +228,7 @@ export function createDocumentCategoryService({
         const definitions = await readProfileDefinitions(tx, profiles);
         const losing = sensitive ? losesIfSensitive(definitions, category) : [];
         losingProfileCount = losing.length;
-        requireConfirmedLosses(logger, losing, confirmed.confirmedLosingProfileKeys, key);
+        requireConfirmedLosses(logger, losing, confirmed.confirmedLosingProfileKeys, category);
         const gaining = sensitive ? [] : gainsIfOrdinary(definitions, category);
         gainingProfileCount = gaining.length;
         if (
