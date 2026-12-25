@@ -128,7 +128,7 @@ test("a run that cannot calculate its due date rolls back adding the person", as
   const definition = eventProcess("employees.added");
   definition.steps[0]!.task.due = { amount: 1, unit: "business_days" };
   const { key } = await seedProcess(orm, { key: "welcome", definition });
-  const transact = transactWithProcesses(orm, { today: () => calendarDate("2031-06-02") });
+  const transact = transactWithProcesses(orm, { today: () => calendarDate("2099-06-02") });
   const employees = employeeServices(orm, { transact });
 
   await expect(
@@ -137,7 +137,7 @@ test("a run that cannot calculate its due date rolls back adding the person", as
       lastName: "New",
       email: "sam@example.com",
     }),
-  ).rejects.toMatchObject({ code: "CONFLICT", message: "No bank holidays are known for 2031." });
+  ).rejects.toMatchObject({ code: "CONFLICT", message: "No bank holidays are known for 2099." });
 
   expect((await employees.listEmployees(ADMIN, {})).edges).toEqual([]);
   expect(await processService(orm).listRuns(ADMIN, key)).toEqual([]);
