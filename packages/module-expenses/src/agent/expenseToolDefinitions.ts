@@ -163,7 +163,7 @@ export const ADD_EXPENSE = {
       .number()
       .optional()
       .describe(
-        "How many people it covers, 1 to 1000. A category limit per person multiplies by it. Left out, 1.",
+        "How many people it covers, 1 to 1000. A category limit per person multiplies by it, so ask when a meal was shared. Left out, 1.",
       ),
     lines: z.array(LINE).describe("At least one line. The amounts are gross."),
   },

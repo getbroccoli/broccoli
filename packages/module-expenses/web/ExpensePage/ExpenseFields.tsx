@@ -108,15 +108,7 @@ export function ExpenseFields({
               <Mark text={notes.total} />
               <Note text={notes.mismatch} />
               {!disabled && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="w-fit"
-                  onClick={() => set({ split: true, lines: [line, NEW_LINE] })}
-                >
-                  {t("expense.split")}
-                </Button>
+                <SplitButton onClick={() => set({ split: true, lines: [line, NEW_LINE] })} />
               )}
             </>
           ) : (
@@ -148,7 +140,13 @@ export function ExpenseFields({
           )}
         </>
       )}
-      <PeopleRow values={values} categories={categories} disabled={disabled} onChange={onChange} />
+      <PeopleRow
+        values={values}
+        baseline={baseline}
+        categories={categories}
+        disabled={disabled}
+        onChange={onChange}
+      />
       {limitCut && <LimitNotice text={limitCut} />}
       <Row id="expense-description" label={t("expense.description")}>
         <textarea
@@ -251,17 +249,17 @@ function LineActions({
 }) {
   return (
     <div className="flex flex-wrap gap-2">
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="w-fit"
-        onClick={() => onChange({ ...values, split: true, lines: [line, NEW_LINE] })}
-      >
-        {t("expense.split")}
-      </Button>
+      <SplitButton onClick={() => onChange({ ...values, split: true, lines: [line, NEW_LINE] })} />
       <ForeignButton values={values} currency={currency} onChange={onChange} />
     </div>
+  );
+}
+
+function SplitButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button type="button" variant="outline" size="sm" className="w-fit" onClick={onClick}>
+      {t("expense.split")}
+    </Button>
   );
 }
 
