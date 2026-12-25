@@ -31,7 +31,7 @@ export interface PersonTabPart {
  */
 export type PersonRemovalPart = ComponentType<{ employee: PersonTabPerson }>;
 
-/** How a module drops what it cached about a person, after a change to them that can change it. */
+/** How a module drops what it cached about a person, after a change to them that can change it or their removal. */
 export type PersonCachePart = (cache: ApolloCache, employeeId: string) => void;
 
 /** A module's lines in a person's history. */

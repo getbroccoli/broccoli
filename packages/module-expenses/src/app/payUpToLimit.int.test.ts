@@ -53,6 +53,7 @@ test("the quote says what the selected expenses pay before the claim", async ({ 
         text: "You get £5.00 of £31.50. Meals pays up to £20.00 a day.",
       },
     ],
+    refusal: null,
   });
 });
 
@@ -69,6 +70,7 @@ test("a quote keeps the expenses' currency after the company changed its own", a
   expect(await inEuros.checks.quoteClaim(employee.ctx, [lunch.id])).toEqual({
     total: { minor: 1240n, currency: "GBP" },
     cuts: [],
+    refusal: null,
   });
   await expect(inEuros.checks.quoteClaim(employee.ctx, [lunch.id, metro.id])).rejects.toMatchObject(
     {
@@ -111,10 +113,10 @@ test("a paid claim uses up the day, and a claim that pays nothing is refused", a
     TODAY,
   );
   const dinner = await recordMeal(services, employee.ctx, { merchant: "Nando's" });
+  const refusal = "This claim pays nothing: its limits are used up.";
 
-  await expect(claimMeals(services, employee, [dinner.id])).rejects.toThrow(
-    "This claim pays nothing: its limits are used up.",
-  );
+  expect(await services.checks.quoteClaim(employee.ctx, [dinner.id])).toMatchObject({ refusal });
+  await expect(claimMeals(services, employee, [dinner.id])).rejects.toThrow(refusal);
 });
 
 test("rejecting and withdrawing give an expense its full amount back", async ({ orm, seed }) => {

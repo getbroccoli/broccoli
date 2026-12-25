@@ -31,7 +31,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] In the list, an expense that needs details has no checkbox and its name lines up with the others.
 - [ ] Claim two car journeys that together pass 10,000 miles in the tax year: the dialog's total is what the claim then shows, with a line saying the later one pays less.
 - [ ] Change the company currency with a pound draft open: the draft and its claim stay in pounds. Selected with a euro one, the bar reads "€8.00 + £12.40" and the claim says to claim each currency on its own.
-- [ ] Select two and Claim: the totals move from "To claim" to "On its way". A missing receipt is refused by the expense's name. More than five problems are cut to five and "The claim has more problems."
+- [ ] Select two and Claim: the totals move from "To claim" to "On its way". With a receipt missing, the dialog names the expense that needs one and Submit stays off. More than five problems are cut to five and "The claim has more problems."
 - [ ] The manager's task lists each expense by the name its employee sees, such as "Mileage · 38 miles to York · £20.90", with its receipt; mileage reads "Mileage and per diem need no receipt."
 - [ ] Approve one, reject one with a reason and submit. The employee sees the reason in the list and on the expense, which offers Delete and Claim, and the old claim says it is "Not claimed again" until it is.
 - [ ] A submitted, approved or paid expense offers no Delete on its receipt and says why; "Add file" still works and says only "File added". After the claim is withdrawn, Delete is back.

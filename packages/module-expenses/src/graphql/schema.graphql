@@ -302,6 +302,8 @@ type MileageQuoteLine {
 type ExpenseClaimQuote {
   total: ExpenseMoney!
   cuts: [ExpenseClaimCut!]!
+  "Why submitting these expenses would be refused; null when the claim can go in."
+  refusal: String
 }
 
 "An expense that pays less than its total: a category limit, miles after 10,000, or a changed rate."

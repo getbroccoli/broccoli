@@ -63,6 +63,24 @@ it("keeps a hidden app page when the person's agent makes a call", async () => {
 });
 
 it("drops a cached record when a save opens another page", async () => {
+  const client = await clientWithRecord();
+  expect(client.readQuery(recordQuery)?.recordsByIds[0]?.valuesJson).toEqual({ status: "active" });
+
+  forgetRecordReads(client.cache);
+
+  expect(client.readQuery(recordQuery)).toBeNull();
+});
+
+it("drops a cached record when one it may link to is deleted", async () => {
+  const client = await clientWithRecord();
+
+  await markRecordsStale(client, [{ type: "employee", id: "amira", operation: "DELETED" }]);
+
+  expect(client.readQuery(recordQuery)).toBeNull();
+});
+
+/** A client holding the item's row as its answer cached it. */
+async function clientWithRecord(): Promise<ApolloClient> {
   const client = new ApolloClient({
     link: new ApolloLink(() =>
       of({
@@ -81,15 +99,11 @@ it("drops a cached record when a save opens another page", async () => {
         },
       }),
     ),
-    cache: new InMemoryCache(),
+    cache: new InMemoryCache({ possibleTypes: { AnyRecord: ["Employee"] } }),
   });
   await client.query({ ...recordQuery });
-  expect(client.readQuery(recordQuery)?.recordsByIds[0]?.valuesJson).toEqual({ status: "active" });
-
-  forgetRecordReads(client.cache);
-
-  expect(client.readQuery(recordQuery)).toBeNull();
-});
+  return client;
+}
 
 /** A client holding the asset's page as its answer cached it. */
 async function clientWithPage(): Promise<ApolloClient> {

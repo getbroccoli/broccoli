@@ -1,4 +1,4 @@
-import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
+import { parseUuid } from "@getbroccoli/sdk";
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import { todayInLondon, type CalendarDate } from "@getbroccoli/sdk/dates";
 import { type Money, moneyText } from "@getbroccoli/sdk/money";
@@ -22,6 +22,7 @@ import {
   sum,
 } from "../domain";
 import { batchesOf, evaluate, limitsOf, type ReceiptFact } from "./checkBatch";
+import { claimNeeds, refusedClaim } from "./claimReady";
 import type { ExpensesDependencies } from "./dependencies";
 import { expenseNames } from "./expenseNames";
 import {
@@ -30,7 +31,7 @@ import {
   expenseProperty,
   readableExpenses,
 } from "./expenseRecordType";
-import { type JourneyPay, mileageTotalsForClaim } from "./mileageReprice";
+import { type JourneyPay, mileageTotalsForClaim, UNPAID_JOURNEY } from "./mileageReprice";
 
 export type { ReceiptFact } from "./checkBatch";
 
@@ -44,6 +45,8 @@ export interface PreparedClaimCheck {
 export interface ClaimQuote {
   total: Money;
   cuts: { expenseId: string; name: string; text: string }[];
+  /** Why submitting would refuse this claim; null when it goes in. */
+  refusal: string | null;
 }
 
 /**
@@ -133,16 +136,14 @@ async function quoteClaim(
   const employeeId = requireEmployee(ctx, ONLY_EMPLOYEES_CLAIM);
   const facts = await loadFacts(deps, ctx, deps.orm, employeeId, null);
   const wanted = new Set(ids.map((id) => parseUuid(id)));
-  const batch = facts.expenses.filter(({ id }) => wanted.has(id));
+  const byId = new Map(facts.expenses.map((expense) => [expense.id, expense]));
+  // In the order asked for, as submitting prices them.
+  const batch = [...wanted].flatMap((id) => (id && byId.get(id)) || []);
   const currency = claimCurrency(batch) ?? facts.currency;
   const lines = facts.lines.filter(({ expenseId }) => wanted.has(expenseId));
   const { checks, pays } = evaluate(batch, lines, facts);
-  const byId = new Map(batch.map((expense) => [expense.id, expense]));
-  // In the order asked for, as submitting prices them. A journey has no category, so no limit cuts it.
-  const mileage = await mileageTotalsForClaim(
-    deps.orm,
-    [...wanted].flatMap((id) => (id && byId.get(id)) || []),
-  );
+  // A journey has no category, so no limit cuts it.
+  const mileage = await mileageTotalsForClaim(deps.orm, batch);
   const minor =
     sum([...mileage.values()].map((pay) => pay.minor)) +
     paysTotal(
@@ -160,6 +161,11 @@ async function quoteClaim(
       name: facts.names.get(expenseId)!,
       text,
     })),
+    refusal:
+      (await claimNeeds(deps.orm, batch)) ??
+      ([...mileage.values()].every(({ payable }) => payable)
+        ? claimRefusal(checks, pays, minor)
+        : UNPAID_JOURNEY),
   };
 }
 
@@ -188,19 +194,27 @@ async function claimPays(
   const facts = await loadFacts(deps, ctx, tx, employeeId, prepared);
   const lines = await expenseRepository(tx).linesOf(expenses.map((expense) => expense.id));
   const { checks, pays } = evaluate(expenses, lines, facts);
-  const paysNothing = pays.size > 0 && paysTotal(lines, pays) === 0n;
-  const message = refusalMessage(checks) ?? (paysNothing ? NOTHING_TO_PAY : null);
+  const message = claimRefusal(checks, pays, paysTotal(lines, pays));
   if (!message) return pays;
   deps.logger.info(
     { employeeId, expenseCount: expenses.length, codes: blockingCodes(checks) },
     "Refused an expense claim",
   );
-  throw new ApplicationError("INVALID_INPUT", message, [
-    { field: "expenseIds", code: "checks", message },
-  ]);
+  throw refusedClaim(message);
 }
 
-const NOTHING_TO_PAY = "This claim pays nothing: its limits are used up.";
+/** Why a claim cannot go in: a check blocks it, or limits leave nothing of its `total`. */
+function claimRefusal(
+  checks: readonly ExpenseCheck[],
+  pays: ReadonlyMap<string, bigint>,
+  total: bigint,
+): string | null {
+  const paysNothing = pays.size > 0 && total === 0n;
+  return (
+    refusalMessage(checks) ??
+    (paysNothing ? "This claim pays nothing: its limits are used up." : null)
+  );
+}
 
 interface Facts {
   expenses: StoredExpense[];

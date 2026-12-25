@@ -1,4 +1,4 @@
-import { type ApolloCache, makeVar } from "@apollo/client";
+import { type ApolloCache, type ApolloClient, makeVar } from "@apollo/client";
 
 import {
   DepartmentNameFragmentDoc,
@@ -6,9 +6,8 @@ import {
   EmployeePanelDocument,
   LocationNameFragmentDoc,
 } from "@/__generated__/graphql";
-import { evictRecord } from "@getbroccoli/web-sdk/data";
 import { forgetHistory } from "@getbroccoli/web-sdk/people";
-import { forgetSession } from "@/apollo";
+import { forgetSession, markRecordsStale } from "@/apollo";
 import { addHistoryLine } from "@/features/records";
 
 import { personCacheParts } from "./EmployeePanel/moduleParts";
@@ -19,20 +18,16 @@ type EmployeeHistoryLine = Parameters<typeof addHistoryLine>[1]["line"] & {
 };
 
 /**
- * Records the employee as absent before eviction, so an active panel query stays complete
- * without refetching. Every cached list loses their row and reopening them finds nobody.
+ * Reads again whatever showed a removed employee, as a live message has other tabs do, with what
+ * modules cached about them. Their panel shows nobody at once, before its own read answers.
  */
-export function forgetEmployee(cache: ApolloCache, id: string): void {
-  cache.batch({
-    update(cache) {
-      cache.writeQuery({
-        query: EmployeePanelDocument,
-        variables: { id },
-        data: { employee: null },
-      });
-      evictRecord(cache, "Employee", id);
-    },
-  });
+export async function forgetEmployee(client: ApolloClient, id: string): Promise<void> {
+  client.writeQuery({ query: EmployeePanelDocument, variables: { id }, data: { employee: null } });
+  forgetModuleParts(client.cache, id);
+  // The removal itself worked, so a read that fails afterwards must not fail it.
+  await Promise.allSettled([
+    markRecordsStale(client, [{ type: "employee", id, operation: "DELETED" }]),
+  ]);
 }
 
 /** Adds lines a change just wrote, such as "manager removed", to each employee's cached history. */

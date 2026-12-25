@@ -43,7 +43,9 @@ export function ClaimDialog({ expenseIds, total, onClose, onClaimed }: Props) {
   const count = expenseIds.length;
   const problem = quoteError
     ? quoteErrorText(quoteError)
-    : failure && t("expenses.claim.failed", { message: failure });
+    : failure
+      ? t("expenses.claim.failed", { message: failure })
+      : quote?.refusal;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -99,7 +101,7 @@ export function ClaimDialog({ expenseIds, total, onClose, onClaimed }: Props) {
             <Button type="button" variant="ghost" disabled={loading} onClick={onClose}>
               {t("expenses.claim.cancel")}
             </Button>
-            <Button type="submit" disabled={loading || !quote}>
+            <Button type="submit" disabled={loading || !quote || quote.refusal !== null}>
               {t("expenses.claim.submit")}
             </Button>
           </DialogFooter>

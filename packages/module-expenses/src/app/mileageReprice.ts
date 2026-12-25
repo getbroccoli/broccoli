@@ -1,4 +1,3 @@
-import { ApplicationError } from "@getbroccoli/sdk";
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
 
 import {
@@ -18,6 +17,7 @@ import {
   tenthsOf,
   yearTenths,
 } from "../domain";
+import { refusedClaim } from "./claimReady";
 import { fieldsOf, type Journey, loadRatesAndMiles, type PricedFrom, quoteFrom } from "./mileage";
 
 /**
@@ -60,7 +60,12 @@ export async function refreshEmployeeMileage(tx: Tx, employeeId: string): Promis
 export interface JourneyPay {
   minor: bigint;
   pastFullRate: boolean;
+  /** False when submitting refuses it with `UNPAID_JOURNEY`. */
+  payable: boolean;
 }
+
+export const UNPAID_JOURNEY =
+  "A journey here pays nothing at the current mileage rates, so it can’t be claimed.";
 
 /** What each journey would pay in one claim of these expenses, priced as submitting prices them. */
 export async function mileageTotalsForClaim(
@@ -74,6 +79,7 @@ export async function mileageTotalsForClaim(
       {
         minor: change?.fields.totalMinor ?? expense.totalMinor ?? 0n,
         pastFullRate: change?.pastFullRate ?? false,
+        payable: change?.payable ?? true,
       },
     ]),
   );
@@ -86,7 +92,7 @@ async function repriceEach(
 ): Promise<Map<string, StoredExpense>> {
   const updated = new Map<string, StoredExpense>();
   for (const { expense, change } of await priceEach(tx, ordered, running)) {
-    if (change && !change.payable && running) refuseUnpaidJourney();
+    if (change && !change.payable && running) throw refusedClaim(UNPAID_JOURNEY);
     // An expense of nothing cannot be stored, so an open one keeps the lines already there.
     updated.set(
       expense.id,
@@ -94,14 +100,6 @@ async function repriceEach(
     );
   }
   return updated;
-}
-
-function refuseUnpaidJourney(): never {
-  const message =
-    "A journey here pays nothing at the current mileage rates, so it can’t be claimed.";
-  throw new ApplicationError("INVALID_INPUT", message, [
-    { field: "expenseIds", code: "checks", message },
-  ]);
 }
 
 interface PricedJourney {

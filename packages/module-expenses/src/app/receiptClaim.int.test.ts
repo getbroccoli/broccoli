@@ -22,9 +22,12 @@ test("refuses to claim a receipt with no merchant, date or total", async ({ orm,
   const employee = await expensesEmployee(orm, seed);
   const receipt = await services.expenses.prepareReceipt(employee.ctx);
 
-  await expect(
-    services.claims.claimExpenses(employee.ctx, { expenseIds: [receipt.id], title: null }),
-  ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  await expectRefused(
+    services,
+    employee.ctx,
+    receipt.id,
+    "Add a date and a total to each expense before you claim it.",
+  );
   expect(await expenseOf(services, employee.ctx, receipt.id)).toMatchObject({
     status: "not_claimed",
     shared: "false",
@@ -33,20 +36,30 @@ test("refuses to claim a receipt with no merchant, date or total", async ({ orm,
 });
 
 test.for([
-  { missing: "a merchant", reading: pretReading({ merchant: UNREAD }) },
-  { missing: "a spend date", reading: pretReading({ date: UNREAD }) },
-  { missing: "a total", reading: pretReading({ total: UNREAD, currency: UNREAD }) },
+  {
+    missing: "a merchant",
+    reading: pretReading({ merchant: UNREAD }),
+    refusal: "Add a merchant to each expense before you claim it.",
+  },
+  {
+    missing: "a spend date",
+    reading: pretReading({ date: UNREAD }),
+    refusal: "Add a date and a total to each expense before you claim it.",
+  },
+  {
+    missing: "a total",
+    reading: pretReading({ total: UNREAD, currency: UNREAD }),
+    refusal: "Add a date and a total to each expense before you claim it.",
+  },
 ])(
   "refuses to claim a receipt missing $missing",
-  async ({ reading: readingValue }, { orm, seed, transact }) => {
+  async ({ reading: readingValue, refusal }, { orm, seed, transact }) => {
     const { services } = servicesWith(orm);
     const employee = await expensesEmployee(orm, seed);
     const { expenseId, attachmentId } = await preparedScan(services, employee.ctx, transact);
     await deliver(services, transact, attachmentId, { status: "read", reading: readingValue });
 
-    await expect(
-      services.claims.claimExpenses(employee.ctx, { expenseIds: [expenseId], title: null }),
-    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expectRefused(services, employee.ctx, expenseId, refusal);
     expect(await expenseOf(services, employee.ctx, expenseId)).toMatchObject({
       status: "not_claimed",
       claimId: null,
@@ -63,9 +76,12 @@ test("refuses to claim a receipt whose line has no category", async ({ orm, seed
     reading: pretReading({ categoryName: UNREAD }),
   });
 
-  await expect(
-    services.claims.claimExpenses(employee.ctx, { expenseIds: [expenseId], title: null }),
-  ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  await expectRefused(
+    services,
+    employee.ctx,
+    expenseId,
+    "Choose a category for each expense before you claim it.",
+  );
   expect(await expenseOf(services, employee.ctx, expenseId)).toMatchObject({
     status: "not_claimed",
     claimId: null,
@@ -82,9 +98,7 @@ test("refuses to claim a complete receipt while its scan is pending", async ({
   const { expenseId } = await preparedScan(services, employee.ctx, transact);
   await changePret(services, employee.ctx, expenseId, {});
 
-  await expect(
-    services.claims.claimExpenses(employee.ctx, { expenseIds: [expenseId], title: null }),
-  ).rejects.toMatchObject({ code: "CONFLICT" });
+  await expectRefused(services, employee.ctx, expenseId, "A receipt is still being read.");
   expect(await expenseOf(services, employee.ctx, expenseId)).toMatchObject({
     status: "not_claimed",
     claimId: null,
@@ -215,4 +229,17 @@ function changePret(
       lines: [{ categoryId: meals, description: null, amount: "11.40", vatRate: "standard_20" }],
     }),
   );
+}
+
+/** The preview says why the claim is refused, and submitting refuses it for the same reason. */
+async function expectRefused(
+  services: ReturnType<typeof servicesWith>["services"],
+  ctx: SecurityContext,
+  expenseId: string,
+  refusal: string,
+): Promise<void> {
+  expect(await services.checks.quoteClaim(ctx, [expenseId])).toMatchObject({ refusal });
+  await expect(
+    services.claims.claimExpenses(ctx, { expenseIds: [expenseId], title: null }),
+  ).rejects.toMatchObject({ code: "INVALID_INPUT", message: refusal });
 }
