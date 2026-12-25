@@ -394,7 +394,7 @@ input CreateDocumentCategoryInput {
   kind: DocumentCategoryKind!
   "Ordinary when absent. A sensitive category is seen only by the owner and profiles naming it, so Admin does not see a new one."
   sensitive: Boolean
-  "When sensitive: the profile keys the caller saw in profilesLosingNewSensitiveCategory; ConflictError until all are here."
+  "When sensitive: the profile keys from profilesLosingNewSensitiveCategory, once the person agreed that these lose access; an agent asks them first. ConflictError until all are here."
   confirmedLosingProfileKeys: [ID!]
   "Left to the permission profiles when absent."
   visibility: DocumentVisibility
@@ -419,9 +419,9 @@ input ReorderDocumentCategoriesInput {
 input SetDocumentCategorySensitiveInput {
   key: ID!
   sensitive: Boolean!
-  "When turning it ordinary: the profile keys the caller saw in gainsIfOrdinary."
+  "When turning it ordinary: the profile keys from gainsIfOrdinary, once the person agreed that these gain access; an agent asks them first."
   confirmedGainingProfileKeys: [ID!]
-  "When turning it sensitive: the profile keys the caller saw in losesIfSensitive; ConflictError until all are here."
+  "When turning it sensitive: the profile keys from losesIfSensitive, once the person agreed that these lose access; an agent asks them first. ConflictError until all are here."
   confirmedLosingProfileKeys: [ID!]
 }
 
