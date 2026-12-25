@@ -94,6 +94,7 @@
     ],
     "src/features/company": ["src/__generated__", "src/i18n"],
     "src/features/tasks": [
+      "src/lib/dateTimeText",
       "src/lib/useToday",
       "src/__generated__",
       "src/apollo",
@@ -149,6 +150,7 @@
       "src/shell"
     ],
     "src/features/mcpAgents": [
+      "src/lib/dateTimeText",
       "public/favicon.svg",
       "src/__generated__",
       "src/apollo",
@@ -196,6 +198,7 @@
       "src/lib/ChipFieldTrigger"
     ],
     "src/features/settings": [
+      "src/lib/dateTimeText",
       "src/__generated__",
       "src/apollo",
       "src/features/actingAs",
@@ -241,6 +244,7 @@
     "src/styles.css": [],
     "src/lib/useSessionChange": [],
     "src/lib/sentenceCase": [],
+    "src/lib/dateTimeText": [],
     "src/lib/onNewDay": [],
     "src/lib/useToday": ["src/lib/onNewDay"],
     "src/lib/useFavicon": [],
@@ -255,6 +259,7 @@
     ],
     "src/features/pageView": [
       "src/lib/ChipFieldTrigger",
+      "src/lib/dateTimeText",
       "src/lib/listPage",
       "src/__generated__",
       "src/apollo",

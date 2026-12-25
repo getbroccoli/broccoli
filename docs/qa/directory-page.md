@@ -12,7 +12,7 @@ A manual check of the People page against a development stack.
 
 ## List and paging
 
-- [ ] `/people` shows 50 people in name order, each with an avatar (initials when there is none), email link, job title, department, manager and start date as DD/MM/YYYY ("04/03/2024" regardless of browser language; "—" when missing).
+- [ ] `/people` shows 50 people in name order, each with an avatar (initials when there is none), email link, job title, department, manager and start date such as "4 Mar 2024" (regardless of browser language; "—" when missing).
 - [ ] The Department column shows the department's name as a chip in that department's colour; "—" without one. The Manager column shows the manager's full name; "—" without one.
 - [ ] "Next page" shows the rest; it is disabled on the last page, and "First page" is disabled on the first.
 - [ ] Reload keeps the page; the browser Back button returns to the previous page.

@@ -49,7 +49,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] The person's own claim under "To pay" says they have no bank details and links to their profile; once added, the notice is gone. Nobody else sees it.
 - [ ] The paid claim shows "Paid" for its total, the date, method and reference; the employee's "Paid" total grows.
 - [ ] Both files of Export CSV hold the reference. Offline, the export says there was no answer. A merchant or claim name that starts with "=" shows as text in a spreadsheet.
-- [ ] An expense of last year shows its year, "16 Dec 2025"; one of this year shows its weekday, "Wed 16 Dec".
+- [ ] Every expense, claim and payment day shows its year, such as "16 Dec 2026".
 - [ ] With more than 50 claims picked, "Mark paid" says beside its buttons that 50 is the most at a time, on a phone too.
 - [ ] The "paid" email ends "by bank transfer" or "through payroll"; for another method it gives only the day.
 - [ ] Removing someone from People says how many of their claims aren't paid yet; with none, it says nothing.

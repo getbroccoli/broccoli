@@ -96,8 +96,8 @@ it("formats both values using the changed field's formatter", () => {
   expect(summary).toEqual({
     kind: "changed",
     label: "Start date",
-    oldValue: "06/01/2025",
-    newValue: "07/02/2025",
+    oldValue: "6 Jan 2025",
+    newValue: "7 Feb 2025",
   });
 });
 
@@ -113,7 +113,7 @@ it("keeps a missing old value null when a field is set", () => {
     kind: "changed",
     label: "Start date",
     oldValue: null,
-    newValue: "06/01/2025",
+    newValue: "6 Jan 2025",
   });
 });
 
@@ -128,7 +128,7 @@ it("keeps a missing new value null when a field is cleared", () => {
   expect(summary).toEqual({
     kind: "changed",
     label: "Start date",
-    oldValue: "06/01/2025",
+    oldValue: "6 Jan 2025",
     newValue: null,
   });
 });

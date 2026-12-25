@@ -152,7 +152,7 @@ On the example module's All items page (`/all-items`) with at least two pages of
 
 On a module page whose record type declares a `datetime` field, such as an issue list's Created column and its issue details:
 
-- [ ] At 1440 px the list cell shows only a date, such as "Tue 15 Dec" (or "11 Dec 2025" for another year), with no clock time.
+- [ ] At 1440 px the list cell shows only a date, such as "15 Dec 2026", with no clock time.
 - [ ] Hovering the cell shows the time to the minute in the title tooltip, such as "15 Dec 2026, 14:32"; the cell is a `<time dateTime="…">` whose screen-reader text includes it.
 - [ ] Opening the record's details shows the local date and time to the minute inline, and its History shows the same format.
 - [ ] The date and time follow the browser's time zone to the minute in the en-GB 24-hour format. In a non-UTC browser time zone the local day and time are shown; default task descriptions use Europe/London.

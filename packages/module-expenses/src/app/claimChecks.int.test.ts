@@ -1,4 +1,4 @@
-import { addDays, formatShortDay, parseCalendarDate } from "@getbroccoli/sdk/dates";
+import { addDays, formatDay, parseCalendarDate } from "@getbroccoli/sdk/dates";
 import {
   ADMIN,
   decideAll,
@@ -171,7 +171,7 @@ test("a possible duplicate warns and does not block", async ({ orm, seed }) => {
 
   const warnings = await services.checks.warningsFor(employee.ctx, [again.id]);
   expect(warnings.get(again.id)?.map((warning) => warning.text)).toEqual([
-    `Maybe a duplicate of Taxi · £28.20 · ${formatShortDay(day)}`,
+    `Maybe a duplicate of Taxi · £28.20 · ${formatDay(day)}`,
   ]);
   const claim = await services.claims.claimExpenses(employee.ctx, {
     expenseIds: [again.id],

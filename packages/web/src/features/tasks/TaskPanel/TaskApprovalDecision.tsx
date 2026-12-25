@@ -1,12 +1,13 @@
 import { t } from "@/i18n";
+import { dateTimeText } from "@/lib/dateTimeText";
 
-import { formatTaskMoment, personName, type Outcome } from "../taskText";
+import { personName, type Outcome } from "../taskText";
 
 type Props = { outcome: Outcome };
 
 /** How the run decided, when and in whose words: "Rejected by Rachel Fox on 10 Dec 2026, 14:05". */
 export function TaskApprovalDecision({ outcome }: Props) {
-  const date = formatTaskMoment(outcome.decidedAt);
+  const date = dateTimeText(outcome.decidedAt);
   const { label, decidedBy, comment } = outcome;
   return (
     <div className="flex flex-col gap-1">

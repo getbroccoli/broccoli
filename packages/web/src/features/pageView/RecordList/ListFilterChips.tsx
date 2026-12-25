@@ -1,6 +1,5 @@
 import { useQuery } from "@apollo/client/react";
 import type { RecordListFilter } from "@getbroccoli/web-sdk/pages";
-import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { X } from "@phosphor-icons/react";
 
 import { RecordListPeopleDocument } from "@/__generated__/graphql";
@@ -28,12 +27,11 @@ export function ListFilterChips({ filters, fields, onRemove }: Props) {
     ),
   ];
   const people = useQuery(RecordListPeopleDocument, { variables: { ids }, skip: ids.length === 0 });
-  const today = companyToday();
   return filters.map((condition, index) => {
     const field = fields.find(({ name }) => name === condition.field);
     if (!field) return null;
     const person = people.data?.employeesByIds.find(({ id }) => id === condition.equals);
-    const value = person ? personName(person) : filterValueText(condition, field, today);
+    const value = person ? personName(person) : filterValueText(condition, field);
     return (
       <span
         key={`${JSON.stringify(condition)}-${index}`}
@@ -55,8 +53,8 @@ export function ListFilterChips({ filters, fields, onRemove }: Props) {
   });
 }
 
-function filterValueText(condition: RecordListFilter, field: ListField, today: string): string {
-  const text = (value: unknown) => textValueOf(field, String(value), today);
+function filterValueText(condition: RecordListFilter, field: ListField): string {
+  const text = (value: unknown) => textValueOf(field, String(value));
   if (condition.isMe) return t("processes.list.me");
   if (condition.in) return condition.in.map(text).join(", ");
   if (condition.from !== undefined && condition.to !== undefined) {

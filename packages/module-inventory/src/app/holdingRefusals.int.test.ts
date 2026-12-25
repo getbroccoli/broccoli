@@ -7,7 +7,7 @@ import { expect, handOut, laptopForSam, signedIn, test } from "#test/support";
 const TODAY = todayInLondon();
 const YESTERDAY = addDays(TODAY, -1);
 const TOMORROW = addDays(TODAY, 1);
-const shortDay = (day: string) => formatDay(parseCalendarDate(day)!, TODAY);
+const shortDay = (day: string) => formatDay(parseCalendarDate(day)!);
 /** A refusal the dialog shows under one field, in its own words. */
 const refused = (field: string, message: string) => ({
   code: "INVALID_INPUT",

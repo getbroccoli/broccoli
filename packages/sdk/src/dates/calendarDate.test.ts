@@ -125,9 +125,6 @@ it("finds no working day when none comes within the search", () => {
   expect(addWorkingDays("2026-01-01" as CalendarDate, 1, () => false, 10)).toBeNull();
 });
 
-it("names the year only for a day of another year", () => {
-  const today = "2027-01-04" as CalendarDate;
-
-  expect(formatDay("2027-01-03" as CalendarDate, today)).toBe("Sun 3 Jan");
-  expect(formatDay("2026-12-16" as CalendarDate, today)).toBe("16 Dec 2026");
+it("names a day with its year and no weekday", () => {
+  expect(formatDay("2026-12-06" as CalendarDate)).toBe("6 Dec 2026");
 });

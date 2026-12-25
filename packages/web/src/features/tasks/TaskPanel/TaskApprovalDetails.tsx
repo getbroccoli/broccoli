@@ -6,8 +6,9 @@ import { Button } from "@getbroccoli/web-sdk/ui";
 
 import type { TaskPanelQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
+import { dateTimeText } from "@/lib/dateTimeText";
 
-import { formatTaskDay, formatTaskMoment, personName, taskOutcome } from "../taskText";
+import { formatTaskDay, personName, taskOutcome } from "../taskText";
 import { TaskApprovalDecision } from "./TaskApprovalDecision";
 import { TaskApprovalItems } from "./TaskApprovalItems";
 
@@ -36,9 +37,9 @@ export function TaskApprovalDetails({ task, onLoadMoreAttachments }: Props) {
           {task.askedBy
             ? t("tasks.approval.askedBy", {
                 name: personName(task.askedBy),
-                date: formatTaskMoment(task.createdAt),
+                date: dateTimeText(task.createdAt),
               })
-            : t("tasks.approval.askedOn", { date: formatTaskMoment(task.createdAt) })}
+            : t("tasks.approval.askedOn", { date: dateTimeText(task.createdAt) })}
         </p>
         {outcome && <TaskApprovalDecision outcome={outcome} />}
         {replaced && (

@@ -1,5 +1,5 @@
 import { ApplicationError } from "@getbroccoli/sdk";
-import { parseCalendarDate } from "@getbroccoli/sdk/dates";
+import { formatDay, parseCalendarDate } from "@getbroccoli/sdk/dates";
 import { moneyText, parseMoney } from "@getbroccoli/sdk/money";
 import type { Employee, Employees } from "@getbroccoli/sdk/employees";
 import type {
@@ -210,7 +210,7 @@ function displayValue(
     case "choice":
       return field.options?.find(({ id }) => id === value)?.label ?? null;
     case "date":
-      return typeof value === "string" ? formatDay(value) : null;
+      return typeof value === "string" ? dayText(value) : null;
     case "datetime": {
       const instant = parseInstant(value);
       return instant ? MOMENT.format(instant) : null;
@@ -255,17 +255,9 @@ function formatNumber(field: FieldDescription, value: number): string {
   return new Intl.NumberFormat("en-GB", options).format(value);
 }
 
-/** A calendar day as a description shows it, such as "10 Dec 2026". */
-const DAY = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
-function formatDay(value: string): string | null {
+function dayText(value: string): string | null {
   const date = parseCalendarDate(value);
-  return date ? DAY.format(new Date(`${date}T00:00:00Z`)) : null;
+  return date ? formatDay(date) : null;
 }
 
 /** An instant as a description shows it in London, such as "15 Dec 2026, 14:32". */

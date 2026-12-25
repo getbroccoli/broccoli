@@ -1,24 +1,16 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 
 import { partsText, periodText } from "./perDiemText";
 
-beforeEach(() => {
-  vi.useFakeTimers({ now: new Date("2026-12-24T12:00:00Z") });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 it("shows a day trip's period on one day with the time away", () => {
   expect(periodText("2026-12-21T07:30", "2026-12-21T21:15")).toBe(
-    "Mon 21 Dec, 07:30 – 21:15 · 13 h 45 min",
+    "21 Dec 2026, 07:30 – 21:15 · 13 h 45 min",
   );
 });
 
 it("shows a period past midnight with both days", () => {
   expect(periodText("2026-12-31T06:10", "2027-01-01T06:10")).toBe(
-    "Thu 31 Dec 06:10 – 1 Jan 2027 06:10 · 24 hours",
+    "31 Dec 2026 06:10 – 1 Jan 2027 06:10 · 24 hours",
   );
 });
 

@@ -1,7 +1,6 @@
-import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
+import { dayMonthYear, formatMoneyValue } from "@getbroccoli/web-sdk/format";
 
 import type { PerDiemMeal, PerDiemRule } from "../__generated__/graphql";
-import { dayText } from "../dayText";
 import type { Money } from "../expenseText";
 import { shownRate } from "../foreignText";
 import { t } from "../i18n";
@@ -11,17 +10,17 @@ export type PerDiemPart = { rule: PerDiemRule; meal?: PerDiemMeal | null; amount
 
 export type PerDiemConversion = { currency: string; rate: string; rateDate: string };
 
-/** "Mon 21 Dec, 07:30 – 21:15 · 13 h 45 min", or both days when the period runs past midnight. */
+/** "21 Dec 2026, 07:30 – 21:15 · 13 h 45 min", or both days when the period runs past midnight. */
 export function periodText(start: string, end: string): string {
   const [startDay = "", startTime = ""] = start.split("T");
   const [endDay = "", endTime = ""] = end.split("T");
   const duration = durationText((Date.parse(`${end}Z`) - Date.parse(`${start}Z`)) / 60_000);
   return startDay === endDay
-    ? t("perDiem.periodOneDay", { day: dayText(startDay), startTime, endTime, duration })
+    ? t("perDiem.periodOneDay", { day: dayMonthYear(startDay), startTime, endTime, duration })
     : t("perDiem.periodDays", {
-        startDay: dayText(startDay),
+        startDay: dayMonthYear(startDay),
         startTime,
-        endDay: dayText(endDay),
+        endDay: dayMonthYear(endDay),
         endTime,
         duration,
       });
@@ -45,7 +44,7 @@ export function partsText(parts: readonly PerDiemPart[]): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** "Paid back at 1 EUR = 0.8612 GBP, the ECB rate for Mon 4 Jan.", one sentence per currency. */
+/** "Paid back at 1 EUR = 0.8612 GBP, the ECB rate for 4 Jan 2027.", one sentence per currency. */
 export function conversionText(conversions: readonly PerDiemConversion[], to: string): string {
   return conversions
     .map(({ currency, rate, rateDate }) =>
@@ -53,7 +52,7 @@ export function conversionText(conversions: readonly PerDiemConversion[], to: st
         from: currency,
         rate: shownRate(rate),
         to,
-        day: dayText(rateDate),
+        day: dayMonthYear(rateDate),
       }),
     )
     .join(" ");

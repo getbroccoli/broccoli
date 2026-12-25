@@ -37,7 +37,7 @@ test("handing a laptop to Sam until yesterday puts it in Overdue and emails Sam"
   expect(mail).toMatchObject({ to: sam.email, subject: "Laptop · 00001 was handed to you" });
   expect(mail!.blocks).toContainEqual({
     type: "paragraph",
-    text: `Return it by ${formatDay(YESTERDAY, TODAY)}.`,
+    text: `Return it by ${formatDay(YESTERDAY)}.`,
   });
 });
 
@@ -252,7 +252,7 @@ test("lists every holding of an asset, newest first, as the Holders table shows 
     expect.objectContaining({
       holder: sam.id,
       until: addDays(TODAY, -5),
-      heldUntil: formatDay(addDays(TODAY, -5), TODAY),
+      heldUntil: formatDay(addDays(TODAY, -5)),
       conditionChange: "Good → Worn",
       returned: "RETURNED",
     }),

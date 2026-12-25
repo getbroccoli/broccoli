@@ -1,4 +1,4 @@
-import { formatDay, parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import { formatDay, parseCalendarDate } from "@getbroccoli/sdk/dates";
 
 import {
   expect,
@@ -22,7 +22,7 @@ test("an approver reads what a claimed meal was", async ({ orm, seed }) => {
   expect(details.get(lunch.id)).toEqual([
     { label: "Merchant", value: "Pret" },
     { label: "Total", value: "£31.50" },
-    { label: "Date", value: formatDay(parseCalendarDate("2026-12-10")!, todayInLondon()) },
+    { label: "Date", value: formatDay(parseCalendarDate("2026-12-10")!) },
     { label: "Category", value: "Meals" },
   ]);
 });

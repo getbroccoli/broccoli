@@ -7,14 +7,7 @@ import { LabelChips } from "@/features/labels";
 
 import { LinkedTitle } from "./LinkedTitle";
 import { hasMoneyAmount, moneyValueOf } from "./moneyValue";
-import {
-  CREATED_BY,
-  type ListField,
-  dateTimeOf,
-  dateToneOf,
-  textValueOf,
-  viewerToday,
-} from "./listField";
+import { CREATED_BY, type ListField, dateTimeOf, dateToneOf, textValueOf } from "./listField";
 import { OptionIcon } from "./OptionIcon";
 import { ToneLabel } from "./ToneLabel";
 import { CreatedByValue, type RecordAuthor } from "./CreatedByValue";
@@ -81,9 +74,8 @@ export function FieldValue({
         )
       );
     case "DATE": {
-      const today = companyToday();
-      const text = textValueOf(field, id, today);
-      const tone = dateToneOf(field.pastTone, id, today);
+      const text = textValueOf(field, id);
+      const tone = dateToneOf(field.pastTone, id, companyToday());
       return tone ? (
         <ToneLabel label={text} tone={tone} />
       ) : (
@@ -91,7 +83,7 @@ export function FieldValue({
       );
     }
     case "DATETIME": {
-      const shown = dateTimeOf(id, viewerToday());
+      const shown = dateTimeOf(id);
       if (!shown) return <span>{id}</span>;
       if (variant === "detail") return <time dateTime={id}>{shown.exact}</time>;
       return (

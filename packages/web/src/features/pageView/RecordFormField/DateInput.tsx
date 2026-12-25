@@ -1,11 +1,10 @@
-import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { DatePicker, FieldError } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 
 import { describedByOf } from "../describedByOf";
 import { FieldLabel } from "../FieldLabel";
-import { type ListField, textValueOf } from "../listField";
+import type { ListField } from "../listField";
 
 type Props = {
   id: string;
@@ -21,7 +20,6 @@ type Props = {
 
 /** A date field: the day picked in its calendar, which also empties it; the field shows the value as the rest of the app does. */
 export function DateInput({ id, field, value, error, hint, disabled, onChange }: Props) {
-  const today = companyToday();
   return (
     <div className="grid gap-1.5">
       <FieldLabel htmlFor={id} label={field.label} hint={hint} />
@@ -31,7 +29,6 @@ export function DateInput({ id, field, value, error, hint, disabled, onChange }:
         onChange={(next) => onChange(next || null)}
         placeholder={t("records.field.empty")}
         disabled={disabled}
-        format={(date) => textValueOf(field, date, today)}
         clearLabel={t("processes.form.clearDate", { field: field.label })}
         aria-label={field.label}
         aria-describedby={describedByOf(id, hint, error)}

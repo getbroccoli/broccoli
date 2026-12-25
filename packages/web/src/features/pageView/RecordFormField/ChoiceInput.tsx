@@ -1,14 +1,6 @@
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  FieldError,
-} from "@getbroccoli/web-sdk/ui";
+import { FieldError } from "@getbroccoli/web-sdk/ui";
 
-import { PickerButton } from "@/features/records";
+import { OptionPicker } from "@/features/records";
 import { t } from "@/i18n";
 
 import { describedByOf } from "../describedByOf";
@@ -37,48 +29,24 @@ export function ChoiceInput({ id, field, value, error, hint, disabled, onChange 
   return (
     <div className="grid gap-1.5">
       <FieldLabel htmlFor={id} label={field.label} hint={hint} />
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <PickerButton
-              id={id}
-              label={field.label}
-              shown={
-                picked ? (
-                  <ToneLabel label={picked.label} tone={picked.tone} />
-                ) : (
-                  (current ?? emptyText)
-                )
-              }
-              shownLabel={picked?.label ?? current ?? emptyText}
-              empty={!current}
-              disabled={disabled}
-              aria-invalid={error !== undefined}
-              aria-describedby={describedByOf(id, hint, error)}
-            />
-          }
-        />
-        <DropdownMenuContent align="start">
-          <DropdownMenuRadioGroup
-            value={current ?? ""}
-            onValueChange={(next: string) => onChange(next === "" ? null : next)}
-          >
-            {field.options.map((option) => (
-              <DropdownMenuRadioItem key={option.id} value={option.id} closeOnClick>
-                <ToneLabel label={option.label} tone={option.tone} />
-              </DropdownMenuRadioItem>
-            ))}
-            {!field.required && (
-              <>
-                {field.options.length > 0 && <DropdownMenuSeparator />}
-                <DropdownMenuRadioItem value="" closeOnClick>
-                  {t("processes.form.none")}
-                </DropdownMenuRadioItem>
-              </>
-            )}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <OptionPicker
+        id={id}
+        label={field.label}
+        shown={
+          picked ? <ToneLabel label={picked.label} tone={picked.tone} /> : (current ?? emptyText)
+        }
+        shownLabel={picked?.label}
+        value={current ?? ""}
+        options={field.options.map(({ id: value, label, tone }) => ({
+          value,
+          label: <ToneLabel label={label} tone={tone} />,
+        }))}
+        clearLabel={field.required ? undefined : t("processes.form.none")}
+        onPick={(next) => onChange(next || null)}
+        disabled={disabled}
+        aria-invalid={error !== undefined}
+        aria-describedby={describedByOf(id, hint, error)}
+      />
       <FieldError id={`${id}-error`} message={error} />
     </div>
   );

@@ -34,7 +34,7 @@ export function fieldRefusal(field: string, message: string): ApplicationError {
   return new ApplicationError("INVALID_INPUT", message, [{ field, code: "invalid", message }]);
 }
 
-/** A stored day in words, such as "Thu 24 Dec", or "24 Dec 2025" for one of another year. */
+/** A stored day in words, such as "24 Dec 2026". */
 export function shortDay(day: string): string {
-  return formatDay(parseCalendarDate(day)!, todayInLondon());
+  return formatDay(parseCalendarDate(day)!);
 }

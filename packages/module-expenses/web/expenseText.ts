@@ -1,13 +1,12 @@
 import {
   calendarDayOf,
+  dayMonthYear,
   divideHalfAway,
   formatMoneyValue,
   parseMoneyAmount,
-  weekdayDay,
 } from "@getbroccoli/web-sdk/format";
 
 import type { ExpenseKind, ExpenseVatRate } from "./__generated__/graphql";
-import { dayText } from "./dayText";
 import { t } from "./i18n";
 import { milesLabel } from "./mileageText";
 
@@ -122,7 +121,7 @@ export function expenseCategories(row: {
 
 /** The London day an expense was spent, or the day it was created when it has no spend date yet. */
 export function expenseDay(spendDate: string | null, createdAt: string): string {
-  return dayText(spendDate ?? londonDay(createdAt));
+  return dayMonthYear(spendDate ?? londonDay(createdAt));
 }
 
 /** The warning when a receipt's total and the expense total differ, in the same currency. */
@@ -136,14 +135,14 @@ export function receiptMismatchText(receipt: Money | null, total: Money | null):
   });
 }
 
-/** A claim's title, or "Claim of Wed 9 Dec" without one. */
+/** A claim's title, or "Claim of 9 Dec 2026" without one. */
 export function claimTitle(claim: { title?: string | null; submittedAt: string }): string {
-  return claim.title ?? t("expenses.claimOf", { date: weekdayDay(londonDay(claim.submittedAt)) });
+  return claim.title ?? t("expenses.claimOf", { date: submittedDay(claim.submittedAt) });
 }
 
-/** The London day a claim was submitted, such as "Wed 9 Dec"; the company is in the UK. */
+/** The London day a claim was submitted, such as "9 Dec 2026"; the company is in the UK. */
 export function submittedDay(submittedAt: string): string {
-  return dayText(londonDay(submittedAt));
+  return dayMonthYear(londonDay(submittedAt));
 }
 
 function londonDay(instant: string): string {

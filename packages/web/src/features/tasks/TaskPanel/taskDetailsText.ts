@@ -43,7 +43,7 @@ export function decisionSentText(
   return [sent, counts.join(" · ")].filter(Boolean).join(" ");
 }
 
-/** "3 items · asked by James Whitfield on Mon 21 Dec · Due Thu 24 Dec", under an item approval's title. */
+/** "3 items · asked by James Whitfield on 21 Dec 2026 · Due 24 Dec 2026", under an item approval's title. */
 export function itemApprovalLine(task: TaskRow, itemCount: number): string {
   return [
     itemCount === 1
