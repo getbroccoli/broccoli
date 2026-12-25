@@ -62,6 +62,7 @@ The manager then saves the vehicle's details on the asset page (mutation `record
 ## Rules
 
 - Tags count up from 00001 in one transaction with the add, skipping any tag already taken, so a failed add takes no number. A manager may set any tag; a taken one is refused with "Tag 00042 is taken.".
+- Two models can't share a name, as an import finds an asset's model by its exact name. Adding, renaming or importing one under a taken name is refused with "There is already a model called Dell XPS 13.".
 - An asset's title is its model's name and its tag, kept in step when either changes.
 - Status: an asset in stock goes to In repair, Lost or Retired, and from those back to In stock. Only handing it out makes it Assigned, and an assigned asset changes status only once it is taken back.
 - An asset with holders can't be deleted, only retired. A model with assets can't be deleted.
@@ -70,7 +71,7 @@ The manager then saves the vehicle's details on the asset page (mutation `record
 - Handing out an asset in stock opens a holding, which records one person's time with it; its return-by date can't be before its start day. A hand-out without a start day starts today; only an imported row without one may have a return-by date that has passed. Taking the asset back, or marking it lost, closes the holding. Nobody hands an asset to themselves or takes one back from themselves.
 - An assigned asset is with its holder, so it has no location, and setting one is refused until it is taken back.
 - Removing a person deletes their holdings. An asset they still held stays assigned with no holder until it is taken back or marked lost. The dialog that removes the person warns first, with how many they hold.
-- An import's review refuses what adding the row would: a tag taken or twice in the file, and a hand-out the rules above refuse. A new model is added with the first row that names it, so a refused row leaves none behind.
+- An import's review refuses what adding the row would: a tag or a model's name taken or twice in the file, and a hand-out the rules above refuse. A new model is added with the first row that names it, so a refused row leaves none behind.
 
 ## Data model
 

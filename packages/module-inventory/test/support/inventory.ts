@@ -1,6 +1,6 @@
 import { DecisionsError, type Decisions } from "@getbroccoli/sdk/ai";
 import { todayInLondon } from "@getbroccoli/sdk/dates";
-import type { Orm } from "@getbroccoli/sdk/db";
+import { eq, type Orm } from "@getbroccoli/sdk/db";
 import type { Notifications } from "@getbroccoli/sdk/notifications";
 import type { RecordType, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 import {
@@ -43,6 +43,7 @@ import {
   HOLDING,
   MODEL,
 } from "../../src/app";
+import { inventoryModels } from "../../src/db";
 import { CATEGORY } from "../../src/domain";
 
 const OTHER = CATEGORY.OTHER;
@@ -198,12 +199,16 @@ export async function inventory(orm: Orm, seed: TestSeed) {
   };
   const call = (ctx: SecurityContext, action: string, values: Record<string, unknown>) =>
     service.call(ctx, { action, values });
-  /** A new asset of a new model named `name`, added by `ctx`, with these values besides. */
+  /** A new asset of the model named `name`, which is added first when there is none, added by `ctx`, with these values besides. */
   const addAsset = async (
     ctx: SecurityContext,
     { name = "Laptop", category = OTHER, ...values }: Record<string, unknown> = {},
   ) => {
-    const model = await call(ctx, "inventory.addModel", { name, category });
+    const [existing] = await orm
+      .select({ id: inventoryModels.id })
+      .from(inventoryModels)
+      .where(eq(inventoryModels.name, String(name)));
+    const model = existing ?? (await call(ctx, "inventory.addModel", { name, category }));
     return (await call(ctx, "inventory.addAsset", { model: model!.id, ...values })) as {
       id: string;
       tag: string;

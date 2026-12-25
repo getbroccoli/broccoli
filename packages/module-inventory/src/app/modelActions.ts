@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
-import { isForeignKeyViolation, type Tx } from "@getbroccoli/sdk/db";
+import { isForeignKeyViolation, type Orm, type Tx } from "@getbroccoli/sdk/db";
 import type { PageActionRegistration } from "@getbroccoli/sdk/module";
 import type { RecordCreate, Records } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
@@ -9,6 +9,7 @@ import { modelRepository } from "../db";
 import { CATEGORY } from "../domain";
 import { requireEvery } from "./access";
 import { refuseInactiveCategory } from "./activeCategory";
+import { refuseTakenModelName, takenModelName } from "./modelNames";
 import { MODEL, MODEL_RECORD_TYPE } from "./names";
 
 const ADD_MODEL_PARAMS = z.strictObject({
@@ -64,9 +65,10 @@ export function modelActions(records: Records, logger?: Logger) {
 }
 
 /** Creates a model from field values, as an imported spreadsheet row does. */
-export function createModels(records: Records, logger?: Logger): RecordCreate {
+export function createModels(orm: Orm | Tx, records: Records, logger?: Logger): RecordCreate {
   return {
     fields: ["name", "manufacturer", "category", "supportContact"],
+    check: (ctx, rows) => rowRefusals(orm, ctx, rows),
     run: async (ctx, tx, input) => {
       await requireEvery(ctx, MODEL, "create");
       const values = parsedModel(input);
@@ -82,6 +84,42 @@ export function createModels(records: Records, logger?: Logger): RecordCreate {
   };
 }
 
+/** Why each row can't be added, before any is: its own values, or a name in use or on an earlier row. */
+async function rowRefusals(
+  orm: Orm | Tx,
+  ctx: SecurityContext,
+  rows: readonly Readonly<Record<string, unknown>>[],
+): Promise<(ApplicationError | null)[]> {
+  await requireEvery(ctx, MODEL, "create");
+  const checked = rows.map(checkedRow);
+  const names = checked.flatMap((row) => (row instanceof ApplicationError ? [] : [row.name]));
+  const taken = await modelRepository(orm).takenNames(names);
+  const seen = new Set<string>();
+  return checked.map((row) => {
+    if (row instanceof ApplicationError) return row;
+    if (taken.has(row.name)) return takenModelName(row.name);
+    if (seen.has(row.name)) return nameRepeated(row.name);
+    seen.add(row.name);
+    return null;
+  });
+}
+
+function checkedRow(row: Readonly<Record<string, unknown>>) {
+  try {
+    return parsedModel(row);
+  } catch (error) {
+    if (error instanceof ApplicationError) return error;
+    throw error;
+  }
+}
+
+function nameRepeated(name: string): ApplicationError {
+  const message = `${name} is in this file twice.`;
+  return new ApplicationError("INVALID_INPUT", message, [
+    { field: "name", code: "invalid", message },
+  ]);
+}
+
 async function insertModel(
   records: Records,
   ctx: SecurityContext,
@@ -91,6 +129,7 @@ async function insertModel(
 ) {
   await requireEvery(ctx, MODEL, "create");
   await refuseInactiveCategory(tx, category);
+  await refuseTakenModelName(tx, name);
   const model = await modelRepository(tx)
     .insert({
       name,

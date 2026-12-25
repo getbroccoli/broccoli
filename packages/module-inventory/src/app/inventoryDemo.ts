@@ -61,7 +61,7 @@ async function createDemoModels(
   ctx: SecurityContext,
   tx: Tx,
 ): Promise<Map<string, string>> {
-  const create = createModels(records, logger);
+  const create = createModels(tx, records, logger);
   const ids = new Map<string, string>();
   for (const model of DEMO_MODELS) {
     ids.set(
