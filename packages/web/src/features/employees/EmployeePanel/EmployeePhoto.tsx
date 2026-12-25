@@ -26,17 +26,17 @@ type Props = { employee: EmployeePanel_EmployeeFragment };
 /** A person's photo; whoever may change it adds, replaces or removes it here, saved at once. */
 export function EmployeePhoto({ employee }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
-  const returnFocus = useRef(false);
-  // Adding the first photo or removing it swaps the button, so the new one takes the focus.
-  const focusSwapped = useCallback((button: HTMLButtonElement | null) => {
-    if (button && returnFocus.current) button.focus();
-    if (button) returnFocus.current = false;
+  const shown = useRef(false);
+  // Adding the first photo or removing it swaps the button; the new one takes the focus that loses.
+  const keepFocus = useCallback((button: HTMLButtonElement | null) => {
+    if (!button) return;
+    if (shown.current && document.activeElement === document.body) button.focus();
+    shown.current = true;
   }, []);
   const cache = useCache();
   const [uploading, setUploading] = useState(false);
   const [removeAvatar, { loading: removing }] = usePayloadMutation(RemoveEmployeeAvatarDocument, {
     update: (cache, { data }) => {
-      returnFocus.current = true;
       const line = data?.employees.removeAvatar.historyLine;
       if (line) addHistoryLine(cache, { recordType: "EMPLOYEE", recordId: employee.id, line });
     },
@@ -56,10 +56,7 @@ export function EmployeePhoto({ employee }: Props) {
     const result = await uploadAvatar(employee.id, file);
     setUploading(false);
     if ("failure" in result) toast.error(t(result.failure));
-    else {
-      returnFocus.current = !employee.avatarUrl;
-      rememberAvatar(cache, employee.id, result.avatarUrl);
-    }
+    else rememberAvatar(cache, employee.id, result.avatarUrl);
   };
   const remove = () =>
     removeAvatar({ variables: { input: { id: employee.id } } }).catch(() =>
@@ -70,7 +67,7 @@ export function EmployeePhoto({ employee }: Props) {
   const Badge = busy ? CircleNotch : Camera;
   const button = {
     type: "button",
-    ref: focusSwapped,
+    ref: keepFocus,
     "aria-disabled": busy,
     "aria-busy": busy,
     "aria-label": t(employee.avatarUrl ? "people.photo.change" : "people.photo.add"),
