@@ -63,9 +63,6 @@ export function PluginSetup({ client, address }: Props) {
               chatGPT ? "mcpAgents.chatgpt.step5" : "mcpAgents.claude.check",
             ]}
           />
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {t("mcpAgents.plugin.retry")}
-          </p>
           {admin && (
             <Link
               to="/settings/workspace"

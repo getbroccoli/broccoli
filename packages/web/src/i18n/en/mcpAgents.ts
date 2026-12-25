@@ -117,40 +117,35 @@ export const mcpAgentsEn = {
   "mcpAgents.plugin.download": "Download {client} plugin",
   "mcpAgents.plugin.failed": "Couldn’t download the plugin. Try again or use manual setup.",
   "mcpAgents.plugin.workspace":
-    "The official Broccoli plugin is coming soon. For now, use a private plugin for {host}.",
+    "The official Broccoli plugin is coming soon. Use this private one for {host}.",
   "mcpAgents.chatgpt.signIn":
-    "Sign in and check the company before allowing read access. To make changes or build in Studio, you’ll need to approve write access separately.",
-  "mcpAgents.plugin.signIn":
-    "Connect Broccoli, sign in and check the company and permissions before choosing Allow.",
-  "mcpAgents.plugin.retry":
-    "No answer? Enable Broccoli in your chat and retry on the same connection.",
+    "Sign in and confirm read access for your company. Changes and Studio builds need separate approval.",
+  "mcpAgents.plugin.signIn": "Sign in, check your company and permissions, then choose Allow.",
   "mcpAgents.plugin.team": "Share with your team",
   "mcpAgents.plugin.manage": "Manage team plugins",
   "mcpAgents.plugin.manual": "Set up manually",
   "mcpAgents.plugin.title": "Team plugins",
   "mcpAgents.plugin.shared":
-    "The official Broccoli plugin is coming soon. For now, use your team’s private plugin for {host}.",
+    "The official Broccoli plugin is coming soon. Use your team’s private plugin for {host}.",
   "mcpAgents.plugin.openShared": "Open Broccoli in {client}",
-  "mcpAgents.plugin.install": "Install or enable the plugin in your team’s workspace.",
+  "mcpAgents.plugin.install": "Install or enable your team’s plugin.",
   "mcpAgents.plugin.label": "{client} plugin link",
   "mcpAgents.plugin.existing":
-    "Share a plugin once and paste its link here. Everyone can open it from Your agent and sign in separately. Clear the link to restore personal downloads.",
+    "Paste the link here. Each person opens it from Your agent and signs in. Clear it to restore downloads.",
   "mcpAgents.plugin.loadFailed": "Couldn’t load your team’s plugins.",
   "mcpAgents.plugin.invalid": "Paste a {client} plugin link without a query or a sign-in code.",
   "mcpAgents.plugin.saved": "{client} plugin link saved",
   "mcpAgents.plugin.removed": "{client} plugin link removed",
   "mcpAgents.plugin.remove": "Remove link",
   "mcpAgents.plugin.saveFailed": "Couldn’t save the link. Try again.",
-  "mcpAgents.chatgpt.upload":
-    "On ChatGPT web, choose + → Add ZIP file. Select the download and install Broccoli.",
-  "mcpAgents.claude.upload":
-    "In Claude, open Plugins and upload the downloaded ZIP. Enable Broccoli.",
+  "mcpAgents.chatgpt.upload": "On ChatGPT web, choose + → Add ZIP file. Install Broccoli.",
+  "mcpAgents.claude.upload": "Upload the ZIP in Claude Plugins and enable Broccoli.",
   "mcpAgents.chatgpt.share":
-    "In the ChatGPT admin console, upload the ZIP under Plugins. Choose Share plugin, grant your team access and copy the link.",
+    "In ChatGPT admin → Plugins, upload the ZIP. Choose Share plugin, add your team and copy the link.",
   "mcpAgents.claude.share":
-    "In Claude Plugins, upload the ZIP. Choose Share, add your team and copy the link.",
+    "In Claude Plugins, upload the ZIP. Share with your team and copy the link.",
   "mcpAgents.claude.open": "Open Claude Plugins",
-  "mcpAgents.claude.check": "In a new chat with Broccoli enabled, ask “Who am I in Broccoli?”",
+  "mcpAgents.claude.check": "In a new chat, ask “Who am I in Broccoli?”",
   "mcpAgents.chatgpt.copied": "Address copied.",
   "mcpAgents.chatgpt.copyByHand":
     "Your browser blocked copying. Select the address above and copy it by hand.",
@@ -159,7 +154,7 @@ export const mcpAgentsEn = {
   "mcpAgents.chatgpt.step2": "Name it Broccoli, paste the address and choose OAuth",
   "mcpAgents.chatgpt.step3": "Review ChatGPT’s warning and choose Create as a plugin",
   "mcpAgents.chatgpt.step4": "Choose Allow in Broccoli, then install the plugin in ChatGPT",
-  "mcpAgents.chatgpt.step5": "In a new chat, select @Broccoli and ask “Who am I in Broccoli?”",
+  "mcpAgents.chatgpt.step5": "In a new chat, ask @Broccoli “Who am I in Broccoli?”",
   "mcpAgents.chatgpt.note":
     "Your ChatGPT workspace must allow custom MCP servers. No personal token needed.",
   "mcpAgents.cli.claudeCode": "Claude Code",
@@ -169,7 +164,7 @@ export const mcpAgentsEn = {
     "Then run codex mcp login broccoli, choose Allow, and start a new Codex session.",
   "mcpAgents.cli.copyCommand": "Copy command",
   "mcpAgents.cli.other": "Other clients: add the address as a remote HTTP server with OAuth.",
-  "mcpAgents.waiting": "Waiting for your agent… This page updates the moment you choose Allow.",
+  "mcpAgents.waiting": "Waiting for your agent…",
   "mcpAgents.connected.badge": "Access granted",
   "mcpAgents.connected.since": "Acts as you, {name} · Allowed {date}",
   "mcpAgents.connected.lastAnswer": "Last successful call {date}",
