@@ -23,7 +23,7 @@ test("refuses an empty, overlong or duplicate category name", async ({ orm, seed
     fieldErrors: [{ field: "name" }],
   });
   await expect(
-    call(admin, "inventory.addCategory", { name: "lab EQUIPMENT" }),
+    call(admin, "inventory.addCategory", { name: "lab  EQUIPMENT" }),
   ).rejects.toMatchObject({
     code: "CONFLICT",
     message: "There is already a category called Lab equipment.",

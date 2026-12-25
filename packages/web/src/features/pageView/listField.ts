@@ -1,9 +1,4 @@
-import {
-  calendarDayOf,
-  formatCalendarDate,
-  formatMoney,
-  formatNumber,
-} from "@getbroccoli/web-sdk/format";
+import { calendarDayOf, formatCalendarDate, formatMoney } from "@getbroccoli/web-sdk/format";
 import { CREATED_BY_FIELD, SETTINGS_FIELDS } from "@getbroccoli/web-sdk/pages";
 import { z } from "zod";
 
@@ -43,6 +38,11 @@ export const CREATED_BY: ListField = {
   pastTone: null,
   options: [],
 };
+
+/** The options a form offers: those still in use, and the one the record holds. */
+export function offeredOptions(field: ListField, held?: string | null): ListField["options"] {
+  return field.options.filter(({ id, active }) => active || id === held);
+}
 
 /** The fields a page may name on the record type: its own, and `createdBy` unless it describes one. */
 export function fieldsOf(type: ListRecordType | undefined): ListField[] {
@@ -136,11 +136,14 @@ export function hasValue(value: unknown): boolean {
   return !Array.isArray(value) || value.length > 0;
 }
 
+/** A number with every decimal a person would type, without the noise of a computed one. */
+const FULL_NUMBER = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 10 });
+
 /** A stored number with grouping, in its field's currency when it has one; text that is no number as it is. */
 function numberText(value: string, currency?: string | null): string {
   const number = Number(value);
   if (value.trim() === "" || !Number.isFinite(number)) return value;
-  return currency ? formatMoney(number, currency) : formatNumber(number);
+  return currency ? formatMoney(number, currency) : FULL_NUMBER.format(number);
 }
 
 /** An ISO 8601 instant with a time zone, at or after year 1. */

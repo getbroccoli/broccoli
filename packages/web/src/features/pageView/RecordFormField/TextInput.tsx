@@ -20,15 +20,14 @@ type Props = {
 /** A text field: typed text that commits on blur or Enter, empty as none, and goes back to the value on Escape. */
 export function TextInput({ id, field, value, error, hint, disabled, onChange }: Props) {
   const current = typeof value === "string" ? value : "";
-  // The text typed; a value a refetch brings replaces it.
-  const [typed, setTyped] = useState({ value: current, text: current });
-  const draft = typed.value === current ? typed.text : current;
-  const restore = () => setTyped({ value: current, text: current });
+  // The text being typed and the value it began from, which a value a refetch brings leaves alone;
+  // null shows the value.
+  const [typed, setTyped] = useState<{ text: string; from: string } | null>(null);
+  const draft = typed?.text ?? current;
   const commit = () => {
-    if (draft === current) return;
-    // The draft now belongs to the value it saves, so the value a save brings back replaces it.
-    setTyped({ value: draft, text: draft });
-    onChange(draft === "" ? null : draft);
+    setTyped(null);
+    // Text typed back to what it was changes nothing, so a newer value stays.
+    if (draft !== current && draft !== typed?.from) onChange(draft === "" ? null : draft);
   };
   return (
     <div className="grid gap-1.5">
@@ -37,7 +36,7 @@ export function TextInput({ id, field, value, error, hint, disabled, onChange }:
         id={id}
         value={draft}
         disabled={disabled}
-        onChange={(event) => setTyped({ value: current, text: event.target.value })}
+        onChange={(event) => setTyped({ text: event.target.value, from: typed?.from ?? current })}
         aria-invalid={error !== undefined}
         aria-describedby={describedByOf(id, hint, error)}
         onBlur={commit}
@@ -46,10 +45,10 @@ export function TextInput({ id, field, value, error, hint, disabled, onChange }:
           if (event.nativeEvent.isComposing) return;
           // In a Dialog, Enter goes on to press its primary action with the committed text.
           if (event.key === "Enter") commit();
-          if (event.key === "Escape") {
-            // Escape goes back to the value without also closing the page.
+          if (event.key === "Escape" && typed) {
+            // Escape first goes back to the value; pressed again, it closes the dialog or page.
             event.stopPropagation();
-            restore();
+            setTyped(null);
           }
         }}
       />

@@ -21,6 +21,7 @@ import {
   PageTrail,
   PageView,
   type TrackedCallOutcome,
+  useFocusKept,
   usePageForms,
 } from "@/features/pageView";
 import { renamedAddress } from "./addressOf";
@@ -55,8 +56,9 @@ export function AppPage({ page }: Props) {
   const calling = useRef(false);
   // `calling` as a render sees it, so the page stays disabled while a call saves and reads again.
   const [busy, setBusy] = useState(false);
+  const holdFocus = useFocusKept(busy);
   // A call answered after the viewer left the page neither moves them nor toasts.
-  const left = useRef(false);
+  const left = useLeft();
   // Counts the calls that saved and kept the viewer here, so a dialog over the page closes on each.
   const [saves, setSaves] = useState(0);
   // Open dialogs, each showing the refusal in place of the page, from none.
@@ -75,13 +77,6 @@ export function AppPage({ page }: Props) {
       setDialogs((count) => count - 1);
     };
   }, [reset]);
-  useEffect(() => {
-    left.current = false;
-    return () => {
-      left.current = true;
-    };
-  }, []);
-
   const { moveTo, moveAfter } = usePageMoves(apolloClient.cache);
   const readAgain = () =>
     refreshPage(router, apolloClient, page.id).catch((error: unknown) => {
@@ -107,6 +102,8 @@ export function AppPage({ page }: Props) {
     await readAgain();
     if (options.toast) toastSaved(resultJson);
   };
+  const outcomeOf = (error: unknown, callForm: object | null, { field }: CallOptions) =>
+    left.current ? null : refusedOutcome(error, callForm, forms.snapshot().fields, field);
   /** A call a part follows on its own: the page stays usable, and several may run at once. */
   const callTracked = async (
     { name, values, then }: Record<string, unknown>,
@@ -119,9 +116,7 @@ export function AppPage({ page }: Props) {
         variables: { input: { action: String(name), valuesJson: values } },
       }));
     } catch (error) {
-      return left.current
-        ? null
-        : refusedOutcome(error, callForm, forms.snapshot().fields, options.field);
+      return outcomeOf(error, callForm, options);
     }
     if (left.current) return refreshElsewhere();
     if (!moveAfter(resultJson, then, options)) await refreshAfter(options, resultJson);
@@ -145,9 +140,7 @@ export function AppPage({ page }: Props) {
         },
       });
     } catch (error) {
-      return left.current
-        ? null
-        : refusedOutcome(error, callForm, forms.snapshot().fields, options.field);
+      return outcomeOf(error, callForm, options);
     }
     if (left.current) return refreshElsewhere();
     await refreshAfter(options, null);
@@ -160,7 +153,15 @@ export function AppPage({ page }: Props) {
   const callFrom = (emit: () => void, options: CallOptions) => {
     const request: TrackedRequest = { ...options };
     emitFollowing(emit, request);
-    return followFieldRefusal(request, forms, setFieldRefusal);
+    const outcome = followFieldRefusal(request, forms, setFieldRefusal);
+    const { from, to } = options.change ?? {};
+    if (renamedAddress(router.state.location.pathname, from, to)) {
+      // Moving to the new address would cut off typing.
+      holdFocus();
+      setBusy(true);
+      void outcome.finally(() => setBusy(false));
+    }
+    return outcome;
   };
   const emitFollowing = (emit: () => void, request: TrackedRequest | SavedCallback) => {
     tracking.current = request;
@@ -198,6 +199,7 @@ export function AppPage({ page }: Props) {
       if (calling.current) return;
       setSubmittedForm(startAction());
       calling.current = true;
+      holdFocus();
       setBusy(true);
       void call({ variables: { input: { action: String(name), valuesJson: values } } })
         .then(async ({ resultJson }) => {
@@ -270,6 +272,18 @@ export function AppPage({ page }: Props) {
       </PageNotice>
     </fieldset>
   );
+}
+
+/** Whether the viewer left the page, for a call answered later. */
+function useLeft() {
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
+  return left;
 }
 
 function refusalAlert(reason: string) {

@@ -62,7 +62,7 @@ The manager then saves the vehicle's details on the asset page (mutation `record
 ## Rules
 
 - Tags count up from 00001 in one transaction with the add, skipping any tag already taken, so a failed add takes no number. A manager may set any tag; a taken one is refused with "Tag 00042 is taken.".
-- Two models can't share a name, as an import finds an asset's model by its exact name. Adding, renaming or importing one under a taken name is refused with "There is already a model called Dell XPS 13.".
+- Two models can't share a name, as an import finds an asset's model by its name, in any case. Adding, renaming or importing one under a taken name is refused with "There is already a model called Dell XPS 13.".
 - An asset's title is its model's name and its tag, kept in step when either changes.
 - Status: an asset in stock goes to In repair, Lost or Retired, and from those back to In stock. Only handing it out makes it Assigned, and an assigned asset changes status only once it is taken back.
 - An asset with holders can't be deleted, only retired. A model with assets can't be deleted.

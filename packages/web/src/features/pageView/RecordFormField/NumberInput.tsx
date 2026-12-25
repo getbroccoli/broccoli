@@ -21,18 +21,18 @@ type Props = {
 /** A number field: typed text that commits on blur or Enter, and goes back to the value on Escape. */
 export function NumberInput({ id, field, value, error, hint, disabled, onChange }: Props) {
   const current = numberOf(value);
-  // The text typed for a number; a number a refetch brings replaces it.
-  const [typed, setTyped] = useState({ value: current, text: numberTextOf(current) });
-  const draft = typed.value === current ? typed.text : numberTextOf(current);
+  // The text being typed and the number it began from, which a number a refetch brings leaves alone;
+  // null shows the number.
+  const [typed, setTyped] = useState<{ text: string; from: number | null } | null>(null);
+  const draft = typed?.text ?? numberTextOf(current);
+  /** False for a partial entry such as "-", which goes back to the value and saves nothing. */
   const commit = (input: HTMLInputElement) => {
-    // A partial entry such as "-" reports no value at all: it goes back to the value and saves nothing.
-    if (input.validity.badInput) {
-      setTyped({ value: current, text: numberTextOf(current) });
-      return;
-    }
+    setTyped(null);
+    if (input.validity.badInput) return false;
     const next = numberCommit(draft, current);
-    if (next === undefined) setTyped({ value: current, text: numberTextOf(current) });
-    else onChange(next);
+    // A number typed back to what it was changes nothing, so a newer one stays.
+    if (next !== undefined && next !== typed?.from) onChange(next);
+    return true;
   };
   return (
     <div className="grid gap-1.5">
@@ -43,19 +43,19 @@ export function NumberInput({ id, field, value, error, hint, disabled, onChange 
         inputMode="decimal"
         value={draft}
         disabled={disabled}
-        onChange={(event) => setTyped({ value: current, text: event.target.value })}
+        onChange={(event) =>
+          setTyped({ text: event.target.value, from: typed ? typed.from : current })
+        }
         aria-invalid={error !== undefined}
         aria-describedby={describedByOf(id, hint, error)}
         onBlur={(event) => commit(event.currentTarget)}
         onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            commit(event.currentTarget);
-          }
-          if (event.key === "Escape") {
-            // Escape goes back to the value without also closing the page.
+          // In a Dialog, Enter goes on to press its primary action with the committed number.
+          if (event.key === "Enter" && !commit(event.currentTarget)) event.preventDefault();
+          if (event.key === "Escape" && typed) {
+            // Escape first goes back to the value; pressed again, it closes the dialog or page.
             event.stopPropagation();
-            setTyped({ value: current, text: numberTextOf(current) });
+            setTyped(null);
           }
         }}
       />

@@ -8,6 +8,7 @@ import {
   dateToneOf,
   hasValue,
   namedFieldsOf,
+  offeredOptions,
   textValueOf,
 } from "./listField";
 
@@ -36,9 +37,9 @@ it("shows JSON money in its own currency", () => {
   expect(textValueOf(moneyField, '{"minor":"18640","currency":"GBP"}')).toBe("£186.40");
 });
 
-it("shows a plain number with grouping and at most two decimals", () => {
+it("shows a plain number with grouping and all its decimals", () => {
   expect(textValueOf(fieldOf({ kind: "NUMBER" }), "1650")).toBe("1,650");
-  expect(textValueOf(fieldOf({ kind: "NUMBER" }), "137.567")).toBe("137.57");
+  expect(textValueOf(fieldOf({ kind: "NUMBER" }), "1137.0045")).toBe("1,137.0045");
 });
 
 it("shows a date as its day, month and year", () => {
@@ -120,6 +121,20 @@ it("leaves out the fields a record hides from the viewer", () => {
   const fields = [{ name: "tag" }, { name: "purchasePrice" }];
 
   expect(namedFieldsOf(["tag", "purchasePrice"], fields, ["purchasePrice"])).toEqual(["tag"]);
+});
+
+it("offers the options in use, and an inactive one only where the record holds it", () => {
+  const option = (id: string, active: boolean) => ({
+    id,
+    label: id,
+    tone: null,
+    icon: null,
+    active,
+  });
+  const field = fieldOf({ kind: "CHOICE", options: [option("new", true), option("old", false)] });
+
+  expect(offeredOptions(field).map(({ id }) => id)).toEqual(["new"]);
+  expect(offeredOptions(field, "old").map(({ id }) => id)).toEqual(["new", "old"]);
 });
 
 const moneyField = fieldOf({ kind: "MONEY", currency: "EUR", anyCurrency: true });

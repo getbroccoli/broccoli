@@ -430,6 +430,8 @@ type FieldOption {
   tone: FieldOptionTone
   "A Phosphor icon name shown before the label; null when the option has none."
   icon: String
+  "False for an option records may still hold but nobody can pick any more."
+  active: Boolean!
 }
 
 "A record as screens see it."

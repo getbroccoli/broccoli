@@ -131,7 +131,7 @@ export const recordsEn = {
   "records.import.problem.flag": "{field}: “{cell}” isn’t yes or no",
   "records.import.problem.notCreated": "Couldn’t create this row",
   "records.import.problem.ambiguous": "More than one {lowerField} “{cell}”",
-  "records.import.problem.person": "Nobody with this email",
+  "records.import.problem.person": "{field}: nobody has the work email “{cell}”",
   "records.import.problem.linkedRefused": "New {lowerField} not added",
   "records.import.problem.linkedRefusedBecause": "New {lowerField} not added: {cell}",
   "records.import.problem.customField": "{field}: can’t save this value",
@@ -142,6 +142,8 @@ export const recordsEn = {
   "records.import.refusal.tooManyRows": "The file has more than 10,000 rows.",
   "records.import.refusal.tooManyColumns": "The file has more than 100 columns.",
   "records.import.refusal.tooLarge": "The file is larger than 5 MB.",
+  "records.import.refusal.fieldGone":
+    "A field you matched is no longer there. Choose the file again.",
   "records.import.refusal.forbidden": "You can’t import these records.",
   "records.import.refusal.failed": "Couldn’t do that. Try again.",
 } as const;

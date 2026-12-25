@@ -9,7 +9,7 @@ export function descriptionOfField(field: CustomField): FieldDescription {
     label: field.label,
     kind: field.type,
     ...(field.type === "choice" && {
-      options: field.options.map(({ id, label }) => ({ id, label })),
+      options: field.options.map(({ id, label, active }) => ({ id, label, active })),
     }),
     filterable: true,
     // A person's value is an employee id, which no reader knows the order of.

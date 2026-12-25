@@ -5,7 +5,7 @@ import { t } from "@/i18n";
 
 import { describedByOf } from "../describedByOf";
 import { FieldLabel } from "../FieldLabel";
-import type { ListField } from "../listField";
+import { type ListField, offeredOptions } from "../listField";
 import { ToneLabel } from "../ToneLabel";
 
 type Props = {
@@ -37,7 +37,7 @@ export function ChoiceInput({ id, field, value, error, hint, disabled, onChange 
         }
         shownLabel={picked?.label}
         value={current ?? ""}
-        options={field.options.map(({ id: value, label, tone }) => ({
+        options={offeredOptions(field, current).map(({ id: value, label, tone }) => ({
           value,
           label: <ToneLabel label={label} tone={tone} />,
         }))}

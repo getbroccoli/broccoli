@@ -40,9 +40,9 @@ it("names a linked record no title matches or several do, and a person no email 
   expect(
     importProblemText(
       { field: "holder", code: "PERSON_NOT_FOUND", text: "m.jones@acme.co.uk" },
-      {},
+      { holder: "Holder" },
     ),
-  ).toBe("Nobody with this email");
+  ).toBe("Holder: nobody has the work email “m.jones@acme.co.uk”");
 });
 
 it("says a new linked record was not added, and why when its record type said", () => {

@@ -251,7 +251,7 @@ function nameOf(employee: Employee): string {
 function formatNumber(field: FieldDescription, value: number): string {
   const options: Intl.NumberFormatOptions = field.currency
     ? { style: "currency", currency: field.currency }
-    : {};
+    : { maximumFractionDigits: 10 };
   return new Intl.NumberFormat("en-GB", options).format(value);
 }
 

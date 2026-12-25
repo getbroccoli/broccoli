@@ -69,7 +69,7 @@ export function takenName() {
 }
 
 export function notFound() {
-  return new ApplicationError("NOT_FOUND", "View not found.");
+  return new ApplicationError("NOT_FOUND", "This view no longer exists.");
 }
 
 export function tooManyViews() {

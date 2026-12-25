@@ -1,4 +1,4 @@
-import { and, anyOf, eq, ne, ormOf, type Orm, type Tx } from "@getbroccoli/sdk/db";
+import { and, anyOf, eq, ne, ormOf, sql, type Orm, type Tx } from "@getbroccoli/sdk/db";
 
 import { inventoryAssets } from "./inventoryAssetsTable";
 import { inventoryModels } from "./inventoryModelsTable";
@@ -10,8 +10,8 @@ export type NewModel = Omit<typeof inventoryModels.$inferInsert, "id" | "created
 export interface ModelRepository {
   findByIds(ids: readonly string[]): Promise<Model[]>;
   insert(model: NewModel): Promise<Model>;
-  /** Which of these names a model has, leaving out the model `exceptId`. */
-  takenNames(names: readonly string[], exceptId?: string): Promise<Set<string>>;
+  /** The models' own names for those of these names taken in any case, keyed by the name in lower case; `exceptId`'s model is left out. */
+  takenNames(names: readonly string[], exceptId?: string): Promise<Map<string, string>>;
   hasAssets(id: string): Promise<boolean>;
   /** Every model's id, for a workspace reset. */
   ids(): Promise<string[]>;
@@ -29,15 +29,15 @@ export function modelRepository(db: Orm | Tx): ModelRepository {
     },
     takenNames: async (names, exceptId) => {
       const taken = await orm
-        .select({ name: inventoryModels.name })
+        .select({ key: sql<string>`lower(${inventoryModels.name})`, name: inventoryModels.name })
         .from(inventoryModels)
         .where(
           and(
-            anyOf(inventoryModels.name, names),
+            sql`lower(${inventoryModels.name}) = any(${sql.param(names.map((name) => name.toLowerCase()))}::text[])`,
             exceptId === undefined ? undefined : ne(inventoryModels.id, exceptId),
           ),
         );
-      return new Set(taken.map(({ name }) => name));
+      return new Map(taken.map(({ key, name }) => [key, name]));
     },
     hasAssets: async (id) =>
       (

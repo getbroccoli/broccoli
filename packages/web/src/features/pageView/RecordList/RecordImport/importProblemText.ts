@@ -33,7 +33,7 @@ export function importProblemText(
     case "LINKED_RECORD_AMBIGUOUS":
       return t("records.import.problem.ambiguous", params);
     case "PERSON_NOT_FOUND":
-      return t("records.import.problem.person");
+      return t("records.import.problem.person", params);
     case "RECORD_REFUSED":
       return refusal.cell || t("records.import.problem.notCreated");
     case "LINKED_RECORD_REFUSED":

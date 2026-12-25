@@ -13,7 +13,7 @@ type Props = {
   error?: string;
   /** A viewer who may not update the record reads the title as plain heading text. */
   editable: boolean;
-  /** Editing waits while this field, or its whole form, saves. */
+  /** Editing waits while the whole form saves. */
   disabled: boolean;
   /** A save as you go to show under the title, and how to undo its refusal. */
   save?: { state: FieldSave; onUndo: () => void };
@@ -30,21 +30,24 @@ const TITLE_TYPE = "text-[26px]! leading-tight font-semibold! tracking-tight bre
  */
 export function TitleInput({ value, error, editable, disabled, save, onChange }: Props) {
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(value);
+  // The text being typed and the title it began from, which a newer title leaves alone; null shows
+  // the title.
+  const [typed, setTyped] = useState<{ text: string; from: string } | null>(null);
   // Enter and the blur that follows it are one commit, never two saves.
   const committed = useRef(false);
   const id = useId();
   if (!editable) return <span className={cn(TITLE_TYPE, "block")}>{value}</span>;
   const start = () => {
     committed.current = false;
-    setDraft(value);
+    setTyped(null);
     setEditing(true);
   };
-  const commit = (text: string) => {
+  const commit = () => {
     if (committed.current) return;
     committed.current = true;
     setEditing(false);
-    if (text !== value) onChange(text);
+    // Text typed back to what it was changes nothing, so a newer title stays.
+    if (typed && typed.text !== value && typed.text !== typed.from) onChange(typed.text);
   };
   return (
     <div className="grid min-w-0 gap-1">
@@ -54,12 +57,12 @@ export function TitleInput({ value, error, editable, disabled, save, onChange }:
           aria-label={t("appPages.title.edit")}
           aria-invalid={error !== undefined}
           aria-describedby={error ? `${id}-error` : undefined}
-          value={draft}
+          value={typed?.text ?? value}
           disabled={disabled}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={(event) => commit(event.currentTarget.value)}
+          onChange={(event) => setTyped({ text: event.target.value, from: typed?.from ?? value })}
+          onBlur={commit}
           onKeyDown={(event) => {
-            if (event.key === "Enter") commit(event.currentTarget.value);
+            if (event.key === "Enter") commit();
             if (event.key === "Escape") {
               // Escape goes back to the value without also closing the page.
               event.stopPropagation();

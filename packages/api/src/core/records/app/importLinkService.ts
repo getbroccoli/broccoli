@@ -22,7 +22,7 @@ import { portGranted, takesImports } from "./recordPortService";
 
 /**
  * The fields an import fills, and the records and people its link and person cells name: a
- * linked record by its exact title, a person by work email, each as the caller may read them.
+ * linked record by its title, a person by work email, each as the caller may read them.
  */
 export interface ImportLinkService {
   /**
@@ -36,7 +36,10 @@ export interface ImportLinkService {
     registration: RecordTypeRegistration,
     customIds: readonly string[],
   ): Promise<ImportField[]>;
-  /** The ids each link and person cell's text names, by field. */
+  /**
+   * The ids each link and person cell's text names, by field. A title that differs only in letter
+   * case is the same one, unless another record has the cell's exact title.
+   */
   match(
     ctx: SecurityContext,
     rows: readonly (readonly string[])[],
@@ -111,7 +114,7 @@ export function createImportLinkService({
     if (field.kind === "person") {
       if ((await ctx.recordScope("employee", "read")) === "none") return undefined;
       return (email: string) =>
-        exactIds(
+        matchingIds(
           (after) => employees.list(ctx, { search: email, first: PAGE, after }),
           (employee) => employee.email === email,
         );
@@ -120,11 +123,14 @@ export function createImportLinkService({
     const registration = to === undefined ? undefined : registrationOf(registry, to);
     const port = registration?.port;
     if (!port || !(await portGranted(ctx, to!, registration, "read"))) return undefined;
-    return (title: string) =>
-      exactIds(
-        (after) => port.list(ctx, { titleContains: title, first: PAGE, after }),
-        (record) => record.title === title,
-      );
+    return async (title: string) => {
+      const page = (after: string | null) =>
+        port.list(ctx, { titleContains: title, first: PAGE, after });
+      const exact = await matchingIds(page, (record) => record.title === title);
+      if (exact.length > 0) return exact;
+      const wanted = title.toLowerCase();
+      return matchingIds(page, (record) => record.title.toLowerCase() === wanted);
+    };
   }
 }
 
@@ -132,7 +138,7 @@ export function createImportLinkService({
 const PAGE = 100;
 
 /** The ids of the listed items `isMatch` accepts, reading pages until two match or none remain. */
-async function exactIds<T extends { id: string }>(
+async function matchingIds<T extends { id: string }>(
   page: (after: string | null) => Promise<Connection<T>>,
   isMatch: (item: T) => boolean,
 ): Promise<string[]> {

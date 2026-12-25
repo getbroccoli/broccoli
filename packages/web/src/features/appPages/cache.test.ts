@@ -93,7 +93,12 @@ async function clientWithRecord(): Promise<ApolloClient> {
               title: "ISS-5",
               valuesJson: { status: "active" },
               hiddenFields: [],
-              access: { __typename: "RecordAccess", canUpdate: true, canDelete: false },
+              access: {
+                __typename: "RecordAccess",
+                canUpdate: true,
+                canDelete: false,
+                editableFields: ["status"],
+              },
             },
           ],
         },

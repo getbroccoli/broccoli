@@ -39,7 +39,9 @@ export const ADD_ASSET_PARAMS = z.strictObject({
       if (price && price.minor >= 0n) return price;
       check.addIssue({
         code: "custom",
-        message: "Enter a price of zero or more in a known currency.",
+        message: price
+          ? "A purchase price can't be below zero."
+          : "Enter a price in a known currency.",
       });
       return z.NEVER;
     })
