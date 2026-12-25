@@ -86,6 +86,11 @@ export function LabelChoices({ record, selectedIds, canChange, busy, save }: Pro
         }}
       />
       <div className="max-h-56 overflow-y-auto p-1">
+        {existing && !matches.includes(existing) && (
+          <p className="px-2 py-1.5 text-sm wrap-anywhere text-muted-foreground">
+            {t("labels.archivedMatch", { name: existing.name })}
+          </p>
+        )}
         {matches.map((label) => (
           <label
             key={label.id}
@@ -108,11 +113,6 @@ export function LabelChoices({ record, selectedIds, canChange, busy, save }: Pro
             <LabelChip id={label.id} />
           </label>
         ))}
-        {existing && !matches.includes(existing) && (
-          <p className="px-2 py-1.5 text-sm wrap-anywhere text-muted-foreground">
-            {t("labels.archivedMatch", { name: existing.name })}
-          </p>
-        )}
         {catalogue.data && !matches.length && !offerCreate && !existing && (
           <p className="px-2 py-1.5 text-sm text-muted-foreground">
             {all.length === 0 && canChange ? t("labels.noLabels") : t("labels.noMatches")}
