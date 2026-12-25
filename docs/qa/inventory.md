@@ -49,9 +49,9 @@ Be an Admin or Owner, or hold the "Inventory manager" profile, and have a demo e
 - [ ] Choosing yourself as the holder says "You can't hand an asset to yourself." under Holder; a From after today says "Pick today or an earlier day."; a Return by before From, or before today with From empty, says "Return by can't be before <day>."
 - [ ] Handing it out from last week until yesterday closes the dialog: Status Assigned, the holder, Since last week and Return by yesterday in red; Location is empty; the asset is in Overdue; History reads "Handed out" with "Handed out to <name>".
 - [ ] Mailpit has "<asset> was handed to you" for the holder, with "Return it by <day>." (with its year when it is in another year) and "Open asset"; a holder who has not joined gets no email and the hand out still saves.
-- [ ] "Take back" opens a dialog with Until ("Empty: today."), Condition back, Kept at ("Empty: no location. An admin adds locations in Settings."), the note "Mark lost if it never came back: its history keeps the holder.", and the buttons "Mark lost" and "Take back".
+- [ ] "Take back" opens a dialog with Until ("Empty: today."), Condition back, Kept at ("Empty: no location. An admin adds locations in Settings."), the note "Mark lost if it never came back.", and the buttons "Mark lost" and "Take back".
 - [ ] Take back with no condition marks that field; with no place it goes back in stock with no location, and History leaves out "kept at"; taking it back as Worn at London office makes it In stock, Worn, at London office, out of Overdue; History reads "Taken back" with "Taken back from <name>, worn, kept at London office"; Mailpit has "<asset> was taken back" with "It came back worn."
-- [ ] The Holders table lists each holding newest first with Holder, From, Until ("Now" while held), Condition ("Good → Worn" once back) and Returned (a Returned or Lost badge).
+- [ ] The Holders table lists each holding newest first, two handed out from the same day in the order they were recorded, with Holder, From, Until ("Now" while held), Condition ("Good → Worn" once back) and Returned (a Returned or Lost badge).
 - [ ] Hand out from before the last return marks From with "From can't be before <day>, when the last holder gave it back."
 - [ ] "Mark lost" first opens "Mark this asset lost?" over Take back, with its own Until ("The day you noticed. Empty: today."); Cancel returns to Take back and changes nothing. A day after today says "Pick today or an earlier day." under it. Confirming closes both dialogs and makes the asset Lost with no location and keeps its condition; the holding's Returned reads Lost; Mailpit has "<asset> was marked lost" reading "It is no longer in your name. If you find it, hand it in."
 - [ ] On an assigned asset, choosing a Location says under the field "This asset is handed out. Take it back to set its location."; once it is taken back, the choice saves.
@@ -81,9 +81,13 @@ Be an Admin or Owner, or hold the "Inventory manager" profile. AI is off, so col
 - [ ] Dates that could be day or month first, such as a column with only 05/01/2026, are not guessed: each row reads "Purchase date: can’t read the date “05/01/2026”. Write it like 2026-01-31". One date such as 31/01/2026 in the column settles the order for all of it.
 - [ ] Review also shows a holder who is you, a Since after today, a Return by before Since, and a Location on a row with a holder.
 - [ ] A blank Model category on an asset row files that new model under Other. Models "…" also offers Import. A Models spreadsheet with an empty Category cell stays a problem, because that field is still required.
+- [ ] A row whose new model goes into an inactive category (a blank Model category with Other inactive, too) reads "This category is inactive: choose another." in Review, and so does the row of a Models spreadsheet.
 - [ ] Importing the same Models spreadsheet again creates nothing: each row reads "There is already a model called <name>.". A name twice in one file reads "<name> is in this file twice." on the later row. New model and renaming a model refuse a taken name on Name with the first sentence.
 - [ ] Importing the same Assets spreadsheet again, with serial numbers and no tags, creates nothing: each row reads "Serial number <number> is already on asset <tag>.". Rows without a serial number, or with "n/a", are ready and are added again. The same number on another model is ready too.
 - [ ] An Excel workbook keeps what its number formats show: a serial number formatted `000000` imports as `000071`, a purchase price formatted in euros is refused as another currency when the company uses pounds, and a price a formula calculates reads without a long tail of decimals.
+- [ ] A CSV serial number written as `="00123"`, as Excel keeps leading zeros, imports as `00123`.
+- [ ] Importing as someone who may add assets but not update every asset: a row with a holder reads "You can't hand out assets, so leave Holder empty." in Review.
+- [ ] On a phone, Columns shows each file column with its example under it and the whole field picker beside it.
 - [ ] With an admin's text field on Asset mapped, a cell over 1,000 characters is a problem that names the field ("Supplier: Use at most 1000 characters") and its asset is not created. A cell with a line break is ready and saves as one line.
 
 ## My assets and My team
@@ -97,6 +101,7 @@ Sign in as an employee who holds an asset, as their line manager, as another emp
 - [ ] Support reads "From the model", the model's instructions and its support contact, left out when the model has none, and a secondary "Manuals on the model page" button opens that model. Its attachments are the manuals, and Delete stays hidden.
 - [ ] Attachments lists the asset's files and the holder can download one. Another employee cannot open the asset or its file.
 - [ ] The side shows Status, Holder, Since, Tag and Condition, and a return-by date, a serial number, a category field or a warranty date when the asset has one. Empty ones are left out. There is no purchase price, no History, no Holders list, and no Hand out, Take back or menu.
+- [ ] An image in the model's support instructions shows in Support for the holder and their manager.
 - [ ] My team, for a line manager, has the views All and Overdue and the columns Holder, Asset, Since and Return by. It lists what their reports hold, not what they hold. An overdue return date is red. A row opens the same asset view, still read only.
 - [ ] An Inventory manager's Main › Inventory shows My assets and no My team tab. They read every asset, so none count as a report's. The catalogue stays under Management › Inventory.
 - [ ] Acting as the holder or their line manager, the asset's History may say that Holder changed, but names no earlier holder, in the change or its reason. As the Inventory manager, both show the name.
@@ -114,6 +119,7 @@ Have at least three assets of two models. Be an Admin or Owner, or hold the Inve
 - [ ] Unticking Company name and Model removes those lines in the preview and in the printout.
 - [ ] Start at label 20 puts the first two labels in the last two places of the first sheet and the third on the next sheet.
 - [ ] Print shows only the labels, one A4 page per sheet, with no app shell.
+- [ ] A label with a 60-character tag, a long company name and a long model name keeps the whole tag inside its label; the company and the model stop after two lines.
 - [ ] Ticking more than 100 and Print labels shows "Select at most 100 rows to open them on a page." and stays on the list.
 - [ ] An address with an unknown id, or Inventory turned off, is not found.
 - [ ] At phone width the preview fits or scrolls and the options sit below it.
@@ -131,6 +137,7 @@ Sign in as the owner. AI is off. Have one vehicle asset, so the count and the re
 - [ ] An empty name cannot be saved. A name already used, in any case, says "There is already a category called <name>.". The field stops at 60 characters.
 - [ ] Closing the drawer with ×, Cancel or Escape after a change asks "Discard your changes?"; "Keep editing" stays, "Discard" closes without saving.
 - [ ] Making a category inactive keeps its models and assets, shows an "Inactive" pill, and a new model's Category choices omit it. Saving a model into it says "This category is inactive: choose another."
+- [ ] With a category's drawer open in two tabs, make it inactive in one and rename it in the other: it stays inactive.
 - [ ] There is no way to delete a category.
 - [ ] An inventory manager sees no Inventory item in Settings. Opening `/settings/inventory` sends them to a settings page they may open, or home.
 - [ ] At 1440 and at 390 the page and the open drawer fit the width. "N assets" stays on the row, and "…" stays on screen.

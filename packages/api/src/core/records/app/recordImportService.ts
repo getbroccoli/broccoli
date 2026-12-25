@@ -124,9 +124,13 @@ export function createRecordImportService(deps: RecordImportDependencies): Recor
   const importable = async (ctx: SecurityContext, recordType: RecordType) => {
     const registration = await requireImport(ctx, registry, recordType);
     const customIds = deps.customFieldIds(recordType);
+    const fields = await links.importFields(ctx, registration, customIds);
+    const linkTypes = new Map(
+      fields.flatMap(({ name, to }) => (to ? [[name, to as RecordType] as const] : [])),
+    );
     return {
-      target: { recordType, registration, customIds: new Set(customIds) },
-      fields: await links.importFields(ctx, registration, customIds),
+      target: { recordType, registration, customIds: new Set(customIds), linkTypes },
+      fields,
     };
   };
   const reviewRows = async (
@@ -173,10 +177,10 @@ export function createRecordImportService(deps: RecordImportDependencies): Recor
       return { rows, newRecords: newLinkedRecords(rows) };
     },
     async create(ctx, recordType, input) {
-      const { target, fields } = await importable(ctx, recordType);
+      const type = await importable(ctx, recordType);
       const problems: ImportRowReview[] = [];
       let created = 0;
-      const rows = await reviewRows(ctx, { target, fields }, input);
+      const rows = await reviewRows(ctx, type, input);
       const linked = new Map(
         newLinkedRecords(rows).map((record) => [newRecordKey(record), record]),
       );
@@ -195,13 +199,9 @@ export function createRecordImportService(deps: RecordImportDependencies): Recor
         }
         const result = await creator.createRow(
           ctx,
-          target,
+          type.target,
           values,
-          missing.map((key) => ({
-            recordType: fields.find(({ name }) => name === linked.get(key)!.field)!
-              .to as RecordType,
-            record: linked.get(key)!,
-          })),
+          missing.map((key) => linked.get(key)!),
         );
         result.linkedIds.forEach((id, index) => linkedIds.set(missing[index]!, id));
         if (result.created) created += 1;

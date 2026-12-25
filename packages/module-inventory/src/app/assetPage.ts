@@ -10,6 +10,9 @@ const ASSET_ID = { $state: "/route/asset/id" };
 const THIS_ASSET = { recordType: ASSET_RECORD_TYPE, recordId: ASSET_ID };
 const OUT_OF_STOCK: AssetStatus[] = ["IN_REPAIR", "LOST", "RETIRED"];
 
+/** Latest holder first: several can share a From day, so the time each was handed the asset decides. */
+export const HOLDERS_ORDER = { field: "handedOutAt", direction: "DESC" } as const;
+
 /** One asset: who held it, its files and history, and beside them its details, saved as they change. */
 export const assetPage: AppPageDeclaration = {
   path: "/inventory/assets/:asset",
@@ -64,7 +67,7 @@ export const assetPage: AppPageDeclaration = {
         conditionIn: "",
         location: "Empty: no location. An admin adds locations in Settings.",
       }),
-      takeBackNote: note("Mark lost if it never came back: its history keeps the holder."),
+      takeBackNote: note("Mark lost if it never came back."),
       markLost: {
         type: "Button",
         props: { label: "Mark lost", variant: "destructive" },
@@ -188,7 +191,7 @@ export const assetPage: AppPageDeclaration = {
           recordType: HOLDING_RECORD_TYPE,
           columns: ["holder", "from", "heldUntil", "conditionChange", "returned"],
           filter: [{ field: "asset", equals: ASSET_ID }],
-          order: { field: "from", direction: "DESC" },
+          order: HOLDERS_ORDER,
           empty: "No holders to show.",
         },
         children: [],

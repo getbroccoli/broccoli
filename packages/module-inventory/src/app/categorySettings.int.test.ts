@@ -219,10 +219,14 @@ test("an import names an inactive category as missing and refuses Other when it 
   });
   const blank = "Model,Model category\nWidget,";
   const blankFile = await imports.readFile(manager, ASSET_TYPE, bytes(blank));
+  const blankReview = await imports.review(manager, ASSET_TYPE, blankFile);
   const blankResult = await imports.create(manager, ASSET_TYPE, blankFile);
 
+  const refused = [{ field: "model", code: "LINKED_RECORD_REFUSED", text: INACTIVE }];
+  expect(blankReview.newRecords).toEqual([]);
+  expect(blankReview.rows.map(({ problems }) => problems)).toEqual([refused]);
   expect(blankResult.created).toBe(0);
-  expect(blankResult.problems[0]?.problems).toEqual([expect.objectContaining({ text: INACTIVE })]);
+  expect(blankResult.problems[0]?.problems).toEqual(refused);
   expect(await orm.select().from(inventoryModels)).toEqual([
     expect.objectContaining({ name: "Phone", categoryId: CATEGORY.ELECTRONIC_DEVICE }),
   ]);

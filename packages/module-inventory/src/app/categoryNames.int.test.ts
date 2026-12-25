@@ -1,3 +1,5 @@
+import { eq } from "@getbroccoli/sdk/db";
+
 import { expect, inventory, test } from "#test/support";
 import { inventoryCategories } from "../db";
 
@@ -48,4 +50,20 @@ test("a category that already shares its name can be made inactive", async ({ or
   const inactive = { categoryId: lab!.categoryId, name: "Lab equipment", active: false };
 
   await expect(call(admin, "inventory.changeCategory", inactive)).resolves.toEqual(lab);
+});
+
+test("renaming a category in a stale drawer keeps it switched off", async ({ orm, seed }) => {
+  const { call, asAdmin } = await inventory(orm, seed);
+  const admin = await asAdmin();
+  const lab = await call(admin, "inventory.addCategory", { name: "Lab equipment" });
+  const { categoryId } = lab!;
+
+  await call(admin, "inventory.changeCategory", { categoryId, active: false });
+  await call(admin, "inventory.changeCategory", { categoryId, name: "Laboratory" });
+
+  const [row] = await orm
+    .select()
+    .from(inventoryCategories)
+    .where(eq(inventoryCategories.id, categoryId as string));
+  expect(row).toMatchObject({ name: "Laboratory", active: false });
 });

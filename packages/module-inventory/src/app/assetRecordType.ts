@@ -19,8 +19,10 @@ import { inRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { type Asset, assetRepository, inventoryAssets, inventoryModels } from "../db";
 import { readsEveryAsset } from "./access";
+import { ADD_ASSET_PARAMS } from "./assetActions";
 import { ASSET_FIELDS, EDITABLE_ASSET_FIELDS, PURCHASE_PRICE } from "./assetFields";
 import { ASSET } from "./names";
+import { refuseInvalidValue } from "./refuseInvalidValue";
 
 /**
  * A stock asset's subject: nobody's id, so only a scope on "all" reaches it, where a public record
@@ -149,6 +151,9 @@ export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegis
     },
     fieldSaved: async (_ctx, tx, { recordId, field, newValue }) => {
       if (field === "model") await assetRepository(tx).retitle({ id: recordId });
+      if (field === "serialNumber") {
+        refuseInvalidValue(ADD_ASSET_PARAMS.shape.serialNumber, field, newValue);
+      }
       if (field === PURCHASE_PRICE && (parseMoney(newValue)?.minor ?? 0n) < 0n) {
         throw new ApplicationError("INVALID_INPUT", "A purchase price can't be below zero.");
       }

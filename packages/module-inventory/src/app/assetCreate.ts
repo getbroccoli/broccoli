@@ -66,7 +66,10 @@ export function createAssets(
   };
 }
 
-/** Why each row can't be added, before any is: its own values, a tag in use or on an earlier row, or an asset that is here already. */
+/**
+ * Why each row can't be added, before any is: its own values, a holder the importer may not hand
+ * it to, a tag in use or on an earlier row, or an asset that is here already.
+ */
 async function rowRefusals(
   orm: Orm | Tx,
   ctx: SecurityContext,
@@ -78,9 +81,13 @@ async function rowRefusals(
   const tags = checked.flatMap((row) => (row instanceof ApplicationError ? [] : (row.tag ?? [])));
   const taken = await assetRepository(orm).takenTags(tags);
   const added = await assetsAlreadyAdded(orm, checked);
+  const handsOut = (await ctx.recordScope(ASSET, "update")) === "all";
   const seen = new Set<string>();
   return checked.map((row) => {
     if (row instanceof ApplicationError) return row;
+    if (row.holder && !handsOut) {
+      return refusal("holder", "You can't hand out assets, so leave Holder empty.");
+    }
     if (row.tag && taken.has(row.tag)) return takenTag(row.tag);
     const existing = added.get(deviceKey(row.model, row.serialNumber));
     if (existing) {

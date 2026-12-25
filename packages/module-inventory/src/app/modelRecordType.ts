@@ -8,8 +8,10 @@ import {
 
 import { assetRepository, inventoryModels } from "../db";
 import { refuseInactiveCategory } from "./activeCategory";
+import { ADD_MODEL_PARAMS } from "./modelActions";
 import { refuseTakenModelName } from "./modelNames";
 import { ASSET, CATEGORY_RECORD_TYPE, MODEL } from "./names";
+import { refuseInvalidValue } from "./refuseInvalidValue";
 
 export const MODEL_FIELDS: FieldDescription[] = [
   { name: "name", label: "Name", kind: "text", required: true, searchable: true, sortable: true },
@@ -67,6 +69,9 @@ export function modelRecordType(orm: Orm): RecordTypeRegistration {
     }),
     // A model's name titles its assets.
     fieldSaved: async (_ctx, tx, { recordId, field, newValue }) => {
+      if (field === "name" || field === "manufacturer" || field === "supportContact") {
+        refuseInvalidValue(ADD_MODEL_PARAMS.shape[field], field, newValue);
+      }
       if (field === "name" && typeof newValue === "string") {
         await refuseTakenModelName(tx, newValue, recordId);
         await assetRepository(tx).retitle({ modelId: recordId });

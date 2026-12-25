@@ -68,7 +68,12 @@
 
 .labels-company,
 .labels-model {
+  display: -webkit-box;
+  overflow: hidden;
+  flex: none;
   margin: 0;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
   font-size: 8pt;
   line-height: 1.15;
@@ -79,11 +84,18 @@
 }
 
 .labels-tag {
+  flex: none;
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: 16pt;
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.01em;
+}
+
+.labels-tag-long {
+  font-size: 9pt;
+  line-height: 1.1;
 }
 
 @media print {

@@ -13,10 +13,11 @@ const NAME_INDEX = "inventory_categories_name_idx";
 const MAX_NAME_LENGTH = 60;
 
 const ADD_CATEGORY = z.strictObject({ name: z.string() });
+/** Only what changed: a drawer opened before someone else's change must not write the rest back. */
 const CHANGE_CATEGORY = z.strictObject({
   categoryId: z.uuid(),
-  name: z.string(),
-  active: z.boolean(),
+  name: z.string().optional(),
+  active: z.boolean().optional(),
 });
 const MOVE_CATEGORY = z.strictObject({
   categoryId: z.uuid(),
@@ -43,7 +44,7 @@ export function categoryActions(logger: Logger) {
       params: CHANGE_CATEGORY,
       run: async (ctx, tx, input) => {
         ctx.require(MANAGE_CATEGORIES);
-        const categoryId = await renameCategory(tx, input);
+        const categoryId = await updateCategory(tx, input);
         logger.info({ categoryId, active: input.active }, "Category changed");
         return { categoryId };
       },
@@ -103,22 +104,23 @@ async function insertCategory(tx: Tx, name: string): Promise<string> {
   }
 }
 
-async function renameCategory(
+async function updateCategory(
   tx: Tx,
   { categoryId, name, active }: ChangeCategory,
 ): Promise<string> {
-  const trimmed = categoryName(name);
-  await refuseTakenName(tx, trimmed, categoryId);
+  const trimmed = name === undefined ? undefined : categoryName(name);
+  if (trimmed !== undefined) await refuseTakenName(tx, trimmed, categoryId);
   try {
     const [changed] = await ormOf(tx)
       .update(inventoryCategories)
-      .set({ name: trimmed, active })
+      // The id keeps the update valid when nothing changed.
+      .set({ id: categoryId, name: trimmed, active })
       .where(eq(inventoryCategories.id, categoryId))
       .returning({ id: inventoryCategories.id });
     if (!changed) throw missingCategory();
     return changed.id;
   } catch (error) {
-    if (isUniqueViolation(error, NAME_INDEX)) throw nameTaken(trimmed);
+    if (trimmed && isUniqueViolation(error, NAME_INDEX)) throw nameTaken(trimmed);
     throw error;
   }
 }

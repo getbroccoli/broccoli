@@ -33,7 +33,7 @@ export function ImportColumnsStep({ file, mapping, fields, label, onMap }: Props
                 <th scope="col" className={`px-4 py-3 font-medium ${FIRST_COLUMN}`}>
                   {t("records.import.columns.fileColumn")}
                 </th>
-                <th scope="col" className="px-4 py-3 font-medium">
+                <th scope="col" className="px-4 py-3 font-medium max-md:hidden">
                   {t("records.import.columns.example")}
                 </th>
                 <th scope="col" className="px-4 py-3 font-medium">
@@ -47,11 +47,18 @@ export function ImportColumnsStep({ file, mapping, fields, label, onMap }: Props
             <tbody>
               {file.columns.map(({ header, samples }, column) => {
                 const field = fieldOf(column);
+                const example = samples.find((sample) => sample.trim() !== "") ?? "";
                 return (
                   <tr className="border-b border-border last:border-0" key={column}>
-                    <td className={`px-4 py-2.5 font-medium ${FIRST_COLUMN}`}>{header}</td>
-                    <td className="px-4 py-2.5 max-w-48 truncate text-muted-foreground">
-                      {samples.find((sample) => sample.trim() !== "") ?? ""}
+                    <td className={`px-4 py-2.5 font-medium ${FIRST_COLUMN}`}>
+                      {header}
+                      {/* Under its column on a phone, so the field picker beside it fits. */}
+                      <span className="block max-w-28 truncate text-[13px] font-normal text-muted-foreground md:hidden">
+                        {example}
+                      </span>
+                    </td>
+                    <td className="max-w-48 truncate px-4 py-2.5 text-muted-foreground max-md:hidden">
+                      {example}
                     </td>
                     <td className="px-4 py-2.5">
                       <select

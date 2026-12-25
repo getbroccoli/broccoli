@@ -52,6 +52,46 @@ test("reports a missing model instead of creating it when the importer may not c
   ]);
 });
 
+test("refuses a holder at Review when the importer may not hand out assets", async ({
+  orm,
+  seed,
+}) => {
+  const { imports, call, as, module } = await inventory(orm, seed);
+  await call(await as("inventory.MANAGER"), "inventory.addModel", {
+    name: "Laptop",
+    category: CATEGORY.OTHER,
+  });
+  await seed.employee({ email: "sam@example.com" });
+  const caller = signedIn(orm, {
+    employeeId: (await seed.employee()).id,
+    grants: [
+      ...PERMISSION_PROFILES.EMPLOYEE.grants,
+      ...module.permissions.grants!.EMPLOYEE!,
+      {
+        key: "asset.add",
+        object: "inventory.asset",
+        actions: ["create", "read"],
+        scope: "all",
+      },
+    ],
+  });
+  const sheet = "Model,Holder\nLaptop,sam@example.com\nLaptop,";
+  const file = await imports.readFile(caller, ASSET_TYPE, bytes(sheet));
+
+  const reviewed = await imports.review(caller, ASSET_TYPE, file);
+
+  expect(reviewed.rows.map(({ problems }) => problems)).toEqual([
+    [
+      {
+        field: "holder",
+        code: "RECORD_REFUSED",
+        text: "You can't hand out assets, so leave Holder empty.",
+      },
+    ],
+    [],
+  ]);
+});
+
 test("matches columns by their header names when AI is off", async ({ orm, seed }) => {
   const { imports, as } = await inventory(orm, seed);
   const manager = await as("inventory.MANAGER");

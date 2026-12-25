@@ -32,7 +32,14 @@ export function CategoryDrawer({ category, onClose }: Props) {
   const nameInput = useRef<HTMLInputElement>(null);
 
   const save = async () => {
-    const valuesJson = category ? { categoryId: category.id, name, active } : { name };
+    const valuesJson = category
+      ? {
+          categoryId: category.id,
+          // Only what changed here, so a change someone else saved meanwhile stays.
+          ...(name !== category.name && { name }),
+          ...(active !== category.active && { active }),
+        }
+      : { name };
     try {
       await call({
         variables: {
@@ -142,7 +149,7 @@ function ShownFields({ category }: { category: CategoryRow }) {
           ))}
         </ul>
       )}
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm [overflow-wrap:anywhere] text-muted-foreground">
         {t("settings.inventory.own.before")}{" "}
         <a
           href="/settings/custom-fields?record=inventory.Asset"
