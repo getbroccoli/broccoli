@@ -20,6 +20,7 @@ import {
 import { agentConnectionService } from "./agentConnectionService";
 import { fileStorage } from "./statelessServices";
 import { testTransactor } from "./testTransactor";
+import { registeredProfiles } from "./testProfiles";
 
 /** The records handle, reading history and attachments of `recordTypes`, writing custom fields with `setFields`. */
 export function recordsHandle(
@@ -42,7 +43,7 @@ export function recordsHandle(
       securityForWrite,
     },
     setFields,
-    createEmployeesHandle({ orm }),
+    createEmployeesHandle({ orm, profiles: registeredProfiles }),
     () => labels,
     createRecordAuthorEmployees({ orm }),
   );
@@ -87,7 +88,7 @@ export function recordImportService(
     transact: testTransactor(orm),
     logger: createLogger("silent"),
     companyCurrency: { read: () => Promise.resolve("GBP") },
-    employees: createEmployeesHandle({ orm }),
+    employees: createEmployeesHandle({ orm, profiles: registeredProfiles }),
     ...imports,
   });
 }

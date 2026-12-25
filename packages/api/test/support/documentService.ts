@@ -14,6 +14,7 @@ import { createEmployeesHandle, securityForWrite } from "../../src/modules/emplo
 import { recordsHandle } from "./recordsHandle";
 import { signedIn } from "./signedIn";
 import { fileStorage } from "./statelessServices";
+import { registeredProfiles } from "./testProfiles";
 import { testTransactor } from "./testTransactor";
 import type { TestSeed } from "./testSeed";
 
@@ -58,7 +59,7 @@ export function documentService(
     orm,
     transact: testTransactor(orm),
     logger: createLogger("silent"),
-    employees: createEmployeesHandle({ orm }),
+    employees: createEmployeesHandle({ orm, profiles: registeredProfiles }),
     files: fileStorage,
     records: documentRecords(orm),
     ...overrides,
@@ -101,7 +102,7 @@ export function documentFolderService(
 ) {
   return createDocumentFolderService({
     orm,
-    employees: createEmployeesHandle({ orm }),
+    employees: createEmployeesHandle({ orm, profiles: registeredProfiles }),
     transact: testTransactor(orm),
     logger: createLogger("silent"),
     ...overrides,

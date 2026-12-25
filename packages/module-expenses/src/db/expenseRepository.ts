@@ -63,10 +63,10 @@ export interface ExpenseRepository {
   /** The expenses among these ids that `readable` lets through, if given. */
   findByIds(ids: readonly string[], readable?: Condition): Promise<StoredExpense[]>;
   /**
-   * The expenses in these claims or rejected out of them that `readable` lets through, earliest
-   * spend first.
+   * The expenses in these claims or rejected out of them that `readable` lets through, if given,
+   * earliest spend first.
    */
-  findByClaimIds(claimIds: readonly string[], readable: Condition): Promise<StoredExpense[]>;
+  findByClaimIds(claimIds: readonly string[], readable?: Condition): Promise<StoredExpense[]>;
   /** These expenses, locked for update, in id order. */
   lockByIds(ids: readonly string[]): Promise<StoredExpense[]>;
   /** The lines of these expenses, by position. */

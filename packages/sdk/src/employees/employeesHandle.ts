@@ -1,6 +1,6 @@
 import type { CalendarDate } from "../dates";
 import type { Connection, PageArgs, Tx } from "../db";
-import type { SecurityContext } from "../security";
+import type { PermissionObject, RecordAction, SecurityContext } from "../security";
 import type { Employee, EmploymentPeriod } from "./employee";
 import type { Location } from "./locationName";
 import type { TermsSetup } from "./termsSetup";
@@ -61,6 +61,16 @@ export interface TrustedEmployees {
     until: CalendarDate;
     move?: TermsMovePreview;
   }): Promise<Map<string, WorkingWeek[]>>;
+  /**
+   * For each employee, the people whose permissions let them do `action` to that employee's
+   * records of `object`, by name: only people who can sign in and have not left. Their own
+   * records count, so leave the employee out to ask who else may.
+   */
+  readWhoMay(question: {
+    object: PermissionObject;
+    action: RecordAction;
+    employeeIds: readonly string[];
+  }): Promise<Map<string, Employee[]>>;
   /**
    * Locks the existing employees in id order until the transaction ends and returns their ids, so
    * work on them and employee changes take turns; missing ones are left out.

@@ -34,9 +34,11 @@ async function finishClaimApproval(
   tx: Tx,
   finished: DomainEvents["approvals.approval_finished"],
 ): Promise<void> {
+  // The claim waits for the new run. Locking it here, after its tasks, could deadlock a withdrawal.
+  if (finished.endedWithoutOutcome === "replaced") return;
   const claim = await claimRepository(tx).lock(finished.recordId);
-  // A withdrawn claim cancelled its own approval; a replaced one waits for the new run.
-  if (claim?.status !== "submitted" || finished.endedWithoutOutcome === "replaced") return;
+  // A withdrawn claim cancelled its own approval.
+  if (claim?.status !== "submitted") return;
   const ref: Cause = { kind: "PROCESS_RUN", ref: finished.runId };
   if (!finished.outcome) {
     await withdrawUndecided(records, tx, claim, ref);

@@ -139,7 +139,7 @@ export function employeesModule({
     ...createDepartmentService(dependencies),
     ...createLocationService(dependencies),
     ...createTermsService({ ...dependencies, termsParts }),
-    ...createTermsPublishService({ ...dependencies, termsParts }),
+    ...createTermsPublishService({ ...dependencies, termsParts, profiles }),
     ...createWorkingPatternService(dependencies),
     ...createEmployeeWorkingPatternService(dependencies),
     ...createEmployeeTermsService(dependencies),

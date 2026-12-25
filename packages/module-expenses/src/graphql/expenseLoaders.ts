@@ -11,6 +11,9 @@ import {
   type ExpenseCheckService,
   type ExpenseService,
   type ExpenseView,
+  type PayoutService,
+  type SameReceipt,
+  type SameReceiptService,
 } from "../app";
 import type { ExpenseCheck, ExpenseCheckCode } from "../domain";
 
@@ -21,6 +24,8 @@ export function expenseLoaders({
   claims,
   checks,
   tasks,
+  payouts,
+  sameReceipts,
   perRequest,
 }: {
   categories: CategoryService;
@@ -28,6 +33,8 @@ export function expenseLoaders({
   claims: ClaimService;
   checks: ExpenseCheckService;
   tasks: Tasks;
+  payouts: PayoutService;
+  sameReceipts: SameReceiptService;
   perRequest: PerRequest;
 }) {
   return perRequest((context) => {
@@ -35,31 +42,38 @@ export function expenseLoaders({
     let currency: Promise<string> | undefined;
     return {
       currency: () => (currency ??= expenses.readCurrency(ctx)),
-      warnings: new DataLoader(async (ids: readonly string[]) => {
+      warnings: loaderOf(async (ids) => {
         const found = await checks.warningsFor(ctx, ids);
-        return ids.map((id) => (found.get(id) ?? []).map(warningOf));
-      }),
-      categories: new DataLoader<string, ExpenseCategory | null>(async (ids) => {
-        const byId = new Map((await categories.listCategories(ctx)).map((c) => [c.id, c]));
-        return ids.map((id) => byId.get(id) ?? null);
-      }),
-      expenses: new DataLoader<string, ExpenseView | null>(async (ids) => {
-        const read = await expenses.readExpenses(ctx, ids);
-        return ids.map((id) => read.get(id) ?? null);
-      }),
-      claims: new DataLoader<string, ClaimView | null>(async (ids) => {
-        const read = await claims.readClaims(ctx, ids);
-        return ids.map((id) => read.get(id) ?? null);
-      }),
-      claimHolders: new DataLoader<string, OpenTaskHolder | null>(async (ids) => {
-        const holders = await tasks.listOpenTaskHolders(ctx, CLAIM_RECORD_TYPE, ids);
-        return ids.map((id) => holders.get(id) ?? null);
-      }),
-      claimExpenses: new DataLoader<string, ExpenseView[]>(async (ids) => {
-        const read = await expenses.readClaimExpenses(ctx, ids);
-        return ids.map((id) => read.get(id) ?? []);
-      }),
+        return new Map([...found].map(([id, checked]) => [id, checked.map(warningOf)]));
+      }, []),
+      sameReceipts: loaderOf<SameReceipt[]>((ids) => sameReceipts.readSameReceipts(ctx, ids), []),
+      categories: loaderOf<ExpenseCategory | null>(
+        async () => new Map((await categories.listCategories(ctx)).map((c) => [c.id, c])),
+        null,
+      ),
+      expenses: loaderOf<ExpenseView | null>((ids) => expenses.readExpenses(ctx, ids), null),
+      claims: loaderOf<ClaimView | null>((ids) => claims.readClaims(ctx, ids), null),
+      claimHolders: loaderOf<OpenTaskHolder | null>(
+        (ids) => tasks.listOpenTaskHolders(ctx, CLAIM_RECORD_TYPE, ids),
+        null,
+      ),
+      colleaguesWhoPay: loaderOf<string[] | null>(
+        (ids) => payouts.readColleaguesWhoPay(ctx, ids),
+        null,
+      ),
+      claimExpenses: loaderOf<ExpenseView[]>((ids) => expenses.readClaimExpenses(ctx, ids), []),
     };
+  });
+}
+
+/** One batched read by id; an id it does not answer loads as `missing`. */
+function loaderOf<Value>(
+  read: (ids: readonly string[]) => Promise<ReadonlyMap<string, Value>>,
+  missing: Value,
+) {
+  return new DataLoader<string, Value>(async (ids) => {
+    const found = await read(ids);
+    return ids.map((id) => found.get(id) ?? missing);
   });
 }
 

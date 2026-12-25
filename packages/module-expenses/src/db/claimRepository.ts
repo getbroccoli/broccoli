@@ -57,6 +57,8 @@ export interface ClaimRepository {
     >,
   ): Promise<StoredClaim>;
   findByIds(ids: readonly string[]): Promise<StoredClaim[]>;
+  /** These employees' claims that wait for a decision. */
+  findSubmitted(employeeIds: readonly string[]): Promise<StoredClaim[]>;
   /** The claim locked for update, or null. */
   lock(id: string): Promise<StoredClaim | null>;
   /** These claims locked for update, in id order. */
@@ -103,6 +105,17 @@ export function claimRepository(db: Orm | Tx): ClaimRepository {
             .select()
             .from(expenseClaims)
             .where(inArray(expenseClaims.id, [...ids])),
+    findSubmitted: (employeeIds) =>
+      orm()
+        .select()
+        .from(expenseClaims)
+        .where(
+          and(
+            inArray(expenseClaims.employeeId, [...employeeIds]),
+            eq(expenseClaims.status, "submitted"),
+          ),
+        )
+        .orderBy(asc(expenseClaims.id)),
     async lock(id) {
       const [row] = await orm()
         .select()

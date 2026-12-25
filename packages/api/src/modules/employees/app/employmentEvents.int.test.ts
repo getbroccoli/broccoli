@@ -113,11 +113,62 @@ test("an unchanged start date or an unrelated edit publishes no start date event
   expect(changed).toEqual([]);
 });
 
+test("changing a manager says who no longer manages whom, once per manager", async ({
+  orm,
+  seed,
+}) => {
+  const [mia, noah, ivy] = [await seed.employee(), await seed.employee(), await seed.employee()];
+  const [first, second, unmanaged] = [
+    await seed.employee(),
+    await seed.employee(),
+    await seed.employee(),
+  ];
+  await seed.manager(first.id, mia.id);
+  await seed.manager(second.id, noah.id);
+  const { transact, managerChanged } = employmentEvents(orm);
+
+  await employeeServices(orm, { transact }).setManagers(OWNER, {
+    employeeIds: [first.id, second.id, unmanaged.id],
+    managerId: ivy.id,
+  });
+
+  expect(managerChanged).toEqual([
+    { employeeIds: [first.id], previousManagerId: mia.id },
+    { employeeIds: [second.id], previousManagerId: noah.id },
+  ]);
+});
+
+test("setting the same manager again publishes no manager event", async ({ orm, seed }) => {
+  const manager = await seed.employee();
+  const employee = await seed.employee();
+  await seed.manager(employee.id, manager.id);
+  const { transact, managerChanged } = employmentEvents(orm);
+
+  await employeeServices(orm, { transact }).setManagers(OWNER, {
+    employeeIds: [employee.id],
+    managerId: manager.id,
+  });
+
+  expect(managerChanged).toEqual([]);
+});
+
+test("deleting a manager says they no longer manage their reports", async ({ orm, seed }) => {
+  const manager = await seed.employee();
+  const employee = await seed.employee();
+  await seed.manager(employee.id, manager.id);
+  const { transact, managerChanged } = employmentEvents(orm);
+
+  await employeeServices(orm, { transact }).deleteEmployee(OWNER, { id: manager.id });
+
+  expect(managerChanged).toEqual([{ employeeIds: [employee.id], previousManagerId: manager.id }]);
+});
+
 const PERSON = { firstName: "Sam", lastName: "Stone", email: "sam@example.com" };
 
 function employmentEvents(orm: Orm) {
   const added: DomainEvents["employees.added"][] = [];
   const changed: DomainEvents["employees.start_date_changed"][] = [];
+  const managerChanged: DomainEvents["employees.manager_changed"][] = [];
   const eventBus = createEventBus(createLogger("silent"));
   eventBus.subscribe({
     "employees.added": (event) => {
@@ -128,6 +179,10 @@ function employmentEvents(orm: Orm) {
       changed.push(event);
       return Promise.resolve();
     },
+    "employees.manager_changed": (event) => {
+      managerChanged.push(event);
+      return Promise.resolve();
+    },
   });
-  return { transact: transactor(orm, eventBus), added, changed };
+  return { transact: transactor(orm, eventBus), added, changed, managerChanged };
 }

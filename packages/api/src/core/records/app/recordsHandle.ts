@@ -156,6 +156,8 @@ export function createRecordsHandle(
     setFields,
     listAttachments: (ctx, recordType, recordIds) =>
       attachmentService().listMany(ctx, recordType, recordIds),
+    findSameFiles: (ctx, recordType, recordIds) =>
+      attachmentService().findSameFiles(ctx, recordType, recordIds),
     attachmentUploadLink: (ctx, input) => attachmentService().attachmentUploadLink(ctx, input),
     listLabels: (...args) => labels().listLabels(...args),
     setLabels: (...args) => labels().setLabels(...args),

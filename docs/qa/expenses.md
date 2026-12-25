@@ -39,7 +39,8 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] Withdraw a submitted claim: its expenses go back to not claimed.
 - [ ] With more than 200 rows, My expenses and My claims have "Next page" and "First page"; their totals count every row.
 - [ ] Two expenses with the same receipt file say "Same receipt as" and name the other one.
-- [ ] When the employee's manager changes while a claim waits, the old manager's task says to ask for the claim to be withdrawn and sent again; sent again, it goes to the new manager.
+- [ ] When the employee's manager changes while a claim waits, the claim leaves the old manager's tasks, and the new manager gets the task and its email. An approved claim keeps its approver.
+- [ ] Two people claim the same receipt file: Finance sees "Same receipt as" with the other person's name on both claims, on each expense and under "To pay", and it opens the other claim. Neither claimant sees anything; the claims can still be approved and paid.
 - [ ] The manager and Finance see whose claim or expense they opened; another employee's address says it can't be found and links back to Expenses.
 
 ## Pay
@@ -54,6 +55,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] With more than 50 claims picked, "Mark paid" says beside its buttons that 50 is the most at a time, on a phone too.
 - [ ] The "paid" email ends "by bank transfer" or "through payroll"; for another method it gives only the day.
 - [ ] Removing someone from People says how many of their claims aren't paid yet; with none, it says nothing.
+- [ ] With two people who may pay, "Mark paid" on your own claim is off and names who can pay it; picked with others, the payment is refused and names your claim. With nobody else who may pay, you can pay it.
 - [ ] Undo paid puts the claim back under "To pay".
 - [ ] With more than 200 rows, To pay, All, Paid and the Expenses tab have "Next page" and "First page"; a changed filter starts again at the first page.
 - [ ] Paying every claim of a later page shows the first page. Pressing Back while the payment runs leaves you where you went.

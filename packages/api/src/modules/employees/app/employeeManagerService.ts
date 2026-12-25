@@ -124,6 +124,11 @@ export async function changeManagers(
   );
   const changed = employeeIds.filter((employeeId) => changes.get(employeeId)!.length > 0);
   await employments.setManagers(new Map(changed.map((id) => [id, after?.id ?? null])), today);
+  for (const [previousManagerId, ids] of Map.groupBy(changed, (id) => beforeIds.get(id))) {
+    if (previousManagerId) {
+      tx.publish("employees.manager_changed", { employeeIds: ids, previousManagerId });
+    }
+  }
   return changes;
 }
 

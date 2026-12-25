@@ -4,6 +4,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { expenseSentBackEmail } from "./expenseSentBack.email";
 import {
+  actingAs,
   ADMIN,
   decideAll,
   expect,
@@ -11,6 +12,7 @@ import {
   expensesServices,
   financeEmployee,
   recordMeal,
+  registeredProfiles,
   test,
   type TestSeed,
 } from "#test/support";
@@ -211,6 +213,101 @@ test("a future paid-on date is refused", async ({ orm, seed }) => {
   });
 });
 
+test("a finance holder cannot mark their own claim paid when a colleague can", async ({
+  orm,
+  seed,
+}) => {
+  const { services, finance, manager } = await payable(orm, seed);
+  await financeEmployee(orm, seed, { firstName: "Priya", lastName: "Shah" });
+  const own = await ownClaimToPay(services, seed, finance, manager);
+
+  await expect(markByPayroll(services, finance.ctx, [own.claimId])).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: "“Client trip” is your own claim. Priya Shah can mark it paid.",
+  });
+});
+
+test("a colleague marks a finance holder's claim paid", async ({ orm, seed }) => {
+  const { services, finance, manager } = await payable(orm, seed);
+  const priya = await financeEmployee(orm, seed, { firstName: "Priya", lastName: "Shah" });
+  const own = await ownClaimToPay(services, seed, finance, manager);
+
+  const [paid] = await markByPayroll(services, priya.ctx, [own.claimId]);
+
+  expect(paid).toMatchObject({ id: own.claimId, status: "paid" });
+});
+
+test("the only person who pays claims marks their own paid", async ({ orm, seed }) => {
+  const { services, finance, manager } = await payable(orm, seed);
+  const own = await ownClaimToPay(services, seed, finance, manager);
+
+  const [paid] = await markByPayroll(services, finance.ctx, [own.claimId]);
+
+  expect(paid).toMatchObject({ id: own.claimId, status: "paid" });
+});
+
+test("a batch with the caller's own claim pays nothing", async ({ orm, seed }) => {
+  const { services, finance, aisha, manager } = await payable(orm, seed);
+  await financeEmployee(orm, seed, { firstName: "Priya", lastName: "Shah" });
+  const other = await toPay(services, aisha, manager, "Leeds client visit", "186.40");
+  const own = await ownClaimToPay(services, seed, finance, manager);
+
+  await expect(
+    markByPayroll(services, finance.ctx, [other.claimId, own.claimId]),
+  ).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: "“Client trip” is your own claim. Priya Shah can mark it paid.",
+  });
+
+  const claims = await services.claims.readClaims(ADMIN, [other.claimId, own.claimId]);
+  expect([...claims.values()].map(({ status }) => status)).toEqual(["to_pay", "to_pay"]);
+});
+
+test("acting as the only other payer does not let someone pay their own claim", async ({
+  orm,
+  seed,
+}) => {
+  const { services, finance, manager } = await payable(orm, seed);
+  const priya = await financeEmployee(orm, seed, { firstName: "Priya", lastName: "Shah" });
+  await seed.manager(priya.id, finance.id);
+  const own = await ownClaimToPay(services, seed, finance, manager);
+  const asPriya = actingAs(orm, {
+    actor: finance.ctx,
+    employeeId: priya.id,
+    profiles: ["EMPLOYEE", "expenses.FINANCE"],
+    definitions: registeredProfiles(),
+  });
+
+  await expect(markByPayroll(services, asPriya, [own.claimId])).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: "“Client trip” is your own claim. Priya Shah can mark it paid.",
+  });
+});
+
+test("a refused own payment names the colleagues by name", async ({ orm, seed }) => {
+  const { services, finance, manager } = await payable(orm, seed);
+  await financeEmployee(orm, seed, { firstName: "Tom", lastName: "Reed" });
+  await financeEmployee(orm, seed, { firstName: "Priya", lastName: "Shah" });
+  const own = await ownClaimToPay(services, seed, finance, manager);
+
+  await expect(markByPayroll(services, finance.ctx, [own.claimId])).rejects.toMatchObject({
+    message: "“Client trip” is your own claim. Priya Shah or Tom Reed can mark it paid.",
+  });
+});
+
+test("a finance holder reads which colleagues pay their claims", async ({ orm, seed }) => {
+  const { services, finance, aisha } = await payable(orm, seed);
+  const alone = await services.payouts.readColleaguesWhoPay(finance.ctx, [finance.id]);
+  const priya = await financeEmployee(orm, seed, { firstName: "Priya", lastName: "Shah" });
+
+  const joined = await services.payouts.readColleaguesWhoPay(finance.ctx, [finance.id, aisha.id]);
+  const claimant = await services.payouts.readColleaguesWhoPay(aisha.ctx, [aisha.id]);
+
+  expect(alone).toEqual(new Map());
+  expect(joined).toEqual(new Map([[finance.id, [priya.id]]]));
+  expect(claimant).toEqual(new Map());
+});
+
 /** Finance, Aisha, Sam and their manager, with the accounts Finance would read. */
 async function payable(
   orm: Orm,
@@ -257,6 +354,20 @@ async function toPay(
     result: { items: decideAll(1, "approved"), comment: null },
   });
   return { claimId: claim.id, expenseId: expense.id };
+}
+
+/** The finance holder's own claim, approved by their manager. */
+async function ownClaimToPay(services: Services, seed: TestSeed, finance: Person, manager: Person) {
+  await seed.manager(finance.id, manager.id);
+  return toPay(services, finance, manager, "Client trip", "86.00");
+}
+
+function markByPayroll(services: Services, ctx: SecurityContext, claimIds: string[]) {
+  return services.payouts.markPaid(
+    ctx,
+    { claimIds, paidOn: "2026-12-16", method: "payroll", reference: null },
+    TODAY,
+  );
 }
 
 function mark(services: Services, ctx: SecurityContext, claimIds: string[], paidOn = "2026-12-16") {

@@ -121,6 +121,11 @@ export interface TrustedApprovals {
     }): Promise<{
         runId: string;
     } | null>;
+    moveApproval(move: {
+        fromEmployeeId: string;
+        reason: string;
+        request: ApprovalRequest;
+    }): Promise<boolean>;
     requestApproval(request: ApprovalRequest): Promise<void>;
 }
 

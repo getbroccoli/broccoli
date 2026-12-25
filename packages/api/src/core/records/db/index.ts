@@ -8,6 +8,7 @@ export {
 } from "./recordHistoryRepository";
 export {
   ATTACHMENT_SORT_VALUES,
+  type AttachmentAge,
   type AttachmentSortValues,
   type NewRecordAttachment,
   recordAttachmentRepository,

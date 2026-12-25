@@ -1,4 +1,5 @@
-import { and, asc, eq, gt, gte, inArray } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, ne } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 import type { KeysetRow } from "@getbroccoli/sdk/db";
@@ -25,6 +26,11 @@ export interface RecordAttachmentRepository {
     recordType: RecordType,
     recordIds: readonly string[],
   ): Promise<StoredRecordAttachment[]>;
+  /** Each file of these records with every file of another record of its type that has its hash. */
+  findSameFiles(
+    recordType: RecordType,
+    recordIds: readonly string[],
+  ): Promise<{ file: AttachmentAge; other: AttachmentAge }[]>;
   /** Matches the requested attachments belonging to this record. */
   findForRecordByIds(
     recordType: RecordType,
@@ -61,6 +67,9 @@ export interface NewRecordAttachment {
 export interface StoredRecordAttachment extends RecordAttachment {
   fileId: string;
 }
+
+/** Whose attachment it is and since when: what decides who may see it. */
+export type AttachmentAge = Pick<StoredRecordAttachment, "recordId" | "addedAt">;
 
 /** An attachment's sort values in a cursor: its id. */
 export type AttachmentSortValues = [string];
@@ -133,6 +142,32 @@ export function recordAttachmentRepository(db: Orm | Tx): RecordAttachmentReposi
         )
         .orderBy(asc(recordAttachments.id));
       return rows.map(toStored);
+    },
+
+    findSameFiles: async (recordType, recordIds) => {
+      if (recordIds.length === 0) return [];
+      const other = alias(recordAttachments, "other");
+      return orm()
+        .select({
+          file: { recordId: recordAttachments.recordId, addedAt: recordAttachments.addedAt },
+          other: { recordId: other.recordId, addedAt: other.addedAt },
+        })
+        .from(recordAttachments)
+        .innerJoin(
+          other,
+          and(
+            eq(other.sha256, recordAttachments.sha256),
+            eq(other.recordType, recordAttachments.recordType),
+            ne(other.recordId, recordAttachments.recordId),
+          ),
+        )
+        .where(
+          and(
+            eq(recordAttachments.recordType, recordType),
+            inArray(recordAttachments.recordId, [...recordIds]),
+          ),
+        )
+        .orderBy(asc(recordAttachments.recordId), asc(other.recordId));
     },
 
     findForRecordByIds: async (recordType, recordId, ids) => {

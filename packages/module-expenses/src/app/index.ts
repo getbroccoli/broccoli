@@ -40,6 +40,12 @@ export {
 export { createExpenseService, type ExpenseService } from "./expenseService";
 export { applyReceiptReads } from "./applyReceiptRead";
 export { expensesDemo } from "./expensesDemo";
+export {
+  createSameReceiptService,
+  type SameReceipt,
+  type SameReceiptService,
+} from "./sameReceipts";
+export { moveClaimsToNewManager } from "./claimApproval";
 export { finishClaimApprovals } from "./finishClaimApproval";
 export { expensesRecordTypes } from "./expensesRecordTypes";
 export type {

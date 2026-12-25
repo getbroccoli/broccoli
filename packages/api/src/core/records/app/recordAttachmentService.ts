@@ -22,7 +22,6 @@ import {
   canChange as canChangeRecord,
   canRead,
   checkedAttachmentTarget,
-  enabledRegistration,
   keptReasonOf,
   readableType,
   requireLockedAttachmentChange,
@@ -41,6 +40,7 @@ import {
   storeAttachment,
   storeOnCheckedRecord,
 } from "./recordAttachmentStore";
+import { findSameFiles, listMany } from "./recordAttachmentsOfMany";
 import { createRecordHistoryReaderService } from "./recordHistoryReaderService";
 import { createRecordHistoryService } from "./recordHistoryService";
 
@@ -90,6 +90,12 @@ export interface RecordAttachmentService extends RecordAttachmentLinkService {
     recordType: RecordType,
     recordIds: readonly string[],
   ): Promise<Map<string, RecordAttachment[]>>;
+  /** By canonical id, the other readable records of this type that hold a byte-identical file. */
+  findSameFiles(
+    ctx: SecurityContext,
+    recordType: RecordType,
+    recordIds: readonly string[],
+  ): Promise<Map<string, string[]>>;
   /** Adds a file the caller may change the record for; a history line keeps its name. */
   add(ctx: SecurityContext, input: RecordAttachmentInput): Promise<RecordAttachment>;
   /**
@@ -181,6 +187,9 @@ export function createRecordAttachmentService(
 
     listMany: (ctx, recordType, recordIds) =>
       listMany(ctx, recordType, recordIds, { orm, registry, reader }),
+
+    findSameFiles: (ctx, recordType, recordIds) =>
+      findSameFiles(ctx, recordType, recordIds, { orm, registry, reader }),
 
     add: async (ctx, input) => {
       const added = await storeOnCheckedRecord(
@@ -312,29 +321,4 @@ export function createRecordAttachmentService(
       );
     },
   };
-}
-
-/** Each requested record's readable attachments, by canonical id, in one query for all of them. */
-async function listMany(
-  ctx: SecurityContext,
-  recordType: RecordType,
-  recordIds: readonly string[],
-  { orm, registry, reader }: Pick<AttachmentLookup, "orm" | "registry" | "reader">,
-): Promise<Map<string, RecordAttachment[]>> {
-  const registration = enabledRegistration(registry, recordType);
-  if (!registration) return new Map();
-  const canonical = [...new Set(recordIds.flatMap((id) => registration.canonicalId(id) ?? []))];
-  const [readable, records] = await Promise.all([
-    reader.filterReadable(ctx, recordType, canonical),
-    registration.loadRecords(canonical),
-  ]);
-  const visible = canonical.filter((id) => readable.includes(id) && records.has(id));
-  const [stored, isVisible] = await Promise.all([
-    recordAttachmentRepository(orm).findByRecords(recordType, visible),
-    attachmentsVisibleTo(ctx, registration, visible),
-  ]);
-  const byRecord = new Map(visible.map((id) => [id, [] as RecordAttachment[]]));
-  for (const attachment of stored.filter(isVisible))
-    byRecord.get(attachment.recordId)?.push(attachment);
-  return byRecord;
 }

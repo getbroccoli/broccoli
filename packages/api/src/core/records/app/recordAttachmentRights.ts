@@ -9,7 +9,12 @@ import type {
 } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { recordAttachmentRepository, recordVersion, type StoredRecordAttachment } from "../db";
+import {
+  type AttachmentAge,
+  recordAttachmentRepository,
+  recordVersion,
+  type StoredRecordAttachment,
+} from "../db";
 import { recordFacts, recordRefusalDetails, recordValueDetails, registrationOf } from "../domain";
 import type { RecordHistoryReaderService } from "./recordHistoryReaderService";
 
@@ -228,7 +233,7 @@ export async function attachmentsVisibleTo(
   ctx: SecurityContext,
   registration: RecordTypeRegistration | undefined,
   recordIds: readonly string[],
-): Promise<(attachment: StoredRecordAttachment) => boolean> {
+): Promise<(attachment: AttachmentAge) => boolean> {
   const since = await registration?.attachmentsReadableSince?.(ctx, recordIds);
   return ({ recordId, addedAt }) => {
     const from = since?.get(recordId);

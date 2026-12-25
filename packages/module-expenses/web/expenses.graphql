@@ -73,6 +73,10 @@ fragment ExpenseRowParts on Expense {
     code
     text
   }
+  sameReceipts {
+    text
+    claimId
+  }
 }
 
 fragment ExpenseParts on Expense {
@@ -159,6 +163,7 @@ fragment ExpenseClaimParts on ExpenseClaim {
     employeeId
     since
   }
+  paidByColleagueIds
   canUndoFromList
   submittedTotal {
     ...ExpenseMoneyParts @unmask

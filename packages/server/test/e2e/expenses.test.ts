@@ -68,6 +68,23 @@ test("an employee adds two receipts, claims them with a title, sees it submitted
   });
 });
 
+test("a waiting claim follows its claimant to their new manager", async ({ env }) => {
+  const { browser: owner } = await env.signInAsOwner();
+  await allowClaimsWithoutAReceipt(owner);
+  const amira = await signInEmployee(env, "Amira");
+  const rachel = await signInEmployee(env, "Rachel");
+  const tom = await signInEmployee(env, "Tom");
+  await setManager(owner, amira.id, rachel.id);
+  const meals = await categoryId(amira.browser, "Meals");
+  const lunch = await recordExpense(amira.browser, "Pret", [{ categoryId: meals, amount: "9.60" }]);
+  await amira.browser.graphql(CLAIM, { input: { expenseIds: [lunch.id], title: null } });
+  expect(await claimHolders(amira.browser)).toEqual([rachel.id]);
+
+  await setManager(owner, amira.id, tom.id);
+
+  expect(await claimHolders(amira.browser)).toEqual([tom.id]);
+});
+
 test("an expense and a claim are found by an id in capitals", async ({ env }) => {
   const { browser: owner } = await env.signInAsOwner();
   await allowClaimsWithoutAReceipt(owner);
@@ -321,4 +338,26 @@ async function recordMileage(
   const created = await browser.graphql(CREATE_MILEAGE, { input });
   const { expense } = ((await created.json()) as MileageResponse).data.expenses.createMileage;
   return expense;
+}
+
+async function setManager(browser: Browser, employeeId: string, managerId: string) {
+  const changed = await browser.graphql(
+    `mutation SetManagers($input: EmployeeSetManagersInput!) {
+      employees { setManagers(input: $input) { error { __typename } } }
+    }`,
+    { input: { employeeIds: [employeeId], managerId } },
+  );
+  expect(await changed.json()).toEqual({ data: { employees: { setManagers: { error: null } } } });
+}
+
+async function claimHolders(browser: Browser): Promise<(string | undefined)[]> {
+  const listed = await browser.graphql(
+    `{ myExpenseClaims { edges { node { approvalHolder { employeeId } } } } }`,
+  );
+  const { data } = (await listed.json()) as {
+    data: {
+      myExpenseClaims: { edges: { node: { approvalHolder: { employeeId: string } | null } }[] };
+    };
+  };
+  return data.myExpenseClaims.edges.map(({ node }) => node.approvalHolder?.employeeId);
 }

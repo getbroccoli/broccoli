@@ -2,28 +2,22 @@ import { ApplicationError } from "@getbroccoli/sdk";
 import { type CalendarDate, laterOf } from "@getbroccoli/sdk/dates";
 import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
 import type { PublishedEvent } from "@getbroccoli/sdk/events";
-import type { RecordType } from "@getbroccoli/sdk/records";
 import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 
-import type { Task, TaskService } from "../../tasks";
-import { processRepository, runItemRepository, runStepRepository, type StoredProcess } from "../db";
+import type { TaskService } from "../../tasks";
+import { processRepository, runItemRepository, runStepRepository } from "../db";
 import {
-  APPROVAL_DECIDE_STEP,
   type CancelCause,
-  isBuiltInApprovalProcess,
   openTaskIdsOf,
-  type OutcomeRule,
-  outcomeOf,
   PROCESS_CANCELLED,
   type ProcessRun,
   type StepStatus,
   SUBJECT_REMOVED,
 } from "../domain";
-import type { TaskApprovalSubjectKey } from "../ports";
 import type { StepProgress } from "./processViews";
-import { runOutcomeView } from "./runOutcomeView";
 import type { RunEndings } from "./runEndings";
 import type { RunStarter } from "./runStarter";
+import { progressOf } from "./stepProgress";
 import type { StepStarter } from "./stepStarter";
 
 /**
@@ -72,6 +66,8 @@ export interface RecordWithdrawal {
   byEmployeeId: string | null;
   /** The run's cancel cause: a withdrawal, or the request being replaced by a newer one. */
   cause: "cancelled_because_record_was_withdrawn" | "cancelled_because_request_was_replaced";
+  /** Cancels only a run whose open tasks this person holds, or lost with a deleted assignee. */
+  onlyHeldByEmployeeId?: string;
 }
 
 export function createRunLifecycleService({
@@ -193,16 +189,23 @@ export function createRunLifecycleService({
       });
     },
 
-    async cancelRunOfRecord(
-      tx,
-      { processKeys, recordType, recordId, reason, byEmployeeId, cause },
-    ) {
+    async cancelRunOfRecord(tx, withdrawal) {
+      const { processKeys, recordType, recordId, reason, byEmployeeId, cause } = withdrawal;
       const found = await findRunInProgress(tx, processKeys, recordType, recordId);
       if (!found) return null;
       const { run, tasksChanged } = await lockRunWithOpenTasks(tasks, tx, found.id);
+      // A request that replaced this one meanwhile started the run to cancel instead.
+      if (run?.cancelCause === "cancelled_because_request_was_replaced") {
+        return this.cancelRunOfRecord(tx, withdrawal);
+      }
       // A decision that committed meanwhile ended the run, or a reset removed it: nothing is left.
       if (run?.status !== "in_progress") return null;
       if (tasksChanged) throw new ApplicationError("CONFLICT", RUN_CHANGED);
+      const holderId = withdrawal.onlyHeldByEmployeeId;
+      if (holderId) {
+        const open = await tasks.readTasksInTransaction(tx, run.openTaskIds());
+        if (open.some(({ assigneeEmployeeId }) => assigneeEmployeeId !== holderId)) return null;
+      }
       return cancelRun({ tasks, runEndings }, tx, run, {
         cause,
         reason,
@@ -272,45 +275,6 @@ async function findRunInProgress(
     if (run) return run;
   }
   return null;
-}
-
-/** How far the run is, and its outcome when the task is its outcome step's. */
-function progressOf(
-  run: ProcessRun,
-  { key, builtIn, name }: StoredProcess,
-  rule: OutcomeRule | null,
-  { task, stepKey }: { task: Task; stepKey: string },
-): StepProgress {
-  const counted = run.steps.filter(
-    ({ status }) => status !== "step_skipped" && status !== "step_not_reached",
-  );
-  const decides = stepKey === rule?.step;
-  const given = decides ? outcomeOf(rule, run) : null;
-  return {
-    processName: name,
-    subjectEmployeeId: run.subjectEmployeeId,
-    status: run.status,
-    endedAt: run.finishedAt ?? run.cancelledAt,
-    doneSteps: counted.filter(({ status }) => status === "step_completed").length,
-    totalSteps: counted.length,
-    decidesOutcome: decides,
-    outcome: given && runOutcomeView(given, rule!, task, given.finishedAt!),
-    approval: approvalSubjectOf(run, { key, builtIn }, stepKey),
-  };
-}
-
-/**
- * The record the task's step decides, for the decide step of a built-in manager or owner approval
- * only: a module's own process with a similar result form is no approval.
- */
-function approvalSubjectOf(
-  run: ProcessRun,
-  { key, builtIn }: Pick<StoredProcess, "key" | "builtIn">,
-  stepKey: string,
-): TaskApprovalSubjectKey | undefined {
-  const isApproval = isBuiltInApprovalProcess(key, builtIn);
-  if (!isApproval || stepKey !== APPROVAL_DECIDE_STEP) return undefined;
-  return { recordType: run.recordType as RecordType, recordId: run.recordId };
 }
 
 function byIds<Item extends { id: string }>(items: readonly Item[]): Map<string, Item> {

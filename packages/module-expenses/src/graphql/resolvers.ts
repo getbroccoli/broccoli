@@ -11,6 +11,7 @@ import type {
   ExpenseSettingsModel,
   OwnTotalsService,
   PayoutService,
+  SameReceiptService,
   SettingsService,
 } from "../app";
 import { selectionOf } from "./claimArgs";
@@ -34,25 +35,16 @@ export interface ExpensesResolverServices {
   checks: ExpenseCheckService;
   lines: ClaimLineExportService;
   payouts: PayoutService;
+  sameReceipts: SameReceiptService;
   totals: OwnTotalsService;
   tasks: Tasks;
   /** The API's per-request slot, for the resolvers' DataLoaders. */
   perRequest: PerRequest;
 }
 
-export function createResolvers({
-  categories,
-  settings,
-  expenses,
-  claims,
-  checks,
-  lines,
-  payouts,
-  totals,
-  tasks,
-  perRequest,
-}: ExpensesResolverServices): Resolvers {
-  const loaders = expenseLoaders({ categories, expenses, claims, checks, tasks, perRequest });
+export function createResolvers(services: ExpensesResolverServices): Resolvers {
+  const { categories, settings, expenses, claims, checks, lines, payouts, totals } = services;
+  const loaders = expenseLoaders(services);
   const travel = travelResolvers(expenses);
   const readSettings = async (context: {
     getActor: () => Parameters<SettingsService["read"]>[0];
@@ -234,6 +226,7 @@ export function createResolvers({
           flag: foreign.flag ? toEnum(foreign.flag) : null,
         },
       warnings: ({ id }, _args, context) => loaders(context).warnings.load(id),
+      sameReceipts: ({ id }, _args, context) => loaders(context).sameReceipts.load(id),
       // shortcut: one history query per expense; batch it when a list selects history.
       history: ({ id }, { first, after }, context) =>
         expenses.readHistory(context.getActor(), id, { first: first ?? undefined, after }),
@@ -267,6 +260,8 @@ export function createResolvers({
         const holder = await loaders(context).claimHolders.load(id);
         return holder && { employeeId: holder.assigneeEmployeeId, since: holder.since };
       },
+      paidByColleagueIds: ({ status, employeeId }, _args, context) =>
+        status === "to_pay" ? loaders(context).colleaguesWhoPay.load(employeeId) : null,
       expenses: ({ id }, _args, context) => loaders(context).claimExpenses.load(id),
     },
     ExpenseMoney: {
