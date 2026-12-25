@@ -299,6 +299,7 @@ type DrawerPlaceholderProps = {
 type DrawerProps = {
     busy?: boolean;
     unsaved?: boolean;
+    loading?: boolean;
     initialFocus?: RefObject<HTMLElement | null>;
     className?: string;
     onClose: () => void;

@@ -458,7 +458,7 @@ const sharedEn: {
     readonly "discard.title": "Discard your changes?";
     readonly "discard.titleOne": "Discard 1 unsaved change?";
     readonly "discard.titleCount": "Discard {count} unsaved changes?";
-    readonly "discard.detail": "Your changes won't be saved.";
+    readonly "discard.detail": "Your changes won’t be saved.";
     readonly "discard.detailOf": "Your changes to {name} won’t be saved.";
     readonly "discard.confirm": "Discard";
     readonly "discard.keepEditing": "Keep editing";

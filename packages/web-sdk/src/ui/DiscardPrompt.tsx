@@ -38,9 +38,14 @@ export function DiscardPrompt({ unsaved, saving = false, changes, onDiscard }: P
     enableBeforeUnload: isUnsaved,
     withResolver: true,
   });
-  // A save can finish while the question is open; then there is nothing left to ask.
+  // A save can finish while the question is open; then there is nothing left to ask. Also as this
+  // closes, so the page the person chose wins over the one a finished save goes to.
   useEffect(() => {
-    if (blocker.status === "blocked" && !isUnsaved()) blocker.proceed();
+    const goOnOnceSaved = () => {
+      if (blocker.status === "blocked" && !isUnsaved()) blocker.proceed();
+    };
+    goOnOnceSaved();
+    return goOnOnceSaved;
   });
   return (
     <DiscardDialog

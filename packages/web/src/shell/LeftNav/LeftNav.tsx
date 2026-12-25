@@ -145,7 +145,7 @@ export function LeftNav() {
 }
 
 const menuClass =
-  "flex items-center gap-3 px-3 py-2 max-md:overflow-x-auto md:h-full md:w-56 md:flex-col md:items-stretch md:gap-1 md:py-4";
+  "relative flex items-center gap-3 px-3 py-2 max-md:overflow-x-auto md:h-full md:w-56 md:flex-col md:items-stretch md:gap-1 md:py-4";
 
 const groupLabelClass =
   "px-2 pb-1 text-[10.5px] font-medium tracking-wide text-foreground/70 uppercase max-md:hidden";
