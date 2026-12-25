@@ -7,6 +7,7 @@ import {
   expect,
   handOut,
   laptopForSam,
+  recordAttachmentService,
   seedEmploymentEnd,
   test,
 } from "#test/support";
@@ -166,6 +167,26 @@ test("on the day, the laptop becomes Sam's and Sam is emailed once", async ({ or
   expect(await delivered()).toEqual([
     expect.objectContaining({ to: sam.email, subject: "Laptop · 00001 was handed to you" }),
   ]);
+});
+
+test("a file added while the laptop was reserved stays hidden from Sam", async ({ orm, seed }) => {
+  const { reserve, runJob, registry, manager, laptop, sam, as } = await reservableLaptop(orm, seed);
+  const files = recordAttachmentService(orm, registry);
+  const attach = (name: string) =>
+    files.add(manager, {
+      recordType: "inventory.Asset",
+      recordId: laptop.id,
+      name,
+      bytes: Buffer.from("Repair note"),
+    });
+  await reserve();
+  await attach("before.txt");
+  await runJob(NEXT_WEEK);
+  await attach("after.txt");
+
+  const page = await files.list(await as("EMPLOYEE", sam.id), "inventory.Asset", laptop.id, {});
+
+  expect(page.edges.map(({ node }) => node.name)).toEqual(["after.txt"]);
 });
 
 test.for([

@@ -192,6 +192,36 @@ test("leaves out a reserved asset, and reserves none together", async ({ orm, se
   ]);
 });
 
+test("moves a reserved asset and keeps its reservation, but takes none back", async ({
+  orm,
+  seed,
+}) => {
+  const { call, manager, sam, london, laptop, readAssets } = await fourAssets(orm, seed);
+  const assetIds = [laptop.id];
+  await call(manager, "inventory.handOut", {
+    assetId: laptop.id,
+    holder: sam.id,
+    from: "2099-01-01",
+    ...GOOD,
+  });
+
+  const back = await call(manager, "inventory.takeBackAssets", { assetIds, conditionIn: "WORN" });
+  const moved = await call(manager, "inventory.setAssetsLocation", {
+    assetIds,
+    location: london.id,
+  });
+
+  expect(back).toMatchObject({ message: "Nothing was taken back. 1 left out: 1 reserved." });
+  expect(moved).toMatchObject({ changed: 1, message: "1 asset moved." });
+  expect((await readAssets())[0]).toMatchObject({
+    status: "RESERVED",
+    reservedFor: sam.id,
+    reservedFrom: "2099-01-01",
+    condition: "GOOD",
+    location: london.id,
+  });
+});
+
 test("changes nothing when the location is gone", async ({ orm, seed }) => {
   const { call, manager, assetIds } = await fourAssets(orm, seed);
 
