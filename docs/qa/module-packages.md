@@ -84,7 +84,7 @@ Stop `package-qa-run` with Ctrl-C if it is still running. Run `docker compose -p
 
 ## Upload a package as an agent
 
-On a stack with an agent slot, as in [QA: sandboxes](sandboxes.md#start-the-stack), connect an agent with write access as in [QA: connect your agent](connect-your-agent.md). Build the example module first.
+On a stack with an agent slot and its run hosts, as in [QA: sandboxes](sandboxes.md#run-hosts), connect an agent with write access as in [QA: connect your agent](connect-your-agent.md). Build the example module first.
 
 - [ ] Its instructions name `sandbox_submit_candidate` and `sandbox_start`; an agent connected to a Broccoli that has no agent slot and cannot ask for one has no `sandbox_` tools but the module guide.
 - [ ] On a managed installation without an agent slot yet, the agent lists the same `sandbox_` tools; `sandbox_start` answers that it is preparing, with a delay, and the same call after the delay starts the sandbox without reconnecting the agent.

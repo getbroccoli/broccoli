@@ -9,7 +9,7 @@ import { onTestFinished } from "vitest";
 import { createLiveSettingsExporter, selfHostedSlots } from "@getbroccoli/api";
 import { timeOffSandboxSeed } from "@getbroccoli/module-time-off";
 import {
-  configuredCandidateAdmission,
+  candidateAdmission,
   createProcessPrepareLauncher,
   createSandboxService,
   demoSandbox,
@@ -45,15 +45,10 @@ export const sandboxSettingsTest = sandboxAgentTest.extend<{
     await use(() => Promise.resolve(true));
   },
   browser: async ({ env, live, runServing }, use) => {
-    const admission = configuredCandidateAdmission({
-      mode: "self_hosted",
-      publicUrl: "https://live.test",
-      agentSandboxRunUrl: sandboxRunUrl,
-    });
     const composition = selfHostedSlots({
       slots: [],
       release: live.dependencies.release,
-      admission,
+      admission: candidateAdmission,
       packages: live.dependencies.packages,
       prepareCommand: [process.execPath, "-e", "process.exit(0)"],
     });
@@ -64,7 +59,7 @@ export const sandboxSettingsTest = sandboxAgentTest.extend<{
           createSandboxService({
             ...live.dependencies,
             transact: core.transact,
-            admission,
+            admission: candidateAdmission,
             slotSites: { AGENT: { runUrl: sandboxRunUrl } },
             runServing,
           }),

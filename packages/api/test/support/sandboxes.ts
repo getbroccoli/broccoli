@@ -66,7 +66,7 @@ export const sandboxRunUrl = "https://*.pages.dev";
 const liveUrl = "https://live.test";
 
 /** Admits uploaded packages to the agent slot, as its run URL is on a site of its own. */
-const admission = configuredCandidateAdmission({
+export const candidateAdmission = configuredCandidateAdmission({
   mode: "self_hosted",
   publicUrl: liveUrl,
   agentSandboxRunUrl: sandboxRunUrl,
@@ -96,7 +96,7 @@ export const sandboxAgentTest = sandboxTest.extend<{
     const slotFolder = join(env.dataDir, "agent-slot");
     await mkdir(slotFolder);
     const slot = selfHostedSlots({
-      admission,
+      admission: candidateAdmission,
       slots: [{ slot: "AGENT", slotFolder, port: 0 }],
       packages: modulePackageCatalog,
       release: live.dependencies.release,
@@ -105,7 +105,11 @@ export const sandboxAgentTest = sandboxTest.extend<{
     await env.restart({
       sandboxSlots: {
         sandboxes: (core) =>
-          createSandboxService({ ...live.dependencies, admission, transact: core.transact }),
+          createSandboxService({
+            ...live.dependencies,
+            admission: candidateAdmission,
+            transact: core.transact,
+          }),
         readouts: slot.readouts,
         slots: (core) => ({ ...slot.slots(core), jobs: {} }),
       },
@@ -244,7 +248,7 @@ export async function startPackageRun(
 ) {
   const candidate = options.candidate ?? (await storedCandidate(live));
   const deps = { ...live.dependencies, releaseIdentity };
-  const service = createSandboxService({ ...deps, admission });
+  const service = createSandboxService({ ...deps, admission: candidateAdmission });
   const { runId } = await service.start(live.agent, { ...demoSandbox, packageIds: [candidate.id] });
   const control = createSlotControlService({
     ...deps,

@@ -51,6 +51,7 @@ import { createSandboxPreparation } from "./sandboxPreparation";
 import { createRunEnding, type EndedRun } from "./sandboxRunEnding";
 import { createSandboxReviewService, type SandboxReviewService } from "./sandboxReviewService";
 import { copyRefusal } from "./sandboxLiveCopyPreparation";
+import { requireUsableSlot } from "./sandboxStartRules";
 import { createSandboxStarts, restartOnLiveCopy, type SandboxStarts } from "./sandboxStarts";
 import { createSandboxTickets } from "./sandboxTickets";
 import { createSandboxUpkeep, type SandboxUpkeep } from "./sandboxUpkeep";
@@ -255,7 +256,10 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     ...createSandboxFollowLive({ ...live, starts }),
     ...createSandboxOverview(live),
     composedSlots: runners.composed,
-    requireUploadsAdmitted: () => builds.requireAdmitted("AGENT"),
+
+    requireUploadsAdmitted: () =>
+      requireUsableSlot(live, "AGENT").then(() => builds.requireAdmitted("AGENT")),
+
     reviews: createSandboxReviewService({ ...dependencies, runServing, slotSites, clock }),
     listPackages,
 
