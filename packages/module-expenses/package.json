@@ -65,7 +65,7 @@
     }
   },
   "broccoli": {
-    "webSdk": "^0.1.72"
+    "webSdk": "^0.1.73"
   },
   "dependencies": {
     "@getbroccoli/sdk": "workspace:*",

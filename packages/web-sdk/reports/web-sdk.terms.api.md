@@ -451,6 +451,10 @@ const sharedEn: {
     readonly "filePreview.csvUnavailable": "This CSV cannot be shown here. Download it to open it.";
     readonly "filePreview.csvTruncated": "Showing the first {rows} rows. Download the file to see all rows.";
     readonly "filePreview.download": "Download";
+    readonly "drawer.cancel": "Cancel";
+    readonly "drawer.close": "Close";
+    readonly "drawer.retry": "Try again";
+    readonly "drawer.save": "Save";
     readonly "discard.title": "Discard your changes?";
     readonly "discard.detail": "Your changes won't be saved.";
     readonly "discard.confirm": "Discard";

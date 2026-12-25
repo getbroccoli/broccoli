@@ -19,6 +19,7 @@ import { Menu } from '@base-ui/react/menu';
 import { Popover as Popover_2 } from '@base-ui/react/popover';
 import * as React_2 from 'react';
 import { ReactNode } from 'react';
+import { RefObject } from 'react';
 import { Switch as Switch_2 } from '@base-ui/react/switch';
 import { Tabs as Tabs_2 } from '@base-ui/react/tabs';
 import { ToasterProps } from 'sonner';
@@ -243,6 +244,52 @@ export function DialogTitle(input: Dialog_2.Title.Props): React_2.JSX.Element;
 
 // @public
 export function DiscardPrompt(input: Props_4): JSX.Element;
+
+// @public
+export function Drawer(input: DrawerProps): JSX.Element;
+
+// @public
+export function DrawerForm(input: DrawerFormProps): JSX.Element;
+
+// @public (undocumented)
+type DrawerFormProps = DrawerProps & DrawerHeaderProps & {
+    canSave: boolean;
+    note?: string | null;
+    actions?: ReactNode;
+    onSave: () => void;
+};
+
+// @public
+export function DrawerHeader(input: DrawerHeaderProps): JSX.Element;
+
+// @public (undocumented)
+type DrawerHeaderProps = {
+    icon: ReactNode;
+    title: string;
+    subtitle?: string | null;
+    busy?: boolean;
+};
+
+// @public
+export function DrawerPlaceholder(input: DrawerPlaceholderProps): JSX.Element;
+
+// @public (undocumented)
+type DrawerPlaceholderProps = {
+    loading: boolean;
+    message: string;
+    onRetry?: (() => void) | undefined;
+    children?: ReactNode;
+};
+
+// @public (undocumented)
+type DrawerProps = {
+    busy?: boolean;
+    unsaved?: boolean;
+    initialFocus?: RefObject<HTMLElement | null>;
+    className?: string;
+    onClose: () => void;
+    children: ReactNode;
+};
 
 // @public (undocumented)
 export function DropdownMenu(input: Menu.Root.Props): React_2.JSX.Element;

@@ -1,14 +1,6 @@
 import { useQuery } from "@apollo/client/react";
-import { X } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
-import {
-  Button,
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetTitle,
-  Skeleton,
-} from "@getbroccoli/web-sdk/ui";
+import { DrawerPlaceholder, Sheet, SheetContent } from "@getbroccoli/web-sdk/ui";
 
 import { EmployeePanelDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
@@ -36,29 +28,12 @@ export function EmployeePanel({ employeeId, onClose }: Props) {
         {data?.employee ? (
           <EmployeeRecord key={data.employee.id} employee={data.employee} onClose={onClose} />
         ) : (
-          <div className="flex flex-col gap-4 p-6">
-            <div className="flex items-center justify-between">
-              <SheetTitle className="text-base">
-                {loading ? <Skeleton className="h-6 w-48" /> : null}
-                {!loading && (error ? t("people.panel.loadError") : t("people.panel.notFound"))}
-              </SheetTitle>
-              <SheetClose
-                render={<Button variant="ghost" size="icon" aria-label={t("people.panel.close")} />}
-              >
-                <X />
-              </SheetClose>
-            </div>
-            {!loading && error && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="self-start"
-                onClick={() => void refetch()}
-              >
-                {t("people.error.retry")}
-              </Button>
-            )}
-            {!loading && !error && (
+          <DrawerPlaceholder
+            loading={loading}
+            message={t(error ? "people.panel.loadError" : "people.panel.notFound")}
+            onRetry={error && (() => void refetch())}
+          >
+            {!error && (
               <Link
                 to="/people"
                 search={listSearchOf}
@@ -67,8 +42,7 @@ export function EmployeePanel({ employeeId, onClose }: Props) {
                 {t("people.panel.backToPeople")}
               </Link>
             )}
-            {loading && <Skeleton className="h-40 w-full" />}
-          </div>
+          </DrawerPlaceholder>
         )}
       </SheetContent>
     </Sheet>

@@ -1,5 +1,20 @@
 # @getbroccoli/web-sdk
 
+## 0.1.73
+
+### Added
+
+- `DrawerForm` in `@getbroccoli/web-sdk/ui`: a record to add or change in a drawer over its list, full screen on a phone, with Cancel and Save. It stays open while `busy`, and asks before closing when `unsaved`.
+- `Drawer`, `DrawerHeader` and `DrawerPlaceholder` in `@getbroccoli/web-sdk/ui`: the same drawer for a record that is only read, and for one that is loading, failed to load or is gone.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- Nothing. A module that built its own drawer from `Sheet` can use `DrawerForm`.
+
 ## 0.1.72
 
 ### Added

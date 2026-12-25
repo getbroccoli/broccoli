@@ -171,6 +171,11 @@ export const sharedEn = {
   "filePreview.csvUnavailable": "This CSV cannot be shown here. Download it to open it.",
   "filePreview.csvTruncated": "Showing the first {rows} rows. Download the file to see all rows.",
   "filePreview.download": "Download",
+  "drawer.cancel": "Cancel",
+  "drawer.close": "Close",
+  "drawer.retry": "Try again",
+  "drawer.save": "Save",
+
   "discard.title": "Discard your changes?",
   "discard.detail": "Your changes won't be saved.",
   "discard.confirm": "Discard",

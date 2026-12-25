@@ -117,8 +117,6 @@ export const settingsCustomFieldsEn = {
     "Saving adds {label} to every person, empty until someone fills it in.",
   "settings.customFields.saveLine.task":
     "Saving adds {label} to every task, empty until someone fills it in.",
-  "settings.customFields.save": "Save",
-  "settings.customFields.cancel": "Cancel",
   "settings.customFields.close": "Close",
   "settings.customFields.saved": "{label} saved",
   "settings.customFields.added": "{label} added",

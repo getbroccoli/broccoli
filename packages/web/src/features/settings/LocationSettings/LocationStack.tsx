@@ -1,19 +1,11 @@
 import { useQuery } from "@apollo/client/react";
 import { useRouterState } from "@tanstack/react-router";
-import { X } from "@phosphor-icons/react";
-import {
-  Button,
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetTitle,
-  Skeleton,
-} from "@getbroccoli/web-sdk/ui";
+import { Drawer, DrawerPlaceholder } from "@getbroccoli/web-sdk/ui";
 
 import { LocationSettingsDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { LOCATION_SHEET, LocationEditor } from "./LocationEditor";
+import { LocationEditor } from "./LocationEditor";
 
 type Props = {
   /** Null: a new location. */
@@ -40,36 +32,12 @@ export function LocationStack({ locationId, onClose }: Props) {
     );
   }
   return (
-    <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent aria-describedby={undefined} className={LOCATION_SHEET}>
-        <div className="flex flex-col gap-4 p-6">
-          <div className="flex items-center justify-between">
-            <SheetTitle className="text-base">
-              {loading ? <Skeleton className="h-6 w-48" /> : null}
-              {!loading &&
-                t(error ? "settings.locations.loadFailed" : "settings.locations.notFound")}
-            </SheetTitle>
-            <SheetClose
-              render={
-                <Button variant="ghost" size="icon" aria-label={t("settings.locations.close")} />
-              }
-            >
-              <X />
-            </SheetClose>
-          </div>
-          {!loading && error && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="self-start"
-              onClick={() => void refetch()}
-            >
-              {t("settings.locations.retry")}
-            </Button>
-          )}
-          {loading && <Skeleton className="h-40 w-full" />}
-        </div>
-      </SheetContent>
-    </Sheet>
+    <Drawer onClose={onClose}>
+      <DrawerPlaceholder
+        loading={loading}
+        message={t(error ? "settings.locations.loadFailed" : "settings.locations.notFound")}
+        onRetry={error && (() => void refetch())}
+      />
+    </Drawer>
   );
 }

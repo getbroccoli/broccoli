@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { Button } from "@getbroccoli/web-sdk/ui";
@@ -18,14 +17,6 @@ type Props = {
 export function DeleteDepartment({ department, disabled, onDeleted }: Props) {
   const [deleteDepartment, deletion] = usePayloadMutation(DeleteDepartmentDocument);
   const cache = useCache();
-  const mounted = useRef(false);
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
 
   if (department.peopleCount > 0) {
     return (
@@ -37,7 +28,7 @@ export function DeleteDepartment({ department, disabled, onDeleted }: Props) {
     try {
       await deleteDepartment({ variables: { input: { id: department.id } } });
       toast(t("settings.departments.deleted", { name: department.name }));
-      if (mounted.current) onDeleted();
+      onDeleted();
       forgetDepartment(cache, department.id);
     } catch {
       // The refusal shows next to the button.

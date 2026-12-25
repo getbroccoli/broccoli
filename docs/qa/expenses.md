@@ -61,6 +61,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 ## Settings
 
 - [ ] Settings › Expenses opens on Options, followed by Categories, Mileage rates and Per diem rates.
+- [ ] In Categories, closing a changed category with ×, Cancel or Escape asks "Discard your changes?"; "Keep editing" stays, "Discard" closes without saving.
 - [ ] Letters in "Maximum age of a spend" are refused with "A whole number of days, such as 90."
 
 Repeat Record, Claim and Pay at 390 px wide: nothing scrolls sideways.
