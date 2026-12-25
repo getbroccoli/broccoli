@@ -10,7 +10,7 @@ export interface AgentFileLinkService {
   issueLink(link: AgentFileLink): Promise<{ ticket: string; expiresAt: Date } | null>;
   /** What a genuine, unexpired and unused ticket allows; null for any other. */
   readLink(ticket: string): Promise<(AgentFileLink & UploadTicketClaims) | null>;
-  /** Uses the link up; false when another request already did. */
+  /** Uses the link up; false when it has expired or another request already did. */
   useUp(link: UploadTicketClaims): Promise<boolean>;
 }
 
@@ -51,7 +51,9 @@ export function createAgentFileLinkService({
       return SIGNER.readUploadTicket(signed.ticket, key, now) && signed;
     },
     readLink,
-    useUp: ({ jti, expiresAt }) => managedTicketRepository(orm).consume(jti, expiresAt),
+    // Used tickets are deleted once they expire, so only an unexpired one is known to be unused.
+    useUp: async ({ jti, expiresAt }) =>
+      clock() < expiresAt && (await managedTicketRepository(orm).consume(jti, expiresAt)),
   };
 }
 

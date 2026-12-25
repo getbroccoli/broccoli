@@ -7,12 +7,13 @@ export {
 } from "./app";
 export { agentAccessPlugins, agentSecurityResolver } from "./betterAuth";
 export {
+  AGENT_FILES_PATH,
+  AGENT_PATHS,
   AGENT_PUBLISH_SCOPE,
   AGENT_TOKEN_CLIENT_ID,
   AGENT_TOKEN_DEFAULT_DAYS,
   AGENT_TOKEN_MAX_DAYS,
   agentResourceMetadataOf,
-  MCP_PATH,
   SANDBOXES_AREA,
 } from "./domain";
 export { agentDiscoveryRouter } from "./http";

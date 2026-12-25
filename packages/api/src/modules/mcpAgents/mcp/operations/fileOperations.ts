@@ -1,6 +1,7 @@
 import { MemoryStore } from "express-rate-limit";
 import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 
+import { AGENT_FILES_PATH } from "../../../../core/agentAccess";
 import {
   type DownloadedFile,
   downloadCommand,
@@ -25,9 +26,6 @@ export type PrepareFile = (
   values: Record<string, unknown>,
   file: CalledFile | undefined,
 ) => Promise<() => Promise<OperationOutcome>>;
-
-/** Where a one-time link sends or gets its file, under the instance's origin. */
-export const AGENT_FILES_PATH = "/api/agent-files";
 
 /** Refused before it ran, over a limit of one minute. */
 export class TooManyFiles extends ApplicationError {

@@ -63,6 +63,14 @@ it("shortens a long name to what a file system takes, keeping its extension", as
   expect(Buffer.byteLength(savedName)).toBe(255);
 });
 
+it("shortens a name whose extension alone is too long", async () => {
+  const { args } = await run(downloadCommand({ ticket, url, fileName: `a.${"ж".repeat(250)}` }));
+
+  const savedName = args[args.indexOf("-o") + 1]!;
+  expect(savedName).toMatch(/^broccoli-a\.ж+$/);
+  expect(Buffer.byteLength(savedName)).toBeLessThanOrEqual(255);
+});
+
 async function run(command: string) {
   const root = await mkdtemp(join(tmpdir(), "agent-link-command-"));
   const folder = join(root, "folder");

@@ -3,6 +3,7 @@ import { ApplicationError } from "@getbroccoli/sdk";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import type { StoredFile } from "./app";
+import { NOT_COPIED_MESSAGE } from "./domain";
 
 /** One thing a person does with a file in the app, as their agent finds and runs it. */
 export type FileOperation = FileUploadOperation | FileDownloadOperation;
@@ -55,6 +56,7 @@ export function fileDownload<Values>(
 /** A stored image as a download, named after its format, such as `avatar.webp`; refuses a missing one. */
 export function imageDownloadOf(name: string, image: StoredFile | null): DownloadedFile {
   if (!image) throw new ApplicationError("NOT_FOUND", "Image not found.");
+  if (image.content.length === 0) throw new ApplicationError("NOT_FOUND", NOT_COPIED_MESSAGE);
   const format = image.mimeType.replace(/^image\//, "").replace(/\+.*$/, "");
   return { ...image, name: `${name}.${format}` };
 }

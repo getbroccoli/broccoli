@@ -1,6 +1,12 @@
 /** Where agents call Broccoli's MCP server. */
 export const MCP_PATH = "/api/mcp";
 
+/** Where an agent's one-time link sends or gets its file, under the instance's origin. */
+export const AGENT_FILES_PATH = "/api/agent-files";
+
+/** Every path a connected agent calls. */
+export const AGENT_PATHS = [MCP_PATH, AGENT_FILES_PATH];
+
 /** The web app's page where a person allows their agent. */
 export const ALLOW_AGENT_PAGE = "/agent/allow";
 

@@ -89,6 +89,33 @@ test("a missing, altered or expired ticket answers the same refusal", async ({ o
   }
 });
 
+test("a link that expires while the body is sent is refused and stores nothing", async ({
+  orm,
+  seed,
+}) => {
+  const stored: OperationFile[] = [];
+  let now = new Date("2026-01-15T10:00:00Z");
+  let whileSending = () => {};
+  const operation = uploadFileOperation(stored, {
+    authorize: () => Promise.resolve(whileSending()),
+  });
+  const agent = await connectedFileAgent(orm, seed, [operation], { clock: () => now });
+  const { ticket } = await askFileLink(agent, "run_write", {
+    operation: "files.upload",
+    values: {},
+    file: { name: "notes.txt" },
+  });
+  whileSending = () => {
+    now = new Date("2026-01-15T10:10:00Z");
+  };
+
+  const response = await agent.useLink(ticket, Buffer.from("x"));
+
+  expect(response.status).toBe(401);
+  expect(await response.json()).toEqual(REFUSED);
+  expect(stored).toEqual([]);
+});
+
 test("a link whose connection ended before use is refused and stores nothing", async ({
   orm,
   seed,

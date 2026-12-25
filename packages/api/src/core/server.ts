@@ -5,7 +5,7 @@ import express from "express";
 import type { Logger } from "@getbroccoli/sdk";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 
-import { agentAccessPlugins, agentDiscoveryRouter, MCP_PATH } from "./agentAccess";
+import { AGENT_PATHS, agentAccessPlugins, agentDiscoveryRouter } from "./agentAccess";
 import { authHandler, type DeploymentServer } from "./auth";
 import {
   composeServer,
@@ -245,7 +245,7 @@ export async function startServer(
   let finishing = Promise.resolve();
   try {
     app.use(healthRouter(readiness, deployment.initStatus));
-    const afterStart = [MCP_PATH, "/api/agent-files", "/api/graphql", "/api/public-processes"];
+    const afterStart = [...AGENT_PATHS, "/api/graphql", "/api/public-processes"];
     app.use(afterStart, refuseUntilStarted(readiness));
     app.use("/api/auth", refuseBearerAuth);
     app.use(deployment.router);

@@ -3,6 +3,8 @@ export type { AgentActivityOutcome } from "./agentActivityOutcome";
 export { AGENT_CONNECTION_ENDINGS } from "./agentConnectionEnding";
 export type { AgentConnectionEnding } from "./agentConnectionEnding";
 export {
+  AGENT_FILES_PATH,
+  AGENT_PATHS,
   ALLOW_AGENT_PAGE,
   agentResourceMetadataOf,
   agentResourceOf,
