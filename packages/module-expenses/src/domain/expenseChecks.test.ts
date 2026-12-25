@@ -282,6 +282,39 @@ describe("checkExpenses", () => {
     ).toEqual(["You get £20.00 of £31.50. Meals pays up to €20.00 a day."]);
   });
 
+  it("allows a limit per person for everyone the expense covers", () => {
+    const lunch = meal({ totalMinor: 10000n, lines: [line({ amountMinor: 10000n })], people: 4 });
+
+    expect(
+      checkExpenses([lunch], context({ limits: [mealsLimit({ basis: "per_person" })] })),
+    ).toEqual([]);
+  });
+
+  it("names the people when a limit per person blocks", () => {
+    const lunch = meal({ totalMinor: 12000n, lines: [line({ amountMinor: 12000n })], people: 4 });
+    const checks = checkExpenses(
+      [lunch],
+      context({ limits: [mealsLimit({ basis: "per_person" })] }),
+    );
+
+    expect(checks.map((check) => check.reason)).toEqual([
+      "Meals is over its £25.00 a person limit for 4 people (£120.00 used).",
+    ]);
+  });
+
+  it("names the one person when a limit per person pays only part", () => {
+    const lunch = meal({ totalMinor: 3150n, lines: [line({ amountMinor: 3150n })] });
+    const limit = mealsLimit({
+      action: "pay_up_to_limit",
+      amountMinor: 2000n,
+      basis: "per_person",
+    });
+
+    expect(textsOf(checkExpenses([lunch], context({ limits: [limit] })))).toEqual([
+      "You get £20.00 of £31.50. Meals pays up to £20.00 a person for 1 person.",
+    ]);
+  });
+
   it("tells the approver what a claimed expense pays", () => {
     const lines = [line({ amountMinor: 3150n, paysMinor: 2000n })];
     const parking = meal({ totalMinor: 3150n, lines, claimable: false });

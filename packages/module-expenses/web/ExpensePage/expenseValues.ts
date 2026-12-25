@@ -31,6 +31,8 @@ export type ExpenseValues = {
   merchant: string;
   spendDate: string;
   description: string;
+  /** How many people it covers, as typed. */
+  people: string;
   split: boolean;
   lines: LineValues[];
   /** Null while the receipt is in the company currency. */
@@ -49,6 +51,7 @@ type SavedExpense = {
   merchant: string | null;
   spendDate: string | null;
   description?: string | null;
+  people: number;
   total?: Money | null;
   foreign?: {
     currency: string;
@@ -72,6 +75,7 @@ export function newValues(today: string): ExpenseValues {
     merchant: "",
     spendDate: today,
     description: "",
+    people: "1",
     split: false,
     lines: [NEW_LINE],
     foreign: null,
@@ -79,7 +83,8 @@ export function newValues(today: string): ExpenseValues {
 }
 
 /** A field the person has edited, which a refetch must not overwrite. */
-export type TouchedField = "merchant" | "spendDate" | "description" | "lines" | "foreign";
+export type TouchedField =
+  "merchant" | "spendDate" | "description" | "people" | "lines" | "foreign";
 
 /** Keeps what the person typed and takes the server for the rest, in the server's key order, so a matching form compares equal. */
 export function valuesAfterRefetch(
@@ -92,6 +97,7 @@ export function valuesAfterRefetch(
     merchant: touched.has("merchant") ? local.merchant : server.merchant,
     spendDate: touched.has("spendDate") ? local.spendDate : server.spendDate,
     description: touched.has("description") ? local.description : server.description,
+    people: touched.has("people") ? local.people : server.people,
     split: touched.has("lines") ? local.split : server.split,
     lines: touched.has("lines") ? local.lines : server.lines,
     foreign: touched.has("foreign") ? local.foreign : server.foreign,
@@ -105,6 +111,7 @@ export function valuesOf(expense: SavedExpense, today = "", companyCurrency = ""
     merchant: expense.merchant ?? "",
     spendDate: expense.spendDate ?? today,
     description: expense.description ?? "",
+    people: String(expense.people),
     split: expense.lines.length > 1,
     foreign: expense.foreign
       ? {
@@ -175,6 +182,7 @@ export function inputOf(values: ExpenseValues): ExpenseCreateInput {
     merchant: values.merchant.trim(),
     spendDate: values.spendDate,
     description: values.description.trim() || null,
+    people: Number(values.people),
     lines: values.lines.map((line) => ({
       categoryId: line.categoryId,
       description: line.description.trim() || null,

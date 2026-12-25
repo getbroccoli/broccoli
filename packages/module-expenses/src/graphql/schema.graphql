@@ -62,6 +62,8 @@ type ExpenseCategory {
 enum ExpenseLimitBasis {
   "This expense's own lines."
   PER_EXPENSE
+  "This expense's own lines, for each person it covers."
+  PER_PERSON
   "Lines on the same spend date, including others already submitted or approved."
   PER_DAY
   "Lines in the same calendar month, including others already submitted or approved."
@@ -361,6 +363,8 @@ type Expense implements AnyRecord {
   "Null for a mileage journey, and until a receipt is filled or typed."
   merchant: String
   description: String
+  "How many people it covers. A category limit per person multiplies by it."
+  people: Int!
   "The currency its amounts are in. It keeps this one when the company changes its own."
   currency: String!
   "The sum of its lines. Null until a receipt has a total."
@@ -640,6 +644,8 @@ input ExpenseCreateInput {
   spendDate: Date!
   merchant: String!
   description: String
+  "How many people it covers, 1 to 1000. Left out, 1."
+  people: Int
   "At least one, at most 50."
   lines: [ExpenseLineInput!]!
   "Set when the receipt was paid in another currency. Each line then sends `original` and no `amount`."
@@ -651,6 +657,8 @@ input ExpenseUpdateInput {
   spendDate: Date!
   merchant: String!
   description: String
+  "How many people it covers, 1 to 1000. Left out, the number stays."
+  people: Int
   "Replace every line."
   lines: [ExpenseLineInput!]!
   foreign: ExpenseForeignInput

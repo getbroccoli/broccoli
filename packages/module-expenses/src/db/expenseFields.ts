@@ -26,6 +26,7 @@ export interface ExpenseFields {
   spendDate: string;
   merchant: string | null;
   description: string | null;
+  people: number;
   totalMinor: bigint;
   totalCurrency: string;
   kind: ExpenseKind;

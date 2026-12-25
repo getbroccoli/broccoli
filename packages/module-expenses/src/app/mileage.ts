@@ -144,6 +144,7 @@ export function fieldsOf(
     spendDate: journey.spendDate,
     merchant: null,
     description,
+    people: 1,
     totalMinor: quote.totalMinor,
     totalCurrency: currency,
     kind: "mileage",

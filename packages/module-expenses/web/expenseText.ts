@@ -224,6 +224,7 @@ function fieldText(field: string, code: string): string[] {
   }
   if (field === "miles" && code === "invalid") return [t("mileage.milesInvalid")];
   if (field === "miles" && code === "amount") return [t("mileage.milesAmount")];
+  if (field === "people") return [t("expense.peopleInvalid")];
   if (field === "passengers") return [t("mileage.passengersInvalid")];
   if (field === "rate" && code === "unavailable") return [t("expense.foreign.noRate")];
   if (field === "rate") return [t("expense.foreign.rateInvalid")];

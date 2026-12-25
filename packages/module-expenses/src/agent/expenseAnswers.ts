@@ -24,6 +24,7 @@ export interface AgentExpenseSummary {
   spendDate: string | null;
   merchant: string | null;
   description: string | null;
+  people: number;
   /** Null while an empty receipt has no total yet. */
   total: string | null;
   /** Null while an empty receipt has no total yet. */
@@ -114,6 +115,7 @@ export function expenseSummary(expense: ExpenseView, origin: string): AgentExpen
     spendDate: expense.spendDate,
     merchant: expense.merchant,
     description: expense.description,
+    people: expense.people,
     total: expense.total === null ? null : moneyAmountText(expense.total),
     currency: expense.total?.currency ?? null,
     claimId: expense.claimId,

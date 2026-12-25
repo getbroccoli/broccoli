@@ -12,6 +12,9 @@ import { pricedReceipt } from "./foreignSpend";
 /** Most characters of a merchant, a place, a purpose or a description. */
 export const MAX_TEXT_LENGTH = 200;
 
+/** Most people one expense may cover. */
+const MAX_PEOPLE = 1000;
+
 /** A receipt paid in another currency. The server derives the company-currency amounts. */
 export interface ForeignInput {
   currency: string;
@@ -25,6 +28,8 @@ export interface ExpenseInput {
   spendDate: string;
   merchant: string;
   description: string | null;
+  /** How many people it covers. Left out, 1. */
+  people?: number;
   lines: readonly {
     categoryId: string;
     description: string | null;
@@ -43,10 +48,14 @@ export async function expenseFields(
   exchangeRates: ExchangeRates,
 ): Promise<ExpenseFields> {
   const merchant = input.merchant.trim();
+  const people = input.people ?? 1;
   const refused = [
     ...(merchant === "" ? [{ field: "merchant", code: "required" }] : []),
     ...(merchant.length > MAX_TEXT_LENGTH ? [{ field: "merchant", code: "too_long" }] : []),
     ...spendDateRefusals(input.spendDate),
+    ...(Number.isInteger(people) && people >= 1 && people <= MAX_PEOPLE
+      ? []
+      : [{ field: "people", code: "invalid" }]),
   ];
   if (refused.length > 0) throw invalidInput(refused);
   const priced = await pricedReceipt(tx, input, currency, exchangeRates);
@@ -55,6 +64,7 @@ export async function expenseFields(
     spendDate: input.spendDate,
     merchant,
     description: shortText(input.description, "description"),
+    people,
     kind: "receipt",
     mileage: null,
     perDiem: null,

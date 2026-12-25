@@ -19,6 +19,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] "Paid in another currency" asks "How many pounds for 1 EUR" and works out the pounds.
 - [ ] In "In pounds", delete and type digits: the field keeps what you type, and the line below says "your rate" beside the ECB rate. With what the card charged and several lines, the claim pays exactly that amount.
 - [ ] Turn a category off in settings, then save a draft that has it: it says the category can no longer be used and to choose another.
+- [ ] With a Meals limit of £25.00 a person that pays up to the limit, picking Meals asks "How many people?", starting at 1. A £120.00 lunch for 4 saves with "You get £100.00 of £120.00"; the approver reads "People" 4. Another category doesn't ask.
 - [ ] Switching on "Return journey" for mileage renames the field "Distance, there and back".
 - [ ] A journey is named by its miles and where it went, such as "Mileage · 38 miles to York", or "… to York and back" for a return journey.
 - [ ] The expense page shows the receipt beside the form, and the size of a small file in KB.

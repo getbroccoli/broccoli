@@ -106,6 +106,7 @@ export function expenseInput(input: {
   spendDate: string;
   merchant: string;
   description?: string | null;
+  people?: number | null;
   lines: readonly ExpenseLineInput[];
   foreign?: ExpenseForeignInput | null;
 }): ExpenseInput {
@@ -113,6 +114,7 @@ export function expenseInput(input: {
     spendDate: input.spendDate,
     merchant: input.merchant,
     description: input.description ?? null,
+    ...(input.people != null ? { people: input.people } : {}),
     lines: input.lines.map((line) => ({
       categoryId: line.categoryId,
       description: line.description ?? null,

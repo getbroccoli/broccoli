@@ -2,6 +2,7 @@ import { addDays, type CalendarDate, formatDay } from "@getbroccoli/sdk/dates";
 import { type Money, moneyText } from "@getbroccoli/sdk/money";
 
 import {
+  allowedBy,
   BASIS_PHRASE,
   categoryAmount,
   type CategoryLimit,
@@ -185,11 +186,10 @@ function overLimit(
 ): ExpenseCheck | null {
   if (categoryAmount(expense, limit.categoryId) === 0n) return null;
   const spent = spentOn(limit, expense, batch, context.used);
-  if (spent <= limit.amountMinor) return null;
-  const phrase = `${BASIS_PHRASE[limit.basis]} limit (${money(spent, context)} used)`;
+  if (spent <= allowedBy(limit, expense)) return null;
   const reason =
     limit.action === "block"
-      ? `${limit.categoryName} is over its ${money(limit.amountMinor, context)} ${phrase}.`
+      ? `${limit.categoryName} is over its ${money(limit.amountMinor, context)} ${BASIS_PHRASE[limit.basis]} limit${forPeople(limit, expense)} (${money(spent, context)} used).`
       : null;
   return found(expense, "over_limit", `Over the ${limit.categoryName} limit`, reason);
 }
@@ -210,9 +210,14 @@ function cutCheck(
     .filter((limit) => cut.some((line) => line.categoryId === limit.categoryId))
     .map(
       (limit) =>
-        `${limit.categoryName} pays up to ${money(limit.amountMinor, context)} ${BASIS_PHRASE[limit.basis]}.`,
+        `${limit.categoryName} pays up to ${money(limit.amountMinor, context)} ${BASIS_PHRASE[limit.basis]}${forPeople(limit, expense)}.`,
     );
   return [found(expense, "cut_to_limit", [`You get ${amounts}.`, ...rules].join(" "), null)];
+}
+
+function forPeople(limit: CategoryLimit, { people }: CheckExpense): string {
+  if (limit.basis !== "per_person") return "";
+  return ` for ${people.toLocaleString("en-GB")} ${people === 1 ? "person" : "people"}`;
 }
 
 function duplicateCheck(

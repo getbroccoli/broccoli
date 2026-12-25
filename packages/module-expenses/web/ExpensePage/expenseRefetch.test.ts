@@ -69,6 +69,7 @@ it("is clean when a touched merchant equals the server in valuesOf key order", (
     merchant: "Pret",
     spendDate: "2026-12-10",
     description: "",
+    people: "1",
     split: false,
     foreign: null,
     lines: newValues("2026-12-10").lines,

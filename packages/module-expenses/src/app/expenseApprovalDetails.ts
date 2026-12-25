@@ -4,7 +4,7 @@ import { moneyText } from "@getbroccoli/sdk/money";
 import type { ApprovalDetail } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { categoryRepository, expenseRepository } from "../db";
+import { categoryRepository, type ExpenseCategory, expenseRepository } from "../db";
 import { expenseProperty, readableExpenses } from "./expenseRecordType";
 import { type ExpenseView, expenseViews } from "./expenseView";
 
@@ -21,22 +21,26 @@ export function expenseApprovalDetails(orm: Orm) {
       views.flatMap(({ lines }) => lines.flatMap(({ categoryId }) => categoryId ?? [])),
     );
     const categories = await categoryRepository(orm).findByIds([...categoryIds]);
-    const names = new Map(categories.map(({ id, name }) => [id, name]));
-    return new Map(views.map((view) => [view.id, detailsOf(view, names)]));
+    const byId = new Map(categories.map((category) => [category.id, category]));
+    return new Map(views.map((view) => [view.id, detailsOf(view, byId)]));
   };
 }
 
-function detailsOf(view: ExpenseView, categories: ReadonlyMap<string, string>): ApprovalDetail[] {
+function detailsOf(
+  view: ExpenseView,
+  categories: ReadonlyMap<string, ExpenseCategory>,
+): ApprovalDetail[] {
   const { mileage, perDiem, foreign } = view;
-  const names = new Set(
-    view.lines.flatMap(({ categoryId }) => categories.get(categoryId ?? "") ?? []),
-  );
+  const used = view.lines.flatMap(({ categoryId }) => categories.get(categoryId ?? "") ?? []);
+  const names = new Set(used.map(({ name }) => name));
+  const showPeople = view.people > 1 || used.some(({ limitBasis }) => limitBasis === "per_person");
   return [
     ...detail("Merchant", view.merchant),
     ...detail("Total", view.total && moneyText(view.total)),
     ...detail("Paid in", foreign && moneyText(foreign.total)),
     ...detail("Date", view.spendDate && shownDay(view.spendDate)),
     ...detail("Category", [...names].join(", ")),
+    ...detail("People", showPeople ? view.people.toLocaleString("en-GB") : null),
     ...detail("Journey", mileage && journeyText(mileage)),
     ...detail("Purpose", mileage && mileage.purpose),
     ...detail("Trip", perDiem && tripText(perDiem)),

@@ -117,7 +117,7 @@ export function CategorySheet({ category, onClose }: Props) {
   );
 }
 
-const BASES: readonly ExpenseLimitBasis[] = ["PER_EXPENSE", "PER_DAY", "PER_MONTH"];
+const BASES: readonly ExpenseLimitBasis[] = ["PER_EXPENSE", "PER_PERSON", "PER_DAY", "PER_MONTH"];
 const ACTIONS: readonly ExpenseLimitAction[] = ["WARN", "PAY_UP_TO_LIMIT", "BLOCK"];
 
 type LimitDraft = {
@@ -154,6 +154,7 @@ function refusesLimit(error: SaveRefusal | null): boolean {
 }
 
 function perLabel(basis: ExpenseLimitBasis): string {
+  if (basis === "PER_PERSON") return t("settings.expenses.limit.per.PER_PERSON");
   if (basis === "PER_DAY") return t("settings.expenses.limit.per.PER_DAY");
   if (basis === "PER_MONTH") return t("settings.expenses.limit.per.PER_MONTH");
   return t("settings.expenses.limit.per.PER_EXPENSE");

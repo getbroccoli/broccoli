@@ -13,6 +13,17 @@ describe("pay up to the limit", () => {
     expect(pays).toEqual(new Map([["a", 2000n]]));
   });
 
+  test("multiplies a limit per person by the people an expense covers", () => {
+    const batch = [{ ...spend("a", 7000n), people: 3 }, spend("b", 2500n)];
+
+    expect(cutLines(batch, [upTo(2000n, "per_person")], [])).toEqual(
+      new Map([
+        ["a", 6000n],
+        ["b", 2000n],
+      ]),
+    );
+  });
+
   test("shares one limit between the lines of an expense", () => {
     const lunch = spend("a", 1500n);
     const twoLines = { ...lunch, lines: [...lunch.lines, { ...lunch.lines[0]!, id: "a2" }] };
@@ -77,5 +88,10 @@ function upTo(amountMinor: bigint, basis: CategoryLimit["basis"] = "per_expense"
 }
 
 function spend(id: string, amountMinor: bigint, spendDate = TODAY): LimitedExpense {
-  return { id, spendDate, lines: [{ id, categoryId: MEALS, amountMinor, paysMinor: null }] };
+  return {
+    id,
+    spendDate,
+    people: 1,
+    lines: [{ id, categoryId: MEALS, amountMinor, paysMinor: null }],
+  };
 }

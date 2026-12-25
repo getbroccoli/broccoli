@@ -143,6 +143,7 @@ function toCheck(
       expense.receiptTotalMinor === null || expense.receiptTotalCurrency === null
         ? null
         : { minor: expense.receiptTotalMinor, currency: expense.receiptTotalCurrency },
+    people: expense.people,
     lines: lines.filter((line) => line.expenseId === expense.id),
     receiptCount: files?.count ?? 0,
     receiptHashes: files?.hashes ?? [],

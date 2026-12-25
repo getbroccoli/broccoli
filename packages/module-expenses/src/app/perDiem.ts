@@ -68,6 +68,7 @@ export async function perDiemFields(
     spendDate: trip.leaveAt.slice(0, 10),
     merchant: null,
     description: trip.description,
+    people: 1,
     totalMinor: sum(priced.map(({ amountMinor }) => amountMinor)),
     totalCurrency: currency,
     kind: "per_diem",

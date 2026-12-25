@@ -17,6 +17,7 @@ export function meal(overrides: Partial<CheckExpense> = {}): CheckExpense {
     totalMinor: 2800n,
     currency: "GBP",
     receiptTotal: null,
+    people: 1,
     lines: [line()],
     receiptCount: 1,
     receiptHashes: ["hash-1"],
