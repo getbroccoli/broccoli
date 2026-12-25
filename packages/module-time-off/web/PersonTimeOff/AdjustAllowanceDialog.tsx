@@ -94,6 +94,7 @@ export function AdjustAllowanceDialog({
           </label>
           <Input
             id={daysId}
+            disabled={loading}
             inputMode="decimal"
             value={daysText}
             aria-describedby={`${daysId}-hint`}
@@ -116,6 +117,7 @@ export function AdjustAllowanceDialog({
           </label>
           <textarea
             id={commentId}
+            disabled={loading}
             value={comment}
             maxLength={MAX_COMMENT_LENGTH}
             rows={3}
