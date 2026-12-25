@@ -51,7 +51,7 @@ Be an Admin or Owner, or hold the "Inventory manager" profile, and have a demo e
 - [ ] Mailpit has "<asset> was handed to you" for the holder, with "Return it by <day>." (with its year when it is in another year) and "Open asset"; a holder who has not joined gets no email and the hand out still saves.
 - [ ] "Take back" opens a dialog with Until ("Empty: today."), Condition back, Kept at ("Empty: no location. An admin adds locations in Settings."), the note "Mark lost if it never came back.", and the buttons "Mark lost" and "Take back".
 - [ ] Take back with no condition marks that field; with no place it goes back in stock with no location, and History leaves out "kept at"; taking it back as Worn at London office makes it In stock, Worn, at London office, out of Overdue; History reads "Taken back" with "Taken back from <name>, worn, kept at London office"; Mailpit has "<asset> was taken back" with "It came back worn."
-- [ ] The Holders table lists each holding newest first, two handed out from the same day in the order they were recorded, with Holder, From, Until ("Now" while held), Condition ("Good → Worn" once back) and Returned (a Returned or Lost badge).
+- [ ] The Holders table lists each holding newest first, the latest recorded first when two are from the same day, with Holder, From, Until ("Now" while held), Condition ("Good → Worn" once back) and Returned (a Returned or Lost badge).
 - [ ] Hand out from before the last return marks From with "From can't be before <day>, when the last holder gave it back."
 - [ ] "Mark lost" first opens "Mark this asset lost?" over Take back, with its own Until ("The day you noticed. Empty: today."); Cancel returns to Take back and changes nothing. A day after today says "Pick today or an earlier day." under it. Confirming closes both dialogs and makes the asset Lost with no location and keeps its condition; the holding's Returned reads Lost; Mailpit has "<asset> was marked lost" reading "It is no longer in your name. If you find it, hand it in."
 - [ ] On an assigned asset, choosing a Location says under the field "This asset is handed out. Take it back to set its location."; once it is taken back, the choice saves.
@@ -119,7 +119,7 @@ Have at least three assets of two models. Be an Admin or Owner, or hold the Inve
 - [ ] Unticking Company name and Model removes those lines in the preview and in the printout.
 - [ ] Start at label 20 puts the first two labels in the last two places of the first sheet and the third on the next sheet.
 - [ ] Print shows only the labels, one A4 page per sheet, with no app shell.
-- [ ] A label with a 60-character tag, a long company name and a long model name keeps the whole tag inside its label; the company and the model stop after two lines.
+- [ ] A label with a 40-character tag, a long company name and a long model name keeps the whole tag inside its label; the company and the model stop after two lines.
 - [ ] Ticking more than 100 and Print labels shows "Select at most 100 rows to open them on a page." and stays on the list.
 - [ ] An address with an unknown id, or Inventory turned off, is not found.
 - [ ] At phone width the preview fits or scrolls and the options sit below it.

@@ -232,6 +232,32 @@ test("an import names an inactive category as missing and refuses Other when it 
   ]);
 });
 
+test("an import checks a new model with the row that will add it, not one already refused", async ({
+  orm,
+  seed,
+}) => {
+  const { call, asAdmin, as, imports } = await inventory(orm, seed);
+  const manager = await as("inventory.MANAGER");
+  const model = await call(manager, "inventory.addModel", {
+    name: "Phone",
+    category: CATEGORY.ELECTRONIC_DEVICE,
+  });
+  await call(manager, "inventory.addAsset", { model: model!.id, tag: "TAKEN" });
+  await call(await asAdmin(), "inventory.changeCategory", {
+    categoryId: CATEGORY.OTHER,
+    active: false,
+  });
+  const sheet = "Model,Model category,Tag\nDesk,,TAKEN\nDesk,Furniture,FREE";
+  const file = await imports.readFile(manager, ASSET_TYPE, bytes(sheet));
+
+  const reviewed = await imports.review(manager, ASSET_TYPE, file);
+
+  expect(reviewed.rows.map(({ problems }) => problems)).toEqual([
+    [expect.objectContaining({ field: "tag" })],
+    [],
+  ]);
+});
+
 test("offers a category again once it is active", async ({ orm, seed }) => {
   const { call, asAdmin, as, ports } = await inventory(orm, seed);
   const admin = await asAdmin();

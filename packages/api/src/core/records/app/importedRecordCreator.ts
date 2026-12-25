@@ -85,7 +85,8 @@ export function createImportedRecordCreator({
         ready.map(({ values }) => splitValues(values, customIds).own),
       );
       const refused = new Map(ready.map((row, index) => [row, refusals?.[index]]));
-      const linkedRefused = await linkedRecords.check(ctx, linkTypes, newLinkedRecords(ready));
+      const accepted = ready.filter((row) => !refused.get(row));
+      const linkedRefused = await linkedRecords.check(ctx, linkTypes, newLinkedRecords(accepted));
       return checked.map((row) => {
         if (row.problems.length > 0) return row;
         const refusal = refused.get(row);
