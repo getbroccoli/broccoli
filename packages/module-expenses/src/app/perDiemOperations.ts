@@ -1,5 +1,5 @@
 import { invalidInput, parseUuid } from "@getbroccoli/sdk";
-import type { SecurityContext } from "@getbroccoli/sdk/security";
+import { requireEmployee, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   type PerDiemRateChange,
@@ -10,7 +10,7 @@ import {
 } from "../db";
 import { MANAGE_SETTINGS } from "./categoryService";
 import type { ExpensesDependencies } from "./dependencies";
-import { requireEmployee } from "./expenseRecordType";
+import { ONLY_EMPLOYEES_RECORD } from "./expenseRecordType";
 import type { ExpenseView } from "./expenseView";
 import {
   type PerDiemInput,
@@ -66,7 +66,7 @@ export function perDiemOperations(
         perDiemFields(tx, exchangeRates, input, currency),
       ),
     async perDiemQuote(ctx, { expenseId, ...input }) {
-      const employeeId = requireEmployee(ctx);
+      const employeeId = requireEmployee(ctx, ONLY_EMPLOYEES_RECORD);
       const saved = await savedExpense(orm, employeeId, expenseId);
       const currency = saved?.totalCurrency ?? (await companyCurrency.read(ctx));
       return transact((tx) => perDiemQuoteFor(tx, exchangeRates, input, currency));

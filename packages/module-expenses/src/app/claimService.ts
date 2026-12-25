@@ -9,6 +9,7 @@ import {
 import { moneyText } from "@getbroccoli/sdk/money";
 import type { FieldChange, HistoryLine } from "@getbroccoli/sdk/records";
 import {
+  requireEmployee,
   inRecordScope,
   isInRecordScope,
   requireAgentWriteScope,
@@ -29,7 +30,13 @@ import { CLAIM, CLAIM_RECORD_TYPE } from "./claimRecordType";
 import { claimFilterOf, type ClaimSelection } from "./claimSelection";
 import { toClaimViews, type ClaimView } from "./claimView";
 import type { ExpensesDependencies } from "./dependencies";
-import { EXPENSE, EXPENSE_RECORD_TYPE, expenseRecordValue, isClaimable } from "./expenseRecordType";
+import {
+  ONLY_EMPLOYEES_CLAIM,
+  EXPENSE,
+  EXPENSE_RECORD_TYPE,
+  expenseRecordValue,
+  isClaimable,
+} from "./expenseRecordType";
 import type { ExpenseCheckService } from "./expenseCheckService";
 import { refreshEmployeeMileage, repriceForClaim } from "./mileageReprice";
 import { parsedId } from "./payoutShared";
@@ -122,7 +129,7 @@ export function createClaimService({
     readHistory: (ctx, claimId, args) => records.readHistory(ctx, CLAIM_RECORD_TYPE, claimId, args),
     async claimExpenses(caller, input) {
       requireAgentWriteScope(caller);
-      const employeeId = ownEmployeeId(caller);
+      const employeeId = requireEmployee(caller, ONLY_EMPLOYEES_CLAIM);
       const ids = claimedIds(input.expenseIds);
       const title = claimTitle(input.title);
       // Receipt hashes use another connection, so they are read before the expenses are locked.
@@ -239,7 +246,7 @@ export function createClaimService({
       );
     },
     async listOwnClaims(ctx, page) {
-      const employeeId = ownEmployeeId(ctx);
+      const employeeId = requireEmployee(ctx, ONLY_EMPLOYEES_CLAIM);
       return claimsPage(page, ({ after, limit }) =>
         claimRepository(orm).findPage(employeeId, { after, limit }),
       );
@@ -262,12 +269,6 @@ const emptyClaims = {
 /** Only its employee withdraws a claim. */
 function isOwn(ctx: SecurityContext, claim: StoredClaim): boolean {
   return claim.employeeId === ctx.user?.employeeId;
-}
-
-function ownEmployeeId(ctx: SecurityContext): string {
-  const employeeId = ctx.user?.employeeId;
-  if (!employeeId) throw new ApplicationError("FORBIDDEN", "Only an employee claims expenses.");
-  return employeeId;
 }
 
 function claimedIds(expenseIds: readonly string[]): string[] {

@@ -27,6 +27,7 @@ The reports follow the newest Broccoli. For the exact types of the version you i
 - [`@getbroccoli/sdk/db`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.db.api.md): tables, queries, transactions and paging.
 - [`@getbroccoli/sdk/customFields`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.customFields.api.md): fields that admins add to records.
 - [`@getbroccoli/sdk/files`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.files.api.md): read the details of a receipt from its file.
+- [`@getbroccoli/sdk/csv`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.csv.api.md): write CSV files a spreadsheet opens safely.
 - [`@getbroccoli/sdk/dates`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.dates.api.md): calendar dates and working days.
 - [`@getbroccoli/sdk/money`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.money.api.md): amounts and currencies, without rounding surprises.
 - [`@getbroccoli/sdk/exchangeRates`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.exchangeRates.api.md): the European Central Bank's daily exchange rates.

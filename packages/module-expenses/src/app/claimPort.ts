@@ -211,16 +211,7 @@ function portFilterOf(args: RecordListArgs, readable: ClaimFilter["readable"]): 
     readable,
     titleContains: args.titleContains ?? null,
     searchWords: args.search?.split(/\s+/).filter(Boolean) ?? [],
-    labels: args.labels
-      ? {
-          recordType: args.labels.recordType,
-          anyOf: args.labels.anyOf,
-          none: args.labels.none,
-          noneOf: args.labels.noneOf,
-          mustHaveLabels: args.labels.mustHaveLabels,
-          alsoAnyOf: args.labels.alsoAnyOf,
-        }
-      : null,
+    labels: args.labels,
   };
   return filter;
 }

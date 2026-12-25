@@ -5,7 +5,7 @@ export { addressKey, managedClientAddressKey } from "./clientAddress";
 export { fetchJson, readText } from "./fetchJson";
 export { normalizeImage } from "./normalizeImage";
 export { parseRasterImage } from "./rasterImage";
-export { csvTextOf, parseCsv } from "./csv";
+export { parseCsv } from "./csv";
 export { parseXlsx } from "./xlsx";
 export { columnIndex, columnLetter } from "./columnLetter";
 export { readSpreadsheet, type SpreadsheetSheet } from "./spreadsheet";

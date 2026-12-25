@@ -9,14 +9,6 @@ export interface Department {
   name: string;
 }
 
-/** Another department already has this name, ignoring case and surrounding spaces. */
-export class DepartmentNameTakenError extends Error {
-  constructor() {
-    super("Another department already has this name");
-    this.name = "DepartmentNameTakenError";
-  }
-}
-
 /**
  * The history change of a new department: their ids, with their names as labels so the line still
  * reads after a rename or removal; empty when the department stays.

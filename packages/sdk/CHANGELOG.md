@@ -1,5 +1,21 @@
 # @getbroccoli/sdk
 
+## 0.2.10
+
+### Added
+
+- `csvTextOf` in the new `@getbroccoli/sdk/csv` writes rows as a CSV file a spreadsheet opens safely, and `withoutFormulaGuard` reads such a cell back.
+- `nameTakenOr` in `@getbroccoli/sdk/db` turns a write that breaks a unique name into `INVALID_INPUT` on `name`, code `taken`.
+- `requireEmployee` in `@getbroccoli/sdk/security` gives the caller's own employee id, or refuses with your message.
+
+### Changed
+
+- `labelConditions` matches nothing when it gets both `none` and `mustHaveLabels`. It used to ignore `mustHaveLabels`.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.2.9
 
 ### Added

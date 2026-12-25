@@ -83,7 +83,6 @@ export {
   type TimeOffTypeIdentity,
   type TimeOffTypeIdentityInput,
   TimeOffTypeBookedError,
-  TimeOffTypeNameTakenError,
 } from "./timeOffTypeIdentity";
 export {
   DEFAULT_TIME_OFF_TYPE_LOOK,

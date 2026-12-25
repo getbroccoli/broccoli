@@ -11,6 +11,7 @@
     "src/index": ["src/applicationError", "src/fieldErrors", "src/uuid"],
     "src/applicationError": [],
     "src/uuid": [],
+    "src/csv": [],
     "src/dates": [],
     "src/db": ["src/applicationError", "src/events"],
     "src/events": ["src/receiptReading"],

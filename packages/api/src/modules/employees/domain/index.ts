@@ -16,13 +16,8 @@ export {
   type NewEmployee,
   type NewEmployeeInput,
 } from "./employee";
-export {
-  type Department,
-  departmentChanges,
-  DepartmentNameTakenError,
-  parseDepartmentName,
-} from "./department";
-export { type Location, locationChanges, LocationNameTakenError } from "./location";
+export { type Department, departmentChanges, parseDepartmentName } from "./department";
+export { type Location, locationChanges } from "./location";
 export { managerChanges } from "./managerChanges";
 export {
   explainPermission,
@@ -65,6 +60,5 @@ export {
   parseTermsName,
   type Terms,
   type TermsDeleteBlocker,
-  TermsNameTakenError,
 } from "./terms";
 export { type BankAccount, type BankAccountInput, parseBankAccount } from "./bankAccount";

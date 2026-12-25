@@ -32,7 +32,7 @@ export function labelConditions(
     noneOf && noneOf.length > 0 ? hasNoneOf(noneOf) : undefined,
     anyOf
       ? hasAny(anyOf)
-      : none || (noneOf !== undefined && !mustHaveLabels)
+      : (none || noneOf !== undefined) && !mustHaveLabels
         ? undefined
         : hasAnyLabel,
     ...alsoAnyOf.map(hasAny),

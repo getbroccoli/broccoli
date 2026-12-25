@@ -1,3 +1,4 @@
+import { csvTextOf } from "@getbroccoli/sdk/csv";
 import { dateInLondon, formatShortDay } from "@getbroccoli/sdk/dates";
 import { moneyAmountText } from "@getbroccoli/sdk/money";
 
@@ -75,7 +76,7 @@ export function claimLinesFile(
 ): ClaimLineFile {
   return {
     name: FILE_NAME,
-    text: csvText([headers(fields), ...lines.map((line) => lineCells(line, fields))]),
+    text: csvTextOf([headers(fields), ...lines.map((line) => lineCells(line, fields))]),
     rowCount: lines.length,
   };
 }
@@ -228,19 +229,4 @@ function fieldCells(
   fields: readonly ClaimLineField[],
 ): string[] {
   return fields.map(({ id }) => values[id] ?? "");
-}
-
-/** A spreadsheet runs a cell that starts like this, so an employee's text gets a leading apostrophe. */
-const FORMULA_START = /^[=+\-@＝＋－＠\t\r\n]/;
-/** A negative number or a phone number such as "+44 (0)20 7946 0958": digits run nothing. */
-const SIGNED_NUMBER = /^[+-][\d ().]*$/;
-
-/** RFC 4180, with a UTF-8 BOM and CRLF after every row. */
-function csvText(rows: readonly (readonly string[])[]): string {
-  return `\uFEFF${rows.map((row) => `${row.map(csvCell).join(",")}\r\n`).join("")}`;
-}
-
-function csvCell(cell: string): string {
-  const text = FORMULA_START.test(cell) && !SIGNED_NUMBER.test(cell) ? `'${cell}` : cell;
-  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }

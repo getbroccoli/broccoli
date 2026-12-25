@@ -1,8 +1,11 @@
-import { ApplicationError } from "@getbroccoli/sdk";
 import { parseUuid } from "@getbroccoli/sdk";
 import type { Orm } from "@getbroccoli/sdk/db";
 import type { Records } from "@getbroccoli/sdk/records";
-import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
+import {
+  requireEmployee,
+  requireAgentWriteScope,
+  type SecurityContext,
+} from "@getbroccoli/sdk/security";
 
 import { timeOffPolicyRepository } from "../db";
 import type { BookedTimeOff, BookingInput, BookTimeOffService } from "./bookTimeOffService";
@@ -56,10 +59,7 @@ export async function saveOwnTimeOff(
   ctx: SecurityContext,
   input: OwnTimeOffInput,
 ): Promise<BookedTimeOff> {
-  const employeeId = ctx.user?.employeeId;
-  if (!employeeId) {
-    throw new ApplicationError("FORBIDDEN", "You have no employee record in Broccoli.");
-  }
+  const employeeId = requireEmployee(ctx, "You have no employee record in Broccoli.");
   requireAgentWriteScope(ctx);
   const booking = { ...input, employeeId };
   const modes = await ownTimeOffModes(dependencies, ctx, [input.timeOffTypeId]);

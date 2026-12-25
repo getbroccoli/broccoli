@@ -77,14 +77,6 @@ export class TimeOffTypeBookedError extends Error {
   }
 }
 
-/** Another type already has this name, ignoring case and surrounding spaces. */
-export class TimeOffTypeNameTakenError extends Error {
-  constructor() {
-    super("Another time off type already has this name");
-    this.name = "TimeOffTypeNameTakenError";
-  }
-}
-
 /**
  * The identity with its name trimmed and its default rules parsed; throws `INVALID_INPUT` on
  * `name` when blank or too long, on `private` when it would show Sickness's reason to colleagues,

@@ -194,6 +194,9 @@ export { lte }
 
 export { min }
 
+// @public
+export function nameTakenOr(error: unknown, constraint: string): unknown;
+
 export { ne }
 
 // @public
