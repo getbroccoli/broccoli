@@ -56,13 +56,8 @@ test("deletes an asset nobody has held, and refuses one with holders", async ({ 
   const unused = await addAsset(manager);
   const held = await addAsset(manager, { name: "Phone" });
   await handOut(orm, held.id, (await seed.employee()).id);
-  const deleteHeld = call(manager, "inventory.deleteAsset", { assetId: held.id });
-  await expect(deleteHeld).rejects.toMatchObject({
-    code: "CONFLICT",
-    message: "This asset is handed out, so it can't be deleted. Take it back, then retire it.",
-  });
-
   await call(manager, "inventory.takeBack", { assetId: held.id, outcome: "LOST" });
+
   await call(manager, "inventory.deleteAsset", { assetId: unused.id });
 
   expect(await ports.readRecordsByIds(manager, "inventory.Asset", [unused.id])).toEqual([]);
@@ -70,6 +65,19 @@ test("deletes an asset nobody has held, and refuses one with holders", async ({ 
     code: "CONFLICT",
     message: "This asset has been handed out before, so it can't be deleted. Retire it instead.",
   });
+});
+
+test("refuses to delete an asset while it is handed out", async ({ orm, seed }) => {
+  const { as, addAsset, call, ports } = await inventory(orm, seed);
+  const manager = await as("inventory.MANAGER");
+  const held = await addAsset(manager);
+  await handOut(orm, held.id, (await seed.employee()).id);
+
+  await expect(call(manager, "inventory.deleteAsset", { assetId: held.id })).rejects.toThrow(
+    "This action isn't available",
+  );
+
+  expect(await ports.readRecordsByIds(manager, "inventory.Asset", [held.id])).toHaveLength(1);
 });
 
 test("moves a stock asset, and says why an assigned one has no location", async ({ orm, seed }) => {

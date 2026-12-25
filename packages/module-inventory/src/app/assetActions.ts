@@ -67,8 +67,8 @@ const SET_LOCATION_PARAMS = z.strictObject({
 const SET_STATUS_PARAMS = z.strictObject({ assetId: z.uuid(), status: z.enum(ASSET_STATUSES) });
 const ASSET_ID_PARAMS = z.strictObject({ assetId: z.uuid() });
 
-/** The asset a Set status item changes: any but an assigned one, which goes back by being taken back. */
-export const STATUS_SETTABLE_ASSET = {
+/** An asset not handed out: only then can its status be set or the asset deleted. An assigned one is taken back first. */
+export const FREE_ASSET = {
   recordType: ASSET_RECORD_TYPE,
   field: "status",
   values: ASSET_STATUSES.filter((status) => status !== "ASSIGNED"),
@@ -132,7 +132,7 @@ export function assetActions(records: Records, logger?: Logger) {
     } satisfies PageActionRegistration<z.infer<typeof SET_LOCATION_PARAMS>>,
     "inventory.setAssetStatus": {
       params: SET_STATUS_PARAMS,
-      shownWhen: { ...STATUS_SETTABLE_ASSET, recordIdParam: "assetId" },
+      shownWhen: { ...FREE_ASSET, recordIdParam: "assetId" },
       run: async (ctx, tx, { assetId, status }) => {
         const asset = await lockedAsset(ctx, tx, assetId);
         const refusal = statusChangeRefusal(asset.status, status);
@@ -144,6 +144,7 @@ export function assetActions(records: Records, logger?: Logger) {
     } satisfies PageActionRegistration<{ assetId: string; status: AssetStatus }>,
     "inventory.deleteAsset": {
       params: ASSET_ID_PARAMS,
+      shownWhen: { ...FREE_ASSET, recordIdParam: "assetId" },
       run: async (ctx, tx, { assetId }) => {
         await requireEvery(ctx, ASSET, "delete");
         const [asset] = await assetRepository(tx).findByIds([assetId]);
