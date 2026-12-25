@@ -80,15 +80,42 @@ test("a quote keeps the expenses' currency after the company changed its own", a
   );
 });
 
-test("a quote leaves out another person's expense", async ({ orm, seed }) => {
+test("a quote refuses another person's expense without its amount, as submitting does", async ({
+  orm,
+  seed,
+}) => {
   const services = expensesServices(orm);
   const { employee, manager } = await expensesTeam(orm, seed);
   const lunch = await recordMeal(services, employee.ctx);
+  const refusal = "There is no such expense.";
 
   expect(await services.checks.quoteClaim(manager.ctx, [lunch.id])).toMatchObject({
     total: { minor: 0n },
     cuts: [],
+    refusal,
   });
+  await expect(claimMeals(services, manager, [lunch.id])).rejects.toThrow(refusal);
+});
+
+test("a quote refuses an expense already in a claim, as submitting does", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const lunch = await recordMeal(services, employee.ctx);
+  await claimMeals(services, employee, [lunch.id]);
+  const refusal = "An expense is already in a claim.";
+
+  expect(await services.checks.quoteClaim(employee.ctx, [lunch.id])).toMatchObject({ refusal });
+  await expect(claimMeals(services, employee, [lunch.id])).rejects.toThrow(refusal);
+});
+
+test("a quote refuses more than 100 expenses, as submitting does", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const ids = Array.from({ length: 101 }, () => crypto.randomUUID());
+  const refusal = "Claim at most 100 expenses at a time.";
+
+  await expect(services.checks.quoteClaim(employee.ctx, ids)).rejects.toThrow(refusal);
+  await expect(claimMeals(services, employee, ids)).rejects.toThrow(refusal);
 });
 
 test("a paid claim uses up the day, and a claim that pays nothing is refused", async ({

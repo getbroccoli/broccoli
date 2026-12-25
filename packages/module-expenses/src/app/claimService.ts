@@ -25,7 +25,7 @@ import {
   type StoredClaim,
   type StoredExpense,
 } from "../db";
-import { claimNeeds, claimTotal, refusedClaim } from "./claimReady";
+import { claimedIds, claimNeeds, claimTotal, notClaimable, refusedClaim } from "./claimReady";
 import { CLAIM, CLAIM_RECORD_TYPE } from "./claimRecordType";
 import { claimFilterOf, type ClaimSelection } from "./claimSelection";
 import { toClaimViews, type ClaimView } from "./claimView";
@@ -35,14 +35,9 @@ import {
   EXPENSE,
   EXPENSE_RECORD_TYPE,
   expenseRecordValue,
-  isClaimable,
 } from "./expenseRecordType";
 import type { ExpenseCheckService } from "./expenseCheckService";
 import { refreshEmployeeMileage, repriceForClaim } from "./mileageReprice";
-import { parsedId } from "./payoutShared";
-
-/** Most expenses one claim takes. */
-const MAX_CLAIM_EXPENSES = 100;
 
 /** Most characters of a claim's title. */
 const MAX_TITLE_LENGTH = 120;
@@ -272,14 +267,6 @@ function isOwn(ctx: SecurityContext, claim: StoredClaim): boolean {
   return claim.employeeId === ctx.user?.employeeId;
 }
 
-function claimedIds(expenseIds: readonly string[]): string[] {
-  const ids = [...new Set(expenseIds.map((id) => parsedId(id, "There is no such expense.")))];
-  if (ids.length === 0) throw invalidInput([{ field: "expenseIds", code: "required" }]);
-  if (ids.length > MAX_CLAIM_EXPENSES)
-    throw invalidInput([{ field: "expenseIds", code: "too_many" }]);
-  return ids;
-}
-
 function claimTitle(title: string | null): string | null {
   const trimmed = title?.trim() || null;
   if ((trimmed?.length ?? 0) > MAX_TITLE_LENGTH) {
@@ -296,12 +283,11 @@ async function lockOwnExpenses(
   ids: readonly string[],
 ): Promise<StoredExpense[]> {
   const expenses = await expenseRepository(tx).lockByIds(ids);
-  if (expenses.length !== ids.length || expenses.some((e) => e.employeeId !== employeeId)) {
-    throw new ApplicationError("NOT_FOUND", "There is no such expense.");
-  }
-  if (!expenses.every(isClaimable)) {
-    throw new ApplicationError("CONFLICT", "An expense is already in a claim.");
-  }
+  const refused = notClaimable(
+    ids,
+    expenses.filter((expense) => expense.employeeId === employeeId),
+  );
+  if (refused) throw refused;
   for (const shared of new Set(expenses.map((expense) => expense.shared))) {
     await ctx.requireInScope(EXPENSE, "update", employeeId, expenseRecordValue(shared));
   }

@@ -22,7 +22,7 @@ import {
   sum,
 } from "../domain";
 import { batchesOf, evaluate, limitsOf, type ReceiptFact } from "./checkBatch";
-import { claimNeeds, refusedClaim } from "./claimReady";
+import { claimedIds, claimNeeds, notClaimable, refusedClaim } from "./claimReady";
 import type { ExpensesDependencies } from "./dependencies";
 import { expenseNames } from "./expenseNames";
 import {
@@ -131,14 +131,15 @@ async function warningsFor(
 async function quoteClaim(
   deps: CheckDeps,
   ctx: SecurityContext,
-  ids: readonly string[],
+  expenseIds: readonly string[],
 ): Promise<ClaimQuote> {
   const employeeId = requireEmployee(ctx, ONLY_EMPLOYEES_CLAIM);
+  const ids = claimedIds(expenseIds);
   const facts = await loadFacts(deps, ctx, deps.orm, employeeId, null);
-  const wanted = new Set(ids.map((id) => parseUuid(id)));
+  const wanted = new Set(ids);
   const byId = new Map(facts.expenses.map((expense) => [expense.id, expense]));
   // In the order asked for, as submitting prices them.
-  const batch = [...wanted].flatMap((id) => (id && byId.get(id)) || []);
+  const batch = ids.flatMap((id) => byId.get(id) ?? []);
   const currency = claimCurrency(batch) ?? facts.currency;
   const lines = facts.lines.filter(({ expenseId }) => wanted.has(expenseId));
   const { checks, pays } = evaluate(batch, lines, facts);
@@ -162,6 +163,7 @@ async function quoteClaim(
       text,
     })),
     refusal:
+      notClaimable(ids, batch)?.message ??
       (await claimNeeds(deps.orm, batch)) ??
       ([...mileage.values()].every(({ payable }) => payable)
         ? claimRefusal(checks, pays, minor)
