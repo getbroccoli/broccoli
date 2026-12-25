@@ -66,7 +66,7 @@ export function PreviewLists({
 function AssetList({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="pb-2 text-sm font-semibold">{title}</h2>
+      <h2 className="pb-2 text-sm leading-none font-semibold">{title}</h2>
       <ul className="divide-y divide-border rounded-xl border border-border">{children}</ul>
     </section>
   );

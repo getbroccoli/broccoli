@@ -53,7 +53,11 @@ export function holdingActions(dependencies: HoldingActionDependencies) {
         values: ["ASSIGNED"],
         recordIdParam: "assetId",
       },
-      run: (ctx, tx, params) => takeBack(dependencies, ctx, tx, params),
+      // Taking it back can put the asset out of the caller's reach, so its page can't show the change.
+      run: async (ctx, tx, params) => {
+        await takeBack(dependencies, ctx, tx, params);
+        return { message: params.outcome === "LOST" ? "Asset marked lost." : "Asset taken back." };
+      },
     } satisfies PageActionRegistration<TakeBackParams>,
   };
 }

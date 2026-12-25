@@ -1,29 +1,30 @@
 import { type ReactNode, useId } from "react";
 import { calendarDayOf } from "@getbroccoli/web-sdk/format";
-import { DatePicker, Label } from "@getbroccoli/web-sdk/ui";
+import { DatePicker, FieldError, Label } from "@getbroccoli/web-sdk/ui";
 
 import { ASSET_CONDITIONS, type AssetCondition, type BulkChange } from "../../src/domain";
 import { t } from "../i18n";
+import { Select } from "../Select";
 
-import { type ChangeValues, NO_LOCATION } from "./changeValues";
+import { type ChangeValues, type FieldErrors, NO_LOCATION } from "./changeValues";
 import { HolderPicker } from "./HolderPicker";
-
-const SELECT_CLASS =
-  "h-9 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
 type Props = {
   change: BulkChange;
   values: ChangeValues;
+  /** What is wrong with a field, by the name the action knows it by. */
+  errors: FieldErrors;
   locations: readonly { id: string; name: string }[];
   onChange: (changed: ChangeValues) => void;
 };
 
 /** The fields of the single action's dialog, for the change being made. */
-export function ChangeFields({ change, values, locations, onChange }: Props) {
+export function ChangeFields({ change, values, errors, locations, onChange }: Props) {
   const today = calendarDayOf(new Date(), "Europe/London");
   const location = (
     <LocationField
       value={values.location}
+      error={errors.location}
       locations={locations}
       required={change === "setLocation"}
       onChange={(id) => onChange({ location: id })}
@@ -34,6 +35,7 @@ export function ChangeFields({ change, values, locations, onChange }: Props) {
     <ConditionField
       label={t(change === "handOut" ? "bulk.conditionOut" : "bulk.conditionIn")}
       value={values.condition}
+      error={errors.conditionOut ?? errors.conditionIn}
       onChange={(chosen) => onChange({ condition: chosen })}
     />
   );
@@ -44,6 +46,7 @@ export function ChangeFields({ change, values, locations, onChange }: Props) {
           label={t("bulk.until")}
           hint={t("bulk.today")}
           value={values.until}
+          error={errors.until}
           toDate={today}
           onChange={(until) => onChange({ until })}
         />
@@ -54,7 +57,7 @@ export function ChangeFields({ change, values, locations, onChange }: Props) {
   }
   return (
     <>
-      <Field label={t("bulk.holder")} hint={t("bulk.holder.hint")}>
+      <Field label={t("bulk.holder")} hint={t("bulk.holder.hint")} error={errors.holder}>
         {(ids) => (
           <HolderPicker {...ids} holder={values.holder} onPick={(holder) => onChange({ holder })} />
         )}
@@ -63,6 +66,7 @@ export function ChangeFields({ change, values, locations, onChange }: Props) {
         label={t("bulk.from")}
         hint={t("bulk.today")}
         value={values.from}
+        error={errors.from}
         toDate={today}
         onChange={(from) => onChange({ from })}
       />
@@ -70,6 +74,7 @@ export function ChangeFields({ change, values, locations, onChange }: Props) {
         label={t("bulk.returnBy")}
         hint={t("bulk.returnBy.hint")}
         value={values.returnBy}
+        error={errors.returnBy}
         fromDate={values.from || today}
         onChange={(returnBy) => onChange({ returnBy })}
       />
@@ -79,28 +84,41 @@ export function ChangeFields({ change, values, locations, onChange }: Props) {
   );
 }
 
-type FieldIds = { id: string; "aria-describedby": string | undefined };
+type FieldIds = {
+  id: string;
+  "aria-describedby": string | undefined;
+  "aria-invalid": boolean | undefined;
+};
 
 function Field({
   label,
   hint,
+  error,
   children,
 }: {
   label: string;
   hint?: string;
+  error?: string;
   children: (ids: FieldIds) => ReactNode;
 }) {
   const id = useId();
   const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  const describedBy = [hint && hintId, error && errorId].filter(Boolean).join(" ");
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
-      {children({ id, "aria-describedby": hint ? hintId : undefined })}
       {hint && (
         <p id={hintId} className="text-xs text-muted-foreground">
           {hint}
         </p>
       )}
+      {children({
+        id,
+        "aria-describedby": describedBy || undefined,
+        "aria-invalid": error ? true : undefined,
+      })}
+      <FieldError id={errorId} message={error} />
     </div>
   );
 }
@@ -108,19 +126,21 @@ function Field({
 function DayField({
   label,
   hint,
+  error,
   value = "",
   onChange,
   ...limits
 }: {
   label: string;
   hint: string;
+  error?: string;
   value?: string;
   onChange: (day: string) => void;
   fromDate?: string;
   toDate?: string;
 }) {
   return (
-    <Field label={label} hint={hint}>
+    <Field label={label} hint={hint} error={error}>
       {(ids) => (
         <div className="flex">
           <DatePicker
@@ -140,20 +160,20 @@ function DayField({
 
 function ConditionField({
   label,
+  error,
   value = "",
   onChange,
 }: {
   label: string;
+  error?: string;
   value?: string;
   onChange: (condition: AssetCondition) => void;
 }) {
   return (
-    <Field label={label}>
+    <Field label={label} error={error}>
       {(ids) => (
-        <select
+        <Select
           {...ids}
-          required
-          className={SELECT_CLASS}
           value={value}
           onChange={(event) => onChange(event.target.value as AssetCondition)}
         >
@@ -165,7 +185,7 @@ function ConditionField({
               {t(`bulk.condition.${condition}`)}
             </option>
           ))}
-        </select>
+        </Select>
       )}
     </Field>
   );
@@ -173,22 +193,22 @@ function ConditionField({
 
 function LocationField({
   value,
+  error,
   locations,
   required,
   onChange,
 }: {
   value: string | undefined;
+  error: string | undefined;
   locations: Props["locations"];
   required: boolean;
   onChange: (id: string) => void;
 }) {
   return (
-    <Field label={t("bulk.location")} hint={t("bulk.location.hint")}>
+    <Field label={t("bulk.location")} hint={t("bulk.location.hint")} error={error}>
       {(ids) => (
-        <select
+        <Select
           {...ids}
-          required={required}
-          className={SELECT_CLASS}
           value={value ?? (required ? "" : NO_LOCATION)}
           onChange={(event) => onChange(event.target.value)}
         >
@@ -203,7 +223,7 @@ function LocationField({
               {name}
             </option>
           ))}
-        </select>
+        </Select>
       )}
     </Field>
   );

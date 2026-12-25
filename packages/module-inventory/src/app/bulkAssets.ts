@@ -61,12 +61,18 @@ export async function sortAssets(
   return { changing, leftOut };
 }
 
-/** What a bulk change answers: its counts, and a message such as "2 assets handed out. 1 left out: 1 retired." */
+/**
+ * What a bulk change answers: its counts, and a message such as "2 assets handed out. 1 left out:
+ * 1 retired." or "Nothing was handed out. 1 left out: 1 assigned."
+ */
 export function bulkResult(done: string, changed: number, leftOut: readonly LeftOutReason[]) {
   const counts = [...Map.groupBy(leftOut, (reason) => reason)].map(
     ([reason, each]) => `${each.length} ${REASON_WORDS[reason]}`,
   );
-  const message = `${changed} ${changed === 1 ? "asset" : "assets"} ${done}.`;
+  const message =
+    changed === 0
+      ? `Nothing was ${done}.`
+      : `${changed} ${changed === 1 ? "asset" : "assets"} ${done}.`;
   return {
     changed,
     leftOut: leftOut.length,

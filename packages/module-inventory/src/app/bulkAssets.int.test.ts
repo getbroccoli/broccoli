@@ -119,7 +119,7 @@ test("leaves out what the manager holds from taking back", async ({ orm, seed })
 
   expect(result).toMatchObject({
     changed: 0,
-    message: "0 assets taken back. 1 left out: 1 held by you.",
+    message: "Nothing was taken back. 1 left out: 1 held by you.",
   });
 });
 

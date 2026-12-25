@@ -22,12 +22,13 @@ import type { ChangeValues } from "./changeValues";
 type Props = {
   id: string;
   "aria-describedby": string | undefined;
+  "aria-invalid": boolean | undefined;
   holder: ChangeValues["holder"];
   onPick: (holder: NonNullable<ChangeValues["holder"]>) => void;
 };
 
 /** Picks who gets the assets, by name; never the viewer, who can't hand to themselves. */
-export function HolderPicker({ id, "aria-describedby": describedBy, holder, onPick }: Props) {
+export function HolderPicker({ holder, onPick, ...field }: Props) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [highlighted, setHighlighted] = useState("");
@@ -49,12 +50,11 @@ export function HolderPicker({ id, "aria-describedby": describedBy, holder, onPi
       <PopoverTrigger
         render={
           <Button
-            id={id}
+            {...field}
             type="button"
             variant="outline"
             aria-label={name ? `${t("bulk.holder")}: ${name}` : t("bulk.holder")}
-            aria-describedby={describedBy}
-            className={cn("h-9 justify-between font-normal", !holder && "text-muted-foreground")}
+            className={cn("justify-between font-normal", !holder && "text-muted-foreground")}
           />
         }
       >

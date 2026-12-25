@@ -69,14 +69,15 @@ Be an Admin or Owner, or hold the "Inventory manager" profile, and have a demo e
 Tick assets in the list: some in stock, one assigned to someone, one retired.
 
 - [ ] "Hand out" in the bar opens "Hand out assets", with Holder, From, Return by, Condition and the note "They get one email about it if they have joined Broccoli." Above the buttons it says "N of M assets will be handed out." and "Left out: 1 assigned, 1 retired."; the lists "Left out" and "Will change" name each asset.
-- [ ] Without a holder it says "Pick who gets the assets."; you are not among the people offered.
+- [ ] Without a holder or a condition nothing is sent: each empty field gets a red border and "Choose one.", and the first has the focus. You are not among the people offered.
 - [ ] Handing out says how many were handed out and left out, "Back to assets" returns to the list with the new statuses, and Mailpit has one email that names every asset handed over.
-- [ ] A From before one of the assets last came back is refused with a sentence naming that asset, and nothing changes.
+- [ ] A From before one of the assets last came back is refused under the date with a sentence naming that asset, and nothing changes.
 - [ ] "Take back" leaves out assets in stock, retired and held by you; each person who held some gets one email.
 - [ ] "Set location" leaves out assigned assets and, once a location is chosen, those already there; "No location" clears it.
-- [ ] When nothing can change, the button is disabled and the reasons show.
-- [ ] Ticking more than 100 shows "Select at most 100 rows to open them on a page.".
-- [ ] All three work with the keyboard alone, and at phone width the lists sit below the form.
+- [ ] When none can be handed out or taken back, the fields are gone: "Nothing here can be handed out.", each asset with its reason, and Back. On Set location the button is disabled instead, as another location may still work.
+- [ ] When someone else handed the assets out meanwhile, the answer is "Nothing was handed out." with the reasons.
+- [ ] Ticking more than 100 shows "Select 100 rows or fewer to do this at once.".
+- [ ] All three work with the keyboard alone, and at phone width the lists sit between the fields and the buttons.
 
 ### Files from before
 
@@ -86,7 +87,7 @@ Tick assets in the list: some in stock, one assigned to someone, one retired.
 
 Give someone with reports a profile that may update assets of their reports only.
 
-- [ ] They see "Take back" and Set status for an asset a report holds, and can use both. Another team's asset is not found, and in a bulk change they can't reach it.
+- [ ] They see "Take back" and Set status for an asset a report holds, and can use both. After Take back or Mark lost the asset is out of their reach, so they land on Inventory with "Asset taken back." or "Asset marked lost." Another team's asset is not found, and in a bulk change they can't reach it.
 
 ## Import
 
@@ -157,7 +158,7 @@ Have at least three assets of two models. Be an Admin or Owner, or hold the Inve
 - [ ] Print shows only the labels, one A4 page per sheet, with no app shell.
 - [ ] With more than one page of assigned assets, open Assigned and tick the header, so the bar offers "Select all <count>". In another browser, take back an asset from the second page: the bar then offers one fewer, and choosing it leaves that asset out of Print labels. Taken back after all were chosen, it leaves the selection too. The same after the first browser was offline while the asset was taken back.
 - [ ] A label with a 40-character tag, a long company name and a long model name keeps the whole tag inside its label; the company and the model stop after two lines.
-- [ ] Ticking more than 100 and Print labels shows "Select at most 100 rows to open them on a page." and stays on the list.
+- [ ] Ticking more than 100 and Print labels shows "Select 100 rows or fewer to do this at once." and stays on the list.
 - [ ] An address with an unknown id, or Inventory turned off, is not found.
 - [ ] At phone width the preview fits or scrolls and the options sit below it.
 

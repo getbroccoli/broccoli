@@ -53,8 +53,13 @@ test("a team's manager takes back an asset a report holds", async ({ orm, seed }
   await handOut(orm, laptop.id, sam.id);
   expect(await mayUpdate()).toBe(true);
 
-  await call(teamManager, "inventory.takeBack", { assetId: laptop.id, ...RETURNED });
+  const result = await call(teamManager, "inventory.takeBack", {
+    assetId: laptop.id,
+    ...RETURNED,
+  });
 
+  // The asset left the manager's reach, so the list they land on says it worked.
+  expect(result).toEqual({ message: "Asset taken back." });
   expect(await readAsset()).toMatchObject({ status: "IN_STOCK", holder: null, condition: "WORN" });
   expect(await holdings()).toMatchObject([{ holder: sam.id, outcome: "RETURNED" }]);
 });
@@ -63,8 +68,12 @@ test("a team's manager marks an asset a report holds lost", async ({ orm, seed }
   const { call, teamManager, sam, laptop, readAsset } = await teamOfMia(orm, seed);
   await handOut(orm, laptop.id, sam.id);
 
-  await call(teamManager, "inventory.takeBack", { assetId: laptop.id, outcome: "LOST" });
+  const result = await call(teamManager, "inventory.takeBack", {
+    assetId: laptop.id,
+    outcome: "LOST",
+  });
 
+  expect(result).toEqual({ message: "Asset marked lost." });
   expect(await readAsset()).toMatchObject({ status: "LOST", holder: null });
 });
 

@@ -1,25 +1,17 @@
-import { type FormEvent, useState } from "react";
-import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { useEffect, useRef, useState } from "react";
 import { useViewer } from "@getbroccoli/web-sdk/people";
 import { Button } from "@getbroccoli/web-sdk/ui";
 
 import type { BulkChange } from "../../src/domain";
-import { type BulkChangeQuery, CallInventoryPageActionDocument } from "../__generated__/graphql";
-import { previewOf } from "../bulkChange";
-import { forgetAssets } from "../cache";
+import type { BulkChangeQuery } from "../__generated__/graphql";
+import { type LeftOutAsset, previewOf } from "../bulkChange";
 import { t } from "../i18n";
-import { actionMessage } from "../Settings/actionMessage";
 import { useBack } from "../useBack";
 
 import { ChangeFields } from "./ChangeFields";
-import { type ChangeValues, NO_LOCATION, paramsOf } from "./changeValues";
+import { type ChangeValues, NO_LOCATION } from "./changeValues";
 import { PreviewCounts, PreviewLists } from "./Preview";
-
-const ACTIONS = {
-  handOut: "inventory.handOutAssets",
-  takeBack: "inventory.takeBackAssets",
-  setLocation: "inventory.setAssetsLocation",
-} as const satisfies Record<BulkChange, string>;
+import { useBulkChange } from "./useBulkChange";
 
 type Props = {
   change: BulkChange;
@@ -31,47 +23,49 @@ type Props = {
 /** What to change, how many assets it reaches and which it leaves out, and the button that does it. */
 export function ChangeForm({ change, assets, locations, onDone }: Props) {
   const [values, setValues] = useState<ChangeValues>({});
-  const [failure, setFailure] = useState<string>();
-  const [call, { loading }] = usePayloadMutation(CallInventoryPageActionDocument);
-  const cache = useCache();
+  const { submit, forgetErrors, errors, failure, loading } = useBulkChange(change, assets, onDone);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [errors]);
   const back = useBack();
   const viewer = useViewer();
   const { changing, leftOut } = previewOf(change, assets, {
     employeeId: viewer.employee?.id,
     location: values.location === NO_LOCATION ? null : values.location,
   });
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (loading) return;
-    if (change === "handOut" && !values.holder) return setFailure(t("bulk.holder.missing"));
-    setFailure(undefined);
-    try {
-      const valuesJson = { assetIds: assets.map(({ id }) => id), ...paramsOf(change, values) };
-      const called = await call({ variables: { input: { action: ACTIONS[change], valuesJson } } });
-      forgetAssets(cache);
-      onDone((called.resultJson as { message: string }).message);
-    } catch (error) {
-      setFailure(actionMessage(error, t("bulk.failed")));
-    }
-  };
-
+  // Another location may still move some; no field changes who holds an asset.
+  if (change !== "setLocation" && changing.length === 0) {
+    return <NothingToChange change={change} leftOut={leftOut} onBack={back} />;
+  }
   return (
     <form
-      className="flex flex-col gap-8 lg:flex-row lg:items-start"
-      onSubmit={(event) => void submit(event)}
+      ref={form}
+      noValidate
+      // The second row takes the lists' extra height, so the buttons stay under the fields.
+      className="grid gap-x-8 gap-y-5 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit(values);
+      }}
     >
-      <div className="flex w-full flex-col gap-5 lg:max-w-md">
+      <div className="flex min-w-0 flex-col gap-5">
         <ChangeFields
           change={change}
           values={values}
+          errors={errors}
           locations={locations}
           onChange={(changed) => {
-            setFailure(undefined);
+            forgetErrors();
             setValues({ ...values, ...changed });
           }}
         />
         <PreviewCounts change={change} changing={changing.length} leftOut={leftOut} />
+      </div>
+      <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <PreviewLists changing={changing} leftOut={leftOut} />
+      </div>
+      <div className="flex min-w-0 flex-col gap-5">
         {failure && (
           <p role="alert" className="text-sm text-destructive">
             {failure}
@@ -86,7 +80,30 @@ export function ChangeForm({ change, assets, locations, onDone }: Props) {
           </Button>
         </div>
       </div>
-      <PreviewLists changing={changing} leftOut={leftOut} />
     </form>
+  );
+}
+
+function NothingToChange({
+  change,
+  leftOut,
+  onBack,
+}: {
+  change: Exclude<BulkChange, "setLocation">;
+  leftOut: LeftOutAsset[];
+  onBack: () => void;
+}) {
+  return (
+    <div className="flex max-w-xl flex-col items-start gap-6">
+      <p role="status" className="text-sm">
+        {t(`bulk.nothing.${change}`)}
+      </p>
+      <div className="w-full">
+        <PreviewLists changing={[]} leftOut={leftOut} />
+      </div>
+      <Button type="button" variant="outline" autoFocus onClick={onBack}>
+        {t("bulk.back")}
+      </Button>
+    </div>
   );
 }
