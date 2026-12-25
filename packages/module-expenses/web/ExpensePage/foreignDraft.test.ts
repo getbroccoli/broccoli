@@ -9,6 +9,7 @@ const hotel: ExpenseValues = {
   merchant: "Hotel Lyon",
   spendDate: "2026-12-23",
   description: "",
+  people: "1",
   split: false,
   lines: [{ ...NEW_LINE, amount: "1000.00" }],
   foreign: draft,

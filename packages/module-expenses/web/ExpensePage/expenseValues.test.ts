@@ -13,6 +13,7 @@ const PREMIER_INN = {
   merchant: "Premier Inn",
   spendDate: "2026-12-08",
   description: null,
+  people: 4,
   lines: [
     {
       category: { id: "accommodation" },
@@ -37,6 +38,7 @@ it("edits a saved expense and saves it back unchanged", () => {
     merchant: "Premier Inn",
     spendDate: "2026-12-08",
     description: null,
+    people: 4,
     lines: [
       {
         categoryId: "accommodation",
@@ -55,6 +57,7 @@ it("opens a foreign receipt with no rate as a foreign draft", () => {
       merchant: "Hotel",
       spendDate: "2026-12-08",
       description: null,
+      people: 1,
       lines: [],
       receiptTotal: { minor: "18000", currency: "EUR" },
     },
@@ -81,6 +84,7 @@ it("keeps a receipt total in the company currency domestic", () => {
       merchant: "Hotel",
       spendDate: "2026-12-08",
       description: null,
+      people: 1,
       lines: [],
       receiptTotal: { minor: "9600", currency: "GBP" },
     },
@@ -98,6 +102,7 @@ it("keeps a stored foreign rate and charged total", () => {
       merchant: "Hotel",
       spendDate: "2026-12-08",
       description: null,
+      people: 1,
       total: { minor: "15300", currency: "GBP" },
       foreign: { currency: "EUR", rate: "0.8500000000", source: "ECB_DAILY" },
       receiptTotal: { minor: "18000", currency: "EUR" },
@@ -121,6 +126,7 @@ it("keeps a domestically saved receipt domestic", () => {
       merchant: "Hotel",
       spendDate: "2026-12-08",
       description: null,
+      people: 1,
       total: { minor: "15300", currency: "GBP" },
       foreign: null,
       lines: [
@@ -148,6 +154,7 @@ it("trims what was typed and leaves blank text out", () => {
     merchant: "  Pret  ",
     spendDate: "2026-12-12",
     description: " ",
+    people: "1",
     split: false,
     foreign: null,
     lines: [{ ...NEW_LINE, categoryId: "meals", amount: " 9.60 ", description: "  " }],

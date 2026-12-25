@@ -191,6 +191,7 @@ function searchOf(tab: string): ExpensesSettingsSearch {
 }
 
 function basisPhrase(basis: string): string {
+  if (basis === "PER_PERSON") return t("settings.expenses.limit.basis.PER_PERSON");
   if (basis === "PER_DAY") return t("settings.expenses.limit.basis.PER_DAY");
   if (basis === "PER_MONTH") return t("settings.expenses.limit.basis.PER_MONTH");
   return t("settings.expenses.limit.basis.PER_EXPENSE");

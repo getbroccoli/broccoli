@@ -6,6 +6,7 @@ import {
   expensesTeam,
   recordMeal,
   recordMileage,
+  setMealsLimit,
   test,
 } from "#test/support";
 
@@ -25,6 +26,21 @@ test("an approver reads what a claimed meal was", async ({ orm, seed }) => {
     { label: "Date", value: formatDay(parseCalendarDate("2026-12-10")!) },
     { label: "Category", value: "Meals" },
   ]);
+});
+
+test("an approver reads how many people a meal with a limit per person covers", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const { employee, manager } = await expensesTeam(orm, seed);
+  await setMealsLimit(services, { amountMinor: 2500n, basis: "per_person", action: "warn" });
+  const lunch = await recordMeal(services, employee.ctx);
+  await services.claims.claimExpenses(employee.ctx, { expenseIds: [lunch.id], title: null });
+
+  const details = await expenseApprovalDetails(orm)(manager.ctx, [lunch.id]);
+
+  expect(details.get(lunch.id)).toContainEqual({ label: "People", value: "1" });
 });
 
 test("an approver reads the journey of a mileage expense", async ({ orm, seed }) => {

@@ -1,14 +1,9 @@
 import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { companyToday } from "@getbroccoli/web-sdk/terms";
-import { Button, DatePicker, Input, Label } from "@getbroccoli/web-sdk/ui";
+import { Button, DatePicker, Input } from "@getbroccoli/web-sdk/ui";
 import { CheckCircle } from "@phosphor-icons/react";
-import type { ReactNode } from "react";
 
-import type {
-  ExpenseCategoryPartsFragment,
-  ExpenseReceiptField,
-  ExpenseReceiptHighlightField,
-} from "../__generated__/graphql";
+import type { ExpenseCategoryPartsFragment, ExpenseReceiptField } from "../__generated__/graphql";
 import { linesSum, type Money } from "../expenseText";
 import { t } from "../i18n";
 import { LimitNotice } from "../LimitNotice";
@@ -20,6 +15,9 @@ import { receiptNotes } from "./receiptMarks";
 import { ForeignButton } from "./ForeignButton";
 import { ForeignSpend } from "./ForeignSpend";
 import { LinesEditor } from "./LinesEditor";
+import { PeopleRow } from "./PeopleRow";
+import { Row } from "./Row";
+import { SplitButton } from "./SplitButton";
 import { VatRateSelect } from "./VatRateSelect";
 
 type Props = {
@@ -111,15 +109,7 @@ export function ExpenseFields({
               <Mark text={notes.total} />
               <Note text={notes.mismatch} />
               {!disabled && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="w-fit"
-                  onClick={() => set({ split: true, lines: [line, NEW_LINE] })}
-                >
-                  {t("expense.split")}
-                </Button>
+                <SplitButton onClick={() => set({ split: true, lines: [line, NEW_LINE] })} />
               )}
             </>
           ) : (
@@ -151,6 +141,7 @@ export function ExpenseFields({
           )}
         </>
       )}
+      <PeopleRow values={values} categories={categories} disabled={disabled} onChange={onChange} />
       {limitCut && <LimitNotice text={limitCut} />}
       <Row id="expense-description" label={t("expense.description")}>
         <textarea
@@ -253,41 +244,8 @@ function LineActions({
 }) {
   return (
     <div className="flex flex-wrap gap-2">
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="w-fit"
-        onClick={() => onChange({ ...values, split: true, lines: [line, NEW_LINE] })}
-      >
-        {t("expense.split")}
-      </Button>
+      <SplitButton onClick={() => onChange({ ...values, split: true, lines: [line, NEW_LINE] })} />
       <ForeignButton values={values} currency={currency} onChange={onChange} />
-    </div>
-  );
-}
-
-/**
- * A field's label beside its value on wide screens, above it on a phone. `field` names its box on
- * the receipt, so focusing the field can show where it was read.
- */
-function Row({
-  id,
-  label,
-  field,
-  children,
-}: {
-  id: string;
-  label: string;
-  field?: ExpenseReceiptHighlightField;
-  children: ReactNode;
-}) {
-  return (
-    <div data-receipt-field={field} className="grid gap-1.5 sm:grid-cols-[9rem_1fr] sm:items-start">
-      <Label htmlFor={id} className="text-muted-foreground sm:pt-2">
-        {label}
-      </Label>
-      <div className="flex min-w-0 flex-col gap-1.5">{children}</div>
     </div>
   );
 }

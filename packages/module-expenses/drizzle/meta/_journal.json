@@ -71,6 +71,13 @@
       "when": 1798010827042,
       "tag": "0009_pay_up_to_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798227287284,
+      "tag": "0010_people_on_expenses",
+      "breakpoints": true
     }
   ]
 }

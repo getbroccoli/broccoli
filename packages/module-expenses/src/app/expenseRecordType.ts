@@ -134,7 +134,7 @@ export function expenseRecordType(orm: Orm): RecordTypeRegistration {
     // Saved only through the expense's own update mutation, which refuses a claimed expense.
     permissions: {
       object: EXPENSE,
-      editableFields: ["spendDate", "merchant", "description", "lines"],
+      editableFields: ["spendDate", "merchant", "description", "people", "lines"],
       updateFieldsByAction: true,
     },
     references: { decidedByEmployeeId: "employee" },

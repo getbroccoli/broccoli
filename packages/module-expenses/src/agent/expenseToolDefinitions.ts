@@ -33,6 +33,7 @@ const EXPENSE_SUMMARY = z.object({
   spendDate: z.string().nullable(),
   merchant: z.string().nullable(),
   description: z.string().nullable(),
+  people: z.number(),
   total: z.string().nullable(),
   currency: z.string().nullable(),
   claimId: z.string().nullable(),
@@ -158,6 +159,12 @@ export const ADD_EXPENSE = {
     spendDate: DATE,
     merchant: z.string().describe("Who was paid, such as Premier Inn."),
     description: z.string().nullable().describe("Null when the expense has none."),
+    people: z
+      .number()
+      .optional()
+      .describe(
+        "How many people it covers, 1 to 1000. A category limit per person multiplies by it, so ask when a meal was shared. Left out, 1.",
+      ),
     lines: z.array(LINE).describe("At least one line. The amounts are gross."),
   },
   outputSchema: EXPENSE_SUMMARY.extend({ lines: z.array(EXPENSE_LINE) }).shape,

@@ -81,6 +81,7 @@ fragment ExpenseParts on Expense {
     canUpdate
     canDelete
   }
+  people
   vat {
     ...ExpenseMoneyParts @unmask
   }

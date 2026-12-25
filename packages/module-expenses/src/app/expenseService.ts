@@ -166,7 +166,8 @@ export function createExpenseService(dependencies: ExpensesDependencies): Expens
           expense.employeeId,
           expenseRecordValue(expense.shared),
         );
-        const fields = await expenseFields(tx, input, expense.totalCurrency, exchangeRates);
+        const kept = { people: expense.people, ...input };
+        const fields = await expenseFields(tx, kept, expense.totalCurrency, exchangeRates);
         const repository = expenseRepository(tx);
         const before = await repository.linesOf([expense.id]);
         const marks = keptMarks(expense, fields, before);

@@ -3,9 +3,12 @@ import {
   expect,
   expensesEmployee,
   expensesServices,
+  mealInput,
   recordMeal,
   test,
 } from "#test/support";
+
+import { EXPENSE_RECORD_TYPE } from "./expenseRecordType";
 
 test("changes the lines of an expense not yet claimed", async ({ orm, seed }) => {
   const services = expensesServices(orm);
@@ -39,6 +42,61 @@ test("changes the lines of an expense not yet claimed", async ({ orm, seed }) =>
     total: { minor: 4750n },
     lines: [{ amount: { minor: 3500n } }, { amount: { minor: 1250n } }],
   });
+});
+
+test("keeps how many people an expense covers when a change leaves it out", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const expense = await recordMeal(services, employee.ctx, { people: 4 });
+
+  const changed = await services.expenses.changeExpense(employee.ctx, {
+    ...(await mealInput(services, "2026-12-11")),
+    expenseId: expense.id,
+  });
+
+  expect(changed.people).toBe(4);
+});
+
+test.for([0, 1.5, 1001])("refuses %s people", async (people, { orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+
+  await expect(recordMeal(services, employee.ctx, { people })).rejects.toMatchObject({
+    fieldErrors: [{ field: "people", code: "invalid" }],
+  });
+});
+
+test("keeps a changed number of people in the history of a claimed expense", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const expense = await recordMeal(services, employee.ctx);
+  const claim = await services.claims.claimExpenses(employee.ctx, {
+    expenseIds: [expense.id],
+    title: null,
+  });
+  await services.claims.withdrawClaim(employee.ctx, claim.id);
+
+  await services.expenses.changeExpense(employee.ctx, {
+    ...(await mealInput(services, expense.spendDate!)),
+    expenseId: expense.id,
+    people: 4,
+  });
+
+  const history = await services.records.readHistory(
+    employee.ctx,
+    EXPENSE_RECORD_TYPE,
+    expense.id,
+    {},
+  );
+  expect(history.edges[0]!.node.changes).toContainEqual(
+    expect.objectContaining({ field: "people", oldValue: "1", newValue: "4" }),
+  );
 });
 
 test("refuses to change an expense waiting in a claim", async ({ orm, seed }) => {

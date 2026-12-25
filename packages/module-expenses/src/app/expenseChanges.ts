@@ -30,6 +30,9 @@ export async function appendExpenseChanges(
         ? []
         : [{ field, oldValue: expense[field], newValue: fields[field] }],
     ),
+    ...(expense.people === fields.people
+      ? []
+      : [{ field: "people", oldValue: `${expense.people}`, newValue: `${fields.people}` }]),
     ...[
       expenseLinesChange(before, fields.lines, expense.totalCurrency, names, expense.kind),
     ].filter((change) => change !== null),

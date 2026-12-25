@@ -38,6 +38,17 @@ test("a claim over the limit goes in and pays the limit", async ({ orm, seed }) 
   ]);
 });
 
+test("a limit per person pays for everyone the expense covers", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  await setMealsLimit(services, { ...DAILY_20, basis: "per_person" });
+  const lunch = await recordMeal(services, employee.ctx, { amount: "70.00", people: 3 });
+
+  expect(await claimMeals(services, employee, [lunch.id])).toMatchObject({
+    submittedTotal: { minor: 6000n, currency: "GBP" },
+  });
+});
+
 test("the quote says what the selected expenses pay before the claim", async ({ orm, seed }) => {
   const services = expensesServices(orm);
   const employee = await expensesEmployee(orm, seed);

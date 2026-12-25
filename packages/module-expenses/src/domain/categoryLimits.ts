@@ -4,7 +4,7 @@ import { linePays, type PayingLine } from "./paysTotal";
 import { sum } from "./sum";
 
 /** How a category limit adds up lines of that category. */
-export type LimitBasis = "per_expense" | "per_day" | "per_month";
+export type LimitBasis = "per_expense" | "per_person" | "per_day" | "per_month";
 
 /** Warn leaves the claim possible; pay up to limit cuts what a line pays; block stops submit. */
 export type LimitAction = "warn" | "pay_up_to_limit" | "block";
@@ -28,6 +28,8 @@ export interface CheckLine extends PayingLine {
 export interface LimitedExpense {
   id: string;
   spendDate: CalendarDate;
+  /** How many people it covers; a limit per person multiplies by it. */
+  people: number;
   lines: readonly CheckLine[];
 }
 
@@ -40,6 +42,7 @@ export interface UsedLine extends PayingLine {
 
 export const BASIS_PHRASE: Record<LimitBasis, string> = {
   per_expense: "an expense",
+  per_person: "a person",
   per_day: "a day",
   per_month: "a month",
 };
@@ -60,6 +63,13 @@ export function cutLines(
   );
 }
 
+/** What the limit allows in its period: for a limit per person, everyone the expense covers. */
+export function allowedBy(limit: CategoryLimit, expense: LimitedExpense): bigint {
+  return limit.basis === "per_person"
+    ? limit.amountMinor * BigInt(expense.people)
+    : limit.amountMinor;
+}
+
 /** The category's full amounts in the limit's period, this batch included and paid claims left out. */
 export function spentOn(
   limit: CategoryLimit,
@@ -67,7 +77,7 @@ export function spentOn(
   batch: readonly LimitedExpense[],
   used: readonly UsedLine[],
 ): bigint {
-  if (limit.basis === "per_expense") return categoryAmount(expense, limit.categoryId);
+  if (coversOneExpense(limit.basis)) return categoryAmount(expense, limit.categoryId);
   const period = periodOf(expense, limit.basis);
   const prior = usedIn(period, limit, used)
     .filter((line) => !line.claimPaid)
@@ -93,9 +103,10 @@ function cutForLimit(
   const cut: [string, bigint][] = [];
   for (const expense of [...batch].sort(earliestFirst)) {
     const period = periodOf(expense, limit.basis);
+    const allowed = allowedBy(limit, expense);
     for (const line of expense.lines) {
       if (line.categoryId !== limit.categoryId) continue;
-      const remaining = left.get(period) ?? leftAtStart(period, limit, used);
+      const remaining = left.get(period) ?? leftAtStart(allowed, period, limit, used);
       const pays = line.amountMinor < remaining ? line.amountMinor : remaining;
       left.set(period, remaining - pays);
       if (pays < line.amountMinor) cut.push([line.id, pays]);
@@ -104,9 +115,14 @@ function cutForLimit(
   return cut;
 }
 
-function leftAtStart(period: string, limit: CategoryLimit, used: readonly UsedLine[]): bigint {
+function leftAtStart(
+  allowed: bigint,
+  period: string,
+  limit: CategoryLimit,
+  used: readonly UsedLine[],
+): bigint {
   const paid = sum(usedIn(period, limit, used).map(linePays));
-  return paid < limit.amountMinor ? limit.amountMinor - paid : 0n;
+  return paid < allowed ? allowed - paid : 0n;
 }
 
 function usedIn(
@@ -114,14 +130,18 @@ function usedIn(
   { basis, categoryId }: CategoryLimit,
   used: readonly UsedLine[],
 ): UsedLine[] {
-  if (basis === "per_expense") return [];
+  if (coversOneExpense(basis)) return [];
   return used.filter(
     (row) => row.categoryId === categoryId && dayOrMonth(row.spendDate, basis) === period,
   );
 }
 
 function periodOf(expense: LimitedExpense, basis: LimitBasis): string {
-  return basis === "per_expense" ? expense.id : dayOrMonth(expense.spendDate, basis);
+  return coversOneExpense(basis) ? expense.id : dayOrMonth(expense.spendDate, basis);
+}
+
+function coversOneExpense(basis: LimitBasis): basis is "per_expense" | "per_person" {
+  return basis === "per_expense" || basis === "per_person";
 }
 
 function dayOrMonth(date: CalendarDate, basis: "per_day" | "per_month"): string {

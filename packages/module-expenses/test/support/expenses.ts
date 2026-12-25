@@ -65,13 +65,21 @@ export async function recordMeal(
     amount = "30.00",
     merchant = "Pret",
     spendDate = "2026-12-10",
+    people,
     receipt = true,
-  }: { amount?: string; merchant?: string; spendDate?: string; receipt?: boolean } = {},
+  }: {
+    amount?: string;
+    merchant?: string;
+    spendDate?: string;
+    people?: number;
+    receipt?: boolean;
+  } = {},
 ) {
   const expense = await services.expenses.createExpense(ctx, {
     spendDate,
     merchant,
     description: null,
+    ...(people === undefined ? {} : { people }),
     lines: [
       {
         categoryId: await categoryId(services, "Meals"),

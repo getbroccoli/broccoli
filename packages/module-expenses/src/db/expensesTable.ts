@@ -4,6 +4,7 @@ import {
   check,
   date,
   index,
+  integer,
   numeric,
   pgTable,
   sql,
@@ -40,6 +41,8 @@ export const expenses = pgTable(
     spendDate: date("spend_date", { mode: "string" }),
     merchant: text("merchant"),
     description: text("description"),
+    /** How many people it covers, for a category limit per person. */
+    people: integer("people").notNull().default(1),
     /** The sum of its lines, kept with them. Empty on a receipt that is not filled yet. */
     totalMinor: bigint("total_minor", { mode: "bigint" }),
     totalCurrency: text("total_currency").notNull(),
@@ -81,6 +84,7 @@ export const expenses = pgTable(
       "expenses_status_known",
       sql`${table.status} in ('not_claimed', 'submitted', 'approved', 'rejected')`,
     ),
+    check("expenses_people_range", sql`${table.people} between 1 and 1000`),
     check("expenses_kind_known", sql`${table.kind} in ('receipt', 'mileage', 'per_diem')`),
     check(
       "expenses_receipt_has_merchant",

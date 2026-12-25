@@ -164,6 +164,7 @@ function touchedFields(prev: ExpenseValues, next: ExpenseValues): TouchedField[]
   if (prev.merchant !== next.merchant) fields.push("merchant");
   if (prev.spendDate !== next.spendDate) fields.push("spendDate");
   if (prev.description !== next.description) fields.push("description");
+  if (prev.people !== next.people) fields.push("people");
   if (prev.split !== next.split || JSON.stringify(prev.lines) !== JSON.stringify(next.lines)) {
     fields.push("lines");
   }
