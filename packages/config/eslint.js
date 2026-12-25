@@ -1,23 +1,31 @@
 import js from "@eslint/js";
 import checkFile from "eslint-plugin-check-file";
+import reactHooks from "eslint-plugin-react-hooks";
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
 import { importRulesConfig } from "./importRules.js";
-
-export { maxLinesPerFunctionConfig } from "./maxLinesPerFunction.js";
-export { moduleIdConfig, optionalModuleConfig } from "./moduleDocuments.js";
-export { mutationPayloadsConfig } from "./mutationPayloads.js";
-export {
+import { maxLinesPerFunctionConfig } from "./maxLinesPerFunction.js";
+import { mutationPayloadsConfig } from "./mutationPayloads.js";
+import {
   apolloHooksConfig,
   cacheWritesConfig,
   fetchPolicyConfig,
   webDocumentsConfig,
 } from "./webDocuments.js";
 
+export { moduleIdConfig, optionalModuleConfig } from "./moduleDocuments.js";
+export { mutationPayloadsConfig } from "./mutationPayloads.js";
+
 const MAX_LINES_PER_FILE = 300;
 // Cases that share fixtures stay together, so a test file may run longer.
 const MAX_LINES_PER_TEST_FILE = 600;
+const MAX_LINES_PER_FUNCTION = 50;
+// A component's markup is one level of abstraction, so it may run longer (RULE73).
+const MAX_LINES_PER_COMPONENT = 170;
+
+// The API's schema, which a module's own SDL extends.
+const CORE_SCHEMA = "node_modules/@getbroccoli/api/schema.gen.graphql";
 
 // Letters and digits only: camelCase, or PascalCase for React components and their folders.
 const CAMEL_OR_PASCAL_CASE = "+([a-zA-Z0-9])";
@@ -131,8 +139,40 @@ export function eslintConfig(packageDir) {
         ],
       },
     },
+    maxLinesPerFunctionConfig(MAX_LINES_PER_FUNCTION, MAX_LINES_PER_COMPONENT),
     // What each folder may import: see the package's importRules.json.
     importRulesConfig(packageDir),
+  );
+}
+
+/**
+ * Builds the ESLint flat config of a module package, with server code in `src/` and screens in `web/`.
+ * One with GraphQL files needs `@getbroccoli/api` as a dev dependency, for the schema.
+ * @param {string} packageDir Absolute path of the package.
+ */
+export function moduleConfig(packageDir) {
+  const documents = "web/**/*.graphql";
+  return defineConfig(
+    eslintConfig(packageDir),
+    globalIgnores(["web/__generated__/"]),
+    mutationPayloadsConfig([CORE_SCHEMA], documents),
+    webCodeConfig({ folder: "web", schema: [CORE_SCHEMA, "src/**/*.graphql"] }),
+  );
+}
+
+/**
+ * ESLint config for a package's React code and GraphQL documents in `folder`.
+ * @param {{ folder: string; schema: string | string[]; apolloHooks?: string[]; cacheWriters?: string[] }} options
+ *   The source folder, the schema's SDL globs, and the files that implement the shared Apollo
+ *   hooks and cache helpers.
+ */
+export function webCodeConfig({ folder, schema, apolloHooks = [], cacheWriters = [] }) {
+  return defineConfig(
+    { files: [`${folder}/**/*.{ts,tsx}`], extends: [reactHooks.configs.flat.recommended] },
+    apolloHooksConfig({ folder, ignores: apolloHooks }),
+    cacheWritesConfig({ folder, ignores: cacheWriters }),
+    fetchPolicyConfig({ folder }),
+    webDocumentsConfig({ folder, schema }),
   );
 }
 

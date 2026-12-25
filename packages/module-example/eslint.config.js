@@ -1,3 +1,4 @@
-import { eslintConfig } from "@getbroccoli/config/eslint";
+import { moduleConfig } from "@getbroccoli/config/eslint";
 
-export default eslintConfig(import.meta.dirname);
+// importRules.json keeps src/ and web/ apart and limits what web/ may import.
+export default moduleConfig(import.meta.dirname);

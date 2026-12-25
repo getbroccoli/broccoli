@@ -65,30 +65,7 @@ export function itemProperty(orm: Orm | Tx): RecordProperty {
 export function itemRecordType(orm: Orm): RecordTypeRegistration {
   const items = itemRepository(orm);
   const property = itemProperty(orm);
-  const storage = recordStorage({
-    table: exampleItems,
-    id: exampleItems.id,
-    columns: {
-      reference: exampleItems.reference,
-      asset: exampleItems.assetId,
-      location: exampleItems.locationId,
-      assignee: exampleItems.assigneeId,
-      coordinator: exampleItems.coordinatorId,
-      date: exampleItems.date,
-      status: exampleItems.status,
-      notes: exampleItems.notes,
-      points: exampleItems.points,
-    },
-    money: { cost: { minor: exampleItems.costMinor, currency: exampleItems.costCurrency } },
-    // shortcut: an item reader without the asset grant can probe asset names through this filter;
-    // fine for demo assets, grant asset reads to every item reader before copying it.
-    expressions: {
-      assetName: sql`(${orm
-        .select({ name: exampleAssets.name })
-        .from(exampleAssets)
-        .where(eq(exampleAssets.id, exampleItems.assetId))})`,
-    },
-  });
+  const storage = itemStorage(orm);
   const listSource: RecordListSource<typeof exampleItems> = {
     db: orm,
     storage,
@@ -154,6 +131,34 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
       },
     },
   };
+}
+
+/** Where an item's fields are stored, for lists to filter and sort. */
+function itemStorage(orm: Orm) {
+  return recordStorage({
+    table: exampleItems,
+    id: exampleItems.id,
+    columns: {
+      reference: exampleItems.reference,
+      asset: exampleItems.assetId,
+      location: exampleItems.locationId,
+      assignee: exampleItems.assigneeId,
+      coordinator: exampleItems.coordinatorId,
+      date: exampleItems.date,
+      status: exampleItems.status,
+      notes: exampleItems.notes,
+      points: exampleItems.points,
+    },
+    money: { cost: { minor: exampleItems.costMinor, currency: exampleItems.costCurrency } },
+    // shortcut: an item reader without the asset grant can probe asset names through this filter;
+    // fine for demo assets, grant asset reads to every item reader before copying it.
+    expressions: {
+      assetName: sql`(${orm
+        .select({ name: exampleAssets.name })
+        .from(exampleAssets)
+        .where(eq(exampleAssets.id, exampleItems.assetId))})`,
+    },
+  });
 }
 
 /** The existing items among these ids whose shared value and assignee the caller may read. */

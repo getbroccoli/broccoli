@@ -1,6 +1,6 @@
 {
   "name": "@getbroccoli/web-sdk",
-  "version": "0.1.81",
+  "version": "0.1.82",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
@@ -170,7 +170,6 @@
     "clsx": "2.1.1",
     "cmdk": "1.1.1",
     "eslint": "10.12.0",
-    "eslint-plugin-react-hooks": "7.1.1",
     "graphql": "16.14.2",
     "happy-dom": "21.0.4",
     "lucide-react": "1.52.0",
