@@ -25,7 +25,7 @@ function TabsList({
       data-slot="tabs-list"
       className={cn(
         variant === "segmented"
-          ? "relative isolate inline-flex h-8 max-w-full overflow-x-auto rounded-[10px] bg-muted p-[3px]"
+          ? "subtle-scrollbar relative isolate inline-flex min-h-8 max-w-full overflow-x-auto rounded-[10px] bg-muted p-[3px]"
           : "flex gap-6 border-b border-border",
         className,
       )}
@@ -52,7 +52,7 @@ function TabsTab({
       data-slot="tabs-tab"
       className={cn(
         variant === "segmented"
-          ? "shrink-0 rounded-lg px-3 text-sm font-medium whitespace-nowrap text-foreground transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          ? "h-6.5 shrink-0 rounded-lg px-3 text-sm font-medium whitespace-nowrap text-foreground transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           : "-mb-px border-b-2 border-transparent pb-2 text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring/50 data-active:border-primary data-active:text-foreground",
         className,
       )}
