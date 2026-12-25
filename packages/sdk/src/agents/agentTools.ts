@@ -1,5 +1,11 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import type {
+  AnySchema,
+  SchemaOutput,
+  ShapeOutput,
+  ZodRawShapeCompat,
+} from "@modelcontextprotocol/sdk/server/zod-compat.js";
+import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 
 import type { SecurityContext } from "../security";
 
@@ -11,7 +17,74 @@ export type AgentScope = (typeof AGENT_SCOPES)[number];
 /** What an agent hears when its person has no employee record. */
 export const NO_EMPLOYEE = "You have no employee record in Broccoli.";
 
-/** A module's tools for people's agents, and how to use them together. */
+/** Describes one tool, typing its answer's `input` from `inputSchema`. */
+export function agentTool<
+  Answer extends object,
+  Input extends AgentToolInput | undefined = undefined,
+>(tool: AgentTool<Input, Answer>): AnyAgentTool {
+  return tool as unknown as AnyAgentTool;
+}
+
+/** A module's tools for people's agents, from one list of them. */
+export function agentToolPart({
+  instruction,
+  tools,
+}: {
+  /** A line the agent reads when it connects, such as the order to call the tools in. */
+  instruction?: string;
+  tools: readonly AnyAgentTool[];
+}): AgentToolPart {
+  return {
+    ...(instruction && { instruction }),
+    scopes: Object.fromEntries(tools.map(({ name, scope }) => [name, { scope }])),
+    register(server, ctx, run, call) {
+      for (const { name, answer, countOf, ...definition } of tools) {
+        server.registerTool(name, definition, (input: unknown) =>
+          run({
+            tool: name,
+            // Without an input schema, the first argument is the request's details, not an input.
+            answer: () => answer(ctx, definition.inputSchema && input, call),
+            ...(countOf && { countOf }),
+          }),
+        );
+      }
+    },
+  };
+}
+
+export type AgentToolInput = ZodRawShapeCompat | AnySchema;
+
+/** One tool: its name, the scope its token must hold, what the agent reads about it, and its answer. */
+export interface AgentTool<Input extends AgentToolInput | undefined, Answer extends object> {
+  name: string;
+  scope: AgentScope;
+  title: string;
+  description: string;
+  /** Leave it out for a tool that takes no arguments. */
+  inputSchema?: Input;
+  outputSchema?: AgentToolInput;
+  annotations?: ToolAnnotations;
+  /** Answers as `ctx`; `call.origin` is where the call reached Broccoli, to build an absolute link. */
+  answer: (
+    ctx: SecurityContext,
+    input: AgentToolArguments<Input>,
+    call: { origin: string },
+  ) => Promise<Answer>;
+  /** How many records it returned, for the person's agent activity. */
+  countOf?: (answer: Answer) => number;
+}
+
+/** A tool whose input type `agentTool` has already checked. */
+export type AnyAgentTool = AgentTool<AgentToolInput | undefined, object>;
+
+/** What a tool's answer gets for its input schema. */
+export type AgentToolArguments<Input> = Input extends ZodRawShapeCompat
+  ? ShapeOutput<Input>
+  : Input extends AnySchema
+    ? SchemaOutput<Input>
+    : undefined;
+
+/** What `agentToolPart` builds: a module's tools for people's agents, and how to use them together. */
 export interface AgentToolPart {
   /** A line the agent reads when it connects, such as the order to call the tools in. */
   instruction?: string;

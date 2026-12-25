@@ -2,7 +2,7 @@
 
 Two Example module archives built once from base `9f65fdacbdcaa7c3e83f20a868efbda0f7242f4b`, with workspace SDK `@getbroccoli/sdk` `0.1.58` and web SDK `@getbroccoli/web-sdk` `0.1.51`, using the frozen root lockfile. The end-to-end test reads the bytes as they are. It does not rebuild them.
 
-`example-compatible.tgz` keeps that base's manifest ranges: `sdk` `^0.1.54` and `webSdk` `^0.1.50`. SDK `0.2.0` refuses it, because a `^0.1` range does not include `0.2.0`. Its web range still includes this host's web SDK. `example-web-sdk-pinned.tgz` is the same source with `webSdk` set to exactly `0.1.51`, so this host refuses it for the web SDK before the server SDK. The accepted package for this release is a current Example or Parking template build, whose server SDK range is `^0.2.0`.
+`example-compatible.tgz` keeps that base's manifest ranges: `sdk` `^0.1.54` and `webSdk` `^0.1.50`. SDK `0.2.0` refuses it, because a `^0.1` range does not include `0.2.0`. Its web range still includes this host's web SDK. `example-web-sdk-pinned.tgz` is the same source with `webSdk` set to exactly `0.1.51`, so this host refuses it for the web SDK before the server SDK. The accepted package for this release is a current Example or Parking template build, whose server SDK range is `^0.2.12`.
 
 ```provenance
 base 9f65fdacbdcaa7c3e83f20a868efbda0f7242f4b

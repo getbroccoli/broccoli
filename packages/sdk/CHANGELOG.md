@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.2.12
+
+### Added
+
+- `agentToolPart` and `agentTool` in `@getbroccoli/sdk/agents` build a module's `agentTools` part from one list, each tool with its name, scope, description, schemas and answer together.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- Nothing: a part with its own `scopes` and `register` still works. Move to `agentToolPart` to name each tool once.
+
 ## 0.2.11
 
 ### Added

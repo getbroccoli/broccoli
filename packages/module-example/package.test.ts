@@ -42,7 +42,7 @@ it("names Example, its SDK ranges, dependencies and entries in the packed manife
   expect(manifest).toEqual({
     id: "acme.example",
     version: "0.1.10",
-    sdk: "^0.2.0",
+    sdk: "^0.2.12",
     webSdk: "^0.1.50",
     dependsOn: [],
     server: "server/index.mjs",

@@ -247,11 +247,11 @@ An agent's calls count against two limits: 120 a minute for each person, every a
 
 ## Agent tools
 
-`parts.agentTools` gives a module's agent tools to people's connected agents. Register each tool with `server.registerTool` as "Agents attach the files" shows, with a `title`, `description` and `outputSchema`. Declare an `inputSchema` for tools that take arguments; omit it for tools that take none. The registration's `inputSchema` is the source of truth for both `tools/list` and runtime validation.
+`parts.agentTools` gives a module's agent tools to people's connected agents. From SDK 0.2.12, list them in `agentToolPart`, each an `agentTool` as "Agents attach the files" shows, with a `name`, a `scope`, a `title`, a `description`, an `outputSchema` and its `answer`, which gets the call's security context, the input and where the call came from. Declare an `inputSchema` for tools that take arguments; omit it for tools that take none. The tool's `inputSchema` is the source of truth for both `tools/list` and runtime validation.
 
 Broccoli validates the top-level fields of every call's `arguments` against `inputSchema` before the tool handler runs, after the usual connection, scope and area checks. An input is closed when it is a plain field map or an ordinary `z.object(...)`; a closed input rejects the whole call if any top-level field is unsupported, even beside valid fields: the agent gets an error naming the tool and the unsupported field names, never the values, with a hint to inspect `tools/list`. Declare a field with `.describe(...)` so `tools/list` explains it. An input with no `inputSchema` accepts no arguments. Explicitly open schemas keep their declared behavior: declare an open dictionary on purpose with a `z.record(...)` or a loose or passthrough object. Optional, defaulted, nullable and nested fields keep their declared behavior.
 
-An agent reads a tool's input and output schemas from `tools/list`: `inputSchema` and `outputSchema` are JSON Schemas generated from the registration's Zod schemas. Keep the handler's `structuredContent` matching `outputSchema`; Broccoli validates it too. Every tool needs a scope in the `AgentToolPart`'s `scopes`; Broccoli refuses one without it, and a token that does not reach the tool's module never lists or calls it.
+An agent reads a tool's input and output schemas from `tools/list`: `inputSchema` and `outputSchema` are JSON Schemas generated from the tool's Zod schemas. Keep what `answer` returns matching `outputSchema`; Broccoli validates it too. A token without the tool's `scope` never calls it, and one that does not reach the tool's module never lists or calls it.
 
 ### Listing with offset paging
 
@@ -699,45 +699,39 @@ const attachments =
 An attach tool, named `<prefix>_attach_file` with the module's own prefix, asks for a one-time link and never receives bytes:
 
 ```ts
-import type { AgentToolPart } from "@getbroccoli/sdk/agents";
+import { agentTool, agentToolPart, type AgentToolPart } from "@getbroccoli/sdk/agents";
 import type { Records } from "@getbroccoli/sdk/records";
 import { z } from "zod";
 
 /** The job's files: a link the agent's shell uploads one file with. */
 export function jobAttachFileTool(records: Records): AgentToolPart {
-  return {
-    scopes: { acme_fleet_attach_file: { scope: "broccoli:write" } },
-    register(server, ctx, run, call) {
-      server.registerTool(
-        "acme_fleet_attach_file",
-        {
-          title: "Attach a file to a job",
-          description:
-            "A one-time link to upload one file to a job you may change, for ten minutes. Run the returned command in your shell from the folder that holds the file; it answers with the attachment. Never put the file's bytes in a tool call.",
-          inputSchema: {
-            recordId: z.string().describe("The job's id."),
-            fileName: z.string().describe("The file's name, whose extension gives its type."),
-          },
-          outputSchema: { uploadUrl: z.string(), expiresAt: z.string(), command: z.string() },
+  return agentToolPart({
+    tools: [
+      agentTool({
+        name: "acme_fleet_attach_file",
+        scope: "broccoli:write",
+        title: "Attach a file to a job",
+        description:
+          "A one-time link to upload one file to a job you may change, for ten minutes. Run the returned command in your shell from the folder that holds the file; it answers with the attachment. Never put the file's bytes in a tool call.",
+        inputSchema: {
+          recordId: z.string().describe("The job's id."),
+          fileName: z.string().describe("The file's name, whose extension gives its type."),
         },
-        (input) =>
-          run({
-            tool: "acme_fleet_attach_file",
-            answer: () =>
-              records.attachmentUploadLink(ctx, {
-                recordType: "acme.fleet.Job",
-                recordId: input.recordId,
-                fileName: input.fileName,
-                origin: call.origin,
-              }),
+        outputSchema: { uploadUrl: z.string(), expiresAt: z.string(), command: z.string() },
+        answer: (ctx, { recordId, fileName }, { origin }) =>
+          records.attachmentUploadLink(ctx, {
+            recordType: "acme.fleet.Job",
+            recordId,
+            fileName,
+            origin,
           }),
-      );
-    },
-  };
+      }),
+    ],
+  });
 }
 ```
 
-`call.origin` makes `uploadUrl` absolute for the agent's shell, and the command sends the ticket on standard input. The link works once, for ten minutes, while the agent's connection stays and its person may still change the record; running it again answers "This upload link has expired or was already used." The caller must be a connected agent with write scope.
+`origin` makes `uploadUrl` absolute for the agent's shell, and the command sends the ticket on standard input. The link works once, for ten minutes, while the agent's connection stays and its person may still change the record; running it again answers "This upload link has expired or was already used." The caller must be a connected agent with write scope.
 
 ### Deleting records and demo files
 

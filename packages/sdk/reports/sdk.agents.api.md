@@ -4,14 +4,46 @@
 
 ```ts
 
+import { AnySchema } from '@modelcontextprotocol/sdk/server/zod-compat.js';
 import { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { SchemaOutput } from '@modelcontextprotocol/sdk/server/zod-compat.js';
+import { ShapeOutput } from '@modelcontextprotocol/sdk/server/zod-compat.js';
+import { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
+import { ZodRawShapeCompat } from '@modelcontextprotocol/sdk/server/zod-compat.js';
 
 // @public
 export const AGENT_SCOPES: readonly ["broccoli:read", "broccoli:write"];
 
 // @public (undocumented)
 export type AgentScope = (typeof AGENT_SCOPES)[number];
+
+// @public
+export interface AgentTool<Input extends AgentToolInput | undefined, Answer extends object> {
+    // (undocumented)
+    annotations?: ToolAnnotations;
+    answer: (ctx: SecurityContext, input: AgentToolArguments<Input>, call: {
+        origin: string;
+    }) => Promise<Answer>;
+    countOf?: (answer: Answer) => number;
+    // (undocumented)
+    description: string;
+    inputSchema?: Input;
+    // (undocumented)
+    name: string;
+    // (undocumented)
+    outputSchema?: AgentToolInput;
+    // (undocumented)
+    scope: AgentScope;
+    // (undocumented)
+    title: string;
+}
+
+// @public
+export function agentTool<Answer extends object, Input extends AgentToolInput | undefined = undefined>(tool: AgentTool<Input, Answer>): AnyAgentTool;
+
+// @public
+export type AgentToolArguments<Input> = Input extends ZodRawShapeCompat ? ShapeOutput<Input> : Input extends AnySchema ? SchemaOutput<Input> : undefined;
 
 // @public
 export interface AgentToolCall<T> {
@@ -27,6 +59,9 @@ export interface AgentToolCall<T> {
     tool: string;
 }
 
+// @public (undocumented)
+export type AgentToolInput = ZodRawShapeCompat | AnySchema;
+
 // @public
 export interface AgentToolPart {
     instruction?: string;
@@ -40,7 +75,16 @@ export interface AgentToolPart {
 }
 
 // @public
+export function agentToolPart(input: {
+    instruction?: string;
+    tools: readonly AnyAgentTool[];
+}): AgentToolPart;
+
+// @public
 export type AgentToolRun = <T extends object>(call: AgentToolCall<T>) => Promise<CallToolResult>;
+
+// @public
+export type AnyAgentTool = AgentTool<AgentToolInput | undefined, object>;
 
 // @public
 export const NO_EMPLOYEE = "You have no employee record in Broccoli.";
