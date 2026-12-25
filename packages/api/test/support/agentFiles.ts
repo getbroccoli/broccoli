@@ -50,7 +50,11 @@ export async function connectedFileAgent(
     {
       tools: mcpAgentToolService(orm),
       toolParts: [],
-      operations: createAgentOperations(NO_GRAPHQL, noAppPages, { operations, links }),
+      operations: createAgentOperations(NO_GRAPHQL, noAppPages, {
+        operations,
+        links,
+        recordTypes: {},
+      }),
       activity: agentActivityService(orm),
       logger: createLogger("silent"),
     },

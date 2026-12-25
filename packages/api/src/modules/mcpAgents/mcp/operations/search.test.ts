@@ -3,11 +3,7 @@ import { expect, it } from "vitest";
 import { library } from "#test/support";
 import { createOperationSearch } from "./search";
 
-const search = createOperationSearch(library.catalogue);
-
-it("an exact name finds that operation alone", () => {
-  expect(namesOf(" books.lend ")).toEqual(["books.lend"]);
-});
+const search = createOperationSearch(library.catalogue, library.recordTypes);
 
 it("words find the operation whose name and description hold most of them first", () => {
   expect(namesOf("lending a book to a member")[0]).toBe("books.lend");
@@ -15,6 +11,18 @@ it("words find the operation whose name and description hold most of them first"
 
 it("words the app doesn't know find nothing", () => {
   expect(namesOf("payroll")).toEqual([]);
+});
+
+it("a list of records finds how to read them", () => {
+  expect(search("list all shelves")[0]).toMatchObject({
+    name: "records",
+    description: 'Reads Shelves, with recordType "library.Shelf".',
+  });
+});
+
+it("asking to see everything finds the reads alone", () => {
+  const kinds = search("show me everything").map(({ kind }) => kind);
+  expect(new Set(kinds)).toEqual(new Set(["read"]));
 });
 
 function namesOf(query: string) {

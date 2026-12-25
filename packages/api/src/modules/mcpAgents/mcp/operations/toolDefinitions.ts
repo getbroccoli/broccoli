@@ -14,7 +14,7 @@ const MAX_FIELDS_LENGTH = 20_000;
 export const FIND_OPERATIONS = {
   title: "Find operations",
   description:
-    "Finds what Broccoli's app can do when no other tool fits, such as editing an expense, handing out an asset, or adding, importing or downloading a file. Search with a few words (“change an expense”), or give an operation's exact name for its full types. Each match has its values as JSON Schema and the types it returns.",
+    "Finds what Broccoli's app can do when no other tool fits, such as editing an expense, handing out an asset, or adding, importing or downloading a file. Search with a few words (“change an expense”) for a list of operations. Then give the exact name of the one you want, or a few with commas between them, for its values as JSON Schema and the types it returns. One that comes back without values didn't fit: ask for it alone.",
   inputSchema: { query: z.string().trim().min(1).max(MAX_QUERY_LENGTH) },
   outputSchema: {
     operations: z.array(
@@ -22,8 +22,8 @@ export const FIND_OPERATIONS = {
         operation: z.string(),
         kind: z.enum(["read", "write"]).describe("read: use run_read. write: use run_write."),
         description: z.string(),
-        values: z.record(z.string(), z.unknown()),
-        returns: z.string(),
+        values: z.record(z.string(), z.unknown()).optional(),
+        returns: z.string().optional(),
       }),
     ),
   },

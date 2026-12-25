@@ -36,6 +36,9 @@ export interface OperationRunner {
   prepareFile: PrepareFile;
 }
 
+/** The characters named operations may take in full; a client cuts an answer of about 20,600. */
+const MAX_FULL_LENGTH = 19_000;
+
 interface OperationToolDependencies {
   operations: OperationRunner;
   activity: AgentActivityService;
@@ -71,16 +74,41 @@ export function registerOperationTools(
   );
 }
 
-function described({ search }: OperationRunner, query: string) {
-  const found = search(query);
-  const maxLength = found.length === 1 ? FULL_RETURNS_LENGTH : SHORT_RETURNS_LENGTH;
-  return found.map((operation) => ({
-    operation: operation.name,
-    kind: operation.kind,
-    description: operation.description,
-    values: valuesSchemaOf(operation),
-    returns: returnedTypesOf(operation, maxLength),
-  }));
+/**
+ * Operations asked for by name in full, as many as fit; the rest, and what a search finds, answer
+ * with a line each, which any client shows whole.
+ */
+function described({ catalogue, search }: OperationRunner, query: string) {
+  const named = namedIn(catalogue, query);
+  if (named.length === 0) return search(query).map(summaryOf);
+  const maxLength = named.length === 1 ? FULL_RETURNS_LENGTH : SHORT_RETURNS_LENGTH;
+  let length = 0;
+  return named.map((operation, index) => {
+    const full = {
+      ...summaryOf(operation),
+      values: valuesSchemaOf(operation),
+      returns: returnedTypesOf(operation, maxLength),
+    };
+    length += JSON.stringify(full).length;
+    return index === 0 || length <= MAX_FULL_LENGTH ? full : summaryOf(operation);
+  });
+}
+
+/**
+ * The operations a query names, when it holds nothing but exact names. Words with only spaces between
+ * them are a search, such as "import employees", unless each has a name's dot.
+ */
+function namedIn(catalogue: OperationCatalogue, query: string): AgentOperation[] {
+  const names = [...new Set(query.split(/[\s,]+/).filter(Boolean))];
+  const isWords =
+    names.length > 1 && !query.includes(",") && !names.every((name) => name.includes("."));
+  if (isWords) return [];
+  const named = names.flatMap((name) => catalogue.get(name) ?? []);
+  return named.length === names.length ? named : [];
+}
+
+function summaryOf({ name, kind, description }: AgentOperation) {
+  return { operation: name, kind, description };
 }
 
 /** Runs one operation as the call's person, and records it under the operation's own name. */

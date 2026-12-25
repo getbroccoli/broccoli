@@ -423,7 +423,7 @@ type LocationCalendarSuggestion {
 }
 
 type Query {
-  "Time off as Settings shows it; admins only."
+  "Every time off type, as Settings lists them; admins only."
   timeOffSettings: TimeOffSettings!
   "Admins, and the browser holding setup."
   timeOffSetup: TimeOffSetup!

@@ -1,4 +1,5 @@
 import type { ServerResponse } from "node:http";
+import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import type { AppPageService } from "../../../../core/appPages";
 import type { FileOperation } from "../../../../core/files";
@@ -19,14 +20,21 @@ export interface AgentOperations {
   runnerFor: (caller: AgentCaller, response: ServerResponse) => OperationRunner;
 }
 
+/** What else the app has: files its operations send or get, and the record types an agent can list. */
+export interface AgentOperationSources {
+  operations: readonly FileOperation[];
+  links: AgentFileLinkService;
+  recordTypes: RecordTypeRegistry;
+}
+
 /** Lists the operations of the composed schema, the pages' actions and the files once; refuses the start when two share a name. */
 export function createAgentOperations(
   { schema, execute }: GraphqlRunner,
   appPages: Pick<AppPageService, "actions" | "call">,
-  { operations, links }: { operations: readonly FileOperation[]; links: AgentFileLinkService },
+  { operations, links, recordTypes }: AgentOperationSources,
 ): AgentOperations {
   const catalogue = createOperationCatalogue(schema, appPages.actions(), operations);
-  const search = createOperationSearch(catalogue);
+  const search = createOperationSearch(catalogue, recordTypes);
   const countRun = createFileRunLimit();
   return {
     catalogue,

@@ -11,7 +11,7 @@ import {
 
 import type { AgentOperation } from "./catalogue";
 
-/** Room for the first few types of each of a search's matches. */
+/** Room for the first few types of each of several operations asked for by name. */
 export const SHORT_RETURNS_LENGTH = 2_000;
 /** Room for every type an operation asked for by name usually reaches. */
 export const FULL_RETURNS_LENGTH = 20_000;

@@ -71,6 +71,8 @@ const librarySchema = buildSchema(`
     books(status: BookStatus, first: Int): BookPage!
     book(id: ID!): Book
     today: Date!
+    "One page of a type's records."
+    records(recordType: ID!): [ID!]!
   }
   type Mutation {
     books: BookMutations!
@@ -116,6 +118,7 @@ const libraryCatalogue = createOperationCatalogue(librarySchema, {
 export const library = {
   schema: librarySchema,
   catalogue: libraryCatalogue,
+  recordTypes: { "library.Shelf": { port: { labelPlural: "Shelves" } }, "library.Lock": {} },
   operation(name: string): GraphqlOperation {
     const operation = libraryCatalogue.get(name);
     if (operation?.source !== "graphql") throw new Error(`The library has no operation ${name}`);
