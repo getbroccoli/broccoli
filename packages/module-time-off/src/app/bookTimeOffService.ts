@@ -68,6 +68,8 @@ export interface BalanceChange {
   remainingAfter: number | null;
   usedBefore: number;
   usedAfter: number;
+  /** Carried days that will have expired unused before a booked day; null when none will. */
+  expiringCarriedOver: { days: number; date: CalendarDate } | null;
 }
 
 /** A booking as it was saved: only the days that cost something. */
@@ -121,7 +123,10 @@ async function previewBooking(
         status: "approved",
       });
       await ensureBooked(dependencies, ctx, tx, { employeeId: booking.employeeId, id: null });
-      const balances = await balancesAfter(tx, person, booking, booked);
+      const balances = await balancesAfter(tx, person, booking, {
+        booked,
+        today: dependencies.today(),
+      });
       throw new PreviewDone({ days, cost, balances, refusal: null });
     });
   } catch (error) {

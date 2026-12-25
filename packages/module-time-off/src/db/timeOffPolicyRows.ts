@@ -21,12 +21,7 @@ export async function insertRules(
   }
 }
 
-export function versionColumns({
-  balance,
-  bankHolidays,
-  leaveYear,
-  carryOver,
-}: NewPolicyVersion) {
+export function versionColumns({ balance, bankHolidays, leaveYear, carryOver }: NewPolicyVersion) {
   return {
     balance,
     bankHolidays,

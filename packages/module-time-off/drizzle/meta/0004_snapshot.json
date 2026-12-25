@@ -153,12 +153,8 @@
           "name": "allowance_ledger_lines_allowance_id_allowances_id_fk",
           "tableFrom": "allowance_ledger_lines",
           "tableTo": "allowances",
-          "columnsFrom": [
-            "allowance_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["allowance_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -166,12 +162,8 @@
           "name": "allowance_ledger_lines_time_off_day_id_time_off_days_id_fk",
           "tableFrom": "allowance_ledger_lines",
           "tableTo": "time_off_days",
-          "columnsFrom": [
-            "time_off_day_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["time_off_day_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -179,12 +171,8 @@
           "name": "allowance_ledger_lines_allowance_rule_fk",
           "tableFrom": "allowance_ledger_lines",
           "tableTo": "time_off_allowance_rules",
-          "columnsFrom": [
-            "allowance_rule_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["allowance_rule_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -194,9 +182,7 @@
         "allowance_ledger_lines_idempotency_key_unique": {
           "name": "allowance_ledger_lines_idempotency_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "idempotency_key"
-          ]
+          "columns": ["idempotency_key"]
         }
       },
       "policies": {},
@@ -276,12 +262,8 @@
           "name": "allowances_time_off_type_id_time_off_types_id_fk",
           "tableFrom": "allowances",
           "tableTo": "time_off_types",
-          "columnsFrom": [
-            "time_off_type_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["time_off_type_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -393,12 +375,8 @@
           "name": "time_off_allowance_rules_version_fk",
           "tableFrom": "time_off_allowance_rules",
           "tableTo": "time_off_policy_versions",
-          "columnsFrom": [
-            "time_off_policy_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["time_off_policy_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -408,10 +386,7 @@
         "time_off_allowance_rules_one_service_step": {
           "name": "time_off_allowance_rules_one_service_step",
           "nullsNotDistinct": false,
-          "columns": [
-            "time_off_policy_version_id",
-            "after_years"
-          ]
+          "columns": ["time_off_policy_version_id", "after_years"]
         }
       },
       "policies": {},
@@ -469,12 +444,8 @@
           "name": "time_off_days_time_off_id_time_off_id_fk",
           "tableFrom": "time_off_days",
           "tableTo": "time_off",
-          "columnsFrom": [
-            "time_off_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["time_off_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -484,10 +455,7 @@
         "time_off_days_time_off_date_unique": {
           "name": "time_off_days_time_off_date_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "time_off_id",
-            "date"
-          ]
+          "columns": ["time_off_id", "date"]
         }
       },
       "policies": {},
@@ -546,12 +514,8 @@
           "name": "time_off_policies_time_off_type_id_time_off_types_id_fk",
           "tableFrom": "time_off_policies",
           "tableTo": "time_off_types",
-          "columnsFrom": [
-            "time_off_type_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["time_off_type_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -561,10 +525,7 @@
         "time_off_policies_id_type_unique": {
           "name": "time_off_policies_id_type_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "time_off_type_id"
-          ]
+          "columns": ["id", "time_off_type_id"]
         }
       },
       "policies": {},
@@ -682,12 +643,8 @@
           "name": "time_off_policy_assignments_type_fk",
           "tableFrom": "time_off_policy_assignments",
           "tableTo": "time_off_types",
-          "columnsFrom": [
-            "time_off_type_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["time_off_type_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -695,14 +652,8 @@
           "name": "time_off_policy_assignments_policy_of_type_fk",
           "tableFrom": "time_off_policy_assignments",
           "tableTo": "time_off_policies",
-          "columnsFrom": [
-            "time_off_policy_id",
-            "time_off_type_id"
-          ],
-          "columnsTo": [
-            "id",
-            "time_off_type_id"
-          ],
+          "columnsFrom": ["time_off_policy_id", "time_off_type_id"],
+          "columnsTo": ["id", "time_off_type_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -710,14 +661,8 @@
           "name": "time_off_policy_assignments_version_of_policy_fk",
           "tableFrom": "time_off_policy_assignments",
           "tableTo": "time_off_policy_versions",
-          "columnsFrom": [
-            "time_off_policy_version_id",
-            "time_off_policy_id"
-          ],
-          "columnsTo": [
-            "id",
-            "time_off_policy_id"
-          ],
+          "columnsFrom": ["time_off_policy_version_id", "time_off_policy_id"],
+          "columnsTo": ["id", "time_off_policy_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -877,12 +822,8 @@
           "name": "time_off_policy_versions_policy_fk",
           "tableFrom": "time_off_policy_versions",
           "tableTo": "time_off_policies",
-          "columnsFrom": [
-            "time_off_policy_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["time_off_policy_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -892,10 +833,7 @@
         "time_off_policy_versions_id_policy_unique": {
           "name": "time_off_policy_versions_id_policy_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "time_off_policy_id"
-          ]
+          "columns": ["id", "time_off_policy_id"]
         }
       },
       "policies": {},
@@ -1118,12 +1056,8 @@
           "name": "time_off_time_off_type_id_time_off_types_id_fk",
           "tableFrom": "time_off",
           "tableTo": "time_off_types",
-          "columnsFrom": [
-            "time_off_type_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["time_off_type_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1231,9 +1165,7 @@
         "time_off_types_type_key_unique": {
           "name": "time_off_types_type_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "type_key"
-          ]
+          "columns": ["type_key"]
         }
       },
       "policies": {},

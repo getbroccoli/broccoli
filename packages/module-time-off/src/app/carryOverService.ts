@@ -24,7 +24,10 @@ export interface CarryOverService {
    * Sets the days carried into the current or the next leave year, instead of what the policy
    * would carry; returns the person's figures today for that type.
    */
-  setCarriedOverDays(ctx: SecurityContext, input: CarriedOverDaysInput): Promise<EmployeeTimeOffType>;
+  setCarriedOverDays(
+    ctx: SecurityContext,
+    input: CarriedOverDaysInput,
+  ): Promise<EmployeeTimeOffType>;
   /**
    * Sets all the days the person has left on a date, in place of any carried days; returns the
    * person's figures today for that type.

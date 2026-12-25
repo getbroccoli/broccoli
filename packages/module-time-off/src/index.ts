@@ -168,6 +168,7 @@ export function timeOffManifest({
         employees: dependencies.employees,
       },
       allowances: createAllowanceService(dependencies),
+      carryOver: createCarryOverService({ ...dependencies, timeOff }),
       requests,
       tasks,
       perRequest,

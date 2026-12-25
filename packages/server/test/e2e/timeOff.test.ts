@@ -119,6 +119,37 @@ test("reverses an adjustment through GraphQL and returns the restored balance an
   });
 });
 
+test("previews and sets the days carried into this leave year through GraphQL", async ({ env }) => {
+  const { browser } = await env.signInAsOwner();
+  const { allowanceId, remaining } = await seedCurrentAnnualLeaveCard(env);
+  const input = { allowanceId, leaveYear: "CURRENT_LEAVE_YEAR", days: 5.5, useBy: null };
+
+  const preview = await browser.graphql(
+    `query($input: CarriedOverDaysPreviewInput!) {
+    carriedOverDaysPreview(input: $input) { remainingBefore remainingAfter }
+  }`,
+    { input },
+  );
+  const set = await browser.graphql(
+    `mutation($input: CarriedOverDaysSetInput!) {
+    timeOff { setCarriedOverDays(input: $input) {
+      employeeTimeOffType { remaining carriedOver }
+      error { __typename }
+    } }
+  }`,
+    { input: { ...input, comment: "From our old system" } },
+  );
+
+  expect(await preview.json()).toHaveProperty("data.carriedOverDaysPreview", {
+    remainingBefore: remaining,
+    remainingAfter: remaining + 5.5,
+  });
+  expect(await set.json()).toHaveProperty("data.timeOff.setCarriedOverDays", {
+    employeeTimeOffType: { remaining: remaining + 5.5, carriedOver: 5.5 },
+    error: null,
+  });
+});
+
 test("returns an invalid adjustment as a field error in the mutation payload", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
   const { allowanceId } = await seedCurrentAnnualLeaveCard(env);

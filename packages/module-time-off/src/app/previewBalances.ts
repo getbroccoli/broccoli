@@ -1,17 +1,19 @@
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 
-import { allowanceRepository } from "../db";
+import { type Allowance, allowanceRepository } from "../db";
 import { chargedDays, type CostedDay, timeOffFigures, totalCost } from "../domain";
 import { datedPolicies, type Person } from "./readPeople";
 import type { ParsedBooking } from "./parseBooking";
 import type { BalanceChange } from "./bookTimeOffService";
+import { readUnusedCarriedDays } from "./carriedDays";
 
 /** Each leave year's figures after the booking, and before it worked out from its cost there. */
 export async function balancesAfter(
   tx: Tx,
   person: Person,
   { employeeId, timeOffTypeId }: ParsedBooking,
-  booked: readonly CostedDay[],
+  { booked, today }: { booked: readonly CostedDay[]; today: CalendarDate },
 ): Promise<BalanceChange[]> {
   const repository = allowanceRepository(tx);
   const touched = (await repository.findByEmployees([employeeId])).filter(
@@ -20,6 +22,7 @@ export async function balancesAfter(
       booked.some(({ date }) => allowance.leaveYearStart <= date && date <= allowance.leaveYearEnd),
   );
   const sums = await repository.findSumsByKind(touched.map(({ id }) => id));
+  const unusedCarried = await readUnusedCarriedDays(tx, touched);
   return touched.flatMap((allowance) => {
     const figures = timeOffFigures(sums.get(allowance.id) ?? []);
     const inYear = booked.filter(
@@ -43,6 +46,27 @@ export async function balancesAfter(
       remainingAfter: counted ? figures.remaining : null,
       usedBefore: figures.used - cost,
       usedAfter: figures.used,
+      expiringCarriedOver: counted
+        ? expiringBetween(
+            { today, lastBooked: inYear.at(-1)!.date },
+            allowance,
+            unusedCarried.get(allowance.id) ?? 0,
+          )
+        : null,
     } satisfies BalanceChange;
   });
+}
+
+/** The unused carried days that are not gone today but are by the last booked day; null when none. */
+function expiringBetween(
+  { today, lastBooked }: { today: CalendarDate; lastBooked: CalendarDate },
+  { carryOverExpiresOn }: Allowance,
+  days: number,
+): BalanceChange["expiringCarriedOver"] {
+  return days > 0 &&
+    carryOverExpiresOn !== null &&
+    today <= carryOverExpiresOn &&
+    carryOverExpiresOn < lastBooked
+    ? { days, date: carryOverExpiresOn }
+    : null;
 }

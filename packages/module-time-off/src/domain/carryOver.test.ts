@@ -46,7 +46,9 @@ describe("carryOverLines", () => {
   };
 
   it("expires nothing on the last day to use them", () => {
-    expect(amountsOf({ ...carried, today: calendarDate("2027-03-31") })).toEqual([["carried_over", "5.5"]]);
+    expect(amountsOf({ ...carried, today: calendarDate("2027-03-31") })).toEqual([
+      ["carried_over", "5.5"],
+    ]);
   });
 
   it("expires what leave up to that day did not use, the day after", () => {
@@ -61,7 +63,13 @@ describe("carryOverLines", () => {
   });
 
   it("counts only leave from the opening balance's date", () => {
-    expect(amountsOf({ ...carried, usedFrom: calendarDate("2027-02-11"), today: calendarDate("2027-04-01") })).toEqual([
+    expect(
+      amountsOf({
+        ...carried,
+        usedFrom: calendarDate("2027-02-11"),
+        today: calendarDate("2027-04-01"),
+      }),
+    ).toEqual([
       ["carried_over", "5.5"],
       ["carry_over_expired", "-4.5"],
     ]);

@@ -37,13 +37,15 @@ export async function seedCarryOverEmployee(
     left = 5.5,
     carryOver = TEN_DAYS_UNTIL_MARCH,
     leaveYear = { kind: "leave_year_from_fixed_date", month: 1, day: 1 },
+    startDate = "2025-01-01",
   }: {
+    startDate?: string;
     left?: number;
     carryOver?: CarryOverRule;
     leaveYear?: NewPolicyVersion["leaveYear"];
   } = {},
 ) {
-  const { id: employeeId } = await seed.employee({ startDate: "2025-01-01" });
+  const { id: employeeId } = await seed.employee({ startDate });
   const timeOffTypeId = (await orm.select().from(timeOffTypes)).find(
     ({ typeKey }) => typeKey === "annual_leave",
   )!.id;
@@ -77,7 +79,7 @@ export async function seedCarryOverEmployee(
   const first = await card("2026-06-01");
   await allowanceService(orm, { today: "2026-06-01" }).adjustAllowance(OWNER, {
     allowanceId: first.allowanceId!,
-    amount: left - 28,
+    amount: left - first.remaining!,
     comment: "Used before Broccoli",
   });
   return {

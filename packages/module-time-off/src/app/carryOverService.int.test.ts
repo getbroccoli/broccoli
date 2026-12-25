@@ -193,40 +193,40 @@ test.for([
   { days: 1.234, useBy: null, errors: [{ field: "days", code: "invalid" }] },
   { days: 5, useBy: "2027-02-30", errors: [{ field: "useBy", code: "invalid" }] },
   { days: 5, useBy: "2028-01-01", errors: [{ field: "useBy", code: "out_of_range" }] },
-])("refuses $days carried days until $useBy", async (
-  { days, useBy, errors },
-  { orm, seed, transact },
-) => {
-  const person = await seedCarryOverEmployee(orm, seed, transact);
-  const { allowanceId } = await person.card("2026-12-10");
+])(
+  "refuses $days carried days until $useBy",
+  async ({ days, useBy, errors }, { orm, seed, transact }) => {
+    const person = await seedCarryOverEmployee(orm, seed, transact);
+    const { allowanceId } = await person.card("2026-12-10");
 
-  await expect(
-    carryOverService(orm, { today: "2026-12-10" }).setCarriedOverDays(OWNER, {
-      allowanceId: allowanceId!,
-      leaveYear: "next_leave_year",
-      days,
-      useBy,
-      comment,
-    }),
-  ).rejects.toMatchObject({ fieldErrors: errors });
-});
+    await expect(
+      carryOverService(orm, { today: "2026-12-10" }).setCarriedOverDays(OWNER, {
+        allowanceId: allowanceId!,
+        leaveYear: "next_leave_year",
+        days,
+        useBy,
+        comment,
+      }),
+    ).rejects.toMatchObject({ fieldErrors: errors });
+  },
+);
 
-test.for(["2025-12-31", "2026-12-11", "2027-01-02"])("refuses an opening balance as of %s", async (
-  asOf,
-  { orm, seed, transact },
-) => {
-  const person = await seedCarryOverEmployee(orm, seed, transact);
-  const { allowanceId } = await person.card("2026-12-10");
+test.for(["2025-12-31", "2026-12-11", "2027-01-02"])(
+  "refuses an opening balance as of %s",
+  async (asOf, { orm, seed, transact }) => {
+    const person = await seedCarryOverEmployee(orm, seed, transact);
+    const { allowanceId } = await person.card("2026-12-10");
 
-  await expect(
-    carryOverService(orm, { today: "2026-12-10" }).setOpeningBalance(OWNER, {
-      allowanceId: allowanceId!,
-      daysLeft: 5,
-      asOf,
-      comment,
-    }),
-  ).rejects.toMatchObject({ fieldErrors: [{ field: "asOf", code: "out_of_range" }] });
-});
+    await expect(
+      carryOverService(orm, { today: "2026-12-10" }).setOpeningBalance(OWNER, {
+        allowanceId: allowanceId!,
+        daysLeft: 5,
+        asOf,
+        comment,
+      }),
+    ).rejects.toMatchObject({ fieldErrors: [{ field: "asOf", code: "out_of_range" }] });
+  },
+);
 
 test("only someone who may update the person's time off sets or previews their balance", async ({
   orm,

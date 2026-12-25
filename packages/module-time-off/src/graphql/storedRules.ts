@@ -5,10 +5,12 @@ export function toStoredRules({
   balance,
   entitlementDays,
   bankHolidays,
+  carryOver,
 }: ResolversTypes["TimeOffRulesInput"]) {
   return {
     balance: balance.toLowerCase(),
     entitlementDays,
     bankHolidays: bankHolidays?.toLowerCase(),
+    carryOver,
   };
 }

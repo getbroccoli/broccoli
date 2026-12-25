@@ -111,6 +111,40 @@ it("removes allowance rules and the leave year when changing to recorded leave",
   });
 });
 
+it.each([
+  { carryOver: { maxDays: 366.5, useBy: null }, field: "maxDays", code: "out_of_range" },
+  { carryOver: { maxDays: 5.3, useBy: null }, field: "maxDays", code: "out_of_range" },
+  { carryOver: { maxDays: 5, useBy: { month: 2, day: 29 } }, field: "useBy", code: "invalid" },
+  { carryOver: { maxDays: 5, useBy: { month: 13, day: 1 } }, field: "useBy", code: "invalid" },
+])(
+  "refuses to carry over $carryOver.maxDays days until $carryOver.useBy",
+  ({ carryOver, field, code }) => {
+    expect(() => parseRules({ ...rules, carryOver })).toThrowError(
+      expect.objectContaining({ fieldErrors: [{ field: `rules.carryOver.${field}`, code }] }),
+    );
+  },
+);
+
+it("drops the last day when nothing carries over", () => {
+  const parsed = parseRules({
+    ...rules,
+    carryOver: { maxDays: 0, useBy: { month: 3, day: 31 } },
+  });
+
+  expect(parsed.carryOver).toEqual({ maxDays: 0, useBy: null });
+});
+
+it("keeps what carries over when a change leaves it out", () => {
+  const carryOver = { maxDays: 5, useBy: { month: 3, day: 31 } };
+
+  const version = versionFromRules(parseRules({ ...rules, carryOver: undefined }), {
+    ...current,
+    carryOver,
+  });
+
+  expect(version.carryOver).toEqual(carryOver);
+});
+
 const rules: TimeOffRules = {
   balance: "balance_from_allowance",
   entitlementDays: 22,

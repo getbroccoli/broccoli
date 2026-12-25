@@ -12,11 +12,7 @@ import {
   type SetByAdminLine,
 } from "../db";
 import { type AllowanceCause, type TimeOffFigures, timeOffFigures } from "../domain";
-import {
-  announceChangedFigures,
-  type CardReads,
-  type parseReasonAndRequest,
-} from "./currentCard";
+import { announceChangedFigures, type CardReads, type parseReasonAndRequest } from "./currentCard";
 import type { BalanceChange } from "./parseBalanceChange";
 import type { TimeOffService } from "./timeOffService";
 
@@ -86,8 +82,7 @@ async function findLeaveYear(tx: Tx, allowance: Allowance, date: CalendarDate): 
   const own = await allowanceRepository(tx).findByEmployees([allowance.employeeId]);
   const target = own.find(
     ({ timeOffTypeId, leaveYearStart, leaveYearEnd }) =>
-      timeOffTypeId === allowance.timeOffTypeId &&
-      isWithin(date, leaveYearStart, leaveYearEnd),
+      timeOffTypeId === allowance.timeOffTypeId && isWithin(date, leaveYearStart, leaveYearEnd),
   );
   if (!target) {
     // They leave, or stop having this type, before the next leave year.

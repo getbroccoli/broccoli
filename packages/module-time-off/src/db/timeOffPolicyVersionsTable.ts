@@ -103,7 +103,10 @@ export const timeOffPolicyVersions = pgTable(
       sql`${table.balance} = 'balance_from_allowance'
         or num_nonnulls(${table.carryOverMaxDays}, ${table.carryOverExpiryMonth}, ${table.carryOverExpiryDay}) = 0`,
     ),
-    check("time_off_policy_versions_carry_over_max_days_valid", sql`${table.carryOverMaxDays} >= 0`),
+    check(
+      "time_off_policy_versions_carry_over_max_days_valid",
+      sql`${table.carryOverMaxDays} >= 0`,
+    ),
     check(
       "time_off_policy_versions_carry_over_expiry_both_or_neither",
       sql`(${table.carryOverExpiryMonth} is null) = (${table.carryOverExpiryDay} is null)`,

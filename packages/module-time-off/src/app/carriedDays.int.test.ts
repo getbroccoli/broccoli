@@ -1,5 +1,8 @@
 import {
+  allowanceService,
+  bookTimeOffService,
   expect,
+  OWNER,
   seedCarryOverEmployee,
   test,
   TEN_DAYS_UNTIL_MARCH,
@@ -37,20 +40,20 @@ test.for([
   { rule: "caps the days", left: 12, carryOver: TEN_DAYS_UNTIL_MARCH, carried: 10 },
   { rule: "has no limit", left: 12, carryOver: { maxDays: null, useBy: null }, carried: 12 },
   { rule: "meets a balance below zero", left: -3, carryOver: TEN_DAYS_UNTIL_MARCH, carried: 0 },
-])("carries $carried days when the policy $rule", async (
-  { left, carryOver, carried },
-  { orm, seed, transact },
-) => {
-  const person = await seedCarryOverEmployee(orm, seed, transact, { left, carryOver });
+])(
+  "carries $carried days when the policy $rule",
+  async ({ left, carryOver, carried }, { orm, seed, transact }) => {
+    const person = await seedCarryOverEmployee(orm, seed, transact, { left, carryOver });
 
-  await person.nightlyJob("2027-01-01");
+    await person.nightlyJob("2027-01-01");
 
-  expect(await person.card("2027-01-01")).toMatchObject({
-    carriedOver: carried,
-    remaining: 28 + carried,
-  });
-  expect(await person.carryOverLines("2027-01-01")).toHaveLength(carried === 0 ? 0 : 1);
-});
+    expect(await person.card("2027-01-01")).toMatchObject({
+      carriedOver: carried,
+      remaining: 28 + carried,
+    });
+    expect(await person.carryOverLines("2027-01-01")).toHaveLength(carried === 0 ? 0 : 1);
+  },
+);
 
 test("does not carry days on again when their last day was the leave year's last", async ({
   orm,
@@ -86,5 +89,74 @@ test("carries over at the turn of a leave year that starts on 1 April", async ({
   expect(await person.carryOverLines("2027-04-01")).toEqual([
     ["carried_over", 5.5, "2027-04-01", "days_carried_over"],
     ["carry_over_expired", -5.5, "2027-07-01", "carried_over_days_expired"],
+  ]);
+});
+
+test.for([
+  {
+    leaveYear: { kind: "leave_year_from_fixed_date", month: 4, day: 1 } as const,
+    startDate: "2025-01-01",
+    newYear: "2027-04-01",
+    lastDay: "2028-03-31",
+  },
+  {
+    leaveYear: { kind: "leave_year_from_employee_start_date" } as const,
+    startDate: "2025-07-15",
+    newYear: "2026-07-15",
+    lastDay: "2027-03-31",
+  },
+])(
+  "carries days into the leave year starting $newYear until $lastDay",
+  async ({ leaveYear, startDate, newYear, lastDay }, { orm, seed, transact }) => {
+    const person = await seedCarryOverEmployee(orm, seed, transact, { leaveYear, startDate });
+
+    await person.nightlyJob(newYear);
+
+    expect(await person.card(newYear)).toMatchObject({
+      periodStart: newYear,
+      carriedOver: 5.5,
+      carryOverExpiry: { days: 5.5, date: lastDay },
+    });
+  },
+);
+
+test("cancelling leave taken from carried days after they expired gives nothing back", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const person = await seedCarryOverEmployee(orm, seed, transact);
+  await person.nightlyJob("2027-01-01");
+  const { id: timeOffId } = await person.book("2027-01-01", "2027-02-10", "2027-02-11");
+  await person.nightlyJob("2027-04-01");
+  expect(await person.card("2027-04-02")).toMatchObject({ carriedOver: 2, remaining: 28 });
+
+  await bookTimeOffService(orm, { today: "2027-04-02" }).cancelTimeOff(OWNER, { timeOffId });
+
+  expect(await person.card("2027-04-02")).toMatchObject({ carriedOver: 0, remaining: 28 });
+});
+
+test("the history shows days carried over and expired, each with the total left", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const person = await seedCarryOverEmployee(orm, seed, transact);
+  await person.nightlyJob("2027-01-01");
+  await person.nightlyJob("2027-04-01");
+  const allowanceId = (await person.card("2027-04-01")).allowanceId!;
+
+  const history = await allowanceService(orm, { today: "2027-04-01" }).readAllowanceHistory(OWNER, {
+    allowanceIds: [allowanceId],
+  });
+
+  expect(history.get(allowanceId)!.slice(0, 2)).toMatchObject([
+    {
+      cause: "carried_over_days_expired",
+      amount: -5.5,
+      balanceAfter: 28,
+      carriedOverAfter: 0,
+    },
+    { cause: "days_carried_over", amount: 5.5, balanceAfter: 33.5, carriedOverAfter: 5.5 },
   ]);
 });

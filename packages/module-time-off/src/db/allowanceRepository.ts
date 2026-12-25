@@ -25,7 +25,9 @@ export interface AllowanceRepository {
   findByIds(ids: readonly string[]): Promise<Allowance[]>;
   /** How many people have an allowance whose leave year ends on `date` or later. */
   countEmployeesWithAllowanceUntil(date: CalendarDate): Promise<number>;
-  insert(newAllowances: readonly Omit<Allowance, "id" | "carryOverExpiresOn">[]): Promise<Allowance[]>;
+  insert(
+    newAllowances: readonly Omit<Allowance, "id" | "carryOverExpiresOn">[],
+  ): Promise<Allowance[]>;
   /** What the engine's lines of each identity add up to, by allowance id. */
   findEngineSums(allowanceIds: readonly string[]): Promise<Map<string, LedgerSum[]>>;
   /** What each allowance's lines of each kind add up to, by allowance id. */
