@@ -29,6 +29,11 @@ interface RecordTypeBasics {
   /** The change fields in its history whose values are ids of another record type, by field. */
   references?: Partial<Record<string, RecordType>>;
   /**
+   * A record type among `references` whose very existence is private: a history page leaves out
+   * each line naming one of its records the reader may not read, instead of hiding the values.
+   */
+  omitsLinesAbout?: RecordType;
+  /**
    * True when people may attach files to its records, each read and changed by the record's
    * rights; a type with them off refuses every attachment path as a type nobody registered.
    */

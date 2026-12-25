@@ -149,7 +149,7 @@ The fields go on the employee's record, or the company document's own record, on
 - a move and a change of who sees it also keep `document` with the document's name on both sides, so the line says which document it is; `records.changed` leaves such an unchanged field out;
 - delete clears both, their old labels kept, and the line names the signed-in user as author.
 
-A reader without read on the document sees the line with both values hidden, and one who may not update every ordinary document of the person's, or of the company's, sees `documentFolder` hidden, since a move may name a folder they do not see, and gets no live message for a move within a category; after a delete, only the owner and Broccoli itself see them.
+A history page leaves out every line about a document its reader may not read, so nothing says that such a document exists. After a delete nobody but the owner and Broccoli itself reads it, so only they still see its lines, an ordinary document's too. One who may not update every ordinary document of the person's, or of the company's, sees `documentFolder` hidden, since a move may name a folder they do not see, and gets no live message for a move within a category.
 
 ## Settings → Documents
 
