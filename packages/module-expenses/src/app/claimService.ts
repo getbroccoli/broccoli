@@ -26,7 +26,7 @@ import {
   type StoredExpense,
 } from "../db";
 import { claimCurrency } from "../domain";
-import { claimedIds, claimNeeds, claimTotal, notClaimable, refusedClaim } from "./claimReady";
+import { claimedIds, claimTotal, notClaimable } from "./claimReady";
 import { CLAIM, CLAIM_RECORD_TYPE } from "./claimRecordType";
 import { claimFilterOf, type ClaimSelection } from "./claimSelection";
 import { toClaimViews, type ClaimView } from "./claimView";
@@ -128,10 +128,8 @@ export function createClaimService({
       const claim = await transact(async (tx) => {
         const ctx = records.securityForWrite(caller, tx);
         const locked = await lockOwnExpenses(ctx, tx, employeeId, ids);
-        const needs = await claimNeeds(tx, locked);
-        if (needs) throw refusedClaim(needs);
+        const pays = await checks.claimPays(ctx, tx, locked, prepared);
         const expenses = await repriceForClaim(tx, locked);
-        const pays = await checks.claimPays(ctx, tx, expenses, prepared);
         const total = await claimTotal(tx, expenses, pays);
         const created = await claimRepository(tx).insert({
           employeeId,

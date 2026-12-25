@@ -86,13 +86,8 @@ export function checkExpenses(
 /** Past this many sentences a refusal only says there are more, so it stays readable. */
 const MAX_REFUSAL_REASONS = 5;
 
-/** Why these checks stop a submit; null when none does. */
-export function refusalMessage(checks: readonly ExpenseCheck[]): string | null {
-  return joinedReasons(checks.flatMap(({ reason }) => (reason === null ? [] : [reason])));
-}
-
-/** The first of these sentences, each once, and whether there are more; null for none. */
-export function joinedReasons(all: readonly string[]): string | null {
+/** The first of these reasons, each once, and whether there are more; null for none. */
+export function refusalMessage(all: readonly string[]): string | null {
   const reasons = [...new Set(all)];
   if (reasons.length === 0) return null;
   const shown = reasons.slice(0, MAX_REFUSAL_REASONS).join(" ");

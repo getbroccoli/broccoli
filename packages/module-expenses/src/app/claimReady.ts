@@ -9,8 +9,7 @@ import {
   type StoredExpense,
   type StoredLine,
 } from "../db";
-import { claimCurrency, joinedReasons, paysTotal } from "../domain";
-import { expenseNames } from "./expenseNames";
+import { claimCurrency, paysTotal } from "../domain";
 import { isClaimable, mayDo } from "./expenseRecordType";
 import { parsedId } from "./payoutShared";
 
@@ -68,26 +67,21 @@ export async function claimTotal(
   return { minor: paysTotal(lines, pays), currency };
 }
 
-/**
- * What each expense still needs before a claim, by name: "Pret needs a date and a category." Null
- * when they are ready.
- */
+/** What each expense still needs before a claim, by name: "Pret needs a date and a category." */
 export async function claimNeeds(
   db: Orm | Tx,
   expenses: readonly StoredExpense[],
-): Promise<string | null> {
-  const ids = expenses.map(({ id }) => id);
-  const pending = await receiptScanRepository(db).pendingIds(ids);
-  const lines = Map.groupBy(await expenseRepository(db).linesOf(ids), (line) => line.expenseId);
-  const names = await expenseNames(db, expenses);
-  return joinedReasons(
-    expenses.flatMap((expense) => {
-      const name = names.get(expense.id)!;
-      if (pending.has(expense.id)) return `${name} has a receipt that is still being read.`;
-      const missing = missingDetails(expense, lines.get(expense.id) ?? []);
-      return missing.length > 0 ? `${name} needs ${LIST.format(missing)}.` : [];
-    }),
-  );
+  lines: readonly StoredLine[],
+  names: ReadonlyMap<string, string>,
+): Promise<string[]> {
+  const pending = await receiptScanRepository(db).pendingIds(expenses.map(({ id }) => id));
+  const linesOf = Map.groupBy(lines, (line) => line.expenseId);
+  return expenses.flatMap((expense) => {
+    const name = names.get(expense.id)!;
+    if (pending.has(expense.id)) return `${name} has a receipt that is still being read.`;
+    const missing = missingDetails(expense, linesOf.get(expense.id) ?? []);
+    return missing.length > 0 ? `${name} needs ${LIST.format(missing)}.` : [];
+  });
 }
 
 const LIST = new Intl.ListFormat("en-GB", { type: "conjunction" });

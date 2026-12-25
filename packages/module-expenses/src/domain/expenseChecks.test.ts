@@ -26,7 +26,6 @@ describe("checkExpenses", () => {
         reason: "Taxi needs a receipt.",
       },
     ]);
-    expect(refusalMessage(checks)).toBe("Taxi needs a receipt.");
   });
 
   it("allows a receipt whose total equals the threshold", () => {
@@ -123,7 +122,6 @@ describe("checkExpenses", () => {
         reason: null,
       },
     ]);
-    expect(refusalMessage(checks)).toBeNull();
   });
 
   it("counts submitted meals on that day plus this claim", () => {
@@ -308,15 +306,10 @@ describe("checkExpenses", () => {
 
 describe("refusalMessage", () => {
   it("names five problems and says when there are more", () => {
-    const checks = checkExpenses(
-      ["A", "B", "C", "D", "E", "Uber"].map((merchant, index) =>
-        meal({ id: `${index}`, merchant, receiptCount: 0, receiptHashes: [] }),
-      ),
-      context(),
-    );
+    const reasons = ["A", "B", "C", "D", "E", "F"].map((name) => `${name} is late.`);
 
-    expect(refusalMessage(checks)).toBe(
-      "A needs a receipt. B needs a receipt. C needs a receipt. D needs a receipt. E needs a receipt. The claim has more problems.",
+    expect(refusalMessage(reasons)).toBe(
+      "A is late. B is late. C is late. D is late. E is late. The claim has more problems.",
     );
   });
 });

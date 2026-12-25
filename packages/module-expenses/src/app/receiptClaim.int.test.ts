@@ -12,7 +12,9 @@ import {
   expenseOf,
   field,
   preparedScan,
+  recordMeal,
   servicesWith,
+  setMealsLimit,
   UNREAD,
   UNREAD_FIELDS,
 } from "#test/support";
@@ -126,6 +128,25 @@ test("names every expense that needs something, in the order asked for", async (
     employee.ctx,
     [unnamed.expenseId, undated.expenseId],
     "Expense needs a merchant. Pret needs a date.",
+  );
+});
+
+test("names what is missing on one expense and what the checks refuse on another", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { services } = servicesWith(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const undated = await filledReceipt(services, employee, transact, { date: UNREAD });
+  const tooDear = await recordMeal(services, employee.ctx, { amount: "26.00", merchant: "Cafe" });
+  await setMealsLimit(services, { amountMinor: 2500n, basis: "per_expense", action: "block" });
+
+  await expectRefused(
+    services,
+    employee.ctx,
+    [undated.expenseId, tooDear.id],
+    "Pret needs a date. Meals is over its £25.00 an expense limit (£26.00 used).",
   );
 });
 

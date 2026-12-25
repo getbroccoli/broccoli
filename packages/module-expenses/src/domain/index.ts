@@ -15,7 +15,6 @@ export {
   type DuplicateCandidate,
   type ExpenseCheck,
   type ExpenseCheckCode,
-  joinedReasons,
   paidAmounts,
   refusalMessage,
   type SpendCheckContext,
