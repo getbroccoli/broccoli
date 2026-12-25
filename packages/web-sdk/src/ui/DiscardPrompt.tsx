@@ -26,10 +26,26 @@ export function DiscardPrompt({ unsaved, saving = false }: Props) {
     withResolver: true,
   });
   return (
-    <AlertDialog
+    <DiscardDialog
       open={blocker.status === "blocked"}
-      onOpenChange={(open) => !open && blocker.reset?.()}
-    >
+      onDiscard={() => blocker.proceed?.()}
+      onKeepEditing={() => blocker.reset?.()}
+    />
+  );
+}
+
+/** The question itself. */
+export function DiscardDialog({
+  open,
+  onDiscard,
+  onKeepEditing,
+}: {
+  open: boolean;
+  onDiscard: () => void;
+  onKeepEditing: () => void;
+}) {
+  return (
+    <AlertDialog open={open} onOpenChange={(nextOpen) => !nextOpen && onKeepEditing()}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t("discard.title")}</AlertDialogTitle>
@@ -37,7 +53,7 @@ export function DiscardPrompt({ unsaved, saving = false }: Props) {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{t("discard.keepEditing")}</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={() => blocker.proceed?.()}>
+          <AlertDialogAction variant="destructive" onClick={onDiscard}>
             {t("discard.confirm")}
           </AlertDialogAction>
         </AlertDialogFooter>

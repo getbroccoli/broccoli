@@ -1,14 +1,6 @@
 import { useQuery } from "@apollo/client/react";
 import { useRouteContext, useSearch } from "@tanstack/react-router";
-import { X } from "@phosphor-icons/react";
-import {
-  Button,
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetTitle,
-  Skeleton,
-} from "@getbroccoli/web-sdk/ui";
+import { Drawer, DrawerPlaceholder } from "@getbroccoli/web-sdk/ui";
 
 import {
   CustomFieldRecordsDocument,
@@ -17,7 +9,7 @@ import {
 } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { CUSTOM_FIELD_SHEET, CustomFieldEditor } from "./CustomFieldEditor";
+import { CustomFieldEditor } from "./CustomFieldEditor";
 import { chosenRecord } from "./customFieldDisplay";
 import { ModuleFieldDrawer } from "./ModuleFieldDrawer";
 
@@ -93,41 +85,17 @@ export function CustomFieldStack({ fieldId, onClose }: Props) {
       )
     );
   }
+  const retry = () => {
+    void refetch();
+    if (settingsField && canManageSensitive) void permissionSettings.refetch();
+  };
   return (
-    <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent aria-describedby={undefined} className={CUSTOM_FIELD_SHEET}>
-        <div className="flex flex-col gap-4 p-6">
-          <div className="flex items-center justify-between">
-            <SheetTitle className="text-base">
-              {loading || waiting ? <Skeleton className="h-6 w-48" /> : null}
-              {!loading &&
-                !waiting &&
-                t(failed ? "settings.customFields.loadFailed" : "settings.customFields.notFound")}
-            </SheetTitle>
-            <SheetClose
-              render={
-                <Button variant="ghost" size="icon" aria-label={t("settings.customFields.close")} />
-              }
-            >
-              <X />
-            </SheetClose>
-          </div>
-          {!loading && !waiting && failed && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="self-start"
-              onClick={() => {
-                void refetch();
-                if (settingsField && canManageSensitive) void permissionSettings.refetch();
-              }}
-            >
-              {t("settings.customFields.retry")}
-            </Button>
-          )}
-          {(loading || waiting) && <Skeleton className="h-40 w-full" />}
-        </div>
-      </SheetContent>
-    </Sheet>
+    <Drawer onClose={onClose}>
+      <DrawerPlaceholder
+        loading={loading || waiting}
+        message={t(failed ? "settings.customFields.loadFailed" : "settings.customFields.notFound")}
+        onRetry={failed && retry}
+      />
+    </Drawer>
   );
 }

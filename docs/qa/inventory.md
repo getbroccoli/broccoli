@@ -127,6 +127,7 @@ Sign in as the owner. AI is off. Have one vehicle asset, so the count and the re
 - [ ] Renaming Vehicle to "Company car" shows that name on the vehicle asset.
 - [ ] "Add category" asks only for a name. Saving "Lab equipment" shows "Category added." and a new model can use that category.
 - [ ] An empty name cannot be saved. A name already used, in any case, says "There is already a category called <name>.". The field stops at 60 characters.
+- [ ] Closing the drawer with ×, Cancel or Escape after a change asks "Discard your changes?"; "Keep editing" stays, "Discard" closes without saving.
 - [ ] Making a category inactive keeps its models and assets, shows an "Inactive" pill, and a new model's Category choices omit it. Saving a model into it says "This category is inactive: choose another."
 - [ ] There is no way to delete a category.
 - [ ] An inventory manager sees no Inventory item in Settings. Opening `/settings/inventory` sends them to a settings page they may open, or home.

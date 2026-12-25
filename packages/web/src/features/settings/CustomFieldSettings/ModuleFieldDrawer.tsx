@@ -1,6 +1,6 @@
-import { Cube, Info, X } from "@phosphor-icons/react";
+import { Cube, Info } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
-import { Button, Sheet, SheetContent, SheetTitle } from "@getbroccoli/web-sdk/ui";
+import { Button, Drawer, DrawerHeader } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 
@@ -12,7 +12,6 @@ import {
   recordCopy,
   typeText,
 } from "./customFieldDisplay";
-import { CUSTOM_FIELD_SHEET } from "./CustomFieldEditor";
 import { ShownRuleText } from "./ShownWhenPicker";
 
 type Props = {
@@ -28,77 +27,55 @@ export function ModuleFieldDrawer({ record, field, modules, onClose }: Props) {
   const copy = recordCopy(record.recordType);
   const module = moduleNameOf(modules, field.module);
   return (
-    <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent aria-describedby={undefined} className={CUSTOM_FIELD_SHEET}>
-        <header className="flex items-center gap-4 border-b border-border px-6 py-5">
-          <span
-            aria-hidden
-            className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"
-          >
-            <Cube size={20} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <SheetTitle className="truncate">{field.label}</SheetTitle>
-            {copy.sublineModule && (
-              <p className="truncate text-[13px] text-muted-foreground">
-                {t(copy.sublineModule, { type: fieldTypeName(field.type), module })}
-              </p>
+    <Drawer onClose={onClose}>
+      <DrawerHeader
+        icon={<Cube size={20} />}
+        title={field.label}
+        subtitle={
+          copy.sublineModule && t(copy.sublineModule, { type: fieldTypeName(field.type), module })
+        }
+      />
+
+      <div className="subtle-scrollbar flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-6">
+        {copy.moduleNote && (
+          <p className="flex items-start gap-2.5 rounded-xl bg-muted px-3.5 py-3 text-sm text-muted-foreground">
+            <Info size={18} aria-hidden className="mt-0.5 shrink-0" />
+            {t(copy.moduleNote, { module })}
+          </p>
+        )}
+        <div className="max-w-md overflow-hidden rounded-xl border border-border">
+          <p className="border-b border-border bg-muted/50 px-4 py-2 text-[13px] font-medium">
+            {t("settings.customFields.fieldCard")}
+          </p>
+          <dl>
+            <CardRow label={t("settings.customFields.card.label")}>{field.label}</CardRow>
+            <CardRow label={t("settings.customFields.card.type")}>{typeText(field)}</CardRow>
+            {copy.on && <CardRow label={t("settings.customFields.card.on")}>{t(copy.on)}</CardRow>}
+            {record.hasList && (
+              <CardRow label={t("settings.customFields.card.inList")}>
+                {inListText(field.inList)}
+              </CardRow>
             )}
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={t("settings.customFields.close")}
-            onClick={onClose}
-          >
-            <X />
-          </Button>
-        </header>
-
-        <div className="subtle-scrollbar flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-6">
-          {copy.moduleNote && (
-            <p className="flex items-start gap-2.5 rounded-xl bg-muted px-3.5 py-3 text-sm text-muted-foreground">
-              <Info size={18} aria-hidden className="mt-0.5 shrink-0" />
-              {t(copy.moduleNote, { module })}
-            </p>
-          )}
-          <div className="max-w-md overflow-hidden rounded-xl border border-border">
-            <p className="border-b border-border bg-muted/50 px-4 py-2 text-[13px] font-medium">
-              {t("settings.customFields.fieldCard")}
-            </p>
-            <dl>
-              <CardRow label={t("settings.customFields.card.label")}>{field.label}</CardRow>
-              <CardRow label={t("settings.customFields.card.type")}>{typeText(field)}</CardRow>
-              {copy.on && (
-                <CardRow label={t("settings.customFields.card.on")}>{t(copy.on)}</CardRow>
-              )}
-              {record.hasList && (
-                <CardRow label={t("settings.customFields.card.inList")}>
-                  {inListText(field.inList)}
-                </CardRow>
-              )}
-              {field.type === "CHOICE" && (
-                <CardRow label={t("settings.customFields.card.options")}>
-                  <Options options={field.options} />
-                </CardRow>
-              )}
-              {field.shownWhen && (
-                <CardRow label={t("settings.customFields.shown.moduleRule")}>
-                  <ShownRuleText rule={field.shownWhen} record={record} />
-                </CardRow>
-              )}
-            </dl>
-          </div>
+            {field.type === "CHOICE" && (
+              <CardRow label={t("settings.customFields.card.options")}>
+                <Options options={field.options} />
+              </CardRow>
+            )}
+            {field.shownWhen && (
+              <CardRow label={t("settings.customFields.shown.moduleRule")}>
+                <ShownRuleText rule={field.shownWhen} record={record} />
+              </CardRow>
+            )}
+          </dl>
         </div>
+      </div>
 
-        <footer className="flex justify-end border-t border-border px-6 py-3 max-md:sticky max-md:bottom-0 max-md:bg-background">
-          <Button type="button" variant="outline" onClick={onClose}>
-            {t("settings.customFields.close")}
-          </Button>
-        </footer>
-      </SheetContent>
-    </Sheet>
+      <footer className="flex justify-end border-t border-border px-6 py-3 max-md:sticky max-md:bottom-0 max-md:bg-background">
+        <Button type="button" variant="outline" onClick={onClose}>
+          {t("settings.customFields.close")}
+        </Button>
+      </footer>
+    </Drawer>
   );
 }
 

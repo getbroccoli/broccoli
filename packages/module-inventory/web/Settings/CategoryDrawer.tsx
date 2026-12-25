@@ -1,16 +1,7 @@
 import { PayloadFailure, usePayloadMutation } from "@getbroccoli/web-sdk/data";
-import {
-  Button,
-  FieldError,
-  Input,
-  Label,
-  Sheet,
-  SheetContent,
-  SheetTitle,
-  Switch,
-} from "@getbroccoli/web-sdk/ui";
-import { Tag, X } from "@phosphor-icons/react";
-import { type FormEvent, type RefObject, useRef, useState } from "react";
+import { DrawerForm, FieldError, Input, Label, Switch } from "@getbroccoli/web-sdk/ui";
+import { Tag } from "@phosphor-icons/react";
+import { type RefObject, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -21,10 +12,6 @@ import { t } from "../i18n";
 
 import { actionMessage } from "./actionMessage";
 import { type CategoryRow, drawerSubtitle } from "./categoryFields";
-
-/** Full screen on a phone, as the other Settings drawers are. */
-const SHEET =
-  "flex max-w-md flex-col max-md:inset-0 max-md:w-full max-md:max-w-none max-md:rounded-none max-md:border-0";
 
 type Props = {
   /** Null: a new category. */
@@ -43,10 +30,8 @@ export function CategoryDrawer({ category, onClose }: Props) {
     ? actionMessage(new PayloadFailure(called.payloadError), t("settings.inventory.saveFailed"))
     : undefined;
   const nameInput = useRef<HTMLInputElement>(null);
-  const close = () => !called.loading && onClose();
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
+  const save = async () => {
     const valuesJson = category ? { categoryId: category.id, name, active } : { name };
     try {
       await call({
@@ -65,82 +50,43 @@ export function CategoryDrawer({ category, onClose }: Props) {
   };
 
   return (
-    <Sheet open onOpenChange={(open) => !open && close()}>
-      <SheetContent aria-describedby={undefined} className={SHEET} initialFocus={nameInput}>
-        <form onSubmit={(event) => void save(event)} className="flex min-h-0 flex-1 flex-col">
-          <DrawerHeader
-            title={category?.name ?? t("settings.inventory.add")}
-            subtitle={category ? drawerSubtitle(category.assets) : null}
-            onClose={close}
+    <DrawerForm
+      icon={<Tag size={20} />}
+      title={category?.name ?? t("settings.inventory.add")}
+      subtitle={category && drawerSubtitle(category.assets)}
+      className="max-w-md"
+      busy={called.loading}
+      unsaved={name !== (category?.name ?? "") || active !== (category?.active ?? true)}
+      canSave={name.trim() !== ""}
+      initialFocus={nameInput}
+      onSave={() => void save()}
+      onClose={onClose}
+    >
+      <NameField
+        name={name}
+        disabled={called.loading}
+        error={refusal}
+        inputRef={nameInput}
+        onChange={setName}
+      />
+      {category && (
+        <div className="flex items-center gap-3">
+          <Switch
+            id="category-active"
+            checked={active}
+            disabled={called.loading}
+            onCheckedChange={setActive}
           />
-          <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-6 py-6">
-            <NameField
-              name={name}
-              disabled={called.loading}
-              error={refusal}
-              inputRef={nameInput}
-              onChange={setName}
-            />
-            {category && (
-              <div className="flex items-center gap-3">
-                <Switch
-                  id="category-active"
-                  checked={active}
-                  disabled={called.loading}
-                  onCheckedChange={setActive}
-                />
-                <Label htmlFor="category-active">{t("settings.inventory.active")}</Label>
-              </div>
-            )}
-            {category && <ShownFields category={category} />}
-            {called.error && !refusal && (
-              <p role="alert" className="text-sm text-destructive">
-                {t("settings.inventory.saveFailed")}
-              </p>
-            )}
-          </div>
-          <footer className="flex justify-end gap-3 border-t border-border px-6 py-3">
-            <Button type="button" variant="outline" disabled={called.loading} onClick={close}>
-              {t("settings.inventory.cancel")}
-            </Button>
-            <Button type="submit" disabled={called.loading || name.trim() === ""}>
-              {t("settings.inventory.save")}
-            </Button>
-          </footer>
-        </form>
-      </SheetContent>
-    </Sheet>
-  );
-}
-
-function DrawerHeader({
-  title,
-  subtitle,
-  onClose,
-}: {
-  title: string;
-  subtitle: string | null;
-  onClose: () => void;
-}) {
-  return (
-    <header className="flex items-start gap-4 border-b border-border px-6 py-5">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-        <Tag aria-hidden />
-      </span>
-      <div className="min-w-0 flex-1">
-        <SheetTitle className="truncate">{title}</SheetTitle>
-        {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
-      </div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        aria-label={t("settings.inventory.close")}
-        onClick={onClose}
-      >
-        <X />
-      </Button>
-    </header>
+          <Label htmlFor="category-active">{t("settings.inventory.active")}</Label>
+        </div>
+      )}
+      {category && <ShownFields category={category} />}
+      {called.error && !refusal && (
+        <p role="alert" className="text-sm text-destructive">
+          {t("settings.inventory.saveFailed")}
+        </p>
+      )}
+    </DrawerForm>
   );
 }
 

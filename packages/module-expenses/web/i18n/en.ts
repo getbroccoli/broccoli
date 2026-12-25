@@ -171,7 +171,6 @@ export const expensesEn = {
   "settings.expenses.active": "Employees can pick it",
   "settings.expenses.cancel": "Cancel",
   "settings.expenses.save": "Save",
-  "settings.expenses.close": "Close",
   "settings.expenses.saved": "Category saved",
   "settings.expenses.saveFailed": "The category couldn’t be saved. {message}",
   "settings.expenses.tab.options": "Options",

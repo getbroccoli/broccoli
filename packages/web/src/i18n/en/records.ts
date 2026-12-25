@@ -124,7 +124,6 @@ export const recordsEn = {
   "records.import.created.one": "1 {label} created",
   "records.import.createFailed":
     "The import stopped. Some rows may have been created: check the list before you import the file again.",
-  "records.import.close": "Close",
   "records.import.problem.required": "{field} is empty",
   "records.import.problem.unknownOption": "No {lowerField} “{cell}”",
   "records.import.problem.number": "{field}: “{cell}” isn’t a number",

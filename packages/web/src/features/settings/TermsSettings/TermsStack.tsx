@@ -1,13 +1,5 @@
 import { useQuery } from "@apollo/client/react";
-import { X } from "@phosphor-icons/react";
-import {
-  Button,
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetTitle,
-  Skeleton,
-} from "@getbroccoli/web-sdk/ui";
+import { Drawer, DrawerPlaceholder } from "@getbroccoli/web-sdk/ui";
 
 import { EmploymentTermsStackDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
@@ -27,41 +19,16 @@ export function TermsStack({ termsId, onClose }: Props) {
   });
 
   return (
-    <Sheet open onOpenChange={(open) => !open && onClose()}>
-      {/* Full screen on a phone, as the person's panel is inset everywhere. */}
-      <SheetContent
-        aria-describedby={undefined}
-        className="max-md:inset-0 max-md:w-full max-md:rounded-none max-md:border-0"
-      >
-        {data?.terms ? (
-          <TermsRecord key={data.terms.id} terms={data.terms} />
-        ) : (
-          <div className="flex flex-col gap-4 p-6">
-            <div className="flex items-center justify-between">
-              <SheetTitle className="text-base">
-                {loading ? <Skeleton className="h-6 w-48" /> : null}
-                {!loading && t(error ? "terms.loadFailed" : "terms.notFound")}
-              </SheetTitle>
-              <SheetClose
-                render={<Button variant="ghost" size="icon" aria-label={t("terms.close")} />}
-              >
-                <X />
-              </SheetClose>
-            </div>
-            {!loading && error && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="self-start"
-                onClick={() => void refetch()}
-              >
-                {t("terms.retry")}
-              </Button>
-            )}
-            {loading && <Skeleton className="h-40 w-full" />}
-          </div>
-        )}
-      </SheetContent>
-    </Sheet>
+    <Drawer onClose={onClose}>
+      {data?.terms ? (
+        <TermsRecord key={data.terms.id} terms={data.terms} />
+      ) : (
+        <DrawerPlaceholder
+          loading={loading}
+          message={t(error ? "terms.loadFailed" : "terms.notFound")}
+          onRetry={error && (() => void refetch())}
+        />
+      )}
+    </Drawer>
   );
 }
