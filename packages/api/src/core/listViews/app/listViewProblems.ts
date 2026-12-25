@@ -1,4 +1,5 @@
 import { ApplicationError, parseUuid, type Logger } from "@getbroccoli/sdk";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import type { ListViewMeta, StoredListView } from "../db";
 import { MAX_LIST_VIEWS } from "./listViewInput";
@@ -47,6 +48,11 @@ export function logSaved(
       `List view ${part} saved`,
     );
   }
+}
+
+export function userIdOf(ctx: SecurityContext): string {
+  if (!ctx.user) throw new ApplicationError("UNAUTHENTICATED", "Sign in to continue.");
+  return ctx.user.userId;
 }
 
 export function uuidOf(id: string): string {

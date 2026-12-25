@@ -35,6 +35,8 @@ export const listViews = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     listId: text("list_id").notNull(),
     builtIn: text("built_in"),
+    /** The module view an own view was copied from, whose conditions it keeps. */
+    basedOn: text("based_on"),
     name: text("name"),
     hidden: boolean("hidden").notNull().default(false),
     position: integer("position").notNull().default(0),

@@ -8,6 +8,7 @@ import {
   fieldFilterOf,
   filterChipSchema,
   isAvailable,
+  isOffered,
   type FilterChip,
   type FilterField,
 } from "@getbroccoli/web-sdk/ui";
@@ -23,6 +24,8 @@ export type ListViewRow = {
   id: string;
   listId: string;
   builtIn: string | null;
+  /** The module view an own view was copied from, whose conditions the bar cannot show it keeps. */
+  basedOn: string | null;
   name: string | null;
   hidden: boolean;
   chips: unknown;
@@ -66,7 +69,7 @@ export function resolveListViewTabs(
   chipFields: readonly FilterField[],
   filterBar: boolean,
 ): ResolvedListView[] {
-  const declaredSlugs = new Set(declared.map((view) => tabSlugOf(view.name)));
+  const declaredBySlug = new Map(declared.map((view) => [tabSlugOf(view.name), view] as const));
   const rowsByBuiltIn = new Map(
     rows.flatMap((row) => (row.builtIn === null ? [] : [[row.builtIn, row] as const])),
   );
@@ -74,7 +77,7 @@ export function resolveListViewTabs(
     ...declared.flatMap((view) =>
       moduleTabOf(view, rowsByBuiltIn.get(tabSlugOf(view.name)), chipFields, filterBar),
     ),
-    ...rows.flatMap((row) => ownTabOf(row, declaredSlugs, chipFields, filterBar)),
+    ...rows.flatMap((row) => ownTabOf(row, declaredBySlug, chipFields, filterBar)),
   ];
 }
 
@@ -161,6 +164,11 @@ export function listViewMoveState(
   };
 }
 
+/** The module view a copy of this view is based on: the view itself, or the one it was copied from. */
+export function copiedViewOrigin(view: ResolvedListView): string | undefined {
+  return "builtIn" in view.target ? view.target.builtIn : (view.row?.basedOn ?? undefined);
+}
+
 /** Whether a view tab can be deleted, since a list keeps at least one tab. */
 export function canDeleteListView(tabs: readonly ResolvedListView[]): boolean {
   return tabs.length > 1;
@@ -235,12 +243,15 @@ function moduleTabOf(
 
 function ownTabOf(
   row: ListViewRow,
-  declaredSlugs: ReadonlySet<string>,
+  declaredBySlug: ReadonlyMap<string, DeclaredListView>,
   chipFields: readonly FilterField[],
   filterBar: boolean,
 ): ResolvedListView[] {
   if (row.hidden) return [];
-  if (row.builtIn !== null && declaredSlugs.has(row.builtIn)) return [];
+  if (row.builtIn !== null && declaredBySlug.has(row.builtIn)) return [];
+  const origin = declaredBySlug.get(row.basedOn ?? "");
+  // A label filter stays off while labels load, as the person may have removed its chip.
+  const { hidden } = viewChipsOf(origin?.filter ?? [], chipFields, isOffered);
   const chips = validAccountChips(row.chips, chipFields);
   return [
     {
@@ -252,9 +263,9 @@ function ownTabOf(
       row,
       columns: undefined,
       order: undefined,
-      hidden: [],
+      hidden,
       chips,
-      conditions: filterBar ? [] : recordListFiltersOf(chips),
+      conditions: filterBar ? [] : [...hidden, ...recordListFiltersOf(chips)],
     },
   ];
 }

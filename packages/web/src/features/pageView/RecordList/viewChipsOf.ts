@@ -7,16 +7,20 @@ import {
   type FilterOperator,
 } from "@getbroccoli/web-sdk/ui";
 
-/** A view's conditions split into the chips its filter bar can show and those left hidden. */
+/**
+ * A view's conditions split into the chips its filter bar can show, as `canShow` decides, and those
+ * left hidden.
+ */
 export function viewChipsOf(
   filter: readonly RecordListFilter[],
   fields: readonly FilterField[],
+  canShow = isAvailable,
 ): { chips: FilterChip[]; hidden: RecordListFilter[] } {
   const split = filter.map((condition) => {
     const field = fields.find(({ name }) => name === condition.field);
     const raw = chipOf(condition, field);
     const chip = raw && normalizeChip(raw, field);
-    return { condition, chip: chip && isAvailable(chip, fields) ? chip : null };
+    return { condition, chip: chip && canShow(chip, fields) ? chip : null };
   });
   const withHidden = new Set(
     split.flatMap(({ chip, condition }) => (chip ? [] : [condition.field])),

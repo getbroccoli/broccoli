@@ -105,6 +105,7 @@ query ListViews($listId: String!) {
     id
     listId
     builtIn
+    basedOn
     name
     hidden
     chips
@@ -123,6 +124,7 @@ mutation SaveListView($input: ListViewSaveInput!) {
       id
       listId
       builtIn
+      basedOn
       name
       hidden
       chips
@@ -155,6 +157,7 @@ mutation DeleteListView($input: ListViewDeleteInput!) {
       id
       listId
       builtIn
+      basedOn
       name
       hidden
       chips

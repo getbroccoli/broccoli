@@ -19,7 +19,7 @@ import {
   type UnsavedListView,
 } from "./listViewLayout";
 import type { ListSearch } from "./listQueryOf";
-import { type ResolvedListView, savedListViewSlug } from "./personalListViews";
+import { copiedViewOrigin, type ResolvedListView, savedListViewSlug } from "./personalListViews";
 import {
   copiedListViewName,
   hasValue,
@@ -201,7 +201,9 @@ async function createView(
   name: string,
 ): Promise<ListViewSaveResult> {
   const { listId, openTab, query, queue } = input;
-  const saved = await queue.run(() => save({ listId, name, ...savedListViewSettings(input) }));
+  const basedOn = openTab && copiedViewOrigin(openTab);
+  const settings = savedListViewSettings(input);
+  const saved = await queue.run(() => save({ listId, name, basedOn, ...settings }));
   const now = stillOpen();
   if (saved.ok && openTab && now && sameListViewSettings(now.query, query)) {
     await openCreatedView(input, openTab.slug, savedListViewSlug(saved.id));
