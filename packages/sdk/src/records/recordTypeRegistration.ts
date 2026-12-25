@@ -60,7 +60,8 @@ interface RecordTypeBasics {
   labels?: boolean;
   /**
    * The change fields in each record's history whose values the caller may not read, such as a
-   * sensitive custom field's, by record id; `subjects` holds the ones the caller already read.
+   * sensitive custom field's, by record id; `subjects` holds the ones the caller already read. One
+   * the record itself answers as empty is left out of its forms and cannot be edited in a list.
    */
   hiddenFields?(
     ctx: SecurityContext,

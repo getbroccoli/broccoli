@@ -645,6 +645,8 @@ It receives the record as `loadRecords`, or the property's `readRecords`, return
 
 In web SDK `^0.1.22`, a Markdown field in a `RecordForm` editing an existing record with attachments enabled lets an editor paste, drop or pick a PNG or JPEG. Save a new record before adding images. The upload inserts the attachment reference into the Markdown. Deleting that reference leaves the file under Attachments. Everyone who reads the record sees its attachments, so from web SDK 0.1.63 set the form's `images` to `false` for a field some of them may not read, such as one in `hiddenFields`.
 
+When your port's `read` and `list` leave out a value the reader may not see, name the field in `hiddenFields`: the reader's forms then leave the field out, and lists do not let them edit its cell, so neither writes an empty value over the one they cannot see. Keep such a field out of a list's `bulkSetFields`: the Undo there would put back an empty value.
+
 With web SDK `^0.1.24`, the editor shows the image once its attachment is available. A React page can pass `useRecordAttachments`'s `attachments` to `MarkdownField` and its `upload` callback to `onImage`.
 
 The rules for one file: at most 10 MB; `.pdf`, `.png`, `.jpg`, `.jpeg`, `.heic`, `.docx`, `.xlsx`, `.txt`, `.md`, `.csv` or `.json`, in any case; the MIME type comes from the extension, and the first bytes must match it; an empty file, a name with nothing before its extension and any other extension are refused. The name is cleaned (NFC, no control characters or path separators, at most 255 characters keeping the extension) and is only a label. Each add and delete appends one history line that keeps the file's name; a delete removes the bytes.

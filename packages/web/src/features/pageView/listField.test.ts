@@ -129,6 +129,12 @@ it("names the fields admins added where the page asks for them, each once", () =
   ]);
 });
 
+it("leaves out the fields a record hides from the viewer", () => {
+  const fields = [{ name: "tag" }, { name: "purchasePrice" }];
+
+  expect(namedFieldsOf(["tag", "purchasePrice"], fields, ["purchasePrice"])).toEqual(["tag"]);
+});
+
 const moneyField = fieldOf({ kind: "MONEY", currency: "EUR", anyCurrency: true });
 
 function fieldOf(field: Partial<Field> & Pick<Field, "kind">): Field {

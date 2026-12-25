@@ -102,7 +102,10 @@ export function rowOf({
     title: node.title,
     values: withCreatedBy(node),
     canUpdate: node.access?.canUpdate,
-    editableFields: node.access?.editableFields,
+    // A value the viewer may not read arrives empty, so its cell would save over it.
+    editableFields: node.access?.editableFields.filter(
+      (field) => !node.hiddenFields?.includes(field),
+    ),
   };
 }
 

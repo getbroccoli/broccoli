@@ -16,7 +16,7 @@ export type PageRecord =
   | {
       status: "ready";
       type: ListRecordType;
-      /** Every field name asked for, also one the viewer may not read, so `fields` lacks it. */
+      /** Every field name asked for but those the record hides from the viewer. */
       names: string[];
       fields: ListField[];
       values: Record<string, unknown>;
@@ -41,17 +41,19 @@ export function usePageRecord(
   const types = useQuery(RecordListTypeDocument, { fetchPolicy: "cache-first" });
   const type = types.data?.recordTypes.find((each) => each.recordType === recordType);
   const described = fieldsOf(type);
-  const names = namedFieldsOf(fieldNames, described);
-  const fields = names.flatMap((name) => described.find((f) => f.name === name) ?? []);
+  const asked = namedFieldsOf(fieldNames, described);
   const records = useQuery(PageRecordDocument, {
     variables: {
       recordType,
       ids: recordId ? [recordId] : [],
-      withCreatedBy: fields.includes(CREATED_BY),
+      withCreatedBy: asked.includes(CREATED_BY.name) && described.includes(CREATED_BY),
     },
     skip: !type || !recordId,
   });
   const record = records.data?.recordsByIds[0];
+  // A value the viewer may not read arrives empty: a form showing it would save the emptiness over it.
+  const names = namedFieldsOf(fieldNames, described, record?.hiddenFields);
+  const fields = names.flatMap((name) => described.find((f) => f.name === name) ?? []);
   const values = record && withCreatedBy(record);
   const labels = useLinkedLabels(fields, values && [{ values }]);
 

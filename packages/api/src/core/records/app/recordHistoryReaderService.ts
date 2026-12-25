@@ -22,7 +22,7 @@ import {
 } from "../domain";
 import { createRecordHistoryService, type HistoryPageArgs } from "./recordHistoryService";
 import { readPortRows } from "./recordPortService";
-import { createReadAccess } from "./recordAccessReader";
+import { createReadAccess, createReadHiddenFields } from "./recordAccessReader";
 
 /** Reads the history of a record of any type, its records and their access, for whoever its type allows. */
 export interface RecordHistoryReaderService {
@@ -86,6 +86,12 @@ export interface RecordHistoryReaderService {
     recordType: RecordType,
     recordIds: readonly string[],
   ) => Promise<Map<string, { canUpdate: boolean; canDelete: boolean; editableFields: string[] }>>;
+  /** The fields of each of these records whose values, now or in its history, the caller may not read. */
+  readHiddenFields: (
+    ctx: SecurityContext,
+    recordType: RecordType,
+    recordIds: readonly string[],
+  ) => Promise<Map<string, ReadonlySet<string>>>;
 }
 
 /** A field change as a reader sees it: a value naming a record they may not read is hidden. */
@@ -251,6 +257,7 @@ export function createRecordHistoryReaderService(
     },
     readAuthors: (userIds) => findAuthors(orm, userIds),
     readAccess,
+    readHiddenFields: createReadHiddenFields(registry),
   };
 }
 

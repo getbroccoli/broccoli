@@ -62,6 +62,7 @@ query RecordListRows(
         recordType
         title
         valuesJson
+        hiddenFields @include(if: $withAccess)
         access @include(if: $withAccess) {
           canUpdate
           editableFields
@@ -246,6 +247,7 @@ query PageRecord($recordType: ID!, $ids: [ID!]!, $withCreatedBy: Boolean! = fals
     recordType
     title
     valuesJson
+    hiddenFields
     access {
       canUpdate
       canDelete
