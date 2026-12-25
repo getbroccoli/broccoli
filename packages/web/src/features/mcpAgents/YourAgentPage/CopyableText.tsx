@@ -8,10 +8,11 @@ type Props = {
   text: string;
   /** The copy button's accessible name, such as "Copy command". */
   copyLabel?: string;
+  variant?: "default" | "outline";
 };
 
 /** Text to paste elsewhere, with Copy; where the browser refuses the clipboard, the text is selected instead. */
-export function CopyableText({ text, copyLabel }: Props) {
+export function CopyableText({ text, copyLabel, variant }: Props) {
   const { copied, copyFailed, copy } = useCopyToClipboard();
   return (
     <div className="flex min-w-0 gap-2">
@@ -30,7 +31,12 @@ export function CopyableText({ text, copyLabel }: Props) {
           {text}
         </code>
       )}
-      <Button className="h-10 shrink-0" aria-label={copyLabel} onClick={() => void copy(text)}>
+      <Button
+        variant={variant}
+        className="h-10 shrink-0"
+        aria-label={copyLabel}
+        onClick={() => void copy(text)}
+      >
         {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
         {copied ? t("mcpAgents.address.copied") : t("mcpAgents.address.copy")}
       </Button>

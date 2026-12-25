@@ -17,6 +17,8 @@ test("removes the logo and stops serving its old id", async ({ orm, seed }) => {
   expect(removed).toEqual({
     name: null,
     currency: "GBP",
+    chatgptPluginUrl: null,
+    claudePluginUrl: null,
     suggestedName: "Example Labs",
     logoFileId: null,
   });

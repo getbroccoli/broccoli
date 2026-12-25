@@ -10,6 +10,9 @@ type Company {
   suggestedName: String
   "Path of the company logo, such as `/api/company/logo/<id>`; null without one."
   logoUrl: String
+  "Team plugin links for signed-in people. Each person still authorises their own account."
+  chatgptPluginUrl: String
+  claudePluginUrl: String
 }
 
 type Query {
@@ -23,11 +26,18 @@ input CompanyInput {
   name: String!
 }
 
+enum AgentPluginClient {
+  CHATGPT
+  CLAUDE
+}
+
 type CompanyMutations {
   "Saves the company's details; completes the company step of setup."
   update(input: CompanyInput!): CompanyUpdatePayload!
   "Sets the default for new amounts and leaves saved amounts in their own currencies. Requires MANAGE_WORKSPACE or the setup session."
   setCurrency(currency: String!): CompanySetCurrencyPayload!
+  "Share a team plugin or remove the link with null. Requires MANAGE_WORKSPACE."
+  setAgentPluginUrl(client: AgentPluginClient!, url: String): CompanySetAgentPluginUrlPayload!
   removeLogo: CompanyMutationPayload!
 }
 
@@ -51,6 +61,13 @@ type CompanySetCurrencyPayload {
 }
 
 union CompanySetCurrencyError = InvalidInputError
+
+type CompanySetAgentPluginUrlPayload {
+  company: Company
+  error: CompanySetAgentPluginUrlError
+}
+
+union CompanySetAgentPluginUrlError = InvalidInputError
 
 type Mutation {
   company: CompanyMutations!
