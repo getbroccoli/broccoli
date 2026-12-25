@@ -214,6 +214,16 @@ test("a label keeps only the claims that carry it", async ({ orm, seed }) => {
   expect(byLabel.text).not.toContain("Dropped");
 });
 
+test("no claim is both labelled and unlabelled", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const finance = await financeEmployee(orm, seed);
+  await claimed(services, await expensesEmployee(orm, seed), "Lunch");
+
+  const both = await services.lines.exportLines(finance.ctx, { labelled: true, unlabelled: true });
+
+  expect(both).toMatchObject({ rowCount: 0 });
+});
+
 test("refuses a caller who cannot read every claim", async ({ orm, seed }) => {
   const services = expensesServices(orm);
   const { employee, manager } = await team(orm, seed);

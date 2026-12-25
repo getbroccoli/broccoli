@@ -10,7 +10,7 @@
 
 ### Changed
 
-- Nothing.
+- `labelConditions` matches nothing when it gets both `none` and `mustHaveLabels`. It used to ignore `mustHaveLabels`.
 
 ### What to change in your module
 
