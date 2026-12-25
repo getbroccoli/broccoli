@@ -206,7 +206,7 @@ function LimitFields({
         </div>
       </div>
       {refused && (
-        <p id="category-limit-error" role="alert" className="-mt-4 text-sm text-destructive">
+        <p id="category-limit-error" role="alert" className="-mt-5 text-sm text-destructive">
           {t("settings.expenses.limit.invalid")}
         </p>
       )}

@@ -267,6 +267,7 @@ type DrawerHeaderProps = {
     icon: ReactNode;
     title: string;
     subtitle?: string | null;
+    busy?: boolean;
 };
 
 // @public

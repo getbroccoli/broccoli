@@ -21,7 +21,13 @@ type DrawerProps = {
   children: ReactNode;
 };
 
-type DrawerHeaderProps = { icon: ReactNode; title: string; subtitle?: string | null };
+type DrawerHeaderProps = {
+  icon: ReactNode;
+  title: string;
+  subtitle?: string | null;
+  /** Switches Close off, as the drawer's own `busy` keeps it open. */
+  busy?: boolean;
+};
 
 type DrawerFormProps = DrawerProps &
   DrawerHeaderProps & {
@@ -64,7 +70,7 @@ export function DrawerForm({
         }}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <DrawerHeader icon={icon} title={title} subtitle={subtitle} />
+        <DrawerHeader icon={icon} title={title} subtitle={subtitle} busy={drawer.busy} />
         <div className="subtle-scrollbar flex flex-1 flex-col gap-7 overflow-y-auto px-6 py-6">
           {children}
         </div>
@@ -123,7 +129,7 @@ export function Drawer({
 }
 
 /** The drawer's top line: the record's icon, name and a line about it, and Close. */
-export function DrawerHeader({ icon, title, subtitle }: DrawerHeaderProps) {
+export function DrawerHeader({ icon, title, subtitle, busy = false }: DrawerHeaderProps) {
   return (
     <header className="flex items-center gap-4 border-b border-border px-6 py-5">
       <span
@@ -136,7 +142,7 @@ export function DrawerHeader({ icon, title, subtitle }: DrawerHeaderProps) {
         <SheetTitle className="truncate">{title}</SheetTitle>
         {subtitle && <p className="truncate text-[13px] text-muted-foreground">{subtitle}</p>}
       </div>
-      <CloseButton />
+      <CloseButton disabled={busy} />
     </header>
   );
 }
@@ -161,10 +167,18 @@ export function DrawerPlaceholder({ loading, message, onRetry, children }: Drawe
   );
 }
 
-function CloseButton() {
+function CloseButton({ disabled = false }: { disabled?: boolean }) {
   return (
     <SheetClose
-      render={<Button type="button" variant="ghost" size="icon" aria-label={t("drawer.close")} />}
+      render={
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={t("drawer.close")}
+          disabled={disabled}
+        />
+      }
     >
       <X />
     </SheetClose>

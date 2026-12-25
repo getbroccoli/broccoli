@@ -8,7 +8,7 @@ import {
   User,
 } from "@phosphor-icons/react";
 
-/** The field type's icon, a cube for a module's field. */
+/** The field type's icon, rows for a module's field. */
 export function FieldTypeIcon({ type }: { type: string }) {
   switch (type.toUpperCase()) {
     case "TEXT":

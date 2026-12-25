@@ -40,6 +40,7 @@ export function RecordImportSheet({ type, onClose }: Props) {
   return (
     <Drawer busy={Boolean(busy)} className="max-w-[60rem]" onClose={onClose}>
       <DrawerHeader
+        busy={Boolean(busy)}
         icon={<UploadSimple size={20} />}
         title={t("records.import.title", names)}
         subtitle={
