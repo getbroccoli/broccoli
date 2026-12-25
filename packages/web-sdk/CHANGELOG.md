@@ -1,5 +1,24 @@
 # @getbroccoli/web-sdk
 
+## 0.1.72
+
+### Added
+
+- `filterBarText` in `@getbroccoli/web-sdk/ui`: the filter bar's own phrases, also in the shared copy as `filters.*`.
+- `Notice` in `@getbroccoli/web-sdk/ui`: the amber box that tells the reader something before they go on.
+- `RemovalWarning` in `@getbroccoli/web-sdk/people` shows what a `PersonRemovalPart` found, and that it is checking.
+- `PersonLine` in `@getbroccoli/web-sdk/people`: a small photo and a name on one line.
+- `sendAttachment` and `MAX_ATTACHMENT_BYTES` in `@getbroccoli/web-sdk/records` upload a file to a record outside `RecordAttachments`.
+- `saveFile` and `saveResponseFile` in `@getbroccoli/web-sdk/data` save a file to the viewer's downloads.
+
+### Changed
+
+- `FilterBar` no longer needs `text`; without it, the bar uses `filterBarText()`.
+
+### What to change in your module
+
+- Nothing. A module that copied the filter phrases can delete them.
+
 ## 0.1.71
 
 ### Added

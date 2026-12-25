@@ -65,7 +65,7 @@ The reports follow the newest Broccoli. For the exact types of the version you i
 - [`@getbroccoli/web-sdk/module`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.module.api.md): define what the module adds to the app: `defineWebModule`.
 - [`@getbroccoli/web-sdk/ui`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.ui.api.md): buttons, dialogs, tables and other parts that look like Broccoli.
 - [`@getbroccoli/web-sdk/router`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.router.api.md): links, addresses and moving between pages.
-- [`@getbroccoli/web-sdk/data`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.data.api.md): read and change data through GraphQL.
+- [`@getbroccoli/web-sdk/data`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.data.api.md): read and change data through GraphQL, and save a file.
 - [`@getbroccoli/web-sdk/graphql`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.graphql.api.md): types from Broccoli's own GraphQL API.
 
 ### Showing things
@@ -73,7 +73,7 @@ The reports follow the newest Broccoli. For the exact types of the version you i
 - [`@getbroccoli/web-sdk/format`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.format.api.md): dates, money and numbers as text, and exact conversion with an exchange rate.
 - [`@getbroccoli/web-sdk/i18n`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.i18n.api.md): keep your screens' words in one place.
 - [`@getbroccoli/web-sdk/markdown`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.markdown.api.md): show and edit formatted text.
-- [`@getbroccoli/web-sdk/people`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.people.api.md): avatars, who is signed in, and tabs on a person.
+- [`@getbroccoli/web-sdk/people`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.people.api.md): avatars, a person on one line, who is signed in, and tabs on a person.
 - [`@getbroccoli/web-sdk/records`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/reports/web-sdk.records.api.md): a record's files and history.
 - [`@getbroccoli/web-sdk/styles.css`](https://github.com/getbroccoli/broccoli/blob/main/packages/web-sdk/src/styles.css): Broccoli's colours and spacing, used when you build your own styles.
 

@@ -34,13 +34,6 @@ export function recordExportRequestOf({
   };
 }
 
-/** The file name a `Content-Disposition` header names, or null when it names none. */
-export function filenameOf(contentDisposition: string | null): string | null {
-  if (!contentDisposition) return null;
-  const match = /(?:^|;)\s*filename="?([^";]+)"?/i.exec(contentDisposition);
-  return match?.[1]?.trim() || null;
-}
-
 /** The message key a refused export shows: the row cap's sentence, or the general failure. */
 export function recordExportErrorKeyOf(
   code: string | null | undefined,

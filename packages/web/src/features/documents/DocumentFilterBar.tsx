@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 
 import { COLOUR_CLASSES, useLabels } from "@/features/labels";
 import { t } from "@/i18n";
-import { filterBarText } from "@/lib/filterBarText";
 import { SEARCH_MAX_LENGTH } from "@/lib/listPage";
 
 type Props = {
@@ -53,7 +52,6 @@ export function DocumentFilterBar({
   ];
   return (
     <FilterBar
-      text={filterBarText()}
       fields={fields}
       chips={chips}
       onChange={onChipsChange}

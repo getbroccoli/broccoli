@@ -1,6 +1,5 @@
 import { usePayloadMutation, useQuery } from "@getbroccoli/web-sdk/data";
-import { Button, Input, Skeleton } from "@getbroccoli/web-sdk/ui";
-import { Info } from "@phosphor-icons/react";
+import { Button, Input, Notice, Skeleton } from "@getbroccoli/web-sdk/ui";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
@@ -124,15 +123,7 @@ function RatesTable({ rates }: { rates: readonly Rate[] }) {
           {t("settings.expenses.rates.saveFailed", { message: failure })}
         </p>
       )}
-      {warning && (
-        <p
-          role="status"
-          className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
-        >
-          <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
-          <span>{warning}</span>
-        </p>
-      )}
+      {warning && <Notice>{warning}</Notice>}
       <p className="text-sm text-muted-foreground">{t("mileage.footnote")}</p>
     </form>
   );

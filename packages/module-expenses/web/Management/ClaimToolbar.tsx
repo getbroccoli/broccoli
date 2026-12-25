@@ -4,7 +4,6 @@ import { FilterBar, type FilterChip, type FilterField } from "@getbroccoli/web-s
 import { type ReactNode, useState } from "react";
 
 import { ExpenseLabelsDocument } from "../__generated__/graphql";
-import { filterBarText } from "../filterBarText";
 import { t } from "../i18n";
 import { claimFiltersOf, type ClaimFilterSearch, type ManagementSearch } from "../managementSearch";
 
@@ -36,7 +35,6 @@ export function ClaimToolbar({ search, view, toPayCount, onView, onSearch, actio
       fields={fields(labels.data?.labels ?? [])}
       chips={chips}
       maxChips={MAX_CHIPS}
-      text={filterBarText()}
       onChange={(next) => {
         holdChips(next);
         onSearch(filterSearchOf(next, viewerId));

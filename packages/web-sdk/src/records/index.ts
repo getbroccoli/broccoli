@@ -1,9 +1,11 @@
 export { type HistoryCausesPart } from "./historyCausesPart";
 export { FilePreview } from "./FilePreview";
 export {
+  MAX_ATTACHMENT_BYTES,
   RecordAttachments,
   ReadOnlyRecordAttachments,
   type RecordAttachmentFile,
+  sendAttachment,
   useRecordAttachments,
 } from "./RecordAttachments";
 export { RECORD_HISTORY_QUERY } from "./recordHistoryQuery";

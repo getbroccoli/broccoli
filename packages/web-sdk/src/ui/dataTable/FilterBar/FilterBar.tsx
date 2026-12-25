@@ -6,13 +6,15 @@ import { Button } from "../../button";
 import { type FilterChip, type FilterField, isAvailable, newChip } from "../filterChips";
 import { FilterChipControl } from "./FilterChipControl";
 import { FilterCommand } from "./FilterCommand";
+import { filterBarText } from "./filterBarText";
 
 type Props = {
   fields: readonly FilterField[];
   chips: readonly FilterChip[];
   onChange: (chips: FilterChip[]) => void;
   maxChips: number;
-  text: FilterBarText;
+  /** The bar's phrases; the shared ones unless a screen words them its own way. */
+  text?: FilterBarText;
   children?: ReactNode;
   renderPersonPicker?: (props: FilterPersonPickerProps) => ReactNode;
   personLabel?: (id: string) => string | undefined;
@@ -35,7 +37,7 @@ export function FilterBar({
   chips,
   onChange,
   maxChips,
-  text,
+  text = filterBarText(),
   children,
   renderPersonPicker,
   personLabel,
