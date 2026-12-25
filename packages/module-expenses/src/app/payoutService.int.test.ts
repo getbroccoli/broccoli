@@ -213,7 +213,6 @@ test("a future paid-on date is refused", async ({ orm, seed }) => {
   });
 });
 
-/** Finance, Aisha, Sam and their manager, with the accounts Finance would read. */
 test("a finance holder cannot mark their own claim paid when a colleague can", async ({
   orm,
   seed,
@@ -264,10 +263,13 @@ test("a batch with the caller's own claim pays nothing", async ({ orm, seed }) =
   expect([...claims.values()].map(({ status }) => status)).toEqual(["to_pay", "to_pay"]);
 });
 
-test("acting as a colleague does not let someone pay their own claim", async ({ orm, seed }) => {
+test("acting as the only other payer does not let someone pay their own claim", async ({
+  orm,
+  seed,
+}) => {
   const { services, finance, manager } = await payable(orm, seed);
   const priya = await financeEmployee(orm, seed, { firstName: "Priya", lastName: "Shah" });
-  await financeEmployee(orm, seed, { firstName: "Tom", lastName: "Reed" });
+  await seed.manager(priya.id, finance.id);
   const own = await ownClaimToPay(services, seed, finance, manager);
   const asPriya = actingAs(orm, {
     actor: finance.ctx,
@@ -277,7 +279,19 @@ test("acting as a colleague does not let someone pay their own claim", async ({ 
   });
 
   await expect(markByPayroll(services, asPriya, [own.claimId])).rejects.toMatchObject({
-    code: "FORBIDDEN",
+    code: "CONFLICT",
+    message: "“Client trip” is your own claim. Priya Shah can mark it paid.",
+  });
+});
+
+test("a refused own payment names the colleagues by name", async ({ orm, seed }) => {
+  const { services, finance, manager } = await payable(orm, seed);
+  await financeEmployee(orm, seed, { firstName: "Tom", lastName: "Reed" });
+  await financeEmployee(orm, seed, { firstName: "Priya", lastName: "Shah" });
+  const own = await ownClaimToPay(services, seed, finance, manager);
+
+  await expect(markByPayroll(services, finance.ctx, [own.claimId])).rejects.toMatchObject({
+    message: "“Client trip” is your own claim. Priya Shah or Tom Reed can mark it paid.",
   });
 });
 
@@ -294,6 +308,7 @@ test("a finance holder reads which colleagues pay their claims", async ({ orm, s
   expect(claimant).toEqual(new Map());
 });
 
+/** Finance, Aisha, Sam and their manager, with the accounts Finance would read. */
 async function payable(
   orm: Orm,
   seed: TestSeed,

@@ -31,8 +31,11 @@ export async function refuseOwnClaim(
   );
   const own = claims.find(({ employeeId }) => payers.has(employeeId));
   if (!own) return;
-  const named = await deps.employees.read(ctx, payers.get(own.employeeId)!);
-  const names = [...named.values()].map(({ firstName, lastName }) => `${firstName} ${lastName}`);
+  const payerIds = payers.get(own.employeeId)!;
+  const named = await deps.employees.read(ctx, payerIds);
+  const names = payerIds
+    .flatMap((id) => named.get(id) ?? [])
+    .map(({ firstName, lastName }) => `${firstName} ${lastName}`);
   throw new ApplicationError(
     "CONFLICT",
     `“${claimDisplayTitle(own.title, own.submittedAt)}” is your own claim. ${whoCanPay(names)}`,
@@ -61,8 +64,7 @@ export async function colleaguesWhoPay(
     .readWhoMay({ object: CLAIM, action: "update", employeeIds: own });
   return new Map(
     [...whoMay]
-      .map(([id, people]) => [id, people.map((person) => person.id)] as const)
-      .map(([id, ids]) => [id, ids.filter((payer) => !callers.includes(payer))] as const)
+      .map(([id, people]) => [id, people.map((p) => p.id).filter((payer) => payer !== id)] as const)
       .filter(([, ids]) => ids.length > 0),
   );
 }

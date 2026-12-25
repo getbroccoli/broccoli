@@ -1,4 +1,4 @@
-import type { Orm } from "@getbroccoli/sdk/db";
+import { type Orm, sql } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
@@ -128,6 +128,23 @@ test("a decision and a manager change at once leave one of them, never a stuck c
   expect([claims.get(claim.id)?.status, waiting.length]).toEqual(
     decision.status === "fulfilled" ? ["to_pay", 0] : ["submitted", 1],
   );
+});
+
+test("a manager change does not wait for someone who holds the claim, so neither blocks the other", async ({
+  orm,
+  seed,
+}) => {
+  const { services, employee, people, claim } = await waitingClaim(orm, seed);
+  const newManager = await expensesEmployee(orm, seed);
+
+  await orm.transaction(async (tx) => {
+    // Ends the hold, and fails the test, when the manager change waits for it.
+    await tx.execute(sql`set local idle_in_transaction_session_timeout = '5s'`);
+    await tx.execute(sql`select 1 from expense_claims where id = ${claim.id} for update`);
+    await people.setManagers(OWNER, { employeeIds: [employee.id], managerId: newManager.id });
+  });
+
+  expect(await waitingOn(services, newManager.ctx)).toHaveLength(1);
 });
 
 type Seed = Parameters<typeof expensesTeam>[1];
