@@ -98,7 +98,7 @@ export function Card(input: Props_2): JSX.Element;
 
 // @public (undocumented)
 type Changes = {
-    count: number;
+    count?: number;
     name: string;
 };
 

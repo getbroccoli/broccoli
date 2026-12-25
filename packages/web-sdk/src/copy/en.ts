@@ -180,6 +180,7 @@ export const sharedEn = {
   "discard.titleOne": "Discard 1 unsaved change?",
   "discard.titleCount": "Discard {count} unsaved changes?",
   "discard.detail": "Your changes won’t be saved.",
+  "discard.detailOneOf": "Your change to {name} won’t be saved.",
   "discard.detailOf": "Your changes to {name} won’t be saved.",
   "discard.confirm": "Discard",
   "discard.keepEditing": "Keep editing",

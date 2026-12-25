@@ -133,9 +133,14 @@ export function TermsRecord({ terms }: Props) {
         )}
       </footer>
 
-      <DiscardPrompt unsaved={() => !deleted.current && editing.unsaved} saving={editing.saving} />
+      <DiscardPrompt
+        unsaved={() => !deleted.current && editing.unsaved}
+        saving={editing.saving}
+        changes={{ name: terms.name }}
+      />
       <DiscardDialog
         open={editing.asking}
+        changes={{ name: terms.name }}
         onDiscard={editing.discard}
         onKeepEditing={editing.keepEditing}
       />

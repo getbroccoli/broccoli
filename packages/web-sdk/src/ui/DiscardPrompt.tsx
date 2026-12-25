@@ -14,7 +14,8 @@ import {
 } from "./alert-dialog";
 
 type Changes = {
-  count: number;
+  /** Left out where the changes are not counted. */
+  count?: number;
   /** The record they change. */
   name: string;
 };
@@ -24,7 +25,7 @@ type Props = {
   unsaved: boolean | (() => boolean);
   /** The changes are on their way, so leaving asks nothing; the browser still asks on reload. */
   saving?: boolean;
-  /** Names what would be lost: "Discard 2 unsaved changes?". */
+  /** Says how many changes would be lost and to what. */
   changes?: Changes;
   /** Drops the changes, for a page that stays open where the person goes, such as on another tab. */
   onDiscard?: () => void;
@@ -77,9 +78,7 @@ export function DiscardDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{titleOf(changes)}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {changes ? t("discard.detailOf", { name: changes.name }) : t("discard.detail")}
-          </AlertDialogDescription>
+          <AlertDialogDescription>{detailOf(changes)}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{t("discard.keepEditing")}</AlertDialogCancel>
@@ -93,8 +92,15 @@ export function DiscardDialog({
 }
 
 function titleOf(changes: Changes | undefined): string {
-  if (!changes) return t("discard.title");
+  if (changes?.count === undefined) return t("discard.title");
   return changes.count === 1
     ? t("discard.titleOne")
     : t("discard.titleCount", { count: String(changes.count) });
+}
+
+function detailOf(changes: Changes | undefined): string {
+  if (!changes) return t("discard.detail");
+  return t(changes.count === 1 ? "discard.detailOneOf" : "discard.detailOf", {
+    name: changes.name,
+  });
 }
