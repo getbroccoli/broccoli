@@ -131,7 +131,7 @@ Have at least three assets of two models. Be an Admin or Owner, or hold the Inve
 - [ ] Unticking Company name and Model removes those lines in the preview and in the printout.
 - [ ] Start at label 20 puts the first two labels in the last two places of the first sheet and the third on the next sheet.
 - [ ] Print shows only the labels, one A4 page per sheet, with no app shell.
-- [ ] With more than one page of assigned assets, open Assigned and tick the header, so the bar offers "Select all <count>". In another browser, take back an asset from the second page: the bar then offers one fewer, and choosing it leaves that asset out of Print labels. The same after the first browser was offline while the asset was taken back.
+- [ ] With more than one page of assigned assets, open Assigned and tick the header, so the bar offers "Select all <count>". In another browser, take back an asset from the second page: the bar then offers one fewer, and choosing it leaves that asset out of Print labels. Taken back after all were chosen, it leaves the selection too. The same after the first browser was offline while the asset was taken back.
 - [ ] A label with a 40-character tag, a long company name and a long model name keeps the whole tag inside its label; the company and the model stop after two lines.
 - [ ] Ticking more than 100 and Print labels shows "Select at most 100 rows to open them on a page." and stays on the list.
 - [ ] An address with an unknown id, or Inventory turned off, is not found.

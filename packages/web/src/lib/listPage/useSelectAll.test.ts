@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 
-import { selectAllOf } from "./useSelectAll";
+import { selectAllOf, withoutLeft } from "./useSelectAll";
 
 const ids = (count: number) => Array.from({ length: count }, (_, index) => `id${index}`);
 
@@ -27,4 +27,12 @@ it("reads as selected once the selection is every matching row", () => {
 it("stays while selected after the page is no longer fully selected", () => {
   expect(selectAllOf(ids(3), false, new Set(ids(3)), vi.fn())?.isSelected).toBe(true);
   expect(selectAllOf(ids(3), false, new Set(ids(2)), vi.fn())).toBeUndefined();
+});
+
+it("drops a row that left the list once every row was selected, and never adds one", () => {
+  expect(withoutLeft(new Set(["a", "b"]), ["a", "b"], ["b", "c"])).toEqual(new Set(["b"]));
+});
+
+it("keeps rows ticked one by one, even after they left the list", () => {
+  expect(withoutLeft(new Set(["a"]), ["a", "b"], ["b"])).toBeUndefined();
 });
