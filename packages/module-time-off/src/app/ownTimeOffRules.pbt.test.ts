@@ -70,12 +70,14 @@ const TERMS_RULES: TimeOffRules = {
   balance: "balance_from_allowance",
   entitlementDays: 20,
   bankHolidays: "bank_holidays_on_top_of_allowance",
+  carryOver: { maxDays: 0, useBy: null },
 };
 const OWN_RULES: TimeOffRules = { ...TERMS_RULES, entitlementDays: 25 };
 const UNLIMITED: TimeOffRules = {
   balance: "unlimited_balance",
   entitlementDays: null,
   bankHolidays: null,
+  carryOver: null,
 };
 
 function operation(): fc.Arbitrary<Operation> {
@@ -95,7 +97,7 @@ function operation(): fc.Arbitrary<Operation> {
     { ...OWN_RULES, entitlementDays: 30, bankHolidays: "bank_holidays_included_in_allowance" },
     { ...OWN_RULES, entitlementDays: 0 },
     UNLIMITED,
-    { balance: "no_balance", entitlementDays: null, bankHolidays: null },
+    { balance: "no_balance", entitlementDays: null, bankHolidays: null, carryOver: null },
   );
   return fc.oneof(
     fc.record({ kind: fc.constant("set" as const), startDate, rules }),

@@ -72,6 +72,7 @@ test("reads policy assignments ending this leave year and planned ones in date o
       balance: "unlimited_balance",
       bankHolidays: null,
       leaveYear: { kind: "leave_year_from_fixed_date", month: 1, day: 1 },
+      carryOver: null,
       rules: [],
     },
     startDate: "2026-11-06",

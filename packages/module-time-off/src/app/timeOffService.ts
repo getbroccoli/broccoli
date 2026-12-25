@@ -16,7 +16,6 @@ import type { Records } from "@getbroccoli/sdk/records";
 
 import { timeOffPolicyRepository } from "../db";
 import {
-  type AllowanceCause,
   isUkCalendar,
   type NewPolicyVersion,
   parseStandardLeavePolicyKey,
@@ -27,7 +26,11 @@ import {
   type TimeOffType,
   type TimeOffTypeIdentityInput,
 } from "../domain";
-import { ensureAllowancesOf, type EnsuredAllowances } from "./allowanceEngine";
+import {
+  type EnsureAllowancesInput,
+  ensureAllowancesOf,
+  type EnsuredAllowances,
+} from "./allowanceEngine";
 import { listTimeOffTypes, type TimeOffTypeList } from "./listTimeOffTypes";
 import { readTermsTimeOff, type TimeOffWithPolicies } from "./readTermsTimeOff";
 import { type PersonTimeOff, readPersonTimeOff } from "./readPersonTimeOff";
@@ -50,7 +53,7 @@ export interface TimeOffService {
   ensureAllowances: (
     ctx: SecurityContext,
     tx: Tx,
-    input: { employeeIds: readonly string[]; cause: AllowanceCause },
+    input: EnsureAllowancesInput,
   ) => Promise<EnsuredAllowances>;
   /**
    * Turns time off on, joining the caller's transaction: sets up each calendar's terms on its working

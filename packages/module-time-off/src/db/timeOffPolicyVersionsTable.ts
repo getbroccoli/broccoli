@@ -5,6 +5,7 @@ import {
   foreignKey,
   index,
   integer,
+  numeric,
   pgTable,
   text,
   unique,
@@ -44,6 +45,11 @@ export const timeOffPolicyVersions = pgTable(
     }),
     leaveYearStartMonth: integer("leave_year_start_month"),
     leaveYearStartDay: integer("leave_year_start_day"),
+    /** The most unused days a leave year passes on: 0 none, null no limit or no allowance. */
+    carryOverMaxDays: numeric("carry_over_max_days"),
+    /** The last day carried days can be used, both null when they do not expire. */
+    carryOverExpiryMonth: integer("carry_over_expiry_month"),
+    carryOverExpiryDay: integer("carry_over_expiry_day"),
   },
   (table) => [
     // Named here: the generated name would pass Postgres's 63-character limit.
@@ -91,6 +97,22 @@ export const timeOffPolicyVersions = pgTable(
       sql`${table.leaveYearStartMonth} between 1 and 12 and ${table.leaveYearStartDay} between 1 and
         case when ${table.leaveYearStartMonth} = 2 then 28
           when ${table.leaveYearStartMonth} in (4, 6, 9, 11) then 30 else 31 end`,
+    ),
+    check(
+      "time_off_policy_versions_carry_over_with_allowance",
+      sql`${table.balance} = 'balance_from_allowance'
+        or num_nonnulls(${table.carryOverMaxDays}, ${table.carryOverExpiryMonth}, ${table.carryOverExpiryDay}) = 0`,
+    ),
+    check("time_off_policy_versions_carry_over_max_days_valid", sql`${table.carryOverMaxDays} >= 0`),
+    check(
+      "time_off_policy_versions_carry_over_expiry_both_or_neither",
+      sql`(${table.carryOverExpiryMonth} is null) = (${table.carryOverExpiryDay} is null)`,
+    ),
+    check(
+      "time_off_policy_versions_carry_over_expiry_valid",
+      sql`${table.carryOverExpiryMonth} between 1 and 12 and ${table.carryOverExpiryDay} between 1 and
+        case when ${table.carryOverExpiryMonth} = 2 then 28
+          when ${table.carryOverExpiryMonth} in (4, 6, 9, 11) then 30 else 31 end`,
     ),
   ],
 );

@@ -42,6 +42,7 @@ export { timeOffPolicyRepository } from "../../src/db";
 export { ADMIN, OWNER } from "./securityContexts";
 export { allowanceInputs, balanceOf, calculatedRowsOf, onTopPolicy } from "./allowanceCalculator";
 export { allowanceIdentitySums, allowanceSnapshot } from "./allowanceSnapshot";
+export { seedCarryOverEmployee, TEN_DAYS_UNTIL_MARCH } from "./carryOver";
 export { leaveRequestSetup, pendingRequest } from "./leaveRequests";
 export {
   type Drafts,
@@ -75,6 +76,7 @@ export {
   type AllowanceLine,
   allowanceService,
   bookTimeOffService,
+  carryOverService,
   clearWorkspace,
   giveDefaultTermsStatutoryMinimum,
   giveTermsPolicies,

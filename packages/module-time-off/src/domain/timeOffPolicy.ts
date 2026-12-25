@@ -3,6 +3,7 @@ import type { VersionStatus } from "@getbroccoli/sdk/employees";
 import type { ApprovalProcessKey } from "@getbroccoli/sdk/approvals";
 
 import type { AllowanceRule, DatedPolicy } from "./allowanceCalculator";
+import type { CarryOverRule } from "./carryOver";
 import type { TimeOffRules } from "./policyChange";
 import type { TimeOffTypeColour, TimeOffTypeIcon } from "./timeOffTypeLook";
 
@@ -57,6 +58,8 @@ export interface PolicyVersion {
     | { kind: "leave_year_from_fixed_date"; month: number; day: number }
     | { kind: "leave_year_from_employee_start_date" }
     | null;
+  /** Null unless the balance is from an allowance. */
+  carryOver: CarryOverRule | null;
   rules: AllowanceRule[];
 }
 

@@ -41,6 +41,7 @@ it("drops entitlement days and bank holidays when parsing unlimited rules", () =
     balance: "unlimited_balance",
     entitlementDays: null,
     bankHolidays: null,
+    carryOver: null,
   });
 });
 
@@ -84,7 +85,7 @@ it("keeps the current leave year when changing the yearly entitlement", () => {
 
 it("removes allowance rules and keeps the leave year when changing to unlimited leave", () => {
   const version = versionFromRules(
-    { balance: "unlimited_balance", entitlementDays: null, bankHolidays: null },
+    { balance: "unlimited_balance", entitlementDays: null, bankHolidays: null, carryOver: null },
     current,
   );
 
@@ -98,7 +99,7 @@ it("removes allowance rules and keeps the leave year when changing to unlimited 
 
 it("removes allowance rules and the leave year when changing to recorded leave", () => {
   const version = versionFromRules(
-    { balance: "no_balance", entitlementDays: null, bankHolidays: null },
+    { balance: "no_balance", entitlementDays: null, bankHolidays: null, carryOver: null },
     current,
   );
 
@@ -114,6 +115,7 @@ const rules: TimeOffRules = {
   balance: "balance_from_allowance",
   entitlementDays: 22,
   bankHolidays: "bank_holidays_on_top_of_allowance",
+  carryOver: { maxDays: 0, useBy: null },
 };
 
 const current: PolicyVersion = {
@@ -125,6 +127,7 @@ const current: PolicyVersion = {
   stops: false,
   balance: "balance_from_allowance",
   bankHolidays: "bank_holidays_included_in_allowance",
+  carryOver: { maxDays: 0, useBy: null },
   leaveYear: { kind: "leave_year_from_employee_start_date" },
   rules: [
     {

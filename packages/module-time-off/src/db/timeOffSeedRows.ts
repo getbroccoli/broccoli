@@ -41,6 +41,9 @@ export const timeOffSeed = z.strictObject({
       leaveYearStart: z.enum(timeOffPolicyVersions.leaveYearStart.enumValues).nullable(),
       leaveYearStartMonth: z.int().nullable(),
       leaveYearStartDay: z.int().nullable(),
+      carryOverMaxDays: decimal,
+      carryOverExpiryMonth: z.int().nullable(),
+      carryOverExpiryDay: z.int().nullable(),
     }),
   ),
   timeOffPolicyAssignments: z.array(

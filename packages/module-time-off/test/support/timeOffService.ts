@@ -23,6 +23,7 @@ import {
 import {
   createAllowanceService,
   createBookTimeOffService,
+  createCarryOverService,
   createOwnTimeOffRulesService,
   createTimeOffPolicyService,
   createTimeOffSetupService,
@@ -70,6 +71,17 @@ export function allowanceService(
     employees: employeesHandle(orm),
     transact,
     logger: createLogger("silent"),
+    today: () => calendarDate(today),
+  });
+}
+
+/** The service that sets carried days and opening balances; `today` is its date. */
+export function carryOverService(orm: Orm, { today }: { today: string }) {
+  return createCarryOverService({
+    employees: employeesHandle(orm),
+    transact: testTransactor(orm),
+    logger: createLogger("silent"),
+    timeOff: timeOffService(orm, { today }),
     today: () => calendarDate(today),
   });
 }

@@ -28,6 +28,8 @@ export function toTimeOffType({
       balance: defaultBalance,
       entitlementDays: defaultEntitlementDays === null ? null : Number(defaultEntitlementDays),
       bankHolidays: defaultBankHolidays,
+      // A type suggests no carry-over; a policy without its own carries nothing.
+      carryOver: null,
     },
   };
 }

@@ -245,6 +245,7 @@ test("returns every allowance type with Annual leave before company types", asyn
           balance: "balance_from_allowance",
           bankHolidays: "bank_holidays_on_top_of_allowance",
           leaveYear: { kind: "leave_year_from_fixed_date", month: 1, day: 1 },
+          carryOver: { maxDays: 0, useBy: null },
           rules: [
             {
               kind: "yearly_entitlement",

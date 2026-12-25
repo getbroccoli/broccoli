@@ -28,6 +28,15 @@ export {
   yearlyDays,
 } from "./allowanceCalculator";
 export { cancelRefusal, type CancelRefusal } from "./cancelRefusal";
+export {
+  carriedInto,
+  type CarryOverLine,
+  carryOverLines,
+  type CarryOverRule,
+  NO_CARRY_OVER,
+  unusedCarriedDays,
+  useByDateAfter,
+} from "./carryOver";
 export { chargedDays } from "./chargedDays";
 export { dateRangeLabel, datesLabel, dayLabel } from "./dateLabels";
 export {

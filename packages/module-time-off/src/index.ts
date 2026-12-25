@@ -13,6 +13,7 @@ import {
   allowanceEventHandlers,
   createAllowanceService,
   createBookTimeOffService,
+  createCarryOverService,
   createOwnTimeOffRulesService,
   createTimeOffPolicyService,
   createTimeOffRequestService,
@@ -37,6 +38,7 @@ export { timeOffMigrations } from "./migrations";
 export {
   createAllowanceService,
   createBookTimeOffService,
+  createCarryOverService,
   createOwnTimeOffRulesService,
   createTimeOffPolicyService,
   createTimeOffRequestService,

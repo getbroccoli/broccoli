@@ -15,6 +15,8 @@ export interface Allowance {
   timeOffTypeId: string;
   leaveYearStart: CalendarDate;
   leaveYearEnd: CalendarDate;
+  /** The last day to use the days carried into this leave year; null when they do not expire. */
+  carryOverExpiresOn: CalendarDate | null;
 }
 
 /** Allowances and their ledger lines, inside a transaction. */
@@ -23,7 +25,7 @@ export interface AllowanceRepository {
   findByIds(ids: readonly string[]): Promise<Allowance[]>;
   /** How many people have an allowance whose leave year ends on `date` or later. */
   countEmployeesWithAllowanceUntil(date: CalendarDate): Promise<number>;
-  insert(newAllowances: readonly Omit<Allowance, "id">[]): Promise<Allowance[]>;
+  insert(newAllowances: readonly Omit<Allowance, "id" | "carryOverExpiresOn">[]): Promise<Allowance[]>;
   /** What the engine's lines of each identity add up to, by allowance id. */
   findEngineSums(allowanceIds: readonly string[]): Promise<Map<string, LedgerSum[]>>;
   /** What each allowance's lines of each kind add up to, by allowance id. */
@@ -125,6 +127,7 @@ export function allowanceRepository(tx: Tx): AllowanceRepository {
           and(
             anyOf(allowanceLedgerLines.allowanceId, allowanceIds),
             ne(allowanceLedgerLines.kind, "manual_adjustment"),
+            ne(allowanceLedgerLines.kind, "opening_balance"),
           ),
         )
         .groupBy(

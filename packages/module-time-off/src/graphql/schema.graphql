@@ -79,6 +79,14 @@ enum AllowanceChangeCause {
   ALLOWANCE_ADJUSTED
   "An admin reversed an adjustment."
   ALLOWANCE_ADJUSTMENT_REVERSED
+  "Unused days carried over from the leave year before."
+  DAYS_CARRIED_OVER
+  "Carried over days were not used by their last day, or came back because a booking changed."
+  CARRIED_OVER_DAYS_EXPIRED
+  "An admin set the carried over days; causeDate is their last day."
+  CARRIED_OVER_DAYS_SET
+  "An admin set what the person had left; causeDate is the day they had it."
+  OPENING_BALANCE_SET
 }
 
 input AllowanceAdjustInput {
