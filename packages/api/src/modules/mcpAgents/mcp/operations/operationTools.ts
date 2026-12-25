@@ -71,16 +71,27 @@ export function registerOperationTools(
   );
 }
 
-function described({ search }: OperationRunner, query: string) {
-  const found = search(query);
-  const maxLength = found.length === 1 ? FULL_RETURNS_LENGTH : SHORT_RETURNS_LENGTH;
-  return found.map((operation) => ({
-    operation: operation.name,
-    kind: operation.kind,
-    description: operation.description,
+/** Operations asked for by name in full; a search answers with a line each, which any client shows whole. */
+function described({ catalogue, search }: OperationRunner, query: string) {
+  const named = namedIn(catalogue, query);
+  if (named.length === 0) return search(query).map(summaryOf);
+  const maxLength = named.length === 1 ? FULL_RETURNS_LENGTH : SHORT_RETURNS_LENGTH;
+  return named.map((operation) => ({
+    ...summaryOf(operation),
     values: valuesSchemaOf(operation),
     returns: returnedTypesOf(operation, maxLength),
   }));
+}
+
+/** The operations a query names, when it holds nothing but exact names. */
+function namedIn(catalogue: OperationCatalogue, query: string): AgentOperation[] {
+  const names = [...new Set(query.split(/[\s,]+/).filter(Boolean))];
+  const named = names.flatMap((name) => catalogue.get(name) ?? []);
+  return named.length === names.length ? named : [];
+}
+
+function summaryOf({ name, kind, description }: AgentOperation) {
+  return { operation: name, kind, description };
 }
 
 /** Runs one operation as the call's person, and records it under the operation's own name. */

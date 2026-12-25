@@ -12,7 +12,7 @@ export function importFileOperations({ files, reads }: ImportServices): FileOper
       name: "imports.addFile",
       kind: "write",
       description:
-        "Adds a staff list, a CSV or Excel spreadsheet or a PDF file, to Setup's import of people, while that import is open. Then read import to see how its mapping goes.",
+        "Uploads a staff list, a CSV or Excel spreadsheet or a PDF file, to Setup's import of people, while that import is open. Then read import to see how its mapping goes.",
       values: z.strictObject({}),
       returns: "sourceId",
       maxBytes: MAX_STAFF_FILE_BYTES,

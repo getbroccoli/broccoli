@@ -24,7 +24,7 @@ export const noAgentOperations = createAgentOperations(
     execute: () => Promise.reject(new Error("There is no GraphQL API")),
   },
   noAppPages,
-  { operations: [], links: noFileLinks },
+  { operations: [], links: noFileLinks, recordTypes: {} },
 );
 
 /** The same, for a test that registers the tools itself. */

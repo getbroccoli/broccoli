@@ -214,6 +214,7 @@ async function reviewOf(live: SandboxLive, copyLive?: typeof availableCopy) {
     ...core,
     toolParts: [],
     fileOperations: () => [],
+    recordTypes: () => ({}),
     appPages: () => noAppPages,
     tasks,
     agentTokens: createAgentTokenService({ ...core, areas: [] }),

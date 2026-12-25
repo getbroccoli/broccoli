@@ -140,6 +140,32 @@ test("a read-only agent reads with run_read and can't write", async ({ env }) =>
   expect(viaWrite.status).toBe(403);
 });
 
+test("a search answers with a line for each operation, and their names with their types", async ({
+  env,
+}) => {
+  const { browser } = await env.signInAsOwner();
+  const agent = await connectedAgent(env, browser);
+
+  const searched = await agent("find_operations", { query: "list assets" });
+  const named = await agent("find_operations", { query: "inventory.handOut, records" });
+
+  expect(searched.structuredContent).toMatchObject({
+    operations: expect.arrayContaining([
+      {
+        operation: "records",
+        kind: "read",
+        description: 'Reads Assets, with recordType "inventory.Asset".',
+      },
+    ]),
+  });
+  expect(named.structuredContent).toEqual({
+    operations: [
+      expect.objectContaining({ operation: "inventory.handOut", values: expect.anything() }),
+      expect.objectContaining({ operation: "records", returns: expect.any(String) }),
+    ],
+  });
+});
+
 test("an agent finds the file operations by a person's words", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
   const agent = await connectedAgent(env, browser);

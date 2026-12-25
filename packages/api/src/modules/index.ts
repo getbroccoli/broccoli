@@ -425,6 +425,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
       toolParts: agentAccess.toolParts,
       appPages: () => appPages,
       fileOperations: () => allManifests.flatMap((module) => module.fileOperations?.() ?? []),
+      recordTypes: () => allRecordTypes,
       agentTokens: agentAccess.tokens,
       sandboxSettings: settings,
       buildApprovals,

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { readSdl } from "@getbroccoli/sdk/graphql";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
+import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import {
   type AgentTokenService,
@@ -47,6 +48,8 @@ type McpAgentsDependencies = Pick<
   appPages: () => Pick<AppPageService, "actions" | "call">;
   /** What sends or gets a file in every module, which an agent runs as operations; read once composed. */
   fileOperations: () => readonly FileOperation[];
+  /** Every record type, which an agent finds by its label; read once composed. */
+  recordTypes: () => RecordTypeRegistry;
   /** The caller's tokens, for their list, options, creation and revocation. */
   agentTokens: AgentTokenService;
   tasks: Pick<
@@ -93,6 +96,7 @@ export function mcpAgentsModule(dependencies: McpAgentsDependencies): BuiltInMod
         operations: createAgentOperations(graphql, dependencies.appPages(), {
           operations: dependencies.fileOperations(),
           links: createAgentFileLinkService({ orm: dependencies.orm, uploadKey }),
+          recordTypes: dependencies.recordTypes(),
         }),
         activity,
         logger,
