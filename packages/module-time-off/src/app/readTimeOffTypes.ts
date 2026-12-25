@@ -21,7 +21,13 @@ import {
   type TimeOffTypeKey,
 } from "../domain";
 import { type AllowanceEngineDependencies } from "./allowanceEngine";
-import { type CarryOverAhead, carryOverAhead, readUnusedCarriedDays } from "./carriedDays";
+import {
+  carryOverAhead,
+  type CarryOverAhead,
+  carryOverExpiry,
+  nextCarryOver,
+  readUnusedCarriedDays,
+} from "./carriedDays";
 import { type Person, readPeople } from "./readPeople";
 
 /** One time off type a person has in their current leave year, with its figures in days. */
@@ -230,7 +236,9 @@ async function readFigures(
       shown.flatMap(({ allowance }) => allowance ?? []),
     ),
     fixedCarryOvers:
-      nextIds.length === 0 ? new Map() : await carryOverRepository(tx).findFixed(nextIds),
+      nextIds.length === 0
+        ? new Map<string, FixedCarryOver>()
+        : await carryOverRepository(tx).findFixed(nextIds),
     sums,
     recorded,
     waiting: Map.groupBy(waiting, (day) => `${day.employeeId}:${day.timeOffTypeId}`),
@@ -256,15 +264,6 @@ function toEmployeeTimeOffType(
       ),
     ),
   };
-  const noFigures = {
-    allowanceId: null,
-    entitlement: null,
-    carriedOver: null,
-    bankHolidays: null,
-    remaining: null,
-    carryOverExpiry: null,
-    nextCarryOver: null,
-  };
   if (!allowance) {
     const days = recorded.find(
       (line) =>
@@ -272,7 +271,7 @@ function toEmployeeTimeOffType(
         line.timeOffTypeId === timeOffType.id &&
         line.year === Number(period.start.slice(0, 4)),
     );
-    return { ...row, ...noFigures, used: days?.days ?? 0 };
+    return { ...row, ...NO_FIGURES, used: days?.days ?? 0 };
   }
   const allowanceFigures = timeOffFigures(sums.get(allowance.id) ?? []);
   return balance === "balance_from_allowance"
@@ -280,33 +279,14 @@ function toEmployeeTimeOffType(
         ...row,
         allowanceId: allowance.id,
         ...allowanceFigures,
-        carryOverExpiry: carryOverExpiry(allowance, figures, today),
-        nextCarryOver: nextCarryOver(ahead, figures),
+        carryOverExpiry: carryOverExpiry(
+          allowance,
+          figures.unusedCarried.get(allowance.id) ?? 0,
+          today,
+        ),
+        nextCarryOver: nextCarryOver(ahead, figures.fixedCarryOvers),
       }
-    : { ...row, ...noFigures, used: allowanceFigures.used };
-}
-
-function carryOverExpiry(
-  { id, carryOverExpiresOn: date }: Allowance,
-  { unusedCarried }: Figures,
-  today: CalendarDate,
-): EmployeeTimeOffType["carryOverExpiry"] {
-  const days = unusedCarried.get(id) ?? 0;
-  return date && date >= today && days > 0 ? { days, date } : null;
-}
-
-/** Days an admin fixed for the next leave year win over the policy, which then carries nothing. */
-function nextCarryOver(
-  { rule, allowance }: ShownType["ahead"],
-  { fixedCarryOvers }: Figures,
-): EmployeeTimeOffType["nextCarryOver"] {
-  const fixed = allowance && fixedCarryOvers.get(allowance.id);
-  if (fixed) {
-    return fixed.days > 0
-      ? { days: fixed.days, maxDays: null, expiresOn: allowance.carryOverExpiresOn }
-      : null;
-  }
-  return rule && { days: null, ...rule };
+    : { ...row, ...NO_FIGURES, used: allowanceFigures.used };
 }
 
 function overlaps(
@@ -318,3 +298,13 @@ function overlaps(
     (period.endDate === null || period.endDate >= range.start)
   );
 }
+
+const NO_FIGURES = {
+  allowanceId: null,
+  entitlement: null,
+  carriedOver: null,
+  bankHolidays: null,
+  remaining: null,
+  carryOverExpiry: null,
+  nextCarryOver: null,
+};

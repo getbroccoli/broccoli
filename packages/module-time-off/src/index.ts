@@ -39,6 +39,7 @@ export {
   createAllowanceService,
   createBookTimeOffService,
   createCarryOverService,
+  ensureAllowancesJob,
   createOwnTimeOffRulesService,
   createTimeOffPolicyService,
   createTimeOffRequestService,

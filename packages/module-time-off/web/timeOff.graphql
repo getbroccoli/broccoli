@@ -126,6 +126,10 @@ query TimeOffBookingPreview($input: TimeOffBookInput!) {
       remainingAfter
       usedBefore
       usedAfter
+      expiringCarriedOver {
+        days
+        date
+      }
     }
     refusal {
       reason

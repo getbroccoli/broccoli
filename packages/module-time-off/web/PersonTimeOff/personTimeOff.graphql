@@ -29,6 +29,16 @@ fragment PersonTimeOff_employee on Employee {
     periodStart
     periodEnd
     entitlement
+    carriedOver
+    carryOverExpiry {
+      days
+      date
+    }
+    nextCarryOver {
+      days
+      maxDays
+      expiresOn
+    }
     bankHolidays
     remaining
     used

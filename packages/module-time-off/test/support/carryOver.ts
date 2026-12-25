@@ -7,15 +7,15 @@ import {
   type TestSeed,
 } from "@getbroccoli/api/testing";
 
-import { ensureAllowancesJob } from "../../src/app";
+import { ensureAllowancesJob } from "../../src";
 import { timeOffTypes } from "../../src/db";
 import type { CarryOverRule, NewPolicyVersion } from "../../src/domain";
+import { readAllowances } from "./readAllowances";
 import { OWNER } from "./securityContexts";
 import {
   allowanceService,
   bookTimeOffService,
   giveTermsPolicies,
-  readAllowances,
   timeOffService,
 } from "./timeOffService";
 

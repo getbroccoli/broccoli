@@ -73,7 +73,6 @@ export { storedTextProbe } from "./storedTextProbe";
 export { recordCloneService, termsPublishService, termsService } from "./termsService";
 export { demoFillService } from "./timeOffParts";
 export {
-  type AllowanceLine,
   allowanceService,
   bookTimeOffService,
   carryOverService,
@@ -81,7 +80,6 @@ export {
   giveDefaultTermsStatutoryMinimum,
   giveTermsPolicies,
   ownTimeOffRulesService,
-  readAllowances,
   readTermsPolicies,
   readTermsPolicyVersions,
   seedAnnualLeaveAllowance,
@@ -92,6 +90,7 @@ export {
   transactWithTimeOffEvents,
   whosOutService,
 } from "./timeOffService";
+export { type AllowanceLine, readAllowances } from "./readAllowances";
 export {
   readOwnPatternAssignments,
   readTimeOffTerms,

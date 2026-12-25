@@ -123,6 +123,32 @@ export function carryOverAhead(
     : null;
 }
 
+/** The unused carried days and their last day, up to that day; null when none will expire. */
+export function carryOverExpiry(
+  { carryOverExpiresOn: date }: Allowance,
+  days: number,
+  today: CalendarDate,
+): { days: number; date: CalendarDate } | null {
+  return date && date >= today && days > 0 ? { days, date } : null;
+}
+
+/**
+ * What carries into the next leave year, whose allowance may exist already. Days an admin fixed
+ * for it win over the policy, which then carries nothing.
+ */
+export function nextCarryOver(
+  { rule, allowance }: { rule: CarryOverAhead | null; allowance: Allowance | undefined },
+  fixedCarryOvers: ReadonlyMap<string, { days: number }>,
+): (CarryOverAhead & { days: number | null }) | null {
+  const fixed = allowance && fixedCarryOvers.get(allowance.id);
+  if (fixed) {
+    return fixed.days > 0
+      ? { days: fixed.days, maxDays: null, expiresOn: allowance.carryOverExpiresOn }
+      : null;
+  }
+  return rule && { days: null, ...rule };
+}
+
 /** A leave year that ended and the one after it, which takes its days. */
 interface EndedYear {
   ended: Allowance;

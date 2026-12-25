@@ -78,12 +78,60 @@ it.each([
   expect(changeTitle(change, reader)).toBe(expected);
 });
 
+it.each([
+  ["DAYS_CARRIED_OVER", 5.5, null, "Carried over from last leave year"],
+  ["CARRIED_OVER_DAYS_EXPIRED", -3.5, null, "Carried-over days expired"],
+  ["CARRIED_OVER_DAYS_EXPIRED", 2, null, "Expired carried-over days given back"],
+  ["CARRIED_OVER_DAYS_SET", 5.5, null, "Carried-over days set by you"],
+  [
+    "CARRIED_OVER_DAYS_SET",
+    5.5,
+    "2027-03-31",
+    "Carried-over days set by you, to use by 31 Mar 2027",
+  ],
+  ["OPENING_BALANCE_SET", -22.5, "2027-01-01", "Balance on 1 Jan 2027 set by you"],
+] as const)("names the change for %s of %d until %s", (cause, amount, causeDate, expected) => {
+  const change = {
+    ...grant,
+    cause,
+    amount,
+    causeDate,
+    author: { kind: "SIGNED_IN_USER" as const, userId: "hannah", email: "hannah@example.com" },
+  };
+
+  expect(changeTitle(change, "hannah")).toBe(expected);
+});
+
+it("keeps carried-over days apart from the allowance", () => {
+  const previous = { entitlementAfter: 0, carriedOverAfter: 0, bankHolidaysAfter: 0, usedAfter: 0 };
+  const lines = figureLines(
+    {
+      ...previous,
+      cause: "LEAVE_YEAR_STARTED",
+      entitlementAfter: 33.6,
+      carriedOverAfter: 5.5,
+    },
+    previous,
+  );
+
+  expect(lines).toEqual([
+    { text: "Allowance 0 → 28.1", amount: "+28.1" },
+    { text: "Carried over 0 → 5.5", amount: "+5.5" },
+  ]);
+});
+
 it("shows how each figure in a working week change affects the days left", () => {
-  const previous = { entitlementAfter: 28, bankHolidaysAfter: 8, usedAfter: 10 };
+  const previous = {
+    entitlementAfter: 28,
+    carriedOverAfter: 0,
+    bankHolidaysAfter: 8,
+    usedAfter: 10,
+  };
   const lines = figureLines(
     {
       cause: "WORKING_PATTERN_CHANGED",
       entitlementAfter: 26.5,
+      carriedOverAfter: 0,
       bankHolidaysAfter: 7,
       usedAfter: 6,
     },
@@ -105,7 +153,12 @@ it("counts the oldest change's figures from zero", () => {
 });
 
 it("shows only the allowance when a rules change leaves the other figures alone", () => {
-  const previous = { entitlementAfter: 26.5, bankHolidaysAfter: 7, usedAfter: 6 };
+  const previous = {
+    entitlementAfter: 26.5,
+    carriedOverAfter: 0,
+    bankHolidaysAfter: 7,
+    usedAfter: 6,
+  };
   const lines = figureLines(
     { ...previous, cause: "TIME_OFF_RULES_CHANGED", entitlementAfter: 35.5 },
     previous,
@@ -123,7 +176,12 @@ it.each([
 ] as const)(
   "omits the only changed figure when the %s title explains it",
   (cause, entitlementAfter, usedAfter) => {
-    const previous = { entitlementAfter: 28, bankHolidaysAfter: 8, usedAfter: 1 };
+    const previous = {
+      entitlementAfter: 28,
+      carriedOverAfter: 0,
+      bankHolidaysAfter: 8,
+      usedAfter: 1,
+    };
 
     expect(figureLines({ ...previous, cause, entitlementAfter, usedAfter }, previous)).toEqual([]);
   },
@@ -131,7 +189,13 @@ it.each([
 
 it("shows allowance and used days when a booking also starts the allowance", () => {
   const lines = figureLines(
-    { cause: "TIME_OFF_BOOKED", entitlementAfter: 20, bankHolidaysAfter: 0, usedAfter: 1 },
+    {
+      cause: "TIME_OFF_BOOKED",
+      entitlementAfter: 20,
+      carriedOverAfter: 0,
+      bankHolidaysAfter: 0,
+      usedAfter: 1,
+    },
     undefined,
   );
 
@@ -240,6 +304,7 @@ const grant = {
   amount: 20,
   balanceAfter: 20,
   entitlementAfter: 28,
+  carriedOverAfter: 0,
   bankHolidaysAfter: 8,
   usedAfter: 0,
   author: { kind: "BROCCOLI_ITSELF" as const, userId: null, email: null },

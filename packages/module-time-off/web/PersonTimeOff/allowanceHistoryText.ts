@@ -16,7 +16,7 @@ export type AllowanceChange = NonNullable<
 >[number];
 
 /** The figures a change leaves on the card. */
-type FigureField = "entitlementAfter" | "bankHolidaysAfter" | "usedAfter";
+type FigureField = "entitlementAfter" | "carriedOverAfter" | "bankHolidaysAfter" | "usedAfter";
 
 /** What happened, in words: "Booked 7–9 Dec 2026", "Adjusted by you". */
 export function changeTitle(change: AllowanceChange, readerUserId: string): string {
@@ -30,6 +30,26 @@ export function changeTitle(change: AllowanceChange, readerUserId: string): stri
         amount: signedDays(-change.amount),
         author: authorName(change, readerUserId),
       });
+    case "CARRIED_OVER_DAYS_SET":
+      return change.causeDate
+        ? t("people.panel.timeOff.history.carriedOverSetUseBy", {
+            author: authorName(change, readerUserId),
+            date: dayMonthYear(change.causeDate),
+          })
+        : t("people.panel.timeOff.history.carriedOverSet", {
+            author: authorName(change, readerUserId),
+          });
+    case "OPENING_BALANCE_SET":
+      return t("people.panel.timeOff.history.openingBalanceSet", {
+        author: authorName(change, readerUserId),
+        date: dayMonthYear(change.causeDate!),
+      });
+    case "CARRIED_OVER_DAYS_EXPIRED":
+      return t(
+        change.amount > 0
+          ? "people.panel.timeOff.history.carriedOverBack"
+          : "people.panel.timeOff.history.carriedOverExpired",
+      );
     case "TIME_OFF_BOOKED":
     case "TIME_OFF_APPROVED":
     case "TIME_OFF_CANCELLED":
@@ -87,9 +107,9 @@ export function figureLines(
   change: Pick<AllowanceChange, "cause" | FigureField>,
   previous: Pick<AllowanceChange, FigureField> | undefined,
 ): { text: string; amount: string }[] {
-  const lines = FIGURES.flatMap(({ field, words, takes }) => {
-    const before = previous?.[field] ?? 0;
-    const after = change[field];
+  const lines = FIGURES.flatMap(({ read, words, takes }) => {
+    const before = previous ? read(previous) : 0;
+    const after = read(change);
     if (before === after) {
       return [];
     }
@@ -110,12 +130,18 @@ export function signedDays(amount: number): string {
 
 /** The days typed into the adjust dialog, or null unless a non-zero change of at most two decimals within a year. */
 export function parseAdjustment(text: string): number | null {
+  const days = parseSignedDays(text);
+  return days === 0 ? null : days;
+}
+
+/** Days typed into a field, or null unless a number of at most two decimals within a year. */
+export function parseSignedDays(text: string): number | null {
   const normalised = text.trim().replace("−", "-");
   if (!/^-?\d+(\.\d{1,2})?$/.test(normalised)) {
     return null;
   }
   const days = Number(normalised);
-  return days === 0 || Math.abs(days) > MAX_ADJUSTMENT_DAYS ? null : days;
+  return Math.abs(days) > MAX_ADJUSTMENT_DAYS ? null : days;
 }
 
 /** The adjust dialog's button: "Add 2 days", "Take away 1.5 days". */
@@ -131,6 +157,11 @@ export function adjustLabel(amount: number): string {
 /** The API's limit on one adjustment: a leap year's days. */
 const MAX_ADJUSTMENT_DAYS = 366;
 
+/** The allowance without the days carried into it, which the card shows on their own. */
+export function ownAllowance(entitlement: number, carriedOver: number): number {
+  return Math.round((entitlement - carriedOver) * 100) / 100;
+}
+
 /** "you", the author's email, or "someone". */
 function authorName(change: Pick<AllowanceChange, "author">, readerUserId: string): string {
   return change.author.userId === readerUserId
@@ -140,19 +171,41 @@ function authorName(change: Pick<AllowanceChange, "author">, readerUserId: strin
 
 /** The card's figures in its order; bank holidays and used take from the days left. */
 const FIGURES = [
-  { field: "entitlementAfter", words: "people.panel.timeOff.history.allowance", takes: false },
   {
-    field: "bankHolidaysAfter",
+    read: ({ entitlementAfter, carriedOverAfter }) =>
+      ownAllowance(entitlementAfter, carriedOverAfter),
+    words: "people.panel.timeOff.history.allowance",
+    takes: false,
+  },
+  {
+    read: ({ carriedOverAfter }) => carriedOverAfter,
+    words: "people.panel.timeOff.history.carriedOver",
+    takes: false,
+  },
+  {
+    read: ({ bankHolidaysAfter }) => bankHolidaysAfter,
     words: "people.panel.timeOff.history.bankHolidaysTaken",
     takes: true,
   },
-  { field: "usedAfter", words: "people.panel.timeOff.history.used", takes: true },
-] as const satisfies readonly { field: FigureField; words: MessageKey; takes: boolean }[];
+  {
+    read: ({ usedAfter }) => usedAfter,
+    words: "people.panel.timeOff.history.used",
+    takes: true,
+  },
+] as const satisfies readonly {
+  read: (figures: Pick<AllowanceChange, FigureField>) => number;
+  words: MessageKey;
+  takes: boolean;
+}[];
 
-/** Adjustments, their reversals and bookings, whose title and amount say what one moved figure did. */
+/** Adjustments, their reversals, carried-over days and bookings, whose title and amount say what one moved figure did. */
 const TITLED_CAUSES = new Set<AllowanceChangeCause>([
   "ALLOWANCE_ADJUSTED",
   "ALLOWANCE_ADJUSTMENT_REVERSED",
+  "DAYS_CARRIED_OVER",
+  "CARRIED_OVER_DAYS_EXPIRED",
+  "CARRIED_OVER_DAYS_SET",
+  "OPENING_BALANCE_SET",
   "TIME_OFF_BOOKED",
   "TIME_OFF_APPROVED",
   "TIME_OFF_CANCELLED",
@@ -172,11 +225,17 @@ const CAUSE_TITLES = {
   WORKING_PATTERN_CHANGED: "people.panel.timeOff.history.workingPatternChanged",
   TERMS_CHANGED: "people.panel.timeOff.history.termsChanged",
   TIME_OFF_RULES_CHANGED: "people.panel.timeOff.history.timeOffRulesChanged",
+  DAYS_CARRIED_OVER: "people.panel.timeOff.history.daysCarriedOver",
   DAILY_CHECK: "people.panel.timeOff.history.dailyCheck",
 } as const satisfies Record<
   Exclude<
     AllowanceChangeCause,
-    keyof typeof BOOKING_TITLES | "ALLOWANCE_ADJUSTED" | "ALLOWANCE_ADJUSTMENT_REVERSED"
+    | keyof typeof BOOKING_TITLES
+    | "ALLOWANCE_ADJUSTED"
+    | "ALLOWANCE_ADJUSTMENT_REVERSED"
+    | "CARRIED_OVER_DAYS_EXPIRED"
+    | "CARRIED_OVER_DAYS_SET"
+    | "OPENING_BALANCE_SET"
   >,
   MessageKey
 >;

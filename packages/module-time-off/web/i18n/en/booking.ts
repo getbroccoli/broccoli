@@ -66,6 +66,8 @@ export const bookingEn = {
   "timeOff.text.costSentenceNot": "That's {days}, not {count}. {holidays}.",
   "timeOff.text.holidayIs": "{date} is {name}",
   "timeOff.text.over": "{days} more than {name} has. You can still book it.",
+  "timeOff.text.carriedOverExpires":
+    "By then, unused carried-over days will have expired: {days}. Last day to use them: {date}.",
   "timeOff.text.unlimited": "Unlimited. {days} used this year.",
   "timeOff.text.clash": "{name} already has time off on {date}. Change the dates.",
   "timeOff.text.noWorkingDays": "These dates are all days {name} doesn't work.",

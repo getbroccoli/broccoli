@@ -56,14 +56,13 @@ export function createResolvers({
   booking,
   whosOut,
   ownRules,
-  allowances,
-  carryOver,
   requests,
   tasks,
   perRequest,
+  ...balances
 }: TimeOffResolverServices): Resolvers {
   const bookings = bookingResolvers(booking, whosOut, perRequest);
-  const allowanceChanges = allowanceResolvers({ allowances, carryOver, perRequest });
+  const allowanceChanges = allowanceResolvers({ ...balances, perRequest });
   const requested = requestResolvers(requests, ownRules.employees, tasks, perRequest);
   const loaders = timeOffLoaders(timeOff, perRequest);
   return {

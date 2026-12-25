@@ -13,6 +13,7 @@ import {
   uuid,
 } from "@getbroccoli/sdk/db";
 
+import { carryOverChecks } from "./carryOverChecks";
 import { timeOffPolicies } from "./timeOffPoliciesTable";
 
 /**
@@ -98,24 +99,6 @@ export const timeOffPolicyVersions = pgTable(
         case when ${table.leaveYearStartMonth} = 2 then 28
           when ${table.leaveYearStartMonth} in (4, 6, 9, 11) then 30 else 31 end`,
     ),
-    check(
-      "time_off_policy_versions_carry_over_with_allowance",
-      sql`${table.balance} = 'balance_from_allowance'
-        or num_nonnulls(${table.carryOverMaxDays}, ${table.carryOverExpiryMonth}, ${table.carryOverExpiryDay}) = 0`,
-    ),
-    check(
-      "time_off_policy_versions_carry_over_max_days_valid",
-      sql`${table.carryOverMaxDays} >= 0`,
-    ),
-    check(
-      "time_off_policy_versions_carry_over_expiry_both_or_neither",
-      sql`(${table.carryOverExpiryMonth} is null) = (${table.carryOverExpiryDay} is null)`,
-    ),
-    check(
-      "time_off_policy_versions_carry_over_expiry_valid",
-      sql`${table.carryOverExpiryMonth} between 1 and 12 and ${table.carryOverExpiryDay} between 1 and
-        case when ${table.carryOverExpiryMonth} = 2 then 28
-          when ${table.carryOverExpiryMonth} in (4, 6, 9, 11) then 30 else 31 end`,
-    ),
+    ...carryOverChecks(table),
   ],
 );

@@ -6,6 +6,16 @@ query AllowanceHistory($employeeId: ID!) {
       allowanceId
       # The card's figures come with the history, so a refreshed history never leaves them stale.
       entitlement
+      carriedOver
+      carryOverExpiry {
+        days
+        date
+      }
+      nextCarryOver {
+        days
+        maxDays
+        expiresOn
+      }
       bankHolidays
       used
       remaining
@@ -19,6 +29,7 @@ query AllowanceHistory($employeeId: ID!) {
         entitlementAfter
         bankHolidaysAfter
         usedAfter
+        carriedOverAfter
         balanceAfter
         author {
           kind
@@ -40,6 +51,16 @@ mutation AdjustAllowance($input: AllowanceAdjustInput!) {
         id
         allowanceId
         entitlement
+        carriedOver
+        carryOverExpiry {
+          days
+          date
+        }
+        nextCarryOver {
+          days
+          maxDays
+          expiresOn
+        }
         bankHolidays
         used
         remaining
@@ -67,6 +88,16 @@ mutation ReverseAllowanceAdjustment($input: AllowanceAdjustmentReverseInput!) {
         id
         allowanceId
         entitlement
+        carriedOver
+        carryOverExpiry {
+          days
+          date
+        }
+        nextCarryOver {
+          days
+          maxDays
+          expiresOn
+        }
         bankHolidays
         used
         remaining

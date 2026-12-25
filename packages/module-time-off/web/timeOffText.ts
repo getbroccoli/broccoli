@@ -18,15 +18,6 @@ import type {
 import { type DialogMode, modeOf, type Permit, type TimeOffStatus } from "./timeOffRequestText";
 import { type MessageKey, t } from "./i18n";
 
-/** One line of the dialog's balance strip. */
-export interface BalanceLine {
-  label: string | null;
-  before: number | null;
-  after: number | null;
-  over: string | null;
-  unlimited: string | null;
-}
-
 /** "2026-12" → the first and last days of December 2026. */
 export function monthRange(month: string): { from: string; until: string } {
   const [year, monthIndex] = monthParts(month);
@@ -69,45 +60,6 @@ export function costSentence(preview: {
         t("timeOff.text.holidayIs", { date: weekdayDay(date), name: bankHolidayName ?? "" }),
       )
       .join(", "),
-  });
-}
-
-/** The balance strip's lines, one per leave year, labelled by year when there are several. */
-export function balanceLines(
-  balances: readonly {
-    periodStart: string;
-    balance: "BALANCE_FROM_ALLOWANCE" | "UNLIMITED_BALANCE" | "NO_BALANCE";
-    remainingBefore: number | null;
-    remainingAfter: number | null;
-    usedAfter: number;
-  }[],
-  firstName: string,
-  mode: DialogMode = "book",
-): BalanceLine[] {
-  return balances.map((change) => {
-    const label = balances.length > 1 ? `${change.periodStart.slice(0, 4)}:` : null;
-    if (change.remainingBefore === null || change.remainingAfter === null) {
-      return {
-        label,
-        before: null,
-        after: null,
-        over: null,
-        unlimited: t("timeOff.text.unlimited", { days: formatDays(change.usedAfter) }),
-      };
-    }
-    const over =
-      change.remainingAfter < 0
-        ? mode === "book"
-          ? t("timeOff.text.over", { days: formatDays(-change.remainingAfter), name: firstName })
-          : t("timeOff.text.overRequest", { days: formatDays(-change.remainingAfter) })
-        : null;
-    return {
-      label,
-      before: change.remainingBefore,
-      after: change.remainingAfter,
-      over,
-      unlimited: null,
-    };
   });
 }
 
