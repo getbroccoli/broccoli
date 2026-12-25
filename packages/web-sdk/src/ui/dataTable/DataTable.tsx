@@ -190,9 +190,9 @@ export function DataTable<Row, SortKey extends string>({
     selection!.onChange(next);
   };
 
-  const bodyRow = (row: Row) => (
+  const bodyRow = (row: Row, key: string) => (
     <BodyRow
-      key={getRowId(row)}
+      key={key}
       row={row}
       columns={columns}
       comfortable={comfortable}
@@ -255,7 +255,8 @@ export function DataTable<Row, SortKey extends string>({
                     ...(group.isCollapsed
                       ? []
                       : group.rows
-                        ? group.rows.map(bodyRow)
+                        ? // A row that changes group shows in both until both have read again.
+                          group.rows.map((row) => bodyRow(row, `row:${group.id}:${getRowId(row)}`))
                         : [<GroupLoading key={`loading:${group.id}`} columns={columns.length} />]),
                     !group.isCollapsed && group.more && (
                       <TableRow key={`more:${group.id}`} className="hover:bg-transparent">
@@ -275,7 +276,7 @@ export function DataTable<Row, SortKey extends string>({
                       </TableRow>
                     ),
                   ])
-                : rows!.map(bodyRow)}
+                : rows!.map((row) => bodyRow(row, getRowId(row)))}
             </TableBody>
           )}
         </table>
