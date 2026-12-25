@@ -2,7 +2,11 @@ import type { RecordAttachment, RecordType } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { recordAttachmentRepository } from "../db";
-import { attachmentsVisibleTo, type AttachmentLookup, enabledRegistration } from "./recordAttachmentRights";
+import {
+  attachmentsVisibleTo,
+  type AttachmentLookup,
+  enabledRegistration,
+} from "./recordAttachmentRights";
 
 type ReadLookup = Pick<AttachmentLookup, "orm" | "registry" | "reader">;
 
@@ -42,12 +46,14 @@ export async function findSameFiles(
   if (!registration) return new Map();
   const canonical = [...new Set(recordIds.flatMap((id) => registration.canonicalId(id) ?? []))];
   const pairs = await recordAttachmentRepository(orm).findSameFiles(recordType, canonical);
-  const ids = [...new Set(pairs.flatMap(({ recordId, otherId }) => [recordId, otherId]))];
-  const readable = new Set(await reader.filterReadable(ctx, recordType, ids));
-  const matches = new Map<string, string[]>();
-  for (const { recordId, otherId } of pairs) {
-    if (!readable.has(recordId) || !readable.has(otherId)) continue;
-    matches.set(recordId, [...(matches.get(recordId) ?? []), otherId]);
+  const ids = [...new Set(pairs.flatMap(({ file, other }) => [file.recordId, other.recordId]))];
+  const readable = await reader.filterReadable(ctx, recordType, ids);
+  const isVisible = await attachmentsVisibleTo(ctx, registration, readable);
+  const readableIds = new Set(readable);
+  const matches = new Map<string, Set<string>>();
+  for (const { file, other } of pairs) {
+    if (![file, other].every((side) => readableIds.has(side.recordId) && isVisible(side))) continue;
+    matches.set(file.recordId, (matches.get(file.recordId) ?? new Set()).add(other.recordId));
   }
-  return matches;
+  return new Map([...matches].map(([id, others]) => [id, [...others]]));
 }

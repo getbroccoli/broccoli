@@ -4,7 +4,7 @@
 
 ### Added
 
-- `Records.findSameFiles(ctx, recordType, recordIds)`: the other records of the type that hold a byte-identical file, when the caller may read both.
+- `Records.findSameFiles(ctx, recordType, recordIds)`: the other records of the type that hold a byte-identical file, when the caller may see both files.
 - `employees.trusted(tx).readWhoMay`: the active people who can sign in and hold a permission.
 - `approvals.trusted(tx).moveApproval`: asks again for an approval that waits on one person, such as a former manager.
 - The event `employees.manager_changed`, with the people whose manager changed and who managed them before.

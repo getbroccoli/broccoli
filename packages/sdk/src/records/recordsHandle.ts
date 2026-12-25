@@ -148,7 +148,7 @@ export interface Records {
   ): Promise<Map<string, RecordAttachment[]>>;
   /**
    * By canonical id, the other records of this type with a file byte-identical to one of this
-   * record's. Both have to be readable by the caller; a record without a match is left out.
+   * record's. The caller has to be able to see both files; a record without a match is left out.
    */
   findSameFiles(
     ctx: SecurityContext,

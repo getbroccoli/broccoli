@@ -22,7 +22,6 @@ import {
   canChange as canChangeRecord,
   canRead,
   checkedAttachmentTarget,
-  enabledRegistration,
   keptReasonOf,
   readableType,
   requireLockedAttachmentChange,

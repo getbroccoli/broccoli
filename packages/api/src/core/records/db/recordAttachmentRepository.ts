@@ -26,11 +26,11 @@ export interface RecordAttachmentRepository {
     recordType: RecordType,
     recordIds: readonly string[],
   ): Promise<StoredRecordAttachment[]>;
-  /** Each of these records with every other record of its type that holds a file with its hash. */
+  /** Each file of these records with every file of another record of its type that has its hash. */
   findSameFiles(
     recordType: RecordType,
     recordIds: readonly string[],
-  ): Promise<{ recordId: string; otherId: string }[]>;
+  ): Promise<{ file: AttachmentAge; other: AttachmentAge }[]>;
   /** Matches the requested attachments belonging to this record. */
   findForRecordByIds(
     recordType: RecordType,
@@ -67,6 +67,9 @@ export interface NewRecordAttachment {
 export interface StoredRecordAttachment extends RecordAttachment {
   fileId: string;
 }
+
+/** Whose attachment it is and since when: what decides who may see it. */
+export type AttachmentAge = Pick<StoredRecordAttachment, "recordId" | "addedAt">;
 
 /** An attachment's sort values in a cursor: its id. */
 export type AttachmentSortValues = [string];
@@ -145,7 +148,10 @@ export function recordAttachmentRepository(db: Orm | Tx): RecordAttachmentReposi
       if (recordIds.length === 0) return [];
       const other = alias(recordAttachments, "other");
       return orm()
-        .selectDistinct({ recordId: recordAttachments.recordId, otherId: other.recordId })
+        .select({
+          file: { recordId: recordAttachments.recordId, addedAt: recordAttachments.addedAt },
+          other: { recordId: other.recordId, addedAt: other.addedAt },
+        })
         .from(recordAttachments)
         .innerJoin(
           other,

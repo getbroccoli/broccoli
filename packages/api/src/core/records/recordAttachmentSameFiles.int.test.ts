@@ -1,4 +1,5 @@
 import type { Orm } from "@getbroccoli/sdk/db";
+import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
 import type { Grant } from "@getbroccoli/sdk/security";
 
 import {
@@ -48,14 +49,33 @@ test("names a record once however many files the two share", async ({ orm }) => 
   );
 });
 
+test("leaves out a match on either side whose file is older than the caller may see", async ({
+  orm,
+}) => {
+  const later = new Date("2100-01-01T00:00:00Z");
+  const { attachments, admin, attach } = examples(orm, () =>
+    Promise.resolve(new Map([["second", later]])),
+  );
+  await attach("first", PNG);
+  await attach("second", PNG);
+
+  expect(await attachments.findSameFiles(admin, "example", ["first", "second"])).toEqual(new Map());
+});
+
 /** Three records: two shared ones and a hidden one that only `admin` reads. */
-function examples(orm: Orm) {
+function examples(
+  orm: Orm,
+  attachmentsReadableSince?: RecordTypeRegistration["attachmentsReadableSince"],
+) {
   const ids = ["first", "second", "hidden"];
   const attachments = recordAttachmentService(orm, {
-    example: sharedExampleRegistration(
-      new Map(ids.map((id) => [id, id === "hidden" ? "false" : "true"])),
-      new Map(ids.map((id) => [id, "public"])),
-    ),
+    example: {
+      ...sharedExampleRegistration(
+        new Map(ids.map((id) => [id, id === "hidden" ? "false" : "true"])),
+        new Map(ids.map((id) => [id, "public"])),
+      ),
+      attachmentsReadableSince,
+    },
   });
   const admin = signedIn(orm, { employeeId: null, grants: [READ_ALL, UPDATE_ALL] });
   const sharedReader = signedIn(orm, { employeeId: null, grants: [READ_SHARED] });
