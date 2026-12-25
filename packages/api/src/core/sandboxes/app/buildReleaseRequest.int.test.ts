@@ -89,14 +89,6 @@ test("refuses a non-owner's agent with publish scope", async ({ live, orm, seed 
   expect(await moduleBuildsRepository(orm).pendingPublishAttempt()).toBeNull();
 });
 
-test("refuses release readback to the owner's agent with publish scope", async ({ live, orm }) => {
-  const agent = publishingAgent(orm, live.owner, live.agent.agentConnection!.id);
-
-  await expect(publishing(live).releaseReadback(agent)).rejects.toMatchObject({
-    code: "FORBIDDEN",
-  });
-});
-
 test("refuses to publish a preview before the agent marks it ready", async ({ live, orm }) => {
   const { input } = await readyRun(live);
 

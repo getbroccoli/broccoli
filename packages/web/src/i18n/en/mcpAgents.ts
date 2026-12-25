@@ -7,13 +7,12 @@ export const mcpAgentsEn = {
   "mcpAgents.allow.notYou": "Not you?",
   "mcpAgents.allow.reads":
     "Your agent sees your company’s data that you can read in Broccoli, including in previews.",
-  "mcpAgents.allow.youDecide":
-    "In chats that show cards, it shows you approvals with Approve and Reject buttons; elsewhere it gives you the link. You decide, not it.",
+  "mcpAgents.allow.readsOnly": "It can’t change anything.",
+  "mcpAgents.allow.writes": "It can change anything you can change in Broccoli.",
   "mcpAgents.allow.builds":
     "As the owner, you can also ask it to build new parts of Broccoli. You try them in a private preview and choose what your team gets.",
   "mcpAgents.allow.widenTitle": "Allow {client} to also change things for you?",
   "mcpAgents.allow.widenConnected": "{client} is connected and can read.",
-  "mcpAgents.allow.neverApproves": "It never approves anything.",
   "mcpAgents.allow.disconnect": "You can disconnect it at any time on Your agent.",
   "mcpAgents.allow.replaces":
     "This replaces {client}, connected {date}. It’s refused from its next call.",
@@ -26,9 +25,10 @@ export const mcpAgentsEn = {
     "Go back to your agent and connect Broccoli again. It opens a new page here.",
   "mcpAgents.page.title": "Your agent",
   "mcpAgents.page.description":
-    "Let your own Claude, ChatGPT or coding agent act as you: {abilities}. It never decides for you.",
+    "Let your own Claude, ChatGPT or coding agent act as you: {abilities}.",
   "mcpAgents.ability.seeTasks": "see your tasks",
-  "mcpAgents.ability.approve": "approve with a click",
+  "mcpAgents.ability.approve": "approve requests",
+  "mcpAgents.ability.more": "more",
   "mcpAgents.page.failed": "Couldn’t load your agent. Try again in a moment.",
   "mcpAgents.page.acting": "Stop acting as someone else to connect your agent.",
   "mcpAgents.address.label": "Your Broccoli address",
@@ -172,7 +172,7 @@ export const mcpAgentsEn = {
   "mcpAgents.connected.canRead": "Can read",
   "mcpAgents.connected.canChangeThings": "Can {changes}",
   "mcpAgents.connected.read": "read",
-  "mcpAgents.connected.showApprovals": "show approvals",
+  "mcpAgents.connected.changeAnything": "change anything you can",
   "mcpAgents.welcome.title": "Test {client} with Broccoli",
   "mcpAgents.welcome.detail":
     "Ask “Who am I in Broccoli?” in a new chat. No answer? Enable Broccoli and retry on the same connection.",
@@ -194,6 +194,7 @@ export const mcpAgentsEn = {
   "mcpAgents.activity.failed": "Didn’t work",
   "mcpAgents.activity.whoAmI": "Looked you up",
   "mcpAgents.activity.moduleGuide": "Read the module guide",
+  "mcpAgents.activity.findOperations": "Looked up what it can do",
   "mcpAgents.activity.findPeople": "Searched people",
   "mcpAgents.activity.findPeopleFound": "Searched people · {count} found",
   "mcpAgents.activity.listMyTasks": "Listed your tasks",

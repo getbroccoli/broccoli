@@ -16,7 +16,7 @@ import {
   transactWithApprovals,
 } from "#test/support";
 
-test("tools/list offers twenty-two tools and identifies the card and its app-only decision", async ({
+test("tools/list offers twenty-five tools and identifies the card and its app-only decision", async ({
   env,
 }) => {
   const { accessToken } = await connectedOwner(env);
@@ -37,6 +37,7 @@ test("tools/list offers twenty-two tools and identifies the card and its app-onl
     "expenses_list_my_claims",
     "expenses_list_my_expenses",
     "expenses_read_claim",
+    "find_operations",
     "find_people",
     "inventory_find_assets",
     "inventory_list_my_assets",
@@ -46,6 +47,8 @@ test("tools/list offers twenty-two tools and identifies the card and its app-onl
     "my_leave_balance",
     "preview_leave",
     "request_leave",
+    "run_read",
+    "run_write",
     "sandbox_module_guide",
     "show_approval",
     "update_module_options",
@@ -107,7 +110,7 @@ test("decide_approval returns a tool error for an invented token on the holder's
       content: [
         {
           type: "text",
-          text: "Your agent can't decide this. Press the button on the card, or open the task in Broccoli.",
+          text: "This card can't decide this task. Ask your agent to show it again, or open the task in Broccoli.",
         },
       ],
     },

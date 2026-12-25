@@ -2,16 +2,12 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync } from "node:fs";
 import type express from "express";
-import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
+import { ApplicationError } from "@getbroccoli/sdk";
 import type { Logger } from "@getbroccoli/sdk";
 import type { AgentToolCall, AgentToolPart, AgentToolRun } from "@getbroccoli/sdk/agents";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import {
-  AGENT_TOKEN_CLIENT_ID,
-  type AgentActivityOutcome,
-  type AgentActivityService,
-} from "../../../core/agentAccess";
+import type { AgentActivityService } from "../../../core/agentAccess";
 import { SandboxReadoutRefused } from "../../../core/sandboxes";
 import type { McpAgentToolService } from "../app";
 import {
@@ -31,8 +27,15 @@ import {
   type AgentToolDefinition,
 } from "./mcpAgentToolDefinitions";
 import { moduleGuideStart } from "./moduleGuide";
+import { activityRecorder, refusalText } from "./callOutcome";
 import { type AgentToolRegistrar, guardedToolRegistrar } from "./mcpAgentToolInput";
 import { SANDBOX_TOOL_AREA, SANDBOX_TOOLS } from "./sandboxToolDefinitions";
+import {
+  type OperationCatalogue,
+  type OperationRunner,
+  registerOperationTools,
+  RUN_TOOLS,
+} from "./operations";
 import { registerSandboxTools, type SandboxTools } from "./sandboxTools";
 
 export { MCP_AGENT_TOOLS } from "./mcpAgentToolDefinitions";
@@ -57,6 +60,7 @@ export interface AgentLocals {
 
 /** A tool a request calls, with the scope and the area its token must hold. */
 export interface CalledTool {
+  /** What activity and logs name: for the tools that run any operation, that operation. */
   name: string;
   scope: string;
   area: string;
@@ -70,14 +74,6 @@ const APPROVAL_CARD_HTML = readFileSync(new URL("./approvalCard.html", import.me
 /** Whether a token in `reach` calls a tool of `area`; without a reach, an OAuth connection reaches every area. */
 export function reaches(area: string, reach: ReadonlySet<string> | null): boolean {
   return reach === null || area === ALWAYS_REACHABLE || reach.has(area);
-}
-
-/** The token that made a call, which its activity names; null for an OAuth connection. */
-export function agentTokenIdOf({
-  ctx,
-  clientId,
-}: Pick<AgentCaller, "ctx" | "clientId">): string | null {
-  return clientId === AGENT_TOKEN_CLIENT_ID ? (ctx.agentConnection?.id ?? null) : null;
 }
 
 /** The person and agent `asAgent` resolved for this call. */
@@ -94,14 +90,23 @@ export function toolOf(response: express.Response): CalledTool | null {
  * The offered tool a request calls, with the scope it needs; null for a request that runs none,
  * such as a tools list or an unknown tool.
  */
-export function toolCalledBy(body: unknown, offered: OfferedTools): CalledTool | null {
-  const { method, params } = (body ?? {}) as { method?: unknown; params?: { name?: unknown } };
+export function toolCalledBy(
+  body: unknown,
+  offered: OfferedTools,
+  operations: OperationCatalogue,
+): CalledTool | null {
+  const { method, params } = (body ?? {}) as {
+    method?: unknown;
+    params?: { name?: unknown; arguments?: { operation?: unknown } | null };
+  };
   const name = params?.name;
   if (method !== "tools/call" || typeof name !== "string" || !Object.hasOwn(offered, name)) {
     return null;
   }
   const { scope, area } = offered[name]!;
-  return { name, scope, area };
+  const operation = params?.arguments?.operation;
+  const runsOperation = RUN_TOOLS.has(name) && typeof operation === "string";
+  return { name: runsOperation && operations.has(operation) ? operation : name, scope, area };
 }
 
 /** The tools this build offers agents, with their scopes and areas: the built-in ones, the sandbox ones and its modules'. */
@@ -133,6 +138,8 @@ export function registerMcpAgentTools(
     toolParts: readonly ModuleToolPart[];
     /** Only where live has an agent slot. */
     sandboxes?: SandboxTools;
+    /** The operations of the composed schema and its pages; only an OAuth connection gets them. */
+    operations: OperationRunner;
     activity: AgentActivityService;
     logger: Logger;
   },
@@ -149,8 +156,11 @@ export function registerMcpAgentTools(
   const run: AgentToolRun = (call) => resultOf(call, caller, dependencies, registeredTool);
   registerBuiltInTools(registrar, caller, tools, run);
   registerModuleToolParts(registrar, caller, toolParts, run);
-  // The approval card is a person's decision, so no token reaches its tools.
-  if (reach === null) registerApprovalTools(server, registrar, { caller, tools, run });
+  // A token reaches some areas only, and neither a decision nor an operation has one.
+  if (reach === null) {
+    registerApprovalTools(server, registrar, { caller, tools, run });
+    registerOperationTools(registrar, caller, dependencies, run);
+  }
   if (sandboxes && reaches(SANDBOX_TOOL_AREA, reach))
     registerSandboxTools(registrar, caller, sandboxes, run);
 }
@@ -325,41 +335,8 @@ async function resultOf<T extends object>(
   }
 }
 
-/**
- * A refusal's message; the generic invalid-input one gains its fields and codes, so the agent can
- * explain it. A specific message, which the approval card shows as it is, stays alone.
- */
-function refusalText({ message, fieldErrors }: ApplicationError): string {
-  if (message !== GENERIC_INVALID_INPUT) {
-    return message;
-  }
-  return `${message} ${fieldErrors.map(({ field, code }) => `${field}: ${code}`).join("; ")}`;
-}
-
-const GENERIC_INVALID_INPUT = invalidInput([]).message;
-
 /** Whether a tool's registration says it only reads; missing, false or malformed hints count as a change. */
 function isReadOnlyTool(annotations: unknown): boolean {
   if (typeof annotations !== "object" || annotations === null) return false;
   return (annotations as { readOnlyHint?: unknown }).readOnlyHint === true;
-}
-
-/** Records a tool call's outcome; only an answered call whose tool declared read-only counts as a read. */
-function activityRecorder(
-  activity: AgentActivityService,
-  caller: AgentCaller,
-  tool: string,
-  readOnly: boolean,
-) {
-  const { ctx, clientId } = caller;
-  const agentTokenId = agentTokenIdOf(caller);
-  return (outcome: AgentActivityOutcome, resultCount: number | null = null) =>
-    activity.recordCall(ctx, {
-      clientId,
-      tool,
-      outcome,
-      readOnly: outcome === "answered_by_broccoli" && readOnly,
-      resultCount,
-      agentTokenId,
-    });
 }

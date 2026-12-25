@@ -54,30 +54,26 @@ test("maps a changed preview to SandboxPreviewChangedError", async ({ live }) =>
   expect(payload.attempt).toBeFalsy();
 });
 
-test.for(["an agent", "a non-owner"] as const)(
-  "rejects the publish overview for %s",
-  async (caller, { live }) => {
-    const refusals: unknown[] = [];
-    const server = approvalGraphql(live, refusals);
-    const contextValue = createGraphqlContext(caller === "an agent" ? live.agent : ADMIN);
+test("rejects the publish overview for a non-owner", async ({ live }) => {
+  const refusals: unknown[] = [];
+  const server = approvalGraphql(live, refusals);
 
-    const result = await server.executeOperation(
-      {
-        query: `{ sandboxes {
-        preview { id }
-        lastPublishAttempt { id }
-        publishAttempts(first: 1) { edges { node { id } } }
-      } }`,
-      },
-      { contextValue },
-    );
+  const result = await server.executeOperation(
+    {
+      query: `{ sandboxes {
+      preview { id }
+      lastPublishAttempt { id }
+      publishAttempts(first: 1) { edges { node { id } } }
+    } }`,
+    },
+    { contextValue: createGraphqlContext(ADMIN) },
+  );
 
-    assert(result.body.kind === "single");
-    expect(result.body.singleResult.data).toBeNull();
-    expect(refusals).not.toHaveLength(0);
-    for (const refusal of refusals) expect(refusal).toMatchObject({ code: "FORBIDDEN" });
-  },
-);
+  assert(result.body.kind === "single");
+  expect(result.body.singleResult.data).toBeNull();
+  expect(refusals).not.toHaveLength(0);
+  for (const refusal of refusals) expect(refusal).toMatchObject({ code: "FORBIDDEN" });
+});
 
 test("shows the current run's starting database in the preview", async ({ live }) => {
   const { runId: previousRunId, service } = await startPackageRun(

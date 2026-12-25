@@ -7,13 +7,19 @@ import { ApolloServerPluginLandingPageDisabled } from "@apollo/server/plugin/dis
 import { ApolloServerPluginDrainHttpServer } from "@apollo/server/plugin/drainHttpServer";
 import { makeExecutableSchema } from "@graphql-tools/schema";
 import express from "express";
-import { GraphQLError } from "graphql";
+import {
+  type DocumentNode,
+  GraphQLError,
+  type GraphQLFormattedError,
+  type GraphQLSchema,
+} from "graphql";
 import type { Logger } from "@getbroccoli/sdk";
 import { GraphqlContext, readSdl, type Resolvers } from "@getbroccoli/sdk/graphql";
 
 import { fromRequestTab } from "../events";
 import { type StopRequest, stopOf, stopOnceAfter } from "../liveStop";
 import type { SecurityResolver } from "../security";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 import { depthLimit } from "./depthLimit";
 import { errorLoggingPlugin } from "./errorLogging";
 import { formatError } from "./errors";
@@ -36,8 +42,25 @@ const CORE_RESOLVERS = { Date: DateScalar, DateTime: DateTimeScalar, JSON: JsonS
 export interface GraphqlApi {
   /** Serves `POST /api/graphql`. */
   router: express.Router;
+  /** Runs one document outside `POST /api/graphql`, with the same limits, checks and logging. */
+  execute: ExecuteGraphql;
   /** Drains in-flight requests and closes the HTTP server. */
   stop(): Promise<void>;
+}
+
+/** Runs a document as the person `security` carries, answering what GraphQL answers a browser. */
+export type ExecuteGraphql = (operation: {
+  document: DocumentNode;
+  variables: Record<string, unknown>;
+  security: SecurityContext;
+  publicOrigin: string;
+  /** The response a stop the operation asks for waits for. */
+  response: ServerResponse;
+}) => Promise<GraphqlAnswer>;
+
+export interface GraphqlAnswer {
+  data?: Record<string, unknown> | null;
+  errors?: readonly GraphQLFormattedError[];
 }
 
 const stopRequest = Symbol("stopRequest");
@@ -50,9 +73,25 @@ export function stopAfterResponse(context: GraphqlContext, request: StopRequest)
   (context as HttpGraphqlContext)[stopRequest]?.(request);
 }
 
-/** Builds the schema from the modules' SDL and resolvers and starts Apollo Server. */
-export async function startGraphqlApi(
+/** Builds the schema from the modules' SDL and resolvers. */
+export function createSchema(
   manifests: readonly { name: string; typeDefs?: string; resolvers?: Resolvers }[],
+): GraphQLSchema {
+  return requireSessionOutsidePublicFields(
+    makeExecutableSchema({
+      typeDefs: [CORE_TYPE_DEFS, ...manifests.flatMap((manifest) => manifest.typeDefs ?? [])],
+      resolvers: [
+        CORE_RESOLVERS,
+        { Query: { enabledModules: () => manifests.map(({ name }) => ({ id: name })) } },
+        ...manifests.flatMap<Resolvers>((manifest) => manifest.resolvers ?? []),
+      ],
+    }),
+  );
+}
+
+/** Starts Apollo Server on `schema`. */
+export async function startGraphqlApi(
+  schema: GraphQLSchema,
   httpServer: Server,
   logger: Logger,
   resolveSecurity: SecurityResolver,
@@ -62,16 +101,7 @@ export async function startGraphqlApi(
 ): Promise<GraphqlApi> {
   const stop = requestStop && stopOf(requestStop, logger);
   const apollo = new ApolloServer<GraphqlContext>({
-    schema: requireSessionOutsidePublicFields(
-      makeExecutableSchema({
-        typeDefs: [CORE_TYPE_DEFS, ...manifests.flatMap((manifest) => manifest.typeDefs ?? [])],
-        resolvers: [
-          CORE_RESOLVERS,
-          { Query: { enabledModules: () => manifests.map(({ name }) => ({ id: name })) } },
-          ...manifests.flatMap<Resolvers>((manifest) => manifest.resolvers ?? []),
-        ],
-      }),
-    ),
+    schema,
     parseOptions: { maxTokens: MAX_TOKENS },
     validationRules: [depthLimit(MAX_DEPTH), singleMutationField],
     introspection: false,
@@ -96,6 +126,18 @@ export async function startGraphqlApi(
         context: createContext(resolveSecurity, publicOrigin, stop, trustedPublicOrigin),
       }),
     ),
+    execute: async ({ document, variables, security, publicOrigin: origin, response }) => {
+      const context: HttpGraphqlContext = new GraphqlContext(security, () =>
+        Promise.resolve(origin),
+      );
+      if (stop) context[stopRequest] = stopOnceAfter(response, stop);
+      const { body } = await apollo.executeOperation(
+        { query: document, variables },
+        { contextValue: context },
+      );
+      if (body.kind !== "single") throw new Error("GraphQL answered in parts.");
+      return body.singleResult;
+    },
     stop: () => apollo.stop(),
   };
 }

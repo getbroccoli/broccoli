@@ -10,7 +10,7 @@ import type { Task } from "../domain";
 const DECISION_TOKEN_MS = 60 * 60 * 1000;
 
 const CANNOT_DECIDE =
-  "Your agent can't decide this. Press the button on the card, or open the task in Broccoli.";
+  "This card can't decide this task. Ask your agent to show it again, or open the task in Broccoli.";
 
 /**
  * A one-time token for deciding the task on a card in the caller's connected agent, stored in `tx`
@@ -42,17 +42,20 @@ export async function issueDecisionToken(
 }
 
 /**
- * Uses up the token of the card the person pressed, in the decision's transaction, so a decision
- * that rolls back leaves it unused; refuses any other token.
+ * Lets an agent decide as its person. A decision made on a card uses up the card's token in the
+ * decision's transaction, so one that rolls back leaves it unused; any other token is refused.
  */
-export async function redeemDecisionToken(
+export async function requireAgentDecision(
   tx: Tx,
   ctx: SecurityContext,
-  { taskId, token }: { taskId: string; token: string | null },
+  { taskId, decisionToken }: { taskId: string; decisionToken?: string | null },
 ): Promise<void> {
-  const agent = ctx.agentConnection!;
+  const agent = ctx.agentConnection;
+  if (!agent) return;
   requireAgentWriteScope(ctx);
-  const stored = token ? await taskDecisionTokenRepository(tx).lockByHash(hashOf(token)) : null;
+  // An empty token is a card's broken one, not a decision without a card.
+  if (decisionToken === undefined || decisionToken === null) return;
+  const stored = await taskDecisionTokenRepository(tx).lockByHash(hashOf(decisionToken));
   const issuedForThis =
     stored !== null &&
     stored.usedAt === null &&

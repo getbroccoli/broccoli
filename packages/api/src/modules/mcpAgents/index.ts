@@ -8,6 +8,7 @@ import {
   createAgentConnectionService,
   deleteOldAgentActivityJob,
 } from "../../core/agentAccess";
+import type { AppPageService } from "../../core/appPages";
 import type { Deployment } from "../../core/env";
 import { createFileStorageService } from "../../core/files";
 import {
@@ -24,7 +25,7 @@ import { employeeDirectory } from "../employees";
 import { createModulePackageService } from "../modulePackages";
 import { closeReviewOnPublish, createMcpAgentToolService, createSandboxReviewService } from "./app";
 import { createResolvers } from "./graphql";
-import { mcpAgentRouter, type ModuleToolPart } from "./mcp";
+import { createAgentOperations, mcpAgentRouter, type ModuleToolPart } from "./mcp";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 import { stopOf } from "../../core/liveStop";
 
@@ -37,6 +38,8 @@ type McpAgentsDependencies = Pick<
 > & {
   /** The tools of the modules the build runs, each with its module id. */
   toolParts: readonly ModuleToolPart[];
+  /** The pages' actions, which an agent runs as operations; read once the modules are composed. */
+  appPages: () => Pick<AppPageService, "actions" | "call">;
   /** The caller's tokens, for their list, options, creation and revocation. */
   agentTokens: AgentTokenService;
   tasks: Pick<
@@ -75,10 +78,11 @@ export function mcpAgentsModule(dependencies: McpAgentsDependencies): BuiltInMod
     name: "mcpAgents",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     resolvers: createResolvers(connections, activity, dependencies.agentTokens),
-    router: (_resolveSecurity, publicOrigin, resolveAgentSecurity, requestStop) =>
+    router: (_resolveSecurity, publicOrigin, resolveAgentSecurity, requestStop, graphql) =>
       mcpAgentRouter(publicOrigin, resolveAgentSecurity, {
         tools,
         toolParts: dependencies.toolParts,
+        operations: createAgentOperations(graphql, dependencies.appPages()),
         activity,
         logger,
         sandboxes: sandboxTools,

@@ -31,6 +31,7 @@ import { employeeDirectory } from "../../src/modules/employees";
 import { createModulePackageService } from "../../src/modules/modulePackages";
 import { agentConnectionService } from "./agentConnectionService";
 import { availableReleaseCapability, testLiveImage } from "./sandboxBuildApproval";
+import { noOperationRunner } from "./noAgentOperations";
 import type { SandboxLive } from "./sandboxes";
 import { taskService } from "./services";
 import { fileStorage } from "./statelessServices";
@@ -162,6 +163,7 @@ export async function sandboxClient(
         moduleOptions: createModuleOptionsService({ ...core, declarations: () => new Map() }),
       }),
       toolParts: [],
+      operations: noOperationRunner,
       activity: createAgentActivityService(core),
       logger: core.logger,
       sandboxes: {

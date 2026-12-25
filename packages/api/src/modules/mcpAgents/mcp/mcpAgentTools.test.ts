@@ -5,6 +5,7 @@ import { expect, it, vi } from "vitest";
 import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import type { AgentToolPart } from "@getbroccoli/sdk/agents";
 
+import { noOperationRunner } from "#test/support";
 import type { AgentActivityService } from "../../../core/agentAccess";
 import { createLogger } from "../../../core/logger";
 import type { SlotPreparation } from "../../../core/sandboxes";
@@ -29,6 +30,7 @@ it("refuses a module's tool that it gave no scope, which no scope check would gu
       {
         tools: {} as McpAgentToolService,
         toolParts: [{ module: "acme.example", part: unscoped }],
+        operations: noOperationRunner,
         activity: {} as AgentActivityService,
         logger: createLogger("silent"),
       },
@@ -117,6 +119,7 @@ async function agentBeforeTheFirstSandbox(prepare: () => Promise<void>): Promise
     {
       tools: {} as McpAgentToolService,
       toolParts: [],
+      operations: noOperationRunner,
       activity: { recordCall: () => Promise.resolve() } as unknown as AgentActivityService,
       logger: createLogger("silent"),
       sandboxes: { preparation: { prepare } as unknown as SlotPreparation },

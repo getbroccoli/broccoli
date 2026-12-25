@@ -184,6 +184,8 @@ export { createStep, saveStep, screenRunPerson, screenRunProcess } from "./scree
 export { publicProcessFixture, requestValues } from "./publicProcessFixture";
 export { EXAMPLE_PROFILES } from "./exampleProfiles";
 export { EXAMPLE_OPTIONS, moduleOptionsService } from "./moduleOptionsService";
+export { noAgentOperations, noAppPages, noOperationRunner } from "./noAgentOperations";
+export { defaultOperationDocuments, library } from "./agentOperations";
 export { EXAMPLE_PAYLOAD } from "./exampleEvent";
 export {
   fetchReadiness,
@@ -212,7 +214,7 @@ export { noEmployeeHandOff } from "./returnedScreenRun";
 export { selectionTask } from "./selectionTask";
 export { eventPageProcess } from "./eventPageProcess";
 export { expectBlockedBy, lockWait } from "./lockWait";
-export { expectUnsupportedArguments, toolResultOf } from "./agentClient";
+export { expectUnsupportedArguments, type McpToolResult, toolResultOf } from "./agentClient";
 export { recordChangedEvents } from "./recordChangedEvents";
 export { actingAs, developerAgent, publishingAgent, sandboxClient, signedIn } from "./signedIn";
 export { bankHolidayService } from "./bankHolidayService";

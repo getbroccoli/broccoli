@@ -24,7 +24,7 @@ export async function decideApprovalTask(
   const target = await approvalTargetOf(tx, decision.taskId);
   if (!target) return null;
   const locked = await lockDecisionTarget(deps, ctx, tx, target, decision.forAssignee === true);
-  await deps.tasks.redeemDecisionToken(ctx, tx, {
+  await deps.tasks.requireAgentDecision(ctx, tx, {
     taskId: locked.task.id,
     decisionToken: decision.decisionToken,
   });

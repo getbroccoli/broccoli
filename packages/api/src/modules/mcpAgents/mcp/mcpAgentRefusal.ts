@@ -4,7 +4,8 @@ import type express from "express";
 
 import type { AgentActivityService } from "../../../core/agentAccess";
 import { NEVER_WITH_TOKEN } from "./mcpAgentToolDefinitions";
-import { type CalledTool, agentTokenIdOf, reaches } from "./mcpAgentTools";
+import { agentTokenIdOf } from "./callOutcome";
+import { type CalledTool, reaches } from "./mcpAgentTools";
 
 /** The body of a refusal whose cause the agent already knows from the challenge. */
 const UNAUTHORIZED_BODY = {

@@ -48,6 +48,8 @@ export interface AppPageService {
     recordType: RecordType,
     records: readonly { id: string }[],
   ): Promise<Map<string, OpenedRecordPage>>;
+  /** The page actions `call` runs, by name. */
+  actions(): Readonly<Record<string, PageActionRegistration<unknown>>>;
   /**
    * Runs the named page action as the caller in one transaction and returns its result. Refuses
    * with NOT_FOUND an action no running module registers, as INVALID_INPUT values over 64 KB or
@@ -180,6 +182,7 @@ export function createAppPageService({
       }
       return links;
     },
+    actions: () => actions,
     call: async (ctx, { action, values }) => {
       const registration = Object.hasOwn(actions, action) ? actions[action]! : null;
       try {

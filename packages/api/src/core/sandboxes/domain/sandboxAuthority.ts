@@ -26,10 +26,9 @@ export interface SandboxOwnership {
 export const SANDBOX_NOT_FOUND = "This sandbox doesn't exist.";
 
 /**
- * Refuses an action the caller may not take on this sandbox. An agent acts, with write scope, only
- * on its person's agent-slot preview, through any of that person's connections; any other is as
- * missing as an unknown one. The owner's session reads, opens, stops, deletes and restarts an
- * agent's preview, but only an agent changes it.
+ * Refuses an action the caller may not take on this sandbox. The owner, or their agent, reads,
+ * opens, stops, deletes and restarts any preview. Only an agent of the person it was made for
+ * changes it, or publishes it; to an agent publishing, any other is as missing as an unknown one.
  */
 export function requireSandboxAction(
   ctx: SecurityContext,
@@ -39,10 +38,8 @@ export function requireSandboxAction(
 ): void {
   requireSandboxCaller(ctx);
   if (ctx.agentConnection) {
-    if (sandbox.slot !== "AGENT" || sandbox.createdBy !== ctx.user?.userId) {
-      throw new ApplicationError("NOT_FOUND", notFound);
-    }
-    return;
+    if (sandbox.slot === "AGENT" && sandbox.createdBy === ctx.user?.userId) return;
+    if (action === "PUBLISH") throw new ApplicationError("NOT_FOUND", notFound);
   }
   if (AGENT_ONLY_ACTIONS.has(action)) {
     throw new ApplicationError(
@@ -51,13 +48,6 @@ export function requireSandboxAction(
     );
   }
   if (action === "RESTART") requireBuildOwner(ctx, OWNER_RESTART_REFUSAL);
-}
-
-/** Whose sandboxes the caller sees: an agent only its person's, a person's session every one. */
-export function sandboxesShownTo(ctx: SecurityContext): { createdBy?: string } {
-  if (!ctx.agentConnection) return {};
-  if (!ctx.user) throw new ApplicationError("NOT_FOUND", SANDBOX_NOT_FOUND);
-  return { createdBy: ctx.user.userId };
 }
 
 export const OWNER_RESTART_REFUSAL = "Only the owner can restart a preview.";

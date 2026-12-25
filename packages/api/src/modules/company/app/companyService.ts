@@ -131,7 +131,7 @@ export function createCompanyService({
     },
     async setAgentPluginUrl(ctx, client, url) {
       ctx.require("MANAGE_WORKSPACE");
-      if (!ctx.user || ctx.actor || ctx.agentConnection) {
+      if (!ctx.user || ctx.actor) {
         throw new ApplicationError("FORBIDDEN", "Only a signed-in admin can share a plugin.");
       }
       const field = client === "CHATGPT" ? "chatgptPluginUrl" : "claudePluginUrl";

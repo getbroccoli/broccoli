@@ -1,0 +1,159 @@
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import type { DocumentNode, GraphQLSchema } from "graphql";
+import { ApplicationError, type Logger } from "@getbroccoli/sdk";
+import type { AgentToolRun } from "@getbroccoli/sdk/agents";
+import type { PageActionResult } from "@getbroccoli/sdk/module";
+
+import type { AgentActivityService } from "../../../../core/agentAccess";
+import type { GraphqlAnswer } from "../../../../core/graphql";
+import { activityRecorder, refusalText } from "../callOutcome";
+import type { AgentToolRegistrar } from "../mcpAgentToolInput";
+import type { AgentCaller } from "../mcpAgentTools";
+import {
+  answered,
+  failureText,
+  type OperationOutcome,
+  outcomeOf,
+  READ_BEFORE_RETRY,
+} from "./answer";
+import type { AgentOperation, OperationCatalogue } from "./catalogue";
+import { operationDocument, refused } from "./document";
+import { FULL_RETURNS_LENGTH, returnedTypesOf, SHORT_RETURNS_LENGTH } from "./returnedTypes";
+import { FIND_OPERATIONS, RUN_READ, RUN_WRITE } from "./toolDefinitions";
+import { valuesSchemaOf } from "./valuesSchema";
+
+/** The tools that run whichever operation they are given. */
+export const RUN_TOOLS: ReadonlySet<string> = new Set(["run_read", "run_write"]);
+
+/** The operations a call may find, and what runs one as the call's person. */
+export interface OperationRunner {
+  schema: GraphQLSchema;
+  catalogue: OperationCatalogue;
+  search: (query: string) => AgentOperation[];
+  execute: (document: DocumentNode, variables: Record<string, unknown>) => Promise<GraphqlAnswer>;
+  runPageAction: (action: string, values: unknown) => Promise<PageActionResult | null>;
+}
+
+interface OperationToolDependencies {
+  operations: OperationRunner;
+  activity: AgentActivityService;
+  logger: Logger;
+}
+
+interface OperationCall {
+  operation: string;
+  values?: Record<string, unknown>;
+  fields?: string;
+}
+
+/** Adds the three tools through which an agent finds and runs everything its person can do in the app. */
+export function registerOperationTools(
+  server: AgentToolRegistrar,
+  caller: AgentCaller,
+  dependencies: OperationToolDependencies,
+  run: AgentToolRun,
+): void {
+  server.registerTool("find_operations", FIND_OPERATIONS, ({ query }) =>
+    run({
+      tool: "find_operations",
+      answer: () => Promise.resolve({ operations: described(dependencies.operations, query) }),
+      countOf: ({ operations }) => operations.length,
+    }),
+  );
+  server.registerTool("run_read", RUN_READ, (call) =>
+    runOperation("run_read", call, caller, dependencies),
+  );
+  server.registerTool("run_write", RUN_WRITE, (call) =>
+    runOperation("run_write", call, caller, dependencies),
+  );
+}
+
+function described({ search }: OperationRunner, query: string) {
+  const found = search(query);
+  const maxLength = found.length === 1 ? FULL_RETURNS_LENGTH : SHORT_RETURNS_LENGTH;
+  return found.map((operation) => ({
+    operation: operation.name,
+    kind: operation.kind,
+    description: operation.description,
+    values: valuesSchemaOf(operation),
+    returns: returnedTypesOf(operation, maxLength),
+  }));
+}
+
+/** Runs one operation as the call's person, and records it under the operation's own name. */
+async function runOperation(
+  tool: "run_read" | "run_write",
+  call: OperationCall,
+  caller: AgentCaller,
+  { operations, activity, logger }: OperationToolDependencies,
+): Promise<CallToolResult> {
+  const operation = operations.catalogue.get(call.operation);
+  const name = operation?.name ?? tool;
+  const record = activityRecorder(activity, caller, name, tool === "run_read");
+  const answer = await attempted(tool, operation, call, operations, (error) => {
+    // Only names and codes: a message may quote the values the agent sent.
+    const log = { tool: name, userId: caller.ctx.user?.userId };
+    if (error instanceof ApplicationError) {
+      logger.warn({ ...log, code: error.code }, "MCP tool refused");
+    } else {
+      logger.error({ ...log, error: (error as Error).name }, "MCP tool failed");
+    }
+  });
+  await record(answer.outcome);
+  return toolResultOf(answer);
+}
+
+async function attempted(
+  tool: "run_read" | "run_write",
+  operation: AgentOperation | undefined,
+  call: OperationCall,
+  operations: OperationRunner,
+  logError: (error: unknown) => void,
+): Promise<OperationOutcome> {
+  let hasStarted = false;
+  try {
+    const run = prepared(tool, operation, call, operations);
+    hasStarted = true;
+    return await run();
+  } catch (error) {
+    logError(error);
+    if (!(error instanceof ApplicationError)) {
+      return { outcome: "failed_in_broccoli", message: failureText(operation?.kind ?? "read") };
+    }
+    const next = !hasStarted
+      ? "Refused, nothing changed."
+      : operation?.kind === "write"
+        ? READ_BEFORE_RETRY
+        : "";
+    return { outcome: "refused_by_broccoli", message: `${refusalText(error)} ${next}`.trim() };
+  }
+}
+
+/** Checks the call and returns what runs it; a mistake is refused here, before anything runs. */
+function prepared(
+  tool: "run_read" | "run_write",
+  operation: AgentOperation | undefined,
+  { values = {}, fields }: OperationCall,
+  { schema, execute, runPageAction }: OperationRunner,
+): () => Promise<OperationOutcome> {
+  if (!operation) {
+    throw refused("There is no operation with this name. Use find_operations to find one.");
+  }
+  const { name, kind } = operation;
+  if (tool !== `run_${kind}`) throw refused(`${name} is a ${kind}. Use run_${kind}.`);
+  if (operation.source === "page_action") {
+    if (fields !== undefined) throw refused(`${name} takes no fields.`);
+    return async () => answered(name, kind, { result: await runPageAction(name, values) });
+  }
+  const { document, variables } = operationDocument(schema, operation, values, fields);
+  return async () => outcomeOf(operation, await execute(document, variables));
+}
+
+function toolResultOf({ outcome, content, message }: OperationOutcome): CallToolResult {
+  const isError = outcome !== "answered_by_broccoli";
+  return {
+    content: [{ type: "text", text: message ?? JSON.stringify(content) }],
+    ...(content && { structuredContent: { ...content } }),
+    ...(isError && { isError }),
+  };
+}

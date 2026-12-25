@@ -3,10 +3,10 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { AGENT_PUBLISH_SCOPE } from "../../agentAccess";
 
-/** Release reviews, revert and a preview restart from Settings require the owner’s own session, never an agent. */
+/** Release reviews, revert and a preview restart belong to the owner, acting as themselves or through their agent. */
 export function requireBuildOwner(ctx: SecurityContext, refusal: string) {
   ctx.requireOwnIdentity();
-  if (!ctx.user?.isOwner || ctx.agentConnection) throw new ApplicationError("FORBIDDEN", refusal);
+  if (!ctx.user?.isOwner) throw new ApplicationError("FORBIDDEN", refusal);
   return ctx.user;
 }
 

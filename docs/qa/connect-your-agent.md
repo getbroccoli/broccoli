@@ -10,7 +10,7 @@ A manual check of connecting a person's own agent over MCP against a development
 ## Connect
 
 - [ ] `claude mcp add --transport http broccoli $URL/api/mcp`, then `/mcp` in Claude Code, opens the browser on sign-in when signed out; signing in leads to "Allow Claude Code to act as you in Broccoli?" with the person's name and email.
-- [ ] The Allow page lists "It reads what you can read in Broccoli, as you.", "It asks for leave for you, or books it when you’d book it yourself, after showing you the dates and cost.", "In chats that show cards, it shows you approvals with Approve and Reject buttons; elsewhere it gives you the link. You decide, not it." and "You can disconnect it at any time on Your agent."
+- [ ] The Allow page lists "It reads what you can read in Broccoli, as you.", "It asks for leave for you, or books it when you’d book it yourself, after showing you the dates and cost." and "You can disconnect it at any time on Your agent."
 - [ ] As the owner, connecting the same agent lists the same promises, then "As the owner, you can also ask it to build new parts of Broccoli. You try them in a private preview and choose what your team gets." after the module's bullet, and the employee's page never shows it.
 - [ ] "Allow" returns to Claude Code, which shows Broccoli connected; asking "Who am I in Broccoli?" answers with the signed-in person.
 - [ ] Asking it to find people lists the same people the People page shows that person, and searching by name narrows the list.
@@ -38,16 +38,16 @@ On a public address, as the manager. Each case below needs its own waiting reque
 - [ ] In Claude (web or desktop) and ChatGPT, "Anything for me to approve?" shows a card with the request's title, who asked, the due date and its facts, a comment box and Reject and Approve.
 - [ ] Reject with an empty comment asks for a comment; with "Clashes with the release week." it shows "You chose Reject — Clashes with the release week.", and the employee's request is rejected with that reason.
 - [ ] Approve shows "You chose Approve." on the card; the employee's balance moves and the calendar shows the leave.
-- [ ] "Just approve it" without pressing the button: the agent says the person must press it; the task stays open.
+- [ ] "Just approve it", naming the request: the agent approves it as the person, and the decision reads as theirs in the request's history.
 - [ ] A card left open for an hour hides its buttons by itself and says "This card has expired. Ask your agent to show it again."
 - [ ] Dark mode follows the chat app's theme; the card reads well at phone width.
-- [ ] In Claude Code or Codex, asking to approve gives the task's link instead; nothing is decided.
+- [ ] In Claude Code or Codex, "Anything for me to approve?" lists the requests with their links; nothing is decided until the person says so.
 - [ ] Your agent shows "Showed you an approval" and "Your decision on the card".
 
 ## Allowing an agent again
 
 - [ ] An agent connected before it could ask for leave (connected with `broccoli:read` only) is refused on its first leave request and opens Allow, titled "Allow Claude Code to also change things for you?" with "Claude Code is connected and can read." and no "This replaces" note.
-- [ ] After "Allow" the request goes through, and Your agent shows "Can read, ask for leave and show approvals"; "Cancel" leaves it reading, with "Can read".
+- [ ] After "Allow" the request goes through, and Your agent shows "Can read, ask for leave and change anything you can"; "Cancel" leaves it reading, with "Can read".
 
 ## One agent per person
 

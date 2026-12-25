@@ -91,7 +91,7 @@ test("a reconnected agent can read its person's run logs", async ({ live, runId 
   expect(await service.readLogs(agent, { ...logQuery, runId })).toMatchObject(logsPage);
 });
 
-test("reads only the latest ended run's archived page with the existing audience", async ({
+test("the owner's agents read the latest ended run's archived page, but not its mail", async ({
   live,
   runId,
 }) => {
@@ -111,11 +111,12 @@ test("reads only the latest ended run's archived page with the existing audience
   });
 
   expect(await service.readLogs(live.agent, { ...logQuery, runId })).toEqual(archivedPage);
-  await expect(service.readLogs(otherAgent, { ...logQuery, runId })).rejects.toMatchObject(missing);
+  expect(await service.readLogs(otherAgent, { ...logQuery, runId })).toEqual(archivedPage);
   await expect(service.readMail(live.agent, { ...read, runId })).rejects.toMatchObject({
     reason: "RUN_ENDED",
   });
-  expect(calls).toEqual([expect.stringMatching(`^/v1/runs/${runId}/ended-logs\\?`)]);
+  expect(calls).toHaveLength(2);
+  expect(calls[0]).toMatch(`/v1/runs/${runId}/ended-logs?`);
 });
 
 test.for([

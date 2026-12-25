@@ -53,7 +53,7 @@ test("shows the owner the release, the previous build and the changes recorded s
   });
 });
 
-test("requires the owner's own session before reading a release or checking capability", async ({
+test("requires the owner's own identity before reading a release or checking capability", async ({
   orm,
   transact,
 }) => {
@@ -74,15 +74,7 @@ test("requires the owner's own session before reading a release or checking capa
       message: "Stop acting as someone else to do this.",
     });
   }
-  for (const ctx of [
-    ADMIN,
-    EMPLOYEE,
-    SETUP_HOLDER,
-    SETUP_EXTERNAL_AGENT,
-    SYSTEM,
-    ownerAgent(orm, ["broccoli:read"]),
-    ownerAgent(orm, ["broccoli:read", "broccoli:write"]),
-  ]) {
+  for (const ctx of [ADMIN, EMPLOYEE, SETUP_HOLDER, SETUP_EXTERNAL_AGENT, SYSTEM]) {
     for (const request of requests(ctx)) {
       await expect(request).rejects.toMatchObject({
         code: "FORBIDDEN",
@@ -92,13 +84,19 @@ test("requires the owner's own session before reading a release or checking capa
   }
 });
 
-test("reports invalid and unknown release IDs to the owner", async ({ orm, transact }) => {
+test("reports invalid and unknown release IDs to the owner and their agent", async ({
+  orm,
+  transact,
+}) => {
   const service = reverts(orm, transact);
-  for (const releaseId of ["invalid", randomUUID()]) {
-    await expect(service.revertPreview(OWNER, releaseId)).rejects.toMatchObject({
-      code: "NOT_FOUND",
-      message: "This release doesn't exist.",
-    });
+  const agent = ownerAgent(orm, ["broccoli:read", "broccoli:write"]);
+  for (const ctx of [OWNER, agent]) {
+    for (const releaseId of ["invalid", randomUUID()]) {
+      await expect(service.revertPreview(ctx, releaseId)).rejects.toMatchObject({
+        code: "NOT_FOUND",
+        message: "This release doesn't exist.",
+      });
+    }
   }
 });
 
@@ -128,6 +126,18 @@ test("records one revert request and returns the same request on a retry", async
   });
   expect(await service.revertRelease(OWNER, input)).toEqual({ ...requested, created: false });
   expect(await moduleBuildsRepository(orm).findApproval(second.id)).toEqual(requested.release);
+});
+
+test("lets the owner's agent revert a release", async ({ orm, transact }) => {
+  const { second } = await liveWithTwoReleases(orm);
+  const service = reverts(orm, transact);
+  const agent = ownerAgent(orm, ["broccoli:read", "broccoli:write"]);
+  const { evidence } = await service.revertPreview(agent, second.releaseId!);
+
+  const input = { releaseId: second.releaseId!, evidence, acknowledged: true };
+  const requested = await service.revertRelease(agent, input);
+
+  expect(requested.created).toBe(true);
 });
 
 test("refuses a preview made stale by another edit that keeps the counts equal", async ({

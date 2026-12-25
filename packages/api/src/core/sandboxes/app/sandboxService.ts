@@ -14,7 +14,6 @@ import {
   SANDBOX_DATABASE_SIZE_LIMIT,
   SANDBOX_NOT_FOUND,
   SANDBOX_SLOTS,
-  sandboxesShownTo,
   type SandboxEndReason,
   type SandboxRunState,
   type SandboxStartingDatabase,
@@ -280,7 +279,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     async status(ctx, { sandboxId }) {
       requireSandboxCaller(ctx);
       const runs = sandboxRepository(orm);
-      const shown = await runs.listSandboxes({ ...sandboxesShownTo(ctx), sandboxId });
+      const shown = await runs.listSandboxes({ sandboxId });
       if (sandboxId !== undefined && shown.length === 0) throw notFound();
       if (sandboxId !== undefined && ctx.agentConnection) await runs.touch(sandboxId, clock());
       return { sandboxes: await statusesOf(live, shown) };

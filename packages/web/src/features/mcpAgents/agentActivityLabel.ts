@@ -64,6 +64,8 @@ export function agentActivityLabel({ tool, resultCount }: AgentCall): string {
       return t("mcpAgents.activity.whoAmI");
     case "sandbox_module_guide":
       return t("mcpAgents.activity.moduleGuide");
+    case "find_operations":
+      return t("mcpAgents.activity.findOperations");
     case "find_people":
       return resultCount === null || resultCount === undefined
         ? t("mcpAgents.activity.findPeople")
@@ -77,7 +79,7 @@ export function agentActivityLabel({ tool, resultCount }: AgentCall): string {
     case "decide_approval":
       return t("mcpAgents.activity.decideApproval");
     default:
-      return moduleToolLabel(tool) ?? t("mcpAgents.activity.otherTool");
+      return moduleToolLabel(tool) ?? operationLabel(tool) ?? t("mcpAgents.activity.otherTool");
   }
 }
 
@@ -117,6 +119,19 @@ export function agentActivityAnnouncement(count: number): string {
   return count === 1
     ? t("mcpAgents.activity.newCall")
     : t("mcpAgents.activity.newCalls", { count: String(count) });
+}
+
+/** An operation in words, such as "Time off: change type"; a tool, whose name has `_`, is none. */
+function operationLabel(name: string): string | undefined {
+  if (name.includes("_")) return undefined;
+  const words = name
+    .split(".")
+    .slice(-2) // A module's own name may have dots, such as "acme.parking".
+    .join(": ")
+    .replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`)
+    .replace(/^my /, "your ")
+    .replace(/\b(ai|mcp|url)\b/g, (short) => short.toUpperCase());
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /** A module's label for its tool, whether the build runs it or not: past calls stay readable. */

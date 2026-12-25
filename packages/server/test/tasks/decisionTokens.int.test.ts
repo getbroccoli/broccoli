@@ -92,16 +92,40 @@ test("an invalid rejection with a fresh card token leaves the token usable", asy
   expect(done).toMatchObject({ status: "done", result: { code: "approved", comment: null } });
 });
 
-test("a decision without a token leaves the agent's task open", async ({ orm, seed }) => {
-  const { tasks, managerAgent, task } = await pendingRequest(orm, seed);
-
-  await expect(tasks.markDone(managerAgent, task.id, { result: approved })).rejects.toMatchObject(
-    invalidToken,
+test("an agent decides its person's task without a card", async ({ orm, seed }) => {
+  const { tasks, managerAgent, task, requests, requester, request } = await pendingRequest(
+    orm,
+    seed,
   );
-  expect(await tasks.readTask(managerAgent, task.id)).toMatchObject({
-    status: "to_do",
-    result: null,
+
+  await tasks.markDone(managerAgent, task.id, { result: approved });
+
+  expect((await requests.readStatuses(requester, [request.id])).get(request.id)).toMatchObject({
+    status: "approved",
   });
+});
+
+test("a read-only agent cannot decide its person's task", async ({ orm, seed }) => {
+  const { tasks, managerId, task } = await pendingRequest(orm, seed);
+  const readOnly = signedIn(orm, {
+    employeeId: managerId,
+    profiles: ["EMPLOYEE"],
+    agentConnection: { id: "rachel-agent", scopes: ["broccoli:read"] },
+  });
+
+  await expect(tasks.markDone(readOnly, task.id, { result: approved })).rejects.toMatchObject({
+    code: "FORBIDDEN",
+    message: "Allow your agent to change things in Broccoli first.",
+  });
+});
+
+test("an agent of someone who doesn't hold the task cannot decide it", async ({ orm, seed }) => {
+  const { tasks, manager, requesterAgent, task } = await pendingRequest(orm, seed);
+
+  await expect(tasks.markDone(requesterAgent, task.id, { result: approved })).rejects.toMatchObject(
+    { code: expect.stringMatching(/FORBIDDEN|NOT_FOUND/) as string },
+  );
+  expect(await tasks.readTask(manager, task.id)).toMatchObject({ status: "to_do" });
 });
 
 test("a used decision token cannot finish another open task of the same holder", async ({
@@ -210,7 +234,7 @@ const approved = { code: "approved", comment: null };
 const invalidToken = {
   code: "FORBIDDEN",
   message:
-    "Your agent can't decide this. Press the button on the card, or open the task in Broccoli.",
+    "This card can't decide this task. Ask your agent to show it again, or open the task in Broccoli.",
 };
 
 /** The built-in manager approval's choice task, with the manager's writable agent. */

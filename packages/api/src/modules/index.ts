@@ -423,6 +423,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
       tasks,
       moduleOptions,
       toolParts: agentAccess.toolParts,
+      appPages: () => appPages,
       agentTokens: agentAccess.tokens,
       sandboxSettings: settings,
       buildApprovals,

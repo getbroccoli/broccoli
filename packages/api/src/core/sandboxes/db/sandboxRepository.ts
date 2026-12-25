@@ -32,8 +32,8 @@ export interface SandboxRepository {
   lock(sandboxId: string): Promise<StoredSandbox | null>;
   /** Locks these sandbox rows in id order, the order every lock of two sandboxes takes. */
   lockInOrder(sandboxIds: readonly string[]): Promise<StoredSandbox[]>;
-  /** Every sandbox, or only this person's agent-slot preview, newest use first; only `sandboxId` when given. */
-  listSandboxes(filter: { createdBy?: string; sandboxId?: string }): Promise<StoredSandbox[]>;
+  /** Every sandbox, newest use first; only `sandboxId` when given. */
+  listSandboxes(filter: { sandboxId?: string }): Promise<StoredSandbox[]>;
   /** Each sandbox's live run, else its most recent one; sandboxes without runs are missing. */
   findCurrentRuns(sandboxIds: readonly string[]): Promise<StoredSandboxRun[]>;
   /** The name and email of each user who created a sandbox. */
@@ -118,18 +118,11 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
         .orderBy(asc(sandboxes.id))
         .for("update");
     },
-    async listSandboxes({ createdBy, sandboxId }) {
+    async listSandboxes({ sandboxId }) {
       return orm()
         .select()
         .from(sandboxes)
-        .where(
-          and(
-            sandboxId === undefined ? undefined : eq(sandboxes.id, sandboxId),
-            createdBy === undefined
-              ? undefined
-              : and(eq(sandboxes.slot, "AGENT"), eq(sandboxes.createdBy, createdBy)),
-          ),
-        )
+        .where(sandboxId === undefined ? undefined : eq(sandboxes.id, sandboxId))
         .orderBy(desc(sandboxes.lastUsedAt), asc(sandboxes.id));
     },
     async findCurrentRuns(sandboxIds) {

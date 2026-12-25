@@ -125,7 +125,6 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
       restartSandbox: (_parent, { input }, context) =>
         payload(async () => {
           const ctx = context.getActor();
-          // Settings restarts as the owner; an agent restarts its preview through its own tools.
           requireBuildOwner(ctx, OWNER_RESTART_REFUSAL);
           await service().startStored(ctx, {
             sandboxId: input.id,
