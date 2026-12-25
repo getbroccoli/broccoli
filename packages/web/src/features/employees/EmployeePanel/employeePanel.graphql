@@ -43,6 +43,26 @@ mutation UpdateEmployee($input: EmployeeUpdateInput!) {
   }
 }
 
+mutation RemoveEmployeeAvatar($input: EmployeeRemoveAvatarInput!) {
+  employees {
+    removeAvatar(input: $input) {
+      employee {
+        id
+        avatarUrl
+      }
+      historyLine {
+        ...RecordHistory_line @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
 mutation SetPermissionProfiles($input: EmployeeSetPermissionProfilesInput!) {
   employees {
     setPermissionProfiles(input: $input) {

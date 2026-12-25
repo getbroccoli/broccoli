@@ -10,7 +10,7 @@ import {
   employmentRepository,
 } from "../db";
 
-/** The fields an employee update may change, by their input names; `avatar` arrives with the photo upload. */
+/** The employee fields a caller may change, by their input names; `avatar` has its own upload. */
 const EDITABLE_FIELDS = [
   "firstName",
   "lastName",

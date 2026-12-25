@@ -6,7 +6,7 @@ export interface Browser {
   postWithOpenBody(path: string, length: number): Promise<Response>;
   postForm(path: string, body: URLSearchParams, formOrigin: string): Promise<Response>;
   post(path: string, body: unknown, headers?: Record<string, string>): Promise<Response>;
-  put(path: string, body: Buffer): Promise<Response>;
+  put(path: string, body: Buffer, headers?: Record<string, string>): Promise<Response>;
   get(path: string): Promise<Response>;
   /** Answers a redirect with the redirect itself instead of following it. */
   getManual(path: string): Promise<Response>;
@@ -98,7 +98,7 @@ export function createBrowser(baseUrl: string | (() => string), origin?: string)
     postForm: (path: string, body: URLSearchParams, formOrigin: string) =>
       request(path, "POST", body, "manual", formOrigin),
     post: (path, body, headers) => request(path, "POST", body, "follow", origin, headers),
-    put: (path: string, body: Buffer) => request(path, "PUT", body),
+    put: (path, body, headers) => request(path, "PUT", body, "follow", origin, headers),
     get: (path: string) => request(path, "GET"),
     getManual: (path: string) => request(path, "GET", undefined, "manual"),
     graphql: (query: string, variables?: Record<string, unknown>) =>

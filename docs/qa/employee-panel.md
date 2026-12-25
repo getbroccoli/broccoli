@@ -29,6 +29,15 @@ A manual check of opening a person from People, their tabs, editing them in plac
 - [ ] The People row shows the new values after Save.
 - [ ] Clearing the first name, or entering an email another person has, keeps the field open with "Enter a value." or "Another person has this email." and saves nothing; typing a correction keeps the field open.
 
+## Photo
+
+- [ ] Signed in as an employee, your own panel shows a camera badge on the photo; a colleague's panel shows the photo alone.
+- [ ] Without a photo, clicking the initials opens the file picker; a PNG, JPG or WebP shows at once on the panel, in the People row and in the profile menu.
+- [ ] With a photo, clicking it (or Enter on it) offers Change photo and Remove photo; removing it shows the initials again. Focus stays on the photo after either, or on a field you moved to meanwhile.
+- [ ] A colleague who reloads sees the new photo.
+- [ ] History gets one line, "changed the photo", per change.
+- [ ] A text file renamed to `.png`, or an image over 15 MB, shows "Choose a PNG, JPG or WebP image up to 15 MB." and keeps the photo.
+
 ## Manager
 
 - [ ] Job shows Manager under Job title: "—" without one, else the manager's name.

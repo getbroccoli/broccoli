@@ -13,6 +13,7 @@ import { createActingAsService } from "../../core/instance";
 import {
   type BankAccountService,
   createDepartmentService,
+  createEmployeeAvatarService,
   createEmployeeManagerService,
   createEmployeePermissionService,
   createEmployeeReadService,
@@ -40,6 +41,7 @@ import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 export {
   createBankAccountService,
   createDepartmentService,
+  createEmployeeAvatarService,
   createEmployeeInviteService,
   createEmployeeManagerService,
   createEmployeePermissionService,
@@ -77,6 +79,7 @@ export type {
   BankAccountService,
   BankDetails,
   DepartmentService,
+  EmployeeAvatarService,
   EmployeeInviteService,
   EmployeeManagerService,
   EmployeePermissionService,
@@ -128,6 +131,7 @@ export function employeesModule({
 }): BuiltInModuleManifest {
   const services = {
     ...createEmployeeService({ ...dependencies, customFields }),
+    ...createEmployeeAvatarService(dependencies),
     ...createEmployeeReadService({ ...dependencies, customFields }),
     ...createEmployeeManagerService(dependencies),
     ...createEmployeePermissionService({ ...dependencies, profiles }),
