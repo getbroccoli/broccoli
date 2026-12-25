@@ -32,10 +32,11 @@ export function HolidayCalendarPicker({ value, onChange, label, disabled }: Prop
   };
 
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+    <div role="group" aria-label={label} className="flex w-full flex-wrap gap-2 sm:w-90">
       <SearchablePicker
         label={t("holidays.picker.country")}
         text={country?.name ?? (data && !value ? t("holidays.picker.chooseCountry") : empty)}
+        selected={country?.code ?? null}
         options={countries.map(({ code, name, calendars }) => ({
           id: code,
           name,
@@ -51,6 +52,7 @@ export function HolidayCalendarPicker({ value, onChange, label, disabled }: Prop
         <SearchablePicker
           label={t("holidays.picker.region")}
           text={regionName(country.calendars.find(({ code }) => code === value)!)}
+          selected={value}
           options={country.calendars.map((calendar) => ({
             id: calendar.code,
             name: regionName(calendar),

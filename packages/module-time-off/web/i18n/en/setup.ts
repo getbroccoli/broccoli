@@ -26,6 +26,8 @@ export const setupEn = {
     "Each location’s people get its public holidays, and so do people added there later.",
   "setup.timeOff.locationsHintSuggested":
     "Each location’s people get its public holidays, and so do people added there later. Check the ones Broccoli filled in from the names.",
+  "setup.timeOff.ukOnlyPolicy":
+    "The {days} days with bank holidays booked from them are only for companies in the UK, so {selected} days with public holidays on top is selected above.",
   "setup.timeOff.checking": "Checking your locations…",
   "setup.timeOff.locationCalendar": "Public holidays for {location}",
   "setup.timeOff.people": "{count} people",

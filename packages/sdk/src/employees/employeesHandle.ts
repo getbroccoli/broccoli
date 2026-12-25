@@ -33,7 +33,7 @@ export interface Employees {
     employeeIds: readonly string[],
   ): Promise<Map<string, CalendarDate>>;
   /**
-   * Sets up each nation's terms on its working week in the caller's transaction; refuses a caller
+   * Sets up each holiday calendar's terms on its working week in the caller's transaction; refuses a caller
    * without setup access to manage the workspace.
    */
   setUpTerms(ctx: SecurityContext, tx: Tx, setup: TermsSetup): Promise<SetUpTerms>;

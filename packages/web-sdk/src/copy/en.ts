@@ -135,6 +135,7 @@ export const sharedEn = {
   "holidays.picker.region": "Region",
   "holidays.picker.chooseCountry": "Choose a country",
   "holidays.picker.wholeCountry": "National holidays only",
+  "holidays.picker.selected": "Selected",
   "holidays.picker.noData": "No data yet",
   "holidays.picker.noMatch": "No matches",
   "holidays.picker.loading": "Loading countries…",

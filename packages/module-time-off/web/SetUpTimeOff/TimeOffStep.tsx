@@ -20,6 +20,7 @@ import { mostUsedCalendar, timeOffChoiceOf } from "./setupCalendars";
 import { readTimeOffSetup, saveTimeOffSetup, type TimeOffSetupState } from "./timeOffChoice";
 import { DEFAULT_ANNUAL_LEAVE_POLICY_KEY, DEFAULT_WEEK } from "./timeOffOptions";
 import { useLocationCalendars } from "./useLocationCalendars";
+import { UkOnlyPolicyNotice } from "./UkOnlyPolicyNotice";
 import { WeekCards } from "./WeekCards";
 import { t } from "../i18n";
 
@@ -53,30 +54,35 @@ export function TimeOffStep({ search }: Props) {
   const hasLocations = locations.length > 0;
   const { calendarOf, checking, suggested } = useLocationCalendars(locations, picked);
 
-  const chosen = locations.flatMap(({ name }) => {
+  const chosen = locations.flatMap(({ name, peopleCount: count }) => {
     const calendar = calendarOf(name);
-    return calendar ? [{ name, calendar }] : [];
+    return calendar ? [{ name, calendar, peopleCount: count }] : [];
   });
   const peopleCount = data?.import.readyEmployeeCount ?? 0;
   const withoutLocation =
     peopleCount - locations.reduce((sum, { peopleCount: count }) => sum + count, 0);
-  const defaultCalendar =
-    state.calendar ?? mostUsedCalendar(chosen.map(({ calendar }) => calendar));
+  const defaultCalendar = state.calendar ?? mostUsedCalendar(chosen);
   const calendars = new Set([defaultCalendar, ...chosen.map(({ calendar }) => calendar)]);
   const everyoneInUk = [...calendars].every(isUkCalendar);
+  // One total for everyone needs one calendar for everyone, known only once each location has its own.
+  const oneUkCalendar =
+    data !== undefined &&
+    everyoneInUk &&
+    calendars.size === 1 &&
+    chosen.length === locations.length;
   const { data: bankHolidays } = useQuery(BankHolidaysOfYearDocument, {
     variables: { calendar: defaultCalendar, year: new Date().getFullYear() },
-    skip: !everyoneInUk || calendars.size > 1 || chosen.length < locations.length,
+    skip: !oneUkCalendar,
   });
 
   // The policy with public holidays included is the UK's legal minimum, so only the UK is offered it.
-  const policies = (data?.timeOffSetup.annualLeavePolicies ?? []).filter(
-    ({ bankHolidaysOnTop }) => everyoneInUk || bankHolidaysOnTop,
-  );
+  const allPolicies = data?.timeOffSetup.annualLeavePolicies ?? [];
+  const policies = allPolicies.filter(({ bankHolidaysOnTop }) => everyoneInUk || bankHolidaysOnTop);
   const policyKey =
     policies.find(({ key }) => key === state.policyKey)?.key ??
     policies[0]?.key ??
     DEFAULT_ANNUAL_LEAVE_POLICY_KEY;
+  const unofferedPick = allPolicies.find(({ key }) => key === state.policyKey && key !== policyKey);
   const week = state.week ?? DEFAULT_WEEK;
 
   const go = (next: Partial<TimeOffSetupState>) => {
@@ -149,7 +155,7 @@ export function TimeOffStep({ search }: Props) {
                 policies={policies}
                 selectedKey={policyKey}
                 everyoneInUk={everyoneInUk}
-                bankHolidays={bankHolidays?.publicHolidays.length ?? null}
+                bankHolidays={(oneUkCalendar && bankHolidays?.publicHolidays.length) || null}
                 onSelect={(key) => change({ policyKey: key })}
               />
             </Question>
@@ -193,6 +199,7 @@ export function TimeOffStep({ search }: Props) {
                 />
               )}
             </Question>
+            {unofferedPick && <UkOnlyPolicyNotice picked={unofferedPick} selected={policies[0]} />}
             {calendarMissing && chosen.length < locations.length && (
               <p role="alert" className="text-sm text-destructive">
                 {t("setup.timeOff.calendarMissing")}

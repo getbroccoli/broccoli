@@ -52,10 +52,13 @@ export function AllowanceCard({ employeeId, type, period, adjustFor }: Props) {
           label={t("people.panel.timeOff.entitlement")}
           value={formatDayCount(type.entitlement ?? 0)}
         />
-        <TimeOffFigure
-          label={t("people.panel.timeOff.bankHolidays")}
-          value={formatDayCount(type.bankHolidays ?? 0)}
-        />
+        {/* Nothing is taken where public holidays come on top of the allowance. */}
+        {!!type.bankHolidays && (
+          <TimeOffFigure
+            label={t("people.panel.timeOff.bankHolidays")}
+            value={formatDayCount(type.bankHolidays)}
+          />
+        )}
         <TimeOffFigure label={t("people.panel.timeOff.used")} value={formatDayCount(type.used)} />
         <TimeOffFigure
           label={t("people.panel.timeOff.remaining")}

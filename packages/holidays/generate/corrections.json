@@ -5,7 +5,7 @@
     "DE": [
       {
         "code": "DE-BY-CATHOLIC",
-        "name": "Bavaria (Catholic municipality)",
+        "name": "Bavaria (with Assumption Day, 15 August)",
         "subdivision": "BY",
         "categories": ["public", "catholic"]
       }
@@ -20,6 +20,7 @@
   },
   "regionCodes": { "DE-AUGSBURG": "DE-BY-AUGSBURG" },
   "regionNames": {
+    "DE-Augsburg": "Bavaria (Augsburg)",
     "DE-BY": "Bavaria",
     "DE-HE": "Hesse",
     "DE-MV": "Mecklenburg-Western Pomerania",

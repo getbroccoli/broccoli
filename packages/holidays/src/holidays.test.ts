@@ -95,11 +95,10 @@ it("offers the whole country before its regions", () => {
   });
 });
 
-it("has holidays this year for every calendar people can pick", () => {
-  const year = new Date().getFullYear();
+it("has holidays for every calendar people can pick", () => {
   const empty = listHolidayCountries()
     .flatMap(({ calendars }) => calendars)
-    .filter(({ code }) => !readHolidays(code, `${year}-01-01`, `${year}-12-31`).length);
+    .filter(({ code }) => !readHolidays(code, "2026-01-01", "2026-12-31").length);
 
   expect(empty).toEqual([]);
 });

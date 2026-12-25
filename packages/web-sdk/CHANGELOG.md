@@ -4,7 +4,7 @@
 
 ### Added
 
-- `HolidayCalendarPicker` in `@getbroccoli/web-sdk/terms`: picks a country, then a region, whose public holidays apply.
+- `HolidayCalendarPicker` in `@getbroccoli/web-sdk/terms`: picks a country, then a region, whose public holidays apply. It takes a fixed width from 640px, and the full width below.
 - `holidaysOf` in `@getbroccoli/web-sdk/terms`: a calendar's holidays in words, "Scotland bank holidays" or "Germany – Berlin public holidays"; `isUkCalendar` tells the two apart.
 
 ### Changed

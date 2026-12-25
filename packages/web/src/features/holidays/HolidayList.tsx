@@ -34,7 +34,7 @@ export function HolidayList({ calendar, year }: Props) {
     <ul className="divide-y divide-border rounded-xl border border-border">
       {data.publicHolidays.map(({ date, name }) => (
         <li key={date} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 px-4 py-2.5">
-          <time dateTime={date} className="w-52 shrink-0 text-sm text-muted-foreground">
+          <time dateTime={date} className="w-full shrink-0 sm:w-52 text-sm text-muted-foreground">
             {weekdayDayMonth(date)}
           </time>
           <span className="min-w-0 flex-1 text-sm font-medium">{name}</span>

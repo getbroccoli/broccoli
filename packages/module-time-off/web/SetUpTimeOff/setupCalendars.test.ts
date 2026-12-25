@@ -2,8 +2,20 @@ import { expect, it } from "vitest";
 
 import { mostUsedCalendar, timeOffChoiceOf } from "./setupCalendars";
 
-it("starts people without a location on the calendar most locations use", () => {
-  expect(mostUsedCalendar(["GB-ENG", "DE-BE", "DE-BE"])).toBe("DE-BE");
+it("starts people without a location on the calendar most people use", () => {
+  const locations = [
+    { calendar: "GB-ENG", peopleCount: 9 },
+    { calendar: "DE-BE", peopleCount: 3 },
+    { calendar: "DE-BE", peopleCount: 4 },
+  ];
+
+  expect(mostUsedCalendar(locations)).toBe("GB-ENG");
+});
+
+it("prefers England and Wales over a calendar as many people use", () => {
+  const locations = ["DE-BE", "GB-ENG", "DE-BY"].map((calendar) => ({ calendar, peopleCount: 2 }));
+
+  expect(mostUsedCalendar(locations)).toBe("GB-ENG");
 });
 
 it("starts people on England and Wales while no location has a calendar", () => {

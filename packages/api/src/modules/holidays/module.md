@@ -1,6 +1,6 @@
 # Holidays
 
-The public holidays of every country and region, and whose apply to whom. Always on: the page **Holidays** shows them to everyone, and time off and business days read them.
+The public holidays of every country and region, and whose apply to whom. Always on: the page **Public holidays** shows them to everyone, and time off and business days read them.
 
 A calendar and one of its days, as `publicHolidays(calendar: "DE-BY", year: 2027)` answers:
 

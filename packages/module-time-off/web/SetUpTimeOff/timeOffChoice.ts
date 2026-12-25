@@ -21,9 +21,7 @@ export interface TimeOffSetupState {
 export function readTimeOffSetup(): TimeOffSetupState {
   try {
     const stored = sessionStorage.getItem(KEY);
-    return stored === null
-      ? inMemory
-      : (JSON.parse(stored, withCalendarCodes) as TimeOffSetupState);
+    return stored === null ? inMemory : parseStored(stored);
   } catch {
     return inMemory;
   }
@@ -48,7 +46,14 @@ export function clearTimeOffSetup(): void {
   }
 }
 
-/** Reads a page kept from before calendars had codes, so an update mid-setup keeps the owner's picks. */
+/** Also reads a page kept from before calendars had codes, so an update mid-setup keeps the owner's picks. */
+function parseStored(stored: string): TimeOffSetupState {
+  const { nation, ...state } = JSON.parse(stored, withCalendarCodes) as TimeOffSetupState & {
+    nation?: string;
+  };
+  return nation === undefined ? state : { ...state, calendar: nation };
+}
+
 function withCalendarCodes(key: string, value: unknown): unknown {
   return key === "locationName" ? value : (EARLIER_CALENDARS.get(value) ?? value);
 }

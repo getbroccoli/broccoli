@@ -1,7 +1,7 @@
-/** English copy of the Holidays page. */
+/** English copy of the Public holidays page. */
 export const holidaysEn = {
-  "holidays.title": "Holidays",
-  "holidays.description": "Public holidays in any country or region.",
+  "holidays.title": "Public holidays",
+  "holidays.description": "For any country or region, a year at a time.",
   "holidays.calendar": "Whose public holidays to show",
   "holidays.previousYear": "Previous year",
   "holidays.nextYear": "Next year",

@@ -72,7 +72,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch --create "$BRANCH"
-          git add packages/holidays
+          git add packages/holidays/data/*.holidays.json packages/holidays/generate/gov-uk-dates.json packages/holidays/generate/generate.py
           git commit --message "chore(holidays): update public holiday dates (no-changelog)"
           git push --force origin "$BRANCH"
           if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then

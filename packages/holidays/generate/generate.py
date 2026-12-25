@@ -43,7 +43,11 @@ def main():
             holidays.list_supported_countries(include_aliases=False).items()
         )
     ]
-    problems = [*lost_data(countries), *uk_differences(countries, gov_uk)]
+    problems = [
+        *lost_data(countries),
+        *calendars_without_days(countries, str(options.until - YEARS_AHEAD)),
+        *uk_differences(countries, gov_uk),
+    ]
     if problems:
         sys.exit("Nothing was written:\n" + "\n".join(problems))
     for country in countries:
@@ -181,7 +185,7 @@ def merge_days(days_by_calendar):
 
 
 def lost_data(countries):
-    """A calendar people may already use never disappears or loses its days."""
+    """A calendar people may already use never disappears."""
     built = {country["code"]: country for country in countries}
     for file in sorted(DATA.glob("*.holidays.json")):
         shipped = read_json(file)
@@ -189,7 +193,18 @@ def lost_data(countries):
         codes = {calendar["code"] for calendar in kept["calendars"]}
         for calendar in shipped["calendars"]:
             if calendar["code"] not in codes:
-                yield f"{calendar['code']} was published before and has no days now."
+                yield f"{calendar['code']} was published before and is gone now."
+
+
+def calendars_without_days(countries, year):
+    """Every calendar offered has days in the year people pick it in."""
+    for country in countries:
+        for code in (calendar["code"] for calendar in country["calendars"]):
+            if not any(
+                day.startswith(year) and (not calendars or code in calendars[0])
+                for day, _, *calendars in country["days"]
+            ):
+                yield f"{code} has no days in {year}."
 
 
 def uk_differences(countries, gov_uk):

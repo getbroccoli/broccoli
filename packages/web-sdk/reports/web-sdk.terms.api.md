@@ -433,6 +433,7 @@ const sharedEn: {
     readonly "holidays.picker.region": "Region";
     readonly "holidays.picker.chooseCountry": "Choose a country";
     readonly "holidays.picker.wholeCountry": "National holidays only";
+    readonly "holidays.picker.selected": "Selected";
     readonly "holidays.picker.noData": "No data yet";
     readonly "holidays.picker.noMatch": "No matches";
     readonly "holidays.picker.loading": "Loading countries…";

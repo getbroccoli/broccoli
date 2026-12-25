@@ -4,7 +4,7 @@ import { useState } from "react";
 import { companyToday, HolidayCalendarPicker } from "@getbroccoli/web-sdk/terms";
 import { Button } from "@getbroccoli/web-sdk/ui";
 
-import { MyHolidayCalendarDocument } from "@/__generated__/graphql";
+import { MyHolidayCalendarDocument, PublicHolidaysDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 import { PageHeader } from "@/shell";
 
@@ -13,9 +13,16 @@ import { HolidayList } from "./HolidayList";
 /** The public holidays of any country or region, a year at a time; opens on the viewer's own. */
 export function HolidaysPage() {
   const [picked, setPicked] = useState<string | null>(null);
-  const [year, setYear] = useState(() => Number(companyToday().slice(0, 4)));
+  const thisYear = Number(companyToday().slice(0, 4));
+  const [year, setYear] = useState(thisYear);
   const { data, error } = useQuery(MyHolidayCalendarDocument);
   const calendar = picked ?? data?.myHolidayCalendar ?? null;
+  const { data: listed } = useQuery(PublicHolidaysDocument, {
+    variables: { calendar: calendar ?? "", year },
+    skip: !calendar,
+  });
+  // The arrows stop at the first year without dates, on either side.
+  const pastDates = listed?.publicHolidays.length === 0;
 
   return (
     <>
@@ -32,6 +39,8 @@ export function HolidaysPage() {
               variant="outline"
               size="icon-sm"
               aria-label={t("holidays.previousYear")}
+              disabled={pastDates && year < thisYear}
+              focusableWhenDisabled
               onClick={() => setYear(year - 1)}
             >
               <CaretLeft aria-hidden />
@@ -43,6 +52,8 @@ export function HolidaysPage() {
               variant="outline"
               size="icon-sm"
               aria-label={t("holidays.nextYear")}
+              disabled={pastDates && year > thisYear}
+              focusableWhenDisabled
               onClick={() => setYear(year + 1)}
             >
               <CaretRight aria-hidden />

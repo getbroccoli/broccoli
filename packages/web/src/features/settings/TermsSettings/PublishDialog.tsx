@@ -267,7 +267,7 @@ function changesOf(
   const week = terms.unpublishedWorkingWeek
     ? [
         withReplaced(
-          weekChangeBox(terms.unpublishedWorkingWeek, startDate),
+          weekChangeBox(terms.unpublishedWorkingWeek, startDate, terms.workingWeek),
           terms.workingWeek.filter((row) => row.startDate > startDate).map((row) => row.startDate),
         ),
       ]

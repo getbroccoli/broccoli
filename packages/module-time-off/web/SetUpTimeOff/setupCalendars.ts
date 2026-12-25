@@ -1,10 +1,18 @@
 import type { TurnOnTimeOffInput } from "../__generated__/schema";
 import { DEFAULT_CALENDAR } from "./timeOffOptions";
 
-/** The calendar most locations use, which people without a location start on. */
-export function mostUsedCalendar(calendars: readonly string[]): string {
-  const uses = (calendar: string) => calendars.filter((other) => other === calendar).length;
-  return calendars.toSorted((a, b) => uses(b) - uses(a))[0] ?? DEFAULT_CALENDAR;
+/**
+ * The calendar most people use, which people without a location start on; England and Wales where
+ * no other has more.
+ */
+export function mostUsedCalendar(
+  locations: readonly { calendar: string; peopleCount: number }[],
+): string {
+  const people = new Map([[DEFAULT_CALENDAR, 0]]);
+  for (const { calendar, peopleCount } of locations) {
+    people.set(calendar, (people.get(calendar) ?? 0) + peopleCount);
+  }
+  return [...people].toSorted(([, a], [, b]) => b - a)[0]![0];
 }
 
 /** What setup's last page sends: terms for each calendar in use, and each location's calendar. */
