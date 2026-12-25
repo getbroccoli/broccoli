@@ -1,6 +1,7 @@
 {
   "refusedPackages": ["@getbroccoli/module-*", "@getbroccoli/module-*/**"],
   "elements": {
+    "public/favicon.svg": [],
     "src/main": [
       "src/apollo",
       "src/features/tasks",
@@ -148,6 +149,7 @@
       "src/shell"
     ],
     "src/features/mcpAgents": [
+      "public/favicon.svg",
       "src/__generated__",
       "src/apollo",
       "src/features/auth",

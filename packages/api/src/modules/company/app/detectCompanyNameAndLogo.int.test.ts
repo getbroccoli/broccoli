@@ -38,6 +38,8 @@ test("keeps the domain suggestion and no logo when no brand is found", async ({ 
     suggestedName: "Example",
     logoFileId: null,
     currency: "GBP",
+    chatgptPluginUrl: null,
+    claudePluginUrl: null,
   });
 });
 
@@ -62,6 +64,8 @@ test("does not look up a personal email domain", async ({ orm, seed }) => {
     suggestedName: null,
     logoFileId: null,
     currency: "GBP",
+    chatgptPluginUrl: null,
+    claudePluginUrl: null,
   });
 });
 
@@ -90,6 +94,8 @@ test("logs a failed lookup and resolves without storing a brand", async ({ orm, 
     suggestedName: "Example",
     logoFileId: null,
     currency: "GBP",
+    chatgptPluginUrl: null,
+    claudePluginUrl: null,
   });
   expect(logs.length).toBeGreaterThan(0);
 });

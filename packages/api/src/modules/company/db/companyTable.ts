@@ -11,6 +11,8 @@ export const company = pgTable(
     name: text("name"),
     /** The ISO 4217 code new money amounts start in. */
     currency: char("currency", { length: 3 }).notNull().default("GBP"),
+    chatgptPluginUrl: text("chatgpt_plugin_url"),
+    claudePluginUrl: text("claude_plugin_url"),
     brandName: text("brand_name"),
     /** A new file for every stored logo, so its URL can be cached for good. */
     logoFileId: uuid("logo_file_id").references(() => files.id),

@@ -1,0 +1,29 @@
+query AgentPlugins {
+  setup {
+    id
+    mode
+  }
+  company {
+    id
+    chatgptPluginUrl
+    claudePluginUrl
+  }
+}
+
+mutation SetAgentPluginUrl($client: AgentPluginClient!, $url: String) {
+  company {
+    setAgentPluginUrl(client: $client, url: $url) {
+      company {
+        id
+        chatgptPluginUrl
+        claudePluginUrl
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}

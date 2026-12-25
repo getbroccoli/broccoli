@@ -11,6 +11,11 @@ const fileStorage = createFileStorageService();
 export interface CompanyRepository {
   read(): Promise<CompanyRecord>;
   saveName(name: string): Promise<void>;
+  /** Serialises edits to one link and returns its value before the edit. */
+  savePluginUrl(
+    field: "chatgptPluginUrl" | "claudePluginUrl",
+    url: string | null,
+  ): Promise<string | null>;
   /**
    * Stores the first brand lookup's result, with its logo, if any; does nothing once a lookup
    * was stored, so a repeated or late lookup never overrides the owner's changes.
@@ -26,6 +31,8 @@ export interface CompanyRepository {
 export interface CompanyRecord {
   name: string | null;
   currency: string;
+  chatgptPluginUrl: string | null;
+  claudePluginUrl: string | null;
   brandName: string | null;
   logoFileId: string | null;
 }
@@ -38,6 +45,8 @@ export function companyRepository(db: Orm | Tx): CompanyRepository {
         .select({
           name: company.name,
           currency: company.currency,
+          chatgptPluginUrl: company.chatgptPluginUrl,
+          claudePluginUrl: company.claudePluginUrl,
           brandName: company.brandName,
           logoFileId: company.logoFileId,
         })
@@ -50,6 +59,16 @@ export function companyRepository(db: Orm | Tx): CompanyRepository {
 
     saveName: async (name: string): Promise<void> => {
       await orm().update(company).set({ name });
+    },
+
+    async savePluginUrl(field, url) {
+      const [row] = await orm().select({ previous: company[field] }).from(company).for("update");
+      if (!row) throw new Error("The company row is missing; migrations insert it");
+      if (row.previous !== url)
+        await orm()
+          .update(company)
+          .set({ [field]: url });
+      return row.previous;
     },
 
     saveBrandOnce: async (brandName: string | null, logo: RasterImage | null): Promise<void> => {

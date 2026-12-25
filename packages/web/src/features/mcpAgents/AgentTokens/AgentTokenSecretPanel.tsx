@@ -41,7 +41,7 @@ export function AgentTokenSecretPanel({ name, secret, onDone }: Props) {
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
         <div className="flex flex-col gap-2">
           <span className="text-sm font-medium">{t("mcpAgents.tokens.secretLabel")}</span>
-          <CopyableText text={secret} copyLabel={t("mcpAgents.tokens.copyToken")} wrap />
+          <CopyableText text={secret} copyLabel={t("mcpAgents.tokens.copyToken")} />
           <p className="text-sm font-semibold text-destructive">
             {t("mcpAgents.tokens.secretNever")}
           </p>

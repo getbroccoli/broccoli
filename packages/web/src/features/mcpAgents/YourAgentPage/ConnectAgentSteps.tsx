@@ -3,7 +3,9 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "@getbroccoli/web-sdk/ui";
 import { t } from "@/i18n";
 
 import { ClientCommand } from "./ClientCommand";
-import { StepList } from "./StepList";
+import { CopyableText } from "./CopyableText";
+import { WaitingForAgent } from "./WaitingForAgent";
+import { PluginSetup } from "./PluginSetup";
 
 type Props = {
   /** The MCP address the person pastes into their agent. */
@@ -12,6 +14,7 @@ type Props = {
 
 /** How to connect each kind of agent, as tabs. */
 export function ConnectAgentSteps({ address }: Props) {
+  const https = address.startsWith("https://");
   return (
     <Tabs defaultValue="claude" className="gap-4">
       <TabsList aria-label={t("mcpAgents.tabs.label")} className="overflow-x-auto">
@@ -25,23 +28,20 @@ export function ConnectAgentSteps({ address }: Props) {
           {t("mcpAgents.tabs.cli")}
         </TabsTab>
       </TabsList>
-      <TabsPanel value="claude" className="flex flex-col gap-3">
-        <StepList
-          steps={["mcpAgents.claude.step1", "mcpAgents.claude.step2", "mcpAgents.allowInBroccoli"]}
-        />
-        <p className={noteClass}>{t("mcpAgents.claude.note")}</p>
-      </TabsPanel>
-      <TabsPanel value="chatgpt" className="flex flex-col gap-3">
-        <StepList
-          steps={[
-            "mcpAgents.chatgpt.step1",
-            "mcpAgents.chatgpt.step2",
-            "mcpAgents.allowInBroccoli",
-            "mcpAgents.chatgpt.step4",
-          ]}
-        />
-        <p className={noteClass}>{t("mcpAgents.chatgpt.note")}</p>
-      </TabsPanel>
+      {(["CLAUDE", "CHATGPT"] as const).map((client) => (
+        <TabsPanel key={client} value={client.toLowerCase()} className="flex flex-col gap-4">
+          {https ? (
+            <>
+              <PluginSetup client={client} address={address} />
+              <WaitingForAgent />
+            </>
+          ) : (
+            <p className="rounded-lg bg-app-backdrop px-3 py-2 text-sm">
+              {t("mcpAgents.plugin.needsHttps")}
+            </p>
+          )}
+        </TabsPanel>
+      ))}
       <TabsPanel value="cli" className="flex flex-col gap-4">
         <ClientCommand
           client={t("mcpAgents.cli.claudeCode")}
@@ -53,7 +53,12 @@ export function ConnectAgentSteps({ address }: Props) {
           line={`codex mcp add broccoli --url ${address}`}
           then={t("mcpAgents.cli.codexThen")}
         />
-        <p className={noteClass}>{t("mcpAgents.cli.other")}</p>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium">{t("mcpAgents.address.label")}</span>
+          <CopyableText text={address} />
+          <p className={noteClass}>{t("mcpAgents.cli.other")}</p>
+        </div>
+        <WaitingForAgent />
       </TabsPanel>
     </Tabs>
   );

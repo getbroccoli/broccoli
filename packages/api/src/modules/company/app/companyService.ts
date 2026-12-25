@@ -1,5 +1,5 @@
 import type { Logger } from "@getbroccoli/sdk";
-import { invalidInput } from "@getbroccoli/sdk";
+import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import { parseCurrencyCode } from "@getbroccoli/sdk/money";
 import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
 import type { FieldChange } from "@getbroccoli/sdk/records";
@@ -15,7 +15,13 @@ import {
 import type { BrandLookup } from "../../../integrations/brandLookup";
 import { normalizeImage, type RasterImage } from "../../../utils";
 import { type CompanyRecord, companyRepository, saveCompanyCurrency } from "../db";
-import { companyDomain, parseCompanyName, suggestName } from "../domain";
+import {
+  type AgentPluginClient,
+  parseAgentPluginUrl,
+  companyDomain,
+  parseCompanyName,
+  suggestName,
+} from "../domain";
 
 const fileStorage = createFileStorageService();
 const instances = createInstanceService();
@@ -32,6 +38,8 @@ export interface Company {
   currency: string;
   suggestedName: string | null;
   logoFileId: string | null;
+  chatgptPluginUrl: string | null;
+  claudePluginUrl: string | null;
 }
 
 /** Everything that can be done with the company; the adapters call nothing else. */
@@ -43,6 +51,12 @@ export interface CompanyService {
   readCurrency: (ctx: SecurityContext) => Promise<string>;
   /** Sets the company currency new money amounts start in; admins only. */
   setCurrency: (ctx: SecurityContext, currency: string) => Promise<Company>;
+  /** Share or remove the team plugin for one client, without touching anyone’s agent access. */
+  setAgentPluginUrl: (
+    ctx: SecurityContext,
+    client: AgentPluginClient,
+    url: string | null,
+  ) => Promise<Company>;
   /** Replaces the company logo with an image the owner uploaded. */
   saveLogo: (ctx: SecurityContext, bytes: Buffer) => Promise<Company>;
   removeLogo: (ctx: SecurityContext) => Promise<Company>;
@@ -113,6 +127,25 @@ export function createCompanyService({
       if (changed) {
         logger.info({ field: "currency", outcome: "changed" }, "Company setting changed");
       }
+      return view;
+    },
+    async setAgentPluginUrl(ctx, client, url) {
+      ctx.require("MANAGE_WORKSPACE");
+      if (!ctx.user || ctx.actor || ctx.agentConnection) {
+        throw new ApplicationError("FORBIDDEN", "Only a signed-in admin can share a plugin.");
+      }
+      const field = client === "CHATGPT" ? "chatgptPluginUrl" : "claudePluginUrl";
+      const newValue = url === null ? null : parseAgentPluginUrl(client, url);
+      if (url !== null && !newValue) {
+        logger.warn({ field, outcome: "refused", code: "invalid" }, "Company setting refused");
+        throw invalidInput([{ field: "url", code: "invalid" }]);
+      }
+      const view = await transact(async (tx) => {
+        const oldValue = await companyRepository(tx).savePluginUrl(field, newValue);
+        if (oldValue !== newValue) await appendCompanyEdit(ctx, tx, { field, oldValue, newValue });
+        return readCompany(tx);
+      });
+      logger.info({ field, outcome: newValue ? "shared" : "removed" }, "Company plugin link saved");
       return view;
     },
     async saveLogo(ctx, bytes) {
@@ -190,14 +223,12 @@ function requireCompanyRead(ctx: SecurityContext): void {
 
 /** The stored company with the name suggested from its brand or the owner's email domain. */
 async function readCompany(db: Orm | Tx): Promise<Company> {
-  const [{ name, currency, brandName, logoFileId }, owner] = await Promise.all([
+  const [{ brandName, ...company }, owner] = await Promise.all([
     companyRepository(db).read(),
     owners.readOwner(db),
   ]);
   return {
-    name,
-    currency,
+    ...company,
     suggestedName: suggestName({ brandName, ownerEmail: owner?.email ?? null }),
-    logoFileId,
   };
 }

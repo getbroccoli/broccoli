@@ -14,9 +14,6 @@ import { AgentWelcome } from "./AgentWelcome";
 import { DisconnectAgentDialog } from "./DisconnectAgentDialog";
 import { agentParts } from "../agentParts";
 
-/** How long after granting access the page suggests a first call. */
-const WELCOME_MS = 60 * 60 * 1000;
-
 type Props = {
   connection: NonNullable<YourAgentQuery["myAgentConnection"]>;
   /** Who the agent acts as: the person's name, or their email without an employee. */
@@ -27,11 +24,10 @@ type Props = {
 export function ConnectedAgentCard({ connection, personName }: Props) {
   const parts = agentParts.useParts();
   const [confirming, setConfirming] = useState(false);
-  // Decided once per visit, so the welcome stays put while the person reads it.
-  const [welcoming, setWelcoming] = useState(
-    () => Date.now() - new Date(connection.connectedAt).getTime() < WELCOME_MS,
-  );
+  const [welcoming, setWelcoming] = useState(true);
   const now = new Date();
+  // Older connections may have had a successful call outside the activity window.
+  const recent = isRecentAgentActivityCall(connection.connectedAt, now);
   const lastAnswer =
     connection.lastAnsweredAt && isRecentAgentActivityCall(connection.lastAnsweredAt, now)
       ? connection.lastAnsweredAt
@@ -44,7 +40,7 @@ export function ConnectedAgentCard({ connection, personName }: Props) {
         aria-label={t("mcpAgents.connected.label")}
         className="overflow-hidden rounded-2xl border"
       >
-        {welcoming && !connection.lastAnsweredAt && (
+        {welcoming && recent && !connection.lastAnsweredAt && (
           <AgentWelcome client={client} onDismiss={() => setWelcoming(false)} />
         )}
         <div className="flex flex-wrap items-center gap-3 p-5">

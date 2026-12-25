@@ -9,9 +9,9 @@ export function AgentWelcome({ client, onDismiss }: Props) {
   return (
     <div
       role="status"
-      className="flex items-center gap-4 border-b bg-linear-to-br from-brand-soft to-background p-5 motion-safe:animate-in motion-safe:fade-in"
+      className="flex items-start gap-3 sm:items-center sm:gap-4 border-b bg-linear-to-br from-brand-soft to-background p-5 motion-safe:animate-in motion-safe:fade-in"
     >
-      <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand text-white">
+      <span className="grid size-9 shrink-0 sm:size-12 place-items-center rounded-2xl bg-brand text-white">
         <ChatCircle size={24} weight="fill" aria-hidden />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">

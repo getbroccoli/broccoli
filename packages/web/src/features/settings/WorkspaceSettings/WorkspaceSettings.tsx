@@ -3,6 +3,7 @@ import { useViewer } from "@getbroccoli/web-sdk/people";
 import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { useDemoPresent } from "@/features/demo";
+import { AgentPluginSettings } from "@/features/mcpAgents";
 import { t } from "@/i18n";
 
 import { CompanyDetailsSettings } from "./CompanyDetailsSettings";
@@ -23,6 +24,7 @@ export function WorkspaceSettings() {
       </div>
       <CompanyDetailsSettings />
       <CompanyCurrencySettings />
+      <AgentPluginSettings />
       {canReset && (
         <section
           aria-labelledby="danger-zone-title"
