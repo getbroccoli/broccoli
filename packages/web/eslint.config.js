@@ -54,7 +54,7 @@ export default defineConfig(
     files: ["src/modules.ts"],
     rules: { "no-restricted-syntax": restrictedSyntax(MODULE_SERVER_ENTRY) },
   },
-  apolloHooksConfig({ folder: "src", ignores: ["src/apollo/**"] }),
+  apolloHooksConfig({ folder: "src", ignores: ["src/apollo/clientHooks.ts"] }),
   cacheWritesConfig({ folder: "src", ignores: ["src/apollo/**"] }),
   fetchPolicyConfig({ folder: "src" }),
   webDocumentsConfig({ folder: "src", schema: CORE_SCHEMA }),
