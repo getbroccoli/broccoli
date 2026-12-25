@@ -84,6 +84,18 @@ export const expensesWebModule: WebModuleDefinition<typeof expensesPages> = defi
       },
     ],
     personRemoval: UnpaidClaimsWarning,
+    agent: {
+      toolLabels: {
+        expenses_list_categories: t("agent.listCategories"),
+        expenses_list_my_expenses: t("agent.listMyExpenses"),
+        expenses_list_my_claims: t("agent.listMyClaims"),
+        expenses_read_claim: t("agent.readClaim"),
+        expenses_add_expense: t("agent.addExpense"),
+        expenses_add_mileage: t("agent.addMileage"),
+        expenses_attach_file: t("agent.attachFile"),
+        expenses_claim_expenses: t("agent.claimExpenses"),
+      },
+    },
     personCache: (cache) => forgetExpenseLists(cache),
     approvalPreviews: [
       {

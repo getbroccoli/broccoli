@@ -40,9 +40,8 @@ export function LabelChoices({ record, selectedIds, canChange, busy, save }: Pro
       (!label.archived || selectedIds.includes(label.id)) &&
       label.name.toLowerCase().includes(match),
   );
-  const offerCreate = Boolean(
-    canChange && catalogue.data && name && !all.some((label) => label.name.toLowerCase() === match),
-  );
+  const existing = all.find((label) => label.name.toLowerCase() === match);
+  const offerCreate = Boolean(canChange && catalogue.data && name && !existing);
   const colours = labelColoursForNew(all.map((label) => label.colour));
   const chosen = colour && colours.includes(colour) ? colour : colours[0];
   const error =
@@ -87,6 +86,11 @@ export function LabelChoices({ record, selectedIds, canChange, busy, save }: Pro
         }}
       />
       <div className="max-h-56 overflow-y-auto p-1">
+        {existing && !matches.includes(existing) && (
+          <p className="px-2 py-1.5 text-sm wrap-anywhere text-muted-foreground">
+            {t("labels.archivedMatch", { name: existing.name })}
+          </p>
+        )}
         {matches.map((label) => (
           <label
             key={label.id}
@@ -109,7 +113,7 @@ export function LabelChoices({ record, selectedIds, canChange, busy, save }: Pro
             <LabelChip id={label.id} />
           </label>
         ))}
-        {catalogue.data && !matches.length && !offerCreate && (
+        {catalogue.data && !matches.length && !offerCreate && !existing && (
           <p className="px-2 py-1.5 text-sm text-muted-foreground">
             {all.length === 0 && canChange ? t("labels.noLabels") : t("labels.noMatches")}
           </p>
@@ -145,6 +149,7 @@ export function LabelChoices({ record, selectedIds, canChange, busy, save }: Pro
             type="button"
             variant="outline"
             size="sm"
+            className="h-auto min-h-7 shrink py-1 text-left wrap-anywhere whitespace-normal"
             disabled={busy}
             onClick={() => save(create)}
           >

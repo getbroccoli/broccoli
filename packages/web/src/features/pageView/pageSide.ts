@@ -14,6 +14,7 @@ export const SIDE_ROW_CLASSES = [
   "[&>div>.grid:not(:has([data-slot=checkbox]))]:items-baseline",
   "[&>div>.grid:not(:has([data-slot=checkbox]))]:gap-x-3",
   "[&>div>.grid:not(:has([data-slot=checkbox]))>*:first-child]:text-muted-foreground",
+  "[&_[data-slot=label]]:leading-snug", // A label often takes two lines in the narrow column.
   "[&>div>.grid:not(:has([data-slot=checkbox]))>*:not(:first-child)]:col-start-2",
   "[&>div>.grid:has([data-slot=checkbox])_label]:text-muted-foreground",
   "[&>div:not(:has([data-slot=checkbox],>fieldset))>[aria-live]]:pl-[calc(8rem_+_0.75rem)]",

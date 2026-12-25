@@ -12,3 +12,9 @@ it("says an agent that may change things can change whatever its person can", ()
   expect(agentChanges([leave])).toBe("read, ask for leave and change anything you can");
   expect(agentChanges([])).toBe("read and change anything you can");
 });
+
+it("leaves out a module that names no change of its own", () => {
+  expect(agentChanges([leave, { toolLabels: {} }])).toBe(
+    "read, ask for leave and change anything you can",
+  );
+});

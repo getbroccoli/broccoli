@@ -75,9 +75,10 @@ export function PageHeader({
       <div ref={sentinel} aria-hidden className="-mb-px h-px" />
       <header
         ref={bar}
+        // On a short screen the bar scrolls away, as a long title would leave no room for the page.
         // The negative margins let the bar span the card, and keep the page where it was before it sticks.
         className={cn(
-          "sticky top-0 z-30 -mx-4 -mt-3 flex flex-col gap-2 border-b border-transparent px-4 pt-3 md:-mx-8 md:px-8",
+          "sticky top-0 z-30 [@media(max-height:500px)]:static -mx-4 -mt-3 flex flex-col gap-2 border-b border-transparent px-4 pt-3 md:-mx-8 md:px-8",
           tabs || description ? "pb-0" : "pb-3",
           stuck && "bg-card",
           stuck && !tabs && "border-border",

@@ -294,6 +294,7 @@ As the owner at 1440 px, with the example on as above.
 - [ ] Picking British again and saving hides Visa expiry; People shows that person's Visa expiry cell empty. Picking Visa again shows the date kept.
 - [ ] A task field with a rule hides and shows the same way on the task panel.
 - [ ] Making Right to work inactive shows Visa expiry on every person. Visa expiry's drawer reads "Right to work (can't decide now)" under "Show only when", with "Right to work is inactive, so this field always shows, not only when Right to work is Visa. Make Right to work active again, or pick Always show and save." below it; picking "Always show" and saving clears the rule, and the column reads "Always".
+- [ ] A rule by a linked record, such as "Category is Tools", names the record. While the names load or cannot load it reads "Category is …", never an id. At 390 px a long record name wraps inside the list of values.
 - [ ] At 390 px, Settings shows the rule as the row's second line, "Shown only when Right to work is Visa", the drawer fills the width, and the panel shows or hides Visa expiry as above.
 
 ## Example off

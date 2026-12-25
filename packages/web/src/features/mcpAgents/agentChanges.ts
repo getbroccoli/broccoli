@@ -6,7 +6,7 @@ import type { AgentPart } from "@getbroccoli/web-sdk/agents";
 export function agentChanges(parts: readonly AgentPart[]): string {
   return AND.format([
     t("mcpAgents.connected.read"),
-    ...parts.map(({ change }) => change),
+    ...parts.flatMap(({ change }) => change ?? []),
     t("mcpAgents.connected.changeAnything"),
   ]);
 }

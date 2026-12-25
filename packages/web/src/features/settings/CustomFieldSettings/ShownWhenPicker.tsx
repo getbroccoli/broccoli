@@ -96,7 +96,7 @@ export function ShownWhenPicker({ record, fieldId, rule, disabled, onChange }: P
                 disabled={disabled}
                 onCheckedChange={(ticked: boolean) => toggle(id, ticked)}
               />
-              {label}
+              <span className="min-w-0 wrap-break-word">{label}</span>
             </Label>
           ))}
         </fieldset>

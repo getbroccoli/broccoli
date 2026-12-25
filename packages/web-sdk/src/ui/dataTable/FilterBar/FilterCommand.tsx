@@ -75,7 +75,7 @@ export function FilterCommand({
             placeholder={find?.placeholder ?? text.search}
             aria-label={find?.placeholder ?? text.search}
           />
-          <CommandList>
+          <CommandList className="wrap-anywhere">
             <CommandEmpty>{text.noMatches}</CommandEmpty>
             {find && term && (
               <CommandGroup>
@@ -135,7 +135,7 @@ export function FilterCommand({
                       close();
                     }}
                   >
-                    <span className="text-muted-foreground">{field.label}</span>
+                    <span className="max-w-40 shrink-0 text-muted-foreground">{field.label}</span>
                     <span className={option.className}>{option.label}</span>
                   </CommandItem>
                 ))}

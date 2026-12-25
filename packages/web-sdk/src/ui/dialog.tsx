@@ -55,7 +55,7 @@ const HEADER_WITHOUT_BODY =
   "has-[+[data-slot=dialog-footer]]:mb-0 has-[+[data-slot=dialog-footer]]:border-b-0 has-[+[data-slot=alert-dialog-footer]]:mb-0 has-[+[data-slot=alert-dialog-footer]]:border-b-0";
 const FOOTER_WITHOUT_BODY =
   "[[data-slot=dialog-header]+&]:mt-0 [[data-slot=dialog-header]+&]:border-t-0 [[data-slot=alert-dialog-header]+&]:mt-0 [[data-slot=alert-dialog-header]+&]:border-t-0";
-const DIALOG_HEADER = `sticky -top-7 z-20 -mx-8 -mt-7 mb-3 border-b bg-popover px-8 py-5 group-data-[close]/dialog-content:pr-16 ${HEADER_WITHOUT_BODY}`;
+const DIALOG_HEADER = `sticky -top-7 z-20 -mx-8 -mt-7 mb-3 border-b bg-popover px-8 py-5 wrap-anywhere group-data-[close]/dialog-content:pr-16 ${HEADER_WITHOUT_BODY}`;
 const DIALOG_FOOTER = `sticky -bottom-7 z-20 -mx-8 -mb-7 mt-3 flex flex-wrap items-center justify-end gap-2 border-t bg-popover px-7 py-5 ${FOOTER_WITHOUT_BODY}`;
 const DIALOG_TITLE = "font-heading text-[19px] leading-tight font-medium";
 
