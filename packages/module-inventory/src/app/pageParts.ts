@@ -63,20 +63,8 @@ export function deleteWithDialog(options: {
  * A dialog with a blank form of `fields` written to `/form/<key>`; Save calls `action` with the
  * form and opens the new record's page, whose param `param` takes the result's `id`.
  */
-export function newRecordDialog(options: {
-  key: string;
-  title: string;
-  recordType: string;
-  fields: string[];
-  hints?: Record<string, string>;
-  action: string;
-  page: string;
-  param: string;
-}) {
+export function newRecordDialog(options: NewRecordDialogOptions) {
   const form = `/form/${options.key}`;
-  const values = Object.fromEntries(
-    options.fields.map((field) => [field, { $state: `${form}/${field}` }]),
-  );
   return {
     [`${options.key}Dialog`]: {
       type: "Dialog",
@@ -98,22 +86,41 @@ export function newRecordDialog(options: {
       },
       children: [],
     },
-    [`${options.key}Save`]: {
-      type: "Button",
-      props: { label: "Save", variant: "primary" },
-      on: {
-        press: {
-          action: "call",
-          params: {
-            name: options.action,
-            values,
-            then: {
-              navigate: { page: options.page, params: { [options.param]: { $result: "id" } } },
-            },
+    [`${options.key}Save`]: saveNewRecordButton(options, form),
+  };
+}
+
+interface NewRecordDialogOptions {
+  key: string;
+  title: string;
+  recordType: string;
+  fields: string[];
+  hints?: Record<string, string>;
+  action: string;
+  page: string;
+  param: string;
+}
+
+function saveNewRecordButton(
+  { fields, action, page, param }: NewRecordDialogOptions,
+  form: string,
+) {
+  const values = Object.fromEntries(fields.map((field) => [field, { $state: `${form}/${field}` }]));
+  return {
+    type: "Button",
+    props: { label: "Save", variant: "primary" },
+    on: {
+      press: {
+        action: "call",
+        params: {
+          name: action,
+          values,
+          then: {
+            navigate: { page, params: { [param]: { $result: "id" } } },
           },
         },
       },
-      children: [],
     },
+    children: [],
   };
 }

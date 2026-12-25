@@ -32,37 +32,9 @@ const IN_STOCK_SUBJECT = "00000000-0000-0000-0000-000000000000";
 
 export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegistration {
   const assets = assetRepository(orm);
-  const storage = recordStorage({
-    table: inventoryAssets,
-    id: inventoryAssets.id,
-    columns: {
-      title: inventoryAssets.title,
-      tag: inventoryAssets.tag,
-      model: inventoryAssets.modelId,
-      serialNumber: inventoryAssets.serialNumber,
-      status: inventoryAssets.status,
-      condition: inventoryAssets.condition,
-      holder: inventoryAssets.holderId,
-      holderSince: inventoryAssets.holderSince,
-      returnBy: inventoryAssets.returnBy,
-      location: inventoryAssets.locationId,
-      purchaseDate: inventoryAssets.purchaseDate,
-      warrantyUntil: inventoryAssets.warrantyUntil,
-      notes: inventoryAssets.notes,
-    },
-    money: {
-      [PURCHASE_PRICE]: {
-        minor: inventoryAssets.purchasePriceMinor,
-        currency: inventoryAssets.purchasePriceCurrency,
-      },
-    },
-    expressions: {
-      category: sql`(select ${inventoryModels.categoryId} from ${inventoryModels} where ${inventoryModels.id} = ${inventoryAssets.modelId})`,
-    },
-  });
   const source: RecordListSource<typeof inventoryAssets> = {
     db: orm,
-    storage,
+    storage: ASSET_STORAGE,
     title: inventoryAssets.title,
     titleField: "title",
     scope: { object: ASSET, subject: inventoryAssets.holderId },
@@ -79,9 +51,9 @@ export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegis
     return {
       ...source,
       storage: {
-        ...storage,
+        ...ASSET_STORAGE,
         expressions: {
-          ...storage.expressions,
+          ...ASSET_STORAGE.expressions,
           leavingOn: leavingOnSql(leavingDays),
           heldByYourReport: heldByYourReportSql([...reports]),
         },
@@ -95,7 +67,7 @@ export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegis
     labelPlural: "Assets",
     title: "title",
     fields: ASSET_FIELDS,
-    storage,
+    storage: ASSET_STORAGE,
     list: async (ctx, args) => {
       const page = await listRecords(ctx, await withoutStock(ctx, args), await sourceFor(ctx));
       const shown = await readableTo(ctx);
@@ -168,6 +140,35 @@ export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegis
     port,
   };
 }
+
+const ASSET_STORAGE = recordStorage({
+  table: inventoryAssets,
+  id: inventoryAssets.id,
+  columns: {
+    title: inventoryAssets.title,
+    tag: inventoryAssets.tag,
+    model: inventoryAssets.modelId,
+    serialNumber: inventoryAssets.serialNumber,
+    status: inventoryAssets.status,
+    condition: inventoryAssets.condition,
+    holder: inventoryAssets.holderId,
+    holderSince: inventoryAssets.holderSince,
+    returnBy: inventoryAssets.returnBy,
+    location: inventoryAssets.locationId,
+    purchaseDate: inventoryAssets.purchaseDate,
+    warrantyUntil: inventoryAssets.warrantyUntil,
+    notes: inventoryAssets.notes,
+  },
+  money: {
+    [PURCHASE_PRICE]: {
+      minor: inventoryAssets.purchasePriceMinor,
+      currency: inventoryAssets.purchasePriceCurrency,
+    },
+  },
+  expressions: {
+    category: sql`(select ${inventoryModels.categoryId} from ${inventoryModels} where ${inventoryModels.id} = ${inventoryAssets.modelId})`,
+  },
+});
 
 /** The list's arguments for the caller: a reader short of "all" reads only held assets, never the stock. */
 async function withoutStock<Args extends { filter?: readonly RecordCondition[] }>(

@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.82
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- Nothing a module sees: only the package's own lint setup changed.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.81
 
 ### Added

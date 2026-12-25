@@ -5,8 +5,8 @@ For agents and people working in a Broccoli checkout. An agent that builds a mod
 ## A built-in module
 
 - A built-in module is a workspace package, `packages/module-<name>`, such as [module-time-off](../../packages/module-time-off).
-- Its dependencies are `@getbroccoli/sdk` as `workspace:*` and `zod`. Its dev dependencies are `@getbroccoli/web-sdk` as `workspace:*`, `tsdown` and `typescript`, pinned to the versions `packages/module-time-off/package.json` pins.
-- `pnpm lint` checks its imports when the package has an `eslint.config.js` and an `importRules.json`, as the built-in modules have.
+- Its dependencies are `@getbroccoli/sdk` as `workspace:*` and `zod`. Its dev dependencies are `@getbroccoli/config` and `@getbroccoli/web-sdk` as `workspace:*`, and `eslint`, `tsdown` and `typescript`, pinned to the versions `packages/module-time-off/package.json` pins. A module with GraphQL files also needs `@getbroccoli/api` as `workspace:*`, for the schema.
+- Its `eslint.config.js` exports `moduleConfig(import.meta.dirname)` from `@getbroccoli/config/eslint`, which gives it every lint rule the built-in modules follow. Its `importRules.json` says what each folder may import.
 - Tests follow [testing](../testing.md); [module-example](../../packages/module-example) is the test-only module for core features.
 
 ## The SDKs, the template and the module guide

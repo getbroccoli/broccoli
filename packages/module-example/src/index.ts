@@ -83,16 +83,7 @@ export const exampleModule = defineModule({
         ...requestActions(records),
       },
       triggeringEvents: { "acme.example.item_updated": itemUpdated },
-      pages: [
-        boardPage,
-        itemPage,
-        reassignPage,
-        notesPage,
-        reviewPage,
-        requestPage,
-        checklistPage,
-        warrantyPage,
-      ],
+      pages: EXAMPLE_PAGES,
       appPages: [...assetPages, ...itemPages],
       pageActions: {
         ...assetActions(records),
@@ -111,6 +102,17 @@ export const exampleModule = defineModule({
 
 /** The package's server entry: the module and its migrations, as a server composes them. */
 export default { definition: exampleModule, migrations: exampleMigrations };
+
+const EXAMPLE_PAGES = [
+  boardPage,
+  itemPage,
+  reassignPage,
+  notesPage,
+  reviewPage,
+  requestPage,
+  checklistPage,
+  warrantyPage,
+];
 
 const EXAMPLE_OPTION_DECLARATIONS = {
   keyPrefix: {

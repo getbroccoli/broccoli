@@ -12,6 +12,7 @@ import {
   type Asset,
   type AssetHolding,
   assetRepository,
+  type Holding,
   holdingRepository,
   ONE_OPEN_HOLDING_INDEX,
 } from "../db";
@@ -166,26 +167,12 @@ async function takeBack(
 ): Promise<void> {
   const asset = await lockedAsset(ctx, tx, params.assetId);
   const holding = await holdingRepository(tx).findOpen(asset.id);
-  // Removing a person deletes their holdings, which leaves their asset assigned with none to close.
-  if (!holding && asset.status !== "ASSIGNED") {
-    throw new ApplicationError("CONFLICT", "This asset isn't handed out.");
-  }
-  if (holding && isCaller(ctx, holding.employeeId)) {
-    throw new ApplicationError("CONFLICT", "You can't take an asset back from yourself.");
-  }
   const until = params.until ?? todayInLondon();
-  requireNotLater(until, "until");
-  if (holding && until < holding.from) {
-    throw fieldRefusal("until", `Until can't be before ${shortDay(holding.from)}.`);
-  }
+  requireTakeBack(ctx, asset, holding, until);
   const returned = params.outcome === "RETURNED" ? params : null;
   const names = await namesOf(employees, ctx, holding ? [holding.employeeId] : [], [
     returned?.location ?? null,
   ]);
-  const holderName = holding ? (names.get(holding.employeeId) ?? "someone") : "a removed person";
-  const keptAt = returned?.location
-    ? `, kept at ${names.get(returned.location) ?? "a location"}`
-    : "";
   await keptAtKnownLocation(async () => {
     if (holding) {
       await holdingRepository(tx).close(holding.id, {
@@ -198,9 +185,7 @@ async function takeBack(
     }
     await setHolding(records, ctx, tx, asset, names, {
       cause: returned ? "inventory.taken_back" : "inventory.marked_lost",
-      reason: returned
-        ? `Taken back from ${holderName}, ${conditionWord(returned.conditionIn)}${keptAt}`
-        : `Marked lost while with ${holderName}`,
+      reason: takeBackReason(holding, returned, names),
       next: {
         status: returned ? "IN_STOCK" : "LOST",
         holderId: null,
@@ -222,6 +207,39 @@ async function takeBack(
     record: { recordType: HOLDING_RECORD_TYPE, recordId: holding.id },
     key: `inventory.takeBack:${holding.id}`,
   });
+}
+
+function requireTakeBack(
+  ctx: SecurityContext,
+  asset: Asset,
+  holding: Holding | null,
+  until: string,
+): void {
+  // Removing a person deletes their holdings, which leaves their asset assigned with none to close.
+  if (!holding && asset.status !== "ASSIGNED") {
+    throw new ApplicationError("CONFLICT", "This asset isn't handed out.");
+  }
+  if (holding && isCaller(ctx, holding.employeeId)) {
+    throw new ApplicationError("CONFLICT", "You can't take an asset back from yourself.");
+  }
+  requireNotLater(until, "until");
+  if (holding && until < holding.from) {
+    throw fieldRefusal("until", `Until can't be before ${shortDay(holding.from)}.`);
+  }
+}
+
+/** The history line's reason; `returned` is null when the asset was lost. */
+function takeBackReason(
+  holding: Holding | null,
+  returned: Extract<TakeBackParams, { outcome: "RETURNED" }> | null,
+  names: ReadonlyMap<string, string>,
+): string {
+  const holderName = holding ? (names.get(holding.employeeId) ?? "someone") : "a removed person";
+  if (!returned) return `Marked lost while with ${holderName}`;
+  const keptAt = returned.location
+    ? `, kept at ${names.get(returned.location) ?? "a location"}`
+    : "";
+  return `Taken back from ${holderName}, ${conditionWord(returned.conditionIn)}${keptAt}`;
 }
 
 async function requireAfterLastHolder(tx: Tx, assetId: string, from: string): Promise<void> {
