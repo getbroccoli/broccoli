@@ -135,7 +135,7 @@ What it shows:
   - `equals`, `in` or `notIn`.
   - `isEmpty`: `true` or `false`.
   - `contains`: part of a text.
-  - `from`, `to` or both: a range of numbers, amounts or dates. A date can be `"$today"`.
+  - `from`, `to` or both: a range of numbers, amounts or dates. A date can be `"$today"`, the day in London; an app page left open past midnight moves to the new day by itself; a page in a process does not.
   - `isMe: true`: the person looking at the page.
 - `order`: `{ field, direction }`, with `"ASC"` or `"DESC"`.
 - `empty`: the text for a list with no rows, up to 80 characters.

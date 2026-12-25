@@ -52,6 +52,7 @@
       "src/shell"
     ],
     "src/shell": [
+      "src/lib/onNewDay",
       "src/__generated__",
       "src/apollo",
       "src/features/auth",
@@ -92,6 +93,7 @@
     ],
     "src/features/company": ["src/__generated__", "src/i18n"],
     "src/features/tasks": [
+      "src/lib/useToday",
       "src/__generated__",
       "src/apollo",
       "src/features/employees",
@@ -138,6 +140,7 @@
       "src/lib/selfHosting"
     ],
     "src/features/today": [
+      "src/lib/useToday",
       "src/__generated__",
       "src/features/employees",
       "src/features/tasks",
@@ -241,6 +244,8 @@
     "src/lib/useSessionChange": [],
     "src/lib/sentenceCase": [],
     "src/lib/currencyLabel": ["src/lib/sentenceCase"],
+    "src/lib/onNewDay": [],
+    "src/lib/useToday": ["src/lib/onNewDay"],
     "src/lib/useFavicon": [],
     "src/lib/tenure": ["src/i18n"],
     "src/lib/useFragmentToken": [],

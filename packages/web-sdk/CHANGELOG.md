@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.70
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- A segmented `TabsList` with more tabs than fit grows by its scrollbar where scrollbars take up space, as on Windows. The scrollbar used to cover the lower half of the tabs.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.69
 
 ### Added
