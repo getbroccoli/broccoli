@@ -83,16 +83,15 @@ test("a generic field reassignment that loses a deadlock to the assignee's answe
   });
   let answer: Promise<unknown> | undefined;
   const commitFieldSave = createCommitFieldSave({
+    registry: {},
     saveField: (ctx, tx, change) => example.records.saveField(ctx, tx, change),
     // The save's second attempt could otherwise lock the item again before the answer does.
     transact: (work) => Promise.allSettled([answer]).then(() => example.transact(work)),
     logger: createLogger("silent"),
   });
   const change = { recordId: example.itemId, field: "assignee", value: next.id };
-  const results = await wait.during(
-    commitFieldSave(reassigner, { recordType: "acme.example.Item", ...change }),
-    () => (answer = answerReview(example, "finished")),
-  );
+  const save = commitFieldSave(reassigner, { recordType: "acme.example.Item", ...change });
+  const results = await wait.during(save, () => (answer = answerReview(example, "finished")));
   for (const result of results) if (result.status === "rejected") throw result.reason;
   const [item] = await itemRepository(orm).findByIds([example.itemId]);
   expect(item).toMatchObject({ assigneeId: next.id, status: "done" });

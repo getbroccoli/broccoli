@@ -141,7 +141,7 @@ export function recordsManifest(
     ...imports,
   });
   const files = { registry, attachments: attachmentService, imports: importService, port };
-  const commitFieldSave = createCommitFieldSave({ saveField, transact, logger });
+  const commitFieldSave = createCommitFieldSave({ registry, saveField, transact, logger });
   return {
     name: "records",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),

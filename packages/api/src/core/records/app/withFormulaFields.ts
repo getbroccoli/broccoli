@@ -1,6 +1,5 @@
 import { ApplicationError } from "@getbroccoli/sdk";
 import type {
-  FieldDescription,
   PortRecord,
   RecordPort,
   RecordType,
@@ -33,32 +32,23 @@ export function withoutFormulaFields(
   values: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
   const fields = registrationOf(registry, recordType)?.port?.fields ?? [];
-  const names = new Set(formulaFieldsAmong(fields, values).map(({ name }) => name));
-  return Object.fromEntries(Object.entries(values).filter(([field]) => !names.has(field)));
+  const formulas = new Set(fields.flatMap(({ name, formula }) => (formula ? [name] : [])));
+  return Object.fromEntries(Object.entries(values).filter(([field]) => !formulas.has(field)));
 }
 
-/** The refusal of a save of formula fields alone, so it never answers "saved" for a value it left. */
-export function comesFromLinked(
+/** Why a formula field cannot be saved on its own; undefined for a field the record stores. */
+export function formulaFieldRefusal(
   registry: RecordTypeRegistry,
   recordType: RecordType,
-  values: Readonly<Record<string, unknown>>,
-): ApplicationError {
+  field: string,
+): ApplicationError | undefined {
   const fields = registrationOf(registry, recordType)?.port?.fields ?? [];
-  const refused = formulaFieldsAmong(fields, values).map(({ name, label, formula }) => {
-    const link = formula!.split(".")[0];
-    const linked = fields.find((field) => field.name === link)?.label ?? "record";
-    const message = `${label} comes from the linked ${linked}. Change it there.`;
-    return { field: name, code: "not_editable", message };
-  });
-  const message = refused.map((each) => each.message).join(" ");
-  return new ApplicationError("INVALID_INPUT", message, refused);
-}
-
-function formulaFieldsAmong(
-  fields: readonly FieldDescription[],
-  values: Readonly<Record<string, unknown>>,
-): FieldDescription[] {
-  return fields.filter(({ name, formula }) => formula && name in values);
+  const saved = fields.find(({ name }) => name === field);
+  if (!saved?.formula) return undefined;
+  const link = saved.formula.split(".")[0];
+  const linked = fields.find(({ name }) => name === link)?.label ?? "record";
+  const message = `${saved.label} comes from the linked ${linked}. Change it there.`;
+  return new ApplicationError("INVALID_INPUT", message, [{ field, code: "not_editable", message }]);
 }
 
 /** A formula field by its name, the link field its path starts with and the linked field it reads. */

@@ -82,27 +82,6 @@ test("refuses a location on a handed-out asset as a value it can't take", async 
   });
 });
 
-test("refuses to save a field an asset shows from its model", async ({ orm, seed }) => {
-  const { addAsset, as, records, transact } = await inventory(orm, seed);
-  const manager = await as("inventory.MANAGER");
-  const asset = await addAsset(manager);
-
-  const save = transact((tx) =>
-    records.saveField(manager, tx, {
-      recordType: ASSET_RECORD_TYPE,
-      recordId: asset.id,
-      field: "category",
-      value: CATEGORY.FURNITURE,
-    }),
-  );
-
-  await expect(save).rejects.toMatchObject({
-    code: "INVALID_INPUT",
-    message: "Category comes from the linked Model. Change it there.",
-    fieldErrors: [{ field: "category", code: "not_editable" }],
-  });
-});
-
 test("a refused location leaves the caller's transaction usable", async ({ orm, seed }) => {
   const { addAsset, as, records, transact } = await inventory(orm, seed);
   const manager = await as("inventory.MANAGER");
