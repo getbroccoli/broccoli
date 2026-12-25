@@ -198,6 +198,7 @@
       "src/lib/ChipFieldTrigger"
     ],
     "src/features/settings": [
+      "src/lib/dateTimeText",
       "src/__generated__",
       "src/apollo",
       "src/features/actingAs",

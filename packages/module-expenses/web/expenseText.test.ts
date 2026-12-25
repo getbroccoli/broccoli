@@ -117,14 +117,14 @@ it("titles a claim by its title, or by its submission date without one", () => {
     "Leeds trip",
   );
   expect(claimTitle({ title: null, submittedAt: "2026-12-09T17:30:00Z" })).toBe(
-    "Claim of Wed 9 Dec",
+    "Claim of 9 Dec 2026",
   );
 });
 
 it("dates a claim by its London day, not its UTC one", () => {
   expect(submittedDay("2026-06-01T23:30:00Z")).toBe("2 Jun 2026");
   expect(claimTitle({ title: null, submittedAt: "2026-06-01T23:30:00Z" })).toBe(
-    "Claim of Tue 2 Jun",
+    "Claim of 2 Jun 2026",
   );
 });
 

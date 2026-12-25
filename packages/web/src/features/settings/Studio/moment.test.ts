@@ -17,8 +17,8 @@ it("shows a moment from earlier this week by its short weekday", () => {
   expect(releaseMoment(moment, now)).toBe("Thu 15:52");
 });
 
-it("shows a moment a week or more ago by its day and month", () => {
+it("shows a moment a week or more ago by its date", () => {
   const moment = new Date(2026, 10, 27, 15, 52).toISOString();
 
-  expect(releaseMoment(moment, now)).toBe("27 Nov 15:52");
+  expect(releaseMoment(moment, now)).toBe("27 Nov 2026, 15:52");
 });

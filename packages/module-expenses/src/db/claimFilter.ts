@@ -76,19 +76,12 @@ function submittedOn(): Sql {
 
 /** The title a caller sees. A blank title is "Claim of {day}", in the same words as the screen. */
 function shownTitle(): Sql {
-  return sql`coalesce(nullif(btrim(${expenseClaims.title}), ''), 'Claim of ' || ${shortLondonDay(submittedOn())})`;
+  return sql`coalesce(nullif(btrim(${expenseClaims.title}), ''), 'Claim of ' || ${dayText(submittedOn())})`;
 }
 
-/** `formatShortDay` in SQL: "Tue 8 Sept". September keeps en-GB's "Sept". */
-function shortLondonDay(day: Sql): Sql {
-  return sql`(case extract(dow from ${day})::int
-      when 0 then 'Sun' when 1 then 'Mon' when 2 then 'Tue' when 3 then 'Wed'
-      when 4 then 'Thu' when 5 then 'Fri' else 'Sat' end)
-    || ' ' || extract(day from ${day})::int::text || ' ' ||
-    (case extract(month from ${day})::int
-      when 1 then 'Jan' when 2 then 'Feb' when 3 then 'Mar' when 4 then 'Apr'
-      when 5 then 'May' when 6 then 'Jun' when 7 then 'Jul' when 8 then 'Aug'
-      when 9 then 'Sept' when 10 then 'Oct' when 11 then 'Nov' else 'Dec' end)`;
+/** `formatDay` in SQL: "8 Sept 2026", as en-GB alone shortens September to four letters. */
+function dayText(day: Sql): Sql {
+  return sql`replace(to_char(${day}, 'FMDD Mon YYYY'), 'Sep', 'Sept')`;
 }
 
 function fieldSql(name: string): { kind: FieldKind; expression: Sql } | undefined {

@@ -4,7 +4,6 @@ import {
   divideHalfAway,
   formatMoneyValue,
   parseMoneyAmount,
-  weekdayDay,
 } from "@getbroccoli/web-sdk/format";
 
 import type { ExpenseKind, ExpenseVatRate } from "./__generated__/graphql";
@@ -136,9 +135,9 @@ export function receiptMismatchText(receipt: Money | null, total: Money | null):
   });
 }
 
-/** A claim's title, or "Claim of Wed 9 Dec" without one. */
+/** A claim's title, or "Claim of 9 Dec 2026" without one. */
 export function claimTitle(claim: { title?: string | null; submittedAt: string }): string {
-  return claim.title ?? t("expenses.claimOf", { date: weekdayDay(londonDay(claim.submittedAt)) });
+  return claim.title ?? t("expenses.claimOf", { date: submittedDay(claim.submittedAt) });
 }
 
 /** The London day a claim was submitted, such as "9 Dec 2026"; the company is in the UK. */

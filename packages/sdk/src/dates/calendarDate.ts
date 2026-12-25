@@ -123,7 +123,7 @@ export function dateInLondon(moment: Date): CalendarDate {
   ) as CalendarDate;
 }
 
-/** The day as an email names it, such as "Fri 20 Nov". */
+/** The day by its weekday, for a sentence about a day near now, such as "Fri 20 Nov". */
 export function formatShortDay(date: CalendarDate): string {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
     weekday: "short",
@@ -133,7 +133,7 @@ export function formatShortDay(date: CalendarDate): string {
   });
 }
 
-/** The day as every screen shows it, such as "20 Nov 2026". */
+/** The day with its year, as lists, forms and records show it, such as "20 Nov 2026". */
 export function formatDay(date: CalendarDate): string {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
     day: "numeric",

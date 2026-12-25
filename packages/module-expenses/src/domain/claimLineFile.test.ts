@@ -230,8 +230,8 @@ describe("claimLinesFile", () => {
 
 describe("claimDisplayTitle", () => {
   it("names an untitled claim the way the screen does, in London", () => {
-    expect(claimDisplayTitle(null, new Date("2026-06-01T23:30:00Z"))).toBe("Claim of Tue 2 Jun");
-    expect(claimDisplayTitle("  ", new Date("2026-06-01T23:30:00Z"))).toBe("Claim of Tue 2 Jun");
+    expect(claimDisplayTitle(null, new Date("2026-06-01T23:30:00Z"))).toBe("Claim of 2 Jun 2026");
+    expect(claimDisplayTitle("  ", new Date("2026-06-01T23:30:00Z"))).toBe("Claim of 2 Jun 2026");
     expect(claimDisplayTitle("Leeds", new Date("2026-06-01T23:30:00Z"))).toBe("Leeds");
   });
 });

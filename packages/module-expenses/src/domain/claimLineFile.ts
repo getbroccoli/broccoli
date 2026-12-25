@@ -1,5 +1,5 @@
 import { csvTextOf } from "@getbroccoli/sdk/csv";
-import { dateInLondon, formatShortDay } from "@getbroccoli/sdk/dates";
+import { dateInLondon, formatDay } from "@getbroccoli/sdk/dates";
 import { moneyAmountText } from "@getbroccoli/sdk/money";
 
 import { accountsLineCells, type VatRate } from "./expenseLines";
@@ -85,7 +85,7 @@ export function claimLinesFile(
 export function claimDisplayTitle(title: string | null, submittedAt: Date): string {
   const named = title?.trim();
   if (named) return named;
-  return `Claim of ${formatShortDay(dateInLondon(submittedAt))}`;
+  return `Claim of ${formatDay(dateInLondon(submittedAt))}`;
 }
 
 const FIXED_HEADERS = [

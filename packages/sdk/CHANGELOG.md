@@ -8,7 +8,7 @@
 
 ### Changed
 
-- `formatDay` in `@getbroccoli/sdk/dates` always names a day with its year and no weekday, such as "20 Nov 2026", as every screen does. It no longer takes today.
+- `formatDay` in `@getbroccoli/sdk/dates` always names a day with its year and no weekday, such as "20 Nov 2026", as lists, forms and records do. It no longer takes today.
 
 ### What to change in your module
 

@@ -193,12 +193,12 @@
         });
       }
 
-      // A calendar date as people read it, such as "Mon 30 Nov"; it has no time zone.
+      // A calendar date as people read it, such as "30 Nov 2026"; it has no time zone.
       function dayOf(date) {
         return new Date(date + "T00:00:00Z").toLocaleDateString("en-GB", {
-          weekday: "short",
           day: "numeric",
           month: "short",
+          year: "numeric",
           timeZone: "UTC",
         });
       }
