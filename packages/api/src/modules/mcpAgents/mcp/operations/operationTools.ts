@@ -101,9 +101,9 @@ async function runOperation(
       logger.error({ ...log, error: (error as Error).name }, "MCP tool failed");
     }
   });
-  // A link has run nothing yet; using it records its operation.
-  const recorded = answer.isLinkOnly ? tool : name;
-  await activityRecorder(activity, caller, recorded, tool === "run_read")(answer.outcome);
+  // A link has run and changed nothing yet; using it records its operation.
+  const isRead = tool === "run_read" || answer.isLinkOnly === true;
+  await activityRecorder(activity, caller, answer.isLinkOnly ? tool : name, isRead)(answer.outcome);
   return toolResultOf(answer);
 }
 

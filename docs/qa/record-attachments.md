@@ -38,7 +38,7 @@ Path("plan.pdf").write_bytes(out)
 PY
 
 # diagram.png: a 1x1 PNG.
-printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lZc9WQAAAABJRU5ErkJggg==' | base64 -d > diagram.png
+printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC' | base64 -d > diagram.png
 
 # large.pdf: 12 MB, over the 10 MB limit.
 head -c 12582912 /dev/zero > large.pdf

@@ -93,7 +93,7 @@ function importOperations(imports: RecordImportService): FileOperation[] {
       name: "recordImports.readFile",
       kind: "read",
       description:
-        "Step 1 of importing records from a CSV or Excel file: reads its columns and suggests a mapping. recordTypes says which types take imports. Remove blank rows from the file first, or the row numbers in later answers are too low.",
+        "Step 1 of importing records from a spreadsheet, a CSV or Excel file: reads its columns and suggests a mapping. recordTypes says which types take imports. Remove blank rows from the file first, or the row numbers in later answers are too low.",
       values: z.strictObject({ recordType: recordTypeSchema }),
       returns: "sheet rowCount columns { header samples } fields labels mapping mappedBy",
       run: async (ctx, { recordType }, { bytes }) => {
@@ -106,7 +106,7 @@ function importOperations(imports: RecordImportService): FileOperation[] {
       name: "recordImports.review",
       kind: "read",
       description:
-        "Step 2 of an import: checks every row of the file with your mapping and creates nothing. Send the same file again.",
+        "Step 2 of an import: checks every row of the spreadsheet with your mapping and creates nothing. Send the same file again.",
       values: rowsValues,
       returns:
         "readyCount firstRows { row values } rowsWithProblems problems { row field code text } newRecords { field title values }",
@@ -129,7 +129,7 @@ function importOperations(imports: RecordImportService): FileOperation[] {
       name: "recordImports.create",
       kind: "write",
       description:
-        "Step 3 of an import: creates the rows without problems and leaves the rest. Then send a file with only the corrected rows: sending every row again creates duplicates. After a lost answer, look at the records before you repeat it.",
+        "Step 3 of an import: creates the spreadsheet's rows without problems and leaves the rest. Then send a file with only the corrected rows: sending every row again creates duplicates. After a lost answer, look at the records before you repeat it.",
       values: rowsValues,
       returns: "created rowsNotCreated problems { row field code text }",
       run: async (ctx, { recordType, mapping }, { bytes }) => {
@@ -149,7 +149,7 @@ function exportOperation(port: RecordPortService): FileOperation {
   return fileDownload({
     name: "recordExports.download",
     description:
-      "Downloads the records of one type you may read, at most 10,000, as a CSV file. filter, search, order and fields work as in a list of records.",
+      "Downloads the records of one type you may read, at most 10,000, as a CSV spreadsheet. filter, search, order and fields work as in a list of records.",
     values: exportBodySchema,
     run: async (ctx: SecurityContext, values) => {
       try {

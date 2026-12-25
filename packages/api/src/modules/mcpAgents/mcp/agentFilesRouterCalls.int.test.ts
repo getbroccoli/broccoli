@@ -69,7 +69,7 @@ test("a file given with its folder is stored under its own name", async ({ orm, 
   expect(stored.map(({ name }) => name)).toEqual(["plan.pdf", "items.csv"]);
 });
 
-test("activity records the tool for a link request and the operation for its use", async ({
+test("activity shows no change for a link request and the operation for its use", async ({
   orm,
   seed,
 }) => {
@@ -88,7 +88,7 @@ test("activity records the tool for a link request and the operation for its use
   expect(asked[0]).toMatchObject({
     tool: "run_write",
     outcome: "answered_by_broccoli",
-    readOnly: false,
+    readOnly: true,
   });
   expect(used).toHaveLength(2);
   expect(used[0]).toMatchObject({

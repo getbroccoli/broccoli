@@ -12,7 +12,7 @@ export function avatarFileOperations(
     fileUpload({
       name: "employees.setAvatar",
       kind: "write",
-      description: "Replaces an employee's avatar with an image.",
+      description: "Replaces an employee's avatar, their profile photo or picture, with an image.",
       values: z.strictObject({ employeeId: z.uuid() }),
       returns: "avatarUrl",
       maxBytes: MAX_AVATAR_BYTES,
@@ -23,7 +23,8 @@ export function avatarFileOperations(
     }),
     fileDownload({
       name: "employees.downloadAvatar",
-      description: "Downloads an employee's avatar. fileId is the last part of its avatarUrl.",
+      description:
+        "Downloads an employee's avatar, their profile photo or picture. fileId is the last part of its avatarUrl.",
       values: z.strictObject({ fileId: z.uuid() }),
       run: async (ctx, { fileId }) =>
         imageDownloadOf("avatar", await employees.readAvatar(ctx, fileId)),
