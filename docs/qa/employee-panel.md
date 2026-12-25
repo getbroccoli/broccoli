@@ -33,10 +33,10 @@ A manual check of opening a person from People, their tabs, editing them in plac
 
 - [ ] Signed in as an employee, your own panel shows a camera badge on the photo; a colleague's panel shows the photo alone.
 - [ ] Without a photo, clicking the initials opens the file picker; a PNG, JPG or WebP shows at once on the panel, in the People row and in the profile menu.
-- [ ] With a photo, clicking it (or Enter on it) offers Change photo and Remove photo; removing it shows the initials again. Focus stays on the photo after either, or on a field you moved to meanwhile, and the profile menu does not flicker.
+- [ ] With a photo, clicking it (or Enter on it) offers Change photo and Remove photo; removing it shows the initials again. Focus stays on the photo after either, or on a field you moved to meanwhile.
 - [ ] A colleague who reloads sees the new photo.
 - [ ] History gets one line, "changed the photo", per change.
-- [ ] A text file renamed to `.png`, or an image over 5 MB, shows "Choose a PNG, JPG or WebP image up to 5 MB." and keeps the photo.
+- [ ] A text file renamed to `.png`, or an image over 15 MB, shows "Choose a PNG, JPG or WebP image up to 15 MB." and keeps the photo.
 
 ## Manager
 

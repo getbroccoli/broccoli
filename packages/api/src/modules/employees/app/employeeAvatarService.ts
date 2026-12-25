@@ -13,8 +13,8 @@ import { readableResult } from "./readableResult";
 
 const recordHistory = createRecordHistoryService();
 
-/** The largest image Broccoli accepts as an employee's avatar. */
-export const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+/** The largest image Broccoli accepts as an employee's avatar; phone cameras go over 5 MB. */
+export const MAX_AVATAR_BYTES = 15 * 1024 * 1024;
 
 /** Changes employees' avatars. Whoever may update an employee's `avatar` field may, like employees their own. */
 export interface EmployeeAvatarService {

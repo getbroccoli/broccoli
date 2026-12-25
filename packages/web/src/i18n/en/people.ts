@@ -79,7 +79,7 @@ export const peopleEn = {
   "people.photo.add": "Add photo",
   "people.photo.change": "Change photo",
   "people.photo.remove": "Remove photo",
-  "people.photo.invalid": "Choose a PNG, JPG or WebP image up to 5\u00a0MB.",
+  "people.photo.invalid": "Choose a PNG, JPG or WebP image up to 15\u00a0MB.",
   "people.photo.saveFailed": "Couldn’t save the photo. Try again.",
   "people.photo.removeFailed": "Couldn’t remove the photo. Try again.",
   "people.panel.notFound": "This person doesn’t exist.",

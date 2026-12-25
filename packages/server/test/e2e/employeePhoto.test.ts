@@ -30,7 +30,7 @@ test("refuses oversized and anonymous photo uploads", async ({ env }) => {
 
   const oversized = await browser.put(
     `/api/employees/${id}/avatar`,
-    Buffer.alloc(5 * 1024 * 1024 + 1),
+    Buffer.alloc(15 * 1024 * 1024 + 1),
   );
   const anonymous = await env.browser().put(`/api/employees/${id}/avatar`, PNG);
 
