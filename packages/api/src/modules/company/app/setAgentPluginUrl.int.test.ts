@@ -1,10 +1,31 @@
-import { ADMIN, companyService, EMPLOYEE, expect, SETUP_HOLDER, test } from "#test/support";
+import {
+  ADMIN,
+  companyService,
+  EMPLOYEE,
+  expect,
+  SETUP_HOLDER,
+  signedIn,
+  test,
+} from "#test/support";
 
 const url = "https://chatgpt.com/plugins/plugin_example";
 
 test("employees see the plugin shared by an admin", async ({ orm }) => {
   const company = companyService(orm);
   await company.setAgentPluginUrl(ADMIN, "CHATGPT", url);
+
+  expect((await company.getCompany(EMPLOYEE)).chatgptPluginUrl).toBe(url);
+});
+
+test("an admin's agent shares the plugin for them", async ({ orm }) => {
+  const company = companyService(orm);
+  const agent = signedIn(orm, {
+    profiles: ["ADMIN"],
+    employeeId: null,
+    agentConnection: { id: "agent-connection", scopes: ["broccoli:read", "broccoli:write"] },
+  });
+
+  await company.setAgentPluginUrl(agent, "CHATGPT", url);
 
   expect((await company.getCompany(EMPLOYEE)).chatgptPluginUrl).toBe(url);
 });

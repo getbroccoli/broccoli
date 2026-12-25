@@ -14,7 +14,6 @@ import {
   publishOutcomeOf,
   requireSandboxCaller,
   SANDBOX_NOT_FOUND,
-  sandboxesShownTo,
   type SandboxBuild,
   type SandboxEndReason,
   type SandboxRunState,
@@ -87,16 +86,14 @@ export function createSandboxOverview(live: OverviewDependencies): SandboxOvervi
   return {
     async overview(ctx) {
       requireSandboxCaller(ctx);
-      const shown = await sandboxRepository(orm).listSandboxes(sandboxesShownTo(ctx));
+      const shown = await sandboxRepository(orm).listSandboxes({});
       return { items: await summariesOf(live, shown) };
     },
 
     async read(ctx, sandboxId) {
       requireSandboxCaller(ctx);
       const id = parseUuid(sandboxId);
-      const shown = id
-        ? await sandboxRepository(orm).listSandboxes({ ...sandboxesShownTo(ctx), sandboxId: id })
-        : [];
+      const shown = id ? await sandboxRepository(orm).listSandboxes({ sandboxId: id }) : [];
       const [summary] = await summariesOf(live, shown);
       if (!summary) throw new ApplicationError("NOT_FOUND", SANDBOX_NOT_FOUND);
       return summary;

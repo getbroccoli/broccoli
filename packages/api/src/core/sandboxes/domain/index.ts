@@ -57,7 +57,6 @@ export {
   requireSandboxAction,
   requireSandboxCaller,
   SANDBOX_NOT_FOUND,
-  sandboxesShownTo,
 } from "./sandboxAuthority";
 export { requireBuildOwner, requireVersionPublisher } from "./buildOwner";
 export { PreviewChangedError } from "./previewChanged";

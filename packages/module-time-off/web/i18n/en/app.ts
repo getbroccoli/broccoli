@@ -121,7 +121,7 @@ export const appEn = {
   "today.timeOff.left": "of {days} of {name} left",
   "today.timeOff.nothingBooked": "Nothing booked in the next 2 months.",
   "mcpAgents.allow.asksForLeave":
-    "It asks for leave for you, or books it when you’d book it yourself, after showing you the dates and cost.",
+    "It asks for leave for you, or books it when you’d book it yourself.",
   "mcpAgents.ability.checkLeave": "check your leave",
   "mcpAgents.ability.askForDaysOff": "ask for days off",
   "mcpAgents.connected.askForLeave": "ask for leave",

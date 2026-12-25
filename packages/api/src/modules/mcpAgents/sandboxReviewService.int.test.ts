@@ -9,6 +9,7 @@ import {
   createEventBus,
   employeeDirectory,
   expect,
+  noAppPages,
   type SandboxLive,
   sandboxTest,
   seedBuildApproval,
@@ -213,6 +214,7 @@ async function reviewOf(live: SandboxLive, copyLive?: typeof availableCopy) {
   const { eventsBeforeCommit: handler } = mcpAgentsModule({
     ...core,
     toolParts: [],
+    appPages: () => noAppPages,
     tasks,
     agentTokens: createAgentTokenService({ ...core, areas: [] }),
     moduleOptions: createModuleOptionsService({ ...core, declarations: () => new Map() }),

@@ -135,18 +135,16 @@ test("overview and read require the owner's own identity", async ({ live }) => {
   }
 });
 
-test("an agent sees only the sandboxes created through its connection", async ({ live, orm }) => {
+test("an owner's agent sees the sandboxes the owner sees", async ({ live, orm }) => {
   const own = await live.start();
   await live.end(own.runId);
   const foreign = await live.service.start(await otherPersonsAgent(orm, live), demoSandbox);
-  expect((await live.service.overview(live.agent)).items.map((item) => item.id)).toEqual([
-    own.sandboxId,
-  ]);
-  expect((await live.service.read(live.agent, own.sandboxId)).id).toBe(own.sandboxId);
-  await expect(live.service.read(live.agent, foreign.sandboxId)).rejects.toMatchObject({
-    code: "NOT_FOUND",
-    message: "This sandbox doesn't exist.",
-  });
+
+  const seenByOwner = await live.service.overview(live.owner);
+
+  expect(seenByOwner.items).toHaveLength(2);
+  expect(await live.service.overview(live.agent)).toEqual(seenByOwner);
+  expect((await live.service.read(live.agent, foreign.sandboxId)).id).toBe(foreign.sandboxId);
 });
 
 test("listing three sandboxes uses the same number of queries as listing one", async ({

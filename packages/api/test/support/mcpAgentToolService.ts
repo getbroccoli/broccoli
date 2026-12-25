@@ -14,6 +14,7 @@ import { agentConnectionService } from "./agentConnectionService";
 import { agentTokenService } from "./agentTokenService";
 import { calendarDate } from "./calendarDate";
 import { startSimpleHttpServer } from "./simpleHttpServer";
+import { noAgentOperations } from "./noAgentOperations";
 import { taskService } from "./taskService";
 import type { TestSeed } from "./testSeed";
 import { testTransactor } from "./testTransactor";
@@ -53,6 +54,7 @@ export async function startAgentMcpServer(orm: Orm, toolParts: readonly ModuleTo
   const router = mcpAgentRouter(() => Promise.resolve("https://broccoli.example"), resolver, {
     tools: mcpAgentToolService(orm),
     toolParts,
+    operations: noAgentOperations,
     activity: agentActivityService(orm),
     logger: createLogger("silent"),
   });

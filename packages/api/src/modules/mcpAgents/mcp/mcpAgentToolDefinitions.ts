@@ -24,7 +24,7 @@ export interface AgentToolDefinition {
 /** The area of a tool that needs none, so any token reaches it. */
 export const ALWAYS_REACHABLE = "always";
 
-/** The area of a tool no token reaches, such as deciding an approval. */
+/** The area of a tool no token reaches, such as deciding an approval or running any operation. */
 export const NEVER_WITH_TOKEN = "never_with_token";
 
 /** Each built-in tool an agent may call, with the scope its token must hold and the area it reaches. */
@@ -38,6 +38,9 @@ export const MCP_AGENT_TOOLS = {
   list_my_tasks: { scope: "broccoli:read", area: "tasks" },
   show_approval: { scope: "broccoli:write", area: NEVER_WITH_TOKEN },
   decide_approval: { scope: "broccoli:write", area: NEVER_WITH_TOKEN },
+  find_operations: { scope: "broccoli:read", area: NEVER_WITH_TOKEN },
+  run_read: { scope: "broccoli:read", area: NEVER_WITH_TOKEN },
+  run_write: { scope: "broccoli:write", area: NEVER_WITH_TOKEN },
 } satisfies Record<string, AgentToolDefinition>;
 
 /** Where the approval card lives among the MCP server's resources. */

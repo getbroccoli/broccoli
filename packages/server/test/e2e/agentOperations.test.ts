@@ -1,0 +1,268 @@
+import { randomUUID } from "node:crypto";
+
+import {
+  approvalRequest,
+  approvalService,
+  approvalToday,
+  type Browser,
+  callMcpMethod,
+  callMcpTool,
+  connectAgent,
+  databaseFor,
+  expect,
+  type McpToolResult,
+  registerAgentClient,
+  signedIn,
+  signInEmployee,
+  taskService,
+  test,
+  type TestEnv,
+  toolResultOf,
+  transactWithApprovals,
+} from "#test/support";
+
+test("an agent finds, reads and changes its person's expense", async ({ env }) => {
+  await env.signInAsOwner();
+  const { browser } = await signInEmployee(env, "Amira");
+  const meals = await categoryId(browser, "Meals");
+  const id = await recordExpense(browser, meals);
+  const agent = await connectedAgent(env, browser);
+
+  const found = await agent("find_operations", { query: "expenses.update" });
+  const read = await agent("run_read", {
+    operation: "expense",
+    values: { id },
+    fields: "merchant spendDate",
+  });
+  const changed = await agent("run_write", {
+    operation: "expenses.update",
+    values: {
+      id,
+      spendDate: "2026-12-10",
+      merchant: "Pret",
+      lines: [{ categoryId: meals, amount: "14.50", vatRate: "STANDARD_20" }],
+    },
+    fields: "expense { merchant total { minor } }",
+  });
+
+  expect(found.structuredContent).toMatchObject({
+    operations: [{ operation: "expenses.update", kind: "write" }],
+  });
+  expect(read.structuredContent).toEqual({
+    result: { id, merchant: "Greggs", spendDate: "2026-12-10" },
+  });
+  expect(changed.structuredContent).toMatchObject({
+    result: { expense: { id, merchant: "Pret", total: { minor: "1450" } }, error: null },
+  });
+});
+
+test("an inventory manager's agent hands out an asset, and an employee's is refused", async ({
+  env,
+}) => {
+  await env.seed.owner();
+  const manager = await signInEmployee(env, "Ida", ["inventory.MANAGER"]);
+  const sam = await signInEmployee(env, "Sam");
+  const managersAgent = await connectedAgent(env, manager.browser);
+  const samsAgent = await connectedAgent(env, sam.browser);
+  const model = await savedId(managersAgent, "inventory.addModel", {
+    name: "MacBook Pro 14",
+    manufacturer: "Apple",
+    category: ELECTRONIC_DEVICE,
+  });
+  const assetId = await savedId(managersAgent, "inventory.addAsset", { model });
+  const handOut = {
+    operation: "inventory.handOut",
+    values: { assetId, holder: sam.id, conditionOut: "GOOD" },
+  };
+
+  const refused = await samsAgent("run_write", handOut);
+  const handedOut = await managersAgent("run_write", handOut);
+
+  expect(refused.isError).toBe(true);
+  expect(handedOut.isError).toBeUndefined();
+  const held = await samsAgent("inventory_list_my_assets", {});
+  expect(held.structuredContent).toMatchObject({ assets: [{ holder: { id: sam.id } }] });
+});
+
+test("an agent changes its person's bank details, but not a colleague's", async ({ env }) => {
+  await env.seed.owner();
+  const aisha = await signInEmployee(env, "Aisha");
+  const tom = await signInEmployee(env, "Tom");
+  const agent = await connectedAgent(env, aisha.browser);
+  const account = { accountName: "Aisha Begum", sortCode: "20-15-75", accountNumber: "31261234" };
+
+  const own = await agent("run_write", {
+    operation: "employees.setBankAccount",
+    values: { id: aisha.id, account },
+    fields: "employee { bankDetails { account { accountNumber } } }",
+  });
+  const colleagues = await agent("run_write", {
+    operation: "employees.setBankAccount",
+    values: { id: tom.id, account },
+  });
+
+  expect(own.structuredContent).toMatchObject({
+    result: {
+      employee: { id: aisha.id, bankDetails: { account: { accountNumber: "31261234" } } },
+      error: null,
+    },
+  });
+  expect(colleagues.isError).toBe(true);
+});
+
+test("an agent approves its person's requests and is told which it could not", async ({ env }) => {
+  const { managersAgent, requestersAgent, taskId } = await requestedApproval(env);
+  const unknownId = randomUUID();
+  const approve = { operation: "tasks.approve", values: { ids: [taskId, unknownId] } };
+
+  const refused = await requestersAgent("run_write", approve);
+  const approved = await managersAgent("run_write", approve);
+
+  expect(refused.isError).toBe(true);
+  expect(approved.isError).toBeUndefined();
+  expect(approved.structuredContent).toMatchObject({
+    result: { decidedIds: [taskId], failed: [{ taskId: unknownId }], error: null },
+  });
+});
+
+test("a read-only agent reads with run_read and can't write", async ({ env }) => {
+  const { browser } = await env.signInAsOwner();
+  const accessToken = await accessTokenOf(env, browser, "broccoli:read offline_access");
+  const write = { operation: "company.update", values: {} };
+
+  const viaRead = await toolResultOf(await callMcpTool(env, accessToken, "run_read", write));
+  const viaWrite = await callMcpTool(env, accessToken, "run_write", write);
+
+  expect(viaRead).toMatchObject({
+    isError: true,
+    content: [{ text: "company.update is a write. Use run_write. Refused, nothing changed." }],
+  });
+  expect(viaWrite.status).toBe(403);
+});
+
+test("an agent token neither sees nor runs the app's operations", async ({ env }) => {
+  const { browser } = await env.signInAsOwner();
+  const secret = await createAgentToken(browser);
+
+  const listed = await callMcpMethod(env, secret, "tools/list");
+  const { result } = (await listed.json()) as { result: { tools: { name: string }[] } };
+  const names = result.tools.map(({ name }) => name);
+  expect(names).toContain("who_am_i");
+
+  for (const tool of ["find_operations", "run_read", "run_write"]) {
+    expect(names).not.toContain(tool);
+    const response = await callMcpTool(env, secret, tool, {
+      operation: "company",
+      query: "company",
+    });
+    expect(response.status, tool).toBe(403);
+  }
+});
+
+test("activity names the operation an agent ran, its outcome and nothing it sent", async ({
+  env,
+}) => {
+  const { browser } = await env.signInAsOwner();
+  const agent = await connectedAgent(env, browser);
+
+  await agent("run_read", { operation: "company", fields: "name" });
+  await agent("run_read", { operation: "employee", values: { id: "secret-31261234" } });
+  await agent("run_read", { operation: "payroll-31261234" });
+
+  const response = await browser.graphql(
+    `{ myAgentActivity { edges { node { tool outcome readOnly } } } }`,
+  );
+  const activity = await response.json();
+  expect(activity).toEqual({
+    data: {
+      myAgentActivity: {
+        edges: [
+          { node: { tool: "run_read", outcome: "REFUSED_BY_BROCCOLI", readOnly: false } },
+          { node: { tool: "employee", outcome: "ANSWERED_BY_BROCCOLI", readOnly: true } },
+          { node: { tool: "company", outcome: "ANSWERED_BY_BROCCOLI", readOnly: true } },
+        ],
+      },
+    },
+  });
+});
+
+/** Electronic device, the seeded category a laptop belongs to. */
+const ELECTRONIC_DEVICE = "c644eef3-1679-48eb-83f7-9baf79e9a004";
+const READ_AND_WRITE = "broccoli:read broccoli:write offline_access";
+
+type Agent = (tool: string, input: Record<string, unknown>) => Promise<McpToolResult>;
+
+async function connectedAgent(env: TestEnv, browser: Browser): Promise<Agent> {
+  const accessToken = await accessTokenOf(env, browser, READ_AND_WRITE);
+  return async (tool, input) => toolResultOf(await callMcpTool(env, accessToken, tool, input));
+}
+
+async function accessTokenOf(env: TestEnv, browser: Browser, scope: string) {
+  const clientId = await registerAgentClient(env, "Test agent");
+  return (await connectAgent(env, browser, { clientId, scope })).accessToken;
+}
+
+async function savedId(agent: Agent, operation: string, values: object): Promise<string> {
+  const { structuredContent } = await agent("run_write", { operation, values });
+  const { result } = structuredContent as { result: { id: string } };
+  return result.id;
+}
+
+async function categoryId(browser: Browser, name: string): Promise<string> {
+  const response = await browser.graphql(`{ expenseCategories { id name } }`);
+  const { data } = (await response.json()) as {
+    data: { expenseCategories: { id: string; name: string }[] };
+  };
+  return data.expenseCategories.find((category) => category.name === name)!.id;
+}
+
+async function recordExpense(browser: Browser, category: string): Promise<string> {
+  const response = await browser.graphql(
+    `mutation Create($input: ExpenseCreateInput!) {
+      expenses { create(input: $input) { expense { id } } }
+    }`,
+    {
+      input: {
+        spendDate: "2026-12-10",
+        merchant: "Greggs",
+        lines: [{ categoryId: category, amount: "12.00", vatRate: "STANDARD_20" }],
+      },
+    },
+  );
+  const { data } = (await response.json()) as {
+    data: { expenses: { create: { expense: { id: string } } } };
+  };
+  return data.expenses.create.expense.id;
+}
+
+/** Olu's agent holds the task to approve Sam's request. */
+async function requestedApproval(env: TestEnv) {
+  await env.seed.owner();
+  const olu = await signInEmployee(env, "Olu");
+  const sam = await signInEmployee(env, "Sam");
+  await env.seed.manager(sam.id, olu.id);
+  const orm = databaseFor(env);
+  await transactWithApprovals(orm, { today: approvalToday })((tx) =>
+    approvalService(orm).trusted(tx).requestApproval(approvalRequest(sam.id)),
+  );
+  const requester = signedIn(orm, { employeeId: sam.id, profiles: ["EMPLOYEE"] });
+  const [task] = (await taskService(orm).listMyTasks(requester)).waitingOnOthers;
+  return {
+    managersAgent: await connectedAgent(env, olu.browser),
+    requestersAgent: await connectedAgent(env, sam.browser),
+    taskId: task!.id,
+  };
+}
+
+async function createAgentToken(browser: Browser): Promise<string> {
+  const response = await browser.graphql(
+    `mutation Create($input: CreateAgentTokenInput!) {
+      mcpAgents { createAgentToken(input: $input) { secret } }
+    }`,
+    { input: { name: "Factory", modules: ["timeOff"], access: "READ_AND_WRITE" } },
+  );
+  const { data } = (await response.json()) as {
+    data: { mcpAgents: { createAgentToken: { secret: string } } };
+  };
+  return data.mcpAgents.createAgentToken.secret;
+}

@@ -73,7 +73,7 @@ export function createPermissionCheckService({
 }): PermissionCheckService {
   return {
     async checkPermission(ctx, input) {
-      if (ctx.actor !== null || ctx.agentConnection !== null || !ctx.can("MANAGE_PERMISSIONS")) {
+      if (ctx.actor !== null || !ctx.can("MANAGE_PERMISSIONS")) {
         return null;
       }
       const question = parseQuestion(input, permissionCatalog(profiles, recordTypes()));

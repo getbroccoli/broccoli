@@ -15,6 +15,7 @@ import { agentParts } from "./agentParts";
 it.each([
   ["who_am_i", "Looked you up"],
   ["sandbox_module_guide", "Read the module guide"],
+  ["find_operations", "Looked up what it can do"],
   ["show_approval", "Showed you an approval"],
   ["decide_approval", "Your decision on the card"],
 ])("describes %s in the person's activity", (tool, label) => {
@@ -53,6 +54,16 @@ it("uses a generic label for an unknown tool with a count", () => {
 
   expect(label).toBe("Used an app tool");
   expect(label).not.toContain("secret_tool_name");
+});
+
+it.each([
+  ["myExpenses", "Your expenses"],
+  ["expense", "Expense"],
+  ["timeOff.changeType", "Time off: change type"],
+  ["acme.parking.release", "Parking: release"],
+  ["company.setAgentPluginUrl", "Company: set agent plugin URL"],
+])("names the operation %s in words", (tool, label) => {
+  expect(agentActivityLabel({ tool })).toBe(label);
 });
 
 it("uses a module's label for its tool", () => {

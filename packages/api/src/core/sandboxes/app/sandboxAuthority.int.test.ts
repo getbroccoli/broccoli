@@ -8,8 +8,8 @@ import {
   expect,
   sandboxTest as test,
   type SandboxLive,
+  type TestSeed,
 } from "#test/support";
-import { createSandboxReadoutService } from "./sandboxReadoutService";
 import { sandboxRuns } from "../db";
 
 const actions = [
@@ -37,20 +37,23 @@ test.for(["update", "reset", "requestReview"] as const)(
   },
 );
 
-const agentActions = [...actions, "logs", "mail", "call"] as const;
+test("another owner's agent may stop a preview but not change it", async ({ live, seed }) => {
+  const ids = await live.start();
+  const agent = await anotherOwnersAgent(live, seed);
 
-test.for(agentActions)(
-  "%s hides the preview from another person's agent",
-  async (action, { live, seed }) => {
-    const ids = await live.start();
-    const person = { ...live.owner.user!, userId: randomUUID(), email: "avery.stone@example.com" };
-    const { connectionId } = await seed.agentConnection({ userId: person.userId });
-    const agent = PrincipalSecurityContext.user(person, emptyEmployeeDirectory, {
-      agentConnection: { ...live.agent.agentConnection!, id: connectionId },
+  for (const action of ["update", "reset", "requestReview"] as const) {
+    await expect(useSandbox(action, live, agent, ids), action).rejects.toMatchObject({
+      code: "FORBIDDEN",
     });
-    await expect(useSandbox(action, live, agent, ids)).rejects.toMatchObject({ code: "NOT_FOUND" });
-  },
-);
+  }
+  await expect(
+    live.service.startStored(agent, { sandboxId: ids.sandboxId, packageIds: [] }),
+    "restart with other packages",
+  ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await useSandbox("stop", live, agent, ids);
+
+  expect((await live.service.readRun(live.owner, ids.runId, origin)).state).toBe("ENDED");
+});
 
 test.for(["update", "sign in"] as const)(
   "a reconnected agent can %s on its person's preview",
@@ -160,29 +163,21 @@ test("a write-scoped non-owner is refused review of an unknown sandbox", async (
   ).rejects.toMatchObject({ code: "FORBIDDEN", message: "Only the owner can develop modules." });
 });
 
+async function anotherOwnersAgent(live: SandboxLive, seed: TestSeed) {
+  const person = { ...live.owner.user!, userId: randomUUID(), email: "avery.stone@example.com" };
+  const { connectionId } = await seed.agentConnection({ userId: person.userId });
+  return PrincipalSecurityContext.user(person, emptyEmployeeDirectory, {
+    agentConnection: { ...live.agent.agentConnection!, id: connectionId },
+  });
+}
+
 function useSandbox(
-  action: (typeof agentActions)[number],
+  action: (typeof actions)[number],
   live: SandboxLive,
   ctx: SecurityContext,
   { sandboxId, runId }: { sandboxId: string; runId: string },
 ): Promise<unknown> {
   const service = live.service;
-  if (action === "logs" || action === "mail" || action === "call") {
-    const readouts = createSandboxReadoutService({
-      ...live.dependencies,
-      readouts: {
-        transportFor: () => ({ get: () => Promise.reject(new Error("Unexpected read")) }),
-      },
-    });
-    const page = { runId, before: null, limit: 10 };
-    if (action === "mail") return readouts.readMail(ctx, page);
-    if (action === "logs") return readouts.readLogs(ctx, { ...page, since: null, minLevel: null });
-    return readouts.callGraphql(
-      ctx,
-      { runId, personName: "Avery Stone", query: "{ me { isOwner } }" },
-      service.sampleTicket,
-    );
-  }
   if (action === "end") return service.end(ctx, { runId, reason: "STOPPED_BY_PERSON" });
   if (action === "readRun") return service.readRun(ctx, runId, origin);
   if (action === "signIn")

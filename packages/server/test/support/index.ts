@@ -129,6 +129,8 @@ export {
   workingPatternRepository,
   workingPatternService,
   seedEmploymentEnd,
+  defaultOperationDocuments,
+  type McpToolResult,
 } from "@getbroccoli/api/testing";
 export {
   demoFillService,

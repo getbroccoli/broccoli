@@ -187,7 +187,7 @@ const UNAVAILABLE: RevertRefusal = {
   message: RELEASE_UNAVAILABLE,
 };
 
-/** The owner-only preview and revert request both require the owner's own session. */
+/** Both the revert preview and the request are for the owner, or their agent. */
 const ONLY_THE_OWNER = "Only the owner can undo a publish.";
 
 async function capabilityForRevert(

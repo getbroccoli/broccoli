@@ -1,22 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { Orm } from "@getbroccoli/sdk/db";
-import { demoSandbox, expect, sandboxTest as test, type SandboxLive } from "#test/support";
+import { expect, sandboxTest as test, type SandboxLive } from "#test/support";
 
 import { sandboxes, sandboxRuns } from "../db";
 
-const busy = { code: "CONFLICT", message: "The agent slot is busy; stop its sandbox first." };
+test.for(["owner", "agent"] as const)(
+  "a restart by the %s takes the slot from another person's failed run",
+  async (caller, { live, orm }) => {
+    const { first, otherRunId } = await failedRunHeldByAnotherPerson(live, orm);
 
-test("a restart takes the slot from a failed run the caller may stop", async ({ live, orm }) => {
-  const { first, otherRunId } = await failedRunHeldByAnotherPerson(live, orm);
+    const next = await live.service.startStored(live[caller], { sandboxId: first.sandboxId });
 
-  const next = await live.service.startStored(live.owner, { sandboxId: first.sandboxId });
-
-  expect(next.state).toBe("PREPARING");
-  expect(await runRows(orm, otherRunId)).toEqual([
-    { state: "ENDED", endedAt: expect.any(Date) as Date, endReason: "SLOT_TAKEN" },
-  ]);
-});
+    expect(next.state).toBe("PREPARING");
+    expect(await runRows(orm, otherRunId)).toEqual([
+      { state: "ENDED", endedAt: expect.any(Date) as Date, endReason: "SLOT_TAKEN" },
+    ]);
+  },
+);
 
 test("a stored sandbox restart ends its own failed run", async ({ live, orm }) => {
   const failed = await live.start();
@@ -27,16 +28,6 @@ test("a stored sandbox restart ends its own failed run", async ({ live, orm }) =
   expect(next.state).toBe("PREPARING");
   expect(await runRows(orm, failed.runId)).toEqual([
     { state: "ENDED", endedAt: expect.any(Date) as Date, endReason: "SLOT_TAKEN" },
-  ]);
-});
-
-test("a failed run the agent may not stop still holds the slot", async ({ live, orm }) => {
-  const { otherRunId } = await failedRunHeldByAnotherPerson(live, orm);
-
-  await expect(live.service.start(live.agent, demoSandbox)).rejects.toMatchObject(busy);
-
-  expect(await runRows(orm, otherRunId)).toEqual([
-    { state: "FAILED", endedAt: null, endReason: null },
   ]);
 });
 

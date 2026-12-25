@@ -8,7 +8,7 @@ import type { JobHandler, JobHandlers, Jobs } from "@getbroccoli/sdk/jobs";
 
 import { agentSecurityResolver } from "./agentAccess";
 import type { DeploymentServer } from "./auth";
-import { type GraphqlApi, startGraphqlApi } from "./graphql";
+import { createSchema, type GraphqlApi, startGraphqlApi } from "./graphql";
 import {
   type AddApprovedPeople,
   createActingAsService,
@@ -16,7 +16,7 @@ import {
   resolveSecurityContext,
   type SetupDemo,
 } from "./instance";
-import type { Modules } from "./moduleManifest";
+import type { GraphqlRunner, Modules } from "./moduleManifest";
 import { packageWebRouter } from "./modulePackageWeb";
 import type { SecurityResolver } from "./security";
 import { webAppRouter, type WebShell } from "./webApp";
@@ -59,13 +59,21 @@ export async function composeServer(
   const resolveSecurity: SecurityResolver = (headers, options) =>
     resolveSecurityContext(deployment.auth, orm, people, headers, options);
   const router = express.Router();
-  mountModuleRouters(router, { modules, people, resolveSecurity, services });
+  const schema = createSchema(modules.manifests);
+  mountModuleRouters(router, {
+    modules,
+    people,
+    resolveSecurity,
+    services,
+    // Apollo starts below; the routes serve requests only after that.
+    graphqlRunner: { schema, execute: (operation) => graphql.execute(operation) },
+  });
   // Built before Apollo starts: a web app build without exactly one `</head>` throws with nothing started.
   const packageWeb = packageWebRouter(modules.packageWeb);
   const webApp = webShell ? webAppRouter(webShell, modules.packageWeb, sandbox) : undefined;
   router.use(coreRoutes);
   const graphql = await startGraphqlApi(
-    modules.manifests,
+    schema,
     httpServer,
     logger,
     resolveSecurity,
@@ -98,11 +106,13 @@ function mountModuleRouters(
     people,
     resolveSecurity,
     services,
+    graphqlRunner,
   }: {
     modules: Modules;
     people: People;
     resolveSecurity: SecurityResolver;
     services: CompositionServices;
+    graphqlRunner: GraphqlRunner;
   },
 ) {
   const { deployment, orm } = services;
@@ -121,6 +131,7 @@ function mountModuleRouters(
           deployment.publicOrigin,
           resolveAgentSecurity,
           services.requestStop,
+          graphqlRunner,
         ),
       );
     }

@@ -16,7 +16,7 @@ import {
   notFound,
   requireVisible,
 } from "./taskCompletion";
-import { issueDecisionToken, redeemDecisionToken } from "./decisionTokens";
+import { issueDecisionToken, requireAgentDecision } from "./decisionTokens";
 import { groupMyTasks, type MyTasks, resolvedRecentlySince, type Task } from "../domain";
 import { taskRecordType } from "./taskRecordType";
 import type { DecideApprovalTask, MarkDoneInput } from "./taskDecisionTypes";
@@ -94,10 +94,10 @@ export interface TaskService extends Tasks {
     forAssignee: boolean,
   ): Promise<Task>;
   /**
-   * Trusted, for the approval completion service: an agent's call uses up the card token of the
-   * locked task in `tx`, before the result is checked; a person's call needs none.
+   * Trusted, for the approval completion service: an agent needs write scope, and one that sends a
+   * card's token uses it up in `tx`, before the result is checked; a person's call passes.
    */
-  redeemDecisionToken(
+  requireAgentDecision(
     ctx: SecurityContext,
     tx: Tx,
     input: { taskId: string; decisionToken?: string | null },
@@ -321,11 +321,7 @@ export function createTaskService({
       return task;
     },
 
-    async redeemDecisionToken(ctx, tx, { taskId, decisionToken }) {
-      if (ctx.agentConnection) {
-        await redeemDecisionToken(tx, ctx, { taskId, token: decisionToken ?? null });
-      }
-    },
+    requireAgentDecision: (ctx, tx, decision) => requireAgentDecision(tx, ctx, decision),
 
     async completeDecision(ctx, tx, { task, deciderEmployeeId, result, historyReason }) {
       const saved = await taskRepository(tx).saveStatus(

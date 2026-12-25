@@ -7,7 +7,7 @@ import type { TaskResult } from "@getbroccoli/sdk/tasks";
 import { createRecordHistoryService } from "../../records";
 import { taskRepository } from "../db";
 import { DIRECT_EDIT, type TaskCause } from "./createTasks";
-import { redeemDecisionToken } from "./decisionTokens";
+import { requireAgentDecision } from "./decisionTokens";
 import { refuseItemAnswers, resultText, type Task } from "../domain";
 import type { MarkDoneInput } from "./taskDecisionTypes";
 import type { ReadOutcomeLabels, TaskChange } from "./taskService";
@@ -22,10 +22,7 @@ export async function markDoneIn(
 ): Promise<TaskChange> {
   const { task, employeeId } = await lockVisible(ctx, tx, taskId);
   refuseItemAnswers(resultInput?.items);
-  // An agent decides only through a card a person pressed.
-  if (ctx.agentConnection) {
-    await redeemDecisionToken(tx, ctx, { taskId: task.id, token: decisionToken });
-  }
+  await requireAgentDecision(tx, ctx, { taskId: task.id, decisionToken });
   const result: TaskResult | null =
     resultInput === null
       ? null
