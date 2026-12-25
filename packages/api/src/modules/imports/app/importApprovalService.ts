@@ -122,8 +122,20 @@ export function createImportApprovalService({
         throw error;
       }
     },
-    addApprovedPeople: (ctx, tx, finish) =>
-      addApprovedPeople({ invites, setupParts }, ctx, tx, finish),
+    async addApprovedPeople(ctx, tx, finish) {
+      try {
+        return await addApprovedPeople({ invites, setupParts }, ctx, tx, finish);
+      } catch (error) {
+        logger.warn(
+          {
+            userId: finish.ownerUserId,
+            code: error instanceof ApplicationError ? error.code : "UNEXPECTED",
+          },
+          "Adding approved people at setup failed",
+        );
+        throw error;
+      }
+    },
     reportAddedPeople({ selected, ownerEmployeeId, invitedEmployeeIds, ...counts }) {
       logger.info(counts, "Added the approved people");
       for (const employee of selected) {
@@ -209,10 +221,8 @@ async function addApprovedPeople(
 }
 
 /**
- * Adds the setup owner as the company's only employee when the approved import has no ready
- * people, on the default terms, named from what they gave, their user's name or their email,
- * and linked to the owner's user; applying the modules' choices after them puts them in the
- * choices' terms, such as their allowance.
+ * Adds and links the owner when the import has no ready people. Applying any module choices
+ * afterwards includes the owner in the resulting allowances.
  */
 async function addOwnerAsEmployee(
   invites: SetupInvites,
@@ -229,7 +239,8 @@ async function addOwnerAsEmployee(
     [{ ...owner, userId: finish.ownerUserId }],
     { kind: "ADDED_AS_OWNER_AT_SETUP" },
   );
-  const ownerEmployeeId = idsByEmail.get(owner.email) ?? null;
+  const ownerEmployeeId = idsByEmail.get(owner.email);
+  if (!ownerEmployeeId) throw invalidInput([{ field: "email", code: "taken" }]);
   // An owner who signed up without a name gets the employee's.
   if (!ownerUser.name.trim()) {
     await owners.setUserName(ctx, tx, finish.ownerUserId, `${owner.firstName} ${owner.lastName}`);
