@@ -46,6 +46,8 @@ export const inventoryHoldings = pgTable(
     takenBackById: uuid("taken_back_by_id"),
     notes: text("notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** When taking it back was recorded; empty while open, and for one closed before this was kept. */
+    closedAt: timestamp("closed_at", { withTimezone: true }),
   },
   (table) => [
     index("inventory_holdings_asset_idx").on(table.assetId, table.from),

@@ -6,6 +6,8 @@ export type AssetStatus = (typeof ASSET_STATUSES)[number];
 /** How worn an asset is. */
 export const ASSET_CONDITIONS = ["NEW", "GOOD", "WORN", "DAMAGED"] as const;
 
+export type AssetCondition = (typeof ASSET_CONDITIONS)[number];
+
 /** How a holding ended: the asset came back, or it was lost while held. */
 export const HOLDING_OUTCOMES = ["RETURNED", "LOST"] as const;
 

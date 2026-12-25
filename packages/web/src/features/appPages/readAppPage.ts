@@ -12,7 +12,7 @@ import "./cache";
  * or its record can't be read.
  */
 export async function readAppPage(
-  apolloClient: ApolloClient,
+  apolloClient: Pick<ApolloClient, "query">,
   path: string,
 ): Promise<NonNullable<AppPageQuery["appPage"]>> {
   const { data } = await apolloClient.query({

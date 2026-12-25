@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
-import { isForeignKeyViolation, type Orm, type Tx } from "@getbroccoli/sdk/db";
+import { isForeignKeyViolation, isUniqueViolation, type Orm, type Tx } from "@getbroccoli/sdk/db";
 import type { PageActionRegistration } from "@getbroccoli/sdk/module";
 import type { RecordCreate, Records } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { modelRepository } from "../db";
+import { MODEL_NAME_INDEX, modelRepository } from "../db";
 import { CATEGORY } from "../domain";
 import { requireEvery } from "./access";
 import { inactiveCategories, inactiveCategory, refuseInactiveCategory } from "./activeCategory";
@@ -145,6 +145,7 @@ async function insertModel(
       supportContact: supportContact || null,
     })
     .catch((error: unknown) => {
+      if (isUniqueViolation(error, MODEL_NAME_INDEX)) throw takenModelName(name);
       if (!isForeignKeyViolation(error)) throw error;
       throw new ApplicationError("INVALID_INPUT", "Choose a category.", [
         { field: "category", code: "invalid" },

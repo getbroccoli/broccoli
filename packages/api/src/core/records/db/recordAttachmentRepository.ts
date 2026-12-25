@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 import type { KeysetRow } from "@getbroccoli/sdk/db";
@@ -71,6 +71,8 @@ export const ATTACHMENT_SORT_VALUES = z.tuple([z.uuid()]);
 export interface RecordAttachmentPageQuery {
   recordType: RecordType;
   recordId: string;
+  /** Leaves out attachments added before it. */
+  since?: Date;
   after: AttachmentSortValues | null;
   limit: number;
 }
@@ -98,7 +100,7 @@ export function recordAttachmentRepository(db: Orm | Tx): RecordAttachmentReposi
       return toStored(row!);
     },
 
-    findPage: async ({ recordType, recordId, after, limit }) => {
+    findPage: async ({ recordType, recordId, since, after, limit }) => {
       const rows = await orm()
         .select()
         .from(recordAttachments)
@@ -106,6 +108,7 @@ export function recordAttachmentRepository(db: Orm | Tx): RecordAttachmentReposi
           and(
             eq(recordAttachments.recordType, recordType),
             eq(recordAttachments.recordId, recordId),
+            since ? gte(recordAttachments.addedAt, since) : undefined,
             after ? gt(recordAttachments.id, after[0]) : undefined,
           ),
         )

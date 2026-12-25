@@ -9,7 +9,6 @@ import {
 import { assetRepository, inventoryModels } from "../db";
 import { refuseInactiveCategory } from "./activeCategory";
 import { ADD_MODEL_PARAMS } from "./modelActions";
-import { refuseTakenModelName } from "./modelNames";
 import { ASSET, CATEGORY_RECORD_TYPE, MODEL } from "./names";
 import { refuseInvalidValue } from "./refuseInvalidValue";
 
@@ -73,7 +72,6 @@ export function modelRecordType(orm: Orm): RecordTypeRegistration {
         refuseInvalidValue(ADD_MODEL_PARAMS.shape[field], field, newValue);
       }
       if (field === "name" && typeof newValue === "string") {
-        await refuseTakenModelName(tx, newValue, recordId);
         await assetRepository(tx).retitle({ modelId: recordId });
       }
       if (field === "category" && typeof newValue === "string") {

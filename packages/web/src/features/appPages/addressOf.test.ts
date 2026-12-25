@@ -53,7 +53,7 @@ describe("tooManyListedReason", () => {
   it("refuses a list of more records than a page takes", () => {
     const items = Array.from({ length: 101 }, (_, index) => `id-${index}`);
 
-    expect(tooManyListedReason({ items })).toBe("Select at most 100 rows to open them on a page.");
+    expect(tooManyListedReason({ items })).toBe("Select 100 rows or fewer to do this at once.");
   });
 
   it.each([

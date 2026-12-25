@@ -20,8 +20,8 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 - [ ] With no assets yet, the Assets tab reads "No assets yet."; a new model's own Assets tab reads "No assets of this model yet."
 - [ ] On Assets, "New asset" opens a dialog with Model ("Not listed? Add it in Models first."), Tag ("Leave empty for the next number."), Serial number, Location, Purchase date, Purchase price and its Currency.
 - [ ] Saving a MacBook Pro 14 with the tag empty opens "MacBook Pro 14 · 00001": status "In stock", condition "Good", category "Electronic device". Its History starts with "You added this record".
-- [ ] A new asset with tag `00001` says "Tag 00001 is taken." and keeps the dialog open; emptying the tag saves it as `00002`.
-- [ ] The asset page shows Holders ("No holders to show.", with no "…" menu above it), Attachments ("Add file", and "The holder and their manager can see these files.") and History; at the side Status, Category, Tag, Model, Serial number, Location, Condition, the category's fields, Purchase date, Purchase price and its currency, Warranty until, Labels and Notes.
+- [ ] A new asset with tag `00001`, or an existing tag in other letter case, says "Tag 00001 is taken." and keeps the dialog open; emptying the tag saves it as `00002`.
+- [ ] The asset page shows Holders ("No holders to show.", with no "…" menu above it), Attachments ("Add file", and "The holder and their manager see the files added after the hand-out.") and History; at the side Status, Category, Tag, Model, Serial number, Location, Condition, the category's fields, Purchase date, Purchase price and its currency, Warranty until, Labels and Notes.
 - [ ] Saving -1.00 as the Purchase price on the asset page or in New asset is refused with "A purchase price can't be below zero." and the old price stays; 0.00 saves.
 - [ ] An electronic device shows Operating system and no vehicle fields; setting it to macOS adds "You set operating system to macOS" to History.
 - [ ] A Ford Transit Custom shows VIN, Registration, Model year, Fuel, Insurer, Insurer contact and Policy number and no Operating system; each saves as you go and appears in History by its label.
@@ -64,6 +64,31 @@ Be an Admin or Owner, or hold the "Inventory manager" profile, and have a demo e
 - [ ] Someone whose custom profile may change only their reports' assets sees no Purchase price or Notes on a report's asset, not even as empty fields. After they save another field, an Inventory manager still sees the old price and notes.
 - [ ] Acting as the holder, the model page's Assets tab counts none of the stock.
 
+### Several at once
+
+Tick assets in the list: some in stock, one assigned to someone, one retired.
+
+- [ ] "Hand out" in the bar opens "Hand out assets", with Holder, From, Return by, Condition and the note "They get one email about it if they have joined Broccoli." Above the buttons it says "N of M assets will be handed out." and "Left out: 1 assigned, 1 retired."; the lists "Left out" and "Will change" name each asset.
+- [ ] Without a holder or a condition nothing is sent: each empty field gets a red border and "Choose one.", and the first has the focus. You are not among the people offered.
+- [ ] Handing out says how many were handed out and left out, "Back to assets" returns to the list with the new statuses, and Mailpit has one email that names every asset handed over.
+- [ ] A From before one of the assets last came back is refused under the date with a sentence naming that asset, and nothing changes.
+- [ ] "Take back" leaves out assets in stock, retired and held by you; each person who held some gets one email.
+- [ ] "Set location" leaves out assigned assets and, once a location is chosen, those already there; "No location" clears it.
+- [ ] When none can be handed out or taken back, the fields are gone: "Nothing here can be handed out.", each asset with its reason, and Back. On Set location the button is disabled instead, as another location may still work.
+- [ ] When someone else handed the assets out meanwhile, the answer is "Nothing was handed out." with the reasons.
+- [ ] Ticking more than 100 shows "Select 100 rows or fewer to do this at once.".
+- [ ] All three work with the keyboard alone, and at phone width the lists sit between the fields and the buttons.
+
+### Files from before
+
+- [ ] Add a file to an asset, hand it out, then add another. The holder and their manager see only the second, on the page and by a copied link; an inventory manager sees both.
+
+### A manager limited to their team
+
+Give someone with reports a profile that may update assets of their reports only.
+
+- [ ] They see "Take back" and Set status for an asset a report holds, and can use both. After Take back or Mark lost the asset is out of their reach, so they land on Inventory with "Asset taken back." or "Asset marked lost." Changing the tag is refused with "Only someone who manages every asset can change a tag." Another team's asset is not found, and in a bulk change they can't reach it.
+
 ## Import
 
 Be an Admin or Owner, or hold the "Inventory manager" profile. AI is off, so columns match by header name. A sample sheet has about 40 assets, a few model names that are not in the catalogue yet, and holders named by work email. Have a "London office" location for the rows that stay in stock.
@@ -82,7 +107,7 @@ Be an Admin or Owner, or hold the "Inventory manager" profile. AI is off, so col
 - [ ] Review also shows a holder who is you, a Since after today, a Return by before Since, and a Location on a row with a holder.
 - [ ] A blank Model category on an asset row files that new model under Other. Models "…" also offers Import. A Models spreadsheet with an empty Category cell stays a problem, because that field is still required.
 - [ ] With Other inactive, a row whose new model has a blank Model category reads "New model not added: This category is inactive: choose another" in Review. A row that names an inactive category reads "No model category “X”", or "No category “X”" in a Models spreadsheet.
-- [ ] Importing the same Models spreadsheet again creates nothing: each row reads "There is already a model called <name>.". A name twice in one file reads "<name> is in this file twice." on the later row. New model and renaming a model refuse a taken name on Name with the first sentence.
+- [ ] Importing the same Models spreadsheet again creates nothing: each row reads "There is already a model called <name>.". A name twice in one file reads "<name> is in this file twice." on the later row. New model refuses a taken name on Name with the first sentence, and renaming a model with "Another model already has this name."
 - [ ] Importing the same Assets spreadsheet again, with serial numbers and no tags, creates nothing: each row reads "Serial number <number> is already on asset <tag>.". Rows without a serial number, or with "n/a", are ready and are added again. The same number on another model is ready too.
 - [ ] An Excel workbook keeps what its number formats show: a serial number formatted `000000` imports as `000071`, a purchase price formatted in euros is refused as another currency when the company uses pounds, and a price a formula calculates reads without a long tail of decimals.
 - [ ] A CSV serial number written as `="00123"`, as Excel keeps leading zeros, imports as `00123`.
@@ -123,7 +148,7 @@ Sign in as an employee who holds an asset, as their line manager, as another emp
 
 Have at least three assets of two models. Be an Admin or Owner, or hold the Inventory manager profile.
 
-- [ ] On Assets, tick three rows. A bar reads "3 selected" with "Print labels" and Clear. The side panel does not open.
+- [ ] On Assets, tick three rows. A bar reads "3 selected" with "Hand out", "Take back", "Set location", "Print labels" and Clear. The side panel does not open.
 - [ ] "Print labels" opens "Print 3 labels", "From your selection in Assets", with Back and Print. The preview shows those three labels first, each with a QR code, the company name, the model and the tag.
 - [ ] Each QR code opens that asset's page.
 - [ ] The asset's "…" menu has "Print label" between Set status and Delete. It opens one label for that asset, without the line "From your selection in Assets".
@@ -133,7 +158,7 @@ Have at least three assets of two models. Be an Admin or Owner, or hold the Inve
 - [ ] Print shows only the labels, one A4 page per sheet, with no app shell.
 - [ ] With more than one page of assigned assets, open Assigned and tick the header, so the bar offers "Select all <count>". In another browser, take back an asset from the second page: the bar then offers one fewer, and choosing it leaves that asset out of Print labels. Taken back after all were chosen, it leaves the selection too. The same after the first browser was offline while the asset was taken back.
 - [ ] A label with a 40-character tag, a long company name and a long model name keeps the whole tag inside its label; the company and the model stop after two lines.
-- [ ] Ticking more than 100 and Print labels shows "Select at most 100 rows to open them on a page." and stays on the list.
+- [ ] Ticking more than 100 and Print labels shows "Select 100 rows or fewer to do this at once." and stays on the list.
 - [ ] An address with an unknown id, or Inventory turned off, is not found.
 - [ ] At phone width the preview fits or scrolls and the options sit below it.
 

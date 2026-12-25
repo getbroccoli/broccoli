@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.2.19
+
+### Added
+
+- `attachmentsReadableSince` on a record type with `attachments: true` returns the earliest time from which this reader may see each record's files. Core leaves older files out of every list and refuses them by id, for screens, links and agents alike.
+
+### Changed
+
+- Saving a field to a value that a unique index of the table turns down is refused with "Another <label> already has this <field>.", with a field error, instead of failing.
+
+### What to change in your module
+
+- Nothing. Without `attachmentsReadableSince`, whoever reads a record sees all its files.
+
 ## 0.2.17
 
 ### Added

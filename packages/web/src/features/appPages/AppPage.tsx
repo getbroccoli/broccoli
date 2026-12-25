@@ -39,6 +39,7 @@ export function AppPage({ page }: Props) {
   const router = useRouter();
   const cache = useCache();
   const readAgain = useReadPageAgain(page.id);
+  const trail = trailOf(page.trailJson);
   const [call, called] = usePayloadMutation(CallPageActionDocument);
   // The page's forms, so a refusal reaches the form that submitted it and no other.
   const forms = usePageForms();
@@ -85,7 +86,8 @@ export function AppPage({ page }: Props) {
   };
   /**
    * Reads the page again after a call saved and kept the viewer here; a page whose address read the
-   * value the call changed moves to the new address first, as the old one now finds nothing.
+   * value the call changed moves to the new address first, as the old one now finds nothing. When
+   * the call put the record out of the viewer's reach, they move to the page above.
    */
   const refreshAfter = async (options: CallOptions, resultJson: unknown) => {
     const { pathname, searchStr, hash } = router.state.location;
@@ -93,7 +95,7 @@ export function AppPage({ page }: Props) {
       options.change && renamedAddress(pathname, options.change.from, options.change.to);
     if (renamed)
       await navigate({ href: `${renamed}${searchStr}${hash ? `#${hash}` : ""}`, replace: true });
-    await readAgain();
+    await readAgain(renamed ? undefined : trail.at(-1)?.to);
     if (options.toast) toastSaved(resultJson);
   };
   const outcomeOf = (error: unknown, callForm: object | null, { field }: CallOptions) =>
@@ -238,7 +240,7 @@ export function AppPage({ page }: Props) {
     <fieldset disabled={busy} className="min-w-0">
       {!framed && alert}
       <PageNotice value={framed && alert}>
-        <PageTrail value={trailOf(page.trailJson)}>
+        <PageTrail value={trail}>
           <PageFieldWrite value={fieldWriteRef}>
             <PageCall
               value={{

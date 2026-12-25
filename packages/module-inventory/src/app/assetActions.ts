@@ -8,7 +8,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { type Asset, assetRepository, modelRepository } from "../db";
 import { ASSET_CONDITIONS, ASSET_STATUSES, type AssetStatus, statusChangeRefusal } from "../domain";
-import { requireEvery } from "./access";
+import { requireEvery, requireHolderInReach } from "./access";
 import { nextFreeTag, savingTag } from "./assetTag";
 import { ASSET, ASSET_RECORD_TYPE } from "./names";
 import { openAssetModel } from "./openAssetModel";
@@ -95,6 +95,10 @@ export function assetActions(records: Records, logger?: Logger) {
     "inventory.setAssetTag": {
       params: SET_TAG_PARAMS,
       run: async (ctx, tx, { assetId, tag }) => {
+        if ((await ctx.recordScope(ASSET, "update")) !== "all") {
+          const message = "Only someone who manages every asset can change a tag.";
+          throw new ApplicationError("FORBIDDEN", message);
+        }
         const asset = await lockedAsset(ctx, tx, assetId);
         if (!tag) {
           throw new ApplicationError("INVALID_INPUT", "Tag can't be empty.", [
@@ -194,10 +198,10 @@ export async function addAsset(tx: Tx, params: AssetDraft): Promise<Asset> {
   }
 }
 
-/** The asset, locked, once the caller may update every asset. */
+/** The asset, locked, once the caller may update every asset or reaches the person holding it. */
 export async function lockedAsset(ctx: SecurityContext, tx: Tx, assetId: string): Promise<Asset> {
-  await requireEvery(ctx, ASSET, "update");
-  const asset = await assetRepository(tx).lock(assetId);
+  const [asset] = await assetRepository(tx).lock([assetId]);
+  await requireHolderInReach(ctx, asset?.holderId);
   if (!asset) throw new ApplicationError("NOT_FOUND", "There is no such asset.");
   return asset;
 }

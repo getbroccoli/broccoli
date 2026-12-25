@@ -223,7 +223,20 @@ async function requireAttachmentChange(
   }
 }
 
-/** An attachment whose record the caller may read; NOT_FOUND otherwise, naming nothing. */
+/** Which of these records' attachments the caller may see, given they may read the records. */
+export async function attachmentsVisibleTo(
+  ctx: SecurityContext,
+  registration: RecordTypeRegistration | undefined,
+  recordIds: readonly string[],
+): Promise<(attachment: StoredRecordAttachment) => boolean> {
+  const since = await registration?.attachmentsReadableSince?.(ctx, recordIds);
+  return ({ recordId, addedAt }) => {
+    const from = since?.get(recordId);
+    return from === undefined || addedAt >= from;
+  };
+}
+
+/** An attachment the caller may see on a record they may read; NOT_FOUND otherwise, naming nothing. */
 export async function visibleAttachment(
   ctx: SecurityContext,
   id: string,
@@ -241,6 +254,11 @@ export async function visibleAttachment(
       recordType: attachment.recordType,
       ...(await recordRefusalDetails(registration, attachment.recordId, "read")),
     });
+  }
+  const isVisible = await attachmentsVisibleTo(ctx, registration, [attachment.recordId]);
+  if (!isVisible(attachment)) {
+    const { id: attachmentId, recordType, recordId } = attachment;
+    throw refuse(logger, "NOT_FOUND", ATTACHMENT_NOT_FOUND, { attachmentId, recordType, recordId });
   }
   return attachment;
 }

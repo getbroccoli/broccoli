@@ -6,26 +6,29 @@ import type {
 
 import { shortDay } from "./holdingRules";
 import { HOLDING_RECORD_TYPE } from "./names";
-import { readHolding } from "./readHolding";
+import { readHoldings } from "./readHolding";
 
 /** What the email to a new holder says. */
 interface HandedOutValues {
-  title: string;
+  /** The assets handed out together. */
+  titles: string[];
   returnBy: string | null;
-  /** The holder's view, addressed by the asset's tag. */
+  /** The holder's view of the asset, addressed by its tag, or of all theirs. */
   path: string;
 }
 
-/** The email a person gets when an asset is handed to them: what, until when, and a link to it. */
+/** The email a person gets when assets are handed to them: what, until when, and a link. */
 export function assetHandedOutEmail(orm: Orm): NotificationEmailTemplate<HandedOutValues> {
   return {
     recordType: HOLDING_RECORD_TYPE,
     readValues: async (_recipient, recordId) => {
-      const holding = await readHolding(orm, recordId);
-      if (!holding) return null;
-      const { title, tag, returnBy } = holding;
+      const holdings = await readHoldings(orm, recordId, "opened");
+      const [first] = holdings;
+      if (!first) return null;
+      const path =
+        holdings.length === 1 ? `/my-inventory/${encodeURIComponent(first.tag)}` : "/my-inventory";
       return {
-        values: { title, returnBy, path: `/my-inventory/${encodeURIComponent(tag)}` },
+        values: { titles: holdings.map(({ title }) => title), returnBy: first.returnBy, path },
         senderName: null,
       };
     },
@@ -33,15 +36,20 @@ export function assetHandedOutEmail(orm: Orm): NotificationEmailTemplate<HandedO
   };
 }
 
-function renderHandedOut({ title, returnBy, path }: HandedOutValues): NotificationEmailContent {
+function renderHandedOut({ titles, returnBy, path }: HandedOutValues): NotificationEmailContent {
+  const one = titles.length === 1;
+  const lines = [
+    ...(one ? [] : titles),
+    ...(returnBy ? [`Return ${one ? "it" : "them"} by ${shortDay(returnBy)}.`] : []),
+  ];
   return {
-    subject: `${title} was handed to you`,
-    blocks: returnBy ? [{ type: "paragraph", text: `Return it by ${shortDay(returnBy)}.` }] : [],
+    subject: one ? `${titles[0]} was handed to you` : `${titles.length} assets were handed to you`,
+    blocks: lines.map((text) => ({ type: "paragraph", text })),
     action: {
-      label: "Open asset",
+      label: one ? "Open asset" : "Open my assets",
       path,
       hint: "It opens in Broccoli once you sign in.",
     },
-    reason: "you hold this asset",
+    reason: one ? "you hold this asset" : "you hold these assets",
   };
 }

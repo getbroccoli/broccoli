@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Input, Label } from "@getbroccoli/web-sdk/ui";
-import { CaretDown } from "@phosphor-icons/react";
 
 import { committedStart, LABEL_SHEET, startEntry } from "../labelSheet";
 import { t } from "../i18n";
+import { Select } from "../Select";
 
 import { Line } from "./Line";
 
@@ -32,20 +32,9 @@ export function LabelOptions({
     <aside className="flex w-full shrink-0 flex-col gap-5 lg:w-72">
       <label className="flex flex-col gap-1.5 text-sm font-medium" htmlFor="labels-sheet">
         {t("labels.sheet")}
-        <span className="relative font-normal">
-          <select
-            id="labels-sheet"
-            className="h-8 w-full appearance-none rounded-lg border border-border bg-background pr-8 pl-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-            value={SHEET_ID}
-            onChange={() => undefined}
-          >
-            <option value={SHEET_ID}>{t("labels.sheet.a4")}</option>
-          </select>
-          <CaretDown
-            aria-hidden
-            className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-        </span>
+        <Select id="labels-sheet" value={SHEET_ID} onChange={() => undefined}>
+          <option value={SHEET_ID}>{t("labels.sheet.a4")}</option>
+        </Select>
       </label>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="labels-start">{t("labels.start")}</Label>

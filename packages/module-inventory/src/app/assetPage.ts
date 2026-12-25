@@ -200,7 +200,7 @@ export const assetPage: AppPageDeclaration = {
       // An invoice would show the price their page hides.
       filesNote: {
         type: "Text",
-        props: { text: "The holder and their manager can see these files." },
+        props: { text: "The holder and their manager see the files added after the hand-out." },
         children: [],
       },
       history: { type: "History", props: THIS_ASSET, children: [] },

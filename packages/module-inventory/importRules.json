@@ -2,7 +2,7 @@
   "elements": {
     "src": [],
     "test/support": ["src", "src/agent", "src/app", "src/db", "src/domain"],
-    "web": []
+    "web": ["src/domain"]
   },
   "allowedPackages": {
     "src": ["@getbroccoli/sdk", "@getbroccoli/sdk/*", "zod"],
@@ -17,7 +17,7 @@
     ]
   },
   "allowedTestPackages": {
-    "src": ["@getbroccoli/api", "vitest"],
+    "src": ["@getbroccoli/api", "node:fs", "vitest"],
     "web": ["vitest"]
   },
   "layers": {

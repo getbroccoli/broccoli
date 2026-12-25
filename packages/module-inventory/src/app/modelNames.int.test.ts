@@ -65,8 +65,10 @@ test("refuses renaming a model to a taken name, but not to its own in another ca
       }),
     );
 
-  await expect(rename("Dell XPS 13")).rejects.toMatchObject({
-    fieldErrors: [{ field: "name", message: TAKEN }],
+  await expect(rename("DELL xps 13")).rejects.toMatchObject({
+    fieldErrors: [
+      { field: "name", code: "taken", message: "Another model already has this name." },
+    ],
   });
   await rename("DESK LAMP");
 });

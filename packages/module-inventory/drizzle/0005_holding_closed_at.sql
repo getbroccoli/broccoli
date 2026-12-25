@@ -1,0 +1,1 @@
+ALTER TABLE "inventory_holdings" ADD COLUMN "closed_at" timestamp with time zone;

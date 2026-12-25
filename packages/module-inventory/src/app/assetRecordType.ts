@@ -17,18 +17,18 @@ import {
 } from "@getbroccoli/sdk/records";
 import { inRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
-import { type Asset, assetRepository, inventoryAssets, inventoryModels } from "../db";
-import { readsEveryAsset } from "./access";
+import {
+  type Asset,
+  assetRepository,
+  holdingRepository,
+  inventoryAssets,
+  inventoryModels,
+} from "../db";
+import { assetSubject, readsEveryAsset } from "./access";
 import { ADD_ASSET_PARAMS } from "./assetActions";
 import { ASSET_FIELDS, EDITABLE_ASSET_FIELDS, PURCHASE_PRICE } from "./assetFields";
 import { ASSET } from "./names";
 import { refuseInvalidValue } from "./refuseInvalidValue";
-
-/**
- * A stock asset's subject: nobody's id, so only a scope on "all" reaches it, where a public record
- * would reach every reader.
- */
-const IN_STOCK_SUBJECT = "00000000-0000-0000-0000-000000000000";
 
 export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegistration {
   const assets = assetRepository(orm);
@@ -113,7 +113,7 @@ export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegis
       new Map(
         (await assetRepository(tx ?? orm).findByIds(assetIds(ids))).map(({ id, holderId }) => [
           id,
-          holderId ?? IN_STOCK_SUBJECT,
+          assetSubject(holderId),
         ]),
       ),
     permissions: { object: ASSET, editableFields: EDITABLE_ASSET_FIELDS },
@@ -136,6 +136,7 @@ export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegis
       column: inventoryAssets.fields,
     }),
     attachments: true,
+    attachmentsReadableSince: (ctx, ids) => filesReadableSince(orm, ctx, ids),
     labels: true,
     port,
   };
@@ -195,7 +196,23 @@ async function reportHolderIds(ctx: SecurityContext): Promise<readonly string[]>
 /** The fields whose history the caller may not read: what a row hides, and who held it earlier. */
 async function hiddenFrom(ctx: SecurityContext): Promise<readonly string[]> {
   const unreadable = await unreadableFields(ctx);
-  return (await readsEveryAsset(ctx)) ? unreadable : [...unreadable, "holder"];
+  // History names every file ever added, and a holder sees only their own time's.
+  return (await readsEveryAsset(ctx)) ? unreadable : [...unreadable, "holder", "attachments"];
+}
+
+/**
+ * Whoever reads an asset because they or a report hold it sees the files added since it was handed
+ * out, by the moment that was recorded: the From day can be set back into an earlier holder's time.
+ */
+async function filesReadableSince(
+  orm: Orm,
+  ctx: SecurityContext,
+  ids: readonly string[],
+): Promise<ReadonlyMap<string, Date>> {
+  if (await readsEveryAsset(ctx)) return new Map();
+  const opened = await holdingRepository(orm).openedAt(ids);
+  // An asset taken back since the read was checked shows none.
+  return new Map(ids.map((id) => [id, opened.get(id) ?? new Date()]));
 }
 
 /**

@@ -70,7 +70,10 @@ export const inventoryPage: AppPageDeclaration = {
           selection: { $bindState: "/selected/asset" },
           bulkSelection: { $bindState: "/bulk/assets" },
         },
-        slots: { actions: ["newAsset"], bulkActions: ["printLabels"] },
+        slots: {
+          actions: ["newAsset"],
+          bulkActions: ["handOutAssets", "takeBackAssets", "setLocation", "printLabels"],
+        },
         on: {
           select: {
             action: "navigate",
@@ -82,20 +85,10 @@ export const inventoryPage: AppPageDeclaration = {
         },
         children: [],
       },
-      printLabels: {
-        type: "Button",
-        props: { label: "Print labels", icon: "Printer", variant: "secondary" },
-        on: {
-          press: {
-            action: "navigate",
-            params: {
-              page: "/inventory/labels/:assets",
-              params: { assets: { $state: "/bulk/assets" } },
-            },
-          },
-        },
-        children: [],
-      },
+      handOutAssets: bulkButton("Hand out", "/inventory/hand-out/:assets"),
+      takeBackAssets: bulkButton("Take back", "/inventory/take-back/:assets"),
+      setLocation: bulkButton("Set location", "/inventory/set-location/:assets"),
+      printLabels: bulkButton("Print labels", "/inventory/labels/:assets", "Printer"),
       newAsset: openDialogButton("New asset", ASSET_RECORD_TYPE, "/dialog/asset"),
       ...newRecordDialog({
         key: "asset",
@@ -143,3 +136,18 @@ export const inventoryPage: AppPageDeclaration = {
     },
   },
 };
+
+/** Opens `page` with the ticked assets. */
+function bulkButton(label: string, page: string, icon?: string) {
+  return {
+    type: "Button",
+    props: { label, ...(icon && { icon }), variant: "secondary" },
+    on: {
+      press: {
+        action: "navigate",
+        params: { page, params: { assets: { $state: "/bulk/assets" } } },
+      },
+    },
+    children: [],
+  };
+}

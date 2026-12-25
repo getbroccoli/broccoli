@@ -15,11 +15,29 @@ import { t } from "./i18n";
  * Inventory's pages, loaded when one opens. The app types its router from them, so the definition
  * below declares its type instead of inferring it.
  */
-const labelsPages = [
+const inventoryPages = [
   {
     frame: "app",
     path: "/inventory/labels/$assets",
     component: lazyRouteComponent(() => import("./LabelsPage/LabelsPage"), "LabelsPage"),
+  },
+  {
+    frame: "app",
+    path: "/inventory/hand-out/$assets",
+    component: lazyRouteComponent(() => import("./BulkChange/BulkChangePage"), "HandOutAssetsPage"),
+  },
+  {
+    frame: "app",
+    path: "/inventory/take-back/$assets",
+    component: lazyRouteComponent(
+      () => import("./BulkChange/BulkChangePage"),
+      "TakeBackAssetsPage",
+    ),
+  },
+  {
+    frame: "app",
+    path: "/inventory/set-location/$assets",
+    component: lazyRouteComponent(() => import("./BulkChange/BulkChangePage"), "SetLocationPage"),
   },
   {
     frame: "settings",
@@ -31,8 +49,8 @@ const labelsPages = [
   },
 ] as const satisfies readonly WebModulePage[];
 
-/** The labels print page, and Settings › Inventory. The catalogue itself stays a JSON app page. */
-export const inventoryWebModule: WebModuleDefinition<typeof labelsPages> = defineWebModule({
+/** The labels print page, the bulk change pages and Settings › Inventory. The catalogue itself stays a JSON app page. */
+export const inventoryWebModule: WebModuleDefinition<typeof inventoryPages> = defineWebModule({
   id: "inventory",
   webSdkRange: broccoli.webSdk,
   parts: {
@@ -51,6 +69,6 @@ export const inventoryWebModule: WebModuleDefinition<typeof labelsPages> = defin
       },
     },
   },
-  pages: labelsPages,
+  pages: inventoryPages,
   cache: { possibleTypes: introspection.possibleTypes, typePolicies, connectionTypes },
 });

@@ -1,8 +1,8 @@
-import { useNavigate } from "@getbroccoli/web-sdk/router";
 import { Button } from "@getbroccoli/web-sdk/ui";
 import { Printer } from "@phosphor-icons/react";
 
 import { t } from "../i18n";
+import { useBack } from "../useBack";
 
 type Props = { count: number };
 
@@ -33,13 +33,4 @@ export function LabelsHeader({ count }: Props) {
       </div>
     </header>
   );
-}
-
-/** Back to the page that opened the labels, or to the catalogue when this address was opened alone. */
-function useBack() {
-  const navigate = useNavigate();
-  return () => {
-    if (window.history.length > 1) window.history.back();
-    else void navigate({ href: "/inventory" });
-  };
 }
