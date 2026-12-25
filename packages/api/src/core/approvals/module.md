@@ -59,6 +59,8 @@ Approvals let a feature ask for approval of one of its records and hear how it e
 
 4. Had Sam withdrawn the request instead, time off would call `approvals.cancelApproval(ctx, tx, { record, reason: "Sam withdrew this request." })` in the transaction that cancels it: the run is cancelled (`cancelled_because_record_was_withdrawn`), Mia's open task too with that reason, and `approvals.approval_finished` arrives with `endedWithoutOutcome: "run_cancelled"`. A request replaced by a newer one uses the reserved reason `"replaced"`: the task and run read "Replaced by a newer request", the run cancels with `cancelled_because_request_was_replaced`, and the event arrives with `endedWithoutOutcome: "replaced"`.
 
+5. Had Mia stopped being Sam's manager while the request waited, a feature that wants its approvals to follow would call `approvals.trusted(tx).moveApproval({ fromEmployeeId: "mia", reason: "Sam has a new manager.", request })` when it hears `employees.manager_changed`. It replaces the run only while Mia, or nobody, holds its open task, and answers whether it did. Approvals never moves one by itself: Expenses asks for it, Time off does not.
+
 ## Rules
 
 - A feature names an approval process by key; only the processes approvals seeds are approval processes: `manager_approval` (the manager of the person the request is about, or else the owner) and `owner_approval` (the owner, with no fallback). An unknown key is refused when asked.

@@ -518,6 +518,7 @@ export interface Records {
     attachmentUploadLink(ctx: SecurityContext, input: RecordAttachmentUploadLinkInput): Promise<RecordAttachmentUploadLink>;
     delete(ctx: SecurityContext, tx: Tx, target: RecordDelete): Promise<void>;
     describe(ctx: SecurityContext, recordType: RecordType, ids: readonly string[]): Promise<Map<string, string>>;
+    findSameFiles(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, string[]>>;
     listAttachments(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, RecordAttachment[]>>;
     listLabels(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, Label[]>>;
     read(ctx: SecurityContext, recordType: RecordType, ids: readonly string[]): Promise<Map<string, PortRecord>>;

@@ -44,6 +44,17 @@ export interface TrustedApprovals {
     ctx: SecurityContext,
     cancellation: { record: ApprovalRequest["record"]; reason: string },
   ): Promise<{ runId: string } | null>;
+  /**
+   * Asks again, as `request` says, when the record's approval still waits on `fromEmployeeId`, or
+   * its approver was deleted: the old task closes with `reason`, the approver is chosen afresh and
+   * the feature hears `approvals.approval_finished` with `replaced`. False when it waits on someone
+   * else or was decided, and nothing changes.
+   */
+  moveApproval(move: {
+    fromEmployeeId: string;
+    reason: string;
+    request: ApprovalRequest;
+  }): Promise<boolean>;
 }
 
 /** What a feature asks approval for: its record, who asks, and the words of the approver's task. */

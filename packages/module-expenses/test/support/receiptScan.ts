@@ -63,13 +63,14 @@ export function attach(
   transact: Transact,
   ctx: SecurityContext,
   expenseId: string,
+  bytes = "receipt",
 ) {
   return transact((tx) =>
     services.records.trusted(tx).addAttachment(ctx, {
       recordType: EXPENSE_RECORD_TYPE,
       recordId: expenseId,
       name: "receipt.txt",
-      bytes: Buffer.from("receipt"),
+      bytes: Buffer.from(bytes),
     }),
   );
 }

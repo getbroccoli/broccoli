@@ -70,6 +70,14 @@ export function personName(person: PayPerson | undefined): string {
   return person ? `${person.firstName} ${person.lastName}` : "";
 }
 
+/** The names of the colleagues who can pay a claim, without those not loaded. */
+export function payerNames(
+  ids: readonly string[],
+  people: ReadonlyMap<string, PayPerson>,
+): string[] {
+  return ids.map((id) => personName(people.get(id))).filter(Boolean);
+}
+
 /**
  * The employee heading of a To pay group once names have loaded.
  * Nothing while they are loading, and nothing when this person was not returned.

@@ -397,6 +397,15 @@ type Expense implements AnyRecord {
   createdAt: DateTime!
   "What the caller should see before they submit, and the approver after. Empty when nothing applies."
   warnings: [ExpenseWarning!]!
+  "Other people's claims that hold a file this claimed expense holds too, for a caller who may read both claims. Empty for everyone else, and nothing is blocked."
+  sameReceipts: [ExpenseSameReceipt!]!
+}
+
+"Another person's claim with the same receipt file."
+type ExpenseSameReceipt {
+  "What the screen shows, naming the person and their claim."
+  text: String!
+  claimId: ID!
 }
 
 "Expenses a person sent together to be approved by their manager and paid back."
@@ -429,6 +438,8 @@ type ExpenseClaim implements AnyRecord {
   approvedAt: DateTime
   "Who its approval waits for now; null once decided or withdrawn."
   approvalHolder: ExpenseApprovalHolder
+  "The colleagues who have to mark it paid, by name, when it is the signed-in person's own claim and somebody else can pay it; empty when none of them can be shown. Null when that does not stop the signed-in person."
+  paidByColleagueIds: [ID!]
   "Whether the claims list offers Undo paid: paid within the last 30 days."
   canUndoFromList: Boolean!
   "Its expenses, rejected ones too until claimed again, earliest spend first; none once withdrawn."

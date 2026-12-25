@@ -1,4 +1,5 @@
-import { and, asc, eq, gt, gte, inArray } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, ne } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 import type { KeysetRow } from "@getbroccoli/sdk/db";
@@ -25,6 +26,11 @@ export interface RecordAttachmentRepository {
     recordType: RecordType,
     recordIds: readonly string[],
   ): Promise<StoredRecordAttachment[]>;
+  /** Each of these records with every other record of its type that holds a file with its hash. */
+  findSameFiles(
+    recordType: RecordType,
+    recordIds: readonly string[],
+  ): Promise<{ recordId: string; otherId: string }[]>;
   /** Matches the requested attachments belonging to this record. */
   findForRecordByIds(
     recordType: RecordType,
@@ -133,6 +139,29 @@ export function recordAttachmentRepository(db: Orm | Tx): RecordAttachmentReposi
         )
         .orderBy(asc(recordAttachments.id));
       return rows.map(toStored);
+    },
+
+    findSameFiles: async (recordType, recordIds) => {
+      if (recordIds.length === 0) return [];
+      const other = alias(recordAttachments, "other");
+      return orm()
+        .selectDistinct({ recordId: recordAttachments.recordId, otherId: other.recordId })
+        .from(recordAttachments)
+        .innerJoin(
+          other,
+          and(
+            eq(other.sha256, recordAttachments.sha256),
+            eq(other.recordType, recordAttachments.recordType),
+            ne(other.recordId, recordAttachments.recordId),
+          ),
+        )
+        .where(
+          and(
+            eq(recordAttachments.recordType, recordType),
+            inArray(recordAttachments.recordId, [...recordIds]),
+          ),
+        )
+        .orderBy(asc(recordAttachments.recordId), asc(other.recordId));
     },
 
     findForRecordByIds: async (recordType, recordId, ids) => {

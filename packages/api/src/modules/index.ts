@@ -148,8 +148,10 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
   const bankHolidays = createBankHolidayService({
     bankHolidaySource: createStaticBankHolidaySource(),
   });
+  // Assembled below; the employees handle and a package's demo part read them once the start has.
+  let buildProfiles: ProfileDefinitions = PERMISSION_PROFILES;
   // Other modules read, set up and lock employees through this handle.
-  const employees = createEmployeesHandle(core);
+  const employees = createEmployeesHandle({ ...core, profiles: () => buildProfiles });
   const employeeNamesByUserIds = createEmployeeReadService({
     orm: core.orm,
   }).readEmployeeNamesByUserIds;
@@ -227,8 +229,6 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     readSdl: (moduleUrl, path) => readSdl(moduleUrl, path, readFileSync),
   };
   const ordered = orderOptionalModules(settings.modules);
-  // Assembled below; a package's demo part reads them when the sandbox starts its loadDeclarations.
-  let buildProfiles: ProfileDefinitions = PERMISSION_PROFILES;
   const { created, moduleOptions, packageDemo } = createOptionalModules(
     core,
     ordered,

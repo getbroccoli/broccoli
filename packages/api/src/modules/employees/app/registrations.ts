@@ -33,6 +33,11 @@ declare module "@getbroccoli/sdk/events" {
      * may have changed from then on.
      */
     "employees.terms_changed": { employeeIds: string[]; from: CalendarDate };
+    /**
+     * This manager no longer manages these people, who have another one or none; not published for
+     * a person's first manager. A deleted manager is gone when it arrives.
+     */
+    "employees.manager_changed": { employeeIds: string[]; previousManagerId: string };
   }
 }
 

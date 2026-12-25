@@ -362,6 +362,11 @@ export interface TrustedEmployees {
     readEmploymentPeriods(employeeIds: readonly string[]): Promise<Map<string, EmploymentPeriod[]>>;
     readTermsMemberIds(termsIds: readonly string[]): Promise<Map<string, string[]>>;
     readTermsMemberships(employeeIds: readonly string[], move?: TermsMovePreview): Promise<Map<string, TermsMembership[]>>;
+    readWhoMay(question: {
+        object: PermissionObject;
+        action: RecordAction;
+        employeeIds: readonly string[];
+    }): Promise<Map<string, Employee[]>>;
     readWorkingWeeks(input: {
         employeeIds: readonly string[];
         from: CalendarDate;

@@ -24,6 +24,7 @@ import { PerDiemExpense } from "../PerDiemPage/PerDiemExpense";
 import { NotFound } from "../NotFound";
 import { loadFailedNotice } from "../tableNotes";
 import { useClosedPageFailure } from "../useClosedPageFailure";
+import { SameReceiptChips } from "../SameReceiptChips";
 import { WarningChips } from "../WarningChips";
 
 import { ExpenseActions } from "./ExpenseActions";
@@ -135,9 +136,10 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
       }
     >
       <DiscardPrompt unsaved={dirty} saving={loading} />
-      {chips.length > 0 && (
+      {(chips.length > 0 || expense.sameReceipts.length > 0) && (
         <div className="mb-6">
           <WarningChips warnings={chips} />
+          <SameReceiptChips sameReceipts={expense.sameReceipts} />
         </div>
       )}
       <div onFocusCapture={onFocusCapture}>

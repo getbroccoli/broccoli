@@ -25,7 +25,9 @@ import {
   expensesRecordTypes,
   FINANCE_PROFILE,
   applyReceiptReads,
+  createSameReceiptService,
   finishClaimApprovals,
+  moveClaimsToNewManager,
   MANAGE_SETTINGS,
   paymentUndoneEmail,
 } from "./app";
@@ -95,7 +97,8 @@ export const expensesModule = defineModule({
   sdkRange: packageJson.peerDependencies["@getbroccoli/sdk"],
   dependsOn: ["employees", "records", "approvals", "tasks"],
   create: ({ readSdl, perRequest, orm, employees, records, ...dependencies }) => {
-    const checks = createExpenseCheckService({ orm, records, ...dependencies });
+    const sameReceipts = createSameReceiptService({ orm, employees, records });
+    const checks = createExpenseCheckService({ orm, records, ...dependencies, sameReceipts });
     const categories = createCategoryService({ orm, logger: dependencies.logger });
     const settings = createSettingsService({ orm, ...dependencies });
     const expenses = createExpenseService({ orm, employees, records, ...dependencies });
@@ -112,6 +115,7 @@ export const expensesModule = defineModule({
         checks,
         lines: createClaimLineExport({ orm, employees, logger: dependencies.logger }),
         payouts,
+        sameReceipts,
         totals: createOwnTotalsService({ orm, ...dependencies }),
         tasks: dependencies.tasks,
         perRequest,
@@ -133,6 +137,7 @@ export const expensesModule = defineModule({
       // A claim's expenses are decided, and a receipt reading is applied, before that transaction commits.
       eventsBeforeCommit: (async (tx, events) => {
         await finishClaimApprovals({ records, ...dependencies })(tx, events);
+        await moveClaimsToNewManager({ employees, ...dependencies })(tx, events);
         await applyReceiptReads(dependencies)(tx, events);
       }) satisfies BeforeCommitHandler,
       permissions: expensesPermissions,

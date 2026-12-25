@@ -17,6 +17,7 @@ import { CLAIM_RECORD_TYPE } from "./claimRecordType";
 import { toClaimViews, type ClaimView } from "./claimView";
 import type { ExpensesDependencies } from "./dependencies";
 import type { ExpenseView } from "./expenseView";
+import { colleaguesWhoPay, refuseOwnClaim } from "./ownClaimPayment";
 import {
   logRefusal,
   lockedToPay,
@@ -31,7 +32,8 @@ import { sendBack } from "./sendBack";
 export interface PayoutService {
   /**
    * Marks claims paid with one date, method and reference. NOT_FOUND when any claim is missing or
-   * out of scope, CONFLICT when one is not to pay or a bank transfer has no account. All or nothing.
+   * out of scope, CONFLICT when one is not to pay, a bank transfer has no account, or one is the
+   * caller's own and a colleague can pay it. All or nothing.
    */
   markPaid(
     ctx: SecurityContext,
@@ -43,6 +45,15 @@ export interface PayoutService {
     },
     today: CalendarDate,
   ): Promise<ClaimView[]>;
+  /**
+   * For each of these employees who is the caller, the ids of the colleagues who have to pay their
+   * claims, by name; only colleagues the caller may read. Left out when the caller may pay them, or
+   * pays no claims.
+   */
+  readColleaguesWhoPay(
+    ctx: SecurityContext,
+    employeeIds: readonly string[],
+  ): Promise<Map<string, string[]>>;
   /** Puts a paid claim back to to pay. The reason is kept on its history and emailed. */
   undoPaid(ctx: SecurityContext, input: { claimId: string; reason: string }): Promise<ClaimView>;
   /**
@@ -67,6 +78,7 @@ interface Payment {
 export function createPayoutService(deps: Deps): PayoutService {
   return {
     markPaid: (ctx, input, today) => markPaid(deps, ctx, input, today),
+    readColleaguesWhoPay: (ctx, employeeIds) => readColleaguesWhoPay(deps, ctx, employeeIds),
     undoPaid: (ctx, input) => undoPaid(deps, ctx, input),
     sendBack: (ctx, input) => sendBack(deps, ctx, input),
   };
@@ -107,6 +119,7 @@ async function payClaims(
   const ctx = deps.records.securityForWrite(caller, tx);
   const preview = await claimRepository(tx).findByIds(ids);
   await refuseUnlessToPay(ctx, preview, ids);
+  await refuseOwnClaim(deps, ctx, tx, preview);
   // Bank details use another connection, so they are read before these rows are locked.
   const paidTo = await paidToByEmployee(deps, ctx, tx, preview, payment.method);
   const claims = await lockedToPay(ctx, tx, ids);
@@ -120,6 +133,16 @@ async function payClaims(
   await appendPaid(deps, tx, ctx, claims, stored, batchId);
   await queuePaid(deps, tx, caller, stored, batchId);
   return toClaimViews(tx, stored);
+}
+
+async function readColleaguesWhoPay(
+  deps: Deps,
+  ctx: SecurityContext,
+  employeeIds: readonly string[],
+): Promise<Map<string, string[]>> {
+  const payers = await deps.transact((tx) => colleaguesWhoPay(deps, ctx, tx, employeeIds));
+  const readable = await deps.employees.read(ctx, [...new Set([...payers.values()].flat())]);
+  return new Map([...payers].map(([id, ids]) => [id, ids.filter((payer) => readable.has(payer))]));
 }
 
 async function markOnePaid(

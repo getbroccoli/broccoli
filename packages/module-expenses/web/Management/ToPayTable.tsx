@@ -13,11 +13,13 @@ import {
 import { useState } from "react";
 
 import { ExpenseClaimsDocument, type ExpenseClaimPartsFragment } from "../__generated__/graphql";
-import { claimColumn } from "../ExpensePage/ClaimLink";
+import { claimColumn, ClaimLink } from "../ExpensePage/ClaimLink";
 import { claimTitle, submittedDay, subtotalsText } from "../expenseText";
 import { t } from "../i18n";
 import type { ClaimFilterSearch, ManagementSearch } from "../managementSearch";
+import { ownClaimNote } from "../ownClaimText";
 import { countLabel, cursorPager, loadFailedNotice } from "../tableNotes";
+import { SameReceiptChips } from "../SameReceiptChips";
 import { useFirstPageWhenEmpty } from "../useFirstPageWhenEmpty";
 
 import { claimQueryOf } from "./claimFilters";
@@ -25,7 +27,7 @@ import { ClaimEmpty } from "./ClaimEmpty";
 import { ClaimExportMenu } from "./ClaimExportMenu";
 import { ClaimToolbar } from "./ClaimToolbar";
 import { MarkPaidDialog } from "./MarkPaidDialog";
-import { type PayPerson, personName, toPayGroupLabel, usePayPeople } from "./payPeople";
+import { payerNames, type PayPerson, personName, toPayGroupLabel, usePayPeople } from "./payPeople";
 
 type Row = ExpenseClaimPartsFragment;
 
@@ -47,7 +49,11 @@ export function ToPayTable({ search, toPayCount, onView, onSearch, onAfter }: Pr
   });
   const rows = data?.expenseClaims.edges.map(({ node }) => node);
   const { people, namesReady, namesNotice } = usePayPeople(
-    (rows ?? []).flatMap((row) => [row.employeeId, row.approvedByEmployeeId]),
+    (rows ?? []).flatMap((row) => [
+      row.employeeId,
+      row.approvedByEmployeeId,
+      ...(row.paidByColleagueIds ?? []),
+    ]),
   );
   useFirstPageWhenEmpty(rows, search.after);
   const pager = cursorPager(data?.expenseClaims.pageInfo, search.after, onAfter);
@@ -86,6 +92,7 @@ export function ToPayTable({ search, toPayCount, onView, onSearch, onAfter }: Pr
           selectedIds: new Set(picked.map(({ id }) => id)),
           onChange: setSelected,
           rowLabel: (row) => claimTitle(row),
+          canSelect: ({ paidByColleagueIds }) => !paidByColleagueIds,
         }}
         bulkBar={
           <BulkBar
@@ -141,7 +148,22 @@ export function ToPayTable({ search, toPayCount, onView, onSearch, onAfter }: Pr
 
 function columns(people: Map<string, PayPerson>): DataTableColumn<Row>[] {
   return [
-    claimColumn(),
+    {
+      ...claimColumn<Row>(),
+      cell: (row) => (
+        <>
+          <ClaimLink claim={row} inRow />
+          {row.paidByColleagueIds && (
+            <p className="text-xs text-muted-foreground">
+              {ownClaimNote(payerNames(row.paidByColleagueIds, people))}
+            </p>
+          )}
+          <SameReceiptChips
+            sameReceipts={row.expenses.flatMap(({ sameReceipts }) => sameReceipts)}
+          />
+        </>
+      ),
+    },
     {
       id: "approved",
       header: t("management.column.approvedBy"),

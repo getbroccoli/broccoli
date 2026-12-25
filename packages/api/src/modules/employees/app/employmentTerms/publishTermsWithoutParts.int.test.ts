@@ -5,6 +5,7 @@ import {
   calendarDate,
   expect,
   OWNER,
+  registeredProfiles,
   seedOwnWeek,
   seedTermsWeek,
   test,
@@ -90,6 +91,7 @@ function publisherWithoutParts(orm: Orm, transact: Transact) {
     orm,
     transact,
     termsParts: [],
+    profiles: registeredProfiles(),
     logger: createLogger("silent"),
     today: () => calendarDate("2026-06-01"),
   });

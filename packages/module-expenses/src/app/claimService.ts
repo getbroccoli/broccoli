@@ -6,7 +6,6 @@ import {
   paginate,
   type Tx,
 } from "@getbroccoli/sdk/db";
-import { moneyText } from "@getbroccoli/sdk/money";
 import type { FieldChange, HistoryLine } from "@getbroccoli/sdk/records";
 import {
   requireEmployee,
@@ -26,6 +25,7 @@ import {
   type StoredExpense,
 } from "../db";
 import { claimCurrency } from "../domain";
+import { claimApprovalRequest } from "./claimApproval";
 import { claimedIds, claimTotal, notClaimable } from "./claimReady";
 import { CLAIM, CLAIM_RECORD_TYPE } from "./claimRecordType";
 import { claimFilterOf, type ClaimSelection } from "./claimSelection";
@@ -148,16 +148,10 @@ export function createClaimService({
           claimId: created.id,
           changes: new Map(expenses.map((expense) => [expense.id, claimedChanges(expense)])),
         });
-        const employee = (await employees.trusted(tx).read([employeeId])).get(employeeId);
-        await approvals.trusted(tx).requestApproval({
-          approvalProcessKey: "manager_approval",
-          record: { recordType: CLAIM_RECORD_TYPE, recordId: created.id },
-          requesterEmployeeId: employeeId,
-          title: approvalTitle(`${employee?.firstName} ${employee?.lastName}`, title, ids.length),
-          description: `${expensesText(ids.length)} · ${moneyText(total)}. ${ids.length === 1 ? "Approve or reject it." : "Approve or reject each expense. Approved ones are paid as one claim."}`,
-          items: approvalItems(expenses),
-          requireRejectReason: true,
-        });
+        const employee = (await employees.trusted(tx).read([employeeId])).get(employeeId)!;
+        await approvals
+          .trusted(tx)
+          .requestApproval(claimApprovalRequest({ claim: created, employee, expenses }));
         return created;
       });
       logger.info({ claimId: claim.id, expenseCount: ids.length }, "Submitted an expense claim");
@@ -289,20 +283,4 @@ function claimedChanges(expense: StoredExpense): FieldChange[] {
       ? []
       : [{ field: "shared", oldValue: "false", newValue: "true" }]),
   ];
-}
-
-/** The approver's task title: whose claim and what it is for. */
-function approvalTitle(name: string, title: string | null, expenseCount: number): string {
-  return title ? `${name}'s claim: ${title}` : `${name}'s claim of ${expensesText(expenseCount)}`;
-}
-
-function expensesText(count: number): string {
-  return `${count} expense${count === 1 ? "" : "s"}`;
-}
-
-/** One decision per expense, earliest first. */
-function approvalItems(expenses: readonly StoredExpense[]) {
-  return expenses
-    .toSorted((a, b) => (a.spendDate ?? "").localeCompare(b.spendDate ?? ""))
-    .map(({ id }) => ({ record: { recordType: EXPENSE_RECORD_TYPE, recordId: id } }));
 }

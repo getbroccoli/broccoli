@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { BankAccounts } from "@getbroccoli/sdk/bankAccounts";
-import type { Orm } from "@getbroccoli/sdk/db";
+import type { BeforeCommitHandler, Orm } from "@getbroccoli/sdk/db";
 import { parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Files } from "@getbroccoli/sdk/files";
 import type { Notice, Notifications } from "@getbroccoli/sdk/notifications";
@@ -32,7 +32,9 @@ import {
   EXPENSE,
   EXPENSE_RECORD_TYPE,
   expensesRecordTypes,
+  createSameReceiptService,
   finishClaimApprovals,
+  moveClaimsToNewManager,
 } from "../../src/app";
 
 const noBankAccounts: BankAccounts = { read: () => Promise.resolve(new Map()) };
@@ -67,7 +69,7 @@ export function expensesServices(
   const recordTypes = { ...expensesRecordTypes(orm), employee: employeeRecordType(orm) };
   const today = todayInLondon;
   const transact = transactWithApprovals(orm, { today, recordTypes }, (tx, events) =>
-    finishClaims(tx, events),
+    followClaims(tx, events),
   );
   const processes = processService(orm, { today, transact, recordTypes });
   const tasks = taskService(orm, {
@@ -93,9 +95,14 @@ export function expensesServices(
       fetchDailyRates: () => Promise.resolve(null),
     }),
   };
-  const finishClaims = finishClaimApprovals(deps);
+  const followClaims: BeforeCommitHandler = async (tx, events) => {
+    await finishClaimApprovals(deps)(tx, events);
+    await moveClaimsToNewManager(deps)(tx, events);
+  };
+  const sameReceipts = createSameReceiptService(deps);
   const checks = createExpenseCheckService({
     ...deps,
+    sameReceipts,
     today: () => parseCalendarDate("2026-12-18")!,
   });
   const expenseType = recordTypes[EXPENSE_RECORD_TYPE];
@@ -112,6 +119,7 @@ export function expensesServices(
     exchangeRates: deps.exchangeRates,
     settings: createSettingsService(deps),
     checks,
+    sameReceipts,
     categories: createCategoryService(deps),
     expenses: createExpenseService(deps),
     claims,
@@ -153,17 +161,21 @@ export function readsOwnExpenses(orm: Orm, employeeId: string) {
   });
 }
 
-/** Lena, who holds Finance as well as the everyday profile. */
-export async function financeEmployee(orm: Orm, seed: TestSeed) {
-  const login = await seed.user({ email: `${randomUUID()}@example.com` });
-  const { id } = await seed.employee({ firstName: "Lena", lastName: "Fischer", userId: login.id });
+/** Lena, or whoever is named, who holds Finance as well as the everyday profile. */
+export async function financeEmployee(
+  orm: Orm,
+  seed: TestSeed,
+  name: { firstName: string; lastName: string } = { firstName: "Lena", lastName: "Fischer" },
+) {
+  const profiles = ["EMPLOYEE", "expenses.FINANCE"] as const;
+  const login = await seed.user({
+    email: `${randomUUID()}@example.com`,
+    permissionProfiles: [...profiles],
+  });
+  const { id } = await seed.employee({ ...name, userId: login.id });
   return {
     id,
-    ctx: signedIn(orm, {
-      employeeId: id,
-      profiles: ["EMPLOYEE", "expenses.FINANCE"],
-      definitions: registeredProfiles(),
-    }),
+    ctx: signedIn(orm, { employeeId: id, profiles, definitions: registeredProfiles() }),
   };
 }
 

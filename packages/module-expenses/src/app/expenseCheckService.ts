@@ -32,6 +32,7 @@ import {
   readableExpenses,
 } from "./expenseRecordType";
 import { type JourneyPay, mileageTotalsForClaim } from "./mileageReprice";
+import type { SameReceiptService } from "./sameReceipts";
 
 export type { ReceiptFact } from "./checkBatch";
 
@@ -58,7 +59,7 @@ export interface ExpenseCheckService {
   prepareClaim(ctx: SecurityContext, employeeId: string): Promise<PreparedClaimCheck>;
   /** Warnings for these expenses the caller may read. An unreadable id is absent. */
   warningsFor(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, ExpenseCheck[]>>;
-  /** The warning texts an approval of these expenses shows this reader. */
+  /** The warning texts an approval of these expenses shows this reader, a shared receipt's too. */
   approvalNotes(
     ctx: SecurityContext,
     ids: readonly string[],
@@ -79,6 +80,7 @@ export interface ExpenseCheckService {
 }
 
 type CheckDeps = Pick<ExpensesDependencies, "orm" | "logger" | "records" | "companyCurrency"> & {
+  sameReceipts: SameReceiptService;
   /** The day age is judged against. Defaults to today in London. */
   today?: () => CalendarDate;
 };
@@ -87,7 +89,13 @@ export function createExpenseCheckService(deps: CheckDeps): ExpenseCheckService 
   return {
     prepareClaim: (ctx, employeeId) => prepareClaim(deps, ctx, employeeId),
     warningsFor: (ctx, ids) => warningsFor(deps, ctx, ids),
-    approvalNotes: async (ctx, ids) => notesOf(await warningsFor(deps, ctx, ids)),
+    approvalNotes: async (ctx, ids) => {
+      const [warnings, sameReceipts] = await Promise.all([
+        warningsFor(deps, ctx, ids),
+        deps.sameReceipts.readSameReceipts(ctx, ids),
+      ]);
+      return notesOf(warnings, sameReceipts);
+    },
     quoteClaim: (ctx, ids) => quoteClaim(deps, ctx, ids),
     claimPays: (ctx, tx, expenses, prepared) => claimPays(deps, ctx, tx, expenses, prepared),
   };
@@ -301,9 +309,15 @@ async function receiptFacts(
 }
 
 function notesOf(
-  warnings: ReadonlyMap<string, readonly ExpenseCheck[]>,
+  ...sources: ReadonlyMap<string, readonly { text: string }[]>[]
 ): Map<string, readonly string[]> {
-  return new Map([...warnings].map(([id, checks]) => [id, checks.map((check) => check.text)]));
+  const ids = new Set(sources.flatMap((source) => [...source.keys()]));
+  return new Map(
+    [...ids].map((id) => [
+      id,
+      sources.flatMap((source) => (source.get(id) ?? []).map(({ text }) => text)),
+    ]),
+  );
 }
 
 function blockingCodes(checks: readonly ExpenseCheck[]): string[] {

@@ -2,13 +2,14 @@ import { useQuery } from "@getbroccoli/web-sdk/data";
 import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { useParams } from "@getbroccoli/web-sdk/router";
 import { useViewer } from "@getbroccoli/web-sdk/people";
-import { Skeleton } from "@getbroccoli/web-sdk/ui";
+import { Notice, Skeleton } from "@getbroccoli/web-sdk/ui";
 import type { ReactNode } from "react";
 
 import { ExpenseClaimDocument } from "../__generated__/graphql";
 import { claimWait } from "../claimWait";
 import { claimMoney, claimTitle, submittedDay } from "../expenseText";
-import { personName, usePayPeople } from "../Management/payPeople";
+import { payerNames, personName, usePayPeople } from "../Management/payPeople";
+import { ownClaimNote } from "../ownClaimText";
 import { paidClaimFacts } from "../payText";
 import { t } from "../i18n";
 import { ClaimStatusPill } from "../ClaimStatusPill";
@@ -39,7 +40,11 @@ export function ClaimPage() {
   const own = !!claim && claim.employeeId === viewer.employee?.id;
   // Only the person's own claim asks for their bank details.
   const ownToPayId = own && claim.status === "TO_PAY" ? claim.employeeId : null;
-  const { people, namesReady } = usePayPeople([holderId, ownToPayId]);
+  const { people, namesReady } = usePayPeople([
+    holderId,
+    ownToPayId,
+    ...(claim?.paidByColleagueIds ?? []),
+  ]);
   if (!claim) {
     return loading ? (
       <Skeleton className="h-[400px] rounded-xl" />
@@ -76,6 +81,11 @@ export function ClaimPage() {
       </header>
       {ownToPayId && people.get(ownToPayId)?.bank === null && (
         <MissingBankNotice employeeId={ownToPayId} />
+      )}
+      {claim.paidByColleagueIds && namesReady && (
+        <Notice className="mb-6">
+          {ownClaimNote(payerNames(claim.paidByColleagueIds, people))}
+        </Notice>
       )}
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <section aria-labelledby="claim-expenses" className="flex min-w-0 flex-col gap-3">

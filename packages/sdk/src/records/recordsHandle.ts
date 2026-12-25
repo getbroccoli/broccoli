@@ -147,6 +147,15 @@ export interface Records {
     recordIds: readonly string[],
   ): Promise<Map<string, RecordAttachment[]>>;
   /**
+   * By canonical id, the other records of this type with a file byte-identical to one of this
+   * record's. Both have to be readable by the caller; a record without a match is left out.
+   */
+  findSameFiles(
+    ctx: SecurityContext,
+    recordType: RecordType,
+    recordIds: readonly string[],
+  ): Promise<Map<string, string[]>>;
+  /**
    * A one-time link the calling agent's shell uploads one file to one record with, for ten minutes,
    * when its person may change the record. Refuses a caller that is no connected agent.
    */

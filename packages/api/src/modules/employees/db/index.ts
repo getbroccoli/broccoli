@@ -5,6 +5,7 @@ export {
 } from "./employeeAvatarRepository";
 export { findDemoEmployeeIdsWithUsers } from "./findDemoEmployeeIdsWithUsers";
 export { findEmployeeNamesByUserIds } from "./findEmployeeNamesByUserIds";
+export { findEmployeesWithUsers } from "./findEmployeesWithUsers";
 export { findSandboxSampleUserId } from "./findSandboxSampleUserId";
 export { employeeSortValues } from "./employeeOrder";
 export type { DepartmentCount, EmployeeCondition, EmployeeFilterQuery } from "./employeePageQuery";

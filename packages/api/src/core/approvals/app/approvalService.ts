@@ -1,5 +1,5 @@
 import { ApplicationError, invalidInput, parseUuid } from "@getbroccoli/sdk";
-import type { ApprovalRequestItem, Approvals } from "@getbroccoli/sdk/approvals";
+import type { ApprovalRequest, ApprovalRequestItem, Approvals } from "@getbroccoli/sdk/approvals";
 import type { BeforeCommitHandler, Tx } from "@getbroccoli/sdk/db";
 import type { ApprovalRequestedItem, DomainEvents, PublishedEvent } from "@getbroccoli/sdk/events";
 
@@ -33,30 +33,34 @@ export function createApprovalService({
   /** The record id's canonical form for its type; null when it names no record. */
   canonicalRecordId: (recordType: string, recordId: string) => string | null;
 }): ApprovalService {
+  const requestApproval = (
+    tx: Tx,
+    { approvalProcessKey, record, requesterEmployeeId, ...words }: ApprovalRequest,
+  ): Promise<void> => {
+    if (!APPROVAL_PROCESS_KEYS.includes(approvalProcessKey)) {
+      throw new ApplicationError("INVALID_INPUT", "No approval process has this key.", [
+        { field: "approvalProcessKey", code: "unknown" },
+      ]);
+    }
+    const title = words.title.trim();
+    if (!title) throw invalidInput([{ field: "title", code: "required" }]);
+    const requesterId = parseUuid(requesterEmployeeId);
+    if (!requesterId) throw invalidInput([{ field: "requesterEmployeeId", code: "invalid" }]);
+    const items = parseApprovalItems(words.items, canonicalRecordId);
+    tx.publish("approvals.approval_requested", {
+      approvalProcessKey,
+      ...record,
+      requesterEmployeeId: requesterId,
+      title,
+      description: words.description?.trim() || null,
+      items,
+      requireRejectReason: words.requireRejectReason === true,
+    });
+    return Promise.resolve();
+  };
   return {
     trusted: (tx) => ({
-      async requestApproval({ approvalProcessKey, record, requesterEmployeeId, ...words }) {
-        if (!APPROVAL_PROCESS_KEYS.includes(approvalProcessKey)) {
-          throw new ApplicationError("INVALID_INPUT", "No approval process has this key.", [
-            { field: "approvalProcessKey", code: "unknown" },
-          ]);
-        }
-        const title = words.title.trim();
-        if (!title) throw invalidInput([{ field: "title", code: "required" }]);
-        const requesterId = parseUuid(requesterEmployeeId);
-        if (!requesterId) throw invalidInput([{ field: "requesterEmployeeId", code: "invalid" }]);
-        const items = parseApprovalItems(words.items, canonicalRecordId);
-        tx.publish("approvals.approval_requested", {
-          approvalProcessKey,
-          ...record,
-          requesterEmployeeId: requesterId,
-          title,
-          description: words.description?.trim() || null,
-          items,
-          requireRejectReason: words.requireRejectReason === true,
-        });
-        return Promise.resolve();
-      },
+      requestApproval: (request) => requestApproval(tx, request),
 
       async cancelApproval(ctx, { record, reason }) {
         const replaced = reason === APPROVAL_REPLACED_REASON;
@@ -70,6 +74,19 @@ export function createApprovalService({
             : "cancelled_because_record_was_withdrawn",
         });
         return run && { runId: run.id };
+      },
+
+      async moveApproval({ fromEmployeeId, reason, request }) {
+        const run = await processes.cancelRunOfRecord(tx, {
+          processKeys: APPROVAL_PROCESS_KEYS,
+          ...request.record,
+          reason,
+          byEmployeeId: null,
+          cause: "cancelled_because_request_was_replaced",
+          onlyHeldByEmployeeId: fromEmployeeId,
+        });
+        if (run) await requestApproval(tx, request);
+        return run !== null;
       },
     }),
 

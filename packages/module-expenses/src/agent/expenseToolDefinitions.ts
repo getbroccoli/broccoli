@@ -203,7 +203,7 @@ export const ATTACH_FILE = {
 export const CLAIM_EXPENSES = {
   title: "Claim expenses",
   description:
-    "Submits the person's not-claimed or rejected expenses as one claim and asks their manager to approve it. An expense already in a claim is refused.",
+    "Submits the person's not-claimed or rejected expenses as one claim and asks their manager to approve it; if their manager changes while it waits, the new one is asked. An expense already in a claim is refused.",
   inputSchema: {
     expenseIds: z.array(z.string()).describe("The expenses to claim together."),
     title: z.string().nullable().describe("Null when the claim has no title."),

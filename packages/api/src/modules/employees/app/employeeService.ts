@@ -1,6 +1,6 @@
 import { invalidInput } from "@getbroccoli/sdk";
 import { parseUuid } from "@getbroccoli/sdk";
-import { type CalendarDate, todayInUtc } from "@getbroccoli/sdk/dates";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { CustomFieldValues } from "@getbroccoli/sdk/customFields";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
@@ -25,13 +25,13 @@ import {
   employeeChanges,
   fieldsSent,
   type EmployeeUpdateInput,
-  managerChanges,
   type NewEmployee,
   type NewEmployeeInput,
   parseEmployeeUpdate,
   parseNewEmployee,
 } from "../domain";
 import { changeCustomFields } from "./changeCustomFields";
+import { deleteWithHistory } from "./deleteWithHistory";
 import { employeeDirectory } from "./employeeDirectory";
 import { holdDepartment, holdLocation, movedDepartment, movedLocation } from "./employeeMoves";
 import { changeManagers } from "./employeeManagerService";
@@ -179,50 +179,6 @@ export function createEmployeeService({
   };
 }
 
-/**
- * Deletes the employee, recording what they held as a deletion line, and clears their reports'
- * manager with a line each; refuses an employee deleted meanwhile.
- */
-async function deleteWithHistory(
-  ctx: SecurityContext,
-  tx: Tx,
-  employeeId: string,
-  reason: string | null,
-): Promise<{ historyId: string; reportHistoryLines: HistoryLine[] }> {
-  const employments = employmentRepository(tx);
-  // First, as a manager change takes it, so the manager read below is the one being removed.
-  await employments.lockForWrites();
-  const manager = await findManagerOf(tx, employeeId);
-  const startDate = (await employments.findStartDates([employeeId])).get(employeeId) ?? null;
-  // Before the delete: its foreign key would clear them too, but without saying whose.
-  const reportIds = await employments.clearManager(employeeId);
-  const deleted = await employeeRepository(tx).delete(employeeId);
-  if (!deleted) {
-    throw employeeNotFound();
-  }
-  const [line] = await recordHistory.append(ctx, tx, {
-    recordType: "employee",
-    operation: "DELETED",
-    cause: { kind: "EDITED_DIRECTLY" },
-    reason,
-    records: [
-      {
-        recordId: employeeId,
-        changes: [
-          ...employeeChanges({ ...deleted, startDate }, null),
-          ...(await movedLocation(tx, deleted.locationId, null)),
-          ...(await movedDepartment(tx, deleted.departmentId, null)),
-          ...managerChanges(manager, null),
-        ],
-      },
-    ],
-  });
-  return {
-    historyId: line!.id,
-    reportHistoryLines: await updateReportHistory(ctx, tx, deleted, reportIds),
-  };
-}
-
 /** Moves the employee's start date and returns the history change; refuses an employee deleted meanwhile. */
 async function changeStartDate(
   tx: Tx,
@@ -316,32 +272,4 @@ function logEmployeeUpdate(
 function refuseEmployeeId(ctx: SecurityContext, action: RecordAction): never {
   ctx.requireEveryRecord("employee", action);
   throw employeeNotFound();
-}
-
-async function findManagerOf(tx: Tx, employeeId: string): Promise<Employee | null> {
-  const managerIds = await employmentRepository(tx).findManagerIds([employeeId], todayInUtc());
-  const managerId = managerIds.get(employeeId);
-  return managerId ? employeeRepository(tx).findById(managerId) : null;
-}
-
-/**
- * The removed person's reports are left without a manager. Writes a "manager removed" line on
- * each report's own history, so the change shows there, and returns the lines for their open panels.
- */
-async function updateReportHistory(
-  ctx: SecurityContext,
-  tx: Tx,
-  manager: Employee,
-  reportIds: readonly string[],
-): Promise<HistoryLine[]> {
-  if (reportIds.length === 0) {
-    return [];
-  }
-  return recordHistory.append(ctx, tx, {
-    recordType: "employee",
-    operation: "UPDATED",
-    // The removed manager is in each line's `manager` change; a ref would only repeat them.
-    cause: { kind: "MANAGER_REMOVED" },
-    records: reportIds.map((recordId) => ({ recordId, changes: managerChanges(manager, null) })),
-  });
 }
