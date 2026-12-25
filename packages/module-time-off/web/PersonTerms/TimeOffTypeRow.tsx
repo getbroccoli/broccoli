@@ -176,5 +176,6 @@ function rulesInputOf(rules: NonNullable<Version["rules"]>) {
     balance: rules.balance,
     entitlementDays: rules.yearlyEntitlement?.days ?? null,
     bankHolidays: rules.bankHolidays ?? null,
+    carryOver: rules.carryOver ?? null,
   };
 }

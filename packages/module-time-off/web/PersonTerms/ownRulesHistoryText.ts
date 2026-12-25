@@ -2,7 +2,7 @@ import type { HistoryChange } from "@getbroccoli/web-sdk/people";
 import { shortDate } from "@getbroccoli/web-sdk/terms";
 
 import { t } from "../i18n";
-import { ruleSummary, storedRuleText } from "../Rules/rulesText";
+import { ruleSummary, type StoredRules, storedRuleText } from "../Rules/rulesText";
 
 /**
  * A change to a person's own rules for a type, as the words after its author in their history:
@@ -42,10 +42,13 @@ function rulesSentence(
   if (after.notOffered) return t("ownRules.history.stopped", { type: typeName, date });
   if (!after.rules) return t("ownRules.history.back", { type: typeName, date });
   // Mid-sentence: "to unlimited", not "to Unlimited".
-  const rule = ruleSummary(storedRuleText(after.rules)).toLowerCase();
+  const rule = ruleSummary(
+    storedRuleText(after.rules),
+    before?.rules && storedRuleText(before.rules),
+  );
   return t(before?.rules ? "ownRules.history.changed" : "ownRules.history.gave", {
     type: typeName,
-    rule,
+    rule: rule.charAt(0).toLowerCase() + rule.slice(1),
     date,
   });
 }
@@ -57,7 +60,7 @@ function rulesSentence(
 type RulesChange = {
   startDate: string;
   notOffered?: true;
-  rules: { balance: string; entitlementDays: number | null; bankHolidays: string | null } | null;
+  rules: StoredRules | null;
 };
 
 function parseRulesChange(value: string | null): RulesChange | null {

@@ -83,6 +83,18 @@ it("describes planned recorded leave with its start date", () => {
   expect(plannedLine(recorded)).toBe("From 1 Jan 2027: recorded, doesn't count");
 });
 
+it("says how many days carry over, and until when", () => {
+  const useBy = { month: 3, day: 31 };
+
+  expect(ruleLine({ ...policy, carryOver: { maxDays: 5, useBy } })).toContain(
+    " · Up to 5 days carry over, use by 31 March · Leave year from ",
+  );
+  expect(ruleLine({ ...policy, carryOver: { maxDays: null, useBy: null } })).toContain(
+    " · All unused days carry over · ",
+  );
+  expect(ruleLine({ ...policy, carryOver: { maxDays: 0, useBy: null } })).toBe(ruleLine(policy));
+});
+
 const policy: Parameters<typeof ruleLine>[0] = {
   startDate: "2027-01-01",
   balance: "BALANCE_FROM_ALLOWANCE",

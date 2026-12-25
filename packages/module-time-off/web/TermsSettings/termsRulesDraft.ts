@@ -3,16 +3,20 @@ import { type PublishChange, shortDate } from "@getbroccoli/web-sdk/terms";
 import type { TimeOffRulesInput } from "../__generated__/graphql";
 
 import { t } from "../i18n";
-import { ruleSummary, type RuleText } from "../Rules/rulesText";
-import { daysError, rulesInputOf, type RulesValues, rulesValuesOf } from "../Rules/rulesValues";
+import {
+  carryOverError,
+  carryOverInputOf,
+  carryOverValuesOf,
+  type PolicyRulesValues,
+} from "../Rules/carryOverValues";
+import { ruleSummary, type RuleText, sameCarryOver } from "../Rules/rulesText";
+import { daysError, rulesInputOf, rulesValuesOf } from "../Rules/rulesValues";
 
 /** A box in "What changes": the new value, and from when. */
 export type ChangeBox = Omit<PublishChange, "replacesPlanned">;
 
 /** A time off type's rules form; `offer` when the terms don't offer the type today. */
-export interface RulesDraft extends RulesValues {
-  offer: boolean;
-}
+export type RulesDraft = PolicyRulesValues & { offer: boolean };
 
 /**
  * The rules form filled from rules, the unpublished ones else today's, or from the type's default
@@ -26,13 +30,14 @@ export function rulesDraftOf(
   const rules = version
     ? { ...version, entitlementDays: version.yearlyEntitlement?.days ?? null }
     : defaultRules;
-  return { offer, ...rulesValuesOf(rules) };
+  return { offer, ...rulesValuesOf(rules), carryOver: carryOverValuesOf(version?.carryOver) };
 }
 
 /** What is wrong with the rules form, by field; empty when it can be saved. */
-export function rulesErrors(draft: RulesDraft): Partial<Record<"days", string>> {
+export function rulesErrors(draft: RulesDraft): Partial<Record<"days" | "carryOver", string>> {
   const days = daysError(draft);
-  return days ? { days } : {};
+  const carryOver = carryOverError(draft);
+  return { ...(days && { days }), ...(carryOver && { carryOver }) };
 }
 
 /** The rules the form holds as a version, for the lines that describe it. */
@@ -43,16 +48,18 @@ export function ruleTextOf(draft: RulesDraft) {
     bankHolidays: input.bankHolidays,
     yearlyEntitlement:
       input.entitlementDays === null ? null : { days: input.entitlementDays, daysPerWeek: 5 },
+    carryOver: carryOverInputOf(draft),
   };
 }
 
-/** Whether `next` only changes the days, keeping how the type counts and its bank holidays. */
+/** Whether `next` only changes the days, keeping how the type counts, its bank holidays and what carries over. */
 export function changesOnlyDays(next: RuleText, current: RuleText | null): boolean {
   return (
     current !== null &&
     current.balance === "BALANCE_FROM_ALLOWANCE" &&
     next.balance === current.balance &&
-    next.bankHolidays === current.bankHolidays
+    next.bankHolidays === current.bankHolidays &&
+    sameCarryOver(next, current)
   );
 }
 
@@ -68,7 +75,7 @@ export function rulesChangeBox(
   current: RuleText | null,
   startDate: string,
 ): ChangeBox {
-  const rule = ruleSummary(next);
+  const rule = ruleSummary(next, current);
   if (!current) {
     return {
       title: t("terms.edit.rules.offerTitle", { type: typeName, rule: upperFirst(rule) }),
