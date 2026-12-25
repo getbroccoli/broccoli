@@ -111,8 +111,8 @@ export interface SandboxService
   reviews: SandboxReviewService;
   /** The slots this installation serves. */
   composedSlots: readonly SandboxSlot[];
-  /** Whether an agent may upload module packages now: never in a sandbox, nor while its slot shares live's site. */
-  acceptsPackageUploads(): Promise<boolean>;
+  /** Refuses an agent's package upload for the reason a start with that package would be refused. */
+  requireUploadsAdmitted(): Promise<void>;
   /** The packages the caller may build with, newest first. */
   listPackages(ctx: SecurityContext): Promise<SandboxPackage[]>;
   /** Ends the live run, keeping the database; without one it does nothing. */
@@ -215,7 +215,7 @@ interface SandboxServiceDependencies {
 }
 
 export function createSandboxService(dependencies: SandboxServiceDependencies): SandboxService {
-  const { orm, transact, jobs, logger, packages, admission } = dependencies;
+  const { orm, transact, jobs, logger, packages } = dependencies;
   const slotSites = dependencies.slotSites ?? {};
   const runServing = dependencies.runServing ?? originServing;
   const runners = dependencies.runners ?? DEFAULT_RUNNERS;
@@ -227,7 +227,6 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
   const occupation = createSlotOccupation({ orm, transact, ending, access });
   const listPackages = async (ctx: SecurityContext) => {
     requireSandboxCaller(ctx);
-    if (admission.packageUploads === false) return [];
     return packages.listNewest(orm, {
       viaAgentConnection: ctx.agentConnection?.id,
       limit: MAX_LISTED_PACKAGES,
@@ -256,8 +255,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     ...createSandboxFollowLive({ ...live, starts }),
     ...createSandboxOverview(live),
     composedSlots: runners.composed,
-    acceptsPackageUploads: async () =>
-      admission.packageUploads !== false && (await builds.apartFromLive("AGENT")),
+    requireUploadsAdmitted: () => builds.requireAdmitted("AGENT"),
     reviews: createSandboxReviewService({ ...dependencies, runServing, slotSites, clock }),
     listPackages,
 

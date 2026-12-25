@@ -60,6 +60,18 @@ export const sandboxTest = test.extend<{ live: SandboxLive; databaseUrl: string;
   },
 });
 
+/** The run URL the agent slot serves in these tests; nothing reaches the wildcard. */
+export const sandboxRunUrl = "https://*.pages.dev";
+
+const liveUrl = "https://live.test";
+
+/** Admits uploaded packages to the agent slot, as its run URL is on a site of its own. */
+const admission = configuredCandidateAdmission({
+  mode: "self_hosted",
+  publicUrl: liveUrl,
+  agentSandboxRunUrl: sandboxRunUrl,
+});
+
 /** MCP and upload routes backed by the same live database, with prepare jobs driven by the test. */
 export const sandboxAgentTest = sandboxTest.extend<{
   env: TestEnv;
@@ -84,7 +96,7 @@ export const sandboxAgentTest = sandboxTest.extend<{
     const slotFolder = join(env.dataDir, "agent-slot");
     await mkdir(slotFolder);
     const slot = selfHostedSlots({
-      admission: live.dependencies.admission,
+      admission,
       slots: [{ slot: "AGENT", slotFolder, port: 0 }],
       packages: modulePackageCatalog,
       release: live.dependencies.release,
@@ -93,7 +105,7 @@ export const sandboxAgentTest = sandboxTest.extend<{
     await env.restart({
       sandboxSlots: {
         sandboxes: (core) =>
-          createSandboxService({ ...live.dependencies, transact: core.transact }),
+          createSandboxService({ ...live.dependencies, admission, transact: core.transact }),
         readouts: slot.readouts,
         slots: (core) => ({ ...slot.slots(core), jobs: {} }),
       },
@@ -232,21 +244,12 @@ export async function startPackageRun(
 ) {
   const candidate = options.candidate ?? (await storedCandidate(live));
   const deps = { ...live.dependencies, releaseIdentity };
-  const liveUrl = "https://live.test";
-  const runUrl = "https://*.pages.dev";
-  const service = createSandboxService({
-    ...deps,
-    admission: configuredCandidateAdmission({
-      mode: "self_hosted",
-      publicUrl: liveUrl,
-      agentSandboxRunUrl: runUrl,
-    }),
-  });
+  const service = createSandboxService({ ...deps, admission });
   const { runId } = await service.start(live.agent, { ...demoSandbox, packageIds: [candidate.id] });
   const control = createSlotControlService({
     ...deps,
     clock: options.clock,
-    runHosts: { liveUrl, runUrl, sites: PUBLIC_SUFFIX_SITES, sharedSite: false },
+    runHosts: { liveUrl, runUrl: sandboxRunUrl, sites: PUBLIC_SUFFIX_SITES, sharedSite: false },
   });
   return { service, control, runId, candidate };
 }

@@ -141,6 +141,13 @@ test.for(["start", "startStored", "update", "reset"] as const)(
   },
 );
 
+test("refuses an upload for the reason a start with it would be refused", async ({ live }) => {
+  await expect(live.service.requireUploadsAdmitted()).rejects.toMatchObject({
+    code: "UNAVAILABLE",
+    message: "Sandboxes can't run uploaded modules yet.",
+  });
+});
+
 test("starts, updates, resets and restarts a demo build without checking candidate admission", async ({
   live,
 }) => {

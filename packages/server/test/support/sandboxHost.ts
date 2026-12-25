@@ -14,6 +14,7 @@ import {
   createSandboxService,
   demoSandbox,
   sandboxAgentTest,
+  sandboxRunUrl,
   sandboxTest,
   startTestBroccoliServer,
   SYSTEM,
@@ -33,9 +34,6 @@ export const preparedSandboxTest = sandboxTest.extend<{
     await use(await prepare(live));
   },
 });
-
-/** The run URL the in-process agent slot serves in these tests; nothing reaches the wildcard. */
-export const sandboxRunUrl = "https://*.pages.dev";
 
 /** Settings' signed-in owner behind a server that serves the agent slot in-process. */
 export const sandboxSettingsTest = sandboxAgentTest.extend<{

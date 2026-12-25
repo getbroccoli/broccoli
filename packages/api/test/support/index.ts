@@ -260,7 +260,9 @@ export {
   demoSandbox,
   nextSandboxRun,
   sandboxAgentTest,
+  sandboxRunUrl,
   sandboxTest,
+  type SandboxLive,
 } from "./sandboxes";
 export {
   configuredCandidateAdmission,
@@ -297,9 +299,7 @@ export { sandboxRows, sandboxRunState, sandboxStateSnapshot } from "./sandboxRow
 export { storeExamplePackage } from "./examplePackage";
 export { uploadTicket } from "./modulePackageUpload";
 export { createMailSettingsService } from "../../src/core/instance";
-export { createCaptureMailer } from "../../src/integrations/mail";
-export { renderEmail } from "../../src/integrations/mail";
-export type { SandboxLive } from "./sandboxes";
+export { createCaptureMailer, renderEmail } from "../../src/integrations/mail";
 
 export {
   createModulePackageService,
