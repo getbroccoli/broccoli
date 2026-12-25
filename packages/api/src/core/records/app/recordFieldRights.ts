@@ -39,6 +39,20 @@ export function cannotChange(label: string, field: string): ApplicationError {
   ]);
 }
 
+/** A refusal of values the record's table does not take together, such as a handed-out asset's location. */
+export function notAllowedNow(
+  label: string,
+  fields: readonly { name: string; label: string }[],
+): ApplicationError {
+  const named = fields.map((field) => field.label).join(", ");
+  const message = `This ${label.toLowerCase()} can't take that ${named} as it is now.`;
+  return new ApplicationError(
+    "INVALID_INPUT",
+    message,
+    fields.map(({ name }) => ({ field: name, code: "not_allowed_now", message })),
+  );
+}
+
 async function requireChangeable(
   ctx: SecurityContext,
   tx: Tx,

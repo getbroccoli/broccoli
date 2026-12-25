@@ -113,6 +113,7 @@ async function readRecordCreator(orm: Orm, transact: Transact, viewer: SecurityC
   const logger = createLogger("silent");
   const records = recordsHandle(orm, registry);
   const commitFieldSave = createCommitFieldSave({
+    registry,
     saveField: (ctx, tx, change) => records.saveField(ctx, tx, change),
     transact,
     logger,

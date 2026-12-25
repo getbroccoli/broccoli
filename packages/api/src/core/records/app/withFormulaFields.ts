@@ -1,3 +1,4 @@
+import { ApplicationError } from "@getbroccoli/sdk";
 import type {
   PortRecord,
   RecordPort,
@@ -33,6 +34,21 @@ export function withoutFormulaFields(
   const fields = registrationOf(registry, recordType)?.port?.fields ?? [];
   const formulas = new Set(fields.flatMap(({ name, formula }) => (formula ? [name] : [])));
   return Object.fromEntries(Object.entries(values).filter(([field]) => !formulas.has(field)));
+}
+
+/** Why a formula field cannot be saved on its own; undefined for a field the record stores. */
+export function formulaFieldRefusal(
+  registry: RecordTypeRegistry,
+  recordType: RecordType,
+  field: string,
+): ApplicationError | undefined {
+  const fields = registrationOf(registry, recordType)?.port?.fields ?? [];
+  const saved = fields.find(({ name }) => name === field);
+  if (!saved?.formula) return undefined;
+  const link = saved.formula.split(".")[0];
+  const linked = fields.find(({ name }) => name === link)?.label ?? "record";
+  const message = `${saved.label} comes from the linked ${linked}. Change it there.`;
+  return new ApplicationError("INVALID_INPUT", message, [{ field, code: "not_editable", message }]);
 }
 
 /** A formula field by its name, the link field its path starts with and the linked field it reads. */

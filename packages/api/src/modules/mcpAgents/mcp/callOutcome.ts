@@ -36,8 +36,8 @@ export function activityRecorder(
 }
 
 /**
- * A refusal's message; the generic invalid-input one gains its fields and codes, so the agent can
- * explain it. A specific message, which the approval card shows as it is, stays alone.
+ * A refusal's message; the generic invalid-input one gains each field's own sentence, or its code
+ * without one, so the agent can explain it. A specific message, which the approval card shows as it is, stays alone.
  */
 export function refusalText({
   message,
@@ -46,7 +46,7 @@ export function refusalText({
   if (message !== GENERIC_INVALID_INPUT) {
     return message;
   }
-  return `${message} ${fieldErrors.map(({ field, code }) => `${field}: ${code}`).join("; ")}`;
+  return `${message} ${fieldErrors.map(({ field, code, message: reason }) => `${field}: ${reason ?? code}`).join("; ")}`;
 }
 
 const GENERIC_INVALID_INPUT = invalidInput([]).message;

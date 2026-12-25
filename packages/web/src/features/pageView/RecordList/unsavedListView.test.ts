@@ -150,15 +150,28 @@ it("saves a filter that cannot be shown yet beside a changed one", () => {
 });
 
 it("keeps a stored filter that cannot be shown yet when another one changes", () => {
-  const { shownSearch, openTab } = openViewOf({}, [TITLE_CHIP, LABELS_CHIP]);
+  const view = openViewOf({}, [TITLE_CHIP, LABELS_CHIP]);
 
-  expect(withUnshownChips([OWNER_CHIP], openTab, shownSearch)).toEqual([OWNER_CHIP, LABELS_CHIP]);
+  expect(withUnshownChips([OWNER_CHIP], view)).toEqual([OWNER_CHIP, LABELS_CHIP]);
+});
+
+it("keeps a filter that cannot be shown yet when a second one changes", () => {
+  const view = openViewOf({ chips: [OWNER_CHIP, LABELS_CHIP] }, [TITLE_CHIP, LABELS_CHIP]);
+
+  expect(withUnshownChips([], view)).toEqual([LABELS_CHIP]);
+});
+
+it("keeps no more filters than a view can save", () => {
+  const view = openViewOf({}, [LABELS_CHIP]);
+  const full = Array.from({ length: 20 }, () => OWNER_CHIP);
+
+  expect(withUnshownChips(full, view)).toEqual(full);
 });
 
 it("does not bring back a stored filter once filters were changed", () => {
-  const { shownSearch, openTab } = openViewOf({ chips: [] }, [TITLE_CHIP]);
+  const view = openViewOf({ chips: [] }, [TITLE_CHIP]);
 
-  expect(withUnshownChips([OWNER_CHIP], openTab, shownSearch)).toEqual([OWNER_CHIP]);
+  expect(withUnshownChips([OWNER_CHIP], view)).toEqual([OWNER_CHIP]);
 });
 
 it("never cuts an emoji in half in a copy's name", () => {

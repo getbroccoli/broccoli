@@ -42,6 +42,23 @@ describe("what GraphQL answered", () => {
     });
   });
 
+  it("gives each field's own sentence, or its code without one", () => {
+    const fieldErrors = [
+      { field: "price", code: "custom", message: "Enter a price in a known currency." },
+      { field: "title", code: "required" },
+    ];
+    const answer = outcomeOf(library.operation("book"), {
+      errors: [
+        { message: "The input is invalid.", extensions: { code: "INVALID_INPUT", fieldErrors } },
+      ],
+    });
+
+    expect(answer).toEqual({
+      outcome: "refused_by_broccoli",
+      message: "The input is invalid. price: Enter a price in a known currency.; title: required",
+    });
+  });
+
   it("says a write that broke may have been saved", () => {
     const answer = outcomeOf(lend, {
       errors: [{ message: "Broken", extensions: { code: "INTERNAL_SERVER_ERROR" } }],
