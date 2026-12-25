@@ -47,6 +47,19 @@ export function addEmployeeHistoryLines(
   }
 }
 
+/** Shows an uploaded photo wherever the employee is cached, and reads their history again. */
+export function rememberAvatar(
+  cache: ApolloCache,
+  employeeId: string,
+  avatarUrl: string | null,
+): void {
+  cache.modify({
+    id: cache.identify({ __typename: "Employee", id: employeeId }),
+    fields: { avatarUrl: () => avatarUrl },
+  });
+  forgetHistory(cache);
+}
+
 /** The name of an employee the cache holds, such as a manager the panel or the picker loaded. */
 export function cachedEmployeeName(cache: ApolloCache, id: string): string | null {
   const employee = cache.readFragment({

@@ -42,6 +42,12 @@ it("describes a change of bank details without their values", () => {
   expect(sentence).toBe("changed bank details");
 });
 
+it("describes a change of photo without its files", () => {
+  const sentence = employeeChangeSentence({ field: "avatar", oldValue: null, newValue: null });
+
+  expect(sentence).toBe("changed the photo");
+});
+
 it("words who could see a document before and after", () => {
   const sentence = employeeChangeSentence({
     field: "documentVisibility",

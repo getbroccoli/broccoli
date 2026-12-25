@@ -19,7 +19,7 @@ export {
   type EmployeeReadService,
 } from "./employeeReadService";
 export { createEmployeesHandle } from "./employeesHandle";
-export { createEmployeeService, type EmployeeService } from "./employeeService";
+export { createEmployeeService, type EmployeeService, MAX_AVATAR_BYTES } from "./employeeService";
 export {
   createEmployeeSetupService,
   type DemoEmployee,

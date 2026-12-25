@@ -18,6 +18,7 @@ import {
   parseChangeReason,
   withReasonGuard,
 } from "../../../core/records";
+import { normalizeImage, type RasterImage } from "../../../utils";
 import { type EmployeeRepository, employeeRepository, employmentRepository } from "../db";
 import {
   EmailTakenError,
@@ -40,6 +41,9 @@ import { recordCreatedEmployees } from "./recordCreatedEmployees";
 
 const recordHistory = createRecordHistoryService();
 
+/** The largest photo Broccoli accepts for an employee. */
+export const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+
 /** Adds, changes and removes employees, each in one transaction with its history lines. */
 export interface EmployeeService {
   /** Adds an employee, on their location's default terms if it has any; returns null when the caller may not read them. */
@@ -56,6 +60,19 @@ export interface EmployeeService {
   updateEmployee: (
     ctx: SecurityContext,
     input: EmployeeUpdateInput & { id: string },
+  ) => Promise<{ employee: Employee | null; historyLine: HistoryLine | null }>;
+  /**
+   * Replaces an employee's avatar with an uploaded image and records that it changed. Refuses
+   * bytes that are no usable image. Returns like `updateEmployee`.
+   */
+  saveAvatar: (
+    ctx: SecurityContext,
+    input: { id: string; bytes: Buffer },
+  ) => Promise<{ employee: Employee | null; historyLine: HistoryLine | null }>;
+  /** Removes an employee's avatar, recording nothing without one. Returns like `updateEmployee`. */
+  removeAvatar: (
+    ctx: SecurityContext,
+    input: { id: string },
   ) => Promise<{ employee: Employee | null; historyLine: HistoryLine | null }>;
   /**
    * Removes an employee and their avatar and records what they held, their manager too, as a
@@ -76,6 +93,20 @@ export function createEmployeeService({
 }: Pick<ModuleDependencies, "transact" | "logger"> & {
   customFields: CustomFields;
 }): EmployeeService {
+  const replaceAvatar = async (
+    ctx: SecurityContext,
+    employeeId: string,
+    avatar: RasterImage | null,
+  ) => {
+    const { employee, historyLine } = await transact((tx) =>
+      replaceAvatarWithHistory(ctx, tx, employeeId, avatar),
+    );
+    if (historyLine) {
+      logEmployeeUpdate(logger, employeeId, historyLine);
+    }
+    return readableResult(ctx, employee, historyLine);
+  };
+
   return {
     async createEmployee(ctx, input) {
       ctx.requireEveryRecord("employee", "create");
@@ -149,6 +180,20 @@ export function createEmployeeService({
       }
       return readableResult(ctx, employee, historyLine);
     },
+    async saveAvatar(ctx, { id, bytes }) {
+      const employeeId = parseUuid(id) ?? refuseEmployeeId(ctx, "update");
+      await ctx.requireWrite("employee", [employeeId], ["avatar"]);
+      const avatar = await normalizeImage(bytes, { maxBytes: MAX_AVATAR_BYTES });
+      if (!avatar) {
+        throw invalidInput([{ field: "avatar", code: "invalid" }]);
+      }
+      return replaceAvatar(ctx, employeeId, avatar);
+    },
+    async removeAvatar(ctx, { id }) {
+      const employeeId = parseUuid(id) ?? refuseEmployeeId(ctx, "update");
+      await ctx.requireWrite("employee", [employeeId], ["avatar"]);
+      return replaceAvatar(ctx, employeeId, null);
+    },
     async deleteEmployee(ctx, { id, changeReason }) {
       // Deleting someone also deletes their account and invite, which stay the signed-in user's call.
       ctx.requireOwnIdentity();
@@ -176,6 +221,32 @@ export function createEmployeeService({
         ),
       };
     },
+  };
+}
+
+/**
+ * Replaces the employee's avatar, or removes it with null, recording that it changed but no file
+ * ids, as the replaced file is gone; refuses an employee deleted meanwhile.
+ */
+async function replaceAvatarWithHistory(
+  ctx: SecurityContext,
+  tx: Tx,
+  employeeId: string,
+  avatar: RasterImage | null,
+): Promise<{ employee: Employee; historyLine: HistoryLine | null }> {
+  await employmentRepository(tx).lockForWrites();
+  // The reporting line may have changed while the update waited for the lock.
+  const directory = employeeDirectory(tx);
+  await ctx.requireWrite("employee", [employeeId], ["avatar"], { directory });
+  const saved = await employeeRepository(tx).replaceAvatar(employeeId, avatar);
+  if (!saved) {
+    throw employeeNotFound();
+  }
+  const changed = saved.before.avatarFileId !== saved.after.avatarFileId;
+  const changes = changed ? [{ field: "avatar", oldValue: null, newValue: null }] : [];
+  return {
+    employee: saved.after,
+    historyLine: await appendUpdate(ctx, tx, employeeId, changes, null, []),
   };
 }
 

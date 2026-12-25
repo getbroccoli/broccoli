@@ -133,6 +133,11 @@ export function createResolvers(
           () => services.updateEmployee(context.getActor(), input),
           ["INVALID_INPUT", "NOT_FOUND"],
         ),
+      removeAvatar: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["EmployeeUpdatePayload"]>(
+          () => services.removeAvatar(context.getActor(), input),
+          ["NOT_FOUND"],
+        ),
       delete: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["EmployeeDeletePayload"]>(
           () => services.deleteEmployee(context.getActor(), input),
