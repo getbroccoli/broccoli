@@ -21,6 +21,8 @@ export function deleteWithDialog(options: {
   text: string;
   action: string;
   values: Record<string, unknown>;
+  /** The record state the button shows in, the same as the action's; always shown without it. */
+  shownWhen?: { recordType: string; recordId: unknown; field: string; values: readonly string[] };
 }) {
   return {
     delete: {
@@ -30,6 +32,7 @@ export function deleteWithDialog(options: {
         icon: "Trash",
         variant: "destructive",
         requires: { ...options.record, access: "delete" },
+        shownWhen: options.shownWhen,
       },
       on: { press: { action: "setState", params: { statePath: "/dialog/delete", value: true } } },
       children: [],

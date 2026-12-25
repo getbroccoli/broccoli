@@ -2,7 +2,7 @@ import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
 
 import type { AssetStatus } from "../domain";
 import { ASSET_CUSTOM_FIELDS } from "./assetCustomFields";
-import { STATUS_SETTABLE_ASSET } from "./assetActions";
+import { FREE_ASSET } from "./assetActions";
 import { ASSET_RECORD_TYPE, HOLDING_RECORD_TYPE } from "./names";
 import { CATALOG, deleteWithDialog } from "./pageParts";
 
@@ -131,6 +131,7 @@ export const assetPage: AppPageDeclaration = {
         text: "Its files are deleted with it. This can't be undone.",
         action: "inventory.deleteAsset",
         values: { assetId: ASSET_ID },
+        shownWhen: { ...THIS_ASSET, field: FREE_ASSET.field, values: FREE_ASSET.values },
       }),
       state: {
         type: "RecordDetail",
@@ -216,7 +217,7 @@ function statusButton(label: string, status: AssetStatus, icon: string, from: As
       label,
       icon,
       requires: { ...THIS_ASSET, access: "update" },
-      shownWhen: { ...THIS_ASSET, field: STATUS_SETTABLE_ASSET.field, values: from },
+      shownWhen: { ...THIS_ASSET, field: FREE_ASSET.field, values: from },
     },
     on: {
       press: {
