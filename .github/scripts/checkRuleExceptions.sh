@@ -7,7 +7,8 @@ set -euo pipefail
 base="$1"
 root="$(git merge-base "$base" HEAD)"
 # A comment that opens with a directive, on its first line or a later one, or that sets rules inline.
-exception='(//|/\*|^)[[:space:]*]*(eslint-disable|@ts-ignore|@ts-nocheck)|/\*+[[:space:]]*eslint[[:space:]]'
+# shortcut: misses `eslint <rule>: off` on a comment's later line, which reads like prose; parse comments if one appears.
+exception='(//|/\*|^)[[:space:]*]*(eslint-disable|@ts-ignore|@ts-nocheck)|/\*+[[:space:]]*eslint([[:space:]]|$)'
 
 exceptions_at() {
   { git grep -hE "$exception" "$1" -- 'packages/*.ts' 'packages/*.tsx' || [ $? -eq 1 ]; } | wc -l
