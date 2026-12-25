@@ -36,6 +36,9 @@ export interface OperationRunner {
   prepareFile: PrepareFile;
 }
 
+/** The most named operations answered in full; more could pass what a client shows of one answer. */
+const MAX_FULL_ANSWERS = 5;
+
 interface OperationToolDependencies {
   operations: OperationRunner;
   activity: AgentActivityService;
@@ -76,16 +79,24 @@ function described({ catalogue, search }: OperationRunner, query: string) {
   const named = namedIn(catalogue, query);
   if (named.length === 0) return search(query).map(summaryOf);
   const maxLength = named.length === 1 ? FULL_RETURNS_LENGTH : SHORT_RETURNS_LENGTH;
-  return named.map((operation) => ({
+  return named.map((operation, index) => ({
     ...summaryOf(operation),
-    values: valuesSchemaOf(operation),
-    returns: returnedTypesOf(operation, maxLength),
+    ...(index < MAX_FULL_ANSWERS && {
+      values: valuesSchemaOf(operation),
+      returns: returnedTypesOf(operation, maxLength),
+    }),
   }));
 }
 
-/** The operations a query names, when it holds nothing but exact names. */
+/**
+ * The operations a query names, when it holds nothing but exact names. Words with only spaces between
+ * them are a search, such as "import employees", unless each has a name's dot.
+ */
 function namedIn(catalogue: OperationCatalogue, query: string): AgentOperation[] {
   const names = [...new Set(query.split(/[\s,]+/).filter(Boolean))];
+  const isWords =
+    names.length > 1 && !query.includes(",") && !names.every((name) => name.includes("."));
+  if (isWords) return [];
   const named = names.flatMap((name) => catalogue.get(name) ?? []);
   return named.length === names.length ? named : [];
 }

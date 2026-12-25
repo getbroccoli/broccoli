@@ -140,14 +140,11 @@ test("a read-only agent reads with run_read and can't write", async ({ env }) =>
   expect(viaWrite.status).toBe(403);
 });
 
-test("a search answers with a line for each operation, and their names with their types", async ({
-  env,
-}) => {
+test("a search answers with a line for each operation", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
   const agent = await connectedAgent(env, browser);
 
   const searched = await agent("find_operations", { query: "list assets" });
-  const named = await agent("find_operations", { query: "inventory.handOut, records" });
 
   expect(searched.structuredContent).toMatchObject({
     operations: expect.arrayContaining([
@@ -158,12 +155,46 @@ test("a search answers with a line for each operation, and their names with thei
       },
     ]),
   });
+});
+
+test("names with commas between them answer with their values and types", async ({ env }) => {
+  const { browser } = await env.signInAsOwner();
+  const agent = await connectedAgent(env, browser);
+
+  const named = await agent("find_operations", { query: "inventory.handOut, records" });
+
   expect(named.structuredContent).toEqual({
     operations: [
       expect.objectContaining({ operation: "inventory.handOut", values: expect.anything() }),
       expect.objectContaining({ operation: "records", returns: expect.any(String) }),
     ],
   });
+});
+
+test("words that are also operations' names are searched for", async ({ env }) => {
+  const { browser } = await env.signInAsOwner();
+  const agent = await connectedAgent(env, browser);
+
+  const searched = await agent("find_operations", { query: "import employees" });
+
+  expect(searched.structuredContent).toMatchObject({
+    operations: expect.arrayContaining([expect.objectContaining({ operation: "imports.addFile" })]),
+  });
+});
+
+test("a sixth name answers with its line alone", async ({ env }) => {
+  const { browser } = await env.signInAsOwner();
+  const agent = await connectedAgent(env, browser);
+
+  const named = await agent("find_operations", {
+    query: "employees, employee, employees.create, employees.update, records, departments",
+  });
+
+  const { operations } = named.structuredContent as { operations: { values?: unknown }[] };
+  expect(operations.map(({ values }) => values !== undefined)).toEqual([
+    ...Array<boolean>(5).fill(true),
+    false,
+  ]);
 });
 
 test("an agent finds the file operations by a person's words", async ({ env }) => {

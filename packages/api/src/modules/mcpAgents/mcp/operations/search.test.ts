@@ -20,8 +20,9 @@ it("a list of records finds how to read them", () => {
   });
 });
 
-it("a question finds a read before a change", () => {
-  expect(namesOf("show books")[0]).toBe("books");
+it("asking to see everything finds the reads alone", () => {
+  const kinds = search("show me everything").map(({ kind }) => kind);
+  expect(new Set(kinds)).toEqual(new Set(["read"]));
 });
 
 function namesOf(query: string) {
