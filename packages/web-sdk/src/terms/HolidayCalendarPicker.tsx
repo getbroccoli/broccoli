@@ -12,14 +12,13 @@ type Props = {
   /** What the calendar is for, such as "Public holidays for London". */
   label: string;
   disabled?: boolean;
-  invalid?: boolean;
 };
 
 /**
  * Picks whose public holidays apply: a country, then a region where the country has them. A country
  * picks its first calendar at once, so the choice is complete at every step.
  */
-export function HolidayCalendarPicker({ value, onChange, label, disabled, invalid }: Props) {
+export function HolidayCalendarPicker({ value, onChange, label, disabled }: Props) {
   const [open, setOpen] = useState<"country" | "region" | null>(null);
   const { data, error } = useQuery(HolidayCountriesDocument, { fetchPolicy: "cache-first" });
   const countries = data?.holidayCountries ?? [];
@@ -47,7 +46,6 @@ export function HolidayCalendarPicker({ value, onChange, label, disabled, invali
         onOpenChange={(next) => setOpen(next ? "country" : null)}
         onPick={pickCountry}
         disabled={disabled}
-        invalid={invalid}
       />
       {country && country.calendars.length > 1 && (
         <SearchablePicker

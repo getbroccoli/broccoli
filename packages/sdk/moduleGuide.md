@@ -28,7 +28,7 @@ To upgrade a module, read what changed at `/api/sdk-changelog` on this Broccoli:
    - Approvals: ready-made processes ask the manager of the person a request is about, or the owner, through the `approvals` handle. See `node_modules/@getbroccoli/sdk/recipes/approvalRequest.md`.
    - Tasks: a process page given to a person becomes a task in their inbox; the `tasks` handle reads people's open tasks on records.
    - Processes: manual ones a person starts on a page, and event ones an event starts, which may run action steps before any page, such as an email. See "Processes that email people".
-   - Pages in the main layout from the page catalog, settings admins change, permission profiles, files on records, agent tools, bank holidays and demo data.
+   - Pages in the main layout from the page catalog, settings admins change, permission profiles, files on records, agent tools, public holidays and demo data.
 
    Write a short design: records and their fields, pages and who sees them, processes and their emails, permissions, agent tools and demo rows. Name the Broccoli features it uses. When the person asks for something Broccoli does not offer, say so and propose the nearest design on what it has. The person approves the design before you build.
 

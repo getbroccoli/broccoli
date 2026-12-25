@@ -47,9 +47,9 @@ That pattern's version on that date gives the minutes and whose bank holidays ap
 
 ### Bank holidays
 
-- Each pattern version names a **bank holiday calendar**: `england_and_wales` (the default), `scotland` or `northern_ireland`. Someone moving to Glasgow from 1 July is put on a Scotland pattern from 1 July, so earlier bank holidays keep England and Wales.
+- Each pattern version names a **bank holiday calendar**: the code of a country or region, `GB-ENG` (England and Wales) by default, such as `GB-SCT` or `DE-BY`. The three names used before, such as `england_and_wales`, stay in old history lines. Someone moving to Glasgow from 1 July is put on a Scotland pattern from 1 July, so earlier bank holidays keep England and Wales.
 - Changing a pattern's calendar is a new version from a date, like a change of minutes. A change that gives no calendar keeps the one in force on its date.
-- The calendars and their dates belong to the [bank holidays module](../bankHolidays/module.md).
+- The calendars and their dates belong to the [holidays module](../holidays/module.md).
 
 ### Example: part-time from September
 

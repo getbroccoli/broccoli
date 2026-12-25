@@ -142,6 +142,16 @@ export const sharedEn: {
     readonly "tasks.decision.itemsUnreadable": "You can’t open every item, so you can’t decide. Ask whoever sent this to withdraw it and send it again.";
     readonly "tasks.decision.approveFor": "Approve for {name}";
     readonly "tasks.decision.rejectFor": "Reject for {name}";
+    readonly "holidays.bankHolidaysOf": "{calendar} bank holidays";
+    readonly "holidays.publicHolidaysOf": "{calendar} public holidays";
+    readonly "holidays.picker.country": "Country";
+    readonly "holidays.picker.region": "Region";
+    readonly "holidays.picker.chooseCountry": "Choose a country";
+    readonly "holidays.picker.wholeCountry": "National holidays only";
+    readonly "holidays.picker.noData": "No data yet";
+    readonly "holidays.picker.noMatch": "No matches";
+    readonly "holidays.picker.loading": "Loading countries…";
+    readonly "holidays.picker.failed": "Countries could not be loaded. Reload the page.";
     readonly "terms.retry": "Try again";
     readonly "terms.draft": "Draft";
     readonly "terms.day.mon": "Mon";

@@ -25,7 +25,6 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   onPick: (id: string) => void;
   disabled?: boolean;
-  invalid?: boolean;
 };
 
 /** A button that opens a list to search and pick one option from. */
@@ -38,7 +37,6 @@ export function SearchablePicker({
   onOpenChange,
   onPick,
   disabled,
-  invalid,
 }: Props) {
   const [search, setSearch] = useState("");
   const shown = options.filter(({ name }) => name.toLowerCase().includes(search.toLowerCase()));
@@ -56,7 +54,6 @@ export function SearchablePicker({
             type="button"
             variant="outline"
             aria-label={`${label}: ${text}`}
-            aria-invalid={invalid}
             disabled={disabled}
             className="min-w-0 flex-1 basis-40 justify-between font-normal"
           />

@@ -53,7 +53,7 @@ export interface TimeOffService {
     input: { employeeIds: readonly string[]; cause: AllowanceCause },
   ) => Promise<EnsuredAllowances>;
   /**
-   * Turns time off on, joining the caller's transaction: sets up each nation's terms on its working
+   * Turns time off on, joining the caller's transaction: sets up each calendar's terms on its working
    * week (`EmployeeSetupService.setUpTerms`), gives each a copy of its standard Annual leave policy
    * and a record-only policy for every other type, makes the default calendar's Annual leave policy
    * Annual leave's default rules, and ensures their people's allowances. Refuses

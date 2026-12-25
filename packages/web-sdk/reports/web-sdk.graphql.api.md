@@ -7,9 +7,6 @@
 import { TypedDocumentNode } from '@graphql-typed-document-node/core';
 
 // @public
-export type BankHolidayCalendar = 'ENGLAND_AND_WALES' | 'NORTHERN_IRELAND' | 'SCOTLAND';
-
-// @public
 type Exact<T extends {
     [key: string]: unknown;
 }> = { [K in keyof T]: T[K]; };

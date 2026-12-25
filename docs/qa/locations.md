@@ -25,7 +25,7 @@ A manual check of managing locations and their terms in Settings, against a deve
 
 ## Terms
 
-Add a second set of terms first: in the database, or by finishing setup with time off turned on per location's nation, so Scotland exists.
+Add a second set of terms first: in the database, or by finishing setup with time off turned on per location's country, so Scotland exists.
 
 - [ ] The Terms select lists every set of terms, the default first as "England and Wales (default)", with the hint "New people here start on these terms."
 - [ ] Picking Scotland on London shows the amber note "London's new people will start on Scotland instead of England and Wales. The <count> people already in London stay on their terms." and the save line "Saving changes where new people in London start. Nobody moves today."

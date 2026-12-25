@@ -36,7 +36,7 @@ The reports follow the newest Broccoli. For the exact types of the version you i
 
 - [`@getbroccoli/sdk/employees`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.employees.api.md): look up employees, where they work and their terms.
 - [`@getbroccoli/sdk/security`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.security.api.md): who is asking, and what they may see and change.
-- [`@getbroccoli/sdk/bankHolidays`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.bankHolidays.api.md): bank holidays by calendar.
+- [`@getbroccoli/sdk/bankHolidays`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.bankHolidays.api.md): public holidays by country or region.
 - [`@getbroccoli/sdk/bankAccounts`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.bankAccounts.api.md): people's saved UK bank details, for paying them.
 
 ### Processes, tasks and email

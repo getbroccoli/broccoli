@@ -5,10 +5,7 @@
 ```ts
 
 // @public
-export const BANK_HOLIDAY_CALENDARS: readonly ["england_and_wales", "scotland", "northern_ireland"];
-
-// @public (undocumented)
-export type BankHolidayCalendar = (typeof BANK_HOLIDAY_CALENDARS)[number];
+export type BankHolidayCalendar = string;
 
 // @public
 export interface BankHolidayDay {

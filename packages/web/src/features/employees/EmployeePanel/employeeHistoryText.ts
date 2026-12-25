@@ -101,7 +101,6 @@ function minutesOf(minutes: readonly number[]): WeekMinutes {
   ) as WeekMinutes;
 }
 
-/** A terms change's stored value: the terms and the date it applies from. */
 /** A terms change's stored value: the terms, null for none, and the date it applies from. */
 function parseMove(value: string | null): { termsId: string | null; startDate: string } | null {
   return value === null

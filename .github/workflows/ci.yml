@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # The weekly holiday data pull request starts its own checks.
+  workflow_dispatch:
 
 permissions:
   contents: read
