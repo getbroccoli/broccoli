@@ -113,7 +113,7 @@ test("a call without broccoli:read records a refusal", async ({ env }) => {
   });
 });
 
-test("find_people with an invalid cursor records a refusal", async ({ env }) => {
+test("find_people with an invalid cursor records a mistake in the call", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
   const clientId = await registerAgentClient(env, "Claude Code");
   const { accessToken } = await connectAgent(env, browser, { clientId });
@@ -131,7 +131,7 @@ test("find_people with an invalid cursor records a refusal", async ({ env }) => 
               id: expect.any(String) as unknown,
               clientName: "Claude Code",
               tool: "find_people",
-              outcome: "REFUSED_BY_BROCCOLI",
+              outcome: "MISTAKE_IN_AGENT_CALL",
               resultCount: null,
               readOnly: false,
               calledAt: expect.any(String) as unknown,
@@ -143,7 +143,9 @@ test("find_people with an invalid cursor records a refusal", async ({ env }) => 
   });
 });
 
-test("find_people with a search longer than 100 characters records a refusal", async ({ env }) => {
+test("find_people with a search longer than 100 characters records a mistake in the call", async ({
+  env,
+}) => {
   const { browser } = await env.signInAsOwner();
   const clientId = await registerAgentClient(env, "Claude Code");
   const { accessToken } = await connectAgent(env, browser, { clientId });
@@ -161,7 +163,7 @@ test("find_people with a search longer than 100 characters records a refusal", a
               id: expect.any(String) as unknown,
               clientName: "Claude Code",
               tool: "find_people",
-              outcome: "REFUSED_BY_BROCCOLI",
+              outcome: "MISTAKE_IN_AGENT_CALL",
               resultCount: null,
               readOnly: false,
               calledAt: expect.any(String) as unknown,

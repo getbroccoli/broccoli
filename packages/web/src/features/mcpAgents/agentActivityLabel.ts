@@ -64,6 +64,8 @@ export function agentActivityRowWord({
       return readOnly ? "" : t("mcpAgents.activity.changed");
     case "REFUSED_BY_BROCCOLI":
       return t("mcpAgents.activity.notAllowed");
+    case "MISTAKE_IN_AGENT_CALL":
+      return t("mcpAgents.activity.invalidRequest");
     case "FAILED_IN_BROCCOLI":
       return t("mcpAgents.activity.failed");
   }
@@ -76,6 +78,8 @@ export function agentActivityDetailWord(outcome: AgentActivityOutcome): string {
       return t("mcpAgents.activity.done");
     case "REFUSED_BY_BROCCOLI":
       return t("mcpAgents.activity.notAllowed");
+    case "MISTAKE_IN_AGENT_CALL":
+      return t("mcpAgents.activity.invalidRequest");
     case "FAILED_IN_BROCCOLI":
       return t("mcpAgents.activity.failed");
   }

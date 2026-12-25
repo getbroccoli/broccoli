@@ -256,6 +256,7 @@ test("activity names the operation an agent ran, its outcome and nothing it sent
   await agent("run_read", { operation: "company", fields: "name" });
   await agent("run_read", { operation: "employee", values: { id: "secret-31261234" } });
   await agent("run_read", { operation: "payroll-31261234" });
+  await agent("run_read", { operation: "company", fields: "secret31261234" });
 
   const response = await browser.graphql(
     `{ myAgentActivity { edges { node { tool outcome readOnly } } } }`,
@@ -265,7 +266,8 @@ test("activity names the operation an agent ran, its outcome and nothing it sent
     data: {
       myAgentActivity: {
         edges: [
-          { node: { tool: "run_read", outcome: "REFUSED_BY_BROCCOLI", readOnly: false } },
+          { node: { tool: "company", outcome: "MISTAKE_IN_AGENT_CALL", readOnly: false } },
+          { node: { tool: "run_read", outcome: "MISTAKE_IN_AGENT_CALL", readOnly: false } },
           { node: { tool: "employee", outcome: "ANSWERED_BY_BROCCOLI", readOnly: true } },
           { node: { tool: "company", outcome: "ANSWERED_BY_BROCCOLI", readOnly: true } },
         ],

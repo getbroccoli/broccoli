@@ -2,7 +2,7 @@ import type { Logger } from "@getbroccoli/sdk";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 import type express from "express";
 
-import type { AgentActivityService } from "../../../core/agentAccess";
+import type { AgentActivityOutcome, AgentActivityService } from "../../../core/agentAccess";
 import { NEVER_WITH_TOKEN } from "./mcpAgentToolDefinitions";
 import { agentTokenIdOf } from "./callOutcome";
 import { type CalledTool, reaches } from "./mcpAgentTools";
@@ -83,7 +83,10 @@ export async function recordRefusalBeforeToolRan(
   deps: RefusalRecorder,
   toolName: string,
 ): Promise<void> {
-  await recordRefusal({ ...deps, reason: "REFUSED_BEFORE_TOOL_RAN" }, toolName);
+  await recordRefusal(
+    { ...deps, reason: "REFUSED_BEFORE_TOOL_RAN", outcome: "mistake_in_agent_call" },
+    toolName,
+  );
 }
 
 /** Records a refused offered call whose caller already logged why. */
@@ -91,7 +94,7 @@ export async function recordRefusedActivity(
   deps: Pick<RefusalRecorder, "ctx" | "clientId" | "activity">,
   toolName: string,
 ): Promise<void> {
-  await writeRefusalActivity(deps, toolName, agentTokenIdOf(deps));
+  await writeRefusalActivity(deps, toolName, agentTokenIdOf(deps), "refused_by_broccoli");
 }
 
 async function recordRefusal(
@@ -101,8 +104,10 @@ async function recordRefusal(
     activity,
     logger,
     reason,
+    outcome = "refused_by_broccoli",
   }: RefusalRecorder & {
     reason: string;
+    outcome?: AgentActivityOutcome;
   },
   toolName: string,
 ): Promise<void> {
@@ -111,18 +116,19 @@ async function recordRefusal(
     { reason, userId: ctx.user?.userId, agentTokenId, tool: toolName },
     "MCP call refused",
   );
-  await writeRefusalActivity({ ctx, clientId, activity }, toolName, agentTokenId);
+  await writeRefusalActivity({ ctx, clientId, activity }, toolName, agentTokenId, outcome);
 }
 
 async function writeRefusalActivity(
   { ctx, clientId, activity }: Pick<RefusalRecorder, "ctx" | "clientId" | "activity">,
   toolName: string,
   agentTokenId: string | null,
+  outcome: AgentActivityOutcome,
 ): Promise<void> {
   await activity.recordCall(ctx, {
     clientId,
     tool: toolName,
-    outcome: "refused_by_broccoli",
+    outcome,
     resultCount: null,
     readOnly: false,
     agentTokenId,

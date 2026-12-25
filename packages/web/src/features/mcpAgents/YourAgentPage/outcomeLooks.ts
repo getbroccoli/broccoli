@@ -1,4 +1,4 @@
-import { Eye, Pencil, type Icon, Prohibit, WarningCircle } from "@phosphor-icons/react";
+import { Eye, Pencil, type Icon, Prohibit, WarningCircle, XCircle } from "@phosphor-icons/react";
 
 import type { AgentActivityOutcome } from "@/__generated__/graphql";
 
@@ -14,6 +14,10 @@ const ACTIVITY_LOOKS = {
   },
   refused: {
     Icon: Prohibit,
+    tile: "bg-muted text-foreground",
+  },
+  mistake: {
+    Icon: XCircle,
     tile: "bg-muted text-foreground",
   },
   failed: {
@@ -33,6 +37,7 @@ export function activityRowLook({
   readOnly: boolean;
 }): Look {
   if (outcome === "REFUSED_BY_BROCCOLI") return ACTIVITY_LOOKS.refused;
+  if (outcome === "MISTAKE_IN_AGENT_CALL") return ACTIVITY_LOOKS.mistake;
   if (outcome === "FAILED_IN_BROCCOLI") return ACTIVITY_LOOKS.failed;
   return readOnly ? ACTIVITY_LOOKS.read : ACTIVITY_LOOKS.change;
 }

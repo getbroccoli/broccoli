@@ -35,6 +35,13 @@ export function activityRecorder(
     });
 }
 
+/** Whether a refused call had a mistake the agent can correct, or asked for what it may not do. */
+export function refusalOutcomeOf(code: unknown): AgentActivityOutcome {
+  return code === "INVALID_INPUT" || code === "NOT_FOUND"
+    ? "mistake_in_agent_call"
+    : "refused_by_broccoli";
+}
+
 /**
  * A refusal's message; the generic invalid-input one gains each field's own sentence, or its code
  * without one, so the agent can explain it. A specific message, which the approval card shows as it is, stays alone.
