@@ -78,6 +78,7 @@ Tick assets in the list: some in stock, one assigned to someone, one retired.
 - [ ] A From before one of the assets last came back is refused under the date with a sentence naming that asset, and nothing changes.
 - [ ] "Take back" leaves out assets in stock, retired and held by you; each person who held some gets one email.
 - [ ] "Set location" leaves out assigned assets and, once a location is chosen, those already there; "No location" clears it.
+- [ ] With a reserved asset ticked too, "Hand out" and "Take back" leave it out as reserved, and "Set location" moves it and keeps who it is reserved for. "Hand out assets" takes no From after today: assets are reserved one at a time.
 - [ ] When none can be handed out or taken back, the fields are gone: "Nothing here can be handed out.", each asset with its reason, and Back. On Set location the button is disabled instead, as another location may still work.
 - [ ] When someone else handed the assets out meanwhile, the answer is "Nothing was handed out." with the reasons.
 - [ ] Ticking more than 100 shows "Select 100 rows or fewer to do this at once.".
