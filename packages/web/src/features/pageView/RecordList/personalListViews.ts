@@ -250,7 +250,7 @@ function ownTabOf(
   if (row.hidden) return [];
   if (row.builtIn !== null && declaredBySlug.has(row.builtIn)) return [];
   const origin = declaredBySlug.get(row.basedOn ?? "");
-  // A filter whose label or option is gone was a chip once, which the person may have removed.
+  // A label filter stays off while labels load, as the person may have removed its chip.
   const { hidden } = viewChipsOf(origin?.filter ?? [], chipFields, isOffered);
   const chips = validAccountChips(row.chips, chipFields);
   return [
