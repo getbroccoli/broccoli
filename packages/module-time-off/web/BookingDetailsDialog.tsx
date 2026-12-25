@@ -9,7 +9,7 @@ import {
   dayMonthYear,
   weekdayDay,
 } from "@getbroccoli/web-sdk/format";
-import { Avatar } from "@getbroccoli/web-sdk/people";
+import { PersonLine } from "@getbroccoli/web-sdk/people";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -117,14 +117,8 @@ export function BookingDetailsDialog({
               />
             )}
           </DialogHeader>
-          <div className="flex items-center gap-2 text-sm">
-            <Avatar
-              url={person.avatarUrl ?? null}
-              firstName={person.firstName}
-              lastName={person.lastName}
-              className="size-6 text-[9px]"
-            />
-            {person.firstName} {person.lastName}
+          <div className="text-sm">
+            <PersonLine person={person} />
           </div>
           <p className="text-sm">
             {bookingDates(timeOff.startDate, timeOff.endDate)}

@@ -11,7 +11,10 @@ export function saveFile(filename: string, content: Blob): void {
   URL.revokeObjectURL(url);
 }
 
-/** Saves the file a route answered with, under the name its `Content-Disposition` header gives. */
+/**
+ * Saves the file a route answered with, under the name its `Content-Disposition` header gives.
+ * Check `response.ok` first: a refusal is saved too.
+ */
 export async function saveResponseFile(response: Response, fallbackName: string): Promise<void> {
   saveFile(
     filenameOf(response.headers.get("content-disposition")) ?? fallbackName,
