@@ -25,6 +25,7 @@ export function suggestedChoices(
     kind,
     sensitive,
     visibility,
+    confirmedLosingProfileKeys: [],
     chosen: false,
   }));
 }
@@ -44,6 +45,12 @@ export function setUpInputOf(choices: readonly CategoryChoice[]): SetUpDocumentC
     suggestionKeys: chosen.flatMap(({ suggestionKey }) => suggestionKey ?? []),
     ownCategories: chosen
       .filter(({ suggestionKey }) => suggestionKey === null)
-      .map(({ name, kind, sensitive, visibility }) => ({ name, kind, sensitive, visibility })),
+      .map(({ name, kind, sensitive, visibility, confirmedLosingProfileKeys }) => ({
+        name,
+        kind,
+        sensitive,
+        visibility,
+        confirmedLosingProfileKeys,
+      })),
   };
 }

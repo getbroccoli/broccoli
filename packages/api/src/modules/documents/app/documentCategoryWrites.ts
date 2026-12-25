@@ -1,29 +1,44 @@
 import type { Logger } from "@getbroccoli/sdk";
 import type { Tx } from "@getbroccoli/sdk/db";
-import type { SecurityContext } from "@getbroccoli/sdk/security";
+import type { ProfileDefinitions, SecurityContext } from "@getbroccoli/sdk/security";
 
 import { documentCategoryRepository, type NewDocumentCategory } from "../db";
-import { parseFolderName } from "../domain";
+import { losesIfSensitive, parseFolderName } from "../domain";
 import { createDocumentCategoryHistory } from "./documentCategoryHistory";
-import { requireFittingVisibility } from "./documentCategoryRefusal";
+import { requireConfirmedLosses, requireFittingVisibility } from "./documentCategoryRefusal";
 import type { CreateDocumentCategoryInput } from "./documentCategoryService";
 
 const history = createDocumentCategoryHistory();
 
-/** A company's own category, its name and visibility checked, under a key no other one gets. */
+/**
+ * A company's own category under a key no other one gets, its name and visibility checked, and who
+ * will not see a sensitive one confirmed.
+ */
 export function newDocumentCategory(
-  { name, kind, sensitive, visibility }: CreateDocumentCategoryInput,
+  { name, kind, sensitive, visibility, confirmedLosingProfileKeys }: CreateDocumentCategoryInput,
   id: string,
+  definitions: ProfileDefinitions,
   logger: Logger,
 ): Omit<NewDocumentCategory, "position"> {
   if (visibility) requireFittingVisibility(logger, visibility, kind);
+  const key = customCategoryKey(id);
+  const storedName = parseFolderName(name);
+  if (sensitive) {
+    const losing = losesIfSensitive(definitions, { key, sensitive: false });
+    requireConfirmedLosses(logger, losing, confirmedLosingProfileKeys);
+  }
   return {
-    key: `custom.${id}`,
-    name: parseFolderName(name),
+    key,
+    name: storedName,
     kind,
     sensitive: sensitive ?? false,
     visibility: visibility ?? null,
   };
+}
+
+/** The key of a company's own category. */
+export function customCategoryKey(id: string): string {
+  return `custom.${id}`;
 }
 
 /** Inserts the category with its history line. */

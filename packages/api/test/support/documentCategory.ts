@@ -37,6 +37,7 @@ export async function firstDocumentCategories(orm: Orm, newId: () => string = ra
     orm,
     transact: testTransactor(orm),
     logger: createLogger("silent"),
+    profiles: PERMISSION_PROFILES,
     newId,
   });
 }

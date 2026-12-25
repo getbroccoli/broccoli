@@ -58,6 +58,10 @@ export const settingsDocumentsEn = {
   "settings.documents.deleteTitle": "Delete {name}?",
   "settings.documents.deleteBody":
     "It has no documents. Any empty folders in it are deleted too. This can’t be undone.",
+  "settings.documents.sensitiveTitle": "Make {name} sensitive?",
+  "settings.documents.sensitiveBody":
+    "Only the owner and profiles given this category will see its documents.",
+  "settings.documents.sensitiveLoses": "These profiles would lose it:",
   "settings.documents.ordinaryTitle": "Make {name} ordinary?",
   "settings.documents.ordinaryBody":
     "Anyone whose permissions reach this category would reach every document in it again.",

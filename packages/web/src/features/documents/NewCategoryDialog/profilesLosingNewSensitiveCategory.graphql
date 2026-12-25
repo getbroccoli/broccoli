@@ -1,0 +1,6 @@
+query ProfilesLosingNewSensitiveCategory {
+  profilesLosingNewSensitiveCategory {
+    profileKey
+    profileLabel
+  }
+}

@@ -1,4 +1,4 @@
-import { ApplicationError, type Logger } from "@getbroccoli/sdk";
+import type { Logger } from "@getbroccoli/sdk";
 import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
 import type { ProfileDefinitions, SecurityContext } from "@getbroccoli/sdk/security";
 
@@ -10,24 +10,29 @@ import {
   type StoredDocumentCategory,
 } from "../db";
 import {
-  categoryReach,
   gainsIfOrdinary,
   isGeneralCategory,
   keepsCategories,
+  losesIfSensitive,
   parseFolderName,
   type DocumentCategoryReach,
   type DocumentVisibility,
 } from "../domain";
 import { deleteDocumentCategory } from "./documentCategoryDeletion";
 import { createDocumentCategoryHistory } from "./documentCategoryHistory";
-import { insertDocumentCategory, newDocumentCategory } from "./documentCategoryWrites";
+import { readSettings, settingOfKey } from "./documentCategorySettings";
 import {
-  CATEGORY_NOT_FOUND,
+  customCategoryKey,
+  insertDocumentCategory,
+  newDocumentCategory,
+} from "./documentCategoryWrites";
+import {
   categoryNotFound,
   refuseCategory,
   refuseTakenName,
   requireFittingVisibility,
   requireCategoryManager,
+  requireConfirmedLosses,
 } from "./documentCategoryRefusal";
 
 /** A document category with what managing it needs. */
@@ -48,6 +53,8 @@ export interface DocumentCategorySetting {
   reachedBy: DocumentCategoryReach[];
   /** The profiles that would reach it, or more of it, if it turned ordinary; empty while it is ordinary. */
   gainsIfOrdinary: DocumentCategoryReach[];
+  /** The profiles that would lose it, or part of it, if it turned sensitive; empty while it is sensitive. */
+  losesIfSensitive: DocumentCategoryReach[];
 }
 
 /** A category to add at the end of its kind, under a key of its own. */
@@ -58,6 +65,8 @@ export interface CreateDocumentCategoryInput {
   sensitive?: boolean | null;
   /** Left to the permission profiles when absent. */
   visibility?: DocumentVisibility | null;
+  /** When sensitive: the profile keys the caller saw in `listLosingNewSensitive`. */
+  confirmedLosingProfileKeys?: readonly string[] | null;
 }
 
 export interface SetDocumentCategoryVisibilityInput {
@@ -81,12 +90,17 @@ export interface SetDocumentCategorySensitiveInput {
   sensitive: boolean;
   /** When turning it ordinary: the profile keys the caller saw in `gainsIfOrdinary`. */
   confirmedGainingProfileKeys?: string[] | null;
+  /** When turning it sensitive: the profile keys the caller saw in `losesIfSensitive`. */
+  confirmedLosingProfileKeys?: string[] | null;
 }
 
 /** What Settings → Documents manages: the categories and who reaches them. */
 export interface DocumentCategoryService {
   /** Every category, employee documents first, then the company's, each by position. */
   listSettings(ctx: SecurityContext): Promise<DocumentCategorySetting[]>;
+  /** The profiles that would see a new category, but not if it starts sensitive. */
+  listLosingNewSensitive(ctx: SecurityContext): Promise<DocumentCategoryReach[]>;
+  /** Refused for a sensitive one until the caller confirmed who will not see it. */
   create(
     ctx: SecurityContext,
     input: CreateDocumentCategoryInput,
@@ -101,8 +115,8 @@ export interface DocumentCategoryService {
     input: ReorderDocumentCategoriesInput,
   ): Promise<DocumentCategorySetting[]>;
   /**
-   * Turns a category sensitive, or ordinary once the caller confirmed who gains it. Refused for
-   * employees' files while the company has no categories for them: they share one access.
+   * Turns a category sensitive or ordinary once the caller confirmed who loses or gains it. Refused
+   * for employees' files while the company has no categories for them: they share one access.
    */
   setSensitive(
     ctx: SecurityContext,
@@ -147,9 +161,18 @@ export function createDocumentCategoryService({
       return readSettings(orm, profiles);
     },
 
+    async listLosingNewSensitive(ctx) {
+      requireCategoryManager(ctx);
+      return losesIfSensitive(await readProfileDefinitions(orm, profiles), {
+        key: customCategoryKey(newId()),
+        sensitive: false,
+      });
+    },
+
     async create(ctx, input) {
       requireCategoryManager(ctx);
-      const category = newDocumentCategory(input, newId(), logger);
+      const definitions = await readProfileDefinitions(orm, profiles);
+      const category = newDocumentCategory(input, newId(), definitions, logger);
       const position = (await highestPosition(orm, input.kind)) + 1;
       await refuseTakenName(logger, () =>
         transact((tx) => insertDocumentCategory(ctx, tx, { ...category, position })),
@@ -194,22 +217,25 @@ export function createDocumentCategoryService({
       return (await readSettings(orm, profiles)).filter(({ kind: each }) => each === kind);
     },
 
-    async setSensitive(ctx, { key, sensitive, confirmedGainingProfileKeys }) {
+    async setSensitive(ctx, { key, sensitive, ...confirmed }) {
       requireCategoryManager(ctx);
       let gainingProfileCount = 0;
+      let losingProfileCount = 0;
       await transact(async (tx) => {
         const [category] = await documentCategoryRepository(tx).lockCategories({ key });
         if (!category) throw categoryNotFound(logger, key);
         if (sensitive) await requireOwnAccess(tx, logger, category);
-        const gaining = sensitive
-          ? []
-          : gainsIfOrdinary(await readProfileDefinitions(tx, profiles), category);
+        const definitions = await readProfileDefinitions(tx, profiles);
+        const losing = sensitive ? losesIfSensitive(definitions, category) : [];
+        losingProfileCount = losing.length;
+        requireConfirmedLosses(logger, losing, confirmed.confirmedLosingProfileKeys, key);
+        const gaining = sensitive ? [] : gainsIfOrdinary(definitions, category);
         gainingProfileCount = gaining.length;
         if (
           !sensitive &&
           !holdsSameKeys(
             gaining.map(({ profileKey }) => profileKey),
-            confirmedGainingProfileKeys ?? [],
+            confirmed.confirmedGainingProfileKeys ?? [],
           )
         ) {
           throw refuseCategory(logger, "CONFLICT", GAINING_CHANGED, "gaining_profiles_changed", {
@@ -221,7 +247,7 @@ export function createDocumentCategoryService({
         await categoryHistory.appendEdit(ctx, tx, "UPDATED", key, edits);
       });
       logger.info(
-        { categoryKey: key, sensitive, gainingProfileCount },
+        { categoryKey: key, sensitive, gainingProfileCount, losingProfileCount },
         "Document category sensitivity changed",
       );
       return settingOfKey(orm, profiles, key);
@@ -260,62 +286,6 @@ export function createDocumentCategoryService({
 }
 
 const categoryHistory = createDocumentCategoryHistory();
-
-/** Every category with its documents and who reaches it, reading the workspace's profiles once. */
-async function readSettings(
-  db: Orm | Tx,
-  profiles: ProfileDefinitions,
-): Promise<DocumentCategorySetting[]> {
-  const repository = documentCategoryRepository(db);
-  const [categories, counts, definitions] = await Promise.all([
-    repository.findCategories(),
-    repository.findDocumentCounts(),
-    readProfileDefinitions(db, profiles),
-  ]);
-  return inDisplayOrder(categories).map((category) => settingOf(category, counts, definitions));
-}
-
-async function settingOfKey(
-  orm: Orm,
-  profiles: ProfileDefinitions,
-  key: string,
-): Promise<DocumentCategorySetting> {
-  const settings = await readSettings(orm, profiles);
-  const setting = settings.find((candidate) => candidate.key === key);
-  if (!setting) throw new ApplicationError("NOT_FOUND", CATEGORY_NOT_FOUND);
-  return setting;
-}
-
-function settingOf(
-  category: StoredDocumentCategory,
-  counts: ReadonlyMap<string, number>,
-  definitions: ProfileDefinitions,
-): DocumentCategorySetting {
-  return {
-    key: category.key,
-    name: category.name,
-    kind: category.kind,
-    general: isGeneralCategory(category.key),
-    sensitive: category.sensitive,
-    visibility: category.visibility,
-    approvalProcessKey: category.approvalProcessKey,
-    documentCount: counts.get(category.key) ?? 0,
-    reachedBy: categoryReach(definitions, category),
-    gainsIfOrdinary: gainsIfOrdinary(definitions, category),
-  };
-}
-
-/** The kinds in the order Settings lists them, each by position. */
-const KIND_ORDER: readonly DocumentCategoryKind[] = ["EMPLOYEE_DOCUMENTS", "COMPANY_DOCUMENTS"];
-
-function inDisplayOrder(categories: readonly StoredDocumentCategory[]): StoredDocumentCategory[] {
-  return [...categories].sort(
-    (left, right) =>
-      KIND_ORDER.indexOf(left.kind) - KIND_ORDER.indexOf(right.kind) ||
-      left.position - right.position ||
-      left.key.localeCompare(right.key),
-  );
-}
 
 /** Whether the company has categories of the same kind to sort files into, not only the general one. */
 async function sortsIntoCategories(tx: Tx, { kind }: StoredDocumentCategory): Promise<boolean> {

@@ -70,4 +70,6 @@ export type CategoryDraft = {
   kind: DocumentCategoryKind;
   sensitive: boolean;
   visibility: DocumentVisibility;
+  /** When sensitive: the profiles shown as not seeing it. */
+  confirmedLosingProfileKeys: string[];
 };

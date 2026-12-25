@@ -245,7 +245,8 @@ function everyMember(categories: Categories): ((ctx: Caller) => Promise<unknown>
         kind: "EMPLOYEE_DOCUMENTS",
         keys: [...EMPLOYEE_DOCUMENT_CATEGORIES].reverse(),
       }),
-    (ctx) => categories.setSensitive(ctx, { key: "payslips", sensitive: true }),
+    (ctx) => categories.setSensitive(ctx, { key: "disciplinary", sensitive: true }),
+    (ctx) => categories.listLosingNewSensitive(ctx),
     (ctx) => categories.delete(ctx, "disciplinary"),
   ];
 }
@@ -260,7 +261,11 @@ test("keeps a category's history, so open tabs learn of its changes", async ({ o
 
   await categories.create(hr, { name: "Visa letters", kind: "EMPLOYEE_DOCUMENTS" });
   await categories.rename(hr, { key: VISA_CATEGORY_KEY, name: "Visas" });
-  await categories.setSensitive(hr, { key: VISA_CATEGORY_KEY, sensitive: true });
+  await categories.setSensitive(hr, {
+    key: VISA_CATEGORY_KEY,
+    sensitive: true,
+    confirmedLosingProfileKeys: ["ADMIN"],
+  });
   await categories.reorder(hr, {
     kind: "EMPLOYEE_DOCUMENTS",
     keys: [VISA_CATEGORY_KEY, ...EMPLOYEE_DOCUMENT_CATEGORIES],

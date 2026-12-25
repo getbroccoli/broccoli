@@ -8,6 +8,7 @@ const contract: CategoryChoice = {
   kind: "EMPLOYEE_DOCUMENTS",
   sensitive: false,
   visibility: "VISIBLE_TO_HR_AND_EMPLOYEE",
+  confirmedLosingProfileKeys: [],
   chosen: true,
 };
 const visaLetters: CategoryChoice = {
@@ -15,6 +16,7 @@ const visaLetters: CategoryChoice = {
   suggestionKey: null,
   name: "Visa letters",
   sensitive: true,
+  confirmedLosingProfileKeys: ["ADMIN"],
 };
 
 test("only the ticked categories are set up", () => {
@@ -33,6 +35,7 @@ test("only the ticked categories are set up", () => {
         kind: "EMPLOYEE_DOCUMENTS",
         sensitive: true,
         visibility: "VISIBLE_TO_HR_AND_EMPLOYEE",
+        confirmedLosingProfileKeys: ["ADMIN"],
       },
     ],
   });

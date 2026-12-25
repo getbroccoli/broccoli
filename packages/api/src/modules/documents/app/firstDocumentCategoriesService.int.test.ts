@@ -74,6 +74,7 @@ test("creates the chosen suggestions with their access, then the company's own",
         kind: "EMPLOYEE_DOCUMENTS",
         sensitive: true,
         visibility: "VISIBLE_TO_HR_AND_MANAGER",
+        confirmedLosingProfileKeys: ["ADMIN"],
       },
     ],
   });
@@ -89,6 +90,22 @@ test("creates the chosen suggestions with their access, then the company's own",
       visibility: "VISIBLE_TO_HR_AND_MANAGER",
     },
   ]);
+});
+
+test("refuses a setup with a sensitive category of the company's own until who won't see it is confirmed", async ({
+  orm,
+  seed,
+}) => {
+  const hr = await hrHolder(orm, seed);
+  const first = await firstDocumentCategories(orm);
+
+  const settingUp = first.setUpWithCategories(hr, {
+    suggestionKeys: ["payslips"],
+    ownCategories: [{ name: "Visas", kind: "EMPLOYEE_DOCUMENTS", sensitive: true }],
+  });
+
+  await expect(settingUp).rejects.toMatchObject({ code: "CONFLICT" });
+  expect(await first.readSetup(hr)).toMatchObject({ isSetUp: false });
 });
 
 test("refuses a setup with no category chosen", async ({ orm, seed }) => {
@@ -174,6 +191,7 @@ test("the first category goes by its name once there is another, even to who rea
     kind: "EMPLOYEE_DOCUMENTS",
     sensitive: true,
     visibility: "VISIBLE_TO_HR_ONLY",
+    confirmedLosingProfileKeys: ["ADMIN"],
   });
   expect(await categoriesAnaSees()).toMatchObject([
     { key: "general_employee", name: "Employee files", general: false },
@@ -226,7 +244,11 @@ test("without categories, employees' files cannot be made sensitive", async ({ o
   await (await firstDocumentCategories(orm)).setUpWithoutCategories(hr);
   const categories = documentCategoryService(orm);
   const makeSensitive = () =>
-    categories.setSensitive(hr, { key: "general_employee", sensitive: true });
+    categories.setSensitive(hr, {
+      key: "general_employee",
+      sensitive: true,
+      confirmedLosingProfileKeys: ["ADMIN"],
+    });
 
   await expect(makeSensitive()).rejects.toMatchObject({ code: "CONFLICT" });
 

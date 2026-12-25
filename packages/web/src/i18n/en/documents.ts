@@ -186,6 +186,9 @@ export const documentsEn = {
   "documents.newCategory.companyTitle": "New company category",
   "documents.newCategory.sensitiveHint":
     "People with access to “all documents” don’t get this category unless you give it to them.",
+  "documents.newCategory.sensitiveLoses": "These profiles won’t see it: {profiles}.",
+  "documents.newCategory.sensitiveLosesFailed":
+    "Who won’t see it couldn’t be loaded. Close this and try again.",
   "documents.visibility.label": "Who can see it",
   "documents.visibility.save": "Save",
   "documents.visibility.hr": "HR",

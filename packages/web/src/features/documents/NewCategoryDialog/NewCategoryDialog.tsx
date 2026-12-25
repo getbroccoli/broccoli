@@ -1,3 +1,4 @@
+import { useQuery } from "@apollo/client/react";
 import { useState } from "react";
 import {
   Button,
@@ -12,7 +13,10 @@ import {
   Label,
 } from "@getbroccoli/web-sdk/ui";
 
-import type { DocumentCategoryKind } from "@/__generated__/graphql";
+import {
+  type DocumentCategoryKind,
+  ProfilesLosingNewSensitiveCategoryDocument,
+} from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { type CategoryDraft, HR_ONLY } from "../visibility";
@@ -34,6 +38,12 @@ export function NewCategoryDialog({ kind, saving = false, error, onAdd, onClose 
   const [visibility, setVisibility] = useState(HR_ONLY);
   const [sensitive, setSensitive] = useState(false);
   const forEveryone = visibility === "VISIBLE_TO_EVERYONE";
+  const losing = useQuery(ProfilesLosingNewSensitiveCategoryDocument, {
+    // Computed on the server from the profiles, which no nudge names.
+    fetchPolicy: "cache-and-network",
+  });
+  const losingProfiles = losing.data?.profilesLosingNewSensitiveCategory;
+  const startsSensitive = sensitive && !forEveryone;
 
   return (
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
@@ -49,7 +59,10 @@ export function NewCategoryDialog({ kind, saving = false, error, onAdd, onClose 
               name: name.trim(),
               kind,
               visibility,
-              sensitive: sensitive && !forEveryone,
+              sensitive: startsSensitive,
+              confirmedLosingProfileKeys: startsSensitive
+                ? (losingProfiles ?? []).map(({ profileKey }) => profileKey)
+                : [],
             });
           }}
         >
@@ -77,7 +90,7 @@ export function NewCategoryDialog({ kind, saving = false, error, onAdd, onClose 
           <VisibilityFields
             kind={kind}
             value={visibility}
-            sensitive={sensitive && !forEveryone}
+            sensitive={startsSensitive}
             onChange={setVisibility}
           />
           {!forEveryone && (
@@ -88,13 +101,27 @@ export function NewCategoryDialog({ kind, saving = false, error, onAdd, onClose 
                 checked={sensitive}
                 onChange={setSensitive}
               />
+              <div role="status" className="pl-7 text-sm">
+                {sensitive && losingProfiles && losingProfiles.length > 0 && (
+                  <p className="pt-2">
+                    {t("documents.newCategory.sensitiveLoses", {
+                      profiles: losingProfiles.map(({ profileLabel }) => profileLabel).join(", "),
+                    })}
+                  </p>
+                )}
+                {sensitive && !losingProfiles && losing.error && (
+                  <p className="pt-2 text-destructive">
+                    {t("documents.newCategory.sensitiveLosesFailed")}
+                  </p>
+                )}
+              </div>
             </div>
           )}
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="ghost" disabled={saving} />}>
               {t("documents.add.cancel")}
             </DialogClose>
-            <Button type="submit" disabled={saving}>
+            <Button type="submit" disabled={saving || (startsSensitive && !losingProfiles)}>
               {t("documents.add.submit")}
             </Button>
           </DialogFooter>

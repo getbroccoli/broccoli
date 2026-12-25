@@ -17,6 +17,11 @@ fragment DocumentCategorySettingFields on DocumentCategorySetting {
     profileLabel
     scopes
   }
+  losesIfSensitive {
+    profileKey
+    profileLabel
+    scopes
+  }
 }
 
 query DocumentCategorySettings {

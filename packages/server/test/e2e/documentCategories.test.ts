@@ -8,6 +8,7 @@ const CREATE_CATEGORY = `mutation($input: CreateDocumentCategoryInput!) {
       key name kind sensitive approval documentCount
       reachedBy { profileKey profileLabel scopes }
       gainsIfOrdinary { profileKey }
+      losesIfSensitive { profileKey }
     }
     error { __typename ... on InvalidInputError { fields { field code } } }
   } }
@@ -186,6 +187,7 @@ test("lets an HR profile create a category over GraphQL and refuses an employee,
             documentCount: 0,
             reachedBy: [{ profileKey: "ADMIN", profileLabel: "Admin", scopes: ["all"] }],
             gainsIfOrdinary: [],
+            losesIfSensitive: [{ profileKey: "ADMIN" }],
           },
           error: null,
         },
