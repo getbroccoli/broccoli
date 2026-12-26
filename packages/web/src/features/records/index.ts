@@ -6,7 +6,7 @@ export {
   PickerButton,
 } from "./EditableField";
 export { EditBar } from "./EditBar";
-export { dateText, isCalendarDay } from "./valueText";
+export { dateText, isCalendarDay, numberText } from "./valueText";
 export type {
   FieldEditorProps,
   HistoryChange,

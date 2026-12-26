@@ -1,5 +1,15 @@
 # @getbroccoli/web-sdk
 
+## 0.1.85
+
+### Changed
+
+- `GroupMenu` in `@getbroccoli/web-sdk/ui` closes when a person picks how to group.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.84
 
 ### Added
