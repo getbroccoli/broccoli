@@ -30,4 +30,6 @@ it.each([
 
 it("says nothing without carried-over days", () => {
   expect(carryOverSentences({ carryOverExpiry: null, nextCarryOver: null })).toEqual([]);
+  const usedUp = { days: 0, date: "2027-03-31" };
+  expect(carryOverSentences({ carryOverExpiry: usedUp, nextCarryOver: null })).toEqual([]);
 });

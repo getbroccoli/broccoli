@@ -50,7 +50,7 @@ export interface EmployeeTimeOffType {
   used: number;
   /** Days of requested time off waiting for approval in the period; a half day counts 0.5. */
   waiting: number;
-  /** The carried over days not used yet and their last day; null when none will expire. */
+  /** The carried over days still to use, 0 once their last day has passed; null when they do not expire. */
   carryOverExpiry: { days: number; date: CalendarDate } | null;
   /** What carries into the next leave year; null when nothing does. */
   nextCarryOver: (CarryOverAhead & { days: number | null }) | null;

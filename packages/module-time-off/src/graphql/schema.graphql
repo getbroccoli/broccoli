@@ -33,7 +33,7 @@ type EmployeeTimeOffType {
   waiting: Float!
   "Days carried over from last leave year, on top of entitlement, less the ones that expired; BALANCE_FROM_ALLOWANCE only."
   carriedOver: Float
-  "The carried days still unused and the last day to use them; null when none will expire."
+  "The last day to use the carried days and how many are still to use; null when they do not expire."
   carryOverExpiry: CarryOverExpiry
   "What will carry into the next leave year; null when nothing will."
   nextCarryOver: NextCarryOver
@@ -41,6 +41,7 @@ type EmployeeTimeOffType {
 
 "Carried days that expire unless they are used."
 type CarryOverExpiry {
+  "The days still to use; 0 once their last day has passed."
   days: Float!
   "The last day to use them."
   date: Date!

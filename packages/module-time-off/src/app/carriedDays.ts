@@ -124,13 +124,13 @@ export function carryOverAhead(
     : null;
 }
 
-/** The unused carried days and their last day, up to that day; null when none will expire. */
+/** The carried days' last day and the days still to use by it, 0 once it has passed; null when they do not expire. */
 export function carryOverExpiry(
   { carryOverExpiresOn: date }: Allowance,
   days: number,
   today: CalendarDate,
 ): { days: number; date: CalendarDate } | null {
-  return date && date >= today && days > 0 ? { days, date } : null;
+  return date && { days: date >= today ? days : 0, date };
 }
 
 /**

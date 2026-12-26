@@ -138,7 +138,12 @@ test("cancelling leave taken from carried days after they expired gives nothing 
 
   await bookTimeOffService(orm, { today: "2027-04-02" }).cancelTimeOff(OWNER, { timeOffId });
 
-  expect(await person.card("2027-04-02")).toMatchObject({ carriedOver: 0, remaining: 28 });
+  expect(await person.card("2027-04-02")).toMatchObject({
+    carriedOver: 0,
+    remaining: 28,
+    // The date stays, so an admin who changes the days starts from it.
+    carryOverExpiry: { days: 0, date: "2027-03-31" },
+  });
 });
 
 test("a preview of leave from before carried days expired starts from the days left now", async ({

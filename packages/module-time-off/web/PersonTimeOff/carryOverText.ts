@@ -11,7 +11,7 @@ type CarryOver = Pick<
 /** The card's sentences on carried-over days: the ones that will expire, then what carries over next. */
 export function carryOverSentences({ carryOverExpiry, nextCarryOver }: CarryOver): string[] {
   return [
-    ...(carryOverExpiry
+    ...(carryOverExpiry && carryOverExpiry.days > 0
       ? [
           t("people.panel.timeOff.carryOverExpiry", {
             days: formatDays(carryOverExpiry.days),
