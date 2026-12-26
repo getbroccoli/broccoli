@@ -22,7 +22,7 @@ const WHEN_YOU_ASK = z.enum(["BOOKED_STRAIGHT_AWAY", "ASK_FOR_APPROVAL", "NOT_AL
 export const MY_LEAVE_BALANCE = {
   title: "My leave balance",
   description:
-    "The person's own time off types this leave year: days used, waiting for approval and remaining, and whether asking for each is booked straight away, needs approval or isn't allowed here.",
+    "The person's own time off types this leave year: days used, waiting for approval and remaining, and whether asking for each is booked straight away, needs approval or isn't allowed here. A type with startsOn has not started: its days can be used only from then.",
   outputSchema: {
     today: z.string(),
     types: z.array(
@@ -33,6 +33,7 @@ export const MY_LEAVE_BALANCE = {
         balance: z.enum(["FROM_ALLOWANCE", "UNLIMITED", "NO_BALANCE"]),
         periodStart: z.string(),
         periodEnd: z.string(),
+        startsOn: z.string().nullable(),
         entitlement: z.number().nullable(),
         carriedOver: z.number().nullable(),
         bankHolidays: z.number().nullable(),

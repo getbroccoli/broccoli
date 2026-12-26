@@ -1,5 +1,5 @@
 import { CaretDown } from "@phosphor-icons/react";
-import { formatDayCount } from "@getbroccoli/web-sdk/format";
+import { dayMonthYear, formatDayCount } from "@getbroccoli/web-sdk/format";
 import {
   Button,
   DropdownMenu,
@@ -53,7 +53,7 @@ export function TypeMenu({ draft, firstName, mode }: Props) {
         <CaretDown aria-hidden className="text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        {types.map(({ timeOffType, balance, remaining, ...granted }) => (
+        {types.map(({ timeOffType, balance, remaining, startsOn, ...granted }) => (
           <DropdownMenuItem
             key={timeOffType.id}
             onClick={() => draft.setTypeId(timeOffType.id)}
@@ -73,6 +73,7 @@ export function TypeMenu({ draft, firstName, mode }: Props) {
                   : balance === "UNLIMITED_BALANCE"
                     ? t("timeOff.dialog.typeUnlimited")
                     : t("timeOff.dialog.typeDoesntCount")}
+                {startsOn && ` · ${t("timeOff.text.starts", { date: dayMonthYear(startsOn) })}`}
               </span>
             )}
           </DropdownMenuItem>

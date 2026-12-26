@@ -44,7 +44,7 @@ export async function previewOwnRules(
       );
     };
     const before = await readBalances();
-    await changeOwnRules(dependencies, ctx, tx, input, apply);
+    await changeOwnRules(dependencies, ctx, tx, input, apply, { preview: true });
     return { before, after: await readBalances() };
   });
 }

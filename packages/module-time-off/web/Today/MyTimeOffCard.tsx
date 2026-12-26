@@ -1,21 +1,28 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
 import { CalendarPlus } from "@phosphor-icons/react";
 import { Link } from "@getbroccoli/web-sdk/router";
-import { addDays, dateRange, formatDayCount, formatDays } from "@getbroccoli/web-sdk/format";
+import {
+  addDays,
+  dateRange,
+  dayMonthYear,
+  formatDayCount,
+  formatDays,
+} from "@getbroccoli/web-sdk/format";
 import { LoadFailed, type TodayCardProps } from "@getbroccoli/web-sdk/today";
 import { buttonVariants, Card } from "@getbroccoli/web-sdk/ui";
 
 import { TodayMyTimeOffDocument } from "../__generated__/graphql";
 
 import { daysInYear } from "../balanceLines";
+import { firstStarted } from "../firstStarted";
 import { t } from "../i18n";
 import { TimeOffStatusChip } from "../PersonTimeOff/TimeOffStatusChip";
 import { modeOf } from "../timeOffRequestText";
 import { upcomingTimeOff } from "./upcomingTimeOff";
 
 /**
- * The signed-in person's leave: what is left of their first allowance, what is coming, and asking
- * for more; nothing for an account without an employee.
+ * The signed-in person's leave: what is left of their first allowance that has started, what is
+ * coming, and asking for more; nothing for an account without an employee.
  */
 export function MyTimeOffCard({ viewerId: employeeId, today }: TodayCardProps) {
   const { data, error, refetch } = useQuery(TodayMyTimeOffDocument, {
@@ -31,8 +38,8 @@ export function MyTimeOffCard({ viewerId: employeeId, today }: TodayCardProps) {
       </Card>
     );
   }
-  const allowance = employee.timeOffTypes?.find(
-    ({ balance }) => balance === "BALANCE_FROM_ALLOWANCE",
+  const allowance = firstStarted(
+    employee.timeOffTypes?.filter(({ balance }) => balance === "BALANCE_FROM_ALLOWANCE") ?? [],
   );
   const coming = upcomingTimeOff(employee.whosOut.timeOff, today).slice(0, SHOWN);
   // Without a time off type of their own there is nothing to ask for.
@@ -62,6 +69,8 @@ export function MyTimeOffCard({ viewerId: employeeId, today }: TodayCardProps) {
                 days: formatDays(daysInYear(allowance)),
                 name: allowance.timeOffType.name,
               })}
+              {allowance.startsOn &&
+                ` · ${t("timeOff.text.starts", { date: dayMonthYear(allowance.startsOn) })}`}
             </span>
           </p>
           <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-muted">

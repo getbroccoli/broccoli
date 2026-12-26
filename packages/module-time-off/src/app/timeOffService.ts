@@ -70,7 +70,8 @@ export interface TimeOffService {
   ) => Promise<TurnedOnTimeOff>;
   /**
    * Each employee's time off types for the leave year containing today, or the day the type starts
-   * for them when it is later, by id, with their figures; ids outside the caller's time off scope are left out.
+   * for them when it is later, by id, with their figures; ids outside the caller's time off scope
+   * are left out.
    */
   readTimeOffTypes: (
     ctx: SecurityContext,

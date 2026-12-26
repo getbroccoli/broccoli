@@ -19,6 +19,8 @@ export interface LeaveType {
   balance: "FROM_ALLOWANCE" | "UNLIMITED" | "NO_BALANCE";
   periodStart: string;
   periodEnd: string;
+  /** The day the type starts for the person; null once it has. */
+  startsOn: string | null;
   entitlement: number | null;
   carriedOver: number | null;
   bankHolidays: number | null;
@@ -92,6 +94,7 @@ export function leaveTypeOf(type: EmployeeTimeOffType, whenYouAsk: WhenYouAsk): 
     balance: BALANCES[type.balance],
     periodStart: type.periodStart,
     periodEnd: type.periodEnd,
+    startsOn: type.startsOn,
     entitlement: type.entitlement,
     carriedOver: type.carriedOver,
     bankHolidays: type.bankHolidays,

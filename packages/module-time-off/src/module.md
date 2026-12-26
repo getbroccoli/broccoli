@@ -106,11 +106,13 @@ Full-timer in England and Wales employed all of 2026 on the statutory minimum: g
 
 `TimeOffService.readTimeOffTypes` gives each person the time off types they have, with their figures, as `Employee.timeOffTypes` and the person's panel show them. It follows the `time_off` permission: the person, everyone above them in the reporting line and admins read it; anyone else gets nothing (`null` in GraphQL).
 
-- The date read is today, or the person's start when it is later, so a future starter sees their first leave year.
+- The date read is today, or the day the type starts for the person when it is later (their start, or their first rules for it), so a balance can be set before it applies. `startsOn` is that day, null once the type has started; the app shows it next to the figures and prefers a type that has started.
 - A type shows when a policy applies to the person on that date (see below), Annual leave first, then Sickness, Family leave, Other and the company's own types by name.
 - `balance_from_allowance`: the allowance whose leave year holds the date, summed by line kind over the whole year. Entitlement is the grants, rounding and manual adjustments; bank holidays are those taken; used is the days booked; carried over is the days carried in minus those that expired; remaining is entitlement + carried over − bank holidays − used. Each is rounded to two decimals and remaining is worked out from the rounded figures, so a row adds up. It also says how many carried days are still unused and their last day, and what carries into the next leave year: the days an admin set for it, or else what the policy allows.
 - `unlimited_balance`: only the days booked on its allowance.
 - `no_balance`: no leave year exists, so the calendar year; the days of approved time off of that type, a half day 0.5; shown only when the person is employed on some day of that year.
+- `readLeaveYears` (`EmployeeEmploymentTerms.leaveYears`) gives the balance of every leave year that has not ended, and of the later one `from` is in; in `termsChangePreview`, as the move would leave them.
+- `previewOwnRules` (`ownRulesPreview`, admins) gives a type's balances before and after a change of someone's own rules, with the change's refusals. Both run the engine in a transaction that is rolled back, so nothing is saved.
 - No allowance for the year (the person left before it) or no policy at all (time off is off) gives no row; while time off is off the list is empty for everyone.
 
 ## Balance history and adjustments

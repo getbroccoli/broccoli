@@ -21,6 +21,8 @@ type EmployeeTimeOffType {
   periodStart: Date!
   "The last day of the leave year, or of the calendar year for NO_BALANCE."
   periodEnd: Date!
+  "The day the type starts for the person; null once it has. Until then its figures are not available to use."
+  startsOn: Date
   "Everything granted for the leave year, bank holidays on top and adjustments included; BALANCE_FROM_ALLOWANCE only."
   entitlement: Float
   "Bank holidays the leave year takes from the allowance; BALANCE_FROM_ALLOWANCE only."
@@ -936,7 +938,7 @@ union TimeOffTypeDeleteError = NotFoundError | ConflictError
 extend type EmployeeEmploymentTerms {
   "Every company time off type in list order, with the person's rules for it from `from` (default: today) on; null for callers who may not read the person's time off."
   timeOff(from: Date): [PersonTimeOff!]
-  "The person's balances for each leave year that has not ended, and the one `from` is in, by type and then oldest first; in a preview, as the change would leave them. Saves nothing; null for callers who may not read the person's time off."
+  "The person's balances for each leave year that has not ended, and the later one `from` is in, by type and then oldest first; in a preview, as the change would leave them. Saves nothing; null for callers who may not read the person's time off."
   leaveYears(from: Date): [LeaveYearBalance!]
 }
 

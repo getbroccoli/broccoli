@@ -23,7 +23,7 @@ import { watchBookedTimeOff } from "./watchBookedTimeOff";
 /**
  * Runs one own-rules change in the caller's transaction: checks the person, type and date, saves
  * the own stretches `apply` leaves, refuses a change of how the type counts partway through a leave year,
- * adds the history line and works the person's allowances out again.
+ * adds the history line and works the person's allowances out again. A `preview` logs no refusal.
  */
 export async function changeOwnRules(
   { logger, today, timeOff, employees, records }: OwnRulesChangeDependencies,
@@ -31,7 +31,7 @@ export async function changeOwnRules(
   tx: Tx,
   input: OwnRulesInput,
   apply: (start: ChangeStart) => Applied,
-  { cancel = false } = {},
+  { cancel = false, preview = false } = {},
 ) {
   const employeeId = parseUuid(input.employeeId);
   if (!employeeId) throw employeeNotFound();
@@ -57,11 +57,8 @@ export async function changeOwnRules(
   });
   const timeOffPolicyId = await saveOwnRules(tx, lane, versions, applied.stretches);
   await refuseCountsChangeFrom(employees, tx, { employeeId, timeOffType, from, cancel });
-  await refuseLostBookingsLogged(logger, refuseLostBookings, {
-    employeeId,
-    timeOffTypeId: timeOffType.id,
-    startDate: from,
-  });
+  if (preview) await refuseLostBookings();
+  else await refuseLostBookingsLogged(logger, refuseLostBookings, { ...lane, startDate: from });
   await appendOwnRulesHistory(records, ctx, tx, { employeeId, timeOffType, from, ...applied });
   const ensured = await timeOff.ensureAllowances(ctx, tx, {
     employeeIds: [employeeId],

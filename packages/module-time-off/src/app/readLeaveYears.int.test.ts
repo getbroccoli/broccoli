@@ -31,7 +31,12 @@ test("rules that start next year give next year's balance now", async ({ orm, se
   const [type] = (await timeOff.readTimeOffTypes(OWNER, { employeeIds: [employeeId] })).get(
     employeeId,
   )!;
-  expect(type).toMatchObject({ periodStart: "2027-01-01", entitlement: 36, remaining: 28 });
+  expect(type).toMatchObject({
+    periodStart: "2027-01-01",
+    startsOn: "2027-01-01",
+    entitlement: 36,
+    remaining: 28,
+  });
   await carryOverService(orm, { today: TODAY }).setOpeningBalance(OWNER, {
     allowanceId: type!.allowanceId!,
     daysLeft: 5.5,

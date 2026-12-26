@@ -59,6 +59,28 @@ test("a change partway through the year previews this year's new balance", async
   expect(preview.after[0]!.entitlement).toBeGreaterThan(preview.before[0]!.entitlement);
 });
 
+test("a change from a leave year that has ended previews the balance it stores", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const leaveYear = { ...thirtyDays.leaveYear, month: 4 };
+  const { timeOffTypeId } = await seedCarryOverEmployee(orm, seed, transact, { leaveYear });
+  const { id: employeeId } = await seed.employee({ startDate: "2025-01-01" });
+  const today = "2027-06-01";
+  const service = ownTimeOffRulesService(orm, { today });
+  const rules = { ...thirtyDays, leaveYear };
+  const input = { employeeId, timeOffTypeId, startDate: "2027-02-01", rules };
+
+  const preview = await service.previewOwnRules(OWNER, input);
+  await service.setOwnRules(OWNER, input);
+
+  const made = await timeOffService(orm, { today }).readLeaveYears(OWNER, {
+    employeeIds: [employeeId],
+  });
+  expect(made.get(employeeId)).toEqual(preview.after);
+});
+
 test("refuses what the change refuses", async ({ orm, seed, transact }) => {
   const { employeeId, timeOffTypeId } = await seedCarryOverEmployee(orm, seed, transact);
   const { previewOwnRules } = ownTimeOffRulesService(orm, { today: TODAY });

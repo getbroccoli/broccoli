@@ -11,6 +11,7 @@ import {
   type TimeOffBookingPreviewQuery,
   type TimeOffDayPart,
 } from "../__generated__/graphql";
+import { firstStarted } from "../firstStarted";
 
 type PersonType = NonNullable<
   NonNullable<BookingPersonTypesQuery["employee"]>["timeOffTypes"]
@@ -19,7 +20,7 @@ type Preview = TimeOffBookingPreviewQuery["timeOffBookingPreview"];
 
 /** A type the dialog offers: the person's with this year's figures, or another company type. */
 export type BookingType = Pick<PersonType, "timeOffType"> &
-  Partial<Pick<PersonType, "balance" | "entitlement" | "carriedOver" | "remaining">>;
+  Partial<Pick<PersonType, "balance" | "startsOn" | "entitlement" | "carriedOver" | "remaining">>;
 
 /** What the Book time off dialog's fields hold, with the person's types and the API's preview. */
 export interface BookingDraft {
@@ -55,13 +56,13 @@ export function useBookingDraft(initial: { employeeId?: string; date?: string })
   const [halfDays, setHalfDays] = useState<Map<string, TimeOffDayPart>>(new Map());
   const [note, setNote] = useState("");
   const { types, refetchTypes } = useBookingTypes(employeeId);
-  // The person's types come first, Annual leave before the rest, so it is the default. A chosen
+  // The person's types come first, Annual leave before the rest, so the first started is the default. A chosen
   // type that disappears on a refresh is unchosen, never swapped for another the person didn't pick.
   const typeId = chosenTypeId
     ? types && !types.some(({ timeOffType }) => timeOffType.id === chosenTypeId)
       ? ""
       : chosenTypeId
-    : (types?.[0]?.timeOffType.id ?? "");
+    : (firstStarted(types ?? [])?.timeOffType.id ?? "");
   const shownHalfDays = [...halfDays].filter(
     ([date]) => range && range.from <= date && date <= range.until,
   );

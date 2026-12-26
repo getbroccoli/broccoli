@@ -1,10 +1,11 @@
 import { useViewer } from "@getbroccoli/web-sdk/people";
 import { useNavigate } from "@getbroccoli/web-sdk/router";
-import { formatDays } from "@getbroccoli/web-sdk/format";
+import { dayMonthYear, formatDays } from "@getbroccoli/web-sdk/format";
 import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { Button } from "@getbroccoli/web-sdk/ui";
 
 import type { PersonTimeOff_EmployeeFragment } from "../__generated__/graphql";
+import { firstStarted } from "../firstStarted";
 import { t } from "../i18n";
 
 import { AllowanceCard } from "./AllowanceCard";
@@ -33,7 +34,7 @@ export function TimeOffSection({ person, timeOffTypes, permit, requests }: Props
   const adjustFor = me.operations.includes("MANAGE_WORKSPACE")
     ? { firstName: person.firstName, isReader: me.employee?.id === person.id }
     : undefined;
-  const first = timeOffTypes[0];
+  const first = firstStarted(timeOffTypes);
   const allowances = timeOffTypes.filter(({ balance }) => balance !== "NO_BALANCE");
   const recorded = timeOffTypes.filter(({ balance }) => balance === "NO_BALANCE");
 
@@ -45,7 +46,7 @@ export function TimeOffSection({ person, timeOffTypes, permit, requests }: Props
           className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase"
         >
           {first
-            ? t("people.panel.timeOff.title", { period: periodOf(first) })
+            ? t("people.panel.timeOff.title", { period: leaveYearOf(first) })
             : t("people.panel.timeOff.titleWithoutPeriod")}
         </h2>
         {/* Without a type to book against, the dialog would have nothing to offer. */}
@@ -120,10 +121,21 @@ export function TimeOffSection({ person, timeOffTypes, permit, requests }: Props
   );
 }
 
-function periodOf({ periodStart, periodEnd }: TimeOffType): string {
+/** What a type's own row says: when it starts, or its leave year once it has. */
+function periodOf(type: TimeOffType): string {
+  return type.startsOn
+    ? t("timeOff.text.starts", { date: dayMonthYear(type.startsOn) })
+    : leaveYearOf(type);
+}
+
+function leaveYearOf({ periodStart, periodEnd }: TimeOffType): string {
   return leaveYearLabel({ start: periodStart, end: periodEnd });
 }
 
 function differsFrom(type: TimeOffType, first: TimeOffType | undefined): boolean {
-  return type.periodStart !== first?.periodStart || type.periodEnd !== first?.periodEnd;
+  return (
+    type.startsOn !== first?.startsOn ||
+    type.periodStart !== first?.periodStart ||
+    type.periodEnd !== first?.periodEnd
+  );
 }

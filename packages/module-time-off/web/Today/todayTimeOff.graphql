@@ -42,6 +42,7 @@ query TodayMyTimeOff($id: ID!, $from: Date!, $until: Date!) {
         name
       }
       balance
+      startsOn
       entitlement
       carriedOver
       remaining

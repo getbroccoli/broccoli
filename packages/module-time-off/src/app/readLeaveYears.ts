@@ -36,8 +36,8 @@ interface Dependencies {
 }
 
 /**
- * Each in-scope person's balances for the leave years that have not ended and the one `from` is
- * in, by id: the engine runs and is rolled back. Ids the caller may not read are left out.
+ * Each in-scope person's balances for the leave years that have not ended and the later one `from`
+ * is in, by id: the engine runs and is rolled back. Ids the caller may not read are left out.
  */
 export async function readLeaveYears(
   { transact, ...dependencies }: Dependencies & { transact: Transact },
@@ -67,7 +67,8 @@ export async function calculateLeaveYears(
   await timeOff.ensureAllowances(ctx, tx, {
     employeeIds,
     cause: { kind: "DAILY_CHECK", ref: today() },
-    alsoFor: from,
+    // An ended year created now would carry days this preview's reader never gets.
+    alsoFor: from && from > today() ? from : undefined,
     move,
   });
   const { people, policies } = await readPeople(employees, tx, employeeIds, { move });

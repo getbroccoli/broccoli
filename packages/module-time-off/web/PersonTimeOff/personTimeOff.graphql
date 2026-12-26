@@ -28,6 +28,7 @@ fragment PersonTimeOff_employee on Employee {
     allowanceId
     periodStart
     periodEnd
+    startsOn
     entitlement
     carriedOver
     carryOverExpiry {
