@@ -1,5 +1,5 @@
 import { formatCalendarDate } from "@getbroccoli/web-sdk/format";
-import { DatePicker, Input, OptionCard } from "@getbroccoli/web-sdk/ui";
+import { DatePicker, FieldError, Input, OptionCard } from "@getbroccoli/web-sdk/ui";
 
 import type { CarryOverLeaveYear } from "../__generated__/graphql";
 import { type MessageKey, t } from "../i18n";
@@ -14,11 +14,13 @@ type Props = {
   draft: StartingBalanceDraft;
   /** The dates of each leave year the balance can start in. */
   years: Record<CarryOverLeaveYear, StartingBalanceDates>;
+  /** Whether the days typed can't be used. */
+  daysInvalid: boolean;
   onChange: (draft: StartingBalanceDraft) => void;
 };
 
 /** What the admin knows, the leave year it is for, and the days with their date. */
-export function StartingBalanceFields({ draft, years, onChange }: Props) {
+export function StartingBalanceFields({ draft, years, daysInvalid, onChange }: Props) {
   const { period, asOf, lastAsOf } = years[draft.leaveYear];
   const change = (part: Partial<StartingBalanceDraft>) => onChange({ ...draft, ...part });
   return (
@@ -44,7 +46,7 @@ export function StartingBalanceFields({ draft, years, onChange }: Props) {
           <span className={LABEL}>{t("people.panel.timeOff.startingBalance.leaveYear")}</span>
           <select
             value={draft.leaveYear}
-            className="h-9 rounded-lg border border-input bg-background px-2 text-sm"
+            className="h-8 rounded-lg border border-input bg-background px-2 text-sm"
             onChange={(event) => {
               const leaveYear = event.target.value as CarryOverLeaveYear;
               const { useBy, asOf } = years[leaveYear];
@@ -69,36 +71,54 @@ export function StartingBalanceFields({ draft, years, onChange }: Props) {
           <Input
             inputMode="decimal"
             value={draft.days}
+            aria-invalid={daysInvalid}
+            aria-describedby={DAYS_ERROR_ID}
             onChange={(event) => change({ days: event.target.value })}
           />
         </label>
+        {daysInvalid && (
+          <div className="sm:order-last sm:col-span-3">
+            <FieldError
+              id={DAYS_ERROR_ID}
+              message={t(
+                draft.kind === "EXTRA_DAYS"
+                  ? "people.panel.timeOff.startingBalance.extraDaysInvalid"
+                  : "people.panel.timeOff.startingBalance.daysLeftInvalid",
+              )}
+            />
+          </div>
+        )}
         {draft.kind === "EXTRA_DAYS" ? (
           <div className="flex flex-col gap-2">
             <span className={LABEL}>{t("people.panel.timeOff.startingBalance.useBy")}</span>
-            <DatePicker
-              value={draft.useBy}
-              onChange={(useBy) => change({ useBy })}
-              fromDate={period.start}
-              toDate={period.end}
-              placeholder={t("people.panel.timeOff.startingBalance.noUseBy")}
-              clearLabel={t("people.panel.timeOff.startingBalance.noUseBy")}
-              aria-label={t("people.panel.timeOff.startingBalance.useBy")}
-            />
+            <div className="flex">
+              <DatePicker
+                value={draft.useBy}
+                onChange={(useBy) => change({ useBy })}
+                fromDate={period.start}
+                toDate={period.end}
+                placeholder={t("people.panel.timeOff.startingBalance.noUseBy")}
+                clearLabel={t("people.panel.timeOff.startingBalance.noUseBy")}
+                aria-label={t("people.panel.timeOff.startingBalance.useBy")}
+              />
+            </div>
           </div>
         ) : (
           <div className="flex flex-col gap-2">
             <span className={LABEL}>{t("people.panel.timeOff.startingBalance.asOf")}</span>
             {period.start === lastAsOf ? (
-              <p className="flex h-9 items-center text-sm">{formatCalendarDate(asOf)}</p>
+              <p className="flex h-8 items-center text-sm">{formatCalendarDate(asOf)}</p>
             ) : (
-              <DatePicker
-                value={draft.asOf}
-                onChange={(asOf) => change({ asOf })}
-                fromDate={period.start}
-                toDate={lastAsOf}
-                placeholder={t("people.panel.timeOff.startingBalance.asOf")}
-                aria-label={t("people.panel.timeOff.startingBalance.asOf")}
-              />
+              <div className="flex">
+                <DatePicker
+                  value={draft.asOf}
+                  onChange={(asOf) => change({ asOf })}
+                  fromDate={period.start}
+                  toDate={lastAsOf}
+                  placeholder={t("people.panel.timeOff.startingBalance.asOf")}
+                  aria-label={t("people.panel.timeOff.startingBalance.asOf")}
+                />
+              </div>
             )}
           </div>
         )}
@@ -106,6 +126,8 @@ export function StartingBalanceFields({ draft, years, onChange }: Props) {
     </>
   );
 }
+
+const DAYS_ERROR_ID = "starting-balance-days-error";
 
 const LABEL = "text-[13px] font-medium text-muted-foreground";
 

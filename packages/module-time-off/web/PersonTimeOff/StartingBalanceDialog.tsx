@@ -77,7 +77,12 @@ export function StartingBalanceDialog({ allowanceId, type, person, initialKind, 
       onSave={() => void saveAndClose()}
       onClose={onClose}
     >
-      <StartingBalanceFields draft={draft} years={years} onChange={setDraft} />
+      <StartingBalanceFields
+        draft={draft}
+        years={years}
+        daysInvalid={!change && draft.days.trim() !== ""}
+        onChange={setDraft}
+      />
       <DialogDescription aria-live="polite" className="text-xs">
         {preview
           ? t("people.panel.timeOff.startingBalance.preview", {
@@ -86,17 +91,11 @@ export function StartingBalanceDialog({ allowanceId, type, person, initialKind, 
             })
           : previewFailed
             ? t("people.panel.timeOff.startingBalance.previewFailed")
-            : change || draft.days.trim() === ""
-              ? t(
-                  draft.kind === "EXTRA_DAYS"
-                    ? "people.panel.timeOff.startingBalance.extraDaysHint"
-                    : "people.panel.timeOff.startingBalance.daysLeftHint",
-                )
-              : t(
-                  draft.kind === "EXTRA_DAYS"
-                    ? "people.panel.timeOff.startingBalance.extraDaysInvalid"
-                    : "people.panel.timeOff.startingBalance.daysLeftInvalid",
-                )}
+            : t(
+                draft.kind === "EXTRA_DAYS"
+                  ? "people.panel.timeOff.startingBalance.extraDaysHint"
+                  : "people.panel.timeOff.startingBalance.daysLeftHint",
+              )}
       </DialogDescription>
     </BalanceDialog>
   );

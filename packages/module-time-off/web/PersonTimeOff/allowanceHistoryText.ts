@@ -123,9 +123,10 @@ export function figureLines(
   return lines.length === 1 && TITLED_CAUSES.has(change.cause) ? [] : lines;
 }
 
-/** Days with their sign: "+2", "−2.5". */
+/** Days with their sign: "+2", "−2.5"; "0" for no change. */
 export function signedDays(amount: number): string {
-  return `${amount < 0 ? "−" : "+"}${formatDayCount(Math.abs(amount))}`;
+  const sign = amount === 0 ? "" : amount < 0 ? "−" : "+";
+  return `${sign}${formatDayCount(Math.abs(amount))}`;
 }
 
 /** The days typed into the adjust dialog, or null unless a non-zero change of at most two decimals within a year. */

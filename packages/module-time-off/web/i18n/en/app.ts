@@ -55,7 +55,7 @@ export const appEn = {
   "people.panel.timeOff.startingBalance.leaveYear": "Leave year",
   "people.panel.timeOff.startingBalance.extraDays": "Days from last year",
   "people.panel.timeOff.startingBalance.daysLeft": "Days left",
-  "people.panel.timeOff.startingBalance.useBy": "Last day to use them",
+  "people.panel.timeOff.startingBalance.useBy": "Use them by",
   "people.panel.timeOff.startingBalance.noUseBy": "They don’t expire",
   "people.panel.timeOff.startingBalance.asOf": "On",
   "people.panel.timeOff.startingBalance.extraDaysHint":

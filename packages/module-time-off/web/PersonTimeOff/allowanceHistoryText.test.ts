@@ -206,6 +206,7 @@ it("shows allowance and used days when a booking also starts the allowance", () 
 });
 
 it.each([
+  [0, "0"],
   [2, "+2"],
   [-2.5, "−2.5"],
   [0.25, "+0.25"],
