@@ -20,7 +20,6 @@ it("selects the first remaining tab and clears address overrides when the open e
   expect(next).toEqual({
     view: "all-items",
     sort: undefined,
-    filter: undefined,
     columns: undefined,
     chips: undefined,
     group: undefined,
@@ -44,7 +43,6 @@ it("has no address overrides for a plain address or view", () => {
 
 it.for([
   { name: "chips", search: { chips: [] } },
-  { name: "filter", search: { filter: [] } },
   { name: "sort", search: { sort: "" } },
   { name: "columns", search: { columns: [] } },
   { name: "group", search: { group: "" } },

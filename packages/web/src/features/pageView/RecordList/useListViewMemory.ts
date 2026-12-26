@@ -78,7 +78,6 @@ function memoryKeyOf(
     search.sort,
     search.group,
     search.chips,
-    search.filter,
     search.columns,
     search.folded,
   ]);

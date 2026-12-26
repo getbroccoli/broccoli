@@ -1,6 +1,6 @@
 # QA: word search in record lists
 
-A manual check that a `filterBar: true` record list searches the title and fields marked `searchable` for every word, keeps the search in the address, highlights matches and offers a way out when the view hides them. Use the example module's Item list at `/all-items` from [QA: app pages](app-pages.md#setup), with generated demo data only. Check at 1440 and 390 px.
+A manual check that a record list with `toolbar: true` or `filterBar: true` searches the title and fields marked `searchable` for every word, keeps the search in the address, highlights matches and offers a way out when the view hides them. Use the example module's Item list at `/all-items` from [QA: app pages](app-pages.md#setup), with generated demo data only. Check at 1440 and 390 px.
 
 ## Setup
 
@@ -25,7 +25,7 @@ insert into example_items (reference, status, notes) values ('Unrelated row', 'p
 - [ ] Pressing Enter or clicking the entry applies the search: the popover closes, a search chip in curly quotes shows first in the chips row, and the rows narrow to every word in title or searchable notes, in any order and any letter case. Search runs on Enter or click, not while typing.
 - [ ] Searching `module` finds `Modules`, while `modules` does not find a title or note holding `module`; `%`, `_` and `\` search literally. Search combines with view filters and chips as AND; a new search replaces the old one instead of stacking.
 - [ ] The address carries `?q=…`. Reloading, copying the link and using Back/Forward keep the search and chip. Changing the search returns to page one. Clearing the chip with its × removes only the search; `Clear` removes the search with the other chips.
-- [ ] A list on the same page without `filterBar` (such as the Assets tab on `/all-items`) ignores `?q=` and keeps its rows; only the filter-bar list searches.
+- [ ] A list on the same page without a filter bar (such as the Assets tab on `/all-items`) ignores `?q=` and keeps its rows; only the filter-bar list searches.
 - [ ] The search chip's remove button has an accessible name such as `Remove search “dynamic modules”`. It is first in the chips row and comes back after reload.
 - [ ] The pill stays enabled when the chip cap is reached, because search is not a field chip; search still applies over the capped chips.
 

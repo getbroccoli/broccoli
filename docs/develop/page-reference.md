@@ -144,8 +144,8 @@ What it shows:
 What people can change about the view:
 
 - `views`: two to six named views. Each has a `name` and its own `filter`, `order` or `columns`.
-- `filterBar: true`: let people filter by any filterable field.
-- `toolbar: true`: let people sort and filter with a simpler toolbar.
+- `toolbar: true`: let people sort and filter, and turn on the list's `optionalColumns`.
+- `filterBar: true`: the same without the column menu.
 - `optionalColumns`: more columns people can turn on.
 
 Only one list on a page can have `views`, `filterBar` or `toolbar`.

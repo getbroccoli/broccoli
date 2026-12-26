@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.2.22
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- The module guide says that a list's `toolbar: true` includes the filter bar.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.2.21
 
 ### Added

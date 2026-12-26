@@ -4,7 +4,7 @@ A manual check that each person can save, edit, reorder and restore their own re
 
 ## Setup and fallback
 
-Use the example module's Item list on `/all-items` and an asset page's item list on `/assets/<asset>` from [QA: app pages](app-pages.md#setup). Those lists have `views`, a toolbar and, on `/all-items`, `filterBar`; the asset page's item list shares one list id across every asset page, like a project page's issue list. This repository has no Issues module, so run these checks on the example lists; when an Issues package is loaded, run the first section on Issues and on a project page's issue list too.
+Use the example module's Item list on `/all-items` and an asset page's item list on `/assets/<asset>` from [QA: app pages](app-pages.md#setup). Those lists have `views` and a toolbar; the asset page's item list shares one list id across every asset page, like a project page's issue list. This repository has no Issues module, so run these checks on the example lists; when an Issues package is loaded, run the first section on Issues and on a project page's issue list too.
 
 Check at 1440 and 390 px. Use generated demo data only.
 
@@ -42,7 +42,7 @@ Check at 1440 and 390 px. Use generated demo data only.
 - [ ] With a search chip active, switch views or choose Reset to default: the search stays in the address and chip until cleared. `Search all {records}` keeps the query and opens a view without filters or hides the filters for now, without changing the saved view, and `Clear search` removes only the query and keeps the view's chips.
 - [ ] Simulate a failed save (block only the `SaveListView` GraphQL operation in devtools) and change a view: the change stays on screen, one toast says exactly "Couldn't save this view. Try again." with "Save again" and stays until it saves or another view opens, and there is no automatic retry until the next change, reload or return to the view. Allow requests and press Save again: it saves.
 - [ ] Block only `ReorderListViews` and drag or use Move left/right: the UI keeps the new order and all views, one toast says exactly "Couldn't save this view. Try again.", and there is no automatic retry loop. Allow requests and move again: the order persists. An unsaved order survives New view, Delete view and Restore built-in views.
-- [ ] With `filterBar` off, open the Item list on an asset page and create a view from it; its sort, group and columns are saved with it. The same view on another asset page looks the same but lists only that asset's items.
+- [ ] Open the Item list on an asset page and create a view from it; its chips, sort, group and columns are saved with it. The same view on another asset page looks the same but lists only that asset's items.
 - [ ] Logs show identifiers and outcomes for create, rename, delete/hide, restore and reorder (with the ordered view ids), a debug line for each save of chips or layout, and warn lines for refused saves and reorders (with field and reason), with no view names, chip values or layout values.
 
 ## Live changes

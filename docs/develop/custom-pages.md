@@ -250,7 +250,7 @@ If a page has a mistake, such as a misspelt field, the module doesn't start. The
 - **Save without a button.** Bind a form's `change` to `saveField`, and each field saves as people edit it. The page for a single space in [spacesPages.ts](https://github.com/getbroccoli/broccoli/blob/main/packages/create-module/template/src/spacesPages.ts) does this.
 - **Edit in the table.** Bind a list's `change` to `saveField`, and people change a choice, person or date in its cell.
 - **Give a record its own page.** Use a path such as `/spaces/:space`, and open it with `navigate` when someone picks a row.
-- **Offer several views.** Give a list `views`, such as All, Free and Mine, or `filterBar: true` so people filter it themselves.
+- **Offer several views.** Give a list `views`, such as All, Free and Mine, or `toolbar: true` so people filter it themselves.
 - **Lay out a bigger page.** Use `Tabs`, `Section` and the page's `side` column.
 - **Show more about a record.** Add its files, labels, history or progress with one element each.
 

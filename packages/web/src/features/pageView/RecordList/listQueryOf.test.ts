@@ -19,33 +19,35 @@ it("returns null when the list has no views", () => {
   expect(listQueryOf({ view: "planned-jobs" }, withoutViews, fields, chipFields).view).toBeNull();
 });
 
-it("combines the list, view and viewer conditions in that order", () => {
-  const search = { view: "planned-jobs", filter: [viewerCondition] };
+it.each([{ toolbar: true }, { filterBar: true as const }])(
+  "shows a view's condition as its chip and keeps the list's own hidden with %j",
+  (control) => {
+    const barList = { ...viewsOnlyList, ...control };
 
-  expect(listQueryOf(search, list, fields, chipFields).filter).toEqual([
-    listCondition,
-    viewCondition,
-    viewerCondition,
-  ]);
+    const query = listQueryOf({ view: "planned-jobs" }, barList, fields, chipFields);
+
+    expect(query.chips).toEqual([{ field: "status", operator: "isAnyOf", value: ["planned"] }]);
+    expect(query.filter).toEqual([listCondition]);
+    expect(query.filterSlots).toBe(19);
+  },
+);
+
+it("applies a view's condition without a chip when the list has no filter bar", () => {
+  const query = listQueryOf({ view: "planned-jobs" }, viewsOnlyList, fields, chipFields);
+
+  expect(query.chips).toEqual([]);
+  expect(query.filter).toEqual([listCondition, viewCondition]);
 });
 
-it("shows a filter bar's view condition as its chip and keeps the list's own condition hidden", () => {
-  const query = listQueryOf(
-    { view: "planned-jobs" },
-    { ...list, filterBar: true as const },
-    fields,
-    chipFields,
-  );
+it("offers a column menu only with a toolbar and optional columns", () => {
+  const filterOnly = { ...viewsOnlyList, filterBar: true as const };
 
-  expect(query.chips).toEqual([{ field: "status", operator: "isAnyOf", value: ["planned"] }]);
-  expect(query.filter).toEqual([listCondition]);
-  expect(query.filterSlots).toBe(19);
-  expect(query.hasToolbarFilters).toBe(false);
-  expect(query.hasColumnMenu).toBe(true);
+  expect(listQueryOf({}, list, fields, chipFields).hasColumnMenu).toBe(true);
+  expect(listQueryOf({}, filterOnly, fields, chipFields).hasColumnMenu).toBe(false);
 });
 
 it("opens a filter bar's view chips when the address names none", () => {
-  const query = listQueryOf({ view: "planned-jobs" }, filteredList, fields, chipFields);
+  const query = listQueryOf({ view: "planned-jobs" }, list, fields, chipFields);
 
   expect(query.chips).toEqual([{ field: "status", operator: "isAnyOf", value: ["planned"] }]);
 });
@@ -53,24 +55,19 @@ it("opens a filter bar's view chips when the address names none", () => {
 it("keeps the chips the address names, also when the open view has its own", () => {
   const search = { view: "planned-jobs", chips: [chips[0]] };
 
-  expect(listQueryOf(search, filteredList, fields, chipFields).chips).toEqual([chips[0]]);
+  expect(listQueryOf(search, list, fields, chipFields).chips).toEqual([chips[0]]);
 });
 
 it("keeps no chips for an empty chip list in the address", () => {
   const search = { view: "planned-jobs", chips: [] };
 
-  expect(listQueryOf(search, filteredList, fields, chipFields).chips).toEqual([]);
+  expect(listQueryOf(search, list, fields, chipFields).chips).toEqual([]);
 });
 
 it("round-trips a notAnyOf chip in a filter bar view's address", () => {
   const notAnyOf: FilterChip = { field: "status", operator: "notAnyOf", value: ["planned"] };
 
-  const query = listQueryOf(
-    { view: "planned-jobs", chips: [notAnyOf] },
-    filteredList,
-    fields,
-    chipFields,
-  );
+  const query = listQueryOf({ view: "planned-jobs", chips: [notAnyOf] }, list, fields, chipFields);
 
   expect(query.chips).toEqual([notAnyOf]);
   expect(query.filterSlots).toBe(19);
@@ -83,9 +80,7 @@ it("drops a notAnyOf chip on a text field that does not offer it", () => {
     { name: "notes", label: "Notes", kind: "text" },
   ];
 
-  expect(listQueryOf({ chips: [notAnyOf] }, filteredList, fields, textChipFields).chips).toEqual(
-    [],
-  );
+  expect(listQueryOf({ chips: [notAnyOf] }, list, fields, textChipFields).chips).toEqual([]);
 });
 
 it("drops malformed chips, chips on other fields and chips the field's kind does not offer", () => {
@@ -98,11 +93,11 @@ it("drops malformed chips, chips on other fields and chips the field's kind does
     ],
   };
 
-  expect(listQueryOf(search, filteredList, fields, chipFields).chips).toEqual([chips[0]]);
+  expect(listQueryOf(search, list, fields, chipFields).chips).toEqual([chips[0]]);
 });
 
 it("names a filter bar view's chips as the search filters", () => {
-  const query = listQueryOf({ view: "planned-jobs" }, filteredList, fields, chipFields);
+  const query = listQueryOf({ view: "planned-jobs" }, list, fields, chipFields);
 
   expect(query.searchFilters).toEqual([
     { field: "status", operator: "isAnyOf", value: ["planned"] },
@@ -119,7 +114,7 @@ it("leaves incomplete filter bar chips out of the search filters", () => {
     ],
   };
 
-  const query = listQueryOf(search, filteredList, fields, chipFields);
+  const query = listQueryOf(search, list, fields, chipFields);
 
   expect(query.chips).toEqual(search.chips);
   expect(query.searchFilters).toEqual([chips[0]]);
@@ -135,7 +130,7 @@ it("leaves unavailable filter bar chips out of the search filters", () => {
     ],
   };
 
-  const query = listQueryOf(search, filteredList, fields, chipFields);
+  const query = listQueryOf(search, list, fields, chipFields);
 
   expect(query.chips).toEqual(search.chips);
   expect(query.searchFilters).toEqual([chips[0]]);
@@ -143,12 +138,7 @@ it("leaves unavailable filter bar chips out of the search filters", () => {
 });
 
 it("has no search filters without a filter bar", () => {
-  const query = listQueryOf(
-    { view: "planned-jobs", filter: [viewerCondition] },
-    list,
-    fields,
-    chipFields,
-  );
+  const query = listQueryOf({ view: "planned-jobs" }, viewsOnlyList, fields, chipFields);
 
   expect(query.searchFilters).toEqual([]);
 });
@@ -157,12 +147,7 @@ it("counts a view's hidden conditions against the filter slots", () => {
   const hidden: RecordListFilter = { field: "status", equals: { $state: "state" } };
   const recent = { name: "Recent", filter: [hidden] };
 
-  const query = listQueryOf(
-    { view: "recent" },
-    { ...filteredList, views: [recent] },
-    fields,
-    chipFields,
-  );
+  const query = listQueryOf({ view: "recent" }, { ...list, views: [recent] }, fields, chipFields);
 
   expect(query.filter).toEqual([listCondition, hidden]);
   expect(query.filterSlots).toBe(18);
@@ -174,12 +159,7 @@ it("drops the chips beyond the free filter slots", () => {
     contains: `note ${index}`,
   }));
 
-  const query = listQueryOf(
-    { chips: [chips[0]] },
-    { ...filteredList, filter: full },
-    fields,
-    chipFields,
-  );
+  const query = listQueryOf({ chips: [chips[0]] }, { ...list, filter: full }, fields, chipFields);
 
   expect(query.filterSlots).toBe(0);
   expect(query.chips).toEqual([]);
@@ -234,16 +214,16 @@ it("accepts a sort by a view's declared order field even when no column shows it
   expect(query.order).toEqual({ field: "date", direction: "ASC" });
 });
 
-it("clears the order for an empty sort on a filterBar list", () => {
+it("clears the order for an empty sort", () => {
   expect(
-    listQueryOf({ view: "all-jobs", sort: "" }, filteredList, fields, chipFields).order,
+    listQueryOf({ view: "all-jobs", sort: "" }, list, fields, chipFields).order,
   ).toBeUndefined();
 });
 
 it("keeps a view's declared order for an empty sort without a filter bar", () => {
-  expect(listQueryOf({ view: "planned-jobs", sort: "" }, list, fields, chipFields).order).toEqual(
-    viewOrder,
-  );
+  expect(
+    listQueryOf({ view: "planned-jobs", sort: "" }, viewsOnlyList, fields, chipFields).order,
+  ).toEqual(viewOrder);
 });
 
 it("uses the list's order when the view has none", () => {
@@ -309,29 +289,14 @@ it("allows selecting from the list's columns when the view has none", () => {
   expect(listQueryOf(search, list, fields, chipFields).columns).toEqual(["status", "notes"]);
 });
 
-it("keeps only well-formed viewer conditions on supported filterable fields", () => {
-  const filter = [
-    viewerCondition,
-    { field: "notes", contains: "urgent" },
-    { field: "truck", equals: "truck-1" },
-    { field: "description", contains: "urgent" },
-    { field: "reference", contains: 42 },
-    { field: "reference" },
-    { field: "missing", contains: "urgent" },
-    null,
-  ];
-
-  expect(listQueryOf({ filter }, list, fields, chipFields).viewerFilter).toEqual([viewerCondition]);
-});
-
 it("returns the trimmed search query", () => {
-  expect(listQueryOf({ q: "  urgent\t  two  " }, filteredList, fields, chipFields).search).toBe(
+  expect(listQueryOf({ q: "  urgent\t  two  " }, list, fields, chipFields).search).toBe(
     "urgent\t  two",
   );
 });
 
 it("ignores q on a list without a filter bar", () => {
-  expect(listQueryOf({ q: "urgent" }, list, fields, chipFields).search).toBeUndefined();
+  expect(listQueryOf({ q: "urgent" }, viewsOnlyList, fields, chipFields).search).toBeUndefined();
 });
 
 it.for([
@@ -341,7 +306,7 @@ it.for([
   { name: "malformed with NUL", q: "a\u0000b" },
   { name: "non-text", q: 42 },
 ])("returns no search for a $name q", ({ q }) => {
-  expect(listQueryOf({ q }, filteredList, fields, chipFields).search).toBeUndefined();
+  expect(listQueryOf({ q }, list, fields, chipFields).search).toBeUndefined();
 });
 
 it.for([
@@ -354,14 +319,14 @@ it.for([
     },
   },
 ])("broadens $name through a filter-free view", ({ search }) => {
-  expect(listQueryOf(search, filteredList, fields, chipFields).searchCanBroaden).toBe(true);
+  expect(listQueryOf(search, list, fields, chipFields).searchCanBroaden).toBe(true);
 });
 
 it("broadens a filter bar view's hidden conditions when another filter-free view exists", () => {
   const hidden: RecordListFilter = { field: "notes", equals: "urgent" };
   const views = [{ name: "Busy jobs", filter: [hidden] }, { name: "All jobs" }];
 
-  const query = listQueryOf({}, { ...filteredList, views }, fields, chipFields);
+  const query = listQueryOf({}, { ...list, views }, fields, chipFields);
 
   expect(query.searchCanBroaden).toBe(true);
   expect(query.searchFilters).toEqual([]);
@@ -376,7 +341,7 @@ it("cannot broaden with only unavailable or incomplete filter bar chips", () => 
     ],
   };
 
-  const query = listQueryOf(search, filteredList, fields, chipFields);
+  const query = listQueryOf(search, list, fields, chipFields);
 
   expect(query.searchFilters).toEqual([]);
   expect(query.searchCanBroaden).toBe(false);
@@ -386,15 +351,13 @@ it("cannot broaden a hidden view condition when every view filters", () => {
   const hidden: RecordListFilter = { field: "notes", equals: "urgent" };
   const views = [{ name: "Busy jobs", filter: [hidden] }];
 
-  expect(listQueryOf({}, { ...filteredList, views }, fields, chipFields).searchCanBroaden).toBe(
-    false,
-  );
+  expect(listQueryOf({}, { ...list, views }, fields, chipFields).searchCanBroaden).toBe(false);
 });
 
 it("cannot broaden a list without a filter bar", () => {
-  expect(listQueryOf({ view: "planned-jobs" }, list, fields, chipFields).searchCanBroaden).toBe(
-    false,
-  );
+  expect(
+    listQueryOf({ view: "planned-jobs" }, viewsOnlyList, fields, chipFields).searchCanBroaden,
+  ).toBe(false);
 });
 
 it("names the open view", () => {
@@ -427,7 +390,6 @@ type Order = NonNullable<RecordListProps["order"]>;
 
 const listCondition: RecordListFilter = { field: "status", in: ["planned", "completed"] };
 const viewCondition: RecordListFilter = { field: "status", equals: "planned" };
-const viewerCondition: RecordListFilter = { field: "reference", contains: "urgent" };
 const chips: FilterChip[] = [
   { field: "reference", operator: "contains", value: "urgent" },
   { field: "date", operator: "atLeast", value: "2026-01-01" },
@@ -450,7 +412,7 @@ const list = {
     },
   ],
 };
-const filteredList = { ...list, filterBar: true as const };
+const viewsOnlyList = { ...list, toolbar: false };
 const fields = [
   { name: "reference", kind: "TEXT", filterable: true, sortable: true },
   { name: "status", kind: "CHOICE", filterable: true, sortable: false, groupable: true },
@@ -499,10 +461,10 @@ it("gives different total keys for different record types", () => {
   );
 });
 
-it("gives different total keys when a different view or viewer filter resolves", () => {
+it("gives different total keys when a different view or filter chip resolves", () => {
   const all = resolvedTotalFilter({ view: "all-jobs" });
   const planned = resolvedTotalFilter({ view: "planned-jobs" });
-  const filtered = resolvedTotalFilter({ view: "all-jobs", filter: [viewerCondition] });
+  const filtered = resolvedTotalFilter({ view: "all-jobs", chips: [chips[0]] });
 
   expect(totalMembershipOf("acme.fleet.Job", planned)).not.toBe(
     totalMembershipOf("acme.fleet.Job", all),
@@ -513,9 +475,9 @@ it("gives different total keys when a different view or viewer filter resolves",
 });
 
 it("gives different total keys when a chip resolves a different filter", () => {
-  const viewChips = resolvedTotalFilter({ view: "planned-jobs" }, filteredList);
-  const withoutChips = resolvedTotalFilter({ view: "planned-jobs", chips: [] }, filteredList);
-  const chosenChip = resolvedTotalFilter({ view: "planned-jobs", chips: [chips[0]] }, filteredList);
+  const viewChips = resolvedTotalFilter({ view: "planned-jobs" });
+  const withoutChips = resolvedTotalFilter({ view: "planned-jobs", chips: [] });
+  const chosenChip = resolvedTotalFilter({ view: "planned-jobs", chips: [chips[0]] });
 
   expect(totalMembershipOf("acme.fleet.Job", withoutChips)).not.toBe(
     totalMembershipOf("acme.fleet.Job", viewChips),
@@ -553,10 +515,7 @@ it("gives the same total key for the same search", () => {
   );
 });
 
-function resolvedTotalFilter(
-  search: Parameters<typeof listQueryOf>[0],
-  listProps: Parameters<typeof listQueryOf>[1] = list,
-) {
-  const query = listQueryOf(search, listProps, fields, chipFields);
+function resolvedTotalFilter(search: Parameters<typeof listQueryOf>[0]) {
+  const query = listQueryOf(search, list, fields, chipFields);
   return [...query.filter, ...query.chips.flatMap((chip) => fieldFilterOf(chip) ?? [])];
 }

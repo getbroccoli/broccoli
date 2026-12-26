@@ -59,7 +59,6 @@ export function listViewTargetInput(target: ListViewTarget): { id: string } | { 
 export function clearedListSearch() {
   return {
     sort: undefined,
-    filter: undefined,
     columns: undefined,
     chips: undefined,
     group: undefined,
@@ -158,4 +157,4 @@ export function stableOpenListViewSlug(
   return resolvedSlug;
 }
 
-const ADDRESS_OVERRIDE_KEYS = ["chips", "filter", "sort", "columns", "group", "folded"] as const;
+const ADDRESS_OVERRIDE_KEYS = ["chips", "sort", "columns", "group", "folded"] as const;

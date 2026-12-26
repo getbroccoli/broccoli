@@ -9,7 +9,7 @@ import { ListViewsDocument } from "@/__generated__/graphql";
 import { useReadQuery } from "@/apollo";
 
 import { type ListField } from "../listField";
-import { listQueryOf, type ListSearch } from "./listQueryOf";
+import { hasFilterBar, listQueryOf, type ListSearch } from "./listQueryOf";
 import type { ListViewRow, ResolvedListView } from "./personalListViews";
 import { viewSearchOf } from "./unsavedListView";
 import { useListViewBrowserState } from "./useListViewBrowserState";
@@ -95,7 +95,7 @@ export function useListViewState(input: Input) {
 function useListViewSources({ props, userId, cache, listId, chipFields }: SourceInput) {
   const enabled = (props.views?.length ?? 0) > 0;
   const declared = useMemo(() => props.views ?? [], [props.views]);
-  const filterBar = Boolean(props.filterBar);
+  const filterBar = hasFilterBar(props);
   const { rows, loading, failed, refetch, reconcile } = useListViewRows(enabled, listId);
   const reorder = useListViewReorder({
     enabled,

@@ -24,7 +24,7 @@ export function recordListSearchActions(query: SearchQuery, { setAfter, changeSe
     setAfter(null);
     const freeView = query.filterFreeView;
     if (freeView === undefined || freeView === query.view) {
-      changeSearch({ chips: [], filter: undefined });
+      changeSearch({ chips: [] });
       return;
     }
     const order =
@@ -38,7 +38,6 @@ export function recordListSearchActions(query: SearchQuery, { setAfter, changeSe
       view: freeView,
       // Said outright, or the view's own unsaved filters would come back.
       chips: [],
-      filter: undefined,
       sort: order ? `${order.direction === "DESC" ? "-" : ""}${order.field}` : "",
       columns: query.columns,
       group: query.group?.name ?? "",
