@@ -91,11 +91,7 @@ export function StartingBalanceDialog({ allowanceId, type, person, initialKind, 
             })
           : previewFailed
             ? t("people.panel.timeOff.startingBalance.previewFailed")
-            : t(
-                draft.kind === "EXTRA_DAYS"
-                  ? "people.panel.timeOff.startingBalance.extraDaysHint"
-                  : "people.panel.timeOff.startingBalance.daysLeftHint",
-              )}
+            : null}
       </DialogDescription>
     </BalanceDialog>
   );

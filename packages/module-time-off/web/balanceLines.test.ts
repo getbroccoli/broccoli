@@ -125,7 +125,7 @@ it("says which carried-over days will have expired before the leave", () => {
   );
 
   expect(lines[0]!.expiring).toBe(
-    "By then, unused carried-over days will have expired: 5.5 days. Last day to use them: 31 Mar 2027.",
+    "Unused carried-over days expire after 31 Mar 2027: 5.5 days. That leaves 23 days.",
   );
 });
 

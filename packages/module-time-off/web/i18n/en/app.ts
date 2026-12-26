@@ -61,7 +61,7 @@ export const appEn = {
   "people.panel.timeOff.startingBalance.extraDaysHint":
     "The total carried over, not days to add. It replaces what’s carried over now.",
   "people.panel.timeOff.startingBalance.daysLeftHint":
-    "Enter the days left after taking off the whole leave year’s public holidays.",
+    "Everything left, carried-over days included, after taking off the whole leave year’s public holidays.",
   "people.panel.timeOff.startingBalance.extraDaysInvalid":
     "Enter 0 to 366 days, with at most two decimals.",
   "people.panel.timeOff.startingBalance.daysLeftInvalid":

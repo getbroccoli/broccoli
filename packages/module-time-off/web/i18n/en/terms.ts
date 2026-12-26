@@ -55,7 +55,7 @@ export const termsEn = {
   "terms.edit.carryOver.ukLimit":
     "In the UK, normally at most 8 of the 28 days of minimum leave carry over.",
   "terms.edit.carryOver.expires": "Carried-over days expire",
-  "terms.edit.carryOver.expiresHint": "Carried-over days not used by then are lost.",
+  "terms.edit.carryOver.expiresHint": "Carried-over days not used by this date are lost.",
   "terms.edit.carryOver.staysHint": "People can use them at any time.",
   "terms.edit.carryOver.useBy": "Use by",
   "terms.edit.carryOver.day": "Day",

@@ -170,7 +170,7 @@ Use a person who started before this year, on the 28-day Annual leave rules.
 - [ ] A last day that has passed takes the unused days away: Carried over leaves the card, and History reads "Carried-over days expired". A later last day gives them back.
 - [ ] Extra days for the next leave year change nothing this year; the card reads "Into the next leave year: 5.5 days, to use by <date>."
 - [ ] All they have left: 5.5 on the first day of this leave year makes Left 5.5 minus the leave booked since then; −2 is accepted; 1.234, 367 or a last day outside the leave year is refused beside its field.
-- [ ] Booking leave this year for after the last day says how many carried-over days expire before it.
+- [ ] Booking leave this year for after the last day says how many carried-over days expire before it and how many days that leaves.
 - [ ] As that person and as their manager: the figures and History show, and neither action does.
 - [ ] At phone width the figures wrap without scrolling sideways and the dialog fits the screen.
 

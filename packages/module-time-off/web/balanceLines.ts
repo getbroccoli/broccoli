@@ -9,7 +9,7 @@ export interface BalanceLine {
   before: number | null;
   after: number | null;
   over: string | null;
-  /** Carried-over days that will have expired before the leave. */
+  /** Carried-over days that will have expired before the leave, and what is left without them. */
   expiring: string | null;
   unlimited: string | null;
 }
@@ -55,6 +55,7 @@ export function balanceLines(
         t("timeOff.text.carriedOverExpires", {
           days: formatDays(change.expiringCarriedOver.days),
           date: dayMonthYear(change.expiringCarriedOver.date),
+          left: formatDays(change.remainingAfter - change.expiringCarriedOver.days),
         }),
       unlimited: null,
     };

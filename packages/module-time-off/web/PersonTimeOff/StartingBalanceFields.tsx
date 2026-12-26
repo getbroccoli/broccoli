@@ -72,12 +72,19 @@ export function StartingBalanceFields({ draft, years, daysInvalid, onChange }: P
             inputMode="decimal"
             value={draft.days}
             aria-invalid={daysInvalid}
-            aria-describedby={DAYS_ERROR_ID}
+            aria-describedby={`${DAYS_HINT_ID} ${DAYS_ERROR_ID}`}
             onChange={(event) => change({ days: event.target.value })}
           />
         </label>
-        {daysInvalid && (
-          <div className="sm:order-last sm:col-span-3">
+        <div className="flex flex-col gap-1 sm:order-last sm:col-span-3">
+          <p id={DAYS_HINT_ID} className="text-xs text-muted-foreground">
+            {t(
+              draft.kind === "EXTRA_DAYS"
+                ? "people.panel.timeOff.startingBalance.extraDaysHint"
+                : "people.panel.timeOff.startingBalance.daysLeftHint",
+            )}
+          </p>
+          {daysInvalid && (
             <FieldError
               id={DAYS_ERROR_ID}
               message={t(
@@ -86,8 +93,8 @@ export function StartingBalanceFields({ draft, years, daysInvalid, onChange }: P
                   : "people.panel.timeOff.startingBalance.daysLeftInvalid",
               )}
             />
-          </div>
-        )}
+          )}
+        </div>
         {draft.kind === "EXTRA_DAYS" ? (
           <div className="flex flex-col gap-2">
             <span className={LABEL}>{t("people.panel.timeOff.startingBalance.useBy")}</span>
@@ -127,6 +134,7 @@ export function StartingBalanceFields({ draft, years, daysInvalid, onChange }: P
   );
 }
 
+const DAYS_HINT_ID = "starting-balance-days-hint";
 const DAYS_ERROR_ID = "starting-balance-days-error";
 
 const LABEL = "text-[13px] font-medium text-muted-foreground";
