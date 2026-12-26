@@ -9,7 +9,7 @@ import {
   type Question,
 } from "@getbroccoli/sdk/ai";
 
-import { AnswerTooLargeError, readText } from "../../utils";
+import { AnswerTooLargeError, parseJson, readText } from "../../utils";
 import { withPlaceholders } from "./sanitize";
 
 export const DECISIONS_MODEL = "typesafe/jev-1.13";
@@ -70,6 +70,9 @@ const RETRYABLE_STATUSES = new Set([408, 429]);
 /** A provider's refusal is a sentence; a longer body is read no further and its message dropped. */
 const MAX_REFUSAL_BYTES = 4096;
 
+/** Far above the longest answer a model writes for a whole file. */
+export const MAX_ANSWER_BYTES = 16 * 1024 * 1024;
+
 /** Refusals that waiting cannot fix, though their status alone says "later". */
 const FINAL_REASONS = new Set(["free_period_used"]);
 
@@ -129,17 +132,12 @@ export async function refusal(response: Response): Promise<DecisionsError> {
 /** The body as text; a connection that breaks or times out mid-answer may succeed later. */
 export async function readBody(response: Response): Promise<string> {
   try {
-    return await response.text();
+    return await readText(response, MAX_ANSWER_BYTES);
   } catch (error) {
+    if (error instanceof AnswerTooLargeError) {
+      throw new DecisionsError("The model's answer is too large", false);
+    }
     throw new DecisionsError(`The model's answer was cut off: ${String(error)}`, true);
-  }
-}
-
-export function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
   }
 }
 

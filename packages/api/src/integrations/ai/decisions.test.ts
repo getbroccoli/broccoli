@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { DecisionsError } from "@getbroccoli/sdk/ai";
 
-import { refusal } from "./decisions";
+import { MAX_ANSWER_BYTES, readBody, refusal } from "./decisions";
 
 it("keeps a refusal retryable when its body stream breaks", async () => {
   const body = new ReadableStream<Uint8Array>({
@@ -15,4 +15,10 @@ it("keeps a refusal retryable when its body stream breaks", async () => {
 
   expect(error).toBeInstanceOf(DecisionsError);
   expect(error.retryable).toBe(true);
+});
+
+it("gives up on an answer over the byte limit", async () => {
+  const response = new Response(Buffer.alloc(MAX_ANSWER_BYTES + 1));
+
+  await expect(readBody(response)).rejects.toMatchObject({ retryable: false });
 });

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { Logger } from "@getbroccoli/sdk";
 
 import { APPLIED_MIGRATION_DIFFERS_EXIT_CODE, type JournalCount, MigrationFailed } from "../../db";
+import { parseJson } from "../../../utils";
 import {
   type AppMenuWarning,
   appMenuWarningsSchema,
@@ -135,14 +136,6 @@ export function failureOf(exit: ChildExit | undefined): SandboxRunFailure {
   return exit?.code === APPLIED_MIGRATION_DIFFERS_EXIT_CODE
     ? "APPLIED_MIGRATION_DIFFERS"
     : "START_FAILED";
-}
-
-function parseJson(bytes: Buffer): unknown {
-  try {
-    return JSON.parse(bytes.toString("utf8"));
-  } catch {
-    return null;
-  }
 }
 
 /**

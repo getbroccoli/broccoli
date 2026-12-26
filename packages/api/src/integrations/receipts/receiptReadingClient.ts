@@ -2,7 +2,7 @@ import { z } from "zod";
 import { DecisionsError } from "@getbroccoli/sdk/ai";
 import type { ReceiptReadResult, ReceiptReading } from "@getbroccoli/sdk/files";
 
-import { urlUnder } from "../../utils";
+import { parseJson, readText, urlUnder } from "../../utils";
 import { BROCCOLI_CLIENT_HEADERS, type BroccoliAiSession } from "../ai";
 
 /** One receipt's bytes and the category names the model may answer with. */
@@ -99,6 +99,8 @@ const PNG_SIGNATURE = Buffer.from("89504e470d0a1a0a", "hex");
 const HEIC_BRANDS = new Set(["heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs"]);
 const HEIF_BRANDS = new Set(["mif1", "msf1"]);
 
+const MAX_READING_BYTES = 1024 * 1024;
+
 interface PostReceipt {
   url: string;
   credential: string;
@@ -134,7 +136,8 @@ async function postReceipt({
       ? new ReceiptRefusalError()
       : new ReceiptUnreachableError();
   }
-  const reading = receiptReadingSchema.safeParse(await readJson(response));
+  const body = await readText(response, MAX_READING_BYTES).catch(() => "");
+  const reading = receiptReadingSchema.safeParse(parseJson(body));
   if (!reading.success) {
     throw new ReceiptUnreachableError();
   }
@@ -166,14 +169,6 @@ async function sendReceipt({
       body: bytes,
       signal: AbortSignal.timeout(timeoutMs),
     });
-  } catch {
-    throw new ReceiptUnreachableError();
-  }
-}
-
-async function readJson(response: Response): Promise<unknown> {
-  try {
-    return await response.json();
   } catch {
     throw new ReceiptUnreachableError();
   }

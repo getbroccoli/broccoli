@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { DecisionsError } from "@getbroccoli/sdk/ai";
 
-import { NO_RETENTION, parseJson, postJson, readBody, refusal } from "./decisions";
+import { parseJson } from "../../utils";
+import { NO_RETENTION, postJson, readBody, refusal } from "./decisions";
 
 /** Reads a whole file, personal data included, which only the owner's consent allows. */
 export interface OriginalFileReader {
