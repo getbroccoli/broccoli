@@ -27,7 +27,7 @@ type ReasonAndRequest = ReturnType<typeof parseReasonAndRequest>;
  * a repeated request writes nothing, and one reused for other values is refused.
  */
 export async function applyBalanceChange(
-  { timeOff }: Pick<BalanceChangeDependencies, "timeOff">,
+  { timeOff, today }: Pick<BalanceChangeDependencies, "timeOff" | "today">,
   ctx: SecurityContext,
   tx: Tx,
   {
@@ -38,12 +38,13 @@ export async function applyBalanceChange(
 ): Promise<{ target: Allowance; before: TimeOffFigures; lineId: string | null }> {
   const { employeeId } = allowance;
   // First as it stands: the next leave year may not exist yet, or today's check may not have run.
+  // Its own cause keeps those lines out of the admin's change in the history.
   await timeOff.ensureAllowances(ctx, tx, {
     employeeIds: [employeeId],
-    cause: causeOf(change),
+    cause: { kind: "DAILY_CHECK", ref: today() },
     alsoFor: change.leaveYearDate > allowance.leaveYearEnd ? change.leaveYearDate : undefined,
   });
-  const target = await findLeaveYear(tx, allowance, change.leaveYearDate);
+  const target = await findLeaveYear(tx, allowance, change);
   const { causeKind, causeRef } = change;
   if (
     causeKind === "carried_over_days_set" &&
@@ -78,15 +79,21 @@ function causeOf({ causeKind, causeRef }: BalanceChange): AllowanceCause {
   };
 }
 
-async function findLeaveYear(tx: Tx, allowance: Allowance, date: CalendarDate): Promise<Allowance> {
+async function findLeaveYear(
+  tx: Tx,
+  allowance: Allowance,
+  { leaveYearDate, causeKind }: BalanceChange,
+): Promise<Allowance> {
   const own = await allowanceRepository(tx).findByEmployees([allowance.employeeId]);
   const target = own.find(
     ({ timeOffTypeId, leaveYearStart, leaveYearEnd }) =>
-      timeOffTypeId === allowance.timeOffTypeId && isWithin(date, leaveYearStart, leaveYearEnd),
+      timeOffTypeId === allowance.timeOffTypeId &&
+      isWithin(leaveYearDate, leaveYearStart, leaveYearEnd),
   );
   if (!target) {
     // They leave, or stop having this type, before the next leave year.
-    throw invalidInput([{ field: "leaveYear", code: "invalid" }]);
+    const field = causeKind === "opening_balance_set" ? "asOf" : "leaveYear";
+    throw invalidInput([{ field, code: "invalid" }]);
   }
   return target;
 }

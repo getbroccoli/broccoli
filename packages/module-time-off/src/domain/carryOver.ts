@@ -29,7 +29,7 @@ export function carriedInto({
   maxDays,
 }: {
   remaining: number;
-  /** Carried days whose last day was the year's last: they are gone, though no line says so. */
+  /** Carried days whose last day has passed without a line that takes them away. */
   lapsed: number;
   maxDays: number | null;
 }): number {

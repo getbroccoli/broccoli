@@ -1,8 +1,10 @@
 import {
+  allowanceService,
   carryOverService,
   expect,
   OWNER,
   seedCarryOverEmployee,
+  seedEmploymentEnd,
   signedIn,
   test,
 } from "#test/support";
@@ -37,6 +39,32 @@ test("sets next year's carried days in December, and the new year does not add t
   });
   expect(await person.carryOverLines("2027-01-01")).toEqual([
     ["carried_over", 5.5, "2027-01-01", "carried_over_days_set"],
+  ]);
+});
+
+test("the history names who set next year's carried days, and why, apart from the new year's days", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const person = await seedCarryOverEmployee(orm, seed, transact);
+  const { allowanceId } = await person.card("2026-12-10");
+  await carryOverService(orm, { today: "2026-12-10" }).setCarriedOverDays(OWNER, {
+    allowanceId: allowanceId!,
+    leaveYear: "next_leave_year",
+    days: 5.5,
+    useBy: null,
+    comment,
+  });
+  const nextYearId = (await person.card("2027-01-01")).allowanceId!;
+
+  const history = await allowanceService(orm, { today: "2027-01-01" }).readAllowanceHistory(OWNER, {
+    allowanceIds: [nextYearId],
+  });
+
+  expect(history.get(nextYearId)).toMatchObject([
+    { cause: "carried_over_days_set", amount: 5.5, balanceAfter: 33.5, comment },
+    { cause: "daily_check", amount: 28, balanceAfter: 28, comment: null },
   ]);
 });
 
@@ -227,6 +255,35 @@ test.for(["2025-12-31", "2026-12-11", "2027-01-02"])(
     ).rejects.toMatchObject({ fieldErrors: [{ field: "asOf", code: "out_of_range" }] });
   },
 );
+
+test("a leave year the person will not reach is refused on the field that asked for it", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const person = await seedCarryOverEmployee(orm, seed, transact);
+  await seedEmploymentEnd(orm, person.employeeId, "2026-12-31");
+  const { allowanceId } = await person.card("2026-12-10");
+  const service = carryOverService(orm, { today: "2026-12-10" });
+
+  await expect(
+    service.setOpeningBalance(OWNER, {
+      allowanceId: allowanceId!,
+      daysLeft: 5,
+      asOf: "2027-01-01",
+      comment,
+    }),
+  ).rejects.toMatchObject({ fieldErrors: [{ field: "asOf", code: "invalid" }] });
+  await expect(
+    service.setCarriedOverDays(OWNER, {
+      allowanceId: allowanceId!,
+      leaveYear: "next_leave_year",
+      days: 5,
+      useBy: null,
+      comment,
+    }),
+  ).rejects.toMatchObject({ fieldErrors: [{ field: "leaveYear", code: "invalid" }] });
+});
 
 test("only someone who may update the person's time off sets or previews their balance", async ({
   orm,

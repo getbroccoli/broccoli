@@ -157,11 +157,6 @@ export function adjustLabel(amount: number): string {
 /** The API's limit on one adjustment: a leap year's days. */
 const MAX_ADJUSTMENT_DAYS = 366;
 
-/** The allowance without the days carried into it, which the card shows on their own. */
-export function ownAllowance(entitlement: number, carriedOver: number): number {
-  return Math.round((entitlement - carriedOver) * 100) / 100;
-}
-
 /** "you", the author's email, or "someone". */
 function authorName(change: Pick<AllowanceChange, "author">, readerUserId: string): string {
   return change.author.userId === readerUserId
@@ -172,8 +167,7 @@ function authorName(change: Pick<AllowanceChange, "author">, readerUserId: strin
 /** The card's figures in its order; bank holidays and used take from the days left. */
 const FIGURES = [
   {
-    read: ({ entitlementAfter, carriedOverAfter }) =>
-      ownAllowance(entitlementAfter, carriedOverAfter),
+    read: ({ entitlementAfter }) => entitlementAfter,
     words: "people.panel.timeOff.history.allowance",
     takes: false,
   },

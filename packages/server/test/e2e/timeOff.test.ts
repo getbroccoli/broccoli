@@ -121,7 +121,7 @@ test("reverses an adjustment through GraphQL and returns the restored balance an
 
 test("previews and sets the days carried into this leave year through GraphQL", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
-  const { allowanceId, remaining } = await seedCurrentAnnualLeaveCard(env);
+  const { allowanceId, entitlement, remaining } = await seedCurrentAnnualLeaveCard(env);
   const input = { allowanceId, leaveYear: "CURRENT_LEAVE_YEAR", days: 5.5, useBy: null };
 
   const preview = await browser.graphql(
@@ -133,7 +133,7 @@ test("previews and sets the days carried into this leave year through GraphQL", 
   const set = await browser.graphql(
     `mutation($input: CarriedOverDaysSetInput!) {
     timeOff { setCarriedOverDays(input: $input) {
-      employeeTimeOffType { remaining carriedOver }
+      employeeTimeOffType { entitlement remaining carriedOver }
       error { __typename }
     } }
   }`,
@@ -145,7 +145,11 @@ test("previews and sets the days carried into this leave year through GraphQL", 
     remainingAfter: remaining + 5.5,
   });
   expect(await set.json()).toHaveProperty("data.timeOff.setCarriedOverDays", {
-    employeeTimeOffType: { remaining: remaining + 5.5, carriedOver: 5.5 },
+    employeeTimeOffType: {
+      entitlement,
+      remaining: remaining + 5.5,
+      carriedOver: 5.5,
+    },
     error: null,
   });
 });

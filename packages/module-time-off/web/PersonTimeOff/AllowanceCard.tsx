@@ -15,7 +15,6 @@ import { t } from "../i18n";
 
 import { AdjustAllowanceDialog } from "./AdjustAllowanceDialog";
 import { AllowanceHistory } from "./AllowanceHistory";
-import { ownAllowance } from "./allowanceHistoryText";
 import { carryOverSentences } from "./carryOverText";
 import type { StartingBalanceKind } from "./startingBalance";
 import { StartingBalanceDialog } from "./StartingBalanceDialog";
@@ -91,7 +90,7 @@ export function AllowanceCard({ employeeId, type, period, adjustFor }: Props) {
       >
         <TimeOffFigure
           label={t("people.panel.timeOff.entitlement")}
-          value={formatDayCount(ownAllowance(type.entitlement ?? 0, carriedOver))}
+          value={formatDayCount(type.entitlement ?? 0)}
         />
         {carriedOver !== 0 && (
           <TimeOffFigure

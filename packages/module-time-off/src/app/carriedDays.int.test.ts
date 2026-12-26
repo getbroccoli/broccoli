@@ -55,21 +55,26 @@ test.for([
   },
 );
 
-test("does not carry days on again when their last day was the leave year's last", async ({
-  orm,
-  seed,
-  transact,
-}) => {
-  const person = await seedCarryOverEmployee(orm, seed, transact, {
-    carryOver: { maxDays: null, useBy: { month: 12, day: 31 } },
-  });
-  await person.nightlyJob("2027-01-01");
+test.for([
+  { useBy: { month: 12, day: 31 }, runs: ["2027-01-01"], when: "was the leave year's last" },
+  { useBy: { month: 12, day: 30 }, runs: ["2027-01-01"], when: "passed without a nightly run" },
+  { useBy: { month: 3, day: 31 }, runs: ["2027-01-01", "2027-04-01"], when: "passed in spring" },
+])(
+  "does not carry days on again when their last day $when",
+  async ({ useBy, runs }, { orm, seed, transact }) => {
+    const person = await seedCarryOverEmployee(orm, seed, transact, {
+      carryOver: { maxDays: null, useBy },
+    });
+    for (const day of runs) {
+      await person.nightlyJob(day);
+    }
 
-  await person.nightlyJob("2028-01-01");
+    await person.nightlyJob("2028-01-01");
 
-  // The 28 days of 2027, not the 5.5 that came from 2026.
-  expect((await person.card("2028-01-01")).carriedOver).toBe(28);
-});
+    // The 28 days of 2027, not the 5.5 that came from 2026.
+    expect((await person.card("2028-01-01")).carriedOver).toBe(28);
+  },
+);
 
 test("carries over at the turn of a leave year that starts on 1 April", async ({
   orm,
@@ -134,6 +139,28 @@ test("cancelling leave taken from carried days after they expired gives nothing 
   await bookTimeOffService(orm, { today: "2027-04-02" }).cancelTimeOff(OWNER, { timeOffId });
 
   expect(await person.card("2027-04-02")).toMatchObject({ carriedOver: 0, remaining: 28 });
+});
+
+test("a preview of leave from before carried days expired starts from the days left now", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const person = await seedCarryOverEmployee(orm, seed, transact);
+  await person.nightlyJob("2027-01-01");
+  await person.nightlyJob("2027-04-01");
+
+  const preview = await bookTimeOffService(orm, { today: "2027-04-02" }).previewBooking(OWNER, {
+    employeeId: person.employeeId,
+    timeOffTypeId: person.timeOffTypeId,
+    startDate: "2027-02-10",
+    endDate: "2027-02-11",
+  });
+
+  // The two days come out of the carried ones, so none of the 28 go.
+  expect(preview.balances).toMatchObject([
+    { remainingBefore: 28, remainingAfter: 28, usedBefore: 0, usedAfter: 2 },
+  ]);
 });
 
 test("the history shows days carried over and expired, each with the total left", async ({

@@ -25,6 +25,7 @@ test("myLeaveBalance shows the caller's Annual leave figures and how to ask for 
         periodStart: annual!.periodStart,
         periodEnd: annual!.periodEnd,
         entitlement: annual!.entitlement,
+        carriedOver: annual!.carriedOver,
         bankHolidays: annual!.bankHolidays,
         used: annual!.used,
         waiting: annual!.waiting,

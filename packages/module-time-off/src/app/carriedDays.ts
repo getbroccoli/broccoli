@@ -1,3 +1,4 @@
+import Big from "big.js";
 import { addDays, type CalendarDate } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 
@@ -186,16 +187,20 @@ async function daysCarriedFrom(tx: Tx, endings: readonly EndedYear[]) {
     return [];
   }
   const sums = await allowanceRepository(tx).findSumsByKind(endings.map(({ ended }) => ended.id));
-  const lapsed = await readUnusedCarriedDays(
+  const unused = await readUnusedCarriedDays(
     tx,
     endings
       .map(({ ended }) => ended)
-      .filter(({ carryOverExpiresOn, leaveYearEnd }) => carryOverExpiresOn === leaveYearEnd),
+      .filter(({ carryOverExpiresOn: date, leaveYearEnd }) => date && date <= leaveYearEnd),
   );
   return endings.flatMap(({ ended, next, rule }) => {
+    const kinds = sums.get(ended.id) ?? [];
+    const expired = kinds.find(({ kind }) => kind === "carry_over_expired")?.amount ?? 0;
     const days = carriedInto({
-      remaining: timeOffFigures(sums.get(ended.id) ?? []).remaining,
-      lapsed: lapsed.get(ended.id) ?? 0,
+      remaining: timeOffFigures(kinds).remaining,
+      lapsed: Big(unused.get(ended.id) ?? 0)
+        .plus(expired)
+        .toNumber(),
       maxDays: rule.maxDays,
     });
     return days > 0 ? [{ allowanceId: next.id, days, expiresOn: rule.expiresOn }] : [];

@@ -25,13 +25,13 @@ type EmployeeTimeOffType {
   entitlement: Float
   "Bank holidays the leave year takes from the allowance; BALANCE_FROM_ALLOWANCE only."
   bankHolidays: Float
-  "Entitlement less bank holidays and days used; BALANCE_FROM_ALLOWANCE only."
+  "Entitlement and days carried over, less bank holidays and days used; BALANCE_FROM_ALLOWANCE only."
   remaining: Float
   "Days used from the allowance, or recorded for NO_BALANCE, in the period; approved time off only."
   used: Float!
   "Days of requested time off waiting for approval in the period, a half day 0.5."
   waiting: Float!
-  "Days the entitlement includes from last leave year, less the ones that expired; BALANCE_FROM_ALLOWANCE only."
+  "Days carried over from last leave year, on top of entitlement, less the ones that expired; BALANCE_FROM_ALLOWANCE only."
   carriedOver: Float
   "The carried days still unused and the last day to use them; null when none will expire."
   carryOverExpiry: CarryOverExpiry

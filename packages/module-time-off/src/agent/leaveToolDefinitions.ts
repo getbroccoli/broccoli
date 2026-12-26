@@ -34,6 +34,7 @@ export const MY_LEAVE_BALANCE = {
         periodStart: z.string(),
         periodEnd: z.string(),
         entitlement: z.number().nullable(),
+        carriedOver: z.number().nullable(),
         bankHolidays: z.number().nullable(),
         used: z.number(),
         waiting: z.number(),

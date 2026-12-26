@@ -108,7 +108,7 @@ it("keeps carried-over days apart from the allowance", () => {
     {
       ...previous,
       cause: "LEAVE_YEAR_STARTED",
-      entitlementAfter: 33.6,
+      entitlementAfter: 28.1,
       carriedOverAfter: 5.5,
     },
     previous,
