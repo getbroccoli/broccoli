@@ -41,9 +41,16 @@ export function GroupMenu({ fields, value, onChange }: Props) {
             value={current?.name ?? ""}
             onValueChange={(name: string) => onChange(name || undefined)}
           >
-            <DropdownMenuRadioItem value="">{t("table.groupNone")}</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="" closeOnClick>
+              {t("table.groupNone")}
+            </DropdownMenuRadioItem>
             {fields.map(({ name, label, unavailable }) => (
-              <DropdownMenuRadioItem key={name} value={name} disabled={Boolean(unavailable)}>
+              <DropdownMenuRadioItem
+                key={name}
+                value={name}
+                disabled={Boolean(unavailable)}
+                closeOnClick
+              >
                 <span className="grid">
                   {label}
                   {unavailable && (
