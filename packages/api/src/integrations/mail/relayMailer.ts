@@ -2,18 +2,16 @@ import { createHash } from "node:crypto";
 
 import { z } from "zod";
 
-import { readText, urlUnder } from "../../utils";
+import { parseJson, readText, urlUnder } from "../../utils";
 import { MailRefusedError } from "./mailRefusedError";
 import type { Mailer } from "./mailer";
 import type { EmailBlock } from "./renderEmail";
 import { MAX_BLOCK_TEXT_LENGTH } from "./paragraphBlocks";
-import { parseJson } from "./parseJson";
 
 /**
  * Sends through Broccoli's mail relay with a managed instance's credential: the email's blocks,
  * which the relay renders in Broccoli's layout itself. It sends as "<fromName> via Broccoli" and
- * refuses links outside the instance's own origin. Not `fetchJson`
- * (RULE22 exception): it drops a refusal's status and body, which decide whether to retry.
+ * refuses links outside the instance's own origin.
  */
 export function createRelayMailer({
   url,

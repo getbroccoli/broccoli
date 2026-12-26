@@ -1,8 +1,7 @@
 import { z } from "zod";
 
-import { readText, urlUnder } from "../../utils";
+import { parseJson, readText, urlUnder } from "../../utils";
 import { MailRefusedError } from "./mailRefusedError";
-import { parseJson } from "./parseJson";
 import type { OutgoingMail } from "./mailer";
 
 /** Sends through Resend's API at `apiUrl` with the owner's key. */

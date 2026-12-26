@@ -54,7 +54,7 @@ Layer responsibilities, reasons and examples are in [Module layers](architecture
 - **RULE21.** Cross-module access uses public operations or events, never another module's tables.
 - **RULE78.** A module reaches another module's data through its SDK handle (`employees.read(ctx, ids)`), whose plain methods check the caller. `handle.trusted(tx)` runs as the system in the caller's transaction, for jobs, events and locks, never in GraphQL resolvers or MCP tools. `lint: no-restricted-syntax`
 - **RULE72.** Notify other modules of domain changes through domain events, never injected callbacks or callback ports. The publishing module states what happened; each receiving module owns its reaction. Direct public operations remain for work that must share the caller's transaction ([architecture §5](architecture.md#5-events-jobs-and-workflows)).
-- **RULE22.** Integrations use `utils`' `fetchJson` or `fetchBytes`, no HTTP library and no retries by default.
+- **RULE22.** Integrations use `utils`' `fetchJson` or `fetchBytes`, no HTTP library and no retries by default. When a refusal's status or body decides what happens next, call `fetch` with a timeout and read the answer with `readText`, which limits its size.
 
 ## API
 

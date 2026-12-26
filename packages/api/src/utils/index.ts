@@ -3,6 +3,7 @@ export { isStaticAppPagePath, parseAppPagePath } from "./appPagePath";
 export { AnswerTooLargeError, fetchBytes } from "./fetchBytes";
 export { addressKey, managedClientAddressKey } from "./clientAddress";
 export { fetchJson, readText } from "./fetchJson";
+export { parseJson } from "./parseJson";
 export { normalizeImage } from "./normalizeImage";
 export { parseRasterImage } from "./rasterImage";
 export { parseCsv } from "./csv";

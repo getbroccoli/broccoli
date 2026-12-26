@@ -2,6 +2,8 @@ import { createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto"
 
 import { z } from "zod";
 
+import { parseJson } from "../../../utils";
+
 /** How long a sign-in link works: long enough to open, short enough that a leaked one is stale. */
 const SANDBOX_TICKET_LIFETIME_MS = 120_000;
 
@@ -94,12 +96,4 @@ function signature(payloadPart: string, sandboxKey: string): Buffer {
     ),
   );
   return createHmac("sha256", ticketKey).update(payloadPart).digest();
-}
-
-function parseJson(bytes: Buffer): unknown {
-  try {
-    return JSON.parse(bytes.toString("utf8"));
-  } catch {
-    return null;
-  }
 }

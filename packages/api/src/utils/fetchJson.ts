@@ -19,5 +19,5 @@ export async function fetchJson<T>(
 
 /** The body as text; stops reading and fails beyond `maxBytes`. */
 export async function readText(response: Response, maxBytes: number): Promise<string> {
-  return (await readBytes(response, maxBytes)).toString("utf8");
+  return new TextDecoder().decode(await readBytes(response, maxBytes));
 }
