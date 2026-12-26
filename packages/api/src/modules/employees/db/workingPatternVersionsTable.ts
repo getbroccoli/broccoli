@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import { check, foreignKey, integer, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { BANK_HOLIDAY_CALENDARS } from "@getbroccoli/sdk/bankHolidays";
 
 import { terms } from "./termsTable";
 import { workingPatterns } from "./workingPatternsTable";
@@ -28,10 +27,8 @@ export const workingPatternVersions = pgTable(
     fridayMinutes: integer("friday_minutes").notNull(),
     saturdayMinutes: integer("saturday_minutes").notNull(),
     sundayMinutes: integer("sunday_minutes").notNull(),
-    /** Whose bank holidays apply. Text with a check, so a new region is no type migration. */
-    bankHolidayCalendar: text("bank_holiday_calendar", { enum: BANK_HOLIDAY_CALENDARS })
-      .notNull()
-      .default("england_and_wales"),
+    /** Whose public holidays apply, such as `GB-ENG`; services check the code against the data. */
+    bankHolidayCalendar: text("bank_holiday_calendar").notNull().default("GB-ENG"),
   },
   (table) => [
     // Named here: the generated names would pass Postgres's 63-character limit.
@@ -63,8 +60,8 @@ export const workingPatternVersions = pgTable(
         ${table.sundayMinutes}) between 1 and 1440`,
     ),
     check(
-      "working_pattern_versions_bank_holiday_calendar_known",
-      sql`${table.bankHolidayCalendar} in ('england_and_wales', 'scotland', 'northern_ireland')`,
+      "working_pattern_versions_bank_holiday_calendar_code",
+      sql`${table.bankHolidayCalendar} ~ '^[A-Z]{2}(-[A-Z0-9]+)*$'`,
     ),
   ],
 );

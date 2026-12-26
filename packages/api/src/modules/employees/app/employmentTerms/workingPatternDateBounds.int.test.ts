@@ -12,7 +12,7 @@ test("returns one valid working week on the last calendar day after an ordinary 
   const draft = await patterns.saveWorkingPattern(OWNER, {
     termsId,
     minutes: [450, 450, 450, 450, 450, 0, 0],
-    bankHolidayCalendar: "england_and_wales",
+    bankHolidayCalendar: "GB-ENG",
   });
   await termsPublishService(orm).publishTerms(OWNER, {
     termsId,
@@ -33,7 +33,7 @@ test("returns one valid working week on the last calendar day after an ordinary 
     {
       startDate: "9999-12-31",
       minutes: [450, 450, 450, 450, 450, 0, 0],
-      bankHolidayCalendar: "england_and_wales",
+      bankHolidayCalendar: "GB-ENG",
     },
   ]);
 });

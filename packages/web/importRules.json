@@ -50,7 +50,8 @@
       "src/features/today",
       "src/i18n",
       "src/lib/useIdentityChange",
-      "src/shell"
+      "src/shell",
+      "src/features/holidays"
     ],
     "src/shell": [
       "src/lib/onNewDay",
@@ -93,6 +94,7 @@
       "src/i18n"
     ],
     "src/features/company": ["src/__generated__", "src/i18n"],
+    "src/features/holidays": ["src/__generated__", "src/i18n", "src/shell"],
     "src/features/tasks": [
       "src/lib/dateTimeText",
       "src/lib/useToday",

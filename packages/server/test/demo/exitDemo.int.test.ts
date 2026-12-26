@@ -48,7 +48,7 @@ test("exiting the demo restores only the default terms on their seeded week with
   const draft = await patterns.saveWorkingPattern(owner, {
     termsId,
     minutes: [480, 480, 480, 480, 480, 0, 0],
-    bankHolidayCalendar: "england_and_wales",
+    bankHolidayCalendar: "GB-ENG",
   });
   await termsPublishService(orm).publishTerms(owner, {
     termsId,
@@ -72,7 +72,7 @@ test("exiting the demo restores only the default terms on their seeded week with
         {
           status: "published",
           minutes: [450, 450, 450, 450, 450, 0, 0],
-          bankHolidayCalendar: "england_and_wales",
+          bankHolidayCalendar: "GB-ENG",
         },
       ],
     },

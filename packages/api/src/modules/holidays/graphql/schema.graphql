@@ -1,0 +1,28 @@
+"A country and its public holiday calendars."
+type HolidayCountry {
+  "Two letters, such as `DE`."
+  code: String!
+  name: String!
+  "The calendars to pick from, the whole country first; empty while its dates are not known."
+  calendars: [HolidayCalendar!]!
+}
+
+"Whose public holidays apply: a whole country's or one region's."
+type HolidayCalendar {
+  "Such as `DE-BY`, or `DE` for the whole country."
+  code: String!
+  "The region's name; null for the whole country."
+  name: String
+}
+
+type PublicHoliday {
+  date: Date!
+  name: String!
+}
+
+type Query {
+  "Every country by name. For signed-in people or the setup session."
+  holidayCountries: [HolidayCountry!]!
+  "One calendar's public holidays in a year, oldest first; empty when that year's dates are not known. For signed-in people or the setup session."
+  publicHolidays(calendar: String!, year: Int!): [PublicHoliday!]!
+}

@@ -22,7 +22,7 @@ test("a managed owner completes setup with time off over GraphQL", async () => {
   try {
     const response = await browser.graphql(`mutation {
       system { completeSetup(input: { ownerName: { firstName: "Avery", lastName: "Stone" }, timeOff: {
-        terms: [{ bankHolidayCalendar: ENGLAND_AND_WALES workingWeek: MONDAY_TO_FRIDAY_7_5_HOURS annualLeavePolicyKey: UK_STATUTORY_MINIMUM }]
+        terms: [{ bankHolidayCalendar: "GB-ENG" workingWeek: MONDAY_TO_FRIDAY_7_5_HOURS annualLeavePolicyKey: UK_STATUTORY_MINIMUM }]
         locationTerms: []
       } }) { setup { id step } error { __typename ... on Error { message } } } }
     }`);

@@ -1,5 +1,6 @@
 import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
-import { type CalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import type { BankHolidayCalendar } from "@getbroccoli/sdk/bankHolidays";
+import { type CalendarDate, coversDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
@@ -16,7 +17,7 @@ import {
   workingWeeksOf,
 } from "@getbroccoli/sdk/employees";
 
-import { employeeRepository, workingPatternRepository } from "../../db";
+import { employeeRepository, termsRepository, workingPatternRepository } from "../../db";
 import { parseEmployeeIds } from "../../domain";
 import { readMemberships } from "./membershipsAfterMove";
 import { type EmploymentTerms, readEmploymentTerms } from "./readEmploymentTerms";
@@ -41,6 +42,8 @@ export interface EmployeeWorkingPatternService {
     ctx: SecurityContext,
     input: { employeeIds: readonly string[]; move?: TermsMovePreview; from?: CalendarDate },
   ) => Promise<Map<string, EmploymentTerms>>;
+  /** Whose public holidays the signed-in person has today; the default terms' without a working week. */
+  readMyHolidayCalendar: (ctx: SecurityContext) => Promise<BankHolidayCalendar>;
 }
 
 export function createEmployeeWorkingPatternService({
@@ -70,7 +73,33 @@ export function createEmployeeWorkingPatternService({
     },
 
     readEmploymentTerms: (ctx, input) => readEmploymentTerms({ transact, today }, ctx, input),
+
+    async readMyHolidayCalendar(ctx) {
+      if (!ctx.user) {
+        throw new ApplicationError("UNAUTHENTICATED", "Sign in to do this.");
+      }
+      const { employeeId } = ctx.user;
+      const date = today();
+      return transact(async (tx) => {
+        const own = employeeId
+          ? (await readTimelines(tx, [employeeId])).timelines
+              .get(employeeId)
+              ?.getVersionOnDate(date)
+          : null;
+        return (own ?? (await defaultWeekOn(tx, date))).bankHolidayCalendar;
+      });
+    },
   };
+}
+
+/** The default terms' working week on `date`; they always have one. */
+async function defaultWeekOn(tx: Tx, date: CalendarDate): Promise<PatternVersion> {
+  const repository = workingPatternRepository(tx);
+  const termsId = await termsRepository(tx).findDefaultTermsId();
+  const assignments = await repository.findAssignments({ termsIds: [termsId] });
+  const { versionId } = assignments.find((assignment) => coversDate(assignment, date))!;
+  const versions = (await repository.findPatterns()).flatMap(({ versions: all }) => all);
+  return versions.find(({ id }) => id === versionId)!;
 }
 
 /** Each employee's working weeks from `from` to `until`, in `tx`, which sees people it created, as if after `move`; assumes every id names an employee. */

@@ -11,7 +11,7 @@ A manual check of Settings › People › Employment terms, the list and one set
 
 - [ ] The page reads "Employment terms" with the line about working weeks and time off rules.
 - [ ] One row, "England and Wales" with a "Default" pill and "England and Wales bank holidays" under it.
-- [ ] Working week reads "Mon–Fri, 7.5 hours"; Annual leave "28 days incl. bank holidays"; People "38", the demo's people employed today; two start later.
+- [ ] Working week reads "Mon–Fri, 7.5 hours"; Annual leave "28 days incl. public holidays"; People "38", the demo's people employed today; two start later.
 - [ ] "People without a location start on the default terms." sits under the table.
 - [ ] A "New terms" button sits top right.
 
@@ -19,8 +19,8 @@ A manual check of Settings › People › Employment terms, the list and one set
 
 - [ ] Clicking the row, or its name with the keyboard, opens the terms over the list at `/settings/terms/<id>`; Close, × and Escape go back to `/settings/terms`.
 - [ ] The header reads "England and Wales", "Default", "38 people"; no locations show anywhere on the terms.
-- [ ] Working week shows Mon to Fri at "7.5", Sat and Sun "Off", "Hours a week 37.5", "Bank holidays England and Wales".
-- [ ] Time off lists Annual leave "From a balance · 28 days a year, bank holidays included · Leave year from 1 January", then Sickness, Family leave and Other "Recorded, doesn't count", each with its icon.
+- [ ] Working week shows Mon to Fri at "7.5", Sat and Sun "Off", "Hours a week 37.5", "Public holidays England and Wales".
+- [ ] Time off lists Annual leave "From a balance · 28 days a year, public holidays included · Leave year from 1 January", then Sickness, Family leave and Other "Recorded, doesn't count", each with its icon.
 - [ ] History, below the sections as on a person's panel, reads "Broccoli set up England and Wales" with "Time off turned on"; a setup the owner finished names the owner.
 - [ ] Working week and each offered type have "Edit", each offered type "Stop", and "Add time off type" sits under the list; no "What changes" until a section is open.
 - [ ] The header has a ⋯ menu with "Rename", "Clone" and a disabled "Delete England and Wales" reading "The default terms stay, because people without a location start on them."
@@ -28,7 +28,7 @@ A manual check of Settings › People › Employment terms, the list and one set
 
 ## Create, rename, clone and delete
 
-- [ ] "New terms" opens a dialog with Name, its hint, and "Bank holidays" set to the default terms' ones; the footer says it starts with a Mon–Fri week and no time off.
+- [ ] "New terms" opens a dialog with Name, its hint, and "Public holidays" set to the default terms' country and region; the footer says it starts with a Mon–Fri week and no time off.
 - [ ] Creating with an empty name says "Enter a name."; with 101 characters "Use 100 characters or fewer."; with " england and wales " "There are already terms called England and Wales."
 - [ ] Creating "Senior staff" on Scotland bank holidays opens its stack: "0 people", a "Draft" pill by the name and "Publish" in the header, Working week "No working week yet" with the line "Draft Mon–Fri, 7.5 hours, Scotland bank holidays" and "Discard", every type "Not offered here" and History "You created Senior staff". The list shows it after England and Wales with a "Draft" pill and "No working week yet". Opening "New terms" again shows an empty name and the default terms' bank holidays.
 - [ ] "Publish" on Senior staff publishes at once, without a dialog: "Changes published for Senior staff.", Mon to Fri at "7.5", no "Draft" pill, and History "You changed the working week to Mon–Fri, 7.5 hours from 1 Jan <this year>".
@@ -42,7 +42,7 @@ A manual check of Settings › People › Employment terms, the list and one set
 
 ## Change the working week
 
-- [ ] "Edit" on Working week opens it in place with a dark border: seven hour fields from today's week and "Bank holidays"; no "Applies from" and no "What changes".
+- [ ] "Edit" on Working week opens it in place with a dark border: seven hour fields from today's week and "Public holidays" with a country and a region to search and pick; no "Applies from" and no "What changes".
 - [ ] Set Mon to Thu to 8 and Fri to 0: the hint reads "32 hours a week, over 4 days. Was Mon–Fri, 7.5 hours."; the footer reads "Saving keeps the change unpublished until you publish the terms." beside Cancel and Save.
 - [ ] 7.3 hours or all days 0 each show their message and keep Save off.
 - [ ] Save shows "Working week saved for England and Wales. Publish the terms to apply it.", today's week unchanged, and under it "Draft Mon–Thu, 8 hours, England and Wales bank holidays" with "Discard"; the header shows a "Draft" pill and "Publish"; History has no new line and nobody's allowance changes.
@@ -51,10 +51,10 @@ A manual check of Settings › People › Employment terms, the list and one set
 
 ## Change a type's rules
 
-- [ ] "Edit" on Annual leave opens it with "Counts", "Allowance" 28, "Bank holidays on top" off and "Leave year From 1 January"; every choice under "Counts" is enabled and there is no "Applies from".
+- [ ] "Edit" on Annual leave opens it with "Counts", "Allowance" 28, "Public holidays on top" off and "Leave year From 1 January"; every choice under "Counts" is enabled and there is no "Applies from".
 - [ ] Typing 30 shows "Changed: 28 → 30 days" and "Not saved" in the row.
 - [ ] 367, 20.3 or an empty allowance shows "Enter a number of days from 0 to 366." and keeps Save off.
-- [ ] Save shows "Annual leave saved for England and Wales. Publish the terms to apply it." and the row's line "Draft From a balance · 30 days a year, bank holidays included · Leave year from 1 January" with "Discard"; today's line still reads 28 days.
+- [ ] Save shows "Annual leave saved for England and Wales. Publish the terms to apply it." and the row's line "Draft From a balance · 30 days a year, public holidays included · Leave year from 1 January" with "Discard"; today's line still reads 28 days.
 
 ## Publish
 
@@ -69,7 +69,7 @@ A manual check of Settings › People › Employment terms, the list and one set
 
 ## Cancel a planned change
 
-- [ ] "Cancel change" asks "Cancel this change?" with "Annual leave stays at 28 days a year, bank holidays included, for the 38 people on England and Wales.", "Keep change" and "Cancel change".
+- [ ] "Cancel change" asks "Cancel this change?" with "Annual leave stays at 28 days a year, public holidays included, for the 38 people on England and Wales.", "Keep change" and "Cancel change".
 - [ ] "Keep change" closes it; "Cancel change" shows "Change cancelled.", removes the planned line and adds "You cancelled the change to Annual leave from 1 Jan <next year>" to History.
 
 ## Offer a type

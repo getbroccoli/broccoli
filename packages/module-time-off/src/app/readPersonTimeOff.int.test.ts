@@ -165,7 +165,7 @@ test("reads Annual leave rules after a previewed move without changing today's r
   const employee = await seed.employee({ startDate: "2024-03-01" });
   const scotland = await termsService(orm, { today: "2026-11-09" }).createTerms(OWNER, {
     name: "Scotland",
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   await giveTermsPolicies(orm, transact, {
     termsId: await seed.defaultTermsId(),

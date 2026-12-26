@@ -67,7 +67,7 @@ test("refuses a holder of time off settings only creating terms", async ({ orm, 
   await expect(
     termsService(orm).createTerms(coordinator, {
       name: "Scotland",
-      bankHolidayCalendar: "scotland",
+      bankHolidayCalendar: "GB-SCT",
     }),
   ).rejects.toMatchObject({ code: "FORBIDDEN" });
 });

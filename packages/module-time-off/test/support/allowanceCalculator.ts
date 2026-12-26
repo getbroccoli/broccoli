@@ -31,12 +31,12 @@ export function allowanceInputs(): AllowanceInputs {
       {
         startDate: calendarDate("2026-01-01"),
         minutes: [450, 450, 450, 450, 450, 0, 0],
-        bankHolidayCalendar: "england_and_wales",
+        bankHolidayCalendar: "GB-ENG",
       },
     ],
     bankHolidays: new Map([
       [
-        "england_and_wales",
+        "GB-ENG",
         [
           "2026-01-01",
           "2026-04-03",
@@ -49,7 +49,7 @@ export function allowanceInputs(): AllowanceInputs {
         ].map(calendarDate),
       ],
       [
-        "scotland",
+        "GB-SCT",
         [
           "2026-01-01",
           "2026-01-02",

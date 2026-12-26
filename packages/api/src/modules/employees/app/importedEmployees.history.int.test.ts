@@ -26,7 +26,7 @@ test("deleting all employees purges working pattern history", async ({ orm, seed
   const draft = await patterns.saveWorkingPattern(OWNER, {
     termsId,
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   await termsPublishService(orm).publishTerms(OWNER, {
     termsId,

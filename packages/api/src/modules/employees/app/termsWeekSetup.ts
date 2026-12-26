@@ -67,6 +67,6 @@ export async function resetDefaultPattern(tx: Tx): Promise<void> {
   await patterns.deleteUnassignedPatterns();
   await giveWeek(tx, defaultTermsId, {
     ...STANDARD_WEEKS.monday_to_friday_7_5_hours,
-    bankHolidayCalendar: "england_and_wales",
+    bankHolidayCalendar: "GB-ENG",
   });
 }

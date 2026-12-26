@@ -114,7 +114,7 @@ it("uses the new terms' assignment after a membership change", () => {
     direct: [],
     terms: [
       { termsId: "england", startDate: null, endDate: date("2026-06-15") },
-      { termsId: "scotland", startDate: date("2026-06-16"), endDate: null },
+      { termsId: "GB-SCT", startDate: date("2026-06-16"), endDate: null },
     ],
     version: (versionId: string) => versionId,
     termsAssignments: (termsId) => [assignment(termsId)],
@@ -129,8 +129,8 @@ it("uses the new terms' assignment after a membership change", () => {
       endDate: "2026-06-15",
     },
     {
-      versionId: "scotland",
-      version: "scotland",
+      versionId: "GB-SCT",
+      version: "GB-SCT",
       source: "from_their_terms",
       startDate: "2026-06-16",
       endDate: "2026-06-30",

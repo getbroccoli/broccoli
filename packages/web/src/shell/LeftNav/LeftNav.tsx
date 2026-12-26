@@ -1,6 +1,7 @@
 import { useQuery } from "@apollo/client/react";
 import {
   AppWindow,
+  CalendarStar,
   CaretLeft,
   CheckSquare,
   FileText,
@@ -68,6 +69,7 @@ export function LeftNav() {
     },
     { to: "/people", label: t("nav.people"), icon: Users },
     { to: "/documents", label: t("nav.documents"), icon: FileText },
+    { to: "/holidays", label: t("nav.holidays"), icon: CalendarStar },
     ...moduleMain.map(moduleNavItem),
     ...useManualProcessItems(),
     ...appPageItems,

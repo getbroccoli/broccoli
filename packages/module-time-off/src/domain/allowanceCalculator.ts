@@ -10,6 +10,8 @@ import {
   weekdayOf,
 } from "@getbroccoli/sdk/dates";
 
+import { isUkCalendar } from "./ukCalendar";
+
 /** Everything one allowance's target depends on. */
 export interface AllowanceInputs {
   leaveYear: { start: CalendarDate; end: CalendarDate };
@@ -124,7 +126,7 @@ interface Part {
   until: CalendarDate;
   policy: DatedPolicy;
   minutes: WeekdayMinutes;
-  bankHolidays: readonly CalendarDate[];
+  bankHolidayCalendar: BankHolidayCalendar | null;
 }
 
 type Identity = Pick<CalculatedAllowanceLine, "kind" | "allowanceRuleId" | "bankHolidayDate">;
@@ -147,13 +149,11 @@ function keptParts(inputs: AllowanceInputs): Part[] {
       isWithin(from, startDate, endDate),
     );
     const week = inputs.workingWeeks.findLast(({ startDate }) => startDate <= from);
-    const { minutes, bankHolidayCalendar } = week ?? {};
-    if (!employed || policy?.balance !== "balance_from_allowance" || !minutes) {
+    if (!employed || policy?.balance !== "balance_from_allowance" || !week?.minutes) {
       return [];
     }
-    const bankHolidays =
-      (bankHolidayCalendar && inputs.bankHolidays.get(bankHolidayCalendar)) || [];
-    return [{ from, until, policy, minutes, bankHolidays }];
+    const { minutes, bankHolidayCalendar } = week;
+    return [{ from, until, policy, minutes, bankHolidayCalendar }];
   });
 }
 
@@ -198,10 +198,28 @@ function addPart(lines: Lines, inputs: AllowanceInputs, part: Part): void {
       );
     }
   }
-  if (part.policy.bankHolidays === "bank_holidays_on_top_of_allowance") {
-    const inYear = part.bankHolidays.filter((date) =>
-      isWithin(date, leaveYear.start, leaveYear.end),
-    );
+  addBankHolidays(lines, inputs, part, share);
+}
+
+/**
+ * The bank holidays a part grants on top and the ones it takes. Outside the UK a holiday on top of
+ * the allowance is simply a day off, so it neither grants nor takes.
+ */
+function addBankHolidays(
+  lines: Lines,
+  { leaveYear, bankHolidays }: AllowanceInputs,
+  part: Part,
+  share: Big,
+): void {
+  const { bankHolidayCalendar: calendar, minutes, policy } = part;
+  const onTop = policy.bankHolidays === "bank_holidays_on_top_of_allowance";
+  if (onTop && calendar && !isUkCalendar(calendar)) {
+    return;
+  }
+  const dates = (calendar && bankHolidays.get(calendar)) || [];
+  if (onTop) {
+    const inYear = dates.filter((date) => isWithin(date, leaveYear.start, leaveYear.end));
+    const daysPerWeek = Big(minutes.filter(isWorkingDay).length);
     const identity = {
       kind: "bank_holiday_allowance_grant",
       allowanceRuleId: null,
@@ -214,13 +232,13 @@ function addPart(lines: Lines, inputs: AllowanceInputs, part: Part): void {
       daysPerWeek.times(inYear.length).div(FULL_TIME_DAYS_PER_WEEK).times(share),
     );
   }
-  for (const date of part.bankHolidays.filter((date) => isWithin(date, part.from, part.until))) {
+  for (const date of dates.filter((date) => isWithin(date, part.from, part.until))) {
     const identity = {
       kind: "bank_holiday_taken",
       allowanceRuleId: null,
       bankHolidayDate: date,
     } as const;
-    addAmount(lines, identity, part, Big(isWorkingDay(part.minutes[weekdayOf(date)]!) ? -1 : 0));
+    addAmount(lines, identity, part, Big(isWorkingDay(minutes[weekdayOf(date)]!) ? -1 : 0));
   }
 }
 

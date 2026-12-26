@@ -102,7 +102,7 @@ test("invariant: a bank holiday costs one day on a working day and zero otherwis
       fc.boolean(),
       (minutes, startDay, scotland) => {
         const inputs = allowanceInputs();
-        const calendar = scotland ? "scotland" : "england_and_wales";
+        const calendar = scotland ? "GB-SCT" : "GB-ENG";
         inputs.employments = [{ startDate: dayOf2026(startDay), endDate: null }];
         inputs.workingWeeks = [
           {

@@ -20,7 +20,7 @@ test("creates trimmed terms with the chosen bank holidays and an unpublished Mon
 
   const created = await service.createTerms(ADMIN, {
     name: "  Senior staff  ",
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
 
   expect(created).toMatchObject({
@@ -35,7 +35,7 @@ test("creates trimmed terms with the chosen bank holidays and an unpublished Mon
       status: "draft",
       revision: 1,
       minutes: [450, 450, 450, 450, 450, 0, 0],
-      bankHolidayCalendar: "scotland",
+      bankHolidayCalendar: "GB-SCT",
     },
   });
   expect(await service.readTerms(ADMIN, created.id)).toEqual(created);
@@ -45,7 +45,7 @@ test("creates trimmed terms with the chosen bank holidays and an unpublished Mon
 test("offers no time off type on new terms", async ({ orm }) => {
   const created = await termsService(orm, { today: "2026-11-06" }).createTerms(ADMIN, {
     name: "Senior staff",
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
 
   const result = await timeOffService(orm).readTermsTimeOff(ADMIN, [created.id]);
@@ -71,7 +71,7 @@ test.for([
   const before = await service.readTerms(ADMIN, id);
 
   await expect(
-    service.createTerms(ADMIN, { name, bankHolidayCalendar: "scotland" }),
+    service.createTerms(ADMIN, { name, bankHolidayCalendar: "GB-SCT" }),
   ).rejects.toMatchObject({ code: "INVALID_INPUT", fieldErrors: [{ field: "name", code }] });
 
   expect(await service.readTerms(ADMIN, id)).toEqual(before);
@@ -86,7 +86,7 @@ test("refuses creating a name other terms have, ignoring case and surrounding sp
   const service = termsService(orm, { today: "2026-11-06" });
 
   await expect(
-    service.createTerms(ADMIN, { name: " scotland ", bankHolidayCalendar: "scotland" }),
+    service.createTerms(ADMIN, { name: " scotland ", bankHolidayCalendar: "GB-SCT" }),
   ).rejects.toMatchObject({
     code: "INVALID_INPUT",
     fieldErrors: [{ field: "name", code: "taken" }],
@@ -101,7 +101,7 @@ test("writes one created history line naming the terms", async ({ orm }) => {
 
   const created = await service.createTerms(ADMIN, {
     name: "Senior staff",
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
 
   const history = await service.readTermsHistory(ADMIN, created.id, {});
@@ -229,7 +229,7 @@ test("deletes terms nobody was ever on even with an offered type", async ({ orm,
   const service = termsService(orm, { today: "2026-11-06" });
   const { id } = await service.createTerms(ADMIN, {
     name: "Senior staff",
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   await giveTermsPolicies(orm, transact, {
     termsId: id,
@@ -324,7 +324,7 @@ test("refuses an employee creating terms", async ({ orm, seed }) => {
   const before = await service.readTerms(ADMIN, id);
 
   await expect(
-    service.createTerms(EMPLOYEE, { name: "Senior staff", bankHolidayCalendar: "scotland" }),
+    service.createTerms(EMPLOYEE, { name: "Senior staff", bankHolidayCalendar: "GB-SCT" }),
   ).rejects.toMatchObject({ code: "FORBIDDEN" });
 
   expect(await service.readTerms(ADMIN, id)).toEqual(before);

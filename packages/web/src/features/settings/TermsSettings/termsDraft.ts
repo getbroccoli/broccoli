@@ -1,18 +1,41 @@
 import { utcDay } from "@getbroccoli/web-sdk/format";
-import { shortDate, type WeekMinutes, weekSummary } from "@getbroccoli/web-sdk/terms";
+import {
+  holidaysOf,
+  shortDate,
+  versionOn,
+  type WeekMinutes,
+  weekSummary,
+} from "@getbroccoli/web-sdk/terms";
 
 import { t } from "@/i18n";
 
 /** A box in "What changes": the new value, and from when. */
 export type ChangeBox = { title: string; detail: string };
 
-/** The box in "What changes" for the week: the new week, and from when. */
-export function weekChangeBox(week: WeekMinutes, startDate: string): ChangeBox {
+/**
+ * The box in "What changes" for the week: the new week, with its public holidays unless `planned`
+ * already has them by then, and from when.
+ */
+export function weekChangeBox(
+  week: WeekMinutes & Holidays,
+  startDate: string,
+  planned: readonly (Holidays & { startDate: string; endDate?: string | null })[],
+): ChangeBox {
+  const before = versionOn(planned, startDate);
+  const holidays = holidaysOf(week.bankHolidayCalendar, week.bankHolidayCalendarName);
+  const summary = weekSummary(week);
   return {
-    title: t("terms.edit.week.changeTitle", { week: weekSummary(week) }),
+    title: t("terms.edit.week.changeTitle", {
+      week:
+        before?.bankHolidayCalendar === week.bankHolidayCalendar
+          ? summary
+          : `${summary}, ${holidays}`,
+    }),
     detail: fromDate(startDate),
   };
 }
+
+type Holidays = { bankHolidayCalendar: string; bankHolidayCalendarName: string };
 
 /** "the 6 people", "the 1 person", or "people" while the count is loading. */
 export function peopleText(people: number | null): string {

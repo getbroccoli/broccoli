@@ -22,13 +22,13 @@ test("saving creates then updates the same unpublished week and raises its revis
   const first = await service.saveWorkingPattern(ADMIN, {
     termsId,
     minutes: [450, 450, 450, 450, 0, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
 
   const saved = await service.saveWorkingPattern(ADMIN, {
     termsId,
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "northern_ireland",
+    bankHolidayCalendar: "GB-NIR",
   });
 
   expect(saved).toMatchObject({
@@ -38,7 +38,7 @@ test("saving creates then updates the same unpublished week and raises its revis
     status: "draft",
     revision: 2,
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "northern_ireland",
+    bankHolidayCalendar: "GB-NIR",
   });
   expect(await termsService(orm).readTerms(OWNER, termsId)).toMatchObject({
     unpublishedWorkingWeek: saved,
@@ -59,13 +59,13 @@ test("terms sharing a published pattern keep separate unpublished weeks", async 
   const first = await service.saveWorkingPattern(OWNER, {
     termsId: firstTermsId,
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
 
   const other = await service.saveWorkingPattern(OWNER, {
     termsId: otherTermsId,
     minutes: [360, 360, 360, 360, 360, 0, 0],
-    bankHolidayCalendar: "england_and_wales",
+    bankHolidayCalendar: "GB-ENG",
   });
 
   expect(other).toMatchObject({
@@ -99,7 +99,7 @@ test("saving and discarding leave working weeks, allowances and history unchange
   const draft = await service.saveWorkingPattern(OWNER, {
     termsId,
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
 
   expect(await service.readWorkingWeeks(OWNER, period)).toEqual(weeks);
@@ -119,7 +119,7 @@ test("saving and discarding leave working weeks, allowances and history unchange
 test("discarding a new terms' only version removes its pattern", async ({ orm }) => {
   const terms = await termsService(orm).createTerms(OWNER, {
     name: "New terms",
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   const draft = terms.unpublishedWorkingWeek!;
 
@@ -143,7 +143,7 @@ test("saving after publication creates a new version and never edits the publish
   const first = await service.saveWorkingPattern(OWNER, {
     termsId,
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   await termsPublishService(orm).publishTerms(OWNER, {
     termsId,
@@ -158,7 +158,7 @@ test("saving after publication creates a new version and never edits the publish
   const next = await service.saveWorkingPattern(OWNER, {
     termsId,
     minutes: [360, 360, 360, 360, 360, 0, 0],
-    bankHolidayCalendar: "england_and_wales",
+    bankHolidayCalendar: "GB-ENG",
   });
 
   expect(next.id).not.toBe(first.id);
@@ -208,7 +208,7 @@ test("saving before the first planned week starts keeps its pattern and replaces
 }) => {
   const terms = await termsService(orm).createTerms(OWNER, {
     name: "Scotland",
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   const first = terms.unpublishedWorkingWeek!;
   const publisher = termsPublishService(orm);
@@ -222,7 +222,7 @@ test("saving before the first planned week starts keeps its pattern and replaces
   const draft = await workingPatternService(orm).saveWorkingPattern(OWNER, {
     termsId: terms.id,
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   await publisher.publishTerms(OWNER, {
     termsId: terms.id,

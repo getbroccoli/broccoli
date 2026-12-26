@@ -24,7 +24,7 @@ it("compares the new working week's hours and days with the old week", () => {
 
 const week: WeekDraft = {
   hours: ["8", "8", "8", "8", "0", "0", "0"],
-  calendar: "SCOTLAND",
+  calendar: "GB-SCT",
 };
 
 const currentWeek = {

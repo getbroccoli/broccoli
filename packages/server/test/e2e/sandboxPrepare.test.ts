@@ -122,7 +122,7 @@ prepareTest(
     ).toEqual([
       {
         name: "England and Wales",
-        bank_holiday_calendar: "england_and_wales",
+        bank_holiday_calendar: "GB-ENG",
         monday_minutes: 450,
         tuesday_minutes: 450,
         wednesday_minutes: 450,

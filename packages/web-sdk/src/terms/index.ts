@@ -9,6 +9,8 @@ export {
   type TermsMove,
   type TermsTabEdit,
 } from "./employmentTermsPart";
+export { HolidayCalendarPicker } from "./HolidayCalendarPicker";
+export { holidaysOf, isUkCalendar } from "./holidaysText";
 export { ReturnDateField } from "./ReturnDateField";
 export { StartChoice } from "./StartChoice";
 export { changeLineOn, rowOf, ruleSourceLabel } from "./termsRow";

@@ -86,7 +86,7 @@ export const bookingEn = {
   "timeOff.details.deductedFrom": "{days} deducted from {type}",
   "timeOff.details.dayCost": "{part} · {days}",
   "timeOff.details.notWorkingDay": "Non-working day",
-  "timeOff.details.bankHoliday": "Bank holiday",
+  "timeOff.details.bankHoliday": "Public holiday",
   "timeOff.details.requestedOn": "Requested on {date}",
   "timeOff.status.approved": "Approved",
   "timeOff.status.rejected": "Rejected",

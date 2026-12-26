@@ -1,5 +1,20 @@
 # @getbroccoli/web-sdk
 
+## 0.1.83
+
+### Added
+
+- `HolidayCalendarPicker` in `@getbroccoli/web-sdk/terms`: picks a country, then a region, whose public holidays apply. It takes a fixed width from 640px, and the full width below.
+- `holidaysOf` in `@getbroccoli/web-sdk/terms`: a calendar's holidays in words, "Scotland bank holidays" or "Germany – Berlin public holidays"; `isUkCalendar` tells the two apart.
+
+### Changed
+
+- `BankHolidayCalendar` left `@getbroccoli/web-sdk/graphql`: the API answers a calendar as a string with its code, such as `GB-SCT`.
+
+### What to change in your module
+
+- Import the `BankHolidayCalendar` type from `@getbroccoli/sdk/bankHolidays`, and replace `BankHolidayCalendar.Scotland` with `"GB-SCT"`.
+
 ## 0.1.82
 
 ### Added

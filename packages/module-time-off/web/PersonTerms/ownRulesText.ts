@@ -95,7 +95,7 @@ export function termsRulesSavedToast({
 }
 
 /**
- * A type's rules as its row reads them: "20 days a year, bank holidays on top", in days for the
+ * A type's rules as its row reads them: "20 days a year, public holidays on top", in days for the
  * person's own working week, recorded only, or `notOffered` for the person's own stop (no rules).
  */
 export function describeRules(

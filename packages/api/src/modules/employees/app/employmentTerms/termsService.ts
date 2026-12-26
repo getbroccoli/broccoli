@@ -5,7 +5,6 @@ import { isForeignKeyViolation, type Orm, type Tx } from "@getbroccoli/sdk/db";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 import type { Connection, PageArgs } from "@getbroccoli/sdk/db";
-import type { BankHolidayCalendar } from "@getbroccoli/sdk/bankHolidays";
 import { type PatternWeek, STANDARD_WEEKS, type TermsPartPort } from "@getbroccoli/sdk/employees";
 import type { HistoryLine, RecordOperation } from "@getbroccoli/sdk/records";
 
@@ -13,6 +12,7 @@ import {
   createRecordHistoryReaderService,
   createRecordHistoryService,
 } from "../../../../core/records";
+import { parseHolidayCalendar } from "../../../holidays";
 import { termsRepository, workingPatternRepository } from "../../db";
 import { deleteRefusal, parseTermsName } from "../../domain";
 import { readTermsOverviews, type TermsOverview } from "./readTermsOverviews";
@@ -36,7 +36,7 @@ export interface TermsService {
    */
   createTerms: (
     ctx: SecurityContext,
-    input: { name: string; bankHolidayCalendar: BankHolidayCalendar },
+    input: { name: string; bankHolidayCalendar: string },
   ) => Promise<TermsOverview>;
   /** Changes the terms' name when given; null is refused, since terms always have one. Admins only. */
   updateTerms: (
@@ -84,9 +84,10 @@ export function createTermsService({
     },
     readTermsHistory: (ctx, termsId, args) => history.readHistory(ctx, "terms", termsId, args),
 
-    async createTerms(ctx, { name: givenName, bankHolidayCalendar }) {
+    async createTerms(ctx, input) {
       ctx.require("employees.MANAGE_TERMS");
-      const name = parseTermsName(givenName);
+      const name = parseTermsName(input.name);
+      const bankHolidayCalendar = parseHolidayCalendar(input.bankHolidayCalendar);
       const termsId = await transact(async (tx) => {
         const id = await termsRepository(tx).insert(name);
         await addUnpublishedWeek(tx, id, {

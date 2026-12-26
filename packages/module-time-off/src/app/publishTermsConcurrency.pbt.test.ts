@@ -29,7 +29,7 @@ test("property: concurrent publishes of the same drafts leave one winner and con
         // Arrange
         const place = await seedTermsWithPeople({ orm, seed, transact });
         const versions = await saveDrafts(orm, place.termsId, {
-          week: { minutes: [minutes, 0, 0, 0, 0, 0, 0], bankHolidayCalendar: "scotland" },
+          week: { minutes: [minutes, 0, 0, 0, 0, 0, 0], bankHolidayCalendar: "GB-SCT" },
           rules: {
             balance: "balance_from_allowance",
             entitlementDays: halfDays / 2,

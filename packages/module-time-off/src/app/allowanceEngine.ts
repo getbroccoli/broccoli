@@ -1,7 +1,6 @@
 import { addYears, type CalendarDate } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
-import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
-import { BANK_HOLIDAY_CALENDARS, type BankHolidays } from "@getbroccoli/sdk/bankHolidays";
+import type { BankHolidays } from "@getbroccoli/sdk/bankHolidays";
 import type { Employees } from "@getbroccoli/sdk/employees";
 
 import {
@@ -11,6 +10,7 @@ import {
   timeOffPolicyRepository,
   timeOffRepository,
 } from "../db";
+import { readBankHolidaysOf } from "./readBankHolidaysOf";
 import { datedPolicies, type Person, readPeople } from "./readPeople";
 import {
   type AllowanceCause,
@@ -154,19 +154,15 @@ async function readFigures(
     .map(({ leaveYearEnd }) => leaveYearEnd)
     .toSorted()
     .at(-1)!;
-  const [weeks, holidays, sums] = await Promise.all([
+  const [weeks, sums] = await Promise.all([
     employees.trusted(tx).readWorkingWeeks({
       employeeIds: [...new Set(open.map(({ employeeId }) => employeeId))],
       from,
       until,
     }),
-    bankHolidays.read(PrincipalSecurityContext.system(), {
-      calendars: BANK_HOLIDAY_CALENDARS,
-      from,
-      until,
-    }),
     allowanceRepository(tx).findEngineSums(open.map(({ id }) => id)),
   ]);
+  const holidays = await readBankHolidaysOf(bankHolidays, weeks, { from, until });
   const holidayDates = new Map(
     [...holidays].map(([calendar, days]) => [calendar, days.map(({ date }) => date)]),
   );

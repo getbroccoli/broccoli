@@ -1,15 +1,10 @@
-import {
-  isInRecordScope,
-  PrincipalSecurityContext,
-  type RecordScope,
-  type SecurityContext,
-} from "@getbroccoli/sdk/security";
+import { isInRecordScope, type RecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
 import { invalidInput } from "@getbroccoli/sdk";
 import { parseUuid } from "@getbroccoli/sdk";
 import { type CalendarDate, daysBetween, isWithin } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
-import { BANK_HOLIDAY_CALENDARS, type BankHolidays } from "@getbroccoli/sdk/bankHolidays";
+import type { BankHolidays } from "@getbroccoli/sdk/bankHolidays";
 import { type Employees, parseDateField } from "@getbroccoli/sdk/employees";
 
 import {
@@ -28,6 +23,7 @@ import {
   type TimeOffType,
   totalCost,
 } from "../domain";
+import { readBankHolidaysOf } from "./readBankHolidaysOf";
 
 /** Who's out over a range, as the Time off page shows it. */
 export interface WhosOutService {
@@ -163,14 +159,11 @@ async function readFacts(
     until: [range.until, ...costed.map(({ days }) => days.at(-1)!.date)].toSorted().at(-1)!,
   };
   const approvedIds = costed.filter(({ status }) => status === "approved").map(({ id }) => id);
-  const [weeks, holidays, deductedDays] = await Promise.all([
+  const [weeks, deductedDays] = await Promise.all([
     employees.trusted(tx).readWorkingWeeks({ employeeIds, ...span }),
-    bankHolidays.read(PrincipalSecurityContext.system(), {
-      calendars: BANK_HOLIDAY_CALENDARS,
-      ...span,
-    }),
     allowanceRepository(tx).findDeductedDays(approvedIds),
   ]);
+  const holidays = await readBankHolidaysOf(bankHolidays, weeks, span);
   return {
     periods,
     weeks,

@@ -1,0 +1,10 @@
+query MyHolidayCalendar {
+  myHolidayCalendar
+}
+
+query PublicHolidays($calendar: String!, $year: Int!) {
+  publicHolidays(calendar: $calendar, year: $year) {
+    date
+    name
+  }
+}

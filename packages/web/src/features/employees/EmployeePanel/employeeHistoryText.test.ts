@@ -6,7 +6,7 @@ it("names the terms and date of a move", () => {
   const sentence = employeeChangeSentence({
     field: "terms",
     oldValue: JSON.stringify({ termsId: "england", startDate: "2026-12-01" }),
-    newValue: JSON.stringify({ termsId: "scotland", startDate: "2026-12-01" }),
+    newValue: JSON.stringify({ termsId: "GB-SCT", startDate: "2026-12-01" }),
     oldLabel: "England and Wales",
     newLabel: "Scotland",
   });
@@ -17,7 +17,7 @@ it("names the terms and date of a move", () => {
 it("names the terms and date of a cancelled move", () => {
   const sentence = employeeChangeSentence({
     field: "terms",
-    oldValue: JSON.stringify({ termsId: "scotland", startDate: "2026-12-01" }),
+    oldValue: JSON.stringify({ termsId: "GB-SCT", startDate: "2026-12-01" }),
     newValue: null,
     oldLabel: "Scotland",
     newLabel: null,
@@ -75,6 +75,7 @@ it("describes giving a person their own working week", () => {
     field: "workingWeek",
     oldValue: JSON.stringify({ week: null, startDate: "2026-12-01" }),
     newValue: JSON.stringify({ week: fourDays, startDate: "2026-12-01" }),
+    newLabel: "England and Wales",
   });
 
   expect(sentence).toBe(
@@ -86,17 +87,18 @@ it("describes changing a person's own working week", () => {
   const sentence = employeeChangeSentence({
     field: "workingWeek",
     oldValue: JSON.stringify({
-      week: { minutes: [420, 420, 420, 420, 420, 0, 0], bankHolidayCalendar: "england_and_wales" },
+      week: { minutes: [420, 420, 420, 420, 420, 0, 0], bankHolidayCalendar: "GB-ENG" },
       startDate: "2026-12-01",
     }),
     newValue: JSON.stringify({
-      week: { ...fourDays, bankHolidayCalendar: "scotland" },
+      week: { ...fourDays, bankHolidayCalendar: "DE-BE" },
       startDate: "2026-12-01",
     }),
+    newLabel: "Germany – Berlin",
   });
 
   expect(sentence).toBe(
-    "changed their own working week to Mon–Thu, 8 hours · Scotland bank holidays from 1 Dec 2026",
+    "changed their own working week to Mon–Thu, 8 hours · Germany – Berlin public holidays from 1 Dec 2026",
   );
 });
 
@@ -122,5 +124,5 @@ it("describes cancelling a person's working-week change", () => {
 
 const fourDays = {
   minutes: [480, 480, 480, 480, 0, 0, 0],
-  bankHolidayCalendar: "england_and_wales",
+  bankHolidayCalendar: "GB-ENG",
 };

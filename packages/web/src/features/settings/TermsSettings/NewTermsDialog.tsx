@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { HolidayCalendarPicker } from "@getbroccoli/web-sdk/terms";
 import {
   Button,
   Dialog,
@@ -8,17 +9,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Label,
 } from "@getbroccoli/web-sdk/ui";
 
-import {
-  type BankHolidayCalendar,
-  CreateTermsDocument,
-  EmploymentTermsDocument,
-} from "@/__generated__/graphql";
+import { CreateTermsDocument, EmploymentTermsDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { calendarName } from "@/features/termsDisplay";
 import { nameError } from "./termsNameText";
 import { TermsNameField } from "./TermsNameField";
 
@@ -27,12 +22,12 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   /** Every set of terms' name, to name the one a taken name belongs to. */
   termsNames: readonly string[];
-  /** The default terms' bank holidays today, which new terms start with unless changed. */
-  defaultCalendar: BankHolidayCalendar;
+  /** The default terms' holiday calendar today, which new terms start with unless changed. */
+  defaultCalendar: string;
   onCreated: (termsId: string) => void;
 };
 
-/** Asks for new terms' name and bank holidays; they start on a Mon–Fri week with no time off. */
+/** Asks for new terms' name and public holidays; they start on a Mon–Fri week with no time off. */
 export function NewTermsDialog({
   open,
   onOpenChange,
@@ -86,19 +81,12 @@ export function NewTermsDialog({
             error={failed ? nameError(code, name, termsNames) : null}
           />
           <div className="flex flex-col gap-2">
-            <Label htmlFor="terms-calendar">{t("terms.new.bankHolidays")}</Label>
-            <select
-              id="terms-calendar"
-              className="h-9 rounded-lg border border-input bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            <span className="text-sm font-medium">{t("terms.new.publicHolidays")}</span>
+            <HolidayCalendarPicker
+              label={t("terms.new.publicHolidays")}
               value={calendar}
-              onChange={(event) => setCalendar(event.target.value as BankHolidayCalendar)}
-            >
-              {CALENDARS.map((option) => (
-                <option key={option} value={option}>
-                  {calendarName(option)}
-                </option>
-              ))}
-            </select>
+              onChange={setCalendar}
+            />
           </div>
           <DialogFooter className="items-center sm:justify-between">
             <p className="text-[13px] text-muted-foreground">{t("terms.new.note")}</p>
@@ -116,9 +104,3 @@ export function NewTermsDialog({
     </Dialog>
   );
 }
-
-const CALENDARS = [
-  "ENGLAND_AND_WALES",
-  "SCOTLAND",
-  "NORTHERN_IRELAND",
-] as const satisfies BankHolidayCalendar[];

@@ -123,8 +123,8 @@ sandboxTest(
         ).get(id);
       const weeks = await readWeeks(orm, fixture.other.id);
       expect(weeks).toMatchObject([
-        { minutes: [351, 372, 393, 414, 435, 56, 17], bankHolidayCalendar: "scotland" },
-        { minutes: [120, 0, 240, 0, 300, 0, 0], bankHolidayCalendar: "northern_ireland" },
+        { minutes: [351, 372, 393, 414, 435, 56, 17], bankHolidayCalendar: "GB-SCT" },
+        { minutes: [120, 0, 240, 0, 300, 0, 0], bankHolidayCalendar: "GB-NIR" },
       ]);
       expect(await readWeeks(sandbox.orm, sample!.id)).toEqual(weeks);
     } finally {

@@ -6,10 +6,6 @@ query TimeOffStep {
       daysForFiveDayWeek
       bankHolidaysOnTop
     }
-    bankHolidayCalendars {
-      calendar
-      countThisYear
-    }
   }
   import {
     id
@@ -18,6 +14,12 @@ query TimeOffStep {
       name
       peopleCount
     }
+  }
+}
+
+query BankHolidaysOfYear($calendar: String!, $year: Int!) {
+  publicHolidays(calendar: $calendar, year: $year) {
+    date
   }
 }
 

@@ -1,5 +1,4 @@
 import { type GraphqlContext, mutationPayload, toEnum } from "@getbroccoli/sdk/graphql";
-import type { BankHolidayCalendar } from "@getbroccoli/sdk/bankHolidays";
 
 import type { Resolvers, ResolversTypes } from "../../../core/graphql";
 import type {
@@ -69,6 +68,8 @@ export function createResolvers(
         services.countByDepartment(context.getActor(), filter),
       allTerms: (_parent, _args, context) => services.listTerms(context.getActor()),
       terms: (_parent, { id }, context) => services.readTerms(context.getActor(), id),
+      myHolidayCalendar: (_parent, _args, context) =>
+        services.readMyHolidayCalendar(context.getActor()),
       ...terms.Query,
     },
     EmployeeDepartmentGroup: departmentGroupResolvers(loaders),
@@ -229,10 +230,7 @@ export function createResolvers(
       createTerms: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["TermsCreatePayload"]>(
           async () => ({
-            terms: await services.createTerms(context.getActor(), {
-              name: input.name,
-              bankHolidayCalendar: input.bankHolidayCalendar.toLowerCase() as BankHolidayCalendar,
-            }),
+            terms: await services.createTerms(context.getActor(), input),
           }),
           ["INVALID_INPUT"],
         ),
@@ -260,7 +258,7 @@ export function createResolvers(
                 input.saturdayMinutes,
                 input.sundayMinutes,
               ],
-              bankHolidayCalendar: input.bankHolidayCalendar.toLowerCase(),
+              bankHolidayCalendar: input.bankHolidayCalendar,
             }),
           }),
           ["INVALID_INPUT"],

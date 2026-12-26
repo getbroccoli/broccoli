@@ -16,7 +16,7 @@ test("requires terms for the chosen default nation without changing terms", asyn
   transact,
 }) => {
   const input = scotlandTimeOffSetup();
-  input.defaultBankHolidayCalendar = "scotland";
+  input.defaultBankHolidayCalendar = "GB-SCT";
   input.terms = [input.terms[0]!];
   input.locationTerms = [];
   const termsBefore = await readTimeOffTerms(orm);
@@ -100,7 +100,7 @@ test("refuses two entries for one calendar", async ({ orm, transact }) => {
 
 test("refuses a location's calendar without corresponding terms", async ({ orm, transact }) => {
   const input = scotlandTimeOffSetup();
-  input.locationTerms = [{ locationName: "Belfast", bankHolidayCalendar: "northern_ireland" }];
+  input.locationTerms = [{ locationName: "Belfast", bankHolidayCalendar: "GB-NIR" }];
 
   await expect(
     transact((tx) => timeOffService(orm).turnOnTimeOff(OWNER, tx, input)),
@@ -143,4 +143,23 @@ test("a record-only policy on other terms already prevents turning time off on",
   expect(await readTimeOffTerms(orm)).toEqual(termsBefore);
   expect(await readTermsPolicies(orm, otherTermsId)).toEqual(otherPolicies);
   expect(await readTermsPolicies(orm, await seed.defaultTermsId())).toEqual([]);
+});
+
+test("refuses the UK statutory minimum once any calendar is outside the UK", async ({
+  orm,
+  transact,
+}) => {
+  const input = scotlandTimeOffSetup();
+  input.terms[1]!.bankHolidayCalendar = "DE-BE";
+  input.locationTerms = [{ locationName: "Berlin", bankHolidayCalendar: "DE-BE" }];
+  const termsBefore = await readTimeOffTerms(orm);
+
+  await expect(
+    transact((tx) => timeOffService(orm).turnOnTimeOff(OWNER, tx, input)),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "annualLeavePolicyKey", code: "invalid" }],
+  });
+
+  expect(await readTimeOffTerms(orm)).toEqual(termsBefore);
 });

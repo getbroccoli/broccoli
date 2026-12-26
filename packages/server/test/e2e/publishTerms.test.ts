@@ -116,7 +116,7 @@ test("an admin saves two sections and publishes them together, then publishes on
 test("an admin publishes new terms from their earliest change date", async ({ env }) => {
   const browser = await setUpEmploymentTerms(env);
   const response = await browser.graphql(`mutation {
-    employees { createTerms(input: { name: "Scotland", bankHolidayCalendar: SCOTLAND }) {
+    employees { createTerms(input: { name: "Scotland", bankHolidayCalendar: "GB-SCT" }) {
       terms { id earliestChange hasUnpublishedChanges workingWeek { id } unpublishedWorkingWeek { id revision } }
       error { __typename }
     } }
@@ -169,7 +169,7 @@ test("an admin publishes new terms from their earliest change date", async ({ en
       startDate: terms.earliestChange,
       endDate: null,
       mondayMinutes: 450,
-      bankHolidayCalendar: "SCOTLAND",
+      bankHolidayCalendar: "GB-SCT",
     },
   ]);
 });

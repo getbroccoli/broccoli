@@ -1,5 +1,21 @@
 # @getbroccoli/sdk
 
+## 0.2.21
+
+### Added
+
+- `BankHolidayCalendar` takes any country's code, such as `DE`, and any region's, such as `DE-BY`, beside the UK's.
+
+### Changed
+
+- `BankHolidayCalendar` is a string with a calendar's code: `GB-ENG`, `GB-SCT` and `GB-NIR` replace `england_and_wales`, `scotland` and `northern_ireland`. `parseBankHolidayCalendar`, `BankHolidays.read` and the terms setup still accept the old names; what Broccoli returns has the new codes.
+- `BANK_HOLIDAY_CALENDARS` is gone: the list of calendars grows with the built-in data.
+
+### What to change in your module
+
+- Compare a working week's `bankHolidayCalendar` with the new codes, such as `GB-SCT`.
+- Replace a list built from `BANK_HOLIDAY_CALENDARS` with `HolidayCalendarPicker` of `@getbroccoli/web-sdk/terms`.
+
 ## 0.2.20
 
 ### Added

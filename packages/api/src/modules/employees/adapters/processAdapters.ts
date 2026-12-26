@@ -110,7 +110,7 @@ function isBankHolidayIn(
     if (!calendar) return false;
     const days = holidays.get(calendar) ?? [];
     const year = date.slice(0, 4);
-    // Every UK calendar has bank holidays each year: none means the data ends before it.
+    // Every calendar has holidays each year: none means the data ends before it.
     if (!days.some((holiday) => holiday.date.startsWith(year))) {
       throw new ApplicationError("CONFLICT", `No bank holidays are known for ${year}.`);
     }

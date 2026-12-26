@@ -35,7 +35,7 @@ export function ruleLine(version: PolicyVersionText): string {
     : [t("terms.rule.fromBalance"), allowanceText(version), leaveYear].join(" · ");
 }
 
-/** A planned version's line: "From 1 Jan 2027: 22 days a year, bank holidays on top". */
+/** A planned version's line: "From 1 Jan 2027: 22 days a year, public holidays on top". */
 export function plannedLine(version: PolicyVersionText): string {
   return t("terms.planned", {
     date: shortDate(version.startDate ?? ""),
@@ -43,7 +43,7 @@ export function plannedLine(version: PolicyVersionText): string {
   });
 }
 
-/** How a version counts in a few words: "22 days a year, bank holidays on top", "Unlimited". */
+/** How a version counts in a few words: "22 days a year, public holidays on top", "Unlimited". */
 export function ruleSummary(version: RuleText): string {
   if (version.balance === "NO_BALANCE") return t("terms.rule.recordedLower");
   return version.balance === "UNLIMITED_BALANCE"

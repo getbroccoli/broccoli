@@ -5,6 +5,7 @@ import {
   DAY_FIELDS,
   DAY_NAMES,
   DraftPill,
+  holidaysOf,
   hoursOf,
   plannedWeekLine,
   splitVersions,
@@ -14,7 +15,6 @@ import { Button, cn } from "@getbroccoli/web-sdk/ui";
 
 import type { EmploymentTermsStackQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
-import { calendarName } from "@/features/termsDisplay";
 
 type Terms = NonNullable<EmploymentTermsStackQuery["terms"]>;
 type Version = Terms["workingWeek"][number];
@@ -93,9 +93,7 @@ export function WorkingWeekSection({
         <div key={version.id} className="flex items-center gap-2 text-[13px] text-muted-foreground">
           <CalendarBlank aria-hidden className="shrink-0" />
           <span className="flex-1">
-            {`${plannedWeekLine(version)}, ${t("terms.bankHolidays", {
-              calendar: calendarName(version.bankHolidayCalendar),
-            })}`}
+            {`${plannedWeekLine(version)}, ${holidaysOf(version.bankHolidayCalendar, version.bankHolidayCalendarName)}`}
           </span>
           <Button variant="ghost" size="sm" onClick={() => onCancelPlanned(version)}>
             {t("terms.edit.cancelChange")}
@@ -106,9 +104,7 @@ export function WorkingWeekSection({
         <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
           <DraftPill />
           <span className="flex-1">
-            {`${weekSummary(unpublished)}, ${t("terms.bankHolidays", {
-              calendar: calendarName(unpublished.bankHolidayCalendar),
-            })}`}
+            {`${weekSummary(unpublished)}, ${holidaysOf(unpublished.bankHolidayCalendar, unpublished.bankHolidayCalendarName)}`}
           </span>
           <Button variant="ghost" size="sm" onClick={onDiscard}>
             {t("terms.edit.discard")}
@@ -119,13 +115,13 @@ export function WorkingWeekSection({
   );
 }
 
-/** The facts under the day cells: weekly hours and whose bank holidays. */
+/** The facts under the day cells: weekly hours and whose public holidays. */
 function weekFacts(week: Version): { label: string; value: string }[] {
   return [
     {
       label: t("terms.week.weeklyHours"),
       value: hoursOf(DAY_FIELDS.reduce((sum, field) => sum + week[field], 0)),
     },
-    { label: t("terms.week.bankHolidays"), value: calendarName(week.bankHolidayCalendar) },
+    { label: t("terms.week.publicHolidays"), value: week.bankHolidayCalendarName },
   ];
 }

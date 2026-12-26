@@ -79,26 +79,17 @@ export function createResolvers({
           })),
         };
       },
-      timeOffSetup: async (_parent, _args, context) => {
-        const setup = await timeOffSetup.readTimeOffSetup(context.getActor());
+      timeOffSetup: (_parent, _args, context) => {
+        const setup = timeOffSetup.readTimeOffSetup(context.getActor());
         return {
           annualLeavePolicies: setup.annualLeavePolicies.map(({ key, ...policy }) => ({
             ...policy,
             key: toEnum(key),
           })),
-          bankHolidayCalendars: setup.bankHolidayCalendars.map(({ calendar, countThisYear }) => ({
-            calendar: toEnum(calendar),
-            countThisYear,
-          })),
         };
       },
-      locationCalendarSuggestions: async (_parent, { locationNames }, context) =>
-        (await timeOffSetup.suggestLocationCalendars(context.getActor(), { locationNames })).map(
-          (suggestion) => ({
-            ...suggestion,
-            bankHolidayCalendar: toEnum(suggestion.bankHolidayCalendar),
-          }),
-        ),
+      locationCalendarSuggestions: (_parent, { locationNames }, context) =>
+        timeOffSetup.suggestLocationCalendars(context.getActor(), { locationNames }),
     },
     Mutation: {
       timeOff: () => ({}),

@@ -10,31 +10,34 @@ import {
 } from "#test/support";
 
 test("suggests confident calendars in the order the locations were given", async ({ orm }) => {
-  const decisions = scriptedDecisions(["scotland", "england_and_wales", "northern_ireland"]);
+  const decisions = scriptedDecisions(["scotland", "germany_berlin", "northern_ireland"]);
 
   const suggestions = await timeOffSetupService(orm, decisions).suggestLocationCalendars(
     SETUP_HOLDER,
-    { locationNames: ["Glasgow", "Leeds", "Belfast"] },
+    { locationNames: ["Glasgow", "Kreuzberg", "Belfast"] },
   );
 
   expect(suggestions).toEqual([
-    { locationName: "Glasgow", bankHolidayCalendar: "scotland", unsure: false },
-    { locationName: "Leeds", bankHolidayCalendar: "england_and_wales", unsure: false },
-    { locationName: "Belfast", bankHolidayCalendar: "northern_ireland", unsure: false },
+    { locationName: "Glasgow", bankHolidayCalendar: "GB-SCT", unsure: false },
+    { locationName: "Kreuzberg", bankHolidayCalendar: "DE-BE", unsure: false },
+    { locationName: "Belfast", bankHolidayCalendar: "GB-NIR", unsure: false },
   ]);
 });
 
-test("uses unsure England and Wales for low-confidence and unclear answers", async ({ orm }) => {
-  const decisions = scriptedDecisions([null, "not_a_uk_place_or_unclear"]);
+test("uses unsure England and Wales for low-confidence, unclear and Bavarian answers", async ({
+  orm,
+}) => {
+  const decisions = scriptedDecisions([null, "another_country_or_unclear", "germany_bavaria"]);
 
   const suggestions = await timeOffSetupService(orm, decisions).suggestLocationCalendars(
     SETUP_HOLDER,
-    { locationNames: ["Remote", "Berlin"] },
+    { locationNames: ["Remote", "Paris", "Munich"] },
   );
 
   expect(suggestions).toEqual([
-    { locationName: "Remote", bankHolidayCalendar: "england_and_wales", unsure: true },
-    { locationName: "Berlin", bankHolidayCalendar: "england_and_wales", unsure: true },
+    { locationName: "Remote", bankHolidayCalendar: "GB-ENG", unsure: true },
+    { locationName: "Paris", bankHolidayCalendar: "GB-ENG", unsure: true },
+    { locationName: "Munich", bankHolidayCalendar: "GB-ENG", unsure: true },
   ]);
 });
 
@@ -51,8 +54,8 @@ test.for([
   );
 
   expect(suggestions).toEqual([
-    { locationName: "Glasgow", bankHolidayCalendar: "england_and_wales", unsure: true },
-    { locationName: "Leeds", bankHolidayCalendar: "england_and_wales", unsure: true },
+    { locationName: "Glasgow", bankHolidayCalendar: "GB-ENG", unsure: true },
+    { locationName: "Leeds", bankHolidayCalendar: "GB-ENG", unsure: true },
   ]);
 });
 
@@ -65,15 +68,18 @@ test("asks once with only unmasked location names and positional question ids", 
 
   expect(decisions.requests).toHaveLength(1);
   const [state, questions, options] = decisions.requests[0]!;
-  expect(state).toEqual({ locations: ["Glasgow", "Leeds"] });
-  expect(options).toEqual({ unmaskedKeys: ["locations"] });
+  expect(state).toEqual({ location_1: "Glasgow", location_2: "Leeds" });
+  expect(options).toEqual({ unmaskedKeys: ["location_1", "location_2"] });
   expect(Object.keys(questions)).toEqual(["location_1", "location_2"]);
-  for (const question of Object.values(questions)) {
-    expect(Object.keys(question.options).sort()).toEqual([
+  for (const { options } of Object.values(questions)) {
+    const german = Object.keys(options).filter((key) => key.startsWith("germany_"));
+    expect(german).toHaveLength(16);
+    expect(german).toContain("germany_baden_wuerttemberg");
+    expect(Object.keys(options).filter((key) => !german.includes(key))).toEqual([
       "england_and_wales",
-      "northern_ireland",
-      "not_a_uk_place_or_unclear",
       "scotland",
+      "northern_ireland",
+      "another_country_or_unclear",
     ]);
   }
 });
@@ -99,12 +105,12 @@ test("asks for only the first hundred locations and marks the rest unsure", asyn
   );
 
   expect(decisions.requests).toHaveLength(1);
-  expect(decisions.requests[0]![0]).toEqual({ locations: locationNames.slice(0, 100) });
+  expect(Object.values(decisions.requests[0]![0])).toEqual(locationNames.slice(0, 100));
   expect(Object.keys(decisions.requests[0]![1])).toHaveLength(100);
   expect(suggestions).toEqual(
     locationNames.map((locationName, index) => ({
       locationName,
-      bankHolidayCalendar: index < 100 ? "scotland" : "england_and_wales",
+      bankHolidayCalendar: index < 100 ? "GB-SCT" : "GB-ENG",
       unsure: index >= 100,
     })),
   );

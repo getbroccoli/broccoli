@@ -20,7 +20,7 @@ test("a holder of terms only creates terms", async ({ orm, seed }) => {
 
   const scotland = await termsService(orm, { today: "2026-11-09" }).createTerms(editor, {
     name: "Scotland",
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
 
   expect(scotland).toMatchObject({ name: "Scotland" });

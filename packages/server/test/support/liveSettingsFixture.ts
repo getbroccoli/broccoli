@@ -43,19 +43,19 @@ export async function seedLiveSettings(orm: Orm, seed: TestSeed) {
     startDate: "2026-01-01",
     endDate: "2026-12-31",
     minutes: [351, 372, 393, 414, 435, 56, 17],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   await seedTermsWeek(orm, {
     termsId,
     startDate: "2027-01-01",
     minutes: [120, 0, 240, 0, 300, 0, 0],
-    bankHolidayCalendar: "northern_ireland",
+    bankHolidayCalendar: "GB-NIR",
   });
   const draft = await weeks.insertVersion(current.workingPatternId, {
     termsId,
     status: "draft",
     minutes: [1, 0, 0, 0, 0, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   const ownWeek = await seedWorkingPattern(orm, {
     name: "Fixture personal week",

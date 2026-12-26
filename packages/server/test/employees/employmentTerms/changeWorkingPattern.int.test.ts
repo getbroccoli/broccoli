@@ -19,7 +19,7 @@ test("publishing a terms' week writes one history line with the old and new sett
   const draft = await workingPatternService(orm).saveWorkingPattern(OWNER, {
     termsId,
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
 
   await termsPublishService(orm).publishTerms(OWNER, {
@@ -43,12 +43,12 @@ test("publishing a terms' week writes one history line with the old and new sett
   expect(JSON.parse(line.changes[0]!.oldValue!)).toEqual({
     startDate: "2000-01-01",
     minutes: [450, 450, 450, 450, 450, 0, 0],
-    bankHolidayCalendar: "england_and_wales",
+    bankHolidayCalendar: "GB-ENG",
   });
   expect(JSON.parse(line.changes[0]!.newValue!)).toEqual({
     startDate: "2026-12-01",
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
 });
 
@@ -57,7 +57,7 @@ test("a working week cannot be published before the start of this year", async (
   const draft = await workingPatternService(orm).saveWorkingPattern(OWNER, {
     termsId,
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   const before = await termsService(orm).readTerms(OWNER, termsId);
 
@@ -86,7 +86,7 @@ test("publishing one terms' week leaves another terms' week unchanged", async ({
   const draft = await workingPatternService(orm).saveWorkingPattern(OWNER, {
     termsId: first!.id,
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
 
   await termsPublishService(orm).publishTerms(OWNER, {
@@ -116,7 +116,7 @@ test("publishing to a planned working week records its own start date in terms h
   const draft = await workingPatternService(orm).saveWorkingPattern(OWNER, {
     termsId,
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
 
   await termsPublishService(orm).publishTerms(OWNER, {
@@ -136,6 +136,6 @@ test("publishing to a planned working week records its own start date in terms h
   expect(JSON.parse(change!.newValue!)).toEqual({
     startDate: "2026-07-01",
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
 });

@@ -10,9 +10,6 @@ import { JSX } from 'react';
 import { ReactNode } from 'react';
 
 // @public
-type BankHolidayCalendar = 'ENGLAND_AND_WALES' | 'NORTHERN_IRELAND' | 'SCOTLAND';
-
-// @public
 export function CancelChangeDialog(input: Props): JSX.Element;
 
 // @public
@@ -112,7 +109,16 @@ interface HistoryChange {
 }
 
 // @public
+export function HolidayCalendarPicker(input: Props_3): JSX.Element;
+
+// @public
+export function holidaysOf(calendar: string, name: string): string;
+
+// @public
 export function hoursOf(minutes: number): string;
+
+// @public
+export function isUkCalendar(calendar: string): boolean;
 
 // @public (undocumented)
 type MessageKey = keyof typeof sharedEn;
@@ -159,6 +165,14 @@ type Props_2<V extends string> = {
 
 // @public (undocumented)
 type Props_3 = {
+    value: string | null;
+    onChange: (calendar: string) => void;
+    label: string;
+    disabled?: boolean;
+};
+
+// @public (undocumented)
+type Props_4 = {
     value: string;
     earliest: string;
     hint: string;
@@ -166,7 +180,7 @@ type Props_3 = {
 };
 
 // @public (undocumented)
-type Props_4 = {
+type Props_5 = {
     value: string;
     earliest: string;
     first: {
@@ -179,7 +193,7 @@ type Props_4 = {
 };
 
 // @public (undocumented)
-type Props_5 = {
+type Props_6 = {
     label: ReactNode;
     name: string;
     value: {
@@ -228,7 +242,7 @@ export interface PublishPart {
 }
 
 // @public
-export function ReturnDateField(input: Props_3): JSX.Element;
+export function ReturnDateField(input: Props_4): JSX.Element;
 
 // @public
 type RowAction = {
@@ -413,6 +427,17 @@ const sharedEn: {
     readonly "tasks.decision.itemsUnreadable": "You can’t open every item, so you can’t decide. Ask whoever sent this to withdraw it and send it again.";
     readonly "tasks.decision.approveFor": "Approve for {name}";
     readonly "tasks.decision.rejectFor": "Reject for {name}";
+    readonly "holidays.bankHolidaysOf": "{calendar} bank holidays";
+    readonly "holidays.publicHolidaysOf": "{calendar} public holidays";
+    readonly "holidays.picker.country": "Country";
+    readonly "holidays.picker.region": "Region";
+    readonly "holidays.picker.chooseCountry": "Choose a country";
+    readonly "holidays.picker.wholeCountry": "National holidays only";
+    readonly "holidays.picker.selected": "Selected";
+    readonly "holidays.picker.noData": "No data yet";
+    readonly "holidays.picker.noMatch": "No matches";
+    readonly "holidays.picker.loading": "Loading countries…";
+    readonly "holidays.picker.failed": "Countries could not be loaded. Reload the page.";
     readonly "terms.retry": "Try again";
     readonly "terms.draft": "Draft";
     readonly "terms.day.mon": "Mon";
@@ -520,7 +545,7 @@ export function splitVersions<V extends {
 };
 
 // @public
-export function StartChoice(input: Props_4): JSX.Element;
+export function StartChoice(input: Props_5): JSX.Element;
 
 // @public
 export const TERMS_SETTINGS_QUERIES: string[];
@@ -535,7 +560,7 @@ export interface TermsMove {
 }
 
 // @public
-export function TermsRuleRow(input: Props_5): JSX.Element;
+export function TermsRuleRow(input: Props_6): JSX.Element;
 
 // @public
 export interface TermsSectionEdit {
@@ -602,8 +627,7 @@ export function versionToEditFrom<Version extends {
 
 // @public
 export interface WeekDraft {
-    // (undocumented)
-    calendar: BankHolidayCalendar;
+    calendar: string;
     // (undocumented)
     hours: string[];
 }
@@ -628,7 +652,7 @@ export function weekSummary(week: WeekMinutes): string;
 
 // @public
 export type WeekVersion = WeekMinutes & {
-    bankHolidayCalendar: BankHolidayCalendar;
+    bankHolidayCalendar: string;
 };
 
 // (No @packageDocumentation comment for this package)

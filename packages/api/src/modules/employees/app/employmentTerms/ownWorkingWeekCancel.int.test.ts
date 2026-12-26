@@ -64,7 +64,7 @@ test("cancels a planned change to an own week", async ({ orm, seed }) => {
   await service.setOwnWorkingWeek(OWNER, {
     employeeId: employee.id,
     startDate: "2026-03-01",
-    bankHolidayCalendar: "england_and_wales",
+    bankHolidayCalendar: "GB-ENG",
     minutes: [420, 420, 420, 420, 420, 0, 0],
   });
   await service.setOwnWorkingWeek(OWNER, {
@@ -153,5 +153,5 @@ test("cancels a planned own week after the person's start moves past it", async 
 
 const fourDays = {
   minutes: [480, 480, 480, 480, 0, 0, 0] as const,
-  bankHolidayCalendar: "england_and_wales",
+  bankHolidayCalendar: "GB-ENG",
 };

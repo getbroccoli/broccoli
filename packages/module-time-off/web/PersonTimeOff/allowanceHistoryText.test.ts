@@ -92,7 +92,7 @@ it("shows how each figure in a working week change affects the days left", () =>
 
   expect(lines).toEqual([
     { text: "Allowance 28 → 26.5", amount: "−1.5" },
-    { text: "Bank holidays taken 8 → 7", amount: "+1" },
+    { text: "Public holidays taken 8 → 7", amount: "+1" },
     { text: "Used 10 → 6", amount: "+4" },
   ]);
 });
@@ -100,7 +100,7 @@ it("shows how each figure in a working week change affects the days left", () =>
 it("counts the oldest change's figures from zero", () => {
   expect(figureLines(grant, undefined)).toEqual([
     { text: "Allowance 0 → 28", amount: "+28" },
-    { text: "Bank holidays taken 0 → 8", amount: "−8" },
+    { text: "Public holidays taken 0 → 8", amount: "−8" },
   ]);
 });
 

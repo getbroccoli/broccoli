@@ -12,11 +12,7 @@ import {
   type WeekVersion,
 } from "@getbroccoli/web-sdk/terms";
 
-import {
-  type BankHolidayCalendar,
-  SetOwnWorkingWeekDocument,
-  UseTermsWorkingWeekDocument,
-} from "@/__generated__/graphql";
+import { SetOwnWorkingWeekDocument, UseTermsWorkingWeekDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { forgetTermsChange } from "../../cache";
@@ -74,7 +70,7 @@ export function useOwnWeekEdit(person: { employeeId: string; firstName: string }
     update: (cache) => forgetTermsChange(cache, employeeId),
   });
   const today = companyToday();
-  const shown = draft ?? { hours: [], calendar: "ENGLAND_AND_WALES" as const, startDate: today };
+  const shown = draft ?? { hours: [], calendar: "GB-ENG", startDate: today };
   const valid = opened !== null && hasNoErrors(opened.mode, shown, opened.earliest);
   const termsName = opened?.termsNameOn(shown.startDate) ?? "";
   const close = () => {
@@ -140,7 +136,7 @@ function weekInput(draft: OwnWeekDraft) {
   return {
     ...Object.fromEntries(DAY_FIELDS.map((day) => [day, week[day]])),
     bankHolidayCalendar: draft.calendar,
-  } as Record<(typeof DAY_FIELDS)[number], number> & { bankHolidayCalendar: BankHolidayCalendar };
+  } as Record<(typeof DAY_FIELDS)[number], number> & { bankHolidayCalendar: string };
 }
 
 function hasNoErrors(mode: OwnWeekMode, draft: OwnWeekDraft, earliest: string): boolean {

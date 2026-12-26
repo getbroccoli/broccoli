@@ -11,6 +11,7 @@ import {
   OWNER,
   seedEmploymentEnd,
   signedIn,
+  termsService,
   test,
 } from "#test/support";
 
@@ -184,12 +185,32 @@ test("setUpTerms refuses a caller without setup access", async ({ orm, transact 
   await expect(
     transact((tx) =>
       employees.setUpTerms(EMPLOYEE, tx, {
-        terms: [{ bankHolidayCalendar: "scotland", workingWeek: "monday_to_thursday_8_hours" }],
-        defaultBankHolidayCalendar: "scotland",
+        terms: [{ bankHolidayCalendar: "GB-SCT", workingWeek: "monday_to_thursday_8_hours" }],
+        defaultBankHolidayCalendar: "GB-SCT",
         locationTerms: [],
       }),
     ),
   ).rejects.toMatchObject({ code: "FORBIDDEN" });
+});
+
+test("setUpTerms names each terms after its country and region", async ({ orm, transact }) => {
+  await transact((tx) =>
+    employeesHandle(orm).setUpTerms(OWNER, tx, {
+      terms: [
+        { bankHolidayCalendar: "GB-ENG", workingWeek: "monday_to_thursday_8_hours" },
+        { bankHolidayCalendar: "DE-BY", workingWeek: "monday_to_thursday_8_hours" },
+      ],
+      defaultBankHolidayCalendar: "DE-BY",
+      locationTerms: [],
+    }),
+  );
+
+  const terms = await termsService(orm).listTerms(OWNER);
+
+  expect(terms.map(({ name }) => name).toSorted()).toEqual([
+    "England and Wales",
+    "Germany – Bavaria",
+  ]);
 });
 
 const MISSING_ID = "00000000-0000-4000-8000-000000000001";

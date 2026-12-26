@@ -26,18 +26,18 @@ test("clones only today's published working week as a new unpublished pattern", 
     startDate: "2026-04-01",
     endDate: "2026-12-31",
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   await seedTermsWeek(orm, {
     termsId: id,
     startDate: "2027-01-01",
     minutes: [360, 360, 360, 360, 360, 0, 0],
-    bankHolidayCalendar: "northern_ireland",
+    bankHolidayCalendar: "GB-NIR",
   });
   await workingPatternService(orm).saveWorkingPattern(ADMIN, {
     termsId: id,
     minutes: [300, 300, 300, 300, 300, 0, 0],
-    bankHolidayCalendar: "england_and_wales",
+    bankHolidayCalendar: "GB-ENG",
   });
   const before = await termsService(orm).readTerms(ADMIN, id);
 
@@ -55,7 +55,7 @@ test("clones only today's published working week as a new unpublished pattern", 
       status: "draft",
       revision: 1,
       minutes: [480, 480, 480, 480, 0, 0, 0],
-      bankHolidayCalendar: "scotland",
+      bankHolidayCalendar: "GB-SCT",
     },
   });
   expect(saved!.unpublishedWorkingWeek!.workingPatternId).not.toBe(current.workingPatternId);

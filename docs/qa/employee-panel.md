@@ -97,9 +97,9 @@ Create a custom profile "HR" in Settings first, as [Permissions](permissions.md)
 ## Employment terms
 
 - [ ] Details › Job ends with "Employment terms: England and Wales"; choosing it opens the Employment terms tab (`?tab=terms`).
-- [ ] The tab shows "England and Wales" (a link to its settings for the owner) and "since they started"; Working week "Mon–Fri, 7.5 hours" with "England and Wales bank holidays"; each time off type with its icon and rules, such as "28 days a year, bank holidays included" or "Recorded, doesn't count"; each row "from England and Wales"; and "Leave years start on 1 January."
+- [ ] The tab shows "England and Wales" (a link to its settings for the owner) and "since they started"; Working week "Mon–Fri, 7.5 hours" with "England and Wales bank holidays"; each time off type with its icon and rules, such as "28 days a year, public holidays included" or "Recorded, doesn't count"; each row "from England and Wales"; and "Leave years start on 1 January."
 - [ ] Planning England and Wales's working week from next year in Settings adds "From 1 Jan <next year>: Mon–Thu, 8 hours" under the person's Working week.
-- [ ] Giving the person their own four-day week changes a 20-day Annual leave line to "16 days a year for a 4-day week, bank holidays on top"; a five-day week shows the terms' own days.
+- [ ] Giving the person their own four-day week changes a 20-day Annual leave line to "16 days a year for a 4-day week, public holidays on top"; a five-day week shows the terms' own days.
 - [ ] Signed in as an employee, their own panel reads "from your terms" and shows the terms' name without a link; a colleague who is not their report has no Employment terms tab.
 - [ ] At phone width each row stacks its name, rules and source.
 
@@ -123,7 +123,7 @@ Add terms "Scotland" in Settings › People › Employment terms first, and a lo
 
 ## Own working week
 
-- [ ] As the owner, the Working week row has "Edit"; it opens the week editor in the row (hours each day prefilled, "32 hours a week, over 4 days. Was Mon–Fri, 7.5 hours.", Bank holidays, Applies from: Today, 1 Jan <next year>, Other date…). "Change terms" greys out while it is open.
+- [ ] As the owner, the Working week row has "Edit"; it opens the week editor in the row (hours each day prefilled, "32 hours a week, over 4 days. Was Mon–Fri, 7.5 hours.", Public holidays, Applies from: Today, 1 Jan <next year>, Other date…). "Change terms" greys out while it is open.
 - [ ] Mon–Thu 8 hours from 1 Jan next year: the footer reads "Saving gives <first name> their own working week from 1 Jan <year>."; Save toasts "<first name>’s own working week saved." and the row gains "From 1 Jan <year>: Mon–Thu, 8 hours · England and Wales bank holidays · <first name>’s own" with "Cancel change".
 - [ ] From today: the row reads Mon–Thu, 8 hours with the "<first name>’s own" pill, and the footer had added "<first name>’s allowance is worked out again from that date."
 - [ ] With an own week, "Use England and Wales’s week" asks only for Applies from with "Earlier days keep <first name>’s working week as it is."; saving toasts "<first name> is back on England and Wales’s week from <date>." and a planned return shows under the row with "Cancel change".
@@ -134,8 +134,8 @@ Add terms "Scotland" in Settings › People › Employment terms first, and a lo
 
 ## Own time off rules
 
-- [ ] As the owner, each type row has "Edit"; on Annual leave it opens the rules editor in the row (How it counts, Allowance, Bank holidays on top, Leave year, Applies from: 1 Jan <this year>, 1 Jan <next year>, Other date…), prefilled from the terms' rules. "Change terms" and the Working week row's buttons grey out while it is open.
-- [ ] 25 days from 1 Jan next year: the footer reads "Saving gives <first name> their own Annual leave rules from 1 Jan <year>."; Save toasts "<first name>’s own Annual leave saved." and the row gains "From 1 Jan <year>: 25 days a year, bank holidays on top" with "Cancel change".
+- [ ] As the owner, each type row has "Edit"; on Annual leave it opens the rules editor in the row (How it counts, Allowance, Public holidays on top, Leave year, Applies from: 1 Jan <this year>, 1 Jan <next year>, Other date…), prefilled from the terms' rules. "Change terms" and the Working week row's buttons grey out while it is open.
+- [ ] 25 days from 1 Jan next year: the footer reads "Saving gives <first name> their own Annual leave rules from 1 Jan <year>."; Save toasts "<first name>’s own Annual leave saved." and the row gains "From 1 Jan <year>: 25 days a year, public holidays on top" with "Cancel change".
 - [ ] 25 days from 1 Jan this year: the row shows 25 days with the "<first name>’s own" pill, the footer had added "<first name>’s allowance is worked out again from that date.", and the Time off tab's Annual leave card shows the new allowance.
 - [ ] Changing how it counts (Unlimited) with Other date set to a day that is not 1 January shows "How it counts changes only from the start of a leave year." and Save stays disabled.
 - [ ] A type the terms don't offer reads "Not offered on England and Wales" and has "Offer to <first name>"; the footer reads "Saving offers Family leave to <first name> from …".
@@ -148,11 +148,11 @@ Add terms "Scotland" in Settings › People › Employment terms first, and a lo
 
 ## Time off
 
-- [ ] A demo person who started before this year shows "Time off · <this year>" on their Time off tab: an Annual leave card with Allowance 28, Bank holidays 8, Used 0, Left 20, then Sickness, Family leave and Other, each "0 days recorded".
-- [ ] A demo person who started this year shows their pro-rated figures, and allowance − bank holidays − used equals left.
+- [ ] A demo person who started before this year shows "Time off · <this year>" on their Time off tab: an Annual leave card with Allowance 28, Public holidays 8, Used 0, Left 20, then Sickness, Family leave and Other, each "0 days recorded".
+- [ ] A demo person who started this year shows their pro-rated figures, and allowance − public holidays − used equals left.
 - [ ] After Reset setup, a person added without turning time off on shows the Time off tab with "No time off types are assigned." and no Book time off.
 - [ ] Invite a person (see [Invites](invites.md)) and sign in as them: their own panel shows the Time off tab; a colleague's panel who is not their report shows no Time off tab; once they manage that colleague (Manager above), it shows.
-- [ ] History on the Annual leave card lists "Time off turned on" with "+28 granted, −8 bank holidays", "+20" and "20 days left"; after booking 7–9 Dec with a morning on the 9th, "Booked 7–9 Dec <year>", "−2.5", "17.5 days left" sits above it.
+- [ ] History on the Annual leave card lists "Time off turned on" with "+28 granted, −8 public holidays", "+20" and "20 days left"; after booking 7–9 Dec with a morning on the 9th, "Booked 7–9 Dec <year>", "−2.5", "17.5 days left" sits above it.
 - [ ] As the owner, Adjust opens "Adjust <first name>’s Annual leave · <year>"; typing 2 shows "17.5 days left now → 19.5 days left after this" and the button "Add 2 days"; it stays disabled until "Why" has text. Saving toasts "<first name>’s Annual leave adjusted.", the card reads Allowance 30 and Left 19.5 (17.5 after the booking above, plus 2), and History's first row reads "Adjusted by you", the comment, "+2" and "19.5 days left".
 - [ ] Typing −1.5 reads "Take away 1.5 days"; 0, 1.234 and 367 keep the button disabled and say why under the field.
 - [ ] Signed in as that person, and as their manager: no Adjust; History shows the adjustment with the owner's email and the comment.

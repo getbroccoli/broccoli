@@ -21,8 +21,14 @@ it("names a day that became a day off", () => {
 });
 
 it("names only the bank holidays when nothing else changed", () => {
+  expect(weekSentence({ ...week, bankHolidayCalendar: "DE-BE" }, TODAY, "Germany – Berlin")).toBe(
+    "changed to Germany – Berlin public holidays",
+  );
+});
+
+it("names the bank holidays of a change made before calendars had codes", () => {
   expect(weekSentence({ ...week, bankHolidayCalendar: "scotland" }, TODAY)).toBe(
-    "changed bank holidays to Scotland",
+    "changed to Scotland bank holidays",
   );
 });
 
@@ -65,16 +71,17 @@ const TODAY = "2026-11-08";
 const week = {
   startDate: TODAY,
   minutes: [450, 450, 450, 450, 450, 0, 0],
-  bankHolidayCalendar: "england_and_wales",
+  bankHolidayCalendar: "GB-ENG",
 };
 
 /** The sentence for changing `week` above to `next`. */
-function weekSentence(next: typeof week, madeOn: string) {
+function weekSentence(next: typeof week, madeOn: string, newLabel?: string) {
   return termsChangeSentence(
     {
       field: "workingWeek",
       oldValue: JSON.stringify({ ...week, startDate: null }),
       newValue: JSON.stringify(next),
+      newLabel,
     },
     madeOn,
   );

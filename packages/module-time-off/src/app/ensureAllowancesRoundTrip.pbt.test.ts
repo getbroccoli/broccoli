@@ -141,7 +141,7 @@ function employmentAndPattern() {
         })
         .filter((minutes) => minutes.some((day) => day > 0))
         .map((minutes) => minutes as [number, number, number, number, number, number, number]),
-      bankHolidayCalendar: fc.constantFrom("england_and_wales", "scotland", "northern_ireland"),
+      bankHolidayCalendar: fc.constantFrom("GB-ENG", "GB-SCT", "GB-NIR"),
     }),
   });
 }

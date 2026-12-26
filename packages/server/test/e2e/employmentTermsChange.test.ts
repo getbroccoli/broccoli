@@ -9,7 +9,7 @@ test("the owner previews a person's new terms, moves them and cancels the move t
   const [year, month] = today.split("-").map(Number);
   const startDate = `${month === 12 ? year! + 1 : year}-${String(month === 12 ? 1 : month! + 1).padStart(2, "0")}-01`;
   const created = await browser.graphql(`mutation {
-    employees { createTerms(input: { name: "Scotland", bankHolidayCalendar: SCOTLAND }) {
+    employees { createTerms(input: { name: "Scotland", bankHolidayCalendar: "GB-SCT" }) {
       terms { id earliestChange unpublishedWorkingWeek { id revision } } error { __typename }
     } }
   }`);
@@ -74,7 +74,7 @@ test("the owner previews a person's new terms, moves them and cancels the move t
                   source: "FROM_THEIR_TERMS",
                   startDate,
                   endDate: null,
-                  week: { mondayMinutes: 450, bankHolidayCalendar: "SCOTLAND" },
+                  week: { mondayMinutes: 450, bankHolidayCalendar: "GB-SCT" },
                 },
               ],
             },

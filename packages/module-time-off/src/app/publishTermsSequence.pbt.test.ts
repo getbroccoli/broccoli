@@ -1,7 +1,6 @@
 import fc from "fast-check";
 import { ApplicationError } from "@getbroccoli/sdk";
 import { addDays, type CalendarDate } from "@getbroccoli/sdk/dates";
-import { BANK_HOLIDAY_CALENDARS } from "@getbroccoli/sdk/bankHolidays";
 import type { WeekdayMinutes } from "@getbroccoli/sdk/employees";
 
 import {
@@ -153,7 +152,7 @@ function week(): fc.Arbitrary<Week> {
       minutes: fc.array(fc.integer({ min: 0, max: 1440 }), { minLength: 7, maxLength: 7 }),
       workingDay: fc.integer({ min: 0, max: 6 }),
       workingMinutes: fc.integer({ min: 1, max: 1440 }),
-      bankHolidayCalendar: fc.constantFrom(...BANK_HOLIDAY_CALENDARS),
+      bankHolidayCalendar: fc.constantFrom("GB-ENG", "GB-SCT", "GB-NIR", "DE-BE"),
     })
     .map(({ minutes, workingDay, workingMinutes, bankHolidayCalendar }) => ({
       minutes: minutes.with(workingDay, workingMinutes) as unknown as WeekdayMinutes,

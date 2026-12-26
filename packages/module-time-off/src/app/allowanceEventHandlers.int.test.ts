@@ -136,7 +136,7 @@ test(
       return service.turnOnTimeOff(OWNER, tx, {
         terms: [
           {
-            bankHolidayCalendar: "england_and_wales",
+            bankHolidayCalendar: "GB-ENG",
             workingWeek: "monday_to_friday_7_5_hours",
             annualLeavePolicyKey: "uk_statutory_minimum",
           },
@@ -211,7 +211,7 @@ test("a September working pattern change reduces the grant and restores December
 
   const draft = await patterns.saveWorkingPattern(OWNER, {
     termsId,
-    bankHolidayCalendar: "england_and_wales",
+    bankHolidayCalendar: "GB-ENG",
     minutes: [0, 450, 450, 450, 0, 0, 0],
   });
   await termsPublishService(orm).publishTerms(OWNER, {

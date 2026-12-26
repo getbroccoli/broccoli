@@ -257,15 +257,15 @@ test("refuses a due date beyond the bank holiday data without leaving a run or t
   orm,
   seed,
 }) => {
-  const employee = await seed.employee({ startDate: "2028-12-28" });
+  const employee = await seed.employee({ startDate: "2099-06-02" });
   const ctx = signedIn(orm, { employeeId: employee.id, profiles: ["EMPLOYEE"] });
-  const processes = processService(orm, { today: () => calendarDate("2028-12-28") });
+  const processes = processService(orm, { today: () => calendarDate("2099-06-02") });
 
   await expect(
     processes.startRun(ADMIN, { processKey: WELCOME_NEW_STARTER, recordId: employee.id }),
   ).rejects.toMatchObject({
     code: "CONFLICT",
-    message: "No bank holidays are known for 2029.",
+    message: "No bank holidays are known for 2099.",
   });
   expect(await processes.listRuns(ADMIN, WELCOME_NEW_STARTER)).toEqual([]);
   expect((await taskService(orm).listMyTasks(ctx)).needsYou).toEqual([]);

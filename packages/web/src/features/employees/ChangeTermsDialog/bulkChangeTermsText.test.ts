@@ -111,7 +111,7 @@ it("names the first later terms move that stays", () => {
       ...move.employmentTerms,
       periods: [
         {
-          termsId: "scotland",
+          termsId: "GB-SCT",
           termsName: "Scotland",
           startDate: move.startDate,
           endDate: "2027-01-31",
@@ -122,7 +122,7 @@ it("names the first later terms move that stays", () => {
           startDate: "2027-02-01",
           endDate: "2027-02-28",
         },
-        { termsId: "scotland", termsName: "Scotland", startDate: "2027-03-01" },
+        { termsId: "GB-SCT", termsName: "Scotland", startDate: "2027-03-01" },
       ],
     },
   };
@@ -148,7 +148,7 @@ it("names a later move to No terms when the person's last terms period ends", ()
       ...move.employmentTerms,
       periods: [
         {
-          termsId: "scotland",
+          termsId: "GB-SCT",
           termsName: "Scotland",
           startDate: move.startDate,
           endDate: "2027-01-31",
@@ -288,7 +288,7 @@ const move = {
   employee: { id: "sam", firstName: "Sam", lastName: "Patel" },
   startDate: "2026-12-01",
   employmentTerms: {
-    periods: [{ termsId: "scotland", termsName: "Scotland", startDate: "2026-12-01" }],
+    periods: [{ termsId: "GB-SCT", termsName: "Scotland", startDate: "2026-12-01" }],
     workingWeek: [{ source: "FROM_THEIR_TERMS" as const, startDate: "2026-12-01", endDate: null }],
   },
 };

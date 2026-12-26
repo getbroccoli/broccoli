@@ -20,6 +20,7 @@ import type { SamplePerson } from "../../../core/sandboxes";
 import { createRecordHistoryService } from "../../../core/records";
 import { permissionProfilesRepository } from "../../../core/security";
 import type { RasterImage } from "../../../utils";
+import { holidayCalendarName, parseHolidayCalendar } from "../../holidays";
 import {
   departmentRepository,
   employeeRepository,
@@ -133,9 +134,9 @@ export interface EmployeeSetupService {
    */
   deleteAllEmployees: (ctx: SecurityContext, tx: Tx) => Promise<void>;
   /**
-   * Gives each nation's entry terms on its working week, joining `tx`: the default nation's are
+   * Gives each holiday calendar's entry terms on its working week, joining `tx`: the default calendar's are
    * the default terms, renamed after it, the others are created; creates missing named locations and points each at
-   * its nation's terms, ready for new employees to join. Returns the terms ids, and their people,
+   * its calendar's terms, ready for new employees to join. Returns the terms ids, and their people,
    * in the order of `input.terms`.
    */
   setUpTerms: (ctx: SecurityContext, tx: Tx, input: TermsSetup) => Promise<SetUpTerms>;
@@ -250,11 +251,12 @@ export function createEmployeeSetupService(): EmployeeSetupService {
     },
     async setUpTerms(ctx, tx, input) {
       ctx.requireSetupAccess("MANAGE_WORKSPACE");
+      input.terms.forEach(({ bankHolidayCalendar }) => parseHolidayCalendar(bankHolidayCalendar));
       await workingPatternRepository(tx).lockForWrites();
       const terms = termsRepository(tx);
       const defaultTermsId = await terms.findDefaultTermsId();
-      // Before any new terms, so "England and Wales" is free when another nation is the default.
-      await terms.rename(defaultTermsId, TERMS_NAMES[input.defaultBankHolidayCalendar]);
+      // Before any new terms, so "England and Wales" is free when another calendar is the default.
+      await terms.rename(defaultTermsId, holidayCalendarName(input.defaultBankHolidayCalendar));
       const setUp: { termsId: string; patternId: string | null }[] = [];
       for (const { bankHolidayCalendar, workingWeek } of input.terms) {
         const isDefault = bankHolidayCalendar === input.defaultBankHolidayCalendar;
@@ -290,13 +292,6 @@ export function createEmployeeSetupService(): EmployeeSetupService {
   };
 }
 
-/** The terms each nation's people are on, named after it. */
-const TERMS_NAMES: Record<BankHolidayCalendar, string> = {
-  england_and_wales: "England and Wales",
-  scotland: "Scotland",
-  northern_ireland: "Northern Ireland",
-};
-
 /** Links the workspace's owner, if there is one yet, to the demo person marked as them. */
 async function linkOwnerToDemoPerson(
   tx: Tx,
@@ -311,7 +306,7 @@ async function linkOwnerToDemoPerson(
 }
 
 /**
- * A nation's terms on `week` and its bank holidays: the default terms, when `defaultTermsId` is
+ * Terms named after `calendar`, on `week` and its public holidays: the default terms, when `defaultTermsId` is
  * given, keep their own pattern, on a new version unless they work the week already; otherwise new
  * terms get a new pattern. Returns the pattern it created, if any.
  */
@@ -326,7 +321,7 @@ async function termsOnWeek(
     await changeWeek(tx, defaultTermsId, patternWeek);
     return { termsId: defaultTermsId, patternId: null };
   }
-  const termsId = await termsRepository(tx).insert(TERMS_NAMES[calendar]);
+  const termsId = await termsRepository(tx).insert(holidayCalendarName(calendar));
   return { termsId, patternId: await giveWeek(tx, termsId, patternWeek) };
 }
 

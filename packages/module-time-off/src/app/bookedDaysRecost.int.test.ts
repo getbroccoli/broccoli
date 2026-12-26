@@ -245,5 +245,5 @@ const today = "2026-11-27";
 const decemberLeave = { startDate: "2026-12-07", endDate: "2026-12-18" };
 const thursdaysOff = {
   minutes: [450, 450, 450, 0, 450, 0, 0] as const,
-  bankHolidayCalendar: "england_and_wales",
+  bankHolidayCalendar: "GB-ENG",
 };

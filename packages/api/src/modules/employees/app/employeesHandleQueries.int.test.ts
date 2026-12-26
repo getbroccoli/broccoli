@@ -117,7 +117,7 @@ test("reading working weeks uses the same query count for one employee and a hun
     {
       startDate: span.from,
       minutes: [450, 450, 450, 450, 450, 0, 0],
-      bankHolidayCalendar: "england_and_wales",
+      bankHolidayCalendar: "GB-ENG",
     },
   ];
   expect(one.result).toEqual(new Map([[ids[0], standardWeek]]));
