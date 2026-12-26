@@ -26,7 +26,7 @@ export const assetPage: AppPageDeclaration = {
         type: "Page",
         props: { title: { $state: "/route/asset/title" } },
         slots: {
-          actions: ["handOut", "takeBack", "menu"],
+          actions: ["cancelReservation", "handOut", "takeBack", "menu"],
           side: ["state", "tag", "details", "location", "moreDetails", "labels", "notes"],
         },
         children: [
@@ -40,16 +40,21 @@ export const assetPage: AppPageDeclaration = {
           "deleteDialog",
         ],
       },
-      handOut: openWhen("Hand out", "handOut", "IN_STOCK"),
-      takeBack: openWhen("Take back", "takeBack", "ASSIGNED"),
+      handOut: openWhen("Hand out", "handOut", ["IN_STOCK", "RESERVED"]),
+      takeBack: openWhen("Take back", "takeBack", ["ASSIGNED"]),
+      cancelReservation: buttonWhen(
+        { label: "Cancel reservation", variant: "secondary" },
+        ["RESERVED"],
+        callAction("inventory.cancelReservation"),
+      ),
       handOutDialog: dialog("Hand out", "handOut", ["handOutForm", "handOutNote"], ["handOutSave"]),
       handOutForm: holdingForm("handOut", {
         holder: "Anyone but you.",
-        from: "Empty: today.",
-        returnBy: "For a loan. Empty: theirs until taken back.",
+        from: "Empty: today. A later day reserves it.",
+        returnBy: "For a loan. Empty: as reserved, or theirs until taken back.",
         conditionOut: "",
       }),
-      handOutNote: note("They get an email about it if they have joined Broccoli."),
+      handOutNote: note("They get an email when it becomes theirs, if they have joined Broccoli."),
       handOutSave: callButton("Hand out", "primary", "inventory.handOut", {
         holder: { $state: "/form/handOut/holder" },
         from: { $state: "/form/handOut/from" },
@@ -137,7 +142,15 @@ export const assetPage: AppPageDeclaration = {
         type: "RecordDetail",
         props: {
           ...THIS_ASSET,
-          fields: ["status", "holder", "holderSince", "returnBy", "category"],
+          fields: [
+            "status",
+            "holder",
+            "holderSince",
+            "reservedFor",
+            "reservedFrom",
+            "returnBy",
+            "category",
+          ],
         },
         children: [],
       },
@@ -211,37 +224,35 @@ export const assetPage: AppPageDeclaration = {
 
 /** A Set status item: shown while the asset's status is one of `from`, to a viewer who may update it. */
 function statusButton(label: string, status: AssetStatus, icon: string, from: AssetStatus[]) {
+  return buttonWhen({ label, icon }, from, callAction("inventory.setAssetStatus", { status }));
+}
+
+/** A primary Button opening the dialog `key`, shown while the asset's status is one of `statuses`, to a viewer who may update it. */
+function openWhen(label: string, key: string, statuses: AssetStatus[]) {
+  return buttonWhen({ label, variant: "primary" }, statuses, openDialog(key));
+}
+
+/** A Button shown while the asset's status is one of `statuses`, to a viewer who may update it. */
+function buttonWhen(
+  props: { label: string; icon?: string; variant?: string },
+  statuses: AssetStatus[],
+  press: unknown,
+) {
   return {
     type: "Button",
     props: {
-      label,
-      icon,
+      ...props,
       requires: { ...THIS_ASSET, access: "update" },
-      shownWhen: { ...THIS_ASSET, field: FREE_ASSET.field, values: from },
+      shownWhen: { ...THIS_ASSET, field: FREE_ASSET.field, values: statuses },
     },
-    on: {
-      press: {
-        action: "call",
-        params: { name: "inventory.setAssetStatus", values: { assetId: ASSET_ID, status } },
-      },
-    },
+    on: { press },
     children: [],
   };
 }
 
-/** A primary Button opening the dialog `key`, shown while the asset is `status`, to a viewer who may update it. */
-function openWhen(label: string, key: string, status: AssetStatus) {
-  return {
-    type: "Button",
-    props: {
-      label,
-      variant: "primary",
-      requires: { ...THIS_ASSET, access: "update" },
-      shownWhen: { ...THIS_ASSET, field: "status", values: [status] },
-    },
-    on: { press: openDialog(key) },
-    children: [],
-  };
+/** Calls the action `name` on this asset. */
+function callAction(name: string, values: Record<string, unknown> = {}) {
+  return { action: "call", params: { name, values: { assetId: ASSET_ID, ...values } } };
 }
 
 function openDialog(key: string) {

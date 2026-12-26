@@ -6,7 +6,7 @@ import type { Notifications } from "@getbroccoli/sdk/notifications";
 import type { Records } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { type Asset, holdingRepository, ONE_OPEN_HOLDING_INDEX } from "../db";
+import { type Asset, type Holding, holdingRepository, ONE_OPEN_HOLDING_INDEX } from "../db";
 import type { AssetCondition } from "../domain";
 import { requireEvery } from "./access";
 import { lockedAsset } from "./assetActions";
@@ -15,6 +15,7 @@ import { fieldRefusal, requireHandOut, shortDay } from "./holdingRules";
 import { namesOf } from "./namesOf";
 import { ASSET } from "./names";
 import { changeAssets } from "./changeAssets";
+import { requireFree, reservedReturnBy } from "./reservation";
 
 /** What handing out and taking back use: without `notifications`, nobody is emailed. */
 export interface HoldingActionDependencies {
@@ -41,13 +42,12 @@ export async function handOut(
   // Nobody holds a stock asset, so it is out of reach of a caller limited to some people.
   await requireEvery(ctx, ASSET, "update");
   const asset = await lockedAsset(ctx, tx, assetId);
-  // The page checked the status before this lock; another call may have changed it since.
-  if (asset.status !== "IN_STOCK")
-    throw new ApplicationError("CONFLICT", "This asset isn't in stock.");
-  await handOutAssets(dependencies, ctx, tx, [asset], handOver);
+  await requireFree(dependencies.employees, ctx, asset, handOver.holder);
+  const returnBy = handOver.returnBy ?? reservedReturnBy(asset, handOver.holder);
+  await handOutAssets(dependencies, ctx, tx, [asset], { ...handOver, returnBy });
 }
 
-/** Hands these locked stock assets, which the caller may manage, to one person, who gets one email. */
+/** Hands these locked assets, in stock or reserved for this person, which the caller may manage, to them; they get one email. */
 export async function handOutAssets(
   { records, employees, notifications, logger }: HoldingActionDependencies,
   ctx: SecurityContext,
@@ -61,11 +61,36 @@ export async function handOutAssets(
     [holder],
     assets.map(({ locationId }) => locationId),
   );
-  const holderName = names.get(holder);
-  if (!holderName) throw new ApplicationError("NOT_FOUND", "There is no such person.");
+  if (!names.has(holder)) throw new ApplicationError("NOT_FOUND", "There is no such person.");
   requireHandOut(ctx, { holder, from, returnBy });
   const since = from ?? todayInLondon();
   await requireAfterLastHolder(tx, assets, since);
+  const holdings = await assign(records, ctx, tx, assets, names, {
+    holder,
+    since,
+    returnBy: returnBy ?? null,
+    conditionOut,
+  });
+  for (const { assetId, id } of holdings) {
+    logger?.info({ assetId, holdingId: id }, "Asset handed out");
+  }
+  await notifyHolder({ notifications, logger }, ctx, tx, holdings, HANDED_OUT_EMAIL);
+}
+
+/** Opens the holdings and makes the assets Assigned, as handing out and a reservation's day both do. */
+export async function assign(
+  records: Records,
+  ctx: SecurityContext,
+  tx: Tx,
+  assets: readonly Asset[],
+  names: ReadonlyMap<string, string>,
+  {
+    holder,
+    since,
+    returnBy,
+    conditionOut,
+  }: { holder: string; since: string; returnBy: string | null; conditionOut: AssetCondition },
+): Promise<Holding[]> {
   const holdings = await openingHoldings(() =>
     holdingRepository(tx).insert(
       assets.map((asset) => ({
@@ -73,7 +98,7 @@ export async function handOutAssets(
         employeeId: holder,
         title: asset.title,
         from: since,
-        returnBy: returnBy ?? null,
+        returnBy,
         conditionOut,
         handedOutById: ctx.user?.employeeId ?? null,
       })),
@@ -81,20 +106,19 @@ export async function handOutAssets(
   );
   await changeAssets(records, ctx, tx, assets, names, {
     cause: "inventory.handed_out",
-    reason: `Handed out to ${holderName}`,
+    reason: `Handed out to ${names.get(holder) ?? "someone"}`,
     next: {
       status: "ASSIGNED",
       holderId: holder,
       holderSince: since,
-      returnBy: returnBy ?? null,
+      returnBy,
+      reservedForId: null,
+      reservedFrom: null,
       condition: conditionOut,
       locationId: null,
     },
   });
-  for (const { assetId, id } of holdings) {
-    logger?.info({ assetId, holdingId: id }, "Asset handed out");
-  }
-  await notifyHolder({ notifications, logger }, ctx, tx, holdings, HANDED_OUT_EMAIL);
+  return holdings;
 }
 
 /** Refuses a From before one of these assets was last given back, naming it among several. */

@@ -10,7 +10,7 @@ import { requireEvery } from "./access";
 import { ADD_ASSET_PARAMS, addAsset } from "./assetActions";
 import { takenTag } from "./assetTag";
 import { handOut, type HoldingActionDependencies } from "./handOut";
-import { requireHandOut } from "./holdingRules";
+import { requireHandOut, requireNotLater } from "./holdingRules";
 import { ASSET, ASSET_RECORD_TYPE } from "./names";
 
 /** Stands for the model an import row adds, whose id is known only once it is created. */
@@ -185,6 +185,7 @@ function checkedAsset(
   const { holder, holderSince: from, returnBy } = values;
   if (holder) {
     try {
+      if (from) requireNotLater(from, "from");
       requireHandOut(ctx, { holder, from, returnBy });
     } catch (error) {
       throw onSheetColumn(error);

@@ -17,6 +17,7 @@ import {
   categoryActions,
   categoryRecordType,
   HANDED_OUT_EMAIL,
+  handOutReservedJob,
   HOLDING_HISTORY_CAUSES,
   HOLDING_RECORD_TYPE,
   holdingActions,
@@ -61,11 +62,12 @@ export const inventoryModule = defineModule({
   dependsOn: ["employees", "records"],
   create: ({
     orm,
+    transact,
     logger,
     records,
     employees,
     notifications,
-  }: Pick<ModuleCreateDependencies, "orm" | "logger" | "employees" | "records"> &
+  }: Pick<ModuleCreateDependencies, "orm" | "transact" | "logger" | "employees" | "records"> &
     Partial<Pick<ModuleCreateDependencies, "notifications">>) => {
     const assets = assetRecordType(orm, employees);
     if (!assets.port) throw new Error("The asset record type has no port.");
@@ -93,6 +95,7 @@ export const inventoryModule = defineModule({
         ...bulkAssetActions({ records, employees, notifications, logger }),
         ...categoryActions(logger),
       },
+      jobs: handOutReservedJob({ orm, transact, records, employees, notifications, logger }),
       historyCauses: HOLDING_HISTORY_CAUSES,
       emailTemplates: {
         [HANDED_OUT_EMAIL]: assetHandedOutEmail(orm),

@@ -145,18 +145,11 @@ test("refuses a hand out once the asset left stock while the dialog was open", a
   expect(await readAsset()).toMatchObject({ status: "LOST" });
 });
 
-test("refuses days after today, and a take back before the hand out", async ({ orm, seed }) => {
+test("refuses a take back after today, and a take back before the hand out", async ({
+  orm,
+  seed,
+}) => {
   const { call, manager, sam, london, laptop, holdings } = await laptopForSam(orm, seed);
-  const later = (field: string) => refused(field, "Pick today or an earlier day.");
-
-  await expect(
-    call(manager, "inventory.handOut", {
-      assetId: laptop.id,
-      holder: sam.id,
-      from: TOMORROW,
-      conditionOut: "GOOD",
-    }),
-  ).rejects.toMatchObject(later("from"));
   await call(manager, "inventory.handOut", {
     assetId: laptop.id,
     holder: sam.id,
@@ -166,7 +159,7 @@ test("refuses days after today, and a take back before the hand out", async ({ o
   });
   await expect(
     call(manager, "inventory.takeBack", { assetId: laptop.id, until: TOMORROW, outcome: "LOST" }),
-  ).rejects.toMatchObject(later("until"));
+  ).rejects.toMatchObject(refused("until", "Pick today or an earlier day."));
   await expect(
     call(manager, "inventory.takeBack", {
       assetId: laptop.id,

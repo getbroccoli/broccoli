@@ -5,6 +5,7 @@ import { CATEGORY_RECORD_TYPE, MODEL_RECORD_TYPE } from "./names";
 
 const STATUS_OPTIONS: Record<AssetStatus, { label: string; tone: FieldOptionTone }> = {
   IN_STOCK: { label: "In stock", tone: "NEUTRAL" },
+  RESERVED: { label: "Reserved", tone: "PENDING" },
   ASSIGNED: { label: "Assigned", tone: "POSITIVE" },
   IN_REPAIR: { label: "In repair", tone: "PENDING" },
   LOST: { label: "Lost", tone: "NEGATIVE" },
@@ -86,6 +87,14 @@ export const ASSET_FIELDS: FieldDescription[] = [
     filterable: true,
     sortable: true,
     pastTone: "NEGATIVE",
+  },
+  { name: "reservedFor", label: "Reserved for", kind: "person", filterable: true },
+  {
+    name: "reservedFrom",
+    label: "Reserved from",
+    kind: "date",
+    filterable: true,
+    sortable: true,
   },
   {
     name: "leavingOn",

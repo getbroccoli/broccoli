@@ -2,7 +2,7 @@ import { ApplicationError } from "@getbroccoli/sdk";
 import { formatDay, parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-/** Refuses the caller as holder, a From after today and a Return by before From. */
+/** Refuses the caller as holder and a Return by before From. */
 export function requireHandOut(
   ctx: SecurityContext,
   { holder, from, returnBy }: { holder: string; from?: string | null; returnBy?: string | null },
@@ -10,7 +10,6 @@ export function requireHandOut(
   if (isCaller(ctx, holder)) {
     throw fieldRefusal("holder", "You can't hand an asset to yourself.");
   }
-  if (from) requireNotLater(from, "from");
   // Without a From, the day the loan began is unknown, as for an overdue one in an import.
   if (from && returnBy && returnBy < from) {
     throw fieldRefusal("returnBy", `Return by can't be before ${shortDay(from)}.`);

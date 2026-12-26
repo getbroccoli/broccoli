@@ -6,8 +6,10 @@ import { type Asset, type AssetHolding, assetRepository } from "../db";
 import { fieldRefusal } from "./holdingRules";
 import { ASSET_RECORD_TYPE } from "./names";
 
-/** The history causes hand out and take back write, with the label each shows. */
+/** The history causes reserving, handing out and taking back write, with the label each shows. */
 export const HOLDING_HISTORY_CAUSES = {
+  "inventory.reserved": "Reserved",
+  "inventory.reservation_cancelled": "Reservation cancelled",
   "inventory.handed_out": "Handed out",
   "inventory.taken_back": "Taken back",
   "inventory.marked_lost": "Marked lost",
@@ -19,6 +21,8 @@ const ASSET_HOLDING_FIELDS: Record<keyof AssetHolding, string> = {
   holderId: "holder",
   holderSince: "holderSince",
   returnBy: "returnBy",
+  reservedForId: "reservedFor",
+  reservedFrom: "reservedFrom",
   condition: "condition",
   locationId: "location",
 };

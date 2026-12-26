@@ -67,8 +67,10 @@ export async function inventory(orm: Orm, seed: TestSeed) {
     forPageAction: (ctx, tx) => flow.notifications.forPageAction(ctx, tx),
   };
   const employees = employeesHandle(orm);
+  const transact = transactor(orm, createEventBus(logger));
   const module = inventoryModule.create({
     orm,
+    transact,
     logger,
     records,
     employees,
@@ -130,7 +132,6 @@ export async function inventory(orm: Orm, seed: TestSeed) {
   const modules = [{ id: inventoryModule.id, dependsOn: inventoryModule.dependsOn, ...module }];
   checkRecordPorts(modules, { location: locationRecordType(orm) });
   const pages = checkAppPages(modules);
-  const transact = transactor(orm, createEventBus(logger));
   const service = createAppPageService({
     pages,
     actions,
@@ -230,6 +231,7 @@ export async function inventory(orm: Orm, seed: TestSeed) {
     agent,
     agentTools,
     employees,
+    notifications,
     addAsset,
     customFields,
     pages,

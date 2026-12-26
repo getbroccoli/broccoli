@@ -19,6 +19,7 @@ const REASON_WORDS: Record<LeftOutReason, string> = {
   OUT_OF_REACH: "not yours to manage",
   HELD_BY_YOU: "held by you",
   ALREADY_THERE: "already there",
+  RESERVED: "reserved",
   ASSIGNED: "assigned",
   IN_STOCK: "in stock",
   IN_REPAIR: "in repair",

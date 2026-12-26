@@ -1,5 +1,12 @@
-/** Where an asset stands; only handing it out makes it Assigned. */
-export const ASSET_STATUSES = ["IN_STOCK", "ASSIGNED", "IN_REPAIR", "LOST", "RETIRED"] as const;
+/** Where an asset stands; only handing it out makes it Reserved, from a later day, or Assigned. */
+export const ASSET_STATUSES = [
+  "IN_STOCK",
+  "RESERVED",
+  "ASSIGNED",
+  "IN_REPAIR",
+  "LOST",
+  "RETIRED",
+] as const;
 
 export type AssetStatus = (typeof ASSET_STATUSES)[number];
 
@@ -17,6 +24,10 @@ export const HOLDING_OUTCOMES = ["RETURNED", "LOST"] as const;
  */
 export function statusChangeRefusal(from: AssetStatus, to: AssetStatus): string | null {
   if (to === "ASSIGNED") return "An asset becomes Assigned when it is handed out.";
+  if (to === "RESERVED") return "An asset becomes Reserved when it is handed out from a later day.";
+  if (from === "RESERVED") {
+    return "This asset is reserved: cancel the reservation before you change its status.";
+  }
   if (from === "ASSIGNED") {
     return "This asset is assigned: take it back before you change its status.";
   }

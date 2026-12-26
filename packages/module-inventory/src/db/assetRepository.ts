@@ -1,4 +1,16 @@
-import { and, anyOf, eq, isNotNull, ormOf, type Orm, sql, type Tx } from "@getbroccoli/sdk/db";
+import {
+  and,
+  anyOf,
+  eq,
+  isNotNull,
+  isNull,
+  lte,
+  or,
+  type Orm,
+  ormOf,
+  sql,
+  type Tx,
+} from "@getbroccoli/sdk/db";
 
 import type { AssetStatus } from "../domain";
 import { inventoryAssets } from "./inventoryAssetsTable";
@@ -11,10 +23,17 @@ type Sql = ReturnType<typeof sql>;
 
 export type Asset = typeof inventoryAssets.$inferSelect;
 export type NewAsset = Omit<typeof inventoryAssets.$inferInsert, "id" | "createdAt" | "title">;
-/** An asset's holder and the fields that change with them. */
+/** An asset's holder, or whom it is reserved for, and the fields that change with them. */
 export type AssetHolding = Pick<
   Asset,
-  "status" | "holderId" | "holderSince" | "returnBy" | "condition" | "locationId"
+  | "status"
+  | "holderId"
+  | "holderSince"
+  | "returnBy"
+  | "reservedForId"
+  | "reservedFrom"
+  | "condition"
+  | "locationId"
 >;
 
 /** Reads and writes assets, their tags and the titles that follow their model's name. */
@@ -34,8 +53,10 @@ export interface AssetRepository {
   /** Sets the tag and the title with it; a taken tag fails on `ASSET_TAG_INDEX`. */
   setTag(id: string, tag: string): Promise<void>;
   setStatus(id: string, status: AssetStatus): Promise<void>;
-  /** Writes who holds these assets, where they are kept and how they stand; what is left out stays. */
+  /** Writes who holds these assets or waits for them, where they are kept and how they stand; what is left out stays. */
   setHolding(ids: readonly string[], holding: Partial<AssetHolding>): Promise<void>;
+  /** The reserved assets to hand over by `day`, and those whose person was removed. */
+  dueReservations(day: string): Promise<Pick<Asset, "id" | "locationId">[]>;
   /** Titles these assets, or every asset of `modelId`, after their model's current name. */
   retitle(where: { id: string } | { modelId: string }): Promise<void>;
   hasHoldings(id: string): Promise<boolean>;
@@ -106,6 +127,16 @@ export function assetRepository(db: Orm | Tx): AssetRepository {
     setHolding: async (ids, holding) => {
       await orm.update(inventoryAssets).set(holding).where(anyOf(inventoryAssets.id, ids));
     },
+    dueReservations: (day) =>
+      orm
+        .select({ id: inventoryAssets.id, locationId: inventoryAssets.locationId })
+        .from(inventoryAssets)
+        .where(
+          and(
+            eq(inventoryAssets.status, "RESERVED"),
+            or(lte(inventoryAssets.reservedFrom, day), isNull(inventoryAssets.reservedForId)),
+          ),
+        ),
     retitle: async (where) => {
       await orm
         .update(inventoryAssets)
