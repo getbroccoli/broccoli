@@ -23,7 +23,9 @@ it("a list of records finds how to read them", () => {
 it("what a listed record holds finds the list and how to ask for it", () => {
   const [found] = search("reviews of a book");
   expect(found?.name).toBe("books");
-  expect(found?.description).toContain("edges { node { id reviews(first: Int) { … } } }");
+  expect(found?.description).toContain(
+    "edges { node { id reviews(first: Int) { edges { node { id text } } } } }",
+  );
 });
 
 it("asking to see everything finds the reads alone", () => {

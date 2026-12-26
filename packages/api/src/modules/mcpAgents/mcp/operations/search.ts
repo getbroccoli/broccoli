@@ -9,9 +9,11 @@ import {
   isListType,
   isObjectType,
   isRequiredArgument,
+  print,
 } from "graphql";
 
 import type { AgentOperation, OperationCatalogue } from "./catalogue";
+import { plainFieldsOf, selectionSetOf } from "./plainFields";
 
 /** The most operations one search answers with. */
 const MAX_MATCHES = 15;
@@ -112,6 +114,7 @@ function recordFieldReads(catalogue: OperationCatalogue) {
             description: `Reads ${field.name} of each ${record.name}, with fields: edges { node { id ${callOf(field)} } }. ${field.description}`,
           },
           `${record.name} ${field.name}`,
+          field.description!,
         ),
       );
   });
@@ -136,14 +139,20 @@ function isFoundByItself({ description, type, args }: GraphQLField<unknown, unkn
   );
 }
 
-/** Such as `whosOut(from: Date!, until: Date!) { … }`. */
-function callOf({ name, args }: GraphQLField<unknown, unknown>): string {
+/** Such as `whosOut(from: Date!, until: Date!) { days { date } }`. */
+function callOf({ name, args, type }: GraphQLField<unknown, unknown>): string {
   const values = args.map((arg) => `${arg.name}: ${String(arg.type)}`).join(", ");
-  return `${name}${values && `(${values})`} { … }`;
+  const fields = plainFieldsOf(getNamedType(type), 2);
+  const selection = fields.length > 0 ? ` ${print(selectionSetOf(fields))}` : "";
+  return `${name}${values && `(${values})`}${selection}`.replaceAll(/\s+/g, " ");
 }
 
-function entryOf(operation: AgentOperation, name = operation.name) {
-  const said = wordsOf(operation.description);
+function entryOf(
+  operation: AgentOperation,
+  name = operation.name,
+  description = operation.description,
+) {
+  const said = wordsOf(description);
   return {
     operation,
     nameWords: new Set(wordsOf(name)),
