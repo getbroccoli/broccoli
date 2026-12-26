@@ -42,10 +42,10 @@ export const assetPage: AppPageDeclaration = {
       },
       handOut: openWhen("Hand out", "handOut", ["IN_STOCK", "RESERVED"]),
       takeBack: openWhen("Take back", "takeBack", ["ASSIGNED"]),
-      cancelReservation: callWhen(
+      cancelReservation: buttonWhen(
         { label: "Cancel reservation", variant: "secondary" },
         ["RESERVED"],
-        "inventory.cancelReservation",
+        callAction("inventory.cancelReservation"),
       ),
       handOutDialog: dialog("Hand out", "handOut", ["handOutForm", "handOutNote"], ["handOutSave"]),
       handOutForm: holdingForm("handOut", {
@@ -224,15 +224,19 @@ export const assetPage: AppPageDeclaration = {
 
 /** A Set status item: shown while the asset's status is one of `from`, to a viewer who may update it. */
 function statusButton(label: string, status: AssetStatus, icon: string, from: AssetStatus[]) {
-  return callWhen({ label, icon }, from, "inventory.setAssetStatus", { status });
+  return buttonWhen({ label, icon }, from, callAction("inventory.setAssetStatus", { status }));
 }
 
-/** A Button calling `action` on the asset, shown while its status is one of `statuses`, to a viewer who may update it. */
-function callWhen(
+/** A primary Button opening the dialog `key`, shown while the asset's status is one of `statuses`, to a viewer who may update it. */
+function openWhen(label: string, key: string, statuses: AssetStatus[]) {
+  return buttonWhen({ label, variant: "primary" }, statuses, openDialog(key));
+}
+
+/** A Button shown while the asset's status is one of `statuses`, to a viewer who may update it. */
+function buttonWhen(
   props: { label: string; icon?: string; variant?: string },
   statuses: AssetStatus[],
-  action: string,
-  values: Record<string, unknown> = {},
+  press: unknown,
 ) {
   return {
     type: "Button",
@@ -241,29 +245,14 @@ function callWhen(
       requires: { ...THIS_ASSET, access: "update" },
       shownWhen: { ...THIS_ASSET, field: FREE_ASSET.field, values: statuses },
     },
-    on: {
-      press: {
-        action: "call",
-        params: { name: action, values: { assetId: ASSET_ID, ...values } },
-      },
-    },
+    on: { press },
     children: [],
   };
 }
 
-/** A primary Button opening the dialog `key`, shown while the asset's status is one of `statuses`, to a viewer who may update it. */
-function openWhen(label: string, key: string, statuses: AssetStatus[]) {
-  return {
-    type: "Button",
-    props: {
-      label,
-      variant: "primary",
-      requires: { ...THIS_ASSET, access: "update" },
-      shownWhen: { ...THIS_ASSET, field: "status", values: statuses },
-    },
-    on: { press: openDialog(key) },
-    children: [],
-  };
+/** Calls the action `name` on this asset. */
+function callAction(name: string, values: Record<string, unknown> = {}) {
+  return { action: "call", params: { name, values: { assetId: ASSET_ID, ...values } } };
 }
 
 function openDialog(key: string) {

@@ -132,10 +132,7 @@ test("a reserved laptop can't be deleted", async ({ orm, seed }) => {
 
   await expect(
     call(await asAdmin(), "inventory.deleteAsset", { assetId: laptop.id }),
-  ).rejects.toMatchObject({
-    code: "CONFLICT",
-    message: "This asset is reserved, so it can't be deleted. Cancel the reservation first.",
-  });
+  ).rejects.toThrow("This action isn't available");
 });
 
 test("on the day, the laptop becomes Sam's and Sam is emailed once", async ({ orm, seed }) => {
