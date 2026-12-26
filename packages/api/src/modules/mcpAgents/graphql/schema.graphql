@@ -121,8 +121,10 @@ enum AgentActivityCaller {
 enum AgentActivityOutcome {
   "Broccoli answered the call."
   ANSWERED_BY_BROCCOLI
-  "Broccoli refused the call: the agent lacked the permission, the person may not do it, or its input was invalid."
+  "Broccoli refused the call: the agent lacked the permission, or the person may not do it now."
   REFUSED_BY_BROCCOLI
+  "The agent's call had a mistake, such as a wrong field, value or id."
+  MISTAKE_IN_AGENT_CALL
   "Broccoli could not answer the call."
   FAILED_IN_BROCCOLI
 }

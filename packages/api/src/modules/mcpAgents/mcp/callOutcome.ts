@@ -36,6 +36,22 @@ export function activityRecorder(
 }
 
 /**
+ * Whether a refused call had a mistake the agent can correct, or asked for what it may not do: a
+ * field the person may not change is invalid input too, told apart by its own code.
+ */
+export function refusalOutcomeOf(
+  code: unknown,
+  fieldErrors: readonly { code: string }[] = [],
+): AgentActivityOutcome {
+  return MISTAKES.has(code) && !fieldErrors.some((error) => error.code === "not_editable")
+    ? "mistake_in_agent_call"
+    : "refused_by_broccoli";
+}
+
+/** The last two are a file link's own refusals: a file over the limit, or a compressed one. */
+const MISTAKES = new Set<unknown>(["INVALID_INPUT", "NOT_FOUND", "TOO_LARGE", "ENCODED"]);
+
+/**
  * A refusal's message; the generic invalid-input one gains each field's own sentence, or its code
  * without one, so the agent can explain it. A specific message, which the approval card shows as it is, stays alone.
  */

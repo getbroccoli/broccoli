@@ -6,7 +6,7 @@ import type { AgentActivityService, AgentSecurityResolver } from "../../../core/
 import { type FileOperation, noStore, sendDownload } from "../../../core/files";
 import { HTTP_STATUS_OF } from "../../../core/sendApplicationError";
 import type { AgentFileLinkService } from "../app";
-import { activityRecorder, refusalText } from "./callOutcome";
+import { activityRecorder, refusalOutcomeOf, refusalText } from "./callOutcome";
 import { CALLS_PER_ADDRESS_PER_MINUTE, CALLS_PER_PERSON_PER_MINUTE } from "./mcpAgentInstructions";
 import { MCP_AGENT_TOOLS } from "./mcpAgentToolDefinitions";
 import type { AgentCaller } from "./mcpAgentTools";
@@ -188,7 +188,17 @@ function linkErrorHandler(
     if (refusal) logger.warn({ ...log, code: refusal.code }, "Agent file refused");
     else logger.error({ ...log, error: (error as Error).name }, "Agent file failed");
     if (use) {
-      await recorderOf(activity, use)(refusal ? "refused_by_broccoli" : "failed_in_broccoli");
+      await recorderOf(
+        activity,
+        use,
+      )(
+        refusal
+          ? refusalOutcomeOf(
+              refusal.code,
+              error instanceof ApplicationError ? error.fieldErrors : [],
+            )
+          : "failed_in_broccoli",
+      );
     }
     const { status, ...body } = refusal ?? FAILED;
     // The limiters set their own; an operation's limit has a window of the same length.

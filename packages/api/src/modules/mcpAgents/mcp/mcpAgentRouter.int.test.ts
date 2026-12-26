@@ -201,7 +201,7 @@ test("who_am_i accepts an empty or omitted argument object and rejects any field
   expectUnsupportedArguments(await toolResultOf(refused), "who_am_i", ["statuz"], ["done"]);
 });
 
-test("a refused invalid-argument call records one activity row and a valid call one answered", async ({
+test("a call with an invalid argument records one mistake and a valid call one answered", async ({
   orm,
   seed,
 }) => {
@@ -213,7 +213,7 @@ test("a refused invalid-argument call records one activity row and a valid call 
   expect(refused).toHaveLength(1);
   expect(refused[0]).toMatchObject({
     tool: "find_people",
-    outcome: "refused_by_broccoli",
+    outcome: "mistake_in_agent_call",
     resultCount: null,
     readOnly: false,
   });

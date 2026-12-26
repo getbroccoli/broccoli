@@ -29,7 +29,7 @@ export type KeyedAgentActivityRow = AgentActivityRow & { key: string };
 
 /**
  * Builds the visible rows newest first. Only consecutive answered calls from the same caller for
- * the same tool and result count group together; refused and failed calls always stay single.
+ * the same tool and result count group together; unanswered calls always stay single.
  */
 export function groupAgentActivity(calls: readonly AgentActivityCall[]): AgentActivityRow[] {
   const rows: AgentActivityRow[] = [];

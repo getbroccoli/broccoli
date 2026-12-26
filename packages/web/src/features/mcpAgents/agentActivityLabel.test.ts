@@ -13,7 +13,7 @@ import { agentParts } from "./agentParts";
 it.each([
   ["who_am_i", "Looked you up"],
   ["sandbox_module_guide", "Read the module guide"],
-  ["find_operations", "Looked up what it can do"],
+  ["find_operations", "Searched available actions"],
   ["show_approval", "Showed you an approval"],
   ["decide_approval", "Your decision on the card"],
 ])("describes %s in the person's activity", (tool, label) => {
@@ -132,6 +132,13 @@ it("gives a refused row the word Not allowed", () => {
   expect(agentActivityRowWord({ outcome: "REFUSED_BY_BROCCOLI", readOnly: false })).toBe(
     "Not allowed",
   );
+});
+
+it("gives a row whose call had a mistake the words Invalid request", () => {
+  expect(agentActivityRowWord({ outcome: "MISTAKE_IN_AGENT_CALL", readOnly: false })).toBe(
+    "Invalid request",
+  );
+  expect(agentActivityDetailWord("MISTAKE_IN_AGENT_CALL")).toBe("Invalid request");
 });
 
 it("gives a failed row the word Didn’t work", () => {

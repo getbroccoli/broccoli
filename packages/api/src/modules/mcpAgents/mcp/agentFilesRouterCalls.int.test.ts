@@ -186,6 +186,7 @@ test("refuses a body one byte over maxBytes with content-length and keeps the li
   });
 
   const tooLarge = await agent.useLink(ticket, Buffer.alloc(limit + 1, "a"));
+  const [refused] = await agentActivityOf(orm, agent.userId);
   const exact = Buffer.alloc(limit, "b");
   const accepted = await agent.useLink(ticket, exact);
 
@@ -194,6 +195,7 @@ test("refuses a body one byte over maxBytes with content-length and keeps the li
     error: "This file is larger than 5 MB.",
     code: "TOO_LARGE",
   });
+  expect(refused).toMatchObject({ tool: "files.upload", outcome: "mistake_in_agent_call" });
   expect(accepted.status).toBe(200);
   expect(stored).toHaveLength(1);
   expect(stored[0]!.bytes.equals(exact)).toBe(true);
@@ -254,6 +256,8 @@ test("refuses a compressed upload body", async ({ orm, seed }) => {
     code: "ENCODED",
   });
   expect(stored).toEqual([]);
+  const [refused] = await agentActivityOf(orm, agent.userId);
+  expect(refused).toMatchObject({ outcome: "mistake_in_agent_call" });
 });
 
 test("link uses and text calls share runsPerMinute, then refuse", async ({ orm, seed }) => {

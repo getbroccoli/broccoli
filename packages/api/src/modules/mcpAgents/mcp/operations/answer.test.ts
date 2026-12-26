@@ -54,7 +54,7 @@ describe("what GraphQL answered", () => {
     });
 
     expect(answer).toEqual({
-      outcome: "refused_by_broccoli",
+      outcome: "mistake_in_agent_call",
       message: "The input is invalid. price: Enter a price in a known currency.; title: required",
     });
   });
@@ -80,6 +80,24 @@ describe("a write's payload", () => {
       outcome: "refused_by_broccoli",
       content: { result, note: "Read the record before trying again." },
     });
+  });
+
+  it.each(["InvalidInputError", "NotFoundError"])(
+    "is a mistake in the call when its error is %s",
+    (__typename) => {
+      const result = { saved: [], error: { __typename, message: "No such book." } };
+
+      expect(answered("books.lendMany", "write", { result }).outcome).toBe("mistake_in_agent_call");
+    },
+  );
+
+  it("is a refusal when its invalid input is a field the person may not change", () => {
+    const fields = [{ field: "price", code: "not_editable" }];
+    const error = { __typename: "InvalidInputError", message: "You can't change this.", fields };
+
+    const { outcome } = answered("books.lendMany", "write", { result: { saved: [], error } });
+
+    expect(outcome).toBe("refused_by_broccoli");
   });
 
   it("is a refusal when it left every row alone", () => {

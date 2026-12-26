@@ -1,8 +1,8 @@
-import type { FieldError } from "@getbroccoli/sdk";
+import type { ApplicationErrorCode, FieldError } from "@getbroccoli/sdk";
 
 import type { AgentActivityOutcome } from "../../../../core/agentAccess";
 import type { GraphqlAnswer } from "../../../../core/graphql";
-import { refusalText } from "../callOutcome";
+import { refusalOutcomeOf, refusalText } from "../callOutcome";
 import type { AgentOperation } from "./catalogue";
 import { refused } from "./document";
 import { isIdName } from "./plainFields";
@@ -74,7 +74,7 @@ export function answered(
   }
   const isRefusal = savedNothing(content.result);
   return {
-    outcome: isRefusal ? "refused_by_broccoli" : "answered_by_broccoli",
+    outcome: isRefusal ? payloadRefusalOf(content.result) : "answered_by_broccoli",
     content: {
       ...(isTooLarge
         ? {
@@ -99,7 +99,7 @@ function withoutResult(
   const fieldErrors = (extensions?.fieldErrors ?? []) as FieldError[];
   const text = refusalText({ message, fieldErrors });
   return {
-    outcome: "refused_by_broccoli",
+    outcome: refusalOutcomeOf(extensions?.code, fieldErrors),
     message: kind === "write" ? `${text} ${READ_BEFORE_RETRY}` : text,
   };
 }
@@ -119,6 +119,21 @@ function savedNothing(result: unknown): boolean {
   );
   return told.length > 0 && told.every((field) => TELLS_OF_REFUSAL.test(field));
 }
+
+/** A payload names its error by type, where a failed query has a code. */
+function payloadRefusalOf(result: unknown): AgentActivityOutcome {
+  const error = isObject(result) ? result.error : null;
+  if (!isObject(error)) return refusalOutcomeOf(null);
+  return refusalOutcomeOf(
+    CODE_OF_ERROR_TYPE.get(error.__typename),
+    error.fields as FieldError[] | undefined,
+  );
+}
+
+const CODE_OF_ERROR_TYPE = new Map<unknown, ApplicationErrorCode>([
+  ["InvalidInputError", "INVALID_INPUT"],
+  ["NotFoundError", "NOT_FOUND"],
+]);
 
 /** The payload fields that hold an error or the rows a bulk write left alone. */
 const TELLS_OF_REFUSAL = /^(error$|refused|failed|skipped)/;

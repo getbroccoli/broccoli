@@ -6,7 +6,7 @@ import type { PageActionResult } from "@getbroccoli/sdk/module";
 
 import type { AgentActivityService } from "../../../../core/agentAccess";
 import type { GraphqlAnswer } from "../../../../core/graphql";
-import { activityRecorder, refusalText } from "../callOutcome";
+import { activityRecorder, refusalOutcomeOf, refusalText } from "../callOutcome";
 import type { AgentToolRegistrar } from "../mcpAgentToolInput";
 import type { AgentCaller } from "../mcpAgentTools";
 import {
@@ -157,7 +157,10 @@ async function attempted(
       : operation?.kind === "write"
         ? READ_BEFORE_RETRY
         : "";
-    return { outcome: "refused_by_broccoli", message: `${refusalText(error)} ${next}`.trim() };
+    return {
+      outcome: refusalOutcomeOf(error.code, error.fieldErrors),
+      message: `${refusalText(error)} ${next}`.trim(),
+    };
   }
 }
 
