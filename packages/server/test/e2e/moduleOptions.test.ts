@@ -166,7 +166,7 @@ exampleTest(
             {
               node: {
                 tool: "update_module_options",
-                outcome: "MISTAKE_IN_AGENT_CALL",
+                outcome: "REFUSED_BY_BROCCOLI",
                 resultCount: null,
               },
             },
