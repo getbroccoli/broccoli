@@ -17,7 +17,7 @@ it("prints the types an operation answers with, nearest first", () => {
 });
 
 it("names the types it has no room for", () => {
-  expect(returnedTypesOf(library.operation("book"), 200)).toContain(
+  expect(returnedTypesOf(library.operation("book"), 260)).toContain(
     "# Not shown: ReviewPage, ReviewEdge, Review. Call find_operations with the exact name to see them.",
   );
 });

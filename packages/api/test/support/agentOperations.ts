@@ -94,6 +94,8 @@ const librarySchema = buildSchema(`
     author: Author!
     history(year: Int!): [String!]!
     reviews(first: Int): ReviewPage!
+    "The books that continue its story."
+    sequels(until: Date!, first: Int): [Book!]!
   }
   type Author { id: ID! name: String! books: [Book!]! }
   type ReviewPage { edges: [ReviewEdge!]! }

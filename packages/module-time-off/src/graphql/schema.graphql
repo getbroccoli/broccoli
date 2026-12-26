@@ -3,7 +3,7 @@ extend type Employee {
   whosOut(from: Date!, until: Date!): EmployeeWhosOut!
   "One per time off type with a policy for this person, in the leave year containing today (or the day it starts for them, when later), Annual leave first; empty when there is none, such as while time off is off; null for callers who may not read this person's time off."
   timeOffTypes: [EmployeeTimeOffType!]
-  "This person's requests with a day in the current leave year of their type or later, whatever their status, newest first; null for callers who may not read this person's time off."
+  "This person's requests, without time off booked for them, which whosOut has: those with a day in the current leave year of their type or later, whatever their status, newest first; null for callers who may not read this person's time off."
   timeOffRequests: [TimeOff!]
 }
 
