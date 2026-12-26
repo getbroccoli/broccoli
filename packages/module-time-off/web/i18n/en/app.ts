@@ -7,6 +7,16 @@ export const appEn = {
   "people.panel.timeOff.titleWithoutPeriod": "Time off",
   "people.panel.timeOff.empty": "No time off types are assigned.",
   "people.panel.timeOff.entitlement": "Allowance",
+  "people.panel.timeOff.carriedOver": "+ Carried over",
+  "people.panel.timeOff.carryOverExpiry": "Carried-over days: {days} still to use by {date}.",
+  "people.panel.timeOff.nextCarryOver.upTo": "Unused days carry over: up to {days}.",
+  "people.panel.timeOff.nextCarryOver.upToUseBy":
+    "Unused days carry over: up to {days}, to use by {date}.",
+  "people.panel.timeOff.nextCarryOver.all": "All unused days carry over.",
+  "people.panel.timeOff.nextCarryOver.allUseBy": "All unused days carry over, to use by {date}.",
+  "people.panel.timeOff.nextCarryOver.set": "Into the next leave year: {days}.",
+  "people.panel.timeOff.nextCarryOver.setUseBy":
+    "Into the next leave year: {days}, to use by {date}.",
   "people.panel.timeOff.bankHolidays": "− Public holidays taken",
   "people.panel.timeOff.used": "− Used",
   "people.panel.timeOff.remaining": "= Left",
@@ -24,15 +34,44 @@ export const appEn = {
   "people.panel.timeOff.adjust.balanceChanged":
     "This balance has changed since you opened it. Close the panel and open it again.",
   "people.panel.timeOff.adjust.alreadySaved":
-    "This adjustment was already saved with other values. Close this and check History before adjusting again.",
+    "This change was already saved with other values. Close this and check History before trying again.",
   "people.panel.timeOff.adjust.refused":
-    "This adjustment can’t be saved. Check the days and the reason.",
+    "This change can’t be saved. Check the days and the reason.",
   "people.panel.timeOff.adjust.add": "Add {days}",
   "people.panel.timeOff.adjust.takeAway": "Take away {days}",
   "people.panel.timeOff.adjust.save": "Adjust",
   "people.panel.timeOff.adjust.cancel": "Cancel",
   "people.panel.timeOff.adjust.done": "{name}’s {type} adjusted.",
   "people.panel.timeOff.adjust.failed": "Couldn’t adjust the balance. Try again.",
+  "people.panel.timeOff.more": "More for {type}",
+  "people.panel.timeOff.startingBalance.openExtra": "Set carried-over days",
+  "people.panel.timeOff.startingBalance.openAll": "Set opening balance",
+  "people.panel.timeOff.startingBalance.title": "Set {name}’s starting balance · {type}",
+  "people.panel.timeOff.startingBalance.known": "What do you know?",
+  "people.panel.timeOff.startingBalance.extra": "Extra days from last year",
+  "people.panel.timeOff.startingBalance.extraHint": "They come on top of this year’s allowance.",
+  "people.panel.timeOff.startingBalance.all": "All they have left",
+  "people.panel.timeOff.startingBalance.allHint": "One number for everything left on a date.",
+  "people.panel.timeOff.startingBalance.leaveYear": "Leave year",
+  "people.panel.timeOff.startingBalance.extraDays": "Days from last year",
+  "people.panel.timeOff.startingBalance.daysLeft": "Days left",
+  "people.panel.timeOff.startingBalance.useBy": "Use them by",
+  "people.panel.timeOff.startingBalance.noUseBy": "They don’t expire",
+  "people.panel.timeOff.startingBalance.asOf": "On",
+  "people.panel.timeOff.startingBalance.extraDaysHint":
+    "The total carried over, not days to add. It replaces what’s carried over now.",
+  "people.panel.timeOff.startingBalance.daysLeftHint":
+    "Everything left, carried-over days included, after taking off the whole leave year’s public holidays.",
+  "people.panel.timeOff.startingBalance.extraDaysInvalid":
+    "Enter 0 to 366 days, with at most two decimals.",
+  "people.panel.timeOff.startingBalance.daysLeftInvalid":
+    "Enter up to 366 days, with at most two decimals. Use a minus sign if they owe days.",
+  "people.panel.timeOff.startingBalance.preview":
+    "In that leave year: {before} left now → {after} left after this",
+  "people.panel.timeOff.startingBalance.previewFailed":
+    "Couldn’t work out the new balance. Check the days and the date, or try again.",
+  "people.panel.timeOff.startingBalance.save": "Set balance",
+  "people.panel.timeOff.startingBalance.done": "{name}’s {type} starting balance set.",
   "people.panel.timeOff.history.show": "History",
   "people.panel.timeOff.history.loading": "Loading history…",
   "people.panel.timeOff.history.failed": "History couldn’t load.",
@@ -40,6 +79,14 @@ export const appEn = {
   "people.panel.timeOff.history.showAll": "Show all {count} changes",
   "people.panel.timeOff.history.allowance": "Allowance {before} → {after}",
   "people.panel.timeOff.history.bankHolidaysTaken": "Public holidays taken {before} → {after}",
+  "people.panel.timeOff.history.carriedOver": "Carried over {before} → {after}",
+  "people.panel.timeOff.history.daysCarriedOver": "Carried over from last leave year",
+  "people.panel.timeOff.history.carriedOverExpired": "Carried-over days expired",
+  "people.panel.timeOff.history.carriedOverBack": "Expired carried-over days given back",
+  "people.panel.timeOff.history.carriedOverSet": "Carried-over days set by {author}",
+  "people.panel.timeOff.history.carriedOverSetUseBy":
+    "Carried-over days set by {author}, to use by {date}",
+  "people.panel.timeOff.history.openingBalanceSet": "Balance on {date} set by {author}",
   "people.panel.timeOff.history.used": "Used {before} → {after}",
   "people.panel.timeOff.history.adjusted": "Adjusted by {author}",
   "people.panel.timeOff.history.reversed": "Adjustment of {amount} reversed by {author}",

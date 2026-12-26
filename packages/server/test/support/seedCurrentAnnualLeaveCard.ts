@@ -23,7 +23,12 @@ export async function seedCurrentAnnualLeaveCard(env: TestEnv) {
       employeeIds: [employee.id],
     });
     const card = cards.get(employee.id)![0]!;
-    return { employeeId: employee.id, allowanceId: card.allowanceId!, remaining: card.remaining! };
+    return {
+      employeeId: employee.id,
+      allowanceId: card.allowanceId!,
+      entitlement: card.entitlement!,
+      remaining: card.remaining!,
+    };
   } finally {
     await database.close();
   }

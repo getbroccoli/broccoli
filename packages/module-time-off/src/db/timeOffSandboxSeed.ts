@@ -204,6 +204,9 @@ const versionColumns = {
   leaveYearStart: timeOffPolicyVersions.leaveYearStart,
   leaveYearStartMonth: timeOffPolicyVersions.leaveYearStartMonth,
   leaveYearStartDay: timeOffPolicyVersions.leaveYearStartDay,
+  carryOverMaxDays: timeOffPolicyVersions.carryOverMaxDays,
+  carryOverExpiryMonth: timeOffPolicyVersions.carryOverExpiryMonth,
+  carryOverExpiryDay: timeOffPolicyVersions.carryOverExpiryDay,
 };
 const assignmentColumns = {
   id: timeOffPolicyAssignments.id,

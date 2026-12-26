@@ -171,6 +171,47 @@ it("clamps a correction after the leave year to its final day", () => {
   });
 });
 
+it.each([
+  { kind: "START_DATE_CHANGED", ref: calendarDate("2026-03-01"), previousStartDate: null },
+  { kind: "WORKING_PATTERN_CHANGED", ref: "2026-07-01" },
+] as const)(
+  "dates a new allowance's lines from when they count, not from the $kind that created it",
+  (cause) => {
+    const lines = ledgerDifference(allowance, calculateAllowance(allowanceInputs()), [], cause);
+
+    expect(lines.find(({ kind }) => kind === "entitlement_grant")).toMatchObject({
+      effectiveDate: "2026-01-01",
+    });
+  },
+);
+
+it("carried days keep their own date and cause, whatever else changed that day", () => {
+  const calculated = calculateAllowance(allowanceInputs());
+  const written = ledgerDifference(allowance, calculated, [], linked);
+  const carried = {
+    kind: "carried_over",
+    allowanceRuleId: null,
+    bankHolidayDate: null,
+    amount: "5.5",
+    firstDate: calendarDate("2026-01-01"),
+  } as const;
+
+  const lines = ledgerDifference(allowance, [...calculated, carried], sumsOf(written), {
+    kind: "WORKING_PATTERN_CHANGED",
+    ref: "2026-07-01",
+  });
+
+  expect(lines).toMatchObject([
+    {
+      kind: "carried_over",
+      amount: "5.5",
+      effectiveDate: "2026-01-01",
+      causeKind: "days_carried_over",
+      causeRef: null,
+    },
+  ]);
+});
+
 function rowsOf(lines: readonly NewLedgerLine[]) {
   return lines.map((line) => [
     line.kind,

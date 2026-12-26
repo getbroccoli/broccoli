@@ -17,7 +17,7 @@ import {
   saveTimeOff,
 } from "./bookingSteps";
 import { cancelTimeOff } from "./cancelTimeOff";
-import { balancesAfter } from "./previewBalances";
+import { balancesAfter, readRemaining } from "./previewBalances";
 import { parseBooking } from "./parseBooking";
 import type { TimeOffService } from "./timeOffService";
 import type { WhosOutTimeOff } from "./whosOutService";
@@ -68,6 +68,8 @@ export interface BalanceChange {
   remainingAfter: number | null;
   usedBefore: number;
   usedAfter: number;
+  /** Carried days that will have expired unused before a booked day; null when none will. */
+  expiringCarriedOver: { days: number; date: CalendarDate } | null;
 }
 
 /** A booking as it was saved: only the days that cost something. */
@@ -116,12 +118,19 @@ async function previewBooking(
       }
       // Rolled back with the rest: waiting days count as taken, so "before" is what is free now.
       await timeOffRequestRepository(tx).approveRequested(booking);
+      const engineRun = { employeeId: booking.employeeId, id: null };
+      await ensureBooked(dependencies, ctx, tx, engineRun);
+      const remainingBefore = await readRemaining(tx, booking.employeeId);
       const { booked } = await saveTimeOff(dependencies.records, ctx, tx, booking, {
         days,
         status: "approved",
       });
-      await ensureBooked(dependencies, ctx, tx, { employeeId: booking.employeeId, id: null });
-      const balances = await balancesAfter(tx, person, booking, booked);
+      await ensureBooked(dependencies, ctx, tx, engineRun);
+      const balances = await balancesAfter(tx, person, booking, {
+        booked,
+        remainingBefore,
+        today: dependencies.today(),
+      });
       throw new PreviewDone({ days, cost, balances, refusal: null });
     });
   } catch (error) {

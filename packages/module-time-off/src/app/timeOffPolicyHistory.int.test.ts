@@ -66,12 +66,14 @@ test("changing rules writes one terms history line with both dated settings and 
     balance: "balance_from_allowance",
     entitlementDays: 20,
     bankHolidays: "bank_holidays_on_top_of_allowance",
+    carryOver: { maxDays: 0, useBy: null },
   });
   expect(JSON.parse(line.changes[0]!.newValue!)).toEqual({
     startDate: "2026-01-01",
     balance: "balance_from_allowance",
     entitlementDays: 22,
     bankHolidays: "bank_holidays_on_top_of_allowance",
+    carryOver: { maxDays: 0, useBy: null },
   });
 });
 
@@ -117,6 +119,7 @@ test("offering a type writes one terms history line with no old settings", async
     balance: "no_balance",
     entitlementDays: null,
     bankHolidays: null,
+    carryOver: null,
   });
 });
 
@@ -180,6 +183,7 @@ test("cancelling planned rules writes one terms history line with the cancelled 
     balance: "balance_from_allowance",
     entitlementDays: 22,
     bankHolidays: "bank_holidays_on_top_of_allowance",
+    carryOver: { maxDays: 0, useBy: null },
   });
 });
 

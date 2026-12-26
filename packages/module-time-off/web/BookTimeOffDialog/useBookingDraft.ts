@@ -19,7 +19,7 @@ type Preview = TimeOffBookingPreviewQuery["timeOffBookingPreview"];
 
 /** A type the dialog offers: the person's with this year's figures, or another company type. */
 export type BookingType = Pick<PersonType, "timeOffType"> &
-  Partial<Pick<PersonType, "balance" | "entitlement" | "remaining">>;
+  Partial<Pick<PersonType, "balance" | "entitlement" | "carriedOver" | "remaining">>;
 
 /** What the Book time off dialog's fields hold, with the person's types and the API's preview. */
 export interface BookingDraft {

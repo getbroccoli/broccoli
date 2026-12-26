@@ -33,6 +33,29 @@ it("describes changing a person's own time off rules", () => {
   );
 });
 
+it("says until when days carry over, and when they stop carrying over", () => {
+  const plain = JSON.stringify({ startDate: "2027-01-01", rules: twentyFiveDays });
+  const carrying = JSON.stringify({
+    startDate: "2027-01-01",
+    rules: { ...twentyFiveDays, carryOver: { maxDays: 5, useBy: { month: 3, day: 31 } } },
+  });
+  const sentence = (oldValue: string, newValue: string) =>
+    ownRulesChangeSentence({
+      field: "timeOff.annual-leave",
+      oldValue,
+      newValue,
+      oldLabel: "Annual leave",
+      newLabel: "Annual leave",
+    });
+
+  expect(sentence(plain, carrying)).toBe(
+    "changed their own Annual leave to 25 days a year, public holidays on top, up to 5 days carry over, use by 31 March, from 1 Jan 2027",
+  );
+  expect(sentence(carrying, plain)).toBe(
+    "changed their own Annual leave to 25 days a year, public holidays on top, unused days don't carry over, from 1 Jan 2027",
+  );
+});
+
 it("describes changing a person's own time off rules to unlimited in lower case", () => {
   const sentence = ownRulesChangeSentence({
     field: "timeOff.annual-leave",

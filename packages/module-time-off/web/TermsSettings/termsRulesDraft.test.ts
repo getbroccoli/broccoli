@@ -56,6 +56,15 @@ it("does not treat a bank holiday change as a days-only change", () => {
   ).toBe(false);
 });
 
+it("does not treat days that start to carry over as a days-only change", () => {
+  const carrying: RuleText = { ...nextRules, carryOver: { maxDays: 5, useBy: null } };
+
+  expect(changesOnlyDays(carrying, currentRules)).toBe(false);
+  expect(rulesChangeBox("Annual leave", carrying, currentRules, "2027-01-01").title).toBe(
+    "Annual leave: 22 days a year, public holidays on top, up to 5 days carry over",
+  );
+});
+
 it("does not treat an offer as a days-only change", () => {
   expect(changesOnlyDays(nextRules, null)).toBe(false);
 });
@@ -101,6 +110,7 @@ it.each([
       balance,
       days,
       onTop,
+      carryOver: noCarryOver,
     });
   },
 );
@@ -117,6 +127,7 @@ it("starts editing from today's policy version instead of the type defaults", ()
     balance: "BALANCE_FROM_ALLOWANCE",
     days: "20",
     onTop: false,
+    carryOver: noCarryOver,
   });
 });
 
@@ -126,14 +137,18 @@ it("keeps a saved unpublished offer marked as an offer when editing it again", (
     balance: "BALANCE_FROM_ALLOWANCE",
     days: "22",
     onTop: true,
+    carryOver: noCarryOver,
   });
 });
+
+const noCarryOver = { kind: "NONE", days: "", useBy: null } as const;
 
 const rules: RulesDraft = {
   offer: false,
   balance: "BALANCE_FROM_ALLOWANCE",
   days: "22",
   onTop: true,
+  carryOver: noCarryOver,
 };
 
 const currentRules: RuleText = {

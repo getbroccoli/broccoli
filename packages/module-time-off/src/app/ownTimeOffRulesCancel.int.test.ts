@@ -187,6 +187,7 @@ test("refuses a cancellation that exposes a mid-year counts change and keeps the
       balance: "unlimited_balance",
       bankHolidays: null,
       leaveYear: { kind: "leave_year_from_fixed_date", month: 1, day: 1 },
+      carryOver: null,
       rules: [],
     },
   });

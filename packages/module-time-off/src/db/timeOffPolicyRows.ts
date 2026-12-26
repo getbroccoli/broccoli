@@ -21,13 +21,16 @@ export async function insertRules(
   }
 }
 
-export function versionColumns({ balance, bankHolidays, leaveYear }: NewPolicyVersion) {
+export function versionColumns({ balance, bankHolidays, leaveYear, carryOver }: NewPolicyVersion) {
   return {
     balance,
     bankHolidays,
     leaveYearStart: leaveYear?.kind ?? null,
     leaveYearStartMonth: leaveYear?.kind === "leave_year_from_fixed_date" ? leaveYear.month : null,
     leaveYearStartDay: leaveYear?.kind === "leave_year_from_fixed_date" ? leaveYear.day : null,
+    carryOverMaxDays: carryOver?.maxDays == null ? null : String(carryOver.maxDays),
+    carryOverExpiryMonth: carryOver?.useBy?.month ?? null,
+    carryOverExpiryDay: carryOver?.useBy?.day ?? null,
   };
 }
 
@@ -69,6 +72,16 @@ export function toVersion(
       row.leaveYearStart === "leave_year_from_fixed_date"
         ? { kind: row.leaveYearStart, month: row.leaveYearStartMonth!, day: row.leaveYearStartDay! }
         : row.leaveYearStart && { kind: row.leaveYearStart },
+    carryOver:
+      row.balance === "balance_from_allowance"
+        ? {
+            maxDays: row.carryOverMaxDays === null ? null : Number(row.carryOverMaxDays),
+            useBy:
+              row.carryOverExpiryMonth === null
+                ? null
+                : { month: row.carryOverExpiryMonth, day: row.carryOverExpiryDay! },
+          }
+        : null,
     rules: rules.filter((rule) => rule.timeOffPolicyVersionId === row.id).map(toRule),
   };
 }

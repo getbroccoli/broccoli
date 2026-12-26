@@ -88,6 +88,7 @@ export async function seedLiveSettings(orm: Orm, seed: TestSeed) {
       balance: "balance_from_allowance",
       bankHolidays: "bank_holidays_on_top_of_allowance",
       leaveYear: { kind: "leave_year_from_fixed_date", month: 4, day: 6 },
+      carryOver: { maxDays: 5, useBy: { month: 6, day: 30 } },
       rules: [
         {
           kind: "yearly_entitlement",
@@ -104,6 +105,7 @@ export async function seedLiveSettings(orm: Orm, seed: TestSeed) {
     balance: "balance_from_allowance",
     bankHolidays: "bank_holidays_on_top_of_allowance",
     leaveYear: { kind: "leave_year_from_employee_start_date" },
+    carryOver: { maxDays: null, useBy: null },
     rules: [
       {
         kind: "yearly_entitlement",

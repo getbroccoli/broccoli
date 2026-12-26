@@ -2,7 +2,7 @@ import type { HistoryChange } from "@getbroccoli/web-sdk/people";
 import { datedChange, shortDate } from "@getbroccoli/web-sdk/terms";
 
 import { t } from "../i18n";
-import { ruleSummary, storedRuleText } from "../Rules/rulesText";
+import { ruleSummary, sameCarryOver, type StoredRules, storedRuleText } from "../Rules/rulesText";
 
 /**
  * A change to a set of terms' rules for a type, or its stop, as the words after its author, dated
@@ -31,7 +31,7 @@ export function termsRulesChangeSentence({
       })
     );
   }
-  const rule = ruleSummary(storedRuleText(rules));
+  const rule = ruleSummary(storedRuleText(rules), before && storedRuleText(before));
   if (!before) {
     return rules.startDate !== null && rules.startDate !== madeOn
       ? t("terms.history.offeredFrom", {
@@ -51,16 +51,14 @@ function onlyDaysChanged(before: RulesValue, rules: RulesValue): boolean {
   return (
     rules.balance === "balance_from_allowance" &&
     before.balance === rules.balance &&
-    before.bankHolidays === rules.bankHolidays
+    before.bankHolidays === rules.bankHolidays &&
+    sameCarryOver(storedRuleText(before), storedRuleText(rules))
   );
 }
 
 /** A type's rules as the history keeps them; enum values in lower case. */
-interface RulesValue {
+interface RulesValue extends StoredRules {
   startDate: string | null;
-  balance: string;
-  entitlementDays: number | null;
-  bankHolidays: string | null;
 }
 
 /** A stop as history keeps it: the first day the type is not offered. */

@@ -10,6 +10,7 @@ import {
   timeOffPolicyRepository,
   timeOffRepository,
 } from "../db";
+import { carryDaysOver } from "./carriedDays";
 import { readBankHolidaysOf } from "./readBankHolidaysOf";
 import { datedPolicies, type Person, readPeople } from "./readPeople";
 import {
@@ -24,6 +25,14 @@ import {
   type NewLedgerLine,
   type TimeOffPolicy,
 } from "../domain";
+
+/** Whose allowances to ensure, and why. */
+export interface EnsureAllowancesInput {
+  employeeIds: readonly string[];
+  cause: AllowanceCause;
+  /** A day of a later leave year whose allowance is needed already. */
+  alsoFor?: CalendarDate;
+}
 
 /** What one run of the engine wrote. */
 export interface EnsuredAllowances {
@@ -40,12 +49,13 @@ export interface AllowanceEngineDependencies {
 
 /**
  * Creates each employee's allowance for the leave year they are in, or start in, and brings every
- * allowance whose leave year has not ended to its target by appending the difference.
+ * allowance whose leave year has not ended to its target by appending the difference. `alsoFor`
+ * creates the allowance for that date's leave year too.
  */
 export async function ensureAllowancesOf(
   dependencies: AllowanceEngineDependencies,
   tx: Tx,
-  { employeeIds, cause }: { employeeIds: readonly string[]; cause: AllowanceCause },
+  { employeeIds, cause, alsoFor }: EnsureAllowancesInput,
 ): Promise<EnsuredAllowances> {
   // Policies before people, as reset and turn-on lock them: rules must not change or go, as
   // deleting a type does, between reading them and writing lines.
@@ -62,7 +72,8 @@ export async function ensureAllowancesOf(
     await timeOffRepository(tx).findBookedDays({ employeeIds: ids, from: addYears(today, -1) }),
     ({ employeeId, timeOffTypeId }) => `${employeeId}:${timeOffTypeId}`,
   );
-  const created = await allowances.insert(missingAllowances(people, policies, today, bookedDays));
+  const needed = alsoFor ? [today, alsoFor] : [today];
+  const created = await allowances.insert(missingAllowances(people, policies, needed, bookedDays));
   const open = [
     ...people.flatMap(({ allowances: own }) =>
       own.filter(({ leaveYearEnd }) => leaveYearEnd >= today),
@@ -78,21 +89,22 @@ type BookedDaysByPersonAndType = ReadonlyMap<string, readonly BookedDay[]>;
 
 /**
  * The allowances to create: one per person and type that has none for the year needed, which is
- * the year they are in or start in, and each later year they have a day booked in.
+ * the year of each needed date or their later start, and each later year they have a day booked in.
  */
 function missingAllowances(
   people: readonly Person[],
   policies: readonly TimeOffPolicy[],
-  today: CalendarDate,
+  neededOn: readonly CalendarDate[],
   bookedDays: BookedDaysByPersonAndType,
 ) {
+  const today = neededOn[0]!;
   const typeIds = [...new Set(policies.map(({ timeOffType }) => timeOffType.id))];
   return people.flatMap((person) =>
     typeIds.flatMap((typeId) => {
       const later = (bookedDays.get(`${person.employeeId}:${typeId}`) ?? [])
         .map(({ date }) => date)
         .filter((date) => date > today);
-      const needed = [today, ...later].flatMap((date) => {
+      const needed = [...neededOn, ...later].flatMap((date) => {
         const allowance = newAllowance(person, typeId, date);
         return allowance ? [{ employeeId: person.employeeId, ...allowance }] : [];
       });
@@ -121,6 +133,7 @@ async function differenceLines(
     return [];
   }
   const { weeks, holidayDates, sums } = await readFigures(dependencies, tx, open);
+  const carryOverTarget = await carryDaysOver(tx, { people, open, today: dependencies.today() });
   const personOf = new Map(people.map((person) => [person.employeeId, person]));
   return open.flatMap((allowance) => {
     const person = personOf.get(allowance.employeeId)!;
@@ -135,7 +148,7 @@ async function differenceLines(
     const booked = bookedLines(allowance, bookedDays, inputs);
     return ledgerDifference(
       allowance,
-      [...calculateAllowance(inputs), ...booked],
+      [...calculateAllowance(inputs), ...booked, ...carryOverTarget(allowance, booked)],
       sums.get(allowance.id) ?? [],
       cause,
       previousCalculation(inputs, cause),

@@ -20,6 +20,7 @@ export interface LeaveType {
   periodStart: string;
   periodEnd: string;
   entitlement: number | null;
+  carriedOver: number | null;
   bankHolidays: number | null;
   used: number;
   waiting: number;
@@ -92,6 +93,7 @@ export function leaveTypeOf(type: EmployeeTimeOffType, whenYouAsk: WhenYouAsk): 
     periodStart: type.periodStart,
     periodEnd: type.periodEnd,
     entitlement: type.entitlement,
+    carriedOver: type.carriedOver,
     bankHolidays: type.bankHolidays,
     used: type.used,
     waiting: type.waiting,

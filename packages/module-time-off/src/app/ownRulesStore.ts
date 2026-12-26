@@ -99,11 +99,12 @@ function isSameRules(a: NewPolicyVersion, b: NewPolicyVersion): boolean {
 }
 
 /** What makes two versions' rules the same, without their ids. */
-function rulesKey({ balance, bankHolidays, leaveYear, rules }: NewPolicyVersion) {
+function rulesKey({ balance, bankHolidays, leaveYear, carryOver, rules }: NewPolicyVersion) {
   return {
     balance,
     bankHolidays,
     leaveYear,
+    carryOver,
     // Stored rules carry ids, new ones not; JSON leaves an undefined id out.
     rules: rules.map((rule) => ({ ...rule, id: undefined })),
   };

@@ -2,9 +2,9 @@ import { invalidInput } from "@getbroccoli/sdk";
 import { type ApprovalProcessKey, MANAGER_APPROVAL } from "@getbroccoli/sdk/approvals";
 
 import {
+  type DefaultRules,
   parseRules,
   rulesOfVersion,
-  type TimeOffRules,
   type TimeOffRulesInput,
 } from "./policyChange";
 import { RECORD_ONLY_POLICY } from "./standardLeavePolicies";
@@ -22,7 +22,7 @@ export interface TimeOffTypeIdentity {
   /** The approval a person's own time off of it asks; null when they book it straight away. */
   approvalProcessKey: ApprovalProcessKey | null;
   /** The rules offering the type on terms starts from. */
-  defaultRules: TimeOffRules;
+  defaultRules: DefaultRules;
 }
 
 /** What an admin sends for a type: its identity with the default rules as they came. */

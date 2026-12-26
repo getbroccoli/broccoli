@@ -200,4 +200,5 @@ const twentyFiveDays = {
   balance: "balance_from_allowance" as const,
   entitlementDays: 25,
   bankHolidays: "bank_holidays_on_top_of_allowance" as const,
+  carryOver: { maxDays: 0, useBy: null },
 };

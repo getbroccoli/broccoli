@@ -1,6 +1,7 @@
 import { invalidInput } from "@getbroccoli/sdk";
 
 import type { AllowanceRule } from "./allowanceCalculator";
+import { NO_CARRY_OVER } from "./carryOver";
 import type { PolicyVersion } from "./timeOffPolicy";
 
 /** The rules of a policy version before it is saved: no ids, no dates. */
@@ -44,6 +45,7 @@ export const RECORD_ONLY_POLICY: NewPolicyVersion = {
   balance: "no_balance",
   bankHolidays: null,
   leaveYear: null,
+  carryOver: null,
   rules: [],
 };
 
@@ -78,5 +80,6 @@ function fromAllowance(bankHolidays: NonNullable<PolicyVersion["bankHolidays"]>)
     balance: "balance_from_allowance" as const,
     bankHolidays,
     leaveYear: { kind: "leave_year_from_fixed_date" as const, month: 1, day: 1 },
+    carryOver: NO_CARRY_OVER,
   };
 }

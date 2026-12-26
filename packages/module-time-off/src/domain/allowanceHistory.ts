@@ -3,11 +3,15 @@ import type { CalendarDate } from "@getbroccoli/sdk/dates";
 import type { HistoryAuthor } from "@getbroccoli/sdk/records";
 
 import type { AllowanceCause } from "./allowanceCause";
+import type { CarryOverCause } from "./ledgerDifference";
 import { type LedgerLineKind, type TimeOffFigures, timeOffFigures } from "./timeOffFigures";
 
 /** Why a balance changed: a cause of the engine's lines, or someone adjusting it. */
 export type AllowanceChangeCause =
-  Lowercase<AllowanceCause["kind"]> | "allowance_adjusted" | "allowance_adjustment_reversed";
+  | Lowercase<AllowanceCause["kind"]>
+  | CarryOverCause
+  | "allowance_adjusted"
+  | "allowance_adjustment_reversed";
 
 /** A ledger line as stored, for the history. */
 export interface StoredLedgerLine {
@@ -29,7 +33,7 @@ export interface StoredLedgerLine {
 export interface AllowanceChange {
   recordedAt: Date;
   cause: AllowanceChangeCause;
-  /** The date the cause names, such as a new start date or the date a change applies from. */
+  /** The date the cause names, such as a new start date or the last day to use carried days. */
   causeDate: CalendarDate | null;
   /** The first and last day the change's booked lines fall on. */
   bookedDays: { first: CalendarDate; last: CalendarDate } | null;
@@ -37,11 +41,12 @@ export interface AllowanceChange {
   amount: number;
   /** The figures after the change, as the card shows them, so the newest equals the card's. */
   entitlementAfter: number;
+  carriedOverAfter: number;
   bankHolidaysAfter: number;
   usedAfter: number;
   balanceAfter: number;
   author: HistoryAuthor;
-  /** The adjustment's comment, or the reversal's reason. */
+  /** What the person who made the change wrote. */
   comment: string | null;
   /** The adjustment's or reversal's line id; null for other changes. */
   adjustmentId: string | null;
@@ -71,7 +76,10 @@ export function allowanceHistory(lines: readonly StoredLedgerLine[]): AllowanceC
     const after = timeOffFigures(
       [...sums].map(([kind, sum]) => ({ kind, amount: sum.toNumber() })),
     );
-    if (FIGURES.some((figure) => after[figure] !== previous[figure])) {
+    if (
+      SET_BY_ADMIN.has(group[0]!.causeKind) ||
+      FIGURES.some((figure) => after[figure] !== previous[figure])
+    ) {
       changes.push(toChange(group, after, previous.remaining, reversedIds));
     }
     previous = after;
@@ -80,14 +88,22 @@ export function allowanceHistory(lines: readonly StoredLedgerLine[]): AllowanceC
 }
 
 /** A change that moves none of these is left out; remaining follows from them. */
-const FIGURES = ["entitlement", "bankHolidays", "used"] as const;
+const FIGURES = ["entitlement", "carriedOver", "bankHolidays", "used"] as const;
 
-/** Causes whose reference is the date they apply from, or `<id>:<date>` for rules changes. */
+/** Shown even when no figure moves, such as when only the last day to use carried days changed. */
+const SET_BY_ADMIN = new Set<AllowanceChangeCause>([
+  "carried_over_days_set",
+  "opening_balance_set",
+]);
+
+/** Causes whose reference is a date, or `<id>:<date>` for rules changes. */
 const DATED_CAUSES = new Set<AllowanceChangeCause>([
   "start_date_changed",
   "working_pattern_changed",
   "terms_changed",
   "time_off_rules_changed",
+  "carried_over_days_set",
+  "opening_balance_set",
 ]);
 
 function byTimeThenId(a: StoredLedgerLine, b: StoredLedgerLine): number {
@@ -117,11 +133,12 @@ function toChange(
     bookedDays: bookedDaysOf(group),
     amount: Big(after.remaining).minus(previousBalance).toNumber() + 0,
     entitlementAfter: after.entitlement,
+    carriedOverAfter: after.carriedOver,
     bankHolidaysAfter: after.bankHolidays,
     usedAfter: after.used,
     balanceAfter: after.remaining,
     author: first.author,
-    comment: adjustment ? first.reason : null,
+    comment: first.reason,
     adjustmentId: adjustment ? first.id : null,
     reversed: adjustment && reversedIds.has(first.id),
   };

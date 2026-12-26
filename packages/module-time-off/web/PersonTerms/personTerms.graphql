@@ -30,6 +30,13 @@ fragment PersonTerms_timeOff on EmployeeEmploymentTerms {
         id
         balance
         bankHolidays
+        carryOver {
+          maxDays
+          useBy {
+            month
+            day
+          }
+        }
         leaveYearStart {
           kind
           month

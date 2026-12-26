@@ -53,6 +53,8 @@ A manual check of Settings › People › Employment terms, the list and one set
 
 - [ ] "Edit" on Annual leave opens it with "Counts", "Allowance" 28, "Public holidays on top" off and "Leave year From 1 January"; every choice under "Counts" is enabled and there is no "Applies from".
 - [ ] Typing 30 shows "Changed: 28 → 30 days" and "Not saved" in the row.
+- [ ] "Carry over unused days" is on "None". "Up to a number of days" shows "At most" and "Carried-over days expire"; 0, 5.3 or an empty number shows "Enter days from 0.5 to 366, in half days." and keeps Save off. More than 8 on the 28 days, or "No limit", shows the UK minimum leave line. Turned on, expiry asks for a day and a month.
+- [ ] Saving up to 8 days, use by 31 March, adds it to the row's draft line; it applies to the coming leave year only when published from a date in the current one.
 - [ ] 367, 20.3 or an empty allowance shows "Enter a number of days from 0 to 366." and keeps Save off.
 - [ ] Save shows "Annual leave saved for England and Wales. Publish the terms to apply it." and the row's line "Draft From a balance · 30 days a year, public holidays included · Leave year from 1 January" with "Discard"; today's line still reads 28 days.
 

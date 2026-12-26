@@ -8,6 +8,7 @@ import type { Resolvers, ResolversTypes } from "./resolvers.gen";
 import type {
   AllowanceService,
   BookTimeOffService,
+  CarryOverService,
   PersonTimeOff,
   TimeOffPolicyService,
   TimeOffRequestService,
@@ -41,6 +42,7 @@ export interface TimeOffResolverServices {
   whosOut: WhosOutService;
   ownRules: OwnRulesServices;
   allowances: AllowanceService;
+  carryOver: CarryOverService;
   requests: TimeOffRequestService;
   tasks: Tasks;
   /** The API's per-request slot, for the resolvers' DataLoaders. */
@@ -54,13 +56,13 @@ export function createResolvers({
   booking,
   whosOut,
   ownRules,
-  allowances,
   requests,
   tasks,
   perRequest,
+  ...balances
 }: TimeOffResolverServices): Resolvers {
   const bookings = bookingResolvers(booking, whosOut, perRequest);
-  const allowanceChanges = allowanceResolvers(allowances, perRequest);
+  const allowanceChanges = allowanceResolvers({ ...balances, perRequest });
   const requested = requestResolvers(requests, ownRules.employees, tasks, perRequest);
   const loaders = timeOffLoaders(timeOff, perRequest);
   return {
@@ -68,6 +70,7 @@ export function createResolvers({
     ...allowanceChanges,
     Query: {
       ...bookings.Query,
+      ...allowanceChanges.Query,
       timeOffSettings: async (_parent, _args, context) => {
         const list = await timeOff.listTimeOffTypes(context.getActor());
         return {
@@ -259,6 +262,7 @@ function toGraphqlRules(version: PolicyVersion) {
         version.leaveYear.kind === "leave_year_from_fixed_date" ? version.leaveYear.month : null,
       day: version.leaveYear.kind === "leave_year_from_fixed_date" ? version.leaveYear.day : null,
     },
+    carryOver: version.carryOver,
     yearlyEntitlement: yearly
       ? { days: yearly.entitlementDays, daysPerWeek: yearly.entitlementDaysPerWeek }
       : null,

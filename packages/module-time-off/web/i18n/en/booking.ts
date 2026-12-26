@@ -66,6 +66,8 @@ export const bookingEn = {
   "timeOff.text.costSentenceNot": "That's {days}, not {count}. {holidays}.",
   "timeOff.text.holidayIs": "{date} is {name}",
   "timeOff.text.over": "{days} more than {name} has. You can still book it.",
+  "timeOff.text.carriedOverExpires":
+    "Unused carried-over days expire after {date}: {days}. That leaves {left}.",
   "timeOff.text.unlimited": "Unlimited. {days} used this year.",
   "timeOff.text.clash": "{name} already has time off on {date}. Change the dates.",
   "timeOff.text.noWorkingDays": "These dates are all days {name} doesn't work.",
@@ -120,9 +122,9 @@ export const bookingEn = {
   "timeOff.cancel.timeOffButton": "Cancel time off",
   "timeOff.cancel.timeOffTitle": "Cancel this time off?",
   "timeOff.cancel.ownTimeOffBody":
-    "Your {type} on {dates} is cancelled, and any days it took go back.",
+    "Your {type} on {dates} is cancelled, and any days it took go back, except carried-over days that have expired.",
   "timeOff.cancel.timeOffBody":
-    "{name}'s {type} on {dates} is cancelled, and any days it took go back.",
+    "{name}'s {type} on {dates} is cancelled, and any days it took go back, except carried-over days that have expired.",
   "timeOff.cancel.timeOffDone": "Time off cancelled.",
   "timeOff.cancel.keepTimeOff": "Keep time off",
   "timeOff.cancel.failed": "Couldn't cancel it. Check Time off before trying again.",

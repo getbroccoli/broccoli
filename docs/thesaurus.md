@@ -135,7 +135,9 @@ The words Broccoli's code and docs use, and what each one means. Only Broccoli's
 - **Asset holder**: the person an assigned asset is with now. Not "owner", which is the company. Code: `holder_id`.
 - **Reservation**: an asset kept for a person until a later day, when it is handed out to them. Not "booking" or "hold". Code: `reserved_for_id`, `reserved_from`.
 - **Holding**: one person's time with an asset, from the day it was handed out until it came back, with its condition out and in. Code: `inventory_holdings`, `inventory.Holding`.
-- **Allowance figures**: what a person's panel shows for a time off type with an allowance, in days for one leave year, as a sum: **allowance** (everything granted, public holidays on top and adjustments included; the API calls it entitlement) − **public holidays taken** (those the year takes from it) − **used** = **left** (the API's remaining).
+- **Allowance figures**: what a person's panel shows for a time off type with an allowance, in days for one leave year, as a sum: **allowance** (everything granted, public holidays on top and adjustments included; the API calls it entitlement) + **carried over** (shown when there are any) − **public holidays taken** (those the year takes from it) − **used** = **left** (the API's remaining).
+- **Carried-over days**: unused days a leave year passes to the next, by the policy's limit or as an admin set them, with an optional last day to use them. Not "rollover". Code: `carried_over`, `carry_over_expired`.
+- **Opening balance**: all the days a person has left on a date, entered by an admin when Broccoli does not know the leave before it. Code: `opening_balance`.
 - **Adjustment**: days an admin adds to or takes from a person's balance, with a comment everyone who reads the balance sees; not "correction" or "override".
 - **Balance history**: a balance's changes, one row each, newest first, with the days it added or took and, unless the title already says it, how each allowance figure moved, such as "Allowance 28 → 26.5".
 - **Days recorded**: the days of a time off type with no balance, such as Sickness, a person has in a calendar year; a half day counts 0.5.

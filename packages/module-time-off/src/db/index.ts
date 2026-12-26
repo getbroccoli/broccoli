@@ -1,4 +1,10 @@
 export { allowanceRepository, type Allowance } from "./allowanceRepository";
+export {
+  type AdminRequest,
+  carryOverRepository,
+  type FixedCarryOver,
+  type SetByAdminLine,
+} from "./carryOverRepository";
 export { type OfferStop, offerStopRepository } from "./offerStopRepository";
 export { type PolicyAssignment, timeOffPolicyRepository } from "./timeOffPolicyRepository";
 export {

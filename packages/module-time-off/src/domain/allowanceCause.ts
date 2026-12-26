@@ -25,7 +25,9 @@ export type AllowanceCause =
         | "DAILY_CHECK"
         | "TIME_OFF_BOOKED"
         | "TIME_OFF_APPROVED"
-        | "TIME_OFF_CANCELLED";
+        | "TIME_OFF_CANCELLED"
+        | "CARRIED_OVER_DAYS_SET"
+        | "OPENING_BALANCE_SET";
       /** The terms id, employee id, time off id or date the cause names; null when it names none. */
       ref: string | null;
     };

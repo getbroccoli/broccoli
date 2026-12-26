@@ -25,19 +25,43 @@ type EmployeeTimeOffType {
   entitlement: Float
   "Bank holidays the leave year takes from the allowance; BALANCE_FROM_ALLOWANCE only."
   bankHolidays: Float
-  "Entitlement less bank holidays and days used; BALANCE_FROM_ALLOWANCE only."
+  "Entitlement and days carried over, less bank holidays and days used; BALANCE_FROM_ALLOWANCE only."
   remaining: Float
   "Days used from the allowance, or recorded for NO_BALANCE, in the period; approved time off only."
   used: Float!
   "Days of requested time off waiting for approval in the period, a half day 0.5."
   waiting: Float!
+  "Days carried over from last leave year, on top of entitlement, less the ones that expired; BALANCE_FROM_ALLOWANCE only."
+  carriedOver: Float
+  "The last day to use the carried days and how many are still to use; null when they do not expire."
+  carryOverExpiry: CarryOverExpiry
+  "What will carry into the next leave year; null when nothing will."
+  nextCarryOver: NextCarryOver
+}
+
+"Carried days that expire unless they are used."
+type CarryOverExpiry {
+  "The days still to use; 0 once their last day has passed."
+  days: Float!
+  "The last day to use them."
+  date: Date!
+}
+
+"What carries into the next leave year: a number an admin set, or unused days up to the policy's limit."
+type NextCarryOver {
+  "The days an admin set; null when the policy decides."
+  days: Float
+  "The most unused days that carry over; null: no limit, or an admin set the days."
+  maxDays: Float
+  "The last day to use them; null: they do not expire."
+  expiresOn: Date
 }
 
 "One change to a balance: the lines one booking, adjustment or recalculation wrote."
 type AllowanceChange {
   recordedAt: DateTime!
   cause: AllowanceChangeCause!
-  "The date the cause names: the new start date, or the date a working week, terms or rules change applies from."
+  "The date the cause names: the new start date, the date a working week, terms or rules change applies from, the last day to use carried days, or an opening balance's date."
   causeDate: Date
   "The first day the change's booked days fall on in this leave year."
   firstBookedDay: Date
@@ -53,6 +77,8 @@ type AllowanceChange {
   bankHolidaysAfter: Float!
   "Days used after the change, as used reads."
   usedAfter: Float!
+  "Carried days after the change, as carriedOver reads."
+  carriedOverAfter: Float!
   author: RecordChangeAuthor!
   "The adjustment's comment, or the reversal's reason; null for other causes and a reversal without one."
   comment: String
@@ -79,6 +105,14 @@ enum AllowanceChangeCause {
   ALLOWANCE_ADJUSTED
   "An admin reversed an adjustment."
   ALLOWANCE_ADJUSTMENT_REVERSED
+  "Unused days carried over from the leave year before."
+  DAYS_CARRIED_OVER
+  "Carried over days were not used by their last day, or came back because a booking changed."
+  CARRIED_OVER_DAYS_EXPIRED
+  "An admin set the carried over days; causeDate is their last day."
+  CARRIED_OVER_DAYS_SET
+  "An admin set what the person had left; causeDate is the day they had it."
+  OPENING_BALANCE_SET
 }
 
 input AllowanceAdjustInput {
@@ -105,6 +139,68 @@ type AllowanceAdjustPayload {
 }
 
 union AllowanceAdjustError = InvalidInputError | ConflictError | NotFoundError
+
+input CarriedOverDaysPreviewInput {
+  "The person's current balance."
+  allowanceId: ID!
+  leaveYear: CarryOverLeaveYear!
+  "0 or more, at most two decimals and 366 days."
+  days: Float!
+  "The last day to use them, within that leave year; null: they do not expire."
+  useBy: Date
+}
+
+input CarriedOverDaysSetInput {
+  "The person's current balance."
+  allowanceId: ID!
+  leaveYear: CarryOverLeaveYear!
+  "0 or more, at most two decimals and 366 days."
+  days: Float!
+  "The last day to use them, within that leave year; null: they do not expire."
+  useBy: Date
+  "Why, 1 to 1,000 characters once trimmed; everyone who reads the balance sees it."
+  comment: String!
+  "Made once for each change meant, so sending the same one again changes nothing."
+  requestId: ID
+}
+
+"The leave year days are carried into."
+enum CarryOverLeaveYear {
+  "The one holding today."
+  CURRENT_LEAVE_YEAR
+  "The one after it."
+  NEXT_LEAVE_YEAR
+}
+
+input OpeningBalancePreviewInput {
+  "The person's current balance."
+  allowanceId: ID!
+  "Days left once the whole leave year's bank holidays are taken off, at most two decimals; below 0 when they owe days."
+  daysLeft: Float!
+  "From the start of this leave year to today, or the first day of the next one."
+  asOf: Date!
+}
+
+input OpeningBalanceSetInput {
+  "The person's current balance."
+  allowanceId: ID!
+  "Days left once the whole leave year's bank holidays are taken off, at most two decimals; below 0 when they owe days."
+  daysLeft: Float!
+  "From the start of this leave year to today, or the first day of the next one."
+  asOf: Date!
+  "Why, 1 to 1,000 characters once trimmed; everyone who reads the balance sees it."
+  comment: String!
+  "Made once for each change meant, so sending the same one again changes nothing."
+  requestId: ID
+}
+
+"The leave year a change would touch, with the days remaining before and after it."
+type AllowanceSetPreview {
+  leaveYearStart: Date!
+  leaveYearEnd: Date!
+  remainingBefore: Float!
+  remainingAfter: Float!
+}
 
 "Time off as Settings shows it."
 type TimeOffSettings {
@@ -198,6 +294,8 @@ type UnpublishedTimeOffRules {
   leaveYearStart: LeaveYearStart
   "The yearly allowance; null without one."
   yearlyEntitlement: YearlyEntitlement
+  "Null unless the balance is BALANCE_FROM_ALLOWANCE."
+  carryOver: TimeOffCarryOver
 }
 
 "How a type counts, as one version sets it."
@@ -207,6 +305,23 @@ input TimeOffRulesInput {
   entitlementDays: Float
   "Required when the balance is BALANCE_FROM_ALLOWANCE."
   bankHolidays: TimeOffBankHolidays
+  "BALANCE_FROM_ALLOWANCE only, and not for a type's default rules. Left out, the rules it changes keep theirs and new rules carry nothing over."
+  carryOver: TimeOffCarryOverInput
+}
+
+"What carries into the next leave year."
+input TimeOffCarryOverInput {
+  "0 to 366 days in half days: 0 carries none, null has no limit."
+  maxDays: Float
+  "The last day to use carried days, never 29 February; null: they do not expire."
+  useBy: DayOfYearInput
+}
+
+input DayOfYearInput {
+  "1 to 12."
+  month: Int!
+  "1 to 31."
+  day: Int!
 }
 
 "A set of terms' unpublished rules for a type."
@@ -283,6 +398,23 @@ type TimeOffPolicyVersion {
   leaveYearStart: LeaveYearStart
   "The yearly allowance; null without one."
   yearlyEntitlement: YearlyEntitlement
+  "Null unless the balance is BALANCE_FROM_ALLOWANCE."
+  carryOver: TimeOffCarryOver
+}
+
+"What carries into the next leave year."
+type TimeOffCarryOver {
+  "The most unused days that carry over: 0 carries none, null has no limit."
+  maxDays: Float
+  "The last day to use them; null: they do not expire."
+  useBy: DayOfYear
+}
+
+type DayOfYear {
+  "1 to 12."
+  month: Int!
+  "1 to 31."
+  day: Int!
 }
 
 "Whether bank holidays come on top of an allowance or out of it."
@@ -427,6 +559,10 @@ type Query {
   locationCalendarSuggestions(locationNames: [String!]!): [LocationCalendarSuggestion!]!
   "What booking or asking for it would cost and do, without writing anything; for whoever may create the person's time off."
   timeOffBookingPreview(input: TimeOffBookInput!): TimeOffBookingPreview!
+  "What setCarriedOverDays would do; saves nothing. Admins only."
+  carriedOverDaysPreview(input: CarriedOverDaysPreviewInput!): AllowanceSetPreview!
+  "What setOpeningBalance would do; saves nothing. Admins only."
+  openingBalancePreview(input: OpeningBalancePreviewInput!): AllowanceSetPreview!
 }
 
 "One person's dates and time off over a range."
@@ -585,6 +721,8 @@ type TimeOffBalanceChange {
   remainingAfter: Float
   usedBefore: Float!
   usedAfter: Float!
+  "The carried days that will have expired unused before a booked day; null when none will."
+  expiringCarriedOver: CarryOverExpiry
 }
 
 type TimeOffBookingRefusal {
@@ -667,6 +805,10 @@ type TimeOffMutations {
   adjustAllowance(input: AllowanceAdjustInput!): AllowanceAdjustPayload!
   "Undoes an adjustment with a change of the opposite amount; the adjustment stays in the history, marked reversed. Refused once it is reversed or its leave year has ended (ConflictError). Admins only."
   reverseAllowanceAdjustment(input: AllowanceAdjustmentReverseInput!): AllowanceAdjustPayload!
+  "Sets the days carried into this leave year or the next one, instead of what the policy carries and above its limit; the next year's balance is made when it is missing. Refused for a leave year that has ended (ConflictError). Admins only."
+  setCarriedOverDays(input: CarriedOverDaysSetInput!): AllowanceAdjustPayload!
+  "Sets all the days a person has left on a date, carried days included: leave from that date on still comes off. Refused for a leave year that has ended (ConflictError). Admins only."
+  setOpeningBalance(input: OpeningBalanceSetInput!): AllowanceAdjustPayload!
 }
 
 "The requested time off, or why it was refused."

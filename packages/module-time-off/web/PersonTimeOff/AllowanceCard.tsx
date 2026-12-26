@@ -1,13 +1,23 @@
-import { CaretDown } from "@phosphor-icons/react";
+import { CaretDown, DotsThree } from "@phosphor-icons/react";
 import { useId, useState } from "react";
 import { formatDayCount } from "@getbroccoli/web-sdk/format";
-import { Button, cn } from "@getbroccoli/web-sdk/ui";
+import {
+  Button,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@getbroccoli/web-sdk/ui";
 
 import type { PersonTimeOff_EmployeeFragment } from "../__generated__/graphql";
 import { t } from "../i18n";
 
 import { AdjustAllowanceDialog } from "./AdjustAllowanceDialog";
 import { AllowanceHistory } from "./AllowanceHistory";
+import { carryOverSentences } from "./carryOverText";
+import type { StartingBalanceKind } from "./startingBalance";
+import { StartingBalanceDialog } from "./StartingBalanceDialog";
 import { TimeOffFigure } from "./TimeOffFigure";
 import { waitingLine } from "../timeOffRequestText";
 
@@ -22,11 +32,13 @@ type Props = {
   adjustFor?: { firstName: string; isReader: boolean };
 };
 
-/** One balance's figures, its history on demand and, for who may, an adjustment. */
+/** One balance's figures, its history on demand and, for who may, changes to it. */
 export function AllowanceCard({ employeeId, type, period, adjustFor }: Props) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
+  const [starting, setStarting] = useState<StartingBalanceKind | null>(null);
   const historyId = useId();
+  const carriedOver = type.carriedOver ?? 0;
   const allowanceId = type.allowanceId;
 
   return (
@@ -42,16 +54,50 @@ export function AllowanceCard({ employeeId, type, period, adjustFor }: Props) {
           )}
         </h3>
         {adjustFor && allowanceId && (
-          <Button variant="ghost" size="sm" onClick={() => setAdjusting(true)}>
-            {t("people.panel.timeOff.adjust.open")}
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="sm" onClick={() => setAdjusting(true)}>
+              {t("people.panel.timeOff.adjust.open")}
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t("people.panel.timeOff.more", { type: type.timeOffType.name })}
+                  />
+                }
+              >
+                <DotsThree weight="bold" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-auto">
+                <DropdownMenuItem onClick={() => setStarting("EXTRA_DAYS")}>
+                  {t("people.panel.timeOff.startingBalance.openExtra")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setStarting("ALL_LEFT")}>
+                  {t("people.panel.timeOff.startingBalance.openAll")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         )}
       </div>
-      <dl className="grid grid-cols-2 gap-x-2 gap-y-3 px-3 py-2.5 sm:grid-cols-4">
+      <dl
+        className={cn(
+          "grid grid-cols-2 gap-x-2 gap-y-3 px-3 py-2.5",
+          carriedOver === 0 ? "sm:grid-cols-4" : "sm:grid-cols-5",
+        )}
+      >
         <TimeOffFigure
           label={t("people.panel.timeOff.entitlement")}
           value={formatDayCount(type.entitlement ?? 0)}
         />
+        {carriedOver !== 0 && (
+          <TimeOffFigure
+            label={t("people.panel.timeOff.carriedOver")}
+            value={formatDayCount(carriedOver)}
+          />
+        )}
         {/* Nothing is taken where public holidays come on top of the allowance. */}
         {!!type.bankHolidays && (
           <TimeOffFigure
@@ -66,6 +112,11 @@ export function AllowanceCard({ employeeId, type, period, adjustFor }: Props) {
           emphasis
         />
       </dl>
+      {carryOverSentences(type).map((sentence) => (
+        <p key={sentence} className="px-3 pb-2.5 text-[13px] text-muted-foreground">
+          {sentence}
+        </p>
+      ))}
       {waitingLine(type.waiting) && (
         <p className="px-3 pb-2.5 text-[13px] text-amber-900">{waitingLine(type.waiting)}</p>
       )}
@@ -102,6 +153,15 @@ export function AllowanceCard({ employeeId, type, period, adjustFor }: Props) {
           period={period.label}
           remaining={type.remaining ?? 0}
           onClose={() => setAdjusting(false)}
+        />
+      )}
+      {starting && adjustFor && allowanceId && (
+        <StartingBalanceDialog
+          allowanceId={allowanceId}
+          type={type}
+          person={adjustFor}
+          initialKind={starting}
+          onClose={() => setStarting(null)}
         />
       )}
     </section>

@@ -26,7 +26,14 @@ import {
   termsRulesSaveLine,
 } from "./ownRulesText";
 import { rulesBefore, rulesDateError } from "./ownRulesForm";
-import { daysError, rulesInputOf, type RulesValues, rulesValuesOf } from "../Rules/rulesValues";
+import {
+  carryOverError,
+  carryOverValuesOf,
+  type PolicyRulesInput,
+  policyRulesInputOf,
+  type PolicyRulesValues,
+} from "../Rules/carryOverValues";
+import { daysError, rulesValuesOf } from "../Rules/rulesValues";
 
 /** Why the server refused an own rules save, as the payload says. */
 export type OwnRulesFailure = NonNullable<OwnRulesPayloadFragment["error"]>;
@@ -35,7 +42,7 @@ export type OwnRulesFailure = NonNullable<OwnRulesPayloadFragment["error"]>;
 export type OwnRulesMode = "own" | "terms" | "stop";
 
 /** The rules form with the date it applies from. */
-export type OwnRulesDraft = RulesValues & { startDate: string };
+export type OwnRulesDraft = PolicyRulesValues & { startDate: string };
 
 /** A person's rules for a type from a date, and where they come from; null rules: their own stop. */
 export type PersonRules = {
@@ -64,7 +71,7 @@ export interface OwnRulesEdit {
     mode: OwnRulesMode;
     timeOffType: { id: string; name: string; defaultRules: TimeOffRulesInput };
     /** The rules the form starts from; null to start from the type's default rules. */
-    current: TimeOffRulesInput | null;
+    current: PolicyRulesInput | null;
     earliest: string;
     termsOn: TermsOn;
   }) => void;
@@ -145,7 +152,7 @@ export function useOwnRulesEdit(person: { employeeId: string; firstName: string 
       };
       try {
         await (opened.mode === "own"
-          ? setOwn({ variables: { input: { ...input, rules: rulesInputOf(shown) } } })
+          ? setOwn({ variables: { input: { ...input, rules: policyRulesInputOf(shown) } } })
           : opened.mode === "stop"
             ? stopOffering({ variables: { input } })
             : returnToTerms({ variables: { input } }));
@@ -263,7 +270,13 @@ function savedToastOf(
 
 /** What the form holds while closed. */
 function closedDraft(today: string): OwnRulesDraft {
-  return { balance: "NO_BALANCE", days: "", onTop: true, startDate: today };
+  return {
+    balance: "NO_BALANCE",
+    days: "",
+    onTop: true,
+    carryOver: carryOverValuesOf(null),
+    startDate: today,
+  };
 }
 
 /** Whether the open form differs from how it opened. */
@@ -279,13 +292,14 @@ function isChanged(opened: Opened | null, draft: OwnRulesDraft | null): boolean 
 function startDraftOf(start: Opened): OwnRulesDraft {
   return {
     ...rulesValuesOf(start.current ?? start.timeOffType.defaultRules),
+    carryOver: carryOverValuesOf(start.current?.carryOver),
     startDate: start.earliest,
   };
 }
 
 /**
- * Why the form can't be saved: the date, invalid days, or a change of how the type counts from
- * the day before off the start of a leave year; null when it can.
+ * Why the form can't be saved: the date, invalid days or carry-over, or a change of how the type counts
+ * from the day before off the start of a leave year; null when it can.
  */
 function formErrorOf(
   start: Opened,
@@ -295,7 +309,7 @@ function formErrorOf(
     termsBalance,
   }: { versions: readonly PersonRules[] | undefined; termsBalance: TimeOffBalanceKind | null },
 ): string | null {
-  const days = start.mode === "own" ? daysError(draft) : undefined;
+  const days = start.mode === "own" ? (daysError(draft) ?? carryOverError(draft)) : undefined;
   return (
     rulesDateError({
       startDate: draft.startDate,

@@ -7,6 +7,7 @@ import { buttonVariants, Card } from "@getbroccoli/web-sdk/ui";
 
 import { TodayMyTimeOffDocument } from "../__generated__/graphql";
 
+import { daysInYear } from "../balanceLines";
 import { t } from "../i18n";
 import { TimeOffStatusChip } from "../PersonTimeOff/TimeOffStatusChip";
 import { modeOf } from "../timeOffRequestText";
@@ -50,7 +51,7 @@ export function MyTimeOffCard({ viewerId: employeeId, today }: TodayCardProps) {
         </Link>
       }
     >
-      {allowance?.remaining != null && allowance.entitlement != null && (
+      {allowance?.remaining != null && (
         <div className="flex flex-col gap-2">
           <p className="flex flex-wrap items-baseline gap-x-1.5">
             <span className="text-3xl font-semibold tracking-tight tabular-nums">
@@ -58,7 +59,7 @@ export function MyTimeOffCard({ viewerId: employeeId, today }: TodayCardProps) {
             </span>
             <span className="text-sm text-muted-foreground">
               {t("today.timeOff.left", {
-                days: formatDays(allowance.entitlement),
+                days: formatDays(daysInYear(allowance)),
                 name: allowance.timeOffType.name,
               })}
             </span>
@@ -66,7 +67,7 @@ export function MyTimeOffCard({ viewerId: employeeId, today }: TodayCardProps) {
           <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-muted">
             <div
               className="h-full rounded-full bg-brand"
-              style={{ width: `${shareLeft(allowance.remaining, allowance.entitlement) * 100}%` }}
+              style={{ width: `${shareLeft(allowance.remaining, daysInYear(allowance)) * 100}%` }}
             />
           </div>
         </div>
@@ -106,9 +107,9 @@ export function MyTimeOffCard({ viewerId: employeeId, today }: TodayCardProps) {
   );
 }
 
-/** What is left of an allowance, from 0 to 1, for its bar; days taken beyond it show an empty bar. */
-function shareLeft(remaining: number, entitlement: number): number {
-  return entitlement > 0 ? Math.min(Math.max(remaining / entitlement, 0), 1) : 0;
+/** What is left of a year's days, from 0 to 1, for its bar; days taken beyond it show an empty bar. */
+function shareLeft(remaining: number, total: number): number {
+  return total > 0 ? Math.min(Math.max(remaining / total, 0), 1) : 0;
 }
 
 /** The most days `whosOut` reads at once; Today looks that far ahead for the person's own time off. */

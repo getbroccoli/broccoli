@@ -70,6 +70,7 @@ test("publishing rules records the later policy assignment it cancels", async ({
     balance: "balance_from_allowance",
     entitlementDays: 25,
     bankHolidays: "bank_holidays_on_top_of_allowance",
+    carryOver: { maxDays: 0, useBy: null },
   });
   const cancelled = added.find(({ node }) => node.changes[0]?.newValue === null)!.node;
   expect(cancelled).toMatchObject({
@@ -89,6 +90,7 @@ test("publishing rules records the later policy assignment it cancels", async ({
     balance: "balance_from_allowance",
     entitlementDays: 22,
     bankHolidays: "bank_holidays_on_top_of_allowance",
+    carryOver: { maxDays: 0, useBy: null },
   });
 });
 

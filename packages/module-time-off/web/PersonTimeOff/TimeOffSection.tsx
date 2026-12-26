@@ -1,6 +1,6 @@
 import { useViewer } from "@getbroccoli/web-sdk/people";
 import { useNavigate } from "@getbroccoli/web-sdk/router";
-import { formatCalendarDate, formatDays } from "@getbroccoli/web-sdk/format";
+import { formatDays } from "@getbroccoli/web-sdk/format";
 import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { Button } from "@getbroccoli/web-sdk/ui";
 
@@ -8,6 +8,7 @@ import type { PersonTimeOff_EmployeeFragment } from "../__generated__/graphql";
 import { t } from "../i18n";
 
 import { AllowanceCard } from "./AllowanceCard";
+import { leaveYearLabel } from "./leaveYear";
 import { modeOf, type Permit, recordedLine, waitingLine } from "../timeOffRequestText";
 import { TimeOffRequests } from "./TimeOffRequests";
 
@@ -119,12 +120,8 @@ export function TimeOffSection({ person, timeOffTypes, permit, requests }: Props
   );
 }
 
-/** "2026" for a calendar year, else the date range. */
 function periodOf({ periodStart, periodEnd }: TimeOffType): string {
-  const year = periodStart.slice(0, 4);
-  return periodStart === `${year}-01-01` && periodEnd === `${year}-12-31`
-    ? year
-    : `${formatCalendarDate(periodStart)} – ${formatCalendarDate(periodEnd)}`;
+  return leaveYearLabel({ start: periodStart, end: periodEnd });
 }
 
 function differsFrom(type: TimeOffType, first: TimeOffType | undefined): boolean {

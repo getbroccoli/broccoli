@@ -3,6 +3,7 @@ import type { CalendarDate } from "@getbroccoli/sdk/dates";
 
 import type { AllowanceCause } from "./allowanceCause";
 import type { CalculatedAllowanceLine } from "./allowanceCalculator";
+import type { CarryOverLine } from "./carryOver";
 
 /** What one booked day should cost its allowance: minus its cost while booked, 0 once cancelled. */
 export interface BookedDayLine {
@@ -16,7 +17,7 @@ export interface BookedDayLine {
 }
 
 /** One line identity of an allowance and the amount its lines should add up to. */
-export type TargetLine = CalculatedAllowanceLine | BookedDayLine;
+export type TargetLine = CalculatedAllowanceLine | BookedDayLine | CarryOverLine;
 
 /** What an allowance's lines of one identity add up to now, and how many there are. */
 export interface LedgerSum {
@@ -32,6 +33,9 @@ export interface LedgerSum {
   lineCount: number;
 }
 
+/** Why the engine itself carries days over or expires them, whatever made it run. */
+export type CarryOverCause = "days_carried_over" | "carried_over_days_expired";
+
 /** A line the engine appends. */
 export interface NewLedgerLine {
   allowanceId: string;
@@ -41,7 +45,7 @@ export interface NewLedgerLine {
   effectiveDate: CalendarDate;
   /** Days with at most six decimal places. */
   amount: string;
-  causeKind: Lowercase<AllowanceCause["kind"]>;
+  causeKind: Lowercase<AllowanceCause["kind"]> | CarryOverCause;
   causeRef: string | null;
   idempotencyKey: string;
 }
@@ -82,9 +86,9 @@ export function ledgerDifference(
     const contributedFrom =
       kind === "rounding_up_to_half_day" ? (changedGrantsFrom ?? firstDate) : firstDate;
     const changedFrom =
-      current.length > 0
+      current.length > 0 && !isCarryOver(kind)
         ? correctionDate(cause, contributedFrom, allowance.leaveYearStart)
-        : line!.firstDate;
+        : (line?.firstDate ?? firstDate);
     return [
       {
         allowanceId: allowance.id,
@@ -93,8 +97,7 @@ export function ledgerDifference(
         timeOffDayId,
         effectiveDate: withinLeaveYear(bankHolidayDate ?? bookedDate ?? changedFrom, allowance),
         amount: difference.toString(),
-        causeKind: cause.kind.toLowerCase() as NewLedgerLine["causeKind"],
-        causeRef: cause.ref,
+        ...causeOf(kind, difference, cause),
         idempotencyKey: `${allowance.id}:${identity}:${sum?.lineCount ?? 0}`,
       },
     ];
@@ -113,12 +116,35 @@ function firstChangedGrantDate(
         line.kind !== "bank_holiday_taken" &&
         line.kind !== "rounding_up_to_half_day" &&
         line.kind !== "time_off_booked" &&
+        !isCarryOver(line.kind) &&
         !Big(targetOf.get(identityOf(line))?.amount ?? 0).eq(
           previousOf.get(identityOf(line))?.amount ?? 0,
         ),
     )
     .map(({ firstDate }) => firstDate)
     .toSorted()[0];
+}
+
+/** Days that come back, as after leave booked late, belong to the change that brought them back. */
+function causeOf(
+  kind: TargetLine["kind"],
+  difference: Big,
+  cause: AllowanceCause,
+): Pick<NewLedgerLine, "causeKind" | "causeRef"> {
+  if (kind === "carried_over") {
+    return { causeKind: "days_carried_over", causeRef: null };
+  }
+  if (kind === "carry_over_expired" && difference.lt(0)) {
+    return { causeKind: "carried_over_days_expired", causeRef: null };
+  }
+  return {
+    causeKind: cause.kind.toLowerCase() as Lowercase<AllowanceCause["kind"]>,
+    causeRef: cause.ref,
+  };
+}
+
+function isCarryOver(kind: TargetLine["kind"]): kind is CarryOverLine["kind"] {
+  return kind === "carried_over" || kind === "carry_over_expired";
 }
 
 function withinLeaveYear(

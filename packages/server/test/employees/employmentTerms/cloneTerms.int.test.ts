@@ -80,6 +80,7 @@ test("clones each type's current rules as unpublished copies without past or pla
     balance: "balance_from_allowance",
     bankHolidays: "bank_holidays_on_top_of_allowance",
     leaveYear: { kind: "leave_year_from_fixed_date", month: 1, day: 1 },
+    carryOver: { maxDays: 5, useBy: { month: 3, day: 31 } },
     rules: [
       { kind: "yearly_entitlement", entitlementDays: 22, entitlementDaysPerWeek: 4, maxDays: 30 },
       { kind: "service_extra", afterYears: 3, extraDays: 2 },
@@ -124,7 +125,13 @@ test("clones each type's current rules as unpublished copies without past or pla
   await seedTermsPolicy(orm, {
     termsId: id,
     timeOffTypeId: sicknessId,
-    version: { balance: "no_balance", bankHolidays: null, leaveYear: null, rules: [] },
+    version: {
+      balance: "no_balance",
+      bankHolidays: null,
+      leaveYear: null,
+      carryOver: null,
+      rules: [],
+    },
     startDate: "2026-01-01",
   });
   const before = await readTermsPolicyVersions(orm, id);

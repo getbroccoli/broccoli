@@ -57,6 +57,7 @@ test("publishing a stop writes one terms history line with the old rules and sto
     balance: "no_balance",
     entitlementDays: null,
     bankHolidays: null,
+    carryOver: null,
   });
 });
 

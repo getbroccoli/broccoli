@@ -23,8 +23,8 @@ import {
   rulesErrors,
   ruleTextOf,
 } from "./termsRulesDraft";
+import { policyRulesInputOf } from "../Rules/carryOverValues";
 import { ruleLine } from "../Rules/rulesText";
-import { rulesInputOf } from "../Rules/rulesValues";
 
 /** A type's rules open for editing on a set of terms, with the form. */
 type OpenRules = { timeOffTypeId: string; draft: RulesDraft };
@@ -83,7 +83,7 @@ export function useTermsRulesEdit(terms: SettingsTerms): TermsRulesEdit {
             input: {
               termsId: terms.id,
               timeOffTypeId: rules.timeOffTypeId,
-              rules: rulesInputOf(rules.draft),
+              rules: policyRulesInputOf(rules.draft),
             },
           },
         });
@@ -98,7 +98,7 @@ export function useTermsRulesEdit(terms: SettingsTerms): TermsRulesEdit {
 
 /** What saving would send, as one comparable string. */
 function savedValues(rules: OpenRules | null): string {
-  return rules ? JSON.stringify(rulesInputOf(rules.draft)) : "";
+  return rules ? JSON.stringify(policyRulesInputOf(rules.draft)) : "";
 }
 
 /** The type's rules form: from its unpublished rules, else today's, else its default rules. */
