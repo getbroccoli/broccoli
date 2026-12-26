@@ -11,12 +11,6 @@ import { parseEcbHistory, type ParsedEuroRate, rateFor as rateFromRows } from ".
 /** What `exchangeRates.fetchDaily` carries. The schedule sends an empty payload. */
 export type FetchDailyRatesJob = Record<never, never>;
 
-declare module "@getbroccoli/sdk/jobs" {
-  interface Jobs {
-    "exchangeRates.fetchDaily": FetchDailyRatesJob;
-  }
-}
-
 const JOB = "exchangeRates.fetchDaily" as const;
 const ECB_HISTORY = new URL("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml");
 

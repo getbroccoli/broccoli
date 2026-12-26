@@ -112,12 +112,6 @@ export interface RecordChanged {
 
 type DeletedRecordAccess = { subject: Subject; record: RecordValue };
 
-declare module "@getbroccoli/sdk/events" {
-  interface DomainEvents {
-    "records.changed": RecordChanged;
-  }
-}
-
 /** An entry with one value and one name on both sides only names what the line is about; without names it may be a change whose values stay out of history. */
 function isChanged({ oldValue, newValue, oldLabel, newLabel }: FieldChange): boolean {
   return oldValue !== newValue || oldLabel !== newLabel || !newLabel;

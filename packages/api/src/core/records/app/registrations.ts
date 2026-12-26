@@ -1,4 +1,5 @@
 // What this module adds to core's shared registries.
+import type { RecordChanged } from "./recordHistoryService";
 
 /** The custom field values an action step sets on one record, by field id. */
 export interface SetFieldsParams {
@@ -23,5 +24,11 @@ declare module "@getbroccoli/sdk/jobs" {
   interface Jobs {
     "files.readReceipt": ReceiptReadJob;
     "records.deleteLeftoverAttachments": Record<never, never>;
+  }
+}
+
+declare module "@getbroccoli/sdk/events" {
+  interface DomainEvents {
+    "records.changed": RecordChanged;
   }
 }

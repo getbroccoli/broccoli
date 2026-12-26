@@ -6,7 +6,7 @@ export function SetupInProgress() {
     <p className="text-sm text-foreground/70">
       {t("setup.inProgress.reset")}{" "}
       <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[13px] text-foreground">
-        docker compose down --volumes && docker compose up
+        {"docker compose down --volumes && docker compose up"}
       </code>
     </p>
   );
