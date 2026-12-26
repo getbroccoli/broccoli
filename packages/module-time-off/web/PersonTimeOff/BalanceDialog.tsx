@@ -54,6 +54,7 @@ export function BalanceDialog({
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
       <DialogContent
         closeLabel={t("people.panel.close")}
+        size="m"
         className="max-h-dvh overflow-y-auto max-sm:h-dvh max-sm:max-w-full max-sm:rounded-none"
       >
         <DialogHeader>
