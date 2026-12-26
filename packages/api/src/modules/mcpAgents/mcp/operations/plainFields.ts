@@ -95,8 +95,8 @@ function edgesNode(edgeType: GraphQLNamedType, levels: number): FieldNode {
   ]);
 }
 
-/** Drops the pages a page's rows hold: each row would read its own. */
-function withoutPages(
+/** Drops the pages the records of `node` hold: each record would read its own. */
+export function withoutPages(
   node: GraphQLField<unknown, unknown>,
   selections: SelectionNode[],
 ): SelectionNode[] {
@@ -139,7 +139,7 @@ function unionFields(members: readonly GraphQLNamedType[], levels: number): Sele
   ];
 }
 
-function isPageType(type: GraphQLNamedType): boolean {
+export function isPageType(type: GraphQLNamedType): boolean {
   return isObjectType(type) && "edges" in type.getFields();
 }
 
