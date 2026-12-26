@@ -39,6 +39,7 @@ RUN --mount=type=bind,from=build,source=/out/postgres-tools,target=/tmp/postgres
     -o Acquire::https::CaInfo=/tmp/packaging-cas.pem install -y --no-install-recommends \
     /tmp/postgres-tools/*.deb libzstd1=1.5.4+dfsg2-5+deb12u1 zlib1g=1:1.2.13.dfsg-1+deb12u1 \
   && rm -rf /var/lib/apt/lists/*
+COPY LICENSE /app/LICENSE
 COPY --from=build /out/server ./
 COPY --from=build /repo/packages/web/dist /app/web
 RUN --mount=type=bind,source=packages/api/image/releaseIdentity.mjs,target=/tmp/releaseIdentity.mjs \
