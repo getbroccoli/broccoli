@@ -85,8 +85,8 @@ export function RecordListRows({
   // A card has no column to keep, so it leaves out the label of a field without a value.
   const shownRest = (row: ListRow) =>
     rest.filter((field) => hasValue(row.values[field.name]) && isFieldShown(field, row.values));
-  const rowItem = (row: ListRow) => (
-    <li key={row.id} className="relative flex min-h-11 items-start gap-3 px-3 py-2.5">
+  const rowItem = (row: ListRow, key: string) => (
+    <li key={key} className="relative flex min-h-11 items-start gap-3 px-3 py-2.5">
       {/* Above the row's pick, so a tap on the read-only check picks nothing. */}
       {check && <span className="relative z-10 flex min-h-6 items-center">{check(row)}</span>}
       <div className="grid min-w-0 flex-1 gap-1 wrap-anywhere">
@@ -125,7 +125,12 @@ export function RecordListRows({
     <li key={`group:${group.id}`} className="bg-muted/30 px-3 py-1.5">
       <GroupToggle group={group} />
     </li>,
-    ...(group.isCollapsed ? [] : (group.rows?.map(rowItem) ?? [groupLoading(group)])),
+    // A row that changes group shows in both until both have read again.
+    ...(group.isCollapsed
+      ? []
+      : (group.rows?.map((row) => rowItem(row, `row:${group.id}:${row.id}`)) ?? [
+          groupLoading(group),
+        ])),
     !group.isCollapsed && group.more && (
       <li key={`more:${group.id}`} className="px-1.5 py-1">
         <Button
@@ -150,7 +155,7 @@ export function RecordListRows({
       {!placeholder && pageCheck}
       {rows && !placeholder && (
         <ul className="divide-y divide-border/40 text-sm">
-          {groups ? groups.flatMap(groupItems) : rows.map(rowItem)}
+          {groups ? groups.flatMap(groupItems) : rows.map((row) => rowItem(row, row.id))}
         </ul>
       )}
       {showFooter && (

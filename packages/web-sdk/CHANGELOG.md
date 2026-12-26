@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.84
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- A row of a grouped `DataTable` that moves to another group no longer stays in its old group as well.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.83
 
 ### Added
