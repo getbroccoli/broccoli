@@ -86,7 +86,7 @@ export const RUN_READ = {
 export const RUN_WRITE = {
   title: "Run a write",
   description:
-    "Runs one write operation from find_operations as the person, with their permissions. A list in its values usually replaces the whole list, so read the record first. Broccoli saves it at once: show the person the change first, unless they asked for exactly that. To send a file, give file.",
+    'Runs one write operation from find_operations as the person, with their permissions. A list in its values usually replaces the whole list, so read the record first. Broccoli saves it at once: show the person the change first, unless they asked for exactly that. To send a file, give file. A "yes" to a question with a choice in it doesn\'t pick one: ask again.',
   inputSchema: RUN_INPUT,
   outputSchema: RUN_OUTPUT,
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
