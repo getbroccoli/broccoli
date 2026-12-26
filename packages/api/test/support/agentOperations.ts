@@ -93,6 +93,7 @@ const librarySchema = buildSchema(`
     title: String!
     author: Author!
     history(year: Int!): [String!]!
+    "What members wrote about it."
     reviews(first: Int): ReviewPage!
   }
   type Author { id: ID! name: String! books: [Book!]! }

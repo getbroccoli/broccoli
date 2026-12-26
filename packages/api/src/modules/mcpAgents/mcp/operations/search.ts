@@ -1,3 +1,16 @@
+import {
+  type GraphQLField,
+  type GraphQLNamedType,
+  type GraphQLObjectType,
+  type GraphQLType,
+  getNamedType,
+  getNullableType,
+  isLeafType,
+  isListType,
+  isObjectType,
+  isRequiredArgument,
+} from "graphql";
+
 import type { AgentOperation, OperationCatalogue } from "./catalogue";
 
 /** The most operations one search answers with. */
@@ -18,7 +31,7 @@ const SAME_WORDS = [
   ["reject", "decline", "refuse"],
   ["hand", "assign", "give"],
   ["list", "show", "find", "read", "get", "see"],
-  ["off", "leave", "absence", "holiday", "vacation"],
+  ["off", "out", "leave", "absence", "away", "holiday", "vacation"],
   ["employee", "people", "person", "staff"],
   ["allowance", "balance", "entitlement"],
   ["picture", "photo", "avatar"],
@@ -34,13 +47,14 @@ const FILLER = new Set(
 /** The record types an agent can list, by the name it gives `records`. */
 type ListedRecordTypes = Readonly<Record<string, { port?: { labelPlural: string } }>>;
 
-/** Finds operations by the words in their names and descriptions, and record types by their label. */
+/** Finds operations by the words in their names and descriptions, record types by their label, and what a page's records hold. */
 export function createOperationSearch(
   catalogue: OperationCatalogue,
   recordTypes: ListedRecordTypes,
 ) {
   const entries = [
     ...recordReads(catalogue, recordTypes),
+    ...recordFieldReads(catalogue),
     ...[...catalogue.values()].map((operation) => entryOf(operation)),
   ];
   const weightOf = rarityOf(
@@ -80,6 +94,52 @@ function recordReads(catalogue: OperationCatalogue, recordTypes: ListedRecordTyp
         ]
       : [],
   );
+}
+
+/** The query that lists a type once for each field of it that no plain answer shows in full, such as who's out. */
+function recordFieldReads(catalogue: OperationCatalogue) {
+  const listed = new Set<GraphQLNamedType>();
+  return [...catalogue.values()].flatMap((operation) => {
+    const record = operation.source === "graphql" ? pagedRecordOf(operation.field.type) : undefined;
+    if (!record || listed.has(record)) return [];
+    listed.add(record);
+    return Object.values(record.getFields())
+      .filter(isFoundByItself)
+      .map((field) =>
+        entryOf(
+          {
+            ...operation,
+            description: `Reads ${field.name} of each ${record.name}, with fields: edges { node { id ${callOf(field)} } }. ${field.description}`,
+          },
+          `${record.name} ${field.name}`,
+        ),
+      );
+  });
+}
+
+/** The type of the records in a page of results, `edges { node }`. */
+function pagedRecordOf(type: GraphQLType): GraphQLObjectType | undefined {
+  const node = fieldTypeOf(fieldTypeOf(getNamedType(type), "edges"), "node");
+  return isObjectType(node) ? node : undefined;
+}
+
+function fieldTypeOf(type: GraphQLNamedType | undefined, name: string) {
+  const field = isObjectType(type) ? type.getFields()[name] : undefined;
+  return field && getNamedType(field.type);
+}
+
+/** Whether a described field needs values, or lists records of its own. */
+function isFoundByItself({ description, type, args }: GraphQLField<unknown, unknown>): boolean {
+  const isList = isListType(getNullableType(type)) || fieldTypeOf(getNamedType(type), "edges");
+  return Boolean(
+    description && !isLeafType(getNamedType(type)) && (isList || args.some(isRequiredArgument)),
+  );
+}
+
+/** Such as `whosOut(from: Date!, until: Date!) { … }`. */
+function callOf({ name, args }: GraphQLField<unknown, unknown>): string {
+  const values = args.map((arg) => `${arg.name}: ${String(arg.type)}`).join(", ");
+  return `${name}${values && `(${values})`} { … }`;
 }
 
 function entryOf(operation: AgentOperation, name = operation.name) {
