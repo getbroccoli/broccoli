@@ -21,7 +21,7 @@ import { recordListsRevision } from "@/apollo";
 import { COLOUR_CLASSES, useLabels } from "@/features/labels";
 
 import { CREATED_BY, fieldsOf, type ListField } from "../listField";
-import { listQueryOf, totalMembershipOf, type ListSearch } from "./listQueryOf";
+import { hasFilterBar, listQueryOf, totalMembershipOf, type ListSearch } from "./listQueryOf";
 import { useTooManyGroups } from "@/lib/listPage";
 import { useRecordGroups } from "./useRecordGroups";
 import { useRecordListTotal } from "./useRecordListTotal";
@@ -105,16 +105,11 @@ function useRecordListResources(props: RecordListProps) {
   const fields = fieldsOf(type);
   const hasViews = (props.views?.length ?? 0) > 0;
   const listId = useRecordListId(recordType);
-  const { labelOptions, labelsRead } = useFilterLabels(
-    fields,
-    Boolean(props.filterBar) || hasViews,
-  );
+  const filterBar = hasFilterBar(props);
+  const offersChips = filterBar || hasViews;
+  const { labelOptions, labelsRead } = useFilterLabels(fields, offersChips);
   // A view's chips only need each field's kind and options, not the records a link chip names.
-  const viewFields = viewFieldsOf(
-    Boolean(props.filterBar) || hasViews,
-    type?.fields ?? [],
-    labelOptions,
-  );
+  const viewFields = viewFieldsOf(offersChips, type?.fields ?? [], labelOptions);
   const personal = usePersonalListViews({
     props,
     fields,
@@ -124,13 +119,7 @@ function useRecordListResources(props: RecordListProps) {
     changeSearch,
     listId,
   });
-  useSavedRecordListView(
-    search,
-    recordType,
-    personal.changeSearch,
-    !hasViews && Boolean(props.toolbar || props.filterBar),
-    Boolean(props.filterBar),
-  );
+  useSavedRecordListView(search, recordType, personal.changeSearch, !hasViews && filterBar);
   return { types, type, fields, labelOptions, personal };
 }
 
@@ -140,7 +129,7 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
   const { types, type, fields, labelOptions, personal } = useRecordListResources(props);
   const query = personal.query;
   const viewer = useRecordListChips({
-    filterBar: props.filterBar,
+    filterBar: hasFilterBar(props),
     query,
     fields: type?.fields ?? [],
     labelOptions,
@@ -248,7 +237,7 @@ function recordListQueryKeyOf(
 }
 
 type ChipsInput = {
-  filterBar: RecordListProps["filterBar"];
+  filterBar: boolean;
   query: ReturnType<typeof listQueryOf<ListField>>;
   fields: readonly ListField[];
   labelOptions: readonly FilterFieldOption[];

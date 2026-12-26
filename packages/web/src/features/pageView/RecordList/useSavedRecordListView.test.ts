@@ -1,34 +1,10 @@
 import { expect, it } from "vitest";
 
 import type { ListSearch } from "./listQueryOf";
-import {
-  restoredRecordListSearch,
-  savedRecordListSearch,
-  savedViewListId,
-} from "./useSavedRecordListView";
+import { savedRecordListSearch, savedViewListId } from "./useSavedRecordListView";
 
-it("keeps q when saving a list that remembers its search", () => {
-  expect(savedRecordListSearch(search, true)).toEqual(withoutView);
-});
-
-it("omits q when saving a list that does not remember its search", () => {
-  expect(savedRecordListSearch(search, false)).toEqual(withoutQuery);
-});
-
-it("keeps q when restoring a list that remembers its search", () => {
-  expect(restoredRecordListSearch(search, true)).toEqual(withoutView);
-});
-
-it("omits q when restoring a list that does not remember its search", () => {
-  expect(restoredRecordListSearch(search, false)).toEqual(withoutQuery);
-});
-
-it("omits view when saving a list that does not own saved views", () => {
-  expect(savedRecordListSearch(search, true)).not.toHaveProperty("view");
-});
-
-it("omits view when restoring a list that does not own saved views", () => {
-  expect(restoredRecordListSearch(search, true)).not.toHaveProperty("view");
+it("keeps all of a list's address but its view, which its saved views own", () => {
+  expect(savedRecordListSearch(search)).toEqual(withoutView);
 });
 
 it("shares one saved view by the page's pattern", () => {
@@ -55,12 +31,6 @@ const search: ListSearch = {
 };
 const withoutView: ListSearch = {
   q: "issue 12",
-  sort: "date",
-  columns: ["reference", "date"],
-  chips: [{ field: "status", operator: "isAnyOf", value: ["planned"] }],
-  group: "status",
-};
-const withoutQuery: ListSearch = {
   sort: "date",
   columns: ["reference", "date"],
   chips: [{ field: "status", operator: "isAnyOf", value: ["planned"] }],

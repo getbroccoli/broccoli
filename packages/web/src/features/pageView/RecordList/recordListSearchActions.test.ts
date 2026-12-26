@@ -12,13 +12,13 @@ it("clears the word search and resets paging", () => {
   expect(calls.patch).toEqual([{ q: undefined }]);
 });
 
-it("removes chips and toolbar filters when there is no filter-free view", () => {
+it("removes the chips when there is no filter-free view", () => {
   const calls = actionsOf({ view: "planned-jobs", columns: ["reference"] });
 
   calls.actions.showAll();
 
   expect(calls.after).toEqual([null]);
-  expect(calls.patch).toEqual([{ chips: [], filter: undefined }]);
+  expect(calls.patch).toEqual([{ chips: [] }]);
 });
 
 it("removes the filters of an open filter-free view and keeps its layout", () => {
@@ -33,7 +33,7 @@ it("removes the filters of an open filter-free view and keeps its layout", () =>
   calls.actions.showAll();
 
   expect(calls.after).toEqual([null]);
-  expect(calls.patch).toEqual([{ chips: [], filter: undefined }]);
+  expect(calls.patch).toEqual([{ chips: [] }]);
 });
 
 it.for<{ name: string; sort?: Query["sort"]; order?: Query["order"]; expected: string }>([
@@ -74,7 +74,6 @@ it.for<{ name: string; sort?: Query["sort"]; order?: Query["order"]; expected: s
     {
       view: "all-jobs",
       chips: [],
-      filter: undefined,
       sort: expected,
       columns: ["reference", "date"],
       group: "status",
@@ -96,7 +95,6 @@ it("forces no explicit sort and no grouping when the query has neither", () => {
     {
       view: "all-jobs",
       chips: [],
-      filter: undefined,
       sort: "",
       columns: ["reference"],
       group: "",

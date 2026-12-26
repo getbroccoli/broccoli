@@ -16,14 +16,13 @@ import {
 import { openTabOf } from "../openTabOf";
 import type { ResolvedListView } from "./personalListViews";
 import { searchQueryOf } from "../searchQueryOf";
-import { viewerFilterOf, type ViewerFilterField } from "./viewerFilterOf";
 import { viewChipsOf } from "./viewChipsOf";
 
 type List = Pick<
   RecordListProps,
   "columns" | "filter" | "order" | "optionalColumns" | "toolbar" | "views" | "filterBar"
 >;
-type Field = ViewerFilterField & { sortable: boolean; groupable?: boolean };
+type Field = { name: string; sortable: boolean; groupable?: boolean };
 type View = {
   slug: string;
   name: string;
@@ -39,7 +38,6 @@ export type ListSearch = {
   q?: string;
   view?: string;
   sort?: string;
-  filter?: RecordListFilter[];
   columns?: string[];
   chips?: FilterChip[];
   /** The groupable field the rows are grouped by. */
@@ -48,6 +46,14 @@ export type ListSearch = {
   folded?: string[];
 };
 type RawSearch = { [K in keyof ListSearch]?: unknown };
+
+/** Whether a list shows the filter bar: a toolbar includes it, and `filterBar` gives it alone. */
+export function hasFilterBar({
+  toolbar,
+  filterBar,
+}: Pick<RecordListProps, "toolbar" | "filterBar">): boolean {
+  return Boolean(toolbar || filterBar);
+}
 
 /** The membership a list's total belongs to: its record type and resolved view, filter and chip conditions. */
 export function totalMembershipOf(
@@ -85,8 +91,7 @@ export function listQueryOf<F extends Field>(
   );
   const filterSlots = Math.max(0, MAX_LIST_FILTERS - baseFilter.length);
   const chips = viewChips ? chipsOf(search.chips, viewChips, filterSlots, chipFields) : [];
-  const filterBar = Boolean(list.filterBar);
-  const toolbar = toolbarQueryOf(search, list, fields, selected, filterSlots, views);
+  const filterBar = hasFilterBar(list);
   const freeView = filterFreeViewOf(views, personal);
   const appliedChips = chips.filter(
     (chip) => isAvailable(chip, chipFields) && fieldFilterOf(chip) !== null,
@@ -106,8 +111,8 @@ export function listQueryOf<F extends Field>(
     searchCanBroaden,
     chips,
     filterSlots,
-    filter: [...baseFilter, ...toolbar.viewerFilter],
-    ...toolbar,
+    filter: baseFilter,
+    ...toolbarQueryOf(search, list, fields, selected, views),
   };
 }
 
@@ -139,7 +144,7 @@ function viewFilterOf(
   viewConditions: RecordListFilter[];
 } {
   if (personal) {
-    if (list.filterBar) {
+    if (hasFilterBar(list)) {
       return {
         baseFilter: [...(list.filter ?? []), ...(selected?.hidden ?? [])],
         viewChips: selected?.chips ?? [],
@@ -153,7 +158,7 @@ function viewFilterOf(
     };
   }
   const viewFilter = selected?.filter ?? [];
-  const split = list.filterBar ? viewChipsOf(viewFilter, chipFields) : undefined;
+  const split = hasFilterBar(list) ? viewChipsOf(viewFilter, chipFields) : undefined;
   return {
     baseFilter: [...(list.filter ?? []), ...(split?.hidden ?? viewFilter)],
     viewChips: split?.chips,
@@ -161,19 +166,17 @@ function viewFilterOf(
   };
 }
 
-/** The toolbar's columns and sort, and the viewer's own filters, as the address names them. */
+/** The toolbar's columns, sort and group, as the address names them. */
 function toolbarQueryOf<F extends Field>(
   search: RawSearch,
   list: List,
   fields: readonly F[],
   selected: View | undefined,
-  filterSlots: number,
   views: readonly View[],
 ) {
   const defaultColumns = selected?.columns ?? list.columns;
   const defaultOrder = selected?.order ?? list.order;
   const hasToolbar = Boolean(list.toolbar);
-  const hasToolbarFilters = hasToolbar && !list.filterBar;
   const hasColumnMenu = hasToolbar && Boolean(list.optionalColumns?.length);
   // An own view may use what a built-in one offered, also after that one is hidden.
   const offering = [...views, ...(list.views ?? [])];
@@ -182,13 +185,8 @@ function toolbarQueryOf<F extends Field>(
     (name) => fields.find((field) => field.name === name) ?? [],
   );
   const sortFields = sortFieldsOf(fields, allowedFields, offering);
-  const viewerFilter =
-    hasToolbarFilters && Array.isArray(search.filter)
-      ? viewerFilterOf(search.filter, allowedFields).slice(0, filterSlots)
-      : [];
   const readsSort = hasToolbar || views.length > 0;
-  const explicitNoSort =
-    Boolean(list.filterBar) && Object.hasOwn(search, "sort") && search.sort === "";
+  const explicitNoSort = hasFilterBar(list) && search.sort === "";
   const sort = readsSort ? sortOf(search.sort, sortFields) : undefined;
   const order = sort
     ? {
@@ -200,14 +198,12 @@ function toolbarQueryOf<F extends Field>(
       : defaultOrder;
   return {
     hasToolbar,
-    hasToolbarFilters,
     hasColumnMenu,
     allowedFields,
     defaultColumns,
     columns: toolbarColumnsOf(search, hasToolbar, hasColumnMenu, allowedFields, defaultColumns),
     sort,
     order,
-    viewerFilter,
     ...groupQueryOf(search, fields, hasToolbar),
   };
 }

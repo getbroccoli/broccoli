@@ -23,6 +23,7 @@ import { recordListColumns } from "./recordListColumns";
 import { searchHintOf } from "./searchHintOf";
 import { useTabRowCount, viewerNarrowedList } from "../tabRows";
 import { useLinkedLabels } from "../useLinkedLabels";
+import { hasFilterBar } from "./listQueryOf";
 import { useRecordList } from "./useRecordList";
 import { shownRowsOf } from "./recordListGroups";
 import { useRecordListBulk } from "./useRecordListBulk";
@@ -66,11 +67,10 @@ export function RecordListPart({
   const widths = widthsOfListView(listId, personal.enabled, query.view);
   const { columns, sort, hasToolbar } = query;
   const main = hasToolbar || query.views.length > 0;
-  const hasFilterBar = Boolean(element.props.filterBar && type);
+  const filterBar = Boolean(type) && hasFilterBar(element.props);
   const refused = types.data && !type;
-  const ownControls = main || hasFilterBar || personal.canRestore;
-  const filtered =
-    Boolean(query.search) || query.viewerFilter.length > 0 || viewer.chipFilters.length > 0;
+  const ownControls = main || filterBar || personal.canRestore;
+  const filtered = Boolean(query.search) || viewer.chipFilters.length > 0;
   // The first list of a tab counts it; it reports after each load.
   useTabRowCount(
     query.group ? groupCount : after === null ? connection?.edges.length : undefined,
@@ -150,9 +150,9 @@ export function RecordListPart({
       ? recordListToolbar({
           list: shownList,
           columns: tableColumns,
-          filterBar: hasFilterBar,
+          filterBar,
           searchHint: searchHintOf(type?.fields ?? [], type?.titleField),
-          searchPlaceholder: hasFilterBar ? searchPlaceholderOf(type) : undefined,
+          searchPlaceholder: filterBar ? searchPlaceholderOf(type) : undefined,
           recordType: canExportOf(type, refused) ? element.props.recordType : undefined,
           onImport: imports.open,
           // A list whose only control is the "…" menu keeps its buttons beside it.

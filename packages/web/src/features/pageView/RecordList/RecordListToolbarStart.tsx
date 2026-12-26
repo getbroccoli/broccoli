@@ -4,8 +4,6 @@ import { EmployeeFilterBar } from "@/features/employees";
 import { t } from "@/i18n";
 
 import { LinkFilterPicker } from "./LinkFilterPicker";
-import { ListFilterChips } from "./ListFilterChips";
-import { ListFilterPicker } from "./ListFilterPicker";
 import type { RecordListToolbarProps } from "./recordListToolbar";
 import { searchQueryOf } from "../searchQueryOf";
 
@@ -17,7 +15,7 @@ export function RecordListToolbarStart({
   searchPlaceholder,
   trailing,
 }: RecordListToolbarProps & { trailing?: ReactNode }) {
-  const { views, hasToolbarFilters, viewerFilter, filterSlots, allowedFields } = query;
+  const { views, filterSlots } = query;
   return (
     <>
       {filterBar && (
@@ -54,26 +52,7 @@ export function RecordListToolbarStart({
           trailing={trailing}
         />
       )}
-      {hasToolbarFilters && (
-        <ListFilterPicker
-          fields={allowedFields}
-          disabled={viewerFilter.length >= filterSlots}
-          onAdd={(condition) => changeSearch({ filter: [...viewerFilter, condition] })}
-        />
-      )}
       {!filterBar && trailing}
-      {viewerFilter.length > 0 && (
-        <div className="order-last basis-full">
-          <ListFilterChips
-            filters={viewerFilter}
-            fields={allowedFields}
-            onRemove={(at) => {
-              const filter = viewerFilter.filter((_, index) => index !== at);
-              changeSearch({ filter: filter.length > 0 ? filter : undefined });
-            }}
-          />
-        </div>
-      )}
     </>
   );
 }

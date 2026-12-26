@@ -40,7 +40,6 @@ const list = {
     },
   ],
 };
-const filteredList = { ...list, filterBar: true as const };
 const fields = [
   { name: "reference", kind: "TEXT", filterable: true, sortable: true },
   { name: "status", kind: "CHOICE", filterable: true, sortable: false, groupable: true },
@@ -102,7 +101,7 @@ it("keeps the open view, its address overrides and its query when an own view mo
   const addressChip = chips[0]!;
   const search: ListSearch = { view: "saved-view-1", chips: [addressChip] };
   const tabs = resolveListViewTabs(personalDeclared, rows, chipFields, true);
-  const before = listQueryOf(search, filteredList, fields, chipFields, { tabs });
+  const before = listQueryOf(search, list, fields, chipFields, { tabs });
   const moved = movedListViewOrder(reorderListViewIds(tabs), "view-1", 1);
   const movedTabs = resolveListViewTabs(
     personalDeclared,
@@ -111,7 +110,7 @@ it("keeps the open view, its address overrides and its query when an own view mo
     true,
   );
 
-  const after = listQueryOf(search, filteredList, fields, chipFields, { tabs: movedTabs });
+  const after = listQueryOf(search, list, fields, chipFields, { tabs: movedTabs });
 
   expect(resolveOpenListViewSlug(search, movedTabs, undefined)).toEqual({
     slug: "saved-view-1",
@@ -154,7 +153,7 @@ it("keeps the implicitly selected own view and its query when a reorder makes an
   const declared: DeclaredListView[] = [];
   const search: ListSearch = {};
   const tabs = resolveListViewTabs(declared, rows, chipFields, true);
-  const before = listQueryOf(search, filteredList, fields, chipFields, { tabs });
+  const before = listQueryOf(search, list, fields, chipFields, { tabs });
   const moved = movedListViewOrder(reorderListViewIds(tabs), "a", 1);
   const movedTabs = resolveListViewTabs(
     declared,
@@ -164,13 +163,9 @@ it("keeps the implicitly selected own view and its query when a reorder makes an
   );
   const resolved = resolveOpenListViewSlug(search, movedTabs, undefined);
   const stable = stableOpenListViewSlug(resolved.slug, movedTabs, tabs[0]!.slug);
-  const after = listQueryOf(
-    { ...search, view: stable ?? undefined },
-    filteredList,
-    fields,
-    chipFields,
-    { tabs: movedTabs },
-  );
+  const after = listQueryOf({ ...search, view: stable ?? undefined }, list, fields, chipFields, {
+    tabs: movedTabs,
+  });
 
   expect(before.view).toBe("saved-a");
   expect(resolved).toEqual({ slug: "saved-b", fallback: undefined });

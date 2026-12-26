@@ -12,7 +12,6 @@ export const TabRows = createContext<{
 /** The parts of a list that show whether the viewer narrowed it. */
 export type ListNarrowing = {
   search: string | undefined;
-  viewerFilter: readonly unknown[];
   view: string | null;
   filterFreeView: string | null | undefined;
 };
@@ -25,7 +24,7 @@ export function viewerNarrowedList(
   list: ListNarrowing,
   viewer: { chipFilters: readonly unknown[] },
 ): boolean {
-  if (list.search || list.viewerFilter.length > 0 || viewer.chipFilters.length > 0) return true;
+  if (list.search || viewer.chipFilters.length > 0) return true;
   return list.view != null && list.filterFreeView != null && list.view !== list.filterFreeView;
 }
 

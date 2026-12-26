@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.86
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- A `RecordList` with `toolbar: true` shows the same "Filter…" bar as `filterBar: true`, with word search and editable chips, in place of its own Filter button. A saved link with the button's `?filter=` opens the list without that filter.
+
+### What to change in your module
+
+- Nothing. `filterBar: true` beside `toolbar: true` still works and does nothing more.
+
 ## 0.1.85
 
 ### Changed

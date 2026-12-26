@@ -4,7 +4,6 @@ import { nextTabCounts, tabCountOf, viewerNarrowedList } from "./tabRows";
 
 const unnarrowed = {
   search: undefined,
-  viewerFilter: [],
   view: "all",
   filterFreeView: "all",
 };
@@ -22,7 +21,6 @@ it("lets an empty tab hide on a list that has no views", () => {
 
 it.each([
   ["a search", { ...unnarrowed, search: "dell" }, nobody],
-  ["a viewer filter", { ...unnarrowed, viewerFilter: [{}] }, nobody],
   ["a chip", unnarrowed, { chipFilters: [{}] }],
   ["another view", { ...unnarrowed, view: "overdue" }, nobody],
 ] as const)("keeps an empty tab while %s narrowed the list", (_name, list, viewer) => {
