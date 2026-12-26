@@ -71,7 +71,7 @@ const RETRYABLE_STATUSES = new Set([408, 429]);
 const MAX_REFUSAL_BYTES = 4096;
 
 /** Far above the longest answer a model writes for a whole file. */
-export const MAX_ANSWER_BYTES = 16 * 1024 * 1024;
+const MAX_ANSWER_BYTES = 16 * 1024 * 1024;
 
 /** Refusals that waiting cannot fix, though their status alone says "later". */
 const FINAL_REASONS = new Set(["free_period_used"]);

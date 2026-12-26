@@ -99,6 +99,7 @@ const PNG_SIGNATURE = Buffer.from("89504e470d0a1a0a", "hex");
 const HEIC_BRANDS = new Set(["heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs"]);
 const HEIF_BRANDS = new Set(["mif1", "msf1"]);
 
+/** Far above one receipt's fields and lines. */
 const MAX_READING_BYTES = 1024 * 1024;
 
 interface PostReceipt {
