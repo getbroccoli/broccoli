@@ -101,6 +101,7 @@ query BookingPersonTypes($id: ID!) {
       }
       balance
       entitlement
+      carriedOver
       remaining
       used
       waiting

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { balanceLines } from "./balanceLines";
+import { balanceLines, daysInYear } from "./balanceLines";
 
 it("shows a single balance without a year label", () => {
   const lines = balanceLines(
@@ -127,4 +127,8 @@ it("says which carried-over days will have expired before the leave", () => {
   expect(lines[0]!.expiring).toBe(
     "By then, unused carried-over days will have expired: 5.5 days. Last day to use them: 31 Mar 2027.",
   );
+});
+
+it("counts carried-over days in the days of the year", () => {
+  expect(daysInYear({ entitlement: 28, carriedOver: 5.5 })).toBe(33.5);
 });

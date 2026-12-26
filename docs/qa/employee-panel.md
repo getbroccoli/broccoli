@@ -165,6 +165,7 @@ Use a person who started before this year, on the 28-day Annual leave rules.
 
 - [ ] ⋯ on the Annual leave card offers "Set carried-over days" and "Set opening balance" to the owner only; both open "Set <first name>’s starting balance · Annual leave", on "Extra days from last year" and "All they have left".
 - [ ] Extra days: 5.5 for this leave year with a last day later this year shows the days left before and after, 5.5 apart; "Set balance" stays disabled until "Why" has text. Saving toasts "<first name>’s Annual leave starting balance set."; the card gains "+ Carried over 5.5", its figures add up to Left, and it says how many are still to use and by when.
+- [ ] Their Today card and the type menu of the booking dialog count the carried-over days in the total: "25.5 of 33.5 days" with 8 public holidays taken.
 - [ ] Setting 3 replaces the 5.5: Left drops by 2.5. Changing only the last day shows in History with its reason and no change in days.
 - [ ] A last day that has passed takes the unused days away: Carried over leaves the card, and History reads "Carried-over days expired". A later last day gives them back.
 - [ ] Extra days for the next leave year change nothing this year; the card reads "Into the next leave year: 5.5 days, to use by <date>."

@@ -43,6 +43,7 @@ query TodayMyTimeOff($id: ID!, $from: Date!, $until: Date!) {
       }
       balance
       entitlement
+      carriedOver
       remaining
     }
     # Booked straight away or asked for: a booking that needs no approval is no request.

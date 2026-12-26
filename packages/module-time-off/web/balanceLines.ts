@@ -60,3 +60,11 @@ export function balanceLines(
     };
   });
 }
+
+/** Every day a person can take in the leave year: the allowance and the days carried over. */
+export function daysInYear(type: {
+  entitlement?: number | null;
+  carriedOver?: number | null;
+}): number {
+  return (type.entitlement ?? 0) + (type.carriedOver ?? 0);
+}
