@@ -22,18 +22,6 @@ export interface PasswordResetEmailService {
   jobs: JobHandlers;
 }
 
-/** One reset email; the token is encrypted, so the job queue never holds it in plain text. */
-export interface PasswordResetEmailJob {
-  userId: string;
-  encryptedToken: string;
-}
-
-declare module "@getbroccoli/sdk/jobs" {
-  interface Jobs {
-    "instance.sendPasswordResetEmail": PasswordResetEmailJob;
-  }
-}
-
 export function createPasswordResetEmailService({
   orm,
   transact,

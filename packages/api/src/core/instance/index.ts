@@ -1,4 +1,3 @@
-import "./events";
 // Public values.
 export {
   createActingAsService,

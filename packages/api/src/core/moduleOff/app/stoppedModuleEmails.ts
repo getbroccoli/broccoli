@@ -7,12 +7,6 @@ import { moduleOffRepository } from "../db";
 import { moduleNameOf, type ModuleOffRow } from "../domain";
 import { MODULE_STOPPED_TEMPLATE } from "./moduleStopped.email";
 
-declare module "@getbroccoli/sdk/jobs" {
-  interface Jobs {
-    "moduleOff.emailStoppedModules": Record<never, never>;
-  }
-}
-
 export interface StoppedModuleEmailsDependencies {
   orm: Orm;
   logger: Logger;

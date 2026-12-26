@@ -50,11 +50,11 @@ Layer responsibilities, reasons and examples are in [Module layers](architecture
 - **RULE60.** Repository reads return whole domain items in one query, also exposed by module public reads; encrypted secrets have separate reads, and so does a fact derived from other records, for many items at once (an employee's start date from their employments, `findStartDates`). No read method per field or field group.
 - **RULE66.** A read or check that may run once per item, from a field resolver, a loop or a list, takes many inputs and answers for all of them in one query (`findManagersAbove(employeeIds, date)`, `recordAccess(object, subjectEmployeeIds)`); a caller with one item passes one. Never call a single-item read in a loop.
 - **RULE67.** Queries use the Drizzle query builder (`select`, `where(eq(…))`, `.for("update")`). The `sql` template is only for what the builder cannot express, such as a recursive query or a table lock, and takes values only as `${…}` parameters; `sql.raw` takes only constants from code, never input.
-- **RULE65.** A module adds its entries to core's shared registries (`RecordTypes`, `CauseKinds`, `DomainEvents`, `Jobs`) by declaration merging in one file, `app/registrations.ts`, never beside the code that uses them.
+- **RULE65.** A module adds its entries to core's shared registries (`RecordTypes`, `CauseKinds`, `DomainEvents`, `Jobs`) by declaration merging in one file, `app/registrations.ts`, never beside the code that uses them. `lint: no-restricted-syntax`
 - **RULE21.** Cross-module access uses public operations or events, never another module's tables.
 - **RULE78.** A module reaches another module's data through its SDK handle (`employees.read(ctx, ids)`), whose plain methods check the caller. `handle.trusted(tx)` runs as the system in the caller's transaction, for jobs, events and locks, never in GraphQL resolvers or MCP tools. `lint: no-restricted-syntax`
 - **RULE72.** Notify other modules of domain changes through domain events, never injected callbacks or callback ports. The publishing module states what happened; each receiving module owns its reaction. Direct public operations remain for work that must share the caller's transaction ([architecture §5](architecture.md#5-events-jobs-and-workflows)).
-- **RULE22.** Integrations use `utils`' `fetchJson` or `fetchBytes`, no HTTP library and no retries by default. When a refusal's status or body decides what happens next, call `fetch` with a timeout and read the answer with `readText`, which limits its size.
+- **RULE22.** Integrations use `utils`' `fetchJson` or `fetchBytes`, no HTTP library and no retries by default. When a refusal's status or body decides what happens next, call `fetch` with a timeout and read the answer with `readText`, which limits its size. `lint: no-restricted-syntax` (a body read without a limit)
 
 ## API
 
@@ -77,7 +77,7 @@ Layer responsibilities, reasons and examples are in [Module layers](architecture
 - **RULE33.** A component that renders an entity in more than one place owns a colocated fragment named `<Component>_<field>` and reads it with `useFragment`; a component used by a single query reads that query's fields.
 - **RULE34.** Every query selects `id`, and every mutation selects its payload's `error` where it has one, as `error { __typename ... on Error { message } }`, under its own name and without `@skip` or `@include`. `lint: @graphql-eslint/require-selections` (a missing `id` or `error`)
 - **RULE35.** GraphQL types come from codegen; none is written by hand.
-- **RULE36.** Every user-facing string goes through `t()`.
+- **RULE36.** Every user-facing string goes through `t()`. `lint: no-restricted-syntax` (text and labels in markup)
 - **RULE37.** Server data lives in the Apollo cache, navigation state in validated search params, and React state only for UI; component state stays minimal.
 - **RULE59.** An effect only keeps a component in step with something outside React, such as a timer, a subscription or a request its display needs. A value computed from props or state is computed while rendering, and what a user action causes runs in that action's event handler, never through state an effect watches ([You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect)).
 - **RULE53.** A component with props declares them as `type Props = { … }` right above the component, not inline in its parameters and not below it; this is the one type that comes before the code using it (RULE9).
