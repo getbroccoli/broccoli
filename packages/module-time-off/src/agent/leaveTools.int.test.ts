@@ -24,6 +24,7 @@ test("myLeaveBalance shows the caller's Annual leave figures and how to ask for 
         balance: "FROM_ALLOWANCE",
         periodStart: annual!.periodStart,
         periodEnd: annual!.periodEnd,
+        startsOn: null,
         entitlement: annual!.entitlement,
         carriedOver: annual!.carriedOver,
         bankHolidays: annual!.bankHolidays,

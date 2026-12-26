@@ -17,7 +17,8 @@ import {
 } from "#test/support";
 
 import type { TimeOffRules } from "../domain";
-import type { OwnRulesInput, OwnTimeOffRulesService } from "./ownTimeOffRulesService";
+import type { OwnRulesInput } from "./changeOwnRules";
+import type { OwnTimeOffRulesService } from "./ownTimeOffRulesService";
 import type { PersonTimeOff } from "./readPersonTimeOff";
 
 test("keeps own rules consistent with accepted dated changes and leaves refusals unchanged", async ({

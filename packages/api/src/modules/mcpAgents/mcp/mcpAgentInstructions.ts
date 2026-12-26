@@ -22,6 +22,7 @@ const OPERATION_INSTRUCTIONS = [
   "Prefer a tool made for the job. Otherwise find_operations finds everything else the person can do in Broccoli, for run_read and run_write.",
   "Files work through the same tools. Without a shell, send text files as file.text, and point the person to the page in Broccoli for any other file.",
   "Show the person a change before you make it, unless they asked for exactly that change.",
+  "When a whole area is missing, it may be switched off: optionalModules tells an admin, and optionalModules.turnOn turns it on. That restarts Broccoli, so wait a minute and try again.",
 ];
 
 /** The instructions an agent reads on connect: Broccoli's lines, then those of the modules it reaches. */

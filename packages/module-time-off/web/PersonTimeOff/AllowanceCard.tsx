@@ -26,14 +26,15 @@ type TimeOffType = NonNullable<PersonTimeOff_EmployeeFragment["timeOffTypes"]>[n
 type Props = {
   employeeId: string;
   type: TimeOffType;
-  /** The leave year as the section shows it, and whether this card names its own. */
-  period: { label: string; shownOnCard: boolean };
+  leaveYear: string;
+  /** What the heading adds to the type's name, when the section's leave year does not say it. */
+  ownPeriod?: string;
   /** Set for who may adjust the balance: the person's first name and whether the reader is them. */
   adjustFor?: { firstName: string; isReader: boolean };
 };
 
 /** One balance's figures, its history on demand and, for who may, changes to it. */
-export function AllowanceCard({ employeeId, type, period, adjustFor }: Props) {
+export function AllowanceCard({ employeeId, type, leaveYear, ownPeriod, adjustFor }: Props) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
   const [starting, setStarting] = useState<StartingBalanceKind | null>(null);
@@ -49,9 +50,7 @@ export function AllowanceCard({ employeeId, type, period, adjustFor }: Props) {
       <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-sidebar px-3 py-2">
         <h3 className="text-[13px] font-medium">
           {type.timeOffType.name}
-          {period.shownOnCard && (
-            <span className="ml-2 font-normal text-muted-foreground">{period.label}</span>
-          )}
+          {ownPeriod && <span className="ml-2 font-normal text-muted-foreground">{ownPeriod}</span>}
         </h3>
         {adjustFor && allowanceId && (
           <div className="flex items-center gap-1">
@@ -150,7 +149,7 @@ export function AllowanceCard({ employeeId, type, period, adjustFor }: Props) {
           allowanceId={allowanceId}
           person={adjustFor}
           typeName={type.timeOffType.name}
-          period={period.label}
+          period={leaveYear}
           remaining={type.remaining ?? 0}
           onClose={() => setAdjusting(false)}
         />

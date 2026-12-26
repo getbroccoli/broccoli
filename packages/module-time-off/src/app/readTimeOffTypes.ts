@@ -28,7 +28,7 @@ import {
   nextCarryOver,
   readUnusedCarriedDays,
 } from "./carriedDays";
-import { type Person, readPeople } from "./readPeople";
+import { currentDayOf, type Person, readPeople } from "./readPeople";
 
 /** One time off type a person has in their current leave year, with its figures in days. */
 export interface EmployeeTimeOffType {
@@ -40,6 +40,8 @@ export interface EmployeeTimeOffType {
   /** The leave year, or the calendar year for a type with no balance. */
   periodStart: CalendarDate;
   periodEnd: CalendarDate;
+  /** The day the type starts for the person; null once it has. */
+  startsOn: CalendarDate | null;
   /** Set on `balance_from_allowance` only. */
   entitlement: number | null;
   /** Days carried over from the leave year before, minus the ones that expired. */
@@ -65,6 +67,7 @@ interface ShownType {
   employeeId: string;
   policy: { timeOffType: TimeOffType; balance: PolicyVersion["balance"] };
   period: { start: CalendarDate; end: CalendarDate };
+  startsOn: CalendarDate | null;
   allowance: Allowance | null;
   /** What the policy carries into the next leave year, and that year's allowance once it exists. */
   ahead: { rule: CarryOverAhead | null; allowance: Allowance | undefined };
@@ -87,8 +90,8 @@ interface Figures {
 const TYPE_ORDER: readonly TimeOffTypeKey[] = ["annual_leave", "sickness", "family_leave", "other"];
 
 /**
- * Each in-scope employee's time off types for the leave year containing today, or their start
- * when it is later, by id; ids the caller may not read are left out.
+ * Each in-scope employee's time off types for the leave year containing today, or the day the type
+ * starts for them when it is later, by id; ids the caller may not read are left out.
  */
 export async function readTimeOffTypes(
   { transact, employees, today }: Dependencies,
@@ -144,19 +147,19 @@ async function readableIds(
   );
 }
 
-/** The person's types on today, or on their start when it is later, Annual leave first. */
+/** The person's types today, or when each starts for them later, Annual leave first. */
 function shownTypes(
   person: Person,
   policies: readonly TimeOffPolicy[],
   today: CalendarDate,
 ): ShownType[] {
-  const date = person.serviceStart && person.serviceStart > today ? person.serviceStart : today;
   const types = new Map(policies.map(({ timeOffType }) => [timeOffType.id, timeOffType]));
   return [...types.values()].sort(byTypeOrder).flatMap((type) => {
+    const date = currentDayOf(person, type.id, today);
     const version = person.timelineOf(type.id).getVersionOnDate(date);
     const shown =
       version && shownType(person, { timeOffType: type, balance: version.balance }, date);
-    return shown ? [shown] : [];
+    return shown ? [{ ...shown, startsOn: date > today ? date : null }] : [];
   });
 }
 
@@ -165,7 +168,7 @@ function shownType(
   person: Person,
   policy: ShownType["policy"],
   date: CalendarDate,
-): ShownType | null {
+): Omit<ShownType, "startsOn"> | null {
   const { employeeId } = person;
   if (policy.balance === "no_balance") {
     const year = calendarYearOf(date);
@@ -246,7 +249,7 @@ async function readFigures(
 }
 
 function toEmployeeTimeOffType(
-  { employeeId, policy, period, allowance, ahead }: ShownType,
+  { employeeId, policy, period, startsOn, allowance, ahead }: ShownType,
   figures: Figures,
   today: CalendarDate,
 ): EmployeeTimeOffType {
@@ -258,6 +261,7 @@ function toEmployeeTimeOffType(
     balance,
     periodStart: period.start,
     periodEnd: period.end,
+    startsOn,
     waiting: dayCount(
       (waiting.get(`${employeeId}:${timeOffType.id}`) ?? []).filter(({ date }) =>
         isWithin(date, period.start, period.end),

@@ -30,6 +30,7 @@ export const bookingEn = {
   "timeOff.dialog.type": "Type",
   "timeOff.dialog.noTypes": "{name} has no time off types yet.",
   "timeOff.dialog.typeLeft": "{left} of {total} days left",
+  "timeOff.text.starts": "starts {date}",
   "timeOff.dialog.typeUnlimited": "Unlimited",
   "timeOff.dialog.typeDoesntCount": "Doesn't count",
   "timeOff.dialog.dates": "Dates",

@@ -74,8 +74,14 @@ Run the evals when you change the model, a question or what is sent to the model
 
 ```sh
 docker compose up -d --wait postgres-test
-EVAL_OPEN_ROUTER_KEY=… pnpm --filter "@getbroccoli/*" --no-bail eval
+EVAL_OPEN_ROUTER_KEY=… pnpm --filter "@getbroccoli/*" --filter "!@getbroccoli/server" --no-bail eval
 EVAL_OPEN_ROUTER_KEY=… pnpm --filter @getbroccoli/api eval -t simple   # one case
 ```
 
 They call OpenRouter with your key, which costs money: a full run of the import cases costs well under one cent. Each case is one test: it fails when the saved result differs from the expected one, lists the personal values of the file that reached the model and prints what its model calls cost; the run ends with its total cost. Evals never run in `pnpm check` or CI.
+
+An eval of what a connected agent does with Broccoli's instructions and tools needs the whole server, so it lives in `packages/server/test/evals/`: a real model talks to the MCP server through `startLiveAgent`, and the test checks the operations it ran and what they saved. Run it when you change those instructions; the whole file costs about two dollars.
+
+```sh
+EVAL_OPEN_ROUTER_KEY=… pnpm --filter @getbroccoli/server eval -t "opening balance"   # one case
+```

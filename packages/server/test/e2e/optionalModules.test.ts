@@ -1,18 +1,11 @@
-import { createModules, loadLiveBuildPackages } from "@getbroccoli/api";
-import { onTestFinished } from "vitest";
-
 import {
   createBrowser,
-  createLogger,
   expect,
-  optionalModules,
   signInEmployee,
-  startServer,
+  startModulesServer,
   tempSandboxFolder,
   test,
-  testLiveImage,
   TEST_OWNER,
-  waitForStartup,
 } from "#test/support";
 
 test("an admin lists optional modules and turns Time off off and back on", async ({
@@ -86,36 +79,3 @@ const TURN_ON = `mutation {
     turnOn(moduleId: "timeOff") { optionalModule { moduleId off { cause } } error { __typename } }
   }
 }`;
-
-async function startModulesServer(databaseUrl: string, dataDir: string) {
-  const stopped = Promise.withResolvers<void>();
-  const deployment = { mode: "self_hosted" } as const;
-  const logger = createLogger("silent");
-  const running = await startServer(
-    { deployment, databaseUrl, dataDir, port: 0 },
-    logger,
-    async (core) => {
-      const { modules, catalogue, removeStaging } = await loadLiveBuildPackages({
-        ...core,
-        ...testLiveImage,
-        builtIn: optionalModules({ timeOff: true, expenses: false, inventory: false }),
-      });
-      onTestFinished(removeStaging);
-      return createModules(core, {
-        ...testLiveImage,
-        deployment,
-        modules,
-        catalogue,
-        brandLookupUrl: null,
-        slack: null,
-        broccoliAiUrl: null,
-        resendApiUrl: "https://example.com",
-        openRouter: { url: "https://example.com", key: null },
-      });
-    },
-    { afterStop: () => Promise.resolve(stopped.resolve()) },
-  );
-  onTestFinished(() => running.stop());
-  expect(await waitForStartup(running)).toMatchObject({ status: "ready" });
-  return { url: running.url, stopped: stopped.promise };
-}

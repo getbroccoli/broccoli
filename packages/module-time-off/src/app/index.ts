@@ -21,6 +21,7 @@ export {
   planPolicyPublish,
   readPolicyPublishSuggestions,
 } from "./termsPolicyPublish";
+export type { LeaveYearBalance } from "./readLeaveYears";
 export {
   createOwnTimeOffRulesService,
   type OwnTimeOffRulesService,

@@ -33,6 +33,7 @@ import {
 } from "./allowanceEngine";
 import { listTimeOffTypes, type TimeOffTypeList } from "./listTimeOffTypes";
 import { readTermsTimeOff, type TimeOffWithPolicies } from "./readTermsTimeOff";
+import { type LeaveYearBalance, type LeaveYearsInput, readLeaveYears } from "./readLeaveYears";
 import { type PersonTimeOff, readPersonTimeOff } from "./readPersonTimeOff";
 import { type EmployeeTimeOffType, readTimeOffTypes } from "./readTimeOffTypes";
 import { changeType, createType, deleteType } from "./timeOffTypeIdentity";
@@ -68,8 +69,9 @@ export interface TimeOffService {
     input: TurnOnTimeOffInput,
   ) => Promise<TurnedOnTimeOff>;
   /**
-   * Each employee's time off types for the leave year containing today, or their start when it
-   * is later, by id, with their figures; ids outside the caller's time off scope are left out.
+   * Each employee's time off types for the leave year containing today, or the day the type starts
+   * for them when it is later, by id, with their figures; ids outside the caller's time off scope
+   * are left out.
    */
   readTimeOffTypes: (
     ctx: SecurityContext,
@@ -84,6 +86,15 @@ export interface TimeOffService {
     ctx: SecurityContext,
     input: { employeeIds: readonly string[]; move?: TermsMovePreview; from?: CalendarDate },
   ) => Promise<Map<string, PersonTimeOff[]>>;
+  /**
+   * Each person's balances for the leave years that have not ended, and the one `from` is in, by
+   * id; with `move`, as they would be after it. Saves nothing; ids outside the caller's time off
+   * scope are left out.
+   */
+  readLeaveYears: (
+    ctx: SecurityContext,
+    input: LeaveYearsInput,
+  ) => Promise<Map<string, LeaveYearBalance[]>>;
   /** Adds a company time off type; no terms offer it until they get rules for it. Admins only. */
   createType: (ctx: SecurityContext, input: TimeOffTypeIdentityInput) => Promise<TimeOffType>;
   /**
@@ -195,6 +206,8 @@ export function createTimeOffService({
     readTimeOffTypes: (ctx, input) => readTimeOffTypes({ transact, employees, today }, ctx, input),
     readPersonTimeOff: (ctx, input) =>
       readPersonTimeOff({ transact, employees, today }, ctx, input),
+    readLeaveYears: (ctx, input) =>
+      readLeaveYears({ transact, employees, today, timeOff: { ensureAllowances } }, ctx, input),
     createType: (ctx, input) => createType(dependencies, ctx, input),
     changeType: (ctx, input) => changeType(dependencies, ctx, input),
     deleteType: (ctx, input) => deleteType(dependencies, ctx, input),

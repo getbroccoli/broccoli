@@ -175,6 +175,7 @@ test("returns used days and null figures for a person's unlimited policy", async
       allowanceId: null,
       periodStart: "2026-01-01",
       periodEnd: "2026-12-31",
+      startsOn: null,
       entitlement: null,
       bankHolidays: null,
       used: 0,

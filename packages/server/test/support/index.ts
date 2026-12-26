@@ -156,6 +156,8 @@ export {
   transactWithTimeOffEvents,
   recordCloneService,
 } from "@getbroccoli/module-time-off/testing";
+export { startLiveAgent } from "./liveAgent";
+export { startModulesServer } from "./startModulesServer";
 export { seedCurrentAnnualLeaveCard } from "./seedCurrentAnnualLeaveCard";
 export { seedBookedTermsDay, seedNoTermsMove } from "./seedNoTermsMove";
 export {
@@ -261,7 +263,13 @@ export {
 } from "./assignedItemReview";
 export { seedLiveSettings } from "./liveSettingsFixture";
 export { ITEM_TYPE, itemForSam, uploadPath } from "./recordAttachments";
-export { connectedToolAgent, downloadByLink, fileLinkTicket, uploadByLink } from "./agentFiles";
+export {
+  connectedToolAgent,
+  connectReadAndWriteAgent,
+  downloadByLink,
+  fileLinkTicket,
+  uploadByLink,
+} from "./agentFiles";
 export { setUpHandbookDocument, useFileLink } from "./agentFiles";
 export { ADMIN, OWNER } from "./securityContexts";
 export { listenForEcho } from "./echoSocket";
