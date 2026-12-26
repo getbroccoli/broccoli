@@ -15,7 +15,7 @@ type Props = {
   allowanceId: string;
   /** The person's first name, and whether the reader is that person. */
   person: { firstName: string; isReader: boolean };
-  /** The card's type name and leave year, as its heading shows them. */
+  /** The card's type name and leave year. */
   typeName: string;
   period: string;
   remaining: number;

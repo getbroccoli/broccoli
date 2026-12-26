@@ -1,6 +1,6 @@
 import { useViewer } from "@getbroccoli/web-sdk/people";
 import { useNavigate } from "@getbroccoli/web-sdk/router";
-import { dayMonthYear, formatDays } from "@getbroccoli/web-sdk/format";
+import { formatDays } from "@getbroccoli/web-sdk/format";
 import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { Button } from "@getbroccoli/web-sdk/ui";
 
@@ -9,7 +9,7 @@ import { firstStarted } from "../firstStarted";
 import { t } from "../i18n";
 
 import { AllowanceCard } from "./AllowanceCard";
-import { leaveYearLabel } from "./leaveYear";
+import { leaveYearLabel, ownPeriod } from "./leaveYear";
 import { modeOf, type Permit, recordedLine, waitingLine } from "../timeOffRequestText";
 import { TimeOffRequests } from "./TimeOffRequests";
 
@@ -74,7 +74,8 @@ export function TimeOffSection({ person, timeOffTypes, permit, requests }: Props
             key={type.allowanceId ?? type.timeOffType.id}
             employeeId={person.id}
             type={type}
-            period={{ label: periodOf(type), shownOnCard: differsFrom(type, first) }}
+            leaveYear={leaveYearOf(type)}
+            ownPeriod={ownPeriod(type, first)}
             adjustFor={adjustFor}
           />
         ) : (
@@ -85,8 +86,8 @@ export function TimeOffSection({ person, timeOffTypes, permit, requests }: Props
           >
             <h3 className="flex justify-between gap-2 border-b border-border/60 bg-sidebar px-3 py-2 text-[13px] font-medium">
               {type.timeOffType.name}
-              {differsFrom(type, first) && (
-                <span className="font-normal text-muted-foreground">{periodOf(type)}</span>
+              {ownPeriod(type, first) && (
+                <span className="font-normal text-muted-foreground">{ownPeriod(type, first)}</span>
               )}
             </h3>
             <p className="px-3 py-2.5 text-sm">
@@ -107,8 +108,8 @@ export function TimeOffSection({ person, timeOffTypes, permit, requests }: Props
             >
               <dt>
                 {type.timeOffType.name}
-                {differsFrom(type, first) && (
-                  <span className="ml-2 text-muted-foreground">{periodOf(type)}</span>
+                {ownPeriod(type, first) && (
+                  <span className="ml-2 text-muted-foreground">{ownPeriod(type, first)}</span>
                 )}
               </dt>
               <dd className="text-muted-foreground">{recordedLine(type.used, type.waiting)}</dd>
@@ -121,21 +122,6 @@ export function TimeOffSection({ person, timeOffTypes, permit, requests }: Props
   );
 }
 
-/** What a type's own row says: when it starts, or its leave year once it has. */
-function periodOf(type: TimeOffType): string {
-  return type.startsOn
-    ? t("timeOff.text.starts", { date: dayMonthYear(type.startsOn) })
-    : leaveYearOf(type);
-}
-
 function leaveYearOf({ periodStart, periodEnd }: TimeOffType): string {
   return leaveYearLabel({ start: periodStart, end: periodEnd });
-}
-
-function differsFrom(type: TimeOffType, first: TimeOffType | undefined): boolean {
-  return (
-    type.startsOn !== first?.startsOn ||
-    type.periodStart !== first?.periodStart ||
-    type.periodEnd !== first?.periodEnd
-  );
 }
