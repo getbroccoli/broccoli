@@ -15,6 +15,7 @@ export function RemoveButton({ name, onRemove }: Props) {
       type="button"
       variant="ghost"
       size="icon-sm"
+      className="in-[fieldset:disabled]:hidden"
       aria-label={`${t("processBuilder.remove")}: ${name}`}
       onClick={onRemove}
     >

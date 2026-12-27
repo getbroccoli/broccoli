@@ -23,7 +23,11 @@ export function LinesField({ label, lines, onChange }: Props) {
         value={lines.join("\n")}
         aria-describedby={`${id}-hint`}
         onChange={(event) => onChange(event.target.value.split("\n"))}
-        onBlur={() => onChange(lines.map((line) => line.trim()).filter(Boolean))}
+        onBlur={() => {
+          const tidied = lines.map((line) => line.trim()).filter(Boolean);
+          // Only looking at the field changes nothing.
+          if (tidied.join("\n") !== lines.join("\n")) onChange(tidied);
+        }}
         className={TEXTAREA_CLASS}
       />
       <p id={`${id}-hint`} className="text-[13px] text-muted-foreground">

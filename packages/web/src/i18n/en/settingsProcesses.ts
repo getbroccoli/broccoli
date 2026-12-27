@@ -21,5 +21,5 @@ export const settingsProcessesEn = {
   "settings.processes.status.off": "Off",
   "settings.processes.status.draft": "Draft",
   "settings.processes.status.changes": "Unpublished changes",
-  "settings.processes.builtIn": "Built in",
+  "settings.processes.builtIn": "Built-in",
 } as const;

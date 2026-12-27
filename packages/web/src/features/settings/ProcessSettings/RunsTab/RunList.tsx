@@ -1,9 +1,9 @@
 import { useQuery } from "@apollo/client/react";
-import { dayMonthYear } from "@getbroccoli/web-sdk/format";
 import { Button, Skeleton, StatusPill } from "@getbroccoli/web-sdk/ui";
 
 import { ProcessRunsDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
+import { dateTimeText } from "@/lib/dateTimeText";
 
 import { aboutWords, RUN_TONES } from "./runWords";
 
@@ -50,11 +50,14 @@ export function RunList({ processKey, onOpen }: Props) {
           </thead>
           <tbody>
             {runs.map((run) => (
-              <tr key={run.id} className="border-b border-border last:border-0 hover:bg-muted/50">
+              <tr
+                key={run.id}
+                onClick={() => onOpen(run.id)}
+                className="cursor-pointer border-b border-border last:border-0 hover:bg-muted/50"
+              >
                 <th scope="row" className="px-4 py-3 text-left font-semibold">
                   <button
                     type="button"
-                    onClick={() => onOpen(run.id)}
                     className="cursor-pointer text-left [overflow-wrap:anywhere] hover:underline"
                   >
                     {aboutWords(run)}
@@ -65,7 +68,7 @@ export function RunList({ processKey, onOpen }: Props) {
                     {t(`processRuns.status.${run.status}`)}
                   </StatusPill>
                 </td>
-                <td className="px-4 py-3">{dayMonthYear(run.startDay)}</td>
+                <td className="px-4 py-3">{dateTimeText(run.createdAt)}</td>
               </tr>
             ))}
           </tbody>

@@ -243,6 +243,8 @@ export const processBuilderEn = {
     "The approval needs more steps to approve than it has.",
   "processBuilder.problem.ROLE_KEY_USED_TWICE": "Two roles have the same key.",
   "processBuilder.problem.ROLE_UNKNOWN": "It goes to a role that is not there any more.",
+  "processBuilder.problem.TEXT_VALUE_UNKNOWN":
+    "Its text names {about}, which this process does not have.",
   "processBuilder.problem.PERSON_UNKNOWN": "A role is held by someone who is not there any more.",
   "processBuilder.problem.EMPLOYEE_FIELD_UNKNOWN": "It goes to a person this record does not have.",
   "processBuilder.problem.OFFSET_TOO_LONG": "It counts more than a year of days.",

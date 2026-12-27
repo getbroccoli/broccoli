@@ -46,12 +46,19 @@ export function ProcessCard({ data }: Props) {
         type="button"
         aria-label={[title, ...lines].join(", ")}
         aria-pressed={isSelected}
+        title={[title, ...lines].join("\n")}
         onClick={onSelect}
         className="nodrag absolute inset-0 cursor-pointer rounded-xl border-0 bg-transparent p-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       />
-      <p className="truncate text-[13px] leading-[18px] font-semibold">{title}</p>
-      {lines.map((line) => (
-        <p key={line} className="truncate text-[11.5px] leading-4 text-muted-foreground">
+      <p className="line-clamp-2 text-sm leading-[18px] font-semibold">{title}</p>
+      {lines.map((line, index) => (
+        <p
+          key={line}
+          className={cn(
+            "text-[12.5px] leading-4 text-muted-foreground",
+            index === 0 ? "line-clamp-2" : "truncate",
+          )}
+        >
           {line}
         </p>
       ))}

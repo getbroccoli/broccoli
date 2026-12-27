@@ -9,9 +9,18 @@ export function resultLine(task: TaskRow, outcome: Outcome | null): string {
     : t("tasks.panel.result", { result: resultText(task.result!) });
 }
 
-/** Who learns of it once done: the asker, who sees a decision with its comment, or nobody. */
+/** What finishing the task is: a decision, an answer or simply done. */
+export function ifDoneTitle({ resultForm }: TaskRow, decides: boolean) {
+  if (decides) return "tasks.panel.ifDecide";
+  return resultForm ? "tasks.panel.ifAnswer" : "tasks.panel.ifDone";
+}
+
+/** Who learns of it once done: the asker, who sees a decision with its comment, or its process. */
 export function ifDoneText(task: TaskRow, asked: boolean, decides: boolean): string {
-  if (!task.askedBy || asked) return t("tasks.panel.ifDoneNobody");
+  if (!task.askedBy || asked) {
+    const goesOn = task.processRun && task.resultForm;
+    return t(goesOn ? "tasks.panel.ifAnswerProcess" : "tasks.panel.ifDoneNobody");
+  }
   const name = task.askedBy.firstName;
   return t(decides ? "tasks.panel.ifDecideAsker" : "tasks.panel.ifDoneAsker", { name });
 }

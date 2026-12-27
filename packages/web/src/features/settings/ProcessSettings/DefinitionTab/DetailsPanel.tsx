@@ -3,7 +3,7 @@ import { Input, Label } from "@getbroccoli/web-sdk/ui";
 import { t } from "@/i18n";
 
 import { TEXTAREA_CLASS } from "../fields";
-import type { ProcessDraft } from "../processDraft";
+import { DESCRIPTION_MAX_LENGTH, NAME_MAX_LENGTH, type ProcessDraft } from "../processDraft";
 
 type Props = {
   draft: ProcessDraft;
@@ -18,6 +18,7 @@ export function DetailsPanel({ draft, onChange }: Props) {
         <Input
           id="process-name"
           value={draft.name}
+          maxLength={NAME_MAX_LENGTH}
           onChange={(event) => onChange({ ...draft, name: event.target.value })}
         />
       </div>
@@ -27,6 +28,7 @@ export function DetailsPanel({ draft, onChange }: Props) {
           id="process-description"
           rows={3}
           value={draft.description}
+          maxLength={DESCRIPTION_MAX_LENGTH}
           aria-describedby="process-description-hint"
           onChange={(event) => onChange({ ...draft, description: event.target.value })}
           className={TEXTAREA_CLASS}

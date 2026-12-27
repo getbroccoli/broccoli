@@ -10,7 +10,7 @@ import { formatTaskDay, isOpen, personName } from "../taskText";
 import { TaskApprovalDetails } from "./TaskApprovalDetails";
 import { TaskCustomFields } from "./TaskCustomFields";
 import { TaskProcessRun } from "./TaskProcessRun";
-import { hasOrigin, ifDoneText, originLine } from "./taskDetailsText";
+import { hasOrigin, ifDoneText, ifDoneTitle, originLine } from "./taskDetailsText";
 
 type Props = {
   task: NonNullable<TaskPanelQuery["task"]>;
@@ -64,9 +64,7 @@ export function TaskBody({ task, viewerId, onLoadMoreAttachments, children }: Pr
       <aside className="flex flex-col gap-6 self-start rounded-xl bg-muted/50 p-4 text-sm">
         {holds && isOpen(task) && (
           <section className="flex flex-col gap-1.5">
-            <h3 className={SECTION_LABEL}>
-              {t(decides ? "tasks.panel.ifDecide" : "tasks.panel.ifDone")}
-            </h3>
+            <h3 className={SECTION_LABEL}>{t(ifDoneTitle(task, decides))}</h3>
             <p>{ifDoneText(task, asked, decides)}</p>
           </section>
         )}

@@ -16,6 +16,8 @@ import { type FormEvent, useState } from "react";
 import { CreateProcessDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
+import { NAME_MAX_LENGTH } from "./processDraft";
+
 type Props = {
   onCreated: (processKey: string) => void;
   onClose: () => void;
@@ -44,6 +46,7 @@ export function NewProcessDialog({ onCreated, onClose }: Props) {
             <Input
               id="new-process-name"
               value={name}
+              maxLength={NAME_MAX_LENGTH}
               placeholder={t("settings.processes.new.placeholder")}
               onChange={(event) => setName(event.target.value)}
               required

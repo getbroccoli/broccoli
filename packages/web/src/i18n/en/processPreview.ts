@@ -42,7 +42,7 @@ export const processPreviewEn = {
   "processPreview.person.manager": "{name}’s manager",
   "processPreview.person.owner": "The workspace owner",
   "processPreview.person.unknown": "Someone",
-  "processPreview.others": "Steps nobody gets",
+  "processPreview.others": "Not started or skipped",
   "processPreview.step.NO_ASSIGNEE_FOR_STEP": "Skipped: there is nobody to do it.",
   "processPreview.step.conditionNotMet": "Skipped: it only starts when {condition}.",
   "processPreview.step.APPROVAL_ALREADY_DECIDED": "Skipped: the approval was already decided.",

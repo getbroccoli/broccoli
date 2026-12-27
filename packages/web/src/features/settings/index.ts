@@ -18,7 +18,12 @@ export {
   PermissionStack,
   testPermissionsSearch,
 } from "./PermissionSettings";
-export { ProcessBuilder, ProcessSettings } from "./ProcessSettings";
+export {
+  DEFAULT_PROCESS_BUILDER_SEARCH,
+  ProcessBuilder,
+  processBuilderSearch,
+  ProcessSettings,
+} from "./ProcessSettings";
 export { readAllowedSettingsPaths } from "./readAllowedSettingsPaths";
 export { DEFAULT_STUDIO_SEARCH, StudioPage, studioSearch } from "./Studio";
 export { TermsSettings, TermsStack } from "./TermsSettings";

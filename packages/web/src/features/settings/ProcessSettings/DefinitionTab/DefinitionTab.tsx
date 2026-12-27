@@ -15,6 +15,8 @@ type Props = {
   view: DraftView;
   catalog: ProcessCatalog;
   readOnly: boolean;
+  /** Whether there are changes to publish. */
+  hasDraft: boolean;
   place: Place;
   onSelect: (place: Place) => void;
   onChange: (draft: ProcessDraft) => void;
@@ -22,10 +24,12 @@ type Props = {
 
 /** The process on a canvas, the settings of the part picked there, and what to fix. */
 export function DefinitionTab(props: Props) {
-  const { draft, view, readOnly, place, onSelect, onChange } = props;
+  const { draft, view, readOnly, hasDraft, place, onSelect, onChange } = props;
   const problems = useProblemLines(view);
   const panel = useRef<HTMLDivElement>(null);
   const select = (next: Place) => {
+    // Only an empty process has no step to show, so it gets its first.
+    if (next.kind === "steps") return addAfter(null);
     onSelect(next);
     // On a phone the settings are below the canvas; on a desktop they already show.
     panel.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -35,13 +39,15 @@ export function DefinitionTab(props: Props) {
     onChange({ ...draft, definition });
     select({ kind: "step", key });
   };
-  const lastStep = place.kind === "step" ? place.key : null;
+  const lastStep = draft.definition.steps.at(-1)?.key ?? null;
+  const addedAfter = place.kind === "step" ? place.key : lastStep;
+  const showsChecks = hasDraft || problems.failed || Boolean(problems.lines?.length);
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-[calc(var(--page-header-height)+1rem)]">
         <div className="flex flex-wrap gap-2">
           {!readOnly && (
-            <Button type="button" size="sm" onClick={() => addAfter(lastStep)}>
+            <Button type="button" size="sm" onClick={() => addAfter(addedAfter)}>
               {t("processBuilder.addStep")}
             </Button>
           )}
@@ -62,7 +68,7 @@ export function DefinitionTab(props: Props) {
         {!readOnly && !draft.definition.trigger && (
           <p className="text-sm text-muted-foreground">{t("processBuilder.newDraft")}</p>
         )}
-        {!readOnly && <ProblemList {...problems} onSelect={select} />}
+        {!readOnly && showsChecks && <ProblemList {...problems} onSelect={select} />}
         <ProcessCanvas
           view={view}
           place={place}

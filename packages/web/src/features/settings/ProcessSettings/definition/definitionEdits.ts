@@ -54,14 +54,15 @@ export function changeStep(definition: DefinitionDraft, changed: Step): Definiti
   };
 }
 
-/** Removes a step; the steps that waited for it no longer do. */
+/** Removes a step; the steps after it wait for what it waited for, so none starts too early. */
 export function removeStep(definition: DefinitionDraft, key: string): DefinitionDraft {
-  const isOther = (entry: AfterEntry) => entry.step !== key;
+  const waitedFor =
+    definition.steps.find((step) => step.key === key)?.after.filter(({ again }) => !again) ?? [];
   return {
     ...definition,
     steps: definition.steps
       .filter((step) => step.key !== key)
-      .map((step) => ({ ...step, after: step.after.filter(isOther) })),
+      .map((step) => ({ ...step, after: withoutStep(step.after, key, waitedFor) })),
     approval: definition.approval && approvalOf(definition.approval, without(definition, key)),
   };
 }
@@ -154,6 +155,13 @@ export function addAnswer(form: ResultForm): ResultForm {
     form.options.map((option) => option.code),
   );
   return { ...form, options: [...form.options, { code, label: "", commentRequired: false }] };
+}
+
+function withoutStep(after: AfterEntry[], key: string, waitedFor: AfterEntry[]): AfterEntry[] {
+  const left = after.filter((entry) => entry.step !== key);
+  const waitsForIt = after.some((entry) => entry.step === key && !entry.again);
+  if (!waitsForIt) return left;
+  return [...left, ...waitedFor.filter(({ step }) => !left.some((entry) => entry.step === step))];
 }
 
 /** How many days late a date still starts the process, such as for a person added after it. */

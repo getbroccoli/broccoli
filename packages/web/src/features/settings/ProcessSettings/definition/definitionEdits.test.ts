@@ -39,6 +39,19 @@ it("removes a step from what waited for it and from the approval", () => {
   expect(left.approval).toEqual({ steps: ["step_2"], needed: 1, approvedBy: APPROVED });
 });
 
+it("lets the steps after a removed one wait for what it waited for", () => {
+  const { definition: two } = addTwoSteps();
+  const { definition } = addStep(two, "step_2");
+  const approved = { step: "step_1", when: { result: APPROVED } };
+  const [first, second, third] = definition.steps;
+  const chain = { ...definition, steps: [first!, { ...second!, after: [approved] }, third!] };
+
+  expect(removeStep(chain, "step_2").steps).toMatchObject([
+    { key: "step_1", after: [] },
+    { key: "step_3", after: [approved] },
+  ]);
+});
+
 it("drops the approval with its last step", () => {
   const { definition, key } = addStep(EMPTY, null);
   const approval = { steps: [key], needed: "all" as const, approvedBy: APPROVED };

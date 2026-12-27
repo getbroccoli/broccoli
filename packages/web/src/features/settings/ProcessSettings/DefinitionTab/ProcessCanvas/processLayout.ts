@@ -2,8 +2,8 @@ import type { DefinitionDraft, Step } from "../../definition";
 
 export const START_ID = "start";
 export const APPROVAL_ID = "approval";
-export const CARD_WIDTH = 232;
-export const CARD_HEIGHT = 84;
+export const CARD_WIDTH = 256;
+export const CARD_HEIGHT = 124;
 
 /** A connection between two cards. */
 export interface ProcessLine {
@@ -40,7 +40,7 @@ export function processLayoutOf({ steps, approval }: DefinitionDraft): ProcessLa
 }
 
 const COLUMN_GAP = 32;
-const ROW_GAP = 64;
+const ROW_GAP = 56;
 
 /** One below the lowest step it waits for; a step already on the way counts as none. */
 function rowOfStep(

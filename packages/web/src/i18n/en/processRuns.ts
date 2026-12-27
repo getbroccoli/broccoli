@@ -18,6 +18,7 @@ export const processRunsEn = {
   "processRuns.step.STEP_SKIPPED": "Skipped",
   "processRuns.step.STEP_NOT_REACHED": "Not needed",
   "processRuns.step.STEP_CANCELLED": "Cancelled",
+  "processRuns.step.answer": "Answer: {answer}",
   "processRuns.skipped.NO_ASSIGNEE_FOR_STEP": "There was nobody to do it.",
   "processRuns.skipped.CONDITION_NOT_MET": "Its condition did not hold.",
   "processRuns.skipped.APPROVAL_ALREADY_DECIDED": "The approval was already decided.",

@@ -1,4 +1,5 @@
 import { Button, DiscardPrompt, Tabs, TabsList, TabsPanel, TabsTab } from "@getbroccoli/web-sdk/ui";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -8,6 +9,7 @@ import { PageHeader } from "@/shell";
 import { draftViewOf, type Place, type ProcessCatalog } from "../definition";
 import { DefinitionTab } from "../DefinitionTab";
 import { PreviewTab } from "../PreviewTab";
+import type { ProcessBuilderSearch } from "../processBuilderSearch";
 import type { BuilderProcess } from "../processDraft";
 import { ProcessStatusPill } from "../ProcessStatusPill";
 import { RunsTab } from "../RunsTab";
@@ -23,7 +25,11 @@ type Props = {
 
 /** A process's page: its steps to edit, a preview of the draft on screen, and its runs. */
 export function BuilderPage({ process, catalog, onClose }: Props) {
-  const [tab, setTab] = useState<BuilderTab>("steps");
+  const { tab, run } = useSearch({ from: "/_authenticated/settings/processes/$processKey" });
+  const navigate = useNavigate({ from: "/settings/processes/$processKey" });
+  // The draft stays while the person moves around its own page, so nothing is asked.
+  const show = (search: Partial<ProcessBuilderSearch>) =>
+    void navigate({ search: { tab, run, ...search }, ignoreBlocker: true });
   const [place, setPlace] = useState<Place>({ kind: "start" });
   // Kept here, so the example survives going back to change a step.
   const [sampleEdits, setSampleEdits] = useState<SampleEdits>({});
@@ -37,46 +43,49 @@ export function BuilderPage({ process, catalog, onClose }: Props) {
     if (await save()) toast.success(t("processBuilder.saved"));
   };
   const publishAndSay = async () => {
-    if (!(await publish())) return;
+    // What to fix is on the steps' own tab.
+    if (!(await publish())) return show({ tab: "steps", run: "" });
     toast.success(t(process.isOn ? "processBuilder.published" : "processBuilder.publishedOff"));
   };
 
   return (
     <section className="flex flex-col gap-4">
-      <Tabs value={tab} onValueChange={(next: BuilderTab) => setTab(next)} className="gap-4">
+      <Tabs
+        value={tab}
+        onValueChange={(next: BuilderTab) => show({ tab: next, run: "" })}
+        className="gap-4"
+      >
         <PageHeader
           title={draft.name.trim() || t("processBuilder.untitled")}
-          description={
-            <span className="flex flex-wrap items-center gap-2">
-              <ProcessStatusPill process={process} />
-              {draft.description}
-            </span>
-          }
+          description={draft.description}
           actions={
-            !process.isBuiltIn && (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  disabled={!isUnsaved || isBusy}
-                  onClick={() => void saveAndSay()}
-                >
-                  {t("processBuilder.save")}
-                </Button>
-                <Button disabled={!hasDraft || isBusy} onClick={() => void publishAndSay()}>
-                  {t("processBuilder.publish")}
-                </Button>
-                <BuilderMenu
-                  process={process}
-                  hasDraft={hasDraft}
-                  disabled={isBusy}
-                  onDiscarded={startOver}
-                  onGone={() => {
-                    setIsGone(true);
-                    onClose();
-                  }}
-                />
-              </div>
-            )
+            <div className="flex flex-wrap items-center gap-2">
+              <ProcessStatusPill process={process} />
+              {!process.isBuiltIn && (
+                <>
+                  <Button
+                    variant="outline"
+                    disabled={!isUnsaved || isBusy}
+                    onClick={() => void saveAndSay()}
+                  >
+                    {t("processBuilder.save")}
+                  </Button>
+                  <Button disabled={!hasDraft || isBusy} onClick={() => void publishAndSay()}>
+                    {t("processBuilder.publish")}
+                  </Button>
+                  <BuilderMenu
+                    process={process}
+                    hasDraft={hasDraft}
+                    disabled={isBusy}
+                    onDiscarded={startOver}
+                    onGone={() => {
+                      setIsGone(true);
+                      onClose();
+                    }}
+                  />
+                </>
+              )}
+            </div>
           }
           trail={[
             { label: t("settings.title"), to: "/settings" },
@@ -93,7 +102,11 @@ export function BuilderPage({ process, catalog, onClose }: Props) {
           }
         />
         {failure && (
-          <p role="alert" className="text-sm text-destructive">
+          <p
+            role="alert"
+            // In sight however far down the draft was saved from.
+            className="sticky top-(--page-header-height) z-20 bg-card py-2 text-sm text-destructive"
+          >
             {failure}
           </p>
         )}
@@ -106,6 +119,7 @@ export function BuilderPage({ process, catalog, onClose }: Props) {
             view={view}
             catalog={catalog}
             readOnly={process.isBuiltIn}
+            hasDraft={hasDraft}
             place={place}
             onSelect={setPlace}
             onChange={(next) => !process.isBuiltIn && setDraft(next)}
@@ -115,7 +129,7 @@ export function BuilderPage({ process, catalog, onClose }: Props) {
           <PreviewTab view={view} edits={sampleEdits} onEdit={setSampleEdits} />
         </TabsPanel>
         <TabsPanel value="runs">
-          <RunsTab processKey={process.key} />
+          <RunsTab processKey={process.key} runId={run} onOpen={(id) => show({ run: id })} />
         </TabsPanel>
       </Tabs>
       <DiscardPrompt unsaved={isUnsaved && !isGone} />
@@ -123,5 +137,5 @@ export function BuilderPage({ process, catalog, onClose }: Props) {
   );
 }
 
-type BuilderTab = "steps" | "preview" | "runs";
+type BuilderTab = ProcessBuilderSearch["tab"];
 const TABS: BuilderTab[] = ["steps", "preview", "runs"];

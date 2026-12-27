@@ -24,7 +24,9 @@ export function RunStep({ step }: Props) {
       </div>
       {/* An answer may be a no, so it is not shown as good news. */}
       <StatusPill tone={result ? "NEUTRAL" : TONES[status]}>
-        {status === "STEP_COMPLETED" && result ? result.label : t(`processRuns.step.${status}`)}
+        {status === "STEP_COMPLETED" && result
+          ? t("processRuns.step.answer", { answer: result.label })
+          : t(`processRuns.step.${status}`)}
       </StatusPill>
     </li>
   );

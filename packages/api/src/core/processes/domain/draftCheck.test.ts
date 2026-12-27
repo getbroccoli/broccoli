@@ -128,3 +128,12 @@ it.each([
 ])("finds $problem.code", ({ problem, change }) => {
   expect(checkDraft({ ...DRAFT, trigger: FORM, ...change }, CATALOG).problems).toEqual([problem]);
 });
+
+it("names a value in a task's text that nothing fills in", () => {
+  const trigger = { ...FORM, fields: [{ ...FORM.fields[0], key: "app" }] };
+  const task = { ...STEP.task, title: "Set up {event.app} for {firstName}", description: "{Ap}" };
+
+  expect(checkDraft({ ...DRAFT, trigger, steps: [{ ...STEP, task }] }, CATALOG).problems).toEqual([
+    { code: "TEXT_VALUE_UNKNOWN", stepKey: "prepare", about: "{Ap}" },
+  ]);
+});

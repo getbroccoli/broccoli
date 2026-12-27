@@ -24,7 +24,9 @@ export function ProcessTable({ processes }: Props) {
         <thead className="text-left text-[11px] tracking-wide text-muted-foreground uppercase">
           <tr className="border-b border-border">
             <th className="px-4 py-3 font-medium">{t("settings.processes.column.process")}</th>
-            <th className="w-2/5 px-4 py-3 font-medium">{t("settings.processes.column.status")}</th>
+            <th className="w-1/2 px-2 py-3 sm:w-2/5 sm:px-4 font-medium">
+              {t("settings.processes.column.status")}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -46,10 +48,12 @@ export function ProcessTable({ processes }: Props) {
                     {process.name}
                   </Link>
                   <span className="block font-normal text-muted-foreground">
-                    {process.isBuiltIn ? t("settings.processes.builtIn") : process.description}
+                    {[process.isBuiltIn && t("settings.processes.builtIn"), process.description]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </span>
                 </th>
-                <td className="px-4 py-3">
+                <td className="px-2 py-3 sm:px-4">
                   <ProcessStatusPill process={process} />
                 </td>
               </tr>

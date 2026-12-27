@@ -76,7 +76,6 @@ export function TaskCard({ number, task, isCancelled, context, onAnswer }: Props
         <div className="max-w-60">
           <SelectField
             label={t("processPreview.task.answerOf", { step: title })}
-            labelHidden
             value={options ? (task.answer ?? OPEN) : doneOn ? DONE : OPEN}
             choices={[...answers, { value: OPEN, label: t("processPreview.task.open") }]}
             onChange={(answer) => onAnswer(answer === OPEN ? null : answer)}
