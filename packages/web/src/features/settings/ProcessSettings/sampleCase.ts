@@ -52,7 +52,7 @@ export function editedCaseOf(sample: SampleCase, edits: SampleEdits): SampleCase
 }
 
 /** The record's dates the process counts from. */
-export function recordDatesOf({ definition: { trigger, steps } }: DraftView): string[] {
+function recordDatesOf({ definition: { trigger, steps } }: DraftView): string[] {
   const days = steps.flatMap((step) => [
     step.startOn,
     step.kind === "task" ? step.task.due : undefined,

@@ -20,14 +20,6 @@ export interface PreviewInput {
   answers: unknown;
 }
 
-/** The people a preview makes up; a role has its real holder. */
-export const SAMPLE_PEOPLE = {
-  subject: "sample:subject",
-  manager: "sample:manager",
-  owner: "sample:owner",
-  recordEmployee: (field: string) => `sample:field:${field}`,
-} as const;
-
 /** The case as the preview plays it; INVALID_INPUT for values of another shape. */
 export function readPreviewScenario(
   definition: ProcessDefinition,
@@ -52,6 +44,13 @@ export function readPreviewScenario(
     },
   };
 }
+
+/** The people a preview makes up; a role has its real holder. */
+const SAMPLE_PEOPLE = {
+  subject: "sample:subject",
+  owner: "sample:owner",
+  recordEmployee: (field: string) => `sample:field:${field}`,
+} as const;
 
 function readDay(day: string) {
   const date = parseCalendarDate(day);
