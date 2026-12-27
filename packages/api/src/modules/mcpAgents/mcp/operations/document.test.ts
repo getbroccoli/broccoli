@@ -33,6 +33,19 @@ describe("with the agent's fields", () => {
     );
   });
 
+  it("reads its own error in place of the agent's, which may miss how a union is read", () => {
+    const document = documentOf("books.lend", { id: "b1" }, "book { title } error { message }");
+
+    expect(document).toContain("book { id title }");
+    expect(document).toContain("error { __typename ... on LentError { message until }");
+  });
+
+  it("says what the operation returns when a field is unknown", () => {
+    expect(() => documentOf("book", { id: "b1" }, "edges { node { id } }")).toThrow(
+      /Cannot query field "edges" on type "Book".*Returns Book\ntype Book \{\n {2}id: ID!/s,
+    );
+  });
+
   test.for([
     ["a second operation", "title } query { today", "fields takes one selection"],
     ["a fragment definition", "{ title } fragment A on Book { id }", "fields takes one selection"],

@@ -23,6 +23,7 @@ import { ApplicationError } from "@getbroccoli/sdk";
 import { depthLimit, MAX_DEPTH, MAX_TOKENS } from "../../../../core/graphql";
 import type { GraphqlOperation } from "./catalogue";
 import { fieldNode, plainFieldsOf, receiptFieldsOf, selectionSetOf } from "./plainFields";
+import { returnedTypesOf, SHORT_RETURNS_LENGTH } from "./returnedTypes";
 import { MAX_PAGE_SIZE, soleInputOf } from "./valuesSchema";
 
 /** One GraphQL document that runs exactly one operation, checked before it runs. */
@@ -49,7 +50,7 @@ export function operationDocument(
   const document = build(
     fields === undefined ? defaultSelections(operation, build) : agentSelections(operation, fields),
   );
-  requireValid(schema, document, variableDefinitions, variables);
+  requireValid(schema, operation, document, variableDefinitions, variables);
   return { document, variables };
 }
 
@@ -129,7 +130,11 @@ function documentOf(
   selections: readonly SelectionNode[],
 ): DocumentNode {
   const receipt = kind === "write" ? receiptFieldsOf(getNamedType(field.type)) : [];
-  const all = [...selections, ...receipt];
+  // Agents often read `error` as an object where it is a union; the receipt reads all of it.
+  const asked = receipt.some(isErrorField)
+    ? selections.filter((selection) => !isErrorField(selection))
+    : selections;
+  const all = [...asked, ...receipt];
   const called = {
     ...fieldNode(field.name, all.length > 0 ? all : undefined),
     arguments: variableDefinitions.map(({ variable }) => ({
@@ -149,6 +154,10 @@ function documentOf(
       },
     ],
   };
+}
+
+function isErrorField(selection: SelectionNode): boolean {
+  return selection.kind === Kind.FIELD && selection.name.value === "error";
 }
 
 /** Adds each selected record's id, so an agent can always name the record it read. */
@@ -176,6 +185,7 @@ function withIds(schema: GraphQLSchema, document: DocumentNode): DocumentNode {
 /** Checks the document as `POST /api/graphql` would: GraphQL quotes typed values, so a mistake must not reach its logs. */
 function requireValid(
   schema: GraphQLSchema,
+  operation: GraphqlOperation,
   document: DocumentNode,
   variableDefinitions: VariableDefinitionNode[],
   variables: Record<string, unknown>,
@@ -186,12 +196,9 @@ function requireValid(
     ? { errors: problems }
     : getVariableValues(schema, variableDefinitions, variables, { maxErrors: MAX_PROBLEMS });
   if (errors && errors.length > 0) {
-    throw refused(
-      errors
-        .slice(0, MAX_PROBLEMS)
-        .map(({ message }) => message)
-        .join(" "),
-    );
+    const messages = errors.slice(0, MAX_PROBLEMS).map(({ message }) => message);
+    const returns = problems.length > 0 ? [returnedTypesOf(operation, SHORT_RETURNS_LENGTH)] : [];
+    throw refused([...messages, ...returns].join(" "));
   }
 }
 

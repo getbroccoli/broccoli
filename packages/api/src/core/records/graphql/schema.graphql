@@ -178,6 +178,7 @@ type Query {
   recordTypes: [RecordTypeDescription!]!
   "One page of a type's records the caller may read that meet every filter and search word, by the order's field with empty (null) values last in both directions, then title and id ascending. At most 20, with recordGroups, per request. Refused when the type offers no record port or the caller has no read grant on it, and as invalid input, naming the field, a filter on a field not marked filterable, an order on one not marked sortable or a search over 10 words, 1000 characters or invalid text."
   records(
+    "One that recordTypes names, in its exact case, such as acme.fleet.Job."
     recordType: ID!
     "Conditions every record meets, at most 20."
     filter: [RecordFieldFilter!]
@@ -195,6 +196,7 @@ type Query {
   ): RecordRowConnection!
   "How many of a type's records the caller may read that meet every filter and search word hold each value of a groupable field: a choice's groups in its options' order, true before false, people by name, the records without a value last. Refused as records is, and as invalid input, naming field, a field not marked groupable (not_groupable) or one with more than 50 values (too_many_groups)."
   recordGroups(
+    "One that recordTypes names, in its exact case, such as acme.fleet.Job."
     recordType: ID!
     "A field marked groupable."
     field: String!
@@ -207,6 +209,7 @@ type Query {
   ): [RecordGroup!]!
   "The records among these ids the caller may read, each once, in the order first asked; malformed, missing and unreadable ids left out. Refused when the type offers no record port or the caller has no read grant on it."
   recordsByIds(
+    "One that recordTypes names, in its exact case, such as acme.fleet.Job."
     recordType: ID!
     ids: [ID!]!
     "Only these fields in valuesJson; all of them when absent."

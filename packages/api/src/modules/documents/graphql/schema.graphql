@@ -381,6 +381,7 @@ extend type DocumentsMutation {
   createCategory(input: CreateDocumentCategoryInput!): DocumentCategoryCreatePayload!
   renameCategory(input: RenameDocumentCategoryInput!): DocumentCategoryRenamePayload!
   reorderCategories(input: ReorderDocumentCategoriesInput!): DocumentCategoryReorderPayload!
+  "Makes a category sensitive, so only the owner and grants naming it reach its documents, or ordinary again. Read documentCategorySettings first for who gains or loses access."
   setCategorySensitive(input: SetDocumentCategorySensitiveInput!): DocumentCategorySensitivePayload!
   "Changes who sees a company category's files, or new files of an employee one; existing employee files keep theirs."
   setCategoryVisibility(
