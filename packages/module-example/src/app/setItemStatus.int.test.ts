@@ -39,7 +39,12 @@ test("the assignee sets the item status with their history attribution and a com
       },
     },
   ]);
-  expect(example.events).toEqual([{ payload: { itemId, fields: ["status"] }, status: "done" }]);
+  expect(example.events).toEqual([
+    {
+      payload: { itemId, fields: ["status"], oldStatus: "active", newStatus: "done" },
+      status: "done",
+    },
+  ]);
 });
 
 test("a coordinator can set the status of another assignee's item", async ({ orm, seed }) => {

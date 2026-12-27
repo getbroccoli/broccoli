@@ -1,6 +1,6 @@
 import { MANAGER_APPROVAL, OWNER_APPROVAL } from "@getbroccoli/sdk/approvals";
 
-import type { AssigneeRule, ProcessDefinition } from "./processDefinition";
+import type { ProcessDefinition, StepAssigneeRule } from "./processDefinition";
 import { taskStepsOf } from "./processDefinition";
 
 export const ASSIGNEE_NOTES = [
@@ -19,9 +19,11 @@ export interface ResolvedAssignee {
 
 /** The person each assignee kind names for one run; a record's employees by field, when read. */
 export type AssigneeCandidates = Readonly<
-  Record<Exclude<AssigneeRule["kind"], "record_employee">, string | null>
+  Record<Exclude<StepAssigneeRule["kind"], "record_employee" | "process_role">, string | null>
 > & {
   record_employee?: Readonly<Record<string, string | null>>;
+  /** Who holds each of the process's roles, by role key; one whose person was removed is left out. */
+  process_role?: Readonly<Record<string, string>>;
   /** The earliest-created other ADMIN, for the built-in approval chain; null when there is none. */
   other_admin?: string | null;
   /** Whether the approval's requester has a login, so the chain can fall back to them. */
@@ -33,13 +35,10 @@ export type AssigneeCandidates = Readonly<
  * has one, so the step is skipped.
  */
 export function resolveAssignee(
-  rule: AssigneeRule,
+  rule: StepAssigneeRule,
   candidates: AssigneeCandidates,
 ): ResolvedAssignee | null {
-  const employeeId =
-    rule.kind === "record_employee"
-      ? (candidates.record_employee?.[rule.field] ?? null)
-      : candidates[rule.kind];
+  const employeeId = candidateOf(rule, candidates);
   if (employeeId !== null) {
     return { employeeId, note: null };
   }
@@ -48,6 +47,17 @@ export function resolveAssignee(
     return { ...fallback, note: "assignee_is_owner_because_subject_has_no_manager" };
   }
   return fallback;
+}
+
+function candidateOf(rule: StepAssigneeRule, candidates: AssigneeCandidates): string | null {
+  switch (rule.kind) {
+    case "record_employee":
+      return candidates.record_employee?.[rule.field] ?? null;
+    case "process_role":
+      return candidates.process_role?.[rule.role] ?? null;
+    default:
+      return candidates[rule.kind];
+  }
 }
 
 /** Who decides a built-in approval, and the requester whose own request it is. */
@@ -110,10 +120,18 @@ export function recordEmployeeFields({ steps }: ProcessDefinition): string[] {
 }
 
 /** The record's employee fields an assignee rule names, its fallbacks included. */
-export function fieldsOfRule(assignee: AssigneeRule): string[] {
-  const fields: string[] = [];
-  for (let rule: AssigneeRule | undefined = assignee; rule; rule = rule.otherwise) {
-    if (rule.kind === "record_employee") fields.push(rule.field);
-  }
-  return fields;
+export function fieldsOfRule(assignee: StepAssigneeRule): string[] {
+  return rulesInTurn(assignee).flatMap((rule) =>
+    rule.kind === "record_employee" ? [rule.field] : [],
+  );
+}
+
+/** The process's roles an assignee rule names, its fallbacks included. */
+export function rolesOfRule(assignee: StepAssigneeRule): string[] {
+  return rulesInTurn(assignee).flatMap((rule) => (rule.kind === "process_role" ? [rule.role] : []));
+}
+
+/** The rule, then each of its fallbacks. */
+function rulesInTurn(assignee: StepAssigneeRule): StepAssigneeRule[] {
+  return [assignee, ...(assignee.otherwise ? rulesInTurn(assignee.otherwise) : [])];
 }

@@ -19,6 +19,7 @@ import type {
   WorkingPatternService,
 } from "../app";
 import { departmentGroupResolvers, employeeResolvers } from "./employeeResolvers";
+import { processPeopleResolvers } from "./processPeopleResolvers";
 import { employmentTermsResolvers } from "./employmentTermsResolvers";
 import { WEEK_FIELDS } from "./weekFields";
 import { ALL_DEPARTMENTS, DEFAULT_TERMS, type EmployeeLoaders } from "./loaders";
@@ -73,6 +74,7 @@ export function createResolvers(
       ...terms.Query,
     },
     EmployeeDepartmentGroup: departmentGroupResolvers(loaders),
+    ...processPeopleResolvers(loaders),
     Task: {
       // The assignee's deletion deletes the task, so the assignee is always there.
       assignee: async ({ assigneeEmployeeId }, _args, context) =>

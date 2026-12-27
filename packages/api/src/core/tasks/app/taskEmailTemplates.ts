@@ -9,6 +9,7 @@ import type { ReadTaskDecisionItems } from "./taskDecisionItems";
 import { TASK_ASSIGNED_TEMPLATE, type TaskAssignedValues } from "./taskAssigned.email";
 import { TASK_DECIDED_FOR_TEMPLATE, type TaskDecidedForValues } from "./taskDecidedFor.email";
 import { TASK_DONE_TEMPLATE, type TaskDoneValues } from "./taskDone.email";
+import { TASK_OVERDUE_TEMPLATE, type TaskOverdueValues } from "./taskOverdue.email";
 import type { ReadOutcomeLabels } from "./taskService";
 
 import type { TaskEmailContext } from "./taskEmailContext";
@@ -45,6 +46,7 @@ export function taskEmailTemplates({
 }): {
   "tasks.task_assigned": TaskEmail<TaskAssignedValues>;
   "tasks.task_done": TaskEmail<TaskDoneValues>;
+  "tasks.task_overdue": TaskEmail<TaskOverdueValues>;
   "tasks.task_decided_for": TaskEmail<TaskDecidedForValues>;
 } {
   const assigned: TaskEmail<TaskAssignedValues> = {
@@ -97,6 +99,15 @@ export function taskEmailTemplates({
       };
     },
   };
+  const overdue: TaskEmail<TaskOverdueValues> = {
+    template: TASK_OVERDUE_TEMPLATE,
+    async readValues(taskId, recipientEmployeeId) {
+      const task = await readVisible(orm, taskId, recipientEmployeeId);
+      if (task?.status !== "to_do" || !task.dueDate) return null;
+      const { id, title, dueDate } = task;
+      return { values: { taskId: id, title, dueDate }, senderName: null };
+    },
+  };
   const decidedFor: TaskEmail<TaskDecidedForValues> = {
     template: TASK_DECIDED_FOR_TEMPLATE,
     async readValues(taskId, recipientEmployeeId) {
@@ -131,6 +142,7 @@ export function taskEmailTemplates({
   return {
     "tasks.task_assigned": assigned,
     "tasks.task_done": done,
+    "tasks.task_overdue": overdue,
     "tasks.task_decided_for": decidedFor,
   };
 }

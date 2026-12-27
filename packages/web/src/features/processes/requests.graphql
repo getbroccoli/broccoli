@@ -1,0 +1,30 @@
+# The menu and both pages share this list, so opening a form costs no request.
+query Requests {
+  processStartForms {
+    processKey
+    name
+    description
+    about
+    fields {
+      key
+      label
+      kind
+      required
+      options
+    }
+  }
+}
+
+mutation SendRequest($input: ProcessStartFormSendInput!) {
+  processes {
+    sendProcessStartForm(input: $input) {
+      runId
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}

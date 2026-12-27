@@ -8,6 +8,7 @@ import type { HistoryLine } from "@getbroccoli/sdk/records";
 
 import { createRecordHistoryReaderService, createRecordHistoryService } from "../../records";
 import { taskRepository } from "../db";
+import { changeDueDates, type DueDateChange } from "./changeDueDates";
 import { createTasks, DIRECT_EDIT, type NewTask, requireText, type TaskCause } from "./createTasks";
 import {
   appendStatusChange,
@@ -43,6 +44,15 @@ export interface TaskService extends Tasks {
     ctx: SecurityContext,
     tx: Tx,
     input: { taskIds: readonly string[]; reason: string; cause: TaskCause },
+  ): Promise<void>;
+  /**
+   * Trusted, for processes: moves open tasks' due dates in `tx`, each with a line in its history;
+   * the caller authorizes.
+   */
+  changeDueDatesInTransaction(
+    ctx: SecurityContext,
+    tx: Tx,
+    input: { changes: readonly DueDateChange[]; cause: TaskCause },
   ): Promise<void>;
   /** Trusted, for features: cancels the open tasks of one type on a record in `tx`, as `cancelInTransaction` does. */
   cancelOpenOnRecord(
@@ -208,6 +218,8 @@ export function createTaskService({
     },
 
     cancelInTransaction,
+
+    changeDueDatesInTransaction: changeDueDates,
 
     async cancelOpenOnRecord(ctx, tx, { type, record, reason, cause }) {
       const open = await taskRepository(tx).listOpenOnRecord(

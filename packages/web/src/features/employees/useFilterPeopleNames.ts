@@ -1,9 +1,6 @@
-import { useFragment } from "@apollo/client/react";
 import { isAvailable, type FilterChip, type FilterField } from "@getbroccoli/web-sdk/ui";
 
-import { EmployeeNameFragmentDoc } from "@/__generated__/graphql";
-
-import { useCustomFieldPeople } from "./useCustomFieldPeople";
+import { useEmployeeNames } from "./useEmployeeNames";
 
 /** Names the people a filter bar's person chips name, or undefined while a name is unknown. */
 export function useFilterPeopleNames(
@@ -24,19 +21,5 @@ export function useFilterPeopleNames(
       ),
     ),
   ];
-  const { data } = useFragment({
-    fragment: EmployeeNameFragmentDoc,
-    from: ids.map((id) => ({ __typename: "Employee" as const, id })),
-  });
-  const names = new Map(
-    data.flatMap((employee) =>
-      employee?.id &&
-      typeof employee.firstName === "string" &&
-      typeof employee.lastName === "string"
-        ? [[employee.id, `${employee.firstName} ${employee.lastName}`] as const]
-        : [],
-    ),
-  );
-  useCustomFieldPeople(ids.filter((id) => !names.has(id)));
-  return (id) => names.get(id);
+  return useEmployeeNames(ids);
 }

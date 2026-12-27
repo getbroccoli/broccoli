@@ -12,6 +12,7 @@ import {
   type TaskApprovalSubjectKey,
   type TaskApprovalView,
 } from "../app";
+import { createBuilderResolvers } from "./builderResolvers";
 
 export function createResolvers(
   processes: ProcessService,
@@ -20,6 +21,7 @@ export function createResolvers(
   readTaskApprovalRecords: ReadTaskApprovalRecords,
   decisionItems: TaskDecisionItemsLoader,
 ): Resolvers {
+  const builder = createBuilderResolvers(processes);
   // The process runs behind a list of tasks, read together; a manual run read once per request, however often a query names it.
   const loaders = perRequest((context) => ({
     run: new DataLoader(async (taskIds: readonly string[]) => {
@@ -36,7 +38,9 @@ export function createResolvers(
     approvalRecord: taskApprovalLoader(context, readTaskApprovalRecords),
   }));
   return {
+    ...builder,
     Query: {
+      ...builder.Query,
       manualProcesses: (_parent, _args, context) =>
         manualProcesses.listManualProcesses(context.getActor()),
       manualProcessRun: (_parent, { id }, context) => loaders(context).manualRun.load(id),
@@ -47,6 +51,7 @@ export function createResolvers(
       processes: () => ({}),
     },
     ProcessesMutations: {
+      ...builder.ProcessesMutations,
       startScreenRun: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["ScreenRunStartPayload"]>(
           () =>

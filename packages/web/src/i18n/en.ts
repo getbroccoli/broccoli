@@ -19,14 +19,19 @@ import { notFoundEn } from "./en/notFound";
 import { peopleEn } from "./en/people";
 import { permissionCheckEn } from "./en/permissionCheck";
 import { permissionsEn } from "./en/permissions";
+import { processBuilderEn } from "./en/processBuilder";
 import { processesEn } from "./en/processes";
+import { processPreviewEn } from "./en/processPreview";
+import { processRunsEn } from "./en/processRuns";
 import { publicProcessesEn } from "./en/publicProcesses";
 import { recordsEn } from "./en/records";
+import { requestsEn } from "./en/requests";
 import { sandboxEn } from "./en/sandbox";
 import { settingsEn } from "./en/settings";
 import { settingsCustomFieldsEn } from "./en/settingsCustomFields";
 import { settingsDocumentsEn } from "./en/settingsDocuments";
 import { settingsModulesEn } from "./en/settingsModules";
+import { settingsProcessesEn } from "./en/settingsProcesses";
 import { setupEn } from "./en/setup";
 import { setupWhoEn } from "./en/setupWho";
 import { studioEn } from "./en/studio";
@@ -65,6 +70,10 @@ export const en = {
   ...tasksEn,
   ...notFoundEn,
   ...processesEn,
+  ...processBuilderEn,
+  ...processPreviewEn,
+  ...processRunsEn,
+  ...requestsEn,
   ...appPagesEn,
   ...publicProcessesEn,
   ...settingsEn,
@@ -72,6 +81,7 @@ export const en = {
   ...settingsCustomFieldsEn,
   ...settingsDocumentsEn,
   ...settingsModulesEn,
+  ...settingsProcessesEn,
   ...permissionsEn,
   ...testPermissionsEn,
   ...termsEn,

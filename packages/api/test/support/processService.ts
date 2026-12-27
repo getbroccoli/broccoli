@@ -44,18 +44,23 @@ export function processService(
     today = todayInLondon,
     actions = {},
     recordTypes = {},
+    triggeringEvents = {},
     transact = testTransactor(orm),
     jobs = { send: () => Promise.reject(new Error("Unexpected job")) },
     readTaskApprovalRecords = readEveryApprovalRecord,
     notifyDecidedForAssignee,
+    notifyOverdueAssignee,
   }: {
     today?: () => CalendarDate;
     actions?: ProcessActionRegistrations;
     recordTypes?: RecordTypeRegistry;
+    /** A module's own events, besides core's. */
+    triggeringEvents?: TriggeringEventRegistrations;
     transact?: Transact;
     jobs?: JobQueue;
     readTaskApprovalRecords?: ReadTaskApprovalRecords;
     notifyDecidedForAssignee?: ProcessServiceDependencies["notifyDecidedForAssignee"];
+    notifyOverdueAssignee?: ProcessServiceDependencies["notifyOverdueAssignee"];
   } = {},
 ): ProcessService {
   const processes: ProcessService = createProcessService({
@@ -72,6 +77,7 @@ export function processService(
     readApprovalItemIds: async (ctx, _tx, recordType, ids) =>
       new Set((await readTaskApprovalRecords(ctx, recordType, ids)).keys()),
     notifyDecidedForAssignee,
+    notifyOverdueAssignee,
     people: createPeopleAdapter({ employees: employeesHandle(orm) }),
     workingCalendars: createWorkingCalendarsAdapter({
       employees: employeesHandle(orm),
@@ -86,6 +92,7 @@ export function processService(
       APPROVAL_TRIGGERING_EVENTS,
       EMPLOYEE_TRIGGERING_EVENTS,
       TASK_TRIGGERING_EVENTS,
+      triggeringEvents,
     ]),
     findQueuedVersionIds: (tx) =>
       findPendingJobValues(tx, "processes.startRunsAfterCommit", "versionId"),
@@ -94,6 +101,7 @@ export function processService(
   return processes;
 }
 
+type TriggeringEventRegistrations = Record<string, TriggeringEventRegistration>;
 type ProcessServiceDependencies = Parameters<typeof createProcessService>[0];
 
 /** Every approval record readable to everyone, so item tests choose only what they hide. */
@@ -118,18 +126,27 @@ export function transactWithProcesses(
     jobs,
     actions = {},
     recordTypes,
+    triggeringEvents,
   }: {
     today: () => CalendarDate;
     jobs?: JobQueue;
     actions?: ProcessActionRegistrations;
     recordTypes?: RecordTypeRegistry;
+    triggeringEvents?: TriggeringEventRegistrations;
   },
   ...handlers: BeforeCommitHandler[]
 ): Transact {
   const logger = createLogger("silent");
   const beforeCommit = createBeforeCommitBus();
   const transact = transactor(orm, createEventBus(logger), beforeCommit);
-  const processes = processService(orm, { today, transact, jobs, actions, recordTypes });
+  const processes = processService(orm, {
+    today,
+    transact,
+    jobs,
+    actions,
+    recordTypes,
+    triggeringEvents,
+  });
   beforeCommit.subscribe(processesManifest(processes, orm).eventsBeforeCommit!);
   for (const handler of handlers) beforeCommit.subscribe(handler);
   return transact;

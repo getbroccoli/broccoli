@@ -2,7 +2,7 @@ import { ApplicationError } from "@getbroccoli/sdk";
 import { parseUuid } from "@getbroccoli/sdk";
 import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
 
-import type { Task, TaskService } from "../../tasks";
+import { resultLabel, type Task, type TaskService } from "../../tasks";
 import { processRepository, type StoredProcess } from "../db";
 import type { ProcessRunFields as StoredRun, RunStep } from "../domain";
 import type { ProcessRun, ProcessRunDetails, ProcessRunStep } from "./processViews";
@@ -98,7 +98,10 @@ function stepView(step: RunStep, title: string, runTasks: readonly Task[]): Proc
     assigneeNote: step.assigneeNote,
     skipReason: step.skipReason,
     finishedAt: step.finishedAt,
-    result: step.result,
+    result:
+      step.result && task?.resultForm
+        ? { ...step.result, label: resultLabel(task.resultForm, step.result.code) }
+        : null,
     task: task
       ? {
           id: task.id,

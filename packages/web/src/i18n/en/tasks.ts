@@ -103,6 +103,7 @@ export const tasksEn = {
   "tasks.history.created": "asked for “{title}”",
   "tasks.history.title": "Title",
   "tasks.history.status": "Status",
+  "tasks.history.dueDate": "Due date",
   "tasks.history.markedDone": "marked it done",
   "tasks.history.decided": "decided",
   "tasks.history.cancelled": "cancelled it",

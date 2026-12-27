@@ -6,6 +6,7 @@ import {
   CheckSquare,
   FileText,
   House,
+  PaperPlaneTilt,
   Robot,
   Users,
 } from "@phosphor-icons/react";
@@ -18,6 +19,7 @@ import {
   AppMenuDocument,
   LeftNavAgentConnectionDocument,
   ManualProcessesDocument,
+  RequestsDocument,
 } from "@/__generated__/graphql";
 
 import { useTasksNeedingYou } from "@/features/tasks";
@@ -70,6 +72,7 @@ export function LeftNav() {
     { to: "/people", label: t("nav.people"), icon: Users },
     { to: "/documents", label: t("nav.documents"), icon: FileText },
     { to: "/holidays", label: t("nav.holidays"), icon: CalendarStar },
+    ...useRequestsItem(),
     ...moduleMain.map(moduleNavItem),
     ...useManualProcessItems(),
     ...appPageItems,
@@ -190,6 +193,14 @@ function useAppPageItems(): { main: NavItem[]; management: NavItem[] } {
     (section === "MANAGEMENT" ? management : main).push(item);
   }
   return { main, management };
+}
+
+/** The Requests page, once there is a form the person may send. */
+function useRequestsItem(): NavItem[] {
+  const forms = useQuery(RequestsDocument, { fetchPolicy: "cache-first" }).data?.processStartForms;
+  return forms?.length
+    ? [{ to: "/requests", label: t("requests.title"), icon: PaperPlaneTilt }]
+    : [];
 }
 
 /** The menu entries of the manual processes the build's modules declare, by position. */

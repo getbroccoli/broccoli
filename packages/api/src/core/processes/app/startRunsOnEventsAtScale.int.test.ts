@@ -25,7 +25,7 @@ test("one event for more people than one insert can hold starts a run for each",
   const people = await seed.employees(5_000);
   const definition = eventProcess("employees.added");
   definition.steps.push({ ...definition.steps[0]!, key: "second_follow_up" });
-  const { key } = await seedProcess(orm, { key: "welcome", definition });
+  await seedProcess(orm, { key: "welcome", definition });
   const transact = transactWithProcesses(orm, { today });
 
   await transact((tx) => {
@@ -33,7 +33,7 @@ test("one event for more people than one insert can hold starts a run for each",
     return Promise.resolve();
   });
 
-  expect(await processService(orm).listRuns(ADMIN, key)).toHaveLength(5_000);
+  expect(await orm.$count(sql`process_runs`)).toBe(5_000);
 });
 
 test(
@@ -80,7 +80,7 @@ test(
       askedByEmployeeId: employee.id,
       subjectEmployeeId: employee.id,
     });
-    const { key } = await seedProcess(orm, {
+    await seedProcess(orm, {
       key: "follow_up",
       definition: eventProcess("tasks.task_status_changed", { field: "to", in: ["done"] }),
     });
@@ -107,7 +107,7 @@ test(
     }
 
     expect(await results).toMatchObject([{ status: "fulfilled" }, { status: "fulfilled" }]);
-    expect(await processService(orm).listRuns(ADMIN, key)).toEqual([]);
+    expect(await orm.$count(sql`process_runs`)).toBe(0);
     expect(await taskService(orm).listMyTasks(ctx)).toEqual({
       needsYou: [],
       waitingOnOthers: [],

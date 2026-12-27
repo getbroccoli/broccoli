@@ -4,7 +4,9 @@ export { type DepartmentColour, departmentColours } from "./departmentColour";
 export { profileChangeFailure } from "./givePermissionsText";
 export { AddPersonButton } from "./AddPerson";
 export { EmployeeDirectory } from "./EmployeeDirectory";
+export { EmployeeField } from "./EmployeeField";
 export { EmployeeFilterBar } from "./EmployeeFilterBar";
+export { useEmployeeNames } from "./useEmployeeNames";
 export { useFilterPeopleNames } from "./useFilterPeopleNames";
 export {
   CORE_PERSON_TAB_IDS,

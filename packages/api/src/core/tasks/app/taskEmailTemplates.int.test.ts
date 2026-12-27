@@ -1,4 +1,4 @@
-import { expect, signedIn, test } from "#test/support";
+import { calendarDate, expect, signedIn, test } from "#test/support";
 
 import { taskEmailTemplates } from "./taskEmailTemplates";
 
@@ -66,3 +66,28 @@ test("the requester email names a readable untitled rejection by its position", 
     details: ["Item 2: No receipt"],
   });
 });
+
+test.for([
+  { status: "to_do" as const, reminded: true },
+  { status: "cancelled" as const, reminded: false },
+])(
+  "the overdue email is sent for a task that is $status: $reminded",
+  async ({ status, reminded }, { orm, seed }) => {
+    const assignee = await seed.employee();
+    const task = await seed.task({
+      status,
+      ...(status === "cancelled" && { cancelledAt: new Date(), cancelReason: "Not needed." }),
+      assigneeEmployeeId: assignee.id,
+      dueDate: calendarDate("2026-11-20"),
+    });
+    const templates = taskEmailTemplates({
+      orm,
+      readEmployeeNames: () => Promise.resolve(new Map()),
+      readOutcomeLabels: () => Promise.resolve(new Map()),
+    });
+
+    const email = await templates["tasks.task_overdue"].readValues(task.id, assignee.id);
+
+    expect(email !== null).toBe(reminded);
+  },
+);

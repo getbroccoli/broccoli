@@ -2,17 +2,8 @@ import { ApplicationError } from "@getbroccoli/sdk";
 import type { CalendarDate } from "@getbroccoli/sdk/dates";
 import type { TaskResult } from "@getbroccoli/sdk/tasks";
 
-import type { AssigneeNote, ResolvedAssignee } from "./assigneeRule";
+import type { AssigneeNote } from "./assigneeRule";
 import type { TriggerEvent } from "./eventTrigger";
-import type {
-  ActionStep,
-  AfterEntry,
-  ProcessStep,
-  StepBase,
-  StepJoin,
-  TaskStep,
-} from "./processDefinition";
-import { taskStepsOf } from "./processDefinition";
 
 export const RUN_STATUSES = ["in_progress", "finished", "cancelled"] as const;
 export type RunStatus = (typeof RUN_STATUSES)[number];
@@ -23,6 +14,7 @@ export const START_CAUSES = [
   "started_on_event",
   "started_by_person",
   "started_by_public_visitor",
+  "started_from_form",
 ] as const;
 export type StartCause = (typeof START_CAUSES)[number];
 
@@ -52,7 +44,11 @@ export const STEP_STATUSES = [
 ] as const;
 export type StepStatus = (typeof STEP_STATUSES)[number];
 
-export const SKIP_REASONS = ["no_assignee_for_step"] as const;
+export const SKIP_REASONS = [
+  "no_assignee_for_step",
+  "condition_not_met",
+  "approval_already_decided",
+] as const;
 export type SkipReason = (typeof SKIP_REASONS)[number];
 
 /** Why a run whose subject was removed stops, on the run for admins. */
@@ -103,71 +99,9 @@ export interface RunStep {
   result: TaskResult | null;
 }
 
-/**
- * What the waiting steps can do now, each list in the definition's order: start, as their join
- * allows; or never start, because the steps they wait for went another way.
- */
-export function decideWaitingSteps(
-  steps: readonly StepBase[],
-  progress: readonly Pick<RunStep, "stepKey" | "status" | "result">[],
-): { ready: string[]; notReached: string[] } {
-  const rowOf = new Map(progress.map((row) => [row.stepKey, row]));
-  const ready: string[] = [];
-  const notReached: string[] = [];
-  for (const { key, after, join } of steps) {
-    if (rowOf.get(key)?.status !== "step_waiting_to_start") continue;
-    const states = after.map((entry) => entryState(entry, rowOf.get(entry.step)));
-    if (canStart(join, states)) ready.push(key);
-    else if (cannotEverStart(join, states)) notReached.push(key);
-  }
-  return { ready, notReached };
-}
-
 /** Whether a run with these steps has nothing left to do: every step completed, skipped or not reached. */
 export function isEveryStepDone(steps: readonly Pick<RunStep, "status">[]): boolean {
   return steps.every(({ status }) => FINISHED_STATUSES.has(status));
-}
-
-/** A step that starts now, and who gets its task; null skips it for want of anyone. */
-export interface StepStart {
-  step: TaskStep;
-  assignee: ResolvedAssignee | null;
-}
-
-/**
- * Starts the ready steps among `progress` and marks the not reached, again while that decides more;
- * an action step completes at once, as the caller runs its action in this transaction. Returns, in
- * order, the task steps started (task ids still null), the action steps completed, and the progress.
- */
-export function startReadySteps(
-  steps: readonly ProcessStep[],
-  progress: readonly RunStep[],
-  assigneeOf: (step: TaskStep) => ResolvedAssignee | null,
-  now: Date,
-): { starts: StepStart[]; completedActions: ActionStep[]; progress: RunStep[] } {
-  const starts: StepStart[] = [];
-  const completedActions: ActionStep[] = [];
-  let current = [...progress];
-  for (
-    let decided = decideWaitingSteps(steps, current);
-    decided.ready.length + decided.notReached.length > 0;
-    decided = decideWaitingSteps(steps, current)
-  ) {
-    const { ready, notReached } = decided;
-    const readySteps = steps.filter(({ key }) => ready.includes(key));
-    const started = taskStepsOf(readySteps).map((step) => ({ step, assignee: assigneeOf(step) }));
-    starts.push(...started);
-    completedActions.push(...readySteps.flatMap((step) => (step.kind === "action" ? [step] : [])));
-    current = current.map((row) => {
-      const start = started.find(({ step }) => step.key === row.stepKey);
-      if (start) return startedRow(row, start.assignee, now);
-      if (ready.includes(row.stepKey)) return { ...row, status: "step_completed", finishedAt: now };
-      return notReached.includes(row.stepKey)
-        ? { ...row, status: "step_not_reached", finishedAt: now }
-        : row;
-    });
-  }
-  return { starts, completedActions, progress: current };
 }
 
 /**
@@ -217,11 +151,13 @@ export class ProcessRun implements Readonly<ProcessRunFields> {
   /**
    * Completes the steps awaiting these done tasks with their results, and finishes the run once no
    * step awaits a task; a run that cannot go on stays in progress, for the daily check to cancel.
+   * `settle` is what the process then does with the steps, such as repeating one.
    */
   completeTasks(
     resultsByTaskId: ReadonlyMap<string, TaskResult | null>,
     now: Date,
     canGoOn: boolean,
+    settle: (steps: readonly RunStep[]) => readonly RunStep[] = (steps) => steps,
   ): ProcessRun {
     if (this.status === "cancelled") {
       throw new ApplicationError("CONFLICT", PROCESS_CANCELLED);
@@ -239,7 +175,7 @@ export class ProcessRun implements Readonly<ProcessRunFields> {
         : step,
     );
     if (!canGoOn || this.status === "finished") return this.with({}, steps);
-    return this.settled(steps, now);
+    return this.settled(settle(steps), now);
   }
 
   /**
@@ -313,59 +249,8 @@ export function openTaskIdsOf(steps: readonly RunStep[]): string[] {
   );
 }
 
-function startedRow(row: RunStep, assignee: ResolvedAssignee | null, now: Date): RunStep {
-  return assignee
-    ? { ...row, status: "step_awaiting_task_completion", assigneeNote: assignee.note }
-    : {
-        ...row,
-        status: "step_skipped",
-        skipReason: "no_assignee_for_step",
-        finishedAt: now,
-      };
-}
-
 const FINISHED_STATUSES: ReadonlySet<StepStatus> = new Set([
   "step_completed",
   "step_skipped",
   "step_not_reached",
 ]);
-
-type EntryState = "met" | "pending" | "impossible";
-
-/** Whether the step an entry names lets it start, may still, or never will. */
-function entryState(
-  { when }: AfterEntry,
-  row: Pick<RunStep, "status" | "result"> | undefined,
-): EntryState {
-  switch (row?.status) {
-    case "step_completed":
-      return !when || row.result?.code === when.result ? "met" : "impossible";
-    case "step_skipped":
-      // A skipped step counts as done, but nobody gave it a result.
-      return when ? "impossible" : "met";
-    case "step_not_reached":
-    case "step_cancelled":
-      return "impossible";
-    default:
-      return "pending";
-  }
-}
-
-/** `all`: every entry is met; `any`: one is; a step waiting for nothing can always start. */
-function canStart(join: StepJoin, states: readonly EntryState[]): boolean {
-  if (states.length === 0) return true;
-  return join === "all" ? states.every(isMet) : states.some(isMet);
-}
-
-/** `all`: one entry is impossible; `any`: every one is. */
-function cannotEverStart(join: StepJoin, states: readonly EntryState[]): boolean {
-  return join === "all" ? states.some(isImpossible) : states.every(isImpossible);
-}
-
-function isMet(state: EntryState): boolean {
-  return state === "met";
-}
-
-function isImpossible(state: EntryState): boolean {
-  return state === "impossible";
-}

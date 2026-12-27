@@ -182,7 +182,21 @@ export interface ProcessActions {}
 export type ProcessDeclaration = ManualProcessDeclaration | EventProcessDeclaration;
 
 // @public
+export interface TriggeringEventField {
+    // (undocumented)
+    label: string;
+    // (undocumented)
+    name: string;
+    options?: readonly {
+        value: string;
+        label: string;
+    }[];
+}
+
+// @public
 export interface TriggeringEventRegistration {
+    fields?: readonly TriggeringEventField[];
+    label?: string;
     payloadFor(payload: unknown, recordId: string): unknown;
     recordIds(payload: unknown): readonly string[];
     recordType: string;

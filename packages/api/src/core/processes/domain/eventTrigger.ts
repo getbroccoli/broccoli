@@ -1,6 +1,7 @@
 import type { EventProcessTrigger, TriggeringEventRegistration } from "@getbroccoli/sdk/processes";
 
 import { type EventTrigger, FROM_EVENT, type ProcessDefinition } from "./processDefinition";
+import { listClauseHolds } from "./valueClauses";
 
 export type { TriggeringEventRegistration };
 
@@ -81,14 +82,20 @@ function isTriggeredBy(
   { type, payload }: TriggerEvent,
   listsMatchAnyItem: boolean,
 ): boolean {
-  if (type !== trigger.event) return false;
+  return type === trigger.event && doesPayloadMatch(trigger, payload, listsMatchAnyItem);
+}
+
+/** Whether every condition of the trigger holds for this event's payload. */
+export function doesPayloadMatch(
+  trigger: Pick<EventTrigger, "when">,
+  payload: unknown,
+  listsMatchAnyItem = false,
+): boolean {
   if (!trigger.when) return true;
-  const { when } = trigger;
-  const value = (payload as Record<string, unknown>)[when.field] ?? null;
-  const values = (listsMatchAnyItem && Array.isArray(value) ? value : [value]) as (string | null)[];
-  return "in" in when
-    ? values.some((item) => when.in.includes(item))
-    : !values.some((item) => when.notIn.includes(item));
+  return [trigger.when].flat().every((clause) => {
+    const value = (payload as Record<string, unknown>)[clause.field] ?? null;
+    return listClauseHolds(clause, listsMatchAnyItem && Array.isArray(value) ? value : [value]);
+  });
 }
 
 function startsOf<Event extends TriggerEvent>(

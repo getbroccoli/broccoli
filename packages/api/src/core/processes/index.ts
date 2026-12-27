@@ -38,6 +38,7 @@ export type {
   ProcessActionRegistration,
   ProcessActionRegistrations,
   ProcessActions,
+  ProcessRunDetails,
   ProcessService,
 } from "./app";
 import {
@@ -84,7 +85,9 @@ export function processesModule({
 }): BuiltInModuleManifest {
   return {
     name: "processes",
-    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
+    typeDefs: ["schema", "builder"]
+      .map((file) => readSdl(import.meta.url, `./graphql/${file}.graphql`, readFileSync))
+      .join("\n"),
     resolvers: createResolvers(
       processes,
       manualProcesses,

@@ -1,7 +1,7 @@
 import type { CalendarDate } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 
-import { approvalNeedsFallback, type AssigneeCandidates } from "../domain";
+import { approvalNeedsFallback, type AssigneeCandidates, type ProcessRole } from "../domain";
 import type { PeoplePort, RunSubject } from "../ports";
 import type { ProcessRecordTypes } from "./runStarter";
 
@@ -22,19 +22,16 @@ export async function readAssigneeCandidates(
     record: RunRecord;
     processKey?: string;
     requesterEmployeeId?: string | null;
+    roles?: readonly ProcessRole[];
   }[],
 ): Promise<AssigneeCandidates[]> {
   const owner = await people.readOwner(tx);
-  const managersByDay = new Map<CalendarDate, Map<string, string>>();
-  for (const day of new Set(runs.map((run) => run.day))) {
-    const employeeIds = runs.flatMap((run) =>
-      run.day === day && run.subject ? [run.subject.id] : [],
-    );
-    managersByDay.set(day, await people.readManagersOn(tx, { employeeIds, date: day }));
-  }
+  const managersByDay = await readManagersByDay(people, tx, runs);
+  const roleHolders = await readRoleHolders(people, tx, runs);
   const candidates: AssigneeCandidates[] = [];
   const needFallback: { candidate: AssigneeCandidates; requester: string }[] = [];
-  for (const { subject, day, employeeFields, record, processKey, requesterEmployeeId } of runs) {
+  for (const run of runs) {
+    const { subject, day, employeeFields, record, processKey, requesterEmployeeId } = run;
     const candidate: AssigneeCandidates = {
       subject: subject?.id ?? null,
       subjects_manager: subject ? (managersByDay.get(day)!.get(subject.id) ?? null) : null,
@@ -43,6 +40,11 @@ export async function readAssigneeCandidates(
       requester_can_sign_in: false,
       // shortcut: one read per run naming a record's employee, the others keep their batch; batch it when such bulk starts slow down.
       record_employee: await readRecordEmployees(recordTypes, tx, record, employeeFields),
+      process_role: Object.fromEntries(
+        (run.roles ?? []).flatMap(({ key, employeeId }) =>
+          roleHolders.has(employeeId) ? [[key, employeeId]] : [],
+        ),
+      ),
     };
     candidates.push(candidate);
     if (
@@ -55,6 +57,32 @@ export async function readAssigneeCandidates(
   }
   await addFallbackCandidates(people, tx, owner, needFallback);
   return candidates;
+}
+
+/** Each subject's manager on the day its run asks about. */
+async function readManagersByDay(
+  people: PeoplePort,
+  tx: Tx,
+  runs: readonly { subject: RunSubject | null; day: CalendarDate }[],
+): Promise<Map<CalendarDate, Map<string, string>>> {
+  const managersByDay = new Map<CalendarDate, Map<string, string>>();
+  for (const day of new Set(runs.map((run) => run.day))) {
+    const employeeIds = runs.flatMap((run) =>
+      run.day === day && run.subject ? [run.subject.id] : [],
+    );
+    managersByDay.set(day, await people.readManagersOn(tx, { employeeIds, date: day }));
+  }
+  return managersByDay;
+}
+
+/** The holders of the runs' roles still in Broccoli. */
+async function readRoleHolders(
+  people: PeoplePort,
+  tx: Tx,
+  runs: readonly { roles?: readonly ProcessRole[] }[],
+): Promise<ReadonlySet<string>> {
+  const ids = new Set(runs.flatMap(({ roles = [] }) => roles.map(({ employeeId }) => employeeId)));
+  return ids.size === 0 ? ids : new Set((await people.readPeople(tx, [...ids])).keys());
 }
 
 /** Another admin and whether the requester can sign in, read once for approvals with no first approver. */

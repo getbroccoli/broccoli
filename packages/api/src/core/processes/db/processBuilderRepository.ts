@@ -1,0 +1,151 @@
+import { and, eq, inArray, not, notInArray, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { ormOf, type Orm, type Tx } from "@getbroccoli/sdk/db";
+
+import {
+  ONBOARDING_EXAMPLE,
+  PROCESS_DEFINITION_SCHEMA_VERSION,
+  WELCOME_NEW_STARTER,
+} from "../domain";
+import { processes, processVersions } from "./processesTable";
+import { type StoredVersion, VERSION_COLUMNS } from "./processVersionRepository";
+
+/** The processes admins see and edit, their drafts included; module processes are left out. */
+export interface ProcessBuilderRepository {
+  listProcesses(): Promise<AuthoredProcess[]>;
+  findProcess(key: string): Promise<AuthoredProcess | null>;
+  /** A new process that has only a draft, so nothing can run it yet. */
+  insertProcess(process: { key: string; name: string; draft: unknown }): Promise<void>;
+  rename(id: string, naming: { name: string; description: string }): Promise<void>;
+  /** Writes the process's draft, making one with the next version number when it has none. */
+  saveDraft(id: string, definition: unknown): Promise<void>;
+  deleteDraft(id: string): Promise<void>;
+  /** Makes the draft the version new runs use; it never changes after that. */
+  publishDraft(id: string): Promise<void>;
+  /** Deletes a process with its versions; only one that never ran can go. */
+  deleteProcess(id: string): Promise<void>;
+  /** Deletes every process admins made, for a fresh workspace; the ready-made ones stay. */
+  deleteMadeByAdmins(): Promise<void>;
+}
+
+/** A process with the version new runs use, null before the first, and its draft if it has one. */
+export interface AuthoredProcess {
+  id: string;
+  key: string;
+  name: string;
+  description: string;
+  turnedOnAt: Date | null;
+  builtIn: boolean;
+  activeVersion: StoredVersion | null;
+  draft: StoredVersion | null;
+}
+
+export function processBuilderRepository(db: Orm | Tx): ProcessBuilderRepository {
+  const orm = ormOf(db);
+  const drafts = alias(processVersions, "drafts");
+  const selectAuthored = () =>
+    orm
+      .select({
+        id: processes.id,
+        key: processes.key,
+        name: processes.name,
+        description: processes.description,
+        turnedOnAt: processes.turnedOnAt,
+        builtIn: processes.builtIn,
+        activeVersion: VERSION_COLUMNS,
+        draft: {
+          id: drafts.id,
+          version: drafts.version,
+          schemaVersion: drafts.definitionSchemaVersion,
+          definition: drafts.definition,
+        },
+      })
+      .from(processes)
+      .leftJoin(processVersions, eq(processVersions.id, processes.activeVersionId))
+      .leftJoin(drafts, and(eq(drafts.processId, processes.id), eq(drafts.status, "draft")));
+  return {
+    listProcesses() {
+      return selectAuthored().where(not(isOfModule)).orderBy(processes.name, processes.id);
+    },
+
+    async findProcess(key) {
+      const [found] = await selectAuthored().where(and(eq(processes.key, key), not(isOfModule)));
+      return found ?? null;
+    },
+
+    async insertProcess({ key, name, draft }) {
+      const [inserted] = await orm
+        .insert(processes)
+        .values({ key, name, description: "" })
+        .returning({ id: processes.id });
+      await this.saveDraft(inserted!.id, draft);
+    },
+
+    async rename(id, naming) {
+      await orm
+        .update(processes)
+        .set({ ...naming, updatedAt: sql`now()` })
+        .where(eq(processes.id, id));
+    },
+
+    async saveDraft(id, definition) {
+      const written = { definition, definitionSchemaVersion: PROCESS_DEFINITION_SCHEMA_VERSION };
+      const updated = await orm
+        .update(processVersions)
+        .set(written)
+        .where(draftOf(id))
+        .returning({ id: processVersions.id });
+      if (updated.length > 0) return;
+      const [last] = await orm
+        .select({ version: sql<number>`coalesce(max(${processVersions.version}), 0)::int` })
+        .from(processVersions)
+        .where(eq(processVersions.processId, id));
+      await orm
+        .insert(processVersions)
+        .values({ processId: id, version: last!.version + 1, status: "draft", ...written });
+    },
+
+    async deleteDraft(id) {
+      await orm.delete(processVersions).where(draftOf(id));
+    },
+
+    async publishDraft(id) {
+      const [published] = await orm
+        .update(processVersions)
+        .set({ status: "published" })
+        .where(draftOf(id))
+        .returning({ id: processVersions.id });
+      await orm
+        .update(processes)
+        .set({ activeVersionId: published!.id, updatedAt: sql`now()` })
+        .where(eq(processes.id, id));
+    },
+
+    async deleteProcess(id) {
+      await orm.delete(processes).where(eq(processes.id, id));
+    },
+
+    async deleteMadeByAdmins() {
+      const madeByAdmins = and(
+        eq(processes.builtIn, false),
+        not(isOfModule),
+        notInArray(processes.key, [WELCOME_NEW_STARTER, ONBOARDING_EXAMPLE]),
+      );
+      await orm.delete(processes).where(madeByAdmins);
+      // A draft of a ready-made process names people who are gone too.
+      const readyMade = orm.select({ id: processes.id }).from(processes).where(not(isOfModule));
+      await orm
+        .delete(processVersions)
+        .where(
+          and(inArray(processVersions.processId, readyMade), eq(processVersions.status, "draft")),
+        );
+    },
+  };
+}
+
+/** A module's process is keyed `<moduleId>/<key>`, and its module's code defines it. */
+const isOfModule = sql`strpos(${processes.key}, '/') > 0`;
+
+function draftOf(processId: string) {
+  return and(eq(processVersions.processId, processId), eq(processVersions.status, "draft"));
+}

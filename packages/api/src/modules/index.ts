@@ -330,9 +330,20 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
         key: `task_decided_for:${decision.taskId}`,
       });
     },
+    notifyOverdueAssignee: async (tx, { taskId, assigneeEmployeeId, dueDate }) => {
+      await notifications.trusted(tx).notify({
+        recipientEmployeeId: assigneeEmployeeId,
+        byEmployeeId: null,
+        emailTemplateKey: "tasks.task_overdue",
+        record: { recordType: "task", recordId: taskId },
+        key: `task_overdue:${taskId}:${dueDate}`,
+      });
+    },
     workingCalendars: createWorkingCalendarsAdapter({ employees, bankHolidays }),
     recordTypes: recordTypesWithFields,
     triggeringEvents,
+    customFieldLabel: (recordType, name) =>
+      customFields.activeFields(recordType).find(({ id }) => id === name)?.label,
     findQueuedVersionIds: (tx) =>
       findPendingJobValues(tx, "processes.startRunsAfterCommit", "versionId"),
     actions,

@@ -1,0 +1,170 @@
+import { t } from "@/i18n";
+
+import type {
+  AfterEntry,
+  Approval,
+  DefinitionDraft,
+  FormTrigger,
+  ResultForm,
+  Step,
+  StepTask,
+  TaskStep,
+  Trigger,
+} from "./processDefinition";
+
+/** What the builder needs of the catalog to start a trigger off. */
+interface TriggerChoices {
+  recordTypes: readonly { type: string; dateFields: readonly { name: string }[] }[];
+  events: readonly { type: string; recordType: string }[];
+}
+
+/** The answer of a decision that approves, which an approval counts. */
+export const APPROVED = "approved";
+
+/** Adds a step after another, or one that starts with the process. */
+export function addStep(
+  definition: DefinitionDraft,
+  afterKey: string | null,
+): { definition: DefinitionDraft; key: string } {
+  const key = nextKey(
+    "step",
+    definition.steps.map((step) => step.key),
+  );
+  const step: TaskStep = {
+    key,
+    kind: "task",
+    after: afterKey === null ? [] : [{ step: afterKey, when: null }],
+    join: "all",
+    task: {
+      assignee: { kind: "subjects_manager" },
+      title: "",
+      description: null,
+      due: { amount: 0, unit: "calendar_days", from: "step_start" },
+      resultForm: null,
+      askedBy: null,
+    },
+  };
+  return { definition: { ...definition, steps: [...definition.steps, step] }, key };
+}
+
+export function changeStep(definition: DefinitionDraft, changed: Step): DefinitionDraft {
+  return {
+    ...definition,
+    steps: definition.steps.map((step) => (step.key === changed.key ? changed : step)),
+  };
+}
+
+/** Removes a step; the steps that waited for it no longer do. */
+export function removeStep(definition: DefinitionDraft, key: string): DefinitionDraft {
+  const isOther = (entry: AfterEntry) => entry.step !== key;
+  return {
+    ...definition,
+    steps: definition.steps
+      .filter((step) => step.key !== key)
+      .map((step) => ({ ...step, after: step.after.filter(isOther) })),
+    approval: definition.approval && approvalOf(definition.approval, without(definition, key)),
+  };
+}
+
+/** The approval with these deciding steps, needing no more of them than there are. */
+export function approvalOf(approval: Approval, steps: string[]): Approval | null {
+  if (steps.length === 0) return null;
+  const needed =
+    approval.needed === "all" ? approval.needed : Math.min(approval.needed, steps.length);
+  return { ...approval, steps, needed };
+}
+
+/** Starts another kind of trigger off with the first record type or event that fits. */
+export function chooseTrigger(
+  definition: DefinitionDraft,
+  kind: Trigger["kind"],
+  { recordTypes, events }: TriggerChoices,
+): DefinitionDraft {
+  if (kind === "on_form") {
+    const trigger: Trigger = { kind, about: "person_starting", fields: [] };
+    return { ...definition, trigger, subject: { recordType: "employee" } };
+  }
+  if (kind === "on_event") {
+    const { type = "", recordType = "employee" } = events[0] ?? {};
+    const trigger: Trigger = { kind, event: type, run: "after_commit" };
+    return { ...definition, trigger, subject: { recordType } };
+  }
+  const { type = "employee", dateFields = [] } =
+    recordTypes.find((record) => record.dateFields.length > 0) ?? {};
+  const trigger: Trigger = {
+    kind,
+    recordType: type,
+    dateField: dateFields[0]?.name ?? "",
+    offset: { amount: 0, unit: "calendar_days" },
+    maxDaysLate: DEFAULT_DAYS_LATE,
+  };
+  return { ...definition, trigger, subject: { recordType: type } };
+}
+
+export function addFormField(trigger: FormTrigger): FormTrigger {
+  const key = nextKey(
+    "field",
+    trigger.fields.map((field) => field.key),
+  );
+  return {
+    ...trigger,
+    fields: [...trigger.fields, { key, label: "", kind: "text", required: true }],
+  };
+}
+
+export function addRole(definition: DefinitionDraft): DefinitionDraft {
+  const key = nextKey(
+    "role",
+    definition.roles.map((role) => role.key),
+  );
+  return { ...definition, roles: [...definition.roles, { key, name: "", employeeId: "" }] };
+}
+
+/** How a step's task is finished: just done, with a decision, or with answers of the admin's own. */
+export type AnswerStyle = "none" | "decision" | "own";
+
+export function answerStyleOf({ resultForm }: StepTask): AnswerStyle {
+  if (!resultForm) return "none";
+  return resultForm.options.some(({ code }) => code === APPROVED) ? "decision" : "own";
+}
+
+export function chooseAnswers(task: StepTask, style: AnswerStyle): ResultForm | null {
+  if (style === answerStyleOf(task)) return task.resultForm;
+  if (style === "none") return null;
+  const answers =
+    style === "decision"
+      ? [
+          { code: APPROVED, label: t("processBuilder.answers.approve") },
+          { code: "rejected", label: t("processBuilder.answers.reject") },
+        ]
+      : [
+          { code: "answer_1", label: "" },
+          { code: "answer_2", label: "" },
+        ];
+  return {
+    kind: "choice",
+    display: "buttons",
+    options: answers.map((answer) => ({ ...answer, commentRequired: false })),
+  };
+}
+
+export function addAnswer(form: ResultForm): ResultForm {
+  const code = nextKey(
+    "answer",
+    form.options.map((option) => option.code),
+  );
+  return { ...form, options: [...form.options, { code, label: "", commentRequired: false }] };
+}
+
+/** How many days late a date still starts the process, such as for a person added after it. */
+const DEFAULT_DAYS_LATE = 7;
+
+function without({ approval }: DefinitionDraft, key: string): string[] {
+  return approval!.steps.filter((step) => step !== key);
+}
+
+/** The next numbered key after the highest in use, so other parts keep naming the right one. */
+function nextKey(prefix: string, keys: readonly string[]): string {
+  const numbers = keys.map((key) => Number(key.slice(prefix.length + 1))).filter(Number.isInteger);
+  return `${prefix}_${Math.max(0, ...numbers) + 1}`;
+}

@@ -72,6 +72,10 @@ export type AssigneeRule = (
  * record), and the payload a run keeps for its own record.
  */
 export interface TriggeringEventRegistration {
+  /** What happened, as admins choose it when they build a process; left out, they see its type. */
+  label?: string;
+  /** The payload fields admins may use in conditions and texts, by name. */
+  fields?: readonly TriggeringEventField[];
   /** The record type of its records, or `from_event` when each payload names it in `recordTypeField`. */
   recordType: string;
   /** The payload field naming each record's type, with `recordType` `from_event`. */
@@ -80,6 +84,14 @@ export interface TriggeringEventRegistration {
   recordIds(payload: unknown): readonly string[];
   /** The payload as it concerns one of its records, which that record's run keeps. */
   payloadFor(payload: unknown, recordId: string): unknown;
+}
+
+/** One payload field of an event, as admins see it when they build a process. */
+export interface TriggeringEventField {
+  name: string;
+  label: string;
+  /** Every value it holds, when they are few; left out, admins type the value. */
+  options?: readonly { value: string; label: string }[];
 }
 
 /**

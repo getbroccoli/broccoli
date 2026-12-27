@@ -77,6 +77,7 @@ function companyEntriesOf({ operations, actingAs }: SettingsViewer): SettingsEnt
   const managesWorkspace = holds("MANAGE_WORKSPACE");
   const managesTerms = managesWorkspace || holds("employees.MANAGE_TERMS");
   const managesDocuments = holds("documents.MANAGE_CATEGORIES") && !actingAs;
+  const managesProcesses = managesWorkspace && !actingAs;
   const managesPermissions = holds("MANAGE_PERMISSIONS") && !actingAs;
   return [
     ...entryOf(t("settings.group.people"), [
@@ -89,6 +90,9 @@ function companyEntriesOf({ operations, actingAs }: SettingsViewer): SettingsEnt
       ...pageIf(holds("MANAGE_LABELS"), "/settings/labels", t("labels.title")),
     ]),
     ...pageIf(managesDocuments, "/settings/documents", t("settings.documents.title")).map(
+      entryOfPage,
+    ),
+    ...pageIf(managesProcesses, "/settings/processes", t("settings.processes.title")).map(
       entryOfPage,
     ),
     ...entryOf(t("settings.group.workspace"), [

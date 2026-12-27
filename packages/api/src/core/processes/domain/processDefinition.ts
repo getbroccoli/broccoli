@@ -2,8 +2,12 @@ import { z } from "zod";
 import type { AssigneeRule } from "@getbroccoli/sdk/processes";
 import type { ChoiceTaskResultForm } from "@getbroccoli/sdk/tasks";
 
-import { refuseUnlistedEmployeeFields } from "./recordFields";
+import { definitionProblemsOf } from "./definitionProblems";
 import { definitionSchema, STEP_JOINS } from "./definitionSchema";
+import type { ApprovalRule } from "./processApproval";
+import type { FormTrigger } from "./startForm";
+import type { StepDay, StepDueDay } from "./stepDay";
+import type { ListClause, ValueClause } from "./valueClauses";
 
 export type { AssigneeRule };
 
@@ -23,11 +27,32 @@ export const ONBOARDING_EXAMPLE = "onboarding_example";
 export interface ProcessDefinition {
   /** The record a run is about, the trigger's record type; `from_event` when each event names its own. */
   subject: { recordType: string };
-  trigger: RecordDateTrigger | EventTrigger;
+  trigger: RecordDateTrigger | EventTrigger | FormTrigger;
+  /** The people its steps name by role, such as IT, so changing one changes every step it does. */
+  roles?: ProcessRole[];
   steps: ProcessStep[];
   /** The step whose result is the run's outcome, such as an approval's decision; null for none. */
   outcome: OutcomeRule | null;
+  /** How several steps' decisions approve the run together; none when one step or nobody decides. */
+  approval?: ApprovalRule | null;
 }
+
+/** A responsibility in one process and the person who holds it. */
+export interface ProcessRole {
+  key: string;
+  /** As admins and previews read it, such as "IT". */
+  name: string;
+  employeeId: string;
+}
+
+/** Who gets a step's task: what modules may name, or a role of the process itself. */
+export type StepAssigneeRule =
+  | { kind: "subject" | "subjects_manager" | "workspace_owner"; otherwise?: StepAssigneeRule }
+  | { kind: "record_employee"; field: string; otherwise?: StepAssigneeRule }
+  | { kind: "process_role"; role: string; otherwise?: StepAssigneeRule };
+
+/** A form's runs are about a person. */
+export const FORM_RECORD_TYPE = "employee";
 
 /** The record type of a process whose triggering event names each record's type in its payload. */
 export const FROM_EVENT = "from_event";
@@ -81,8 +106,11 @@ export type EventTrigger = {
   kind: "on_event";
   /** An event a module registered as triggering. */
   event: string;
-  /** Only events whose payload field holds one of `in`, or none of `notIn`; a missing field is null. */
-  when?: { field: string } & ({ in: (string | null)[] } | { notIn: (string | null)[] });
+  /**
+   * Only events whose payload field holds one of `in`, or none of `notIn`; a missing field is null.
+   * Of a list every clause must hold, such as an old status and the new one.
+   */
+  when?: ListClause | ListClause[];
 } & (
   | /** Inside the transaction that published the event: a run that fails fails the change. */
     { run: "in_same_transaction"; faultMode: "rollback_transaction" }
@@ -98,6 +126,10 @@ export interface StepBase {
   /** The steps it waits for, as `join` says; none starts it with the run. */
   after: AfterEntry[];
   join: StepJoin;
+  /** What must hold about the values the run started with; the step is skipped otherwise. */
+  onlyWhen?: ValueClause[];
+  /** The day it starts at the earliest, once the steps it waits for let it. */
+  startOn?: StepDay;
 }
 
 /** One step of a process: a person's task, or an action Broccoli runs. */
@@ -123,14 +155,21 @@ export interface ActionStep extends StepBase {
 export interface AfterEntry {
   step: string;
   when: { result: string } | null;
+  /**
+   * Repeats the step instead of holding it: each time the entry is met, the step and every step
+   * after it wait again, such as a check done again after its repair.
+   */
+  again?: true;
 }
 
 /** The task a task step gives; `title` and `description` may name `{firstName}`. */
 export interface StepTask {
-  assignee: AssigneeRule;
+  assignee: StepAssigneeRule;
   title: string;
   description: string | null;
-  due: DayOffset;
+  due: StepDueDay;
+  /** Reminds the assignee once, the day after the due date, while the task is open. */
+  remindWhenOverdue?: boolean;
   /** What the task asks its assignee to give when they mark it done; copied onto the task. */
   resultForm: ChoiceTaskResultForm | null;
   /** Who the task names as having asked for it; nobody when left out. */
@@ -146,7 +185,7 @@ export interface AskedByRule {
 /** Days before (negative) or after (positive) a date. */
 export interface DayOffset {
   amount: number;
-  unit: keyof typeof OFFSET_LIMITS;
+  unit: "calendar_days" | "business_days";
 }
 
 /** Reads a stored definition, refusing a shape, trigger, record type or step this code cannot run. */
@@ -159,22 +198,9 @@ export function parseProcessDefinition(
   refuseUnbuiltTrigger(definition, catalog);
   refuseUnbuiltStepKinds(definition);
   const parsed: ProcessDefinition = definitionSchema.parse(definition);
-  refuseUnregisteredRecord(parsed, catalog);
-  refuseSubjectOtherThanTrigger(parsed, catalog);
-  refuseRepeatedStepKeys(parsed.steps);
-  refuseUnrunnableWaits(parsed.steps);
-  refuseResultsNotOffered(parsed.steps);
-  refuseOutcomeWithoutResult(parsed);
-  const triggerOffsets = parsed.trigger.kind === "on_record_date" ? [parsed.trigger.offset] : [];
-  for (const offset of [
-    ...triggerOffsets,
-    ...taskStepsOf(parsed.steps).map(({ task }) => task.due),
-  ]) {
-    refuseOffsetBeyondLimit(offset);
-  }
+  const [problem] = definitionProblemsOf(parsed, catalog);
+  if (problem) throw new Error(problem.message);
   const steps = parsed.steps.map((step) => withParsedParams(step, catalog));
-  // Actions read their fields from params as stored, the way the field-retirement check does.
-  refuseUnlistedEmployeeFields(parsed, catalog);
   return { ...parsed, steps };
 }
 
@@ -232,121 +258,6 @@ function withParsedParams(step: ProcessStep, { actions }: ProcessCatalog): Proce
   }
   return { ...step, action: { name, params: parsed.data } };
 }
-
-function refuseUnregisteredRecord(
-  { subject, trigger }: ProcessDefinition,
-  { recordTypes }: ProcessCatalog,
-): void {
-  if (subject.recordType !== FROM_EVENT && !Object.hasOwn(recordTypes, subject.recordType)) {
-    throw new Error(`Record type ${subject.recordType} cannot be the subject of a process.`);
-  }
-  if (
-    trigger.kind === "on_record_date" &&
-    !recordTypes[trigger.recordType]?.dateFields.includes(trigger.dateField)
-  ) {
-    throw new Error(`Record type ${trigger.recordType} has no date field ${trigger.dateField}.`);
-  }
-}
-
-function refuseSubjectOtherThanTrigger(
-  { subject, trigger }: ProcessDefinition,
-  { triggeringEvents }: ProcessCatalog,
-): void {
-  const [recordType, source] =
-    trigger.kind === "on_event"
-      ? [triggeringEvents[trigger.event]!.recordType, `event ${trigger.event}`]
-      : [trigger.recordType, `trigger ${trigger.kind}`];
-  if (subject.recordType !== recordType) {
-    throw new Error(
-      `The subject ${subject.recordType} differs from the record type ${recordType} of ${source}.`,
-    );
-  }
-}
-
-function refuseRepeatedStepKeys(steps: readonly StepBase[]): void {
-  const seen = new Set<string>();
-  for (const { key } of steps) {
-    if (seen.has(key)) throw new Error(`Step key ${key} is used twice.`);
-    seen.add(key);
-  }
-}
-
-/** Refuses a step waiting for a step that does not exist, for itself, twice, or in a cycle. */
-function refuseUnrunnableWaits(steps: readonly StepBase[]): void {
-  const keys = new Set(steps.map(({ key }) => key));
-  for (const { key, after } of steps) {
-    const listed = new Set<string>();
-    for (const { step: waitedFor } of after) {
-      if (waitedFor === key) throw new Error(`Step ${key} waits for itself.`);
-      if (!keys.has(waitedFor)) {
-        throw new Error(`Step ${key} waits for ${waitedFor}, which is not a step.`);
-      }
-      if (listed.has(waitedFor)) throw new Error(`Step ${key} lists ${waitedFor} twice.`);
-      listed.add(waitedFor);
-    }
-  }
-  const cycle = stepsOnCycle(steps);
-  if (cycle.length > 0) throw new Error(`Steps ${cycle.join(", ")} wait for each other.`);
-}
-
-/** Refuses a step waiting for a result that the step it names does not ask for. */
-function refuseResultsNotOffered(steps: readonly ProcessStep[]): void {
-  // An action step gives no result, so it offers none.
-  const formOf = new Map(taskStepsOf(steps).map(({ key, task }) => [key, task.resultForm]));
-  for (const { key, after } of steps) {
-    for (const { step, when } of after) {
-      if (!when) continue;
-      const form = formOf.get(step);
-      if (!form) throw new Error(`Step ${key} waits for a result of ${step}, which asks for none.`);
-      if (form.kind !== "choice" || !form.options.some(({ code }) => code === when.result)) {
-        throw new Error(
-          `Step ${key} waits for result ${when.result} of ${step}, which does not offer it.`,
-        );
-      }
-    }
-  }
-}
-
-/** Refuses an outcome step that is missing or asks for no result. */
-function refuseOutcomeWithoutResult({ outcome, steps }: ProcessDefinition): void {
-  if (!outcome) return;
-  const step = steps.find(({ key }) => key === outcome.step);
-  if (!step) throw new Error(`The outcome names ${outcome.step}, which is not a step.`);
-  if (step.kind !== "task" || !step.task.resultForm) {
-    throw new Error(`Step ${outcome.step} gives the outcome but asks for no result.`);
-  }
-}
-
-/** The steps that wait, directly or through others, for themselves, in definition order. */
-export function stepsOnCycle(
-  steps: readonly { key: string; after: readonly { step: string }[] }[],
-): string[] {
-  const afterOf = new Map(steps.map(({ key, after }) => [key, after.map(({ step }) => step)]));
-  return steps.flatMap(({ key }) => (waitedForBy(afterOf, key).has(key) ? [key] : []));
-}
-
-/** Every step `key` waits for, directly or through the steps it waits for. */
-function waitedForBy(afterOf: ReadonlyMap<string, readonly string[]>, key: string): Set<string> {
-  const reached = new Set<string>();
-  const toVisit = [...(afterOf.get(key) ?? [])];
-  while (toVisit.length > 0) {
-    const next = toVisit.pop()!;
-    if (reached.has(next)) continue;
-    reached.add(next);
-    toVisit.push(...(afterOf.get(next) ?? []));
-  }
-  return reached;
-}
-
-function refuseOffsetBeyondLimit({ amount, unit }: DayOffset): void {
-  if (Math.abs(amount) > OFFSET_LIMITS[unit]) {
-    throw new Error(
-      `An offset of ${amount} ${unit} is beyond the limit of ${OFFSET_LIMITS[unit]}.`,
-    );
-  }
-}
-
-const OFFSET_LIMITS = { calendar_days: 366, business_days: 260 } as const;
 
 function refuseUnknownSchemaVersion(schemaVersion: number): void {
   if (schemaVersion !== PROCESS_DEFINITION_SCHEMA_VERSION) {

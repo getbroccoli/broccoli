@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.2.23
+
+### Added
+
+- `TriggeringEventRegistration.label` and `fields`: the names admins see for your event, its payload fields and their values when they build a process in Settings.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- Nothing is required. Give your triggering events a `label` and `fields`, so admins choose them by name instead of by type.
+
 ## 0.2.22
 
 ### Added

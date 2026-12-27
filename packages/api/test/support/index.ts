@@ -1,3 +1,5 @@
+export { authoredDefinition, authoredProcesses, authoredStep, choiceOf } from "./authoredProcesses";
+export { LAST_WORKING_DAY, standingOf } from "./authoredProcesses";
 export { expect } from "vitest";
 export { checkManualProcesses, createManualProcessService } from "../../src/core/processes";
 export { checkAppPages, createAppPageService } from "../../src/core/appPages";

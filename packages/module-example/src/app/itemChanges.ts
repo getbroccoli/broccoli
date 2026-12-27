@@ -198,8 +198,10 @@ export async function saveItemField(
     cause,
     records: [{ recordId: itemId, changes }],
   });
+  const status = changes.find(({ field }) => field === "status");
   tx.publish("acme.example.item_updated", {
     itemId,
     fields: [...new Set(changes.map(({ field }) => field))],
+    ...(status && { oldStatus: String(status.oldValue), newStatus: String(status.newValue) }),
   });
 }

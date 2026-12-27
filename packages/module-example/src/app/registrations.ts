@@ -1,7 +1,15 @@
 declare module "@getbroccoli/sdk/events" {
   interface DomainEvents {
-    /** An item's fields changed, by name; published once the change commits. */
-    "acme.example.item_updated": { itemId: string; fields: string[] };
+    /**
+     * An item's fields changed, by name; published once the change commits. The statuses come only
+     * with a change of status, so a rule on them ignores an edit of anything else.
+     */
+    "acme.example.item_updated": {
+      itemId: string;
+      fields: string[];
+      oldStatus?: string;
+      newStatus?: string;
+    };
   }
 }
 
