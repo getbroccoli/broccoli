@@ -37,7 +37,7 @@ it("removes a step from what waited for it and from the approval", () => {
   };
   const left = removeStep(decided, "step_1");
   expect(left.steps).toMatchObject([{ key: "step_2", after: [] }]);
-  expect(left.approval).toEqual({ steps: ["step_2"], needed: 1, approvedBy: APPROVED });
+  expect(left.approval).toEqual({ steps: ["step_2"], needed: "all", approvedBy: APPROVED });
 });
 
 it("lets the steps after a removed one wait for what it waited for", () => {
@@ -109,13 +109,24 @@ it("never gives a new role the key a step still names", () => {
 it("never gives a new answer the code a later step still waits for", () => {
   const { definition } = addTwoSteps();
   const [first, second] = definition.steps as TaskStep[];
-  const form = chooseAnswers(first!.task, "own")!;
+  const form = chooseAnswers(definition, first!.task, "own")!;
   const waiting = { ...second!, after: [{ step: "step_1", when: { result: "answer_3" } }] };
   const naming = { ...definition, steps: [first!, waiting] };
   expect(addAnswer(naming, form).options.map(({ code }) => code)).toEqual([
     "answer_1",
     "answer_2",
     "answer_4",
+  ]);
+});
+
+it("never gives new answers the codes of a step's earlier ones", () => {
+  const { definition } = addTwoSteps();
+  const [first, second] = definition.steps as TaskStep[];
+  const waiting = { ...second!, after: [{ step: "step_1", when: { result: "answer_1" } }] };
+  const naming = { ...definition, steps: [first!, waiting] };
+  expect(chooseAnswers(naming, first!.task, "own")?.options.map(({ code }) => code)).toEqual([
+    "answer_2",
+    "answer_3",
   ]);
 });
 

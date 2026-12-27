@@ -76,7 +76,8 @@ export function approvalStateOf(
   const open = rows.filter(({ status }) => OPEN_STATUSES.has(status)).length;
   // Nobody could be asked, so what they had to say stays missing rather than counting as a yes.
   const unasked = rows.filter(({ skipReason }) => skipReason === "no_assignee_for_step").length;
-  const needed = rule.needed === "all" ? Math.max(1, decided.length + open + unasked) : rule.needed;
+  const everyone = Math.max(1, decided.length + open + unasked);
+  const needed = isUnneeded(rows) ? 0 : rule.needed === "all" ? everyone : rule.needed;
   return { status: statusOf({ approved, open, needed }), approved, rejected, open, needed };
 }
 
@@ -94,6 +95,29 @@ export function closeDecidedApproval(
     rule.steps.includes(row.stepKey) && OPEN_STATUSES.has(row.status)
       ? { ...row, status: "step_skipped", skipReason: "approval_already_decided", finishedAt: now }
       : row,
+  );
+}
+
+/** The deciders who must decide again when one of them does: all whose yes does not stand. */
+export function decidersWithoutYes(
+  rule: ApprovalRule,
+  progress: readonly StepStanding[],
+): string[] {
+  const lacksYes = ({ status, result, skipReason }: StepStanding) =>
+    skipReason === "approval_already_decided" ||
+    (status === "step_completed" && result?.code !== rule.approvedBy);
+  return progress
+    .filter((row) => rule.steps.includes(row.stepKey) && lacksYes(row))
+    .map(({ stepKey }) => stepKey);
+}
+
+/** Whether the conditions left nobody to ask, so nothing stands in the way of a yes. */
+function isUnneeded(deciders: readonly StepStanding[]): boolean {
+  const isLeftOut = ({ status, skipReason }: StepStanding) =>
+    skipReason === "condition_not_met" || status === "step_not_reached";
+  return (
+    deciders.every(isLeftOut) &&
+    deciders.some(({ skipReason }) => skipReason === "condition_not_met")
   );
 }
 

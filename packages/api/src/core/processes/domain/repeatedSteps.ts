@@ -1,3 +1,9 @@
+import {
+  type ApprovalRule,
+  approvalStateOf,
+  decidersWithoutYes,
+  withApprovalStep,
+} from "./processApproval";
 import type { AfterEntry, StepBase } from "./processDefinition";
 import type { RunStep } from "./processRun";
 import { isEntryMet } from "./stepProgress";
@@ -5,17 +11,29 @@ import { isEntryMet } from "./stepProgress";
 /**
  * The progress with each step whose `again` entry is now met waiting once more, with every step
  * after it: a repair done sends its check back to be done again. The entry's own step comes after
- * the one it repeats, so it waits again too and repeats it once per completion.
+ * the one it repeats, so it waits again too and repeats it once per completion. Repeating one
+ * decision of a decided approval repeats the others that are not a yes, so old ones settle nothing.
  */
 export function reopenRepeatedSteps(
-  steps: readonly StepBase[],
+  givenSteps: readonly StepBase[],
+  approval: ApprovalRule | null | undefined,
   progress: readonly RunStep[],
 ): RunStep[] {
+  const steps = withApprovalStep(givenSteps, approval);
   const rowOf = new Map(progress.map((row) => [row.stepKey, row]));
   const repeated = steps.filter(({ after }) =>
     after.some((entry) => entry.again && isAnswered(entry, rowOf.get(entry.step))),
   );
-  const reopened = new Set(repeated.flatMap(({ key }) => [key, ...stepsAfter(steps, key)]));
+  const withStepsAfter = (keys: string[]) =>
+    keys.flatMap((key) => [key, ...stepsAfter(steps, key)]);
+  const reopened = new Set(withStepsAfter(repeated.map(({ key }) => key)));
+  const isDecidedAgain =
+    approval &&
+    approval.steps.some((key) => reopened.has(key)) &&
+    approvalStateOf(approval, progress).status !== "pending";
+  if (isDecidedAgain) {
+    withStepsAfter(decidersWithoutYes(approval, progress)).forEach((key) => reopened.add(key));
+  }
   return progress.map((row) =>
     reopened.has(row.stepKey)
       ? {

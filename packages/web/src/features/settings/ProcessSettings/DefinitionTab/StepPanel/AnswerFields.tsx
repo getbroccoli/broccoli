@@ -32,7 +32,7 @@ export function AnswerFields({ task, definition, onChange }: Props) {
         label={t("processBuilder.answers")}
         value={style}
         choices={STYLES}
-        onChange={(next) => onChange(chooseAnswers(task, next as AnswerStyle))}
+        onChange={(next) => onChange(chooseAnswers(definition, task, next as AnswerStyle))}
       />
       {form?.options.map((option, index) => {
         const name = t("processBuilder.answers.one", { number: String(index + 1) });

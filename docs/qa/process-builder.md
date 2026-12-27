@@ -48,6 +48,8 @@ Create "Access request" from an empty draft:
 
 - [ ] Three deciding steps with "2 of 3": in Preview, one No leaves it Pending, two make it Rejected, and two Yes make it Approved. The step left over is skipped.
 - [ ] Two deciding steps with "All of them": it stays Pending until both approve. When both go to one person, Preview warns that this is not a second opinion.
+- [ ] A step that waits for the approval to be approved starts only then; after a rejection it never does.
+- [ ] After a rejection, a step that sends one decider back asks everyone who had not approved again.
 - [ ] A step with "Only when" on a form date or choice is skipped, with its condition named, when that does not hold.
 
 ## Dates that move

@@ -194,6 +194,41 @@ describe("previewProcess", () => {
     expect(preview).toMatchObject({ isFinished: true, tasks: [] });
   });
 
+  it.each([
+    { needed: "all" as const, waitsFor: "$approval", result: "rejected" },
+    { needed: "all" as const, waitsFor: "first", result: "no" },
+    { needed: 2, waitsFor: "$approval", result: "rejected" },
+  ])(
+    "asks everyone who has not approved again when $waitsFor sends the first back ($needed)",
+    ({ needed, waitsFor, result }) => {
+      const preview = previewProcess(
+        fixAndAskFirstAgain({ needed, waitsFor, result }),
+        scenario({ answers: { first: ["no", "yes"], second: ["no", null] } }),
+      );
+
+      expect(preview.approval).toMatchObject({ status: "pending", approved: 1, open: 1 });
+      expect(preview.steps.find(({ stepKey }) => stepKey === "second")?.status).toBe(
+        "step_awaiting_task_completion",
+      );
+    },
+  );
+
+  it("approves when no decision was needed", () => {
+    const small = [{ field: "size", in: ["big"] }];
+    const preview = previewProcess(
+      definition({
+        ...orderOnceApproved,
+        steps: orderOnceApproved.steps.map((step) =>
+          twoOfThree.approval!.steps.includes(step.key) ? { ...step, onlyWhen: small } : step,
+        ),
+      }),
+      scenario({ values: { size: "small" } }),
+    );
+
+    expect(preview.approval).toMatchObject({ status: "approved", needed: 0 });
+    expect(preview.tasks.map(({ stepKey }) => stepKey)).toEqual(["order"]);
+  });
+
   it("warns that one person would decide twice", () => {
     const preview = previewProcess(
       { ...twoOfThree, approval: { steps: ["first", "second"], needed: "all", approvedBy: "yes" } },
@@ -257,6 +292,22 @@ const orderOnceApproved = definition({
     task("tell", { after: [{ step: "$approval", when: { result: "rejected" } }] }),
   ],
 });
+
+function fixAndAskFirstAgain(given: {
+  needed: "all" | number;
+  waitsFor: string;
+  result: string;
+}): ProcessDefinition {
+  const decision = { resultForm: choice("yes", "no") };
+  return definition({
+    steps: [
+      task("first", { ...decision, after: [{ step: "fix", when: null, again: true }] }),
+      task("second", decision),
+      task("fix", { after: [{ step: given.waitsFor, when: { result: given.result } }] }),
+    ],
+    approval: { steps: ["first", "second"], needed: given.needed, approvedBy: "yes" },
+  });
+}
 
 function definition(
   given: Pick<StoredProcessDefinition, "steps"> & Partial<StoredProcessDefinition>,

@@ -1,6 +1,6 @@
 import type { TriggerEvent } from "./eventTrigger";
 import type { ProcessDefinition } from "./processDefinition";
-import { closeDecidedApproval, withApprovalStep } from "./processApproval";
+import { closeDecidedApproval } from "./processApproval";
 import type { RunStep } from "./processRun";
 import { reopenRepeatedSteps } from "./repeatedSteps";
 import type { StepGate } from "./stepProgress";
@@ -27,6 +27,6 @@ export function settleSteps(
   progress: readonly RunStep[],
   now: Date,
 ): RunStep[] {
-  const reopened = reopenRepeatedSteps(withApprovalStep(steps, approval), progress);
+  const reopened = reopenRepeatedSteps(steps, approval, progress);
   return closeDecidedApproval(approval, reopened, now);
 }

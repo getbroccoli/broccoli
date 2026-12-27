@@ -66,12 +66,11 @@ export function removeStep(definition: DefinitionDraft, key: string): Definition
   };
 }
 
-/** The approval with these deciding steps, needing no more of them than there are. */
+/** The approval with these deciding steps; needing as many as there are is needing all of them. */
 export function approvalOf(approval: Approval, steps: string[]): Approval | null {
   if (steps.length === 0) return null;
-  const needed =
-    approval.needed === "all" ? approval.needed : Math.min(approval.needed, steps.length);
-  return { ...approval, steps, needed };
+  const needsAll = approval.needed === "all" || approval.needed >= steps.length;
+  return { ...approval, steps, needed: needsAll ? "all" : approval.needed };
 }
 
 /** Starts another kind of trigger off with the first record type or event that fits. */
@@ -122,24 +121,20 @@ export function answerStyleOf({ resultForm }: StepTask): AnswerStyle {
   return resultForm.options.some(({ code }) => code === APPROVED) ? "decision" : "own";
 }
 
-export function chooseAnswers(task: StepTask, style: AnswerStyle): ResultForm | null {
+export function chooseAnswers(
+  definition: DefinitionDraft,
+  task: StepTask,
+  style: AnswerStyle,
+): ResultForm | null {
   if (style === answerStyleOf(task)) return task.resultForm;
   if (style === "none") return null;
-  const answers =
-    style === "decision"
-      ? [
-          { code: APPROVED, label: t("processBuilder.answers.approve") },
-          { code: REJECTED, label: t("processBuilder.answers.reject") },
-        ]
-      : [
-          { code: "answer_1", label: "" },
-          { code: "answer_2", label: "" },
-        ];
-  return {
-    kind: "choice",
-    display: "buttons",
-    options: answers.map((answer) => ({ ...answer, commentRequired: false })),
-  };
+  const form: ResultForm = { kind: "choice", display: "buttons", options: [] };
+  if (style === "own") return addAnswer(definition, addAnswer(definition, form));
+  const answers = [
+    { code: APPROVED, label: t("processBuilder.answers.approve") },
+    { code: REJECTED, label: t("processBuilder.answers.reject") },
+  ];
+  return { ...form, options: answers.map((answer) => ({ ...answer, commentRequired: false })) };
 }
 
 export function addAnswer(definition: DefinitionDraft, form: ResultForm): ResultForm {

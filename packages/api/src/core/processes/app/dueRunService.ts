@@ -100,9 +100,10 @@ async function startDueRunsOf(
 
 /**
  * Cancels the run if it can no longer run; else reminds of its overdue tasks, then starts its steps
- * whose start day has come, so no task is given and called overdue at once. Takes its open tasks before the run, as a task's change does. The
- * run this pass cancelled or left running; null when it ended or went since the list, such as by a
- * withdrawal; `LEFT_FOR_NEXT_PASS` when its open tasks changed meanwhile.
+ * whose start day has come, so no task is given and called overdue at once. Takes its open tasks
+ * before the run, as a task's change does. The run this pass cancelled or left running; null when it
+ * ended or went since the list, such as by a withdrawal; `LEFT_FOR_NEXT_PASS` when its open tasks
+ * changed meanwhile.
  */
 async function checkRun(
   { tasks, lifecycle, deadlines }: DueRunDependencies,

@@ -252,7 +252,9 @@ test("reset brings back the shipped version of a ready-made process", async ({ o
   await transact((tx) => processes.resetProcesses(ADMIN, tx));
 
   const listed = await processes.listProcesses(ADMIN);
-  expect(listed.find(({ key }) => key === WELCOME_NEW_STARTER)?.activeVersion.version).toBe(1);
+  const restored = listed.find(({ key }) => key === WELCOME_NEW_STARTER);
+  expect(restored).toMatchObject({ name: "Welcome a new starter", activeVersion: { version: 1 } });
+  expect(restored?.description).toContain("Welcomes a new person");
 });
 
 function seedReview(orm: Orm, followUpAssignee: "subject" | "subjects_manager") {

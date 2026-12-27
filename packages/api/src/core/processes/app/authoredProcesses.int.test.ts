@@ -286,6 +286,28 @@ test("a job change goes ahead only once HR and the department head both agree", 
   });
 });
 
+test("asking one person again after a rejection asks the one it closed again too", async ({
+  orm,
+  seed,
+}) => {
+  const { it, hr, office, starter } = await people(seed);
+  const authored = authoredProcesses(orm, "2027-03-01");
+  const key = await authored.publish("Job change", reworkedJobChange({ hr, head: office, it }));
+  const { runId } = await sendAs(authored, orm, starter, key, {});
+
+  await authored.finish(runId, "hr", "rejected");
+  await authored.finish(runId, "rework");
+  const askedAgain = await authored.finish(runId, "hr", "approved");
+
+  expect(standingOf(askedAgain)).toMatchObject({
+    head: "2027-03-01",
+    apply: "step_waiting_to_start",
+  });
+  expect(standingOf(await authored.finish(runId, "head", "approved"))).toMatchObject({
+    apply: "2027-03-01",
+  });
+});
+
 test("a run in progress stays on the version it started with", async ({ orm, seed }) => {
   const { it, hr, starter } = await people(seed);
   const { starter: nextStarter } = await people(seed);
@@ -557,4 +579,19 @@ function jobChange({ hr, head, it }: { hr: string; head: string; it: string }) {
     ],
     approval: { steps: ["hr", "head"], needed: "all", approvedBy: "approved" },
   });
+}
+
+/** The job change with its rejection reworked, after which only HR is named to decide again. */
+function reworkedJobChange(holders: { hr: string; head: string; it: string }) {
+  const definition = jobChange(holders);
+  const rework = authoredStep("rework", {
+    step: { after: [{ step: "$approval", when: { result: "rejected" } }] },
+  });
+  const [hr, head, apply] = definition.steps;
+  const again = { step: "rework", when: null, again: true as const };
+  const approved = { step: "$approval", when: { result: "approved" } };
+  return {
+    ...definition,
+    steps: [{ ...hr!, after: [again] }, head!, { ...apply!, after: [approved] }, rework],
+  };
 }

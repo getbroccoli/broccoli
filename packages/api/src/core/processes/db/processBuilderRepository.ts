@@ -26,7 +26,7 @@ export interface ProcessBuilderRepository {
   deleteProcess(id: string): Promise<void>;
   /**
    * For a fresh workspace, whose people are gone: deletes every process admins made and brings the
-   * ready-made ones back to the version they shipped with. No run may be left.
+   * ready-made ones back to the version, name and description they shipped with. No run may be left.
    */
   resetToShipped(): Promise<void>;
 }
@@ -130,7 +130,9 @@ export function processBuilderRepository(db: Orm | Tx): ProcessBuilderRepository
 
     async resetToShipped() {
       const editable = and(eq(processes.builtIn, false), not(isOfModule));
-      await orm.delete(processes).where(and(editable, notInArray(processes.key, READY_MADE)));
+      await orm
+        .delete(processes)
+        .where(and(editable, notInArray(processes.key, Object.keys(READY_MADE))));
       await orm
         .update(processes)
         .set({ activeVersionId: processVersions.id })
@@ -142,6 +144,9 @@ export function processBuilderRepository(db: Orm | Tx): ProcessBuilderRepository
             eq(processVersions.version, SHIPPED_VERSION),
           ),
         );
+      for (const [key, naming] of Object.entries(READY_MADE)) {
+        await orm.update(processes).set(naming).where(eq(processes.key, key));
+      }
       const readyMade = orm.select({ id: processes.id }).from(processes).where(editable);
       await orm
         .delete(processVersions)
@@ -156,7 +161,18 @@ export function processBuilderRepository(db: Orm | Tx): ProcessBuilderRepository
 }
 
 /** The processes the migration adds for admins to use or edit, each published as version 1. */
-const READY_MADE = [WELCOME_NEW_STARTER, ONBOARDING_EXAMPLE];
+const READY_MADE = {
+  [WELCOME_NEW_STARTER]: {
+    name: "Welcome a new starter",
+    description:
+      "Welcomes a new person on their start date: a 1:1 with their manager and coffee calls with colleagues.",
+  },
+  [ONBOARDING_EXAMPLE]: {
+    name: "Onboarding example",
+    description:
+      "Onboards a new person from their start date: a 1:1 with their manager, coffee breaks, and their accounts, which they check once provisioned.",
+  },
+};
 const SHIPPED_VERSION = 1;
 
 /** A module's process is keyed `<moduleId>/<key>`, and its module's code defines it. */
