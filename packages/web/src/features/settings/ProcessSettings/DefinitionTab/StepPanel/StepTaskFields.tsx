@@ -65,7 +65,11 @@ export function StepTaskFields({ task, view, onChange }: Props) {
         checked={task.remindWhenOverdue ?? false}
         onChange={(remindWhenOverdue) => onChange({ ...task, remindWhenOverdue })}
       />
-      <AnswerFields task={task} onChange={(resultForm) => onChange({ ...task, resultForm })} />
+      <AnswerFields
+        task={task}
+        definition={view.definition}
+        onChange={(resultForm) => onChange({ ...task, resultForm })}
+      />
     </>
   );
 }

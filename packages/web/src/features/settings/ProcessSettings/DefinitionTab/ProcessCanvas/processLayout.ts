@@ -1,7 +1,6 @@
-import type { DefinitionDraft, Step } from "../../definition";
+import { APPROVAL_STEP, type DefinitionDraft, type Step } from "../../definition";
 
 export const START_ID = "start";
-export const APPROVAL_ID = "approval";
 export const CARD_WIDTH = 256;
 export const CARD_HEIGHT = 124;
 
@@ -24,52 +23,55 @@ export interface ProcessLayout {
 
 /** Cards in rows, each below everything it waits for, and the lines between them. */
 export function processLayoutOf({ steps, approval }: DefinitionDraft): ProcessLayout {
-  const stepOf = new Map(steps.map((step) => [step.key, step]));
-  const rowOf = new Map([[START_ID, 0]]);
-  for (const { key } of steps) rowOf.set(key, rowOfStep(key, stepOf, new Set()));
-  const deciders = (approval?.steps ?? []).filter((key) => stepOf.has(key));
+  const cards: Card[] = [...steps];
   if (approval) {
-    rowOf.set(APPROVAL_ID, Math.max(0, ...deciders.map((key) => rowOf.get(key)!)) + 1);
+    const after = approval.steps.map((step) => ({ step, when: null }));
+    cards.push({ key: APPROVAL_STEP, after });
   }
-  const decisions = deciders.map((from) => ({ from, to: APPROVAL_ID, result: null, again: false }));
+  const cardOf = new Map(cards.map((card) => [card.key, card]));
+  const rowOf = new Map([[START_ID, 0]]);
+  for (const { key } of cards) rowOf.set(key, rowOfCard(key, cardOf, new Set()));
   return {
     rowOf,
     positionOf: positionsOf(rowOf),
-    lines: [...steps.flatMap((step) => linesTo(step, stepOf)), ...decisions],
+    lines: cards.flatMap((card) => linesTo(card, cardOf)),
   };
 }
+
+/** A step, or the approval, which waits for the steps that decide it. */
+type Card = Pick<Step, "key" | "after">;
 
 const COLUMN_GAP = 32;
 const ROW_GAP = 56;
 
 /** One below the lowest step it waits for; a step already on the way counts as none. */
-function rowOfStep(
+function rowOfCard(
   key: string,
-  stepOf: ReadonlyMap<string, Step>,
+  cardOf: ReadonlyMap<string, Card>,
   onTheWay: ReadonlySet<string>,
 ): number {
-  const earlier = waitedFor(stepOf.get(key)!, stepOf).filter((step) => !onTheWay.has(step));
+  const earlier = waitedFor(cardOf.get(key)!, cardOf).filter((step) => !onTheWay.has(step));
   const path = new Set([...onTheWay, key]);
-  return 1 + Math.max(0, ...earlier.map((step) => rowOfStep(step, stepOf, path)));
+  return 1 + Math.max(0, ...earlier.map((step) => rowOfCard(step, cardOf, path)));
 }
 
-function waitedFor({ key, after }: Step, stepOf: ReadonlyMap<string, Step>): string[] {
+function waitedFor({ key, after }: Card, cardOf: ReadonlyMap<string, Card>): string[] {
   return after
-    .filter((entry) => !entry.again && entry.step !== key && stepOf.has(entry.step))
+    .filter((entry) => !entry.again && entry.step !== key && cardOf.has(entry.step))
     .map(({ step }) => step);
 }
 
-function linesTo(step: Step, stepOf: ReadonlyMap<string, Step>): ProcessLine[] {
-  const lines = step.after
-    .filter((entry) => stepOf.has(entry.step))
+function linesTo({ key, after }: Card, cardOf: ReadonlyMap<string, Card>): ProcessLine[] {
+  const lines = after
+    .filter((entry) => cardOf.has(entry.step))
     .map((entry) => ({
       from: entry.step,
-      to: step.key,
+      to: key,
       result: entry.when?.result ?? null,
       again: Boolean(entry.again),
     }));
-  if (step.after.some(({ again }) => !again)) return lines;
-  return [{ from: START_ID, to: step.key, result: null, again: false }, ...lines];
+  if (after.some(({ again }) => !again)) return lines;
+  return [{ from: START_ID, to: key, result: null, again: false }, ...lines];
 }
 
 /** Each row centred on the same line. */

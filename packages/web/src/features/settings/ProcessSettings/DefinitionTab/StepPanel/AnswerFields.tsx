@@ -8,6 +8,7 @@ import {
   type AnswerStyle,
   answerStyleOf,
   chooseAnswers,
+  type DefinitionDraft,
   type ResultForm,
   type StepTask,
 } from "../../definition";
@@ -15,11 +16,12 @@ import { CheckField, RemoveButton, SelectField } from "../../fields";
 
 type Props = {
   task: StepTask;
+  definition: DefinitionDraft;
   onChange: (resultForm: ResultForm | null) => void;
 };
 
 /** How the task is finished, with the answers the person picks from. */
-export function AnswerFields({ task, onChange }: Props) {
+export function AnswerFields({ task, definition, onChange }: Props) {
   const form = task.resultForm;
   const style = answerStyleOf(task);
   const changeOption = (index: number, option: AnswerOption) =>
@@ -68,7 +70,7 @@ export function AnswerFields({ task, onChange }: Props) {
           variant="outline"
           size="sm"
           className="self-start"
-          onClick={() => onChange(addAnswer(form))}
+          onClick={() => onChange(addAnswer(definition, form))}
         >
           {t("processBuilder.answers.add")}
         </Button>

@@ -23,10 +23,12 @@ import {
   type TaskStep,
   type TriggerEvent,
   waitingRow,
+  withApprovalProgress,
 } from "../domain";
 import type { PeoplePort, RunSubject, WorkingCalendarsPort } from "../ports";
 import { approvalRequesterOf, assigneeFrom, logApprovalFallbacks } from "./approvalStepAssignment";
 import { readAssigneeCandidates } from "./readAssigneeCandidates";
+import { dropTasksOfSettledSteps } from "./runCancellation";
 import type { RegisteredActions } from "../domain";
 import { runActions } from "./runStepActions";
 import { readStepDayAnchors } from "./readStepDayAnchors";
@@ -140,7 +142,7 @@ export function createStepStarter(dependencies: StepStarterDependencies): StepSt
           definition.steps.map(({ key }) => waitingRow(key)),
           assigneeFrom(candidates[index]!, { processKey, builtIn, triggerEvent }),
           now,
-          stepGateOf(triggerEvent, anchors[index]!),
+          stepGateOf(definition, triggerEvent, anchors[index]!),
         ),
         anchors: anchors[index]!,
       }));
@@ -219,7 +221,10 @@ async function startReadyStepsOf(
   if (!run.steps.some(({ status }) => status === "step_waiting_to_start")) return run;
   const [version] = await processVersionRepository(tx).findVersions([run.processVersionId]);
   const definition = definitionOf(version!);
-  const { ready, notReached } = decideWaitingSteps(definition.steps, run.steps);
+  const { ready, notReached } = decideWaitingSteps(
+    definition.steps,
+    withApprovalProgress(run.steps, definition.approval),
+  );
   if (ready.length + notReached.length === 0) return run;
   const now = new Date();
   const { candidates, ...known } = await readStepsPlan(dependencies, tx, { run, definition, day });
@@ -229,7 +234,7 @@ async function startReadyStepsOf(
     run.steps,
     assigneeFrom(candidates, { processKey, builtIn, triggerEvent }),
     now,
-    stepGateOf(triggerEvent, known.anchors),
+    stepGateOf(definition, triggerEvent, known.anchors),
   );
   logStartedFallbacks(dependencies, { run, processKey, builtIn, next });
   const plan: StepsPlan = { ...known, starts: next.starts };
@@ -304,6 +309,7 @@ async function saveDecidedSteps(
   );
   await runStepRepository(tx).saveDecidedSteps(decided!);
   const changed = run.withDecidedSteps(decided!, now);
+  await dropTasksOfSettledSteps(dependencies.tasks, tx, { run, completed: changed });
   await runActions(dependencies, tx, changed, next.completedActions);
   return changed;
 }

@@ -1,3 +1,4 @@
+import type { StepBase } from "./processDefinition";
 import type { RunStep } from "./processRun";
 
 /** How several people's decisions approve a run together. */
@@ -8,6 +9,47 @@ export interface ApprovalRule {
   needed: "all" | number;
   /** The result code that approves; any other rejects. */
   approvedBy: string;
+}
+
+/**
+ * How a step's `after` names the approval as a whole: decided, or decided with the result
+ * `approved` or `rejected`.
+ */
+export const APPROVAL_STEP = "$approval";
+export const APPROVAL_RESULTS = ["approved", "rejected"] as const;
+
+/** The steps with the approval as one more, which comes after every step that decides it. */
+export function withApprovalStep(
+  steps: readonly StepBase[],
+  approval: ApprovalRule | null | undefined,
+): StepBase[] {
+  if (!approval) return [...steps];
+  const after = approval.steps.map((step) => ({ step, when: null }));
+  return [...steps, { key: APPROVAL_STEP, after, join: "all" }];
+}
+
+type StepStanding = Pick<RunStep, "stepKey" | "status" | "result" | "skipReason">;
+
+/** The progress with the approval as one more step: completed with its outcome once decided. */
+export function withApprovalProgress(
+  progress: readonly StepStanding[],
+  approval: ApprovalRule | null | undefined,
+): StepStanding[] {
+  if (!approval) return [...progress];
+  const row = { stepKey: APPROVAL_STEP, result: null, skipReason: null };
+  const deciders = progress.filter(({ stepKey }) => approval.steps.includes(stepKey));
+  // The process went another way before anyone was asked, so nothing was approved or rejected.
+  if (deciders.every(({ status }) => status === "step_not_reached")) {
+    return [...progress, { ...row, status: "step_not_reached" }];
+  }
+  const { status } = approvalStateOf(approval, progress);
+  if (status === "pending") {
+    return [...progress, { ...row, status: "step_waiting_to_start" }];
+  }
+  return [
+    ...progress,
+    { ...row, status: "step_completed", result: { code: status, comment: null } },
+  ];
 }
 
 export type ApprovalStatus = "pending" | "approved" | "rejected";
@@ -25,7 +67,7 @@ export interface ApprovalState {
 /** Approved once enough approve; rejected once too few are left to reach that; pending between. */
 export function approvalStateOf(
   rule: ApprovalRule,
-  progress: readonly Pick<RunStep, "stepKey" | "status" | "result" | "skipReason">[],
+  progress: readonly StepStanding[],
 ): ApprovalState {
   const rows = progress.filter(({ stepKey }) => rule.steps.includes(stepKey));
   const decided = rows.filter(({ status }) => status === "step_completed");

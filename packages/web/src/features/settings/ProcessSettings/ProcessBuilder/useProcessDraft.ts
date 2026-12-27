@@ -1,7 +1,11 @@
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { useState } from "react";
 
-import { PublishProcessDocument, SaveProcessDraftDocument } from "@/__generated__/graphql";
+import {
+  PublishProcessDocument,
+  RequestsDocument,
+  SaveProcessDraftDocument,
+} from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { type BuilderProcess, draftOf } from "../processDraft";
@@ -11,7 +15,9 @@ export function useProcessDraft(process: BuilderProcess) {
   const [saved, setSaved] = useState(() => draftOf(process));
   const [draft, setDraft] = useState(saved);
   const [saveDraft, saving] = usePayloadMutation(SaveProcessDraftDocument);
-  const [publishDraft, publishing] = usePayloadMutation(PublishProcessDocument);
+  const [publishDraft, publishing] = usePayloadMutation(PublishProcessDocument, {
+    refetch: REQUESTS,
+  });
   const processKey = process.key;
   const isUnsaved = draft !== saved;
 
@@ -48,6 +54,9 @@ export function useProcessDraft(process: BuilderProcess) {
     },
   };
 }
+
+/** The menu shows Requests once a form can be sent. */
+const REQUESTS = [RequestsDocument];
 
 type Outcome = {
   error?: unknown;

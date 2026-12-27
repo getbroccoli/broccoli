@@ -1,4 +1,5 @@
 import { rolesOfRule } from "./assigneeRule";
+import { APPROVAL_RESULTS, APPROVAL_STEP, withApprovalStep } from "./processApproval";
 import {
   FORM_RECORD_TYPE,
   FROM_EVENT,
@@ -60,8 +61,8 @@ export function definitionProblemsOf(
     ...recordProblems(definition, catalog),
     ...subjectProblems(definition, catalog),
     ...repeatedKeyProblems(steps),
-    ...waitProblems(steps),
-    ...resultProblems(steps),
+    ...waitProblems(definition),
+    ...resultProblems(definition),
     ...outcomeProblems(definition),
     ...approvalProblems(definition),
     ...roleProblems(definition),
@@ -132,7 +133,7 @@ function subjectOfTrigger(
 }
 
 function* repeatedKeyProblems(steps: readonly StepBase[]): Generator<DefinitionProblem> {
-  const seen = new Set<string>();
+  const seen = new Set([APPROVAL_STEP]);
   for (const { key } of steps) {
     if (seen.has(key)) {
       yield problem("STEP_KEY_USED_TWICE", key, key, `Step key ${key} is used twice.`);
@@ -142,8 +143,11 @@ function* repeatedKeyProblems(steps: readonly StepBase[]): Generator<DefinitionP
 }
 
 /** A step waiting for a step that does not exist, for itself, twice, or in a cycle. */
-function* waitProblems(steps: readonly ProcessStep[]): Generator<DefinitionProblem> {
+function* waitProblems({ approval, steps }: ProcessDefinition): Generator<DefinitionProblem> {
   const kindOf = new Map(steps.map(({ key, kind }) => [key, kind]));
+  const known = withApprovalStep(steps, approval);
+  // It completes unseen, as an action does.
+  if (approval) kindOf.set(APPROVAL_STEP, "action");
   for (const { key, after } of steps) {
     const listed = new Set<string>();
     for (const { step: waitedFor, again } of after) {
@@ -161,15 +165,17 @@ function* waitProblems(steps: readonly ProcessStep[]): Generator<DefinitionProbl
         yield problem("STEP_WAITS_FOR_STEP_TWICE", key, waitedFor, message);
       }
       listed.add(waitedFor);
-      if (again) yield* repeatProblems(steps, key, waitedFor, kindOf.get(waitedFor)!);
+      if (again) yield* repeatProblems(known, key, waitedFor, kindOf.get(waitedFor)!);
     }
   }
-  const waitsOnly = steps.map(({ key, after }) => ({
+  const waitsOnly = known.map(({ key, after }) => ({
     key,
     after: after.filter(({ again }) => !again),
   }));
   const cycle = stepsOnCycle(waitsOnly).filter(
-    (key) => !waitsOnly.some((step) => step.key === key && step.after.some((e) => e.step === key)),
+    (key) =>
+      key !== APPROVAL_STEP &&
+      !waitsOnly.some((step) => step.key === key && step.after.some((e) => e.step === key)),
   );
   if (cycle.length > 0) {
     const message = `Steps ${cycle.join(", ")} wait for each other.`;
@@ -195,16 +201,20 @@ function* repeatProblems(
 }
 
 /** A step waiting for a result that the step it names does not ask for. */
-function* resultProblems(steps: readonly ProcessStep[]): Generator<DefinitionProblem> {
-  const stepOf = new Map(steps.map((step) => [step.key, step]));
+function* resultProblems({ approval, steps }: ProcessDefinition): Generator<DefinitionProblem> {
+  const resultsOf = new Map<string, readonly string[] | null>(
+    // An action step gives no result, so it offers none.
+    steps.map((step) => [
+      step.key,
+      (step.kind === "task" && step.task.resultForm?.options.map(({ code }) => code)) || null,
+    ]),
+  );
+  if (approval) resultsOf.set(APPROVAL_STEP, APPROVAL_RESULTS);
   for (const { key, after } of steps) {
     for (const { step, when } of after) {
-      const waitedFor = stepOf.get(step);
-      if (!when || !waitedFor) continue;
-      // An action step gives no result, so it offers none.
-      const form = waitedFor.kind === "task" ? waitedFor.task.resultForm : null;
-      if (form?.options.some(({ code }) => code === when.result)) continue;
-      const message = form
+      const offered = resultsOf.get(step);
+      if (!when || offered === undefined || offered?.includes(when.result)) continue;
+      const message = offered
         ? `Step ${key} waits for result ${when.result} of ${step}, which does not offer it.`
         : `Step ${key} waits for a result of ${step}, which asks for none.`;
       yield problem("RESULT_NOT_OFFERED", key, step, message);

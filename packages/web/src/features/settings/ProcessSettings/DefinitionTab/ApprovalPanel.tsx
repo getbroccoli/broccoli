@@ -61,7 +61,7 @@ export function ApprovalPanel({ view, onChange }: Props) {
         <>
           <SelectField
             label={t("processBuilder.approval.needed")}
-            value={String(approval.needed)}
+            value={approval.needed === deciders.length ? "all" : String(approval.needed)}
             choices={neededChoices(deciders.length)}
             onChange={(needed) =>
               change({ ...approval, needed: needed === "all" ? needed : Number(needed) })

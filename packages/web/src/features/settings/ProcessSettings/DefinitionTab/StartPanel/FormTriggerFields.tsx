@@ -2,17 +2,18 @@ import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 
-import { addFormField, type FormTrigger } from "../../definition";
+import { addFormField, type DefinitionDraft, type FormTrigger } from "../../definition";
 import { SelectField } from "../../fields";
 import { FormFieldFields } from "./FormFieldFields";
 
 type Props = {
   trigger: FormTrigger;
+  definition: DefinitionDraft;
   onChange: (trigger: FormTrigger) => void;
 };
 
 /** Who the form is about and what it asks. */
-export function FormTriggerFields({ trigger, onChange }: Props) {
+export function FormTriggerFields({ trigger, definition, onChange }: Props) {
   const { about, fields } = trigger;
   return (
     <>
@@ -43,7 +44,7 @@ export function FormTriggerFields({ trigger, onChange }: Props) {
           variant="outline"
           size="sm"
           className="self-start"
-          onClick={() => onChange(addFormField(trigger))}
+          onClick={() => onChange(addFormField(definition, trigger))}
         >
           {t("processBuilder.start.fields.add")}
         </Button>

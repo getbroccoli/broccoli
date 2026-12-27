@@ -3,7 +3,7 @@ import { addDays, type CalendarDate, laterOf, weekdayOf } from "@getbroccoli/sdk
 import { type AssigneeCandidates, resolveAssignee, type ResolvedAssignee } from "./assigneeRule";
 import { addDayOffset, type IsWorkingDay } from "./dayOffset";
 import { doesPayloadMatch, type TriggerEvent } from "./eventTrigger";
-import { type ApprovalState, approvalStateOf } from "./processApproval";
+import { type ApprovalState, approvalStateOf, withApprovalProgress } from "./processApproval";
 import {
   type AfterEntry,
   type ProcessDefinition,
@@ -135,7 +135,7 @@ function play(
   scenario: PreviewScenario,
   startDay: CalendarDate,
 ): { tasks: PreviewTask[]; progress: RunStep[] } {
-  const { steps } = definition;
+  const { steps, approval } = definition;
   const event: TriggerEvent = { id: "preview", type: "preview", payload: scenario.values };
   const known: Omit<StepDayAnchors, "today"> = {
     startDay,
@@ -154,12 +154,13 @@ function play(
       progress,
       ({ task }) => resolveAssignee(task.assignee, scenario.candidates),
       instantOf(today),
-      stepGateOf(event, anchors),
+      stepGateOf(definition, event, anchors),
     );
     progress = started.progress;
+    const standing = withApprovalProgress(progress, approval);
     for (const start of started.starts) {
       const { key } = start.step;
-      const causes = repeatedBy.get(key) ?? causesOf(startsAfter(start.step), progress);
+      const causes = repeatedBy.get(key) ?? causesOf(startsAfter(start.step), standing);
       tasks.push(...taskOf(start, { scenario, event, anchors, causes, tasks }));
     }
     const done = openTasksOf(tasks, progress).filter(({ doneOn }) => doneOn === today);
@@ -168,7 +169,7 @@ function play(
       progress = settleSteps(definition, answered, instantOf(today));
       for (const step of steps) noteRepeat(repeatedBy, step, answered, progress);
     } else {
-      day = nextDay(steps, progress, tasks, anchors);
+      day = nextDay(definition, progress, tasks, anchors);
     }
   }
   return { tasks, progress };
@@ -249,12 +250,12 @@ function noteRepeat(
 
 /** The next day a task is done or a step's start day comes; null when nothing more happens. */
 function nextDay(
-  steps: readonly ProcessStep[],
+  { steps, approval }: ProcessDefinition,
   progress: readonly RunStep[],
   tasks: readonly PreviewTask[],
   anchors: StepDayAnchors,
 ): CalendarDate | null {
-  const held = new Set(decideWaitingSteps(steps, progress).ready);
+  const held = new Set(decideWaitingSteps(steps, withApprovalProgress(progress, approval)).ready);
   const startDays = steps.flatMap(({ key, startOn }) =>
     startOn && held.has(key) ? [dateOfStepDay(startOn, anchors)] : [],
   );
@@ -266,14 +267,15 @@ function nextDay(
 }
 
 function stepOf(
-  { steps }: ProcessDefinition,
+  { steps, approval }: ProcessDefinition,
   { stepKey, status, skipReason }: RunStep,
   progress: readonly RunStep[],
 ): PreviewStep {
   const step = steps.find(({ key }) => key === stepKey)!;
+  const standing = withApprovalProgress(progress, approval);
   const waitsFor =
     status === "step_waiting_to_start"
-      ? startsAfter(step).filter((entry) => !isEntryMet(entry, rowOf(progress, entry.step)))
+      ? startsAfter(step).filter((entry) => !isEntryMet(entry, rowOf(standing, entry.step)))
       : [];
   return { stepKey, status, skipReason, waitsFor: waitsFor.map(causeOf) };
 }
@@ -296,7 +298,7 @@ function decidersOf(steps: readonly ProcessStep[], keys: readonly string[]): Tas
   return taskStepsOf(steps).filter(({ key }) => keys.includes(key));
 }
 
-function causesOf(entries: readonly AfterEntry[], progress: readonly RunStep[]): PreviewCause[] {
+function causesOf(entries: readonly AfterEntry[], progress: readonly StepRow[]): PreviewCause[] {
   return entries.filter((entry) => isEntryMet(entry, rowOf(progress, entry.step))).map(causeOf);
 }
 
@@ -309,7 +311,9 @@ function causeOf({ step, when }: AfterEntry): PreviewCause {
   return { stepKey: step, result: when?.result ?? null };
 }
 
-function rowOf(progress: readonly RunStep[], stepKey: string): RunStep | undefined {
+type StepRow = Pick<RunStep, "stepKey" | "status" | "result">;
+
+function rowOf(progress: readonly StepRow[], stepKey: string): StepRow | undefined {
   return progress.find((row) => row.stepKey === stepKey);
 }
 

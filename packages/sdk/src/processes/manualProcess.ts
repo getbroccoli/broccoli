@@ -72,7 +72,7 @@ export type AssigneeRule = (
  * record), and the payload a run keeps for its own record.
  */
 export interface TriggeringEventRegistration {
-  /** What happened, as admins choose it when they build a process; left out, they see its type. */
+  /** What happened, as admins choose it when they build a process; left out, they cannot choose it. */
   label?: string;
   /** The payload fields admins may use in conditions and texts, by name. */
   fields?: readonly TriggeringEventField[];

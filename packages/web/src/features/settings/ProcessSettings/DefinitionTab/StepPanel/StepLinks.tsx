@@ -2,7 +2,13 @@ import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 
-import { type AfterEntry, type DraftView, stepTitle } from "../../definition";
+import {
+  type AfterEntry,
+  answersOf,
+  APPROVAL_STEP,
+  type DraftView,
+  stepTitle,
+} from "../../definition";
 import { RemoveButton, SelectField } from "../../fields";
 
 type Props = {
@@ -12,16 +18,22 @@ type Props = {
   links: readonly AfterEntry[];
   /** The step they belong to, which cannot name itself. */
   stepKey: string;
+  /** Whether they may name the approval as a whole. */
+  offersApproval?: boolean;
   view: DraftView;
   onChange: (links: AfterEntry[]) => void;
 };
 
 /** Other steps this one follows, each after any answer or one in particular. */
-export function StepLinks({ legend, hint, addLabel, links, stepKey, view, onChange }: Props) {
-  const others = view.definition.steps.filter(({ key }) => key !== stepKey);
-  const step = view.definition.steps.find(({ key }) => key === stepKey);
+export function StepLinks(props: Props) {
+  const { legend, hint, addLabel, links, stepKey, offersApproval, view, onChange } = props;
+  const { steps, approval } = view.definition;
+  const others = steps.map(({ key }) => key).filter((key) => key !== stepKey);
+  // A step that decides the approval cannot wait for it.
+  if (offersApproval && approval && !approval.steps.includes(stepKey)) others.push(APPROVAL_STEP);
+  const step = steps.find(({ key }) => key === stepKey);
   const linked = new Set(step?.after.map((link) => link.step));
-  const unused = others.find(({ key }) => !linked.has(key));
+  const unused = others.find((key) => !linked.has(key));
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
       <legend className="mb-1 text-sm font-medium">{legend}</legend>
@@ -35,7 +47,7 @@ export function StepLinks({ legend, hint, addLabel, links, stepKey, view, onChan
                 label={t("processBuilder.step.waitsFor.step")}
                 labelHidden
                 value={link.step}
-                choices={others.map(({ key }) => ({ value: key, label: stepTitle(key, view) }))}
+                choices={others.map((key) => ({ value: key, label: stepTitle(key, view) }))}
                 onChange={(step) => onChange(links.with(index, { ...link, step, when: null }))}
               />
               <RemoveButton
@@ -48,7 +60,7 @@ export function StepLinks({ legend, hint, addLabel, links, stepKey, view, onChan
                 label={t("processBuilder.step.waitsFor.answer")}
                 labelHidden
                 value={link.when?.result ?? ANY}
-                choices={[{ value: ANY, label: t("processBuilder.step.waitsFor.any") }, ...answers]}
+                choices={[{ value: ANY, label: anyLabel(link.step) }, ...answers]}
                 onChange={(result) =>
                   onChange(links.with(index, { ...link, when: result === ANY ? null : { result } }))
                 }
@@ -63,7 +75,7 @@ export function StepLinks({ legend, hint, addLabel, links, stepKey, view, onChan
           variant="outline"
           size="sm"
           className="self-start"
-          onClick={() => onChange([...links, { step: unused.key, when: null }])}
+          onClick={() => onChange([...links, { step: unused, when: null }])}
         >
           {addLabel}
         </Button>
@@ -75,8 +87,8 @@ export function StepLinks({ legend, hint, addLabel, links, stepKey, view, onChan
 /** No answer's code is empty. */
 const ANY = "";
 
-function answersOf(stepKey: string, { definition }: DraftView) {
-  const step = definition.steps.find(({ key }) => key === stepKey);
-  const options = step?.kind === "task" ? (step.task.resultForm?.options ?? []) : [];
-  return options.map(({ code, label }) => ({ value: code, label: label || code }));
+function anyLabel(stepKey: string): string {
+  return stepKey === APPROVAL_STEP
+    ? t("processBuilder.approval.decided")
+    : t("processBuilder.step.waitsFor.any");
 }

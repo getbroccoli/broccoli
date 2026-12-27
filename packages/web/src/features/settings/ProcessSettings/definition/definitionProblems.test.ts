@@ -27,6 +27,13 @@ it("words a problem between two steps with both titles", () => {
   );
 });
 
+it("names the approval a step waits for", () => {
+  const problem = { code: "STEP_WAITS_FOR_STEP_TWICE", stepKey: "check", about: "$approval" };
+  expect(problemLines([problem], view)[0]!.text).toBe(
+    "Check it: it waits for “Approval rule” twice.",
+  );
+});
+
 it("still says something about a problem it has no words for", () => {
   expect(problemLines([{ code: "NEW_CODE", stepKey: null, about: null }], view)).toEqual([
     { text: "This process cannot run as it is.", place: { kind: "start" } },

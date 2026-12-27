@@ -37,8 +37,8 @@ export async function dropTasksOfSettledSteps(
   {
     run,
     completed,
-    doneTasks,
-  }: { run: ProcessRun; completed: ProcessRun; doneTasks: ReadonlyMap<string, unknown> },
+    doneTasks = new Map(),
+  }: { run: ProcessRun; completed: ProcessRun; doneTasks?: ReadonlyMap<string, unknown> },
 ): Promise<void> {
   const stillOpen = new Set(completed.openTaskIds());
   const taskIds = run.openTaskIds().filter((id) => !doneTasks.has(id) && !stillOpen.has(id));

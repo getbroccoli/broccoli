@@ -26,6 +26,7 @@ export const processBuilderEn = {
   "processBuilder.turnOn": "Turn on",
   "processBuilder.turnOff": "Turn off",
   "processBuilder.turnedOn": "{name} is on.",
+  "processBuilder.switchFailed": "{name} could not be turned on or off. Try again.",
   "processBuilder.turnOff.title": "Turn off {name}?",
   "processBuilder.turnOff.detail":
     "Nothing new starts while it is off. Runs in progress keep going, and you can turn it back on at any time.",
@@ -197,6 +198,9 @@ export const processBuilderEn = {
   "processBuilder.approval.needed.some": "{needed} of {all}",
   "processBuilder.approval.cardAll": "All must approve",
   "processBuilder.approval.cardSome": "{needed} of {all} must approve",
+  "processBuilder.approval.approved": "Approved",
+  "processBuilder.approval.rejected": "Rejected",
+  "processBuilder.approval.decided": "Approved or rejected",
   "processBuilder.approval.remove": "Remove approval rule",
 
   "processBuilder.token.firstName": "First name",

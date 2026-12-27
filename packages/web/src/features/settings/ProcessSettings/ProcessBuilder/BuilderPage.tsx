@@ -77,7 +77,11 @@ export function BuilderPage({ process, catalog, onClose }: Props) {
                     process={process}
                     hasDraft={hasDraft}
                     disabled={isBusy}
-                    onDiscarded={startOver}
+                    onDiscarded={(current) => {
+                      startOver(current);
+                      // The step picked may have gone with the draft.
+                      setPlace({ kind: "start" });
+                    }}
                     onGone={() => {
                       setIsGone(true);
                       onClose();

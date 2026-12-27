@@ -314,7 +314,7 @@ export function createProcessService(dependencies: ProcessServiceDependencies): 
     async resetProcesses(ctx, tx) {
       ctx.requireSetupAccess("MANAGE_WORKSPACE");
       await processRepository(tx).reset();
-      await processBuilderRepository(tx).deleteMadeByAdmins();
+      await processBuilderRepository(tx).resetToShipped();
       await history.purge(tx, "process");
     },
   };

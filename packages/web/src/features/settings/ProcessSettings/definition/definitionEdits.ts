@@ -20,16 +20,15 @@ interface TriggerChoices {
 
 /** The answer of a decision that approves, which an approval counts. */
 export const APPROVED = "approved";
+/** The answer of a decision that does not approve. */
+export const REJECTED = "rejected";
 
 /** Adds a step after another, or one that starts with the process. */
 export function addStep(
   definition: DefinitionDraft,
   afterKey: string | null,
 ): { definition: DefinitionDraft; key: string } {
-  const key = nextKey(
-    "step",
-    definition.steps.map((step) => step.key),
-  );
+  const key = nextKey("step", definition);
   const step: TaskStep = {
     key,
     kind: "task",
@@ -102,11 +101,8 @@ export function chooseTrigger(
   return { ...definition, trigger, subject: { recordType: type } };
 }
 
-export function addFormField(trigger: FormTrigger): FormTrigger {
-  const key = nextKey(
-    "field",
-    trigger.fields.map((field) => field.key),
-  );
+export function addFormField(definition: DefinitionDraft, trigger: FormTrigger): FormTrigger {
+  const key = nextKey("field", { ...definition, trigger });
   return {
     ...trigger,
     fields: [...trigger.fields, { key, label: "", kind: "text", required: true }],
@@ -114,10 +110,7 @@ export function addFormField(trigger: FormTrigger): FormTrigger {
 }
 
 export function addRole(definition: DefinitionDraft): DefinitionDraft {
-  const key = nextKey(
-    "role",
-    definition.roles.map((role) => role.key),
-  );
+  const key = nextKey("role", definition);
   return { ...definition, roles: [...definition.roles, { key, name: "", employeeId: "" }] };
 }
 
@@ -136,7 +129,7 @@ export function chooseAnswers(task: StepTask, style: AnswerStyle): ResultForm | 
     style === "decision"
       ? [
           { code: APPROVED, label: t("processBuilder.answers.approve") },
-          { code: "rejected", label: t("processBuilder.answers.reject") },
+          { code: REJECTED, label: t("processBuilder.answers.reject") },
         ]
       : [
           { code: "answer_1", label: "" },
@@ -149,11 +142,8 @@ export function chooseAnswers(task: StepTask, style: AnswerStyle): ResultForm | 
   };
 }
 
-export function addAnswer(form: ResultForm): ResultForm {
-  const code = nextKey(
-    "answer",
-    form.options.map((option) => option.code),
-  );
+export function addAnswer(definition: DefinitionDraft, form: ResultForm): ResultForm {
+  const code = nextKey("answer", { definition, form });
   return { ...form, options: [...form.options, { code, label: "", commentRequired: false }] };
 }
 
@@ -171,8 +161,9 @@ function without({ approval }: DefinitionDraft, key: string): string[] {
   return approval!.steps.filter((step) => step !== key);
 }
 
-/** The next numbered key after the highest in use, so other parts keep naming the right one. */
-function nextKey(prefix: string, keys: readonly string[]): string {
-  const numbers = keys.map((key) => Number(key.slice(prefix.length + 1))).filter(Number.isInteger);
+/** The next number after the highest the draft names, so what names a removed part never means a new one. */
+function nextKey(prefix: string, draft: object): string {
+  const said = JSON.stringify(draft).matchAll(new RegExp(`\\b${prefix}_(\\d+)`, "g"));
+  const numbers = [...said].map(([, number]) => Number(number));
   return `${prefix}_${Math.max(0, ...numbers) + 1}`;
 }

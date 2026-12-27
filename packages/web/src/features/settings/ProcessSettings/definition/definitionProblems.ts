@@ -2,6 +2,7 @@ import { hasMessage, t } from "@/i18n";
 
 import { stepTitle } from "./definitionWords";
 import type { DraftView } from "./draftView";
+import { APPROVAL_STEP } from "./processDefinition";
 
 /** A problem the server found in a draft. */
 export interface DefinitionProblem {
@@ -37,7 +38,8 @@ export function problemLines(problems: readonly DefinitionProblem[], view: Draft
 function problemText({ code, stepKey, about }: DefinitionProblem, view: DraftView): string {
   const key = code === "VALUE_MISSING" ? missingKey(about ?? "") : `processBuilder.problem.${code}`;
   const message = hasMessage(key) ? key : "processBuilder.problem.CANNOT_RUN";
-  const isStep = view.definition.steps.some((step) => step.key === about);
+  const isStep =
+    about === APPROVAL_STEP || view.definition.steps.some((step) => step.key === about);
   const text = t(message, { about: isStep ? stepTitle(about!, view) : (about ?? "") });
   if (!stepKey) return text;
   return t("processBuilder.problem.ofStep", {

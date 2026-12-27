@@ -1,4 +1,4 @@
-import { and, eq, inArray, not, notInArray, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, not, notInArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { ormOf, type Orm, type Tx } from "@getbroccoli/sdk/db";
 
@@ -24,8 +24,11 @@ export interface ProcessBuilderRepository {
   publishDraft(id: string): Promise<void>;
   /** Deletes a process with its versions; only one that never ran can go. */
   deleteProcess(id: string): Promise<void>;
-  /** Deletes every process admins made, for a fresh workspace; the ready-made ones stay. */
-  deleteMadeByAdmins(): Promise<void>;
+  /**
+   * For a fresh workspace, whose people are gone: deletes every process admins made and brings the
+   * ready-made ones back to the version they shipped with. No run may be left.
+   */
+  resetToShipped(): Promise<void>;
 }
 
 /** A process with the version new runs use, null before the first, and its draft if it has one. */
@@ -125,23 +128,36 @@ export function processBuilderRepository(db: Orm | Tx): ProcessBuilderRepository
       await orm.delete(processes).where(eq(processes.id, id));
     },
 
-    async deleteMadeByAdmins() {
-      const madeByAdmins = and(
-        eq(processes.builtIn, false),
-        not(isOfModule),
-        notInArray(processes.key, [WELCOME_NEW_STARTER, ONBOARDING_EXAMPLE]),
-      );
-      await orm.delete(processes).where(madeByAdmins);
-      // A draft of a ready-made process names people who are gone too.
-      const readyMade = orm.select({ id: processes.id }).from(processes).where(not(isOfModule));
+    async resetToShipped() {
+      const editable = and(eq(processes.builtIn, false), not(isOfModule));
+      await orm.delete(processes).where(and(editable, notInArray(processes.key, READY_MADE)));
+      await orm
+        .update(processes)
+        .set({ activeVersionId: processVersions.id })
+        .from(processVersions)
+        .where(
+          and(
+            editable,
+            eq(processVersions.processId, processes.id),
+            eq(processVersions.version, SHIPPED_VERSION),
+          ),
+        );
+      const readyMade = orm.select({ id: processes.id }).from(processes).where(editable);
       await orm
         .delete(processVersions)
         .where(
-          and(inArray(processVersions.processId, readyMade), eq(processVersions.status, "draft")),
+          and(
+            inArray(processVersions.processId, readyMade),
+            gt(processVersions.version, SHIPPED_VERSION),
+          ),
         );
     },
   };
 }
+
+/** The processes the migration adds for admins to use or edit, each published as version 1. */
+const READY_MADE = [WELCOME_NEW_STARTER, ONBOARDING_EXAMPLE];
+const SHIPPED_VERSION = 1;
 
 /** A module's process is keyed `<moduleId>/<key>`, and its module's code defines it. */
 const isOfModule = sql`strpos(${processes.key}, '/') > 0`;

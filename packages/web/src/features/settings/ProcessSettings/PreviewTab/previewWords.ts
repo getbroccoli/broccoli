@@ -5,6 +5,7 @@ import { t } from "@/i18n";
 
 import {
   answerLabel,
+  APPROVAL_STEP,
   type AssigneeRule,
   assigneeWords,
   clauseWords,
@@ -60,16 +61,22 @@ export function whenWords({ stepKey, startsOn, dueOn }: PreviewTask, { view }: P
 }
 
 /** Everything that let the task start, a sentence each. */
-export function whyLines({ stepKey, startedBy }: PreviewTask, { view }: PreviewContext) {
+export function whyLines(
+  { stepKey, startedBy }: Pick<PreviewTask, "stepKey" | "startedBy">,
+  { view }: PreviewContext,
+) {
   const step = view.definition.steps.find(({ key }) => key === stepKey);
-  const causes = startedBy.map((cause) =>
-    cause.result === null
+  const causes = startedBy.map((cause) => {
+    if (cause.stepKey === APPROVAL_STEP) {
+      return t(`processPreview.task.approval.${approvalEnd(cause.result)}`);
+    }
+    return cause.result === null
       ? t("processPreview.task.afterDone", { step: stepTitle(cause.stepKey, view) })
       : t("processPreview.task.afterAnswer", {
           step: stepTitle(cause.stepKey, view),
           answer: answerLabel(cause.stepKey, cause.result, view),
-        }),
-  );
+        });
+  });
   return [
     ...(causes.length > 0 ? causes : [t("processPreview.task.withProcess")]),
     ...(step?.startOn
@@ -96,15 +103,23 @@ export function stepWords(
   if (skipReason) return t(`processPreview.step.${skipReason}`);
   if (status === "STEP_NOT_REACHED") return t("processPreview.step.notReached");
   if (waitsFor.length === 0) return t("processPreview.step.waitingDay");
-  const steps = waitsFor.map(({ stepKey, result }) =>
-    result === null
+  const steps = waitsFor.map(({ stepKey, result }) => {
+    if (stepKey === APPROVAL_STEP) {
+      return t(`processPreview.step.waitsForApproval.${approvalEnd(result)}`);
+    }
+    return result === null
       ? t("processPreview.step.waitsForStep", { step: stepTitle(stepKey, view) })
       : t("processPreview.step.waitsForAnswer", {
           step: stepTitle(stepKey, view),
           answer: answerLabel(stepKey, result, view),
-        }),
-  );
+        });
+  });
   return t("processPreview.step.waiting", { steps: steps.join(t("processPreview.and")) });
+}
+
+/** What the approval came to, or had to; a step may only need it decided. */
+function approvalEnd(result: string | null | undefined) {
+  return (result ?? "decided") as "approved" | "rejected" | "decided";
 }
 
 const FIELD_PREFIX = "sample:field:";

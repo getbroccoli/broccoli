@@ -130,6 +130,70 @@ describe("previewProcess", () => {
     expect(preview.approval).toMatchObject({ status, open, needed: 2 });
   });
 
+  it.each([
+    { outcome: "approved", answers: ["yes", "yes"], started: ["order"], other: "tell" },
+    { outcome: "rejected", answers: ["no", "no"], started: ["tell"], other: "order" },
+  ])("goes on with what follows an approval once $outcome", ({ answers, started, other }) => {
+    const [first, second] = answers;
+
+    const preview = previewProcess(
+      orderOnceApproved,
+      scenario({ answers: { first: [first!], second: [second!], third: [null] } }),
+    );
+
+    expect(preview.tasks.slice(3).map(({ stepKey }) => stepKey)).toEqual(started);
+    expect(preview.steps.find(({ stepKey }) => stepKey === other)?.status).toBe("step_not_reached");
+  });
+
+  it("says which outcome of the approval a step still waits for", () => {
+    const preview = previewProcess(
+      orderOnceApproved,
+      scenario({ answers: { first: ["yes"], second: [null], third: [null] } }),
+    );
+
+    expect(preview.steps.find(({ stepKey }) => stepKey === "order")).toMatchObject({
+      status: "step_waiting_to_start",
+      waitsFor: [{ stepKey: "$approval", result: "approved" }],
+    });
+  });
+
+  it("starts nothing after an approval that no decider was ever asked for", () => {
+    const preview = previewProcess(
+      definition({
+        steps: [
+          task("screen", { resultForm: choice("yes", "no") }),
+          task("decide", {
+            after: [{ step: "screen", when: { result: "yes" } }],
+            resultForm: choice("yes", "no"),
+          }),
+          task("tell", { after: [{ step: "$approval", when: { result: "rejected" } }] }),
+        ],
+        approval: { steps: ["decide"], needed: "all", approvedBy: "yes" },
+      }),
+      scenario({ answers: { screen: ["no"] } }),
+    );
+
+    expect(preview.steps[2]).toMatchObject({ stepKey: "tell", status: "step_not_reached" });
+  });
+
+  it("closes the other decisions once a missing decider makes approval impossible", () => {
+    const preview = previewProcess(
+      definition({
+        steps: [
+          task("owner", {
+            assignee: { kind: "workspace_owner" },
+            resultForm: choice("yes", "no"),
+          }),
+          task("manager", { resultForm: choice("yes", "no") }),
+        ],
+        approval: { steps: ["owner", "manager"], needed: "all", approvedBy: "yes" },
+      }),
+      scenario({ candidates: { ...CANDIDATES, subjects_manager: null } }),
+    );
+
+    expect(preview).toMatchObject({ isFinished: true, tasks: [] });
+  });
+
   it("warns that one person would decide twice", () => {
     const preview = previewProcess(
       { ...twoOfThree, approval: { steps: ["first", "second"], needed: "all", approvedBy: "yes" } },
@@ -183,6 +247,15 @@ const checkAndRepair = definition({
 const twoOfThree = definition({
   steps: ["first", "second", "third"].map((key) => task(key, { resultForm: choice("yes", "no") })),
   approval: { steps: ["first", "second", "third"], needed: 2, approvedBy: "yes" },
+});
+
+const orderOnceApproved = definition({
+  ...twoOfThree,
+  steps: [
+    ...twoOfThree.steps,
+    task("order", { after: [{ step: "$approval", when: { result: "approved" } }] }),
+    task("tell", { after: [{ step: "$approval", when: { result: "rejected" } }] }),
+  ],
 });
 
 function definition(

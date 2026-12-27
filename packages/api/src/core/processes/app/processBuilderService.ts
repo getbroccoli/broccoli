@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { ApplicationError, invalidInput, type Logger } from "@getbroccoli/sdk";
+import { ApplicationError, invalidInput, type Logger, parseUuid } from "@getbroccoli/sdk";
 import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
 import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
@@ -203,7 +203,7 @@ async function withPeopleChecked(
   if (roles.length === 0) return checked;
   const found = await people.readPeople(
     tx,
-    roles.map(({ employeeId }) => employeeId),
+    roles.map(({ employeeId }) => employeeId).filter((id) => parseUuid(id) !== null),
   );
   const problems = roles
     .filter(({ employeeId }) => !found.has(employeeId))

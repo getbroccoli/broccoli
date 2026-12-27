@@ -143,6 +143,22 @@ test("reminds once of an overdue return, which stays open with its owner", async
   expect(steps[1]!.task).toMatchObject({ status: "to_do", assigneeEmployeeId: office });
 });
 
+test("a task given after its due date is reminded of the day after, not at once", async ({
+  orm,
+  seed,
+}) => {
+  const { it, office, leaver } = await offboardingPeople(seed);
+  const authored = authoredProcesses(orm, "2027-03-01");
+  await authored.setLastWorkingDay(leaver, "2027-03-12");
+  await authored.publish("Offboarding", offboarding({ it, office, startsDaysBefore: 0 }));
+
+  await authored.dayComes("2027-03-15");
+  expect(authored.reminded).toEqual([]);
+
+  await authored.dayComes("2027-03-16");
+  expect(authored.reminded).toHaveLength(1);
+});
+
 test("an access request is approved, then fulfilled, then verified", async ({ orm, seed }) => {
   const { it, manager, starter } = await people(seed);
   const authored = authoredProcesses(orm, "2027-03-01");
@@ -229,10 +245,12 @@ test("two of three approvals decide training: one no leaves it open", async ({ o
   const split = await authored.finish(runId, "hr", "rejected");
   expect(split.run.status).toBe("in_progress");
   expect(standingOf(split)).toMatchObject({ office: "2027-03-01" });
-  expect((await authored.finish(runId, "office", "approved")).run.status).toBe("finished");
+  const approved = await authored.finish(runId, "office", "approved");
+  expect(standingOf(approved)).toMatchObject({ order: "2027-03-01" });
+  expect((await authored.finish(runId, "order")).run.status).toBe("finished");
 });
 
-test("two noes of three close the third decision", async ({ orm, seed }) => {
+test("two noes of three close the third decision and order nothing", async ({ orm, seed }) => {
   const { it, hr, office, starter } = await people(seed);
   const authored = authoredProcesses(orm, "2027-03-01");
   const key = await authored.publish("Training", training({ it, hr, office }));
@@ -247,6 +265,7 @@ test("two noes of three close the third decision", async ({ orm, seed }) => {
     skipReason: "approval_already_decided",
     task: { status: "cancelled" },
   });
+  expect(decided.steps[3]).toMatchObject({ key: "order", status: "step_not_reached" });
 });
 
 test("a job change goes ahead only once HR and the department head both agree", async ({
@@ -413,14 +432,22 @@ function onboarding({ it, hr }: { it: string; hr: string }) {
   });
 }
 
-function offboarding({ it, office }: { it: string; office: string }) {
+function offboarding({
+  it,
+  office,
+  startsDaysBefore = 5,
+}: {
+  it: string;
+  office: string;
+  startsDaysBefore?: number;
+}) {
   const lastDay = { recordDate: LAST_WORKING_DAY };
   return authoredDefinition({
     trigger: {
       kind: "on_record_date",
       recordType: "employee",
       dateField: LAST_WORKING_DAY,
-      offset: { amount: -5, unit: "business_days" },
+      offset: { amount: -startsDaysBefore, unit: "business_days" },
       maxDaysLate: 7,
     },
     roles: [role("it", it), role("office", office)],
@@ -501,9 +528,15 @@ function training(holders: { it: string; hr: string; office: string }) {
   return authoredDefinition({
     trigger: { kind: "on_form", about: "person_starting", fields: [] },
     roles: keys.map((key) => role(key, holders[key])),
-    steps: keys.map((key) =>
-      authoredStep(key, { assignee: heldBy(key), resultForm: choiceOf("approved", "rejected") }),
-    ),
+    steps: [
+      ...keys.map((key) =>
+        authoredStep(key, { assignee: heldBy(key), resultForm: choiceOf("approved", "rejected") }),
+      ),
+      authoredStep("order", {
+        assignee: heldBy("office"),
+        step: { after: [{ step: "$approval", when: { result: "approved" } }] },
+      }),
+    ],
     approval: { steps: [...keys], needed: 2, approvedBy: "approved" },
   });
 }

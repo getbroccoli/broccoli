@@ -28,6 +28,7 @@ export function StepStartFields({ step, view, onChange }: Props) {
         addLabel={t("processBuilder.step.waitsFor.add")}
         links={waitsFor}
         stepKey={step.key}
+        offersApproval
         view={view}
         onChange={(links) => link(links, repeatedBy)}
       />

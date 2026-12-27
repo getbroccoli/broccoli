@@ -5,6 +5,7 @@ import { t } from "@/i18n";
 import {
   answerLabel,
   type Approval,
+  APPROVAL_STEP,
   assigneeWords,
   clauseWords,
   dayWords,
@@ -15,7 +16,7 @@ import {
   triggerWords,
 } from "../../definition";
 import { AGAIN_HANDLE, type CardData, type ProcessCardNode } from "./ProcessCard";
-import { APPROVAL_ID, type ProcessLine, processLayoutOf, START_ID } from "./processLayout";
+import { type ProcessLine, processLayoutOf, START_ID } from "./processLayout";
 
 interface GraphInput {
   view: DraftView;
@@ -58,8 +59,12 @@ export function processGraph({ onAddAfter, ...input }: GraphInput) {
     ),
   ];
   if (approval) {
-    const words = { title: t("processBuilder.approval"), lines: [neededWords(approval)] };
-    nodes.push(card(APPROVAL_ID, { kind: "approval" }, words));
+    const words = {
+      title: t("processBuilder.approval"),
+      lines: [neededWords(approval)],
+      onAddAfter: onAddAfter && (() => onAddAfter(APPROVAL_STEP)),
+    };
+    nodes.push(card(APPROVAL_STEP, { kind: "approval" }, words));
   }
   return { nodes, edges: lines.map((line) => edgeOf(line, view)) };
 }

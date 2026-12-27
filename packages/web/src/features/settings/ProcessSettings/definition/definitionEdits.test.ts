@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   addAnswer,
   addFormField,
+  addRole,
   addStep,
   APPROVED,
   chooseAnswers,
@@ -87,19 +88,34 @@ describe("choosing what starts the process", () => {
   });
 });
 
-it("gives form fields and answers keys that stay theirs", () => {
-  const form = { kind: "on_form" as const, about: "person_starting" as const, fields: [] };
-  const two = addFormField(addFormField(form));
-  const kept = { ...two, fields: two.fields.slice(1) };
-  expect(addFormField(kept).fields.map(({ key }) => key)).toEqual(["field_2", "field_3"]);
-
+it("never gives a new question the key a condition or a text still names", () => {
   const { definition } = addStep(EMPTY, null);
-  const { task } = definition.steps[0] as TaskStep;
-  const answered = chooseAnswers(task, "own")!;
-  expect(addAnswer(answered).options.map(({ code }) => code)).toEqual([
+  const [step] = definition.steps as TaskStep[];
+  const task = { ...step!.task, title: "Set up {event.field_2}" };
+  const onlyWhen = [{ field: "field_1", in: ["Yes"] }];
+  const naming = { ...definition, steps: [{ ...step!, task, onlyWhen }] };
+  const form = { kind: "on_form" as const, about: "person_starting" as const, fields: [] };
+  expect(addFormField(naming, form).fields.map(({ key }) => key)).toEqual(["field_3"]);
+});
+
+it("never gives a new role the key a step still names", () => {
+  const { definition } = addStep(EMPTY, null);
+  const [step] = definition.steps as TaskStep[];
+  const task = { ...step!.task, assignee: { kind: "process_role" as const, role: "role_1" } };
+  const naming = { ...definition, steps: [{ ...step!, task }] };
+  expect(addRole(naming).roles.map(({ key }) => key)).toEqual(["role_2"]);
+});
+
+it("never gives a new answer the code a later step still waits for", () => {
+  const { definition } = addTwoSteps();
+  const [first, second] = definition.steps as TaskStep[];
+  const form = chooseAnswers(first!.task, "own")!;
+  const waiting = { ...second!, after: [{ step: "step_1", when: { result: "answer_3" } }] };
+  const naming = { ...definition, steps: [first!, waiting] };
+  expect(addAnswer(naming, form).options.map(({ code }) => code)).toEqual([
     "answer_1",
     "answer_2",
-    "answer_3",
+    "answer_4",
   ]);
 });
 

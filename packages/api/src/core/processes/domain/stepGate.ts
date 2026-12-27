@@ -1,15 +1,20 @@
 import type { TriggerEvent } from "./eventTrigger";
 import type { ProcessDefinition } from "./processDefinition";
-import { closeDecidedApproval } from "./processApproval";
+import { closeDecidedApproval, withApprovalStep } from "./processApproval";
 import type { RunStep } from "./processRun";
 import { reopenRepeatedSteps } from "./repeatedSteps";
 import type { StepGate } from "./stepProgress";
 import { hasStartDayCome, type StepDayAnchors } from "./stepDay";
 import { everyClauseHolds } from "./valueClauses";
 
-/** What holds a run's ready steps back today: their start days and conditions. */
-export function stepGateOf(triggerEvent: TriggerEvent | null, anchors: StepDayAnchors): StepGate {
+/** What holds a run's ready steps back today: their start days, conditions and approval. */
+export function stepGateOf(
+  { approval }: Pick<ProcessDefinition, "approval">,
+  triggerEvent: TriggerEvent | null,
+  anchors: StepDayAnchors,
+): StepGate {
   return {
+    approval,
     hasDayCome: (step) => hasStartDayCome(step, anchors),
     isWanted: ({ onlyWhen = [] }) =>
       everyClauseHolds(onlyWhen, triggerEvent?.payload, anchors.startDay),
@@ -22,5 +27,6 @@ export function settleSteps(
   progress: readonly RunStep[],
   now: Date,
 ): RunStep[] {
-  return closeDecidedApproval(approval, reopenRepeatedSteps(steps, progress), now);
+  const reopened = reopenRepeatedSteps(withApprovalStep(steps, approval), progress);
+  return closeDecidedApproval(approval, reopened, now);
 }

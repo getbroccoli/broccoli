@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import { sampleView } from "../definition/sampleView";
-import { personWords, stepWords, whoWords } from "./previewWords";
+import { personWords, stepWords, whoWords, whyLines } from "./previewWords";
 
 const CONTEXT = {
   view: sampleView(),
@@ -29,6 +29,24 @@ it("says a skipped step has nobody to do it", () => {
     waitsFor: [],
   };
   expect(stepWords(step, CONTEXT.view)).toBe("Skipped: there is nobody to do it.");
+});
+
+it("says what the approval came to, not which step was answered", () => {
+  const cause = { __typename: "ProcessPreviewCause" as const, stepKey: "$approval" };
+  const startedBy = [{ ...cause, result: "approved" }];
+  expect(whyLines({ stepKey: "check", startedBy }, CONTEXT)).toEqual([
+    "The approval ended as approved.",
+  ]);
+  const step = {
+    __typename: "ProcessPreviewStep" as const,
+    stepKey: "check",
+    status: "STEP_WAITING_TO_START" as const,
+    skipReason: null,
+    waitsFor: [{ ...cause, result: null }],
+  };
+  expect(stepWords(step, CONTEXT.view)).toBe(
+    "Has not started: it waits for the approval to be decided.",
+  );
 });
 
 it("names the condition that did not hold", () => {

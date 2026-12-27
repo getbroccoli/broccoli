@@ -15,7 +15,9 @@ import {
   type TriggeringEvents,
 } from "../domain";
 import type { RunSubject } from "../ports";
+import { PROCESS_PAGE_TO_DO } from "./pageTasks";
 import type { DefinitionReader, RunStarter } from "./runStarter";
+import { PROCESS_STEP_TO_DO } from "./stepTasks";
 
 /** Starts the runs that a transaction's events trigger, inside it or after it commits. */
 export interface EventRunService {
@@ -87,7 +89,7 @@ async function startRunsOf(
     const definition = dependencies.definitionOf(process.activeVersion);
     const starts = matchEventStarts(
       [{ processId: process.id, trigger: definition.trigger }],
-      events,
+      isMadeByAdmin(process) ? events.filter((event) => !isAboutProcessTask(event)) : events,
       dependencies.triggeringEvents,
     );
     if (starts.length === 0) return;
@@ -107,6 +109,17 @@ async function startRunsOf(
     );
     throw error;
   }
+}
+
+/** Neither built into Broccoli nor a module's, whose key is `<moduleId>/<key>`. */
+function isMadeByAdmin({ key, builtIn }: StoredProcess): boolean {
+  return !builtIn && !key.includes("/");
+}
+
+/** Whether a process gave the task the event is about: starting on it would loop without end. */
+function isAboutProcessTask({ type, payload }: PublishedEvent): boolean {
+  if (type !== "tasks.task_created" && type !== "tasks.task_status_changed") return false;
+  return payload.type === PROCESS_STEP_TO_DO || payload.type === PROCESS_PAGE_TO_DO;
 }
 
 /** How many after-commit jobs in a row may start more: a loop of processes beyond it is a bug. */

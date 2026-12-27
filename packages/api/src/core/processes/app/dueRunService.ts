@@ -39,6 +39,8 @@ export function createDueRunService(dependencies: DueRunDependencies): DueRunSer
   return {
     async startDueRuns(ctx, today) {
       ctx.requireSystem();
+      // Listed first: a run this pass starts is checked from the next pass on.
+      const inProgress = await processRepository(orm).listRunsInProgress();
       let runsStarted = 0;
       for (const process of await processRepository(orm).listProcesses()) {
         if (!process.turnedOnAt) continue;
@@ -53,7 +55,7 @@ export function createDueRunService(dependencies: DueRunDependencies): DueRunSer
         }
       }
       let runsCancelled = 0;
-      for (const run of await processRepository(orm).listRunsInProgress()) {
+      for (const run of inProgress) {
         try {
           const checked = await transact((tx) => checkRun(dependencies, tx, run.id, today));
           if (checked === LEFT_FOR_NEXT_PASS) {
@@ -97,8 +99,8 @@ async function startDueRunsOf(
 }
 
 /**
- * Cancels the run if it can no longer run; else starts its steps whose start day has come and
- * reminds of its overdue tasks. Takes its open tasks before the run, as a task's change does. The
+ * Cancels the run if it can no longer run; else reminds of its overdue tasks, then starts its steps
+ * whose start day has come, so no task is given and called overdue at once. Takes its open tasks before the run, as a task's change does. The
  * run this pass cancelled or left running; null when it ended or went since the list, such as by a
  * withdrawal; `LEFT_FOR_NEXT_PASS` when its open tasks changed meanwhile.
  */
@@ -111,13 +113,9 @@ async function checkRun(
   const { run, tasksChanged } = await lockRunWithOpenTasks(tasks, tx, runId);
   if (run?.status !== "in_progress") return null;
   if (tasksChanged) return LEFT_FOR_NEXT_PASS;
-  const checked = await lifecycle.startStepsDueBy(
-    tx,
-    await lifecycle.cancelIfCannotRun(tx, run),
-    today,
-  );
+  const checked = await lifecycle.cancelIfCannotRun(tx, run);
   await deadlines.remindOfOverdueTasks(tx, checked, today);
-  return checked;
+  return lifecycle.startStepsDueBy(tx, checked, today);
 }
 
 /** Starts one record's run in its own transaction; logs a failure instead of throwing. */

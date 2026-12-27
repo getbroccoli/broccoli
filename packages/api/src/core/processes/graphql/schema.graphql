@@ -491,6 +491,7 @@ type ProcessPreviewTask {
 }
 
 type ProcessPreviewCause {
+  "`$approval` for the approval as a whole."
   stepKey: ID!
   "The result it was done with; null when any result will do."
   result: String

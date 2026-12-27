@@ -40,7 +40,9 @@ export function RequestField({ field, value, onChange }: Props) {
         >
           <option value="">{t("requests.choose")}</option>
           {options?.map((option) => (
-            <option key={option}>{option}</option>
+            <option key={option} value={option}>
+              {option}
+            </option>
           ))}
         </select>
       )}

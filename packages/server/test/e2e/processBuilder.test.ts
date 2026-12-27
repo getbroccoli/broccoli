@@ -103,6 +103,25 @@ test("refuses to move a deadline of a run that was not previewed", async ({ env 
   ).toEqual({ run: null, error: { __typename: "ConflictError" } });
 });
 
+test("names a role held by nobody instead of previewing it", async ({ env }) => {
+  await env.seed.owner();
+  const { browser } = await signInEmployee(env, "Avery", ["ADMIN"]);
+  const input = {
+    definitionJson: accessRequest("not-an-id"),
+    day: "2027-01-04",
+    subjectFirstName: "Alex",
+    managerId: null,
+    recordDatesJson: {},
+    valuesJson: { app: "Payroll" },
+    answersJson: {},
+  };
+
+  expect(await read(browser, previewQuery, "processPreview", { input })).toEqual({
+    problems: [{ code: "PERSON_UNKNOWN" }],
+    preview: null,
+  });
+});
+
 test("an employee without the permission cannot open the process builder", async ({ env }) => {
   await env.seed.owner();
   const { browser } = await signInEmployee(env, "Robin");

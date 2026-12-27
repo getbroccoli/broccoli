@@ -1,8 +1,15 @@
 import { t } from "@/i18n";
 
+import { APPROVED, REJECTED } from "./definitionEdits";
 import { type DraftView, fieldLabelOf } from "./draftView";
 import { shownText } from "./fieldTokens";
-import type { AssigneeRule, Clause, StepDay, TaskStep } from "./processDefinition";
+import {
+  APPROVAL_STEP,
+  type AssigneeRule,
+  type Clause,
+  type StepDay,
+  type TaskStep,
+} from "./processDefinition";
 
 /** What starts the process, such as "5 working days before Start date". */
 export function triggerWords(view: DraftView): string {
@@ -65,16 +72,28 @@ export function clauseWords({ field, in: any, notIn, withinDays }: Clause, view:
 
 /** A step's title as the admin reads it. */
 export function stepTitle(stepKey: string, { definition, tokens }: DraftView): string {
+  if (stepKey === APPROVAL_STEP) return t("processBuilder.approval");
   const step = definition.steps.find(({ key }) => key === stepKey);
   if (step?.kind === "action") return t("processBuilder.step.action");
   return shownText(step?.task.title ?? "", tokens).trim() || t("processBuilder.step.untitled");
 }
 
 /** What a result is called; the code itself when the step no longer offers it. */
-export function answerLabel(stepKey: string, code: string, { definition }: DraftView): string {
+export function answerLabel(stepKey: string, code: string, view: DraftView): string {
+  return answersOf(stepKey, view).find((answer) => answer.value === code)?.label ?? code;
+}
+
+/** The answers others can wait for; none for a step that is just done. */
+export function answersOf(stepKey: string, { definition }: DraftView) {
+  if (stepKey === APPROVAL_STEP) {
+    return ([APPROVED, REJECTED] as const).map((value) => ({
+      value,
+      label: t(`processBuilder.approval.${value}`),
+    }));
+  }
   const step = definition.steps.find(({ key }) => key === stepKey) as TaskStep | undefined;
-  const option = step?.task?.resultForm?.options.find((one) => one.code === code);
-  return option?.label || code;
+  const options = step?.task?.resultForm?.options ?? [];
+  return options.map(({ code, label }) => ({ value: code, label: label || code }));
 }
 
 function ruleWords({ kind, role, field }: Omit<AssigneeRule, "otherwise">, view: DraftView) {

@@ -9,10 +9,10 @@ type Props = {
   onChange: (value: number) => void;
 };
 
-/** A whole number; while the text is not one, the last number stays. */
+/** A whole number; while it is edited and the text is not one, the last number stays. */
 export function WholeNumberField({ label, labelHidden = false, value, min, onChange }: Props) {
   const id = useId();
-  const [text, setText] = useState(String(value));
+  const [text, setText] = useState<string | null>(null);
   const change = (typed: string) => {
     setText(typed);
     const number = Number(typed);
@@ -29,9 +29,9 @@ export function WholeNumberField({ label, labelHidden = false, value, min, onCha
         inputMode="numeric"
         min={min}
         step={1}
-        value={text}
+        value={text ?? value}
         onChange={(event) => change(event.target.value)}
-        onBlur={() => setText(String(value))}
+        onBlur={() => setText(null)}
         className="w-20"
       />
     </div>

@@ -12,7 +12,7 @@
 
 ### What to change in your module
 
-- Nothing is required. Give your triggering events a `label` and `fields`, so admins choose them by name instead of by type.
+- Nothing is required. Give your triggering events a `label` and `fields`, so admins can choose them; an event without a `label` stays out of the builder.
 
 ## 0.2.22
 

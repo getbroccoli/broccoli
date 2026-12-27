@@ -1,4 +1,5 @@
 import type { ResolvedAssignee } from "./assigneeRule";
+import { type ApprovalRule, closeDecidedApproval, withApprovalProgress } from "./processApproval";
 import {
   type ActionStep,
   type AfterEntry,
@@ -36,8 +37,12 @@ export function decideWaitingSteps<Step extends StepBase>(
   return { ready, notReached };
 }
 
-/** What holds a ready step back: a start day still to come, or a condition that skips it. */
+/**
+ * What holds a ready step back: a start day still to come, a condition that skips it, or an
+ * approval it follows or decides.
+ */
 export interface StepGate {
+  approval?: ApprovalRule | null;
   hasDayCome: (step: ProcessStep) => boolean;
   isWanted: (step: ProcessStep) => boolean;
 }
@@ -63,10 +68,12 @@ export function startReadySteps(
   const starts: StepStart[] = [];
   const completedActions: ActionStep[] = [];
   let current = [...progress];
+  const decide = () =>
+    decideWaitingSteps(steps, withApprovalProgress(current, gate.approval), gate.hasDayCome);
   for (
-    let decided = decideWaitingSteps(steps, current, gate.hasDayCome);
+    let decided = decide();
     decided.ready.length + decided.notReached.length > 0;
-    decided = decideWaitingSteps(steps, current, gate.hasDayCome)
+    decided = decide()
   ) {
     const { ready, notReached } = decided;
     const readySteps = steps.filter((step) => ready.includes(step.key) && gate.isWanted(step));
@@ -83,8 +90,19 @@ export function startReadySteps(
         ? { ...row, status: "step_not_reached", finishedAt: now }
         : row;
     });
+    // A decider skipped for want of anyone can decide the approval, closing one already started.
+    current = closeDecidedApproval(gate.approval, current, now);
   }
-  return { starts, completedActions, progress: current };
+  const closed = new Set(
+    current.flatMap(({ stepKey, skipReason }) =>
+      skipReason === "approval_already_decided" ? [stepKey] : [],
+    ),
+  );
+  return {
+    starts: starts.filter(({ step }) => !closed.has(step.key)),
+    completedActions,
+    progress: current,
+  };
 }
 
 /** A step row waiting for its turn to start. */

@@ -11,6 +11,8 @@ import {
   processService,
   seedProcess,
   seedSecondProcessVersion,
+  SYSTEM,
+  taskService,
   test,
 } from "#test/support";
 
@@ -92,6 +94,33 @@ test("the same event starts its in-transaction process before its after-commit p
   expect(await processes.listRuns(ADMIN, immediate.key)).toHaveLength(1);
 });
 
+test("only a task no process gave starts a process an admin made", async ({ orm, seed }) => {
+  const employee = await seed.employee();
+  const { key } = await seedProcess(orm, {
+    key: "follow_up",
+    definition: afterCommitProcess("tasks.task_created"),
+  });
+  const { transact, queuedJobs, runJob } = afterCommitProcesses(orm, { today });
+  await transact((tx) =>
+    taskService(orm).createTasks(SYSTEM, tx, [
+      {
+        type: "manual_to_do",
+        title: "Order chairs",
+        assigneeEmployeeId: employee.id,
+        askedByEmployeeId: employee.id,
+        subjectEmployeeId: employee.id,
+      },
+    ]),
+  );
+  expect(queuedJobs).toHaveLength(1);
+
+  await runJob(queuedJobs.shift()!);
+
+  const [run] = await processService(orm).listRuns(ADMIN, key);
+  expect((await processService(orm).readRun(ADMIN, run!.id)).steps[0]!.task).not.toBeNull();
+  expect(queuedJobs).toEqual([]);
+});
+
 test("an event that does not match when queues no job", async ({ orm, seed }) => {
   const employee = await seed.employee();
   const task = await seed.task({ assigneeEmployeeId: employee.id, askedByEmployeeId: employee.id });
@@ -104,6 +133,7 @@ test("an event that does not match when queues no job", async ({ orm, seed }) =>
   await transact((tx) => {
     tx.publish("tasks.task_status_changed", {
       taskId: task.id,
+      type: task.type,
       from: "to_do",
       to: "cancelled",
       byEmployeeId: employee.id,
@@ -189,7 +219,7 @@ test("a job runs its carried version after a second version becomes active", asy
   ]);
 });
 
-test("a process that triggers itself stops after ten hops and keeps all ten runs", async ({
+test("a module's process that triggers itself stops after ten hops and keeps all ten runs", async ({
   orm,
   seed,
 }) => {
@@ -200,7 +230,7 @@ test("a process that triggers itself stops after ten hops and keeps all ten runs
     subjectEmployeeId: employee.id,
   });
   const { key } = await seedProcess(orm, {
-    key: "follow_up",
+    key: "example/follow_up",
     definition: afterCommitProcess("tasks.task_created"),
   });
   const { transact, queuedJobs, runJob } = afterCommitProcesses(orm, { today });

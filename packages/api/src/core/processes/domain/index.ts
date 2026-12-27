@@ -121,7 +121,12 @@ export { MAX_PUBLIC_REQUEST_BYTES, PUBLIC_RESULT_LIMITS } from "./publicProcesse
 export { actionProblem, referencesIn, resolvedParam, selectedRecordTypeOf } from "./actionParams";
 export { actionVisitBytesOf, type PageState, type StepValues } from "./pageValues";
 export { usesToday, withToday } from "./withToday";
-export { type ApprovalRule, type ApprovalState, approvalStateOf } from "./processApproval";
+export {
+  type ApprovalRule,
+  type ApprovalState,
+  approvalStateOf,
+  withApprovalProgress,
+} from "./processApproval";
 export {
   FORM_SUBMITTED,
   type FormTrigger,

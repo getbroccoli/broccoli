@@ -120,6 +120,27 @@ it.each([
     },
   },
   {
+    problem: { code: "STEP_WAITS_FOR_UNKNOWN_STEP", stepKey: "prepare", about: "$approval" },
+    change: { steps: [{ ...STEP, after: ["$approval"] }] },
+  },
+  {
+    problem: { code: "RESULT_NOT_OFFERED", stepKey: "order", about: "$approval" },
+    change: {
+      steps: [
+        DECISION,
+        { ...STEP, key: "order", after: [{ step: "$approval", when: { result: "yes" } }] },
+      ],
+      approval: { steps: ["prepare"], needed: "all", approvedBy: "approved" },
+    },
+  },
+  {
+    problem: { code: "STEPS_WAIT_FOR_EACH_OTHER", stepKey: "prepare", about: "prepare" },
+    change: {
+      steps: [{ ...DECISION, after: ["$approval"] }],
+      approval: { steps: ["prepare"], needed: "all", approvedBy: "approved" },
+    },
+  },
+  {
     problem: { code: "STEP_REPEATED_BY_EARLIER_STEP", stepKey: "test", about: "prepare" },
     change: {
       steps: [STEP, { ...STEP, key: "test", after: [{ step: "prepare", again: true }] }],

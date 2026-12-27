@@ -127,6 +127,9 @@ export interface AssigneeRule {
   otherwise?: AssigneeRule;
 }
 
+/** How a step names the approval as a whole, to wait for what it comes to. */
+export const APPROVAL_STEP = "$approval";
+
 export interface Approval {
   steps: string[];
   needed: "all" | number;

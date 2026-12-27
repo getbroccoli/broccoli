@@ -12,6 +12,7 @@ import { toast } from "sonner";
 
 import {
   DiscardProcessDraftDocument,
+  RequestsDocument,
   TurnProcessOffDocument,
   TurnProcessOnDocument,
 } from "@/__generated__/graphql";
@@ -34,8 +35,8 @@ type Props = {
 /** Turning a process on or off, and dropping its draft. */
 export function BuilderMenu({ process, hasDraft, disabled, onDiscarded, onGone }: Props) {
   const [asked, setAsked] = useState<"turnOff" | "discard" | null>(null);
-  const [turnOn, turningOn] = usePayloadMutation(TurnProcessOnDocument);
-  const [turnOff, turningOff] = usePayloadMutation(TurnProcessOffDocument);
+  const [turnOn, turningOn] = usePayloadMutation(TurnProcessOnDocument, { refetch: REQUESTS });
+  const [turnOff, turningOff] = usePayloadMutation(TurnProcessOffDocument, { refetch: REQUESTS });
   const [discard, discarding] = usePayloadMutation(DiscardProcessDraftDocument, {
     update: (cache, { data }) => {
       const payload = data?.processes.discardProcessDraft;
@@ -49,7 +50,7 @@ export function BuilderMenu({ process, hasDraft, disabled, onDiscarded, onGone }
   const turnOnAndSay = async () => {
     const payload = await turnOn({ variables }).catch(() => undefined);
     if (payload?.process) toast.success(t("processBuilder.turnedOn", { name }));
-    else toast.error(t("processBuilder.saveFailed"));
+    else toast.error(t("processBuilder.switchFailed", { name }));
   };
   const confirmTurnOff = async () => {
     const payload = await turnOff({ variables }).catch(() => undefined);
@@ -111,7 +112,7 @@ export function BuilderMenu({ process, hasDraft, disabled, onDiscarded, onGone }
           detail={t("processBuilder.turnOff.detail")}
           confirmLabel={t("processBuilder.turnOff")}
           busy={turningOff.loading}
-          failure={failureOf(turningOff)}
+          failure={turningOff.error ? t("processBuilder.switchFailed", { name }) : null}
           onConfirm={() => void confirmTurnOff()}
           onClose={() => setAsked(null)}
         />
@@ -124,7 +125,7 @@ export function BuilderMenu({ process, hasDraft, disabled, onDiscarded, onGone }
           )}
           confirmLabel={t("processBuilder.discard")}
           busy={discarding.loading}
-          failure={failureOf(discarding)}
+          failure={discarding.error ? t("processBuilder.saveFailed") : null}
           onConfirm={() => void confirmDiscard()}
           onClose={() => setAsked(null)}
         />
@@ -133,6 +134,5 @@ export function BuilderMenu({ process, hasDraft, disabled, onDiscarded, onGone }
   );
 }
 
-function failureOf({ error }: { error?: unknown }): string | null {
-  return error ? t("processBuilder.saveFailed") : null;
-}
+/** The menu shows Requests once a form can be sent. */
+const REQUESTS = [RequestsDocument];

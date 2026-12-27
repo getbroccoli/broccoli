@@ -33,6 +33,7 @@ export function StartPanel({ view, catalog, onChange }: Props) {
       {trigger?.kind === "on_form" && (
         <FormTriggerFields
           trigger={trigger}
+          definition={definition}
           onChange={(changed) => onChange({ ...definition, trigger: changed })}
         />
       )}
