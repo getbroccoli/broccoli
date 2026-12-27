@@ -140,6 +140,18 @@ test("a read-only agent reads with run_read and can't write", async ({ env }) =>
   expect(viaWrite.status).toBe(403);
 });
 
+test("an operation that doesn't exist is answered with the closest ones", async ({ env }) => {
+  const { browser } = await env.signInAsOwner();
+  const agent = await connectedAgent(env, browser);
+
+  const refused = await agent("run_write", { operation: "inventory.giveAsset", values: {} });
+
+  expect(refused).toMatchObject({
+    isError: true,
+    content: [{ text: expect.stringMatching(/Closest: .*inventory\.handOut/) as unknown }],
+  });
+});
+
 test("a search answers with a line for each operation", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
   const agent = await connectedAgent(env, browser);

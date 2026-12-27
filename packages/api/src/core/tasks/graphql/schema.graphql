@@ -111,6 +111,7 @@ type MyTasks {
 }
 
 type Query {
+  "The caller's own tasks: to do, asked of others, and resolved lately."
   myTasks: MyTasks!
   "A task the caller holds or asked for; null for any other."
   task(id: ID!): Task

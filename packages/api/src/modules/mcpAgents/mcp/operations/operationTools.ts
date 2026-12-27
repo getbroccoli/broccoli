@@ -164,15 +164,20 @@ async function attempted(
   }
 }
 
+/** How many names a call with an unknown one is answered with. */
+const MAX_CLOSEST = 5;
+
 /** Checks the call and returns what runs it; a mistake is refused here, before anything runs. */
 async function prepared(
   tool: "run_read" | "run_write",
   operation: AgentOperation | undefined,
-  { values = {}, fields, file }: OperationCall,
-  { schema, execute, runPageAction, prepareFile }: OperationRunner,
+  { operation: calledName, values = {}, fields, file }: OperationCall,
+  { schema, search, execute, runPageAction, prepareFile }: OperationRunner,
 ): Promise<() => Promise<OperationOutcome>> {
   if (!operation) {
-    throw refused("There is no operation with this name. Use find_operations to find one.");
+    const closest = [...new Set(search(calledName).map(({ name }) => name))].slice(0, MAX_CLOSEST);
+    const hint = closest.length > 0 ? ` Closest: ${closest.join(", ")}.` : "";
+    throw refused(`There is no operation with this name.${hint} Use find_operations to find one.`);
   }
   const { name, kind } = operation;
   if (tool !== `run_${kind}`) throw refused(`${name} is a ${kind}. Use run_${kind}.`);
