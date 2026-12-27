@@ -1,5 +1,20 @@
 # @getbroccoli/web-sdk
 
+## 0.1.87
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- `formatMoney` in `@getbroccoli/web-sdk/format` shows a whole amount with its currency's decimals, such as "£1,650.00", as record descriptions do. Number fields with a `currency` show the same in lists and record pages.
+- A `RecordList`'s filter bar no longer offers a field that the list's own `filter` holds to one value with `equals`, `isMe` or `isEmpty: true`. Labels stay offered beside `equals`, as a record can carry several.
+
+### What to change in your module
+
+- Nothing, unless a test expects a whole amount without decimals.
+
 ## 0.1.86
 
 ### Added

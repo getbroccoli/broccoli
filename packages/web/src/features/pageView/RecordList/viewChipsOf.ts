@@ -34,6 +34,23 @@ export function viewChipsOf(
   };
 }
 
+/**
+ * The fields a viewer may still filter by: not one the list's own filter holds to a single value. A
+ * record can carry several labels, so requiring one leaves the field open.
+ */
+export function fieldsLeftOpen<F extends { name: string; kind: string }>(
+  fields: readonly F[],
+  filter: readonly RecordListFilter[] = [],
+): F[] {
+  return fields.filter(
+    ({ name, kind }) =>
+      !filter.some(
+        ({ field, equals, isMe, isEmpty }) =>
+          field === name && (isEmpty || isMe || (equals !== undefined && kind !== "LABELS")),
+      ),
+  );
+}
+
 function normalizeChip(chip: FilterChip, field: FilterField | undefined): FilterChip {
   if (field?.kind !== "labels") return chip;
   return { ...chip, value: lowerLabelIds(chip.value) };

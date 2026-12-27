@@ -148,6 +148,8 @@ What people can change about the view:
 - `filterBar: true`: let people only filter and search. Sorting then also needs `views`.
 - `optionalColumns`: more columns people can turn on.
 
+The filter bar leaves out a field that the list's own `filter` holds to one value. Labels stay, as a record can carry several.
+
 Only one list on a page can have `views`, `filterBar` or `toolbar`.
 
 Picking a row:
