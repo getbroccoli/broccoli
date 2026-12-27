@@ -101,10 +101,11 @@ export function resultText(
   return comment === null ? label : `${label} — ${comment}`;
 }
 
-/** The label of the option with this code, which the form lists. */
+/** The label of a result: its option's, or an item approval's when the form lists no such option. */
 export function resultLabel(form: TaskResultForm, code: string): string {
-  if (form.kind === "items") return ITEM_RESULT_LABELS[code] ?? code;
-  return form.options.find((option) => option.code === code)!.label;
+  const option =
+    form.kind === "choice" ? form.options.find((offered) => offered.code === code) : undefined;
+  return option?.label ?? ITEM_RESULT_LABELS[code] ?? code;
 }
 
 function refused(field: string, code: string, message: string): ApplicationError {

@@ -61,7 +61,7 @@ test("keeps a completed step's result after its assignee and task are removed", 
 
   const completed = await processes.readRun(ADMIN, started.run.id);
   expect(completed.steps).toMatchObject([
-    { key: "check", status: "step_completed", result, task: null },
+    { key: "check", status: "step_completed", result: { ...result, label: "No" }, task: null },
   ]);
 });
 

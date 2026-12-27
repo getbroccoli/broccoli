@@ -184,7 +184,7 @@ export function createRunLifecycleService({
         removal.cause === "cancelled_because_subject_was_removed"
           ? SUBJECT_REMOVED
           : // The task goes with its assignee, or with the person who asked for it.
-            `The task '${(await steps.stepTitles(tx, run)).get(removal.stepKey!)}' was removed with the person it was given to or who asked for it.`;
+            `The task '${(await steps.stepWordings(tx, run)).get(removal.stepKey!)?.title}' was removed with the person it was given to or who asked for it.`;
       return cancelRun({ tasks, runEndings }, tx, run, {
         cause: removal.cause,
         reason,

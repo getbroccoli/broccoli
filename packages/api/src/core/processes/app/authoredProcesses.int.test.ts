@@ -18,12 +18,15 @@ import {
 
 const WORKING_DAY_BEFORE_MONDAY = "2027-03-01";
 
-test("the catalog names dates by the words admins know", async ({ orm }) => {
+test("the catalog names dates by the words admins know", ({ orm }) => {
   const catalog = authoredProcesses(orm, "2027-02-26").processes.builder.readCatalog(ADMIN);
 
-  expect(catalog.recordTypes.find(({ type }) => type === "employee")).toMatchObject({
-    label: "People",
-    dateFields: expect.arrayContaining([{ name: "startDate", label: "Start date", options: null }]),
+  const employees = catalog.recordTypes.find(({ type }) => type === "employee");
+  expect(employees?.label).toBe("People");
+  expect(employees?.dateFields).toContainEqual({
+    name: "startDate",
+    label: "Start date",
+    options: null,
   });
 });
 

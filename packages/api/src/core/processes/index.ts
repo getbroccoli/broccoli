@@ -85,9 +85,7 @@ export function processesModule({
 }): BuiltInModuleManifest {
   return {
     name: "processes",
-    typeDefs: ["schema", "builder"]
-      .map((file) => readSdl(import.meta.url, `./graphql/${file}.graphql`, readFileSync))
-      .join("\n"),
+    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     resolvers: createResolvers(
       processes,
       manualProcesses,

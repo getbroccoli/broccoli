@@ -150,7 +150,7 @@ async function deadlineChangesOf(
       today: run.startDay,
     },
   ]);
-  const titles = await steps.stepTitles(tx, run);
+  const wordings = await steps.stepWordings(tx, run);
   const taskOf = new Map(
     (await tasks.readTasksInTransaction(tx, run.openTaskIds())).map((task) => [task.id, task]),
   );
@@ -161,7 +161,7 @@ async function deadlineChangesOf(
     const to = dateOfStepDay(step.task.due, anchors!);
     // A record that lost its date keeps the due date people already work to.
     if (to === null || to === task.dueDate) return [];
-    return [changeOf(task, step.key, titles.get(step.key)!, to)];
+    return [changeOf(task, step.key, wordings.get(step.key)!.title, to)];
   });
 }
 

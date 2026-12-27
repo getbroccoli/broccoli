@@ -20,6 +20,7 @@ import {
   type StepDayAnchors,
   stepGateOf,
   type StepStart,
+  type TaskStep,
   type TriggerEvent,
   waitingRow,
 } from "../domain";
@@ -58,8 +59,14 @@ export interface StepStarter {
     run: ProcessRunFields,
     now: Date,
   ): Promise<(steps: readonly RunStep[]) => RunStep[]>;
-  /** Each step's title as its task gets it, in the order the run's version lists the steps. */
-  stepTitles(tx: Tx, run: ProcessRunFields): Promise<Map<string, string>>;
+  /** Each step's title as its task gets it and its results, in the order the run's version lists the steps. */
+  stepWordings(tx: Tx, run: ProcessRunFields): Promise<Map<string, StepWording>>;
+}
+
+/** What a run shows of a step whose task is gone or not there yet. */
+export interface StepWording {
+  title: string;
+  resultForm: TaskStep["task"]["resultForm"];
 }
 
 /** What a new run's first steps need, before the run is stored. */
@@ -177,7 +184,7 @@ export function createStepStarter(dependencies: StepStarterDependencies): StepSt
       return (steps) => settleSteps(definition, steps, now);
     },
 
-    async stepTitles(tx, run) {
+    async stepWordings(tx, run) {
       const [version] = await processVersionRepository(tx).findVersions([run.processVersionId]);
       // Titles show runs that may have ended long ago, so they read the version's shape alone.
       const { steps } = readStoredDefinition(version!.schemaVersion, version!.definition);
@@ -187,8 +194,11 @@ export function createStepStarter(dependencies: StepStarterDependencies): StepSt
           step.key,
           // An action step has no title of its own yet; its action's name stands for it.
           step.kind === "task"
-            ? filled(step.task.title, subject, run.triggerEvent)
-            : step.action.name,
+            ? {
+                title: filled(step.task.title, subject, run.triggerEvent),
+                resultForm: step.task.resultForm,
+              }
+            : { title: step.action.name, resultForm: null },
         ]),
       );
     },

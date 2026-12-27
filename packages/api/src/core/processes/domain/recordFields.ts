@@ -128,7 +128,9 @@ function customEmployeeFieldsOf(step: CheckedStep, actions: RegisteredActions): 
   if ("action" in step) {
     return actions[step.action.name]?.employeeFieldsOf?.(step.action.params) ?? [];
   }
-  return fieldsOfRule(step.assignee as AssigneeRule).filter((field) => field.includes("."));
+  // A page without an assignee goes to whoever runs the process.
+  if (!step.assignee) return [];
+  return fieldsOfRule(step.assignee).filter((field) => field.includes("."));
 }
 
 /** The custom fields a checked step's action writes. */

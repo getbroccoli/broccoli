@@ -198,9 +198,9 @@ export function parseProcessDefinition(
   refuseUnbuiltTrigger(definition, catalog);
   refuseUnbuiltStepKinds(definition);
   const parsed: ProcessDefinition = definitionSchema.parse(definition);
+  const steps = parsed.steps.map((step) => withParsedParams(step, catalog));
   const [problem] = definitionProblemsOf(parsed, catalog);
   if (problem) throw new Error(problem.message);
-  const steps = parsed.steps.map((step) => withParsedParams(step, catalog));
   return { ...parsed, steps };
 }
 
