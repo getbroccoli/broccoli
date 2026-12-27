@@ -177,9 +177,7 @@ async function prepared(
   if (!operation) {
     const closest = [...new Set(search(calledName).map(({ name }) => name))].slice(0, MAX_CLOSEST);
     const hint = closest.length > 0 ? ` Closest: ${closest.join(", ")}.` : "";
-    throw refused(
-      `There is no operation with this name.${hint} Use find_operations to see what one takes.`,
-    );
+    throw refused(`There is no operation with this name.${hint} Use find_operations to find one.`);
   }
   const { name, kind } = operation;
   if (tool !== `run_${kind}`) throw refused(`${name} is a ${kind}. Use run_${kind}.`);

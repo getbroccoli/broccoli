@@ -40,6 +40,10 @@ describe("with the agent's fields", () => {
     expect(document).toContain("error { __typename ... on LentError { message until }");
   });
 
+  it("names only the missing value when no fields were asked for", () => {
+    expect(() => documentOf("book", {})).toThrow(/is required, but it was not provided\.$/);
+  });
+
   it("says what the operation returns when a field is unknown", () => {
     expect(() => documentOf("book", { id: "b1" }, "edges { node { id } }")).toThrow(
       /Cannot query field "edges" on type "Book".*Returns Book\ntype Book \{\n {2}id: ID!/s,

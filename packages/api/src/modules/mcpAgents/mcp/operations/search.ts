@@ -11,6 +11,7 @@ import {
   isRequiredArgument,
   print,
 } from "graphql";
+import { publicRecordType, type RecordType } from "@getbroccoli/sdk/records";
 
 import type { AgentOperation, OperationCatalogue } from "./catalogue";
 import { isPageType, plainFieldsOf, selectionSetOf, withoutPages } from "./plainFields";
@@ -90,7 +91,7 @@ function recordReads(catalogue: OperationCatalogue, recordTypes: ListedRecordTyp
           entryOf(
             {
               ...records,
-              description: `Reads ${port.labelPlural}, with recordType "${recordType}".`,
+              description: `Reads ${port.labelPlural}, with recordType "${publicRecordType(recordType as RecordType)}".`,
             },
             `${recordType} ${port.labelPlural}`,
           ),

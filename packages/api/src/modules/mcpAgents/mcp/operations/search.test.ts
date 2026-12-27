@@ -20,6 +20,13 @@ it("a list of records finds how to read them", () => {
   });
 });
 
+it("a list of built-in records is named as records takes it", () => {
+  const shelves = library.recordTypes["library.Shelf"]!;
+  const searchBuiltIn = createOperationSearch(library.catalogue, { shelf: shelves });
+
+  expect(searchBuiltIn("list all shelves")[0]?.description).toContain('recordType "SHELF"');
+});
+
 it("what a listed record holds finds the list and how to ask for it", () => {
   const [found] = search("sequels of a book");
   expect(found?.name).toBe("books");

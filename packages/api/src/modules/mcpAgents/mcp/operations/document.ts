@@ -50,7 +50,9 @@ export function operationDocument(
   const document = build(
     fields === undefined ? defaultSelections(operation, build) : agentSelections(operation, fields),
   );
-  requireValid(schema, operation, document, variableDefinitions, variables);
+  requireValid(schema, document, variableDefinitions, variables, () =>
+    fields === undefined ? [] : [returnedTypesOf(operation, SHORT_RETURNS_LENGTH)],
+  );
   return { document, variables };
 }
 
@@ -185,10 +187,10 @@ function withIds(schema: GraphQLSchema, document: DocumentNode): DocumentNode {
 /** Checks the document as `POST /api/graphql` would: GraphQL quotes typed values, so a mistake must not reach its logs. */
 function requireValid(
   schema: GraphQLSchema,
-  operation: GraphqlOperation,
   document: DocumentNode,
   variableDefinitions: VariableDefinitionNode[],
   variables: Record<string, unknown>,
+  fieldsHint: () => string[],
 ) {
   if (!isWithinTokens(document)) throw refused("Ask for fewer fields.");
   const problems = validate(schema, document, [...specifiedRules, depthLimit(MAX_DEPTH)]);
@@ -197,8 +199,7 @@ function requireValid(
     : getVariableValues(schema, variableDefinitions, variables, { maxErrors: MAX_PROBLEMS });
   if (errors && errors.length > 0) {
     const messages = errors.slice(0, MAX_PROBLEMS).map(({ message }) => message);
-    const returns = problems.length > 0 ? [returnedTypesOf(operation, SHORT_RETURNS_LENGTH)] : [];
-    throw refused([...messages, ...returns].join(" "));
+    throw refused([...messages, ...(problems.length > 0 ? fieldsHint() : [])].join(" "));
   }
 }
 
