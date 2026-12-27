@@ -64,6 +64,7 @@ Ids are shortened; columns are shown as rows are stored.
      "type": "tasks.task_status_changed",
      "payload": {
        "taskId": "t1",
+       "type": "process_step_to_do",
        "from": "to_do",
        "to": "done",
        "byEmployeeId": "owner",
@@ -298,6 +299,67 @@ The item's history line reads `{ "author": { "kind": "SIGNED_IN_USER", "id": "an
 
 Its **Edit notes** button shows a page whose `RecordForm` edits the item's `notes`, a field of kind `markdown`; `save` runs `acme.example.setItemNotes`, and the step's value returns the text as given.
 
+### Written by an admin: a request with a form
+
+Admins write processes in Settings → Processes, with no code. A new one is a draft with no start and no steps. `processes.saveProcessDraft` stores whatever is on the screen, and `publishProcess` refuses a draft with problems, each naming its step, and otherwise makes it the next published version. Runs in progress stay on the version they started with. A built-in or module process is shown but never changed here.
+
+An access request: the person asks, their manager decides, IT does the work by hand, and the person says whether it works. No sends it back to IT, and the check is asked again:
+
+```json
+{
+  "subject": { "recordType": "employee" },
+  "trigger": { "kind": "on_form", "about": "person_starting", "fields": [
+    { "key": "app", "label": "App", "kind": "text", "required": true },
+    { "key": "until", "label": "Needed until", "kind": "date", "required": true } ] },
+  "roles": [{ "key": "it", "name": "IT", "employeeId": "ben" }],
+  "steps": [
+    { "key": "decide", "after": [], "task": {
+      "assignee": { "kind": "subjects_manager", "otherwise": { "kind": "workspace_owner" } },
+      "title": "Give {firstName} access to {event.app}?", "resultForm": { … } } },
+    { "key": "fulfil", "after": [{ "step": "decide", "when": { "result": "approved" } }], "task": {
+      "assignee": { "kind": "process_role", "role": "it" }, "remindWhenOverdue": true, … } },
+    { "key": "verify", "after": ["fulfil", { "step": "repair", "when": null, "again": true }],
+      "task": { "assignee": { "kind": "subject" }, "resultForm": { … } } },
+    { "key": "repair", "after": [{ "step": "verify", "when": { "result": "no" } }], "task": { … } }
+  ]
+}
+```
+
+People find it under Requests once it is on. Sending the form (`processes.sendProcessStartForm`) stores the answers as the run's trigger event, so a title, a description and a condition read them as `event.<key>`:
+
+```json
+{
+  "start_cause": "started_from_form",
+  "trigger_event": {
+    "type": "processes.form_submitted",
+    "payload": { "app": "Design tool", "until": "2027-06-30" }
+  }
+}
+```
+
+What such a definition may say, all optional:
+
+- **`roles`**: a person per responsibility. A step names the role (`process_role`), so changing who is IT is one edit and a new version.
+- **`onlyWhen`** on a step: conditions on `event` fields (`in`, `notIn`, or `withinDays` for a date) that must all hold when the step would start. Otherwise it is skipped with `condition_not_met`, and the steps after it go on.
+- **`startOn`** on a step: `{ "amount": 0, "unit": "calendar_days", "from": { "recordDate": "startDate" } }`. Once the steps before it let it start, it still waits for that day; the daily job starts it. While the record has no such date, the step keeps waiting. A task's `due` counts from the process's start, a record's date or the day its step starts (`step_start`), in calendar or business days.
+- **`again`** on an `after` entry: when that step ends so, this step and every step after it wait again, with new tasks. The entry counts for neither `join` nor the cycle check. The earlier task keeps its answer; the run's progress shows the latest one.
+- **`approval`**: `{ "steps": ["a", "b", "c"], "needed": 2, "approvedBy": "approved" }`, or `needed` `"all"`. Once enough approved, or too few are left who could, it is decided: the deciding steps still open are skipped with `approval_already_decided` and their tasks cancelled. Another step's `after` names the approval as a whole with the reserved key `$approval`: `{ "step": "$approval", "when": { "result": "approved" } }` (or `"rejected"`); without `when` it starts once the approval is decided either way. When the deciders' `onlyWhen` conditions leave nobody to ask, it is approved. When an `again` entry sends one decider of a decided approval back, every other decider who did not approve decides again too; an approval already given stands.
+- **`remindWhenOverdue`** on a task: the daily job emails its assignee once when it is overdue. The task stays open.
+
+An open task keeps its due date when the record's date moves. An admin reads what would change (`processRunDeadlineChanges`) and confirms it (`processes.changeProcessRunDeadlines`); finished tasks stay as they are, and a step not started yet follows the record's current date by itself:
+
+```json
+{
+  "taskId": "t9",
+  "stepKey": "equipment",
+  "title": "Get the equipment back from Aisha",
+  "from": "2027-01-01",
+  "to": "2027-01-08"
+}
+```
+
+`processPreview` runs a definition, saved or not, for a made-up person through the same domain rules in memory: who gets each task, on which day, by which rule and after what; which steps were skipped or still wait, and why; and where the approval stands. It assumes Monday to Friday and tasks finished on their due date. It reads the names of the people the definition names, and stores, queues and sends nothing.
+
 ### A page for someone else: a task
 
 A page step may name an `assignee`, with the same rules as a task step's. Its page then reaches that person as a task (`process_page_to_do`, titled with the page's title, about the run's record), and they give it a result from that page. A module may also declare a process that an event starts (`trigger.kind` `on_event`); every page step of such a process needs an assignee, as nobody runs it. The example module gives the item's assignee a review task:
@@ -359,12 +421,12 @@ Sam opens the task's page (`taskPage(taskId: "t1")`, with `stateJson` `{ "run": 
 
 Reassigning I-1 to Ben while Sam's task is open cancels Sam's task and gives Ben a new one on the same visit; taking the assignee away cancels the task and the run (`cancelled_because_step_assignee_was_removed`).
 
-- An automatic process is off until an admin turns it on (`MANAGE_WORKSPACE`); turning it on or off appends a history line for record type `process`, which only those who manage the workspace read. Turning it on starts today's due runs at once, and never anyone whose date was before that day.
+- An automatic process, and one an admin wrote, is off until an admin turns it on (`MANAGE_WORKSPACE`); publishing never turns one on, and publishing again keeps it on or off; turning it on or off appends a history line for record type `process`, which only those who manage the workspace read. Turning it on starts today's due runs at once, and never anyone whose date was before that day.
 - What a process does lives in its published version's definition (JSON, read by `parseProcessDefinition` for the `definition_schema_version` it was written in). A published version never changes; a new release ships a new version. The trigger fires on a record's date plus an offset (`on_record_date`, a date field its record type registered, such as an employee's `startDate` or a custom date field), or on a domain event (`on_event`); schedule triggers are refused. A definition naming a record type, date field or event nobody registered is refused.
-- An `on_event` trigger names an event its publishing module registered as triggering (`employees.added`, and `tasks.task_created` and `tasks.task_status_changed`, which processes registers for tasks), with an optional `when` on one payload field (its value `in` a list, or `notIn` one; a missing field is null), and a `run` mode. `in_same_transaction` (with `faultMode` `rollback_transaction`): before the change commits, `startRunsOnEvents` starts one run per event and record the event is about, batched per process, skipping a record whose run is in progress or that is gone; a run that cannot start fails the change. `after_commit` (no `faultMode`): before the change commits, it queues one `processes.startRunsAfterCommit` job per process and matching event, carrying the process's version; after the commit, the job locks the process and starts those runs in its own transaction, with the version it carries, unless the process was turned off, the record is gone, has a run in progress or already has this event's run (`start_key`, so a retry or a second delivery starts nothing). A job is tried three times; a last failure is logged. Jobs run in no particular order. Each job counts its hop (`tx.hop`): one queued from a job's transaction is one hop further, and none is queued past 10 hops, so processes that trigger each other stop. Either way the run keeps the event (`trigger_event`).
+- An `on_event` trigger names an event its publishing module registered as triggering (`employees.added`, and `tasks.task_created` and `tasks.task_status_changed`, which processes registers for tasks), with an optional `when`: one condition on a payload field (its value `in` a list, or `notIn` one; a missing field is null) or a list of them that must all hold, and a `run` mode. `in_same_transaction` (with `faultMode` `rollback_transaction`): before the change commits, `startRunsOnEvents` starts one run per event and record the event is about, batched per process, skipping a record whose run is in progress or that is gone; a run that cannot start fails the change. `after_commit` (no `faultMode`): before the change commits, it queues one `processes.startRunsAfterCommit` job per process and matching event, carrying the process's version; after the commit, the job locks the process and starts those runs in its own transaction, with the version it carries, unless the process was turned off, the record is gone, has a run in progress or already has this event's run (`start_key`, so a retry or a second delivery starts nothing). A job is tried three times; a last failure is logged. Jobs run in no particular order. Each job counts its hop (`tx.hop`): one queued from a job's transaction is one hop further, and none is queued past 10 hops, so processes that trigger each other stop. A process an admin made never starts on events about tasks a process gave (`process_step_to_do`, `process_page_to_do`), so it cannot start itself. Either way the run keeps the event (`trigger_event`).
 - The daily job (`processes.startDueRuns`, 06:00 London) starts a run for each record whose trigger date is today or up to the trigger's `maxDaysLate` days ago, if it never had a run of that process, one transaction each. It also cancels runs that can no longer run.
 - An admin starts a run by hand for a record of the process's record type (`create` on `process_run` for its subject), whether the process is on or off, unless one is in progress for it. Before the subject's start date, the run counts from their start date.
-- A step waits (`step_waiting_to_start`) without a task until its `after` lets it start; with an empty `after` it starts with the run. An entry naming a step alone is met once that step is completed or skipped; one with `when` only once it is completed with that result code. With `join` `all` (the default) the step starts once every entry is met; with `any`, once one is. A step whose entries can no longer be met (another result, a skipped step that gave none, a step itself not reached) is not reached (`step_not_reached`): it never gets a task, and the steps after it may be not reached in turn. A run branches on the codes of its own version. A definition naming an unknown step, a step itself, a step twice, a cycle, or a result its step does not offer is refused. A step's task goes to its assignee rule's person on the day the step starts (never before the run's start day), else its fallback, with a note when the owner covers a missing manager; with nobody, the step is skipped, and the steps waiting for it start. A rule may name one of the run's record's employee fields (`{ "kind": "record_employee", "field": "example.accountOwner", "otherwise": { "kind": "workspace_owner" } }`), read in the step's transaction; empty, or naming someone who is gone, it falls back. A definition naming an employee field its record type does not list is refused. Due dates count from the run's start day. Due dates count calendar days, or business days by the person's own working weeks and bank holidays, refusing a year with no known bank holidays.
+- A step waits (`step_waiting_to_start`) without a task until its `after` lets it start; with an empty `after` it starts with the run. An entry naming a step alone is met once that step is completed or skipped; one with `when` only once it is completed with that result code. With `join` `all` (the default) the step starts once every entry is met; with `any`, once one is. A step whose entries can no longer be met (another result, a skipped step that gave none, a step itself not reached) is not reached (`step_not_reached`): it never gets a task, and the steps after it may be not reached in turn. A run branches on the codes of its own version. A definition naming an unknown step, a step itself, a step twice, a cycle without `again`, or a result its step does not offer is refused. A step's task goes to its assignee rule's person on the day the step starts (never before the run's start day), else its fallback, with a note when the owner covers a missing manager; with nobody, the step is skipped, and the steps waiting for it start. A rule may name one of the run's record's employee fields (`{ "kind": "record_employee", "field": "example.accountOwner", "otherwise": { "kind": "workspace_owner" } }`), read in the step's transaction; empty, or naming someone who is gone, it falls back. A definition naming an employee field its record type does not list is refused. Due dates count from the run's start day. Due dates count calendar days, or business days by the person's own working weeks and bank holidays, refusing a year with no known bank holidays.
 - A module registers an action with `ProcessActionRegistration`: a zod schema for its params and `run(ctx, tx, { run, step, params })`, and declares its name and params by merging into `ProcessActions`; `modules/index.ts` collects the registrations. A definition naming an unregistered action, params its schema refuses, a `when` on an action step (actions give no result), or a step kind not built yet (`wait`, `subprocess`, `agent`, `end`) is refused. A ready action step completes at once, and its action runs as Broccoli in that transaction once the steps are saved: at a run's start, or in the mark done that made it ready. So an action writes in `tx` and queues jobs only, never another transaction or outside I/O, and needs a lock-order review if it locks records it did not create, since the run's lock is held. If it throws, the whole transaction rolls back: the mark done or in-same-transaction run fails, and an after-commit job retries with every run it starts. An action with nothing to do returns; the step completes. A step not reached runs no action. Run id plus step key is an action's key for idempotency.
 - A step's task (`process_step_to_do`) is marked done with the ordinary task command. Before the commit, processes completes the step from `tasks.task_status_changed`, starts the steps that waited for it or marks them not reached, and finishes the run when every step is completed, skipped or not reached. Steps start under the run's lock, so two people finishing the last two steps a step waits for start it once. It locks the run after the task, never the process; every transaction that locks both takes the task first.
 - Built-in approvals run their self-approval chain in `stepStarter`: `manager_approval` tries manager, owner, another admin (earliest-created employee holding ADMIN, id tie-break), then the requester; `owner_approval` tries owner, another admin, then the requester, never a manager. A fallback sets the step's assignee note. A request with `items` stores them on `process_run_items` from its trigger, gives the deciding task the `items` form, and its one completion service validates every position, reads items live as the decider, stores `process_step_item_results` and marks the task done with the overall outcome (`approved`, `rejected` or `partly_approved`). Bulk approves up to 50 open approval tasks in their own transactions; deciding for the assignee needs `APPROVE_FOR_OTHERS` and a comment.
@@ -389,8 +451,8 @@ Reassigning I-1 to Ben while Sam's task is open cancels Sam's task and gives Ben
 
 - **`processes`:** `key`, `name`, `description`, `active_version_id` (one of its own published versions), `turned_on_at` (null while off).
 - **`process_versions`:** `version`, `status` (`draft` or `published`, one draft per process), `definition_schema_version`, `definition`, `value_bindings` (a manual process's page values by step key and value name; null for others).
-- **`process_runs`:** the version it started with, the record it is about (`record_type`, `record_id`: a record type with process capabilities, today an employee or a task) and its subject (`subject_employee_id`, no foreign key so a removal is noticed; a task's subject, which may be null), how it started, `trigger_date` or `trigger_event` and `start_key` (unique per process, so a trigger starts once), `start_day`, `status` (`in_progress`, `finished`, `cancelled`) with its columns. One run in progress per process and record, except runs a person started (`started_by_person`, with `started_by_user_id`), any number of which may be about one record.
+- **`process_runs`:** the version it started with, the record it is about (`record_type`, `record_id`: a record type with process capabilities, today an employee or a task) and its subject (`subject_employee_id`, no foreign key so a removal is noticed; a task's subject, which may be null), how it started, `trigger_date` or `trigger_event` (for `started_from_form`, the form's answers) and `start_key` (unique per process, so a trigger starts once), `start_day`, `status` (`in_progress`, `finished`, `cancelled`) with its columns. One run in progress per process and record, except runs a person started (`started_by_person`, with `started_by_user_id`, or `started_from_form`), any number of which may be about one record.
 - **`process_run_items`:** an approval request's items, keyed by run and `position` from 1 in request order, once per `(run, record_type, record_id)`; one index on `(record_type, record_id)` reads an item's whole decision trail. Its foreign key to the run does not cascade, as results outlive things.
 - **`process_step_item_results`:** each item's answer in a run's outcome step, keyed by run, step and position; `code` is `approved` or `rejected`, with an optional comment and the deciding and on-behalf-of employees as plain uuids.
 - **`process_run_visits`:** a module process's run's visits, keyed by run and `visit` number: `step_key`, `result` (null for an action step or the open page), `values` (record ids by value name; `recordId` for an action that created a record), `visited_at`, `task_id` (unique, no foreign key: the task giving an open page to its assignee). A run keeps visits or step progress, never both: readers of step progress leave out runs with visits.
-- **`process_run_step_progress`:** a run's progress on each step of its version's definition (the steps themselves live in `process_versions.definition`): one row per step from the run's start: `status`, `task_id` (null while the step waits, set null when the task goes with its assignee), `assignee_note`, `skip_reason`, `finished_at`, `result_code` and `result_comment` (the task's result, once completed).
+- **`process_run_step_progress`:** a run's progress on each step of its version's definition (the steps themselves live in `process_versions.definition`): one row per step from the run's start: `status`, `task_id` (null while the step waits, set null when the task goes with its assignee), `assignee_note`, `skip_reason`, `finished_at`, `overdue_reminded_at` (when its assignee was reminded of the overdue task), `result_code` and `result_comment` (the task's result, once completed).

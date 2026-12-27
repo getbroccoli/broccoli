@@ -14,8 +14,7 @@ import { useSettingsMenu } from "./useSettingsMenu";
 export function SettingsHeader() {
   const pathname = useLocation({ select: ({ pathname }) => pathname });
   const open = openSettingsEntry(useSettingsMenu(), pathname);
-  // A permission profile's page and the tokens page show their own header, with tabs or actions.
-  if (pathname.startsWith("/settings/permissions/") || pathname === "/settings/tokens") return null;
+  if (OWN_HEADER.test(pathname)) return null;
   if (!open) return <PageHeader title={t("settings.title")} />;
   const { entry, page } = open;
   if (entry.pages.length === 1) return <PageHeader title={entry.label} />;
@@ -37,3 +36,6 @@ export function SettingsHeader() {
     />
   );
 }
+
+/** A permission profile's, a process's and the tokens page show their own header, with tabs or actions. */
+const OWN_HEADER = /^\/settings\/(permissions\/|processes\/|tokens$)/;

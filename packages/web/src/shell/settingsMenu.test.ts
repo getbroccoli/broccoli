@@ -15,6 +15,7 @@ it("groups an owner's settings, with the modules from A to Z before Manage modul
       People: ["Employment terms", "Locations", "Departments"],
       "Fields & labels": ["Custom fields", "Labels"],
       Documents: ["Documents"],
+      Processes: ["Processes"],
       Workspace: ["General", "AI", "Email"],
       Permissions: ["Permissions"],
     },

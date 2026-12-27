@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { CHOICE_RESULT_FORM_SCHEMA } from "../../tasks";
-import type { AfterEntry, AssigneeRule } from "./processDefinition";
+import type { AfterEntry, StepAssigneeRule } from "./processDefinition";
 
 /** How many of the steps a step waits for must let it start: every one, or any one. */
 export const STEP_JOINS = ["all", "any"] as const;
@@ -11,7 +11,7 @@ const offsetSchema = z.object({
   unit: z.enum(["calendar_days", "business_days"]),
 });
 
-export const assigneeRuleSchema: z.ZodType<AssigneeRule> = z.lazy(() =>
+export const assigneeRuleSchema: z.ZodType<StepAssigneeRule> = z.lazy(() =>
   z.discriminatedUnion("kind", [
     z.object({
       kind: z.enum(["subject", "subjects_manager", "workspace_owner"]),
@@ -22,13 +22,45 @@ export const assigneeRuleSchema: z.ZodType<AssigneeRule> = z.lazy(() =>
       field: z.string().min(1),
       otherwise: assigneeRuleSchema.optional(),
     }),
+    z.object({
+      kind: z.literal("process_role"),
+      role: z.string().min(1),
+      otherwise: assigneeRuleSchema.optional(),
+    }),
   ]),
 );
 
 const whenFieldSchema = z.string().trim().min(1);
 const whenValuesSchema = z.array(z.string().nullable()).min(1);
 
+const listClauseSchema = z.union([
+  z.object({ field: whenFieldSchema, in: whenValuesSchema }).strict(),
+  z.object({ field: whenFieldSchema, notIn: whenValuesSchema }).strict(),
+]);
+
+const valueClauseSchema = z.union([
+  listClauseSchema,
+  z.object({ field: whenFieldSchema, withinDays: z.number().int().min(1).max(366) }).strict(),
+]);
+
+const formFieldSchema = z
+  .object({
+    key: z.string().regex(/^\w+$/),
+    label: z.string().trim().min(1),
+    kind: z.enum(["text", "date", "choice"]),
+    required: z.boolean().default(false),
+    options: z.array(z.string().trim().min(1)).optional(),
+  })
+  .refine(({ kind, options }) => kind !== "choice" || (options?.length ?? 0) > 0, {
+    path: ["options"],
+  });
+
 const triggerSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("on_form"),
+    about: z.enum(["person_starting", "chosen_person"]),
+    fields: z.array(formFieldSchema),
+  }),
   z.object({
     kind: z.literal("on_record_date"),
     recordType: z.string().min(1),
@@ -50,12 +82,7 @@ function eventTriggerSchema<Shape extends z.ZodRawShape>(runShape: Shape) {
   return z.object({
     kind: z.literal("on_event"),
     event: z.string().min(1),
-    when: z
-      .union([
-        z.object({ field: whenFieldSchema, in: whenValuesSchema }).strict(),
-        z.object({ field: whenFieldSchema, notIn: whenValuesSchema }).strict(),
-      ])
-      .optional(),
+    when: z.union([listClauseSchema, z.array(listClauseSchema)]).optional(),
     ...runShape,
   });
 }
@@ -70,13 +97,26 @@ const afterEntrySchema = z.union([
       .object({ result: z.string().min(1) })
       .nullable()
       .default(null),
+    again: z.literal(true).optional(),
   }),
 ]);
+
+const stepDaySchema = offsetSchema.extend({
+  from: z
+    .union([z.literal("process_start"), z.object({ recordDate: z.string().min(1) })])
+    .optional(),
+});
+
+const stepDueDaySchema = offsetSchema.extend({
+  from: z.union([z.literal("step_start"), ...stepDaySchema.shape.from.unwrap().options]).optional(),
+});
 
 const stepBaseSchema = z.object({
   key: stepKeySchema,
   after: z.array(afterEntrySchema).default([]),
   join: z.enum(STEP_JOINS).default("all"),
+  onlyWhen: z.array(valueClauseSchema).optional(),
+  startOn: stepDaySchema.optional(),
 });
 
 const stepSchema = z.discriminatedUnion("kind", [
@@ -86,7 +126,8 @@ const stepSchema = z.discriminatedUnion("kind", [
       assignee: assigneeRuleSchema,
       title: z.string().trim().min(1),
       description: z.string().nullable().default(null),
-      due: offsetSchema,
+      due: stepDueDaySchema,
+      remindWhenOverdue: z.boolean().optional(),
       resultForm: CHOICE_RESULT_FORM_SCHEMA.nullable().default(null),
       askedBy: z
         .object({ kind: z.literal("event_employee"), field: z.string().trim().min(1) })
@@ -103,10 +144,27 @@ const stepSchema = z.discriminatedUnion("kind", [
 /** A stored definition's shape, filling what may be left out. */
 export const definitionSchema = z.object({
   subject: z.object({ recordType: z.string().min(1) }),
+  roles: z
+    .array(
+      z.object({
+        key: z.string().trim().min(1),
+        name: z.string().trim().min(1),
+        employeeId: z.string().min(1),
+      }),
+    )
+    .optional(),
   trigger: triggerSchema,
   steps: z.array(stepSchema).min(1),
   outcome: z
     .object({ step: stepKeySchema, labels: z.record(z.string(), z.string().min(1)).default({}) })
     .nullable()
     .default(null),
+  approval: z
+    .object({
+      steps: z.array(stepKeySchema).min(1),
+      needed: z.union([z.literal("all"), z.number().int().min(1)]),
+      approvedBy: z.string().min(1),
+    })
+    .nullable()
+    .optional(),
 });

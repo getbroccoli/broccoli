@@ -42,13 +42,18 @@ export interface ProcessRunStep {
   assigneeNote: RunStep["assigneeNote"];
   skipReason: RunStep["skipReason"];
   finishedAt: Date | null;
-  result: TaskResult | null;
-  task: {
-    id: string;
-    assigneeEmployeeId: string;
-    dueDate: CalendarDate | null;
-    status: TaskStatus;
-  } | null;
+  result: ProcessRunStepResult | null;
+  task: ProcessRunTask | null;
+}
+
+/** What a step's task was given, with the words of the button pressed. */
+export type ProcessRunStepResult = TaskResult & { label: string };
+
+export interface ProcessRunTask {
+  id: string;
+  assigneeEmployeeId: string;
+  dueDate: CalendarDate | null;
+  status: TaskStatus;
 }
 
 /** A run and its steps, in the order its version lists them. */

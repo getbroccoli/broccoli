@@ -963,6 +963,19 @@ extend type ProcessRunOutcome {
   decidedBy: Employee
 }
 
+extend type ProcessRun {
+  "Who the run is about, when it is about someone."
+  subject: Employee
+}
+
+extend type ProcessRunTask {
+  assignee: Employee
+}
+
+extend type ProcessRunDeadlineChange {
+  assignee: Employee
+}
+
 extend type Task {
   "Who holds it: the one person who can do it."
   assignee: Employee!

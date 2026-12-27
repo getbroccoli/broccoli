@@ -135,3 +135,8 @@ function rememberModuleProfile(cache: ApolloCache, profile: PermissionProfile): 
 function byLabel(left: { label: string }, right: { label: string }): number {
   return left.label.toLowerCase() < right.label.toLowerCase() ? -1 : 1;
 }
+
+/** Removes a process that went with its only draft from the cached list. */
+export function forgetProcess(cache: ApolloCache, id: string): void {
+  evictRecord(cache, "Process", id);
+}

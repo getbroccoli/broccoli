@@ -1,24 +1,21 @@
 import type { Logger } from "@getbroccoli/sdk";
-import { addDays, type CalendarDate, dateInLondon } from "@getbroccoli/sdk/dates";
+import { type CalendarDate, dateInLondon } from "@getbroccoli/sdk/dates";
 import { isUniqueViolation, type Orm, type Transact, type Tx } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { processRepository, type StoredProcess } from "../db";
 import type { TaskService } from "../../tasks";
-import {
-  dueTriggerDate,
-  type ProcessRun,
-  type ProcessRunFields,
-  type RecordDateTrigger,
-} from "../domain";
+import type { ProcessRun, ProcessRunFields } from "../domain";
+import type { RunDeadlineService } from "./runDeadlineService";
 import { lockRunWithOpenTasks, type RunLifecycleService } from "./runLifecycleService";
-import type { DefinitionReader, ProcessRecordTypes, RunStarter } from "./runStarter";
+import type { DefinitionReader, RunStarter } from "./runStarter";
 
 /** Broccoli's daily pass over processes. */
 export interface DueRunService {
   /**
-   * Starts the runs whose record date has come and cancels runs in progress that can no longer run.
-   * One run per transaction, so one failure stops no other.
+   * Starts the runs whose record date has come, and the steps whose start day has; reminds of
+   * overdue tasks, and cancels runs in progress that can no longer run. One run per transaction, so
+   * one failure stops no other.
    */
   startDueRuns(
     ctx: SecurityContext,
@@ -33,7 +30,7 @@ interface DueRunDependencies {
   tasks: TaskService;
   starter: RunStarter;
   lifecycle: RunLifecycleService;
-  recordTypes: ProcessRecordTypes;
+  deadlines: Pick<RunDeadlineService, "remindOfOverdueTasks">;
   definitionOf: DefinitionReader;
 }
 
@@ -42,6 +39,8 @@ export function createDueRunService(dependencies: DueRunDependencies): DueRunSer
   return {
     async startDueRuns(ctx, today) {
       ctx.requireSystem();
+      // Listed first: a run this pass starts is checked from the next pass on.
+      const inProgress = await processRepository(orm).listRunsInProgress();
       let runsStarted = 0;
       for (const process of await processRepository(orm).listProcesses()) {
         if (!process.turnedOnAt) continue;
@@ -56,9 +55,9 @@ export function createDueRunService(dependencies: DueRunDependencies): DueRunSer
         }
       }
       let runsCancelled = 0;
-      for (const run of await processRepository(orm).listRunsInProgress()) {
+      for (const run of inProgress) {
         try {
-          const checked = await transact((tx) => checkRun(dependencies, tx, run.id));
+          const checked = await transact((tx) => checkRun(dependencies, tx, run.id, today));
           if (checked === LEFT_FOR_NEXT_PASS) {
             logger.info({ runId: run.id }, "Process run check left for the next pass");
           }
@@ -100,19 +99,24 @@ async function startDueRunsOf(
 }
 
 /**
- * Cancels the run if it can no longer run, taking its open tasks before the run, as a task's
- * change does: the run this pass cancelled or left running; null when it ended or went since the
- * list, such as by a withdrawal; `LEFT_FOR_NEXT_PASS` when its open tasks changed meanwhile.
+ * Cancels the run if it can no longer run; else reminds of its overdue tasks, then starts its steps
+ * whose start day has come, so no task is given and called overdue at once. Takes its open tasks
+ * before the run, as a task's change does. The run this pass cancelled or left running; null when it
+ * ended or went since the list, such as by a withdrawal; `LEFT_FOR_NEXT_PASS` when its open tasks
+ * changed meanwhile.
  */
 async function checkRun(
-  { tasks, lifecycle }: DueRunDependencies,
+  { tasks, lifecycle, deadlines }: DueRunDependencies,
   tx: Tx,
   runId: string,
+  today: CalendarDate,
 ): Promise<ProcessRun | typeof LEFT_FOR_NEXT_PASS | null> {
   const { run, tasksChanged } = await lockRunWithOpenTasks(tasks, tx, runId);
   if (run?.status !== "in_progress") return null;
   if (tasksChanged) return LEFT_FOR_NEXT_PASS;
-  return lifecycle.cancelIfCannotRun(tx, run);
+  const checked = await lifecycle.cancelIfCannotRun(tx, run);
+  await deadlines.remindOfOverdueTasks(tx, checked, today);
+  return lifecycle.startStepsDueBy(tx, checked, today);
 }
 
 /** Starts one record's run in its own transaction; logs a failure instead of throwing. */
@@ -148,7 +152,7 @@ async function startOne(
  * still due and without a run: either may have changed since the pass looked.
  */
 async function startIfStillDue(
-  { starter, recordTypes, definitionOf }: DueRunDependencies,
+  { starter, definitionOf }: DueRunDependencies,
   tx: Tx,
   { processId, recordId, today }: { processId: string; recordId: string; today: CalendarDate },
 ): Promise<ProcessRunFields | null> {
@@ -159,14 +163,18 @@ async function startIfStillDue(
   const definition = definitionOf(process.activeVersion);
   const { trigger } = definition;
   if (trigger.kind !== "on_record_date") return null;
-  const triggerDate = await stillDueOn(recordTypes, tx, trigger, recordId, {
-    today,
-    turnedOnDay: dateInLondon(process.turnedOnAt),
-  });
+  const [stillDue] = await starter.findDue(
+    tx,
+    trigger,
+    { today, turnedOnDay: dateInLondon(process.turnedOnAt) },
+    // Held, so the assignees its run reads match the date that started it.
+    [recordId],
+  );
   const subjects = await starter.readRecordSubjects(tx, trigger.recordType, [recordId]);
   const hasRun =
     (await processes.findRecordsWithRuns(processId, trigger.recordType, [recordId])).size > 0;
-  if (!triggerDate || !subjects.has(recordId) || hasRun) return null;
+  if (!stillDue || !subjects.has(recordId) || hasRun) return null;
+  const { triggerDate } = stillDue;
   const [run] = await starter.startMany(tx, [
     {
       process,
@@ -182,27 +190,6 @@ async function startIfStillDue(
     },
   ]);
   return run!;
-}
-
-/** The trigger date of the record's date, read again, if it still triggers a run today. */
-async function stillDueOn(
-  recordTypes: ProcessRecordTypes,
-  tx: Tx,
-  trigger: RecordDateTrigger,
-  recordId: string,
-  days: { today: CalendarDate; turnedOnDay: CalendarDate },
-): Promise<CalendarDate | null> {
-  // A trigger's offset counts calendar days, so a date that triggers today lies in this window.
-  const { amount } = trigger.offset;
-  const dates = await recordTypes[trigger.recordType]!.findByDateBetween!(tx, {
-    field: trigger.dateField,
-    from: addDays(days.today, -amount - trigger.maxDaysLate),
-    until: addDays(days.today, -amount),
-    // Held, so the assignees its run reads match the date that started it.
-    recordIds: [recordId],
-  });
-  const date = dates.get(recordId);
-  return date ? dueTriggerDate(trigger, date, days) : null;
 }
 
 function errorKind(error: unknown): string | undefined {

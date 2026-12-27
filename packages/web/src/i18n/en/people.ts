@@ -1,6 +1,7 @@
 /** English copy under `people.*`. */
 export const peopleEn = {
   "people.title": "People",
+  "people.employeeField.choose": "Choose a person",
   "people.search.find": "Find “{text}” in people",
   "people.filter.department.label": "Filter by department",
   "people.filter.department.title": "Department",

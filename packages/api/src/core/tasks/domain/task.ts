@@ -98,6 +98,12 @@ export class Task implements Readonly<TaskFields> {
     return this.with({ status: "cancelled", cancelledAt: now, cancelReason: reason });
   }
 
+  /** Trusted, for processes: an open task's due date moves with the date it counts from. */
+  withDueDate(dueDate: CalendarDate | null): Task {
+    this.refuseClosed();
+    return this.with({ dueDate });
+  }
+
   /** Only the person who asked deletes a to-do, while it is open; a feature's task stays with its feature. */
   requireDeletableBy(employeeId: string): void {
     if (this.type !== MANUAL_TO_DO) {

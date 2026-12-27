@@ -62,6 +62,7 @@ export async function appendStatusChange(
 ) {
   tx.publish("tasks.task_status_changed", {
     taskId: after.id,
+    type: after.type,
     from: before.status,
     to: after.status,
     byEmployeeId: ctx.user?.employeeId ?? null,

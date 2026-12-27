@@ -38,6 +38,7 @@ export type {
   ProcessActionRegistration,
   ProcessActionRegistrations,
   ProcessActions,
+  ProcessRunDetails,
   ProcessService,
 } from "./app";
 import {

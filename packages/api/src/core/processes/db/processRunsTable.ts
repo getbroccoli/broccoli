@@ -81,11 +81,11 @@ export const processRuns = pgTable(
     uniqueIndex("process_runs_start_key_unique")
       .on(table.processId, table.startKey)
       .where(sql`${table.startKey} is not null`),
-    // A person may run a manual process on one record several times at once.
+    // A person may run a manual process on one record, or send a form, several times at once.
     uniqueIndex(RUN_IN_PROGRESS_PER_RECORD)
       .on(table.processId, table.recordType, table.recordId)
       .where(
-        sql`${table.status} = 'in_progress' and ${table.startCause} not in ('started_by_person', 'started_by_public_visitor')`,
+        sql`${table.status} = 'in_progress' and ${table.startCause} not in ('started_by_person', 'started_by_public_visitor', 'started_from_form')`,
       ),
     index("process_runs_process_status_idx").on(table.processId, table.status),
     // Whether a record ever had a run of the process, which the daily job asks for each due record.
@@ -97,7 +97,7 @@ export const processRuns = pgTable(
     ),
     check(
       "process_runs_start_cause_known",
-      sql`${table.startCause} in ('started_on_record_date', 'started_by_admin', 'started_on_event', 'started_by_person', 'started_by_public_visitor')`,
+      sql`${table.startCause} in ('started_on_record_date', 'started_by_admin', 'started_on_event', 'started_by_person', 'started_by_public_visitor', 'started_from_form')`,
     ),
     ...starterChecks(table),
     check(
@@ -133,7 +133,7 @@ function starterChecks(
     ),
     check(
       "process_runs_trigger_event_follows_start_cause",
-      sql`(${table.startCause} = 'started_on_event') = (${table.triggerEvent} is not null)`,
+      sql`(${table.startCause} in ('started_on_event', 'started_from_form')) = (${table.triggerEvent} is not null)`,
     ),
   ];
 }
@@ -159,6 +159,8 @@ export const runStepProgress = pgTable(
     /** The task's result, kept here as removing the assignee takes the task. */
     resultCode: text("result_code"),
     resultComment: text("result_comment"),
+    /** When its assignee was reminded that the task is overdue; once per start of the step. */
+    overdueRemindedAt: timestamp("overdue_reminded_at", { withTimezone: true }),
   },
   (table) => [
     primaryKey({ columns: [table.runId, table.stepKey] }),
@@ -181,7 +183,7 @@ export const runStepProgress = pgTable(
       sql`(${table.status} in ('step_waiting_to_start', 'step_awaiting_task_completion')) = (${table.finishedAt} is null)
         and (${table.status} not in ('step_waiting_to_start', 'step_not_reached') or ${table.taskId} is null)
         and (${table.status} = 'step_skipped') = (${table.skipReason} is not null)
-        and (${table.skipReason} is null or ${table.skipReason} = 'no_assignee_for_step')
+        and (${table.skipReason} is null or ${table.skipReason} in ('no_assignee_for_step', 'condition_not_met', 'approval_already_decided'))
         and (${table.resultCode} is null or ${table.status} = 'step_completed')
         and (${table.resultComment} is null or ${table.resultCode} is not null)`,
     ),
@@ -222,7 +224,7 @@ export function toRunStep({
   resultCode,
   resultComment,
   ...row
-}: typeof runStepProgress.$inferSelect): RunStep {
+}: Omit<typeof runStepProgress.$inferSelect, "overdueRemindedAt">): RunStep {
   return {
     ...row,
     result: resultCode === null ? null : { code: resultCode, comment: resultComment },

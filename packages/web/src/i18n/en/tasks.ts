@@ -60,6 +60,8 @@ export const tasksEn = {
   "tasks.panel.ifDecide": "If you decide",
   "tasks.panel.ifDecideAsker":
     "{name} sees your decision and comment in Tasks, and may get them by email.",
+  "tasks.panel.ifAnswer": "If you answer",
+  "tasks.panel.ifAnswerProcess": "The process goes on with your answer.",
   "tasks.panel.from": "Where it came from",
   "tasks.panel.attachmentsFailed": "The attachments could not load.",
   "tasks.approval.askedBy": "Asked by {name} on {date}",
@@ -103,6 +105,7 @@ export const tasksEn = {
   "tasks.history.created": "asked for “{title}”",
   "tasks.history.title": "Title",
   "tasks.history.status": "Status",
+  "tasks.history.dueDate": "Due date",
   "tasks.history.markedDone": "marked it done",
   "tasks.history.decided": "decided",
   "tasks.history.cancelled": "cancelled it",

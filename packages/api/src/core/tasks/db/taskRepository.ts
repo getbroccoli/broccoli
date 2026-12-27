@@ -29,6 +29,8 @@ export interface TaskRepository {
   saveFieldValues(id: string, fields: CustomFieldValues): Promise<Task>;
   /** Writes the task's status and the columns that follow it, its result among them. */
   saveStatus(task: Task): Promise<Task>;
+  /** Writes an open task's due date. */
+  saveDueDate(task: Pick<Task, "id" | "dueDate">): Promise<Task>;
   /**
    * The tasks the employee holds or asked for that are open, or that were done or cancelled
    * at or after `closedSince`.
@@ -134,6 +136,15 @@ export function taskRepository(db: Orm | Tx): TaskRepository {
           resultComment: result?.comment ?? null,
           updatedAt: new Date(),
         })
+        .where(eq(tasks.id, id))
+        .returning(TASK_COLUMNS);
+      return toTask(row!);
+    },
+
+    async saveDueDate({ id, dueDate }) {
+      const [row] = await orm
+        .update(tasks)
+        .set({ dueDate, updatedAt: new Date() })
         .where(eq(tasks.id, id))
         .returning(TASK_COLUMNS);
       return toTask(row!);

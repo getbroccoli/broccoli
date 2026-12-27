@@ -213,13 +213,13 @@ test("marking a task done starts a process carrying the person who acted", async
   ]);
 });
 
-test("a run's tasks start another process in the same transaction", async ({ orm }) => {
+test("a run's tasks start a module's process in the same transaction", async ({ orm }) => {
   const first = await seedProcess(orm, {
     key: "welcome",
     definition: eventProcess("employees.added"),
   });
   const definition = eventProcess("tasks.task_created", { field: "sourceKey", in: [first.key] });
-  const second = await seedProcess(orm, { key: "follow_up", definition });
+  const second = await seedProcess(orm, { key: "example/follow_up", definition });
   const transact = transactWithProcesses(orm, { today });
 
   const added = await employeeServices(orm, { transact }).createEmployee(ADMIN, {

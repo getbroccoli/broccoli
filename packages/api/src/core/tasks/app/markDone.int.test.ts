@@ -120,6 +120,7 @@ test("publishes a status change with the assignee who marked the task done", asy
       type: "tasks.task_status_changed",
       payload: {
         taskId: task.id,
+        type: task.type,
         from: "to_do",
         to: "done",
         byEmployeeId: assignee.id,
@@ -151,7 +152,14 @@ test("stores and publishes the result with a readable completion history line", 
   expect(events).toEqual([
     {
       type: "tasks.task_status_changed",
-      payload: { taskId: task.id, from: "to_do", to: "done", byEmployeeId: assignee.id, result },
+      payload: {
+        taskId: task.id,
+        type: task.type,
+        from: "to_do",
+        to: "done",
+        byEmployeeId: assignee.id,
+        result,
+      },
     },
   ]);
 });

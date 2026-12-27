@@ -21,6 +21,22 @@ it("lists the custom fields a module process assigns to and writes", () => {
   ]);
 });
 
+it("lists no person field for a page the person running the process answers", () => {
+  const [uses] = moduleProcessFieldUses(
+    [
+      {
+        moduleId: "acme.fleet",
+        key: "dispatch",
+        subjectRecordType: null,
+        steps: [{ ...review, assignee: null }],
+      },
+    ],
+    actions,
+  );
+
+  expect(uses!.employeeFields).toEqual([]);
+});
+
 const review: CheckedPageStep = {
   key: "review",
   page: {

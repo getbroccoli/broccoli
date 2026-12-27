@@ -217,6 +217,7 @@
       "src/lib/listPage",
       "src/lib/modules",
       "src/lib/useCopyToClipboard",
+      "src/lib/useDebouncedValue",
       "src/lib/useSessionChange",
       "src/shell"
     ],
@@ -276,9 +277,11 @@
     ],
     "src/features/processes": [
       "src/__generated__",
+      "src/features/employees",
       "src/features/pageView",
       "src/i18n",
-      "src/lib/postJson"
+      "src/lib/postJson",
+      "src/shell"
     ]
   },
   "deepImports": ["src/__generated__", "src/routes"],

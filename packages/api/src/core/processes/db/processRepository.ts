@@ -81,7 +81,7 @@ export interface ProcessRepository {
   readRunsWithSteps(ids: readonly string[]): Promise<ProcessRun[]>;
   /** Writes the run and its steps' status. */
   saveRun(run: ProcessRun): Promise<void>;
-  /** The runs of the process whose subject is in `scope`, newest first; FORBIDDEN for "none". */
+  /** The newest 100 runs of the process whose subject is in `scope`, newest first; FORBIDDEN for "none". */
   listRuns(processId: string, scope: RecordScope): Promise<ProcessRunFields[]>;
   /** Every run in progress of every process, but those of manual processes. */
   listRunsInProgress(): Promise<ProcessRunFields[]>;
@@ -253,10 +253,16 @@ export function processRepository(db: Orm | Tx): ProcessRepository {
         .set({ ...run, updatedAt: new Date() })
         .where(eq(processRuns.id, run.id));
       // Only what a run changes: a step's task reference is the database's to clear.
-      for (const { runId, stepKey, status, finishedAt, result } of steps) {
+      for (const { runId, stepKey, status, skipReason, finishedAt, result } of steps) {
         await orm
           .update(runStepProgress)
-          .set({ status, finishedAt, ...resultColumnsOf({ result }) })
+          .set({
+            status,
+            skipReason,
+            finishedAt,
+            ...resultColumnsOf({ result }),
+            ...(status === "step_waiting_to_start" && NOT_STARTED),
+          })
           .where(and(eq(runStepProgress.runId, runId), eq(runStepProgress.stepKey, stepKey)));
       }
     },
@@ -271,7 +277,8 @@ export function processRepository(db: Orm | Tx): ProcessRepository {
             inRecordScope(scope, processRuns.subjectEmployeeId),
           ),
         )
-        .orderBy(desc(processRuns.createdAt), desc(processRuns.id));
+        .orderBy(desc(processRuns.createdAt), desc(processRuns.id))
+        .limit(LISTED_RUNS);
     },
 
     async listRunsInProgress() {
@@ -335,3 +342,9 @@ export function processRepository(db: Orm | Tx): ProcessRepository {
     },
   };
 }
+
+/** What a step that waits again, to be repeated, leaves behind. */
+const NOT_STARTED = { taskId: null, assigneeNote: null, overdueRemindedAt: null };
+
+// shortcut: older runs are not listed, page the list once a customer needs them.
+const LISTED_RUNS = 100;

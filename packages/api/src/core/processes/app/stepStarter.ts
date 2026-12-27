@@ -1,30 +1,39 @@
 import type { Logger } from "@getbroccoli/sdk";
 import type { CalendarDate } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
-import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 
 import type { TaskService } from "../../tasks";
 import { processRepository, processVersionRepository, runStepRepository } from "../db";
 import {
   type ActionStep,
+  type AssigneeCandidates,
   type ProcessDefinition,
   type ProcessRun,
   type ProcessRunFields,
   decideWaitingSteps,
+  filled,
   readStoredDefinition,
   recordEmployeeFields,
   type RunStep,
+  settleSteps,
   startReadySteps,
+  type StepDayAnchors,
+  stepGateOf,
   type StepStart,
+  type TaskStep,
   type TriggerEvent,
+  waitingRow,
+  withApprovalProgress,
 } from "../domain";
 import type { PeoplePort, RunSubject, WorkingCalendarsPort } from "../ports";
 import { approvalRequesterOf, assigneeFrom, logApprovalFallbacks } from "./approvalStepAssignment";
 import { readAssigneeCandidates } from "./readAssigneeCandidates";
+import { dropTasksOfSettledSteps } from "./runCancellation";
 import type { RegisteredActions } from "../domain";
+import { runActions } from "./runStepActions";
+import { readStepDayAnchors } from "./readStepDayAnchors";
 import type { DefinitionReader, ProcessRecordTypes } from "./runStarter";
-import { filled } from "./stepTaskText";
-import { createStepTasks, type StepsPlan, waitingRow, withTaskIds } from "./stepTasks";
+import { createStepTasks, type StepsPlan, withTaskIds } from "./stepTasks";
 
 export { PROCESS_STEP_TO_DO } from "./stepTasks";
 
@@ -46,8 +55,20 @@ export interface StepStarter {
    * can not reached, and saves them. Returns the run with them, finished when nothing is left to do.
    */
   startReadySteps(tx: Tx, run: ProcessRun, day: CalendarDate): Promise<ProcessRun>;
-  /** Each step's title as its task gets it, in the order the run's version lists the steps. */
-  stepTitles(tx: Tx, run: ProcessRunFields): Promise<Map<string, string>>;
+  /** What the run's version does with its steps after some completed: repeats or closes them. */
+  readSettle(
+    tx: Tx,
+    run: ProcessRunFields,
+    now: Date,
+  ): Promise<(steps: readonly RunStep[]) => RunStep[]>;
+  /** Each step's title as its task gets it and its results, in the order the run's version lists the steps. */
+  stepWordings(tx: Tx, run: ProcessRunFields): Promise<Map<string, StepWording>>;
+}
+
+/** What a run shows of a step whose task is gone or not there yet. */
+export interface StepWording {
+  title: string;
+  resultForm: TaskStep["task"]["resultForm"];
 }
 
 /** What a new run's first steps need, before the run is stored. */
@@ -70,6 +91,7 @@ export interface FirstSteps {
   /** Action steps completed with the run, whose actions run once it is stored. */
   completedActions: ActionStep[];
   progress: RunStep[];
+  anchors: StepDayAnchors;
 }
 
 /** A stored new run with its first steps, to save. */
@@ -90,8 +112,7 @@ export interface StepStarterDependencies {
 }
 
 export function createStepStarter(dependencies: StepStarterDependencies): StepStarter {
-  const { tasks, people, workingCalendars, recordTypes, logger } = dependencies;
-  const taskMaker = { tasks, workingCalendars };
+  const { tasks, people, recordTypes, logger } = dependencies;
   return {
     async planFirstSteps(tx, runs) {
       const candidates = await readAssigneeCandidates(
@@ -105,23 +126,35 @@ export function createStepStarter(dependencies: StepStarterDependencies): StepSt
             record,
             processKey,
             requesterEmployeeId: approvalRequesterOf(processKey, builtIn, triggerEvent),
+            roles: definition.roles,
           }),
         ),
       );
+      const anchors = await readStepDayAnchors(
+        dependencies,
+        tx,
+        runs.map((run) => ({ ...run, today: run.startDay })),
+      );
       const now = new Date();
-      return runs.map(({ definition, processKey, builtIn, triggerEvent }, index) =>
-        startReadySteps(
+      return runs.map(({ definition, processKey, builtIn, triggerEvent }, index) => ({
+        ...startReadySteps(
           definition.steps,
           definition.steps.map(({ key }) => waitingRow(key)),
           assigneeFrom(candidates[index]!, { processKey, builtIn, triggerEvent }),
           now,
+          stepGateOf(definition, triggerEvent, anchors[index]!),
         ),
-      );
+        anchors: anchors[index]!,
+      }));
     },
 
     async saveFirstSteps(tx, runs) {
-      const plans = runs.map(({ first, ...run }) => ({ ...run, starts: first.starts }));
-      const taskIds = await createStepTasks(taskMaker, tx, plans);
+      const plans = runs.map(({ first, ...run }) => ({
+        ...run,
+        starts: first.starts,
+        anchors: first.anchors,
+      }));
+      const taskIds = await createStepTasks(tasks, tx, plans);
       const progress = runs.map(({ run, first }) =>
         first.progress.map((row) => ({ ...row, runId: run.id })),
       );
@@ -147,7 +180,13 @@ export function createStepStarter(dependencies: StepStarterDependencies): StepSt
       }
     },
 
-    async stepTitles(tx, run) {
+    async readSettle(tx, run, now) {
+      const [version] = await processVersionRepository(tx).findVersions([run.processVersionId]);
+      const definition = readStoredDefinition(version!.schemaVersion, version!.definition);
+      return (steps) => settleSteps(definition, steps, now);
+    },
+
+    async stepWordings(tx, run) {
       const [version] = await processVersionRepository(tx).findVersions([run.processVersionId]);
       // Titles show runs that may have ended long ago, so they read the version's shape alone.
       const { steps } = readStoredDefinition(version!.schemaVersion, version!.definition);
@@ -157,8 +196,11 @@ export function createStepStarter(dependencies: StepStarterDependencies): StepSt
           step.key,
           // An action step has no title of its own yet; its action's name stands for it.
           step.kind === "task"
-            ? filled(step.task.title, subject, run.triggerEvent)
-            : step.action.name,
+            ? {
+                title: filled(step.task.title, subject, run.triggerEvent),
+                resultForm: step.task.resultForm,
+              }
+            : { title: step.action.name, resultForm: null },
         ]),
       );
     },
@@ -175,19 +217,42 @@ async function startReadyStepsOf(
   run: ProcessRun,
   day: CalendarDate,
 ): Promise<ProcessRun> {
-  const { people, definitionOf, recordTypes } = dependencies;
+  const { definitionOf } = dependencies;
   if (!run.steps.some(({ status }) => status === "step_waiting_to_start")) return run;
-  const processes = processRepository(tx);
   const [version] = await processVersionRepository(tx).findVersions([run.processVersionId]);
   const definition = definitionOf(version!);
-  const { ready, notReached } = decideWaitingSteps(definition.steps, run.steps);
+  const { ready, notReached } = decideWaitingSteps(
+    definition.steps,
+    withApprovalProgress(run.steps, definition.approval),
+  );
   if (ready.length + notReached.length === 0) return run;
+  const now = new Date();
+  const { candidates, ...known } = await readStepsPlan(dependencies, tx, { run, definition, day });
+  const { processKey, builtIn, triggerEvent } = known;
+  const next = startReadySteps(
+    definition.steps,
+    run.steps,
+    assigneeFrom(candidates, { processKey, builtIn, triggerEvent }),
+    now,
+    stepGateOf(definition, triggerEvent, known.anchors),
+  );
+  logStartedFallbacks(dependencies, { run, processKey, builtIn, next });
+  const plan: StepsPlan = { ...known, starts: next.starts };
+  return saveDecidedSteps(dependencies, tx, { run, plan, next, now });
+}
+
+/** What starting the run's steps on `day` needs besides the steps: who may do them and their days. */
+async function readStepsPlan(
+  dependencies: StepStarterDependencies,
+  tx: Tx,
+  { run, definition, day }: { run: ProcessRun; definition: ProcessDefinition; day: CalendarDate },
+): Promise<Omit<StepsPlan, "starts"> & { candidates: AssigneeCandidates }> {
+  const { people, recordTypes } = dependencies;
+  const { triggerEvent, startDay } = run;
   const subject = await readSubject(people, tx, run);
   const record = { recordType: run.recordType, recordId: run.recordId };
-  const now = new Date();
-  const [process] = await processes.findProcessesByIds([run.processId]);
-  const processKey = process!.key;
-  const builtIn = process!.builtIn;
+  const [process] = await processRepository(tx).findProcessesByIds([run.processId]);
+  const { key: processKey, builtIn } = process!;
   const [candidates] = await readAssigneeCandidates({ people, recordTypes }, tx, [
     {
       subject,
@@ -195,28 +260,25 @@ async function startReadyStepsOf(
       employeeFields: recordEmployeeFields(definition),
       record,
       processKey,
-      requesterEmployeeId: approvalRequesterOf(processKey, builtIn, run.triggerEvent),
+      requesterEmployeeId: approvalRequesterOf(processKey, builtIn, triggerEvent),
+      roles: definition.roles,
     },
   ]);
-  const next = startReadySteps(
-    definition.steps,
-    run.steps,
-    assigneeFrom(candidates!, { processKey, builtIn, triggerEvent: run.triggerEvent }),
-    now,
-  );
-  logStartedFallbacks(dependencies, { run, processKey, builtIn, next });
-  const plan: StepsPlan = {
+  const [anchors] = await readStepDayAnchors(dependencies, tx, [
+    { definition, subject, record, startDay, today: day },
+  ]);
+  return {
+    candidates: candidates!,
     run,
     record,
     processKey,
     builtIn,
-    triggerEvent: run.triggerEvent,
+    triggerEvent,
     subject,
-    startDay: run.startDay,
+    startDay,
     definition,
-    starts: next.starts,
+    anchors: anchors!,
   };
-  return saveDecidedSteps(dependencies, tx, { run, plan, next, now });
 }
 
 async function saveDecidedSteps(
@@ -234,15 +296,20 @@ async function saveDecidedSteps(
     now: Date;
   },
 ): Promise<ProcessRun> {
-  const { tasks, workingCalendars } = dependencies;
   const statusBefore = new Map(run.steps.map(({ stepKey, status }) => [stepKey, status]));
+  const changes = next.progress.filter(
+    ({ stepKey, status }) => status !== statusBefore.get(stepKey),
+  );
+  // Every ready step waits for its start day.
+  if (changes.length === 0) return run;
   const [decided] = withTaskIds(
     [plan],
-    [next.progress.filter(({ stepKey, status }) => status !== statusBefore.get(stepKey))],
-    await createStepTasks({ tasks, workingCalendars }, tx, [plan]),
+    [changes],
+    await createStepTasks(dependencies.tasks, tx, [plan]),
   );
   await runStepRepository(tx).saveDecidedSteps(decided!);
   const changed = run.withDecidedSteps(decided!, now);
+  await dropTasksOfSettledSteps(dependencies.tasks, tx, { run, completed: changed });
   await runActions(dependencies, tx, changed, next.completedActions);
   return changed;
 }
@@ -274,38 +341,7 @@ function logStartedFallbacks(
   );
 }
 
-/**
- * Runs the actions of these completed steps in order, as Broccoli. A failure is logged with its
- * step and rethrown, so the transaction that completed them rolls back.
- */
-async function runActions(
-  { actions, logger }: Pick<StepStarterDependencies, "actions" | "logger">,
-  tx: Tx,
-  run: ProcessRunFields,
-  steps: readonly ActionStep[],
-): Promise<void> {
-  for (const { key, action } of steps) {
-    try {
-      const system = PrincipalSecurityContext.system();
-      await actions[action.name]!.run(system, tx, {
-        run,
-        step: { key },
-        params: action.params,
-        author: system,
-        cause: { kind: "PROCESS_RUN", ref: run.id },
-      });
-    } catch (error) {
-      const kind = (error as Error | undefined)?.constructor?.name;
-      logger.error(
-        { runId: run.id, stepKey: key, action: action.name, kind },
-        "Process action failed, so its transaction rolls back",
-      );
-      throw error;
-    }
-  }
-}
-
-async function readSubject(
+export async function readSubject(
   people: PeoplePort,
   tx: Tx,
   { subjectEmployeeId }: ProcessRunFields,
