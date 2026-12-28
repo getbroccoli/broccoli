@@ -100,8 +100,11 @@ it.each([
   expect(setupStepPage(step, flow(mode, mode === "MANAGED", true))).toBe("/setup/ai");
 });
 
-it.each([true, false])("leaves Setup AI out of a sandbox, which has no AI (fresh: %s)", (fresh) => {
-  expect(nextPage("start", flow("SANDBOX", true, fresh))).not.toBe("/setup/ai");
+it.each([
+  [true, "/setup/ready"],
+  [false, "/setup/import"],
+])("leaves Setup AI out of a sandbox, which has no AI (fresh: %s)", (fresh, destination) => {
+  expect(nextPage("start", flow("SANDBOX", true, fresh))).toBe(destination);
 });
 
 it("sends a signed-out visitor without setup to login with their destination", () => {

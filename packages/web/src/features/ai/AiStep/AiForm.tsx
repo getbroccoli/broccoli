@@ -50,6 +50,7 @@ export function AiForm({ ai }: Props) {
   const [run, isContinuing] = useRouteAction();
   // Choosing the agent checks nothing, so it fails only in ways `failureOf` words as a retry.
   const failed =
+    !isContinuing &&
     triedSource === source &&
     (source === "EXTERNAL_AGENT"
       ? choosing.error || choosing.payloadError

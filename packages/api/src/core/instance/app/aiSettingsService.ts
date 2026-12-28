@@ -143,8 +143,7 @@ export function createAiSettingsService({
         throw invalidInput([{ field: "source", code: "invalid" }]);
       }
       const givenKey = openRouterKey?.trim() || undefined;
-      const { step } = await instanceRepository(orm).readInstance();
-      const readsFiles = step !== "owner" && step !== "ready";
+      const readsFiles = (await instanceRepository(orm).readInstance()).isImportOpen();
       if (source === "openrouter") {
         const key = givenKey ?? (await readConfig(orm)).openRouterKey?.key ?? null;
         if (readsFiles || givenKey || key === null) await checkOpenRouter(openRouter.url, key);
