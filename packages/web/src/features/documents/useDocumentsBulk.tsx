@@ -7,11 +7,13 @@ import { MoveDocumentDialog } from "./MoveDocumentDialog";
 
 /**
  * Selecting a table's documents to move or delete together. Only documents on screen count as
- * selected, so nothing out of sight changes. `ownedOf` answers null for a row that is no document.
+ * selected, so nothing out of sight changes. `ownedOf` answers null for a row that is no document;
+ * `disabled` holds the checkboxes while the rows are an earlier answer's.
  */
 export function useDocumentsBulk<Row>(
   rows: readonly Row[],
   ownedOf: (row: Row) => OwnedDocument | null,
+  disabled = false,
 ) {
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   // What an open dialog changes, kept as its documents leave the list one by one.
@@ -28,6 +30,7 @@ export function useDocumentsBulk<Row>(
     selection: {
       selectedIds: new Set(selected.map(({ document }) => document.id)),
       onChange: setPicked,
+      disabled,
       canSelect: (row: Row) => {
         const owned = ownedOf(row);
         return owned !== null && isChangeable(owned);

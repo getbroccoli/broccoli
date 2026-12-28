@@ -64,7 +64,7 @@ export function refusalText(error: unknown): string | null {
   return changeFailureText({ error, payloadError });
 }
 
-/** Whether a document change failed because someone deleted the document first. */
+/** Whether a document change failed because the viewer has no such document any more. */
 export function isAlreadyGone(error: unknown): boolean {
   return (
     error instanceof PayloadFailure &&

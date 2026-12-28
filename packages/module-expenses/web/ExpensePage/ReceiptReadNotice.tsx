@@ -22,7 +22,10 @@ export function ReceiptReadNotice({ expense, className }: Props) {
   const form = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
   const { attachments } = useRecordAttachments("expenses.Expense", expense.id);
   const managesWorkspace = useViewer().operations.includes("MANAGE_WORKSPACE");
-  const [sync, { loading, error, payloadError }] = usePayloadMutation(SyncReceiptDocument);
+  const [sync, { loading, error, payloadError }] = usePayloadMutation(SyncReceiptDocument, {
+    // An admin may have switched reading off since; the notice then says so.
+    refetch: [ExpenseFormDocument],
+  });
   const receipt = attachments.at(-1);
   if (!form.data || !receipt || !isClaimable(expense) || expense.readingReceipt) return null;
 

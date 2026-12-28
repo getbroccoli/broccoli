@@ -83,6 +83,7 @@ export function DocumentsList({
   const bulk = useDocumentsBulk(
     list.rows ?? [],
     (document) => document.employee && { employee: document.employee, document },
+    current === undefined,
   );
   const preview = list.rows?.find(({ id }) => id === previewId);
 

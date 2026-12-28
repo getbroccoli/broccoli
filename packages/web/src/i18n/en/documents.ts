@@ -132,6 +132,8 @@ export const documentsEn = {
   "documents.delete.confirm": "Delete",
   "documents.delete.deleted": "Document deleted",
   "documents.delete.deletedSeveral": "{count} documents deleted",
+  "documents.delete.gone": "The document is no longer in your list",
+  "documents.delete.goneSeveral": "The {count} documents are no longer in your list",
   "documents.delete.someDeleted": "{deleted} of {total} documents deleted",
   "documents.delete.leftOut": "Not deleted: {documents}.",
   "documents.delete.close": "Close",

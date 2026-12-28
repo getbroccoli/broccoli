@@ -24,7 +24,7 @@ export const bookingEn = {
   "timeOff.settings.types": "Time off types",
   "timeOff.settings.terms": "Allowances, policies and public holidays",
   "timeOff.holidays.title": "Public holidays",
-  "timeOff.holidays.none": "No public holidays this month",
+  "timeOff.holidays.none": "No public holidays on working days this month",
   "timeOff.holidays.people": "{count} people",
   "timeOff.holidays.all": "See the whole year",
   "timeOff.cell.bankHoliday": "{name}",

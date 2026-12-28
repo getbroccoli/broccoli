@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { toast } from "sonner";
 import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
@@ -35,12 +36,14 @@ type Props = {
 export function DeleteDocumentDialog({ documents, onDeleted, onClose }: Props) {
   const cache = useCache();
   const [remove] = usePayloadMutation(DeleteDocumentDocument);
+  // The server doesn't say whether a missing document was deleted or only hidden from the viewer.
+  const someMissing = useRef(false);
   const { run, running, left, error } = useEachDocument({
     documents: documents.map(({ document }) => document),
     change: async ({ id }) => {
       await remove({ variables: { input: { id } } }).catch((error: unknown) => {
-        // Someone else deleted it first, which is what was asked for.
         if (!isAlreadyGone(error)) throw error;
+        someMissing.current = true;
       });
       const deleted = documents.find(({ document }) => document.id === id);
       if (deleted) forgetDocument(cache, deleted.employee, id);
@@ -54,11 +57,7 @@ export function DeleteDocumentDialog({ documents, onDeleted, onClose }: Props) {
   const someDeleted = left.length < total;
   const confirm = async () => {
     if (!(await run())) return;
-    toast.success(
-      total === 1
-        ? t("documents.delete.deleted")
-        : t("documents.delete.deletedSeveral", { count: String(total) }),
-    );
+    toast.success(doneText(total, someMissing.current));
     onClose();
   };
 
@@ -103,4 +102,11 @@ export function DeleteDocumentDialog({ documents, onDeleted, onClose }: Props) {
       </AlertDialogContent>
     </AlertDialog>
   );
+}
+
+function doneText(total: number, someMissing: boolean): string {
+  if (total === 1) return t(someMissing ? "documents.delete.gone" : "documents.delete.deleted");
+  return t(someMissing ? "documents.delete.goneSeveral" : "documents.delete.deletedSeveral", {
+    count: String(total),
+  });
 }
