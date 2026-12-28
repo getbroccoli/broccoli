@@ -2,6 +2,7 @@ import {
   type Browser,
   callMcpTool,
   connectAgent,
+  createRecord,
   expect,
   registerAgentClient,
   signInEmployee,
@@ -82,14 +83,12 @@ async function giveSamALaptop(env: TestEnv) {
   await env.seed.owner();
   const manager = await signInEmployee(env, "Ida", ["inventory.MANAGER"]);
   const sam = await signInEmployee(env, "Sam", [], "Carter");
-  const modelId = idOf(
-    await callPage(manager.browser, "inventory.addModel", {
-      name: "MacBook Pro 14",
-      manufacturer: "Apple",
-      category: ELECTRONIC_DEVICE,
-    }),
-  );
-  const assetId = idOf(await callPage(manager.browser, "inventory.addAsset", { model: modelId }));
+  const model = await createRecord(manager.browser, "inventory.Model", {
+    name: "MacBook Pro 14",
+    manufacturer: "Apple",
+    category: ELECTRONIC_DEVICE,
+  });
+  const assetId = await createRecord(manager.browser, "inventory.Asset", { model });
   await callPage(manager.browser, "inventory.handOut", {
     assetId,
     holder: sam.id,
@@ -102,22 +101,12 @@ async function callPage(browser: Browser, action: string, valuesJson: object) {
   const response = await browser.graphql(
     `mutation Call($input: AppPageCallInput!) {
       appPages { call(input: $input) {
-        resultJson
         error { __typename ... on Error { message } }
       } }
     }`,
     { input: { action, valuesJson } },
   );
-  const body = (await response.json()) as {
-    data: { appPages: { call: { resultJson: { id: string } | null; error: unknown } } };
-  };
-  expect(body.data.appPages.call.error).toBeNull();
-  return body.data.appPages.call.resultJson;
-}
-
-function idOf(result: { id: string } | null): string {
-  if (!result?.id) throw new Error("The page action returned no id.");
-  return result.id;
+  expect(await response.json()).toEqual({ data: { appPages: { call: { error: null } } } });
 }
 
 async function signInSam(env: TestEnv) {

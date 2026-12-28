@@ -32,6 +32,7 @@ export const CREATED_BY: ListField = {
   to: null,
   required: false,
   default: null,
+  maxLength: null,
   currency: null,
   anyCurrency: false,
   shownWhen: null,

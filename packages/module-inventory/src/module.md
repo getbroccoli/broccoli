@@ -8,7 +8,7 @@ The notes of an asset and of a holding show only to whoever reads every asset, s
 
 ## Main flow
 
-An inventory manager adds a model, then an asset of it (page actions `inventory.addModel` and `inventory.addAsset`):
+An inventory manager adds a model, then an asset of it (each record type's `create`, through the page action `createRecord`):
 
 ```json
 { "name": "Ford Transit Custom", "manufacturer": "Ford", "category": "<VEHICLE id>" }

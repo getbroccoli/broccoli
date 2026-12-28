@@ -24,6 +24,7 @@ import {
   type PathSegment,
 } from "../../../utils";
 import { addressShapeOf, paramNamesOf } from "./appPagePath";
+import { createRecordProblem } from "./createRecordProblem";
 import { pagePatternProblem } from "./pagePatternProblem";
 
 /** A module as the check reads it: its record types, the app pages it declares and the page actions it registers. */
@@ -142,6 +143,8 @@ function checkedPage(
     portOf,
   );
   if (saveReason) return saveReason;
+  const createReason = createRecordProblem(spec, registrationOf);
+  if (createReason) return createReason;
   return {
     moduleId,
     path: page.path,
@@ -312,12 +315,13 @@ function bindingProblem(
   paramsByPath: ReadonlyMap<string, readonly string[]>,
   registered: (action: string) => boolean,
 ): string | null {
-  if (binding.action === "call") {
-    const { name, then } = binding.params;
-    if (!registered(name)) return `calls action ${name}, which its module does not register`;
-    return then ? navigateProblem(then.navigate, paramsByPath) : null;
+  if (binding.action === "navigate") return navigateProblem(binding.params, paramsByPath);
+  if (binding.action !== "call" && binding.action !== "createRecord") return null;
+  if (binding.action === "call" && !registered(binding.params.name)) {
+    return `calls action ${binding.params.name}, which its module does not register`;
   }
-  return binding.action === "navigate" ? navigateProblem(binding.params, paramsByPath) : null;
+  const { then } = binding.params;
+  return then ? navigateProblem(then.navigate, paramsByPath) : null;
 }
 
 function navigateProblem(

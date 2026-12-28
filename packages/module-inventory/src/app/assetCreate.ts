@@ -1,49 +1,24 @@
-import { z } from "zod";
-import { ApplicationError } from "@getbroccoli/sdk";
+import type { ApplicationError } from "@getbroccoli/sdk";
+import { todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { RecordCreate } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { type Asset, assetRepository } from "../db";
-import { ASSET_CONDITIONS, importedTag, isTellingSerialNumber } from "../domain";
-import { requireEvery } from "./access";
-import { ADD_ASSET_PARAMS, addAsset } from "./assetActions";
-import { takenTag } from "./assetTag";
+import { assetRepository } from "../db";
+import { type AssetCondition, importedTag, isTellingSerialNumber } from "../domain";
+import { nextFreeTag, takenTag } from "./assetTag";
 import { handOut, type HoldingActionDependencies } from "./handOut";
-import { requireHandOut, requireNotLater } from "./holdingRules";
-import { ASSET, ASSET_RECORD_TYPE } from "./names";
-
-/** Stands for the model an import row adds, whose id is known only once it is created. */
-const NEW_MODEL = "00000000-0000-0000-0000-000000000000";
-
-/** An imported asset. A tag of up to four digits is padded; a blank one waits for the counter. */
-const IMPORTED_ASSET = ADD_ASSET_PARAMS.extend({
-  tag: z
-    .string()
-    .trim()
-    .max(40, "Tag can have at most 40 characters.")
-    .nullish()
-    .transform((tag) => (tag ? importedTag(tag) : null)),
-  condition: z.enum(ASSET_CONDITIONS).nullish(),
-  holder: z.uuid().toLowerCase().nullish(),
-  holderSince: z.iso.date().nullish(),
-  returnBy: z.iso.date().nullish(),
-  warrantyUntil: z.iso.date().nullish(),
-  notes: z.string().nullish(),
-});
-
-type ImportedAsset = z.infer<typeof IMPORTED_ASSET>;
-
-type ImportDependencies = Pick<HoldingActionDependencies, "records" | "employees" | "logger">;
+import { fieldRefusal, handOutRefusal } from "./holdingRules";
+import { ASSET } from "./names";
 
 /**
- * Creates an asset from field values, as an imported spreadsheet row does. A blank tag takes the
- * next number. A row that names a holder is handed out, with no email: the sheet records holdings
- * that already exist.
+ * How an asset is created, for the New asset dialog, imports and agents. A blank tag takes the next
+ * number. An asset that names a holder is handed out, with no email: it records a holding that
+ * already exists.
  */
-export function createAssets(
-  orm: Orm | Tx,
-  { records, employees, logger }: ImportDependencies,
+export function assetCreate(
+  orm: Orm,
+  dependencies: Pick<HoldingActionDependencies, "records" | "employees" | "logger">,
 ): RecordCreate {
   return {
     fields: [
@@ -61,156 +36,123 @@ export function createAssets(
       "notes",
     ],
     createsMissing: { model: ["manufacturer", "category"] },
-    check: (ctx, rows) => rowRefusals(orm, ctx, rows),
-    run: (ctx, tx, input) => importAsset({ records, employees, logger }, ctx, tx, input),
+    check: (ctx, rows, tx) => rowRefusals(tx ?? orm, ctx, rows.map(draftOf)),
+    fill: async (_ctx, tx, values) => {
+      const { model, tag: givenTag } = draftOf(values);
+      const tag = givenTag ?? (await nextFreeTag(tx));
+      const title = model ? await assetRepository(tx).titleFor(model, tag) : null;
+      // Handing the asset out sets who holds it.
+      return { tag, title, holder: null, holderSince: null, returnBy: null };
+    },
+    created: async (ctx, tx, { id, given }) => {
+      const { holder, holderSince: from, returnBy, condition: conditionOut } = draftOf(given);
+      if (!holder) return;
+      const handOver = { holder, from, returnBy, conditionOut };
+      await handOut(dependencies, ctx, tx, { assetId: id, ...handOver });
+    },
   };
 }
 
+/** The values these rules read, in the forms core has checked; a tag is as it will be stored. */
+interface AssetDraft {
+  model?: string;
+  tag?: string;
+  serialNumber?: string;
+  condition: AssetCondition;
+  holder?: string;
+  holderSince?: string;
+  returnBy?: string;
+  location?: string;
+}
+
+function draftOf(values: Readonly<Record<string, unknown>>): AssetDraft {
+  const draft = values as unknown as AssetDraft;
+  return draft.tag ? { ...draft, tag: importedTag(draft.tag) } : draft;
+}
+
 /**
- * Why each row can't be added, before any is: its own values, a holder the importer may not hand
- * it to, a tag in use or on an earlier row, or an asset that is here already.
+ * Why each asset can't be added: a holder the caller may not hand it to, a tag in use or on an
+ * earlier row, or a device that is here already. A model the import adds is not in its row.
  */
 async function rowRefusals(
-  orm: Orm | Tx,
+  db: Orm | Tx,
   ctx: SecurityContext,
-  rows: readonly Readonly<Record<string, unknown>>[],
+  rows: readonly AssetDraft[],
 ): Promise<(ApplicationError | null)[]> {
-  await requireEvery(ctx, ASSET, "create");
-  // A model the import adds has no id yet, and what it names was matched before.
-  const checked = rows.map((row) => checkedRow(ctx, { ...row, model: row.model ?? NEW_MODEL }));
-  const tags = checked.flatMap((row) => (row instanceof ApplicationError ? [] : (row.tag ?? [])));
-  const taken = await assetRepository(orm).takenTags(tags);
-  const added = await assetsAlreadyAdded(orm, checked);
+  const taken = await assetRepository(db).takenTags(rows.flatMap(({ tag }) => tag ?? []));
+  const added = await devicesAlreadyAdded(db, rows);
   const handsOut = (await ctx.recordScope(ASSET, "update")) === "all";
-  const seen = new Set<string>();
-  return checked.map((row) => {
-    if (row instanceof ApplicationError) return row;
-    if (row.holder && !handsOut) {
-      return refusal("holder", "You can't hand out assets, so leave Holder empty.");
+  const seenTags = new Set<string>();
+  const seenDevices = new Set<string>();
+  return rows.map((row) => {
+    const refusal = holderRefusal(ctx, row, handsOut);
+    if (refusal) return refusal;
+    const { tag, serialNumber } = row;
+    const tagKey = tag?.toLowerCase();
+    if (tag && tagKey && taken.has(tagKey)) return takenTag(tag);
+    const device = deviceKey(row);
+    const existingTag = device && added.get(device);
+    if (existingTag) {
+      const message = `Serial number ${serialNumber} is already on asset ${existingTag}.`;
+      return fieldRefusal("serialNumber", message);
     }
-    const tagKey = row.tag?.toLowerCase();
-    if (row.tag && tagKey && taken.has(tagKey)) return takenTag(row.tag);
-    const existing = added.get(deviceKey(row.model, row.serialNumber));
-    if (existing) {
-      return refusal(
-        "serialNumber",
-        `Serial number ${row.serialNumber} is already on asset ${existing.tag}.`,
-      );
+    if (device && seenDevices.has(device)) {
+      const message = `Serial number ${serialNumber} is in this file twice for this model.`;
+      return fieldRefusal("serialNumber", message);
     }
-    if (!tagKey) return null;
-    if (seen.has(tagKey)) return refusal("tag", `Tag ${row.tag} is in this file twice.`);
-    seen.add(tagKey);
+    if (tagKey && seenTags.has(tagKey)) {
+      return fieldRefusal("tag", `Tag ${tag} is in this file twice.`);
+    }
+    if (tagKey) seenTags.add(tagKey);
+    if (device) seenDevices.add(device);
     return null;
   });
 }
 
-/**
- * The assets the rows describe a second time, by model and serial number: a sheet without tags
- * would add every one of them again.
- */
-async function assetsAlreadyAdded(
-  orm: Orm | Tx,
-  rows: readonly (ImportedAsset | ApplicationError)[],
-): Promise<Map<string, Asset>> {
-  const serialNumbers = rows.flatMap((row) =>
-    !(row instanceof ApplicationError) &&
-    row.serialNumber &&
-    isTellingSerialNumber(row.serialNumber)
-      ? [row.serialNumber]
-      : [],
-  );
-  const assets = await assetRepository(orm).findBySerialNumbers(serialNumbers);
-  return new Map(assets.map((asset) => [deviceKey(asset.modelId, asset.serialNumber), asset]));
-}
-
-function deviceKey(modelId: string, serialNumber: string | null | undefined): string {
-  return `${modelId} ${serialNumber}`;
-}
-
-function checkedRow(
+function holderRefusal(
   ctx: SecurityContext,
-  row: Readonly<Record<string, unknown>>,
-): ImportedAsset | ApplicationError {
-  try {
-    return checkedAsset(ctx, row);
-  } catch (error) {
-    if (error instanceof ApplicationError) return error;
-    throw error;
-  }
-}
-
-async function importAsset(
-  { records, employees, logger }: ImportDependencies,
-  ctx: SecurityContext,
-  tx: Tx,
-  input: Readonly<Record<string, unknown>>,
-): Promise<string> {
-  await requireEvery(ctx, ASSET, "create");
-  const values = checkedAsset(ctx, input);
-  const asset = await addAsset(tx, values);
-  await records.trusted(tx).appendHistory(ctx, {
-    recordType: ASSET_RECORD_TYPE,
-    operation: "CREATED",
-    cause: { kind: "EDITED_DIRECTLY" },
-    records: [{ recordId: asset.id, changes: [] }],
-  });
-  logger?.info({ assetId: asset.id }, "Asset added");
-  if (values.holder) {
-    await handOut({ records, employees, logger }, ctx, tx, {
-      assetId: asset.id,
-      holder: values.holder,
-      from: values.holderSince,
-      returnBy: values.returnBy,
-      conditionOut: values.condition ?? "GOOD",
-    });
-  }
-  return asset.id;
-}
-
-/** The row's values, refusing what no asset can be added or handed out with. */
-function checkedAsset(
-  ctx: SecurityContext,
-  input: Readonly<Record<string, unknown>>,
-): ImportedAsset {
-  const values = parsedAsset(input);
-  if (values.holder && values.location) {
-    throw refusal("location", "An asset with a holder has no location: leave one empty.");
-  }
-  if (!values.holder && values.holderSince) {
-    throw refusal("holderSince", "Only an asset with a holder has a Since.");
-  }
-  if (!values.holder && values.returnBy) {
-    throw refusal("returnBy", "Only an asset with a holder has a Return by.");
-  }
-  const { holder, holderSince: from, returnBy } = values;
-  if (holder) {
-    try {
-      if (from) requireNotLater(from, "from");
-      requireHandOut(ctx, { holder, from, returnBy });
-    } catch (error) {
-      throw onSheetColumn(error);
+  { holder, holderSince, returnBy, location }: AssetDraft,
+  handsOut: boolean,
+): ApplicationError | null {
+  if (!holder) {
+    if (holderSince) {
+      return fieldRefusal("holderSince", "Only an asset with a holder has a Since.");
     }
+    return returnBy
+      ? fieldRefusal("returnBy", "Only an asset with a holder has a Return by.")
+      : null;
   }
-  return values;
+  if (location) {
+    const message = "An asset with a holder has no location: leave one empty.";
+    return fieldRefusal("location", message);
+  }
+  if (holderSince && holderSince > todayInLondon()) {
+    return fieldRefusal("holderSince", "Since can't be after today.");
+  }
+  const refusal = handOutRefusal(ctx, { holder, from: holderSince, returnBy });
+  if (refusal) return refusal;
+  return handsOut
+    ? null
+    : fieldRefusal("holder", "You can't hand out assets, so leave Holder empty.");
 }
 
-/** A refusal about From, on the sheet's Since column; any other error as it is. */
-function onSheetColumn(error: unknown): unknown {
-  if (!(error instanceof ApplicationError)) return error;
-  if (error.fieldErrors[0]?.field !== "from") return error;
-  return refusal("holderSince", "Since can't be after today.");
+/**
+ * The tags of the assets the rows describe a second time, by model and serial number: a sheet
+ * without tags would add every one of them again.
+ */
+async function devicesAlreadyAdded(
+  db: Orm | Tx,
+  rows: readonly AssetDraft[],
+): Promise<Map<string, string>> {
+  const serialNumbers = rows.flatMap((row) => (deviceKey(row) ? row.serialNumber! : []));
+  const assets = await assetRepository(db).findBySerialNumbers(serialNumbers);
+  return new Map(
+    assets.map(({ modelId, serialNumber, tag }) => [`${modelId} ${serialNumber}`, tag]),
+  );
 }
 
-function parsedAsset(input: Readonly<Record<string, unknown>>): ImportedAsset {
-  const parsed = IMPORTED_ASSET.safeParse(input);
-  if (parsed.success) return parsed.data;
-  const issue = parsed.error.issues[0];
-  const field = String(issue?.path[0] ?? "");
-  throw new ApplicationError("INVALID_INPUT", issue?.message ?? "This asset is not valid.", [
-    { field, code: "invalid", message: issue?.message },
-  ]);
-}
-
-function refusal(field: string, message: string): ApplicationError {
-  return new ApplicationError("INVALID_INPUT", message, [{ field, code: "invalid", message }]);
+/** One device by its model and serial number; undefined when either can't tell it apart. */
+function deviceKey({ model, serialNumber }: AssetDraft): string | undefined {
+  if (!model || !serialNumber || !isTellingSerialNumber(serialNumber)) return undefined;
+  return `${model} ${serialNumber}`;
 }

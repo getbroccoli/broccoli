@@ -9,6 +9,8 @@ import { FieldSaveNote } from "./FieldSaveNote";
 type Props = {
   /** The record's title, which the editor starts from and Escape puts back. */
   value: string;
+  /** The most characters the title's field takes. */
+  maxLength?: number;
   /** The action's refusal of this value, shown under the title. */
   error?: string;
   /** A viewer who may not update the record reads the title as plain heading text. */
@@ -28,7 +30,7 @@ const TITLE_TYPE = "text-[26px]! leading-tight font-semibold! tracking-tight bre
  * A page's title, a record field edited in place: click it, and Enter or leaving it saves while
  * Escape puts the value back. The form that lists the field owns the save and its mode.
  */
-export function TitleInput({ value, error, editable, disabled, save, onChange }: Props) {
+export function TitleInput({ value, maxLength, error, editable, disabled, save, onChange }: Props) {
   const [editing, setEditing] = useState(false);
   // The text being typed and the title it began from, which a newer title leaves alone; null shows
   // the title.
@@ -58,6 +60,7 @@ export function TitleInput({ value, error, editable, disabled, save, onChange }:
           aria-invalid={error !== undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           value={typed?.text ?? value}
+          maxLength={maxLength}
           disabled={disabled}
           onChange={(event) => setTyped({ text: event.target.value, from: typed?.from ?? value })}
           onBlur={commit}

@@ -83,7 +83,7 @@ test("refuses a label change from an employee who may edit only the space's desc
   const spaceId = await seedSpace(orm);
   const { browser } = await signInDescriptionEditor(env);
 
-  const response = await callParking(browser, "acme.parking.updateSpace", { spaceId, label: "A2" });
+  const response = await saveSpaceField(browser, spaceId, "label", "A2");
 
   expect.soft(response).toMatchObject({ errors: [{ extensions: { code: "FORBIDDEN" } }] });
   expect(await spaceValues(browser, spaceId)).toEqual({
@@ -207,7 +207,7 @@ test("refuses a space description longer than 4,000 characters", async () => {
       records: {
         saveField: {
           record: null,
-          error: { fields: [{ field: "description", code: "refused" }] },
+          error: { fields: [{ field: "description", code: "too_long" }] },
         },
       },
     },
@@ -220,17 +220,12 @@ test("keeps a space's updated description when the next save renames it", async 
   const spaceId = await seedSpace(orm);
   const { browser } = await signInEmployee(env, "Sam", ["ADMIN"]);
 
-  const descriptionSave = await callParking(browser, "acme.parking.updateSpace", {
-    spaceId,
-    description: "Near the stairs",
-  });
-  const labelSave = await callParking(browser, "acme.parking.updateSpace", {
-    spaceId,
-    label: "A2",
-  });
+  const descriptionSave = await saveSpaceField(browser, spaceId, "description", "Near the stairs");
+  const labelSave = await saveSpaceField(browser, spaceId, "label", "A2");
 
-  expect(descriptionSave).toEqual({ data: { appPages: { call: { error: null } } } });
-  expect(labelSave).toEqual({ data: { appPages: { call: { error: null } } } });
+  const saved = { data: { records: { saveField: { error: null } } } };
+  expect(descriptionSave).toMatchObject(saved);
+  expect(labelSave).toMatchObject(saved);
   expect(await spaceValues(browser, spaceId)).toEqual({
     label: "A2",
     description: "Near the stairs",

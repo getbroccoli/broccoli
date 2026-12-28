@@ -1,6 +1,6 @@
 import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
 
-const CATALOG = "^0.1.22";
+const CATALOG = "^0.1.87";
 
 /** The asset's name, written to `/form/name`. */
 const NAME_FORM = {
@@ -11,25 +11,6 @@ const NAME_FORM = {
   },
   children: [],
 };
-
-/** Save: calls `action` with the name and `values`, then opens the asset under its saved name. */
-function saveName(action: string, values: Record<string, unknown>) {
-  return {
-    type: "Button",
-    props: { label: "Save", variant: "primary" },
-    on: {
-      press: {
-        action: "call",
-        params: {
-          name: action,
-          values: { ...values, name: { $state: "/form/name" } },
-          then: { navigate: { page: "/assets/:asset", params: { asset: { $result: "name" } } } },
-        },
-      },
-    },
-    children: [],
-  };
-}
 
 /** The assets, with a button that adds one in a dialog and stays on the list; a row opens the asset. */
 const assetsPage: AppPageDeclaration = {
@@ -72,8 +53,8 @@ const assetsPage: AppPageDeclaration = {
         props: { label: "Save", variant: "primary" },
         on: {
           press: {
-            action: "call",
-            params: { name: "acme.example.addAsset", values: { name: { $state: "/form/name" } } },
+            action: "createRecord",
+            params: { recordType: "acme.example.Asset", values: { $state: "/form" } },
           },
         },
         children: [],
@@ -109,7 +90,23 @@ const newAssetPage: AppPageDeclaration = {
     elements: {
       page: { type: "Page", props: { title: "New asset" }, children: ["form", "save"] },
       form: NAME_FORM,
-      save: saveName("acme.example.addAsset", {}),
+      save: {
+        type: "Button",
+        props: { label: "Save", variant: "primary" },
+        on: {
+          press: {
+            action: "createRecord",
+            params: {
+              recordType: "acme.example.Asset",
+              values: { $state: "/form" },
+              then: {
+                navigate: { page: "/assets/:asset", params: { asset: { $result: "name" } } },
+              },
+            },
+          },
+        },
+        children: [],
+      },
     },
   },
 };
@@ -184,21 +181,7 @@ const assetPage: AppPageDeclaration = {
           fields: ["name"],
           state: { $bindState: "/edit/title" },
         },
-        on: {
-          change: {
-            action: "call",
-            params: {
-              name: "acme.example.renameAsset",
-              values: {
-                assetId: { $state: "/route/asset/id" },
-                name: { $state: "/edit/title/name" },
-              },
-              then: {
-                navigate: { page: "/assets/:asset", params: { asset: { $result: "name" } } },
-              },
-            },
-          },
-        },
+        on: { change: { action: "saveField" } },
         children: [],
       },
     },

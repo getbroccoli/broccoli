@@ -62,8 +62,8 @@ function labelPort<Port extends RecordPort>(port: Port, orm: Orm, recordType: Re
       count: (ctx: SecurityContext, args: RecordCountArgs) =>
         port.count!(ctx, listArgs(recordType, args)),
     }),
-    read: async (ctx, ids) => {
-      const rows = await port.read(ctx, ids);
+    read: async (ctx, ids, tx) => {
+      const rows = await port.read(ctx, ids, tx);
       const fill = await withValues([...rows.values()]);
       return new Map([...rows].map(([id, row]) => [id, fill(row)]));
     },

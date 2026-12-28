@@ -2,6 +2,7 @@ export { checkHistoryCauses, historyCausesOf, type HistoryCauseModule } from "./
 export { checkRecordPorts } from "./checkRecordPorts";
 export { declaresField } from "./declaresField";
 export { editableFieldsOf } from "./editableFieldsOf";
+export { fieldLimitRefusal, maxLengthOf } from "./fieldLimitRefusal";
 export { readableAmong } from "./readableAmong";
 export { readableChanges } from "./readableChanges";
 export {

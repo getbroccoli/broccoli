@@ -16,6 +16,7 @@ export { readCookie } from "./readCookie";
 export { urlUnder } from "./urlUnder";
 export { collectRegistrations } from "./collectRegistrations";
 export { isNamespacedBy } from "./isNamespacedBy";
+export { isPlainObject } from "./isPlainObject";
 export { moduleIdSchema } from "./moduleId";
 export {
   checkEach,

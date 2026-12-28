@@ -7,6 +7,7 @@ import {
   recordCustomFields,
   type RecordPort,
   recordPropertyReach,
+  recordStorage,
   type RecordTypeRegistration,
 } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
@@ -28,6 +29,11 @@ export function assetRecordType(orm: Orm): RecordTypeRegistration {
   const assets = assetRepository(orm);
   const items = itemRepository(orm);
   const property = itemProperty(orm);
+  const storage = recordStorage({
+    table: exampleAssets,
+    id: exampleAssets.id,
+    columns: { name: exampleAssets.name },
+  });
   // One query for every asset's points, however many are read.
   const withPoints = async (ctx: SecurityContext, records: PortRecord[]) => {
     const ids = records.map(({ id }) => id);
@@ -47,15 +53,14 @@ export function assetRecordType(orm: Orm): RecordTypeRegistration {
     labelPlural: "Assets",
     title: "name",
     fields: ASSET_FIELDS,
+    storage,
     list: async (ctx, args) => {
       const page = await listRecords(ctx, args, {
         db: orm,
-        table: exampleAssets,
-        id: exampleAssets.id,
+        storage,
         title: exampleAssets.name,
         scope: { object: ASSET },
         fields: ASSET_FIELDS,
-        columns: { name: exampleAssets.name },
         customFields: exampleAssets.fields,
         toRecord: assetRecord,
       });
@@ -65,8 +70,9 @@ export function assetRecordType(orm: Orm): RecordTypeRegistration {
       );
       return { ...page, edges: page.edges.map((edge, i) => ({ ...edge, node: nodes[i]! })) };
     },
-    read: async (ctx, ids) => {
-      const found = await assets.findByIds(ids, await ctx.recordScope(ASSET, "read"));
+    read: async (ctx, ids, tx) => {
+      const readable = await ctx.recordScope(ASSET, "read");
+      const found = await assetRepository(tx ?? orm).findByIds(ids, readable);
       const records = await withPoints(ctx, found.map(assetRecord));
       return new Map(records.map((record) => [record.id, record]));
     },
@@ -80,6 +86,7 @@ export function assetRecordType(orm: Orm): RecordTypeRegistration {
     subjectsOf: async (ids, tx) =>
       new Map((await assetRepository(tx ?? orm).findByIds(ids)).map(({ id }) => [id, "public"])),
     permissions: { object: ASSET, editableFields: ["name"] },
+    create: { fields: ["name"] },
     customFields: recordCustomFields({
       port,
       id: exampleAssets.id,
@@ -90,7 +97,14 @@ export function assetRecordType(orm: Orm): RecordTypeRegistration {
 }
 
 const ASSET_FIELDS: FieldDescription[] = [
-  { name: "name", label: "Name", kind: "text", filterable: true },
+  {
+    name: "name",
+    label: "Name",
+    kind: "text",
+    required: true,
+    maxLength: 100,
+    filterable: true,
+  },
   { name: "pointsDone", label: "Points done", kind: "number" },
   { name: "pointsTotal", label: "Points", kind: "number" },
 ];

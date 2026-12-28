@@ -27,12 +27,13 @@ import { forgetRecordReads } from "./cache";
 import { useReadPageAgain } from "./refreshPage";
 import { partitionFieldErrors, refusalOf, refusedOutcome } from "./refusalOf";
 import { toastSaved, usePageMoves } from "./usePageMoves";
+import { usePressedAction } from "./usePressedAction";
 
 type Props = { page: NonNullable<AppPageQuery["appPage"]> };
 
 /**
  * A module's page at its own address in the main layout. Its buttons call the module's page
- * actions as the viewer, one at a time, and move to its other pages; nothing is stored by opening it.
+ * actions and create records as the viewer, one at a time, and move to its other pages; nothing is stored by opening it.
  */
 export function AppPage({ page }: Props) {
   const navigate = useNavigate();
@@ -40,7 +41,7 @@ export function AppPage({ page }: Props) {
   const cache = useCache();
   const readAgain = useReadPageAgain(page.id);
   const trail = trailOf(page.trailJson);
-  const [call, called] = usePayloadMutation(CallPageActionDocument);
+  const pressed = usePressedAction();
   // The page's forms, so a refusal reaches the form that submitted it and no other.
   const forms = usePageForms();
   const { fields: mountedFields, action } = useSyncExternalStore(forms.subscribe, forms.snapshot);
@@ -63,7 +64,7 @@ export function AppPage({ page }: Props) {
   const [saves, setSaves] = useState(0);
   // Open dialogs, each showing the refusal in place of the page, from none.
   const [dialogs, setDialogs] = useState(0);
-  const { reset } = called;
+  const { reset } = pressed;
   const takeRefusal = useCallback(() => {
     // A call still on its way keeps its outcome, wherever it shows.
     const clear = () => {
@@ -100,46 +101,21 @@ export function AppPage({ page }: Props) {
   };
   const outcomeOf = (error: unknown, callForm: object | null, { field }: CallOptions) =>
     left.current ? null : refusedOutcome(error, callForm, forms.snapshot().fields, field);
-  /** A call a part follows on its own: the page stays usable, and several may run at once. */
-  const callTracked = async (
-    { name, values, then }: Record<string, unknown>,
+  /** A save a part follows on its own: the page stays usable, and several may run at once. */
+  const track = async (
+    save: () => Promise<unknown>,
+    then: unknown,
     options: CallOptions,
     callForm: object | null,
   ): Promise<TrackedCallOutcome | null> => {
     let resultJson: unknown;
     try {
-      ({ resultJson } = await trackedCall({
-        variables: { input: { action: String(name), valuesJson: values } },
-      }));
+      resultJson = await save();
     } catch (error) {
       return outcomeOf(error, callForm, options);
     }
     if (left.current) return refreshElsewhere();
     if (!moveAfter(resultJson, then, options)) await refreshAfter(options, resultJson);
-    return { status: "saved" };
-  };
-  /** Saves the field a form's `change` sent through `saveField`, as a tracked call with no toast. */
-  const saveFieldTracked = async (
-    write: FieldWrite,
-    options: CallOptions,
-    callForm: object | null,
-  ): Promise<TrackedCallOutcome | null> => {
-    try {
-      await trackedSave({
-        variables: {
-          input: {
-            recordType: write.recordType,
-            recordId: write.recordId,
-            field: write.field,
-            valueJson: write.value,
-          },
-        },
-      });
-    } catch (error) {
-      return outcomeOf(error, callForm, options);
-    }
-    if (left.current) return refreshElsewhere();
-    await refreshAfter(options, null);
     return { status: "saved" };
   };
   /**
@@ -171,6 +147,29 @@ export function AppPage({ page }: Props) {
     if (!calling.current) reset();
     return forms.startAction();
   };
+  /** Runs what a press saves, one at a time, with the page disabled until it moved or read again. */
+  const runPress = (run: () => Promise<unknown>, then: unknown, onSaved?: () => void) => {
+    if (calling.current) return;
+    setSubmittedForm(startAction());
+    calling.current = true;
+    holdFocus();
+    setBusy(true);
+    void run()
+      .then(async (resultJson) => {
+        // A result that addresses no page still saved, so the page says so where it is.
+        if (left.current) return refreshElsewhere();
+        onSaved?.();
+        if (moveAfter(resultJson, then, { toast: true })) return;
+        setSaves((count) => count + 1);
+        await refreshAfter({ toast: true }, resultJson);
+      })
+      // A failure shows through `payloadError` or `error`.
+      .catch(() => undefined)
+      .finally(() => {
+        calling.current = false;
+        setBusy(false);
+      });
+  };
   const handlers: AppPageHandlers = {
     navigate: (params) => {
       if (!calling.current) moveTo(params);
@@ -181,53 +180,45 @@ export function AppPage({ page }: Props) {
       if (!request || "onSaved" in request || !write) return;
       // One emit follows one save; a later action of the same binding runs as any other.
       tracking.current = null;
-      request.outcome = saveFieldTracked(write, request, startAction());
+      // No result, so no toast.
+      const { value: valueJson, ...address } = write;
+      const input = { ...address, valueJson };
+      const save = () => trackedSave({ variables: { input } }).then(() => null);
+      request.outcome = track(save, undefined, request, startAction());
     },
     call: (params) => {
       const request = tracking.current;
       tracking.current = null;
       if (request && !("onSaved" in request)) {
         // One emit follows one call; a later action of the same binding runs as any other.
-        request.outcome = callTracked(params, request, startAction());
+        const input = { action: String(params.name), valuesJson: params.values };
+        const save = () => trackedCall({ variables: { input } }).then((call) => call.resultJson);
+        request.outcome = track(save, params.then, request, startAction());
         return;
       }
-      const { name, values, then } = params;
-      if (calling.current) return;
-      setSubmittedForm(startAction());
-      calling.current = true;
-      holdFocus();
-      setBusy(true);
-      void call({ variables: { input: { action: String(name), valuesJson: values } } })
-        .then(async ({ resultJson }) => {
-          // A result that addresses no page still saved, so the page says so where it is.
-          if (left.current) return refreshElsewhere();
-          request?.onSaved();
-          if (moveAfter(resultJson, then, { toast: true })) return;
-          setSaves((count) => count + 1);
-          await refreshAfter({ toast: true }, resultJson);
-        })
-        // A failure shows through `payloadError` or `error`.
-        .catch(() => undefined)
-        .finally(() => {
-          calling.current = false;
-          setBusy(false);
-        });
+      runPress(() => pressed.callAction(params), params.then, request?.onSaved);
+    },
+    createRecord: (params) => {
+      const request = tracking.current;
+      tracking.current = null;
+      const onSaved = request && "onSaved" in request ? request.onSaved : undefined;
+      runPress(() => pressed.createRecord(params), params.then, onSaved);
     },
   };
   const part = useMemo(
     () =>
       partitionFieldErrors(
-        called.payloadError?.__typename === "InvalidInputError"
-          ? (called.payloadError.fields ?? NO_FIELD_ERRORS)
+        pressed.payloadError?.__typename === "InvalidInputError"
+          ? (pressed.payloadError.fields ?? NO_FIELD_ERRORS)
           : NO_FIELD_ERRORS,
         submittedForm,
         mountedFields,
       ),
-    [called.payloadError, mountedFields, submittedForm],
+    [pressed.payloadError, mountedFields, submittedForm],
   );
   const failure =
     (fieldRefusal?.action === action && fieldRefusal.reason) ||
-    refusalOf(called.payloadError, called.error, new Set(part.inline.map(({ field }) => field)));
+    refusalOf(pressed.payloadError, pressed.error, new Set(part.inline.map(({ field }) => field)));
   const fieldErrorsOf = useCallback(
     (form: object) => (form === submittedForm ? part.inline : NO_FIELD_ERRORS),
     [part, submittedForm],

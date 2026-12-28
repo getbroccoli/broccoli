@@ -25,10 +25,8 @@ import {
   inventoryModels,
 } from "../db";
 import { assetSubject, readsEveryAsset } from "./access";
-import { ADD_ASSET_PARAMS } from "./assetActions";
 import { ASSET_FIELDS, EDITABLE_ASSET_FIELDS, PURCHASE_PRICE } from "./assetFields";
 import { ASSET } from "./names";
-import { refuseInvalidValue } from "./refuseInvalidValue";
 
 export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegistration {
   const assets = assetRepository(orm);
@@ -77,7 +75,7 @@ export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegis
       countRecords(ctx, await withoutStock(ctx, args), await sourceFor(ctx)),
     groups: async (ctx, args) =>
       countRecordGroups(ctx, await withoutStock(ctx, args), await sourceFor(ctx)),
-    read: async (ctx, ids) => {
+    read: async (ctx, ids, tx) => {
       const scope = await ctx.recordScope(ASSET, "read");
       if (scope === "none") return new Map();
       const readable =
@@ -88,7 +86,7 @@ export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegis
               inventoryAssets.holderId,
             );
       const shown = await readableTo(ctx);
-      const found = await assets.findByIds(assetIds(ids), readable);
+      const found = await assetRepository(tx ?? orm).findByIds(assetIds(ids), readable);
       const leavingDays = await employees.readLeavingDates(
         ctx,
         found.flatMap(({ holderId }) => holderId ?? []),
@@ -121,14 +119,8 @@ export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegis
       const hidden = await hiddenFrom(ctx);
       return new Map(hidden.length === 0 ? [] : ids.map((id) => [id, new Set(hidden)]));
     },
-    fieldSaved: async (_ctx, tx, { recordId, field, newValue }) => {
+    fieldSaved: async (_ctx, tx, { recordId, field }) => {
       if (field === "model") await assetRepository(tx).retitle({ id: recordId });
-      if (field === "serialNumber") {
-        refuseInvalidValue(ADD_ASSET_PARAMS.shape.serialNumber, field, newValue);
-      }
-      if (field === PURCHASE_PRICE) {
-        refuseInvalidValue(ADD_ASSET_PARAMS.shape.purchasePrice, field, newValue);
-      }
     },
     customFields: recordCustomFields({
       port,

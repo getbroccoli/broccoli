@@ -30,7 +30,9 @@ test("sends an asset to repair and back to stock, with a history line each", asy
   expect(history.edges.map(({ node }) => node.changes)).toMatchObject([
     [{ field: "status", oldValue: "IN_REPAIR", newValue: "IN_STOCK" }],
     [{ field: "status", oldValue: "IN_STOCK", newValue: "IN_REPAIR" }],
-    [],
+    expect.arrayContaining([
+      expect.objectContaining({ field: "tag", oldValue: null, newValue: asset.tag }),
+    ]),
   ]);
 });
 
@@ -102,35 +104,35 @@ test("moves a stock asset, and says why an assigned one has no location", async 
 });
 
 test("deletes a model without assets, and refuses one with assets", async ({ orm, seed }) => {
-  const { as, call } = await inventory(orm, seed);
+  const { as, call, create } = await inventory(orm, seed);
   const manager = await as("inventory.MANAGER");
-  const empty = await call(manager, "inventory.addModel", {
+  const empty = await create(manager, "inventory.Model", {
     name: "Desk",
     category: CATEGORY.FURNITURE,
   });
-  const used = await call(manager, "inventory.addModel", {
+  const used = await create(manager, "inventory.Model", {
     name: "Chair",
     category: CATEGORY.FURNITURE,
   });
-  await call(manager, "inventory.addAsset", { model: used!.id });
+  await create(manager, "inventory.Asset", { model: used.id });
 
-  await call(manager, "inventory.deleteModel", { modelId: empty!.id });
+  await call(manager, "inventory.deleteModel", { modelId: empty.id });
 
-  await expect(call(manager, "inventory.deleteModel", { modelId: used!.id })).rejects.toMatchObject(
-    {
-      code: "CONFLICT",
-      message: "This model has assets, so it can't be deleted. Move them to another model first.",
-    },
-  );
+  await expect(call(manager, "inventory.deleteModel", { modelId: used.id })).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: "This model has assets, so it can't be deleted. Move them to another model first.",
+  });
 });
 
 test("an employee may not add, change or delete assets", async ({ orm, seed }) => {
-  const { as, addAsset, call } = await inventory(orm, seed);
+  const { as, addAsset, call, create } = await inventory(orm, seed);
   const asset = await addAsset(await as("inventory.MANAGER"));
   const employee = await as("EMPLOYEE");
 
+  await expect(
+    create(employee, "inventory.Model", { name: "Desk", category: CATEGORY.FURNITURE }),
+  ).rejects.toMatchObject({ code: "FORBIDDEN" });
   for (const [action, values] of [
-    ["inventory.addModel", { name: "Desk", category: CATEGORY.FURNITURE }],
     ["inventory.setAssetTag", { assetId: asset.id, tag: "X" }],
     ["inventory.setAssetStatus", { assetId: asset.id, status: "LOST" }],
     ["inventory.deleteAsset", { assetId: asset.id }],

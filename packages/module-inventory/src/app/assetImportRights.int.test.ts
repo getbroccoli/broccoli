@@ -8,7 +8,7 @@ const ASSET_TYPE = "inventory.Asset";
 const MODEL_TYPE = "inventory.Model";
 
 test("refuses an employee who may not create assets", async ({ orm, seed }) => {
-  const { imports, as, registry, transact } = await inventory(orm, seed);
+  const { imports, as, create } = await inventory(orm, seed);
   const employee = await as("EMPLOYEE");
 
   await expect(
@@ -16,11 +16,9 @@ test("refuses an employee who may not create assets", async ({ orm, seed }) => {
   ).rejects.toMatchObject({
     code: "FORBIDDEN",
   });
-  await expect(
-    transact((tx) =>
-      registry[ASSET_TYPE]!.create!.run(employee, tx, { model: crypto.randomUUID() }),
-    ),
-  ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await expect(create(employee, ASSET_TYPE, { model: crypto.randomUUID() })).rejects.toMatchObject({
+    code: "FORBIDDEN",
+  });
   expect(await orm.select().from(inventoryAssets)).toEqual([]);
 });
 
@@ -56,8 +54,8 @@ test("refuses a holder at Review when the importer may not hand out assets", asy
   orm,
   seed,
 }) => {
-  const { imports, call, as, module } = await inventory(orm, seed);
-  await call(await as("inventory.MANAGER"), "inventory.addModel", {
+  const { imports, create, as, module } = await inventory(orm, seed);
+  await create(await as("inventory.MANAGER"), MODEL_TYPE, {
     name: "Laptop",
     category: CATEGORY.OTHER,
   });
@@ -109,12 +107,10 @@ test("creates a model with no category as Other and records that it was created"
   orm,
   seed,
 }) => {
-  const { as, registry, transact } = await inventory(orm, seed);
+  const { as, create, registry } = await inventory(orm, seed);
   const manager = await as("inventory.MANAGER");
 
-  const id = await transact((tx) =>
-    registry[MODEL_TYPE]!.create!.run(manager, tx, { name: "Widget" }),
-  );
+  const { id } = await create(manager, MODEL_TYPE, { name: "Widget" });
 
   const [model] = await orm.select().from(inventoryModels);
   expect(model).toMatchObject({ id, name: "Widget", categoryId: CATEGORY.OTHER });

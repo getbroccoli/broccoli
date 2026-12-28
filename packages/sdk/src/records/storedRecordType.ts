@@ -105,14 +105,14 @@ export function storedRecordType<Table extends PgTable>(
       },
       ...(groupable && { groups: (ctx, args) => countRecordGroups(ctx, args, source) }),
       ...(input.count && { count: (ctx, args) => countRecords(ctx, args, source) }),
-      read: async (ctx, ids) => {
+      read: async (ctx, ids, tx) => {
         const canonical = canonicalIds(ids);
         if (canonical.length === 0) return new Map<string, PortRecord>();
         const subject = input.subject ?? sql`null::uuid`;
         const readable = input.property
           ? await readableConditionOf(ctx, source)
           : await plainReadable(ctx, input.permissions.object, subject);
-        return reads.byId(await reads.rows(db, canonical, readable), ctx);
+        return reads.byId(await reads.rows(tx ?? db, canonical, readable), ctx);
       },
     },
   };

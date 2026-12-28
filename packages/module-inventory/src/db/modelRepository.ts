@@ -1,15 +1,10 @@
-import { anyOf, eq, ormOf, sql, type Orm, type Tx } from "@getbroccoli/sdk/db";
+import { eq, ormOf, sql, type Orm, type Tx } from "@getbroccoli/sdk/db";
 
 import { inventoryAssets } from "./inventoryAssetsTable";
 import { inventoryModels } from "./inventoryModelsTable";
 
-export type Model = typeof inventoryModels.$inferSelect;
-export type NewModel = Omit<typeof inventoryModels.$inferInsert, "id" | "createdAt">;
-
-/** Reads and adds asset models. */
+/** Reads asset models. */
 export interface ModelRepository {
-  findByIds(ids: readonly string[]): Promise<Model[]>;
-  insert(model: NewModel): Promise<Model>;
   /** The models' own names for those of these names taken in any case, keyed by the name in lower case. */
   takenNames(names: readonly string[]): Promise<Map<string, string>>;
   hasAssets(id: string): Promise<boolean>;
@@ -22,11 +17,6 @@ export interface ModelRepository {
 export function modelRepository(db: Orm | Tx): ModelRepository {
   const orm = ormOf(db);
   return {
-    findByIds: (ids) => orm.select().from(inventoryModels).where(anyOf(inventoryModels.id, ids)),
-    insert: async (model) => {
-      const [added] = await orm.insert(inventoryModels).values(model).returning();
-      return added!;
-    },
     takenNames: async (names) => {
       const taken = await orm
         .select({ key: sql<string>`lower(${inventoryModels.name})`, name: inventoryModels.name })

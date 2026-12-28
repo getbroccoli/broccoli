@@ -134,6 +134,7 @@ async function readRecordCreator(orm: Orm, transact: Transact, viewer: SecurityC
           ]),
         );
       },
+      createRecord: (ctx, record) => transact((tx) => records.create(ctx, tx, record)),
       commitFieldSave,
       fieldSavesOfMany: createRecordFieldSaveOfManyService({
         commitFieldSave,

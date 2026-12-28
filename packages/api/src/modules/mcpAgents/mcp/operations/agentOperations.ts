@@ -1,9 +1,11 @@
 import type { ServerResponse } from "node:http";
-import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
+import type { RecordType, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import type { AppPageService } from "../../../../core/appPages";
 import type { FileOperation } from "../../../../core/files";
 import type { GraphqlRunner } from "../../../../core/moduleManifest";
+import { mayCreateSome } from "../../../../core/records";
 import type { AgentFileLinkService } from "../../app";
 import type { AgentCaller } from "../mcpAgentTools";
 import { createOperationCatalogue, type OperationCatalogue } from "./catalogue";
@@ -20,7 +22,7 @@ export interface AgentOperations {
   runnerFor: (caller: AgentCaller, response: ServerResponse) => OperationRunner;
 }
 
-/** What else the app has: files its operations send or get, and the record types an agent can list. */
+/** What else the app has: files its operations send or get, and the record types an agent can list or create. */
 export interface AgentOperationSources {
   operations: readonly FileOperation[];
   links: AgentFileLinkService;
@@ -42,7 +44,7 @@ export function createAgentOperations(
     runnerFor: (caller, response) => ({
       schema,
       catalogue,
-      search,
+      search: async (query) => search(query, await creatableBy(caller.ctx, recordTypes)),
       execute: (document, variables) =>
         execute({
           document,
@@ -55,4 +57,16 @@ export function createAgentOperations(
       prepareFile: fileOperationsOf(caller, links, countRun),
     }),
   };
+}
+
+/** The record types of which the caller may create a record. */
+async function creatableBy(ctx: SecurityContext, recordTypes: RecordTypeRegistry) {
+  const creatable = await Promise.all(
+    Object.entries(recordTypes).map(async ([recordType, registration]) =>
+      registration?.create && (await mayCreateSome(ctx, recordType as RecordType, registration))
+        ? [recordType]
+        : [],
+    ),
+  );
+  return new Set(creatable.flat());
 }

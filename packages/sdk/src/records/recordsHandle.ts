@@ -7,7 +7,7 @@ import type {
   Subject,
 } from "../security";
 import type { Label } from "./label";
-import type { PortRecord } from "./recordTypeRegistration";
+import type { CreatedRecord, PortRecord } from "./recordTypeRegistration";
 import type { HistoryAppend, HistoryLine, RecordType } from "./recordHistory";
 import type {
   RecordAttachment,
@@ -28,6 +28,12 @@ export interface RecordFieldSave {
 export interface RecordFieldsSave {
   recordType: RecordType;
   recordId: string;
+  values: Readonly<Record<string, unknown>>;
+}
+
+/** One module record to create, with its values by field name. */
+export interface RecordCreation {
+  recordType: RecordType;
   values: Readonly<Record<string, unknown>>;
 }
 
@@ -98,9 +104,16 @@ export interface Records {
     record?: RecordValue,
   ): Promise<Exclude<WriteMode, "refused">>;
   /**
+   * Creates one record of a type with `create` inside `tx`, checked: the caller's create grant must
+   * reach the stored record. Refuses with INVALID_INPUT, naming each field, a value its kind or
+   * limits refuse, a blank required field and a value another record has. Writes the row and one
+   * CREATED history line, then calls the type's `created`. A refusal leaves no record behind.
+   */
+  create(ctx: SecurityContext, tx: Tx, record: RecordCreation): Promise<CreatedRecord>;
+  /**
    * Saves one of a module record's plain fields inside `tx`, checked against the type's
    * `editableFields` and `editableIds` or its grants. Refuses with INVALID_INPUT a field it does not
-   * belong to, a value its kind refuses, a record the caller may not change, and a field the type
+   * belong to, a value its kind or limits refuse, a record the caller may not change, and a field the type
    * hides from them; an unchanged value writes nothing. Writes the column, one UPDATED history line with EDITED_DIRECTLY, and calls the
    * type's `fieldSaved` in the same transaction.
    */

@@ -1,8 +1,8 @@
 // Public values.
+export { PAGE_ACTIONS } from "./pageActions";
 export {
   CREATED_BY_FIELD,
   MAX_LIST_FILTERS,
-  PAGE_ACTIONS,
   PAGE_CATALOG,
   PAGE_CATALOG_VERSION,
   SETTINGS_FIELDS,
@@ -16,8 +16,8 @@ export { MAX_MARKDOWN_LENGTH } from "./markdownLength";
 export { portFilterOf } from "./portFilterOf";
 
 // Public types.
+export type { PageActionName } from "./pageActions";
 export type {
-  PageActionName,
   PageComponent,
   PageKind,
   PagePropsOf,

@@ -3,7 +3,7 @@ import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
 import { PARKING_BOOKING_TYPE } from "./parkingBookingRecordType";
 import { PARKING_SPACE_TYPE } from "./parkingRecordType";
 
-const CATALOG = "^0.1.22";
+const CATALOG = "^0.1.87";
 
 /**
  * The spaces, narrowed by a view, each row opening its space; "New space" adds one in a dialog and
@@ -85,10 +85,10 @@ const spacesPage: AppPageDeclaration = {
         props: { label: "Add space", variant: "primary" },
         on: {
           press: {
-            action: "call",
+            action: "createRecord",
             params: {
-              name: "acme.parking.addSpace",
-              values: { label: { $state: "/newSpace/form/label" } },
+              recordType: PARKING_SPACE_TYPE,
+              values: { $state: "/newSpace/form" },
               then: {
                 navigate: { page: "/spaces/:space", params: { space: { $result: "label" } } },
               },
@@ -144,21 +144,7 @@ const spacePage: AppPageDeclaration = {
           fields: ["label"],
           state: { $bindState: "/edit/title" },
         },
-        on: {
-          change: {
-            action: "call",
-            params: {
-              name: "acme.parking.updateSpace",
-              values: {
-                spaceId: { $state: "/route/space/id" },
-                label: { $state: "/edit/title/label" },
-              },
-              then: {
-                navigate: { page: "/spaces/:space", params: { space: { $result: "label" } } },
-              },
-            },
-          },
-        },
+        on: { change: { action: "saveField" } },
         children: [],
       },
       description: {

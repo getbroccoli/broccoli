@@ -1,5 +1,19 @@
 # @getbroccoli/create-module
 
+## 0.1.16
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- The template's **New space** uses `createRecord` and the record type's `create`, so `spaceActions.ts` is gone. A space's label and description state their limits on the field. The template asks for `@getbroccoli/sdk` `^0.2.24` and `@getbroccoli/web-sdk` `^0.1.87`.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.15
 
 ### Added

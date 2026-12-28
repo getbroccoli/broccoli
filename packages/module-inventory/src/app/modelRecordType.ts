@@ -8,13 +8,26 @@ import {
 
 import { assetRepository, inventoryModels } from "../db";
 import { refuseInactiveCategory } from "./activeCategory";
-import { ADD_MODEL_PARAMS } from "./modelActions";
 import { ASSET, CATEGORY_RECORD_TYPE, MODEL } from "./names";
-import { refuseInvalidValue } from "./refuseInvalidValue";
 
 export const MODEL_FIELDS: FieldDescription[] = [
-  { name: "name", label: "Name", kind: "text", required: true, searchable: true, sortable: true },
-  { name: "manufacturer", label: "Manufacturer", kind: "text", searchable: true, sortable: true },
+  {
+    name: "name",
+    label: "Name",
+    kind: "text",
+    required: true,
+    maxLength: 200,
+    searchable: true,
+    sortable: true,
+  },
+  {
+    name: "manufacturer",
+    label: "Manufacturer",
+    kind: "text",
+    maxLength: 200,
+    searchable: true,
+    sortable: true,
+  },
   {
     name: "category",
     label: "Category",
@@ -23,7 +36,7 @@ export const MODEL_FIELDS: FieldDescription[] = [
     required: true,
     filterable: true,
   },
-  { name: "supportContact", label: "Support contact", kind: "text" },
+  { name: "supportContact", label: "Support contact", kind: "text", maxLength: 500 },
   { name: "supportInstructions", label: "Support instructions", kind: "markdown" },
   { name: "assets", label: "Assets", kind: "number" },
 ];
@@ -68,9 +81,6 @@ export function modelRecordType(orm: Orm): RecordTypeRegistration {
     }),
     // A model's name titles its assets.
     fieldSaved: async (_ctx, tx, { recordId, field, newValue }) => {
-      if (field === "name" || field === "manufacturer" || field === "supportContact") {
-        refuseInvalidValue(ADD_MODEL_PARAMS.shape[field], field, newValue);
-      }
       if (field === "name" && typeof newValue === "string") {
         await assetRepository(tx).retitle({ modelId: recordId });
       }

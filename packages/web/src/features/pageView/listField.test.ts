@@ -151,6 +151,7 @@ function fieldOf(field: Partial<Field> & Pick<Field, "kind">): Field {
     to: null,
     required: false,
     default: null,
+    maxLength: null,
     options: [],
     currency: null,
     anyCurrency: false,

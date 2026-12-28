@@ -10,8 +10,11 @@ export interface ItemRepository {
   insertMany(items: readonly NewItem[]): Promise<void>;
   /** The items among these ids, restricted to the given read condition when supplied. */
   findByIds(ids: readonly string[], readable?: ReturnType<typeof sql>): Promise<Item[]>;
-  /** The items whose reference is `reference`, as a save checks whether another item holds it. */
-  findByReference(reference: string, readable?: ReturnType<typeof sql>): Promise<Item[]>;
+  /** The items holding one of these references, restricted to the given read condition when supplied. */
+  findByReferences(
+    references: readonly string[],
+    readable?: ReturnType<typeof sql>,
+  ): Promise<Item[]>;
   /** The items among these ids, locked until the transaction ends. */
   lockByIds(ids: readonly string[]): Promise<Item[]>;
   /** Every item's id, for deleting what hangs off them before the items go. */
@@ -61,11 +64,11 @@ export function itemRepository(db: Orm | Tx): ItemRepository {
         .select()
         .from(exampleItems)
         .where(and(anyOf(exampleItems.id, ids), readable)),
-    findByReference: (reference, readable) =>
+    findByReferences: (references, readable) =>
       ormOf(db)
         .select()
         .from(exampleItems)
-        .where(and(eq(exampleItems.reference, reference), readable)),
+        .where(and(anyOf(exampleItems.reference, references), readable)),
     lockByIds: (ids) =>
       ormOf(db).select().from(exampleItems).where(anyOf(exampleItems.id, ids)).for("update"),
     ids: async () => {

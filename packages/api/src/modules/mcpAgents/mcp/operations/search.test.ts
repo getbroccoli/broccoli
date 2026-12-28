@@ -27,6 +27,19 @@ it("a list of built-in records is named as records takes it", () => {
   expect(searchBuiltIn("list all shelves")[0]?.description).toContain('recordType "SHELF"');
 });
 
+it("a type its caller may create finds how to create one", () => {
+  expect(search("add a shelf", new Set(["library.Shelf"]))[0]).toMatchObject({
+    name: "records.create",
+    description:
+      'Creates a record of Shelves, with recordType "library.Shelf" and valuesJson holding any of floor, label.',
+  });
+});
+
+it("a type its caller may not create finds no create for it", () => {
+  const descriptions = search("add a shelf").map(({ description }) => description);
+  expect(descriptions.join()).not.toContain("Creates a record of Shelves");
+});
+
 it("what a listed record holds finds the list and how to ask for it", () => {
   const [found] = search("sequels of a book");
   expect(found?.name).toBe("books");

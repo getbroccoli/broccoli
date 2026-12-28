@@ -18,6 +18,7 @@ query RecordListType {
       to
       required
       default
+      maxLength
       currency
       anyCurrency
       options {

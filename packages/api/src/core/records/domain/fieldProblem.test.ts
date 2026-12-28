@@ -65,6 +65,30 @@ it.for<{ field: FieldDescription; problem: string }>([
     problem: "has default active, which is not one of its option ids",
   },
   {
+    field: { name: "amount", label: "Amount", kind: "number", maxLength: 20 },
+    problem: "has maxLength, which only a text or markdown field has",
+  },
+  {
+    field: { name: "notes", label: "Notes", kind: "text", maxLength: 0 },
+    problem: "has maxLength 0, which is not a whole number above 0",
+  },
+  {
+    field: { name: "amount", label: "Amount", kind: "money", integer: true },
+    problem: "has integer, which only a number field has",
+  },
+  {
+    field: { name: "notes", label: "Notes", kind: "text", min: 1 },
+    problem: "has min or max, which only a number or money field has",
+  },
+  {
+    field: { name: "amount", label: "Amount", kind: "money", min: 0.5 },
+    problem: "has a limit which is not a whole number",
+  },
+  {
+    field: { name: "amount", label: "Amount", kind: "number", min: 2, max: 1 },
+    problem: "has min 2, which is above its max 1",
+  },
+  {
     field: { name: "amount", label: "Amount", kind: "text", currency: "GBP" },
     problem: "has currency, which only a number or money field has",
   },

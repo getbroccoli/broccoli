@@ -72,14 +72,14 @@ function formulaPort<Port extends RecordPort>(port: Port, registry: RecordTypeRe
     ...port,
     list: async (ctx, args) => {
       const page = await port.list(ctx, args);
-      const nodes = await fill(
+      const filled = await fill(
         ctx,
         page.edges.map(({ node }) => node),
       );
-      return { ...page, edges: page.edges.map((edge, i) => ({ ...edge, node: nodes[i]! })) };
+      return { ...page, edges: page.edges.map((edge, i) => ({ ...edge, node: filled[i]! })) };
     },
-    read: async (ctx, ids) => {
-      const entries = [...(await port.read(ctx, ids))];
+    read: async (ctx, ids, tx) => {
+      const entries = [...(await port.read(ctx, ids, tx))];
       const records = await fill(
         ctx,
         entries.map(([, record]) => record),

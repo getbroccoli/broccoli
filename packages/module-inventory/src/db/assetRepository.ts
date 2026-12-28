@@ -22,7 +22,6 @@ import { inventoryTagCounter } from "./inventoryTagCounterTable";
 type Sql = ReturnType<typeof sql>;
 
 export type Asset = typeof inventoryAssets.$inferSelect;
-export type NewAsset = Omit<typeof inventoryAssets.$inferInsert, "id" | "createdAt" | "title">;
 /** An asset's holder, or whom it is reserved for, and the fields that change with them. */
 export type AssetHolding = Pick<
   Asset,
@@ -42,8 +41,8 @@ export interface AssetRepository {
   findByIds(ids: readonly string[], readable?: Sql): Promise<Asset[]>;
   /** The assets with these ids, locked until the transaction ends. */
   lock(ids: readonly string[]): Promise<Asset[]>;
-  /** Adds an asset titled after its model; a taken tag fails on `ASSET_TAG_INDEX`. */
-  insert(asset: NewAsset): Promise<Asset>;
+  /** The title of an asset of this model with this tag. */
+  titleFor(modelId: string, tag: string): Promise<string | undefined>;
   /** The next number of the tag counter, counted in the caller's transaction. */
   nextTagNumber(): Promise<number>;
   /** Those of these tags an asset holds in any case, in lower case. */
@@ -90,12 +89,12 @@ export function assetRepository(db: Orm | Tx): AssetRepository {
         .where(anyOf(inventoryAssets.id, ids))
         .orderBy(inventoryAssets.id)
         .for("update"),
-    insert: async (asset) => {
-      const [added] = await orm
-        .insert(inventoryAssets)
-        .values({ ...asset, title: titleSql(asset.modelId, sql`${asset.tag}`) })
-        .returning();
-      return added!;
+    titleFor: async (modelId, tag) => {
+      const [model] = await orm
+        .select({ title: sql<string>`${titleSql(modelId, sql`${tag}::text`)}` })
+        .from(inventoryModels)
+        .where(eq(inventoryModels.id, modelId));
+      return model?.title;
     },
     nextTagNumber: async () => {
       const [counter] = await orm

@@ -165,6 +165,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
         createPortal(
           <TitleInput
             value={textOf(values[titleField.name])}
+            maxLength={titleField.maxLength ?? undefined}
             error={errorTextOf(titleField)}
             editable={record.canUpdate && !isReadOnly(titleField)}
             disabled={buttonSave.saving}

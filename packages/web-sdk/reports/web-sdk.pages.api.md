@@ -67,6 +67,18 @@ export const PAGE_ACTIONS: {
             }, z.core.$strict>;
         }, z.core.$strict>>;
     }, z.core.$strict>;
+    readonly createRecord: z.ZodObject<{
+        recordType: z.ZodString;
+        values: z.ZodUnion<readonly [z.ZodObject<{
+            $state: z.ZodString;
+        }, z.core.$strict>, z.ZodRecord<z.ZodString, z.ZodUnknown>]>;
+        then: z.ZodOptional<z.ZodObject<{
+            navigate: z.ZodObject<{
+                page: z.ZodString;
+                params: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodType<unknown, unknown, z.core.$ZodTypeInternals<unknown, unknown>>>>;
+            }, z.core.$strict>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>;
     readonly navigate: z.ZodObject<{
         page: z.ZodString;
         params: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodType<unknown, unknown, z.core.$ZodTypeInternals<unknown, unknown>>>>;
@@ -332,7 +344,7 @@ export const PAGE_CATALOG: {
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly ["change", "save"];
-        readonly description: "Inputs for a record type's `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; a process page's form shows a person or Markdown field, an app page's form every kind of field, a date too (`YYYY-MM-DD`, `null` once cleared), so a Dialog with a blank form and a Button calling a create action creates a record with its title, pickers and dates; a blank form starts a choice field at its `default`; it saves nothing, a step's action does. Bind `change` to `saveField` (`^0.1.21`) on an app page, with the record's `recordId` and a record type whose port holds a `storage`: each change saves its own field through Broccoli, and the form may hold several fields; a choice, person or flag saves when it changes, text or a number on Enter or when it loses focus, Markdown when it loses focus, and a refused save shows the reason and Undo under the field. Bind `change` to `call` instead to save through a page action, such as a computed change; such a form holds exactly one field. With save \"on_button\", the form shows Save and Cancel; Save fills <state> with every field and runs on.save, usually a call that receives the whole values map. Inside a Dialog the Dialog's Buttons save, and the form adds none. In a Page's side slot it shows as label and value rows. `hints` maps a field to a line shown under its label. On an app page `custom.*` (`^0.1.67`) stands for every field admins added to the record type in Settings, in their order, so a form that saves with `saveField` or its Save button lets people fill them. Pasting, dropping or picking an image in a Markdown field needs an existing record of a type with attachments enabled; the image joins the record's attachments, which everyone who reads the record sees, so set `images` to false (`^0.1.63`) for a field some of them may not read.";
+        readonly description: "Inputs for a record type's `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; a process page's form shows a person or Markdown field, an app page's form every kind of field, a date too (`YYYY-MM-DD`, `null` once cleared), so a Dialog with a blank form and a Button running `createRecord` (`^0.1.87`) on the form's state creates a record with its title, pickers and dates; a blank form starts a choice field at its `default`; it saves nothing, a step's action does. Bind `change` to `saveField` (`^0.1.21`) on an app page, with the record's `recordId` and a record type whose port holds a `storage`: each change saves its own field through Broccoli, and the form may hold several fields; a choice, person or flag saves when it changes, text or a number on Enter or when it loses focus, Markdown when it loses focus, and a refused save shows the reason and Undo under the field. Bind `change` to `call` instead to save through a page action, such as a computed change; such a form holds exactly one field. With save \"on_button\", the form shows Save and Cancel; Save fills <state> with every field and runs on.save, usually a call that receives the whole values map. Inside a Dialog the Dialog's Buttons save, and the form adds none. In a Page's side slot it shows as label and value rows. `hints` maps a field to a line shown under its label. On an app page `custom.*` (`^0.1.67`) stands for every field admins added to the record type in Settings, in their order, so a form that saves with `saveField` or its Save button lets people fill them. Pasting, dropping or picking an image in a Markdown field needs an existing record of a type with attachments enabled; the image joins the record's attachments, which everyone who reads the record sees, so set `images` to false (`^0.1.63`) for a field some of them may not read.";
     };
     readonly InputForm: {
         readonly props: z.ZodObject<{
@@ -411,7 +423,7 @@ export const PAGE_CATALOG: {
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly ["press"];
-        readonly description: "A button that runs its `on.press` binding's action when pressed, such as `result` to give the step a result, or `call` and `navigate` on a page with an address; without one it does nothing. With `requires`, it shows only to a viewer who may update that record (`access: \"update\"` with `recordId`) or add a record of that type (`access: \"create\"`). Use `access: \"delete\"` with `recordId` for a viewer who may delete the record (`^0.1.24`). The `destructive` variant (`^0.1.24`) marks an action such as deletion. An optional `icon` (`^0.1.50`) is a Phosphor component name drawn before the label. While the call its press runs is under way, it shows a spinner. With `shownWhen` (`^0.1.49`), it shows only while the record's field `field` holds one of `values`, as the viewer reads it; give the page action it calls the same `shownWhen`, so the server refuses a call while the button is hidden.";
+        readonly description: "A button that runs its `on.press` binding's action when pressed, such as `result` to give the step a result, or `call`, `createRecord` (`^0.1.87`) and `navigate` on a page with an address; without one it does nothing. `createRecord` creates a record of a type that declares `create`, from the state a form writes or a value per field. With `requires`, it shows only to a viewer who may update that record (`access: \"update\"` with `recordId`) or add a record of that type (`access: \"create\"`). Use `access: \"delete\"` with `recordId` for a viewer who may delete the record (`^0.1.24`). The `destructive` variant (`^0.1.24`) marks an action such as deletion. An optional `icon` (`^0.1.50`) is a Phosphor component name drawn before the label. While the call its press runs is under way, it shows a spinner. With `shownWhen` (`^0.1.49`), it shows only while the record's field `field` holds one of `values`, as the viewer reads it; give the page action it calls the same `shownWhen`, so the server refuses a call while the button is hidden.";
     };
     readonly Note: {
         readonly props: z.ZodObject<{
@@ -457,7 +469,7 @@ export const PAGE_CATALOG: {
             readonly actions: readonly ["Button"];
         };
         readonly events: readonly [];
-        readonly description: "A form over the page, on a page with an address: its children, then Cancel and the Buttons of slot `actions`; Enter in a one-line text field presses the first primary Button of `actions`. A Button opens it with `setState` true on `open`'s state path. Closing it puts `form`'s state back as it was when it opened, and a successful `call` from it closes it. A RecordForm inside saves with these Buttons, not its own.";
+        readonly description: "A form over the page, on a page with an address: its children, then Cancel and the Buttons of slot `actions`; Enter in a one-line text field presses the first primary Button of `actions`. A Button opens it with `setState` true on `open`'s state path. Closing it puts `form`'s state back as it was when it opened, and a successful `call` or `createRecord` from it closes it. A RecordForm inside saves with these Buttons, not its own.";
     };
     readonly Attachments: {
         readonly props: z.ZodObject<{

@@ -14,7 +14,7 @@ export type FieldColumns =
 export function columnsOfField(
   storage: RecordStorage,
   field: string,
-  kind: FieldKind,
+  kind: FieldKind | undefined = storage.money?.[field] && "money",
 ): FieldColumns | undefined {
   if (kind === "money") {
     const pair = storage.money?.[field];
@@ -39,26 +39,51 @@ export function lockColumnsOf(
   );
 }
 
+/** A field's columns and the value they hold next, in its field's saved form. */
+export interface ColumnValue {
+  columns: FieldColumns;
+  newValue: unknown;
+}
+
 /** Writes each changed field's columns in one row update, under the row's lock. */
 export async function writeFieldColumns(
   tx: Tx,
   storage: RecordStorage,
   id: string,
-  changed: readonly { columns: FieldColumns; newValue: unknown }[],
+  changed: readonly ColumnValue[],
 ): Promise<void> {
   const table: PgTable = storage.table;
+  await ormOf(tx).update(table).set(rowOf(table, changed)).where(eq(storage.id, id));
+}
+
+/** Adds a row holding these values, and returns its id. */
+export async function insertFieldColumns(
+  tx: Tx,
+  storage: RecordStorage,
+  values: readonly ColumnValue[],
+): Promise<string> {
+  const table: PgTable = storage.table;
+  const [row] = await ormOf(tx)
+    .insert(table)
+    .values(rowOf(table, values))
+    .returning({ id: storage.id });
+  return String(row!.id);
+}
+
+/** The values as Drizzle sets them, by the property key of each column. */
+function rowOf(table: PgTable, values: readonly ColumnValue[]): Record<string, unknown> {
   const properties = propertyKeysOf(table);
-  const updates: Record<string, unknown> = {};
-  for (const { columns, newValue } of changed) {
+  const row: Record<string, unknown> = {};
+  for (const { columns, newValue } of values) {
     if (columns.kind === "money") {
       const money = newValue as MoneyJson | null;
-      updates[propertyKeyOf(properties, columns.minor)] = money ? BigInt(money.minor) : null;
-      updates[propertyKeyOf(properties, columns.currency)] = money ? money.currency : null;
+      row[propertyKeyOf(properties, columns.minor)] = money ? BigInt(money.minor) : null;
+      row[propertyKeyOf(properties, columns.currency)] = money ? money.currency : null;
     } else {
-      updates[propertyKeyOf(properties, columns.column)] = newValue;
+      row[propertyKeyOf(properties, columns.column)] = newValue;
     }
   }
-  await ormOf(tx).update(table).set(updates).where(eq(storage.id, id));
+  return row;
 }
 
 /** Each column of the table under the property key Drizzle sets it by. */

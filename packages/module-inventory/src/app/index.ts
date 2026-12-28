@@ -1,5 +1,5 @@
 export { assetActions } from "./assetActions";
-export { createAssets } from "./assetCreate";
+export { assetCreate } from "./assetCreate";
 export { ASSET_CUSTOM_FIELDS } from "./assetCustomFields";
 export { assetPage, HOLDERS_ORDER } from "./assetPage";
 export { assetRecordType } from "./assetRecordType";
@@ -17,7 +17,8 @@ export { inventoryPage, OVERDUE } from "./inventoryPage";
 export { labelsPage } from "./labelsPage";
 export { myAssetPage } from "./myAssetPage";
 export { myInventoryPage } from "./myInventoryPage";
-export { createModels, modelActions } from "./modelActions";
+export { modelActions } from "./modelActions";
+export { modelCreate } from "./modelCreate";
 export { modelPage } from "./modelPage";
 export { modelRecordType } from "./modelRecordType";
 export {

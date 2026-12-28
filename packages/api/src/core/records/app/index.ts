@@ -1,4 +1,5 @@
 export { createCommitFieldSave, type CommitFieldSave } from "./commitFieldSave";
+export { createRecordCreateService, type RecordCreateService } from "./recordCreateService";
 export {
   createRecordFieldSaveService,
   type RecordFieldSaveService,
@@ -50,6 +51,7 @@ export { withFormulaFields } from "./withFormulaFields";
 export {
   createRecordPortService,
   MAX_RECORD_READ_IDS,
+  mayCreateSome,
   type ReadEmployeeNames,
   type RecordListPage,
   type RecordPortDependencies,

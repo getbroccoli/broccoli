@@ -14,6 +14,7 @@ it("lists every query, mutation and page action by name and kind", () => {
     ["records", "read"],
     ["books.lend", "write"],
     ["books.lendMany", "write"],
+    ["records.create", "write"],
     ["close", "write"],
     ["shelves.move", "write"],
   ]);

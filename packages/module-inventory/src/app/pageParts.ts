@@ -1,5 +1,5 @@
 /** The page catalog the inventory pages were written for: `custom.*` came in 0.1.67. */
-export const CATALOG = "^0.1.67";
+export const CATALOG = "^0.1.87";
 
 /** A Button that opens the dialog whose `open` state is `statePath`, for whoever may add `recordType`. */
 export function openDialogButton(label: string, recordType: string, statePath: string) {
@@ -63,8 +63,8 @@ export function deleteWithDialog(options: {
 }
 
 /**
- * A dialog with a blank form of `fields` written to `/form/<key>`; Save calls `action` with the
- * form and opens the new record's page, whose param `param` takes the result's `id`.
+ * A dialog with a blank form of `fields` written to `/form/<key>`; Save adds the
+ * record and opens its page, whose param `param` takes its id.
  */
 export function newRecordDialog(options: NewRecordDialogOptions) {
   const form = `/form/${options.key}`;
@@ -99,28 +99,21 @@ interface NewRecordDialogOptions {
   recordType: string;
   fields: string[];
   hints?: Record<string, string>;
-  action: string;
   page: string;
   param: string;
 }
 
-function saveNewRecordButton(
-  { fields, action, page, param }: NewRecordDialogOptions,
-  form: string,
-) {
-  const values = Object.fromEntries(fields.map((field) => [field, { $state: `${form}/${field}` }]));
+function saveNewRecordButton({ recordType, page, param }: NewRecordDialogOptions, form: string) {
   return {
     type: "Button",
     props: { label: "Save", variant: "primary" },
     on: {
       press: {
-        action: "call",
+        action: "createRecord",
         params: {
-          name: action,
-          values,
-          then: {
-            navigate: { page, params: { [param]: { $result: "id" } } },
-          },
+          recordType,
+          values: { $state: form },
+          then: { navigate: { page, params: { [param]: { $result: "id" } } } },
         },
       },
     },
