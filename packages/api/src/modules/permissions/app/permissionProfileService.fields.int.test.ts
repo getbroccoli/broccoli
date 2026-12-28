@@ -21,6 +21,7 @@ test("lists employee's ordinary editable fields, without labels, in the catalog"
       "locationId",
       "departmentId",
       "startDate",
+      "endDate",
       "managerId",
       "avatar",
     ].map((name) => ({ name, label: null, sensitive: false })),
