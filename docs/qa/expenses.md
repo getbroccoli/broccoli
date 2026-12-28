@@ -47,7 +47,8 @@ A manual check of recording, claiming, approving and paying expenses against a d
 
 - [ ] Expenses is one menu entry. Its tabs are "My expenses" and "My claims"; Finance, an Admin and the Owner also see "Everyone’s claims", open on "To pay" with its count, and "Everyone’s expenses". The totals show on the two "My" tabs only.
 - [ ] A filter on "Everyone’s claims" survives a visit to "Everyone’s expenses" and back; the "My" tabs drop it.
-- [ ] On a phone the tabs stay on one line, the row scrolls, and an address with `?tab=everyones-expenses` opens with that tab in sight.
+- [ ] On a phone the tabs stay on one line, the row scrolls, and an address with `?tab=everyones-expenses` opens with that tab in sight. It stays in sight when the phone turns, and End on the keyboard shows the last tab whole.
+- [ ] On a phone, scroll down Everyone’s expenses, open one and go back: the list is where you left it, not back up at the tabs.
 - [ ] As the employee, `/expenses?tab=everyones-claims` shows My expenses on "Not claimed" even with a `view` or `after` in the address, and `/management/expenses` says the page can't be found.
 - [ ] As Finance, the old address `/management/expenses?view=paid` opens "Everyone’s claims" on "Paid", `/management/expenses?tab=expenses` opens "Everyone’s expenses", and Back doesn't return to the old address.
 - [ ] "Mark paid" by bank transfer is refused for someone without bank details and says what to do; Payroll with a reference goes through.
