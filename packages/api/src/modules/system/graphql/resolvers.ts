@@ -85,7 +85,8 @@ export interface UserView {
 /** The `Ai` object as core reads it; modules add fields and `Ai` resolvers add the rest. */
 export interface AiView {
   id: string;
-  source: (typeof AI_SOURCES)[keyof typeof AI_SOURCES];
+  /** Null on a managed instance, which chooses no source. */
+  source: (typeof AI_SOURCES)[keyof typeof AI_SOURCES] | null;
   openRouterKey: (typeof KEY_ORIGINS)[keyof typeof KEY_ORIGINS] | null;
 }
 
@@ -141,7 +142,8 @@ export function createResolvers(
     },
     Setup: {
       sandbox: () => sandbox,
-      ai: async (_parent, _args, context) => toGraphql(await aiSettings.read(context.getActor())),
+      ai: async (_parent, _args, context) =>
+        toGraphql(await aiSettings.read(context.getActor()), mode),
       mail: async (_parent, _args, context) =>
         toMailGraphql(await mailSettings.read(context.getActor())),
     },
@@ -209,7 +211,7 @@ export function createResolvers(
         mutationPayload<ResolversTypes["AiSetReceiptReadingPayload"]>(async () => {
           const actor = context.getActor();
           await aiSettings.setReceiptReading(actor, input.allowed);
-          return { ai: toGraphql(await aiSettings.read(actor)) };
+          return { ai: toGraphql(await aiSettings.read(actor), mode) };
         }, ["UNAVAILABLE"]),
     },
   };
@@ -240,14 +242,16 @@ export async function readSetupView(
   };
 }
 
-function toGraphql(ai: AiConfig | null): AiView | null {
-  return (
-    ai && {
-      id: "ai",
-      source: AI_SOURCES[ai.source],
-      openRouterKey: ai.openRouterKey && KEY_ORIGINS[ai.openRouterKey.origin],
-    }
-  );
+/** The `Ai` object; null in a sandbox, which makes no AI decisions. */
+function toGraphql(ai: AiConfig | null, mode: Mode): AiView | null {
+  if (mode === "sandbox") {
+    return null;
+  }
+  return {
+    id: "ai",
+    source: ai && AI_SOURCES[ai.source],
+    openRouterKey: ai?.openRouterKey ? KEY_ORIGINS[ai.openRouterKey.origin] : null,
+  };
 }
 
 function toMailGraphql(mail: MailConfig | null) {

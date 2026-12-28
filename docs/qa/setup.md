@@ -57,8 +57,6 @@ curl -b cookies -H 'content-type: application/json' "$URL/api/graphql" \
 
 After an import, the fresh company path or the terminal demo start, the last step opens `/setup`. When the import has no people, as on the fresh company path and after the terminal demo start, the page asks for "First name" and "Last name" above "Your email". Both names are optional, with at most 100 characters each; "Your email" and "Password" are required and marked with a `*`. Enter an email such as `avery.stone@example.com` and a password of at least 8 characters, with the names blank or filled in, then choose "Create account". This signs you in and ends on Today (`/`); when the import had no people, the owner is also on `/people`.
 
-After the fresh company path on a self-hosted instance that reads files through Broccoli AI, "Read receipts with AI" is ticked above the name fields, with a text saying where receipts are sent. Creating the account saves the answer, ticked or not. With `OPENROUTER_API_KEY` set, the page doesn’t ask and receipt reading stays off.
-
 When both names are blank, or only one is given, the owner's employee takes its names from the owner's user name, else from the email's local part: split on `.`, `_` or `-` and capitalised, with "Owner" as the last name when there is only one part. So `avery.stone@example.com` gives Avery Stone and `avery@example.com` gives Avery Owner.
 
 From a terminal:

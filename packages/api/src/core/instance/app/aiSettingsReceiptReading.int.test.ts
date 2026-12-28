@@ -11,6 +11,9 @@ import {
   SYSTEM,
   test,
 } from "#test/support";
+import { instanceRepository } from "../db";
+
+const INSTANCE_CREDENTIAL = "ib_" + "a".repeat(64);
 
 test("reads receipt reading off and available on a new self-hosted instance", async ({ orm }) => {
   const settings = aiSettings(orm);
@@ -85,7 +88,7 @@ test("reports receipt reading available on a managed instance with its credentia
   orm,
   seed,
 }) => {
-  await seed.assignment({ instanceCredential: "ib_" + "a".repeat(64) });
+  await seed.assignment({ instanceCredential: INSTANCE_CREDENTIAL });
   const settings = aiSettings(orm, { mode: "managed" });
 
   expect(await settings.readReceiptReading(OWNER)).toEqual({
@@ -203,52 +206,55 @@ test.for(["broccoli_ai", "openrouter", "external_agent"] as const)(
   },
 );
 
-test("never suggests receipt reading to an existing workspace's owner", async ({ orm }) => {
-  expect(await aiSettings(orm).suggestsReceiptReading(OWNER)).toBe(false);
-});
-
-test("stores the consent time when the owner's account is created with receipt reading on", async ({
+test("suggests receipt reading to a managed instance's owner during setup, and stores nothing", async ({
   orm,
-  transact,
-}) => {
-  const { setupPart } = aiSettings(orm);
-
-  await transact((tx) => setupPart.prepare(true)(OWNER, tx));
-
-  expect(await storedConsent(orm)).toBeInstanceOf(Date);
-});
-
-test("turns off receipt reading allowed earlier in setup when the owner's account is created with it off", async ({
-  orm,
-  transact,
-}) => {
-  const settings = aiSettings(orm);
-  await settings.setReceiptReading(SETUP_HOLDER, true);
-
-  await transact((tx) => settings.setupPart.prepare(false)(OWNER, tx));
-
-  expect(await storedConsent(orm)).toBeNull();
-});
-
-test("keeps receipt reading off when the AI source chosen meanwhile can't read receipts", async ({
-  orm,
-  transact,
   seed,
 }) => {
-  await seed.aiSource("openrouter");
+  await seed.assignment({ instanceCredential: INSTANCE_CREDENTIAL });
 
-  await transact((tx) => aiSettings(orm).setupPart.prepare(true)(OWNER, tx));
-
+  expect(await aiSettings(orm, { mode: "managed" }).suggestsReceiptReading(OWNER)).toBe(true);
   expect(await storedConsent(orm)).toBeNull();
 });
 
-test("refuses an answer at setup that is neither on nor off", ({ orm }) => {
-  expect(() => aiSettings(orm).setupPart.prepare("yes")).toThrow(
-    expect.objectContaining({
-      code: "INVALID_INPUT",
-      fieldErrors: [{ field: "receiptReading", code: "invalid" }],
-    }),
-  );
+test.for([true, false])(
+  "stops suggesting receipt reading once a managed instance's owner answered it (%s)",
+  async (allowed, { orm, seed }) => {
+    await seed.assignment({ instanceCredential: INSTANCE_CREDENTIAL });
+    const settings = aiSettings(orm, { mode: "managed" });
+
+    await settings.setReceiptReading(OWNER, allowed);
+
+    expect(await settings.suggestsReceiptReading(OWNER)).toBe(false);
+    expect((await settings.readReceiptReading(OWNER)).allowed).toBe(allowed);
+  },
+);
+
+test.for(["self_hosted", "managed"] as const)(
+  "never suggests receipt reading to an existing workspace's owner (%s)",
+  async (mode, { orm, seed }) => {
+    await seed.setupStep("done");
+
+    expect(await aiSettings(orm, { mode }).suggestsReceiptReading(OWNER)).toBe(false);
+  },
+);
+
+test("stops suggesting receipt reading once the setup holder turned it down", async ({ orm }) => {
+  const settings = aiSettings(orm);
+
+  await settings.setReceiptReading(SETUP_HOLDER, false);
+
+  expect(await settings.suggestsReceiptReading(SETUP_HOLDER)).toBe(false);
+});
+
+test("turning receipt reading off after setup leaves a self-hosted instance's AI source open", async ({
+  orm,
+  seed,
+}) => {
+  await seed.setupStep("done");
+
+  await aiSettings(orm).setReceiptReading(OWNER, false);
+
+  expect((await instanceRepository(orm).readAiSource()).source).toBeNull();
 });
 
 test.for([true, false])(

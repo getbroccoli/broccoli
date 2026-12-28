@@ -1,5 +1,4 @@
 import { useRouteAction } from "@getbroccoli/web-sdk/router";
-import { ShieldCheck } from "@phosphor-icons/react";
 import { SetupStepForm } from "@getbroccoli/web-sdk/setup";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
@@ -9,30 +8,33 @@ import { OptionCard, SecretField } from "@getbroccoli/web-sdk/ui";
 import {
   ChooseExternalAgentDocument,
   SaveAiSourceDocument,
-  type AiSource,
   type AiStepQuery,
 } from "@/__generated__/graphql";
-import { ReceiptReadingChoice, useReceiptReadingChoice, useSetupPages } from "@/features/setup";
+import { useSetupPages } from "@/features/setup";
 import { t } from "@/i18n";
 
 import { AiFooter } from "./AiFooter";
 import { failureOf } from "./failureOf";
+import { ReceiptReadingChoice } from "./ReceiptReadingChoice";
+import { useReceiptReadingChoice } from "./useReceiptReadingChoice";
 
 type Props = {
   ai: NonNullable<AiStepQuery["setup"]["ai"]>;
 };
 
 /**
- * Next checks the chosen source and saves it, then the owner gathers their files; with Your agent,
- * Gather is where the agent connects.
+ * Continue checks the chosen source and saves it with what AI may read. With Your agent, Gather is
+ * where the agent connects. A managed instance has no source to choose.
  */
 export function AiForm({ ai }: Props) {
   const navigate = useNavigate();
-  const { holdsSetup } = useRouteContext({ from: "__root__" });
+  const { holdsSetup, setupFlow } = useRouteContext({ from: "__root__" });
+  // An agent brings in people's files, which a fresh company has none of.
+  const offersAgent = holdsSetup && !setupFlow.fresh;
   const { next } = useSetupPages("ai");
-  const [selectedSource, setSource] = useState<AiSource>(ai.source);
+  const [selectedSource, setSource] = useState(ai.source);
   const source =
-    selectedSource === "EXTERNAL_AGENT" && !holdsSetup
+    selectedSource === "EXTERNAL_AGENT" && !offersAgent
       ? ai.openRouterKey
         ? "OPENROUTER"
         : "BROCCOLI_AI"
@@ -42,6 +44,7 @@ export function AiForm({ ai }: Props) {
   const [saveAiSource, saving] = usePayloadMutation(SaveAiSourceDocument);
   const [chooseExternalAgent, choosing] = usePayloadMutation(ChooseExternalAgentDocument);
   const receiptReading = useReceiptReadingChoice(ai);
+  const canReadReceipts = source === null ? ai.receiptReading.available : source === "BROCCOLI_AI";
   const [run, isContinuing] = useRouteAction();
   // Choosing the agent checks nothing, so it fails only in ways `failureOf` words as a retry.
   const failed =
@@ -52,6 +55,8 @@ export function AiForm({ ai }: Props) {
   const knownKey = newKey === null ? ai.openRouterKey : null;
   const key = newKey ?? "";
   const asksForKey = source === "OPENROUTER" && knownKey === null;
+  // A fresh company has nothing for AI to read yet, so an AI out of reach must not hold up setup.
+  const keepsSource = setupFlow.fresh && source === ai.source && !asksForKey;
   const failure = failed
     ? failureOf(source === "EXTERNAL_AGENT" ? null : (saving.payloadError ?? null), source)
     : null;
@@ -62,15 +67,15 @@ export function AiForm({ ai }: Props) {
   const save = () =>
     run(
       async () => {
-        if (source !== "EXTERNAL_AGENT") {
+        if (source === "EXTERNAL_AGENT") {
+          // Choosing it again would end the connected external agent's session.
+          if (ai.source !== "EXTERNAL_AGENT") await chooseExternalAgent();
+        } else if (source !== null && !keepsSource) {
           await saveAiSource({
             variables: { input: { source, openRouterKey: asksForKey ? key : null } },
           });
-          if (source === "BROCCOLI_AI") await receiptReading.save();
-        } else if (ai.source !== "EXTERNAL_AGENT") {
-          // Choosing it again would end the connected external agent's session.
-          await chooseExternalAgent();
         }
+        if (canReadReceipts) await receiptReading.save();
       },
       () => navigate({ to: next }),
     );
@@ -80,91 +85,102 @@ export function AiForm({ ai }: Props) {
       onSubmit={save}
       footer={
         <AiFooter
-          checking={isContinuing && source !== "EXTERNAL_AGENT" ? source : null}
+          checking={isContinuing && source !== "EXTERNAL_AGENT" && !keepsSource ? source : null}
           disabled={busy || (asksForKey && key.trim() === "")}
           busy={busy}
         />
       }
     >
-      <p className="-mt-4 flex items-center gap-2 text-sm text-brand-deep">
-        <ShieldCheck size={16} aria-hidden className="shrink-0" />
-        {t("setup.ai.promise")}
-      </p>
-      <div className="flex flex-col gap-4">
-        <fieldset className="flex flex-col gap-3" disabled={busy}>
-          <legend className="sr-only">{t("setup.ai.options")}</legend>
-          <OptionCard
-            name="ai-source"
-            value="BROCCOLI_AI"
-            selected={source}
-            onSelect={setSource}
-            title={t("setup.ai.broccoliAi")}
-            hint={t("setup.ai.broccoliAiHint")}
+      {source !== null && (
+        <section className="flex flex-col gap-3.5">
+          <h2 id="ai-source-title" className={SECTION_TITLE}>
+            {t("setup.ai.source")}
+          </h2>
+          <fieldset
+            className="flex flex-col gap-3"
+            aria-labelledby="ai-source-title"
+            disabled={busy}
           >
-            <ReceiptReadingChoice
-              checked={receiptReading.checked}
-              onChange={receiptReading.choose}
-              disabled={busy}
-            />
-          </OptionCard>
-          {holdsSetup && (
             <OptionCard
               name="ai-source"
-              value="EXTERNAL_AGENT"
+              value="BROCCOLI_AI"
               selected={source}
               onSelect={setSource}
-              title={t("setup.ai.agent")}
-              hint={t("setup.ai.externalAgentHint")}
+              title={t("setup.ai.broccoliAi")}
+              hint={t("setup.ai.broccoliAiHint")}
             />
-          )}
-          <OptionCard
-            name="ai-source"
-            value="OPENROUTER"
-            selected={source}
-            onSelect={setSource}
-            title={t("setup.ai.openRouter")}
-            hint={t(
-              knownKey === "ENVIRONMENT"
-                ? "setup.ai.openRouterEnvironmentHint"
-                : "setup.ai.openRouterHint",
-            )}
-          >
-            <div className="max-w-md">
-              <SecretField
-                id="openrouter-key"
-                label={t("setup.ai.apiKey")}
-                value={knownKey ? null : key}
-                onChange={setNewKey}
-                masked
-                savedLabel={t(
-                  knownKey === "ENVIRONMENT" ? "setup.ai.keyFound" : "setup.ai.keySaved",
-                )}
-                replaceLabel={t("setup.ai.replace")}
-                error={keyFieldError}
-                placeholder={t("setup.ai.apiKeyPlaceholder")}
-                hint={
-                  <>
-                    {t("setup.ai.noKey")}{" "}
-                    <a
-                      href={CREATE_KEY_URL}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="font-medium text-foreground underline underline-offset-2"
-                    >
-                      {t("setup.ai.createKey")}
-                    </a>
-                    .
-                  </>
-                }
+            {offersAgent && (
+              <OptionCard
+                name="ai-source"
+                value="EXTERNAL_AGENT"
+                selected={source}
+                onSelect={setSource}
+                title={t("setup.ai.agent")}
+                hint={t("setup.ai.externalAgentHint")}
               />
-            </div>
-          </OptionCard>
-        </fieldset>
-        {/* It describes Broccoli's own model, which the external agent replaces. */}
-        {source !== "EXTERNAL_AGENT" && (
-          <p className="text-sm leading-relaxed text-muted-foreground">{t("setup.ai.privacy")}</p>
-        )}
-      </div>
+            )}
+            <OptionCard
+              name="ai-source"
+              value="OPENROUTER"
+              selected={source}
+              onSelect={setSource}
+              title={t("setup.ai.openRouter")}
+              hint={t(
+                knownKey === "ENVIRONMENT"
+                  ? "setup.ai.openRouterEnvironmentHint"
+                  : "setup.ai.openRouterHint",
+              )}
+            >
+              <div className="max-w-md">
+                <SecretField
+                  id="openrouter-key"
+                  label={t("setup.ai.apiKey")}
+                  value={knownKey ? null : key}
+                  onChange={setNewKey}
+                  masked
+                  savedLabel={t(
+                    knownKey === "ENVIRONMENT" ? "setup.ai.keyFound" : "setup.ai.keySaved",
+                  )}
+                  replaceLabel={t("setup.ai.replace")}
+                  error={keyFieldError}
+                  placeholder={t("setup.ai.apiKeyPlaceholder")}
+                  hint={
+                    <>
+                      {t("setup.ai.noKey")}{" "}
+                      <a
+                        href={CREATE_KEY_URL}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-medium text-foreground underline underline-offset-2"
+                      >
+                        {t("setup.ai.createKey")}
+                      </a>
+                      .
+                    </>
+                  }
+                />
+              </div>
+            </OptionCard>
+          </fieldset>
+        </section>
+      )}
+      <section className="flex flex-col gap-3.5">
+        {source !== null && <h2 className={SECTION_TITLE}>{t("setup.ai.mayRead")}</h2>}
+        <ReceiptReadingChoice
+          checked={receiptReading.checked}
+          onChange={receiptReading.choose}
+          unavailable={
+            canReadReceipts
+              ? undefined
+              : t(
+                  source === null
+                    ? "settings.ai.unavailable"
+                    : "setup.ai.receiptReadingNeedsBroccoliAi",
+                )
+          }
+          disabled={busy}
+        />
+      </section>
       {failure && keyFieldError === undefined && (
         <p role="alert" className="text-sm text-destructive">
           {t(failure.message)}
@@ -174,4 +190,5 @@ export function AiForm({ ai }: Props) {
   );
 }
 
+const SECTION_TITLE = "text-[19px] font-semibold tracking-[-0.01em]";
 const CREATE_KEY_URL = "https://openrouter.ai/keys";

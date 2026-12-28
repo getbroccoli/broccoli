@@ -111,7 +111,7 @@ test("turning receipt reading on never reads the receipts attached before", asyn
   const { service, owner, amira } = await startWithReceiptReading(false);
   const attachedBefore = await submitReceipt(amira);
 
-  await allowReceiptReading(owner);
+  await answerReceiptReading(owner, true);
   const attachedAfter = await submitReceipt(amira);
 
   await expectRead(amira, attachedAfter);
@@ -125,8 +125,9 @@ async function startWithReceiptReading(allowed: boolean) {
   const env = await TestEnv.start({ broccoliAiUrl: service.url });
   onTestFinished(() => env.stop());
   const owner = await env.startSetupAtImport();
+  await answerReceiptReading(owner, allowed);
   await approveReviewedImport(owner);
-  const created = await owner.post("/api/auth/setup", { ...TEST_OWNER, receiptReading: allowed });
+  const created = await owner.post("/api/auth/setup", TEST_OWNER);
   expect(created.status).toBe(200);
   const amira = (await signInEmployee(env, "Amira")).browser;
   return { service, owner, amira };
@@ -138,12 +139,13 @@ async function expectRead(browser: Browser, expenseId: string): Promise<void> {
     .toBe("Pret A Manger");
 }
 
-async function allowReceiptReading(browser: Browser): Promise<void> {
+async function answerReceiptReading(browser: Browser, allowed: boolean): Promise<void> {
   const response = await browser.graphql(
-    "mutation { system { setReceiptReading(input: { allowed: true }) { ai { receiptReading { allowed } } } } }",
+    "mutation($allowed: Boolean!) { system { setReceiptReading(input: { allowed: $allowed }) { ai { receiptReading { allowed } } } } }",
+    { allowed },
   );
   expect(await response.json()).toEqual({
-    data: { system: { setReceiptReading: { ai: { receiptReading: { allowed: true } } } } },
+    data: { system: { setReceiptReading: { ai: { receiptReading: { allowed } } } } },
   });
 }
 

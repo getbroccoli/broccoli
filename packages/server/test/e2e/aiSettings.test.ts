@@ -1,6 +1,14 @@
 import { onTestFinished } from "vitest";
 
-import { type Browser, expect, test, TestEnv, type TestEnvOptions } from "#test/support";
+import {
+  type Browser,
+  expect,
+  signInAsManagedOwner,
+  startManagedEnv,
+  test,
+  TestEnv,
+  type TestEnvOptions,
+} from "#test/support";
 
 const READ_RECEIPT_READING = `query {
   setup { id ai { id source receiptReading { allowed available } } }
@@ -138,6 +146,50 @@ test("setup suggests receipt reading before the setup holder chooses an AI sourc
     data: { setup: { ai: { suggestsReceiptReading: true } } },
   });
 });
+
+test("a managed instance's owner answers receipt reading at setup and chooses no AI source", async () => {
+  const { env, accounts } = await startManagedEnv();
+  const owner = await signInAsManagedOwner(env, accounts);
+
+  expect(await readSetupAi(owner)).toEqual({
+    source: null,
+    suggestsReceiptReading: true,
+    receiptReading: { allowed: false, available: true },
+    externalAgent: null,
+  });
+  const turnedOff = await owner.graphql(SET_RECEIPT_READING, { input: { allowed: false } });
+  expect(await turnedOff.json()).toEqual({
+    data: {
+      system: {
+        setReceiptReading: {
+          ai: { id: "ai", receiptReading: { allowed: false, available: true } },
+          error: null,
+        },
+      },
+    },
+  });
+  expect(await readSetupAi(owner)).toEqual({
+    source: null,
+    suggestsReceiptReading: false,
+    receiptReading: { allowed: false, available: true },
+    externalAgent: null,
+  });
+});
+
+/** What Setup AI and the import page read about AI. */
+async function readSetupAi(browser: Browser): Promise<unknown> {
+  const response = await browser.graphql(`{
+    setup {
+      ai {
+        source
+        suggestsReceiptReading
+        receiptReading { allowed available }
+        externalAgent { listening }
+      }
+    }
+  }`);
+  return ((await response.json()) as { data: { setup: { ai: unknown } } }).data.setup.ai;
+}
 
 async function setupHolder(options: TestEnvOptions = {}): Promise<Browser> {
   const env = await TestEnv.start(options);

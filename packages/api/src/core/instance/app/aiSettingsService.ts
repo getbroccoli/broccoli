@@ -1,6 +1,6 @@
 import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
-import type { SecretBox, SetupPart } from "@getbroccoli/sdk/module";
+import type { SecretBox } from "@getbroccoli/sdk/module";
 import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 import { type Decisions, DecisionsError } from "@getbroccoli/sdk/ai";
 
@@ -22,11 +22,10 @@ import { instanceRepository } from "../db";
 import { aiConfig, type AiConfig, type AiSource, type SavedAiSource } from "../domain";
 import { createBroccoliAiTokensService } from "./broccoliAiTokensService";
 import { readInstanceCredential } from "./instanceCredential";
-import { receiptReadingSetupPart } from "./receiptReadingSetupPart";
 
 /**
  * Where the instance sends AI decisions: the owner's choice on a self-hosted instance, Broccoli AI
- * with its instance credential on a managed one, which never sees or saves the choice.
+ * with its instance credential on a managed one, which offers no choice.
  */
 export interface AiSettingsService {
   /** The AI files are read with now; null on a managed instance. */
@@ -40,14 +39,12 @@ export interface AiSettingsService {
   /** The owner's receipt reading consent and whether this workspace can read receipts. */
   readReceiptReading: (ctx: SecurityContext, db?: Orm | Tx) => Promise<ReceiptReadingSettings>;
   /**
-   * Whether setup offers receipt reading already ticked: only the setup holder, who has no workspace
-   * yet, and only until they choose an AI source. Nothing is on until they confirm it.
+   * Whether setup offers receipt reading already ticked: only while a workspace is first set up, and
+   * only until its owner answers at Setup AI. Nothing is on until they confirm it.
    */
   suggestsReceiptReading: (ctx: SecurityContext) => Promise<boolean>;
   /** Turns receipt reading on or off; refuses with UNAVAILABLE while it cannot be turned on. */
   setReceiptReading: (ctx: SecurityContext, allowed: boolean) => Promise<ReceiptReadingSettings>;
-  /** Stores the answer to receipt reading sent with the owner's account, in its transaction. */
-  setupPart: SetupPart;
   /** Reads one receipt through the AI source of the moment. */
   receiptReader: ReceiptReadingClient;
 }
@@ -239,7 +236,9 @@ function createReceiptReadingTools({
     suggestsReceiptReading: async (ctx) => {
       ctx.requireOwnIdentity();
       ctx.requireSetupAccess("MANAGE_WORKSPACE");
-      return ctx.isSetupHolder && (await instanceRepository(orm).readAiSource()).source === null;
+      const { step } = await instanceRepository(orm).readInstance();
+      // Answering at Setup AI saves a source, so a saved one means the owner was asked.
+      return step !== "done" && (await instanceRepository(orm).readAiSource()).source === null;
     },
     setReceiptReading: async (ctx, allowed) => {
       ctx.requireOwnIdentity();
@@ -252,11 +251,14 @@ function createReceiptReadingTools({
             "Receipt reading isn’t available on this workspace yet.",
           );
         }
-        await instanceRepository(tx).storeReceiptReadingAllowedAt(allowed ? new Date() : null);
+        const instance = instanceRepository(tx);
+        await instance.storeReceiptReadingAllowedAt(allowed ? new Date() : null);
+        // Setup asks once, so its answer saves the source too; Settings' answer leaves that open.
+        const asked = (await instance.readInstance()).step !== "done";
+        if (asked && current.source === "broccoli_ai") await instance.storeAiSource("broccoli_ai");
         return settingsOf(tx);
       });
     },
-    setupPart: receiptReadingSetupPart(async (tx) => (await settingsOf(tx)).available),
     receiptReader: createReceiptReadingClient({ readSource: receiptSource, session }),
   };
 }

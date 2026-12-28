@@ -5,18 +5,19 @@ import { t } from "@/i18n";
 type Props = {
   checked: boolean;
   onChange: (checked: boolean) => void;
-  disabled?: boolean;
+  /** Why receipts can't be read with the AI chosen; undefined when they can. */
+  unavailable?: string;
+  disabled: boolean;
 };
 
 /** Asks whether receipts may be read with AI, saying where they are sent. */
-export function ReceiptReadingChoice({ checked, onChange, disabled }: Props) {
+export function ReceiptReadingChoice({ checked, onChange, unavailable, disabled }: Props) {
   return (
-    <div className="flex items-start gap-3">
+    <div className="flex items-start gap-3.5 rounded-xl border border-border px-4 py-3.5">
       <Checkbox
         id="setup-receipt-reading"
-        className="mt-0.5"
-        checked={checked}
-        disabled={disabled}
+        checked={checked && !unavailable}
+        disabled={disabled || !!unavailable}
         aria-describedby="setup-receipt-reading-detail"
         onCheckedChange={onChange}
       />
@@ -26,7 +27,8 @@ export function ReceiptReadingChoice({ checked, onChange, disabled }: Props) {
           id="setup-receipt-reading-detail"
           className="text-sm leading-relaxed text-muted-foreground"
         >
-          {t("settings.ai.receiptReadingDetail")} {t("setup.receiptReading.later")}
+          {unavailable ??
+            `${t("settings.ai.receiptReadingDetail")} ${t("setup.ai.receiptReadingLater")}`}
         </p>
       </div>
     </div>

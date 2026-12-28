@@ -33,7 +33,7 @@ const FAILURE_MESSAGES: Record<Exclude<SetupResult, "ok" | "conflict">, MessageK
 
 type Props = {
   /** Shown above the fields. */
-  intro: (isSubmitting: boolean) => ReactNode;
+  intro?: ReactNode;
   /** Shown on the left of the footer, such as a way back out of setup's last step. */
   secondaryAction?: ReactNode;
   width?: SetupWidth;
@@ -158,7 +158,7 @@ export function OwnerSetupForm({
         </div>
       }
     >
-      {intro(isSubmitting)}
+      {intro}
       {ownerName !== null && (
         <OwnerNameFields value={ownerName} onChange={onOwnerNameChange} readOnly={isSubmitting} />
       )}
