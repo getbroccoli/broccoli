@@ -94,7 +94,7 @@ function switchText({ available, allowed }: { available: boolean; allowed: boole
 }
 
 /** Only Broccoli AI reads receipts, so a workspace on another source is told so. */
-function unavailableReason(source: AiSource | undefined) {
+function unavailableReason(source: AiSource | null | undefined) {
   if (source === "OPENROUTER") return "settings.ai.unavailableOpenRouter";
   if (source === "EXTERNAL_AGENT") return "settings.ai.unavailableAgent";
   return "settings.ai.unavailable";

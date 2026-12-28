@@ -21,6 +21,7 @@ mutation SetReceiptReading($input: AiReceiptReadingInput!) {
           allowed
           available
         }
+        suggestsReceiptReading
       }
       error {
         __typename

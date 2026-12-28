@@ -1,6 +1,6 @@
 # QA: Setup AI
 
-A manual check of how a self-hosted owner picks the way Broccoli reads their files, on a development stack.
+A manual check of how an owner picks which AI Broccoli uses and what it may read, on a development stack.
 
 ## Setup
 
@@ -10,10 +10,10 @@ A manual check of how a self-hosted owner picks the way Broccoli reads their fil
 ## The page
 
 - [ ] With "Import your people" chosen on "How to start", "Continue" opens `/setup/ai`, titled "Setup AI". The sidebar shows "Setup Company" and "How to start" done, "Setup AI" current, then "Add your people", "Company defaults", "Who uses Broccoli" and "Create your account".
-- [ ] The green line reads "AI sees names, emails and other personal details only as placeholders, unless you let it read a file."
-- [ ] The options read, top to bottom, "Broccoli AI", "Your agent", "OpenRouter".
+- [ ] Under the title: "Choose which AI Broccoli uses and what it may read." Two sections follow, "Which AI Broccoli uses" and "What AI may read".
+- [ ] The options under "Which AI Broccoli uses" read, top to bottom, "Broccoli AI", "Your agent", "OpenRouter".
 - [ ] Without `OPENROUTER_API_KEY`, "Broccoli AI" is selected. "Your agent" ("Let Claude Code, Codex or another agent do the setup. You connect it on the next step.") can be selected by mouse and keyboard.
-- [ ] The privacy line sits under the options.
+- [ ] "What AI may read" holds one box, "Read receipts with AI", with a text saying that newly attached receipt photos and PDFs are sent to Broccoli’s receipt service and that Settings can change it later.
 - [ ] The footer holds "Back" on the left and "Continue" on the right, on desktop and narrow windows.
 - [ ] "Back" opens `/setup/start`; with no sources yet, "Fresh company" is selected again. "Back" there opens `/setup/company` with the saved name and logo. Edit the name and choose "Continue", then choose "Import your people" and "Continue": setup returns to AI with the new company name in the sidebar. Saved AI settings and gathered people stay.
 - [ ] "Back" remains available while AI settings load or fail to load, and while an empty OpenRouter key disables "Continue". It is disabled while connecting or checking a key.
@@ -23,8 +23,19 @@ A manual check of how a self-hosted owner picks the way Broccoli reads their fil
 - [ ] Temporarily rename the `ChooseAiDocument` export in `packages/web/src/__generated__/graphql.ts`, then reload `/setup/ai`. The error card says "Generated GraphQL code is out of date" and asks for `pnpm codegen`.
 - [ ] Run `pnpm --filter @getbroccoli/web codegen`, then choose "Reload page". Setup AI loads again.
 
+## Fresh company
+
+- [ ] With "Fresh company" chosen on "How to start", "Continue" opens `/setup/ai` too. It offers "Broccoli AI" and "OpenRouter", not "Your agent". "Continue" opens "Create your account", which asks nothing about receipts.
+- [ ] With the relay unreachable, "Fresh company" still gets past Setup AI with "Broccoli AI" selected and "Read receipts with AI" ticked: there is nothing to read yet, so the connection isn’t checked.
+- [ ] "Back" there reopens Setup AI with the saved answers; "Back" again opens How to start with "Fresh company" selected.
+
 ## Broccoli AI
 
+- [ ] On a fresh database, "Read receipts with AI" is ticked. While "Your agent" or "OpenRouter" is selected it is unticked, can’t be ticked and says "Needs Broccoli AI. Without it, people type in their receipts themselves."; choosing "Broccoli AI" again ticks it. Nothing is on until "Continue".
+- [ ] "Continue" with it ticked, then finish setup: Settings › Workspace › AI and Settings › Expenses both show receipt reading on, and an employee’s new receipt is read.
+- [ ] Untick it and "Continue": going back shows it unticked, and both settings show it off after setup.
+- [ ] After "Reset setup", the box shows what the settings say: turned off there, or never turned on, it stays unticked.
+- [ ] After a refused OpenRouter key, choosing "Broccoli AI" hides the error, and it stays hidden while "Continue" shows "Connecting…".
 - [ ] "Continue" shows "Connecting…", then opens `/setup/import`; the sidebar shows "Setup AI" done.
 - [ ] Upload a staff CSV: it is read ("N people").
 - [ ] With the relay unreachable (`BROCCOLI_AI_URL` pointing at a closed local port), "Continue" stays on the page with "Broccoli AI is busy right now. Try again in a few minutes, or use your own OpenRouter key."
@@ -47,11 +58,14 @@ A manual check of how a self-hosted owner picks the way Broccoli reads their fil
 
 ## Managed
 
-- [ ] A managed instance goes from "Setup Company" to "How to start"; "Import your people" then opens `/setup/import`, its sidebar has no "Setup AI", and `/setup/ai` opens `/setup/start`.
+- [ ] On a managed instance, "Fresh company" and "Import your people" both open `/setup/ai` after "How to start", with "Choose what AI may read in Broccoli." under the title. The page holds only the "Read receipts with AI" box, ticked: no options and no section titles.
+- [ ] "Continue" with it ticked turns receipt reading on, and unticked leaves it off, in Settings › Workspace › AI and Settings › Expenses alike.
+- [ ] Without the instance’s Broccoli AI credential, the box is unticked, can’t be ticked and says "Receipt reading isn’t available on this workspace yet."; "Continue" still works.
+- [ ] A managed workspace that finished setup before keeps receipt reading as it was: off until an admin turns it on.
 - [ ] Before setup is done, no setup page (including the managed Ready page) shows the profile menu or a "Password" item.
 
 ## Your agent
 
-- [ ] Selecting "Your agent" keeps the green line and hides the privacy line under the options; it shows no prompt.
+- [ ] Selecting "Your agent" shows no prompt on this page.
 - [ ] "Continue" opens `/setup/import` with "Connect your agent"; nothing is checked. Going back to `/setup/ai` shows "Your agent" selected.
 - [ ] Choosing "Broccoli AI" or "OpenRouter" again and "Continue" ends a connected agent: its next call answers 401, and the import page no longer shows its pill.

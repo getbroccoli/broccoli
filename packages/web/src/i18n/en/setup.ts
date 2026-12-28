@@ -75,10 +75,9 @@ export const setupEn = {
   "setup.start.continue": "Continue",
   "setup.start.exploreDemo": "Explore the demo",
   "setup.ai.title": "Setup AI",
-  "setup.ai.description": "Broccoli uses AI to read your files and match people. Pick one way.",
-  "setup.ai.promise":
-    "AI sees names, emails and other personal details only as placeholders, unless you let it read a file.",
-  "setup.ai.options": "How Broccoli reads your files",
+  "setup.ai.description": "Choose which AI Broccoli uses and what it may read.",
+  "setup.ai.managedDescription": "Choose what AI may read in Broccoli.",
+  "setup.ai.source": "Which AI Broccoli uses",
   "setup.ai.broccoliAi": "Broccoli AI",
   "setup.ai.broccoliAiHint": "Free for your setup and trial purpose.",
   "setup.ai.openRouter": "OpenRouter",
@@ -94,12 +93,14 @@ export const setupEn = {
   "setup.ai.agent": "Your agent",
   "setup.ai.externalAgentHint":
     "Let Claude Code, Codex or another agent do the setup. You connect it on the next step.",
-  "setup.ai.privacy":
-    "To read the columns, the AI sees the first rows of each file with names, emails and other personal details replaced by placeholders. It keeps nothing.",
+  "setup.ai.mayRead": "What AI may read",
+  "setup.ai.receiptReadingLater": "You can change this later in Settings.",
+  "setup.ai.receiptReadingNeedsBroccoliAi":
+    "Needs Broccoli AI. Without it, people type in their receipts themselves.",
   "setup.ai.next": "Continue",
   "setup.ai.checkingKey": "Checking your key…",
   "setup.ai.connecting": "Connecting…",
-  "setup.ai.loadFailed": "Couldn’t load how Broccoli reads your files.",
+  "setup.ai.loadFailed": "Couldn’t load your AI settings.",
   "setup.ai.retry": "Try again",
   "setup.ai.keyRequired": "Enter your OpenRouter API key.",
   "setup.ai.keyRejected": "OpenRouter didn’t accept this key. Check it and try again.",

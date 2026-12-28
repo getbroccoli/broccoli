@@ -1,9 +1,8 @@
-import { ArrowLeft, ArrowRight } from "@phosphor-icons/react";
-import { Link } from "@tanstack/react-router";
-import { Button, buttonVariants, cn } from "@getbroccoli/web-sdk/ui";
+import { ArrowRight } from "@phosphor-icons/react";
+import { Button } from "@getbroccoli/web-sdk/ui";
 
 import type { AiSource } from "@/__generated__/graphql";
-import { useSetupPages } from "@/features/setup";
+import { BackFromSetup, useSetupPages } from "@/features/setup";
 import { t } from "@/i18n";
 
 type Props = {
@@ -14,21 +13,11 @@ type Props = {
 };
 
 export function AiFooter({ checking, disabled, busy }: Props) {
-  const { previous } = useSetupPages("ai");
+  const { previous, reopensReview } = useSetupPages("ai");
 
   return (
     <div className="flex w-full items-center justify-between gap-3">
-      {previous && (
-        <Link
-          to={previous}
-          className={cn(buttonVariants({ variant: "ghost", size: "lg" }), "h-10 gap-2 px-3")}
-          disabled={busy}
-          aria-disabled={busy}
-        >
-          <ArrowLeft aria-hidden />
-          {t("setup.back")}
-        </Link>
-      )}
+      <BackFromSetup previous={previous} reopensReview={reopensReview} disabled={busy} />
       <Button type="submit" size="lg" className="h-10 gap-2 px-4" disabled={disabled}>
         {t(label(checking))}
         <ArrowRight weight="bold" aria-hidden />
