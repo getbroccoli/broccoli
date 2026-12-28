@@ -8,10 +8,12 @@ import {
   type AiSource,
   SetReceiptReadingDocument,
 } from "@/__generated__/graphql";
+import { useClearCacheForAccess } from "@/apollo";
 import { t } from "@/i18n";
 
 /** The Settings page's AI section: whether receipts may be sent to Broccoli's receipt service. */
 export function AiSettings() {
+  const clearCacheForAccess = useClearCacheForAccess();
   const { data, error, refetch } = useQuery(AiSettingsDocument);
   const [save, { loading: saving, error: saveError, payloadError }] =
     usePayloadMutation(SetReceiptReadingDocument);
@@ -24,6 +26,8 @@ export function AiSettings() {
     try {
       await save({ variables: { input: { allowed: next } } });
       toast.success(t("settings.ai.saved"));
+      // Modules' screens keep what they read under the old answer.
+      await clearCacheForAccess();
     } catch {
       // `usePayloadMutation` keeps the failure for display.
     }
