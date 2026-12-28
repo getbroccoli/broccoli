@@ -17,12 +17,17 @@ export function activeMenuPath(pathname: string, destinations: readonly string[]
   return active?.destination ?? null;
 }
 
-/** The index of the first winning entry in menu order, or -1 if no entry matches. */
+/**
+ * The index of the first winning entry in menu order, or -1 if no entry matches. An entry also wins
+ * on the pages its tabs open, unless one of them has an entry of its own.
+ */
 export function activeIndexOf(items: readonly NavItem[], activePath: string): number {
   const destinations = items.flatMap((item) => destinationOf(item) ?? []);
-  const activeDestination = activeMenuPath(activePath, destinations);
-  if (activeDestination === null) return -1;
-  return items.findIndex((item) => destinationOf(item) === activeDestination);
+  const tabPages = items.flatMap((item) => item.tabPages ?? []);
+  const active = activeMenuPath(activePath, [...destinations, ...tabPages]);
+  if (active === null) return -1;
+  const own = items.findIndex((item) => destinationOf(item) === active);
+  return own === -1 ? items.findIndex((item) => item.tabPages?.includes(active)) : own;
 }
 
 /** The address an entry opens. */

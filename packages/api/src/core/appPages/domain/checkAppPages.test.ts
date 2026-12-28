@@ -159,18 +159,18 @@ it("keeps a menu entry whose requiresProfile the module declares", () => {
   const pages = checkAppPages([fleetPages([gated, job], { permissions })]);
 
   expect(appMenuOf(pages)).toEqual([
-    { ...menu, section: "MAIN", path: "/jobs", moduleId: "acme.fleet" },
+    { ...menu, path: "/jobs", moduleId: "acme.fleet", tabPages: [] },
   ]);
 });
 
-it("keeps a management menu entry whose requiresProfile the module declares", () => {
-  const menu = { ...jobs.menu, section: "MANAGEMENT" as const, requiresProfile: "HR" };
-  const gated = { ...jobs, menu };
+it("keeps a menu entry that still names the retired management section, without the section", () => {
+  const menu = { ...jobs.menu, requiresProfile: "HR" };
+  const gated = { ...jobs, menu: { ...menu, section: "MANAGEMENT" as const } };
 
   const pages = checkAppPages([fleetPages([gated, job], { permissions })]);
 
   expect(appMenuOf(pages)).toEqual([
-    { ...menu, section: "MANAGEMENT", path: "/jobs", moduleId: "acme.fleet" },
+    { ...menu, path: "/jobs", moduleId: "acme.fleet", tabPages: [] },
   ]);
 });
 

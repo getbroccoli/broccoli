@@ -49,7 +49,12 @@ A manual check of recording, claiming, approving and paying expenses against a d
 
 ## Pay
 
-- [ ] Finance sees Management › Expenses, open on "To pay" with its count; the employee does not.
+- [ ] Expenses is one menu entry. Its tabs are "My expenses" and "My claims"; Finance, an Admin and the Owner also see "Everyone’s claims", open on "To pay" with its count, and "Everyone’s expenses". The totals show on the two "My" tabs only.
+- [ ] A filter on "Everyone’s claims" survives a visit to "Everyone’s expenses" and back; the "My" tabs drop it.
+- [ ] On a phone the tabs stay on one line, the row scrolls, and an address with `?tab=everyones-expenses` opens with that tab in sight. It stays in sight when the phone turns, and End on the keyboard shows the last tab whole.
+- [ ] On a phone, scroll down Everyone’s expenses, open one and go back: the list is where you left it, not back up at the tabs.
+- [ ] As the employee, `/expenses?tab=everyones-claims` shows My expenses on "Not claimed" even with a `view` or `after` in the address, and `/management/expenses` says the page can't be found.
+- [ ] As Finance, the old address `/management/expenses?view=paid` opens "Everyone’s claims" on "Paid", `/management/expenses?tab=expenses` opens "Everyone’s expenses", and Back doesn't return to the old address.
 - [ ] "Mark paid" by bank transfer is refused for someone without bank details and says what to do; Payroll with a reference goes through.
 - [ ] With the bank details grant removed from the Finance profile, "Paid to" says "You can’t see this" and "Mark paid" by bank transfer says they can't see the person's bank details; Payroll goes through.
 - [ ] The person's own claim under "To pay" says they have no bank details and links to their profile; once added, the notice is gone. Nobody else sees it.
@@ -61,9 +66,9 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] Removing someone from People says how many of their claims aren't paid yet; with none, it says nothing.
 - [ ] With two people who may pay, "Mark paid" on your own claim is off and names who can pay it; picked with others, the payment is refused and names your claim. With nobody else who may pay, you can pay it.
 - [ ] Undo paid puts the claim back under "To pay".
-- [ ] With more than 200 rows, To pay, All, Paid and the Expenses tab have "Next page" and "First page"; a changed filter starts again at the first page.
+- [ ] With more than 200 rows, To pay, All, Paid and "Everyone’s expenses" have "Next page" and "First page"; a changed filter starts again at the first page.
 - [ ] Paying every claim of a later page shows the first page. Pressing Back while the payment runs leaves you where you went.
-- [ ] On a phone, All, Paid and the Expenses tab show the employee's name under each row.
+- [ ] On a phone, All, Paid and "Everyone’s expenses" show the employee's name under each row.
 
 ## Settings
 

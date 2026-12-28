@@ -1,5 +1,34 @@
 # @getbroccoli/web-sdk
 
+## 0.1.88
+
+### Added
+
+- A `Tab` of an app page can open another page of the module with `page`, and show only to a profile's holders, Admins and Owners with `requiresProfile`.
+
+### Changed
+
+- The left menu is one list. A `MenuItem` with `section: "MANAGEMENT"` no longer sits under a Management label: it shows among the others to the same people. `section` and `MenuSection` are deprecated.
+
+### What to change in your module
+
+- Nothing is required. Remove `section` from your menu items.
+
+## 0.1.87
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- `formatMoney` in `@getbroccoli/web-sdk/format` shows a whole amount with its currency's decimals, such as "£1,650.00", as record descriptions do. Number fields with a `currency` show the same in lists and record pages.
+- A `RecordList`'s filter bar no longer offers a field that the list's own `filter` holds to one value with `equals`, `isMe` or `isEmpty: true`. Labels stay offered beside `equals`, as a record can carry several.
+
+### What to change in your module
+
+- Nothing, unless a test expects a whole amount without decimals.
+
 ## 0.1.86
 
 ### Added

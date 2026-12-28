@@ -20,3 +20,14 @@ export function dynamicText(text: z.ZodString) {
     z.object({ $index: z.literal(true) }).strict(),
   ]);
 }
+
+/** A `Tab`'s props: its label, and either what its list says of it or the page it opens. */
+export const tabPropsSchema = z
+  .object({
+    label: z.string().trim().min(1).max(40),
+    count: z.boolean().optional(),
+    hideWhenEmpty: z.boolean().optional(),
+    page: z.string().min(1).optional(),
+    requiresProfile: z.string().min(1).optional(),
+  })
+  .strict();

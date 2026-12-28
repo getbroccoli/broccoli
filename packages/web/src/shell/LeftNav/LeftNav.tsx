@@ -48,17 +48,11 @@ export function LeftNav() {
     useQuery(LeftNavAgentConnectionDocument, { fetchPolicy: "cache-first" }).data
       ?.myAgentConnection,
   );
-  const { main: appPageItems, management } = useAppPageItems();
   const profiles = me.permissionProfiles ?? [];
   const moduleItems = appMenuItems
     .useParts()
     .flat()
     .filter((item) => visibleInSection(item, profiles));
-  const moduleMain = moduleItems.filter((item) => (item.section ?? "MAIN") === "MAIN");
-  const managementItems = [
-    ...moduleItems.filter((item) => item.section === "MANAGEMENT").map(moduleNavItem),
-    ...management,
-  ];
   const appItems: NavItem[] = [
     { to: "/", label: t("nav.today"), icon: House },
     {
@@ -71,9 +65,9 @@ export function LeftNav() {
     { to: "/people", label: t("nav.people"), icon: Users },
     { to: "/documents", label: t("nav.documents"), icon: FileText },
     ...useRequestsItem(),
-    ...moduleMain.map(moduleNavItem),
+    ...moduleItems.map(moduleNavItem),
     ...useManualProcessItems(),
-    ...appPageItems,
+    ...useAppPageItems(),
     {
       to: "/agent",
       label: t("nav.yourAgent"),
@@ -81,7 +75,6 @@ export function LeftNav() {
       dotLabel: agentConnected ? t("mcpAgents.connected.badge") : undefined,
     },
   ];
-  const activeIndex = activeIndexOf([...appItems, ...managementItems], pathname);
   const settingsMenu = useSettingsMenu();
   const openEntry = openSettingsEntry(settingsMenu, pathname)?.entry;
   // An entry opens its first page and stays highlighted on all of them.
@@ -102,17 +95,11 @@ export function LeftNav() {
           <div className="max-md:max-w-36 max-md:shrink-0 md:pt-1 md:pb-4">
             <WorkspaceMenu />
           </div>
-          <NavList label={t("nav.label")} items={appItems} activeIndex={activeIndex} />
-          {managementItems.length > 0 && (
-            <>
-              <span className={cn(groupLabelClass, "md:pt-4")}>{t("nav.management")}</span>
-              <NavList
-                label={t("nav.management")}
-                items={managementItems}
-                activeIndex={activeIndex - appItems.length}
-              />
-            </>
-          )}
+          <NavList
+            label={t("nav.label")}
+            items={appItems}
+            activeIndex={activeIndexOf(appItems, pathname)}
+          />
           <ProfileMenu />
         </div>
         <div inert={!inSettings} className={cn(menuClass, !inSettings && "max-md:hidden")}>
@@ -171,26 +158,21 @@ const groupLabelClass =
 
 /** A module menu item as a nav link, without the fields that say who sees it. */
 function moduleNavItem(item: MenuItem): NavItem {
-  return { to: item.to, label: item.label, icon: item.icon ?? AppWindow };
+  return { id: item.to, to: item.to, label: item.label, icon: item.icon ?? AppWindow };
 }
 
 /** One entry per app page with a menu entry, of the modules that run, in menu order. */
-function useAppPageItems(): { main: NavItem[]; management: NavItem[] } {
+function useAppPageItems(): NavItem[] {
   const entries = useQuery(AppMenuDocument, { fetchPolicy: "cache-first" }).data?.appMenu ?? [];
-  const main: NavItem[] = [];
-  const management: NavItem[] = [];
-  for (const { id, path, label, icon, section } of entries) {
-    const item: NavItem = {
-      id,
-      to: "/$",
-      params: { _splat: path.slice(1) },
-      path,
-      label,
-      icon: menuIconOf(icon),
-    };
-    (section === "MANAGEMENT" ? management : main).push(item);
-  }
-  return { main, management };
+  return entries.map(({ id, path, label, icon, tabPages }) => ({
+    id,
+    to: "/$",
+    params: { _splat: path.slice(1) },
+    path,
+    tabPages,
+    label,
+    icon: menuIconOf(icon),
+  }));
 }
 
 /** The Requests page, once there is a form the person may send. */

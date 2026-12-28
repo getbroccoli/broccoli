@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 it("shows a money field with its currency", () => {
-  expect(textValueOf(fieldOf({ kind: "NUMBER", currency: "GBP" }), "1650")).toBe("£1,650");
+  expect(textValueOf(fieldOf({ kind: "NUMBER", currency: "GBP" }), "1650")).toBe("£1,650.00");
 });
 
 it("shows a money field's pence", () => {

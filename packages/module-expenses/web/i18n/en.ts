@@ -19,6 +19,8 @@ export const expensesEn = {
   "expenses.subtitle": "What you spent, and the claims you sent to be paid back.",
   "expenses.tab.expenses": "My expenses",
   "expenses.tab.claims": "My claims",
+  "expenses.tab.everyones-claims": "Everyone’s claims",
+  "expenses.tab.everyones-expenses": "Everyone’s expenses",
   "expenses.view.notClaimed": "Not claimed · {count}",
   "expenses.view.all": "All",
   "expenses.unclaimedPrivate":
@@ -220,8 +222,6 @@ export const expensesEn = {
   "mileage.quoteFailed": "The amount couldn’t be worked out: {message}",
   "expenses.claimStatus.PAID": "Paid",
   "management.subtitle": "Everyone’s claims and expenses: pay them and export them.",
-  "management.tab.claims": "Claims",
-  "management.tab.expenses": "Expenses",
   "management.view.toPay": "To pay",
   "management.view.toPayCount": "To pay · {count}",
   "management.view.all": "All",

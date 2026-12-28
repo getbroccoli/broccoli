@@ -11,10 +11,10 @@ it("keeps a number's decimals, at most two", () => {
   expect(formatNumber(137.567)).toBe("137.57");
 });
 
-it("shows money with its currency and no pence when the value is whole", () => {
-  expect(formatMoney(1650, "GBP")).toBe("£1,650");
-});
-
-it("shows money's pence when the value has any", () => {
-  expect(formatMoney(137.5, "GBP")).toBe("£137.50");
+it.each([
+  { value: 1650, currency: "GBP", text: "£1,650.00" },
+  { value: 137.5, currency: "GBP", text: "£137.50" },
+  { value: 1650, currency: "JPY", text: "JP¥1,650" },
+])("shows $value $currency as $text", ({ value, currency, text }) => {
+  expect(formatMoney(value, currency)).toBe(text);
 });

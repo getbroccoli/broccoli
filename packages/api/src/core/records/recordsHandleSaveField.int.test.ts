@@ -149,6 +149,23 @@ test("saves a link to a readable employee", async ({ orm, seed, transact }) => {
   expect(await read()).toMatchObject({ reporter: reporter.id });
 });
 
+test("refuses the save when the old linked title cannot be read", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { records, recordId, read } = await issueRecords(orm);
+  const reporter = await seed.employee({ firstName: "Unreachable" });
+  await orm.update(issues).set({ reporter: reporter.id });
+
+  const save = transact((tx) =>
+    records.saveField(OWNER, tx, fieldChange(recordId, "reporter", null)),
+  );
+
+  await expect(save).rejects.toThrow("People are unreachable");
+  expect(await read()).toMatchObject({ reporter: reporter.id });
+});
+
 test.for(["", " \t\n "])(
   "stores optional markdown %j as null",
   async (value, { orm, transact }) => {
@@ -303,12 +320,17 @@ async function issueRecords(orm: Orm, fieldSaved?: RecordTypeRegistration["field
           title: "name",
           fields: [],
           list: () => Promise.reject(new Error("Unexpected list")),
-          read: async (_ctx, ids) =>
-            new Map(
-              (await employeeRepository(orm).findByIds(ids))
+          read: async (_ctx, ids) => {
+            const people = await employeeRepository(orm).findByIds(ids);
+            if (people.some(({ firstName }) => firstName === "Unreachable")) {
+              throw new Error("People are unreachable");
+            }
+            return new Map(
+              people
                 .filter(({ firstName }) => firstName !== "Hidden")
                 .map(({ id, firstName }) => [id, { id, title: firstName, values: {} }]),
-            ),
+            );
+          },
         },
       },
     }),

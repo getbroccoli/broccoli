@@ -1,4 +1,3 @@
-import { useQuery } from "@apollo/client/react";
 import {
   Button,
   Command,
@@ -11,14 +10,14 @@ import {
 } from "@getbroccoli/web-sdk/ui";
 import { type KeyboardEvent, useRef, useState } from "react";
 
-import { RecordPickerOptionsDocument } from "@/__generated__/graphql";
-import { usePersonSearch } from "@/features/employees";
 import { t } from "@/i18n";
 
 import type { ListField } from "../../listField";
 import { activeLinkOptionOf, linkMenuOptionsOf } from "../linkMenuOptions";
 import type { FormValue } from "../../RecordFormField";
 import { NO_RECORD_OPTION } from "../../recordOptionValue";
+import { RecordSearchNote } from "../../RecordSearchNote";
+import { useRecordSearch } from "../../useRecordSearch";
 
 type Props = {
   field: ListField;
@@ -31,15 +30,8 @@ export function LinkMenu({ field, disabled, onSet }: Props) {
   const [open, setOpen] = useState(false);
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const userNavigated = useRef(false);
-  const { search, setSearch, typed, query } = usePersonSearch();
-  const { data, previousData, loading, error } = useQuery(RecordPickerOptionsDocument, {
-    variables: { recordType: field.to ?? "", titleContains: query || null },
-    skip: !open || !field.to,
-    // Picked linked records may already be in the cache from their title cells, so read beside it.
-    fetchPolicy: "cache-and-network",
-  });
-  const records = (data ?? previousData)?.records.edges.map(({ node }) => node) ?? [];
-  const settled = query === typed && !loading && Boolean(data);
+  const found = useRecordSearch(field.to, open);
+  const { search, setSearch, records, settled } = found;
   const typing = search.trim() !== "";
   const options = linkMenuOptionsOf(records, field.required);
   const active = activeLinkOptionOf(options, highlighted, typing);
@@ -125,16 +117,7 @@ export function LinkMenu({ field, disabled, onSet }: Props) {
                 <span className="truncate">{option.title}</span>
               </CommandItem>
             ))}
-            {error && (
-              <p className="px-2 py-1.5 text-xs text-destructive" role="status">
-                {t("processes.form.recordsFailed")}
-              </p>
-            )}
-            {settled && records.length === 0 && (
-              <p className="px-2 py-1.5 text-xs text-muted-foreground" role="status">
-                {t("processes.form.noRecords")}
-              </p>
-            )}
+            <RecordSearchNote {...found} />
           </CommandList>
         </Command>
       </PopoverContent>

@@ -8,7 +8,6 @@ import {
   runnerSlot,
   sandboxRuns,
   waitForRun,
-  INVENTORY_MENU_WARNINGS,
 } from "#test/support";
 
 test("the ready run records the journal counts from its child's release step", async ({
@@ -28,7 +27,6 @@ test("the ready run records the journal counts from its child's release step", a
   expect(run?.migrations).toEqual({
     releaseStep: "APPLIED",
     journals,
-    warnings: INVENTORY_MENU_WARNINGS,
   });
 });
 
