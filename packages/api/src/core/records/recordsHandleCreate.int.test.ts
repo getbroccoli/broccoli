@@ -76,13 +76,20 @@ test("stores what fill sets, over what the person gave", async ({ orm, transact 
   expect(await stored(orm)).toMatchObject([{ name: "One", tag: "T-One", seats: null }]);
 });
 
-test("asks for a required field only after fill", async ({ orm, transact }) => {
-  const named = await laptops(orm, transact, { fill: () => Promise.resolve({ name: "Unnamed" }) });
-  await named.create({});
-  expect(await stored(orm)).toMatchObject([{ name: "Unnamed" }]);
+test("lets fill set a required field nobody gave", async ({ orm, transact }) => {
+  const { create } = await laptops(orm, transact, {
+    fill: () => Promise.resolve({ name: "Unnamed" }),
+  });
 
-  const unnamed = named.withCreate({});
-  await expect(unnamed({ name: " " })).rejects.toMatchObject({
+  await create({});
+
+  expect(await stored(orm)).toMatchObject([{ name: "Unnamed" }]);
+});
+
+test("refuses a create without a required field", async ({ orm, transact }) => {
+  const { create } = await laptops(orm, transact);
+
+  await expect(create({ name: " " })).rejects.toMatchObject({
     code: "INVALID_INPUT",
     fieldErrors: [{ field: "name", code: "required" }],
   });
@@ -155,10 +162,16 @@ test("judges the create right on the stored record and leaves nothing of a refus
   });
 });
 
-test("refuses a person who may create none and an agent that may only read", async ({
+test("refuses a person who may create none before it reads the values", async ({
   orm,
   transact,
 }) => {
+  const { create } = await laptops(orm, transact);
+
+  await expect(create({ wrong: 1 }, EMPLOYEE)).rejects.toMatchObject({ code: "FORBIDDEN" });
+});
+
+test("refuses an agent that may only read", async ({ orm, transact }) => {
   const { create } = await laptops(orm, transact);
   const agent = signedIn(orm, {
     employeeId: null,
@@ -166,7 +179,6 @@ test("refuses a person who may create none and an agent that may only read", asy
     agentConnection: { id: "connection-1", scopes: ["broccoli:read"] },
   });
 
-  await expect(create({ wrong: 1 }, EMPLOYEE)).rejects.toMatchObject({ code: "FORBIDDEN" });
   await expect(create({ name: "One" }, agent)).rejects.toMatchObject({
     message: "Allow your agent to change things in Broccoli first.",
   });

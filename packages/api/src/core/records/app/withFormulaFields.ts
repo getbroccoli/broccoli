@@ -1,4 +1,5 @@
 import { ApplicationError } from "@getbroccoli/sdk";
+import type { Tx } from "@getbroccoli/sdk/db";
 import type {
   PortRecord,
   RecordPort,
@@ -66,8 +67,8 @@ function formulasOf(port: RecordPort): Formula[] {
 }
 
 function formulaPort<Port extends RecordPort>(port: Port, registry: RecordTypeRegistry): Port {
-  const fill = (ctx: SecurityContext, records: readonly PortRecord[]) =>
-    withFormulaValues(ctx, port, records, registry);
+  const fill = (ctx: SecurityContext, records: readonly PortRecord[], tx?: Tx) =>
+    withFormulaValues(ctx, port, records, registry, tx);
   return {
     ...port,
     list: async (ctx, args) => {
@@ -83,6 +84,7 @@ function formulaPort<Port extends RecordPort>(port: Port, registry: RecordTypeRe
       const records = await fill(
         ctx,
         entries.map(([, record]) => record),
+        tx,
       );
       return new Map(entries.map(([key], i) => [key, records[i]!]));
     },
@@ -95,13 +97,14 @@ async function withFormulaValues(
   port: RecordPort,
   records: readonly PortRecord[],
   registry: RecordTypeRegistry,
+  tx?: Tx,
 ): Promise<PortRecord[]> {
   const formulas = formulasOf(port);
   const links = [...new Set(formulas.map(({ link }) => link))];
   const linked = new Map(
     await Promise.all(
       links.map(
-        async (link) => [link, await readLinked(ctx, port, link, records, registry)] as const,
+        async (link) => [link, await readLinked(ctx, port, link, records, registry, tx)] as const,
       ),
     ),
   );
@@ -126,6 +129,7 @@ async function readLinked(
   link: string,
   records: readonly PortRecord[],
   registry: RecordTypeRegistry,
+  tx?: Tx,
 ): Promise<ReadonlyMap<string, PortRecord>> {
   const to = port.fields.find(({ name }) => name === link)?.to;
   const linkedPort = to ? registrationOf(registry, to as RecordType)?.port : undefined;
@@ -135,5 +139,5 @@ async function readLinked(
     ),
   ];
   if (!linkedPort || ids.length === 0) return new Map();
-  return linkedPort.read(ctx, ids);
+  return linkedPort.read(ctx, ids, tx);
 }
