@@ -16,6 +16,7 @@ import {
 } from "../../../core/processes";
 import { employeeDirectory } from "../app";
 import { employees as employeesTable, employmentRepository } from "../db";
+import { hasLeftBefore } from "../domain";
 
 /** Processes read people through this: whom a run is about, their managers and the owner. */
 export function createPeopleAdapter({ employees }: { employees: Employees }): PeoplePort {
@@ -30,10 +31,21 @@ export function createPeopleAdapter({ employees }: { employees: Employees }): Pe
         ]),
       );
     },
-    readManagersOn: (tx, { employeeIds, date }) =>
-      employmentRepository(tx).findManagerIds(employeeIds, date),
+    async readManagersOn(tx, { employeeIds, date }) {
+      const employments = employmentRepository(tx);
+      const managersAbove = await employments.findManagersAbove(employeeIds, date);
+      const periods = await employments.findPeriods([
+        ...new Set([...managersAbove.values()].flat()),
+      ]);
+      return new Map(
+        [...managersAbove].flatMap(([employeeId, managerIds]) => {
+          const employed = managerIds.find((id) => !hasLeftBefore(date, periods.get(id)));
+          return employed ? [[employeeId, employed] as const] : [];
+        }),
+      );
+    },
     readOwner: (tx) => employeeDirectory(tx).ownersEmployeeId(),
-    async readOtherAdmins(tx, { excluding }) {
+    async readOtherAdmins(tx, { excluding, date }) {
       const rows = await ormOf(tx)
         .select({ id: employeesTable.id })
         .from(employeesTable)
@@ -44,10 +56,10 @@ export function createPeopleAdapter({ employees }: { employees: Employees }): Pe
             excluding ? ne(employeesTable.id, excluding) : undefined,
           ),
         )
-        .orderBy(asc(employeesTable.createdAt), asc(employeesTable.id))
-        // The second admin is needed when the first is this request's requester.
-        .limit(2);
-      return rows.map(({ id }) => id);
+        .orderBy(asc(employeesTable.createdAt), asc(employeesTable.id));
+      const adminIds = rows.map(({ id }) => id);
+      const periods = await employmentRepository(tx).findPeriods(adminIds);
+      return adminIds.filter((id) => !hasLeftBefore(date, periods.get(id)));
     },
     async readPeopleWhoCanSignIn(tx, employeeIds) {
       if (employeeIds.length === 0) return new Set();

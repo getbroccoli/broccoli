@@ -190,6 +190,9 @@ export const peopleEn = {
   "people.panel.field.email": "Work email",
   "people.panel.field.jobTitle": "Job title",
   "people.panel.field.startDate": "Start date",
+  "people.panel.field.endDate": "End date",
+  "people.panel.field.endDate.hint": "The last day they are employed, including garden leave.",
+  "people.panel.field.endDate.clear": "Clear end date",
   "people.panel.field.manager": "Manager",
   "people.panel.field.location": "Location",
   "people.panel.location.none": "No location",
@@ -247,6 +250,8 @@ export const peopleEn = {
   "people.panel.error.number": "Enter a number.",
   "people.panel.error.optionNotFound": "This option is no longer offered. Choose another.",
   "people.panel.error.fieldGone": "This field no longer exists. Reload the page.",
+  "people.panel.error.endBeforeStart": "End date can’t be before the start date.",
+  "people.panel.error.startAfterEnd": "Start date can’t be after the end date.",
   "people.panel.error.managerSelf": "A person can’t be their own manager.",
   "people.panel.error.managerLoop":
     "The person you chose already reports to them, so they can’t be their manager.",

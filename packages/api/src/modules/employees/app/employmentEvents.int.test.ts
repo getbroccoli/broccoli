@@ -163,11 +163,31 @@ test("deleting a manager says they no longer manage their reports", async ({ orm
   expect(managerChanged).toEqual([{ employeeIds: [employee.id], previousManagerId: manager.id }]);
 });
 
+test("publishes the previous and new end dates only when the date changes", async ({
+  orm,
+  seed,
+}) => {
+  const { id } = await seed.employee({ firstName: "Sam" });
+  const { transact, endChanged } = employmentEvents(orm);
+  const employees = employeeServices(orm, { transact });
+
+  for (const endDate of ["2027-06-30", "2027-06-30", "2027-07-31", null]) {
+    await employees.updateEmployee(OWNER, { id, endDate });
+  }
+
+  expect(endChanged).toEqual([
+    { employeeId: id, previousEndDate: null, endDate: "2027-06-30" },
+    { employeeId: id, previousEndDate: "2027-06-30", endDate: "2027-07-31" },
+    { employeeId: id, previousEndDate: "2027-07-31", endDate: null },
+  ]);
+});
+
 const PERSON = { firstName: "Sam", lastName: "Stone", email: "sam@example.com" };
 
 function employmentEvents(orm: Orm) {
   const added: DomainEvents["employees.added"][] = [];
   const changed: DomainEvents["employees.start_date_changed"][] = [];
+  const endChanged: DomainEvents["employees.end_date_changed"][] = [];
   const managerChanged: DomainEvents["employees.manager_changed"][] = [];
   const eventBus = createEventBus(createLogger("silent"));
   eventBus.subscribe({
@@ -179,10 +199,14 @@ function employmentEvents(orm: Orm) {
       changed.push(event);
       return Promise.resolve();
     },
+    "employees.end_date_changed": (event) => {
+      endChanged.push(event);
+      return Promise.resolve();
+    },
     "employees.manager_changed": (event) => {
       managerChanged.push(event);
       return Promise.resolve();
     },
   });
-  return { transact: transactor(orm, eventBus), added, changed, managerChanged };
+  return { transact: transactor(orm, eventBus), added, changed, endChanged, managerChanged };
 }

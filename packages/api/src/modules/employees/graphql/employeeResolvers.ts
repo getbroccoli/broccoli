@@ -13,6 +13,7 @@ export function employeeResolvers(
   return {
     avatarUrl: ({ avatarFileId }) => avatarFileId && avatarUrl(avatarFileId),
     startDate: (employee, _args, context) => loaders(context).startDate.load(employee.id),
+    endDate: (employee, _args, context) => loaders(context).endDate.load(employee.id),
     fields: (employee, _args, context) => loaders(context).fields.load(employee.id),
     managerId: async (employee, _args, context) =>
       (await loaders(context).manager.load(employee.id))?.id ?? null,

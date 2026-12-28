@@ -104,6 +104,7 @@ export interface Employees {
     readLocations(ctx: SecurityContext, locationIds: readonly string[]): Promise<Map<string, Location>>;
     setUpTerms(ctx: SecurityContext, tx: Tx, setup: TermsSetup): Promise<SetUpTerms>;
     trusted(tx: Tx): TrustedEmployees;
+    withReadableEndDate(ctx: SecurityContext, employeeIds: readonly string[]): Promise<ReadonlySet<string>>;
 }
 
 // @public

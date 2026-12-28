@@ -31,11 +31,13 @@ export type ReadPage = (
 export function createReadPage(orm: Orm, registry: RecordTypeRegistry): ReadPage {
   const history = createRecordHistoryService();
   return async (ctx, { recordType, registration, recordId, subject }, args) => {
-    const [filter, only] = await Promise.all([
-      withHiddenIgnored(ctx, registration, recordId, args, subject),
+    const subjects = subject === undefined ? undefined : new Map([[recordId, subject]]);
+    const [filter, only, omitted] = await Promise.all([
+      withHiddenIgnored(ctx, registration, recordId, args, subjects),
       readableLines(ctx, orm, registry, recordType, [recordId]),
+      omittedFields(ctx, registration, [recordId], subjects),
     ]);
-    const page = await history.read(orm, recordType, recordId, { ...filter, only });
+    const page = await history.read(orm, recordType, recordId, { ...filter, only, omitted });
     await requireStillReadable(ctx, registration, recordId);
     return page;
   };
@@ -58,6 +60,24 @@ export async function readableLines(
   const ids = await findHistoryValues(orm, { recordType, recordIds, fields });
   const isReadable = await readableAmong(ctx, registrationOf(registry, omitsLinesAbout), ids);
   return { fields, values: ids.filter(isReadable) };
+}
+
+/** The fields whose changes the records' lines leave out for this caller, by record id; records with none are left out. */
+export async function omittedFields(
+  ctx: SecurityContext,
+  registration: RecordTypeRegistration,
+  recordIds: readonly string[],
+  subjects?: ReadonlyMap<string, Subject>,
+): Promise<Map<string, string[]>> {
+  const { omitsHiddenChangesOf } = registration;
+  if (!omitsHiddenChangesOf || !registration.hiddenFields) return new Map();
+  const hidden = await registration.hiddenFields(ctx, recordIds, subjects);
+  return new Map(
+    [...hidden].flatMap(([recordId, fields]) => {
+      const omitted = omitsHiddenChangesOf.filter((field) => fields.has(field));
+      return omitted.length > 0 ? [[recordId, omitted] as const] : [];
+    }),
+  );
 }
 
 export async function ownHistory(
@@ -111,10 +131,9 @@ async function withHiddenIgnored(
   registration: RecordTypeRegistration,
   recordId: string,
   args: HistoryPageArgs,
-  subject?: Subject,
+  subjects?: ReadonlyMap<string, Subject>,
 ): Promise<HistoryPageArgs> {
   if (!args.changingAnyOf && !args.changingNoneOf) return args;
-  const known = subject === undefined ? undefined : new Map([[recordId, subject]]);
-  const hidden = await registration.hiddenFields?.(ctx, [recordId], known);
+  const hidden = await registration.hiddenFields?.(ctx, [recordId], subjects);
   return { ...args, ignoring: [...(hidden?.get(recordId) ?? [])] };
 }

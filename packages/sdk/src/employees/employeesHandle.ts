@@ -33,6 +33,15 @@ export interface Employees {
     employeeIds: readonly string[],
   ): Promise<Map<string, CalendarDate>>;
   /**
+   * The people among `employeeIds` whose end date the caller may see: the caller, everyone who
+   * reports up to them and anyone whose end date they may change. Ask before showing something that
+   * tells of a date still to come.
+   */
+  withReadableEndDate(
+    ctx: SecurityContext,
+    employeeIds: readonly string[],
+  ): Promise<ReadonlySet<string>>;
+  /**
    * Sets up each holiday calendar's terms on its working week in the caller's transaction; refuses a caller
    * without setup access to manage the workspace.
    */

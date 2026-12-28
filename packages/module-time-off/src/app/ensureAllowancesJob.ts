@@ -10,8 +10,8 @@ import type { TimeOffService } from "./timeOffService";
 
 /**
  * Every day at 00:10 London time, ensures every employee's allowances as the system: it starts
- * the new leave year, repairs what a lost event missed and picks up changed bank holidays. A
- * failed batch is logged and left for the next run.
+ * the new leave year, repairs what a lost event missed in leave years that have not ended and
+ * picks up changed bank holidays. A failed batch is logged and left for the next run.
  */
 export function ensureAllowancesJob({
   transact,

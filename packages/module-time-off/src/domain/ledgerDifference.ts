@@ -1,5 +1,5 @@
 import Big from "big.js";
-import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import { addDays, type CalendarDate } from "@getbroccoli/sdk/dates";
 
 import type { AllowanceCause } from "./allowanceCause";
 import type { CalculatedAllowanceLine } from "./allowanceCalculator";
@@ -168,22 +168,31 @@ function correctionDate(
   firstDate: CalendarDate,
   leaveYearStart: CalendarDate,
 ): CalendarDate {
-  if (cause.kind === "START_DATE_CHANGED") {
-    const { ref, previousStartDate } = cause;
-    // Moving a start and reversing it affect the same interval; null is an open start.
-    const changedFrom =
-      ref === null || previousStartDate === null
-        ? leaveYearStart
-        : ref < previousStartDate
-          ? ref
-          : previousStartDate;
-    return changedFrom > firstDate ? changedFrom : firstDate;
+  const changedFrom = changedFromOf(cause) ?? leaveYearStart;
+  return changedFrom > firstDate ? changedFrom : firstDate;
+}
+
+/** The first day the cause changes; null when it changes the whole leave year. */
+export function changedFromOf(cause: AllowanceCause): CalendarDate | null {
+  switch (cause.kind) {
+    case "START_DATE_CHANGED": {
+      const { ref, previousStartDate } = cause;
+      // Moving a start and reversing it affect the same interval; null is an open start.
+      return ref === null || previousStartDate === null
+        ? null
+        : [ref, previousStartDate].toSorted()[0]!;
+    }
+    case "END_DATE_CHANGED": {
+      // Null is an open end, so the interval starts after the only end there is.
+      const ends = [cause.ref, cause.previousEndDate].filter((date) => date !== null);
+      return addDays(ends.toSorted()[0]!, 1);
+    }
+    case "TIME_OFF_RULES_CHANGED":
+      return cause.from;
+    case "WORKING_PATTERN_CHANGED":
+    case "TERMS_CHANGED":
+      return cause.ref as CalendarDate | null;
+    default:
+      return null;
   }
-  const changedFrom =
-    cause.kind === "TIME_OFF_RULES_CHANGED"
-      ? cause.from
-      : cause.kind === "WORKING_PATTERN_CHANGED" || cause.kind === "TERMS_CHANGED"
-        ? (cause.ref as CalendarDate | null)
-        : null;
-  return changedFrom && changedFrom > firstDate ? changedFrom : firstDate;
 }

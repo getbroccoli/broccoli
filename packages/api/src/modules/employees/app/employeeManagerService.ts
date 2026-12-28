@@ -1,6 +1,6 @@
 import { invalidInput } from "@getbroccoli/sdk";
 import { parseUuid } from "@getbroccoli/sdk";
-import { todayInUtc } from "@getbroccoli/sdk/dates";
+import { formatDay, todayInUtc } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
@@ -9,7 +9,7 @@ import type { FieldChange, HistoryLine } from "@getbroccoli/sdk/records";
 
 import { createRecordHistoryService } from "../../../core/records";
 import { employeeRepository, employmentRepository } from "../db";
-import { managerChanges, parseEmployeeIds } from "../domain";
+import { employmentDatesOf, hasLeftBefore, managerChanges, parseEmployeeIds } from "../domain";
 
 const recordHistory = createRecordHistoryService();
 
@@ -104,7 +104,8 @@ export function createEmployeeManagerService({
 /**
  * Makes `managerId` the manager of these employees from today and returns each one's history
  * change, empty when the manager stays; refuses an unknown manager, one of the employees
- * themselves, or one who already reports to one of them. Needs `lockForWrites` held.
+ * themselves, one who already reports to one of them, or a new one who has left. Needs
+ * `lockForWrites` held.
  */
 export async function changeManagers(
   tx: Tx,
@@ -123,6 +124,7 @@ export async function changeManagers(
     ]),
   );
   const changed = employeeIds.filter((employeeId) => changes.get(employeeId)!.length > 0);
+  if (after && changed.length > 0) await refuseLeaver(tx, after);
   await employments.setManagers(new Map(changed.map((id) => [id, after?.id ?? null])), today);
   for (const [previousManagerId, ids] of Map.groupBy(changed, (id) => beforeIds.get(id))) {
     if (previousManagerId) {
@@ -153,6 +155,13 @@ async function findAllowedManager(
     throw invalidInput([{ field: "managerId", code: "loop" }]);
   }
   return manager;
+}
+
+async function refuseLeaver(tx: Tx, manager: Employee): Promise<void> {
+  const periods = (await employmentRepository(tx).findPeriods([manager.id])).get(manager.id) ?? [];
+  if (!hasLeftBefore(todayInUtc(), periods)) return;
+  const message = `${manager.firstName} left on ${formatDay(employmentDatesOf(periods).endDate!)}.`;
+  throw invalidInput([{ field: "managerId", code: "left", message }]);
 }
 
 async function findEmployees(tx: Tx, ids: readonly string[]): Promise<Map<string, Employee>> {

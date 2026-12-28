@@ -205,6 +205,7 @@ function valuesOf(employee: EmployeePanel_EmployeeFragment): EmployeeValues {
     department,
     managerId,
     startDate,
+    endDate,
     permissionProfiles,
   } = employee;
   return {
@@ -216,6 +217,7 @@ function valuesOf(employee: EmployeePanel_EmployeeFragment): EmployeeValues {
     department: department?.id ?? null,
     manager: managerId ?? null,
     startDate: startDate ?? null,
+    endDate: endDate ?? null,
     permissionProfiles: permissionProfiles?.join(",") ?? null,
     ...customValues(employee.fields),
   };
@@ -230,9 +232,9 @@ function refusedFieldMessages(
   if (refused?.__typename !== "InvalidInputError") return null;
   const typeOf = (field: string) => customFields.find(({ id }) => id === field)?.type;
   return new Map(
-    refused.fields.map(({ field, code }) => [
+    refused.fields.map(({ field, code, message }) => [
       draftKey(field),
-      typeOf(field) ? customFieldMessage(typeOf(field)!, code) : fieldMessage(field, code),
+      typeOf(field) ? customFieldMessage(typeOf(field)!, code) : fieldMessage(field, code, message),
     ]),
   );
 }
@@ -253,8 +255,9 @@ function draftKey(field: string): string {
   return Object.entries(INPUT_KEYS).find(([, input]) => input === field)?.[0] ?? field;
 }
 
-/** Why a person's field was refused, by the field and the refusal's code. */
-export function fieldMessage(field: string, code: string): string {
+/** Why a person's field was refused; the server's `message` names the manager who has left. */
+export function fieldMessage(field: string, code: string, message?: string | null): string {
+  if (code === "left" && message) return message;
   if (field === "locationId" && code === "not_found") {
     return t("people.panel.error.locationNotFound");
   }
@@ -282,4 +285,6 @@ const FIELD_MESSAGES: Partial<Record<string, MessageKey>> = {
   not_found: "people.panel.error.managerNotFound",
   self: "people.panel.error.managerSelf",
   loop: "people.panel.error.managerLoop",
+  before_start: "people.panel.error.endBeforeStart",
+  after_end: "people.panel.error.startAfterEnd",
 };

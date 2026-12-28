@@ -15,6 +15,7 @@ it.each([
   ["EMPLOYEE_ADDED", null, "Added to Broccoli"],
   ["LEAVE_YEAR_STARTED", null, "Leave year started"],
   ["START_DATE_CHANGED", "2026-02-01", "Start date changed to 1 Feb 2026"],
+  ["END_DATE_CHANGED", "2027-06-30", "End date changed to 30 Jun 2027"],
   ["WORKING_PATTERN_CHANGED", "2026-09-01", "Working week changed from 1 Sept 2026"],
   ["TERMS_CHANGED", "2026-09-01", "Terms changed from 1 Sept 2026"],
   ["TIME_OFF_RULES_CHANGED", "2026-09-01", "Time off rules changed from 1 Sept 2026"],
@@ -25,6 +26,7 @@ it.each([
 
 it.each([
   ["START_DATE_CHANGED", "Start date cleared"],
+  ["END_DATE_CHANGED", "End date removed"],
   ["WORKING_PATTERN_CHANGED", "Working week changed"],
   ["TERMS_CHANGED", "Terms changed"],
   ["TIME_OFF_RULES_CHANGED", "Time off rules changed"],

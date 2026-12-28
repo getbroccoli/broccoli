@@ -42,6 +42,8 @@ export interface EmployeeUpdateInput {
   email?: string | null;
   jobTitle?: string | null;
   startDate?: string | null;
+  /** Last day of their latest employment; null for none. */
+  endDate?: string | null;
   /** Their direct manager's employee id; null for none. */
   managerId?: string | null;
   /** Their location's id; null for none. */
@@ -54,9 +56,12 @@ export interface EmployeeUpdateInput {
   fields?: readonly { fieldId: string; valueJson?: unknown }[] | null;
 }
 
+/** The employee's own fields an update changes or a history line compares; an absent one stays out. */
+export type EmployeeChanges = Partial<NewEmployee & { endDate: CalendarDate | null }>;
+
 /** A validated update: the fields to change, normalised, the manager, the location, the department and the reason for its history line. */
 export interface EmployeeUpdate {
-  changes: Partial<NewEmployee>;
+  changes: EmployeeChanges;
   /** Absent: unchanged; null: no manager. Not checked to be an employee yet. */
   managerId?: string | null;
   /** Absent: unchanged; null: no location. Not checked to be a location yet. */
@@ -84,6 +89,19 @@ export class EmployeeHasDocumentsError extends ApplicationError {
 
 const name = z.string().trim().min(1).max(NAME_MAX_LENGTH);
 
+const optionalDate = z
+  .string()
+  .transform((value, context) => {
+    const date = parseCalendarDate(value);
+    if (!date) {
+      context.addIssue({ code: "custom", message: "Not a calendar date" });
+      return z.NEVER;
+    }
+    return date;
+  })
+  .nullish()
+  .transform((date) => date ?? null);
+
 const newEmployeeSchema = z.object({
   firstName: name,
   lastName: name,
@@ -94,22 +112,12 @@ const newEmployeeSchema = z.object({
     .max(JOB_TITLE_MAX_LENGTH)
     .nullish()
     .transform((title) => title || null),
-  startDate: z
-    .string()
-    .transform((value, context) => {
-      const date = parseCalendarDate(value);
-      if (!date) {
-        context.addIssue({ code: "custom", message: "Not a calendar date" });
-        return z.NEVER;
-      }
-      return date;
-    })
-    .nullish()
-    .transform((date) => date ?? null),
+  startDate: optionalDate,
 });
 
 // An absent field stays absent: `partial` skips its normalisation, so it does not become null.
 const employeeUpdateSchema = newEmployeeSchema.partial().extend({
+  endDate: optionalDate.optional(),
   managerId: z.string().nullish(),
   locationId: z.string().nullish(),
   departmentId: z.string().nullish(),
@@ -163,8 +171,8 @@ export function fieldsSent({ fields, ...input }: EmployeeUpdateInput): string[] 
  * holds, are left out.
  */
 export function employeeChanges(
-  before: Partial<NewEmployee> | null,
-  after: Partial<NewEmployee> | null,
+  before: EmployeeChanges | null,
+  after: EmployeeChanges | null,
 ): FieldChange[] {
   return HISTORY_FIELDS.flatMap((field) => {
     const oldValue = before?.[field] ?? null;
@@ -198,7 +206,14 @@ export function parseEmployeeField(
 }
 
 /** The fields whose changes history keeps, in the order a history line lists them. */
-const HISTORY_FIELDS = ["firstName", "lastName", "email", "jobTitle", "startDate"] as const;
+const HISTORY_FIELDS = [
+  "firstName",
+  "lastName",
+  "email",
+  "jobTitle",
+  "startDate",
+  "endDate",
+] as const;
 
 /** The most employees one call invites or changes. */
 const MAX_SELECTED_EMPLOYEES = 1_000;

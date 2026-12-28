@@ -60,10 +60,11 @@ export function SetManagersButton({ employeeIds, onSet }: Props) {
 
 type SetManagersError = SetManagersMutation["employees"]["setManagers"]["error"];
 
-/** A loop is the one refusal the person can act on: they picked someone below the selected people. */
+/** The refusals the person can act on: they picked someone below the selected people, or who has left. */
 function errorMessage(failure: unknown): string {
   const refused =
     failure instanceof PayloadFailure ? (failure.payloadError as SetManagersError) : null;
-  const code = refused?.__typename === "InvalidInputError" ? refused.fields[0]?.code : undefined;
-  return code === "loop" ? t("people.bulk.managerLoop") : t("people.bulk.managerFailed");
+  const field = refused?.__typename === "InvalidInputError" ? refused.fields[0] : undefined;
+  if (field?.code === "loop") return t("people.bulk.managerLoop");
+  return (field?.code === "left" && field.message) || t("people.bulk.managerFailed");
 }

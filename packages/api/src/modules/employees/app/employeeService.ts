@@ -1,6 +1,5 @@
 import { invalidInput } from "@getbroccoli/sdk";
 import { parseUuid } from "@getbroccoli/sdk";
-import type { CalendarDate } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { CustomFieldValues } from "@getbroccoli/sdk/customFields";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
@@ -31,6 +30,7 @@ import {
   parseNewEmployee,
 } from "../domain";
 import { changeCustomFields } from "./changeCustomFields";
+import { changeEmploymentDates } from "./changeEmploymentDates";
 import { deleteWithHistory } from "./deleteWithHistory";
 import { employeeDirectory } from "./employeeDirectory";
 import { holdDepartment, holdLocation, movedDepartment, movedLocation } from "./employeeMoves";
@@ -117,7 +117,7 @@ export function createEmployeeService({
           employeeId,
           input.fields ?? [],
         );
-        const { startDate, ...fields } = changes;
+        const { startDate, endDate, ...fields } = changes;
         const location = locationId === undefined ? undefined : await holdLocation(tx, locationId);
         const department =
           departmentId === undefined ? undefined : await holdDepartment(tx, departmentId);
@@ -133,7 +133,7 @@ export function createEmployeeService({
           ...(department === undefined
             ? []
             : await movedDepartment(tx, before.departmentId, department)),
-          ...(startDate === undefined ? [] : await changeStartDate(tx, employeeId, startDate)),
+          ...(await changeEmploymentDates(tx, employeeId, { startDate, endDate })),
           ...(managerId === undefined
             ? []
             : (await changeManagers(tx, [employeeId], managerId)).get(employeeId)!),
@@ -177,32 +177,6 @@ export function createEmployeeService({
       };
     },
   };
-}
-
-/** Moves the employee's start date and returns the history change; refuses an employee deleted meanwhile. */
-async function changeStartDate(
-  tx: Tx,
-  employeeId: string,
-  startDate: CalendarDate | null,
-): Promise<FieldChange[]> {
-  const employments = employmentRepository(tx);
-  // In the order an update takes them, so the read sees a start date committed while it waited.
-  await employments.lockForWrites();
-  await employeeRepository(tx).lockByIds([employeeId]);
-  const startDates = await employments.findStartDates([employeeId]);
-  if (!startDates.has(employeeId)) {
-    throw employeeNotFound();
-  }
-  const before = startDates.get(employeeId)!;
-  if (before !== startDate) {
-    await employments.setStartDate(employeeId, startDate);
-    tx.publish("employees.start_date_changed", {
-      employeeId,
-      startDate,
-      previousStartDate: before,
-    });
-  }
-  return employeeChanges({ startDate: before }, { startDate });
 }
 
 /** Appends the update's history line, its reason guarded by `reasonGuard`, or none for an update that changed nothing. */

@@ -13,9 +13,12 @@ export interface HistoryFieldFilter {
   ignoring?: readonly string[];
 }
 
-/** Leaves out every line that gives one of `fields` a value not among `values`, so a page never comes up short. */
-export interface HistoryValueLimit {
+/** Leaves lines out in the query, so a page never comes up short. */
+export interface HistoryLineLimits {
+  /** Leaves out every line that gives one of `fields` a value not among `values`. */
   only?: { fields: readonly string[]; values: readonly string[] };
+  /** Leaves out every line that changes only these fields, by the record they are hidden on. */
+  omitted?: ReadonlyMap<string, readonly string[]>;
 }
 
 // The query builder cannot look inside a jsonb array (RULE67); every name is a parameter.
@@ -37,7 +40,13 @@ export function changesAnyOf(fields: readonly string[], ignoring: readonly strin
 }
 
 /** Whether a line gives one of the fields a value outside the list; an absent value counts as none. */
-export function holdsOtherValue({ fields, values }: NonNullable<HistoryValueLimit["only"]>): SQL {
+export function holdsOtherValue({ fields, values }: NonNullable<HistoryLineLimits["only"]>): SQL {
   const listed = sql`${sql.param([...values])}::text[]`;
   return sql`exists (select 1 from jsonb_array_elements(${recordHistory.changes}) as change where change ->> 'field' = any(${sql.param([...fields])}::text[]) and (change ->> 'oldValue' <> all(${listed}) or change ->> 'newValue' <> all(${listed})))`;
+}
+
+/** Whether a line changes something, and only fields among those omitted on its record. */
+export function changesOnlyOmitted(omitted: NonNullable<HistoryLineLimits["omitted"]>): SQL {
+  const fields = sql`${JSON.stringify(Object.fromEntries(omitted))}::jsonb -> ${recordHistory.recordId}`;
+  return sql`(${recordHistory.changes} <> '[]' and not exists (select 1 from jsonb_array_elements(${recordHistory.changes}) as change where not coalesce(${fields} ? (change ->> 'field'), false)))`;
 }

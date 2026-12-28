@@ -120,6 +120,7 @@
       "src/features/setup",
       "src/i18n",
       "src/lib/listPage",
+      "src/lib/scrollIntoView",
       "src/lib/useFileDrop"
     ],
     "src/features/employees": [
@@ -193,6 +194,7 @@
       "src/__generated__",
       "src/i18n",
       "src/lib/modules",
+      "src/lib/scrollIntoView",
       "src/lib/sentenceCase"
     ],
     "src/features/labels": [
@@ -248,6 +250,7 @@
     "src/__generated__": [],
     "src/styles.css": [],
     "src/lib/useSessionChange": [],
+    "src/lib/scrollIntoView": [],
     "src/lib/sentenceCase": [],
     "src/lib/dateTimeText": [],
     "src/lib/onNewDay": [],

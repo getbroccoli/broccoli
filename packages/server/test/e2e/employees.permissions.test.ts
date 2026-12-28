@@ -1,4 +1,4 @@
-import { expect, TEST_OWNER, test, type TestEnv } from "#test/support";
+import { expect, signInEmployee, TEST_OWNER, test, type TestEnv } from "#test/support";
 
 test("sets a joined employee's permission profiles through the API with its history line", async ({
   env,
@@ -99,6 +99,7 @@ test("returns every editable field and deletion access to the owner", async ({ e
             "locationId",
             "departmentId",
             "startDate",
+            "endDate",
             "managerId",
             "avatar",
           ],
@@ -106,6 +107,31 @@ test("returns every editable field and deletion access to the owner", async ({ e
       },
     },
   });
+});
+
+test.for([
+  { reader: "Sam", endDate: "2027-06-30" },
+  { reader: "a colleague", endDate: null },
+])("returns Sam's end date to $reader as $endDate", async ({ reader, endDate }, { env }) => {
+  const { browser: owner } = await env.signInAsOwner();
+  const sam = await signInEmployee(env, "Sam");
+  const viewer = reader === "Sam" ? sam : await signInEmployee(env, "Ana");
+  const saved = await owner.graphql(
+    `mutation($input: EmployeeUpdateInput!) {
+      employees { update(input: $input) { employee { endDate } } }
+    }`,
+    { input: { id: sam.id, endDate: "2027-06-30" } },
+  );
+  expect(await saved.json()).toMatchObject({
+    data: { employees: { update: { employee: { endDate: "2027-06-30" } } } },
+  });
+
+  const response = await viewer.browser.graphql(
+    `query Employee($id: ID!) { employee(id: $id) { id endDate } }`,
+    { id: sam.id },
+  );
+
+  expect(await response.json()).toEqual({ data: { employee: { id: sam.id, endDate } } });
 });
 
 test("returns an employee's own writable fields and permission profiles", async ({ env }) => {

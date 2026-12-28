@@ -87,6 +87,32 @@ it("appends nothing when the ledger already adds up to the calculation", () => {
 });
 
 it.each([
+  { from: null, to: "2026-06-30", effectiveDate: "2026-07-01" },
+  { from: "2026-06-30", to: "2026-05-31", effectiveDate: "2026-06-01" },
+  { from: "2026-05-31", to: "2026-06-30", effectiveDate: "2026-06-01" },
+  { from: "2026-06-30", to: null, effectiveDate: "2026-07-01" },
+  { from: "2025-11-30", to: null, effectiveDate: "2026-01-01" },
+])(
+  "dates the correction for an end date moving from $from to $to on $effectiveDate",
+  ({ from, to, effectiveDate }) => {
+    const inputs = allowanceInputs();
+    const previousEndDate = from === null ? null : calendarDate(from);
+    const endDate = to === null ? null : calendarDate(to);
+    inputs.employments = [{ startDate: null, endDate: previousEndDate }];
+    const before = ledgerDifference(allowance, calculateAllowance(inputs), [], linked);
+    inputs.employments = [{ startDate: null, endDate }];
+
+    const lines = ledgerDifference(allowance, calculateAllowance(inputs), sumsOf(before), {
+      kind: "END_DATE_CHANGED",
+      ref: endDate,
+      previousEndDate,
+    });
+
+    expect(lines.find(({ kind }) => kind === "entitlement_grant")).toMatchObject({ effectiveDate });
+  },
+);
+
+it.each([
   { previousStartDate: null, startDate: calendarDate("2026-07-01") },
   { previousStartDate: calendarDate("2026-07-01"), startDate: null },
 ])(

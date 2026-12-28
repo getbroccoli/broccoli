@@ -686,7 +686,7 @@ It gets the ids of records the reader may read and returns a `Date` by id; a rec
 
 In web SDK `^0.1.22`, a Markdown field in a `RecordForm` editing an existing record with attachments enabled lets an editor paste, drop or pick a PNG or JPEG. Save a new record before adding images. The upload inserts the attachment reference into the Markdown. Deleting that reference leaves the file under Attachments. Everyone who reads the record sees its attachments, so from web SDK 0.1.63 set the form's `images` to `false` for a field some of them may not read, such as one in `hiddenFields`.
 
-When your port's `read` and `list` leave out a value the reader may not see, name the field in `hiddenFields`: the reader's forms then leave the field out, lists do not let them edit its cell, and Broccoli refuses to save it for them, from a list's `bulkSetFields` or an agent too, so nobody writes over a value they cannot see.
+When your port's `read` and `list` leave out a value the reader may not see, name the field in `hiddenFields`: the reader's forms then leave the field out, lists do not let them edit its cell, and Broccoli refuses to save it for them, from a list's `bulkSetFields` or an agent too, so nobody writes over a value they cannot see. The record's history still says that the field changed, without its values; when even that is private, such as the day someone leaves, name the field in `omitsHiddenChangesOf` too (SDK `^0.2.27`).
 
 With web SDK `^0.1.24`, the editor shows the image once its attachment is available. A React page can pass `useRecordAttachments`'s `attachments` to `MarkdownField` and its `upload` callback to `onImage`.
 

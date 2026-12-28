@@ -12,8 +12,9 @@ import type {
 import type { KeysetRow } from "@getbroccoli/sdk/db";
 import {
   changesAnyOf,
+  changesOnlyOmitted,
   type HistoryFieldFilter,
-  type HistoryValueLimit,
+  type HistoryLineLimits,
   holdsOtherValue,
 } from "./historyLineFilters";
 import { recordHistory } from "./recordHistoryTable";
@@ -68,7 +69,7 @@ export const HISTORY_SORT_VALUES = z.tuple([
     .refine((id) => BigInt(id) <= MAX_HISTORY_ID),
 ]);
 
-export interface HistoryPagesQuery extends HistoryValueLimit {
+export interface HistoryPagesQuery extends HistoryLineLimits {
   recordType: RecordType;
   recordIds: readonly string[];
   after: HistorySortValues | null;
@@ -83,7 +84,7 @@ export interface NewestListAdditionQuery {
   value: string;
 }
 
-export interface HistoryPageQuery extends HistoryFieldFilter, HistoryValueLimit {
+export interface HistoryPageQuery extends HistoryFieldFilter, HistoryLineLimits {
   recordType: RecordType;
   recordId: string;
   after: HistorySortValues | null;
@@ -115,6 +116,7 @@ export function recordHistoryRepository(db: Orm | Tx): RecordHistoryRepository {
       changingNoneOf,
       ignoring = [],
       only,
+      omitted,
     }) => {
       const rows = await orm()
         .select()
@@ -127,6 +129,7 @@ export function recordHistoryRepository(db: Orm | Tx): RecordHistoryRepository {
             changingAnyOf ? changesAnyOf(changingAnyOf, ignoring) : undefined,
             changingNoneOf ? not(changesAnyOf(changingNoneOf, ignoring)) : undefined,
             only ? not(holdsOtherValue(only)) : undefined,
+            omitted?.size ? not(changesOnlyOmitted(omitted)) : undefined,
           ),
         )
         .orderBy(desc(recordHistory.id))
@@ -134,7 +137,7 @@ export function recordHistoryRepository(db: Orm | Tx): RecordHistoryRepository {
       return rows.map((row) => ({ node: toHistoryLine(row), values: [String(row.id)] }));
     },
 
-    findPages: async ({ recordType, recordIds, after, limit, only }) => {
+    findPages: async ({ recordType, recordIds, after, limit, only, omitted }) => {
       const asked = orm()
         .select({ recordId: sql<string>`asked.record_id`.as("asked_record_id") })
         .from(sql`unnest(${sql.param([...recordIds])}::text[]) as asked(record_id)`)
@@ -149,6 +152,7 @@ export function recordHistoryRepository(db: Orm | Tx): RecordHistoryRepository {
             eq(recordHistory.recordId, asked.recordId),
             after ? lt(recordHistory.id, BigInt(after[0])) : undefined,
             only ? not(holdsOtherValue(only)) : undefined,
+            omitted?.size ? not(changesOnlyOmitted(omitted)) : undefined,
           ),
         )
         .orderBy(desc(recordHistory.id))

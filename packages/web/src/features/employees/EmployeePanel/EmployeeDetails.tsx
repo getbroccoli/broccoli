@@ -81,6 +81,8 @@ export function EmployeeDetails({ employee, draft, canEdit, canTest }: Props) {
                 .filter(
                   (field) =>
                     (field.key !== "permissionProfiles" || employee.permissionProfiles) &&
+                    // The server hides the date from colleagues; a "—" would say there is none.
+                    (field.key !== "endDate" || employee.endDate || canEdit("endDate")) &&
                     isFieldShown(customFields.get(field.key) ?? {}, current),
                 )
                 .map((field) => {

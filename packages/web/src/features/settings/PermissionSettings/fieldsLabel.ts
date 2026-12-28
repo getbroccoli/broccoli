@@ -27,6 +27,7 @@ const BUILT_IN_LABELS: Record<string, MessageKey> = {
   locationId: "people.panel.field.location",
   departmentId: "people.panel.field.department",
   startDate: "people.panel.field.startDate",
+  endDate: "people.panel.field.endDate",
   managerId: "people.panel.field.manager",
   avatar: "settings.permissions.fields.avatar",
 };

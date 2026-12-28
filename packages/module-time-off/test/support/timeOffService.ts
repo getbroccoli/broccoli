@@ -102,8 +102,9 @@ export function bookTimeOffService(
 }
 
 /** The who's out service on `orm`. */
-export function whosOutService(orm: Orm) {
+export function whosOutService(orm: Orm, { today = "2026-06-01" }: { today?: string } = {}) {
   return createWhosOutService({
+    today: () => calendarDate(today),
     employees: employeesHandle(orm),
     transact: testTransactor(orm),
     bankHolidays: bankHolidayService(),

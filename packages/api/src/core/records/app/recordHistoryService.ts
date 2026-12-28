@@ -15,7 +15,7 @@ import { paginate } from "@getbroccoli/sdk/db";
 import {
   HISTORY_SORT_VALUES,
   type HistoryFieldFilter,
-  type HistoryValueLimit,
+  type HistoryLineLimits,
   type NewestListAdditionQuery,
   type RecordHistoryRepository,
   type RecordTypeChanges,
@@ -56,7 +56,7 @@ export interface RecordHistoryService {
     db: Orm | Tx,
     recordType: RecordType,
     recordIds: readonly string[],
-    args: PageArgs & HistoryValueLimit,
+    args: PageArgs & HistoryLineLimits,
   ) => Promise<Map<string, Connection<HistoryLine>>>;
   /**
    * Each of these records' newest line that added `value` to the ", "-joined list in `field`, whose
@@ -93,7 +93,7 @@ const NEWEST_FIRST = {
 } as const;
 
 /** A history page's arguments: the page, and which lines by the fields they change. */
-export type HistoryPageArgs = PageArgs & HistoryFieldFilter & HistoryValueLimit;
+export type HistoryPageArgs = PageArgs & HistoryFieldFilter & HistoryLineLimits;
 
 /** A change to one record, published once its transaction commits. */
 export interface RecordChanged {
@@ -171,7 +171,7 @@ export function createRecordHistoryService(): RecordHistoryService {
       db,
       recordType,
       recordId,
-      { changingAnyOf, changingNoneOf, ignoring, only, ...page },
+      { changingAnyOf, changingNoneOf, ignoring, only, omitted, ...page },
     ) =>
       paginate(page, {
         ...NEWEST_FIRST,
@@ -185,9 +185,10 @@ export function createRecordHistoryService(): RecordHistoryService {
             changingNoneOf,
             ignoring,
             only,
+            omitted,
           }),
       }),
-    readPages: async (db, recordType, recordIds, { only, ...page }) => {
+    readPages: async (db, recordType, recordIds, { only, omitted, ...page }) => {
       // Every page asks for the same rows, so the first fetch reads them for all.
       let rows: ReturnType<RecordHistoryRepository["findPages"]> | undefined;
       const pages = await Promise.all(
@@ -201,6 +202,7 @@ export function createRecordHistoryService(): RecordHistoryService {
                 after,
                 limit,
                 only,
+                omitted,
               });
               return (await rows).get(recordId) ?? [];
             },

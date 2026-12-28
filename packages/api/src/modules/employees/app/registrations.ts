@@ -23,6 +23,12 @@ declare module "@getbroccoli/sdk/events" {
       startDate: CalendarDate | null;
       previousStartDate: CalendarDate | null;
     };
+    /** The person's latest employment now ends on this date, its last day, or has no end. */
+    "employees.end_date_changed": {
+      employeeId: string;
+      endDate: CalendarDate | null;
+      previousEndDate: CalendarDate | null;
+    };
     /**
      * The working weeks of these employees may have changed from `from` on, null from the
      * beginning; a reader recalculates what depends on them from that date.

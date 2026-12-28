@@ -2,7 +2,12 @@ import Big from "big.js";
 import { addDays, type CalendarDate } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 
-import { type Allowance, allowanceRepository, carryOverRepository } from "../db";
+import {
+  type Allowance,
+  allowanceRepository,
+  carryOverRepository,
+  type FixedCarryOver,
+} from "../db";
 import {
   type BookedDayLine,
   carriedInto,
@@ -21,22 +26,33 @@ export type CarryOverTarget = (
 ) => CarryOverLine[];
 
 /**
- * Fixes the days that carry into each open allowance whose leave year followed one that ended,
- * saving their last day, and returns every allowance's carry-over target. Days once carried, or
- * set by an admin, are never worked out again.
+ * Fixes the days that carry into each allowance whose leave year followed one that ended,
+ * saving their last day, and returns every allowance's carry-over target. Days once carried are
+ * worked out again only for a leave year that began after a changed end date, and days an admin
+ * set never.
  */
 export async function carryDaysOver(
   tx: Tx,
   {
     people,
-    open,
+    allowances,
     today,
-  }: { people: readonly Person[]; open: readonly Allowance[]; today: CalendarDate },
+    endDateChangedFrom,
+  }: {
+    people: readonly Person[];
+    allowances: readonly Allowance[];
+    today: CalendarDate;
+    /** The first day a changed end date affects; null when something else changed. */
+    endDateChangedFrom: CalendarDate | null;
+  },
 ): Promise<CarryOverTarget> {
   const carryOvers = carryOverRepository(tx);
-  const fixed = await carryOvers.findFixed(open.map(({ id }) => id));
+  const fixed = await carryOvers.findFixed(allowances.map(({ id }) => id));
+  for (const id of affectedByEndDate(allowances, fixed, endDateChangedFrom)) {
+    fixed.delete(id);
+  }
   const personOf = new Map(people.map((person) => [person.employeeId, person]));
-  const endings = open.flatMap((allowance) =>
+  const endings = allowances.flatMap((allowance) =>
     fixed.has(allowance.id)
       ? []
       : (endedYearBefore(allowance, personOf.get(allowance.employeeId)!, today) ?? []),
@@ -65,6 +81,21 @@ export async function carryDaysOver(
         })
       : [];
   };
+}
+
+/** The allowances that began after a changed end date, without those whose days an admin set. */
+function affectedByEndDate(
+  allowances: readonly Allowance[],
+  fixed: ReadonlyMap<string, FixedCarryOver>,
+  changedFrom: CalendarDate | null,
+): string[] {
+  return changedFrom === null
+    ? []
+    : allowances
+        .filter(
+          ({ id, leaveYearStart }) => leaveYearStart >= changedFrom && !fixed.get(id)?.setByAdmin,
+        )
+        .map(({ id }) => id);
 }
 
 /** The carried days each allowance's leave has not used by their last day, for allowances with one. */
@@ -186,12 +217,13 @@ async function daysCarriedFrom(tx: Tx, endings: readonly EndedYear[]) {
   if (endings.length === 0) {
     return [];
   }
-  const sums = await allowanceRepository(tx).findSumsByKind(endings.map(({ ended }) => ended.id));
+  const endedIds = endings.map(({ ended }) => ended.id);
+  const sums = await allowanceRepository(tx).findSumsByKind(endedIds);
+  // Read again: correcting an ended year may just have saved its carried days' last day.
+  const endedYears = await allowanceRepository(tx).findByIds(endedIds);
   const unused = await readUnusedCarriedDays(
     tx,
-    endings
-      .map(({ ended }) => ended)
-      .filter(({ carryOverExpiresOn: date, leaveYearEnd }) => date && date <= leaveYearEnd),
+    endedYears.filter(({ carryOverExpiresOn: date, leaveYearEnd }) => date && date <= leaveYearEnd),
   );
   return endings.flatMap(({ ended, next, rule }) => {
     const kinds = sums.get(ended.id) ?? [];

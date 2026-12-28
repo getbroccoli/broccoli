@@ -99,6 +99,7 @@ const SET_BY_ADMIN = new Set<AllowanceChangeCause>([
 /** Causes whose reference is a date, or `<id>:<date>` for rules changes. */
 const DATED_CAUSES = new Set<AllowanceChangeCause>([
   "start_date_changed",
+  "end_date_changed",
   "working_pattern_changed",
   "terms_changed",
   "time_off_rules_changed",

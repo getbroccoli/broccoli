@@ -23,6 +23,7 @@ mutation SetManagers($input: EmployeeSetManagersInput!) {
           fields {
             field
             code
+            message
           }
         }
       }

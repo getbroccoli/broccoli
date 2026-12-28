@@ -180,6 +180,7 @@ it("leaves the adjustment id null on other balance changes", () => {
 
 it.each([
   ["start_date_changed", "2026-02-01", "2026-02-01"],
+  ["end_date_changed", "2026-06-30", "2026-06-30"],
   ["working_pattern_changed", "2026-09-01", "2026-09-01"],
   ["terms_changed", "2026-10-01", "2026-10-01"],
   ["time_off_rules_changed", "policy-id:2026-11-01", "2026-11-01"],

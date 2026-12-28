@@ -62,6 +62,15 @@ export const EMPLOYEE_DESCRIPTION = {
       editor: "date",
       format: dateText,
     },
+    {
+      key: "endDate",
+      label: t("people.panel.field.endDate"),
+      section: t("people.panel.section.job"),
+      editor: "date",
+      hint: t("people.panel.field.endDate.hint"),
+      clearLabel: t("people.panel.field.endDate.clear"),
+      format: dateText,
+    },
     // The panel edits the work email in its key facts, not among these sections.
     {
       key: "email",

@@ -81,6 +81,26 @@ test("removing a manager clears them from every report with a history line", asy
   });
 });
 
+test("deletion records the removed end date", async ({ orm }) => {
+  const employees = employeeServices(orm);
+  const sam = await employees.createEmployee(OWNER, {
+    firstName: "Sam",
+    lastName: "Stone",
+    email: "sam@example.com",
+  });
+  assert(sam);
+  await employees.updateEmployee(OWNER, { id: sam.id, endDate: "2027-06-30" });
+
+  await employees.deleteEmployee(OWNER, { id: sam.id });
+
+  const { edges } = await employees.readEmployeeHistory(OWNER, sam.id, {});
+  expect(edges[0]!.node.operation).toBe("DELETED");
+  expect(edges[0]!.node.changes).toContainEqual(
+    expect.objectContaining({ field: "endDate", oldValue: "2027-06-30", newValue: null }),
+  );
+  await expectHistoryReplaysTo(orm, sam.id);
+});
+
 test("a removed person's deletion line keeps their manager", async ({ orm, seed }) => {
   const employee = await seed.employee({
     firstName: "Avery",

@@ -25,7 +25,8 @@ import type { EmployeeTimeOffType } from "./readTimeOffTypes";
 export interface AllowanceService {
   /**
    * Each allowance's changes, newest first, by allowance id; allowances whose person is outside
-   * the caller's time off read scope are left out.
+   * the caller's time off read scope are left out. A changed end date shows as a recalculation to
+   * who may not see it.
    */
   readAllowanceHistory(
     ctx: SecurityContext,
@@ -69,14 +70,23 @@ export function createAllowanceService({
     async readAllowanceHistory(ctx, { allowanceIds }) {
       const ids = allowanceIds.flatMap((id) => parseUuid(id) ?? []);
       const scope = await ctx.recordScope("time_off", "read");
-      return transact(async (tx) => {
+      const { readable, lines } = await transact(async (tx) => {
         const repository = allowanceRepository(tx);
         const readable = (await repository.findByIds(ids)).filter(({ employeeId }) =>
           isInRecordScope(scope, employeeId),
         );
-        const lines = await repository.findLines(readable.map(({ id }) => id));
-        return new Map(readable.map(({ id }) => [id, allowanceHistory(lines.get(id) ?? [])]));
+        return { readable, lines: await repository.findLines(readable.map(({ id }) => id)) };
       });
+      const endDateReadable = await employees.withReadableEndDate(
+        ctx,
+        readable.map(({ employeeId }) => employeeId),
+      );
+      return new Map(
+        readable.map(({ id, employeeId }) => {
+          const changes = allowanceHistory(lines.get(id) ?? []);
+          return [id, endDateReadable.has(employeeId) ? changes : changes.map(withoutEndDate)];
+        }),
+      );
     },
 
     async adjustAllowance(ctx, input) {
@@ -135,6 +145,13 @@ export function createAllowanceService({
       return card;
     },
   };
+}
+
+/** The change without what tells of an end date: its cause, and the days it gave back. */
+function withoutEndDate(change: AllowanceChange): AllowanceChange {
+  return change.cause === "end_date_changed"
+    ? { ...change, cause: "daily_check", causeDate: null, bookedDays: null }
+    : change;
 }
 
 type ParsedAdjustment = ReturnType<typeof parseAdjustment>;

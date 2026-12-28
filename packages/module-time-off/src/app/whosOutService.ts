@@ -1,7 +1,7 @@
 import { isInRecordScope, type RecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
 import { invalidInput } from "@getbroccoli/sdk";
 import { parseUuid } from "@getbroccoli/sdk";
-import { type CalendarDate, daysBetween, isWithin } from "@getbroccoli/sdk/dates";
+import { type CalendarDate, daysBetween, isWithin, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import type { BankHolidays } from "@getbroccoli/sdk/bankHolidays";
@@ -29,7 +29,8 @@ import { readBankHolidaysOf } from "./readBankHolidaysOf";
 export interface WhosOutService {
   /**
    * Each person's dates and bookings from `from` to `until`, at most 62 days, for everyone signed
-   * in; the type of a private booking, its cost and note only for who may read their time off.
+   * in; the type of a private booking, its cost and note only for who may read their time off, and
+   * an end date still to come only for who may see it.
    */
   readWhosOut(
     ctx: SecurityContext,
@@ -79,9 +80,11 @@ export function createWhosOutService({
   transact,
   employees,
   bankHolidays,
+  today = todayInLondon,
 }: Pick<ModuleDependencies, "transact"> & {
   employees: Employees;
   bankHolidays: BankHolidays;
+  today?: () => CalendarDate;
 }): WhosOutService {
   const dependencies: Dependencies = { employees, bankHolidays };
   return {
@@ -92,13 +95,17 @@ export function createWhosOutService({
         return new Map();
       }
       const timeOffScope = await ctx.recordScope("time_off", "read");
+      const endDateReadable = await employees.withReadableEndDate(ctx, employeeIds);
       return await transact(async (tx) => {
         const readable = (employeeId: string) => isInRecordScope(timeOffScope, employeeId);
         const facts = await readFacts(dependencies, tx, { employeeIds, range, readable });
         return new Map(
           employeeIds.map((employeeId) => [
             employeeId,
-            whosOutOf(facts, employeeId, range, timeOffScope),
+            whosOutOf(facts, employeeId, range, {
+              timeOffScope,
+              hiddenEndsFrom: endDateReadable.has(employeeId) ? null : today(),
+            }),
           ]),
         );
       });
@@ -178,7 +185,14 @@ function whosOutOf(
   facts: Facts,
   employeeId: string,
   range: Range,
-  timeOffScope: RecordScope,
+  {
+    timeOffScope,
+    hiddenEndsFrom,
+  }: {
+    timeOffScope: RecordScope;
+    /** The reader does not learn of an end date from this day on; null when they may see it. */
+    hiddenEndsFrom: CalendarDate | null;
+  },
 ): WhosOut {
   const costed = (days: Booking["days"]) => {
     const halfDays = new Map(days.map(({ date, dayPart }) => [date, dayPart]));
@@ -190,7 +204,11 @@ function whosOutOf(
       bankHolidays: facts.holidays,
     }).filter(({ date }) => halfDays.has(date));
   };
-  const employed = facts.periods.get(employeeId) ?? [];
+  const employed = (facts.periods.get(employeeId) ?? []).map((period) =>
+    hiddenEndsFrom !== null && period.endDate !== null && period.endDate >= hiddenEndsFrom
+      ? { ...period, endDate: null }
+      : period,
+  );
   const readable = isInRecordScope(timeOffScope, employeeId);
   const rangeDays = datesFrom(range.from, range.until).map((date) => ({
     date,

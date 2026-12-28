@@ -139,6 +139,7 @@ export {
   employeeServices,
   giveTermsPolicies,
   importServices,
+  leaveRequestSetup,
   pendingRequest,
   readAllowances,
   readTermsPolicies,

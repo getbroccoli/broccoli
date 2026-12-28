@@ -11,6 +11,8 @@ export interface FixedCarryOver {
   days: number;
   /** The date of the latest opening balance; null when none was set. */
   openedOn: CalendarDate | null;
+  /** Whether an admin set them or an opening balance, rather than the year end. */
+  setByAdmin: boolean;
 }
 
 /** A total an admin sets, as the line that brings the ledger to it. */
@@ -52,12 +54,13 @@ export function carryOverRepository(tx: Tx): CarryOverRepository {
   const orm = () => ormOf(tx);
   return {
     async findFixed(allowanceIds) {
-      const { kind, amount, effectiveDate, createdAt } = allowanceLedgerLines;
+      const { kind, amount, causeKind, effectiveDate, createdAt } = allowanceLedgerLines;
       const rows = await orm()
         .select({
           allowanceId: allowanceLedgerLines.allowanceId,
           days: sql<string>`coalesce(sum(${amount}) filter (where ${kind} = 'carried_over'), 0)`,
           openedOn: sql<CalendarDate | null>`(array_agg(${effectiveDate}::text order by ${createdAt} desc) filter (where ${kind} = 'opening_balance'))[1]`,
+          setByAdmin: sql<boolean>`bool_or(${causeKind} <> 'days_carried_over')`,
         })
         .from(allowanceLedgerLines)
         .where(
@@ -68,9 +71,9 @@ export function carryOverRepository(tx: Tx): CarryOverRepository {
         )
         .groupBy(allowanceLedgerLines.allowanceId);
       return new Map(
-        rows.map(({ allowanceId, days, openedOn }) => [
+        rows.map(({ allowanceId, days, openedOn, setByAdmin }) => [
           allowanceId,
-          { days: Number(days), openedOn },
+          { days: Number(days), openedOn, setByAdmin },
         ]),
       );
     },
