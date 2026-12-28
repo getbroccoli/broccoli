@@ -1,5 +1,3 @@
-/* eslint-disable broccoliImports/import-rules -- This integration suite lives in the approvals test folder. */
-
 import {
   assembledContexts,
   checkAppPages,

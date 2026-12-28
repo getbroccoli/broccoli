@@ -6,6 +6,7 @@
     "src/sandboxRunner": [],
     "src/modules": [],
     "test/support": ["src/modules"],
+    "test/approvals": [],
     "test/demo": [],
     "test/e2e": [],
     "test/evals": [],
