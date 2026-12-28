@@ -1,4 +1,15 @@
-import { expect, leaveRequestSetup, seedEmploymentEnd, signedIn, test } from "#test/support";
+import {
+  approvalRequest,
+  approvalService,
+  approvalToday,
+  taskService,
+  transactWithApprovals,
+  expect,
+  leaveRequestSetup,
+  seedEmploymentEnd,
+  signedIn,
+  test,
+} from "#test/support";
 
 test.for(["Priya", "the owner"])(
   "sends Ana's new time off request to %s the day after Sam leaves",
@@ -25,3 +36,28 @@ test.for(["Priya", "the owner"])(
     ]);
   },
 );
+
+test("the owner's request skips the first admin when they left yesterday", async ({
+  orm,
+  seed,
+}) => {
+  const owner = await seed.owner();
+  const ana = await seed.employee({ firstName: "Ana", userId: owner.user!.userId });
+  const samLogin = await seed.user({ email: "sam@example.com", permissionProfiles: ["ADMIN"] });
+  const sam = await seed.employee({ firstName: "Sam", userId: samLogin.id });
+  const priyaLogin = await seed.user({ email: "priya@example.com", permissionProfiles: ["ADMIN"] });
+  const priya = await seed.employee({ firstName: "Priya", userId: priyaLogin.id });
+  await seedEmploymentEnd(orm, sam.id, "2026-11-30");
+  const requester = signedIn(orm, { employeeId: ana.id, profiles: ["EMPLOYEE", "OWNER"] });
+  const options = { today: approvalToday };
+  const request = approvalRequest(ana.id);
+
+  await transactWithApprovals(
+    orm,
+    options,
+  )((tx) => approvalService(orm, options).trusted(tx).requestApproval(request));
+
+  expect((await taskService(orm).listMyTasks(requester)).waitingOnOthers).toMatchObject([
+    { record: request.record, assigneeEmployeeId: priya.id },
+  ]);
+});

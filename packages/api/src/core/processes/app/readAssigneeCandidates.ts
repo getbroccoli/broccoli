@@ -29,7 +29,7 @@ export async function readAssigneeCandidates(
   const managersByDay = await readManagersByDay(people, tx, runs);
   const roleHolders = await readRoleHolders(people, tx, runs);
   const candidates: AssigneeCandidates[] = [];
-  const needFallback: { candidate: AssigneeCandidates; requester: string }[] = [];
+  const needFallback: Fallback[] = [];
   for (const run of runs) {
     const { subject, day, employeeFields, record, processKey, requesterEmployeeId } = run;
     const candidate: AssigneeCandidates = {
@@ -52,7 +52,7 @@ export async function readAssigneeCandidates(
       requesterEmployeeId &&
       approvalNeedsFallback({ processKey, candidates: candidate, requesterEmployeeId })
     ) {
-      needFallback.push({ candidate, requester: requesterEmployeeId });
+      needFallback.push({ candidate, requester: requesterEmployeeId, day });
     }
   }
   await addFallbackCandidates(people, tx, owner, needFallback);
@@ -85,22 +85,27 @@ async function readRoleHolders(
   return ids.size === 0 ? ids : new Set((await people.readPeople(tx, [...ids])).keys());
 }
 
-/** Another admin and whether the requester can sign in, read once for approvals with no first approver. */
+/** An approval with no first approver, and the day it asks about. */
+type Fallback = { candidate: AssigneeCandidates; requester: string; day: CalendarDate };
+
+/** Another admin and whether the requester can sign in, for approvals with no first approver. */
 async function addFallbackCandidates(
   people: PeoplePort,
   tx: Tx,
   owner: string | null,
-  needFallback: readonly { candidate: AssigneeCandidates; requester: string }[],
+  needFallback: readonly Fallback[],
 ): Promise<void> {
   if (needFallback.length === 0) return;
-  const admins = await people.readOtherAdmins(tx, { excluding: owner });
   const canSignIn = await people.readPeopleWhoCanSignIn(
     tx,
     needFallback.map(({ requester }) => requester),
   );
-  for (const { candidate, requester } of needFallback) {
-    candidate.other_admin = admins.find((id) => id !== requester) ?? null;
-    candidate.requester_can_sign_in = canSignIn.has(requester);
+  for (const [day, approvals] of Map.groupBy(needFallback, (approval) => approval.day)) {
+    const admins = await people.readOtherAdmins(tx, { excluding: owner, date: day });
+    for (const { candidate, requester } of approvals) {
+      candidate.other_admin = admins.find((id) => id !== requester) ?? null;
+      candidate.requester_can_sign_in = canSignIn.has(requester);
+    }
   }
 }
 

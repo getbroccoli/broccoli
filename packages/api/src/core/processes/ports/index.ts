@@ -26,9 +26,13 @@ export interface PeoplePort {
   /** The owner's employee, or null. */
   readOwner(tx: Tx): Promise<string | null>;
   /**
-   * Up to two earliest-created employees whose users hold the ADMIN profile, excluding the owner.
+   * The employees whose users hold the ADMIN profile and who have not left by this day, earliest
+   * created first, without `excluding`.
    */
-  readOtherAdmins(tx: Tx, input: { excluding: string | null }): Promise<string[]>;
+  readOtherAdmins(
+    tx: Tx,
+    input: { excluding: string | null; date: CalendarDate },
+  ): Promise<string[]>;
   /** The people among these ids who have a login. */
   readPeopleWhoCanSignIn(tx: Tx, employeeIds: readonly string[]): Promise<Set<string>>;
 }
