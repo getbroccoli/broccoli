@@ -223,26 +223,18 @@ function bookedLines(
   });
 }
 
-/** The calculation from the previous start or end date, so grants change from the right date. */
+/** A start correction's calculation from the previous start, so grants change from the right date. */
 function previousCalculation(inputs: AllowanceInputs, cause: AllowanceCause) {
-  if (cause.kind === "START_DATE_CHANGED") {
-    return calculateAllowance({
-      ...inputs,
-      serviceStart: cause.previousStartDate,
-      employments: inputs.employments.map((period, index) =>
-        index === 0 ? { ...period, startDate: cause.previousStartDate } : period,
-      ),
-    });
+  if (cause.kind !== "START_DATE_CHANGED") {
+    return [];
   }
-  if (cause.kind === "END_DATE_CHANGED") {
-    return calculateAllowance({
-      ...inputs,
-      employments: inputs.employments.map((period, index, { length }) =>
-        index === length - 1 ? { ...period, endDate: cause.previousEndDate } : period,
-      ),
-    });
-  }
-  return [];
+  return calculateAllowance({
+    ...inputs,
+    serviceStart: cause.previousStartDate,
+    employments: inputs.employments.map((period, index) =>
+      index === 0 ? { ...period, startDate: cause.previousStartDate } : period,
+    ),
+  });
 }
 
 /**

@@ -99,17 +99,14 @@ it.each([
     const previousEndDate = from === null ? null : calendarDate(from);
     const endDate = to === null ? null : calendarDate(to);
     inputs.employments = [{ startDate: null, endDate: previousEndDate }];
-    const previous = calculateAllowance(inputs);
-    const before = ledgerDifference(allowance, previous, [], linked);
+    const before = ledgerDifference(allowance, calculateAllowance(inputs), [], linked);
     inputs.employments = [{ startDate: null, endDate }];
 
-    const lines = ledgerDifference(
-      allowance,
-      calculateAllowance(inputs),
-      sumsOf(before),
-      { kind: "END_DATE_CHANGED", ref: endDate, previousEndDate },
-      previous,
-    );
+    const lines = ledgerDifference(allowance, calculateAllowance(inputs), sumsOf(before), {
+      kind: "END_DATE_CHANGED",
+      ref: endDate,
+      previousEndDate,
+    });
 
     expect(lines.find(({ kind }) => kind === "entitlement_grant")).toMatchObject({ effectiveDate });
   },
