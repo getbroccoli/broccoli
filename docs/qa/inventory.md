@@ -20,7 +20,7 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 - [ ] With no assets yet, the Assets tab reads "No assets yet."; a new model's own Assets tab reads "No assets of this model yet."
 - [ ] On Assets, "New asset" opens a dialog with Model ("Not listed? Add it in Models first."), Tag ("Leave empty for the next number."), Serial number, Location, Purchase date, Purchase price and its Currency.
 - [ ] Saving a MacBook Pro 14 with the tag empty opens "MacBook Pro 14 · 00001": status "In stock", condition "Good", category "Electronic device". Its History starts with "You added this record".
-- [ ] A new asset with tag `00001`, or an existing tag in other letter case, says "Tag 00001 is taken." and keeps the dialog open; emptying the tag saves it as `00002`, and `12` is saved as `00012`.
+- [ ] A new asset with tag `00001`, or an existing tag in other letter case, says "Tag 00001 is taken." under Tag and keeps the dialog open; emptying the tag saves it as `00002`, and `12` is saved as `00012`.
 - [ ] The asset page shows Holders ("No holders to show.", with no "…" menu above it), Attachments ("Add file", and "The holder and their manager see the files added after the hand-out.") and History; at the side Status, Category, Tag, Model, Serial number, Location, Condition, the category's fields, Purchase date, Purchase price and its currency, Warranty until, Labels and Notes.
 - [ ] New asset with a model and a serial number another asset of that model has says "Serial number … is already on asset 00001." under Serial number and keeps the dialog open.
 - [ ] Saving -1.00 as the Purchase price on the asset page or in New asset is refused with "Purchase price must be 0 or more." and the old price stays; 0.00 saves.

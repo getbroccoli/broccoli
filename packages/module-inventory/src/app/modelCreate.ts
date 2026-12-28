@@ -1,4 +1,4 @@
-import { ApplicationError } from "@getbroccoli/sdk";
+import { type ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { RecordCreate } from "@getbroccoli/sdk/records";
 
@@ -31,16 +31,16 @@ async function rowRefusals(
     const key = name.toLowerCase();
     const takenName = taken.get(key);
     if (takenName !== undefined) {
-      return nameRefusal("CONFLICT", "taken", `There is already a model called ${takenName}.`);
+      return nameRefusal("taken", `There is already a model called ${takenName}.`);
     }
     if (seen.has(key)) {
-      return nameRefusal("INVALID_INPUT", "invalid", `${name} is in this file twice.`);
+      return nameRefusal("invalid", `${name} is in this file twice.`);
     }
     seen.add(key);
     return null;
   });
 }
 
-function nameRefusal(code: "CONFLICT" | "INVALID_INPUT", fieldCode: string, message: string) {
-  return new ApplicationError(code, message, [{ field: "name", code: fieldCode, message }]);
+function nameRefusal(code: string, message: string): ApplicationError {
+  return invalidInput([{ field: "name", code, message }]);
 }

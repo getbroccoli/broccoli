@@ -12,7 +12,7 @@ test("refuses adding a model under a taken name", async ({ orm, seed }) => {
   await create(manager, "inventory.Model", LAPTOP);
 
   await expect(create(manager, "inventory.Model", LAPTOP)).rejects.toMatchObject({
-    code: "CONFLICT",
+    code: "INVALID_INPUT",
     fieldErrors: [{ field: "name", code: "taken", message: TAKEN }],
   });
   await expect(

@@ -149,7 +149,10 @@ test("refuses a tag another asset holds in any case, when adding and when changi
   });
   await create(manager, "inventory.Asset", { model: model.id, tag: "Lap-42" });
   const other = await create(manager, "inventory.Asset", { model: model.id, tag: "00043" });
-  const taken = { code: "CONFLICT", message: "Tag LAP-42 is taken." };
+  const taken = {
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "tag", code: "taken", message: "Tag LAP-42 is taken." }],
+  };
 
   await expect(
     create(manager, "inventory.Asset", { model: model.id, tag: "LAP-42" }),

@@ -1,4 +1,4 @@
-import { ApplicationError } from "@getbroccoli/sdk";
+import { type ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import { isUniqueViolation, type Tx } from "@getbroccoli/sdk/db";
 
 import { ASSET_TAG_INDEX, assetRepository } from "../db";
@@ -14,9 +14,7 @@ export async function nextFreeTag(tx: Tx): Promise<string> {
 }
 
 export function takenTag(tag: string): ApplicationError {
-  return new ApplicationError("CONFLICT", `Tag ${tag} is taken.`, [
-    { field: "tag", code: "taken" },
-  ]);
+  return invalidInput([{ field: "tag", code: "taken", message: `Tag ${tag} is taken.` }]);
 }
 
 /** Runs a write that sets `tag`, refusing a tag another asset holds. */
