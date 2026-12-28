@@ -9,7 +9,7 @@
 ### Changed
 
 - On a phone, a list's filter menu and its value pickers stay within the list's card.
-- `CommandList` is slightly shorter, so a list with more rows ends in a half-shown one.
+- `CommandList` shows a shadow at its bottom while more rows follow.
 
 ### What to change in your module
 

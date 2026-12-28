@@ -68,7 +68,7 @@ export function FilterCommand({
       <PopoverContent
         align="start"
         collisionPadding={FILTER_MENU_EDGE}
-        className="w-[calc(100vw-3rem)] max-w-none p-0 sm:w-80 sm:max-w-[90vw]"
+        className="w-[calc(100vw-3.25rem)] max-w-none p-0 sm:w-80 sm:max-w-[90vw]"
       >
         <Command shouldFilter={false}>
           <CommandInput

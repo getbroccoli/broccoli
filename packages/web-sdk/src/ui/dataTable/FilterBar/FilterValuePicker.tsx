@@ -104,7 +104,7 @@ export function FilterValuePicker({
       <PopoverContent
         align="start"
         collisionPadding={FILTER_MENU_EDGE}
-        className={cn("max-w-[calc(100vw-3rem)]", picksOneDate && "w-auto p-0")}
+        className={cn("max-w-[calc(100vw-3.25rem)]", picksOneDate && "w-auto p-0")}
         aria-label={field.label}
         // Escape goes back to the chip, even one just added; a click elsewhere keeps its own focus.
         finalFocus={(closedWith) => (closedWith === "keyboard" ? trigger.current : false)}
