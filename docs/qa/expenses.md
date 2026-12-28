@@ -74,7 +74,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 
 - [ ] Settings › Expenses opens on Options, followed by Categories, Mileage rates and Per diem rates.
 - [ ] "Read receipts with AI" at the end of Options and the one in Settings › Workspace › AI are one setting: change either and the other follows without a reload, and so does what "New expense" › Receipt promises. Receipts attached while it was off are never read later.
-- [ ] Someone who may change Expenses settings but not the workspace, and an owner acting as someone else, see no "Read receipts with AI". With `OPENROUTER_API_KEY` set, the switch is off, can’t be changed and says why.
+- [ ] Someone who may change Expenses settings but not the workspace, and an owner acting as someone else, see no "Read receipts with AI". In a workspace set up with an OpenRouter key or its own agent, the switch is off, can’t be changed and gives the same reason as Settings › AI.
 - [ ] In Categories, closing a changed category with ×, Cancel or Escape asks "Discard your changes?"; "Keep editing" stays, "Discard" closes without saving.
 - [ ] Letters in "Maximum age of a spend" are refused with "A whole number of days, such as 90."
 

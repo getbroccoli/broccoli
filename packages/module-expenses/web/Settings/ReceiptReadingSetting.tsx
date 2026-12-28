@@ -3,6 +3,7 @@ import { Label, Skeleton, Switch } from "@getbroccoli/web-sdk/ui";
 import { toast } from "sonner";
 
 import {
+  type AiSource,
   ExpenseFormDocument,
   ReceiptReadingSettingDocument,
   SetExpenseReceiptReadingDocument,
@@ -49,23 +50,19 @@ export function ReceiptReadingSetting() {
         <div className="flex flex-col gap-1">
           <Label htmlFor="expense-receipt-reading">{t("settings.expenses.ai.reading")}</Label>
           <p id="expense-receipt-reading-hint" className="text-xs text-muted-foreground">
-            {t("settings.expenses.ai.readingHint")} {t("settings.expenses.ai.shared")}
+            {t(
+              available
+                ? "settings.expenses.ai.readingHint"
+                : unavailableReason(data.setup.ai?.source),
+            )}{" "}
+            {t("settings.expenses.ai.shared")}
           </p>
-          {!available && (
-            <p id="expense-receipt-reading-unavailable" className="text-xs text-muted-foreground">
-              {t("settings.expenses.ai.unavailable")}
-            </p>
-          )}
         </div>
         <Switch
           id="expense-receipt-reading"
           checked={available && (reading?.allowed ?? false)}
           disabled={!available || saved.loading}
-          aria-describedby={
-            available
-              ? "expense-receipt-reading-hint"
-              : "expense-receipt-reading-hint expense-receipt-reading-unavailable"
-          }
+          aria-describedby="expense-receipt-reading-hint"
           onCheckedChange={(allowed) => void toggle(allowed)}
         />
       </div>
@@ -76,4 +73,11 @@ export function ReceiptReadingSetting() {
       )}
     </section>
   );
+}
+
+/** Only Broccoli AI reads receipts, so a workspace on another source is told so, as in Settings › Workspace › AI. */
+function unavailableReason(source: AiSource | null | undefined) {
+  if (source === "OPENROUTER") return "settings.expenses.ai.unavailableOpenRouter";
+  if (source === "EXTERNAL_AGENT") return "settings.expenses.ai.unavailableAgent";
+  return "settings.expenses.ai.unavailable";
 }

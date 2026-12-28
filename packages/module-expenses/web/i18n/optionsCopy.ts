@@ -27,6 +27,10 @@ export const optionsCopy = {
   "settings.expenses.ai.shared":
     "This is the same setting as in Settings › Workspace\u00a0›\u00a0AI.",
   "settings.expenses.ai.unavailable": "Receipt reading isn’t available on this workspace yet.",
+  "settings.expenses.ai.unavailableOpenRouter":
+    "Receipt reading is not available here. It needs Broccoli AI, and this workspace uses your own OpenRouter key. People fill in expenses themselves.",
+  "settings.expenses.ai.unavailableAgent":
+    "Receipt reading is not available here. It needs Broccoli AI, and this workspace uses your own agent. People fill in expenses themselves.",
   "settings.expenses.ai.saved": "Receipt reading setting saved.",
   "settings.expenses.ai.saveFailed": "The setting couldn’t be saved. {message}",
   "settings.expenses.ai.loadFailed": "The AI setting couldn’t load.",
