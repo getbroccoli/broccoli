@@ -182,8 +182,9 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
   const expense = data?.expense;
   const reading = expense?.readingReceipt ?? true;
   const gone = data?.expense === null;
-  // A poll that fails after a load keeps the expense; the next poll may succeed, so keep polling.
-  const failed = (loadError !== undefined && !expense) || form.error !== undefined || gone;
+  // A read that fails after a load keeps what it had, so keep polling: the next one may succeed.
+  const failed =
+    (loadError !== undefined && !expense) || (form.error !== undefined && !form.data) || gone;
   // Polling stops once the read is done, and when nothing loaded or the draft is gone.
   const polling = reading && !failed;
   if (polling !== poll) setPoll(polling);
