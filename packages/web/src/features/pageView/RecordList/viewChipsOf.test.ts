@@ -3,10 +3,35 @@ import { expect, it } from "vitest";
 import type { RecordListFilter } from "@getbroccoli/web-sdk/pages";
 import type { FilterChip } from "@getbroccoli/web-sdk/ui";
 
-import { viewChipsOf } from "./viewChipsOf";
+import { fieldsLeftOpen, viewChipsOf } from "./viewChipsOf";
 
 const OWNER_ID = "4b7d2b90-8a2e-4a1e-8a7c-2f6f6c0f2b1d";
 const LABEL_ID = "6a1f8e40-3c1b-4c4e-9a4d-9f19b3a3d0a1";
+
+const status = { name: "status", kind: "CHOICE" };
+const owner = { name: "owner", kind: "PERSON" };
+
+it.each([{ equals: "planned" }, { isMe: true as const }, { isEmpty: true }])(
+  "leaves out a field the list holds to one value with %j",
+  (condition) => {
+    const open = fieldsLeftOpen([status, owner], [{ field: "status", ...condition }]);
+
+    expect(open).toEqual([owner]);
+  },
+);
+
+it.each([{ in: ["planned", "done"] }, { isEmpty: false }, { equals: undefined }])(
+  "keeps a field the list only narrows with %j",
+  (condition) => {
+    expect(fieldsLeftOpen([status], [{ field: "status", ...condition }])).toEqual([status]);
+  },
+);
+
+it("keeps labels beside one required label, as a record can carry several", () => {
+  const labels = { name: "labels", kind: "LABELS" };
+
+  expect(fieldsLeftOpen([labels], [{ field: "labels", equals: LABEL_ID }])).toEqual([labels]);
+});
 
 it.each<{ name: string; condition: RecordListFilter; chip: FilterChip }>([
   {

@@ -1,5 +1,20 @@
 # @getbroccoli/sdk
 
+## 0.2.24
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- When a field save changes a link and the old or new record's title cannot be read, the save now fails instead of writing history without the title. A record the person may not read still saves without one.
+- The module guide shows whole amounts with pence and says that a list's filter bar leaves out a field the list's own `filter` holds to one value, except labels.
+
+### What to change in your module
+
+- Nothing, unless a record port throws for a record the person may not read: leave that record out or refuse with `FORBIDDEN`, as any other error now stops the save.
+
 ## 0.2.23
 
 ### Added

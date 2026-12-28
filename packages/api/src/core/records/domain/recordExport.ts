@@ -2,6 +2,7 @@ import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import { moneyAmountText, parseMoney } from "@getbroccoli/sdk/money";
 import type { FieldDescription, HistoryAuthor } from "@getbroccoli/sdk/records";
 
+import { idsOf } from "./fieldValues";
 import { MAX_RECORD_PORT_FIELDS } from "./recordListArgs";
 
 /** The most records one export holds, refusing a bigger list rather than truncating it. */
@@ -184,10 +185,6 @@ function valueTextOf(
         ? (lookups.links.get(`${field.to}:${value}`) ?? "")
         : "";
   }
-}
-
-function idsOf(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
 }
 
 function joinsOf(ids: readonly string[], names: ReadonlyMap<string, string>): string {

@@ -1,4 +1,3 @@
-import { ApplicationError } from "@getbroccoli/sdk";
 import { formatDay, parseCalendarDate } from "@getbroccoli/sdk/dates";
 import { moneyText, parseMoney } from "@getbroccoli/sdk/money";
 import type { Employee, Employees } from "@getbroccoli/sdk/employees";
@@ -11,7 +10,8 @@ import type {
 } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { registrationOf } from "../domain";
+import { fieldValuesOf, idsOf, personIdsOf } from "../domain";
+import { readLinkTitles } from "./readLinkTitles";
 import { parseInstant } from "./recordFieldValue";
 import { portSourceOf, readPortRows, type RecordRow } from "./recordPortService";
 
@@ -105,7 +105,7 @@ async function fieldDescriptions(
     .filter(({ name }) => name !== port.title)
     .slice(0, DESCRIBED_FIELD_COUNT);
   const people = await readablePeople(ctx, employees, fields, undescribed);
-  const links = await readableLinks(ctx, registry, fields, undescribed);
+  const links = await readLinkTitles(ctx, registry, fieldValuesOf(fields, undescribed));
   return new Map(
     undescribed.flatMap((row) => {
       const title = row.title.trim();
@@ -146,54 +146,10 @@ async function readablePeople(
   fields: readonly FieldDescription[],
   rows: readonly RecordRow[],
 ): Promise<ReadonlyMap<string, string>> {
-  const ids = new Set(
-    rows.flatMap((row) =>
-      fields.flatMap((field) => {
-        const value = row.values[field.name];
-        if (field.kind === "person") return typeof value === "string" ? [value] : [];
-        return field.kind === "people" ? idsIn(value) : [];
-      }),
-    ),
-  );
-  if (ids.size === 0) return new Map();
-  const found = await employees.read(ctx, [...ids]);
+  const ids = personIdsOf(fieldValuesOf(fields, rows));
+  if (ids.length === 0) return new Map();
+  const found = await employees.read(ctx, ids);
   return new Map([...found].map(([id, employee]) => [id, nameOf(employee)]));
-}
-
-/** The titles of the records these rows link to, by `<record type>:<id>`, one checked read per type. */
-async function readableLinks(
-  ctx: SecurityContext,
-  registry: RecordTypeRegistry,
-  fields: readonly FieldDescription[],
-  rows: readonly RecordRow[],
-): Promise<ReadonlyMap<string, string>> {
-  const wanted = new Map<RecordType, Set<string>>();
-  for (const { name, kind, to } of fields) {
-    if (kind !== "link" || !to) continue;
-    const recordType = to as RecordType;
-    const target = registrationOf(registry, recordType);
-    for (const row of rows) {
-      const value = row.values[name];
-      const id = typeof value === "string" ? target?.canonicalId(value) : null;
-      if (!id) continue;
-      const ids = wanted.get(recordType) ?? new Set<string>();
-      ids.add(id);
-      wanted.set(recordType, ids);
-    }
-  }
-  const titles = new Map<string, string>();
-  for (const [recordType, ids] of wanted) {
-    const source = portSourceOf(registry, recordType);
-    if (!source) continue;
-    try {
-      for (const { id, title } of await readPortRows(ctx, source, [...ids], [])) {
-        titles.set(`${recordType}:${id}`, title);
-      }
-    } catch (error) {
-      if (!(error instanceof ApplicationError && error.code === "FORBIDDEN")) throw error;
-    }
-  }
-  return titles;
 }
 
 /**
@@ -218,7 +174,7 @@ function displayValue(
     case "person":
       return typeof value === "string" ? (people.get(value) ?? null) : null;
     case "people": {
-      const names = idsIn(value).flatMap((id) => people.get(id) ?? []);
+      const names = idsOf(value).flatMap((id) => people.get(id) ?? []);
       return names.length > 0 ? names.join(", ") : null;
     }
     case "link":
@@ -236,11 +192,6 @@ function displayValue(
     default:
       return typeof value === "string" && value.trim() !== "" ? value : null;
   }
-}
-
-/** The ids a `people` value holds, leaving out anything else the module gave back. */
-function idsIn(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
 }
 
 function nameOf(employee: Employee): string {

@@ -138,6 +138,7 @@ On the example module's All items page (`/all-items`) with at least two pages of
 ## Viewer filter chips
 
 - [ ] Set `filterBar: true` on an Item `RecordList` with a list filter excluding Done and an active view with its own filter and at least two pages. Start on page two. Pick Planned from Choice values and confirm the list returns to page one with only Planned items from the view. Add Assignee and check both chips apply. Markdown and multi-person fields stay out of Fields.
+- [ ] Open an asset's page and press Filter… on its item list: Asset is not offered, as the page already holds it to this asset. On All items it is.
 - [ ] On a numeric chip type `1.01` and press Enter. The field keeps the decimal while typing and the applied chip shows `1.01`.
 - [ ] Filter to zero rows and use Clear: the rows come back constrained by the list filter and the view's conditions the chips cannot show. Reload with a chip active and confirm the chips come back, also after leaving the list and returning to it.
 - [ ] Open the view whose filter the chips can show: its conditions appear as removable chips. Remove one and the rows widen, and the view saves; "…" › "Reset to default" brings the condition back. "Restore built-in views" brings back the declared chips.

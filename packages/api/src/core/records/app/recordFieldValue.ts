@@ -19,6 +19,7 @@ import {
   sameMoneyField,
   storedMoneyField,
 } from "./moneyFieldValue";
+import { readLinkTitles } from "./readLinkTitles";
 
 /** A saved field's value before and after, with the description its kind and labels come from. */
 export interface FieldValueChange {
@@ -224,7 +225,14 @@ export async function labelsOf(
 ): Promise<FieldLabels> {
   return {
     people: await peopleLabels(tx, employees, changed),
-    links: await linkLabels(ctx, registry, changed),
+    links: await readLinkTitles(
+      ctx,
+      registry,
+      changed.flatMap(({ description, oldValue, newValue }) => [
+        [description, oldValue] as const,
+        [description, newValue] as const,
+      ]),
+    ),
   };
 }
 
@@ -242,33 +250,6 @@ async function peopleLabels(
     }
   }
   return ids.size > 0 ? employees.trusted(tx).read([...ids]) : new Map();
-}
-
-/** The titles these changes name, by `<record type>:<id>`, as the caller may read them. */
-async function linkLabels(
-  ctx: SecurityContext,
-  registry: RecordTypeRegistry,
-  changed: readonly FieldValueChange[],
-): Promise<ReadonlyMap<string, string>> {
-  const links = new Map<string, string>();
-  for (const { description, oldValue, newValue } of changed) {
-    if (description.kind !== "link" || !description.to) continue;
-    const target = registrationOf(registry, description.to as RecordType);
-    if (!target?.port) continue;
-    const ids = [oldValue, newValue].filter(
-      (value): value is string =>
-        typeof value === "string" && !links.has(`${description.to}:${value}`),
-    );
-    if (ids.length === 0) continue;
-    try {
-      for (const [id, record] of await target.port.read(ctx, [...new Set(ids)])) {
-        links.set(`${description.to}:${id}`, record.title);
-      }
-    } catch {
-      // A link the caller may no longer read keeps no label; the history reader hides it too.
-    }
-  }
-  return links;
 }
 
 /** One history change of a saved field, with the labels person, choice and link fields keep. */

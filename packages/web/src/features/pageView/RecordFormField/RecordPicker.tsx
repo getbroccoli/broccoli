@@ -12,17 +12,15 @@ import {
   PopoverTrigger,
 } from "@getbroccoli/web-sdk/ui";
 
-import {
-  RecordListLinkedTitlesDocument,
-  RecordPickerOptionsDocument,
-} from "@/__generated__/graphql";
-import { usePersonSearch } from "@/features/employees";
+import { RecordListLinkedTitlesDocument } from "@/__generated__/graphql";
 import { PickerButton } from "@/features/records";
 import { t } from "@/i18n";
 
 import { describedByOf } from "../describedByOf";
 import { FieldLabel } from "../FieldLabel";
 import { NO_RECORD_OPTION, recordOptionValueOf } from "../recordOptionValue";
+import { RecordSearchNote } from "../RecordSearchNote";
+import { useRecordSearch } from "../useRecordSearch";
 
 type Props = {
   id: string;
@@ -54,20 +52,8 @@ export function RecordPicker({
   const [open, setOpen] = useState(false);
   // The picked record's title, so the button shows it before the page reads the record again.
   const [picked, setPicked] = useState<{ id: string; title: string } | null>(null);
-  const { search, setSearch, typed, query } = usePersonSearch();
-  const {
-    data,
-    previousData,
-    loading,
-    error: searchFailed,
-  } = useQuery(RecordPickerOptionsDocument, {
-    variables: { recordType, titleContains: query || null },
-    skip: !open,
-    // Records of any type list here as rows, which a nudge cannot place.
-    fetchPolicy: "cache-and-network",
-  });
-  const records = (data ?? previousData)?.records.edges.map(({ node }) => node) ?? [];
-  const settled = query === typed && !loading && Boolean(data);
+  const found = useRecordSearch(recordType, open);
+  const { search, setSearch, records, settled } = found;
   const [highlighted, setHighlighted] = useState(
     value ? recordOptionValueOf(value) : NO_RECORD_OPTION,
   );
@@ -143,16 +129,7 @@ export function RecordPicker({
                   )}
                 </CommandItem>
               ))}
-              {searchFailed && (
-                <p className="px-2 py-1.5 text-xs text-destructive">
-                  {t("processes.form.recordsFailed")}
-                </p>
-              )}
-              {settled && records.length === 0 && (
-                <p className="px-2 py-1.5 text-xs text-muted-foreground">
-                  {t("processes.form.noRecords")}
-                </p>
-              )}
+              <RecordSearchNote {...found} />
             </CommandList>
           </Command>
         </PopoverContent>
