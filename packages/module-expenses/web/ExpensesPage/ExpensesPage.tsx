@@ -4,7 +4,12 @@ import { Link, useNavigate, useSearch } from "@getbroccoli/web-sdk/router";
 import { Tabs, TabsList, TabsTab } from "@getbroccoli/web-sdk/ui";
 
 import { ExpenseFormDocument } from "../__generated__/graphql";
-import { type ExpensesSearch, expensesSearch, isEveryonesTab } from "../expensesSearch";
+import {
+  allowedSearch,
+  type ExpensesSearch,
+  expensesSearch,
+  isEveryonesTab,
+} from "../expensesSearch";
 import { canPayClaims } from "../financeAccess";
 import { t } from "../i18n";
 import { ClaimedExpenses } from "../Management/ClaimedExpenses";
@@ -20,14 +25,13 @@ const EVERYONES_TABS = ["everyones-claims", "everyones-expenses"] as const;
 
 /** A person's own expenses and claims and, for who pays claims, everyone's: a tab each. */
 export function ExpensesPage() {
+  const canPay = canPayClaims(useViewer());
   // Read again: the router keeps a value the route's own reading dropped.
-  const search = expensesSearch(useSearch({ from: "/_authenticated/expenses" }));
+  const asked = expensesSearch(useSearch({ from: "/_authenticated/expenses" }));
+  const search = allowedSearch(asked, canPay);
   const navigate = useNavigate({ from: "/expenses" });
   const { data: form } = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
-  const canPay = canPayClaims(useViewer());
-  // Everyone's tabs fall back to the person's own for anyone who does not pay claims.
-  const asked = search.tab ?? "expenses";
-  const tab = isEveryonesTab(asked) && !canPay ? "expenses" : asked;
+  const tab = search.tab ?? "expenses";
   const isEveryones = isEveryonesTab(tab);
   /** The address of a tab; the filters stay between everyone's two. */
   const searchOf = (next: (typeof tabs)[number]): ExpensesSearch => ({
@@ -57,16 +61,13 @@ export function ExpensesPage() {
           <p className="text-sm text-muted-foreground">{t("expenses.unclaimedPrivate")}</p>
         )}
       </header>
-      <Tabs
-        value={tab}
-        onValueChange={(next: (typeof tabs)[number]) => void navigate({ search: searchOf(next) })}
-        className="pb-6"
-      >
+      <Tabs value={tab} className="pb-6">
         <div className="overflow-x-auto">
-          <TabsList aria-label={t("expenses.title")}>
+          <TabsList aria-label={t("expenses.title")} className="min-w-max">
             {tabs.map((one) => (
               <TabsTab
                 key={one}
+                ref={one === tab ? scrollIntoView : undefined}
                 value={one}
                 nativeButton={false}
                 render={
@@ -103,5 +104,13 @@ export function ExpensesPage() {
         />
       )}
     </>
+  );
+}
+
+/** Brings the open tab into sight where the row of tabs is wider than the screen. */
+function scrollIntoView(tab: HTMLElement | null) {
+  // The labels grow when the font arrives.
+  void document.fonts.ready.then(() =>
+    tab?.scrollIntoView({ block: "nearest", inline: "nearest" }),
   );
 }

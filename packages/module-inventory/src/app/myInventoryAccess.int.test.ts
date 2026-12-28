@@ -43,7 +43,7 @@ test("Inventory is one menu entry, and its company tabs are the inventory manage
     expect(kit.service.menu(person)).toEqual([expect.objectContaining(entry)]);
   }
   expect(await tabsOf(kit, employee, "/my-inventory")).toEqual(["My assets", "My team"]);
-  const all = ["My assets", "My team", "All assets", "Models"];
+  const all = ["My assets", "My team", "Assets", "Models"];
   expect(await tabsOf(kit, manager, "/my-inventory")).toEqual(all);
   expect(await tabsOf(kit, admin, "/my-inventory")).toEqual(all);
 });
@@ -56,7 +56,7 @@ test("the old catalogue address still opens, and an asset's page below it", asyn
   const manager = await kit.as("inventory.MANAGER");
   const asset = await kit.addAsset(manager);
 
-  expect(await tabsOf(kit, manager, "/inventory")).toEqual(["My assets", "All assets", "Models"]);
+  expect(await tabsOf(kit, manager, "/inventory")).toEqual(["My assets", "Assets", "Models"]);
   expect(await kit.service.open(manager, `/inventory/assets/${asset.id}`)).toMatchObject({
     path: "/inventory/assets/:asset",
   });

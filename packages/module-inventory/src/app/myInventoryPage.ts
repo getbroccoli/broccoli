@@ -30,7 +30,7 @@ export const myInventoryPage: AppPageDeclaration = {
         props: { label: "My team", count: true, hideWhenEmpty: true },
         children: ["team"],
       },
-      assetsTab: catalogueTab("All assets"),
+      assetsTab: catalogueTab("Assets"),
       modelsTab: catalogueTab("Models"),
       mine: assetList({
         columns: ["title", "holderSince", "returnBy", "condition"],

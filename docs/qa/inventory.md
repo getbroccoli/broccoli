@@ -5,11 +5,11 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 ## Setup
 
 1. Start the stack and explore the demo company as in [QA setup](setup.md); you are the demo's owner.
-2. Open Inventory in the left menu, then "All assets". That tab and "Models" show to an Admin, an Owner and whoever holds the "Inventory manager" profile; anyone else sees neither.
+2. Open Inventory in the left menu, then "Assets". That tab and "Models" show to an Admin, an Owner and whoever holds the "Inventory manager" profile; anyone else sees neither.
 
 ## Models
 
-- [ ] `/inventory` reads "Inventory", "Every asset the company owns: who holds it and where it is.", with the tabs "My assets", "All assets" and "Models", the last two with their count. "My assets" goes back to `/my-inventory`.
+- [ ] `/inventory` reads "Inventory", "Every asset the company owns: who holds it and where it is.", with the tabs "My assets", "Assets" and "Models", the last two with their count. "My assets" goes back to `/my-inventory`.
 - [ ] With no models yet, the Models tab reads "No models yet." and "…" offers "Import…"; once a model exists, "…" also offers Export CSV.
 - [ ] On Models, "New model" opens a dialog with Name, Manufacturer, Category and Support contact; saving "MacBook Pro 14" by "Apple" in "Electronic device" opens the model's page.
 - [ ] The model page has the tabs Details, Assets (with its count) and History; Details shows Name, Manufacturer, Category, Support contact, Support instructions and Attachments with "Add file", each part set apart by the same gap as on the asset page.
@@ -137,7 +137,7 @@ Open one asset in two browsers, as the owner and as an Inventory manager. Add a 
 Sign in as an employee who holds an asset, as their line manager, as another employee, and as someone who holds the Inventory manager profile. The asset's model has a support contact and support instructions, and the asset has a purchase price and a file.
 
 - [ ] The left menu lists Inventory once for every signed-in person, at `/my-inventory`, and highlights it there, on `/inventory` and on an asset's or model's page.
-- [ ] For the Inventory manager, an Admin and an Owner, `/my-inventory` also has the tabs "All assets" and "Models", which open `/inventory` on that tab. A saved link to `/inventory?tab=assets` or `/inventory?tab=models` still opens the right tab.
+- [ ] For the Inventory manager, an Admin and an Owner, `/my-inventory` also has the tabs "Assets" and "Models", which open `/inventory` on that tab. A saved link to `/inventory?tab=assets` or `/inventory?tab=models` still opens the right tab.
 - [ ] `/my-inventory` reads "Inventory" and "What the company gave you, and how to get help with it.", with the tab "My assets". "My team" shows only when a report holds an asset, and then it counts those assets. With none, the tab is absent. It stays if the viewer then narrows that list to none, so they can clear the view, search or filter.
 - [ ] My assets lists the assets the person holds, columns Asset, Since, Return by and Condition, and the footer "N assets". It has no Filter pill: a page can have only one, and My team uses it. With none, it reads "Nothing is in your name yet."
 - [ ] A row opens `/my-inventory/<tag>`. The title is the asset's name. There is no subtitle. At 390 the breadcrumb returns to `/my-inventory`. At desktop a single breadcrumb stays hidden, as on every one-parent page. An unknown tag, or a tag the person cannot read, is not found.

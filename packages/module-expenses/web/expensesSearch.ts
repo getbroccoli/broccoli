@@ -1,7 +1,7 @@
 import { managementSearch, type ManagementSearch } from "./managementSearch";
 
 /** The tabs only people who pay claims see. */
-export type EveryonesTab = "everyones-claims" | "everyones-expenses";
+type EveryonesTab = "everyones-claims" | "everyones-expenses";
 
 /**
  * The Expenses page's search: the tab shown, My expenses by default, and which of its rows show:
@@ -21,6 +21,11 @@ export function expensesSearch(search: Record<string, unknown>): ExpensesSearch 
     ...(search.view === "all" ? { view: "all" } : {}),
     ...(typeof search.after === "string" && search.after ? { after: search.after } : {}),
   };
+}
+
+/** The search the viewer gets: without paying claims, everyone's tabs open My expenses afresh. */
+export function allowedSearch(search: ExpensesSearch, canPay: boolean): ExpensesSearch {
+  return isEveryonesTab(search.tab) && !canPay ? {} : search;
 }
 
 /** The search that opens what a `/management/expenses` address, everyone's before the tabs, showed. */

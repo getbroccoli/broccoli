@@ -31,7 +31,7 @@ export const inventoryPage: AppPageDeclaration = {
       },
       tabs: { type: "Tabs", props: {}, children: ["mineTab", "assetsTab", "modelsTab"] },
       mineTab: { type: "Tab", props: { label: "My assets", page: "/my-inventory" }, children: [] },
-      assetsTab: { type: "Tab", props: { label: "All assets", count: true }, children: ["assets"] },
+      assetsTab: { type: "Tab", props: { label: "Assets", count: true }, children: ["assets"] },
       modelsTab: { type: "Tab", props: { label: "Models", count: true }, children: ["models"] },
       assets: {
         type: "RecordList",
