@@ -34,7 +34,9 @@ export function createPeopleAdapter({ employees }: { employees: Employees }): Pe
     async readManagersOn(tx, { employeeIds, date }) {
       const employments = employmentRepository(tx);
       const managersAbove = await employments.findManagersAbove(employeeIds, date);
-      const periods = await employments.findPeriods([...new Set([...managersAbove.values()].flat())]);
+      const periods = await employments.findPeriods([
+        ...new Set([...managersAbove.values()].flat()),
+      ]);
       return new Map(
         [...managersAbove].flatMap(([employeeId, managerIds]) => {
           const employed = managerIds.find((id) => !hasLeftBefore(date, periods.get(id)));

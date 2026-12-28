@@ -122,10 +122,7 @@ export function employmentRepository(db: Orm | Tx): EmploymentRepository {
         .where(eq(employments.employeeId, employeeId))
         .orderBy(sql`${employments.startDate} desc nulls last`)
         .limit(1);
-      await orm()
-        .update(employments)
-        .set({ endDate })
-        .where(eq(employments.id, latestEmployment));
+      await orm().update(employments).set({ endDate }).where(eq(employments.id, latestEmployment));
     },
 
     lockForWrites: async () => {
@@ -204,9 +201,7 @@ export function employmentRepository(db: Orm | Tx): EmploymentRepository {
         .where(sql`${employments.employeeId} = changed.employee_id and ${employmentHeldOn(date)}`)
         .returning({ employeeId: employments.employeeId });
       if (updated.length !== managerIds.size) {
-        throw new Error(
-          `An employee among ${managerIds.size} has no employment`,
-        );
+        throw new Error(`An employee among ${managerIds.size} has no employment`);
       }
     },
 

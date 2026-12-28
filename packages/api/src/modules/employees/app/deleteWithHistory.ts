@@ -25,7 +25,9 @@ export async function deleteWithHistory(
   // First, as a manager change takes it, so the manager read below is the one being removed.
   await employments.lockForWrites();
   const manager = await findManagerOf(tx, employeeId);
-  const dates = employmentDatesOf((await employments.findPeriods([employeeId])).get(employeeId) ?? []);
+  const dates = employmentDatesOf(
+    (await employments.findPeriods([employeeId])).get(employeeId) ?? [],
+  );
   // Before the delete: its foreign key would clear them too, but without saying whose.
   const reportIds = await employments.clearManager(employeeId);
   const deleted = await employeeRepository(tx).delete(employeeId);
