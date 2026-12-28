@@ -90,6 +90,29 @@ test("refuses a holder at Review when the importer may not hand out assets", asy
   ]);
 });
 
+test("keeps the tag of an asset the person may not read out of the refusal", async ({
+  orm,
+  seed,
+}) => {
+  const { as, create, module } = await inventory(orm, seed);
+  const manager = await as("inventory.MANAGER");
+  const { id: model } = await create(manager, MODEL_TYPE, { name: "Laptop" });
+  await create(manager, ASSET_TYPE, { model, serialNumber: "SN-1" });
+  const caller = signedIn(orm, {
+    employeeId: (await seed.employee()).id,
+    grants: [
+      ...PERMISSION_PROFILES.EMPLOYEE.grants,
+      ...module.permissions.grants!.EMPLOYEE!,
+      { key: "asset.add", object: "inventory.asset", actions: ["create"], scope: "all" },
+      { key: "model.read", object: "inventory.model", actions: ["read"], scope: "all" },
+    ],
+  });
+
+  await expect(create(caller, ASSET_TYPE, { model, serialNumber: "SN-1" })).rejects.toMatchObject({
+    message: "Another asset of this model has serial number SN-1.",
+  });
+});
+
 test("matches columns by their header names when AI is off", async ({ orm, seed }) => {
   const { imports, as } = await inventory(orm, seed);
   const manager = await as("inventory.MANAGER");

@@ -1,4 +1,4 @@
-import type { Orm } from "@getbroccoli/sdk/db";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 import type {
   FieldDescription,
@@ -33,9 +33,8 @@ const LABELS_FIELD: FieldDescription = {
 };
 
 function labelPort<Port extends RecordPort>(port: Port, orm: Orm, recordType: RecordType): Port {
-  const repository = recordLabelRepository(orm);
-  const withValues = async (rows: readonly PortRecord[]) => {
-    const byId = await repository.list(
+  const withValues = async (rows: readonly PortRecord[], db: Orm | Tx = orm) => {
+    const byId = await recordLabelRepository(db).list(
       recordType,
       rows.map(({ id }) => id),
     );
@@ -64,7 +63,7 @@ function labelPort<Port extends RecordPort>(port: Port, orm: Orm, recordType: Re
     }),
     read: async (ctx, ids, tx) => {
       const rows = await port.read(ctx, ids, tx);
-      const fill = await withValues([...rows.values()]);
+      const fill = await withValues([...rows.values()], tx);
       return new Map([...rows].map(([id, row]) => [id, fill(row)]));
     },
   };

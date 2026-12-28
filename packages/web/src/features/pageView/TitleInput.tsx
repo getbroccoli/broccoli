@@ -48,8 +48,10 @@ export function TitleInput({ value, maxLength, error, editable, disabled, save, 
     if (committed.current) return;
     committed.current = true;
     setEditing(false);
+    // Trimmed as the server stores it, since the page's address may hold the title.
+    const text = typed?.text.trim();
     // Text typed back to what it was changes nothing, so a newer title stays.
-    if (typed && typed.text !== value && typed.text !== typed.from) onChange(typed.text);
+    if (text !== undefined && text !== value && text !== typed?.from) onChange(text);
   };
   return (
     <div className="grid min-w-0 gap-1">

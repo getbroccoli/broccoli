@@ -6,6 +6,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { assetRepository } from "../db";
 import { type AssetCondition, importedTag, isTellingSerialNumber } from "../domain";
+import { readsEveryAsset } from "./access";
 import { nextFreeTag, takenTag } from "./assetTag";
 import { handOut, type HoldingActionDependencies } from "./handOut";
 import { fieldRefusal, handOutRefusal } from "./holdingRules";
@@ -82,6 +83,7 @@ async function rowRefusals(
   const taken = await assetRepository(db).takenTags(rows.flatMap(({ tag }) => tag ?? []));
   const added = await devicesAlreadyAdded(db, rows);
   const handsOut = (await ctx.recordScope(ASSET, "update")) === "all";
+  const readsAll = await readsEveryAsset(ctx);
   const seenTags = new Set<string>();
   const seenDevices = new Set<string>();
   return rows.map((row) => {
@@ -93,7 +95,9 @@ async function rowRefusals(
     const device = deviceKey(row);
     const existingTag = device && added.get(device);
     if (existingTag) {
-      const message = `Serial number ${serialNumber} is already on asset ${existingTag}.`;
+      const message = readsAll
+        ? `Serial number ${serialNumber} is already on asset ${existingTag}.`
+        : `Another asset of this model has serial number ${serialNumber}.`;
       return fieldRefusal("serialNumber", message);
     }
     if (device && seenDevices.has(device)) {

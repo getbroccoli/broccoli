@@ -15,7 +15,11 @@ export function itemCreate(orm: Orm): RecordCreate {
     check: async (ctx, rows, tx) => {
       const references = rows.map(({ reference }) => (reference as string | undefined) ?? "");
       const taken = await takenReferences(ctx, tx ?? orm, references);
-      return references.map((reference) => (taken.has(reference) ? referenceTaken() : null));
+      return references.map((reference, index) =>
+        taken.has(reference) || (reference && references.indexOf(reference) < index)
+          ? referenceTaken()
+          : null,
+      );
     },
     fill: (ctx) =>
       Promise.resolve({

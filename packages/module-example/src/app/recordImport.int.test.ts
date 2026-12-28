@@ -112,6 +112,18 @@ test("shows the module's refusal on its row and creates the other rows", async (
   });
 });
 
+test("the review refuses a reference an earlier row has", async ({ orm, seed }) => {
+  const { imports, owner } = await recordImporter(orm, seed, "acme.example.ITEM_OWNER");
+  const file = await imports.readFile(owner, ITEM_TYPE, bytes("Reference\nPump\nPump"));
+
+  const reviewed = await imports.review(owner, ITEM_TYPE, file);
+
+  expect(reviewed.rows.map(({ problems }) => problems)).toEqual([
+    [],
+    [{ field: "reference", code: "RECORD_REFUSED", text: "Another item has this reference." }],
+  ]);
+});
+
 test("refuses a person whose grants do not let them create items", async ({ orm, seed }) => {
   const { imports, owner } = await recordImporter(orm, seed, "acme.example.COORDINATOR");
   const rows = { mapping: { reference: 0 }, rows: [["Pump"]] };

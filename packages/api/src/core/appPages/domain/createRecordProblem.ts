@@ -30,9 +30,10 @@ export function createRecordProblem(
 /** The fields a press gives: those it names, or those of the forms that write the state it reads. */
 function givenFields(spec: PageSpec, values: Readonly<Record<string, unknown>>): string[] {
   if (typeof values.$state !== "string") return Object.keys(values);
-  return Object.values(spec.elements).flatMap((element) =>
-    element.type === "RecordForm" && element.props.state.$bindState === values.$state
-      ? element.props.fields
-      : [],
-  );
+  return Object.values(spec.elements).flatMap(({ type, props }) => {
+    if (type === "RecordForm" && props.state.$bindState === values.$state) return props.fields;
+    if (type === "InputForm" && props.state.$bindState === values.$state)
+      return props.inputs.map(({ name }) => name);
+    return [];
+  });
 }

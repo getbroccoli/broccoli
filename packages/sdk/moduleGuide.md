@@ -329,12 +329,12 @@ An app page is a page spec with its own address, shown in the main layout, with 
 
 Breadcrumbs link to shorter paths in the same module that match each leading segment, including param names and how they look up records. A link uses the terminal record param's title when available, then the parent root `Page`'s literal title. It is omitted if neither is available. Declare both `/projects` and `/projects/:project` for `/projects/:project/issues/:issue` to show **Projects › Apollo** when the project is called Apollo.
 
-Buttons and rows run two actions, besides the state actions:
+Buttons and rows run two actions, besides the state actions; a Button also runs [`createRecord`](#creating-a-record):
 
 - `navigate`, `{ "page": "/assets/:asset", "params": { "asset": { "$state": "/selected/asset" } } }`: opens another app page of the same module, each param encoded into the address. A missing or empty param does nothing.
-- `call`, `{ "name": "acme.example.addAsset", "values": { "name": { "$state": "/form/name" } }, "then": { "navigate": { "page": "/assets/:asset", "params": { "asset": { "$result": "name" } } } } }`: runs a page action with the values; `then.navigate` opens a page after it succeeds, `{ "$result": key }` reading the page action's result. Without `then`, the page reads again and shows the result's `message` as a toast, such as "Asset added"; a result without `message` saves quietly.
+- `call`, `{ "name": "acme.example.updateItem", "values": { "itemId": { "$state": "/item/id" }, "reference": { "$state": "/form/reference" } }, "then": { "navigate": { "page": "/items/:item", "params": { "item": { "$result": "reference" } } } } }`: runs a page action with the values; `then.navigate` opens a page after it succeeds, `{ "$result": key }` reading the page action's result. Without `then`, the page reads again and shows the result's `message` as a toast, such as "Email sent"; a result without `message` saves quietly.
 
-A `Dialog` (catalog `^0.1.7`, app pages only) is a form over the page: its children, then Cancel and the Buttons of its `actions` slot. `open` binds the state that shows it, and a Button opens it with `setState`. Closing it in any way puts `form`'s state back as it was when it opened, and a successful `call` from it closes it, so the next one starts empty. Its `open` and `form` states may not hold one another. In `spec.elements`, put the opening Button in the list's `actions` slot and the Dialog last among the page's children:
+A `Dialog` (catalog `^0.1.7`, app pages only) is a form over the page: its children, then Cancel and the Buttons of its `actions` slot. `open` binds the state that shows it, and a Button opens it with `setState`. Closing it in any way puts `form`'s state back as it was when it opened, and a successful `call` or `createRecord` from it closes it, so the next one starts empty. Its `open` and `form` states may not hold one another. In `spec.elements`, put the opening Button in the list's `actions` slot and the Dialog last among the page's children:
 
 ```json
 "list": { "type": "RecordList",
@@ -350,7 +350,7 @@ A `Dialog` (catalog `^0.1.7`, app pages only) is a form over the page: its child
 "form": { "type": "InputForm",
           "props": { "state": { "$bindState": "/form" }, "inputs": [{ "name": "name", "label": "Name", "kind": "text" }] } },
 "save": { "type": "Button", "props": { "label": "Save" },
-          "on": { "press": { "action": "call", "params": { "name": "acme.example.addAsset", "values": { "name": { "$state": "/form/name" } } } } } }
+          "on": { "press": { "action": "createRecord", "params": { "recordType": "acme.example.Asset", "values": { "$state": "/form" } } } } }
 ```
 
 An input's `kind` is `text`, `email`, `long_text`, `date` or, from catalog `^0.1.26`, `month`: four digits other than `0000`, a hyphen and a month from `01` to `12`, such as `2026-12`, which the action receives as that string. A `date` takes `YYYY-MM-DD`. Each kind has its own length limit, and `required` and `hint` work for every kind.
@@ -494,7 +494,7 @@ A page action, in `pageActions` by its full name `<module id>.<name>`, is `PageA
 
 From SDK 0.1.50, a record type that declares [`create`](#creating-a-record) gets **Import** beside **Export CSV** on its lists, for people whose `create` grant covers the type. They upload a CSV or Excel file. Broccoli maps its columns to the fields `create.fields` names and the type's custom fields, with AI when it is on and by header names when it is off; it reads text, Markdown, number, money, date, flag and choice fields, a link field by the linked record's title (from `^0.2.13` in any letter case, an exact title first), and a person field by work email (from `^0.1.53`). Matching runs with the importer's own rights, so a record or person they may not read matches nothing. It shows every row with its problems and creates the ready rows on approval, one transaction each.
 
-The review shows every refusal of `create` beforehand, `check` included, so nobody approves a row that then fails. Broccoli saves custom fields itself once the record is saved.
+The review shows every refusal of `create` beforehand, `check` included, so nobody approves a row that then fails. Only a rule about a linked record the import itself adds waits: that record has no id yet, so its field is missing from the row, and `check` runs again as the row is created. Broccoli saves custom fields itself once the record is saved.
 
 `create.createsMissing` lets a link field add the linked records no title matches, such as a new model named in an asset sheet: `createsMissing: { model: ["manufacturer"] }`. The linked type needs its own `create`, and the importer its `read` and `create` grants; otherwise an unknown title is a problem on its row. An importer whose `read` scope is narrower than their `create` scope can add a record that matches one they cannot see. The review lists each new record once, and approving creates it, through the linked type's own `create` with its title and the listed fields, in the transaction of the first row that names it: when that row is refused, the record is not created either, and the next row that names it tries again. So `check` and a port's `read` must use the `tx` they are given, and in the review a row leaves out a link to a record the import adds. Each listed field adds an import column named `<link>.<field>`, such as `model.manufacturer`, filled from the first row that names the record.
 

@@ -56,7 +56,8 @@ export function unknownField(label: string, field: string): ApplicationError {
 
 /**
  * The refusal of values the table's own unique indexes or checks turned down, naming those of the
- * written `fields` they cover, or all of them when the table declares none; null for another failure.
+ * written `fields` they cover, or all of them when the table declares none; null for another failure,
+ * such as a clash on a value only the module set.
  */
 export function storageRefusal(
   error: unknown,
@@ -68,6 +69,7 @@ export function storageRefusal(
   if (!refuse) return null;
   const covered = fieldsOfConstraint(storage, constraint ?? "");
   const named = fields.filter(({ name }) => covered.has(name));
+  if (covered.size > 0 && named.length === 0) return null;
   return refuse(label, named.length > 0 ? named : fields);
 }
 

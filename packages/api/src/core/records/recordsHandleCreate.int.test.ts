@@ -108,6 +108,16 @@ test("names the field whose value another record has", async ({ orm, transact })
   });
 });
 
+test("names no field a person filled in for a clash on what fill set", async ({
+  orm,
+  transact,
+}) => {
+  const { create } = await laptops(orm, transact, { fill: () => Promise.resolve({ number: 1 }) });
+  await create({ name: "One" });
+
+  await expect(create({ name: "Two" })).rejects.not.toBeInstanceOf(ApplicationError);
+});
+
 test("judges the create right on the stored record and leaves nothing of a refused one", async ({
   orm,
   seed,
@@ -193,8 +203,12 @@ const table = pgTable(
     seats: integer("seats"),
     holder: uuid("holder"),
     tag: text("tag"),
+    number: integer("number"),
   },
-  ({ name }) => [uniqueIndex("test_laptops_name_idx").on(sql`lower(${name})`)],
+  ({ name, number }) => [
+    uniqueIndex("test_laptops_name_idx").on(sql`lower(${name})`),
+    uniqueIndex("test_laptops_number_idx").on(number),
+  ],
 );
 
 const READS: Grant[] = [
@@ -217,9 +231,10 @@ const refusalOf = (message: string) => new ApplicationError("INVALID_INPUT", mes
 async function laptops(orm: Orm, transact: Transact, parts: Partial<RecordCreate> = {}) {
   await orm.execute(sql`create table test_laptops (
     id uuid primary key default uuidv7(),
-    name text not null, state text not null, seats integer, holder uuid, tag text
+    name text not null, state text not null, seats integer, holder uuid, tag text, number integer
   )`);
   await orm.execute(sql`create unique index test_laptops_name_idx on test_laptops (lower(name))`);
+  await orm.execute(sql`create unique index test_laptops_number_idx on test_laptops (number)`);
   const type = storedRecordType(orm, {
     storage: recordStorage({
       table,
@@ -230,6 +245,7 @@ async function laptops(orm: Orm, transact: Transact, parts: Partial<RecordCreate
         seats: table.seats,
         holder: table.holder,
         tag: table.tag,
+        number: table.number,
       },
     }),
     permissions: { object: "example", editableFields: ["name"] },

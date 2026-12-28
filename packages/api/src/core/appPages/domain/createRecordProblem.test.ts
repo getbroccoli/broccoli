@@ -17,6 +17,20 @@ it("refuses a form with a field the create does not take", () => {
   );
 });
 
+it("refuses an input the create does not take", () => {
+  const page = newJob([], undefined, recordType, undefined, {
+    type: "InputForm",
+    props: {
+      state: { $bindState: "/draft" },
+      inputs: [{ name: "driver", label: "Driver", kind: "text" }],
+    },
+  });
+
+  expect(() => checkFleet(page)).toThrow(
+    "page /jobs element add creates a Job with field driver, which its create does not take",
+  );
+});
+
 it("refuses a value for a field the create does not take", () => {
   expect(() => checkFleet(newJob(["reference"], { driver: { $state: "/me" } }))).toThrow(
     "page /jobs element add creates a Job with field driver, which its create does not take",
@@ -73,6 +87,10 @@ function newJob(
   values: Record<string, unknown> = { $state: "/draft" },
   created: string = recordType,
   opens?: string,
+  form: object = {
+    type: "RecordForm",
+    props: { recordType, fields, state: { $bindState: "/draft" } },
+  },
 ): AppPageDeclaration {
   const then = opens && { navigate: { page: opens, params: { job: { $result: "id" } } } };
   return {
@@ -83,10 +101,7 @@ function newJob(
       root: "page",
       elements: {
         page: { type: "Page", props: { title: "Jobs" }, children: ["form", "add"] },
-        form: {
-          type: "RecordForm",
-          props: { recordType, fields, state: { $bindState: "/draft" } },
-        },
+        form,
         add: {
           type: "Button",
           props: { label: "Add job" },
