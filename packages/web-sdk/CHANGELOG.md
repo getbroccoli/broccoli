@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.90
+
+### Added
+
+- The generated core GraphQL schema includes `Employee.endDate` and `EmployeeUpdateInput.endDate`.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.89
 
 ### Added

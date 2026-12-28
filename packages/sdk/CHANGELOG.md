@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.2.26
+
+### Added
+
+- A record type may set `omitsHiddenChangesOf`: the fields whose changes leave the history of everyone `hiddenFields` hides them from, so not even the change shows. An edit of nothing else leaves out its line.
+
+### Changed
+
+- A person's end date can be set in the People panel. `employees.readLeavingDates` returns it as before; approvals for the reports of a manager who has left go to the next manager above.
+
+### What to change in your module
+
+- Nothing is required. Set `omitsHiddenChangesOf` when knowing that a hidden field changed already says too much.
+
 ## 0.2.25
 
 ### Changed
