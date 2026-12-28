@@ -36,11 +36,12 @@ function CommandInput({
   );
 }
 
+/** Its height cuts a row in half when there are more, so a long list looks like it scrolls. */
 function CommandList({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.List>) {
   return (
     <CommandPrimitive.List
       data-slot="command-list"
-      className={cn("max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto p-1", className)}
+      className={cn("max-h-68 scroll-py-1 overflow-x-hidden overflow-y-auto p-1", className)}
       {...props}
     />
   );

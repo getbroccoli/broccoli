@@ -117,7 +117,7 @@ export function CommandInput(input: React_2.ComponentProps<typeof Command_2.Inpu
 // @public (undocumented)
 export function CommandItem(input: React_2.ComponentProps<typeof Command_2.Item>): React_2.JSX.Element;
 
-// @public (undocumented)
+// @public
 export function CommandList(input: React_2.ComponentProps<typeof Command_2.List>): React_2.JSX.Element;
 
 // @public
@@ -531,7 +531,7 @@ export function OptionCard<Value extends string>(input: Props_8<Value>): JSX.Ele
 export function Popover(input: Popover_2.Root.Props): React_2.JSX.Element;
 
 // @public (undocumented)
-export function PopoverContent(input: Popover_2.Popup.Props & Pick<Popover_2.Positioner.Props, "align" | "alignOffset" | "anchor" | "side" | "sideOffset">): React_2.JSX.Element;
+export function PopoverContent(input: Popover_2.Popup.Props & Pick<Popover_2.Positioner.Props, "align" | "alignOffset" | "anchor" | "collisionPadding" | "side" | "sideOffset">): React_2.JSX.Element;
 
 // @public (undocumented)
 export function PopoverDescription(input: Popover_2.Description.Props): React_2.JSX.Element;

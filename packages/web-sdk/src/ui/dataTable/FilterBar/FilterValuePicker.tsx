@@ -11,6 +11,7 @@ import {
   type FilterChip,
   type FilterField,
 } from "../filterChips";
+import { FILTER_MENU_EDGE } from "./filterMenuEdge";
 import type { FilterBarText, FilterLinkPickerProps, FilterPersonPickerProps } from "./FilterBar";
 
 type Props = {
@@ -102,7 +103,8 @@ export function FilterValuePicker({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className={cn("max-w-[90vw]", picksOneDate && "w-auto p-0")}
+        collisionPadding={FILTER_MENU_EDGE}
+        className={cn("max-w-[calc(100vw-3rem)]", picksOneDate && "w-auto p-0")}
         aria-label={field.label}
         // Escape goes back to the chip, even one just added; a click elsewhere keeps its own focus.
         finalFocus={(closedWith) => (closedWith === "keyboard" ? trigger.current : false)}

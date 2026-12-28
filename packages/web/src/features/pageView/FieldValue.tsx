@@ -100,9 +100,7 @@ export function FieldValue({
       const content = option?.icon ? (
         <span
           className={
-            detail
-              ? "inline-flex min-w-0 items-start gap-1.5"
-              : "inline-flex min-w-0 items-center gap-1.5"
+            detail ? "flex min-w-0 items-start gap-1.5" : "flex min-w-0 items-center gap-1.5"
           }
         >
           <OptionIcon name={option.icon} />
@@ -111,11 +109,12 @@ export function FieldValue({
       ) : (
         label
       );
-      // A pill is one line. A detail overrides that so a long label wraps inside the card.
+      // A pill is one line, kept level with its row whether or not it has an icon. A detail
+      // overrides that so a long label wraps inside the card.
       return !plain && option?.tone ? (
         <StatusPill
           tone={option.tone}
-          className={detail ? "max-w-full min-w-0 whitespace-normal wrap-anywhere" : undefined}
+          className={detail ? "max-w-full min-w-0 whitespace-normal wrap-anywhere" : "align-top"}
         >
           {content}
         </StatusPill>

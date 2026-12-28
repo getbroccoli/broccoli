@@ -1,5 +1,20 @@
 # @getbroccoli/web-sdk
 
+## 0.1.89
+
+### Added
+
+- `PopoverContent` takes `collisionPadding`, the space it keeps from the screen's edge.
+
+### Changed
+
+- On a phone, a list's filter menu and its value pickers stay within the list's card.
+- `CommandList` is slightly shorter, so a list with more rows ends in a half-shown one.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.88
 
 ### Added
