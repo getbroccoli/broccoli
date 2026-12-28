@@ -25,6 +25,11 @@ mutation ChooseExternalAgent {
           externalAgent {
             id
           }
+          receiptReading {
+            allowed
+            available
+          }
+          suggestsReceiptReading
         }
       }
       error {

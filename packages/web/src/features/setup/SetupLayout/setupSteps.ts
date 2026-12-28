@@ -233,6 +233,7 @@ interface Gate<Me> {
 }
 
 function stepsOf({
+  mode,
   hasOwner,
   fresh,
   demo,
@@ -246,12 +247,14 @@ function stepsOf({
   if (demo) {
     return [COMPANY, start];
   }
+  // A sandbox makes no AI decisions, so it has nothing to set up here.
+  const ai = mode === "SANDBOX" ? [] : [AI];
   // Fresh lists the pages the owner sees alone: no import, modules or Who page.
   if (fresh) {
-    return [COMPANY, start, { ...AI, step: last.step }, last];
+    return [COMPANY, start, ...ai.map((page) => ({ ...page, step: last.step })), last];
   }
   const own = modulePages.map((page) => ({ ...page, step: last.step }));
-  return [COMPANY, start, AI, PEOPLE, ...own, { ...WHO, step: last.step }, last];
+  return [COMPANY, start, ...ai, PEOPLE, ...own, { ...WHO, step: last.step }, last];
 }
 
 function pagesOf(flow: SetupFlow): readonly PageDefinition[] {

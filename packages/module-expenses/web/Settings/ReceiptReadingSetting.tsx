@@ -59,7 +59,7 @@ export function ReceiptReadingSetting() {
         </div>
         <Switch
           id="expense-receipt-reading"
-          checked={reading?.allowed ?? false}
+          checked={available && (reading?.allowed ?? false)}
           disabled={!available || saved.loading}
           aria-describedby={
             available

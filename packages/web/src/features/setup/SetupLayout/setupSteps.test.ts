@@ -100,6 +100,10 @@ it.each([
   expect(setupStepPage(step, flow(mode, mode === "MANAGED", true))).toBe("/setup/ai");
 });
 
+it.each([true, false])("leaves Setup AI out of a sandbox, which has no AI (fresh: %s)", (fresh) => {
+  expect(nextPage("start", flow("SANDBOX", true, fresh))).not.toBe("/setup/ai");
+});
+
 it("sends a signed-out visitor without setup to login with their destination", () => {
   const href = "/setup/import?source=slack";
   let caught: unknown;
