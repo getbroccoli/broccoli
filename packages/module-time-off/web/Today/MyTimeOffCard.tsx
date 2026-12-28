@@ -18,6 +18,7 @@ import { firstStarted } from "../firstStarted";
 import { t } from "../i18n";
 import { TimeOffStatusChip } from "../PersonTimeOff/TimeOffStatusChip";
 import { modeOf } from "../timeOffRequestText";
+import { TimeOffSettingsMenu } from "../TimeOffSettingsMenu";
 import { upcomingTimeOff } from "./upcomingTimeOff";
 
 /**
@@ -49,13 +50,17 @@ export function MyTimeOffCard({ viewerId: employeeId, today }: TodayCardProps) {
     <Card
       title={t("today.timeOff.title")}
       action={
-        <Link
-          to="/time-off"
-          search={{ month: today.slice(0, 7) }}
-          className="text-sm font-medium hover:underline"
-        >
-          {t("today.timeOff.seeAll")}
-        </Link>
+        // The gear is taller than the title, so without the margin it would push the title down.
+        <div className="-my-1 flex items-center gap-1 pointer-coarse:gap-4">
+          <TimeOffSettingsMenu />
+          <Link
+            to="/time-off"
+            search={{ month: today.slice(0, 7) }}
+            className="text-sm font-medium hover:underline"
+          >
+            {t("today.timeOff.seeAll")}
+          </Link>
+        </div>
       }
     >
       {allowance?.remaining != null && (

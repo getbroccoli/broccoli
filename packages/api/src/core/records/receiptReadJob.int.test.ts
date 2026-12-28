@@ -91,7 +91,7 @@ test("publishes unavailable and sends nothing when the AI source cannot read rec
   ]);
 });
 
-test("drops a receipt read whose attachment is gone without sending or publishing", async ({
+test("publishes unavailable and sends nothing when the attachment is gone", async ({
   orm,
   transact,
 }) => {
@@ -104,7 +104,12 @@ test("drops a receipt read whose attachment is gone without sending or publishin
   await service.jobs["files.readReceipt"]!.run({ attachmentId, categoryNames: [] });
 
   expect(fake.httpRequests()).toEqual([]);
-  expect(observed.events).toEqual([]);
+  expect(observed.events).toEqual([
+    {
+      type: "files.receipt_read",
+      payload: { attachmentId, status: "failed", reason: "unavailable" },
+    },
+  ]);
 });
 
 test.for([403, 415])(
@@ -303,6 +308,21 @@ test("accepts an empty receipt items list", async ({ orm, transact }) => {
     {
       type: "files.receipt_read",
       payload: { attachmentId, status: "read", reading },
+    },
+  ]);
+});
+
+test("publishes unreachable once the read ran out of retries", async ({ orm, transact }) => {
+  const fake = await startFakeReceiptService();
+  const { service, observed } = receiptReadService(orm, fake.url);
+  const attachmentId = await addReceiptAttachment(orm, transact);
+
+  await service.jobs["files.readReceipt"]!.onFailed({ attachmentId, categoryNames: [] });
+
+  expect(observed.events).toEqual([
+    {
+      type: "files.receipt_read",
+      payload: { attachmentId, status: "failed", reason: "unreachable" },
     },
   ]);
 });

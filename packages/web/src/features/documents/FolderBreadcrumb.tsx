@@ -7,21 +7,18 @@ import { t } from "@/i18n";
 /** One step of the path: what it is called, and how to open it. */
 export type Crumb = { key: string; name: string; onOpen: () => void };
 
-type Props = {
-  crumbs: readonly Crumb[];
-  /** Goes one step up; left out at the top. */
-  onBack: (() => void) | undefined;
-};
+type Props = { crumbs: readonly Crumb[] };
 
 /**
  * The open place's path on its own toolbar row, as it can be long: back, then each step. At the
  * top it is the one step, naming the place.
  */
-export function FolderBreadcrumb({ crumbs, onBack }: Props) {
+export function FolderBreadcrumb({ crumbs }: Props) {
+  const onBack = crumbs.at(-2)?.onOpen;
   return (
     <nav
       aria-label={t("documents.folders.path")}
-      className="-mx-3 flex min-h-11 basis-[calc(100%+1.5rem)] items-center border-t px-3 pt-2"
+      className="order-last -mx-3 flex min-h-11 basis-[calc(100%+1.5rem)] items-center border-t px-3 pt-2"
     >
       <ol className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 text-[13px]">
         {onBack && (

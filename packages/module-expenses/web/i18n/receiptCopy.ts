@@ -15,6 +15,14 @@ export const receiptCopy = {
     "Broccoli reads the merchant, date, total and VAT. It never overwrites what you typed.",
   "expense.readingReceipt": "Reading receipt…",
   "expense.readingHelp": "Fields fill in when it is done. You can type meanwhile.",
+  "receiptRead.off":
+    "Broccoli isn’t set up to read receipts here. Fill in the details yourself, or ask an admin about receipt reading.",
+  "receiptRead.offAdmin":
+    "Broccoli isn’t set up to read receipts here. Fill in the details yourself.",
+  "receiptRead.openSettings": "Check receipt reading in Settings",
+  "receiptRead.foundNothing":
+    "Broccoli couldn’t read this receipt. Fill in the details yourself, or read it again.",
+  "receiptRead.tryAgain": "Read again",
   "expense.fromReceipt": "From receipt",
   "expense.fromReceiptVat": "From receipt · reclaimable",
   "expense.receiptMismatch":

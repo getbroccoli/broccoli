@@ -11,7 +11,10 @@ import { WhosOutDocument } from "./__generated__/graphql";
 
 import { BookingDetailsDialog } from "./BookingDetailsDialog";
 import { BookTimeOffDialog } from "./BookTimeOffDialog";
+import { MonthHolidays } from "./MonthHolidays";
+import { holidaysInMonth } from "./holidaysInMonth";
 import type { timeOffSearch } from "./timeOffSearch";
+import { TimeOffSettingsMenu } from "./TimeOffSettingsMenu";
 import { headerButtons, monthRange, shiftMonth } from "./timeOffText";
 import { WhosOutGrid } from "./WhosOutGrid";
 import { t } from "./i18n";
@@ -78,7 +81,8 @@ export function TimeOffPage() {
               : t("timeOff.subtitleNoCompany")}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <TimeOffSettingsMenu />
           {buttons.forSomeone && (
             <Button variant="outline" onClick={() => setBooking({})}>
               {t("timeOff.bookForSomeone")}
@@ -133,17 +137,22 @@ export function TimeOffPage() {
         </p>
       ) : data && people.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("timeOff.nobodyThisMonth")}</p>
-      ) : data && shown.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("timeOff.nobodyByThatName")}</p>
       ) : (
         data && (
-          <WhosOutGrid
-            people={shown}
-            range={range}
-            today={companyToday()}
-            onOpen={(timeOff) => setOpenedId(timeOff.id)}
-            onBook={(employeeId, date) => setBooking({ employeeId, date })}
-          />
+          <>
+            <MonthHolidays holidays={holidaysInMonth(people)} />
+            {shown.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("timeOff.nobodyByThatName")}</p>
+            ) : (
+              <WhosOutGrid
+                people={shown}
+                range={range}
+                today={companyToday()}
+                onOpen={(timeOff) => setOpenedId(timeOff.id)}
+                onBook={(employeeId, date) => setBooking({ employeeId, date })}
+              />
+            )}
+          </>
         )
       )}
 

@@ -101,7 +101,12 @@ export const settingsEn = {
     "When on, receipt photos and PDFs are sent to Broccoli’s receipt service and read by an AI model through OpenRouter. Broccoli never stores or logs the file or the values it reads.",
   "settings.ai.on": "On",
   "settings.ai.off": "Off",
+  "settings.ai.notAvailable": "Not available",
   "settings.ai.unavailable": "Receipt reading isn’t available on this workspace yet.",
+  "settings.ai.unavailableOpenRouter":
+    "Receipt reading is not available here. It needs Broccoli AI, and this workspace uses your own OpenRouter key. People fill in expenses themselves.",
+  "settings.ai.unavailableAgent":
+    "Receipt reading is not available here. It needs Broccoli AI, and this workspace uses your own agent. People fill in expenses themselves.",
   "settings.ai.saved": "Receipt reading setting saved.",
   "settings.ai.saveFailed": "The setting could not be saved. Try again.",
   "settings.ai.loadFailed": "The setting could not be loaded.",

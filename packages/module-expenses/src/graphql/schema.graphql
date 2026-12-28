@@ -377,6 +377,8 @@ type Expense implements AnyRecord {
   filledFromReceipt: [ExpenseReceiptField!]!
   "True while a receipt reading is queued for this expense."
   readingReceipt: Boolean!
+  "True when the last receipt reading failed or found nothing, and the expense still has no merchant, date, total or lines."
+  receiptReadFoundNothing: Boolean!
   "The total printed on the receipt, when a reading stored one."
   receiptTotal: ExpenseMoney
   lines: [ExpenseLine!]!

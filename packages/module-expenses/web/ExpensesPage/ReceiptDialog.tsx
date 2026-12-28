@@ -26,6 +26,7 @@ import { ExpenseEditor } from "../ExpensePage/ExpenseEditor";
 import { inputOf, newValues, valuesOf } from "../ExpensePage/expenseValues";
 import { lockedReason } from "../ExpensePage/lockedReason";
 import { ReceiptPreview, useFocusedReceiptField } from "../ExpensePage/ReceiptPreview";
+import { ReceiptReadNotice } from "../ExpensePage/ReceiptReadNotice";
 import { RECEIPT_POLL_MS } from "../expenseText";
 import { failureText } from "../failureText";
 import { t } from "../i18n";
@@ -181,8 +182,9 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
   const expense = data?.expense;
   const reading = expense?.readingReceipt ?? true;
   const gone = data?.expense === null;
-  // A poll that fails after a load keeps the expense; the next poll may succeed, so keep polling.
-  const failed = (loadError !== undefined && !expense) || form.error !== undefined || gone;
+  // A read that fails after a load keeps what it had, so keep polling: the next one may succeed.
+  const failed =
+    (loadError !== undefined && !expense) || (form.error !== undefined && !form.data) || gone;
   // Polling stops once the read is done, and when nothing loaded or the draft is gone.
   const polling = reading && !failed;
   if (polling !== poll) setPoll(polling);
@@ -215,6 +217,10 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
     >
       {({ formId, save }) => (
         <div className="grid min-w-0 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+          <div className="empty:hidden md:col-span-2">
+            {expense?.readingReceipt && !failed && <ReadingNote />}
+            {expense && <ReceiptReadNotice expense={expense} />}
+          </div>
           <div className="flex min-w-0 flex-col gap-3">
             <ReceiptPreview
               expenseId={expenseId}
@@ -225,7 +231,6 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
             <ReceiptFile expenseId={expenseId} />
           </div>
           <div className="flex min-w-0 flex-col gap-4" onFocusCapture={onFocusCapture}>
-            {reading && !failed && <ReadingNote />}
             {expense && form.data ? (
               <ExpenseEditor
                 formId={formId}

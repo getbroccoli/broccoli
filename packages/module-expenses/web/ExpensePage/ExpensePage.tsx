@@ -33,8 +33,9 @@ import { ExpenseEditor } from "./ExpenseEditor";
 import { ExpenseLayout } from "./ExpenseLayout";
 import { isClaimable, lockedReason } from "./lockedReason";
 import { ReceiptDrop } from "./ReceiptDrop";
-import { drawable, ReceiptPreview, useFocusedReceiptField } from "./ReceiptPreview";
-import { inputOf, valuesOf } from "./expenseValues";
+import { previewable, ReceiptPreview, useFocusedReceiptField } from "./ReceiptPreview";
+import { ReceiptReadNotice } from "./ReceiptReadNotice";
+import { hasNoDetails, inputOf, valuesOf } from "./expenseValues";
 import { useReceiptSync } from "./useReceiptSync";
 
 /** One of the person's expenses: its receipts and fields; changed, deleted or claimed while not claimed or rejected. */
@@ -92,7 +93,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
   const initial = valuesOf(expense, companyToday(), expense.currency);
   const scanning = form.data?.expenseReceiptReading === true;
   const showDrop =
-    scanning && claimable && (expense.readingReceipt || (emptyReceipt(expense) && !byHand));
+    scanning && claimable && (expense.readingReceipt || (hasNoDetails(expense) && !byHand));
   const title =
     expense.merchant ?? (expense.readingReceipt ? t("expense.readingReceipt") : t("expense.new"));
   // The fields show these two beside the total they are about.
@@ -122,8 +123,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
               onSkip={() => setByHand(true)}
             />
           )}
-          {(expense.receiptHighlights.length > 0 ||
-            files.attachments.some(({ mimeType }) => drawable(mimeType))) && (
+          {(expense.receiptHighlights.length > 0 || files.attachments.some(previewable)) && (
             <ReceiptPreview
               expenseId={expense.id}
               highlights={expense.receiptHighlights}
@@ -136,6 +136,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
       }
     >
       <DiscardPrompt unsaved={dirty} saving={loading} />
+      <ReceiptReadNotice expense={expense} className="mb-6" />
       {(chips.length > 0 || expense.sameReceipts.length > 0) && (
         <div className="mb-6">
           <WarningChips warnings={chips} />
@@ -167,15 +168,6 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
         />
       </div>
     </ExpenseLayout>
-  );
-}
-
-function emptyReceipt(expense: ExpensePartsFragment): boolean {
-  return (
-    expense.merchant === null &&
-    expense.spendDate === null &&
-    expense.total === null &&
-    expense.lines.length === 0
   );
 }
 

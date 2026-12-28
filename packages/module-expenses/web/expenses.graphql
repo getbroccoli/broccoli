@@ -55,6 +55,7 @@ fragment ExpenseRowParts on Expense {
   decisionComment
   createdAt
   readingReceipt
+  receiptReadFoundNothing
   pays {
     ...ExpenseMoneyParts @unmask
   }
@@ -467,6 +468,7 @@ mutation SyncReceipt($input: SyncReceiptInput!) {
       expense {
         id
         readingReceipt
+        receiptReadFoundNothing
       }
       error {
         __typename
