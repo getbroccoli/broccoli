@@ -386,7 +386,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     originalFileReader: aiSettings.originalFileReader,
     prepareDemoFill: createDemoFillService({ demoParts, tasks, employees }).prepareDemoFill,
     invites,
-    setupParts: partsOf("setup"),
+    setupParts: [aiSettings.setupPart, ...partsOf("setup")],
     clearWorkspace,
   });
   const manifests: BuiltInModuleManifest[] = [

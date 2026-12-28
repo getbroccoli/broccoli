@@ -25,6 +25,9 @@ A manual check of how a self-hosted owner picks the way Broccoli reads their fil
 
 ## Broccoli AI
 
+- [ ] On a fresh database, "Read receipts with AI" is ticked under "Broccoli AI", with a text saying that newly attached receipt photos and PDFs are sent to Broccoli’s receipt service. It is gone while "Your agent" or "OpenRouter" is selected. Nothing is on until "Continue".
+- [ ] "Continue" with it ticked, then finish setup: Settings › Workspace › AI and Settings › Expenses both show receipt reading on, and an employee’s new receipt is read.
+- [ ] Untick it and "Continue": going back shows it unticked, and both settings show it off after setup.
 - [ ] "Continue" shows "Connecting…", then opens `/setup/import`; the sidebar shows "Setup AI" done.
 - [ ] Upload a staff CSV: it is read ("N people").
 - [ ] With the relay unreachable (`BROCCOLI_AI_URL` pointing at a closed local port), "Continue" stays on the page with "Broccoli AI is busy right now. Try again in a few minutes, or use your own OpenRouter key."

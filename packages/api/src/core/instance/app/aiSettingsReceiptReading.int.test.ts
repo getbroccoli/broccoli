@@ -156,6 +156,11 @@ test("refuses reading and changing receipt reading while acting as another emplo
     code: "FORBIDDEN",
     message: "Stop acting as someone else to do this.",
   });
+  await expect(settings.suggestsReceiptReading(acting)).rejects.toMatchObject({
+    name: "ApplicationError",
+    code: "FORBIDDEN",
+    message: "Stop acting as someone else to do this.",
+  });
   await expect(settings.setReceiptReading(acting, true)).rejects.toMatchObject({
     name: "ApplicationError",
     code: "FORBIDDEN",
@@ -171,12 +176,92 @@ test("refuses an employee reading and changing receipt reading", async ({ orm })
     name: "ApplicationError",
     code: "FORBIDDEN",
   });
+  await expect(settings.suggestsReceiptReading(EMPLOYEE)).rejects.toMatchObject({
+    name: "ApplicationError",
+    code: "FORBIDDEN",
+  });
   await expect(settings.setReceiptReading(EMPLOYEE, true)).rejects.toMatchObject({
     name: "ApplicationError",
     code: "FORBIDDEN",
   });
   expect(await storedConsent(orm)).toBeNull();
 });
+
+test("suggests receipt reading to the setup holder before they choose an AI source, and stores nothing", async ({
+  orm,
+}) => {
+  expect(await aiSettings(orm).suggestsReceiptReading(SETUP_HOLDER)).toBe(true);
+  expect(await storedConsent(orm)).toBeNull();
+});
+
+test.for(["broccoli_ai", "openrouter", "external_agent"] as const)(
+  "stops suggesting receipt reading once the setup holder chose an AI source (%s)",
+  async (source, { orm, seed }) => {
+    await seed.aiSource(source);
+
+    expect(await aiSettings(orm).suggestsReceiptReading(SETUP_HOLDER)).toBe(false);
+  },
+);
+
+test("never suggests receipt reading to an existing workspace's owner", async ({ orm }) => {
+  expect(await aiSettings(orm).suggestsReceiptReading(OWNER)).toBe(false);
+});
+
+test("stores the consent time when the owner's account is created with receipt reading on", async ({
+  orm,
+  transact,
+}) => {
+  const { setupPart } = aiSettings(orm);
+
+  await transact((tx) => setupPart.prepare(true)(OWNER, tx));
+
+  expect(await storedConsent(orm)).toBeInstanceOf(Date);
+});
+
+test("turns off receipt reading allowed earlier in setup when the owner's account is created with it off", async ({
+  orm,
+  transact,
+}) => {
+  const settings = aiSettings(orm);
+  await settings.setReceiptReading(SETUP_HOLDER, true);
+
+  await transact((tx) => settings.setupPart.prepare(false)(OWNER, tx));
+
+  expect(await storedConsent(orm)).toBeNull();
+});
+
+test("keeps receipt reading off when the AI source chosen meanwhile can't read receipts", async ({
+  orm,
+  transact,
+  seed,
+}) => {
+  await seed.aiSource("openrouter");
+
+  await transact((tx) => aiSettings(orm).setupPart.prepare(true)(OWNER, tx));
+
+  expect(await storedConsent(orm)).toBeNull();
+});
+
+test("refuses an answer at setup that is neither on nor off", ({ orm }) => {
+  expect(() => aiSettings(orm).setupPart.prepare("yes")).toThrow(
+    expect.objectContaining({
+      code: "INVALID_INPUT",
+      fieldErrors: [{ field: "receiptReading", code: "invalid" }],
+    }),
+  );
+});
+
+test.for([true, false])(
+  "keeps receipt reading as it was when Broccoli AI is chosen again (%s)",
+  async (allowed, { orm, fakeDecisions }) => {
+    const settings = aiSettings(orm, { url: fakeDecisions.url });
+    await settings.setReceiptReading(OWNER, allowed);
+
+    await settings.save(OWNER, { source: "broccoli_ai" });
+
+    expect((await settings.readReceiptReading(OWNER)).allowed).toBe(allowed);
+  },
+);
 
 async function storedConsent(orm: Orm): Promise<Date | null> {
   const { rows } = await orm.execute<{ ai_receipt_reading_allowed_at: string | null }>(

@@ -104,6 +104,7 @@ export {
   startFakeBrandServer,
   startFakeDecisions,
   startFakeMailRelay,
+  startFakeReceiptService,
   startMailTestEnv,
   startManagedEnv,
   startManagedSignIn,

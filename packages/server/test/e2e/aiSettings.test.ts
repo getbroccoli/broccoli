@@ -129,6 +129,16 @@ test("refuses turning receipt reading on when the instance uses its own OpenRout
   });
 });
 
+test("setup suggests receipt reading before the setup holder chooses an AI source", async () => {
+  const browser = await setupHolder();
+
+  const response = await browser.graphql("{ setup { ai { suggestsReceiptReading } } }");
+
+  expect(await response.json()).toEqual({
+    data: { setup: { ai: { suggestsReceiptReading: true } } },
+  });
+});
+
 async function setupHolder(options: TestEnvOptions = {}): Promise<Browser> {
   const env = await TestEnv.start(options);
   onTestFinished(() => env.stop());

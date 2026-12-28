@@ -20,6 +20,15 @@ export const optionsCopy = {
   "settings.expenses.options.ageHint": "Older spends can’t be claimed.",
   "settings.expenses.options.ageInvalid": "Enter a whole number of days up to 3650, such as 90.",
   "settings.expenses.options.days": "days",
+  "settings.expenses.ai.title": "AI",
+  "settings.expenses.ai.reading": "Read receipts with AI",
+  "settings.expenses.ai.readingHint":
+    "When on, newly attached receipt photos and PDFs are sent to Broccoli’s receipt service and read by an AI model through OpenRouter. Broccoli never stores or logs the file or the values it reads.",
+  "settings.expenses.ai.shared": "This is the same setting as in Settings → Workspace → AI.",
+  "settings.expenses.ai.unavailable": "Receipt reading isn’t available on this workspace yet.",
+  "settings.expenses.ai.saved": "Receipt reading setting saved.",
+  "settings.expenses.ai.saveFailed": "The setting couldn’t be saved. {message}",
+  "settings.expenses.ai.loadFailed": "The AI setting couldn’t load.",
   "settings.expenses.checks.saved": "Options saved",
   "settings.expenses.checks.saveFailed": "The options couldn’t be saved. {message}",
 };

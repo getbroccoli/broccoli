@@ -6,7 +6,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 
 1. Start the stack and explore the demo company as in [QA setup](setup.md); you are the demo's owner.
 2. Invite three people with `example.com` addresses and accept each from Mailpit: an employee, their manager, and one who holds the "Finance" profile.
-3. Have a PNG or PDF receipt and a text file at hand. Receipts are read only where an AI key is set; without one the forms ask for the details.
+3. Have a PNG or PDF receipt and a text file at hand. Receipts are read only with Broccoli AI and "Read receipts with AI" on, in Settings › Workspace › AI or Settings › Expenses; otherwise the forms ask for the details.
 
 ## Record
 
@@ -73,6 +73,8 @@ A manual check of recording, claiming, approving and paying expenses against a d
 ## Settings
 
 - [ ] Settings › Expenses opens on Options, followed by Categories, Mileage rates and Per diem rates.
+- [ ] "Read receipts with AI" at the end of Options and the one in Settings › Workspace › AI are one setting: change either and the other follows without a reload, and so does what "New expense" › Receipt promises. Receipts attached while it was off are never read later.
+- [ ] Someone who may change Expenses settings but not the workspace, and an owner acting as someone else, see no "Read receipts with AI". With `OPENROUTER_API_KEY` set, the switch is off, can’t be changed and says why.
 - [ ] In Categories, closing a changed category with ×, Cancel or Escape asks "Discard your changes?"; "Keep editing" stays, "Discard" closes without saving.
 - [ ] Letters in "Maximum age of a spend" are refused with "A whole number of days, such as 90."
 

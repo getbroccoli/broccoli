@@ -109,6 +109,7 @@ export const setupEn = {
   "setup.ai.broccoliAiBusy":
     "Broccoli AI is busy right now. Try again in a few minutes, or use your own OpenRouter key.",
   "setup.ai.failed": "Couldn’t continue. Try again.",
+  "setup.receiptReading.later": "You can change this later in Settings.",
   "setup.import.title": "Add your people",
   "setup.import.description": "Bring in your team from Slack and your files, then review them.",
   "setup.import.gather": "Gather everyone’s details",

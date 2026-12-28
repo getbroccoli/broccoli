@@ -104,7 +104,7 @@ export function createResolvers(
     sandbox: { name: string; release: string } | null;
     aiSettings: Pick<
       AiSettingsService,
-      "read" | "save" | "readReceiptReading" | "setReceiptReading"
+      "read" | "save" | "readReceiptReading" | "suggestsReceiptReading" | "setReceiptReading"
     >;
     mailSettings: Pick<MailSettingsService, "read" | "save" | "sendTestEmail">;
     /** The build's profiles; Owner's operations hold every core and module one. */
@@ -136,6 +136,8 @@ export function createResolvers(
         const reading = await aiSettings.readReceiptReading(context.getActor());
         return { allowed: reading.allowed, available: reading.available };
       },
+      suggestsReceiptReading: (_parent, _args, context) =>
+        aiSettings.suggestsReceiptReading(context.getActor()),
     },
     Setup: {
       sandbox: () => sandbox,

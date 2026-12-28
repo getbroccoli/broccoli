@@ -3,12 +3,18 @@ import { useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
 import type { SetupInviteSearch } from "@getbroccoli/web-sdk/setup";
 
-import { type SetupOwnerNameInput, SetupOwnerPersonDocument } from "@/__generated__/graphql";
+import {
+  AiStepDocument,
+  type SetupOwnerNameInput,
+  SetupOwnerPersonDocument,
+} from "@/__generated__/graphql";
 import {
   BackFromSetup,
   OwnerSetupForm,
   ownerNameForRing,
+  ReceiptReadingChoice,
   SetupLayout,
+  useReceiptReadingChoice,
   useSetupPages,
 } from "@/features/setup";
 import { t } from "@/i18n";
@@ -47,6 +53,14 @@ export function OwnerStep({ search }: Props) {
   const [enteredEmail, setEnteredEmail] = useState<string | null>(null);
   const invites = useSetupInvites(search, (enteredEmail ?? workEmail).trim() || null);
   const [noteHasLink, setNoteHasLink] = useState(false);
+  // A fresh company skips the Setup AI step, so its owner answers for receipts here.
+  const aiStep = useQuery(AiStepDocument, {
+    skip: !setupFlow.fresh,
+    // Setup data keeps no history, and the person's agent may change it meanwhile.
+    fetchPolicy: "network-only",
+  });
+  const receiptReading = useReceiptReadingChoice(aiStep.data?.setup.ai);
+  const asksReceiptReading = aiStep.data?.setup.ai?.receiptReading.available ?? false;
   // The form reads its email once, so it waits for the work email.
   const ready = !search.me || chosen.data !== undefined || chosen.error !== undefined;
   const ringName = ownerNameForRing(ownerName, enteredEmail ?? workEmail);
@@ -55,7 +69,19 @@ export function OwnerStep({ search }: Props) {
     <SetupLayout step="owner" title={t("setup.owner.heading")} width="narrow">
       {ready && (
         <OwnerSetupForm
-          intro={<ApprovedPeopleSummary ownerName={asksOwnerName ? ringName : undefined} />}
+          intro={(isSubmitting) => (
+            <>
+              <ApprovedPeopleSummary ownerName={asksOwnerName ? ringName : undefined} />
+              {/* Above the fields: below them, "Create account" could confirm it out of sight. */}
+              {asksReceiptReading && (
+                <ReceiptReadingChoice
+                  checked={receiptReading.checked}
+                  onChange={receiptReading.choose}
+                  disabled={isSubmitting}
+                />
+              )}
+            </>
+          )}
           secondaryAction={
             asksOwnerName ? (
               <BackFromSetup previous={previous} reopensReview={reopensReview} search={search} />
@@ -66,10 +92,13 @@ export function OwnerStep({ search }: Props) {
           width="narrow"
           defaultEmail={workEmail}
           onEmailEntered={setEnteredEmail}
-          choices={invites.choices}
+          choices={{
+            ...invites.choices,
+            ...(asksReceiptReading && { receiptReading: receiptReading.checked }),
+          }}
           ownerName={asksOwnerName ? ownerName : null}
           onOwnerNameChange={setOwnerName}
-          canSubmit={invites.loaded}
+          canSubmit={invites.loaded && !aiStep.loading}
           onCreated={invites.finish}
           onNoteRefused={(codes) => setNoteHasLink(codes.includes("has_link"))}
           submitLabel={finishLabel(invites, "setup.owner.submit", "setup.owner.submitAnd")}

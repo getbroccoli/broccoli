@@ -446,6 +446,39 @@ query ExpenseForm {
   }
 }
 
+query ReceiptReadingSetting {
+  setup {
+    id
+    ai {
+      id
+      receiptReading {
+        allowed
+        available
+      }
+    }
+  }
+}
+
+mutation SetExpenseReceiptReading($input: AiReceiptReadingInput!) {
+  system {
+    setReceiptReading(input: $input) {
+      ai {
+        id
+        receiptReading {
+          allowed
+          available
+        }
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
 mutation PrepareReceipt {
   expenses {
     prepareReceipt {

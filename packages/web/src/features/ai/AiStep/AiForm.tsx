@@ -12,7 +12,7 @@ import {
   type AiSource,
   type AiStepQuery,
 } from "@/__generated__/graphql";
-import { useSetupPages } from "@/features/setup";
+import { ReceiptReadingChoice, useReceiptReadingChoice, useSetupPages } from "@/features/setup";
 import { t } from "@/i18n";
 
 import { AiFooter } from "./AiFooter";
@@ -41,12 +41,13 @@ export function AiForm({ ai }: Props) {
   const [newKey, setNewKey] = useState<string | null>(null);
   const [saveAiSource, saving] = usePayloadMutation(SaveAiSourceDocument);
   const [chooseExternalAgent, choosing] = usePayloadMutation(ChooseExternalAgentDocument);
+  const receiptReading = useReceiptReadingChoice(ai);
   const [run, isContinuing] = useRouteAction();
   // Choosing the agent checks nothing, so it fails only in ways `failureOf` words as a retry.
   const failed =
     source === "EXTERNAL_AGENT"
       ? choosing.error || choosing.payloadError
-      : saving.error || saving.payloadError;
+      : saving.error || saving.payloadError || receiptReading.failed;
   const busy = isContinuing;
   const knownKey = newKey === null ? ai.openRouterKey : null;
   const key = newKey ?? "";
@@ -65,6 +66,7 @@ export function AiForm({ ai }: Props) {
           await saveAiSource({
             variables: { input: { source, openRouterKey: asksForKey ? key : null } },
           });
+          if (source === "BROCCOLI_AI") await receiptReading.save();
         } else if (ai.source !== "EXTERNAL_AGENT") {
           // Choosing it again would end the connected external agent's session.
           await chooseExternalAgent();
@@ -98,7 +100,13 @@ export function AiForm({ ai }: Props) {
             onSelect={setSource}
             title={t("setup.ai.broccoliAi")}
             hint={t("setup.ai.broccoliAiHint")}
-          />
+          >
+            <ReceiptReadingChoice
+              checked={receiptReading.checked}
+              onChange={receiptReading.choose}
+              disabled={busy}
+            />
+          </OptionCard>
           {holdsSetup && (
             <OptionCard
               name="ai-source"

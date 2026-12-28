@@ -129,6 +129,8 @@ type Ai {
   openRouterKey: AiKeyOrigin
   "Whether receipts may be read with AI on this workspace, and whether the owner turned it on."
   receiptReading: AiReceiptReading!
+  "Whether setup shows receipt reading already ticked: true only for the setup holder until they choose an AI source. Reading stays off until they confirm it."
+  suggestsReceiptReading: Boolean!
 }
 
 "Whether receipt photos and PDFs may be sent to Broccoli's receipt service."
