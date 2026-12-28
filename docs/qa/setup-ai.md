@@ -34,6 +34,8 @@ A manual check of how an owner picks which AI Broccoli uses and what it may read
 - [ ] On a fresh database, "Read receipts with AI" is ticked. While "Your agent" or "OpenRouter" is selected it is unticked, can’t be ticked and says "Needs Broccoli AI. Without it, people type in their receipts themselves."; choosing "Broccoli AI" again ticks it. Nothing is on until "Continue".
 - [ ] "Continue" with it ticked, then finish setup: Settings › Workspace › AI and Settings › Expenses both show receipt reading on, and an employee’s new receipt is read.
 - [ ] Untick it and "Continue": going back shows it unticked, and both settings show it off after setup.
+- [ ] After "Reset setup", the box shows what the settings say: turned off there, or never turned on, it stays unticked.
+- [ ] After a refused OpenRouter key, choosing "Broccoli AI" hides the error.
 - [ ] "Continue" shows "Connecting…", then opens `/setup/import`; the sidebar shows "Setup AI" done.
 - [ ] Upload a staff CSV: it is read ("N people").
 - [ ] With the relay unreachable (`BROCCOLI_AI_URL` pointing at a closed local port), "Continue" stays on the page with "Broccoli AI is busy right now. Try again in a few minutes, or use your own OpenRouter key."

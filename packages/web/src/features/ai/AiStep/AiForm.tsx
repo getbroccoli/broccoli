@@ -39,6 +39,8 @@ export function AiForm({ ai }: Props) {
         ? "OPENROUTER"
         : "BROCCOLI_AI"
       : selectedSource;
+  // What the last Continue sent, as its failure says nothing about another source.
+  const [triedSource, setTriedSource] = useState(source);
   // The key being typed; null while the known key is used, and Replace starts one.
   const [newKey, setNewKey] = useState<string | null>(null);
   const [saveAiSource, saving] = usePayloadMutation(SaveAiSourceDocument);
@@ -48,15 +50,14 @@ export function AiForm({ ai }: Props) {
   const [run, isContinuing] = useRouteAction();
   // Choosing the agent checks nothing, so it fails only in ways `failureOf` words as a retry.
   const failed =
-    source === "EXTERNAL_AGENT"
+    triedSource === source &&
+    (source === "EXTERNAL_AGENT"
       ? choosing.error || choosing.payloadError
-      : saving.error || saving.payloadError || receiptReading.failed;
+      : saving.error || saving.payloadError || receiptReading.failed);
   const busy = isContinuing;
   const knownKey = newKey === null ? ai.openRouterKey : null;
   const key = newKey ?? "";
   const asksForKey = source === "OPENROUTER" && knownKey === null;
-  // A fresh company has nothing for AI to read yet, so an AI out of reach must not hold up setup.
-  const keepsSource = setupFlow.fresh && source === ai.source && !asksForKey;
   const failure = failed
     ? failureOf(source === "EXTERNAL_AGENT" ? null : (saving.payloadError ?? null), source)
     : null;
@@ -64,13 +65,14 @@ export function AiForm({ ai }: Props) {
   const keyFieldError = failure?.onKey && asksForKey ? t(failure.message) : undefined;
 
   // `usePayloadMutation` keeps a failure for display.
-  const save = () =>
-    run(
+  const save = () => {
+    setTriedSource(source);
+    return run(
       async () => {
         if (source === "EXTERNAL_AGENT") {
           // Choosing it again would end the connected external agent's session.
           if (ai.source !== "EXTERNAL_AGENT") await chooseExternalAgent();
-        } else if (source !== null && !keepsSource) {
+        } else if (source !== null) {
           await saveAiSource({
             variables: { input: { source, openRouterKey: asksForKey ? key : null } },
           });
@@ -79,13 +81,14 @@ export function AiForm({ ai }: Props) {
       },
       () => navigate({ to: next }),
     );
+  };
 
   return (
     <SetupStepForm
       onSubmit={save}
       footer={
         <AiFooter
-          checking={isContinuing && source !== "EXTERNAL_AGENT" && !keepsSource ? source : null}
+          checking={isContinuing && source !== "EXTERNAL_AGENT" ? source : null}
           disabled={busy || (asksForKey && key.trim() === "")}
           busy={busy}
         />

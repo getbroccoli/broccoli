@@ -238,20 +238,27 @@ test.for(["self_hosted", "managed"] as const)(
   },
 );
 
-test("stops suggesting receipt reading once the setup holder turned it down", async ({ orm }) => {
-  const settings = aiSettings(orm);
-
-  await settings.setReceiptReading(SETUP_HOLDER, false);
-
-  expect(await settings.suggestsReceiptReading(SETUP_HOLDER)).toBe(false);
+test("never suggests receipt reading to a self-hosted owner who sets up again", async ({ orm }) => {
+  expect(await aiSettings(orm).suggestsReceiptReading(OWNER)).toBe(false);
 });
 
-test("turning receipt reading off after setup leaves a self-hosted instance's AI source open", async ({
+test("keeps a managed owner's answer from Settings when they set up again", async ({
   orm,
   seed,
 }) => {
+  await seed.assignment({ instanceCredential: INSTANCE_CREDENTIAL });
   await seed.setupStep("done");
+  const settings = aiSettings(orm, { mode: "managed" });
 
+  await settings.setReceiptReading(OWNER, false);
+  await seed.setupStep("company");
+
+  expect(await settings.suggestsReceiptReading(OWNER)).toBe(false);
+});
+
+test("turning receipt reading off leaves a self-hosted instance's AI source open", async ({
+  orm,
+}) => {
   await aiSettings(orm).setReceiptReading(OWNER, false);
 
   expect((await instanceRepository(orm).readAiSource()).source).toBeNull();

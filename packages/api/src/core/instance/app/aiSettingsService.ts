@@ -30,7 +30,10 @@ import { readInstanceCredential } from "./instanceCredential";
 export interface AiSettingsService {
   /** The AI files are read with now; null on a managed instance. */
   read: (ctx: SecurityContext) => Promise<AiConfig | null>;
-  /** Checks that the chosen source works, then saves it; a managed instance refuses. */
+  /**
+   * Checks that the chosen source works, then saves it; a managed instance refuses. Once setup's
+   * import is approved it has no file left to read, so only a new or missing key is checked.
+   */
   save: (ctx: SecurityContext, choice: AiChoice) => Promise<AiConfig>;
   /** The model Broccoli asks on its own, sent where the settings point at each request. */
   decisions: Decisions;
@@ -39,8 +42,8 @@ export interface AiSettingsService {
   /** The owner's receipt reading consent and whether this workspace can read receipts. */
   readReceiptReading: (ctx: SecurityContext, db?: Orm | Tx) => Promise<ReceiptReadingSettings>;
   /**
-   * Whether setup offers receipt reading already ticked: only while a workspace is first set up, and
-   * only until its owner answers at Setup AI. Nothing is on until they confirm it.
+   * Whether setup offers receipt reading already ticked: only until its owner answered, and on a
+   * self-hosted instance only at its first setup. Nothing is on until they confirm it.
    */
   suggestsReceiptReading: (ctx: SecurityContext) => Promise<boolean>;
   /** Turns receipt reading on or off; refuses with UNAVAILABLE while it cannot be turned on. */
@@ -140,12 +143,12 @@ export function createAiSettingsService({
         throw invalidInput([{ field: "source", code: "invalid" }]);
       }
       const givenKey = openRouterKey?.trim() || undefined;
+      const { step } = await instanceRepository(orm).readInstance();
+      const readsFiles = step !== "owner" && step !== "ready";
       if (source === "openrouter") {
-        await checkOpenRouter(
-          openRouter.url,
-          givenKey ?? (await readConfig(orm)).openRouterKey?.key ?? null,
-        );
-      } else {
+        const key = givenKey ?? (await readConfig(orm)).openRouterKey?.key ?? null;
+        if (readsFiles || givenKey || key === null) await checkOpenRouter(openRouter.url, key);
+      } else if (readsFiles) {
         await checkBroccoliAi(() =>
           decisions.prepareBroccoliAi(broccoliAiUrlOutsideSandbox(broccoliAiUrl)),
         );
@@ -236,9 +239,10 @@ function createReceiptReadingTools({
     suggestsReceiptReading: async (ctx) => {
       ctx.requireOwnIdentity();
       ctx.requireSetupAccess("MANAGE_WORKSPACE");
-      const { step } = await instanceRepository(orm).readInstance();
-      // Answering at Setup AI saves a source, so a saved one means the owner was asked.
-      return step !== "done" && (await instanceRepository(orm).readAiSource()).source === null;
+      const { step, aiSource } = await instanceRepository(orm).readInstance();
+      const settingUp = deployment.mode === "managed" ? step !== "done" : ctx.isSetupHolder;
+      // Answering saves a source, so a saved one means the owner was asked.
+      return settingUp && aiSource === null;
     },
     setReceiptReading: async (ctx, allowed) => {
       ctx.requireOwnIdentity();
@@ -253,9 +257,8 @@ function createReceiptReadingTools({
         }
         const instance = instanceRepository(tx);
         await instance.storeReceiptReadingAllowedAt(allowed ? new Date() : null);
-        // Setup asks once, so its answer saves the source too; Settings' answer leaves that open.
-        const asked = (await instance.readInstance()).step !== "done";
-        if (asked && current.source === "broccoli_ai") await instance.storeAiSource("broccoli_ai");
+        // A managed owner chooses no source, so their answer saves it: see `suggestsReceiptReading`.
+        if (deployment.mode === "managed") await instance.storeAiSource("broccoli_ai");
         return settingsOf(tx);
       });
     },
