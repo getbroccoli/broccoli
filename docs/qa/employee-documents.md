@@ -145,9 +145,10 @@ Run this in Documents → Company › Policies, with "New folder" named "Several
 Run this in Ana's Contract with three copies of `plan.pdf`, and give Ben one document too.
 
 - [ ] Every document has a checkbox that shows without hovering; folders have none. Ticking one doesn't open the document, and the bar reads "1 selected" with Move and Delete.
-- [ ] Tick two, then Move: "Move 2 documents to…" says "Moving them doesn’t change who can see them.", and the tree disables the current folder. Both land in the chosen folder and nothing stays ticked.
-- [ ] Tick two, then Delete: the dialog says "Everyone who can see them loses them at once. This can’t be undone." Cancel keeps both, still ticked. Delete removes them with "2 documents deleted".
-- [ ] Tick three, delete one of them in another tab, then Delete: "Not deleted: 1 of 3 documents." says why and stays open; the other two are gone.
+- [ ] Tick two, then Move: "Move 2 documents to…" says "Moving them doesn’t change who can see them.", and the tree marks their folder "Current folder"; Move stays disabled until another is picked. Both land in the chosen folder and nothing stays ticked.
+- [ ] Tick one of Ana's and one of Ben's, then Delete: the dialog says "These belong to Ana Silva and Ben Okafor. Everyone who can see them loses them at once. This can’t be undone." With more than three people it gives their number; with company documents only, no names. Cancel keeps both, still ticked. Delete removes them with "2 documents deleted".
+- [ ] Tick three, delete one of them in another tab, then Delete: "3 documents deleted", as all three are gone.
+- [ ] Tick three, one of which the server refuses to delete (simulated): the dialog changes to "2 of 3 documents deleted" with "Not deleted:", that document's name and the reason. "Try again" tries only that one; "Close" leaves it ticked.
 - [ ] In People, All documents, tick one of Ana's and one of Ben's: Move is disabled with "To move, select one person’s documents."; Delete works.
 - [ ] As Ana, who may only read her files and the company's, no row has a checkbox.
 - [ ] At 390 px the checkboxes, the bar and both dialogs fit without sideways scrolling.

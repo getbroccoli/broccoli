@@ -63,3 +63,11 @@ export function refusalText(error: unknown): string | null {
     error instanceof PayloadFailure ? (error.payloadError as { message: string }) : null;
   return changeFailureText({ error, payloadError });
 }
+
+/** Whether a document change failed because someone deleted the document first. */
+export function isAlreadyGone(error: unknown): boolean {
+  return (
+    error instanceof PayloadFailure &&
+    (error.payloadError as { __typename?: string }).__typename === "NotFoundError"
+  );
+}

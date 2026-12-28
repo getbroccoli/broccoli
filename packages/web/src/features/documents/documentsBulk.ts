@@ -1,6 +1,7 @@
-import { type MessageKey, t } from "@/i18n";
+import { t } from "@/i18n";
 
 import type { DocumentRow, DocumentSubject } from "./cache";
+import { documentsText } from "./folderRows";
 
 /** A document and whose it is: an employee's, or null for the company's. */
 export type OwnedDocument = { employee: DocumentSubject; document: DocumentRow };
@@ -27,12 +28,53 @@ export function bulkOffer(selected: readonly OwnedDocument[]): {
   };
 }
 
-/** Why a change stopped short: how many of several it left out, then the reason; null when it did not. */
-export function leftOutText(
-  key: MessageKey,
+/** Whose documents a delete takes away, and that it is for good. */
+export function deleteBody(documents: readonly OwnedDocument[]): string {
+  const [first] = documents;
+  if (documents.length === 1) {
+    return first?.employee
+      ? t("documents.delete.body", { employee: first.employee.firstName })
+      : t("documents.delete.companyBody");
+  }
+  const names = new Map(
+    documents.flatMap(({ employee }) =>
+      employee ? [[employee.id, `${employee.firstName} ${employee.lastName}`]] : [],
+    ),
+  );
+  const lost = t("documents.delete.bodySeveral");
+  if (names.size === 0) return lost;
+  const owners = namesOrCount([...names.values()], (count) =>
+    t("documents.delete.manyOwners", { count: String(count) }),
+  );
+  return `${t("documents.delete.owners", { owners })} ${lost}`;
+}
+
+/** Which documents a delete of several left behind, and why. */
+export function leftUndeletedText(
+  left: readonly Pick<DocumentRow, "name">[],
+  reason: string,
+): string {
+  const documents = namesOrCount(
+    left.map(({ name }) => name),
+    documentsText,
+  );
+  return `${t("documents.delete.leftOut", { documents })} ${reason}`;
+}
+
+/** Why a move stopped short: how many of several stayed, then the reason; null when it did not. */
+export function leftUnmovedText(
   { left, total }: { left: number; total: number },
   reason: string | null,
 ): string | null {
   if (!reason || total === 1) return reason;
-  return `${t(key, { left: String(left), total: String(total) })} ${reason}`;
+  return `${t("documents.move.leftOut", { left: String(left), total: String(total) })} ${reason}`;
 }
+
+const NAMED_AT_MOST = 3;
+
+/** Up to three names as a sentence lists them, or how many there are. */
+function namesOrCount(names: readonly string[], countText: (count: number) => string): string {
+  return names.length > NAMED_AT_MOST ? countText(names.length) : AND.format(names);
+}
+
+const AND = new Intl.ListFormat("en-GB", { type: "conjunction" });

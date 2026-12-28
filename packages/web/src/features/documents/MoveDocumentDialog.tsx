@@ -11,7 +11,7 @@ import { t } from "@/i18n";
 
 import { DOCUMENT_SECTIONS, type DocumentRow, type DocumentSubject, placeDocument } from "./cache";
 import { documentUploadErrorText, refusalText } from "./documentRefusal";
-import { leftOutText } from "./documentsBulk";
+import { leftUnmovedText } from "./documentsBulk";
 import { DocumentFieldDialog } from "./DocumentFieldDialog";
 import { documentsText } from "./folderRows";
 import { placeKey, placeOptions } from "./folderTree";
@@ -53,7 +53,7 @@ export function MoveDocumentDialog({ employee, documents, onMoved, onClose }: Pr
   });
   const code = placeRefusal(error);
   const leftOut = (reason: string | null) =>
-    leftOutText("documents.move.leftOut", { left: left.length, total: documents.length }, reason);
+    leftUnmovedText({ left: left.length, total: documents.length }, reason);
   const key = target && placeKey(target);
 
   return (

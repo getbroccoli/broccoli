@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { bulkOffer, type OwnedDocument } from "./documentsBulk";
+import { bulkOffer, deleteBody, leftUndeletedText, type OwnedDocument } from "./documentsBulk";
 
 const ana = { id: "ana", firstName: "Ana", lastName: "Silva" };
 const ben = { id: "ben", firstName: "Ben", lastName: "Okafor" };
@@ -31,4 +31,28 @@ it("moves only one person's documents at a time", () => {
   const offer = bulkOffer([owned(ana, true, true), owned(ben, true, true)]);
 
   expect(offer).toEqual({ move: "severalPeople", delete: "ready" });
+});
+
+it("says whose documents a delete takes away, by name up to three people", () => {
+  const cara = { id: "cara", firstName: "Cara", lastName: "Lund" };
+  const dan = { id: "dan", firstName: "Dan", lastName: "Reed" };
+  const ownedBy = (...people: OwnedDocument["employee"][]) =>
+    deleteBody(people.map((employee) => owned(employee, true, true)));
+  const lost = "Everyone who can see them loses them at once. This can’t be undone.";
+
+  expect(ownedBy(ana, ana)).toBe(`These belong to Ana Silva. ${lost}`);
+  expect(ownedBy(ana, ben, ana)).toBe(`These belong to Ana Silva and Ben Okafor. ${lost}`);
+  expect(ownedBy(ana, ben, cara, dan)).toBe(`These belong to 4 people. ${lost}`);
+  expect(ownedBy(null, null)).toBe(lost);
+});
+
+it("names the documents a delete left behind, up to three", () => {
+  const named = (...names: string[]) => names.map((name) => ({ name }));
+
+  expect(leftUndeletedText(named("a.pdf", "b.pdf"), "No answer.")).toBe(
+    "Not deleted: a.pdf and b.pdf. No answer.",
+  );
+  expect(leftUndeletedText(named("a.pdf", "b.pdf", "c.pdf", "d.pdf"), "No answer.")).toBe(
+    "Not deleted: 4 documents. No answer.",
+  );
 });

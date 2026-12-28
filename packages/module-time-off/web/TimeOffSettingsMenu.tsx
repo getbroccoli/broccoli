@@ -19,7 +19,14 @@ export function TimeOffSettingsMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon-sm" aria-label={t("timeOff.settings")} />}
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("timeOff.settings")}
+            className="relative pointer-coarse:after:absolute pointer-coarse:after:-inset-2"
+          />
+        }
       >
         <GearSix aria-hidden />
       </DropdownMenuTrigger>

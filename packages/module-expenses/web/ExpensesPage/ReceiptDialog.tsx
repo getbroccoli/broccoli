@@ -216,6 +216,10 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
     >
       {({ formId, save }) => (
         <div className="grid min-w-0 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+          <div className="empty:hidden md:col-span-2">
+            {expense?.readingReceipt && !failed && <ReadingNote />}
+            {expense && <ReceiptReadNotice expense={expense} />}
+          </div>
           <div className="flex min-w-0 flex-col gap-3">
             <ReceiptPreview
               expenseId={expenseId}
@@ -226,8 +230,6 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
             <ReceiptFile expenseId={expenseId} />
           </div>
           <div className="flex min-w-0 flex-col gap-4" onFocusCapture={onFocusCapture}>
-            {expense?.readingReceipt && !failed && <ReadingNote />}
-            {expense && <ReceiptReadNotice expense={expense} />}
             {expense && form.data ? (
               <ExpenseEditor
                 formId={formId}

@@ -142,7 +142,7 @@ export function TimeOffPage() {
       ) : (
         data && (
           <>
-            <MonthHolidays holidays={holidaysInMonth(shown.map(({ whosOut }) => whosOut.days))} />
+            <MonthHolidays holidays={holidaysInMonth(people)} />
             <WhosOutGrid
               people={shown}
               range={range}

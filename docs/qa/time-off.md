@@ -14,9 +14,9 @@ A manual check of the Time off page, booking time off for someone, asking for on
 - [ ] One row per person, A to Z; "Filter people" narrows them by name, and "Nobody by that name." shows when none match.
 - [ ] Weekends are shaded; England and Wales bank holidays (25 and 28 Dec 2026) are hatched with their names on hover.
 - [ ] A line over the calendar names the month's bank holidays: December 2026 reads "Public holidays", "Fri 25 Christmas Day" and "Mon 28 Boxing Day"; a month without one reads "No public holidays this month". "See the whole year" opens [Public holidays](holidays.md).
-- [ ] With two people on terms with Scotland's holidays, 30 November reads "St Andrew's Day (2 people)".
+- [ ] With two people on terms with Scotland's holidays, 30 November names them after "St Andrew's Day", as in "(Robin Field and Blake Marsh)"; with three or more it reads "(3 people)". Searching for one person changes the calendar, not this line.
 - [ ] As the owner, the gear "Time off settings" beside the page's buttons opens "Time off types" and "Allowances, policies and public holidays", which lead to those pages in Settings. An employee has no gear.
-- [ ] At 390 px, the holidays wrap onto more lines and the gear stays on the page.
+- [ ] At 390 px, each holiday has its own line and the gear stays on the page.
 - [ ] A person's name opens their panel.
 
 ## Book

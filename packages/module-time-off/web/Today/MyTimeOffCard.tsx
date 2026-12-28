@@ -50,7 +50,8 @@ export function MyTimeOffCard({ viewerId: employeeId, today }: TodayCardProps) {
     <Card
       title={t("today.timeOff.title")}
       action={
-        <div className="flex items-center gap-1">
+        // The gear is taller than the title, so without the margin it would push the title down.
+        <div className="-my-1 flex items-center gap-1 pointer-coarse:gap-4">
           <TimeOffSettingsMenu />
           <Link
             to="/time-off"

@@ -46,9 +46,9 @@ export function ReceiptPreview({ expenseId, highlights, focused, boxFields }: Pr
   }
   if (!drawable(file.mimeType)) {
     return (
-      <div className="flex h-[60vh] flex-col overflow-hidden rounded-xl border border-border">
-        {/* Chrome's PDF thumbnails would take half of this narrow pane. */}
-        <FilePreview {...file} url={`${file.url}#toolbar=0&navpanes=0`} />
+      <div className="flex aspect-[1/1.414] max-h-[35vh] flex-col overflow-hidden rounded-xl border border-border md:max-h-[60vh]">
+        {/* Chrome's PDF thumbnails would take half of this narrow pane; FitH fits a page to its width. */}
+        <FilePreview {...file} url={`${file.url}#toolbar=0&navpanes=0&view=FitH`} />
       </div>
     );
   }

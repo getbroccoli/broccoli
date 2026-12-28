@@ -3,8 +3,10 @@ import { Button, TableState } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 
+type Props = { onRetry: () => void };
+
 /** A document table's load failure, with a retry of the read. */
-export function DocumentsLoadFailed({ onRetry }: { onRetry: () => void }) {
+export function DocumentsLoadFailed({ onRetry }: Props) {
   return (
     <TableState
       isError
