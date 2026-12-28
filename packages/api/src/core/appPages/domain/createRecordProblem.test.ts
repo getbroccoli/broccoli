@@ -96,7 +96,7 @@ function newJob(
   return {
     path: "/jobs",
     frame: "app",
-    catalog: "^0.1.89",
+    catalog: "^0.1.90",
     spec: {
       root: "page",
       elements: {

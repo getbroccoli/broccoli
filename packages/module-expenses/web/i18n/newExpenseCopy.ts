@@ -24,7 +24,8 @@ export const newExpenseCopy = {
   "newExpense.byHand": "No receipt? Enter the expense by hand",
   "newExpense.title": "New expense",
   "newExpense.cancel": "Cancel",
-  "newExpense.reading": "Reading your receipt… You can start typing; we only fill empty fields.",
+  "newExpense.reading":
+    "Reading your receipt… You can start typing; what you type is kept. You can claim once it’s read.",
   "newExpense.draftNote": "This expense is saved as a draft. You can close it and finish later.",
   "newExpense.nothingSaved": "Nothing is saved yet.",
   "newExpense.closeKeeps": "Close to keep it as a draft.",
@@ -39,9 +40,7 @@ export const newExpenseCopy = {
   "newExpense.saved": "Expense saved",
   "newExpense.savedDraft": "Saved as a draft",
   "newExpense.receipt": "Receipt",
-  "newExpense.noPreview": "No preview for this file.",
-  "expense.filledFromReceipt":
-    "Filled in from your receipt. Check the marked fields before you save.",
+  "expense.filledFromReceipt": "Filled in from your receipt. Check the marked fields.",
   "perDiem.new": "Per diem",
   "perDiem.title": "Per diem · {description}",
   "perDiem.description": "Description",

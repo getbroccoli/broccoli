@@ -23,6 +23,7 @@ import { allowanceNote } from "./PersonTerms/ownRulesText";
 import { defaultTimeOffChoice } from "./SetUpTimeOff/defaultTimeOffChoice";
 import { clearTimeOffSetup, readTimeOffSetup } from "./SetUpTimeOff/timeOffChoice";
 import { timeOffSearch } from "./timeOffSearch";
+import { MANAGE_SETTINGS } from "./timeOffSettingsLinks";
 import { TimeOffTermsRows } from "./PersonTerms/TimeOffTermsRows";
 import { useOwnRulesEdit } from "./PersonTerms/useOwnRulesEdit";
 import { useTimeOffMoveFacts } from "./PersonTerms/useTimeOffMoveFacts";
@@ -76,9 +77,6 @@ const timeOffPages = [
 ] as const satisfies readonly WebModulePage[];
 
 const TIME_OFF = "timeOff";
-
-/** The operation its Settings menu entry, its settings page and its side of terms need. */
-const MANAGE_SETTINGS = `${TIME_OFF}.MANAGE_SETTINGS`;
 
 /** Time off's pages, menus, setup, a person's panel, terms settings, Today cards and agent texts. */
 export const timeOffWebModule: WebModuleDefinition<typeof timeOffPages> = defineWebModule({

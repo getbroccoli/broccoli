@@ -1,25 +1,36 @@
 import { useQuery } from "@apollo/client/react";
 import { toast } from "sonner";
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
-import { Button, Label, Skeleton, Switch } from "@getbroccoli/web-sdk/ui";
+import { Button, Label, Notice, Skeleton, Switch } from "@getbroccoli/web-sdk/ui";
 
-import { AiSettingsDocument, SetReceiptReadingDocument } from "@/__generated__/graphql";
+import {
+  AiSettingsDocument,
+  type AiSource,
+  SetReceiptReadingDocument,
+} from "@/__generated__/graphql";
+import { useClearCacheForAccess } from "@/apollo";
 import { t } from "@/i18n";
 
 /** The Settings page's AI section: whether receipts may be sent to Broccoli's receipt service. */
 export function AiSettings() {
-  const { data, error, refetch } = useQuery(AiSettingsDocument);
+  const clearCacheForAccess = useClearCacheForAccess();
+  const { data: current, previousData, error, refetch } = useQuery(AiSettingsDocument);
+  // A save clears the cache; the switch stays in place, and keeps the focus, until the new answer.
+  const data = current ?? previousData;
   const [save, { loading: saving, error: saveError, payloadError }] =
     usePayloadMutation(SetReceiptReadingDocument);
   const ai = data?.setup.ai;
   const allowed = ai?.receiptReading.allowed ?? false;
   const available = ai?.receiptReading.available ?? false;
+  const detailId = available ? "receipt-reading-detail" : "receipt-reading-unavailable";
   const saveFailed = Boolean(saveError || payloadError);
 
   const toggle = async (next: boolean) => {
     try {
       await save({ variables: { input: { allowed: next } } });
       toast.success(t("settings.ai.saved"));
+      // Modules' screens keep what they read under the old answer.
+      await clearCacheForAccess();
     } catch {
       // `usePayloadMutation` keeps the failure for display.
     }
@@ -30,35 +41,33 @@ export function AiSettings() {
       <p className="text-sm text-muted-foreground">{t("settings.ai.description")}</p>
       {data ? (
         <div className="flex flex-col gap-3">
+          {!available && (
+            <Notice id={detailId} className="mb-1">
+              {t(unavailableReason(ai?.source))}
+            </Notice>
+          )}
           <div className="flex items-start justify-between gap-6">
             <div className="flex max-w-[52ch] flex-col gap-1">
               <Label htmlFor="receipt-reading-toggle">{t("settings.ai.receiptReading")}</Label>
-              <p id="receipt-reading-detail" className="text-sm text-muted-foreground">
-                {t("settings.ai.receiptReadingDetail")}
-              </p>
+              {available && (
+                <p id={detailId} className="text-sm text-muted-foreground">
+                  {t("settings.ai.receiptReadingDetail")}
+                </p>
+              )}
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <span className="text-sm text-muted-foreground">
-                {t(allowed ? "settings.ai.on" : "settings.ai.off")}
+                {t(switchText({ available, allowed }))}
               </span>
               <Switch
                 id="receipt-reading-toggle"
-                checked={allowed}
-                disabled={!ai || !available || saving}
-                aria-describedby={
-                  !ai || !available
-                    ? "receipt-reading-detail receipt-reading-unavailable"
-                    : "receipt-reading-detail"
-                }
+                checked={available && allowed}
+                disabled={!available || saving}
+                aria-describedby={detailId}
                 onCheckedChange={(next) => void toggle(next)}
               />
             </div>
           </div>
-          {(!ai || !available) && (
-            <p id="receipt-reading-unavailable" className="text-sm text-muted-foreground">
-              {t("settings.ai.unavailable")}
-            </p>
-          )}
           {saveFailed && (
             <p role="alert" className="text-sm text-destructive">
               {t("settings.ai.saveFailed")}
@@ -77,4 +86,16 @@ export function AiSettings() {
       )}
     </section>
   );
+}
+
+function switchText({ available, allowed }: { available: boolean; allowed: boolean }) {
+  if (!available) return "settings.ai.notAvailable";
+  return allowed ? "settings.ai.on" : "settings.ai.off";
+}
+
+/** Only Broccoli AI reads receipts, so a workspace on another source is told so. */
+function unavailableReason(source: AiSource | undefined) {
+  if (source === "OPENROUTER") return "settings.ai.unavailableOpenRouter";
+  if (source === "EXTERNAL_AGENT") return "settings.ai.unavailableAgent";
+  return "settings.ai.unavailable";
 }

@@ -11,6 +11,7 @@ import {
 } from "../../command";
 import { Popover, PopoverContent, PopoverTrigger } from "../../popover";
 import type { FilterField } from "../filterChips";
+import { FILTER_MENU_EDGE } from "./filterMenuEdge";
 import { FilterPillButton } from "./FilterPillButton";
 import type { FilterBarSearch, FilterBarText, FilterBarViews } from "./FilterBar";
 
@@ -66,7 +67,8 @@ export function FilterCommand({
       />
       <PopoverContent
         align="start"
-        className="w-[calc(100vw-2rem)] max-w-none p-0 sm:w-80 sm:max-w-[90vw]"
+        collisionPadding={FILTER_MENU_EDGE}
+        className="w-[calc(100vw-3.25rem)] max-w-none p-0 sm:w-80 sm:max-w-[90vw]"
       >
         <Command shouldFilter={false}>
           <CommandInput

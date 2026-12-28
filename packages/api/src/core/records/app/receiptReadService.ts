@@ -110,7 +110,13 @@ export function createReceiptReadService({
             throw error;
           }
         },
-        onFailed: () => Promise.resolve(),
+        onFailed: async ({ attachmentId }) => {
+          await publishReceiptRead(transact, attachmentId, {
+            status: "failed",
+            reason: "unreachable",
+          });
+          logger.error({ attachmentId }, "Receipt read failed after retries");
+        },
         expireInSeconds: RECEIPT_READ_EXPIRE_SECONDS,
       },
     },
@@ -139,11 +145,14 @@ async function readReceiptSource({
     }
     const attachment = await recordAttachmentRepository(tx).findById(attachmentId);
     const file = attachment ? await files.readFile(tx, attachment.fileId) : null;
-    return file ? { kind: "file", bytes: file.content } : { kind: "stale" };
+    if (file) return { kind: "file", bytes: file.content };
+    // Whoever still waits for this file must not wait for ever.
+    tx.publish("files.receipt_read", { attachmentId, status: "failed", reason: "unavailable" });
+    return { kind: "stale" };
   });
 }
 
-/** Publishes the job's one event in its finishing transaction, after any external call. */
+/** Publishes the job's one event in its own transaction, after any external call. */
 function publishReceiptRead(
   transact: Transact,
   attachmentId: string,

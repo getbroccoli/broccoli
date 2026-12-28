@@ -263,7 +263,7 @@ An event runs one action, written as `{ action, params }`.
   - `name`: its full name, such as `acme.parking.giveSpaces`.
   - `values`: what to send.
   - `then`: `{ navigate: { page, params } }`, to open a page afterwards. Without it, the page shows the new data. A param can be `{ $result: "key" }`, a value the action returned.
-- `createRecord`: add a record. The record type must declare a `create`, and the module needs no page action. From web SDK 0.1.89.
+- `createRecord`: add a record. The record type must declare a `create`, and the module needs no page action. From web SDK 0.1.90.
   - `recordType`: the type to add.
   - `values`: the form's state path, or each field by name. Only fields the type's `create` names.
   - `then`: as for `call`. `$result` reads `id` or a field of the new record.

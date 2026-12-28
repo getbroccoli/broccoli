@@ -410,7 +410,7 @@ In the action, loop over the validated ids and call `await records.saveFields(ct
 
 ### Creating a record
 
-From SDK 0.2.26 and catalog `^0.1.89`, a record type with a `storage` declares how a new record comes to be, and Broccoli creates it for a page, an import and an agent alike. Its registration's `create` is often just the fields:
+From SDK 0.2.26 and catalog `^0.1.90`, a record type with a `storage` declares how a new record comes to be, and Broccoli creates it for a page, an import and an agent alike. Its registration's `create` is often just the fields:
 
 ```ts
 create: {

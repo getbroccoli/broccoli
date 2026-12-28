@@ -52,8 +52,8 @@ type PickerProps = {
   label: string;
   options: readonly PlaceOption[];
   value: string;
-  /** Where the moved item is now, marked "Current folder". */
-  current: string;
+  /** Where the moved item is now, marked "Current folder"; null when several are in different places. */
+  current: string | null;
   /** Places it may not go, such as a folder's own subfolders. */
   disabled?: ReadonlySet<string>;
   onChange: (option: PlaceOption) => void;

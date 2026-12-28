@@ -12,7 +12,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@getbroccoli/web-sdk": "^0.1.89",
+    "@getbroccoli/web-sdk": "^0.1.90",
     "@tailwindcss/cli": "4.3.3",
     "@types/node": "24.19.1",
     "@types/react": "19.3.0",

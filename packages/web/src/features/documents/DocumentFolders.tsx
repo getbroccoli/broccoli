@@ -1,4 +1,4 @@
-import { FolderOpen, FolderPlus, WarningCircle } from "@phosphor-icons/react";
+import { FolderOpen, FolderPlus } from "@phosphor-icons/react";
 import { useState } from "react";
 import {
   Button,
@@ -17,6 +17,7 @@ import { documentFilterOf, isFiltering } from "./documentFilter";
 import { DocumentFilterBar } from "./DocumentFilterBar";
 import { DocumentMenu } from "./DocumentMenu";
 import { DocumentPreview } from "./DocumentPreview";
+import { DocumentsLoadFailed } from "./DocumentsLoadFailed";
 import { type Crumb, FolderBreadcrumb, SearchScope } from "./FolderBreadcrumb";
 import { folderColumns } from "./folderColumns";
 import { FolderMenu } from "./FolderMenu";
@@ -31,6 +32,7 @@ import {
 } from "./folderRows";
 import { type DocumentPlace, type FolderLocation, SECTION_ROOT } from "./folderTree";
 import { NoMatches } from "./NoMatches";
+import { useDocumentsBulk } from "./useDocumentsBulk";
 import { useVisibilityText } from "./useVisibilityText";
 
 type Props = {
@@ -81,6 +83,9 @@ export function DocumentFolders(props: Props) {
   const folder = view.path.at(-1);
   // Without categories the root is the top level of the folders, named as the section is.
   const placeName = folder?.name ?? category?.name ?? label;
+  const bulk = useDocumentsBulk(view.rows, (row) =>
+    row.kind === "document" ? { employee, document: row.document } : null,
+  );
   const canAdd = (sections ?? []).some((listed) => listed.canAdd);
 
   const clearSearch = () => onLocationChange({ ...SECTION_ROOT, q: undefined }, true);
@@ -89,13 +94,8 @@ export function DocumentFolders(props: Props) {
     onLocationChange({ ...SECTION_ROOT, q: undefined, category, folder }, false);
   const open = (row: FolderRow) => {
     if (row.kind === "document") setPreviewId(row.document.id);
-    else
-      go({
-        category: row.section.category.key,
-        folder: row.kind === "folder" ? row.folder.id : undefined,
-      });
+    else go(placeOf(row));
   };
-  const crumbs = breadcrumbOf(view, label, go, props.parent);
   const showsVisibility = (section ? [section] : (sections ?? [])).some(
     ({ canChooseVisibility }) => canChooseVisibility,
   );
@@ -134,6 +134,7 @@ export function DocumentFolders(props: Props) {
         }
       />
     );
+  const breadcrumb = <FolderBreadcrumb crumbs={breadcrumbOf(view, label, go, props.parent)} />;
 
   return (
     <section aria-label={label}>
@@ -149,6 +150,13 @@ export function DocumentFolders(props: Props) {
           sort={sort}
           onSortChange={setSort}
           onRowClick={open}
+          selection={bulk.selection}
+          bulkBar={
+            <>
+              {bulk.bar}
+              {breadcrumb}
+            </>
+          }
           isLoading={!sections && !props.failed}
           toolbar={(actions) => (
             <>
@@ -166,7 +174,7 @@ export function DocumentFolders(props: Props) {
                   onChange={(next) => onLocationChange({ everywhere: next }, true)}
                 />
               )}
-              <FolderBreadcrumb crumbs={crumbs} onBack={crumbs.at(-2)?.onOpen} />
+              {breadcrumb}
             </>
           )}
           toolbarEnd={
@@ -194,12 +202,13 @@ export function DocumentFolders(props: Props) {
             </div>
           }
           emptyState={emptyState}
-          notice={props.failed ? <LoadFailed onRetry={props.onRetry} /> : undefined}
+          notice={props.failed ? <DocumentsLoadFailed onRetry={props.onRetry} /> : undefined}
           summary={
             sections && view.rows.length > 0 && folderSummary(view, everywhere ? label : placeName)
           }
         />
       </DocumentDropArea>
+      {bulk.dialog}
       {adding && (
         <AddDocumentDialog
           employee={employee}
@@ -250,6 +259,13 @@ function breadcrumbOf(
   ];
 }
 
+function placeOf(row: Exclude<FolderRow, { kind: "document" }>): DocumentPlace {
+  return {
+    category: row.section.category.key,
+    folder: row.kind === "folder" ? row.folder.id : undefined,
+  };
+}
+
 function rowId(row: FolderRow): string {
   if (row.kind === "document") return row.document.id;
   return row.kind === "folder" ? row.folder.id : row.section.category.key;
@@ -275,21 +291,6 @@ function Preview({ employee, sections, label, documentId, onClose }: PreviewProp
       document={document}
       path={placePath(sections, section, document.folderId) || label}
       onClose={onClose}
-    />
-  );
-}
-
-function LoadFailed({ onRetry }: { onRetry: () => void }) {
-  return (
-    <TableState
-      isError
-      icon={WarningCircle}
-      title={t("documents.section.error")}
-      action={
-        <Button variant="outline" size="sm" onClick={onRetry}>
-          {t("documents.section.retry")}
-        </Button>
-      }
     />
   );
 }

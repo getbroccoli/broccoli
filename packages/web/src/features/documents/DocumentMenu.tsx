@@ -97,7 +97,7 @@ export function DocumentMenu({ employee, document, onOpen, triggerSize = "icon-x
       {moving && (
         <MoveDocumentDialog
           employee={employee}
-          document={document}
+          documents={[document]}
           onClose={() => setMoving(false)}
         />
       )}
@@ -113,8 +113,7 @@ export function DocumentMenu({ employee, document, onOpen, triggerSize = "icon-x
       )}
       {deleting && (
         <DeleteDocumentDialog
-          employee={employee}
-          document={document}
+          documents={[{ employee, document }]}
           onClose={() => setDeleting(false)}
         />
       )}

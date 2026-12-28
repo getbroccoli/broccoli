@@ -115,6 +115,7 @@
     ],
     "src/features/documents": [
       "src/__generated__",
+      "src/apollo",
       "src/features/labels",
       "src/features/setup",
       "src/i18n",

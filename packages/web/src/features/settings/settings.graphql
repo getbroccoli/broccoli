@@ -3,6 +3,7 @@ query AiSettings {
     id
     ai {
       id
+      source
       receiptReading {
         allowed
         available

@@ -1,6 +1,12 @@
+import { PayloadFailure } from "@getbroccoli/web-sdk/data";
 import { expect, it } from "vitest";
 
-import { changeFailureText, documentRefusalOf, documentUploadErrorText } from "./documentRefusal";
+import {
+  changeFailureText,
+  documentRefusalOf,
+  documentUploadErrorText,
+  isAlreadyGone,
+} from "./documentRefusal";
 
 const LIMIT = 10 * 1024 * 1024;
 
@@ -50,4 +56,12 @@ it("says why a change failed, also when no answer came back, and nothing when it
     "The change couldn’t be saved. Try again.",
   );
   expect(changeFailureText({ payloadError: null })).toBeNull();
+});
+
+it("knows a refusal of a document that is gone from any other failure", () => {
+  const refusal = (__typename: string) => new PayloadFailure({ __typename, message: "No." });
+
+  expect(isAlreadyGone(refusal("NotFoundError"))).toBe(true);
+  expect(isAlreadyGone(refusal("ForbiddenError"))).toBe(false);
+  expect(isAlreadyGone(new Error("Failed to fetch"))).toBe(false);
 });

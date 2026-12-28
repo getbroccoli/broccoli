@@ -140,6 +140,19 @@ Run this in Documents → Company › Policies, with "New folder" named "Several
 - [ ] With the dialog open, take Priya's right to add company documents away as the owner, then Add several files: "You can’t change company documents." shows under Folder, nothing is added, and every file stays. Give the right back. Delete the open folder in another tab while the dialog is open: Add says "Choose a folder in this category." and adds nothing.
 - [ ] More than 120 uploads in a minute: the file that hits the limit says "Too many uploads. Try again later.", no more are sent, and the rest stay listed.
 
+## As Priya, moving and deleting several
+
+Run this in Ana's Contract with three copies of `plan.pdf`, and give Ben one document too.
+
+- [ ] Every document has a checkbox that shows without hovering; folders have none. Ticking one doesn't open the document, and the bar reads "1 selected" with Move and Delete.
+- [ ] Tick two, then Move: "Move 2 documents to…" says "Moving them doesn’t change who can see them.", and the tree marks their folder "Current folder"; Move stays disabled until another is picked. Both land in the chosen folder and nothing stays ticked.
+- [ ] Tick one of Ana's and one of Ben's, then Delete: the dialog says "These belong to Ana Silva and Ben Okafor. Everyone who can see them loses them at once. This can’t be undone." With more than three people it gives their number; with company documents only, no names. Cancel keeps both, still ticked. Delete removes them with "2 documents deleted".
+- [ ] Tick three, delete one of them in another tab, then Delete: "The 3 documents are no longer in your list", as someone else removed one first.
+- [ ] Tick three, one of which the server refuses to delete (simulated): the dialog changes to "2 of 3 documents deleted" with "Not deleted:", that document's name and the reason. "Try again" tries only that one; "Close" leaves it ticked.
+- [ ] In People, All documents, tick one of Ana's and one of Ben's: Move is disabled with "To move, select one person’s documents."; Delete works.
+- [ ] As Ana, who may only read her files and the company's, no row has a checkbox.
+- [ ] At 390 px the checkboxes, the bar and both dialogs fit without sideways scrolling.
+
 ## As Priya, folders
 
 Run this on Ana's panel after the section above.

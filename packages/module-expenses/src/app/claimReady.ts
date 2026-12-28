@@ -74,11 +74,12 @@ export async function claimNeeds(
   lines: readonly StoredLine[],
   names: ReadonlyMap<string, string>,
 ): Promise<string[]> {
-  const pending = await receiptScanRepository(db).pendingIds(expenses.map(({ id }) => id));
+  const scans = await receiptScanRepository(db).statusesOf(expenses.map(({ id }) => id));
   const linesOf = Map.groupBy(lines, (line) => line.expenseId);
   return expenses.flatMap((expense) => {
     const name = names.get(expense.id)!;
-    if (pending.has(expense.id)) return `${name} has a receipt that is still being read.`;
+    if (scans.get(expense.id) === "pending")
+      return `${name} has a receipt that is still being read.`;
     const missing = missingDetails(expense, linesOf.get(expense.id) ?? []);
     return missing.length > 0 ? `${name} needs ${LIST.format(missing)}.` : [];
   });

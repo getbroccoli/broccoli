@@ -2,6 +2,7 @@
 export const holidaysEn = {
   "holidays.title": "Public holidays",
   "holidays.description": "For any country or region, a year at a time.",
+  "holidays.back": "Back",
   "holidays.calendar": "Whose public holidays to show",
   "holidays.previousYear": "Previous year",
   "holidays.nextYear": "Next year",
