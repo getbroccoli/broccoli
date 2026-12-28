@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.88
+
+### Added
+
+- A `Tab` of an app page can open another page of the module with `page`, and show only to a profile's holders, Admins and Owners with `requiresProfile`.
+
+### Changed
+
+- The left menu is one list. A `MenuItem` with `section: "MANAGEMENT"` no longer sits under a Management label: it shows among the others to the same people. `section` and `MenuSection` are deprecated.
+
+### What to change in your module
+
+- Nothing is required. Remove `section` from your menu items.
+
 ## 0.1.87
 
 ### Added

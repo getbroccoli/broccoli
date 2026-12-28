@@ -13,14 +13,6 @@ type AppPage {
   trailJson: JSON!
 }
 
-"Where a menu entry shows in the left menu."
-enum AppMenuSection {
-  "With the main entries."
-  MAIN
-  "Under the Management label, for holders of the entry's profile."
-  MANAGEMENT
-}
-
 "A menu entry that opens an app page."
 type AppMenuEntry {
   "The page's path, also its cache key."
@@ -32,14 +24,14 @@ type AppMenuEntry {
   path: String!
   "The module whose page it opens."
   moduleId: String
-  "The left menu section where the entry shows."
-  section: AppMenuSection!
+  "Paths of the other pages its page's tabs open; the entry stays the active one on them."
+  tabPages: [String!]!
 }
 
 extend type Query {
   "The app page at this address, of a module that runs; null when none matches or its record can't be read."
   appPage(path: String!): AppPage
-  "Menu entries of app pages, sorted by position then path. The sidebar displays Main before Management, preserving this order within each section."
+  "Menu entries of app pages, sorted by position then path. An entry that asks for a profile is only listed for its holders, Admins and Owners."
   appMenu: [AppMenuEntry!]!
 }
 

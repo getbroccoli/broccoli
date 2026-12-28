@@ -11,3 +11,4 @@ export {
 } from "./checkAppPages";
 export { fieldErrorsOf } from "./pageActionFieldErrors";
 export { pageActionResultProblem } from "./pageActionResult";
+export { withHeldTabs } from "./tabLinks";

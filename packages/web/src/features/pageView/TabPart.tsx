@@ -1,12 +1,12 @@
 import type { ComponentRenderProps } from "@json-render/react";
-import { tabSlugOf } from "@getbroccoli/web-sdk/pages";
+import { type PagePropsOf, tabSlugOf } from "@getbroccoli/web-sdk/pages";
 import { TabsPanel } from "@getbroccoli/web-sdk/ui";
 import { use, useMemo, useRef } from "react";
 
 import { type ListCount, TabCounts, TabRows } from "./tabRows";
 
-/** One tab's panel; it stays mounted while hidden, so its first list loads and counts the tab. */
-export function TabPart({ element, children }: ComponentRenderProps<{ label: string }>) {
+/** One tab's panel; it stays mounted while hidden, so its first list loads and counts the tab. A tab of another page has none. */
+export function TabPart({ element, children }: ComponentRenderProps<PagePropsOf<"Tab">>) {
   const slug = tabSlugOf(element.props.label);
   const send = use(TabCounts);
   const counted = useRef<object | null>(null);
@@ -33,6 +33,7 @@ export function TabPart({ element, children }: ComponentRenderProps<{ label: str
       },
     };
   }, [slug, send]);
+  if (element.props.page) return null;
   return (
     <TabsPanel value={slug} keepMounted>
       {/* A tab's parts sit apart as a page's do; the wrapper, not the panel, is flex, so a hidden tab stays hidden. */}

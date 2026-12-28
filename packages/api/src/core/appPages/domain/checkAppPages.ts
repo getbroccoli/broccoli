@@ -25,6 +25,7 @@ import {
 } from "../../../utils";
 import { addressShapeOf, paramNamesOf } from "./appPagePath";
 import { pagePatternProblem } from "./pagePatternProblem";
+import { tabLinkProblem } from "./tabLinks";
 
 /** A module as the check reads it: its record types, the app pages it declares and the page actions it registers. */
 export interface AppPageModule extends PageModule {
@@ -51,7 +52,7 @@ export interface CheckedAppPage {
   moduleId: string;
   path: string;
   segments: readonly PathSegment[];
-  menu: (AppPageMenu & { section: NonNullable<AppPageMenu["section"]> }) | null;
+  menu: Omit<AppPageMenu, "section"> | null;
   /** The params that address a record, by name; the other params are plain text. */
   recordParams: Readonly<Record<string, RecordParam>>;
   spec: PageSpec;
@@ -61,7 +62,7 @@ export interface CheckedAppPage {
  * Refuses, naming the module and its page or element, an app page that could not open: a path
  * Broccoli cannot route or another page already answers, a menu entry on a page with params, a
  * param that cannot find its record, a spec the catalog refuses, or a button opening a page or
- * calling an action its module lacks. Returns the pages checked.
+ * calling an action its module lacks, or a tab opening a page it cannot. Returns the pages checked.
  */
 export function checkAppPages(modules: readonly AppPageModule[]): CheckedAppPage[] {
   const checksFor = pageRecordChecks(modules);
@@ -98,19 +99,21 @@ export function checkAppPages(modules: readonly AppPageModule[]): CheckedAppPage
       ) ?? [];
     // A binding names the module's other pages, so it is checked once every page passed.
     problems.throwIfAny();
-    checkBindings(pages, module.pageActions ?? {}, refuse);
+    checkBindings(module, pages, refuse);
     return pages;
   }).flat();
 }
 
 function checkBindings(
+  { id, pageActions = {}, permissions }: AppPageModule,
   pages: readonly CheckedAppPage[],
-  actions: Readonly<Record<string, unknown>>,
   refuse: (reason: string) => Error,
 ): void {
   const paramsByPath = new Map(pages.map((page) => [page.path, paramNamesOf(page.segments)]));
   checkEach(pages, (page) => {
-    const reason = bindingsProblem(page.spec, paramsByPath, (name) => Object.hasOwn(actions, name));
+    const reason =
+      bindingsProblem(page.spec, paramsByPath, (name) => Object.hasOwn(pageActions, name)) ??
+      tabLinkProblem(page.spec, pages, (name) => declaresProfile(id, name, permissions));
     if (reason) throw refuse(`page ${page.path} ${reason}`);
   });
 }
@@ -234,7 +237,6 @@ function checkedMenu(
   return {
     label,
     position,
-    section,
     ...(icon === undefined ? {} : { icon }),
     ...(requiresProfile === undefined ? {} : { requiresProfile }),
   };

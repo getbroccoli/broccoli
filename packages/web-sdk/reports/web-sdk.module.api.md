@@ -101,12 +101,13 @@ export interface MenuItem {
     label: string;
     operation?: string;
     requiresProfile?: string;
+    // @deprecated (undocumented)
     section?: MenuSection;
     // (undocumented)
     to: LinkProps["to"];
 }
 
-// @public
+// @public @deprecated (undocumented)
 type MenuSection = "MAIN" | "MANAGEMENT";
 
 // @public

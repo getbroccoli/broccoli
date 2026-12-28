@@ -23,13 +23,15 @@ export const myInventoryPage: AppPageDeclaration = {
         },
         children: ["tabs"],
       },
-      tabs: { type: "Tabs", props: {}, children: ["mineTab", "teamTab"] },
+      tabs: { type: "Tabs", props: {}, children: ["mineTab", "teamTab", "assetsTab", "modelsTab"] },
       mineTab: { type: "Tab", props: { label: "My assets", count: true }, children: ["mine"] },
       teamTab: {
         type: "Tab",
         props: { label: "My team", count: true, hideWhenEmpty: true },
         children: ["team"],
       },
+      assetsTab: catalogueTab("All assets"),
+      modelsTab: catalogueTab("Models"),
       mine: assetList({
         columns: ["title", "holderSince", "returnBy", "condition"],
         filter: [{ field: "holder", isMe: true }],
@@ -46,6 +48,15 @@ export const myInventoryPage: AppPageDeclaration = {
     },
   },
 };
+
+/** A tab of the catalogue page, for inventory managers. */
+function catalogueTab(label: string) {
+  return {
+    type: "Tab",
+    props: { label, page: "/inventory", requiresProfile: "MANAGER" },
+    children: [],
+  };
+}
 
 /** A read-only asset list whose row opens the holder's view by tag. */
 function assetList(options: {

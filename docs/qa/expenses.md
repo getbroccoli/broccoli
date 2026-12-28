@@ -45,7 +45,10 @@ A manual check of recording, claiming, approving and paying expenses against a d
 
 ## Pay
 
-- [ ] Finance sees Management › Expenses, open on "To pay" with its count; the employee does not.
+- [ ] Expenses is one menu entry. Its tabs are "My expenses" and "My claims"; Finance, an Admin and the Owner also see "Everyone’s claims", open on "To pay" with its count, and "Everyone’s expenses". The totals show on the two "My" tabs only.
+- [ ] A filter on "Everyone’s claims" survives a visit to "Everyone’s expenses" and back; the "My" tabs drop it.
+- [ ] As the employee, `/expenses?tab=everyones-claims` shows My expenses, and `/management/expenses` says the page can't be found.
+- [ ] As Finance, the old address `/management/expenses?view=paid` opens "Everyone’s claims" on "Paid", `/management/expenses?tab=expenses` opens "Everyone’s expenses", and Back doesn't return to the old address.
 - [ ] "Mark paid" by bank transfer is refused for someone without bank details and says what to do; Payroll with a reference goes through.
 - [ ] With the bank details grant removed from the Finance profile, "Paid to" says "You can’t see this" and "Mark paid" by bank transfer says they can't see the person's bank details; Payroll goes through.
 - [ ] The person's own claim under "To pay" says they have no bank details and links to their profile; once added, the notice is gone. Nobody else sees it.
