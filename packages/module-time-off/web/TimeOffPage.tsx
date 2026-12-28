@@ -137,19 +137,21 @@ export function TimeOffPage() {
         </p>
       ) : data && people.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("timeOff.nobodyThisMonth")}</p>
-      ) : data && shown.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("timeOff.nobodyByThatName")}</p>
       ) : (
         data && (
           <>
             <MonthHolidays holidays={holidaysInMonth(people)} />
-            <WhosOutGrid
-              people={shown}
-              range={range}
-              today={companyToday()}
-              onOpen={(timeOff) => setOpenedId(timeOff.id)}
-              onBook={(employeeId, date) => setBooking({ employeeId, date })}
-            />
+            {shown.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("timeOff.nobodyByThatName")}</p>
+            ) : (
+              <WhosOutGrid
+                people={shown}
+                range={range}
+                today={companyToday()}
+                onOpen={(timeOff) => setOpenedId(timeOff.id)}
+                onBook={(employeeId, date) => setBooking({ employeeId, date })}
+              />
+            )}
           </>
         )
       )}

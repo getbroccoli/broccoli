@@ -14,7 +14,9 @@ import { t } from "@/i18n";
 /** The Settings page's AI section: whether receipts may be sent to Broccoli's receipt service. */
 export function AiSettings() {
   const clearCacheForAccess = useClearCacheForAccess();
-  const { data, error, refetch } = useQuery(AiSettingsDocument);
+  const { data: current, previousData, error, refetch } = useQuery(AiSettingsDocument);
+  // A save clears the cache; the switch stays in place, and keeps the focus, until the new answer.
+  const data = current ?? previousData;
   const [save, { loading: saving, error: saveError, payloadError }] =
     usePayloadMutation(SetReceiptReadingDocument);
   const ai = data?.setup.ai;
