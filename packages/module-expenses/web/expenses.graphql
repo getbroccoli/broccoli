@@ -552,6 +552,43 @@ mutation UpdateExpenseSettings($input: UpdateExpenseSettingsInput!) {
   }
 }
 
+query ExpenseExportSettings {
+  expenseExportSettings {
+    payFromName
+    payFromSortCode
+    payFromAccountNumber
+    bacsServiceUserNumber
+    mileageLedgerCode
+    perDiemLedgerCode
+    sage50Standard20
+    sage50Reduced5
+    sage50ZeroRated
+    sage50NoVat
+  }
+}
+
+mutation SaveExpenseExportSettings($input: ExpenseExportSettingsInput!) {
+  expenses {
+    saveExportSettings(input: $input) {
+      settings {
+        payFromName
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
 query ExpenseExchangeRate($currency: String!, $on: Date!, $into: String!) {
   expenseExchangeRate(currency: $currency, on: $on, into: $into) {
     rate

@@ -1,9 +1,9 @@
 // Public values.
 export { attachmentAnswerOf, recordAttachmentsRouter } from "./recordAttachmentsRouter";
 export {
-  csvDownloadOf,
   exportBodySchema,
-  exportInputOf,
+  exportedFile,
+  type RecordExportServices,
   recordExportRouter,
 } from "./recordExportRouter";
 export {

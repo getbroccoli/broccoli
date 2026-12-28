@@ -61,6 +61,15 @@ export {
 } from "./recordPortService";
 export { type ReadLabels } from "./recordExportService";
 export {
+  createRecordExportFormatService,
+  type PastExport,
+  type RecordExportFormat,
+  type RecordExportFormatService,
+  type RecordExportPreview,
+} from "./recordExportFormatService";
+export { recordExportReset } from "./recordExportReset";
+export { type RecordExportSelection } from "./selectedExportRecords";
+export {
   createRecordImportService,
   IMPORT_MAX_COLUMNS,
   IMPORT_MAX_ROWS,

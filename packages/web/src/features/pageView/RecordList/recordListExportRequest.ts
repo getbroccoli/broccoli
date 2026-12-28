@@ -33,12 +33,3 @@ export function recordExportRequestOf({
     fields: [...columns],
   };
 }
-
-/** The message key a refused export shows: the row cap's sentence, or the general failure. */
-export function recordExportErrorKeyOf(
-  code: string | null | undefined,
-): "processes.list.exportTooManyRows" | "processes.list.exportFailed" {
-  return code === "too_many_rows"
-    ? "processes.list.exportTooManyRows"
-    : "processes.list.exportFailed";
-}

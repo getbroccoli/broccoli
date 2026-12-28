@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { dateTimeText } from "@getbroccoli/web-sdk/format";
 import { Markdown } from "@getbroccoli/web-sdk/markdown";
 import { ReadOnlyRecordAttachments } from "@getbroccoli/web-sdk/records";
 import { SECTION_LABEL } from "@getbroccoli/web-sdk/tasks";
@@ -6,7 +7,6 @@ import { Button } from "@getbroccoli/web-sdk/ui";
 
 import type { TaskPanelQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
-import { dateTimeText } from "@/lib/dateTimeText";
 
 import { formatTaskDay, personName, taskOutcome } from "../taskText";
 import { TaskApprovalDecision } from "./TaskApprovalDecision";

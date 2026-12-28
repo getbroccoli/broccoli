@@ -10,28 +10,23 @@ import {
   MAX_UPLOADED_FILE_BYTES,
   parseUploadedFileName,
 } from "../files";
-import type { RecordAttachmentService, RecordImportService, RecordPortService } from "./app";
-import {
-  EXPORT_TOO_MANY_ROWS_MESSAGE,
-  type ImportRowReview,
-  recordExportRefusalOf,
-} from "./domain";
+import type { RecordAttachmentService, RecordImportService } from "./app";
+import type { ImportRowReview } from "./domain";
 import {
   attachmentAnswerOf,
-  csvDownloadOf,
   exportBodySchema,
-  exportInputOf,
+  exportedFile,
   IMPORT_REQUESTS_PER_MINUTE,
   importMappingSchema,
   MAX_IMPORT_FILE_BYTES,
+  type RecordExportServices,
 } from "./http";
 
-export interface RecordFileServices {
+export interface RecordFileServices extends RecordExportServices {
   /** Complete, so an operation can name the record types it works with. */
   registry: RecordTypeRegistry;
   attachments: RecordAttachmentService;
   imports: RecordImportService;
-  port: RecordPortService;
 }
 
 /** What a person does with files on any record, as their agent runs it. */
@@ -39,7 +34,7 @@ export function recordFileOperations(services: RecordFileServices): FileOperatio
   return [
     ...attachmentOperations(services),
     ...importOperations(services.imports),
-    exportOperation(services.port),
+    exportOperation(services),
   ];
 }
 
@@ -145,21 +140,13 @@ function importOperations(imports: RecordImportService): FileOperation[] {
   ];
 }
 
-function exportOperation(port: RecordPortService): FileOperation {
+function exportOperation(services: RecordExportServices): FileOperation {
   return fileDownload({
     name: "recordExports.download",
     description:
-      "Downloads the records of one type you may read, at most 10,000, as a CSV spreadsheet. filter, search, order and fields work as in a list of records.",
+      "Downloads records you may read, at most 10,000, as a file: give recordType for a CSV spreadsheet of a list, where filter, search, order and fields work as in a list of records, or format for one that recordExportFormats names, such as the file an accounting app imports. Look at recordExportPreview before you download a format: the download remembers its records as exported, and later exports in that format leave them out unless includeExported is true.",
     values: exportBodySchema,
-    run: async (ctx: SecurityContext, values) => {
-      try {
-        const { recordType, input } = exportInputOf(values);
-        return csvDownloadOf(await port.exportRecords(ctx, recordType, input));
-      } catch (error) {
-        if (recordExportRefusalOf(error) !== "too_many_rows") throw error;
-        throw new ApplicationError("CONFLICT", EXPORT_TOO_MANY_ROWS_MESSAGE);
-      }
-    },
+    run: (ctx: SecurityContext, values) => exportedFile(services, ctx, values),
   });
 }
 

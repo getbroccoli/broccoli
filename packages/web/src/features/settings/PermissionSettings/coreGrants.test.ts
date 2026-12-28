@@ -18,6 +18,19 @@ it("labels a bank account core grant with its action, scope, object and module",
   );
 });
 
+it("names the sensitive fields a core grant on people reads", () => {
+  const grant = {
+    object: "employee",
+    actions: ["read"],
+    scope: "all",
+    sensitiveFields: ["acme.example.payrollNumber"],
+  };
+
+  expect(coreGrantLabel(grant, "acme.example.FINANCE")).toBe(
+    "View · Everyone · People, Payroll number · from Example",
+  );
+});
+
 it("labels several actions of a bank account core grant", () => {
   const grant = { object: "bank_account", actions: ["read", "update"], scope: "all" };
 

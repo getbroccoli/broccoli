@@ -1,2 +1,2 @@
 // Public types.
-export type { BankAccountDigits, BankAccounts } from "./bankAccountsHandle";
+export type { BankAccountDetails, BankAccountDigits, BankAccounts } from "./bankAccountsHandle";

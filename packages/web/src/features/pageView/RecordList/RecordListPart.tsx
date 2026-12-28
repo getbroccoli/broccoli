@@ -16,7 +16,7 @@ import { RecordListData } from "./RecordListData";
 import { RecordListViewsRow } from "./RecordListViewsRow";
 import { recordListSearchActions } from "./recordListSearchActions";
 import { recordListSearchNoticeOf } from "./recordListSearchNoticeOf";
-import { canExportOf, plainListMenuShows } from "./plainListMenu";
+import { plainListMenuShows } from "./plainListMenu";
 import { recordListToolbar, reopeningList } from "./recordListToolbar";
 import { useRowCheck, useRowPick } from "./rowControls";
 import { recordListColumns } from "./recordListColumns";
@@ -27,6 +27,7 @@ import { hasFilterBar } from "./listQueryOf";
 import { useRecordList } from "./useRecordList";
 import { shownRowsOf } from "./recordListGroups";
 import { useRecordListBulk } from "./useRecordListBulk";
+import { useRecordListExports } from "./useRecordListExports";
 import { useRecordListId } from "./useSavedRecordListView";
 import { listViewWidthsId } from "./listViewLayout";
 
@@ -80,6 +81,7 @@ export function RecordListPart({
     resetPending,
   );
   const imports = useImportSheet(type);
+  const exports = useRecordListExports(element.props.recordType, type, listState);
   const fields = columnsFieldsOf(columns, type);
   const labels = useLinkedLabels(fields, rows);
   const failed =
@@ -153,7 +155,7 @@ export function RecordListPart({
           filterBar,
           searchHint: searchHintOf(type?.fields ?? [], type?.titleField),
           searchPlaceholder: filterBar ? searchPlaceholderOf(type) : undefined,
-          recordType: canExportOf(type, refused) ? element.props.recordType : undefined,
+          ...exports.toolbar,
           onImport: imports.open,
           // A list whose only control is the "…" menu keeps its buttons beside it.
           actions: !ownControls && listActions,
@@ -225,6 +227,7 @@ export function RecordListPart({
       {toolbar && showsToolbar && !inCard && <TableToolbar {...toolbar} />}
       {showResults && (emptyLine ? emptyList : list)}
       {imports.sheet}
+      {exports.panel}
     </div>
   );
 }

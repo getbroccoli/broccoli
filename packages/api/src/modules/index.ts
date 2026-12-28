@@ -14,7 +14,7 @@ import {
 import type { RecordType, RecordTypeRegistration } from "@getbroccoli/sdk/records";
 
 import { createAiSettingsService, createOwnerService } from "../core/instance";
-import { type CustomFields, customFieldsManifest } from "../core/customFields";
+import { customFieldsManifest } from "../core/customFields";
 import { SANDBOX_JOURNAL } from "../core/db";
 import { findPendingJobValues } from "../core/jobs";
 import { createLabelService, labelsManifest, withLabels } from "../core/labels";
@@ -50,6 +50,7 @@ import { perRequest } from "../core/graphql";
 import { fetchBytes } from "../utils";
 import {
   checkHistoryCauses,
+  checkRecordExports,
   checkRecordPorts,
   createReceiptReadService,
   createRecordsHandle,
@@ -59,6 +60,7 @@ import {
   registrationOf,
 } from "../core/records";
 import { bankAccountsHandle } from "./bankAccountsHandle";
+import { recordCustomFields } from "./recordCustomFields";
 import { createHolidayService, holidaysModule } from "./holidays";
 import { boundNotifications } from "./boundNotifications";
 import { createClearWorkspace } from "./clearWorkspace";
@@ -126,7 +128,7 @@ import type { ModuleSettings } from "./moduleSettings";
 export type { ModuleSettings } from "./moduleSettings";
 
 export type { OptionalModule };
-export { createClearWorkspace, createOptionalModules };
+export { createClearWorkspace, createOptionalModules, recordCustomFields };
 
 /** Task subjects that are no module's record type, so turning a module off never hides them. */
 const CORE_TASK_SUBJECTS = new Set([SANDBOX_REVIEW_RECORD_TYPE, "user", "public_visitor"]);
@@ -176,7 +178,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
       registrationOf(allRecordTypes, recordType as RecordType)?.canonicalId(recordId) ?? null,
   });
   // Built below; a call reaches it only once the start finished.
-  const setFields: CustomFields["setFields"] = (...args) => customFields.setFields(...args);
+  const recordFields = recordCustomFields(() => customFields);
   // Names a history line's author by the employee behind their user, for the handle and GraphQL.
   const recordAuthorEmployees = createRecordAuthorEmployees(core);
   const attachments = attachmentDeps(core);
@@ -193,7 +195,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     core.orm,
     () => allRecordTypes,
     attachments,
-    setFields,
+    recordFields,
     employees,
     () => labels,
     recordAuthorEmployees,
@@ -302,7 +304,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
   // The actions process steps may run, registered by the modules that own them.
   const actions = collectRegistrations<ProcessActionRegistration<unknown>>("process action", [
     notifications.actions,
-    recordProcessActions({ setFields, recordTypes: recordTypesWithFields }),
+    recordProcessActions({ setFields: recordFields.setFields, recordTypes: recordTypesWithFields }),
     ...optionalModules.flatMap((module) => (module.processActions ? [module.processActions] : [])),
   ]);
   // The events that may start a process, registered by the modules that publish them.
@@ -508,6 +510,13 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     pages: appPages,
   });
   const pages = appPagesModule(appPages);
+  const exportingModules = [
+    ...manifests
+      .filter((manifest) => !optionalModules.includes(manifest))
+      .map(({ name, recordExports }) => ({ id: name, recordExports })),
+    ...moduleDeclarations,
+  ];
+  const exportFormats = problems.need(() => checkRecordExports(exportingModules, allRecordTypes));
   problems.throwIfAny();
   const sandboxPeople = createSandboxPeopleService(core.orm, profiles);
   const allManifests: BuiltInModuleManifest[] = [
@@ -524,11 +533,12 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
       companyCurrency,
       {
         decisions: aiSettings.decisions,
-        setFields,
+        setFields: recordFields.setFields,
         customFieldIds: (recordType) => customFields.activeFields(recordType).map(({ id }) => id),
         customFieldErrors: customFields.errorsOf,
         employees,
       },
+      exportFormats,
     ),
     pages,
   ];

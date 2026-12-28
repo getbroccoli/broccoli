@@ -7,6 +7,7 @@ export {
   weekdayDay,
   weekdayDayMonth,
 } from "./formatDate";
+export { dateTimeText } from "./dateTimeText";
 export { formatDayCount, formatDays } from "./formatDays";
 export { formatMoney, formatNumber } from "./formatNumber";
 export {

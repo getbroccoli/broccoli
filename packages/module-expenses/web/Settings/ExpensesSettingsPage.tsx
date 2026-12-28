@@ -13,19 +13,29 @@ import {
 } from "../__generated__/graphql";
 import { type ExpensesSettingsSearch, expensesSettingsSearch } from "../expensesSettingsSearch";
 import { t } from "../i18n";
+import { keepTabInSight, showFocusedTab } from "../keepTabInSight";
 
 import { CategorySheet } from "./CategorySheet";
 import { ExpenseOptions } from "./ExpenseOptions";
+import { ExportSettings } from "./ExportSettings";
 import { ForeignTolerance } from "./ForeignTolerance";
 import { LIMIT_ACTION_TEXT } from "./limitActionText";
 import { MileageRates } from "./MileageRates";
 import { PerDiemRates } from "./PerDiemRates";
 import { ReceiptReadingSetting } from "./ReceiptReadingSetting";
 
+const TABS = [
+  { value: "options", label: "settings.expenses.tab.options" },
+  { value: "categories", label: "settings.expenses.tab.categories" },
+  { value: "mileage", label: "settings.expenses.tab.rates" },
+  { value: "perDiem", label: "settings.perDiem.tab" },
+  { value: "exports", label: "settings.exports.tab" },
+] as const;
+
 /** Null: a new category. */
 type Editing = { category: ExpenseCategoryPartsFragment | null } | null;
 
-/** The Expenses settings: options, categories, and the mileage and per diem rates the company pays. */
+/** The Expenses settings: options, categories, the mileage and per diem rates the company pays, and what exports write. */
 export function ExpensesSettingsPage() {
   // Read again: the router keeps a value the route's own reading dropped.
   const search = expensesSettingsSearch(useSearch({ from: "/_authenticated/settings/expenses" }));
@@ -50,36 +60,22 @@ export function ExpensesSettingsPage() {
         }}
         className="pb-6"
       >
-        <TabsList aria-label={t("settings.expenses.title")}>
-          <TabsTab
-            value="options"
-            nativeButton={false}
-            render={<Link to="/settings/expenses" search={{}} />}
-          >
-            {t("settings.expenses.tab.options")}
-          </TabsTab>
-          <TabsTab
-            value="categories"
-            nativeButton={false}
-            render={<Link to="/settings/expenses" search={{ tab: "categories" }} />}
-          >
-            {t("settings.expenses.tab.categories")}
-          </TabsTab>
-          <TabsTab
-            value="mileage"
-            nativeButton={false}
-            render={<Link to="/settings/expenses" search={{ tab: "mileage" }} />}
-          >
-            {t("settings.expenses.tab.rates")}
-          </TabsTab>
-          <TabsTab
-            value="perDiem"
-            nativeButton={false}
-            render={<Link to="/settings/expenses" search={{ tab: "perDiem" }} />}
-          >
-            {t("settings.perDiem.tab")}
-          </TabsTab>
-        </TabsList>
+        <div className="overflow-x-auto">
+          <TabsList aria-label={t("settings.expenses.title")} className="min-w-max">
+            {TABS.map(({ value, label }) => (
+              <TabsTab
+                key={value}
+                ref={value === tab ? keepTabInSight : undefined}
+                onFocus={showFocusedTab}
+                value={value}
+                nativeButton={false}
+                render={<Link to="/settings/expenses" search={searchOf(value)} />}
+              >
+                {t(label)}
+              </TabsTab>
+            ))}
+          </TabsList>
+        </div>
       </Tabs>
       {tab === "options" ? (
         <div className="flex max-w-3xl flex-col gap-8">
@@ -91,6 +87,8 @@ export function ExpensesSettingsPage() {
         <MileageRates />
       ) : tab === "perDiem" ? (
         <PerDiemRates />
+      ) : tab === "exports" ? (
+        <ExportSettings />
       ) : (
         <ExpenseCategories categories={data?.expenseCategories} loading={loading} />
       )}
@@ -195,6 +193,7 @@ function searchOf(tab: string): ExpensesSettingsSearch {
   if (tab === "mileage") return { tab: "mileage" };
   if (tab === "categories") return { tab: "categories" };
   if (tab === "perDiem") return { tab: "perDiem" };
+  if (tab === "exports") return { tab: "exports" };
   return {};
 }
 

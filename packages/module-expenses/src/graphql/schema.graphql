@@ -544,6 +544,8 @@ type Query {
   perDiemRates(search: String): [PerDiemPlace!]!
   "The UK rates and meal percents. Any signed-in person."
   perDiemSettings: PerDiemSettings!
+  "What export formats write about the company. Needs expenses settings."
+  expenseExportSettings: ExpenseExportSettings!
   "The claims the caller may read, newest first. Statuses, people, submitted days and labels narrow it."
   expenseClaims(
     statuses: [ExpenseClaimStatus!]
@@ -611,6 +613,44 @@ type ExpenseForeign {
   source: ExpenseForeignSource!
   rateDate: Date!
   flag: ExpenseForeignFlag
+}
+
+"The account the company pays from and the codes its accounting product uses. Null means not set."
+type ExpenseExportSettings {
+  payFromName: String
+  "Six digits. A change may have spaces or dashes."
+  payFromSortCode: String
+  "Eight digits."
+  payFromAccountNumber: String
+  "Six digits, for a company that sends its own Bacs files."
+  bacsServiceUserNumber: String
+  "Mileage and per diem have no category to take a ledger code from."
+  mileageLedgerCode: String
+  perDiemLedgerCode: String
+  "The Sage 50 tax code of each VAT rate, such as T1."
+  sage50Standard20: String
+  sage50Reduced5: String
+  sage50ZeroRated: String
+  sage50NoVat: String
+}
+
+"A setting left out stays as it is; null or blank text clears it. The account paid from is its name, sort code and number together, or none."
+input ExpenseExportSettingsInput {
+  payFromName: String
+  "Six digits. A change may have spaces or dashes."
+  payFromSortCode: String
+  "Eight digits."
+  payFromAccountNumber: String
+  "Six digits, for a company that sends its own Bacs files."
+  bacsServiceUserNumber: String
+  "Mileage and per diem have no category to take a ledger code from."
+  mileageLedgerCode: String
+  perDiemLedgerCode: String
+  "The Sage 50 tax code of each VAT rate, such as T1."
+  sage50Standard20: String
+  sage50Reduced5: String
+  sage50ZeroRated: String
+  sage50NoVat: String
 }
 
 "The expenses settings a signed-in person can read."
@@ -881,6 +921,11 @@ type PerDiemSettingsSavePayload {
   error: PerDiemSaveError
 }
 
+type ExpenseExportSettingsSavePayload {
+  settings: ExpenseExportSettings
+  error: ExpenseSettingsSaveError
+}
+
 type MileageRatesSavePayload {
   rates: [MileageRate!]
   error: MileageRatesSaveError
@@ -959,6 +1004,8 @@ type ExpensesMutations {
   savePerDiemRates(input: PerDiemRatesInput!): PerDiemRatesSavePayload!
   "Sets the UK rates and meal percents. Needs expenses settings."
   savePerDiemSettings(input: PerDiemSettingsInput!): PerDiemSettingsSavePayload!
+  "Sets the named export settings and keeps the others. Needs expenses settings."
+  saveExportSettings(input: ExpenseExportSettingsInput!): ExpenseExportSettingsSavePayload!
   "Admins: sets how far a card rate may differ from the ECB rate before a warning."
   updateExpenseSettings(input: ExpenseSettingsInput!): ExpenseSettingsSavePayload!
 }

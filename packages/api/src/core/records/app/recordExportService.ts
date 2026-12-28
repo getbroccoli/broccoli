@@ -11,24 +11,20 @@ import type {
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
-  EXPORT_MAX_ROWS,
-  ExportTooManyRowsError,
   RECORD_EXPORT_CREATED_BY,
   exportFileNameOf,
   fieldValuesOf,
-  parseRecordListArgs,
   personIdsOf,
   recordExportCellsOf,
   recordExportColumnsOf,
   recordExportFieldNamesOf,
-  recordExportRefusalOf,
-  registrationOf,
   type RecordExportColumn,
   type RecordExportLookups,
   type RecordListInput,
-  type RecordListParsing,
 } from "../domain";
+import { loggedRecordExport, type RecordExportLogger } from "./loggedRecordExport";
 import { readLinkTitles } from "./readLinkTitles";
+import { readListedRecords } from "./readListedRecords";
 import type { RecordHistoryReaderService } from "./recordHistoryReaderService";
 import type { ReadEmployeeNames } from "./recordPortService";
 import type { ReadEmployeesByUser } from "./recordsHandle";
@@ -38,13 +34,6 @@ export type ReadLabels = (
   ctx: SecurityContext,
   options: { includeArchived?: boolean },
 ) => Promise<readonly Label[]>;
-
-/** The log lines one export writes: identifiers and outcomes only, never contents. */
-export interface RecordExportLogger {
-  info: (fields: Record<string, unknown>, message: string) => void;
-  warn: (fields: Record<string, unknown>, message: string) => void;
-  error: (fields: Record<string, unknown>, message: string) => void;
-}
 
 /** What an export reads besides the port's rows: people, labels, links and history authors. */
 export interface RecordExportWiring {
@@ -89,32 +78,11 @@ export function createRecordExportService(
   dependencies: RecordExportDependencies,
 ): RecordExportService {
   return {
-    exportRecords: (ctx, recordType, input) => loggedExport(dependencies, ctx, recordType, input),
+    exportRecords: (ctx, recordType, input) =>
+      loggedRecordExport(dependencies.logger, ctx, { recordType }, () =>
+        exportFileOf(dependencies, ctx, recordType, input),
+      ),
   };
-}
-
-async function loggedExport(
-  dependencies: RecordExportDependencies,
-  ctx: SecurityContext,
-  recordType: RecordType,
-  input: RecordExportInput,
-): Promise<RecordExportResult> {
-  try {
-    const exported = await exportFileOf(dependencies, ctx, recordType, input);
-    dependencies.logger.info(
-      {
-        userId: userIdOf(ctx),
-        recordType,
-        rowCount: exported.rowCount,
-        outcome: "exported",
-      },
-      "Record export",
-    );
-    return exported;
-  } catch (error) {
-    logExportFailure(dependencies.logger, ctx, recordType, error);
-    throw error;
-  }
 }
 
 async function exportFileOf(
@@ -126,10 +94,7 @@ async function exportFileOf(
   const port = await dependencies.readablePortOf(ctx, recordType);
   const names = recordExportFieldNamesOf(port.fields, input.fields ?? null);
   const columns = recordExportColumnsOf(port.fields, names);
-  const checked = parseRecordListArgs(port.fields, input, parsingOf(ctx, dependencies.registry));
-  const page = await port.list(ctx, { ...checked, first: EXPORT_MAX_ROWS, after: null });
-  if (page.pageInfo.hasNextPage) throw new ExportTooManyRowsError();
-  const rows = page.edges.map(({ node }) => node);
+  const rows = await readListedRecords(ctx, dependencies.registry, port, input);
   const lookups = await lookupsOf(dependencies, ctx, recordType, columns, rows);
   const table = [
     columns.map(({ label }) => label),
@@ -139,14 +104,6 @@ async function exportFileOf(
     name: exportFileNameOf(port.labelPlural),
     text: csvTextOf(table),
     rowCount: rows.length,
-  };
-}
-
-function parsingOf(ctx: SecurityContext, registry: RecordTypeRegistry): RecordListParsing {
-  return {
-    employeeId: ctx.user?.employeeId ?? null,
-    canonicalId: (type, id) =>
-      registrationOf(registry, type as RecordType)?.canonicalId(id) ?? null,
   };
 }
 
@@ -224,23 +181,4 @@ function creatorUserIdsOf(
     if ((kind === "SIGNED_IN_USER" || kind === "CONNECTED_AGENT") && id) ids.add(id);
   }
   return [...ids];
-}
-
-function userIdOf(ctx: SecurityContext): string | null {
-  return ctx.user?.userId ?? null;
-}
-
-function logExportFailure(
-  logger: RecordExportLogger,
-  ctx: SecurityContext,
-  recordType: RecordType,
-  error: unknown,
-): void {
-  const ids = { userId: userIdOf(ctx), recordType };
-  const code = recordExportRefusalOf(error);
-  if (code) {
-    logger.warn({ ...ids, outcome: "refused", code }, "Record export refused");
-  } else {
-    logger.error({ ...ids, outcome: "failed" }, "Record export failed");
-  }
 }

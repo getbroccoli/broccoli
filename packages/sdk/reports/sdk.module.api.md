@@ -80,6 +80,7 @@ export interface ModuleContribution extends ModuleManifest {
     parts?: Partial<ModuleParts>;
     processActions?: ProcessActionRegistrations;
     processes?: readonly ProcessDeclaration[];
+    recordExports?: Readonly<Record<string, RecordExportRegistration>>;
     // (undocumented)
     recordTypes?: RecordTypeRegistry;
     triggeringEvents?: Readonly<Record<string, TriggeringEventRegistration>>;

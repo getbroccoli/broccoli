@@ -376,7 +376,7 @@ test("exports 10,000 rows and refuses the 10,001st", async ({ orm }) => {
     port.exportRecords(SYSTEM, ITEM_TYPE, { fields: ["reference"] }),
   ).rejects.toMatchObject({
     name: "ExportTooManyRowsError",
-    code: "too_many_rows",
+    code: "CONFLICT",
     message: "This export has more than 10,000 rows. Narrow the filters and try again.",
   });
 });

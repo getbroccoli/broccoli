@@ -2,8 +2,9 @@ import type { ModuleProfile } from "@getbroccoli/sdk/security";
 
 import { CLAIM } from "./claimRecordType";
 import { EXPENSE } from "./expenseRecordType";
+import { PAYROLL_NUMBER } from "./exports/personFields";
 
-/** Who pays claims: every claim and claimed expense, and everyone's bank details. */
+/** Who pays claims: every claim and claimed expense, and everyone's bank details and payroll number. */
 export const FINANCE_PROFILE: ModuleProfile = {
   key: "expenses.FINANCE",
   label: "Finance",
@@ -19,6 +20,13 @@ export const FINANCE_PROFILE: ModuleProfile = {
       object: "bank_account",
       actions: ["read"],
       scope: "all",
+    },
+    {
+      key: "expenses.payroll_number.read.all",
+      object: "employee",
+      actions: ["read"],
+      scope: "all",
+      sensitiveFields: [PAYROLL_NUMBER],
     },
   ],
 };

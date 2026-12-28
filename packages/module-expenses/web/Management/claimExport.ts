@@ -2,11 +2,13 @@ import type { ManagementSearch } from "../managementSearch";
 
 import { claimQueryOf, type ClaimViewName } from "./claimFilters";
 
+export const CLAIM_RECORD_TYPE = "expenses.Claim";
+
 /** The core export of one row per claim, for the same claims the list shows. */
 export function claimExportOf(search: ManagementSearch, view: ClaimViewName) {
   const query = claimQueryOf(search, view);
   return {
-    recordType: "expenses.Claim",
+    recordType: CLAIM_RECORD_TYPE,
     filter: [
       ...(query.statuses
         ? [{ field: "status", inJson: query.statuses.map((status) => status.toLowerCase()) }]

@@ -6,6 +6,7 @@ import packageJson from "../package.json" with { type: "json" };
 
 import { expenseAgentTools } from "./agent";
 import {
+  accountingExports,
   CLAIM,
   claimPaidEmail,
   createCategoryService,
@@ -13,6 +14,8 @@ import {
   createClaimService,
   createExpenseCheckService,
   createExpenseService,
+  createExpensesHandle,
+  createExportSettingsService,
   createOwnTotalsService,
   createPayoutService,
   createSettingsService,
@@ -23,24 +26,30 @@ import {
   expenseSentBackEmail,
   expensesDemo,
   expensesRecordTypes,
+  type ExpensesDependencies,
+  type ExpensesHandle,
   FINANCE_PROFILE,
   applyReceiptReads,
   createSameReceiptService,
   finishClaimApprovals,
   moveClaimsToNewManager,
   MANAGE_SETTINGS,
+  PAYROLL_NUMBER,
+  paymentExports,
   paymentUndoneEmail,
+  PERSON_FIELDS,
 } from "./app";
 import { createResolvers } from "./graphql";
 
 // Public values.
 export { expensesMigrations } from "./migrations";
+export type { ExpensesHandle } from "./app";
 
 const EXPENSES = "expenses";
 
 /**
  * Who may do what with expenses: everyone their own, claims included; managers the claims of
- * their reports and the shared expenses in them; admins the categories.
+ * their reports and the shared expenses in them; admins the categories and payroll numbers.
  */
 export const expensesPermissions: ModulePermissions = {
   operations: [
@@ -48,7 +57,7 @@ export const expensesPermissions: ModulePermissions = {
       key: MANAGE_SETTINGS,
       label: "Expenses settings",
       description:
-        "Change expense categories, mileage rates, the foreign rate tolerance and the checks on a claim.",
+        "Change expense categories, mileage rates, the foreign rate tolerance, the checks on a claim, and the account and codes exports use.",
     },
   ],
   grants: {
@@ -75,6 +84,15 @@ export const expensesPermissions: ModulePermissions = {
       { key: `${CLAIM}.read.own`, object: CLAIM, actions: ["read"], scope: "self" },
       { key: `${CLAIM}.read.reports`, object: CLAIM, actions: ["read"], scope: "all_reports" },
     ],
+    ADMIN: [
+      {
+        key: `${PAYROLL_NUMBER}.manage`,
+        object: "employee",
+        actions: ["read", "update"],
+        scope: "all",
+        sensitiveFields: [PAYROLL_NUMBER],
+      },
+    ],
   },
   profiles: [FINANCE_PROFILE],
 };
@@ -87,6 +105,15 @@ const historyCauses = {
   [`${EXPENSES}.sent_back`]: "Sent back",
 };
 
+/** A claim's expenses are decided, and a receipt reading applied, before that transaction commits. */
+function finishBeforeCommit(deps: ExpensesDependencies): BeforeCommitHandler {
+  return async (tx, events) => {
+    await finishClaimApprovals(deps)(tx, events);
+    await moveClaimsToNewManager(deps)(tx, events);
+    await applyReceiptReads(deps)(tx, events);
+  };
+}
+
 /**
  * Expenses: people record what they paid for, split into lines with VAT, and claim it back once
  * their manager approves.
@@ -96,28 +123,28 @@ export const expensesModule = defineModule({
   version: "0.1.0",
   sdkRange: packageJson.peerDependencies["@getbroccoli/sdk"],
   dependsOn: ["employees", "records", "approvals", "tasks"],
-  create: ({ readSdl, perRequest, orm, employees, records, ...dependencies }) => {
-    const sameReceipts = createSameReceiptService({ orm, employees, records });
-    const checks = createExpenseCheckService({ orm, records, ...dependencies, sameReceipts });
-    const categories = createCategoryService({ orm, logger: dependencies.logger });
-    const settings = createSettingsService({ orm, ...dependencies });
-    const expenses = createExpenseService({ orm, employees, records, ...dependencies });
-    const claims = createClaimService({ orm, employees, records, ...dependencies, checks });
-    const payouts = createPayoutService({ orm, employees, records, ...dependencies });
+  create: ({ readSdl, perRequest, ...deps }) => {
+    const { orm, records } = deps;
+    const sameReceipts = createSameReceiptService(deps);
+    const checks = createExpenseCheckService({ ...deps, sameReceipts });
+    const categories = createCategoryService(deps);
+    const expenses = createExpenseService(deps);
+    const claims = createClaimService({ ...deps, checks });
     return {
       name: EXPENSES,
       typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql"),
       resolvers: createResolvers({
         categories,
-        settings,
+        settings: createSettingsService(deps),
+        exportSettings: createExportSettingsService(deps),
         expenses,
         claims,
         checks,
-        lines: createClaimLineExport({ orm, employees, logger: dependencies.logger }),
-        payouts,
+        lines: createClaimLineExport(deps),
+        payouts: createPayoutService(deps),
         sameReceipts,
-        totals: createOwnTotalsService({ orm, ...dependencies }),
-        tasks: dependencies.tasks,
+        totals: createOwnTotalsService(deps),
+        tasks: deps.tasks,
         perRequest,
       }),
       emailTemplates: {
@@ -134,21 +161,14 @@ export const expensesModule = defineModule({
           approvalDetails: expenseApprovalDetails(orm),
         },
       },
-      // A claim's expenses are decided, and a receipt reading is applied, before that transaction commits.
-      eventsBeforeCommit: (async (tx, events) => {
-        await finishClaimApprovals({ records, ...dependencies })(tx, events);
-        await moveClaimsToNewManager({ employees, ...dependencies })(tx, events);
-        await applyReceiptReads(dependencies)(tx, events);
-      }) satisfies BeforeCommitHandler,
+      eventsBeforeCommit: finishBeforeCommit(deps),
+      fields: PERSON_FIELDS,
+      recordExports: { ...accountingExports(deps), ...paymentExports(deps) },
+      exports: createExpensesHandle(deps) satisfies ExpensesHandle,
       permissions: expensesPermissions,
       historyCauses,
       parts: {
-        demo: expensesDemo({
-          records,
-          companyCurrency: dependencies.companyCurrency,
-          logger: dependencies.logger,
-          exchangeRates: dependencies.exchangeRates,
-        }),
+        demo: expensesDemo(deps),
         agentTools: expenseAgentTools({ expenses, claims, records, categories }),
       },
     };

@@ -43,6 +43,9 @@ export function currencyLabelOf(code: string): string;
 export function dateRange(from: string, until: string): string;
 
 // @public
+export function dateTimeText(instant: string): string;
+
+// @public
 export function dayMonthYear(date: string): string;
 
 export { differsFromReference }

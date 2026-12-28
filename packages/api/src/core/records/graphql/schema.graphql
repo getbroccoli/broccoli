@@ -215,6 +215,139 @@ type Query {
     "Only these fields in valuesJson; all of them when absent."
     fields: [String!]
   ): [RecordRow!]!
+  "The export formats a type's records go out in and the caller may use, such as the file an accounting app imports; empty when there is none. recordExportPreview shows what a file would hold."
+  recordExportFormats(
+    "A record type without a dot in capitals, such as EMPLOYEE or TIME_OFF; a namespaced one in its exact case, such as acme.fleet.Job."
+    recordType: String!
+  ): [RecordExportFormat!]!
+  "What an export in one format would hold, and what is wrong with it, without making a file or remembering its records. Refused when the caller may not use the format, when a picked record is gone or unreadable, over 10000 records or rows, and as invalid input, naming the format's input, for a missing or malformed answer."
+  recordExportPreview(selection: RecordExportSelection!): RecordExportPreview!
+  "Exports of a type's records in formats the caller may use, newest first, whoever made them. Files are not kept: downloading one again makes it from today's records."
+  pastRecordExports(
+    "A record type without a dot in capitals, such as EMPLOYEE or TIME_OFF; a namespaced one in its exact case, such as acme.fleet.Job."
+    recordType: String!
+    "Page size, 1 to 10000."
+    first: Int = 50
+    after: String
+  ): PastRecordExportConnection!
+}
+
+"A file format one type's records can be exported in."
+type RecordExportFormat {
+  "Its registered name, such as acme.fleet.csv."
+  name: ID!
+  "The name people pick it by, such as Fleet insurer CSV."
+  label: String!
+  "What one row holds, shown after the count of records."
+  summary: String!
+  "What it asks before it can make a file, in the order to ask."
+  inputs: [RecordExportInput!]!
+  "A sentence to show before the download; null for none."
+  note: String
+  "True for a plain list, whose exported records are not remembered."
+  plain: Boolean!
+}
+
+"One question an export format asks."
+type RecordExportInput {
+  "Its key in inputsJson."
+  name: String!
+  label: String!
+  kind: RecordExportInputKind!
+}
+
+enum RecordExportInputKind {
+  "A day, as YYYY-MM-DD."
+  DATE
+}
+
+"The records an export holds and the answers its format needs."
+input RecordExportSelection {
+  "One that recordExportFormats names, in its exact case."
+  format: ID!
+  "An answer to each of the format's inputs by name, such as `{ \"paymentDate\": \"2027-01-29\" }`."
+  inputsJson: JSON
+  "The records to export, at most 10000, in this order; the conditions below pick them when absent."
+  recordIds: [ID!]
+  "Conditions every record meets, as records takes them."
+  filter: [RecordFieldFilter!]
+  "Whitespace-separated words, as records takes them."
+  search: String
+  order: RecordOrder
+  "True to export again the records an earlier export in this format held; they are left out when absent."
+  includeExported: Boolean
+  "Records to leave out, such as those a problem names."
+  leaveOutRecordIds: [ID!]
+}
+
+"What an export would hold."
+type RecordExportPreview {
+  "The records it holds, in the file's order; a download of these recordIds holds nothing else."
+  recordIds: [ID!]!
+  "How many records it holds."
+  recordCount: Int!
+  "How many of the picked records an earlier export in this format held."
+  exportedCount: Int!
+  headers: [String!]!
+  "The first 50 rows, a cell for each header; null is a missing value and empty text one the format leaves empty."
+  rows: [[String]!]!
+  "How many rows the whole file holds."
+  rowCount: Int!
+  "The columns with missing values, and on how many rows."
+  emptyColumns: [RecordExportEmptyColumn!]!
+  problems: [RecordExportProblem!]!
+  "What else the format says about the file, such as the account it pays from."
+  facts: [RecordExportFact!]!
+}
+
+type RecordExportEmptyColumn {
+  header: String!
+  rowCount: Int!
+}
+
+"Something wrong with an export."
+type RecordExportProblem {
+  "A sentence to show."
+  message: String!
+  "The records to leave out to be rid of it; empty when it is about the whole file."
+  recordIds: [ID!]!
+  "True when the file cannot be downloaded until it is solved."
+  blocks: Boolean!
+}
+
+"One thing a format says about the file, with a link to where it is set."
+type RecordExportFact {
+  label: String!
+  text: String!
+  link: RecordExportLink
+}
+
+type RecordExportLink {
+  label: String!
+  "A path in the app."
+  to: String!
+}
+
+"An export someone downloaded."
+type PastRecordExport {
+  id: ID!
+  "The format's registered name."
+  format: ID!
+  "The format's name as people pick it."
+  label: String!
+  recordCount: Int!
+  exportedBy: RecordChangeAuthor!
+  exportedAt: DateTime!
+}
+
+type PastRecordExportEdge {
+  cursor: String!
+  node: PastRecordExport!
+}
+
+type PastRecordExportConnection {
+  edges: [PastRecordExportEdge!]!
+  pageInfo: PageInfo!
 }
 
 type Mutation {

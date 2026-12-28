@@ -12,6 +12,7 @@ export {
   type ExpenseSettingsView,
   type SettingsService,
 } from "./settingsService";
+export { createExportSettingsService, type ExportSettingsService } from "./exportSettingsService";
 export { type ClaimService, type ClaimView, createClaimService } from "./claimService";
 export { createClaimLineExport, type ClaimLineExportService } from "./claimLineExport";
 export { type ClaimSelection } from "./claimSelection";
@@ -66,3 +67,7 @@ export type { ExpenseCategory } from "../db";
 export { EXPENSE_STATUSES, type ExpenseStatus } from "../db";
 export type { PerDiemRateChange, StoredPerDiemSettings } from "../db";
 export { createOwnTotalsService, type OwnTotalsService } from "./ownTotalsService";
+export { accountingExports } from "./exports/accountingExports";
+export { createExpensesHandle, type ExpensesHandle } from "./exports/expensesHandle";
+export { paymentExports } from "./exports/paymentExports";
+export { PAYROLL_NUMBER, PERSON_FIELDS } from "./exports/personFields";

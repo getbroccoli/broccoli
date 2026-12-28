@@ -22,6 +22,7 @@ type SqlPiece = NonNullable<Parameters<typeof and>[0]>;
  */
 export interface ClaimFilter {
   readable: Sql;
+  claimIds?: readonly string[] | null;
   statuses?: readonly ClaimStatus[] | null;
   excludedStatuses?: readonly ClaimStatus[] | null;
   employeeIds?: readonly string[] | null;
@@ -40,6 +41,7 @@ export interface ClaimFilter {
 export function claimWhere(filter: ClaimFilter): Sql | undefined {
   return and(
     filter.readable,
+    oneOf(expenseClaims.id, filter.claimIds),
     oneOf(expenseClaims.status, filter.statuses),
     noneOf(expenseClaims.status, filter.excludedStatuses),
     oneOf(expenseClaims.employeeId, filter.employeeIds),

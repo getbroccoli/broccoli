@@ -43,7 +43,7 @@ export function recordsHandle(
       uploadKey: () => Promise.resolve("11".repeat(32)),
       securityForWrite,
     },
-    setFields,
+    { setFields, readCustomFields: fieldReadsUnwired },
     createEmployeesHandle({ orm, profiles: registeredProfiles }),
     () => labels,
     createRecordAuthorEmployees({ orm }),
@@ -74,8 +74,10 @@ export function recordExportDependencies(
   };
 }
 
-/** A test handle stands beside no custom fields service, so no test writes a field through it. */
+/** A test handle stands beside no custom fields service, so no test reads or writes a field through it. */
 const fieldWritesUnwired: Records["setFields"] = () =>
+  Promise.reject(new Error("This records handle was built without custom fields."));
+const fieldReadsUnwired: Records["readCustomFields"] = () =>
   Promise.reject(new Error("This records handle was built without custom fields."));
 
 /** The spreadsheet import of `recordTypes` on `orm`, in a company that pays in GBP. */

@@ -16,6 +16,14 @@ const VAT_PERCENT: Record<VatRate, bigint> = {
   no_vat: 0n,
 };
 
+/** What people call each rate. */
+export const VAT_NAMES: Record<VatRate, string> = {
+  standard_20: "20%",
+  reduced_5: "5%",
+  zero_rated: "0%",
+  no_vat: "No VAT",
+};
+
 /** Most lines one expense holds; a receipt longer than this is several expenses. */
 export const MAX_LINES = 50;
 

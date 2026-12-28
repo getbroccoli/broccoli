@@ -1,36 +1,35 @@
-import {
-  ArrowCounterClockwise,
-  ClockCounterClockwise,
-  DownloadSimple,
-  UploadSimple,
-} from "@phosphor-icons/react";
+import { ArrowCounterClockwise, ClockCounterClockwise, UploadSimple } from "@phosphor-icons/react";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@getbroccoli/web-sdk/ui";
+import type { ReactNode } from "react";
 
+import { ExportCsvItem } from "@/features/records";
 import { t } from "@/i18n";
 
+import { recordExportRequestOf } from "./recordListExportRequest";
 import type { RecordListToolbarList } from "./recordListToolbar";
-import { useRecordListExport } from "./useRecordListExport";
 
-type Props = { list: RecordListToolbarList; recordType?: string; onImport?: () => void };
+type Props = {
+  list: RecordListToolbarList;
+  recordType?: string;
+  /** The items after Export CSV, for the other formats of the record type. */
+  exportItems?: ReactNode;
+  onImport?: () => void;
+};
 
-/** A record list's "…" menu: Export CSV, Import, Reset columns and Restore built-in views. */
-export function RecordListToolbarMenu({ list, recordType, onImport }: Props) {
-  const { query, changeSearch, personal } = list;
-  const { busy: exporting, exportList } = useRecordListExport({ recordType, list });
+/** A record list's "…" menu: the exports, Import, Reset columns and Restore built-in views. */
+export function RecordListToolbarMenu({ list, recordType, exportItems, onImport }: Props) {
+  const { query, viewer, changeSearch, personal } = list;
   const resets = query.hasColumnMenu || personal.canRestore;
   return (
     <>
       {recordType && (
-        <DropdownMenuItem
-          className={MENU_ITEM_TOUCH_TARGET}
-          disabled={exporting}
-          closeOnClick={false}
-          onClick={() => void exportList()}
-        >
-          <DownloadSimple aria-hidden />
-          {t(exporting ? "processes.list.exportingCsv" : "processes.list.exportCsv")}
-        </DropdownMenuItem>
+        <ExportCsvItem
+          readRequest={() =>
+            recordExportRequestOf({ ...query, recordType, chips: viewer.chipFilters })
+          }
+        />
       )}
+      {exportItems}
       {onImport && (
         <DropdownMenuItem className={MENU_ITEM_TOUCH_TARGET} onClick={onImport}>
           <UploadSimple aria-hidden />

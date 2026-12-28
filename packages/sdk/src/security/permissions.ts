@@ -115,8 +115,9 @@ export interface ModuleProfile {
   /** Its grants, each keyed `<module id>.<name>`, on the module's own objects only. */
   grants: readonly Grant[];
   /**
-   * Grants on core objects for this profile's holders. Read only, and only `bank_account`: Broccoli
-   * refuses to start on any other object, action, field list or onlyRecords. Absent while the module is off.
+   * Grants on core objects for this profile's holders. Read only, and only on `bank_account`, or on
+   * `employee` naming the module's own sensitive fields in `sensitiveFields`: Broccoli refuses to
+   * start on any other object, action, field or onlyRecords. Absent while the module is off.
    */
   coreGrants?: readonly Grant[];
 }

@@ -59,7 +59,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] With the bank details grant removed from the Finance profile, "Paid to" says "You can’t see this" and "Mark paid" by bank transfer says they can't see the person's bank details; Payroll goes through.
 - [ ] The person's own claim under "To pay" says they have no bank details and links to their profile; once added, the notice is gone. Nobody else sees it.
 - [ ] The paid claim shows "Paid" for its total, the date, method and reference; the employee's "Paid" total grows.
-- [ ] Both files of Export CSV hold the reference. Offline, the export says there was no answer. A merchant or claim name that starts with "=" shows as text in a spreadsheet.
+- [ ] Both CSV files under "Export" hold the reference. Offline, the export says there was no answer. A merchant or claim name that starts with "=" shows as text in a spreadsheet.
 - [ ] Every expense, claim and payment day shows its year, such as "16 Dec 2026".
 - [ ] With more than 50 claims picked, "Mark paid" says beside its buttons that 50 is the most at a time, on a phone too.
 - [ ] The "paid" email ends "by bank transfer" or "through payroll"; for another method it gives only the day.
@@ -72,10 +72,28 @@ A manual check of recording, claiming, approving and paying expenses against a d
 
 ## Settings
 
-- [ ] Settings › Expenses opens on Options, followed by Categories, Mileage rates and Per diem rates.
+- [ ] Settings › Expenses opens on Options, followed by Categories, Mileage rates, Per diem rates and Exports.
 - [ ] "Read receipts with AI" at the end of Options and the one in Settings › Workspace › AI are one setting: change either and the other follows without a reload, and so does what "New expense" › Receipt promises. Receipts attached while it was off are never read later.
 - [ ] Someone who may change Expenses settings but not the workspace, and an owner acting as someone else, see no "Read receipts with AI". In a workspace set up with an OpenRouter key or its own agent, the switch is off, can’t be changed and gives the same reason as Settings › AI.
 - [ ] In Categories, closing a changed category with ×, Cancel or Escape asks "Discard your changes?"; "Keep editing" stays, "Discard" closes without saving.
 - [ ] Letters in "Maximum age of a spend" are refused with "A whole number of days, such as 90."
+- [ ] In Exports, a sort code of 5 digits or an account number of 7 is refused beside its field; a saved pay-from account shows again after a reload.
 
-Repeat Record, Claim and Pay at 390 px wide: nothing scrolls sideways.
+## Export
+
+Give two people bank details and leave one without. Submit and approve a claim for each.
+
+- [ ] "Export" offers "One row per claim", "One row per line", "Export in another format…" and "Past exports". An employee without the Finance profile has no such menu.
+- [ ] With claims ticked, "Export…" beside "Mark paid" exports only those.
+- [ ] Sage 50 with no codes set shows "Empty" cells and says which people, categories and VAT rates have no code and where to add each. "Download" still works.
+- [ ] A supplier code added on a person's page, a ledger code in Categories and a tax code in Settings › Expenses › Exports fill their cells in the next preview.
+- [ ] QuickBooks Online holds each line's amount without VAT and its VAT beside it, to the penny of the receipt.
+- [ ] A bank file asks for the payment date, shows the account it pays from and masks account numbers in the preview. The downloaded file holds them whole.
+- [ ] Someone without bank details stops the bank file. "Leave out 1 claim" takes them out and turns "Download" on.
+- [ ] On "Paid", a bank file and BrightPay refuse the claims, and Sage 50 takes them.
+- [ ] Your own claim stops a bank file when a colleague can pay it.
+- [ ] After a download, the same format says "Leave out N claims already exported", ticked; another format doesn't. The claims are still under "To pay".
+- [ ] "Past exports" lists the file first, with its format, count, time and who made it. "Download again" makes the same rows in the same order; with a claim deleted since, it says how many are missing.
+- [ ] As someone whose Finance profile can't read bank details, a bank file is stopped and names the people whose bank details they can’t see.
+
+Repeat Record, Claim, Pay, Settings and Export at 390 px wide: tabs and tables scroll inside their own strip, the page itself doesn't scroll sideways.

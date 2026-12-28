@@ -99,6 +99,7 @@ Short, working answers to common needs:
 - [Number records, such as ISSUE-42](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/recipes/numberedRecords.md)
 - [Keep records private until shared](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/recipes/privateRecords.md)
 - [Use shared labels](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/recipes/labels.md)
+- [Export records in a new format](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/recipes/recordExport.md)
 - [Give demo records a history](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/recipes/demoHistory.md)
 
 ## What changed

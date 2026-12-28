@@ -4,7 +4,7 @@ import type { GraphQLSchema } from "graphql";
 import { satisfies } from "semver";
 import { type ModuleDefinition, type ModuleManifest, SDK_VERSION } from "@getbroccoli/sdk/module";
 import type { EmployeeDirectory, ProfileDefinitions } from "@getbroccoli/sdk/security";
-import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type { RecordExportRegistration, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 import type { Tx } from "@getbroccoli/sdk/db";
 
 import type {
@@ -36,6 +36,8 @@ export interface BuiltInModuleManifest extends ModuleManifest {
   resolvers?: Resolvers;
   /** The record types the module owns that keep history: who may read it and how to load them. */
   recordTypes?: RecordTypeRegistry;
+  /** The formats its records can be exported in, each named `<module name>.<name>`. */
+  recordExports?: Readonly<Record<string, RecordExportRegistration>>;
   /**
    * HTTP routes under `/api/` that GraphQL cannot serve, such as images; `publicOrigin` is the
    * origin browsers reach the instance at, `resolveAgentSecurity` resolves a

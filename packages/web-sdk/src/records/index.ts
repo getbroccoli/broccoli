@@ -8,4 +8,5 @@ export {
   sendAttachment,
   useRecordAttachments,
 } from "./RecordAttachments";
+export { downloadExport, useRecordExports } from "./RecordExports";
 export { RECORD_HISTORY_QUERY } from "./recordHistoryQuery";

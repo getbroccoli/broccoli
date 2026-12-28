@@ -1,5 +1,6 @@
 import { agentEn } from "./agentCopy";
 import { categoryLimitCopy } from "./categoryLimitCopy";
+import { exportsCopy } from "./exportsCopy";
 import { newExpenseCopy } from "./newExpenseCopy";
 import { optionsCopy } from "./optionsCopy";
 import { ownMoneyCopy } from "./ownMoneyCopy";
@@ -181,6 +182,7 @@ export const expensesEn = {
   "settings.expenses.tab.categories": "Categories",
   "settings.expenses.tab.rates": "Mileage rates",
   ...optionsCopy,
+  ...exportsCopy,
   "mileage.new": "Enter miles",
   "mileage.route": "{origin} → {destination}",
   "mileage.from": "From",
@@ -273,11 +275,6 @@ export const expensesEn = {
   "management.claimsCountOne": "1 claim",
   "management.missingBank":
     "{name} has no bank details. Choose another method, or ask them to add an account.",
-  "management.export": "Export CSV",
-  "management.export.claims": "One row per claim",
-  "management.export.lines": "One row per line",
-  "management.export.linesHint": "for your accounts",
-  "management.export.failed": "Couldn’t export this list. Try again.",
   "management.filter.labels": "Label",
   "management.filter.person": "Find a person",
   "management.filter.removePerson": "Remove {name}",

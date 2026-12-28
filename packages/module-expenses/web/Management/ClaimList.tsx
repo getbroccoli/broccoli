@@ -12,7 +12,7 @@ import { t } from "../i18n";
 import type { ClaimFilterSearch, ManagementSearch } from "../managementSearch";
 import { ClaimStatusPill } from "../ClaimStatusPill";
 import { paidSummary } from "../payText";
-import { countLabel, cursorPager, loadFailedNotice } from "../tableNotes";
+import { claimCountLabel, cursorPager, loadFailedNotice } from "../tableNotes";
 import { useFirstPageWhenEmpty } from "../useFirstPageWhenEmpty";
 
 import { claimQueryOf } from "./claimFilters";
@@ -22,6 +22,7 @@ import { ClaimToolbar } from "./ClaimToolbar";
 import { type PayPerson, personName, usePayPeople } from "./payPeople";
 import { PhoneName } from "./PhoneName";
 import { UndoPaidDialog } from "./UndoPaidDialog";
+import { useClaimExports } from "./useClaimExports";
 
 type Row = ExpenseClaimPartsFragment;
 type View = "all" | "paid";
@@ -53,6 +54,7 @@ export function ClaimList({
   const { people, namesNotice } = usePayPeople((rows ?? []).map((row) => row.employeeId));
   const pager = cursorPager(data?.expenseClaims.pageInfo, search.after, onAfter);
   const [undoing, setUndoing] = useState<Row | null>(null);
+  const { menuItems, panel } = useClaimExports(search, view);
 
   return (
     <>
@@ -74,7 +76,7 @@ export function ClaimList({
             actions={actions}
           />
         )}
-        toolbarEnd={<ClaimExportMenu search={search} view={view} />}
+        toolbarEnd={<ClaimExportMenu search={search} view={view} otherFormats={menuItems} />}
         onRowClick={(row) =>
           void navigate({ to: "/expenses/claims/$claimId", params: { claimId: row.id } })
         }
@@ -86,14 +88,10 @@ export function ClaimList({
           />
         }
         notice={loadFailedNotice(error, refetch) ?? namesNotice}
-        summary={countLabel(
-          rows,
-          t("management.claimsCountOne"),
-          (count) => t("management.claimsCount", { count }),
-          pager,
-        )}
+        summary={claimCountLabel(rows, pager)}
         pager={pager}
       />
+      {panel}
       {undoing && (
         <UndoPaidDialog
           claimId={undoing.id}

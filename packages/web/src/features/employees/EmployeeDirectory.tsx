@@ -29,6 +29,7 @@ import { OrgChart } from "./OrgChart";
 import { PeopleBulkBar } from "./PeopleBulkBar";
 import { usePeopleFilters } from "./usePeopleFilters";
 import { useCustomFieldPeople } from "./useCustomFieldPeople";
+import { usePeopleExports } from "./usePeopleExports";
 import { tableGroupsOf, usePeopleRead } from "./usePeopleGroups";
 import { employeeSelection, usePeopleSelectAll, usePeopleSelection } from "./usePeopleSelection";
 
@@ -89,6 +90,7 @@ export function EmployeeDirectory() {
   const read = usePeopleRead(search, variables, waiting);
   const { byDepartment, flat, grouped, error, loading, refetch, loaded } = read;
   const canAct = loaded && !waitingForFilters && !filterError && !error;
+  const exports = usePeopleExports(variables, canAct);
   const list = useListPage({
     search,
     writeSearch,
@@ -157,6 +159,7 @@ export function EmployeeDirectory() {
             onGroupedChange={(on) => writeSearch(groupedSearchOf(on), true)}
           />
         }
+        menu={exports.menu}
         toolbar={(actions) => (
           <PeopleToolbar
             query={search.q}
@@ -189,6 +192,7 @@ export function EmployeeDirectory() {
         }
         pager={byDepartment ? undefined : list.pager}
       />
+      {exports.panel}
       {changingTerms && (
         <ChangeTermsDialog
           employeeIds={selectable.map(({ id }) => id)}

@@ -8,18 +8,15 @@ it("puts a module profile's core grants after its own grants", () => {
   expect(profiles["acme.test.FINANCE"]?.grants).toEqual([readThings, readBankAccounts]);
 });
 
-it.each(["employee", "document", "acme.test.thing"])(
-  "refuses a core grant on the object %s",
-  (object) => {
-    const coreGrants = [{ ...readBankAccounts, object }];
+it.each(["document", "acme.test.thing"])("refuses a core grant on the object %s", (object) => {
+  const coreGrants = [{ ...readBankAccounts, object }];
 
-    expect(() => assembleFinance({ coreGrants })).toThrow(
-      new Error(
-        `Module acme.test: profile acme.test.FINANCE core grant acme.test.x names object ${object}, which modules cannot be granted: only bank_account.`,
-      ),
-    );
-  },
-);
+  expect(() => assembleFinance({ coreGrants })).toThrow(
+    new Error(
+      `Module acme.test: profile acme.test.FINANCE core grant acme.test.x names object ${object}, which modules cannot be granted: only bank_account, employee.`,
+    ),
+  );
+});
 
 it("refuses a core grant that updates", () => {
   const coreGrants = [{ ...readBankAccounts, actions: ["read", "update"] }];
@@ -37,6 +34,35 @@ it.each([
 
   expect(() => assembleFinance({ coreGrants })).toThrow(
     new Error("Module acme.test: profile acme.test.FINANCE core grant acme.test.x names fields."),
+  );
+});
+
+it("lets a module profile read the module's own sensitive field on people", () => {
+  const profiles = assembleFinance({ coreGrants: [readPayrollNumbers] });
+
+  expect(profiles["acme.test.FINANCE"]?.grants).toEqual([readPayrollNumbers]);
+});
+
+it.each([
+  {
+    named: "no field",
+    names: { sensitiveFields: undefined },
+    reason: "reads people without naming the module's own sensitive fields",
+  },
+  {
+    named: "another module's sensitive field",
+    names: { sensitiveFields: ["acme.other.salary"] },
+    reason:
+      "names field acme.other.salary, which is not one of its own sensitive fields on employee",
+  },
+  {
+    named: "an ordinary field",
+    names: { sensitiveFields: ["acme.test.payrollNumber"], fields: ["jobTitle"] },
+    reason: "names fields",
+  },
+])("refuses a core grant on people naming $named", ({ names, reason }) => {
+  expect(() => assembleFinance({ coreGrants: [{ ...readPayrollNumbers, ...names }] })).toThrow(
+    new Error(`Module acme.test: profile acme.test.FINANCE core grant acme.test.y ${reason}.`),
   );
 });
 
@@ -82,7 +108,10 @@ function assembleFinance(declared: { grants?: unknown[]; coreGrants?: unknown[] 
   const finance = { ...financeProfile, grants: [], ...declared };
   return assembleProfiles(
     [{ id: "acme.test", objects: ["acme.test.thing"], permissions: { profiles: [finance] } }],
-    [],
+    [
+      { id: "acme.test.payrollNumber", module: "acme.test", object: "employee", sensitive: true },
+      { id: "acme.other.salary", module: "acme.other", object: "employee", sensitive: true },
+    ],
   );
 }
 
@@ -97,6 +126,14 @@ const readBankAccounts = {
   object: "bank_account",
   actions: ["read"],
   scope: "all",
+};
+
+const readPayrollNumbers = {
+  key: "acme.test.y",
+  object: "employee",
+  actions: ["read"],
+  scope: "all",
+  sensitiveFields: ["acme.test.payrollNumber"],
 };
 
 const readThings = {

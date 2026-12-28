@@ -332,7 +332,18 @@ async function payable(
 
 function accountsOf(saved: Map<string, { sortCode: string; accountNumber: string }>): BankAccounts {
   return {
-    read: (_ctx, ids) => Promise.resolve(new Map(ids.map((id) => [id, saved.get(id) ?? null]))),
+    read: (_ctx, ids) =>
+      Promise.resolve(
+        new Map(
+          ids.map((id) => {
+            const digits = saved.get(id);
+            return [
+              id,
+              digits ? { accountName: "Account holder", rollNumber: null, ...digits } : null,
+            ];
+          }),
+        ),
+      ),
   };
 }
 

@@ -25,6 +25,7 @@ export {
 export {
   type SettingsRepository,
   type StoredExpenseSettings,
+  type StoredExportSettings,
   type StoredPerDiemSettings,
   settingsRepository,
 } from "./settingsRepository";

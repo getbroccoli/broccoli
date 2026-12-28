@@ -1,9 +1,9 @@
 import { useQuery } from "@apollo/client/react";
+import { dateTimeText } from "@getbroccoli/web-sdk/format";
 import { Button, Skeleton, StatusPill } from "@getbroccoli/web-sdk/ui";
 
 import { ProcessRunsDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
-import { dateTimeText } from "@/lib/dateTimeText";
 
 import { aboutWords, RUN_TONES } from "./runWords";
 

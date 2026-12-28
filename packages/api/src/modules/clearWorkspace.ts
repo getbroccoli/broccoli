@@ -3,6 +3,7 @@ import type { Records } from "@getbroccoli/sdk/records";
 
 import type { ClearWorkspace } from "../core/instance";
 import type { ProcessService } from "../core/processes";
+import { recordExportReset } from "../core/records";
 import type { TaskService } from "../core/tasks";
 import { createDocumentSetupService } from "./documents";
 import { createEmployeeSetupService } from "./employees";
@@ -36,5 +37,6 @@ export function createClearWorkspace({
     for (const reset of resets) await reset.reset(ctx, tx);
     await processes.resetProcesses(ctx, tx);
     await tasks.resetTasks(ctx, tx);
+    await recordExportReset.reset(ctx, tx);
   };
 }
