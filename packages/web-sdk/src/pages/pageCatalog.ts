@@ -3,13 +3,7 @@ import { z } from "zod";
 import packageJson from "../../package.json" with { type: "json" };
 import { inputFormPropsSchema } from "./inputForm";
 import type { PageActionName } from "./pageActions";
-import {
-  dynamicText,
-  menuPropsSchema,
-  phosphorIcon,
-  stateReadSchema,
-  tabPropsSchema,
-} from "./textSchema";
+import { dynamicText, menuPropsSchema, phosphorIcon, tabPropsSchema } from "./textSchema";
 
 /** The page catalog's version: the web SDK's, since the catalog ships with it. A page names the range it was written for. */
 export const PAGE_CATALOG_VERSION: string = packageJson.version;
