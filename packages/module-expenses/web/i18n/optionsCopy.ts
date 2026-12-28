@@ -24,7 +24,8 @@ export const optionsCopy = {
   "settings.expenses.ai.reading": "Read receipts with AI",
   "settings.expenses.ai.readingHint":
     "When on, newly attached receipt photos and PDFs are sent to Broccoli’s receipt service and read by an AI model through OpenRouter. Broccoli never stores or logs the file or the values it reads.",
-  "settings.expenses.ai.shared": "This is the same setting as in Settings → Workspace → AI.",
+  "settings.expenses.ai.shared":
+    "This is the same setting as in Settings › Workspace\u00a0›\u00a0AI.",
   "settings.expenses.ai.unavailable": "Receipt reading isn’t available on this workspace yet.",
   "settings.expenses.ai.saved": "Receipt reading setting saved.",
   "settings.expenses.ai.saveFailed": "The setting couldn’t be saved. {message}",

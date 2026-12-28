@@ -10,7 +10,7 @@ import {
 import { failureText } from "../failureText";
 import { t } from "../i18n";
 
-/** The receipt reading switch of Settings → Workspace → AI, shown where expenses are set up. */
+/** The receipt reading switch of Settings › Workspace › AI, shown where expenses are set up. */
 export function ReceiptReadingSetting() {
   const { data, loading } = useQuery(ReceiptReadingSettingDocument);
   const [save, saved] = usePayloadMutation(SetExpenseReceiptReadingDocument, {

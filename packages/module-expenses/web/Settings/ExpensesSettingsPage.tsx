@@ -32,7 +32,7 @@ export function ExpensesSettingsPage() {
   const navigate = useNavigate({ from: "/settings/expenses" });
   const tab = search.tab ?? "options";
   const { data: form } = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
-  // As for Settings → Workspace → AI: Expenses settings alone don't allow it, nor does acting as someone else.
+  // As for Settings › Workspace › AI: Expenses settings alone don't allow it, nor does acting as someone else.
   const mayManageWorkspace = useViewer().operations.includes("MANAGE_WORKSPACE");
   const showsAi = mayManageWorkspace && form?.me?.actingAs === null;
   // Read here, not in the tab: a category saved after leaving the tab still refreshes the list.
