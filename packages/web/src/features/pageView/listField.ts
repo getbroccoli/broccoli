@@ -127,6 +127,11 @@ export function dateTimeTextOf(value: string): string {
   return instant ? dateTimeText(value) : value;
 }
 
+/** Whether a person picks the field's value from a list, so a blank one asks to choose, not type. */
+export function isPicked({ kind }: Pick<ListField, "kind">): boolean {
+  return kind === "CHOICE" || kind === "LINK" || kind === "PERSON" || kind === "PEOPLE";
+}
+
 /**
  * Whether a value shows: anything but nothing, a blank text or an empty list, so a value of 0 or
  * "No" shows as a value.

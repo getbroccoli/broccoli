@@ -136,6 +136,8 @@ export const inventoryPage: AppPageDeclaration = {
         title: "New model",
         recordType: MODEL_RECORD_TYPE,
         fields: ["name", "manufacturer", "category", "supportContact"],
+        // An empty category is filed under Other, which a company can rename, so the hint does not name it.
+        hints: { category: "Leave empty to sort it later." },
         page: "/inventory/models/:model",
         param: "model",
       }),

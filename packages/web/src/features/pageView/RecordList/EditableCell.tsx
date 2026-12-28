@@ -5,7 +5,7 @@ import type { PersonOption } from "@/features/employees";
 import { LabelHidden } from "../labelHidden";
 import { FieldSaveNote } from "../FieldSaveNote";
 import { fieldErrorText } from "../fieldErrorText";
-import { formPersonName, type ListField } from "../listField";
+import { formPersonName, isPicked, type ListField } from "../listField";
 import type { PageFieldError } from "../pageCall";
 import { type FormValue, RecordFormField } from "../RecordFormField";
 import { useFocusKept } from "../useFocusKept";
@@ -43,7 +43,7 @@ export function EditableCell({ field, recordType, recordId, value, labels, on, e
   const holdFocus = useFocusKept(saving);
   const personOf = (personId: string) => picked.get(personId) ?? labels.people.get(personId);
   const describe = (sent: FormValue) => (error: PageFieldError) =>
-    fieldErrorText(error, { choice: field.kind === "CHOICE", value: sent });
+    fieldErrorText(error, { choice: isPicked(field), value: sent });
   const change = (next: FormValue) => {
     holdFocus();
     setEdited({ base: value, value: next });

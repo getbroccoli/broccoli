@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 
 import type { PersonOption } from "@/features/employees";
 
-import { formPersonName, hasValue, type ListField } from "./listField";
+import { formPersonName, hasValue, isPicked, type ListField } from "./listField";
 import { changedFieldsOf } from "./changedFieldsOf";
 import { DraftUploads } from "./draftUploads";
 import { fieldErrorText } from "./fieldErrorText";
@@ -104,7 +104,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
     (byField && !record.editableFields.includes(name));
   const personOf = (id: string) => picked.get(id) ?? record.labels.people.get(id);
   const describe = (field: ListField, value: FormValue) => (error: PageFieldError) =>
-    fieldErrorText(error, { choice: field.kind === "CHOICE", value });
+    fieldErrorText(error, { choice: isPicked(field), value });
   // The page draws this text field as its title, so the form leaves it out; a dialog's form keeps it.
   const titleField = inDialog
     ? undefined
