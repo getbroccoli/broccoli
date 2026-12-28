@@ -173,7 +173,7 @@ function correctionDate(
 }
 
 /** The first day the cause changes; null when it changes the whole leave year. */
-function changedFromOf(cause: AllowanceCause): CalendarDate | null {
+export function changedFromOf(cause: AllowanceCause): CalendarDate | null {
   switch (cause.kind) {
     case "START_DATE_CHANGED": {
       const { ref, previousStartDate } = cause;

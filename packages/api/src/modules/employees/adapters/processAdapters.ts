@@ -45,7 +45,7 @@ export function createPeopleAdapter({ employees }: { employees: Employees }): Pe
       );
     },
     readOwner: (tx) => employeeDirectory(tx).ownersEmployeeId(),
-    async readOtherAdmins(tx, { excluding }) {
+    async readOtherAdmins(tx, { excluding, date }) {
       const rows = await ormOf(tx)
         .select({ id: employeesTable.id })
         .from(employeesTable)
@@ -56,10 +56,10 @@ export function createPeopleAdapter({ employees }: { employees: Employees }): Pe
             excluding ? ne(employeesTable.id, excluding) : undefined,
           ),
         )
-        .orderBy(asc(employeesTable.createdAt), asc(employeesTable.id))
-        // The second admin is needed when the first is this request's requester.
-        .limit(2);
-      return rows.map(({ id }) => id);
+        .orderBy(asc(employeesTable.createdAt), asc(employeesTable.id));
+      const adminIds = rows.map(({ id }) => id);
+      const periods = await employmentRepository(tx).findPeriods(adminIds);
+      return adminIds.filter((id) => !hasLeftBefore(date, periods.get(id)));
     },
     async readPeopleWhoCanSignIn(tx, employeeIds) {
       if (employeeIds.length === 0) return new Set();

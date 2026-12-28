@@ -9,7 +9,7 @@ import {
   employees,
   employmentRepository,
 } from "../db";
-import { withReadableEndDate } from "./readableEndDates";
+import { withReadableEndDate } from "./withReadableEndDate";
 
 /** The employee fields a caller may change, by their input names; `avatar` has its own upload. */
 const EDITABLE_FIELDS = [

@@ -9,6 +9,7 @@ import { readMemberships } from "./employmentTerms/membershipsAfterMove";
 import { readWorkingWeeksIn } from "./employmentTerms/employeeWorkingPatternService";
 import { readableLocations } from "./locationRecordType";
 import { readWhoMay } from "./readWhoMay";
+import { withReadableEndDate } from "./withReadableEndDate";
 
 /** The employees handle other modules get: checked reads apply the caller's scope, trusted ones join `tx`. */
 export function createEmployeesHandle({
@@ -27,6 +28,7 @@ export function createEmployeesHandle({
         (await readableLocations(orm, ctx, locationIds)).map((location) => [location.id, location]),
       ),
     readLeavingDates: reads.readLeavingDates,
+    withReadableEndDate: (ctx, employeeIds) => withReadableEndDate(ctx, orm, employeeIds),
     setUpTerms: createEmployeeSetupService().setUpTerms,
     trusted: (tx) => ({
       async read(employeeIds) {

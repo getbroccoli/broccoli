@@ -5,6 +5,7 @@
 ### Added
 
 - A record type may set `omitsHiddenChangesOf`: the fields whose changes leave the history of everyone `hiddenFields` hides them from, so not even the change shows. An edit of nothing else leaves out its line.
+- `employees.withReadableEndDate(ctx, employeeIds)` returns the people whose end date the caller may see.
 
 ### Changed
 
@@ -12,7 +13,7 @@
 
 ### What to change in your module
 
-- Nothing is required. Set `omitsHiddenChangesOf` when knowing that a hidden field changed already says too much.
+- Nothing is required. Set `omitsHiddenChangesOf` when knowing that a hidden field changed already says too much. If your module shows something that tells of a date still to come, such as the days after someone's last one, ask `withReadableEndDate` first.
 
 ## 0.2.25
 

@@ -41,6 +41,7 @@ export { chargedDays } from "./chargedDays";
 export { dateRangeLabel, datesLabel, dayLabel } from "./dateLabels";
 export {
   type BookedDayLine,
+  changedFromOf,
   ledgerDifference,
   type LedgerSum,
   type NewLedgerLine,

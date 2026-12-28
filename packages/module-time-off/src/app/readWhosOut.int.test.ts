@@ -3,6 +3,7 @@ import type { Orm } from "@getbroccoli/sdk/db";
 import {
   expect,
   seedAnnualLeaveEmployee,
+  seedEmploymentEnd,
   seedOwnWeek,
   seedWorkingPattern,
   seedTimeOffAssignment,
@@ -313,6 +314,36 @@ test("omits a cancelled booking from who's out", async ({ orm, seed, transact })
 
   expect(rows.get(person.employeeId)?.timeOff).toEqual([]);
 });
+
+test.for([
+  { reader: "a colleague", today: "2026-12-01", kind: "working_day" },
+  { reader: "Sam", today: "2026-12-01", kind: "not_employed" },
+  { reader: "Sam's manager", today: "2026-12-01", kind: "not_employed" },
+  { reader: "the owner", today: "2026-12-01", kind: "not_employed" },
+  { reader: "a colleague", today: "2026-12-08", kind: "not_employed" },
+] as const)(
+  "on $today, $reader sees the day after Sam leaves as $kind",
+  async ({ reader, today, kind }, { orm, seed }) => {
+    const sam = await seed.employee({ firstName: "Sam" });
+    const priya = await seed.employee({ firstName: "Priya" });
+    const ana = await seed.employee({ firstName: "Ana" });
+    await seed.manager(sam.id, priya.id);
+    await seedEmploymentEnd(orm, sam.id, "2026-12-07");
+    const readers = {
+      "a colleague": signedIn(orm, { employeeId: ana.id, profiles: ["EMPLOYEE"] }),
+      Sam: signedIn(orm, { employeeId: sam.id, profiles: ["EMPLOYEE"] }),
+      "Sam's manager": signedIn(orm, { employeeId: priya.id, profiles: ["EMPLOYEE"] }),
+      "the owner": OWNER,
+    };
+
+    const rows = await whosOutService(orm, { today }).readWhosOut(
+      readers[reader],
+      decemberFor(sam.id),
+    );
+
+    expect(rows.get(sam.id)?.days.find(({ date }) => date === "2026-12-08")?.kind).toBe(kind);
+  },
+);
 
 function decemberFor(employeeId: string) {
   return { employeeIds: [employeeId], from: "2026-12-01", until: "2026-12-31" };

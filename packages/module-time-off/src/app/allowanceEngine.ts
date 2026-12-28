@@ -18,6 +18,7 @@ import {
   type AllowanceInputs,
   type BookedDayLine,
   calculateAllowance,
+  changedFromOf,
   chargedDays,
   costOn,
   leaveYearContaining,
@@ -45,14 +46,15 @@ export interface EnsuredAllowances {
 export interface AllowanceEngineDependencies {
   employees: Employees;
   bankHolidays: BankHolidays;
-  /** The engine's date: leave years that ended before it are never recalculated. */
+  /** The engine's date: only a changed end date recalculates leave years that ended before it. */
   today: () => CalendarDate;
 }
 
 /**
  * Creates each employee's allowance for the leave year they are in, or start in, and brings every
- * allowance whose leave year has not ended to its target by appending the difference. `alsoFor`
- * creates the allowance for that date's leave year too.
+ * allowance whose leave year has not ended to its target by appending the difference. A changed end
+ * date also recalculates the leave years that ended since, as leavers are often recorded late.
+ * `alsoFor` creates the allowance for that date's leave year too.
  */
 export async function ensureAllowancesOf(
   dependencies: AllowanceEngineDependencies,
@@ -69,21 +71,34 @@ export async function ensureAllowancesOf(
   const allowances = allowanceRepository(tx);
   const { people, policies } = await readPeople(dependencies.employees, tx, ids, { move });
   const today = dependencies.today();
-  // A year back reaches the start of every leave year that has not ended.
+  const endDateChangedFrom = cause.kind === "END_DATE_CHANGED" ? changedFromOf(cause) : null;
+  const from = endDateChangedFrom && endDateChangedFrom < today ? endDateChangedFrom : today;
+  // A year back reaches the start of every leave year that had not ended then.
   const bookedDays = Map.groupBy(
-    await timeOffRepository(tx).findBookedDays({ employeeIds: ids, from: addYears(today, -1) }),
+    await timeOffRepository(tx).findBookedDays({ employeeIds: ids, from: addYears(from, -1) }),
     ({ employeeId, timeOffTypeId }) => `${employeeId}:${timeOffTypeId}`,
   );
   const needed = alsoFor ? [today, alsoFor] : [today];
   const created = await allowances.insert(missingAllowances(people, policies, needed, bookedDays));
-  const open = [
-    ...people.flatMap(({ allowances: own }) =>
-      own.filter(({ leaveYearEnd }) => leaveYearEnd >= today),
-    ),
-    ...created,
-  ];
-  const lines = await differenceLines(dependencies, tx, { people, open, cause, bookedDays, move });
-  return { allowancesCreated: created.length, linesAppended: await allowances.insertLines(lines) };
+  const existing = people.flatMap(({ allowances: own }) =>
+    own.filter(({ leaveYearEnd }) => leaveYearEnd >= from),
+  );
+  const ended = existing.filter(({ leaveYearEnd }) => leaveYearEnd < today);
+  const open = [...existing.filter(({ leaveYearEnd }) => leaveYearEnd >= today), ...created];
+  let linesAppended = 0;
+  // A leave year that ended is written before the next one, which carries over what it left.
+  for (const together of [...byLeaveYearStart(ended), open]) {
+    const lines = await differenceLines(dependencies, tx, {
+      people,
+      allowances: together,
+      cause,
+      bookedDays,
+      move,
+      endDateChangedFrom,
+    });
+    linesAppended += await allowances.insertLines(lines);
+  }
+  return { allowancesCreated: created.length, linesAppended };
 }
 
 /** Booked days by `<employee id>:<time off type id>`. */
@@ -116,31 +131,44 @@ function missingAllowances(
   );
 }
 
-/** The lines that bring each open allowance to its target. */
+/** The allowances in groups whose leave years start on the same day, earliest first. */
+function byLeaveYearStart(allowances: readonly Allowance[]): Allowance[][] {
+  const groups = Map.groupBy(allowances, ({ leaveYearStart }) => leaveYearStart);
+  return [...groups].toSorted(([a], [b]) => a.localeCompare(b)).map(([, group]) => group);
+}
+
+/** The lines that bring each of these allowances to its target. */
 async function differenceLines(
   dependencies: AllowanceEngineDependencies,
   tx: Tx,
   {
     people,
-    open,
+    allowances,
     cause,
     bookedDays,
     move,
+    endDateChangedFrom,
   }: {
     people: readonly Person[];
-    open: readonly Allowance[];
+    allowances: readonly Allowance[];
     cause: AllowanceCause;
     bookedDays: BookedDaysByPersonAndType;
     move: TermsMovePreview | undefined;
+    endDateChangedFrom: CalendarDate | null;
   },
 ): Promise<NewLedgerLine[]> {
-  if (open.length === 0) {
+  if (allowances.length === 0) {
     return [];
   }
-  const { weeks, holidayDates, sums } = await readFigures(dependencies, tx, open, move);
-  const carryOverTarget = await carryDaysOver(tx, { people, open, today: dependencies.today() });
+  const { weeks, holidayDates, sums } = await readFigures(dependencies, tx, allowances, move);
+  const carryOverTarget = await carryDaysOver(tx, {
+    people,
+    allowances,
+    today: dependencies.today(),
+    endDateChangedFrom,
+  });
   const personOf = new Map(people.map((person) => [person.employeeId, person]));
-  return open.flatMap((allowance) => {
+  return allowances.flatMap((allowance) => {
     const person = personOf.get(allowance.employeeId)!;
     const inputs: AllowanceInputs = {
       leaveYear: { start: allowance.leaveYearStart, end: allowance.leaveYearEnd },

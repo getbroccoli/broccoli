@@ -28,10 +28,10 @@ import {
   employeeSortValues,
   employmentRepository,
 } from "../db";
-import type { EmployeeOrder, EmployeeOrderField } from "../domain";
+import { type EmployeeOrder, type EmployeeOrderField, employmentDatesOf } from "../domain";
 import { isBuiltInEmployeeFilter, parseEmployeeConditions } from "./parseEmployeeConditions";
 import { employeeRecordType } from "./employeeRecordType";
-import { withReadableEndDate } from "./readableEndDates";
+import { withReadableEndDate } from "./withReadableEndDate";
 import { requireEmployeeRead } from "./requireEmployeeRead";
 
 const fileStorage = createFileStorageService();
@@ -262,7 +262,7 @@ async function readLeavingDates(
   const periods = await employmentRepository(orm).findPeriods(asked.map(({ id }) => id));
   return new Map(
     asked.flatMap(({ askedId, id }) => {
-      const endDate = periods.get(id)?.at(-1)?.endDate;
+      const { endDate } = employmentDatesOf(periods.get(id) ?? []);
       return endDate ? [[askedId, endDate] as const] : [];
     }),
   );

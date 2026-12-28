@@ -1,3 +1,4 @@
+import { onTestFinished, vi } from "vitest";
 import { type Orm, sql } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
@@ -13,6 +14,23 @@ import {
   signedIn,
   test,
 } from "#test/support";
+
+test("a claim sent the day after Sam leaves goes to his manager Priya", async ({ orm, seed }) => {
+  vi.setSystemTime(new Date("2026-12-18T12:00:00Z"));
+  onTestFinished(() => void vi.useRealTimers());
+  const services = expensesServices(orm);
+  const ana = await expensesEmployee(orm, seed, { firstName: "Ana" });
+  const sam = await expensesEmployee(orm, seed, { firstName: "Sam" });
+  const priya = await expensesEmployee(orm, seed, { firstName: "Priya" });
+  await seed.manager(ana.id, sam.id);
+  await seed.manager(sam.id, priya.id);
+  await employeeServices(orm).updateEmployee(OWNER, { id: sam.id, endDate: "2026-12-17" });
+
+  await claimLunch(services, ana.ctx);
+
+  expect(await waitingOn(services, priya.ctx)).toHaveLength(1);
+  expect(await waitingOn(services, sam.ctx)).toEqual([]);
+});
 
 test("a claim waiting on the old manager moves to the new one", async ({ orm, seed }) => {
   const { services, employee, manager, people } = await waitingClaim(orm, seed);

@@ -63,7 +63,7 @@ type NextCarryOver {
 type AllowanceChange {
   recordedAt: DateTime!
   cause: AllowanceChangeCause!
-  "The date the cause names: the new start date, the date a working week, terms or rules change applies from, the last day to use carried days, or an opening balance's date."
+  "The date the cause names: the new start or end date, the date a working week, terms or rules change applies from, the last day to use carried days, or an opening balance's date."
   causeDate: Date
   "The first day the change's booked days fall on in this leave year."
   firstBookedDay: Date
