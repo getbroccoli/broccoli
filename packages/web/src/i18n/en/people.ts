@@ -192,7 +192,7 @@ export const peopleEn = {
   "people.panel.field.startDate": "Start date",
   "people.panel.field.endDate": "End date",
   "people.panel.field.endDate.hint": "The last day they are employed, including garden leave.",
-  "people.panel.field.endDate.clear": "Remove end date",
+  "people.panel.field.endDate.clear": "Clear end date",
   "people.panel.field.manager": "Manager",
   "people.panel.field.location": "Location",
   "people.panel.location.none": "No location",

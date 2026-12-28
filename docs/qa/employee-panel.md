@@ -21,7 +21,7 @@ A manual check of opening a person from People, their tabs, editing them in plac
 ## Edit in place
 
 - [ ] Hovering a value shows a pencil; clicking it (or Enter on it) turns it into a text field, or a date picker for Start date and End date.
-- [ ] End date sits under Start date in Job, with "The last day they are employed, including garden leave." Set it to 30 Jun next year and save: History names the End date with its old and new day, and Tenure stops counting on that day once it has passed. "Remove end date" in its picker empties it.
+- [ ] End date sits under Start date in Job, with "The last day they are employed, including garden leave." Set it to 30 Jun next year and save: History names the End date with its old and new day, and Tenure stops counting on that day once it has passed. "Clear end date" in its picker empties it.
 - [ ] An End date before the Start date says "End date can’t be before the start date." under the field, and a Start date after the End date says "Start date can’t be after the end date."
 - [ ] A colleague of that person sees neither the End date row nor its history line; the person, the managers above them and whoever may edit it see both.
 - [ ] Choosing someone whose End date has passed as a manager says "<name> left on <date>." under Manager, and in the list's Set manager; someone still working their notice can be chosen.

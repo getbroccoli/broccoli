@@ -88,13 +88,18 @@ export function FieldValue({
         </button>
       )}
       {field.hint && !readOnly && (
-        <p className="px-1.5 text-xs text-muted-foreground">{field.hint}</p>
+        <p className="px-1.5 pt-1 text-xs text-muted-foreground">{field.hint}</p>
       )}
       {error && (
-        <p id={errorId} className="px-1.5 pt-1 text-xs text-destructive">
+        <p ref={scrollIntoView} id={errorId} className="px-1.5 pt-1 text-xs text-destructive">
           {error}
         </p>
       )}
     </div>
   );
+}
+
+/** Shows a refusal at once: saving from further down a panel would leave it out of sight. */
+function scrollIntoView(message: HTMLElement | null) {
+  message?.scrollIntoView({ block: "center" });
 }
