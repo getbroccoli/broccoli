@@ -147,9 +147,10 @@ export function createAllowanceService({
   };
 }
 
+/** The change without what tells of an end date: its cause, and the days it gave back. */
 function withoutEndDate(change: AllowanceChange): AllowanceChange {
   return change.cause === "end_date_changed"
-    ? { ...change, cause: "daily_check", causeDate: null }
+    ? { ...change, cause: "daily_check", causeDate: null, bookedDays: null }
     : change;
 }
 

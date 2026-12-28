@@ -217,12 +217,13 @@ async function daysCarriedFrom(tx: Tx, endings: readonly EndedYear[]) {
   if (endings.length === 0) {
     return [];
   }
-  const sums = await allowanceRepository(tx).findSumsByKind(endings.map(({ ended }) => ended.id));
+  const endedIds = endings.map(({ ended }) => ended.id);
+  const sums = await allowanceRepository(tx).findSumsByKind(endedIds);
+  // Read again: correcting an ended year may just have saved its carried days' last day.
+  const endedYears = await allowanceRepository(tx).findByIds(endedIds);
   const unused = await readUnusedCarriedDays(
     tx,
-    endings
-      .map(({ ended }) => ended)
-      .filter(({ carryOverExpiresOn: date, leaveYearEnd }) => date && date <= leaveYearEnd),
+    endedYears.filter(({ carryOverExpiresOn: date, leaveYearEnd }) => date && date <= leaveYearEnd),
   );
   return endings.flatMap(({ ended, next, rule }) => {
     const kinds = sums.get(ended.id) ?? [];

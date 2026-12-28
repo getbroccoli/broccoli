@@ -1,7 +1,11 @@
 import type { Orm, Transact } from "@getbroccoli/sdk/db";
 
 import {
+  bookTimeOffService,
   carryOverService,
+  giveTermsPolicies,
+  seedTimeOffType,
+  timeOffService,
   employeeServices,
   expect,
   OWNER,
@@ -12,6 +16,7 @@ import {
   transactWithTimeOffEvents,
   whosOutService,
 } from "#test/support";
+import { STANDARD_LEAVE_POLICIES } from "../domain";
 
 test("recording a June departure in January corrects the ended year's allowance", async ({
   orm,
@@ -128,6 +133,56 @@ test("a departure this year leaves last year's ledger and the carried days untou
 
   expect(await sam.endedYear()).toEqual(before);
   expect(await sam.carryOverLines("2027-01-01")).toEqual(carried);
+});
+
+test("correcting two ended years oldest first keeps expired days out of 2027", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const sam = await seed.employee({ firstName: "Sam", startDate: "2025-01-01" });
+  const leave = await seedTimeOffType(orm, "Study leave");
+  await giveTermsPolicies(orm, transact, {
+    termsId: await seed.defaultTermsId(),
+    today: "2025-06-01",
+    policies: [
+      {
+        timeOffTypeId: leave.id,
+        version: {
+          ...STANDARD_LEAVE_POLICIES.uk_20_days_plus_bank_holidays,
+          carryOver: { maxDays: 5, useBy: { month: 3, day: 31 } },
+        },
+      },
+    ],
+  });
+  // Open 2026 early. All 18 days fall after the five days from 2025 expire.
+  await bookTimeOffService(orm, { today: "2025-06-01" }).bookTimeOff(OWNER, {
+    employeeId: sam.id,
+    timeOffTypeId: leave.id,
+    startDate: "2026-06-01",
+    endDate: "2026-06-24",
+  });
+  const today = "2027-01-05";
+  const service = timeOffService(orm, { today });
+  const employeeIds = [sam.id];
+  await transact((tx) =>
+    service.ensureAllowances(OWNER, tx, {
+      employeeIds,
+      cause: { kind: "DAILY_CHECK", ref: null },
+    }),
+  );
+  const carriedDays = async () =>
+    (await service.readTimeOffTypes(OWNER, { employeeIds }))
+      .get(sam.id)!
+      .find((card) => card.timeOffType.id === leave.id)!.carriedOver;
+  const before = await carriedDays();
+  expect(before).toBe(2);
+  const employees = employeeServices(orm, { transact: transactWithTimeOffEvents(orm, { today }) });
+
+  await employees.updateEmployee(OWNER, { id: sam.id, endDate: "2025-11-30" });
+  await employees.updateEmployee(OWNER, { id: sam.id, endDate: null });
+
+  expect(await carriedDays()).toBe(before);
 });
 
 async function samWithCarryOver(orm: Orm, seed: TestSeed, transact: Transact) {

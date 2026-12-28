@@ -125,7 +125,17 @@ test.for([
 ])(
   "shows the end date correction to $reader as $cause",
   async ({ reader, cause, causeDate }, { orm, seed, transact }) => {
-    const { employeeId, allowanceId } = await seedAnnualLeaveAllowance(orm, seed, transact);
+    const { employeeId, allowanceId, timeOffTypeId } = await seedAnnualLeaveAllowance(
+      orm,
+      seed,
+      transact,
+    );
+    await bookTimeOffService(orm).bookTimeOff(OWNER, {
+      employeeId,
+      timeOffTypeId,
+      startDate: "2026-08-03",
+      endDate: "2026-08-07",
+    });
     const ana = await seed.employee({ firstName: "Ana" });
     const ctx =
       reader === "the owner"
@@ -140,6 +150,10 @@ test.for([
       allowanceIds: [allowanceId],
     });
 
-    expect(history.get(allowanceId)?.[0]).toMatchObject({ cause, causeDate });
+    const correction = history.get(allowanceId)?.[0];
+    expect(correction).toMatchObject({ cause, causeDate });
+    if (reader === "a time off reader") {
+      expect(correction?.bookedDays).toBeNull();
+    }
   },
 );
