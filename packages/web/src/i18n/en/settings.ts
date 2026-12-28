@@ -102,6 +102,10 @@ export const settingsEn = {
   "settings.ai.on": "On",
   "settings.ai.off": "Off",
   "settings.ai.unavailable": "Receipt reading isn’t available on this workspace yet.",
+  "settings.ai.unavailableOpenRouter":
+    "Receipt reading works only with Broccoli AI. This workspace reads files with your OpenRouter key, so people fill in their expenses themselves.",
+  "settings.ai.unavailableAgent":
+    "Receipt reading works only with Broccoli AI. This workspace reads files with your own agent, so people fill in their expenses themselves.",
   "settings.ai.saved": "Receipt reading setting saved.",
   "settings.ai.saveFailed": "The setting could not be saved. Try again.",
   "settings.ai.loadFailed": "The setting could not be loaded.",

@@ -1,4 +1,4 @@
-import { useRecordAttachments } from "@getbroccoli/web-sdk/records";
+import { FilePreview, useRecordAttachments } from "@getbroccoli/web-sdk/records";
 import { type FocusEvent, useEffect, useRef, useState } from "react";
 
 import type { ExpenseReceiptHighlightField, ExpensePartsFragment } from "../__generated__/graphql";
@@ -15,11 +15,11 @@ type Props = {
   boxFields: readonly ExpenseReceiptHighlightField[] | null;
 };
 
-/** Types browsers draw in an img; HEIC and HEIF upload fine but stay blank. */
-export const drawable = (mimeType: string) =>
-  mimeType.startsWith("image/") && !/hei[cf]/i.test(mimeType);
+/** Files a browser shows, a PDF too; HEIC and HEIF upload fine but stay blank. */
+export const previewable = ({ mimeType }: { mimeType: string }) =>
+  mimeType === "application/pdf" || drawable(mimeType);
 
-/** The image receipt the reading took values from, with a box round each value still held. */
+/** The receipt the reading took values from; an image has a box round each value still held. */
 export function ReceiptPreview({ expenseId, highlights, focused, boxFields }: Props) {
   const { attachments } = useRecordAttachments("expenses.Expense", expenseId);
   const scroller = useRef<HTMLDivElement>(null);
@@ -32,21 +32,30 @@ export function ReceiptPreview({ expenseId, highlights, focused, boxFields }: Pr
     if (inner.top < outer.top) pane.scrollTop += inner.top - outer.top;
     else if (inner.bottom > outer.bottom) pane.scrollTop += inner.bottom - outer.bottom;
   }, [focused]);
-  const images = attachments.filter(({ mimeType }) => drawable(mimeType));
-  const image =
-    images.find(({ id }) => highlights.some(({ attachmentId }) => attachmentId === id)) ??
-    images[0];
-  if (!image) {
+  const shown = attachments.filter(previewable);
+  const file =
+    shown.find(({ id }) => highlights.some(({ attachmentId }) => attachmentId === id)) ??
+    shown[0] ??
+    attachments[0];
+  if (!file) {
     return (
       <p className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">
-        {attachments.length > 0 ? t("newExpense.noPreview") : t("newExpense.receipt")}
+        {t("newExpense.receipt")}
       </p>
+    );
+  }
+  if (!drawable(file.mimeType)) {
+    return (
+      <div className="flex h-[60vh] flex-col overflow-hidden rounded-xl border border-border">
+        {/* Chrome's PDF thumbnails would take half of this narrow pane. */}
+        <FilePreview {...file} url={`${file.url}#toolbar=0&navpanes=0`} />
+      </div>
     );
   }
   // An image has one page, so only the first page's boxes fit it.
   const boxes = highlights.filter(
     ({ attachmentId, page, field }) =>
-      attachmentId === image.id && page === 0 && (boxFields?.includes(field) ?? true),
+      attachmentId === file.id && page === 0 && (boxFields?.includes(field) ?? true),
   );
   return (
     <div
@@ -54,7 +63,7 @@ export function ReceiptPreview({ expenseId, highlights, focused, boxFields }: Pr
       className="max-h-[60vh] overflow-auto rounded-xl border border-border bg-muted md:sticky md:top-0 md:max-h-[80vh] md:self-start"
     >
       <div className="relative">
-        <img src={image.url} alt={image.name} className="block w-full" />
+        <img src={file.url} alt={file.name} className="block w-full" />
         <svg
           aria-hidden
           viewBox="0 0 1 1"
@@ -92,4 +101,9 @@ export function useFocusedReceiptField() {
     setFocused((row?.dataset.receiptField as ExpenseReceiptHighlightField | undefined) ?? null);
   };
   return { focused, onFocusCapture, boxFields, setBoxFields };
+}
+
+/** Types browsers draw in an img. */
+function drawable(mimeType: string) {
+  return mimeType.startsWith("image/") && !/hei[cf]/i.test(mimeType);
 }

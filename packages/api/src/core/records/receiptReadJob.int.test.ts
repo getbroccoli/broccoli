@@ -306,3 +306,18 @@ test("accepts an empty receipt items list", async ({ orm, transact }) => {
     },
   ]);
 });
+
+test("publishes unreachable once the read ran out of retries", async ({ orm, transact }) => {
+  const fake = await startFakeReceiptService();
+  const { service, observed } = receiptReadService(orm, fake.url);
+  const attachmentId = await addReceiptAttachment(orm, transact);
+
+  await service.jobs["files.readReceipt"]!.onFailed({ attachmentId, categoryNames: [] });
+
+  expect(observed.events).toEqual([
+    {
+      type: "files.receipt_read",
+      payload: { attachmentId, status: "failed", reason: "unreachable" },
+    },
+  ]);
+});

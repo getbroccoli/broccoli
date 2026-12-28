@@ -3,6 +3,7 @@ import { moneyAmountText } from "@getbroccoli/web-sdk/format";
 import type {
   ExpenseCreateInput,
   ExpenseForeignSource,
+  ExpensePartsFragment,
   ExpenseVatRate,
 } from "../__generated__/graphql";
 import { linesSum, type Money } from "../expenseText";
@@ -68,6 +69,16 @@ type SavedExpense = {
   /** The total printed on the receipt, when a reading stored one and no rate was found. */
   receiptTotal?: Money | null;
 };
+
+/** Whether a saved expense still has nothing a receipt could tell. */
+export function hasNoDetails({
+  merchant,
+  spendDate,
+  total,
+  lines,
+}: Pick<ExpensePartsFragment, "merchant" | "spendDate" | "total" | "lines">): boolean {
+  return merchant === null && spendDate === null && total === null && lines.length === 0;
+}
 
 /** A new expense spent today. */
 export function newValues(today: string): ExpenseValues {

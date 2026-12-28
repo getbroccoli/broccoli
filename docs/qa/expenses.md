@@ -23,6 +23,10 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] Switching on "Return journey" for mileage renames the field "Distance, there and back".
 - [ ] A journey is named by its miles and where it went, such as "Mileage · 38 miles to York", or "… to York and back" for a return journey.
 - [ ] The expense page shows the receipt beside the form, and the size of a small file in KB.
+- [ ] A PDF receipt shows its page in New expense, on the expense page and in the manager's task, at 390 px too. A HEIC photo says it can't be shown and offers Download.
+- [ ] Without receipt reading, a receipt with no details says "Broccoli isn’t set up to read receipts here."; the owner gets the link "Check receipt reading in Settings", an employee is told to ask an admin. Typing the details and saving works.
+- [ ] In a workspace set up with an OpenRouter key or its own agent, Settings › AI says receipt reading works only with Broccoli AI, and the switch is disabled.
+- [ ] With receipt reading on, an unreadable receipt, such as a blank page, first reads "Reading your receipt…", then "Broccoli couldn’t read this receipt." with "Read again". What you typed stays, and the expense can be claimed.
 - [ ] Change the merchant, then follow a menu link: "Discard your changes?" keeps you on the page with "Keep editing" and leaves with "Discard".
 - [ ] Type a journey in New expense › Mileage, then press the browser's Back: the same question; "Keep editing" keeps what was typed.
 - [ ] Save a change offline and leave at once: a message says the expense couldn’t be saved.

@@ -39,7 +39,6 @@ export const newExpenseCopy = {
   "newExpense.saved": "Expense saved",
   "newExpense.savedDraft": "Saved as a draft",
   "newExpense.receipt": "Receipt",
-  "newExpense.noPreview": "No preview for this file.",
   "expense.filledFromReceipt":
     "Filled in from your receipt. Check the marked fields before you save.",
   "perDiem.new": "Per diem",

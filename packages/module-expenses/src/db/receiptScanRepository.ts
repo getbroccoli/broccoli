@@ -16,8 +16,8 @@ export interface StoredHighlights {
 export interface ReceiptScanRepository {
   findByExpense(expenseId: string): Promise<StoredScan | null>;
   findByAttachment(attachmentId: string): Promise<StoredScan | null>;
-  /** Expenses among these ids whose reading is still pending. */
-  pendingIds(expenseIds: readonly string[]): Promise<Set<string>>;
+  /** How the reading of each of these expenses stands, by expense id; one never read is left out. */
+  statusesOf(expenseIds: readonly string[]): Promise<Map<string, ScanStatus>>;
   /** Replaces any earlier reading for the expense with a pending one. */
   insertPending(expenseId: string, attachmentId: string): Promise<void>;
   /** Marks this attachment's reading. Another attachment on the expense is left alone. */
@@ -46,18 +46,13 @@ export function receiptScanRepository(db: Orm | Tx): ReceiptScanRepository {
         .where(eq(expenseReceiptScans.attachmentId, attachmentId));
       return row ?? null;
     },
-    async pendingIds(expenseIds) {
-      if (expenseIds.length === 0) return new Set();
+    async statusesOf(expenseIds) {
+      if (expenseIds.length === 0) return new Map();
       const rows = await orm()
-        .select({ expenseId: expenseReceiptScans.expenseId })
+        .select({ expenseId: expenseReceiptScans.expenseId, status: expenseReceiptScans.status })
         .from(expenseReceiptScans)
-        .where(
-          and(
-            inArray(expenseReceiptScans.expenseId, [...expenseIds]),
-            eq(expenseReceiptScans.status, "pending"),
-          ),
-        );
-      return new Set(rows.map(({ expenseId }) => expenseId));
+        .where(inArray(expenseReceiptScans.expenseId, [...expenseIds]));
+      return new Map(rows.map(({ expenseId, status }) => [expenseId, status]));
     },
     async insertPending(expenseId, attachmentId) {
       await orm().delete(expenseReceiptScans).where(eq(expenseReceiptScans.expenseId, expenseId));

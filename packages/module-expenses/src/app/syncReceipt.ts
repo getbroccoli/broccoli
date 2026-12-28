@@ -19,7 +19,7 @@ import {
   requireNewExpense,
   requireNotClaimed,
 } from "./expenseRecordType";
-import type { ExpenseView } from "./expenseView";
+import { type ExpenseView, hasNoReceiptDetails } from "./expenseView";
 import { parsedId } from "./payoutShared";
 import { logScan } from "./receiptLog";
 
@@ -145,11 +145,8 @@ async function queueScan(
 
 async function canQueue(tx: Tx, expense: StoredExpense, available: boolean): Promise<boolean> {
   if (!available || expense.kind !== "receipt") return false;
-  if (expense.merchant !== null || expense.spendDate !== null || expense.totalMinor !== null) {
-    return false;
-  }
   const lines = await expenseRepository(tx).linesOf([expense.id]);
-  if (lines.length > 0) return false;
+  if (!hasNoReceiptDetails(expense, lines)) return false;
   const scan = await receiptScanRepository(tx).findByExpense(expense.id);
   return scan?.status !== "pending";
 }

@@ -110,7 +110,13 @@ export function createReceiptReadService({
             throw error;
           }
         },
-        onFailed: () => Promise.resolve(),
+        onFailed: async ({ attachmentId }) => {
+          await publishReceiptRead(transact, attachmentId, {
+            status: "failed",
+            reason: "unreachable",
+          });
+          logger.error({ attachmentId }, "Receipt read failed after retries");
+        },
         expireInSeconds: RECEIPT_READ_EXPIRE_SECONDS,
       },
     },
@@ -143,7 +149,7 @@ async function readReceiptSource({
   });
 }
 
-/** Publishes the job's one event in its finishing transaction, after any external call. */
+/** Publishes the job's one event in its own transaction, after any external call. */
 function publishReceiptRead(
   transact: Transact,
   attachmentId: string,

@@ -1,5 +1,5 @@
 import { sql, type Orm, type Transact } from "@getbroccoli/sdk/db";
-import type { ReceiptReading } from "@getbroccoli/sdk/files";
+import type { ReceiptReading, ReceiptReadResult } from "@getbroccoli/sdk/files";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
@@ -16,7 +16,7 @@ import {
   field,
   preparedScan,
   servicesWith,
-  UNREAD,
+  UNREAD_FIELDS,
 } from "#test/support";
 
 test("stores and marks the fields a receipt reading fills", async ({ orm, seed, transact }) => {
@@ -101,6 +101,24 @@ test("stops a pending scan when the reading fails", async ({ orm, seed, transact
     lines: [],
     filledFromReceipt: [],
     readingReceipt: false,
+  });
+});
+
+test.for<{ outcome: string; result: ReceiptReadResult }>([
+  { outcome: "failed", result: { status: "failed", reason: "unreachable" } },
+  { outcome: "could read no field", result: { status: "read", reading: UNREAD_FIELDS } },
+])("says a reading that $outcome found nothing", async ({ result }, { orm, seed, transact }) => {
+  const { services } = servicesWith(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const { expenseId, attachmentId } = await preparedScan(services, employee.ctx, transact);
+  const whileReading = await expenseOf(services, employee.ctx, expenseId);
+
+  await deliver(services, transact, attachmentId, result);
+
+  expect(whileReading.receiptReadFoundNothing).toBe(false);
+  expect(await expenseOf(services, employee.ctx, expenseId)).toMatchObject({
+    readingReceipt: false,
+    receiptReadFoundNothing: true,
   });
 });
 
@@ -229,12 +247,6 @@ type Services = ReturnType<typeof expensesServices>;
 type Employee = Awaited<ReturnType<typeof expensesEmployee>>;
 type Seed = Parameters<typeof expensesEmployee>[1];
 type ReceiptReadingPatch = Partial<ReceiptReading>;
-
-const UNREAD_FIELDS = Object.fromEntries(
-  "merchant date total currency net vatAmount vatRate tip discount receiptNumber country categoryName items"
-    .split(" ")
-    .map((name) => [name, UNREAD]),
-) as unknown as ReceiptReading;
 
 function reading(overrides: ReceiptReadingPatch = {}): ReceiptReading {
   return { ...UNREAD_FIELDS, ...overrides };

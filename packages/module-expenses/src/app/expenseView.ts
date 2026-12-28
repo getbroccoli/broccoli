@@ -6,6 +6,7 @@ import {
   mileageRepository,
   perDiemRepository,
   receiptScanRepository,
+  type ScanStatus,
   type StoredHighlights,
   type StoredExpense,
   type StoredLine,
@@ -105,6 +106,8 @@ export interface ExpenseView extends Omit<
   receiptTotal: Money | null;
   /** True while a receipt reading is queued and not applied yet. */
   readingReceipt: boolean;
+  /** True when the last receipt reading ended and the expense still has none of its details. */
+  receiptReadFoundNothing: boolean;
   foreign: ForeignView | null;
   lines: LineView[];
   mileage: MileageJourneyView | null;
@@ -127,14 +130,14 @@ export async function expenseViews(
     (await perDiemRepository(db).findByExpenseIds(ids)).map((row) => [row.expenseId, row]),
   );
   const scans = receiptScanRepository(db);
-  const pending = await scans.pendingIds(ids);
+  const statuses = await scans.statusesOf(ids);
   const highlights = new Map((await scans.highlightsOf(ids)).map((row) => [row.expenseId, row]));
   return rows.map((row) =>
     expenseView(row, lines.get(row.id) ?? [], {
       journey: journeys.get(row.id) ?? null,
       trip: trips.get(row.id) ?? null,
       highlights: highlights.get(row.id) ?? null,
-      readingReceipt: pending.has(row.id),
+      scanStatus: statuses.get(row.id) ?? null,
     }),
   );
 }
@@ -144,14 +147,14 @@ export interface ExpenseExtras {
   journey: StoredMileage | null;
   trip: StoredPerDiem | null;
   highlights: StoredHighlights | null;
-  readingReceipt: boolean;
+  scanStatus: ScanStatus | null;
 }
 
 /** The expense with these of its lines, in their stored order. */
 export function expenseView(
   expense: StoredExpense,
   lines: readonly StoredLine[],
-  { journey, trip, highlights, readingReceipt }: ExpenseExtras,
+  { journey, trip, highlights, scanStatus }: ExpenseExtras,
 ): ExpenseView {
   const {
     totalMinor,
@@ -174,7 +177,9 @@ export function expenseView(
     pays: paysOf(lines, currency),
     vat: vatOf(lines, currency),
     receiptTotal: moneyOrNull(receiptTotalMinor, receiptTotalCurrency),
-    readingReceipt,
+    readingReceipt: scanStatus === "pending",
+    receiptReadFoundNothing:
+      scanStatus !== null && scanStatus !== "pending" && hasNoReceiptDetails(expense, lines),
     filledFromReceipt: storedMarks(filledFromReceipt),
     foreign: foreignView({
       foreignCurrency,
@@ -189,6 +194,14 @@ export function expenseView(
     perDiem: trip ? tripView(trip) : null,
     receiptHighlights: highlightViews(highlights),
   };
+}
+
+/** Whether an expense still waits for everything a receipt could tell. */
+export function hasNoReceiptDetails(
+  { merchant, spendDate, totalMinor }: StoredExpense,
+  lines: readonly StoredLine[],
+): boolean {
+  return merchant === null && spendDate === null && totalMinor === null && lines.length === 0;
 }
 
 function tripView({ leaveAt, returnAt, placeId, meals }: StoredPerDiem): PerDiemTripView {

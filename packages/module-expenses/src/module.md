@@ -4,7 +4,7 @@ Expenses lets a person record what they spent as they go, split each receipt int
 
 Finance pays claims from Management › Expenses and downloads the filtered claims, one row per claim or one row per line. A person's agent lists categories, expenses and claims, adds an expense or a journey, attaches a receipt and claims their own expenses under the same rules. The demo company includes a few not-claimed expenses for each person, one of them rejected, claims in every status with sample receipt images, one receipt that two people claimed, and one mileage expense past 10,000 miles.
 
-An empty expense can be filled from its receipt. `prepareReceipt` stores the draft, `syncReceipt` queues a reading of one attachment, and `files.receipt_read` fills the empty fields. The marks in `filledFromReceipt` say which fields the reading wrote; they are not history. A log line carries the expense id, the attachment id, the outcome and how many fields were written, never the values.
+An empty expense can be filled from its receipt. `prepareReceipt` stores the draft, `syncReceipt` queues a reading of one attachment, and `files.receipt_read` fills the empty fields. The marks in `filledFromReceipt` say which fields the reading wrote; they are not history. A reading that fails, or that core gives up on after its retries, ends as `failed`, so the expense can be claimed. `receiptReadFoundNothing` says that the last reading ended with an empty expense, and the web then offers to read again; where reading is off, it says so instead. A log line carries the expense id, the attachment id, the outcome and how many fields were written, never the values.
 
 ## Main flow
 

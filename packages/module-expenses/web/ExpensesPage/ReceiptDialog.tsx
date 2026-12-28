@@ -26,6 +26,7 @@ import { ExpenseEditor } from "../ExpensePage/ExpenseEditor";
 import { inputOf, newValues, valuesOf } from "../ExpensePage/expenseValues";
 import { lockedReason } from "../ExpensePage/lockedReason";
 import { ReceiptPreview, useFocusedReceiptField } from "../ExpensePage/ReceiptPreview";
+import { ReceiptReadNotice } from "../ExpensePage/ReceiptReadNotice";
 import { RECEIPT_POLL_MS } from "../expenseText";
 import { failureText } from "../failureText";
 import { t } from "../i18n";
@@ -225,7 +226,8 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
             <ReceiptFile expenseId={expenseId} />
           </div>
           <div className="flex min-w-0 flex-col gap-4" onFocusCapture={onFocusCapture}>
-            {reading && !failed && <ReadingNote />}
+            {expense?.readingReceipt && !failed && <ReadingNote />}
+            {expense && <ReceiptReadNotice expense={expense} />}
             {expense && form.data ? (
               <ExpenseEditor
                 formId={formId}

@@ -3,7 +3,11 @@ import { toast } from "sonner";
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { Button, Label, Skeleton, Switch } from "@getbroccoli/web-sdk/ui";
 
-import { AiSettingsDocument, SetReceiptReadingDocument } from "@/__generated__/graphql";
+import {
+  AiSettingsDocument,
+  type AiSource,
+  SetReceiptReadingDocument,
+} from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 /** The Settings page's AI section: whether receipts may be sent to Broccoli's receipt service. */
@@ -56,7 +60,7 @@ export function AiSettings() {
           </div>
           {(!ai || !available) && (
             <p id="receipt-reading-unavailable" className="text-sm text-muted-foreground">
-              {t("settings.ai.unavailable")}
+              {t(unavailableReason(ai?.source))}
             </p>
           )}
           {saveFailed && (
@@ -77,4 +81,11 @@ export function AiSettings() {
       )}
     </section>
   );
+}
+
+/** Only Broccoli AI reads receipts, so a workspace on another source is told so. */
+function unavailableReason(source: AiSource | undefined) {
+  if (source === "OPENROUTER") return "settings.ai.unavailableOpenRouter";
+  if (source === "EXTERNAL_AGENT") return "settings.ai.unavailableAgent";
+  return "settings.ai.unavailable";
 }
