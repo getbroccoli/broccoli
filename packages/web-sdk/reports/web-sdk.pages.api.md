@@ -137,10 +137,12 @@ export const PAGE_CATALOG: {
             label: z.ZodString;
             count: z.ZodOptional<z.ZodBoolean>;
             hideWhenEmpty: z.ZodOptional<z.ZodBoolean>;
+            page: z.ZodOptional<z.ZodString>;
+            requiresProfile: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>;
         readonly takesChildren: true;
         readonly events: readonly [];
-        readonly description: "One tab of a Tabs, with its plain `label`. With `count`, the label shows the first RecordList inside the tab's count: a grouped list sums its group counts; an ungrouped list uses the port's full total without a + when the record type counts its records (`^0.1.38`), otherwise the first page's rows with a + only when another page follows; with `hideWhenEmpty`, the tab is hidden while that list has no rows. Only a Tabs holds a Tab.";
+        readonly description: "One tab of a Tabs, with its plain `label`. With `count`, the label shows the first RecordList inside the tab's count: a grouped list sums its group counts; an ungrouped list uses the port's full total without a + when the record type counts its records (`^0.1.38`), otherwise the first page's rows with a + only when another page follows; with `hideWhenEmpty`, the tab is hidden while that list has no rows. With `page` (`^0.1.88`), the tab holds no parts and opens the tab with the same label on that page of the module, a path without params, so one row of tabs runs across pages; `requiresProfile` then names one of the module's own profiles, such as `\"HR\"` for `<module id>.HR`, so only its holders, Admins and Owners see the tab, while the page keeps its own checks. Only a Tabs holds a Tab.";
     };
     readonly Text: {
         readonly props: z.ZodObject<{

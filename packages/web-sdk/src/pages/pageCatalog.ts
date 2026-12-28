@@ -2,7 +2,13 @@ import { z } from "zod";
 
 import packageJson from "../../package.json" with { type: "json" };
 import { inputFormPropsSchema } from "./inputForm";
-import { dynamicText, menuPropsSchema, phosphorIcon, stateReadSchema } from "./textSchema";
+import {
+  dynamicText,
+  menuPropsSchema,
+  phosphorIcon,
+  stateReadSchema,
+  tabPropsSchema,
+} from "./textSchema";
 
 /** The page catalog's version: the web SDK's, since the catalog ships with it. A page names the range it was written for. */
 export const PAGE_CATALOG_VERSION: string = packageJson.version;
@@ -103,17 +109,11 @@ export const PAGE_CATALOG = {
       "Tabs over parts of the page, one `Tab` child per tab. The open tab is in the page address as `?tab=` and its label in lowercase with dashes, so a link or a reload opens it; without one, or when that tab is hidden, the first shown tab opens. A page has at most one Tabs.",
   },
   Tab: {
-    props: z
-      .object({
-        label: z.string().trim().min(1).max(40),
-        count: z.boolean().optional(),
-        hideWhenEmpty: z.boolean().optional(),
-      })
-      .strict(),
+    props: tabPropsSchema,
     takesChildren: true,
     events: [],
     description:
-      "One tab of a Tabs, with its plain `label`. With `count`, the label shows the first RecordList inside the tab's count: a grouped list sums its group counts; an ungrouped list uses the port's full total without a + when the record type counts its records (`^0.1.38`), otherwise the first page's rows with a + only when another page follows; with `hideWhenEmpty`, the tab is hidden while that list has no rows. Only a Tabs holds a Tab.",
+      "One tab of a Tabs, with its plain `label`. With `count`, the label shows the first RecordList inside the tab's count: a grouped list sums its group counts; an ungrouped list uses the port's full total without a + when the record type counts its records (`^0.1.38`), otherwise the first page's rows with a + only when another page follows; with `hideWhenEmpty`, the tab is hidden while that list has no rows. With `page` (`^0.1.88`), the tab holds no parts and opens the tab with the same label on that page of the module, a path without params, so one row of tabs runs across pages; `requiresProfile` then names one of the module's own profiles, such as `\"HR\"` for `<module id>.HR`, so only its holders, Admins and Owners see the tab, while the page keeps its own checks. Only a Tabs holds a Tab.",
   },
   Text: {
     props: z.object({ text: dynamicTextSchema }).strict(),

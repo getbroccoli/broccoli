@@ -1,4 +1,4 @@
-/** Where a module menu item sits, and who may see one that asks for a profile. */
+/** Who may see a module menu item: MANAGEMENT, once a group of its own, still hides one without a profile. */
 export function visibleInSection(
   item: { section?: "MAIN" | "MANAGEMENT"; requiresProfile?: string },
   profiles: readonly string[],

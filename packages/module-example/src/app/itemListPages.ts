@@ -8,7 +8,6 @@ const itemListPage: AppPageDeclaration = {
     label: "All items",
     position: 10,
     icon: "list-checks",
-    section: "MANAGEMENT",
     requiresProfile: "COORDINATOR",
   },
   catalog: "^0.1.38",

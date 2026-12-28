@@ -5,11 +5,11 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 ## Setup
 
 1. Start the stack and explore the demo company as in [QA setup](setup.md); you are the demo's owner.
-2. Open Inventory under Management in the left menu. It shows to an Admin, an Owner and whoever holds the "Inventory manager" profile; anyone else sees no such entry.
+2. Open Inventory in the left menu, then "Assets". That tab and "Models" show to an Admin, an Owner and whoever holds the "Inventory manager" profile; anyone else sees neither.
 
 ## Models
 
-- [ ] `/inventory` reads "Inventory", "Every asset the company owns: who holds it and where it is.", with the tabs "Assets" and "Models", each with its count.
+- [ ] `/inventory` reads "Inventory", "Every asset the company owns: who holds it and where it is.", with the tabs "My assets", "Assets" and "Models", the last two with their count. "My assets" goes back to `/my-inventory`.
 - [ ] With no models yet, the Models tab reads "No models yet." and "…" offers "Import…"; once a model exists, "…" also offers Export CSV.
 - [ ] On Models, "New model" opens a dialog with Name, Manufacturer, Category and Support contact; saving "MacBook Pro 14" by "Apple" in "Electronic device" opens the model's page.
 - [ ] The model page has the tabs Details, Assets (with its count) and History; Details shows Name, Manufacturer, Category, Support contact, Support instructions and Attachments with "Add file", each part set apart by the same gap as on the asset page.
@@ -136,7 +136,8 @@ Open one asset in two browsers, as the owner and as an Inventory manager. Add a 
 
 Sign in as an employee who holds an asset, as their line manager, as another employee, and as someone who holds the Inventory manager profile. The asset's model has a support contact and support instructions, and the asset has a purchase price and a file.
 
-- [ ] Main lists Inventory for every signed-in person, at `/my-inventory`. Management lists Inventory for the Inventory manager, an Admin and an Owner, at `/inventory`.
+- [ ] The left menu lists Inventory once for every signed-in person, at `/my-inventory`, and highlights it there, on `/inventory` and on an asset's or model's page.
+- [ ] For the Inventory manager, an Admin and an Owner, `/my-inventory` also has the tabs "Assets" and "Models", which open `/inventory` on that tab. A saved link to `/inventory?tab=assets` or `/inventory?tab=models` still opens the right tab.
 - [ ] `/my-inventory` reads "Inventory" and "What the company gave you, and how to get help with it.", with the tab "My assets". "My team" shows only when a report holds an asset, and then it counts those assets. With none, the tab is absent. It stays if the viewer then narrows that list to none, so they can clear the view, search or filter.
 - [ ] My assets lists the assets the person holds, columns Asset, Since, Return by and Condition, and the footer "N assets". It has no Filter pill: a page can have only one, and My team uses it. With none, it reads "Nothing is in your name yet."
 - [ ] A row opens `/my-inventory/<tag>`. The title is the asset's name. There is no subtitle. At 390 the breadcrumb returns to `/my-inventory`. At desktop a single breadcrumb stays hidden, as on every one-parent page. An unknown tag, or a tag the person cannot read, is not found.
@@ -145,7 +146,7 @@ Sign in as an employee who holds an asset, as their line manager, as another emp
 - [ ] The side shows Status, Holder, Since, Tag and Condition, and a return-by date, a serial number, a category field or a warranty date when the asset has one. Empty ones are left out. There is no purchase price, no History, no Holders list, and no Hand out, Take back or menu.
 - [ ] An image in the model's support instructions shows in Support for the holder and their manager.
 - [ ] My team, for a line manager, has the views All and Overdue and the columns Holder, Asset, Since and Return by. It lists what their reports hold, not what they hold. An overdue return date is red. A row opens the same asset view, still read only.
-- [ ] An Inventory manager's Main › Inventory shows My assets and no My team tab. They read every asset, so none count as a report's. The catalogue stays under Management › Inventory.
+- [ ] An Inventory manager's `/my-inventory` has no My team tab. They read every asset, so none count as a report's.
 - [ ] Acting as the holder or their line manager, the asset's History may say that Holder changed, but names no earlier holder, in the change or its reason. As the Inventory manager, both show the name.
 - [ ] The hand-out email's "Open asset" opens `/my-inventory/<tag>`.
 

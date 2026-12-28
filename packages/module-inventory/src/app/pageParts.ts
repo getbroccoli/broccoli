@@ -1,5 +1,5 @@
-/** The page catalog the inventory pages were written for: `custom.*` came in 0.1.67. */
-export const CATALOG = "^0.1.67";
+/** The page catalog the inventory pages were written for: a tab of another page came in 0.1.88. */
+export const CATALOG = "^0.1.88";
 
 /** A Button that opens the dialog whose `open` state is `statePath`, for whoever may add `recordType`. */
 export function openDialogButton(label: string, recordType: string, statePath: string) {

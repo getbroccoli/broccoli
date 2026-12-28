@@ -57,6 +57,51 @@ it("refuses two tabs with the same address", () => {
   );
 });
 
+it("accepts a tab that opens another page for the holders of a profile", () => {
+  const everyone = { type: "Tab", props: { label: "All", page: "/jobs", requiresProfile: "HR" } };
+  const elements = { ...twoTabs, bookings: everyone };
+
+  const parsed = parsePageSpec({ root: "tabs", elements }, { kind: "app" });
+
+  expect(parsed.spec?.elements.bookings).toMatchObject(everyone);
+});
+
+it.each([
+  [
+    "a profile without a page",
+    { props: { label: "All", requiresProfile: "HR" } },
+    "sets requiresProfile without a page to open.",
+  ],
+  [
+    "a page beside a count",
+    { props: { label: "All", page: "/jobs", count: true } },
+    "opens a page, so it takes no children, count or hideWhenEmpty.",
+  ],
+  [
+    "a page beside children",
+    { props: { label: "All", page: "/jobs" }, children: ["text"] },
+    "opens a page, so it takes no children, count or hideWhenEmpty.",
+  ],
+])("refuses a tab with %s", (_case, tab, problem) => {
+  const text = { type: "Text", props: { text: "Bookings" } };
+  const elements = { ...twoTabs, bookings: { type: "Tab", ...tab }, text };
+
+  expect(parsePageSpec({ root: "tabs", elements }, { kind: "app" }).problem).toBe(
+    `element bookings ${problem}`,
+  );
+});
+
+it("refuses a tab that opens a page outside the main layout", () => {
+  const elements = {
+    ...twoTabs,
+    bookings: { type: "Tab", props: { label: "All", page: "/jobs" } },
+  };
+
+  expect(parsePageSpec({ root: "tabs", elements }, { kind: "process" }).problem).toBe(
+    "element bookings opens a page, which is only for pages in the main layout.",
+  );
+});
+
 it("keeps the empty text of a RecordList", () => {
   const list = { type: "RecordList", props: { ...listProps, empty: "No jobs yet." } };
 

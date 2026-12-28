@@ -1,5 +1,16 @@
 # @getbroccoli/sdk
 
+## 0.2.25
+
+### Changed
+
+- The left menu is one list. A `menu` entry with `section: "MANAGEMENT"` no longer sits under a Management label: it shows among the others, by position, to the same people. `section` is deprecated.
+- An entry stays active on the pages its page's tabs open.
+
+### What to change in your module
+
+- Nothing is required. If your module has two entries, one for everyone and one for its managers, keep the first and link the second page from its tabs with a `Tab`'s `page` and `requiresProfile` (web SDK 0.1.88). Remove `section`.
+
 ## 0.2.24
 
 ### Added

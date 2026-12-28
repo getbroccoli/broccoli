@@ -19,7 +19,6 @@ An app page is one entry in your module's `appPages`:
   - `label` and `position`: the text, and where it sits. Lower positions come first.
   - `icon`: `kanban`, `list-checks`, `folder`, `briefcase`, `calendar`, `clock`, `receipt`, `package`, `truck`, `laptop`, `ticket`, `bug`, `book`, `lightbulb`, `target`, `buildings`, `wrench`, `chat`, `chart` or `flag`.
   - `requiresProfile`: one of your module's profiles. Only its holders, Admins and Owners see the entry, but others can still open the address.
-  - `section`: `"MAIN"` or `"MANAGEMENT"`. Management needs `requiresProfile`.
 - `params`: which record each param in the path stands for.
   - `recordType`: the kind of record.
   - `field`: a filterable text field to find it by. Without it, the param is the record's id.
@@ -107,6 +106,8 @@ Put `Tab` elements inside one `Tabs`. A page can have one `Tabs`, with at least 
 - `label`: up to 40 characters.
 - `count: true`: show how many rows the tab's first list has.
 - `hideWhenEmpty: true`: hide the tab when that list is empty.
+- `page`: another page of your module, such as `"/all-jobs"`. The tab holds nothing itself and opens the tab with the same label on that page. Give both pages the same tabs, so people move between them as if they were one. Your menu entry stays highlighted on both.
+- `requiresProfile`: with `page`, one of your module's profiles. Only its holders, Admins and Owners see the tab, but others can still open the address.
 
 ### Dialog
 

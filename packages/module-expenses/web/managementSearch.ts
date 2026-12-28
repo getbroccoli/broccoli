@@ -1,6 +1,5 @@
-/** Management › Expenses: claims by default, or the expenses tab; claims open on To pay. */
+/** What the address asks of everyone's claims and expenses; claims open on To pay. */
 export type ManagementSearch = {
-  tab?: "expenses";
   view?: "all" | "paid";
   /** Employee ids, comma-separated. Empty with `noEmployee` matches nobody. */
   employee?: string;
@@ -23,14 +22,14 @@ export type ManagementSearch = {
 };
 
 /** The parts of the address that narrow the claims. */
-export type ClaimFilterSearch = Omit<ManagementSearch, "tab" | "view" | "after">;
+export type ClaimFilterSearch = Omit<ManagementSearch, "view" | "after">;
 
 /** True when the address is narrowing the claims, so an empty table is the filter's doing. */
 export function claimsAreFiltered(search: ManagementSearch): boolean {
   return Object.keys(claimFiltersOf(search)).length > 0;
 }
 
-/** The filters in the address, without the tab, the claims view or the page. */
+/** The filters in the address, without the claims view or the page. */
 export function claimFiltersOf(search: ManagementSearch): ClaimFilterSearch {
   return {
     ...(search.employee ? { employee: search.employee } : {}),
@@ -57,7 +56,6 @@ export function managementSearch(search: Record<string, unknown>): ManagementSea
   const from = day(search.from);
   const to = day(search.to);
   return {
-    ...(search.tab === "expenses" ? { tab: "expenses" } : {}),
     ...(search.view === "all" || search.view === "paid" ? { view: search.view } : {}),
     ...(employee ? { employee } : {}),
     ...(excludeEmployee ? { excludeEmployee } : {}),

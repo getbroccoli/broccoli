@@ -1,3 +1,4 @@
+import type { PageKind, PagePropsOf } from "./pageCatalog";
 import type { PageElement } from "./parsePageSpec";
 import { tabSlugOf } from "./tabSlugOf";
 
@@ -15,6 +16,21 @@ export function tabsProblem(elements: Record<string, PageElement>): string | nul
     labelProblem(entries) ??
     repeatedSlugProblem(tabs, elements)
   );
+}
+
+/** Why a tab cannot link to a page, worded to follow "element <key> "; null when it can or does not. */
+export function tabLinkProblem(
+  { page, count, hideWhenEmpty, requiresProfile }: PagePropsOf<"Tab">,
+  children: readonly string[],
+  kind: PageKind,
+): string | null {
+  if (page === undefined) {
+    return requiresProfile === undefined ? null : "sets requiresProfile without a page to open.";
+  }
+  if (kind !== "app") return "opens a page, which is only for pages in the main layout.";
+  return children.length > 0 || count !== undefined || hideWhenEmpty !== undefined
+    ? "opens a page, so it takes no children, count or hideWhenEmpty."
+    : null;
 }
 
 /** The first child of a Tabs that is not a Tab, as json-render renders any child it is given. */

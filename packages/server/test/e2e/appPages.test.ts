@@ -17,7 +17,7 @@ import {
 } from "#test/support";
 
 exampleTest(
-  "a coordinator's menu has All items under management and Assets, and the assets page opens by its address",
+  "a coordinator's menu has All items and Assets, and the assets page opens by its address",
   async ({ env }) => {
     await env.seed.owner();
     const { browser } = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
@@ -29,7 +29,7 @@ exampleTest(
         label: "All items",
         position: 10,
         moduleId: "acme.example",
-        section: "MANAGEMENT",
+        tabPages: [],
       },
       {
         id: "/assets",
@@ -37,7 +37,7 @@ exampleTest(
         label: "Assets",
         position: 20,
         moduleId: "acme.example",
-        section: "MAIN",
+        tabPages: [],
       },
       {
         id: "/my-inventory",
@@ -45,7 +45,7 @@ exampleTest(
         label: "Inventory",
         position: 40,
         moduleId: "inventory",
-        section: "MAIN",
+        tabPages: ["/inventory"],
       },
     ]);
     expect(await appPage(browser, "/assets")).toMatchObject({
@@ -124,20 +124,12 @@ test("a Broccoli without the Example still lists Inventory", async ({ env }) => 
 
   expect(await appMenu(browser)).toEqual([
     {
-      id: "/inventory",
-      label: "Inventory",
-      moduleId: "inventory",
-      path: "/inventory",
-      position: 40,
-      section: "MANAGEMENT",
-    },
-    {
       id: "/my-inventory",
       path: "/my-inventory",
       label: "Inventory",
       position: 40,
       moduleId: "inventory",
-      section: "MAIN",
+      tabPages: ["/inventory"],
     },
   ]);
   expect(await appPage(browser, "/assets")).toBeNull();
@@ -412,7 +404,9 @@ async function itemHistory(browser: Browser, id: string) {
 }
 
 async function appMenu(browser: Browser) {
-  const response = await browser.graphql("{ appMenu { id path label position moduleId section } }");
+  const response = await browser.graphql(
+    "{ appMenu { id path label position moduleId tabPages } }",
+  );
   const body = (await response.json()) as { data: { appMenu: unknown[] } };
   expect(body).not.toHaveProperty("errors");
   return body.data.appMenu;

@@ -1,6 +1,6 @@
-import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { expect, inventory, joinedEmployee, signedIn, test } from "#test/support";
+import { expect, inventory, joinedEmployee, test } from "#test/support";
 
 test("the hand-out email opens the holder's inventory", async ({ orm, seed }) => {
   await seed.mailSettings();
@@ -29,49 +29,48 @@ test("the hand-out email opens the holder's inventory", async ({ orm, seed }) =>
   );
 });
 
-test("Inventory is in Main for everyone and in Management for the inventory manager", async ({
+test("Inventory is one menu entry, and its company tabs are the inventory manager's", async ({
   orm,
   seed,
 }) => {
   const kit = await inventory(orm, seed);
   const employee = await kit.as("EMPLOYEE");
-  const person = await seed.employee({ firstName: "Olivia", lastName: "Grant" });
-  const managerGrants = kit.module.permissions.profiles!.find(
-    (profile) => profile.key === "inventory.MANAGER",
-  )!.grants;
-  const olivia = signedIn(orm, {
-    employeeId: person.id,
-    profiles: ["EMPLOYEE", "inventory.MANAGER"],
-    definitions: {
-      ...PERMISSION_PROFILES,
-      EMPLOYEE: {
-        ...PERMISSION_PROFILES.EMPLOYEE,
-        grants: [
-          ...PERMISSION_PROFILES.EMPLOYEE.grants,
-          ...kit.module.permissions.grants!.EMPLOYEE!,
-        ],
-      },
-      "inventory.MANAGER": { builtIn: false, grants: managerGrants, operations: [] },
-    },
-  });
-  const main = { label: "Inventory", path: "/my-inventory", section: "MAIN" };
-  const management = { label: "Inventory", path: "/inventory", section: "MANAGEMENT" };
+  const manager = await kit.as("inventory.MANAGER");
+  const admin = await kit.asAdmin();
+  const entry = { path: "/my-inventory", tabPages: ["/inventory"] };
 
-  const employeeMenu = kit.service.menu(employee);
-  const managerMenu = kit.service.menu(olivia);
-  const mine = await kit.service.open(employee, "/my-inventory");
-
-  expect(employeeMenu).toContainEqual(expect.objectContaining(main));
-  expect(employeeMenu.map(({ path }) => path)).not.toContain("/inventory");
-  expect(managerMenu).toEqual(
-    expect.arrayContaining([expect.objectContaining(main), expect.objectContaining(management)]),
-  );
-  expect(JSON.stringify(mine!.spec)).toContain(
-    "What the company gave you, and how to get help with it.",
-  );
-  expect(JSON.stringify(mine!.spec)).toContain("Nothing is in your name yet.");
-  expect(JSON.stringify(mine!.spec)).toContain("My team");
-  expect(
-    await kit.service.open(olivia, `/inventory/assets/${(await kit.addAsset(olivia)).id}`),
-  ).toMatchObject({ path: "/inventory/assets/:asset" });
+  for (const person of [employee, manager, admin]) {
+    expect(kit.service.menu(person)).toEqual([expect.objectContaining(entry)]);
+  }
+  expect(await tabsOf(kit, employee, "/my-inventory")).toEqual(["My assets", "My team"]);
+  const all = ["My assets", "My team", "Assets", "Models"];
+  expect(await tabsOf(kit, manager, "/my-inventory")).toEqual(all);
+  expect(await tabsOf(kit, admin, "/my-inventory")).toEqual(all);
 });
+
+test("the old catalogue address still opens, and an asset's page below it", async ({
+  orm,
+  seed,
+}) => {
+  const kit = await inventory(orm, seed);
+  const manager = await kit.as("inventory.MANAGER");
+  const asset = await kit.addAsset(manager);
+
+  expect(await tabsOf(kit, manager, "/inventory")).toEqual(["My assets", "Assets", "Models"]);
+  expect(await kit.service.open(manager, `/inventory/assets/${asset.id}`)).toMatchObject({
+    path: "/inventory/assets/:asset",
+  });
+});
+
+/** The labels of the tabs a person gets on a page, in order. */
+async function tabsOf(
+  { service }: Awaited<ReturnType<typeof inventory>>,
+  person: SecurityContext,
+  path: string,
+) {
+  const { elements } = (await service.open(person, path))!.spec;
+  return elements.tabs!.children.map((key) => {
+    const tab = elements[key]!;
+    return tab.type === "Tab" ? tab.props.label : key;
+  });
+}

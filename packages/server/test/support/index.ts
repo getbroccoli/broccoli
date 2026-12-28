@@ -273,4 +273,3 @@ export {
 export { setUpHandbookDocument, useFileLink } from "./agentFiles";
 export { ADMIN, OWNER } from "./securityContexts";
 export { listenForEcho } from "./echoSocket";
-export { INVENTORY_MENU_WARNINGS } from "./inventoryMenuWarnings";
