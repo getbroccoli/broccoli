@@ -108,6 +108,7 @@ export function EmployeeTabs({
       <VisitedPanel value="overview" shown={shown} className="flex flex-col gap-6">
         <KeyFacts
           startDate={employee.startDate ?? null}
+          endDate={employee.endDate ?? null}
           email={
             <FieldValue
               field={EMAIL_FIELD}

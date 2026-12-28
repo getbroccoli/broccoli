@@ -6,7 +6,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { createRecordHistoryService } from "../../../core/records";
 import { employeeRepository, employmentRepository } from "../db";
-import { employeeChanges, managerChanges } from "../domain";
+import { employeeChanges, employmentDatesOf, managerChanges } from "../domain";
 import { movedDepartment, movedLocation } from "./employeeMoves";
 
 const recordHistory = createRecordHistoryService();
@@ -25,7 +25,7 @@ export async function deleteWithHistory(
   // First, as a manager change takes it, so the manager read below is the one being removed.
   await employments.lockForWrites();
   const manager = await findManagerOf(tx, employeeId);
-  const startDate = (await employments.findStartDates([employeeId])).get(employeeId) ?? null;
+  const dates = employmentDatesOf((await employments.findPeriods([employeeId])).get(employeeId) ?? []);
   // Before the delete: its foreign key would clear them too, but without saying whose.
   const reportIds = await employments.clearManager(employeeId);
   const deleted = await employeeRepository(tx).delete(employeeId);
@@ -47,7 +47,7 @@ export async function deleteWithHistory(
       {
         recordId: employeeId,
         changes: [
-          ...employeeChanges({ ...deleted, startDate }, null),
+          ...employeeChanges({ ...deleted, ...dates }, null),
           ...(await movedLocation(tx, deleted.locationId, null)),
           ...(await movedDepartment(tx, deleted.departmentId, null)),
           ...managerChanges(manager, null),

@@ -99,6 +99,7 @@ test("returns every editable field and deletion access to the owner", async ({ e
             "locationId",
             "departmentId",
             "startDate",
+            "endDate",
             "managerId",
             "avatar",
           ],

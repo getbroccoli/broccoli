@@ -34,6 +34,11 @@ interface RecordTypeBasics {
    */
   omitsLinesAbout?: RecordType;
   /**
+   * Fields whose very change is private, such as the day a person leaves: history leaves a change
+   * to one out where `hiddenFields` hides it, and the whole line when it changed nothing else.
+   */
+  omitsHiddenChangesOf?: readonly string[];
+  /**
    * True when people may attach files to its records, each read and changed by the record's
    * rights; a type with them off refuses every attachment path as a type nobody registered.
    */

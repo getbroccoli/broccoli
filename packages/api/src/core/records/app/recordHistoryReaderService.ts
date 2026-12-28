@@ -21,6 +21,7 @@ import {
 import {
   createReadPage,
   historyRefusal,
+  omittedFields,
   ownHistory,
   propertyHistory,
   readableLines,
@@ -152,8 +153,11 @@ export function createRecordHistoryReaderService(
       const registration = requireRegistration(recordType);
       const isReadable = await readableAmong(ctx, registration, recordIds);
       const readable = recordIds.filter(isReadable);
-      const only = await readableLines(ctx, orm, registry, recordType, readable);
-      const pages = await history.readPages(orm, recordType, readable, { ...args, only });
+      const [only, omitted] = await Promise.all([
+        readableLines(ctx, orm, registry, recordType, readable),
+        omittedFields(ctx, registration, readable),
+      ]);
+      const pages = await history.readPages(orm, recordType, readable, { ...args, only, omitted });
       // Checked again once read, as in `readHistory`.
       const stillReadable = await readableAmong(ctx, registration, [...pages.keys()]);
       return new Map([...pages].filter(([id]) => stillReadable(id)));
@@ -222,6 +226,10 @@ export function createRecordHistoryReaderService(
       const hidden = await hiddenFieldsOf(ctx, registry, lines);
       return lines.map((line) => {
         const hides = (field: string) => hidden(line).has(field);
+        const { omitsHiddenChangesOf = [] } = registrationOf(registry, line.recordType) ?? {};
+        const changes = line.changes.filter(
+          ({ field }) => !(hides(field) && omitsHiddenChangesOf.includes(field)),
+        );
         return {
           ...line,
           // A reason may name a hidden value, sent unchanged too, so a line hiding one shows none.
@@ -231,7 +239,7 @@ export function createRecordHistoryReaderService(
           )
             ? null
             : line.reason,
-          changes: line.changes.map((stored: GuardedFieldChange & Partial<VisibleFieldChange>) => {
+          changes: changes.map((stored: GuardedFieldChange & Partial<VisibleFieldChange>) => {
             const change = withoutReasonGuard(stored);
             const type = registrationOf(registry, line.recordType)?.references?.[change.field];
             const shown = (id: string | null) =>

@@ -9,6 +9,7 @@ import {
   employees,
   employmentRepository,
 } from "../db";
+import { withReadableEndDate } from "./readableEndDates";
 
 /** The employee fields a caller may change, by their input names; `avatar` has its own upload. */
 const EDITABLE_FIELDS = [
@@ -19,6 +20,7 @@ const EDITABLE_FIELDS = [
   "locationId",
   "departmentId",
   "startDate",
+  "endDate",
   "managerId",
   "avatar",
 ];
@@ -27,6 +29,7 @@ const EDITABLE_FIELDS = [
 export const BUILT_IN_FIELDS: FieldDescription[] = [
   { name: "department", label: "Department", kind: "choice" },
   { name: "employmentTerms", label: "Employment terms", kind: "choice" },
+  { name: "endDate", label: "End date", kind: "date" },
   { name: "firstName", label: "First name", kind: "text" },
   { name: "jobTitle", label: "Job title", kind: "text" },
   { name: "location", label: "Location", kind: "choice" },
@@ -63,18 +66,22 @@ export function employeeRecordType(orm: Orm): RecordTypeRegistration {
       documentVisibility: "document",
     },
     omitsLinesAbout: "document",
+    omitsHiddenChangesOf: ["endDate"],
     // A person's working week and terms name are both read under the working_pattern scope; the
     // folders a document moved between may be ones its readers do not see, so who may change
     // every ordinary document of theirs reads the names.
     hiddenFields: async (ctx, recordIds, subjects) => {
-      const [workingPattern, changesDocuments] = await Promise.all([
+      const subjectOf = (recordId: string) => subjects?.get(recordId) ?? recordId;
+      const [workingPattern, changesDocuments, readableEndDates] = await Promise.all([
         ctx.recordScope("working_pattern", "read"),
         ctx.recordScope("document", "update"),
+        withReadableEndDate(ctx, orm, recordIds.map(subjectOf)),
       ]);
       return new Map(
         recordIds.map((recordId) => {
-          const subject = subjects?.get(recordId) ?? recordId;
+          const subject = subjectOf(recordId);
           const hidden = new Set<string>();
+          if (!readableEndDates.has(subject)) hidden.add("endDate");
           if (!isInRecordScope(workingPattern, subject)) {
             hidden.add("workingWeek");
             hidden.add("terms");

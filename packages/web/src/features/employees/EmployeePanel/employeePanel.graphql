@@ -36,6 +36,7 @@ mutation UpdateEmployee($input: EmployeeUpdateInput!) {
           fields {
             field
             code
+            message
           }
         }
       }
@@ -81,6 +82,7 @@ mutation SetPermissionProfiles($input: EmployeeSetPermissionProfilesInput!) {
           fields {
             field
             code
+            message
           }
         }
       }
@@ -122,6 +124,7 @@ fragment EmployeePanel_employee on Employee {
   email
   jobTitle
   startDate
+  endDate
   managerId
   manager {
     ...EmployeeName @unmask

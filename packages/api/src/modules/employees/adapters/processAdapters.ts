@@ -16,6 +16,7 @@ import {
 } from "../../../core/processes";
 import { employeeDirectory } from "../app";
 import { employees as employeesTable, employmentRepository } from "../db";
+import { hasLeftBefore } from "../domain";
 
 /** Processes read people through this: whom a run is about, their managers and the owner. */
 export function createPeopleAdapter({ employees }: { employees: Employees }): PeoplePort {
@@ -30,8 +31,17 @@ export function createPeopleAdapter({ employees }: { employees: Employees }): Pe
         ]),
       );
     },
-    readManagersOn: (tx, { employeeIds, date }) =>
-      employmentRepository(tx).findManagerIds(employeeIds, date),
+    async readManagersOn(tx, { employeeIds, date }) {
+      const employments = employmentRepository(tx);
+      const managersAbove = await employments.findManagersAbove(employeeIds, date);
+      const periods = await employments.findPeriods([...new Set([...managersAbove.values()].flat())]);
+      return new Map(
+        [...managersAbove].flatMap(([employeeId, managerIds]) => {
+          const employed = managerIds.find((id) => !hasLeftBefore(date, periods.get(id)));
+          return employed ? [[employeeId, employed] as const] : [];
+        }),
+      );
+    },
     readOwner: (tx) => employeeDirectory(tx).ownersEmployeeId(),
     async readOtherAdmins(tx, { excluding }) {
       const rows = await ormOf(tx)

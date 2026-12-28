@@ -16,6 +16,10 @@ export interface RecordField {
   section?: string;
   /** A text input, a date picker, a menu of `options`, or the record type's own editor. */
   editor: "text" | "date" | "options" | ComponentType<FieldEditorProps>;
+  /** What the value means, under it for those who may change it. */
+  hint?: string;
+  /** Names the button that empties a date; a date without it can only be replaced. */
+  clearLabel?: string;
   /** Holds Markdown, which history always reads as a line diff rather than as two values. */
   markdown?: boolean;
   /** What the options editor offers, in order; it adds a "none". */

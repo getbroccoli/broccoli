@@ -1,14 +1,19 @@
 import { ApplicationError, invalidInput, parseUuid } from "@getbroccoli/sdk";
 import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import {
+  type Connection,
+  type ListArgs,
+  type Orm,
+  type PageArgs,
+  paginate,
+} from "@getbroccoli/sdk/db";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
-import type { Connection, PageArgs } from "@getbroccoli/sdk/db";
 import type { Employee } from "@getbroccoli/sdk/employees";
 import type { HistoryLine, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import type { CustomField, CustomFields } from "../../../core/customFields";
 import { createFileStorageService, type StoredFile } from "../../../core/files";
-import { type ListArgs, paginate } from "@getbroccoli/sdk/db";
 import { parseSearch } from "../../../core/pagination";
 import {
   assertRecordFilterCount,
@@ -26,6 +31,7 @@ import {
 import type { EmployeeOrder, EmployeeOrderField } from "../domain";
 import { isBuiltInEmployeeFilter, parseEmployeeConditions } from "./parseEmployeeConditions";
 import { employeeRecordType } from "./employeeRecordType";
+import { withReadableEndDate } from "./readableEndDates";
 import { requireEmployeeRead } from "./requireEmployeeRead";
 
 const fileStorage = createFileStorageService();
@@ -84,6 +90,11 @@ export interface EmployeeReadService {
   ) => Promise<Map<string, CalendarDate | null>>;
   /** Each employee's leaving day, the end of their latest employment, by the id asked for; see `Employees.readLeavingDates`. */
   readLeavingDates: (
+    ctx: SecurityContext,
+    employeeIds: readonly string[],
+  ) => Promise<Map<string, CalendarDate>>;
+  /** `readLeavingDates`, only for the people whose end date `withReadableEndDate` lets the caller see. */
+  readEndDates: (
     ctx: SecurityContext,
     employeeIds: readonly string[],
   ) => Promise<Map<string, CalendarDate>>;
@@ -209,19 +220,10 @@ export function createEmployeeReadService({
         ),
       );
     },
-    async readLeavingDates(ctx, employeeIds) {
-      const scope = await ctx.recordScope("employee", "read");
-      const asked = employeeIds.flatMap((askedId) => {
-        const id = parseUuid(askedId);
-        return id && isInRecordScope(scope, id) ? [{ askedId, id }] : [];
-      });
-      const periods = await employmentRepository(orm).findPeriods(asked.map(({ id }) => id));
-      return new Map(
-        asked.flatMap(({ askedId, id }) => {
-          const endDate = periods.get(id)?.at(-1)?.endDate;
-          return endDate ? [[askedId, endDate] as const] : [];
-        }),
-      );
+    readLeavingDates: (ctx, employeeIds) => readLeavingDates(ctx, orm, employeeIds),
+    async readEndDates(ctx, employeeIds) {
+      const readable = await withReadableEndDate(ctx, orm, employeeIds);
+      return readLeavingDates(ctx, orm, [...readable]);
     },
     readEmployeeHistory: (ctx, employeeId, args) =>
       createRecordHistoryReaderService(orm, recordTypes()).readHistory(
@@ -245,6 +247,25 @@ export function createEmployeeReadService({
       return fileStorage.readFile(orm, id);
     },
   };
+}
+
+async function readLeavingDates(
+  ctx: SecurityContext,
+  orm: Orm,
+  employeeIds: readonly string[],
+): Promise<Map<string, CalendarDate>> {
+  const scope = await ctx.recordScope("employee", "read");
+  const asked = employeeIds.flatMap((askedId) => {
+    const id = parseUuid(askedId);
+    return id && isInRecordScope(scope, id) ? [{ askedId, id }] : [];
+  });
+  const periods = await employmentRepository(orm).findPeriods(asked.map(({ id }) => id));
+  return new Map(
+    asked.flatMap(({ askedId, id }) => {
+      const endDate = periods.get(id)?.at(-1)?.endDate;
+      return endDate ? [[askedId, endDate] as const] : [];
+    }),
+  );
 }
 
 const DEFAULT_ORDER: EmployeeOrder = { field: "NAME", direction: "ASC" };

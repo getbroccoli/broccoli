@@ -1,4 +1,4 @@
-import { addYears, type CalendarDate } from "@getbroccoli/sdk/dates";
+import { addYears, type CalendarDate, isWithin } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { BankHolidays } from "@getbroccoli/sdk/bankHolidays";
 import type { Employees, TermsMovePreview } from "@getbroccoli/sdk/employees";
@@ -191,16 +191,20 @@ async function readFigures(
 
 /**
  * What each day booked in the allowance's leave year costs it, under the week of that day; only
- * the days the year charges.
+ * the days the year charges and the person is employed on, as a booking stays when they leave.
  */
 function bookedLines(
   allowance: Allowance,
   bookedDays: BookedDaysByPersonAndType,
-  { workingWeeks, bankHolidays, policies }: AllowanceInputs,
+  { employments, workingWeeks, bankHolidays, policies }: AllowanceInputs,
 ): BookedDayLine[] {
   const inYear = (
     bookedDays.get(`${allowance.employeeId}:${allowance.timeOffTypeId}`) ?? []
-  ).filter(({ date }) => allowance.leaveYearStart <= date && date <= allowance.leaveYearEnd);
+  ).filter(
+    ({ date }) =>
+      isWithin(date, allowance.leaveYearStart, allowance.leaveYearEnd) &&
+      employments.some(({ startDate, endDate }) => isWithin(date, startDate, endDate)),
+  );
   return chargedDays(inYear, policies).map(({ timeOffDayId, date, dayPart }) => {
     const { cost } = costOn({
       date,
@@ -219,18 +223,26 @@ function bookedLines(
   });
 }
 
-/** A start correction's calculation from the previous start, so grants change from the right date. */
+/** The calculation from the previous start or end date, so grants change from the right date. */
 function previousCalculation(inputs: AllowanceInputs, cause: AllowanceCause) {
-  if (cause.kind !== "START_DATE_CHANGED") {
-    return [];
+  if (cause.kind === "START_DATE_CHANGED") {
+    return calculateAllowance({
+      ...inputs,
+      serviceStart: cause.previousStartDate,
+      employments: inputs.employments.map((period, index) =>
+        index === 0 ? { ...period, startDate: cause.previousStartDate } : period,
+      ),
+    });
   }
-  return calculateAllowance({
-    ...inputs,
-    serviceStart: cause.previousStartDate,
-    employments: inputs.employments.map((period, index) =>
-      index === 0 ? { ...period, startDate: cause.previousStartDate } : period,
-    ),
-  });
+  if (cause.kind === "END_DATE_CHANGED") {
+    return calculateAllowance({
+      ...inputs,
+      employments: inputs.employments.map((period, index, { length }) =>
+        index === length - 1 ? { ...period, endDate: cause.previousEndDate } : period,
+      ),
+    });
+  }
+  return [];
 }
 
 /**

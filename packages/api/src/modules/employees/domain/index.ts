@@ -18,6 +18,7 @@ export {
 } from "./employee";
 export { type Department, departmentChanges, parseDepartmentName } from "./department";
 export { type Location, locationChanges } from "./location";
+export { employmentDatesOf, type EmploymentPeriod, hasLeftBefore } from "./employmentPeriods";
 export { managerChanges } from "./managerChanges";
 export {
   explainPermission,

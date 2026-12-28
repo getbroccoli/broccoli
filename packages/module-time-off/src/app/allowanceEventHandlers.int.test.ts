@@ -4,6 +4,10 @@ import { parseCalendarDate } from "@getbroccoli/sdk/dates";
 import { ormOf } from "@getbroccoli/sdk/db";
 
 import {
+  seedOwnWeek,
+  seedWorkingPattern,
+  bookTimeOffService,
+  readTermsPolicies,
   employeeRepository,
   employeeServices,
   employeeSetup,
@@ -168,6 +172,55 @@ test(
       signal.removeEventListener("abort", releaseLock);
       await results;
     }
+  },
+);
+
+test.for([
+  {
+    booking: "in August",
+    startDate: "2026-08-03",
+    endDate: "2026-08-07",
+    used: 0,
+    remaining: 12.5,
+  },
+  {
+    booking: "across the end date",
+    startDate: "2026-06-29",
+    endDate: "2026-07-03",
+    used: 2,
+    remaining: 10.5,
+  },
+])(
+  "only counts days through Sam's last day for a booking $booking and restores the rest on clearing",
+  async ({ startDate, endDate, used, remaining }, { orm, seed, transact }) => {
+    const { id } = await seed.employee({ firstName: "Sam", startDate: "2025-01-01" });
+    // Outside the UK, bank holidays stay out of the 25-day allowance.
+    const { versionId } = await seedWorkingPattern(orm, { bankHolidayCalendar: "DE-BE" });
+    await seedOwnWeek(orm, { employeeId: id, versionId, startDate: "2025-01-01" });
+    const termsId = await seed.defaultTermsId();
+    await giveTermsPolicies(orm, transact, {
+      termsId,
+      policies: [{ key: "uk_25_days_plus_bank_holidays" }],
+    });
+    const [annual] = await readTermsPolicies(orm, termsId);
+    await bookTimeOffService(orm, { today: "2026-06-01" }).bookTimeOff(OWNER, {
+      employeeId: id,
+      timeOffTypeId: annual!.timeOffTypeId,
+      startDate,
+      endDate,
+    });
+    const employees = employeeServices(orm);
+    const figures = async () =>
+      (await timeOffService(orm).readTimeOffTypes(OWNER, { employeeIds: [id] })).get(id);
+    expect(await figures()).toMatchObject([{ entitlement: 25, used: 5, remaining: 20 }]);
+
+    await employees.updateEmployee(OWNER, { id, endDate: "2026-06-30" });
+
+    expect(await figures()).toMatchObject([{ entitlement: 12.5, used, remaining }]);
+
+    await employees.updateEmployee(OWNER, { id, endDate: null });
+
+    expect(await figures()).toMatchObject([{ entitlement: 25, used: 5, remaining: 20 }]);
   },
 );
 

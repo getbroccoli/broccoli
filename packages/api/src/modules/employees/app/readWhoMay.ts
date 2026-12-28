@@ -13,6 +13,7 @@ import {
 import { createOwnerService } from "../../../core/instance";
 import { permissionProfileRepository, readProfileDefinitions } from "../../../core/security";
 import { employmentRepository, findEmployeesWithUsers } from "../db";
+import { hasLeftBefore } from "../domain";
 import { employeeDirectory } from "./employeeDirectory";
 
 const owners = createOwnerService();
@@ -79,10 +80,7 @@ async function withoutLeavers(
     people.map(({ employee }) => employee.id),
   );
   const today = todayInUtc();
-  return people.filter(({ employee }) => {
-    const lastDay = periods.get(employee.id)?.at(-1)?.endDate;
-    return !lastDay || lastDay >= today;
-  });
+  return people.filter(({ employee }) => !hasLeftBefore(today, periods.get(employee.id)));
 }
 
 function byName(one: Employee, other: Employee): number {

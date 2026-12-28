@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, isNull, or, type SQL, sql, type SQLWrapper } from "drizzle-orm";
+import { and, eq, inArray, lt, type SQL, sql, type SQLWrapper } from "drizzle-orm";
 import { alias, type PgColumn, QueryBuilder } from "drizzle-orm/pg-core";
 import type { CalendarDate } from "@getbroccoli/sdk/dates";
 import { anyOf, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
@@ -25,6 +25,8 @@ export interface EmploymentRepository {
   ): Promise<Map<string, { startDate: CalendarDate | null; endDate: CalendarDate | null }[]>>;
   /** Moves the start of the employee's first employment. */
   setStartDate(employeeId: string, startDate: CalendarDate | null): Promise<void>;
+  /** Moves the end of the employee's latest employment; null leaves it open. */
+  setEndDate(employeeId: string, endDate: CalendarDate | null): Promise<void>;
   /**
    * Serializes employee and employment writes until the transaction ends, preventing reporting loops.
    * Take it before employee row locks so edits, manager changes and resets cannot deadlock.
@@ -113,6 +115,19 @@ export function employmentRepository(db: Orm | Tx): EmploymentRepository {
         .where(eq(employments.id, firstEmploymentOf(employeeId)));
     },
 
+    setEndDate: async (employeeId, endDate) => {
+      const latestEmployment = new QueryBuilder()
+        .select({ id: employments.id })
+        .from(employments)
+        .where(eq(employments.employeeId, employeeId))
+        .orderBy(sql`${employments.startDate} desc nulls last`)
+        .limit(1);
+      await orm()
+        .update(employments)
+        .set({ endDate })
+        .where(eq(employments.id, latestEmployment));
+    },
+
     lockForWrites: async () => {
       await orm().execute(sql`lock table ${employments} in share row exclusive mode`);
     },
@@ -190,7 +205,7 @@ export function employmentRepository(db: Orm | Tx): EmploymentRepository {
         .returning({ employeeId: employments.employeeId });
       if (updated.length !== managerIds.size) {
         throw new Error(
-          `An employee among ${managerIds.size} has no employment on or after ${date}`,
+          `An employee among ${managerIds.size} has no employment`,
         );
       }
     },
@@ -220,21 +235,19 @@ export function firstEmploymentOf(
 }
 
 /**
- * Whether `employment` is the one its person holds on `date`: the one active then or, before it
- * starts, their next one.
+ * Whether `employment` is the one its person holds on `date`: the one active then, before it
+ * starts their next one, or after they left their last one, so a leaver keeps their reporting line.
  */
 export function employmentHeldOn(date: CalendarDate, employment: SQL = sql`${employments}`) {
   const held = alias(employments, "held");
   const heldEmployment = new QueryBuilder()
     .select({ id: held.id })
     .from(held)
-    .where(
-      and(
-        sql`${held.employeeId} = ${employment}.employee_id`,
-        or(isNull(held.endDate), gte(held.endDate, date)),
-      ),
+    .where(sql`${held.employeeId} = ${employment}.employee_id`)
+    .orderBy(
+      sql`case when ${lt(held.endDate, date)} then ${held.endDate} end desc nulls first`,
+      sql`${held.startDate} nulls first`,
     )
-    .orderBy(sql`${held.startDate} nulls first`)
     .limit(1);
   return sql`${employment}.id = ${heldEmployment}`;
 }

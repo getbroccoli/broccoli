@@ -91,12 +91,12 @@ With 5.5 days left from 2026, use by 31 March, and two days' leave in February, 
 
 ### Causes and runs
 
-Causes (`cause_kind`, with `cause_ref`): `time_off_turned_on` (no ref), `time_off_booked` and `time_off_cancelled` (time off id), `employee_added`, `start_date_changed` (new date), `working_pattern_changed` (from date), `time_off_rules_changed` (`<policy id>:<from date>`; corrections start from the later of that date and the first contributing day), `leave_year_started` and `daily_check` (the run's date), `carried_over_days_set` and `opening_balance_set` (an admin's change). Carried days always have the cause `days_carried_over` and expired ones `carried_over_days_expired`, whatever made the engine run. Amounts carry six decimal places.
+Causes (`cause_kind`, with `cause_ref`): `time_off_turned_on` (no ref), `time_off_booked` and `time_off_cancelled` (time off id), `employee_added`, `start_date_changed` and `end_date_changed` (new date), `working_pattern_changed` (from date), `time_off_rules_changed` (`<policy id>:<from date>`; corrections start from the later of that date and the first contributing day), `leave_year_started` and `daily_check` (the run's date), `carried_over_days_set` and `opening_balance_set` (an admin's change). Carried days always have the cause `days_carried_over` and expired ones `carried_over_days_expired`, whatever made the engine run. Amounts carry six decimal places.
 
 What runs the engine; none writes lines itself, and while no policy applies each run writes nothing:
 
 - turning time off on, for the terms' people, in the same transaction;
-- `employees.added` (one person, import approval or the demo), `employees.start_date_changed` and `employees.working_pattern_changed`: after commit, time off runs the engine for the event's people in its own transaction as the system. Handlers are awaited, but a failure does not undo the employee change. Events can be lost in a crash; the daily job repairs that.
+- `employees.added` (one person, import approval or the demo), `employees.start_date_changed`, `employees.end_date_changed` and `employees.working_pattern_changed`: after commit, time off runs the engine for the event's people in its own transaction as the system. Handlers are awaited, but a failure does not undo the employee change. Events can be lost in a crash; the daily job repairs that.
 - the daily job `timeOff.ensureAllowances`, at 00:10 London time, for every employee as the system, 100 per transaction: it starts the new leave year (cause `leave_year_started` on 1 January, else `daily_check`), repairs lost events and picks up changed bank holidays. A failed batch is logged and left to the next run.
 - The demo fill turns time off on after adding the demo people: the default terms on Monday to Friday, 7.5 hours, and `uk_statutory_minimum`, with the three record-only policies.
 

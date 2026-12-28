@@ -13,6 +13,13 @@ const formatProfiles = (
     ?.format?.(value);
 
 describe("employeeHistoryDescription", () => {
+  it("shows the end date as a calendar day in history", () => {
+    const { fields } = employeeHistoryDescription([], []);
+    const endDate = fields.find(({ key }) => key === "endDate");
+
+    expect(endDate?.format?.("2027-06-30")).toBe("30 Jun 2027");
+  });
+
   it("shows a deleted custom profile as deleted, not by its key", () => {
     expect(formatProfiles(`EMPLOYEE, ${DELETED_KEY}`, [])).toBe("Employee, Deleted profile");
   });

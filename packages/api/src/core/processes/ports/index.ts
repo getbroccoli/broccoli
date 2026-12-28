@@ -15,7 +15,10 @@ export interface RunSubject {
 export interface PeoplePort {
   /** The people among these ids that exist, by id. */
   readPeople(tx: Tx, employeeIds: readonly string[]): Promise<Map<string, RunSubject>>;
-  /** Each person's direct manager on this day; people without one are left out. */
+  /**
+   * Each person's manager on this day: the nearest one above them who has not left; people without
+   * one are left out.
+   */
   readManagersOn(
     tx: Tx,
     input: { employeeIds: readonly string[]; date: CalendarDate },

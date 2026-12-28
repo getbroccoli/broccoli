@@ -53,6 +53,43 @@ test("Sam's connected agent lists the laptop he holds", async ({ env }) => {
   expect(JSON.stringify(body)).not.toContain("purchasePrice");
 });
 
+test("setting and clearing Sam's end date adds and removes his assets in Holder leaving", async ({
+  env,
+}) => {
+  const { browser: owner } = await env.signInAsOwner();
+  const manager = await signInEmployee(env, "Ida", ["inventory.MANAGER"]);
+  const sam = await signInEmployee(env, "Sam", [], "Carter");
+  const laptop = await handOutDevice(manager.browser, sam.id, "Laptop");
+  const phone = await handOutDevice(manager.browser, sam.id, "Phone");
+  const setEndDate = async (endDate: string | null) => {
+    const response = await owner.graphql(
+      `mutation($input: EmployeeUpdateInput!) {
+        employees { update(input: $input) { employee { endDate } error { __typename } } }
+      }`,
+      { input: { id: sam.id, endDate } },
+    );
+    expect(await response.json()).toMatchObject({
+      data: { employees: { update: { employee: { endDate }, error: null } } },
+    });
+  };
+
+  await setEndDate("2027-06-30");
+
+  const assets = await holderLeaving(manager.browser);
+  expect(assets).toHaveLength(2);
+  expect(assets).toEqual(
+    expect.arrayContaining(
+      [laptop, phone].map((id) => ({
+        node: { id, valuesJson: { leavingOn: "2027-06-30" } },
+      })),
+    ),
+  );
+
+  await setEndDate(null);
+
+  expect(await holderLeaving(manager.browser)).toEqual([]);
+});
+
 test("a token whose areas omit Inventory is refused the asset list", async ({ env }) => {
   const sam = await signInSam(env);
   const { secret } = await createToken(sam.browser, ["timeOff"]);
@@ -82,20 +119,31 @@ async function giveSamALaptop(env: TestEnv) {
   await env.seed.owner();
   const manager = await signInEmployee(env, "Ida", ["inventory.MANAGER"]);
   const sam = await signInEmployee(env, "Sam", [], "Carter");
+  await handOutDevice(manager.browser, sam.id, "MacBook Pro 14");
+  return sam;
+}
+
+async function holderLeaving(browser: Browser) {
+  const response = await browser.graphql(`{
+    records(recordType: "inventory.Asset", fields: ["leavingOn"], filter: [{field: "leavingOn", isEmpty: false}]) {
+      edges { node { id valuesJson } }
+    }
+  }`);
+  const body = (await response.json()) as { data: { records: { edges: object[] } } };
+  return body.data.records.edges;
+}
+
+async function handOutDevice(browser: Browser, holder: string, name: string) {
   const modelId = idOf(
-    await callPage(manager.browser, "inventory.addModel", {
-      name: "MacBook Pro 14",
+    await callPage(browser, "inventory.addModel", {
+      name,
       manufacturer: "Apple",
       category: ELECTRONIC_DEVICE,
     }),
   );
-  const assetId = idOf(await callPage(manager.browser, "inventory.addAsset", { model: modelId }));
-  await callPage(manager.browser, "inventory.handOut", {
-    assetId,
-    holder: sam.id,
-    conditionOut: "GOOD",
-  });
-  return sam;
+  const assetId = idOf(await callPage(browser, "inventory.addAsset", { model: modelId }));
+  await callPage(browser, "inventory.handOut", { assetId, holder, conditionOut: "GOOD" });
+  return assetId;
 }
 
 async function callPage(browser: Browser, action: string, valuesJson: object) {

@@ -1,4 +1,4 @@
-export type { HistoryFieldFilter, HistoryValueLimit } from "./historyLineFilters";
+export type { HistoryFieldFilter, HistoryLineLimits } from "./historyLineFilters";
 export {
   HISTORY_SORT_VALUES,
   type NewestListAdditionQuery,

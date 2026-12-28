@@ -35,6 +35,7 @@ export function FieldEditor(props: Props) {
             onDone();
           }}
           placeholder={t("records.field.empty")}
+          clearLabel={field.clearLabel}
           autoFocus
           aria-label={field.label}
           aria-invalid={invalid}

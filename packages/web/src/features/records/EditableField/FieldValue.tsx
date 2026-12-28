@@ -87,6 +87,9 @@ export function FieldValue({
           />
         </button>
       )}
+      {field.hint && !readOnly && (
+        <p className="px-1.5 text-xs text-muted-foreground">{field.hint}</p>
+      )}
       {error && (
         <p id={errorId} className="px-1.5 pt-1 text-xs text-destructive">
           {error}

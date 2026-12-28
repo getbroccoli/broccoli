@@ -217,6 +217,7 @@ const CAUSE_TITLES = {
   EMPLOYEE_ADDED: "people.panel.timeOff.history.employeeAdded",
   LEAVE_YEAR_STARTED: "people.panel.timeOff.history.leaveYearStarted",
   START_DATE_CHANGED: "people.panel.timeOff.history.startDateChanged",
+  END_DATE_CHANGED: "people.panel.timeOff.history.endDateChanged",
   WORKING_PATTERN_CHANGED: "people.panel.timeOff.history.workingPatternChanged",
   TERMS_CHANGED: "people.panel.timeOff.history.termsChanged",
   TIME_OFF_RULES_CHANGED: "people.panel.timeOff.history.timeOffRulesChanged",
@@ -238,6 +239,7 @@ const CAUSE_TITLES = {
 const UNDATED_CAUSE_TITLES = {
   ...CAUSE_TITLES,
   START_DATE_CHANGED: "people.panel.timeOff.history.startDateCleared",
+  END_DATE_CHANGED: "people.panel.timeOff.history.endDateRemoved",
   WORKING_PATTERN_CHANGED: "people.panel.timeOff.history.workingPatternChangedUndated",
   TERMS_CHANGED: "people.panel.timeOff.history.termsChangedUndated",
   TIME_OFF_RULES_CHANGED: "people.panel.timeOff.history.timeOffRulesChangedUndated",

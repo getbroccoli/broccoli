@@ -8,6 +8,8 @@ type Employee implements AnyRecord {
   jobTitle: String
   "First working day."
   startDate: Date
+  "Last day the person is employed, including garden leave. Null without one, and for a caller who is neither the person, a manager above them nor someone who may change it."
+  endDate: Date
   "Every active custom field on employees the signed-in user may read, empty ones included, in position order."
   fields: [CustomFieldValue!]!
   "The id of the person's direct manager today; null without one."
@@ -237,7 +239,9 @@ input EmployeeUpdateInput {
   email: String
   jobTitle: String
   startDate: Date
-  "The person's direct manager from today; null for none. Not the person themselves, nor someone who reports to them."
+  "Last day the person is employed, not before their start date; null for none."
+  endDate: Date
+  "The person's direct manager from today; null for none. Not the person themselves, someone who reports to them, nor someone who has left."
   managerId: ID
   "Where the person works; null for no location. Admins only."
   locationId: ID

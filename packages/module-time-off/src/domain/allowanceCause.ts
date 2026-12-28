@@ -9,6 +9,12 @@ export type AllowanceCause =
       previousStartDate: CalendarDate | null;
     }
   | {
+      kind: "END_DATE_CHANGED";
+      /** The new last day of employment; null when it was removed. */
+      ref: CalendarDate | null;
+      previousEndDate: CalendarDate | null;
+    }
+  | {
       kind: "TIME_OFF_RULES_CHANGED";
       /** `<policy id>:<date>`: the policy and the date its change applies from. */
       ref: string;
