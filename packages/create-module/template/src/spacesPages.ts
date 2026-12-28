@@ -3,7 +3,7 @@ import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
 import { PARKING_BOOKING_TYPE } from "./parkingBookingRecordType";
 import { PARKING_SPACE_TYPE } from "./parkingRecordType";
 
-const CATALOG = "^0.1.87";
+const CATALOG = "^0.1.89";
 
 /**
  * The spaces, narrowed by a view, each row opening its space; "New space" adds one in a dialog and

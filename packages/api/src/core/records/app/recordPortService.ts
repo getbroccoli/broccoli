@@ -1,5 +1,5 @@
 import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
-import type { Connection, PageArgs } from "@getbroccoli/sdk/db";
+import type { Connection, PageArgs, Tx } from "@getbroccoli/sdk/db";
 import { RECORD_GROUPS_MAX } from "@getbroccoli/sdk/records";
 import type {
   FieldDescription,
@@ -244,10 +244,11 @@ export async function readPortRows(
   { recordType, registration, port }: PortSource,
   ids: readonly string[],
   shown: readonly string[],
+  tx?: Tx,
 ): Promise<RecordRow[]> {
   const canonical = [...new Set(ids.flatMap((id) => registration.canonicalId(id) ?? []))];
   const found =
-    canonical.length > 0 ? await port.read(ctx, canonical) : new Map<string, PortRecord>();
+    canonical.length > 0 ? await port.read(ctx, canonical, tx) : new Map<string, PortRecord>();
   return canonical.flatMap((id) => {
     const record = found.get(id);
     return record?.id === id ? [rowOf(recordType, record, shown)] : [];

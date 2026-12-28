@@ -1,5 +1,4 @@
 import { csvTextOf } from "@getbroccoli/sdk/csv";
-import { ApplicationError } from "@getbroccoli/sdk";
 import type {
   FieldDescription,
   HistoryAuthor,
@@ -16,7 +15,9 @@ import {
   ExportTooManyRowsError,
   RECORD_EXPORT_CREATED_BY,
   exportFileNameOf,
+  fieldValuesOf,
   parseRecordListArgs,
+  personIdsOf,
   recordExportCellsOf,
   recordExportColumnsOf,
   recordExportFieldNamesOf,
@@ -27,6 +28,7 @@ import {
   type RecordListInput,
   type RecordListParsing,
 } from "../domain";
+import { readLinkTitles } from "./readLinkTitles";
 import type { RecordHistoryReaderService } from "./recordHistoryReaderService";
 import type { ReadEmployeeNames } from "./recordPortService";
 import type { ReadEmployeesByUser } from "./recordsHandle";
@@ -171,7 +173,7 @@ async function lookupsOf(
     readableLabelsOf(dependencies, ctx, fields),
     userNamesOf(dependencies, userIds),
     userAccountsOf(dependencies, userIds),
-    linkTitlesOf(dependencies, ctx, wantedLinksOf(fields, rows)),
+    readLinkTitles(ctx, dependencies.registry, fieldValuesOf(fields, rows)),
   ]);
   return { people, labels, links, creators, creatorEmployees, users };
 }
@@ -182,7 +184,7 @@ async function readablePeopleOf(
   fields: readonly FieldDescription[],
   rows: readonly PortRecord[],
 ): Promise<Map<string, string>> {
-  const ids = personIdsOf(fields, rows);
+  const ids = personIdsOf(fieldValuesOf(fields, rows));
   return ids.length === 0 ? new Map() : dependencies.readEmployeeNames(ctx, ids);
 }
 
@@ -212,78 +214,6 @@ async function userAccountsOf(
   if (userIds.length === 0) return new Map();
   const found = await dependencies.reader.readAuthors(userIds);
   return new Map([...found].map(([userId, { name, email }]) => [userId, { name, email }]));
-}
-
-function personIdsOf(fields: readonly FieldDescription[], rows: readonly PortRecord[]): string[] {
-  const ids = new Set<string>();
-  for (const row of rows) {
-    for (const field of fields) {
-      const value = row.values[field.name];
-      if (field.kind === "person" && typeof value === "string") ids.add(value);
-      if (field.kind === "people" && Array.isArray(value)) {
-        for (const id of value) if (typeof id === "string") ids.add(id);
-      }
-    }
-  }
-  return [...ids];
-}
-
-function wantedLinksOf(
-  fields: readonly FieldDescription[],
-  rows: readonly PortRecord[],
-): Map<RecordType, Set<string>> {
-  const wanted = new Map<RecordType, Set<string>>();
-  for (const field of fields) {
-    if (field.kind !== "link" || !field.to) continue;
-    const recordType = field.to as RecordType;
-    const ids = wanted.get(recordType) ?? new Set<string>();
-    for (const row of rows) {
-      const value = row.values[field.name];
-      if (typeof value === "string") ids.add(value);
-    }
-    if (ids.size > 0) wanted.set(recordType, ids);
-  }
-  return wanted;
-}
-
-async function linkTitlesOf(
-  dependencies: RecordExportDependencies,
-  ctx: SecurityContext,
-  wanted: ReadonlyMap<RecordType, ReadonlySet<string>>,
-): Promise<Map<string, string>> {
-  const titles = new Map<string, string>();
-  for (const [targetType, rawIds] of wanted) {
-    const registration = registrationOf(dependencies.registry, targetType);
-    const port = registration?.port;
-    if (!registration || !port) continue;
-    const canonicalByRaw = new Map(
-      [...rawIds].flatMap((raw) => {
-        const canonical = registration.canonicalId(raw);
-        return canonical ? [[raw, canonical] as const] : [];
-      }),
-    );
-    const ids = [...new Set(canonicalByRaw.values())];
-    if (ids.length === 0) continue;
-    const found = await readTargets(ctx, port, ids);
-    for (const [raw, canonical] of canonicalByRaw) {
-      const record = found.get(canonical);
-      if (record?.id === canonical) titles.set(`${targetType}:${raw}`, record.title);
-    }
-  }
-  return titles;
-}
-
-async function readTargets(
-  ctx: SecurityContext,
-  port: RecordPort,
-  ids: readonly string[],
-): Promise<Map<string, PortRecord>> {
-  try {
-    return await port.read(ctx, ids);
-  } catch (error) {
-    if (error instanceof ApplicationError && error.code === "FORBIDDEN") return new Map();
-    throw error;
-  }
 }
 
 function creatorUserIdsOf(

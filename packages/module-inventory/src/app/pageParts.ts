@@ -1,5 +1,5 @@
-/** The page catalog the inventory pages were written for: `createRecord` came in 0.1.87. */
-export const CATALOG = "^0.1.87";
+/** The page catalog the inventory pages were written for: `createRecord` came in 0.1.89. */
+export const CATALOG = "^0.1.89";
 
 /** A Button that opens the dialog whose `open` state is `statePath`, for whoever may add `recordType`. */
 export function openDialogButton(label: string, recordType: string, statePath: string) {

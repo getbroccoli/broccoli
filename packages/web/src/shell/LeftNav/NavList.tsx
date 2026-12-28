@@ -11,6 +11,8 @@ export interface NavItem {
   params?: LinkProps["params"];
   /** The address the entry opens, when its route and params do not spell it out, for choosing the one active entry. */
   path?: string;
+  /** Other pages its page's tabs open, where the entry is active too. */
+  tabPages?: readonly string[];
   label: string;
   icon?: Icon;
   /** A count beside the label, such as the tasks that need you; hidden at 0. */

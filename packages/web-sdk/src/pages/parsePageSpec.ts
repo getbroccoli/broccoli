@@ -18,7 +18,7 @@ import { childTypeProblem, MAX_ELEMENTS, nestingProblem, slotsOf } from "./nesti
 import { PAGE_ACTIONS, type PageActionName } from "./pageActions";
 import { childKeysOf, isServerFilledPath } from "./pageState";
 import { recordFormProblem } from "./recordFormProblem";
-import { tabsProblem } from "./tabsProblem";
+import { tabLinkProblem, tabsProblem } from "./tabsProblem";
 
 /** A page's spec, every element a catalog component with checked props, its children filled. */
 export interface PageSpec {
@@ -123,11 +123,8 @@ function parseElement(key: string, element: unknown, kind: PageKind): PageElemen
     const path = parsedProps.error.issues[0]?.path.join(".");
     return path ? `has invalid props at ${path}.` : "has invalid props.";
   }
-  if (type === "Dialog") {
-    const { open, form } = parsedProps.data as PagePropsOf<"Dialog">;
-    if (form && pathsOverlap(open.$bindState, form.$bindState))
-      return "keeps its open and form states in one place, which neither can share.";
-  }
+  const propsProblem = dialogOrTabProblem(type, parsedProps.data, children, kind);
+  if (propsProblem) return propsProblem;
   if (!component.takesChildren && children.length > 0) {
     return `is a ${type}, which takes no children.`;
   }
@@ -154,6 +151,21 @@ function parseElement(key: string, element: unknown, kind: PageKind): PageElemen
   } as PageElement;
   const written = writtenPaths(parsed).find(isServerFilledPath);
   return written ? `writes ${written}, which the server fills.` : parsed;
+}
+
+/** Why a dialog's states clash, or a tab cannot open the page it names. */
+function dialogOrTabProblem(
+  type: PageComponent,
+  props: unknown,
+  children: readonly string[],
+  kind: PageKind,
+): string | null {
+  if (type === "Tab") return tabLinkProblem(props as PagePropsOf<"Tab">, children, kind);
+  if (type !== "Dialog") return null;
+  const { open, form } = props as PagePropsOf<"Dialog">;
+  return form && pathsOverlap(open.$bindState, form.$bindState)
+    ? "keeps its open and form states in one place, which neither can share."
+    : null;
 }
 
 /** Whether either state path addresses the same place or holds the other. */

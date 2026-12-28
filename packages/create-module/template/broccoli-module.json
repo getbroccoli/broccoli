@@ -1,8 +1,8 @@
 {
   "id": "acme.parking",
   "version": "0.1.0",
-  "sdk": "^0.2.24",
-  "webSdk": "^0.1.87",
+  "sdk": "^0.2.26",
+  "webSdk": "^0.1.89",
   "dependsOn": [],
   "server": "server/index.mjs",
   "web": "web/index.js",

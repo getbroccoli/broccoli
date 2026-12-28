@@ -15,7 +15,6 @@ import { forgetExpenseLists } from "./cache";
 import { expensesSearch } from "./expensesSearch";
 import { expensesSettingsSearch } from "./expensesSettingsSearch";
 import { t } from "./i18n";
-import { managementSearch } from "./managementSearch";
 import { UnpaidClaimsWarning } from "./UnpaidClaimsWarning";
 
 /**
@@ -42,11 +41,7 @@ const expensesPages = [
   {
     frame: "app",
     path: "/management/expenses",
-    validateSearch: managementSearch,
-    component: lazyRouteComponent(
-      () => import("./Management/ManagementExpensesPage"),
-      "ManagementExpensesPage",
-    ),
+    component: lazyRouteComponent(() => import("./FormerManagementPage"), "FormerManagementPage"),
   },
   {
     frame: "settings",
@@ -61,21 +56,12 @@ const expensesPages = [
 
 const EXPENSES = "expenses";
 
-/** Expenses' pages and menus: everyone's own expenses and claims, and its categories in Settings. */
+/** Expenses' pages and menus: everyone's own expenses and claims, all of them for who pays, and its categories in Settings. */
 export const expensesWebModule: WebModuleDefinition<typeof expensesPages> = defineWebModule({
   id: EXPENSES,
   webSdkRange: broccoli.webSdk,
   parts: {
-    appMenu: [
-      { to: "/expenses", label: t("nav.expenses"), icon: Receipt },
-      {
-        to: "/management/expenses",
-        label: t("nav.expenses"),
-        icon: Receipt,
-        section: "MANAGEMENT",
-        requiresProfile: "expenses.FINANCE",
-      },
-    ],
+    appMenu: [{ to: "/expenses", label: t("nav.expenses"), icon: Receipt }],
     settingsMenu: [
       {
         to: "/settings/expenses",

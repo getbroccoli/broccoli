@@ -19,7 +19,6 @@ An app page is one entry in your module's `appPages`:
   - `label` and `position`: the text, and where it sits. Lower positions come first.
   - `icon`: `kanban`, `list-checks`, `folder`, `briefcase`, `calendar`, `clock`, `receipt`, `package`, `truck`, `laptop`, `ticket`, `bug`, `book`, `lightbulb`, `target`, `buildings`, `wrench`, `chat`, `chart` or `flag`.
   - `requiresProfile`: one of your module's profiles. Only its holders, Admins and Owners see the entry, but others can still open the address.
-  - `section`: `"MAIN"` or `"MANAGEMENT"`. Management needs `requiresProfile`.
 - `params`: which record each param in the path stands for.
   - `recordType`: the kind of record.
   - `field`: a filterable text field to find it by. Without it, the param is the record's id.
@@ -107,6 +106,8 @@ Put `Tab` elements inside one `Tabs`. A page can have one `Tabs`, with at least 
 - `label`: up to 40 characters.
 - `count: true`: show how many rows the tab's first list has.
 - `hideWhenEmpty: true`: hide the tab when that list is empty.
+- `page`: another page of your module, such as `"/all-jobs"`. The tab holds nothing itself and opens the tab with the same label on that page. Give both pages the same tabs, so people move between them as if they were one. Your menu entry stays highlighted on both.
+- `requiresProfile`: with `page`, one of your module's profiles. Only its holders, Admins and Owners see the tab, but others can still open the address.
 
 ### Dialog
 
@@ -147,6 +148,8 @@ What people can change about the view:
 - `toolbar: true`: let people sort and filter, and turn on the list's `optionalColumns`.
 - `filterBar: true`: let people only filter and search. Sorting then also needs `views`.
 - `optionalColumns`: more columns people can turn on.
+
+The filter bar leaves out a field that the list's own `filter` holds to one value. Labels stay, as a record can carry several.
 
 Only one list on a page can have `views`, `filterBar` or `toolbar`.
 
@@ -260,7 +263,7 @@ An event runs one action, written as `{ action, params }`.
   - `name`: its full name, such as `acme.parking.giveSpaces`.
   - `values`: what to send.
   - `then`: `{ navigate: { page, params } }`, to open a page afterwards. Without it, the page shows the new data. A param can be `{ $result: "key" }`, a value the action returned.
-- `createRecord`: add a record. The record type must declare a `create`, and the module needs no page action. From web SDK 0.1.87.
+- `createRecord`: add a record. The record type must declare a `create`, and the module needs no page action. From web SDK 0.1.89.
   - `recordType`: the type to add.
   - `values`: the form's state path, or each field by name. Only fields the type's `create` names.
   - `then`: as for `call`. `$result` reads `id` or a field of the new record.

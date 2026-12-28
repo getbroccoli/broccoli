@@ -17,14 +17,17 @@ export interface AppPageDeclaration {
   /** Where the page shows: `app`, the main layout with its menu. */
   frame: "app";
   /**
-   * Its menu entry, only on a page whose path has no params. The sidebar shows Main before
-   * Management and orders app page entries within each section by position, then path.
+   * Its menu entry, only on a page whose path has no params. The left menu orders app page entries
+   * by position, then path, and keeps an entry active on the pages its page's tabs open.
    */
   menu?: {
     label: string;
     position: number;
     icon?: MenuIcon;
-    /** The left menu's section: MAIN by default; MANAGEMENT needs requiresProfile. */
+    /**
+     * @deprecated The left menu has one list, so leave it out. MANAGEMENT still needs
+     * requiresProfile, and its entry shows among the others to the same people.
+     */
     section?: "MAIN" | "MANAGEMENT";
     /**
      * The name of one of the module's own profiles, such as `"HR"` for `<module id>.HR`; only its

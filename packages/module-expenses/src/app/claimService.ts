@@ -58,7 +58,7 @@ export interface ClaimService {
   withdrawClaim(ctx: SecurityContext, claimId: string): Promise<ClaimView>;
   /** The caller's own claims, newest first. */
   listOwnClaims(ctx: SecurityContext, page: PageArgs): Promise<Connection<ClaimView>>;
-  /** The claims the caller may read, newest first, narrowed by the management filters when given. */
+  /** The claims the caller may read, newest first, narrowed by the filters of everyone's claims when given. */
   listClaims(ctx: SecurityContext, args: PageArgs & ClaimSelection): Promise<Connection<ClaimView>>;
   /** The claims among these ids the caller may read, their approvers' too, by id. */
   readClaims(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, ClaimView>>;

@@ -23,6 +23,7 @@ import {
   type RecordParam,
   recordPageRoute,
   trailOf,
+  withHeldTabs,
 } from "../domain";
 
 type RecordReads = Pick<RecordPortService, "listRecords" | "readRecordsByIds">;
@@ -138,21 +139,19 @@ export function createAppPageService({
         address,
         moduleId: page.moduleId,
         path: page.path,
-        spec: withToday(page.spec, dateInLondon(new Date())),
+        spec: withToday(
+          withHeldTabs(page.spec, (profile) => holdsProfile(ctx, page.moduleId, profile)),
+          dateInLondon(new Date()),
+        ),
         trail: trailOf(pages, page, values, titles),
         state,
       };
     },
-    menu: (ctx) => {
-      const profiles = ctx.user?.permissionProfiles ?? [];
-      // Admin and Owner run every module, so they see its entry even without its profile. The page
-      // still checks what they may read.
-      if (profiles.includes("ADMIN") || profiles.includes("OWNER")) return [...menu];
-      return menu.filter(
-        (entry) =>
-          !entry.requiresProfile || profiles.includes(`${entry.moduleId}.${entry.requiresProfile}`),
-      );
-    },
+    menu: (ctx) =>
+      menu.filter(
+        ({ moduleId, requiresProfile }) =>
+          !requiresProfile || holdsProfile(ctx, moduleId, requiresProfile),
+      ),
     openRecordPage: async (ctx, recordType, recordsToOpen) => {
       const route = recordPageRoute(pages, recordType);
       if (!route || recordsToOpen.length === 0) return new Map();
@@ -217,6 +216,15 @@ export function createAppPageService({
       }
     },
   };
+}
+
+/**
+ * Whether the person counts as a holder of the module's profile. Admin and Owner run every module,
+ * so they do even without it; what they may read is checked apart.
+ */
+function holdsProfile(ctx: SecurityContext, moduleId: string, profile: string): boolean {
+  const profiles = ctx.user?.permissionProfiles ?? [];
+  return ["ADMIN", "OWNER", `${moduleId}.${profile}`].some((held) => profiles.includes(held));
 }
 
 /** The record a param names, as the viewer reads it; null when none or two. */

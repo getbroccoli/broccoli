@@ -3,11 +3,7 @@ import { todayInLondon } from "@getbroccoli/sdk/dates";
 import { eq, type Orm } from "@getbroccoli/sdk/db";
 import type { Notifications } from "@getbroccoli/sdk/notifications";
 import type { RecordType, RecordTypeRegistry } from "@getbroccoli/sdk/records";
-import {
-  PERMISSION_PROFILES,
-  type Operation,
-  type SecurityContext,
-} from "@getbroccoli/sdk/security";
+import { type Operation, type SecurityContext } from "@getbroccoli/sdk/security";
 import {
   actingAs,
   assembleProfiles,
@@ -140,18 +136,12 @@ export async function inventory(orm: Orm, seed: TestSeed) {
     transact,
     logger,
   });
-  // Everyone holds the built-in Employee grants, such as reading people, besides a profile's own.
-  const grants = (profile: "EMPLOYEE" | "inventory.MANAGER") => [
-    ...PERMISSION_PROFILES.EMPLOYEE.grants,
-    ...(profile === "EMPLOYEE"
-      ? module.permissions.grants!.EMPLOYEE!
-      : module.permissions.profiles!.find(({ key }) => key === profile)!.grants),
-  ];
-  /** A new employee signed in with `profile`'s inventory grants and everyone's. */
+  /** A new employee signed in with `profile`, beside the one everyone holds. */
   const as = async (profile: "EMPLOYEE" | "inventory.MANAGER", employeeId?: string) =>
     signedIn(orm, {
       employeeId: employeeId ?? (await seed.employee()).id,
-      grants: grants(profile),
+      profiles: ["EMPLOYEE", profile],
+      definitions,
     });
   /** An admin: Admin holds every operation the module declares. */
   const asAdmin = async (employeeId?: string) =>
@@ -195,7 +185,8 @@ export async function inventory(orm: Orm, seed: TestSeed) {
     const { connectionId } = await seed.agentConnection({ userId: `test-${id}`, scopes });
     return signedIn(orm, {
       employeeId: id,
-      grants: grants(profile),
+      profiles: ["EMPLOYEE", profile],
+      definitions,
       agentConnection: { id: connectionId, scopes },
     });
   };

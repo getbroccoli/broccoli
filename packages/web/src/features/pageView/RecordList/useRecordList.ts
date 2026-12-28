@@ -12,16 +12,17 @@ import {
 import { useState } from "react";
 
 import {
+  type LabelColour,
   RecordListRowsDocument,
   type RecordListRowsQueryVariables,
   RecordListTypeDocument,
 } from "@/__generated__/graphql";
-import { type LabelColour } from "@/__generated__/graphql";
 import { recordListsRevision } from "@/apollo";
 import { COLOUR_CLASSES, useLabels } from "@/features/labels";
 
 import { CREATED_BY, fieldsOf, type ListField } from "../listField";
 import { hasFilterBar, listQueryOf, totalMembershipOf, type ListSearch } from "./listQueryOf";
+import { fieldsLeftOpen } from "./viewChipsOf";
 import { useTooManyGroups } from "@/lib/listPage";
 import { useRecordGroups } from "./useRecordGroups";
 import { useRecordListTotal } from "./useRecordListTotal";
@@ -108,8 +109,9 @@ function useRecordListResources(props: RecordListProps) {
   const filterBar = hasFilterBar(props);
   const offersChips = filterBar || hasViews;
   const { labelOptions, labelsRead } = useFilterLabels(fields, offersChips);
+  const filterFields = fieldsLeftOpen(type?.fields ?? [], props.filter);
   // A view's chips only need each field's kind and options, not the records a link chip names.
-  const viewFields = viewFieldsOf(offersChips, type?.fields ?? [], labelOptions);
+  const viewFields = offersChips ? recordFilterFields(filterFields, labelOptions, () => []) : [];
   const personal = usePersonalListViews({
     props,
     fields,
@@ -120,18 +122,19 @@ function useRecordListResources(props: RecordListProps) {
     listId,
   });
   useSavedRecordListView(search, recordType, personal.changeSearch, !hasViews && filterBar);
-  return { types, type, fields, labelOptions, personal };
+  return { types, type, fields, filterFields, labelOptions, personal };
 }
 
 /** Reads one page of a record list, starting again when its query changes. */
 export function useRecordList(props: RecordListProps, withAccess: boolean) {
   const { recordType, selectionField, checkField } = props;
-  const { types, type, fields, labelOptions, personal } = useRecordListResources(props);
+  const { types, type, fields, filterFields, labelOptions, personal } =
+    useRecordListResources(props);
   const query = personal.query;
   const viewer = useRecordListChips({
     filterBar: hasFilterBar(props),
     query,
-    fields: type?.fields ?? [],
+    fields: filterFields,
     labelOptions,
     setChips: personal.setChips,
   });
@@ -172,15 +175,6 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
     viewer,
     personal,
   };
-}
-
-/** The fields a view's saved chips may filter by. */
-function viewFieldsOf(
-  offersChips: boolean,
-  fields: readonly ListField[],
-  labels: readonly FilterFieldOption[],
-) {
-  return offersChips ? recordFilterFields(fields, labels, () => []) : [];
 }
 
 /** The shared labels a labels chip picks from, read only for a filter bar that offers them. */

@@ -1,6 +1,6 @@
 # @getbroccoli/sdk
 
-## 0.2.24
+## 0.2.26
 
 ### Added
 
@@ -21,6 +21,32 @@
 - A record type with `create` needs a `storage` on its port.
 - A port with its own `read` that a link points to reads through `tx` when it is given: `read: (ctx, ids, tx) => …ormOf(tx ?? orm)…`. `storedRecordType` does so already.
 - Replace checks of length or range in page actions and `fieldSaved` with the field's limits.
+
+## 0.2.25
+
+### Changed
+
+- The left menu is one list. A `menu` entry with `section: "MANAGEMENT"` no longer sits under a Management label: it shows among the others, by position, to the same people. `section` is deprecated.
+- An entry stays active on the pages its page's tabs open.
+
+### What to change in your module
+
+- Nothing is required. If your module has two entries, one for everyone and one for its managers, keep the first and link the second page from its tabs with a `Tab`'s `page` and `requiresProfile` (web SDK 0.1.88). Remove `section`.
+
+## 0.2.24
+
+### Added
+
+- Nothing.
+
+### Changed
+
+- When a field save changes a link and the old or new record's title cannot be read, the save now fails instead of writing history without the title. A record the person may not read still saves without one.
+- The module guide shows whole amounts with pence and says that a list's filter bar leaves out a field the list's own `filter` holds to one value, except labels.
+
+### What to change in your module
+
+- Nothing, unless a record port throws for a record the person may not read: leave that record out or refuse with `FORBIDDEN`, as any other error now stops the save.
 
 ## 0.2.23
 

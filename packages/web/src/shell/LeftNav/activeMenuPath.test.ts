@@ -11,20 +11,41 @@ it("selects only the longest matching main-menu destination by segments", () => 
   expect(activeMenuPath("/", ["/", "/claims"])).toBe("/");
 });
 
-it("marks only the entry that wins across both menu sections", () => {
-  const main: NavItem[] = [{ to: "/$", path: "/assets", label: "Assets" }];
-  const management: NavItem[] = [{ to: "/$", path: "/assets/review", label: "Review" }];
-  const allItems = [...main, ...management];
+it("marks only the entry with the longest matching address", () => {
+  const items: NavItem[] = [
+    { to: "/$", path: "/assets", label: "Assets" },
+    { to: "/$", path: "/assets/review", label: "Review" },
+  ];
 
-  expect(activeIndexOf(allItems, "/assets/review/1")).toBe(1);
-  expect(activeIndexOf(allItems, "/assets/2")).toBe(0);
-  expect(activeIndexOf(main, "/assets/2")).toBe(0);
+  expect(activeIndexOf(items, "/assets/review/1")).toBe(1);
+  expect(activeIndexOf(items, "/assets/2")).toBe(0);
 });
 
-it("marks only the main entry when it shares an address with a Management entry", () => {
-  const main: NavItem[] = [{ to: "/documents", label: "Main documents" }];
-  const management: NavItem[] = [{ to: "/$", path: "/documents", label: "Managed documents" }];
-  const allItems = [...main, ...management];
+it("marks only the first of two entries that share an address", () => {
+  const items: NavItem[] = [
+    { to: "/documents", label: "Documents" },
+    { to: "/$", path: "/documents", label: "Module documents" },
+  ];
 
-  expect(activeIndexOf(allItems, "/documents")).toBe(0);
+  expect(activeIndexOf(items, "/documents")).toBe(0);
+});
+
+it("marks an entry on the pages its tabs open, and below them", () => {
+  const inventory: NavItem = {
+    to: "/$",
+    path: "/my-inventory",
+    tabPages: ["/inventory"],
+    label: "Inventory",
+  };
+
+  expect(activeIndexOf([inventory], "/inventory/assets/1")).toBe(0);
+});
+
+it("marks a page's own entry before one whose tabs open that page", () => {
+  const items: NavItem[] = [
+    { to: "/$", path: "/my-inventory", tabPages: ["/inventory"], label: "Inventory" },
+    { to: "/$", path: "/inventory", label: "Catalogue" },
+  ];
+
+  expect(activeIndexOf(items, "/inventory")).toBe(1);
 });

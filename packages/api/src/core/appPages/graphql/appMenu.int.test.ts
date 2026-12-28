@@ -74,12 +74,9 @@ test("lists a gated menu entry for a caller holding the module profile", async (
     definitions,
   });
 
-  const entries = await appMenuEntries(transact, caller);
+  const paths = await appMenuPaths(transact, caller);
 
-  expect(entries).toEqual([
-    { path: "/jobs", section: "MAIN" },
-    { path: "/onboarding", section: "MANAGEMENT" },
-  ]);
+  expect(paths).toEqual(["/jobs", "/onboarding"]);
 });
 
 test("omits a gated menu entry for a caller with only EMPLOYEE", async ({
@@ -94,9 +91,9 @@ test("omits a gated menu entry for a caller with only EMPLOYEE", async ({
     definitions,
   });
 
-  const entries = await appMenuEntries(transact, caller);
+  const paths = await appMenuPaths(transact, caller);
 
-  expect(entries).toEqual([{ path: "/jobs", section: "MAIN" }]);
+  expect(paths).toEqual(["/jobs"]);
 });
 
 test("shows a gated menu entry to an Admin without the module profile", async ({
@@ -111,15 +108,12 @@ test("shows a gated menu entry to an Admin without the module profile", async ({
     definitions,
   });
 
-  const entries = await appMenuEntries(transact, caller);
+  const paths = await appMenuPaths(transact, caller);
 
-  expect(entries).toEqual([
-    { path: "/jobs", section: "MAIN" },
-    { path: "/onboarding", section: "MANAGEMENT" },
-  ]);
+  expect(paths).toEqual(["/jobs", "/onboarding"]);
 });
 
-async function appMenuEntries(transact: Transact, caller: SecurityContext) {
+async function appMenuPaths(transact: Transact, caller: SecurityContext) {
   const server = new ApolloServer<GraphqlContext>({
     typeDefs: readFileSync(new URL("../../../../schema.gen.graphql", import.meta.url), "utf8"),
     resolvers: createResolvers(
@@ -134,12 +128,11 @@ async function appMenuEntries(transact: Transact, caller: SecurityContext) {
   });
   onTestFinished(() => server.stop());
   const result = await server.executeOperation(
-    { query: "{ appMenu { path section } }" },
+    { query: "{ appMenu { path } }" },
     { contextValue: createGraphqlContext(caller) },
   );
   assert(result.body.kind === "single");
   expect(result.body.singleResult.errors).toBeUndefined();
-  const data = result.body.singleResult.data as
-    { appMenu: { path: string; section: string }[] } | null | undefined;
-  return data?.appMenu ?? [];
+  const data = result.body.singleResult.data as { appMenu: { path: string }[] } | null | undefined;
+  return data?.appMenu.map(({ path }) => path) ?? [];
 }
