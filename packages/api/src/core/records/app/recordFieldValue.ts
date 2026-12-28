@@ -39,11 +39,25 @@ export type WritableFieldDescription = Omit<FieldDescription, "kind"> & {
   kind: Exclude<FieldKind, "datetime">;
 };
 
+/** What a value's people and links are read with: the caller, their transaction and the registry. */
+export interface FieldValueReader {
+  ctx: SecurityContext;
+  tx: Tx;
+  registry: RecordTypeRegistry;
+  employees: Employees;
+}
+
+/** The field as a save or create sees it, or undefined for a read-only date-time field. */
+export function writableDescriptionOf(
+  field: FieldDescription | undefined,
+): WritableFieldDescription | undefined {
+  if (!field || field.kind === "datetime") return undefined;
+  return { ...field, kind: field.kind };
+}
+
 /** Validates a value by the field's kind, returning it as its column stores it. */
 export async function normalizeFieldValue(
-  ctx: SecurityContext,
-  registry: RecordTypeRegistry,
-  employees: Employees,
+  reader: FieldValueReader,
   field: WritableFieldDescription,
   value: unknown,
 ): Promise<unknown> {
@@ -79,11 +93,11 @@ export async function normalizeFieldValue(
       if (typeof value !== "boolean") throw refuse(field, "invalid");
       return value;
     case "person":
-      return normalizePerson(ctx, employees, field, value);
+      return normalizePerson(reader, field, value);
     case "people":
-      return normalizePeople(ctx, employees, field, value);
+      return normalizePeople(reader, field, value);
     case "link":
-      return normalizeLink(ctx, registry, field, value);
+      return normalizeLink(reader, field, value);
   }
 }
 
@@ -108,21 +122,19 @@ function normalizeText(field: FieldDescription, value: unknown): string | null {
 
 /** A person's id the caller may read, as its stored lowercase form. */
 async function normalizePerson(
-  ctx: SecurityContext,
-  employees: Employees,
+  reader: FieldValueReader,
   field: FieldDescription,
   value: unknown,
 ): Promise<string> {
   if (typeof value !== "string") throw refuse(field, "invalid");
   const id = parseUuid(value);
-  if (!id || !(await employees.read(ctx, [id])).has(id)) throw refuse(field, "not_found");
+  if (!id || !(await readablePeople(reader, [id])).has(id)) throw refuse(field, "not_found");
   return id;
 }
 
 /** Each of several people's ids, distinct and readable, in the order sent. */
 async function normalizePeople(
-  ctx: SecurityContext,
-  employees: Employees,
+  reader: FieldValueReader,
   field: FieldDescription,
   value: unknown,
 ): Promise<string[]> {
@@ -131,16 +143,20 @@ async function normalizePeople(
     ...new Set(value.flatMap((id) => (typeof id === "string" ? (parseUuid(id) ?? []) : []))),
   ];
   if (ids.length !== value.length) throw refuse(field, "not_found");
-  if (ids.length > 0 && (await employees.read(ctx, ids)).size !== ids.length) {
+  if (ids.length > 0 && (await readablePeople(reader, ids)).size !== ids.length) {
     throw refuse(field, "not_found");
   }
   return ids;
 }
 
+/** The people among these the caller may read; Broccoli itself also finds one its `tx` added. */
+function readablePeople({ ctx, tx, employees }: FieldValueReader, ids: readonly string[]) {
+  return ctx.isSystem ? employees.trusted(tx).read(ids) : employees.read(ctx, ids);
+}
+
 /** A linked record's id the caller may read, as the linked type's canonical id. */
 async function normalizeLink(
-  ctx: SecurityContext,
-  registry: RecordTypeRegistry,
+  { ctx, tx, registry }: FieldValueReader,
   field: FieldDescription,
   value: unknown,
 ): Promise<string> {
@@ -148,7 +164,7 @@ async function normalizeLink(
   const target = registrationOf(registry, field.to as RecordType);
   const id = target?.canonicalId(value) ?? null;
   const port = target?.port;
-  if (!id || !port || !(await port.read(ctx, [id])).has(id)) throw refuse(field, "not_found");
+  if (!id || !port || !(await port.read(ctx, [id], tx)).has(id)) throw refuse(field, "not_found");
   return id;
 }
 
@@ -217,29 +233,26 @@ export function sameFieldValue(kind: FieldKind, before: unknown, after: unknown)
 
 /** The labels a history line keeps for the person, choice and link fields among these changes. */
 export async function labelsOf(
-  ctx: SecurityContext,
-  tx: Tx,
-  registry: RecordTypeRegistry,
-  employees: Employees,
+  reader: FieldValueReader,
   changed: readonly FieldValueChange[],
 ): Promise<FieldLabels> {
   return {
-    people: await peopleLabels(tx, employees, changed),
+    people: await peopleLabels(reader, changed),
     links: await readLinkTitles(
-      ctx,
-      registry,
+      reader.ctx,
+      reader.registry,
       changed.flatMap(({ description, oldValue, newValue }) => [
         [description, oldValue] as const,
         [description, newValue] as const,
       ]),
+      reader.tx,
     ),
   };
 }
 
 /** The employees these changes name, by id, read past the caller's scope so a label outlives removal. */
 async function peopleLabels(
-  tx: Tx,
-  employees: Employees,
+  { tx, employees }: FieldValueReader,
   changed: readonly FieldValueChange[],
 ): Promise<ReadonlyMap<string, Employee>> {
   const ids = new Set<string>();

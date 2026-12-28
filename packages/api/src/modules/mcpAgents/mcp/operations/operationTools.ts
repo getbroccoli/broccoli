@@ -30,7 +30,7 @@ export const RUN_TOOLS: ReadonlySet<string> = new Set(["run_read", "run_write"])
 export interface OperationRunner {
   schema: GraphQLSchema;
   catalogue: OperationCatalogue;
-  search: (query: string) => AgentOperation[];
+  search: (query: string) => Promise<AgentOperation[]>;
   execute: (document: DocumentNode, variables: Record<string, unknown>) => Promise<GraphqlAnswer>;
   runPageAction: (action: string, values: unknown) => Promise<PageActionResult | null>;
   prepareFile: PrepareFile;
@@ -62,7 +62,7 @@ export function registerOperationTools(
   server.registerTool("find_operations", FIND_OPERATIONS, ({ query }) =>
     run({
       tool: "find_operations",
-      answer: () => Promise.resolve({ operations: described(dependencies.operations, query) }),
+      answer: async () => ({ operations: await described(dependencies.operations, query) }),
       countOf: ({ operations }) => operations.length,
     }),
   );
@@ -78,9 +78,9 @@ export function registerOperationTools(
  * Operations asked for by name in full, as many as fit; the rest, and what a search finds, answer
  * with a line each, which any client shows whole.
  */
-function described({ catalogue, search }: OperationRunner, query: string) {
+async function described({ catalogue, search }: OperationRunner, query: string) {
   const named = namedIn(catalogue, query);
-  if (named.length === 0) return search(query).map(summaryOf);
+  if (named.length === 0) return (await search(query)).map(summaryOf);
   const maxLength = named.length === 1 ? FULL_RETURNS_LENGTH : SHORT_RETURNS_LENGTH;
   let length = 0;
   return named.map((operation, index) => {
@@ -175,7 +175,8 @@ async function prepared(
   { schema, search, execute, runPageAction, prepareFile }: OperationRunner,
 ): Promise<() => Promise<OperationOutcome>> {
   if (!operation) {
-    const closest = [...new Set(search(calledName).map(({ name }) => name))].slice(0, MAX_CLOSEST);
+    const found = await search(calledName);
+    const closest = [...new Set(found.map(({ name }) => name))].slice(0, MAX_CLOSEST);
     const hint = closest.length > 0 ? ` Closest: ${closest.join(", ")}.` : "";
     throw refused(`There is no operation with this name.${hint} Use find_operations to find one.`);
   }

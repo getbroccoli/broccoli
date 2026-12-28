@@ -1,5 +1,6 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
 import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
+import { useViewer } from "@getbroccoli/web-sdk/people";
 import { Link, useNavigate, useSearch } from "@getbroccoli/web-sdk/router";
 import { Button, Skeleton, StatusPill, Tabs, TabsList, TabsTab } from "@getbroccoli/web-sdk/ui";
 import { Plus } from "@phosphor-icons/react";
@@ -8,6 +9,7 @@ import { useState } from "react";
 import {
   ExpenseCategoriesDocument,
   type ExpenseCategoryPartsFragment,
+  ExpenseFormDocument,
 } from "../__generated__/graphql";
 import { type ExpensesSettingsSearch, expensesSettingsSearch } from "../expensesSettingsSearch";
 import { t } from "../i18n";
@@ -18,6 +20,7 @@ import { ForeignTolerance } from "./ForeignTolerance";
 import { LIMIT_ACTION_TEXT } from "./limitActionText";
 import { MileageRates } from "./MileageRates";
 import { PerDiemRates } from "./PerDiemRates";
+import { ReceiptReadingSetting } from "./ReceiptReadingSetting";
 
 /** Null: a new category. */
 type Editing = { category: ExpenseCategoryPartsFragment | null } | null;
@@ -28,6 +31,10 @@ export function ExpensesSettingsPage() {
   const search = expensesSettingsSearch(useSearch({ from: "/_authenticated/settings/expenses" }));
   const navigate = useNavigate({ from: "/settings/expenses" });
   const tab = search.tab ?? "options";
+  const { data: form } = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
+  // As for Settings › Workspace › AI: Expenses settings alone don't allow it, nor does acting as someone else.
+  const mayManageWorkspace = useViewer().operations.includes("MANAGE_WORKSPACE");
+  const showsAi = mayManageWorkspace && form?.me?.actingAs === null;
   // Read here, not in the tab: a category saved after leaving the tab still refreshes the list.
   const { data, loading } = useQuery(ExpenseCategoriesDocument);
 
@@ -78,6 +85,7 @@ export function ExpensesSettingsPage() {
         <div className="flex max-w-3xl flex-col gap-8">
           <ExpenseOptions />
           <ForeignTolerance />
+          {showsAi && <ReceiptReadingSetting />}
         </div>
       ) : tab === "mileage" ? (
         <MileageRates />

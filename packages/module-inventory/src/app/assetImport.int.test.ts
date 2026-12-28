@@ -9,7 +9,7 @@ test("imports 40 assets, 6 models and 12 holders in one go, and emails nobody", 
   orm,
   seed,
 }) => {
-  const { call, imports, as, flow, registry } = await inventory(orm, seed);
+  const { create, imports, as, flow, registry } = await inventory(orm, seed);
   const manager = await as("inventory.MANAGER");
   const holders = await Promise.all(
     Array.from({ length: 12 }, (_, index) =>
@@ -22,7 +22,7 @@ test("imports 40 assets, 6 models and 12 holders in one go, and emails nobody", 
   );
   const london = await seed.location("London office");
   for (const name of ["MacBook Pro 14", "iPhone 16", "Dell UltraSharp", "Office chair"]) {
-    await call(manager, "inventory.addModel", { name, category: CATEGORY.OTHER });
+    await create(manager, "inventory.Model", { name, category: CATEGORY.OTHER });
   }
   const sheet = catalogueSheet(holders.map(({ email }) => email));
 

@@ -1,6 +1,6 @@
 # @getbroccoli/web-sdk
 
-## 0.1.90
+## 0.1.91
 
 ### Added
 
@@ -13,6 +13,20 @@
 ### What to change in your module
 
 - Nothing.
+
+## 0.1.90
+
+### Added
+
+- The page action `createRecord` adds a record of a type that declares `create`, from a form's state, with no page action of the module: `{ recordType, values, then }`.
+
+### Changed
+
+- Text and Markdown inputs of a record stop at the field's `maxLength`.
+
+### What to change in your module
+
+- Nothing is required. A page that uses `createRecord` asks for catalog `^0.1.90`; a page action that only creates one record can go.
 
 ## 0.1.89
 

@@ -38,6 +38,7 @@ import {
   CATEGORY as CATEGORY_OBJECT,
   HOLDING,
   MODEL,
+  MODEL_RECORD_TYPE,
 } from "../../src/app";
 import { inventoryModels } from "../../src/db";
 import { CATEGORY } from "../../src/domain";
@@ -191,6 +192,9 @@ export async function inventory(orm: Orm, seed: TestSeed) {
   };
   const call = (ctx: SecurityContext, action: string, values: Record<string, unknown>) =>
     service.call(ctx, { action, values });
+  /** A new record of the type, added by `ctx` as its New dialog does. */
+  const create = (ctx: SecurityContext, recordType: RecordType, values: Record<string, unknown>) =>
+    transact((tx) => records.create(ctx, tx, { recordType, values }));
   /** A new asset of the model named `name`, which is added first when there is none, added by `ctx`, with these values besides. */
   const addAsset = async (
     ctx: SecurityContext,
@@ -200,11 +204,9 @@ export async function inventory(orm: Orm, seed: TestSeed) {
       .select({ id: inventoryModels.id })
       .from(inventoryModels)
       .where(eq(inventoryModels.name, String(name)));
-    const model = existing ?? (await call(ctx, "inventory.addModel", { name, category }));
-    return (await call(ctx, "inventory.addAsset", { model: model!.id, ...values })) as {
-      id: string;
-      tag: string;
-    };
+    const model = existing ?? (await create(ctx, MODEL_RECORD_TYPE, { name, category }));
+    const asset = await create(ctx, ASSET_RECORD_TYPE, { model: model.id, ...values });
+    return { id: asset.id, tag: String(asset.values.tag) };
   };
   return {
     module,
@@ -214,6 +216,7 @@ export async function inventory(orm: Orm, seed: TestSeed) {
     ports,
     service,
     call,
+    create,
     imports,
     as,
     asAdmin,

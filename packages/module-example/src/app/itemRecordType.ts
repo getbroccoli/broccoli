@@ -25,6 +25,9 @@ export const ITEM = "acme.example.item";
 /** The record type the example module registers its items under. */
 export const ITEM_RECORD_TYPE = "acme.example.Item";
 
+/** Most points one item holds, so a typo never stores a larger number. */
+export const MAX_ITEM_POINTS = 1000;
+
 /** Whether an item is shared: an unshared one is sensitive, a shared one ordinary. */
 export const ITEM_SHARED_VALUES = [
   { value: "false", label: "Unshared", sensitive: true },
@@ -148,6 +151,7 @@ function itemStorage(orm: Orm) {
       status: exampleItems.status,
       notes: exampleItems.notes,
       points: exampleItems.points,
+      shared: exampleItems.shared,
     },
     money: { cost: { minor: exampleItems.costMinor, currency: exampleItems.costCurrency } },
     // shortcut: an item reader without the asset grant can probe asset names through this filter;
@@ -191,7 +195,14 @@ const STATUS_OPTIONS = ITEM_STATUSES.map((id) => ({
 }));
 
 export const ITEM_FIELDS: FieldDescription[] = [
-  { name: "reference", label: "Reference", kind: "text", filterable: true },
+  {
+    name: "reference",
+    label: "Reference",
+    kind: "text",
+    required: true,
+    maxLength: 40,
+    filterable: true,
+  },
   { name: "asset", label: "Asset", kind: "link", to: "acme.example.Asset", filterable: true },
   {
     name: "assetName",
@@ -222,7 +233,15 @@ export const ITEM_FIELDS: FieldDescription[] = [
     groupable: true,
   },
   { name: "notes", label: "Notes", kind: "markdown", searchable: true },
-  { name: "points", label: "Points", kind: "number", filterable: true },
+  {
+    name: "points",
+    label: "Points",
+    kind: "number",
+    integer: true,
+    min: 0,
+    max: MAX_ITEM_POINTS,
+    filterable: true,
+  },
   {
     name: "cost",
     label: "Cost",

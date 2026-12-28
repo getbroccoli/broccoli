@@ -4,6 +4,7 @@ import {
   type Browser,
   callMcpTool,
   connectAgent,
+  createRecord,
   expect,
   exampleTest as test,
   registerAgentClient,
@@ -169,11 +170,11 @@ test("a Coordinator's connected agent reaches an unshared item only once it is s
   );
 });
 
-/** An Item owner's unshared item, created through the page action, and the signed-in owner. */
+/** An Item owner's unshared item, and the signed-in owner. */
 async function unsharedItem(env: TestEnv) {
   const { browser: owner } = await env.signInAsOwner();
   const report = await signInEmployee(env, "Rae", ["acme.example.ITEM_OWNER"]);
-  await callAction(report.browser, "acme.example.createItem", { reference: "Laptop" });
+  await createRecord(report.browser, "acme.example.Item", { reference: "Laptop" });
   const own = (await json(report.browser, ownItems, {})) as {
     data: { records: { edges: { node: { id: string } }[] } };
   };

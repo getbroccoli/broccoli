@@ -98,13 +98,13 @@ test("a blank tag takes the next number and skips a tag typed earlier in the fil
 });
 
 test("leaves a taken tag as a problem and creates the other rows", async ({ orm, seed }) => {
-  const { call, imports, as } = await inventory(orm, seed);
+  const { create, imports, as } = await inventory(orm, seed);
   const manager = await as("inventory.MANAGER");
-  const model = await call(manager, "inventory.addModel", {
+  const model = await create(manager, "inventory.Model", {
     name: "Laptop",
     category: CATEGORY.OTHER,
   });
-  await call(manager, "inventory.addAsset", { model: model!.id, tag: "00042" });
+  await create(manager, "inventory.Asset", { model: model.id, tag: "00042" });
   const sheet = "Model,Tag\nLaptop,00042\nLaptop,LAP-9";
 
   const result = await imports.create(
@@ -142,6 +142,34 @@ test("the review refuses a tag in use or used twice in the file, in any case, an
   expect(reviewed.rows.map(({ problems }) => problems)).toEqual([[taken], [], [twice]]);
   expect(result).toMatchObject({ created: 1, problems: [{ row: 2 }, { row: 4 }] });
   expect((await orm.select().from(inventoryModels)).map(({ name }) => name)).toEqual(["Laptop"]);
+});
+
+test("the review refuses a serial number used twice for one model", async ({ orm, seed }) => {
+  const { create, imports, as } = await inventory(orm, seed);
+  const manager = await as("inventory.MANAGER");
+  await create(manager, "inventory.Model", { name: "MacBook Pro 14" });
+  const sheet = "Model,Serial number\nMacBook Pro 14,C02XK1\nMacBook Pro 14,C02XK1";
+
+  const file = await imports.readFile(manager, ASSET_TYPE, bytes(sheet));
+  const reviewed = await imports.review(manager, ASSET_TYPE, file);
+
+  const text = "Serial number C02XK1 is in this file twice for this model.";
+  expect(reviewed.rows.map(({ problems }) => problems)).toEqual([
+    [],
+    [{ field: "serialNumber", code: "RECORD_REFUSED", text }],
+  ]);
+});
+
+test("the review refuses a serial number longer than New asset takes", async ({ orm, seed }) => {
+  const { imports, as } = await inventory(orm, seed);
+  const manager = await as("inventory.MANAGER");
+  const sheet = `Model,Serial number\nMacBook Pro 14,${"x".repeat(201)}`;
+
+  const file = await imports.readFile(manager, ASSET_TYPE, bytes(sheet));
+  const reviewed = await imports.review(manager, ASSET_TYPE, file);
+
+  const text = "Serial number can have at most 200 characters.";
+  expect(reviewed.rows[0]!.problems).toMatchObject([{ field: "serialNumber", text }]);
 });
 
 test("a row refused while it is created leaves no model, and the next row adds it", async ({

@@ -1,8 +1,7 @@
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
-import { ormOf, Transaction, type Tx } from "@getbroccoli/sdk/db";
+import type { Tx } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import type {
-  FieldDescription,
   Records,
   RecordStorage,
   RecordType,
@@ -11,10 +10,16 @@ import type {
 } from "@getbroccoli/sdk/records";
 import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
-import { databaseFailureOf } from "../../db";
+import { inSavepoint } from "../../db";
 import { lockRecordRow } from "../db";
-import { editableFieldsOf, recordFacts } from "../domain";
-import { cannotChange, notAllowedNow, requireEditable, takenByAnother } from "./recordFieldRights";
+import { editableFieldsOf, fieldLimitRefusal, recordFacts } from "../domain";
+import {
+  cannotChange,
+  refusedValues,
+  requireEditable,
+  storageRefusal,
+  unknownField,
+} from "./recordFieldRights";
 import {
   type FieldColumns,
   columnsOfField,
@@ -24,12 +29,14 @@ import {
 import { createRecordHistoryService, type RecordHistoryService } from "./recordHistoryService";
 import {
   type FieldValueChange,
+  type FieldValueReader,
   type WritableFieldDescription,
   historyChangeOf,
   labelsOf,
   normalizeFieldValue,
   sameFieldValue,
   storedFieldValue,
+  writableDescriptionOf,
 } from "./recordFieldValue";
 import { recordSourceOf } from "./recordSourceOf";
 
@@ -119,7 +126,8 @@ async function save(
     if (!current) throw cannotChange(source.label, sent[0]?.[0] ?? "");
     const fields = sent.map(([field]) => field);
     const before = await requireEditable(checked, tx, source, fields);
-    const changed = await changedFieldsOf(dependencies, checked, registry, source, sent, current);
+    const reader = { ctx: checked, tx, registry, employees: dependencies.employees };
+    const changed = await changedFieldsOf(reader, source, sent, current);
     if (changed.length === 0) return;
     await writeAndCheckDestination(checked, tx, source, fields, changed, before);
     await appendHistory(dependencies, ctx, tx, registry, source, recordType, changed);
@@ -141,11 +149,12 @@ async function save(
   }
 }
 
-/** The fields whose value changed, each normalized as its column stores it. */
+/**
+ * The fields whose value changed, each normalized as its column stores it. One past its field's
+ * limits is refused; an unchanged value from before the limit is not.
+ */
 async function changedFieldsOf(
-  { employees }: Dependencies,
-  ctx: SecurityContext,
-  registry: RecordTypeRegistry,
+  reader: FieldValueReader,
   source: RecordSource,
   sent: readonly (readonly [string, unknown])[],
   current: Record<string, unknown>,
@@ -155,12 +164,17 @@ async function changedFieldsOf(
       description,
       columns,
       oldValue: storedFieldValue(description.kind, current[description.name]),
-      newValue: await normalizeFieldValue(ctx, registry, employees, description, sent[index]![1]),
+      newValue: await normalizeFieldValue(reader, description, sent[index]![1]),
     })),
   );
-  return normalized.filter(
+  const changed = normalized.filter(
     ({ description, oldValue, newValue }) => !sameFieldValue(description.kind, oldValue, newValue),
   );
+  const refusals = changed.flatMap(
+    ({ description, newValue }) => fieldLimitRefusal(description, newValue) ?? [],
+  );
+  if (refusals.length > 0) throw refusedValues(refusals);
+  return changed;
 }
 
 /** A refused write or property change rolls back even if the caller continues the transaction. */
@@ -172,46 +186,24 @@ async function writeAndCheckDestination(
   changed: readonly ChangedField[],
   before: Awaited<ReturnType<typeof requireEditable>>,
 ): Promise<void> {
-  await ormOf(tx).transaction(async (orm) => {
-    const pending = new Transaction(orm, tx.hop);
+  await inSavepoint(tx, async (pending) => {
     try {
-      await writeFields(pending, storage, id, label, changed);
-      if (!before || !("permissions" in registration) || !registration.property) return;
-      // The property's expression can depend on several columns or database normalization.
-      const after = await recordFacts(registration, id, pending);
-      if (!after) throw cannotChange(label, fields[0] ?? "");
-      if (after.storedValue !== before.storedValue) {
-        await ctx.requireWrite(registration.permissions.object, [after.subject], fields, {
-          record: after.record,
-        });
-      }
-    } finally {
-      pending.end();
+      await writeFieldColumns(pending, storage, id, changed);
+    } catch (error) {
+      const descriptions = changed.map(({ description }) => description);
+      throw storageRefusal(error, { label, storage }, descriptions) ?? error;
+    }
+    if (!before || !("permissions" in registration) || !registration.property) return;
+    // The property's expression can depend on several columns or database normalization.
+    const after = await recordFacts(registration, id, pending);
+    if (!after) throw cannotChange(label, fields[0] ?? "");
+    if (after.storedValue !== before.storedValue) {
+      await ctx.requireWrite(registration.permissions.object, [after.subject], fields, {
+        record: after.record,
+      });
     }
   });
 }
-
-/** Writes the changed columns; values the table's own checks or unique indexes turn down are refused, not a failure. */
-async function writeFields(
-  tx: Tx,
-  storage: RecordStorage,
-  id: string,
-  label: string,
-  changed: readonly ChangedField[],
-): Promise<void> {
-  try {
-    await writeFieldColumns(tx, storage, id, changed);
-  } catch (error) {
-    const { pgCode } = databaseFailureOf(error);
-    const fields = changed.map(({ description }) => description);
-    if (pgCode === UNIQUE_VIOLATION) throw takenByAnother(label, fields);
-    if (pgCode === CHECK_VIOLATION) throw notAllowedNow(label, fields);
-    throw error;
-  }
-}
-
-const CHECK_VIOLATION = "23514";
-const UNIQUE_VIOLATION = "23505";
 
 /** Appends one UPDATED history line for every changed field, with its labels. */
 async function appendHistory(
@@ -223,7 +215,7 @@ async function appendHistory(
   recordType: RecordType,
   changed: readonly ChangedField[],
 ): Promise<void> {
-  const labels = await labelsOf(ctx, tx, registry, employees, changed);
+  const labels = await labelsOf({ ctx, tx, registry, employees }, changed);
   const changes = changed.map(({ description, oldValue, newValue }) =>
     historyChangeOf(description, oldValue, newValue, labels),
   );
@@ -267,9 +259,7 @@ function sourceOf(
   const editable = editableFieldsOf(registration);
   const unknown = names.find((field) => !editable.includes(field));
   if (unknown !== undefined) {
-    throw new ApplicationError("INVALID_INPUT", `${label} has no field called ${unknown}.`, [
-      { field: unknown, code: "unknown" },
-    ]);
+    throw unknownField(label, unknown);
   }
   const fields = sent.map(([field]) => {
     const description = writableDescriptionOf(port.fields.find((each) => each.name === field));
@@ -278,14 +268,6 @@ function sourceOf(
     return { description, columns };
   });
   return { registration, storage, id, label, fields };
-}
-
-/** The field as a save sees it, or undefined for a read-only date-time field. */
-function writableDescriptionOf(
-  field: FieldDescription | undefined,
-): WritableFieldDescription | undefined {
-  if (!field || field.kind === "datetime") return undefined;
-  return { ...field, kind: field.kind };
 }
 
 /** Calls the type's `fieldSaved` for one change; an ApplicationError becomes a refusal under its field. */

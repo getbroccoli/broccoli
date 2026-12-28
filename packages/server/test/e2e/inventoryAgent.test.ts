@@ -2,6 +2,7 @@ import {
   type Browser,
   callMcpTool,
   connectAgent,
+  createRecord,
   expect,
   registerAgentClient,
   signInEmployee,
@@ -134,14 +135,12 @@ async function holderLeaving(browser: Browser) {
 }
 
 async function handOutDevice(browser: Browser, holder: string, name: string) {
-  const modelId = idOf(
-    await callPage(browser, "inventory.addModel", {
-      name,
-      manufacturer: "Apple",
-      category: ELECTRONIC_DEVICE,
-    }),
-  );
-  const assetId = idOf(await callPage(browser, "inventory.addAsset", { model: modelId }));
+  const model = await createRecord(browser, "inventory.Model", {
+    name,
+    manufacturer: "Apple",
+    category: ELECTRONIC_DEVICE,
+  });
+  const assetId = await createRecord(browser, "inventory.Asset", { model });
   await callPage(browser, "inventory.handOut", { assetId, holder, conditionOut: "GOOD" });
   return assetId;
 }
@@ -150,22 +149,12 @@ async function callPage(browser: Browser, action: string, valuesJson: object) {
   const response = await browser.graphql(
     `mutation Call($input: AppPageCallInput!) {
       appPages { call(input: $input) {
-        resultJson
         error { __typename ... on Error { message } }
       } }
     }`,
     { input: { action, valuesJson } },
   );
-  const body = (await response.json()) as {
-    data: { appPages: { call: { resultJson: { id: string } | null; error: unknown } } };
-  };
-  expect(body.data.appPages.call.error).toBeNull();
-  return body.data.appPages.call.resultJson;
-}
-
-function idOf(result: { id: string } | null): string {
-  if (!result?.id) throw new Error("The page action returned no id.");
-  return result.id;
+  expect(await response.json()).toEqual({ data: { appPages: { call: { error: null } } } });
 }
 
 async function signInSam(env: TestEnv) {

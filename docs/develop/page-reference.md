@@ -222,7 +222,7 @@ There are three ways to save:
 
 - **As people edit.** Set `recordId` and bind `change` to `saveField`. Each field saves by itself, and the module needs no code for it. The record type must have a storage and list the fields in `editableFields`.
 - **With Save and Cancel.** Set `save: "on_button"` and bind `save` to `call`.
-- **In a dialog.** Bind nothing. The dialog's button sends the values with `call`.
+- **In a dialog.** Bind nothing. The dialog's button sends the values with `createRecord` or `call`.
 
 If saving a field needs code of your own, bind `change` to `call`. That form can hold only one field.
 
@@ -263,6 +263,10 @@ An event runs one action, written as `{ action, params }`.
   - `name`: its full name, such as `acme.parking.giveSpaces`.
   - `values`: what to send.
   - `then`: `{ navigate: { page, params } }`, to open a page afterwards. Without it, the page shows the new data. A param can be `{ $result: "key" }`, a value the action returned.
+- `createRecord`: add a record. The record type must declare a `create`, and the module needs no page action. From web SDK 0.1.90.
+  - `recordType`: the type to add.
+  - `values`: the form's state path, or each field by name. Only fields the type's `create` names.
+  - `then`: as for `call`. `$result` reads `id` or a field of the new record.
 - `navigate`: open another page of your module. `page` is its path as you declared it, and `params` fills in the rest.
 - `saveField`: save the field that changed. Only for the `change` event of a form or list. It has no params.
 - `setState`: write `value` to `statePath`.

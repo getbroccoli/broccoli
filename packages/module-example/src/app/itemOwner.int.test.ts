@@ -13,13 +13,13 @@ import { itemRepository } from "../db";
 test("an assignee holding Item owner creates an unshared item assigned to them", async ({
   orm,
   seed,
+  transact,
 }) => {
   const { assignee, reportId, registry } = await privateItems(orm, seed);
-  const { service } = assetPages(orm, seed);
 
-  await service.call(assignee, { action: "acme.example.createItem", values: { reference: "D-1" } });
+  await transact((tx) => recordsHandle(orm, registry).create(assignee, tx, newItem("D-1")));
 
-  const [created] = await itemRepository(orm).findByReference("D-1");
+  const [created] = await itemRepository(orm).findByReferences(["D-1"]);
   expect(created).toMatchObject({ assigneeId: reportId, shared: "false" });
   const history = await recordsHandle(orm, registry).readHistory(
     SYSTEM,
@@ -30,15 +30,18 @@ test("an assignee holding Item owner creates an unshared item assigned to them",
   expect(history.edges.map(({ node }) => node.operation)).toEqual(["CREATED"]);
 });
 
-test("refuses creating an item for a manager without Item owner", async ({ orm, seed }) => {
-  const { manager } = await privateItems(orm, seed);
-  const { service } = assetPages(orm, seed);
+test("refuses creating an item for a manager without Item owner", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { manager, registry } = await privateItems(orm, seed);
 
   await expect(
-    service.call(manager, { action: "acme.example.createItem", values: { reference: "D-1" } }),
+    transact((tx) => recordsHandle(orm, registry).create(manager, tx, newItem("D-1"))),
   ).rejects.toMatchObject({ code: "FORBIDDEN" });
 
-  expect(await itemRepository(orm).findByReference("D-1")).toEqual([]);
+  expect(await itemRepository(orm).findByReferences(["D-1"])).toEqual([]);
 });
 
 test("an assignee holding Item owner changes the notes of their unshared item", async ({
@@ -197,3 +200,7 @@ test("refuses sharing for an assignee whose update grants reach only unshared it
 
 const notesOf = (recordId: string, value: string) =>
   ({ recordType: ITEM_TYPE, recordId, field: "notes", value }) as const;
+
+function newItem(reference: string) {
+  return { recordType: ITEM_TYPE, values: { reference } } as const;
+}

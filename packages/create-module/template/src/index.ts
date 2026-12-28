@@ -13,7 +13,6 @@ import { PARKING_RULES_TYPE, parkingRulesRecordType } from "./parkingRulesRecord
 import { PARKING_SPACE, PARKING_SPACE_TYPE, parkingSpaceRecordType } from "./parkingRecordType";
 import { rulesPage } from "./rulesPage";
 import { saveRules } from "./saveRules";
-import { spaceActions } from "./spaceActions";
 import { spaceAssigned } from "./spaceAssigned";
 import { spaceProblemEmail } from "./spaceProblemEmail";
 import { spacesAgentTool } from "./spacesAgentTool";
@@ -46,7 +45,6 @@ export const parkingModule = defineModule({
     grants: parkingGrants,
     appPages: [...spacesPages, rulesPage],
     pageActions: {
-      ...spaceActions(records, logger),
       ...bookSpace(records, logger),
       ...saveRules(logger),
     },

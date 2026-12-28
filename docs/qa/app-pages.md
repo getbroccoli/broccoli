@@ -26,7 +26,7 @@ A manual check that a module's app pages open at their own addresses in the main
 - [ ] Picking an item row opens `/items/<reference>`, titled with the reference, showing its date, status and assignee.
 - [ ] Typing `/items/I-5`, whose date, asset and assignee are empty, opens its page with no details block at all: no label stands above nothing.
 - [ ] "New asset" opens a dialog over the page, titled "New asset", with the name field focused and Cancel then Save at the bottom right.
-- [ ] Entering `Truck-12` and Save closes the dialog and says "Asset added" at the top centre; the address stays `/assets` and Truck-12 is in the list. "New asset" has focus again.
+- [ ] Entering `Truck-12` and Save closes the dialog and says "Truck-12 added" at the top centre; the address stays `/assets` and Truck-12 is in the list. "New asset" has focus again.
 - [ ] Cancel and Save are the same height. Typing `Truck-20` in the name field and pressing Enter saves it as Save does.
 - [ ] "New asset" again shows an empty field. Typing a name, then Cancel, adds nothing; the same with Escape and with ×. Each time, reopening shows an empty field.
 - [ ] Saving `Truck-12` again shows "An asset with this name already exists." inside the dialog only, not under the page header; the dialog stays open with the name; Cancel closes it and the message is gone.

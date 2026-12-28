@@ -95,8 +95,8 @@ interface RecordTypeBasics {
    */
   clone?: (ctx: SecurityContext, tx: Tx, input: { id: string; name: string }) => Promise<string>;
   /**
-   * Creates records of the type from field values, such as the rows of an imported spreadsheet;
-   * absent when people may not create its records from a list.
+   * How a record is created from its field values, on a page, by an agent or from an imported
+   * spreadsheet; absent when only the module creates its records. Needs `storage` on the port.
    */
   create?: RecordCreate;
   /** What a process needs to run on its records; absent when no process may be about one. */
@@ -324,8 +324,11 @@ export interface RecordPort {
    * absent means the type offers no total. `countRecords` builds it.
    */
   count?(ctx: SecurityContext, args: RecordCountArgs): Promise<number>;
-  /** The records among these canonical ids the caller may read, by id. */
-  read(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, PortRecord>>;
+  /**
+   * The records among these canonical ids the caller may read, by id; through `tx` when Broccoli
+   * gives one, so a record created in it is found.
+   */
+  read(ctx: SecurityContext, ids: readonly string[], tx?: Tx): Promise<Map<string, PortRecord>>;
   /**
    * Markdown describing these records to `ctx`, by canonical id; absent when core's own description
    * is enough. It must honour the reader's access to the fields and related records it reads.
@@ -347,10 +350,18 @@ export interface FieldDescription {
   kind: FieldKind;
   /** A choice field's options. */
   options?: readonly FieldOption[];
-  /** A choice field, with options, that a person never empties: a form's menu offers no None; the action that saves it takes `z.enum` of the option ids, so the page shows a refused value under the field. */
+  /** A field a person never leaves empty; Broccoli refuses to create or save it blank. A choice's menu then offers no None. */
   required?: boolean;
-  /** A choice field's option id a blank form starts with; the module's own create writes it too when given none. */
+  /** A choice field's option id a blank form starts with, and a new record gets when given none. */
   default?: string;
+  /** The most characters a text or Markdown field holds; Markdown holds 20,000 when absent. */
+  maxLength?: number;
+  /** The least a number field holds, or a money field in whole units of its currency. */
+  min?: number;
+  /** The most a number field holds, or a money field in whole units of its currency. */
+  max?: number;
+  /** Whether a number field holds whole numbers only. */
+  integer?: boolean;
   /** A number field's money as an ISO 4217 currency code, such as `GBP`, or a money field's fixed code, `"company"` to start in the company currency, or absent for any currency with no default. */
   currency?: string;
   /**
@@ -522,31 +533,53 @@ export interface PortRecord {
 /** The record types that keep history, each registered by the module that owns it. */
 export type RecordTypeRegistry = { [Type in RecordType]?: RecordTypeRegistration };
 
-/** How a record type creates one record from field values by name. */
+/**
+ * How Broccoli creates a record of this type, in its `storage`, for pages, imports and agents. A
+ * value arrives in its field's saved form: a choice's option id, a `YYYY-MM-DD` date, `MoneyJson`,
+ * a link's record id, a person's employee id. A blank field is left out.
+ */
 export interface RecordCreate {
-  /** The port's fields `run` takes values for; the type's custom fields are offered as well. */
+  /** The plain fields a person fills in; any other field is refused. */
   fields: readonly string[];
   /**
-   * Creates one record inside `tx` and returns its id. Each value is in its field's saved form (a
-   * choice's option id, a `YYYY-MM-DD` date, money as `MoneyJson`, a link's record id, a person's
-   * employee id); a field left out has no value, and core saves the type's custom fields itself. It
-   * checks the caller's permission and the module's rules, refusing with an `ApplicationError`.
+   * Values the module sets itself inside `tx`, by the names in `storage.columns`, such as the next
+   * number. They win over the person's, and null empties one. Runs after `check`.
    */
-  run: (ctx: SecurityContext, tx: Tx, values: Readonly<Record<string, unknown>>) => Promise<string>;
+  fill?: (
+    ctx: SecurityContext,
+    tx: Tx,
+    values: Readonly<Record<string, unknown>>,
+  ) => Promise<Readonly<Record<string, unknown>>>;
   /**
-   * The refusal `run` would give each of these rows of an import, in their order, null for a row
-   * with none; it writes nothing. The import's review shows them, so nobody approves a row that
-   * then fails. A link to a record the import adds is left out, as that has no id yet.
+   * The module's refusal of each of these rows, in their order, null for a row with none; it writes
+   * nothing. A create asks for its one row inside `tx`; an import's review asks for all its rows,
+   * where a link to a record the import adds is left out.
    */
   check?: (
     ctx: SecurityContext,
     rows: readonly Readonly<Record<string, unknown>>[],
+    tx?: Tx,
   ) => Promise<readonly (ApplicationError | null)[]>;
+  /** What follows inside `tx` once the record is stored, such as an event or a linked record. */
+  created?: (
+    ctx: SecurityContext,
+    tx: Tx,
+    record: CreatedRecord & {
+      /** What the person filled in, before `fill`. */
+      given: Readonly<Record<string, unknown>>;
+    },
+  ) => Promise<void>;
   /**
    * Link fields, by name, for which an import creates a linked record no title matches, once per
    * name, through the linked type's own `create`, in the transaction of the first row that names it
-   * and is created: `run` finds it only through its `tx`. Each lists the linked type's `create` fields that
-   * more columns of the import may fill, such as a model's manufacturer; often none.
+   * and is created. Each lists the linked type's `create` fields that more columns of the import may
+   * fill, such as a model's manufacturer; often none.
    */
   createsMissing?: Readonly<Record<string, readonly string[]>>;
+}
+
+/** A record just created: its id, and its values by name as stored. */
+export interface CreatedRecord {
+  id: string;
+  values: Readonly<Record<string, unknown>>;
 }

@@ -1,5 +1,5 @@
 import { ApplicationError } from "@getbroccoli/sdk";
-import type { Orm } from "@getbroccoli/sdk/db";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import type {
   PortRecord,
@@ -150,14 +150,14 @@ function withCustomFieldsPort<Port extends RecordPort>(
       count: (ctx: SecurityContext, args: RecordCountArgs) =>
         port.count!(ctx, { ...args, customFields: ordinaryFields().map(descriptionOfField) }),
     }),
-    read: async (ctx, ids) => {
-      const found = await port.read(ctx, ids);
+    read: async (ctx, ids, tx) => {
+      const found = await port.read(ctx, ids, tx);
       const entries = [...found].filter(([key, record]) => key === record.id);
       const records = await withCustomFieldValues(
         entries.map(([, record]) => record),
         ordinaryFields(),
         customFields,
-        orm,
+        tx ?? orm,
       );
       return new Map(entries.map(([key], index) => [key, records[index]!]));
     },
@@ -169,11 +169,11 @@ async function withCustomFieldValues(
   records: readonly PortRecord[],
   fields: readonly CustomField[],
   customFields: RecordCustomFields,
-  orm: Orm,
+  db: Orm | Tx,
 ): Promise<PortRecord[]> {
   const ids = records.map(({ id }) => id);
   if (ids.length === 0 || fields.length === 0) return [...records];
-  const stored = await customFields.read(orm, ids);
+  const stored = await customFields.read(db, ids);
   return records.map((record) => ({
     ...record,
     values: {

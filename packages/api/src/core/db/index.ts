@@ -18,6 +18,7 @@ export {
 } from "./migrationRun";
 export { MIGRATIONS_SCHEMA } from "./preparedMigrations";
 export { createBeforeCommitBus } from "./beforeCommitBus";
+export { inSavepoint } from "./savepoint";
 export { transactor } from "./transaction";
 
 // Public types.

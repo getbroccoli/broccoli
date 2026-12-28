@@ -104,6 +104,7 @@ export {
   startFakeBrandServer,
   startFakeDecisions,
   startFakeMailRelay,
+  startFakeReceiptService,
   startMailTestEnv,
   startManagedEnv,
   startManagedSignIn,
@@ -220,6 +221,7 @@ export {
   WEB_SDK_VERSION,
 } from "./modulePackageFiles";
 export { buildTemplatePackage, generateWithPackedCodegen } from "./moduleTemplate";
+export { createRecord } from "./createRecord";
 export {
   callCheck,
   callParking,

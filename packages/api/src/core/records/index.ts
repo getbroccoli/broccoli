@@ -20,6 +20,7 @@ import {
   createRecordCloneService,
   createRecordFieldSaveOfManyService,
   createRecordHistoryReaderService,
+  createRecordCreateService,
   createRecordImportService,
   createRecordPortService,
   deleteLeftoverAttachmentsJob,
@@ -44,12 +45,14 @@ export {
   createRecordHistoryReaderService,
   createRecordHistoryService,
   createReceiptReadService,
+  createRecordCreateService,
   createRecordImportService,
   createRecordPortService,
   createRecordsHandle,
   createWriteModeService,
   describeDetails,
   MAX_RECORD_READ_IDS,
+  mayCreateSome,
   recordProcessActions,
   withFormulaFields,
 } from "./app";
@@ -133,15 +136,16 @@ export function recordsManifest(
     readEmployeeNames,
     exportRecords: { readEmployeesByUser, readLabels, reader, logger },
   });
-  const importService = createRecordImportService({
-    registry,
-    transact,
+  const creates = createRecordCreateService({
+    recordTypes: () => registry,
+    employees: imports.employees,
     logger,
-    companyCurrency,
-    ...imports,
+    securityForWrite: attachments.securityForWrite,
   });
-  const files = { registry, attachments: attachmentService, imports: importService, port };
-  const commitFieldSave = createCommitFieldSave({ registry, saveField, transact, logger });
+  const writes = { registry, transact, logger };
+  const importer = createRecordImportService({ ...writes, creates, companyCurrency, ...imports });
+  const files = { registry, attachments: attachmentService, imports: importer, port };
+  const commitFieldSave = createCommitFieldSave({ ...writes, saveField });
   return {
     name: "records",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
@@ -154,6 +158,7 @@ export function recordsManifest(
         port,
         attachments: attachmentService,
         readEmployeesByUser,
+        createRecord: (ctx, record) => transact((tx) => creates.create(ctx, tx, record)),
         commitFieldSave,
         fieldSavesOfMany: createRecordFieldSaveOfManyService({ commitFieldSave, port, logger }),
         companyCurrency,

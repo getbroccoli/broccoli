@@ -47,6 +47,24 @@ test("passes the change and its transaction to fieldSaved", async ({ orm, transa
   ]);
 });
 
+test("refuses a value past the field's limit, and keeps an old one over it", async ({
+  orm,
+  transact,
+}) => {
+  const { records, recordId, read } = await issueRecords(orm);
+  const old = "A description from before the limit";
+  await orm.update(issues).set({ description: old });
+  const save = (value: string) =>
+    transact((tx) => records.saveField(OWNER, tx, fieldChange(recordId, "description", value)));
+
+  await save(old);
+  await expect(save("A new description over the limit")).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "description", code: "too_long" }],
+  });
+  expect(await read()).toMatchObject({ description: old });
+});
+
 test("saves assignee through the assigneeId column property", async ({ orm, seed, transact }) => {
   const { records, recordId, read } = await issueRecords(orm);
   const assignee = await seed.employee();
@@ -280,7 +298,7 @@ const storage = {
 };
 const fields: FieldDescription[] = [
   { name: "title", label: "Title", kind: "text" },
-  { name: "description", label: "Description", kind: "text" },
+  { name: "description", label: "Description", kind: "text", maxLength: 20 },
   { name: "assignee", label: "Assignee", kind: "person" },
   { name: "reporter", label: "Reporter", kind: "link", to: "employee" },
   { name: "notes", label: "Notes", kind: "markdown" },

@@ -1,5 +1,6 @@
 import { invalidInput, type FieldError } from "@getbroccoli/sdk";
 
+import { isPlainObject } from "../../../utils";
 import type { DeclaredModuleOption, DeclaredModuleOptions } from "./moduleOptionsDeclaration";
 
 /** Options' values by key: text as a string, a whole number as a number. */
@@ -86,8 +87,4 @@ const MAX_REASON_LENGTH = 300;
 export function moduleRefusalReason(reason: string): string {
   const visible = [...reason.replace(/\p{Cc}/gu, "").trim()].slice(0, MAX_REASON_LENGTH).join("");
   return visible || "This module refused the change.";
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

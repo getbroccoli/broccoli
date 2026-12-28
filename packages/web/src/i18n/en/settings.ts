@@ -98,7 +98,7 @@ export const settingsEn = {
   "settings.ai.description": "How Broccoli uses AI to read your files.",
   "settings.ai.receiptReading": "Read receipts with AI",
   "settings.ai.receiptReadingDetail":
-    "When on, receipt photos and PDFs are sent to Broccoli’s receipt service and read by an AI model through OpenRouter. Broccoli never stores or logs the file or the values it reads.",
+    "When on, newly attached receipt photos and PDFs are sent to Broccoli’s receipt service and read by an AI model through OpenRouter. Broccoli never stores or logs the file or the values it reads.",
   "settings.ai.on": "On",
   "settings.ai.off": "Off",
   "settings.ai.notAvailable": "Not available",

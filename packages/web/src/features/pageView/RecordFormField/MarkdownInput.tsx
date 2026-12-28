@@ -61,7 +61,7 @@ export function MarkdownInput({
         label={field.label}
         hint={hint}
         defaultValue={text}
-        maxLength={MAX_MARKDOWN_LENGTH}
+        maxLength={field.maxLength ?? MAX_MARKDOWN_LENGTH}
         error={error}
         onChange={(next) => {
           held.current = next;

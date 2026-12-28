@@ -13,9 +13,9 @@ export type PageActions =
   | { kind: "process"; onResult: (result: string, state: unknown, spec: PageSpec) => void }
   | { kind: "app"; handlers: AppPageHandlers };
 
-/** An app page's `call`, `navigate` and `saveField`, each given its params as the page resolved them. */
+/** An app page's `call`, `createRecord`, `navigate` and `saveField`, each given its params as the page resolved them. */
 export type AppPageHandlers = Record<
-  "call" | "navigate" | "saveField",
+  "call" | "createRecord" | "navigate" | "saveField",
   (params: Record<string, unknown>) => void
 >;
 

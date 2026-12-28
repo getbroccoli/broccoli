@@ -7,23 +7,23 @@ const LAPTOP = { name: "Dell XPS 13", category: CATEGORY.ELECTRONIC_DEVICE };
 const TAKEN = "There is already a model called Dell XPS 13.";
 
 test("refuses adding a model under a taken name", async ({ orm, seed }) => {
-  const { call, as } = await inventory(orm, seed);
+  const { create, as } = await inventory(orm, seed);
   const manager = await as("inventory.MANAGER");
-  await call(manager, "inventory.addModel", LAPTOP);
+  await create(manager, "inventory.Model", LAPTOP);
 
-  await expect(call(manager, "inventory.addModel", LAPTOP)).rejects.toMatchObject({
-    code: "CONFLICT",
+  await expect(create(manager, "inventory.Model", LAPTOP)).rejects.toMatchObject({
+    code: "INVALID_INPUT",
     fieldErrors: [{ field: "name", code: "taken", message: TAKEN }],
   });
   await expect(
-    call(manager, "inventory.addModel", { ...LAPTOP, name: "DELL xps 13" }),
+    create(manager, "inventory.Model", { ...LAPTOP, name: "DELL xps 13" }),
   ).rejects.toMatchObject({ fieldErrors: [{ field: "name", message: TAKEN }] });
 });
 
 test("importing the same models again creates none of them twice", async ({ orm, seed }) => {
-  const { call, imports, as } = await inventory(orm, seed);
+  const { create, imports, as } = await inventory(orm, seed);
   const manager = await as("inventory.MANAGER");
-  await call(manager, "inventory.addModel", LAPTOP);
+  await create(manager, "inventory.Model", LAPTOP);
   const sheet = [
     "Name,Category",
     "dell xps 13,Electronic device",
@@ -48,10 +48,10 @@ test("refuses renaming a model to a taken name, but not to its own in another ca
   orm,
   seed,
 }) => {
-  const { call, records, transact, as } = await inventory(orm, seed);
+  const { create, records, transact, as } = await inventory(orm, seed);
   const manager = await as("inventory.MANAGER");
-  await call(manager, "inventory.addModel", LAPTOP);
-  const lamp = await call(manager, "inventory.addModel", {
+  await create(manager, "inventory.Model", LAPTOP);
+  const lamp = await create(manager, "inventory.Model", {
     name: "Desk lamp",
     category: CATEGORY.FURNITURE,
   });
@@ -59,7 +59,7 @@ test("refuses renaming a model to a taken name, but not to its own in another ca
     transact((tx) =>
       records.saveField(manager, tx, {
         recordType: MODEL_RECORD_TYPE,
-        recordId: lamp!.id as string,
+        recordId: lamp.id,
         field: "name",
         value,
       }),

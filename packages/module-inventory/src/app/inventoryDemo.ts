@@ -7,7 +7,6 @@ import type { Records } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { assetActions } from "./assetActions";
-import { createAssets } from "./assetCreate";
 import {
   DEMO_MODELS,
   DEMO_SUPPORT,
@@ -17,8 +16,8 @@ import {
   type HandedAsset,
   type StockAsset,
 } from "./demoCatalogue";
-import { createModels } from "./modelActions";
-import { ASSET_RECORD_TYPE } from "./names";
+import { handOut } from "./handOut";
+import { ASSET_RECORD_TYPE, MODEL_RECORD_TYPE } from "./names";
 
 /** What the demo fill needs from Broccoli. */
 interface DemoDependencies {
@@ -57,22 +56,16 @@ async function fillInventory(
 }
 
 async function createDemoModels(
-  { records, logger }: DemoDependencies,
+  { records }: DemoDependencies,
   ctx: SecurityContext,
   tx: Tx,
 ): Promise<Map<string, string>> {
-  const create = createModels(tx, records, logger);
   const ids = new Map<string, string>();
   for (const model of DEMO_MODELS) {
-    ids.set(
-      model.key,
-      await create.run(ctx, tx, {
-        name: model.name,
-        manufacturer: model.manufacturer,
-        category: model.category,
-        supportContact: DEMO_SUPPORT,
-      }),
-    );
+    const { key, name, manufacturer, category } = model;
+    const values = { name, manufacturer, category, supportContact: DEMO_SUPPORT };
+    const { id } = await records.create(ctx, tx, { recordType: MODEL_RECORD_TYPE, values });
+    ids.set(key, id);
   }
   return ids;
 }
@@ -113,28 +106,21 @@ async function writeAssets(
   places: Record<"London" | "Manchester", string>,
 ): Promise<{ id: string; operatingSystem: string | null }[]> {
   const byEmail = new Map(people.map((person) => [person.email.toLowerCase(), person]));
-  const create = createAssets(tx, {
-    records: dependencies.records,
-    employees: seeingUncommittedPeople(dependencies.employees, tx),
-    logger: dependencies.logger,
-  });
   const written = [];
   let serial = 0;
   for (const asset of HANDED_ASSETS) {
     serial += 1;
-    written.push(await writeHanded(create, ctx, tx, asset, byEmail, modelIds, today, serial));
+    written.push(await writeHanded(dependencies, ctx, tx, asset, byEmail, modelIds, today, serial));
   }
   for (const asset of STOCK_ASSETS) {
     serial += 1;
-    written.push(
-      await writeStock(dependencies, create, ctx, tx, asset, modelIds, places, today, serial),
-    );
+    written.push(await writeStock(dependencies, ctx, tx, asset, modelIds, places, today, serial));
   }
   return written;
 }
 
 async function writeHanded(
-  create: ReturnType<typeof createAssets>,
+  { records, employees, logger }: DemoDependencies,
   ctx: SecurityContext,
   tx: Tx,
   asset: HandedAsset,
@@ -146,21 +132,26 @@ async function writeHanded(
   const model = modelOf(asset.model);
   const holder = byEmail.get(asset.email);
   if (!holder) throw new ApplicationError("NOT_FOUND", `Demo company has no ${asset.email}.`);
-  const id = await create.run(ctx, tx, {
-    model: modelIds.get(model.key),
-    serialNumber: demoSerial(serial),
-    condition: "GOOD",
+  const { id } = await records.create(ctx, tx, {
+    recordType: ASSET_RECORD_TYPE,
+    values: {
+      model: modelIds.get(model.key),
+      serialNumber: demoSerial(serial),
+      ...priced(model, today),
+    },
+  });
+  await handOut({ records, employees: seeingUncommittedPeople(employees, tx), logger }, ctx, tx, {
+    assetId: id,
     holder: holder.id,
-    holderSince: addDays(today, -asset.since),
-    ...(asset.returnBy !== undefined && { returnBy: addDays(today, asset.returnBy) }),
-    ...priced(model, today),
+    from: addDays(today, -asset.since),
+    returnBy: asset.returnBy === undefined ? null : addDays(today, asset.returnBy),
+    conditionOut: "GOOD",
   });
   return { id, operatingSystem: model.operatingSystem ?? null };
 }
 
 async function writeStock(
-  dependencies: DemoDependencies,
-  create: ReturnType<typeof createAssets>,
+  { records, logger }: DemoDependencies,
   ctx: SecurityContext,
   tx: Tx,
   asset: StockAsset,
@@ -170,19 +161,20 @@ async function writeStock(
   serial: number,
 ): Promise<{ id: string; operatingSystem: string | null }> {
   const model = modelOf(asset.model);
-  const id = await create.run(ctx, tx, {
-    model: modelIds.get(model.key),
-    serialNumber: demoSerial(serial),
-    condition: "GOOD",
-    location: places[asset.place],
-    ...priced(model, today),
+  const { id } = await records.create(ctx, tx, {
+    recordType: ASSET_RECORD_TYPE,
+    values: {
+      model: modelIds.get(model.key),
+      serialNumber: demoSerial(serial),
+      location: places[asset.place],
+      ...priced(model, today),
+    },
   });
   if (asset.repair) {
-    await assetActions(dependencies.records, dependencies.logger)["inventory.setAssetStatus"].run(
-      ctx,
-      tx,
-      { assetId: id, status: "IN_REPAIR" },
-    );
+    await assetActions(records, logger)["inventory.setAssetStatus"].run(ctx, tx, {
+      assetId: id,
+      status: "IN_REPAIR",
+    });
   }
   return { id, operatingSystem: model.operatingSystem ?? null };
 }

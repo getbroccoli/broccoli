@@ -233,7 +233,7 @@ pageActions: {
 - `records.saveFields` checks that Laura may change each space, saves it and adds the change to its history. If one space fails, none are saved.
 - The `message` you return shows briefly on the page.
 
-Hiding a button doesn't protect anything: a signed-in person can call an action without it. The check has to be on the server. `saveFields` makes it for you, but an action that writes to your tables itself must check first, as [spaceActions.ts](https://github.com/getbroccoli/broccoli/blob/main/packages/create-module/template/src/spaceActions.ts) does.
+Hiding a button doesn't protect anything: a signed-in person can call an action without it. The check has to be on the server. `saveFields` makes it for you, but an action that writes to your tables itself must check first, as [saveRules.ts](https://github.com/getbroccoli/broccoli/blob/main/packages/create-module/template/src/saveRules.ts) does.
 
 ## 5. Try it
 
@@ -247,6 +247,7 @@ If a page has a mistake, such as a misspelt field, the module doesn't start. The
 
 ## More you can do this way
 
+- **Add a record.** Give the record type a `create`, and a button's `createRecord` adds one from a form. **New space** in [spacesPages.ts](https://github.com/getbroccoli/broccoli/blob/main/packages/create-module/template/src/spacesPages.ts) does this.
 - **Save without a button.** Bind a form's `change` to `saveField`, and each field saves as people edit it. The page for a single space in [spacesPages.ts](https://github.com/getbroccoli/broccoli/blob/main/packages/create-module/template/src/spacesPages.ts) does this.
 - **Edit in the table.** Bind a list's `change` to `saveField`, and people change a choice, person or date in its cell.
 - **Give a record its own page.** Use a path such as `/spaces/:space`, and open it with `navigate` when someone picks a row.

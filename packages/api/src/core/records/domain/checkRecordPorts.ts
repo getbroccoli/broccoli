@@ -6,6 +6,7 @@ import type {
   RecordTypeRegistry,
 } from "@getbroccoli/sdk/records";
 import { checkEach, isNamespacedBy, moduleProblem } from "../../../utils";
+import { createProblem, hasColumn } from "./createProblem";
 import { declaresField } from "./declaresField";
 import { editableFieldsOf } from "./editableFieldsOf";
 import { fieldProblem } from "./fieldProblem";
@@ -94,9 +95,12 @@ function checkRecordType(
   owners: PortOwners,
 ): void {
   checkManagedFields(module, recordType, registration);
-  if (!registration?.port) return;
+  if (!registration) return;
   const refuse = (reason: string) =>
     moduleProblem(module.id, `record type ${recordType} ${reason}`);
+  const createReason = createProblem(registration);
+  if (createReason) throw refuse(createReason);
+  if (!registration.port) return;
   if (!isNamespacedBy(module.id, recordType)) {
     throw refuse(`must be named ${module.id}.<Name> to offer the record port`);
   }
@@ -196,15 +200,7 @@ function checkEditableColumns(
   const custom = (field: string) =>
     registration.customFields !== undefined &&
     (field.startsWith("custom.") || declaresField(module.fields, recordType, registration, field));
-  const missing = fields.find((field) => {
-    if (custom(field)) return false;
-    const kind = port.fields.find(({ name }) => name === field)?.kind;
-    if (kind === "money") {
-      const pair = storage.money?.[field];
-      return !pair?.minor || !pair?.currency;
-    }
-    return storage.columns[field] === undefined;
-  });
+  const missing = fields.find((field) => !custom(field) && !hasColumn(port, field));
   if (missing !== undefined) {
     const kind = port.fields.find(({ name }) => name === missing)?.kind;
     throw moduleProblem(

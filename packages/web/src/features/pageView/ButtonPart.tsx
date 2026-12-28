@@ -97,7 +97,7 @@ function ShownButton({ element, emit }: ComponentRenderProps<Props>) {
   if (requires && !allowed) return null;
   const press = () => {
     setPressed(true);
-    if (clearPicked && action?.action === "call") {
+    if (clearPicked && saves(action)) {
       emitWithSuccess(() => emit("press"), clearPicked);
     } else {
       const statePath = action?.action === "setState" ? action.params.statePath : undefined;
@@ -110,9 +110,9 @@ function ShownButton({ element, emit }: ComponentRenderProps<Props>) {
       }
     }
   };
-  // A press that runs a page action shows its refusal on the form whose state it reads.
+  // A press that saves shows its refusal on the form whose state it reads.
   const pressInForm = () => {
-    if (!calls(action)) return press();
+    if (!saves(action)) return press();
     const paths = statePathsOf(action);
     forms.submit(forms.formOf(dialogForm === undefined ? paths : [dialogForm, ...paths]), press);
   };
@@ -157,11 +157,12 @@ const BUTTON_VARIANTS = {
   destructive: "destructive",
 } as const;
 
-/** Whether the press runs a page action, whose refusal belongs to the form it reads. */
-function calls(action: unknown): boolean {
-  return bindingsOf(action).some(
-    (binding) => (binding as { action?: unknown } | null)?.action === "call",
-  );
+/** Whether the press calls a page action or creates a record, whose refusal belongs to the form it reads. */
+function saves(action: unknown): boolean {
+  return bindingsOf(action).some((binding) => {
+    const name = (binding as { action?: unknown } | null)?.action;
+    return name === "call" || name === "createRecord";
+  });
 }
 
 /** The state paths a press reads, which name the form whose refusal it shows. */

@@ -103,7 +103,8 @@ test("finds a tag set to a short number, or a short number in a model's name", a
   const kit = await inventory(orm, seed);
   const keeper = await seed.employee();
   const manager = await kit.as("inventory.MANAGER", keeper.id);
-  const short = await kit.addAsset(manager, { name: "Office key", tag: "42" });
+  const short = await kit.addAsset(manager, { name: "Office key" });
+  await kit.call(manager, "inventory.setAssetTag", { assetId: short.id, tag: "42" });
   const pixel = await kit.addAsset(manager, { name: "Pixel 9", tag: "PHONE-A" });
   const found = async (query: string) =>
     (await kit.agentTools.findAssets(await kit.agent("inventory.MANAGER", keeper.id), { query }))

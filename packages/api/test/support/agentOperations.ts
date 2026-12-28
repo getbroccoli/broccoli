@@ -76,8 +76,13 @@ const librarySchema = buildSchema(`
   }
   type Mutation {
     books: BookMutations!
+    records: RecordMutations!
     "Closes the library."
     close: Boolean! @directMutation
+  }
+  type RecordMutations {
+    "Creates a record of any type."
+    create(recordType: ID!, valuesJson: String!): ID!
   }
   type BookMutations {
     "Lends one book to a member."
@@ -120,7 +125,13 @@ const libraryCatalogue = createOperationCatalogue(librarySchema, {
 export const library = {
   schema: librarySchema,
   catalogue: libraryCatalogue,
-  recordTypes: { "library.Shelf": { port: { labelPlural: "Shelves" } }, "library.Lock": {} },
+  recordTypes: {
+    "library.Shelf": {
+      port: { label: "Shelf", labelPlural: "Shelves" },
+      create: { fields: ["floor", "label"] },
+    },
+    "library.Lock": {},
+  },
   operation(name: string): GraphqlOperation {
     const operation = libraryCatalogue.get(name);
     if (operation?.source !== "graphql") throw new Error(`The library has no operation ${name}`);

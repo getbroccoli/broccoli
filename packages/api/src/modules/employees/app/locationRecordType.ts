@@ -1,5 +1,5 @@
 import { parseUuid } from "@getbroccoli/sdk";
-import type { Orm } from "@getbroccoli/sdk/db";
+import { ormOf, type Orm } from "@getbroccoli/sdk/db";
 import {
   type FieldDescription,
   listRecords,
@@ -51,9 +51,9 @@ export function locationRecordType(orm: Orm): RecordTypeRegistration {
           columns: { name: locations.name },
           toRecord: locationRecord,
         }),
-      read: async (ctx, ids) =>
+      read: async (ctx, ids, tx) =>
         new Map(
-          (await readableLocations(orm, ctx, ids)).map((location) => [
+          (await readableLocations(tx ? ormOf(tx) : orm, ctx, ids)).map((location) => [
             location.id,
             locationRecord(location),
           ]),

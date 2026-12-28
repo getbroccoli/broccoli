@@ -44,6 +44,14 @@ export function countRecordGroups<Table extends PgTable>(ctx: SecurityContext, i
 export function countRecords<Table extends PgTable>(ctx: SecurityContext, conditions: RecordCountArgs, source: RecordListSource<Table>): Promise<number>;
 
 // @public
+export interface CreatedRecord {
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    values: Readonly<Record<string, unknown>>;
+}
+
+// @public
 export function customFieldsColumn(): HasDefault<NotNull<$Type<PgJsonbBuilderInitial<"fields">, Readonly<Record<string, CustomFieldValue>>>>>;
 
 // @public
@@ -66,10 +74,14 @@ export interface FieldDescription {
     filterable?: boolean;
     formula?: string;
     groupable?: boolean;
+    integer?: boolean;
     // (undocumented)
     kind: FieldKind;
     // (undocumented)
     label: string;
+    max?: number;
+    maxLength?: number;
+    min?: number;
     name: string;
     options?: readonly FieldOption[];
     pastTone?: "NEGATIVE";
@@ -318,10 +330,21 @@ export type RecordCountArgs = Pick<RecordListArgs, "filter" | "titleContains" | 
 
 // @public
 export interface RecordCreate {
-    check?: (ctx: SecurityContext, rows: readonly Readonly<Record<string, unknown>>[]) => Promise<readonly (ApplicationError | null)[]>;
+    check?: (ctx: SecurityContext, rows: readonly Readonly<Record<string, unknown>>[], tx?: Tx) => Promise<readonly (ApplicationError | null)[]>;
+    created?: (ctx: SecurityContext, tx: Tx, record: CreatedRecord & {
+        given: Readonly<Record<string, unknown>>;
+    }) => Promise<void>;
     createsMissing?: Readonly<Record<string, readonly string[]>>;
     fields: readonly string[];
-    run: (ctx: SecurityContext, tx: Tx, values: Readonly<Record<string, unknown>>) => Promise<string>;
+    fill?: (ctx: SecurityContext, tx: Tx, values: Readonly<Record<string, unknown>>) => Promise<Readonly<Record<string, unknown>>>;
+}
+
+// @public
+export interface RecordCreation {
+    // (undocumented)
+    recordType: RecordType;
+    // (undocumented)
+    values: Readonly<Record<string, unknown>>;
 }
 
 // @public
@@ -439,7 +462,7 @@ export interface RecordPort {
     // (undocumented)
     labelPlural: string;
     list(ctx: SecurityContext, args: RecordListArgs): Promise<Connection<PortRecord>>;
-    read(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, PortRecord>>;
+    read(ctx: SecurityContext, ids: readonly string[], tx?: Tx): Promise<Map<string, PortRecord>>;
     storage?: RecordStorage;
     title: string;
 }
@@ -516,6 +539,7 @@ export function recordPropertyValues(property: RecordProperty, tx?: Tx): Promise
 // @public
 export interface Records {
     attachmentUploadLink(ctx: SecurityContext, input: RecordAttachmentUploadLinkInput): Promise<RecordAttachmentUploadLink>;
+    create(ctx: SecurityContext, tx: Tx, record: RecordCreation): Promise<CreatedRecord>;
     delete(ctx: SecurityContext, tx: Tx, target: RecordDelete): Promise<void>;
     describe(ctx: SecurityContext, recordType: RecordType, ids: readonly string[]): Promise<Map<string, string>>;
     findSameFiles(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, string[]>>;

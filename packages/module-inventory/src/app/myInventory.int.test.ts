@@ -27,7 +27,7 @@ const PRICE = { minor: "189900", currency: "GBP" };
 async function desk(orm: Orm, seed: TestSeed) {
   await seed.mailSettings();
   const kit = await inventory(orm, seed);
-  const { as, call, ports, records } = kit;
+  const { as, call, create, ports, records } = kit;
   const olivia = await as("inventory.MANAGER");
   const tomEmployee = await seed.employee({ firstName: "Tom", lastName: "Hughes" });
   const aishaEmployee = await seed.employee({ firstName: "Aisha", lastName: "Begum" });
@@ -38,20 +38,14 @@ async function desk(orm: Orm, seed: TestSeed) {
   await seed.manager(joeEmployee.id, tomEmployee.id);
   const london = await seed.location("London office");
   const plain = async (name: string, tag: string) => {
-    const created = (await call(olivia, "inventory.addModel", {
-      name,
-      category: CATEGORY.OTHER,
-    })) as { id: string };
-    return (await call(olivia, "inventory.addAsset", { model: created.id, tag })) as {
-      id: string;
-      tag: string;
-    };
+    const created = await create(olivia, "inventory.Model", { name, category: CATEGORY.OTHER });
+    return create(olivia, "inventory.Asset", { model: created.id, tag });
   };
-  const model = (await call(olivia, "inventory.addModel", {
+  const model = await create(olivia, "inventory.Model", {
     name: "MacBook Air 13",
     category: CATEGORY.ELECTRONIC_DEVICE,
     supportContact: "it@acme.co.uk",
-  })) as { id: string };
+  });
   await testTransactor(orm)((tx) =>
     records.saveField(olivia, tx, {
       recordType: "inventory.Model",
@@ -60,11 +54,11 @@ async function desk(orm: Orm, seed: TestSeed) {
       value: INSTRUCTIONS,
     }),
   );
-  const laptop = (await call(olivia, "inventory.addAsset", {
+  const laptop = await create(olivia, "inventory.Asset", {
     model: model.id,
     tag: "00057",
     purchasePrice: PRICE,
-  })) as { id: string; tag: string };
+  });
   const key = await plain("Office key", "00091");
   const dell = await plain("Dell XPS 13", "00063");
   const phone = await plain("Phone", "00070");
@@ -129,7 +123,7 @@ test("Aisha sees her laptop's support instructions and no purchase price", async
 }) => {
   const { service, ports, aisha, laptop } = await desk(orm, seed);
 
-  const opened = await service.open(aisha, `/my-inventory/${laptop.tag}`);
+  const opened = await service.open(aisha, `/my-inventory/${laptop.values.tag as string}`);
   const [row] = await ports.readRecordsByIds(aisha, "inventory.Asset", [laptop.id]);
   const spec = JSON.stringify(opened!.spec);
 
@@ -184,7 +178,7 @@ test("Priya sees nothing of Aisha's laptop", async ({ orm, seed }) => {
     filter: [{ field: "asset", inJson: [laptop.id] }],
   });
 
-  expect(await service.open(priya, `/my-inventory/${laptop.tag}`)).toBeNull();
+  expect(await service.open(priya, `/my-inventory/${laptop.values.tag as string}`)).toBeNull();
   expect(await service.open(priya, `/inventory/assets/${laptop.id}`)).toBeNull();
   expect(await service.open(aisha, "/my-inventory/missing")).toBeNull();
   expect(listed.edges).toEqual([]);

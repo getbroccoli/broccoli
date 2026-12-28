@@ -1,4 +1,15 @@
-import { type Browser, expect, signInEmployee, test } from "#test/support";
+import { onTestFinished } from "vitest";
+
+import {
+  approveReviewedImport,
+  type Browser,
+  expect,
+  signInEmployee,
+  startFakeReceiptService,
+  test,
+  TEST_OWNER,
+  TestEnv,
+} from "#test/support";
 
 const PREPARE_RECEIPT = `mutation PrepareReceipt { expenses { prepareReceipt { expense { id merchant spendDate total { minor currency } readingReceipt filledFromReceipt } error { __typename } } } }`;
 
@@ -86,6 +97,78 @@ test("an employee can't delete the receipt of a claimed expense until the claim 
   );
   expect(await deleteReceipt(amira.browser, receiptId)).toBeNull();
 });
+
+test("a new receipt is read once the owner confirmed it at setup", async () => {
+  const { service, amira } = await startWithReceiptReading(true);
+
+  const expenseId = await submitReceipt(amira);
+
+  await expectRead(amira, expenseId);
+  expect(service.receiptRequests()).toHaveLength(1);
+});
+
+test("turning receipt reading on never reads the receipts attached before", async () => {
+  const { service, owner, amira } = await startWithReceiptReading(false);
+  const attachedBefore = await submitReceipt(amira);
+
+  await answerReceiptReading(owner, true);
+  const attachedAfter = await submitReceipt(amira);
+
+  await expectRead(amira, attachedAfter);
+  expect(await merchantOf(amira, attachedBefore)).toBeNull();
+  expect(service.receiptRequests()).toHaveLength(1);
+});
+
+/** Sets up a workspace whose owner answered for receipts at setup, with a fake receipt service. */
+async function startWithReceiptReading(allowed: boolean) {
+  const service = await startFakeReceiptService();
+  const env = await TestEnv.start({ broccoliAiUrl: service.url });
+  onTestFinished(() => env.stop());
+  const owner = await env.startSetupAtImport();
+  await answerReceiptReading(owner, allowed);
+  await approveReviewedImport(owner);
+  const created = await owner.post("/api/auth/setup", TEST_OWNER);
+  expect(created.status).toBe(200);
+  const amira = (await signInEmployee(env, "Amira")).browser;
+  return { service, owner, amira };
+}
+
+async function expectRead(browser: Browser, expenseId: string): Promise<void> {
+  await expect
+    .poll(() => merchantOf(browser, expenseId), { timeout: 15_000 })
+    .toBe("Pret A Manger");
+}
+
+async function answerReceiptReading(browser: Browser, allowed: boolean): Promise<void> {
+  const response = await browser.graphql(
+    "mutation($allowed: Boolean!) { system { setReceiptReading(input: { allowed: $allowed }) { ai { receiptReading { allowed } } } } }",
+    { allowed },
+  );
+  expect(await response.json()).toEqual({
+    data: { system: { setReceiptReading: { ai: { receiptReading: { allowed } } } } },
+  });
+}
+
+/** Prepares an expense with a receipt, as the web app does; returns the expense's id. */
+async function submitReceipt(browser: Browser): Promise<string> {
+  const prepared = (await (await browser.graphql(PREPARE_RECEIPT)).json()) as PreparedReceipt;
+  const expenseId = prepared.data.expenses.prepareReceipt.expense.id;
+  const attachmentId = await attachReceipt(browser, expenseId, "pret.jpg");
+  const synced = await browser.graphql(
+    `mutation Sync($input: SyncReceiptInput!) { expenses { syncReceipt(input: $input) { error { __typename } } } }`,
+    { input: { expenseId, attachmentId, removed: false } },
+  );
+  expect(await synced.json()).toEqual({ data: { expenses: { syncReceipt: { error: null } } } });
+  return expenseId;
+}
+
+async function merchantOf(browser: Browser, expenseId: string): Promise<string | null> {
+  const response = await browser.graphql(`query($id: ID!) { expense(id: $id) { merchant } }`, {
+    id: expenseId,
+  });
+  return ((await response.json()) as { data: { expense: { merchant: string | null } } }).data
+    .expense.merchant;
+}
 
 async function attachReceipt(browser: Browser, recordId: string, name: string): Promise<string> {
   const query = new URLSearchParams({ recordType: "expenses.Expense", recordId, name }).toString();

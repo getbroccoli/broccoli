@@ -3,9 +3,9 @@ import { CATEGORY } from "../domain";
 import { ASSET_RECORD_TYPE, MODEL_RECORD_TYPE } from "./names";
 
 test("refuses text on a model's page that New model would refuse", async ({ orm, seed }) => {
-  const { call, as, records, transact } = await inventory(orm, seed);
+  const { create, as, records, transact } = await inventory(orm, seed);
   const manager = await as("inventory.MANAGER");
-  const lamp = await call(manager, "inventory.addModel", {
+  const lamp = await create(manager, "inventory.Model", {
     name: "Desk lamp",
     category: CATEGORY.FURNITURE,
   });
@@ -13,7 +13,7 @@ test("refuses text on a model's page that New model would refuse", async ({ orm,
     transact((tx) =>
       records.saveField(manager, tx, {
         recordType: MODEL_RECORD_TYPE,
-        recordId: lamp!.id as string,
+        recordId: lamp.id,
         field,
         value,
       }),

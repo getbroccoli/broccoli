@@ -101,7 +101,6 @@ export const inventoryPage: AppPageDeclaration = {
           model: "Not listed? Add it in Models first.",
           tag: "Leave empty for the next number.",
         },
-        action: "inventory.addAsset",
         page: "/inventory/assets/:asset",
         param: "asset",
       }),
@@ -131,7 +130,8 @@ export const inventoryPage: AppPageDeclaration = {
         title: "New model",
         recordType: MODEL_RECORD_TYPE,
         fields: ["name", "manufacturer", "category", "supportContact"],
-        action: "inventory.addModel",
+        // An empty category is filed under Other, which a company can rename, so the hint does not name it.
+        hints: { category: "Leave empty to sort it later." },
         page: "/inventory/models/:model",
         param: "model",
       }),

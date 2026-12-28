@@ -34,6 +34,7 @@ export type {
   RecordTypes,
 } from "./recordHistory";
 export type {
+  RecordCreation,
   RecordDelete,
   RecordFieldSave,
   RecordFieldsSave,
@@ -53,6 +54,7 @@ export type { RecordStorage } from "./recordStorage";
 export type { RecordCompletion, StoredRecordInput } from "./storedRecordType";
 export type {
   ApprovalDetail,
+  CreatedRecord,
   FieldDescription,
   FieldKind,
   FieldOption,

@@ -13,11 +13,8 @@ import { ASSET } from "./assetRecordType";
 import { ITEM, itemRecordValue } from "./itemRecordType";
 
 /** Items' permission object and record type. */
-export { ITEM } from "./itemRecordType";
+export { ITEM, MAX_ITEM_POINTS } from "./itemRecordType";
 const ITEM_RECORD = "acme.example.Item";
-
-/** Most points one item holds: a page save refuses a larger number as input, so a typo never stores one. */
-export const MAX_ITEM_POINTS = 1000;
 
 /** Most characters an item's notes hold, as the page catalog caps a Markdown field. */
 export const MAX_ITEM_NOTES_LENGTH = 20_000;

@@ -35,6 +35,7 @@ export function TextInput({ id, field, value, error, hint, disabled, onChange }:
       <Input
         id={id}
         value={draft}
+        maxLength={field.maxLength ?? undefined}
         disabled={disabled}
         onChange={(event) => setTyped({ text: event.target.value, from: typed?.from ?? current })}
         aria-invalid={error !== undefined}

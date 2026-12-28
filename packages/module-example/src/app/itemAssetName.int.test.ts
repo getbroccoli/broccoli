@@ -183,13 +183,10 @@ test("renaming an asset writes its history, which tells open pages to read it ag
   orm,
   seed,
 }) => {
-  const { service, as, recordTypes } = assetPages(orm, seed);
+  const { renameAsset, as, recordTypes } = assetPages(orm, seed);
   const assetId = await seedAsset(orm, { name: "Van 1" });
 
-  await service.call(await as("acme.example.ASSET_MANAGER"), {
-    action: "acme.example.renameAsset",
-    values: { assetId, name: "Van 2" },
-  });
+  await renameAsset(await as("acme.example.ASSET_MANAGER"), assetId, "Van 2");
 
   const history = await recordsHandle(orm, recordTypes).readHistory(
     SYSTEM,
