@@ -44,6 +44,7 @@ A manual check of the home page against a development stack: what needs you, who
 - [ ] With nothing booked in the next two months, it reads "Nothing booked in the next 2 months."
 - [ ] With time off turned off ("Skip, turn on later" in setup), the card shows no request button.
 - [ ] "See all" opens the Time off page on this month.
+- [ ] As the owner, the gear "Time off settings" on the card opens the same menu as on the Time off page; the report and the manager have none.
 
 ## Decided for you
 

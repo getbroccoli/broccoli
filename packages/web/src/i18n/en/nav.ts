@@ -6,7 +6,6 @@ export const navEn = {
   "nav.tasksNeedYou": "{count} need you",
   "nav.people": "People",
   "nav.documents": "Documents",
-  "nav.holidays": "Public holidays",
   "nav.yourAgent": "Your agent",
   "nav.management": "Management",
   "nav.myProfile": "My profile",
