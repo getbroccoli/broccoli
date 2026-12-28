@@ -1,4 +1,4 @@
-/** The page catalog the inventory pages were written for: `custom.*` came in 0.1.67. */
+/** The page catalog the inventory pages were written for: `createRecord` came in 0.1.87. */
 export const CATALOG = "^0.1.87";
 
 /** A Button that opens the dialog whose `open` state is `statePath`, for whoever may add `recordType`. */
