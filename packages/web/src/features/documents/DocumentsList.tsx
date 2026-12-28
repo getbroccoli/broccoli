@@ -1,7 +1,7 @@
-import { File, WarningCircle } from "@phosphor-icons/react";
+import { File } from "@phosphor-icons/react";
 import { useState } from "react";
 import { byteSizeText } from "@getbroccoli/web-sdk/format";
-import { Button, DataTable, type DataTableColumn, TableState } from "@getbroccoli/web-sdk/ui";
+import { DataTable, type DataTableColumn, TableState } from "@getbroccoli/web-sdk/ui";
 
 import type { DocumentListQuery } from "@/__generated__/graphql";
 import { LabelChips } from "@/features/labels";
@@ -17,8 +17,10 @@ import { PeopleViewSwitch } from "./DocumentPeople";
 import { DocumentPreview } from "./DocumentPreview";
 import { Person } from "./FolderNameCell";
 import { NAME_COLUMN, WIDE_ONLY } from "./folderColumns";
+import { DocumentsLoadFailed } from "./DocumentsLoadFailed";
 import type { DocumentsListSearch } from "./documentsListSearch";
 import { NoMatches } from "./NoMatches";
+import { useDocumentsBulk } from "./useDocumentsBulk";
 import { visibilityText } from "./visibility";
 
 /** The People tab's answer: null when the viewer's grants reach no employee's documents but their own. */
@@ -77,6 +79,11 @@ export function DocumentsList({
     ) : (
       <TableState icon={File} title={t("documents.list.empty")} />
     );
+  // A document named without its employee has no menu either: its changes need to know whose it is.
+  const bulk = useDocumentsBulk(
+    list.rows ?? [],
+    (document) => document.employee && { employee: document.employee, document },
+  );
   const preview = list.rows?.find(({ id }) => id === previewId);
 
   const columns: DataTableColumn<ListedDocument>[] = [
@@ -140,6 +147,8 @@ export function DocumentsList({
         columns={columns}
         rows={list.rows}
         getRowId={({ id }) => id}
+        selection={bulk.selection}
+        bulkBar={bulk.bar}
         sort={NEWEST_FIRST}
         onSortChange={() => {}}
         isLoading={loading && current !== undefined}
@@ -156,9 +165,10 @@ export function DocumentsList({
           </div>
         }
         emptyState={emptyState}
-        notice={list.error ? errorNotice(onRetry) : undefined}
+        notice={list.error ? <DocumentsLoadFailed onRetry={onRetry} /> : undefined}
         pager={list.pager}
       />
+      {bulk.dialog}
       {preview?.employee && (
         <DocumentPreview
           employee={preview.employee}
@@ -191,22 +201,6 @@ const CATEGORY_COLUMNS: DataTableColumn<ListedDocument>[] = [
 
 /** The People list sorts newest first on the server, so no column sorts. */
 const NEWEST_FIRST = { key: "added", direction: "desc" } as const;
-
-/** The table's load failure, with a retry of the read. */
-function errorNotice(retry: () => void) {
-  return (
-    <TableState
-      isError
-      icon={WarningCircle}
-      title={t("documents.section.error")}
-      action={
-        <Button variant="outline" size="sm" onClick={retry}>
-          {t("documents.section.retry")}
-        </Button>
-      }
-    />
-  );
-}
 
 /** "Ana Silva · Contract": whose document it is and, with categories, which one it is in. */
 function belongsTo({ employee, category }: ListedDocument, categorized: boolean): string {

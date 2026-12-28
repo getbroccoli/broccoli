@@ -1,4 +1,4 @@
-import { Folder, MagnifyingGlass, UsersThree, WarningCircle } from "@phosphor-icons/react";
+import { Folder, MagnifyingGlass, UsersThree } from "@phosphor-icons/react";
 import { Avatar } from "@getbroccoli/web-sdk/people";
 import {
   Button,
@@ -16,6 +16,7 @@ import { t } from "@/i18n";
 import { SEARCH_MAX_LENGTH, useListPage } from "@/lib/listPage";
 
 import { documentAddedOn } from "./documentAddedOn";
+import { DocumentsLoadFailed } from "./DocumentsLoadFailed";
 import type { DocumentsListSearch } from "./documentsListSearch";
 import { WIDE_ONLY } from "./folderColumns";
 
@@ -131,20 +132,7 @@ export function DocumentPeople({
           <TableState icon={UsersThree} title={t("documents.list.noPeople")} />
         )
       }
-      notice={
-        list.error ? (
-          <TableState
-            isError
-            icon={WarningCircle}
-            title={t("documents.section.error")}
-            action={
-              <Button variant="outline" size="sm" onClick={onRetry}>
-                {t("documents.section.retry")}
-              </Button>
-            }
-          />
-        ) : undefined
-      }
+      notice={list.error ? <DocumentsLoadFailed onRetry={onRetry} /> : undefined}
       pager={list.pager}
     />
   );

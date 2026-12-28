@@ -18,61 +18,67 @@ import {
 } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { type DocumentSubject, forgetDocument, type DocumentRow } from "./cache";
-import { changeFailureText } from "./documentRefusal";
+import { forgetDocument } from "./cache";
+import { refusalText } from "./documentRefusal";
+import { leftOutText, type OwnedDocument } from "./documentsBulk";
+import { documentsText } from "./folderRows";
+import { useEachDocument } from "./useEachDocument";
 
 type Props = {
-  employee: DocumentSubject;
-  document: DocumentRow;
+  documents: readonly OwnedDocument[];
+  /** Runs for each document deleted, while the others may still wait. */
+  onDeleted?: (id: string) => void;
   onClose: () => void;
 };
 
-/** Confirms deleting a document and its file for good; its history keeps the line. */
-export function DeleteDocumentDialog({ employee, document, onClose }: Props) {
-  const [remove, { loading, error, payloadError, reset }] = usePayloadMutation(
-    DeleteDocumentDocument,
-    {
-      update: (cache, { data }) => {
-        const deletedId = data?.documents.deleteDocument.deletedDocumentId;
-        if (deletedId) forgetDocument(cache, employee, deletedId);
-      },
-      // The People tab's lists sort, filter, count and page on the server, so they read again.
-      refetch: [DocumentListDocument, DocumentPeopleDocument],
+/** Confirms deleting documents and their files for good; their history keeps the line. */
+export function DeleteDocumentDialog({ documents, onDeleted, onClose }: Props) {
+  const [remove] = usePayloadMutation(DeleteDocumentDocument, {
+    update: (cache, { data }) => {
+      const deletedId = data?.documents.deleteDocument.deletedDocumentId;
+      const deleted = documents.find(({ document }) => document.id === deletedId);
+      if (deleted) forgetDocument(cache, deleted.employee, deleted.document.id);
     },
+  });
+  const { run, running, left, error } = useEachDocument({
+    documents: documents.map(({ document }) => document),
+    change: ({ id }) => remove({ variables: { input: { id } } }),
+    onChanged: onDeleted,
+    // The People tab's lists sort, filter, count and page on the server, so they read again.
+    refetch: [DocumentListDocument, DocumentPeopleDocument],
+  });
+  const total = documents.length;
+  const failure = leftOutText(
+    "documents.delete.leftOut",
+    { left: left.length, total },
+    refusalText(error),
   );
-
-  const failure = changeFailureText({ error, payloadError });
-
-  const close = () => {
-    reset();
-    onClose();
-  };
   const confirm = async () => {
-    await remove({ variables: { input: { id: document.id } } }).then(
-      () => {
-        toast.success(t("documents.delete.deleted"));
-        onClose();
-      },
-      () => undefined,
+    if (!(await run())) return;
+    toast.success(
+      total === 1
+        ? t("documents.delete.deleted")
+        : t("documents.delete.deletedSeveral", { count: String(total) }),
     );
+    onClose();
   };
 
   return (
     <AlertDialog
       open
       onOpenChange={(nextOpen) => {
-        if (!loading && !nextOpen) close();
+        if (!running && !nextOpen) onClose();
       }}
     >
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {t("documents.delete.title", { name: document.name })}
+            {t("documents.delete.title", {
+              name: left.length === 1 ? left[0]!.name : documentsText(left.length),
+            })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {employee
-              ? t("documents.delete.body", { employee: employee.firstName })
-              : t("documents.delete.companyBody")}
+            {deleteBody(documents.filter(({ document }) => left.includes(document)))}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {failure && (
@@ -81,10 +87,10 @@ export function DeleteDocumentDialog({ employee, document, onClose }: Props) {
           </p>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={loading}>{t("documents.add.cancel")}</AlertDialogCancel>
+          <AlertDialogCancel disabled={running}>{t("documents.add.cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
-            disabled={loading}
+            disabled={running}
             onClick={() => void confirm()}
           >
             {t("documents.delete.confirm")}
@@ -93,4 +99,13 @@ export function DeleteDocumentDialog({ employee, document, onClose }: Props) {
       </AlertDialogContent>
     </AlertDialog>
   );
+}
+
+/** Who loses the documents, naming the employee when there is one document. */
+function deleteBody(documents: readonly OwnedDocument[]): string {
+  if (documents.length > 1) return t("documents.delete.bodySeveral");
+  const employee = documents[0]?.employee;
+  return employee
+    ? t("documents.delete.body", { employee: employee.firstName })
+    : t("documents.delete.companyBody");
 }

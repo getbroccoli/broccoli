@@ -1,3 +1,4 @@
+import { PayloadFailure } from "@getbroccoli/web-sdk/data";
 import { MAX_ATTACHMENT_BYTES } from "@getbroccoli/web-sdk/records";
 
 import { type MessageKey, t } from "@/i18n";
@@ -54,4 +55,11 @@ export function changeFailureText({
   payloadError: { message: string } | null;
 }): string | null {
   return payloadError?.message ?? (error ? t("documents.error.changeFailed") : null);
+}
+
+/** What a refused document change says, from what its mutation rejected with; null when it did not fail. */
+export function refusalText(error: unknown): string | null {
+  const payloadError =
+    error instanceof PayloadFailure ? (error.payloadError as { message: string }) : null;
+  return changeFailureText({ error, payloadError });
 }
