@@ -3,6 +3,7 @@ import { useState } from "react";
 import { cn } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
+import { scrollIntoView } from "@/lib/scrollIntoView";
 
 import type { RecordField } from "../recordDescription";
 import { FieldEditor } from "./FieldEditor";
@@ -97,9 +98,4 @@ export function FieldValue({
       )}
     </div>
   );
-}
-
-/** Shows a refusal at once: saving from further down a panel would leave it out of sight. */
-function scrollIntoView(message: HTMLElement | null) {
-  message?.scrollIntoView({ block: "center" });
 }

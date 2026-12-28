@@ -13,6 +13,7 @@ import {
 
 import type { DocumentVisibility } from "@/__generated__/graphql";
 import { t } from "@/i18n";
+import { scrollIntoView } from "@/lib/scrollIntoView";
 import { useFileDrop } from "@/lib/useFileDrop";
 
 import type { DocumentCategorySection, DocumentSubject } from "../cache";
@@ -265,9 +266,4 @@ function refusalText(code: string, company: boolean): string {
   return code === "forbidden" && company
     ? t("documents.error.companyForbidden")
     : documentUploadErrorText(code);
-}
-
-/** Shows a failure at once: at the end of a long form the footer would cover it. */
-function scrollIntoView(message: HTMLElement | null) {
-  message?.scrollIntoView({ block: "center" });
 }
