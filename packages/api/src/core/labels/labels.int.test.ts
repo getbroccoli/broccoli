@@ -268,6 +268,24 @@ test("lists labels only for readable records, keyed by canonical id", async ({ o
   expect(listed).toEqual(new Map([[ownId, [bug]]]));
 });
 
+test("reads the labels set earlier in the same transaction", async ({ orm, seed, transact }) => {
+  const { labels, records } = labelServices(orm);
+  const owner = await seed.owner();
+  const { id } = await seed.employee();
+  const bug = await labels.create(owner, { name: "Bug" });
+  const { registration } = labelCountPort();
+  const read = () => Promise.resolve(new Map([[id, { id, title: "Sam", values: {} }]]));
+  const type = { ...registration, port: { ...registration.port, read } };
+  const { port } = withLabels({ [recordType]: type }, orm)[recordType]!;
+
+  const found = await transact(async (tx) => {
+    await records.trusted(tx).setLabels(owner, recordType, id, [bug.id]);
+    return port!.read(owner, [id], tx);
+  });
+
+  expect(found.get(id)?.values.labels).toEqual([bug.id]);
+});
+
 test("trusted deletion removes labels only from the selected records without writing history", async ({
   orm,
   seed,

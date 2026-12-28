@@ -45,7 +45,7 @@ type AppPagesMutations {
 }
 
 input AppPageCallInput {
-  "The page action's name, such as acme.example.renameAsset."
+  "The page action's name, such as acme.example.setAssetFields."
   action: String!
   "The values its schema takes, at most 64 KB."
   valuesJson: JSON!

@@ -15,14 +15,22 @@ A **record type** describes one kind of thing your module keeps. A parking space
 
 ```ts
 const PARKING_SPACE_FIELDS: FieldDescription[] = [
-  { name: "label", label: "Label", kind: "text", filterable: true, sortable: true },
-  { name: "description", label: "Description", kind: "markdown" },
+  {
+    name: "label",
+    label: "Label",
+    kind: "text",
+    required: true,
+    maxLength: 40,
+    filterable: true,
+    sortable: true,
+  },
+  { name: "description", label: "Description", kind: "markdown", maxLength: 4000 },
   { name: "holder", label: "Holder", kind: "person", filterable: true, groupable: true },
   { name: "assignedBy", label: "Assigned by", kind: "person" },
 ];
 ```
 
-From these fields Broccoli builds lists, filters and forms. Because `holder` is a `person`, its form shows a people picker. The same file connects each field to a column. That declaration supplies the list, the checked read by id and, where asked, the total and groups. A subject column says who the record is about.
+From these fields Broccoli builds lists, filters and forms. Because `holder` is a `person`, its form shows a people picker. A label over 40 characters is refused wherever someone saves it. The same file connects each field to a column. That declaration supplies the list, the checked read by id and, where asked, the total and groups. A subject column says who the record is about.
 
 [parkingRecordType.ts](https://github.com/getbroccoli/broccoli/blob/main/packages/create-module/template/src/parkingRecordType.ts)
 
@@ -68,18 +76,26 @@ Laura opens B1 from this list. Its own page has a form with the holder field. Sh
 
 ## Page action: when a button does something
 
-Saving a field is built in. For anything else, a button calls a **page action**, a function on the server. **New space** opens a dialog, and its **Add space** button calls this one:
+Saving a field and adding a record are built in. **New space** opens a dialog, and its **Add space** button creates the space. The record type says which fields a person fills in, and Broccoli checks them, saves the space and adds it to the history:
 
 ```ts
-"acme.parking.addSpace": {
-  params: ADD_SPACE_PARAMS,
-  run: async (ctx, tx, { label }) => {
-    await requireRight(ctx, PARKING_SPACE, "create", "Only admins can add parking spaces.");
-    const [space] = await savingLabel(label, () =>
-      ormOf(tx).insert(parkingSpaces).values({ label }).returning({ id: parkingSpaces.id }),
-    );
+create: { fields: ["label"] },
+```
+
+For anything else, a button calls a **page action**, a function on the server. **Book for today** on a space's page calls this one:
+
+```ts
+"acme.parking.bookSpace": {
+  params: BOOK_SPACE_PARAMS,
+  run: async (ctx, tx, { spaceId }) => {
+    await requireRight(ctx, PARKING_SPACE, "read", "You can't book parking spaces.");
+    const [space] = await spacesByIds(tx, [spaceId]);
     // …
-    return { label };
+    await ormOf(tx)
+      .insert(parkingBookings)
+      .values({ label: bookingTitle(space.label, day), spaceId, bookerId: booker, day });
+    // …
+    return { message: `Space “${space.label}” booked for today` };
   },
 }
 ```
@@ -87,7 +103,7 @@ Saving a field is built in. For anything else, a button calls a **page action**,
 - `ctx` is the person who pressed the button. The action checks their rights itself, first.
 - `tx` is the database transaction. If the action fails, nothing is saved.
 
-[spaceActions.ts](https://github.com/getbroccoli/broccoli/blob/main/packages/create-module/template/src/spaceActions.ts)
+[bookSpace.ts](https://github.com/getbroccoli/broccoli/blob/main/packages/create-module/template/src/bookSpace.ts)
 
 ## Event: B1 has a new holder
 

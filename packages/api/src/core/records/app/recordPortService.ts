@@ -1,5 +1,5 @@
 import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
-import type { Connection, PageArgs } from "@getbroccoli/sdk/db";
+import type { Connection, PageArgs, Tx } from "@getbroccoli/sdk/db";
 import { RECORD_GROUPS_MAX } from "@getbroccoli/sdk/records";
 import type {
   FieldDescription,
@@ -147,12 +147,10 @@ export function createRecordPortService(
         await Promise.all(
           ported.map(async ({ recordType, registration }) => {
             if (!(await portGranted(ctx, recordType, registration, "read"))) return [];
-            // A type read by its own rule has no grants that let anyone create its records.
-            const canCreate =
-              "permissions" in registration &&
-              (await portGranted(ctx, recordType, registration, "create"));
+            const canCreate = await mayCreateSome(ctx, recordType, registration);
             const canImport = canCreate && takesImports(registration);
-            return [{ ...descriptionOf(recordType, registration.port!), canCreate, canImport }];
+            const description = descriptionOf(recordType, registration.port!);
+            return [{ ...description, canCreate, canImport }];
           }),
         )
       ).flat(),
@@ -246,10 +244,11 @@ export async function readPortRows(
   { recordType, registration, port }: PortSource,
   ids: readonly string[],
   shown: readonly string[],
+  tx?: Tx,
 ): Promise<RecordRow[]> {
   const canonical = [...new Set(ids.flatMap((id) => registration.canonicalId(id) ?? []))];
   const found =
-    canonical.length > 0 ? await port.read(ctx, canonical) : new Map<string, PortRecord>();
+    canonical.length > 0 ? await port.read(ctx, canonical, tx) : new Map<string, PortRecord>();
   return canonical.flatMap((id) => {
     const record = found.get(id);
     return record?.id === id ? [rowOf(recordType, record, shown)] : [];
@@ -281,9 +280,26 @@ async function readablePort(
   return registration.port;
 }
 
-/** Whether the type's records can be imported: it has a port and creates records from values. */
+/** Whether the type's records can be imported: Broccoli creates them and judges who reads each. */
 export function takesImports(registration: RecordTypeRegistration): boolean {
-  return Boolean(registration.create && registration.port);
+  return Boolean(registration.create && registration.port && "permissions" in registration);
+}
+
+/**
+ * Whether the caller may create some record of the type. One with its own reading rules has no
+ * subject to judge a new record on, so it asks for the right to create every record.
+ */
+export async function mayCreateSome(
+  ctx: SecurityContext,
+  recordType: RecordType,
+  registration: RecordTypeRegistration,
+): Promise<boolean> {
+  if ("permissions" in registration) {
+    return portGranted(ctx, recordType, registration, "create");
+  }
+  if (!registration.create) return false;
+  const object = permissionObjectOf(recordType, registration);
+  return (await ctx.recordScope(object, "create")) === "all";
 }
 
 /** Whether the caller's grants allow `action` on the type's records. */

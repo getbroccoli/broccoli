@@ -35,6 +35,7 @@ import {
   type ImportTarget,
 } from "./importedRecordCreator";
 import { createImportLinkService } from "./importLinkService";
+import type { RecordCreateService } from "./recordCreateService";
 import { portGranted, takesImports } from "./recordPortService";
 
 /**
@@ -95,6 +96,7 @@ export interface ImportResult {
 
 export interface RecordImportDependencies {
   registry: RecordTypeRegistry;
+  creates: RecordCreateService;
   transact: Transact;
   logger: Logger;
   decisions: Decisions;
@@ -106,7 +108,7 @@ export interface RecordImportDependencies {
   /** Why each custom field value can't be saved on a record of the type, naming its field. */
   customFieldErrors: ImportedRecordCreatorDependencies["customFieldErrors"];
   /** Finds the people person cells name by work email. */
-  employees: Pick<Employees, "list">;
+  employees: Employees;
 }
 
 /** What the import takes from other modules and the AI, given by whoever composes the records. */

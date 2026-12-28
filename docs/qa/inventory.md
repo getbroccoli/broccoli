@@ -11,18 +11,19 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 
 - [ ] `/inventory` reads "Inventory", "Every asset the company owns: who holds it and where it is.", with the tabs "My assets", "Assets" and "Models", the last two with their count. "My assets" goes back to `/my-inventory`.
 - [ ] With no models yet, the Models tab reads "No models yet." and "…" offers "Import…"; once a model exists, "…" also offers Export CSV.
-- [ ] On Models, "New model" opens a dialog with Name, Manufacturer, Category and Support contact; saving "MacBook Pro 14" by "Apple" in "Electronic device" opens the model's page.
+- [ ] On Models, "New model" opens a dialog with Name, Manufacturer, Category and Support contact; saving "MacBook Pro 14" by "Apple" in "Electronic device" opens the model's page and toasts "MacBook Pro 14 added". Under Category it says "Leave empty to sort it later."; a model saved with no Category is in "Other". Saving with no Name shows "Fill this in." under Name.
 - [ ] The model page has the tabs Details, Assets (with its count) and History; Details shows Name, Manufacturer, Category, Support contact, Support instructions and Attachments with "Add file", each part set apart by the same gap as on the asset page.
 - [ ] Add "Ford Transit Custom" by "Ford" in "Vehicle" too; the Models tab footer reads "2 models".
 
 ## Assets
 
 - [ ] With no assets yet, the Assets tab reads "No assets yet."; a new model's own Assets tab reads "No assets of this model yet."
-- [ ] On Assets, "New asset" opens a dialog with Model ("Not listed? Add it in Models first."), Tag ("Leave empty for the next number."), Serial number, Location, Purchase date, Purchase price and its Currency.
+- [ ] On Assets, "New asset" opens a dialog with Model ("Not listed? Add it in Models first."), Tag ("Leave empty for the next number."), Serial number, Location, Purchase date, Purchase price and its Currency. Saving with no Model shows "Choose one." under Model.
 - [ ] Saving a MacBook Pro 14 with the tag empty opens "MacBook Pro 14 · 00001": status "In stock", condition "Good", category "Electronic device". Its History starts with "You added this record".
-- [ ] A new asset with tag `00001`, or an existing tag in other letter case, says "Tag 00001 is taken." and keeps the dialog open; emptying the tag saves it as `00002`.
+- [ ] A new asset with tag `00001`, or an existing tag in other letter case, says "Tag 00001 is taken." under Tag and keeps the dialog open; emptying the tag saves it as `00002`, and `12` is saved as `00012`.
 - [ ] The asset page shows Holders ("No holders to show.", with no "…" menu above it), Attachments ("Add file", and "The holder and their manager see the files added after the hand-out.") and History; at the side Status, Category, Tag, Model, Serial number, Location, Condition, the category's fields, Purchase date, Purchase price and its currency, Warranty until, Labels and Notes.
-- [ ] Saving -1.00 as the Purchase price on the asset page or in New asset is refused with "A purchase price can't be below zero." and the old price stays; 0.00 saves.
+- [ ] New asset with a model and a serial number another asset of that model has says "Serial number … is already on asset 00001." under Serial number and keeps the dialog open.
+- [ ] Saving -1.00 as the Purchase price on the asset page or in New asset is refused with "Purchase price must be 0 or more." and the old price stays; 0.00 saves.
 - [ ] An electronic device shows Operating system and no vehicle fields; setting it to macOS adds "You set operating system to macOS" to History.
 - [ ] A Ford Transit Custom shows VIN, Registration, Model year, Fuel, Insurer, Insurer contact and Policy number and no Operating system; each saves as you go and appears in History by its label.
 - [ ] In Settings › Fields & labels › Custom fields, add a text field, a person field and a yes/no field to Assets, and a number field with "Show only when Category is Office equipment". Every asset page shows the first three after the category's own fields, and only office equipment shows the number. Each saves as you go and appears in History. Pasting more than 1000 characters into an empty text field says "Use at most 1000 characters." and Undo empties it again. Made inactive, a field leaves the page. The page a holder opens from My inventory doesn't show them.

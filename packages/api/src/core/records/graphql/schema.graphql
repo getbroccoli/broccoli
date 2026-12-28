@@ -224,6 +224,12 @@ type Mutation {
 "Operations on records of any type that supports them."
 type RecordsMutations {
   """
+  Creates one record of a type whose module lets Broccoli create its records, from the fields that
+  type takes. Every refused field is named at once; a blank choice starts with its default. Writes
+  the record and one CREATED history line in one transaction, so a refusal leaves nothing behind.
+  """
+  create(input: RecordCreateInput!): RecordCreatePayload!
+  """
   Saves one plain field of a module record: it checks the type's editable fields and the caller's
   right to change the record, validates the value by the field's kind, and leaves an unchanged value
   alone. Writes the column, one history line with EDITED_DIRECTLY, and calls the module's
@@ -265,6 +271,22 @@ type RecordAttachmentDeletePayload {
 }
 
 union RecordAttachmentDeleteError = NotFoundError | ConflictError
+
+input RecordCreateInput {
+  "A namespaced record type in its exact case, such as acme.fleet.Job."
+  recordType: String!
+  "The new record's values by field name (a money value is MoneyJson, such as `{\"minor\":\"18640\",\"currency\":\"GBP\"}`); a field left out or null is blank."
+  valuesJson: JSON!
+}
+
+type RecordCreatePayload {
+  "The new record; null on failure, and for a person who may add records of the type but not read this one."
+  record: RecordRow
+  "The refusal; null when the record was created."
+  error: RecordCreateError
+}
+
+union RecordCreateError = NotFoundError | ConflictError | InvalidInputError
 
 input RecordSaveFieldInput {
   "A record type without a dot in capitals, such as EMPLOYEE or TIME_OFF; a namespaced one in its exact case, such as acme.fleet.Job."
@@ -359,6 +381,14 @@ type FieldDescriptionInfo {
   required: Boolean!
   "The option id a blank form starts a choice field with; null when none."
   default: String
+  "The most characters a text or Markdown field takes; null when it has no limit."
+  maxLength: Int
+  "The least a number or money field takes, a money one in whole units of its currency; null when it has no limit."
+  min: Float
+  "The most a number or money field takes, a money one in whole units of its currency; null when it has no limit."
+  max: Float
+  "Whether a number field takes whole numbers only."
+  integer: Boolean!
   "The ISO 4217 currency a number field's value is in, or the currency a new money value starts in: the fixed ISO code, the current company currency for one that follows it, or null when no default is configured."
   currency: String
   "Whether a money value accepts any supported currency. True with the company default or no default, false for fixed money and number fields."

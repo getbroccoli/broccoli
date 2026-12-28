@@ -20,8 +20,9 @@ import { isPageType, plainFieldsOf, selectionSetOf, withoutPages } from "./plain
 const MAX_MATCHES = 15;
 /** A word in an operation's name says what it does; one in its description may only mention it. */
 const NAME_WEIGHT = 3;
-/** The query that lists the records of any type. */
+/** The query that lists the records of any type, and the mutation that creates one. */
 const LIST_RECORDS = "records";
+const CREATE_RECORD = "records.create";
 /** What every read does, though a query's name never says it. */
 const READ_VERB = "list";
 
@@ -47,25 +48,30 @@ const FILLER = new Set(
   ),
 );
 
-/** The record types an agent can list, by the name it gives `records`. */
-type ListedRecordTypes = Readonly<Record<string, { port?: { labelPlural: string } }>>;
+/** The record types an agent can list or create, by the name it gives `records`. */
+type ListedRecordTypes = Readonly<
+  Record<string, { port?: { labelPlural: string }; create?: { fields: readonly string[] } }>
+>;
 
 /** Finds operations by the words in their names and descriptions, the shortest name first among equals, record types by their label, and what a page's records hold. */
 export function createOperationSearch(
   catalogue: OperationCatalogue,
   recordTypes: ListedRecordTypes,
 ) {
-  const entries = [
+  const entries: SearchEntry[] = [
     ...recordReads(catalogue, recordTypes),
+    ...recordCreates(catalogue, recordTypes),
     ...recordFieldReads(catalogue),
     ...[...catalogue.values()].map((operation) => entryOf(operation)),
   ];
   const weightOf = rarityOf(
     entries.map(({ nameWords, descriptionWords }) => new Set([...nameWords, ...descriptionWords])),
   );
-  return (query: string): AgentOperation[] => {
+  /** `creatable` are the record types the caller may create; the others' creates are left out. */
+  return (query: string, creatable: ReadonlySet<string> = new Set()): AgentOperation[] => {
     const words = [...new Set(wordsOf(query))];
     return entries
+      .filter(({ creates }) => creates === undefined || creatable.has(creates))
       .map(({ operation, nameWords, descriptionWords }) => ({
         operation,
         nameLength: nameWords.size,
@@ -98,6 +104,18 @@ function recordReads(catalogue: OperationCatalogue, recordTypes: ListedRecordTyp
         ]
       : [],
   );
+}
+
+/** The `records.create` operation once for each type that people create. */
+function recordCreates(catalogue: OperationCatalogue, recordTypes: ListedRecordTypes) {
+  const creation = catalogue.get(CREATE_RECORD);
+  if (!creation) return [];
+  return Object.entries(recordTypes).flatMap(([recordType, { port, create }]) => {
+    if (!port || !create) return [];
+    const description = `Creates a record of ${port.labelPlural}, with recordType "${publicRecordType(recordType as RecordType)}" and valuesJson holding any of ${create.fields.join(", ")}.`;
+    const name = `create ${recordType} ${port.labelPlural}`;
+    return [{ ...entryOf({ ...creation, description }, name), creates: recordType }];
+  });
 }
 
 /** Each query that lists records, once for every list they hold and every field that needs values, such as who's out. */
@@ -151,11 +169,19 @@ function callOf(field: GraphQLField<unknown, unknown>): string {
   );
 }
 
+interface SearchEntry {
+  operation: AgentOperation;
+  nameWords: ReadonlySet<string>;
+  descriptionWords: ReadonlySet<string>;
+  /** The record type a `records.create` entry creates. */
+  creates?: string;
+}
+
 function entryOf(
   operation: AgentOperation,
   name = operation.name,
   description = operation.description,
-) {
+): SearchEntry {
   const said = wordsOf(description);
   return {
     operation,

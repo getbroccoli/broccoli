@@ -5,6 +5,7 @@ import { createLabelService } from "../../src/core/labels";
 import { createLogger } from "../../src/core/logger";
 import {
   createRecordHistoryReaderService,
+  createRecordCreateService,
   createRecordImportService,
   createRecordsHandle,
   type RecordImportInputs,
@@ -83,12 +84,20 @@ export function recordImportService(
   recordTypes: RecordTypeRegistry,
   imports: Omit<RecordImportInputs, "employees">,
 ): RecordImportService {
+  const employees = createEmployeesHandle({ orm, profiles: registeredProfiles });
+  const logger = createLogger("silent");
   return createRecordImportService({
     registry: recordTypes,
+    creates: createRecordCreateService({
+      recordTypes: () => recordTypes,
+      employees,
+      logger,
+      securityForWrite,
+    }),
     transact: testTransactor(orm),
-    logger: createLogger("silent"),
+    logger,
     companyCurrency: { read: () => Promise.resolve("GBP") },
-    employees: createEmployeesHandle({ orm, profiles: registeredProfiles }),
+    employees,
     ...imports,
   });
 }

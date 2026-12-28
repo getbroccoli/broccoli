@@ -32,6 +32,7 @@ export const CREATED_BY: ListField = {
   to: null,
   required: false,
   default: null,
+  maxLength: null,
   currency: null,
   anyCurrency: false,
   shownWhen: null,
@@ -124,6 +125,11 @@ export function dateTimeOf(value: string): { date: string; exact: string } | nul
 export function dateTimeTextOf(value: string): string {
   const instant = instantOf(value);
   return instant ? dateTimeText(value) : value;
+}
+
+/** Whether a person picks the field's value from a list, so a blank one asks to choose, not type. */
+export function isPicked({ kind }: Pick<ListField, "kind">): boolean {
+  return kind === "CHOICE" || kind === "LINK" || kind === "PERSON" || kind === "PEOPLE";
 }
 
 /**

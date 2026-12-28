@@ -11,9 +11,7 @@ test("records.saveField returns the module record saved from raw JSON values", a
   try {
     const { browser } = await env.signInAsOwner();
     const orm = databaseFor(env);
-    await orm.execute(sql`
-      create table test_visits (id uuid primary key default uuidv7(), title text not null, notes text)
-    `);
+    await orm.execute(CREATE_VISITS);
     const [visit] = await orm
       .insert(visits)
       .values({ title: "First visit", notes: "Bring a pass" })
@@ -55,6 +53,48 @@ test("records.saveField returns the module record saved from raw JSON values", a
   }
 });
 
+test("records.create returns the new module record, or the field it refuses", async () => {
+  const env = await TestEnv.start({ modules: [depot] });
+  try {
+    const { browser } = await env.signInAsOwner();
+    await databaseFor(env).execute(CREATE_VISITS);
+    const create = async (valuesJson: Record<string, unknown>) => {
+      const response = await browser.graphql(
+        `mutation($input: RecordCreateInput!) {
+          records { create(input: $input) {
+            record { recordType title valuesJson }
+            error { __typename ... on InvalidInputError { fields { field code } } }
+          } }
+        }`,
+        { input: { recordType: "acme.depot.Visit", valuesJson } },
+      );
+      return ((await response.json()) as { data: { records: { create: unknown } } }).data.records;
+    };
+
+    expect.soft(await create({ title: "First visit", notes: "" })).toEqual({
+      create: {
+        record: {
+          recordType: "acme.depot.Visit",
+          title: "First visit",
+          valuesJson: { title: "First visit", notes: null },
+        },
+        error: null,
+      },
+    });
+    expect.soft(await create({ title: "" })).toEqual({
+      create: {
+        record: null,
+        error: {
+          __typename: "InvalidInputError",
+          fields: [{ field: "title", code: "required" }],
+        },
+      },
+    });
+  } finally {
+    await env.stop();
+  }
+});
+
 declare module "@getbroccoli/sdk/records" {
   interface RecordTypes {
     "acme.depot.Visit": true;
@@ -74,6 +114,9 @@ const visits = pgTable("test_visits", {
   title: text().notNull(),
   notes: text(),
 });
+const CREATE_VISITS = sql`
+  create table test_visits (id uuid primary key default uuidv7(), title text not null, notes text)
+`;
 const storage = {
   table: visits,
   id: visits.id,
@@ -103,6 +146,7 @@ const depot: OptionalModule = {
             editableIds: async (ctx, ids) =>
               ctx.user?.isOwner ? new Set((await read(ids)).map(({ id }) => id)) : new Set(),
             editableFields: ["title", "notes"],
+            create: { fields: ["title", "notes"] },
             port: {
               label: "Visit",
               labelPlural: "Visits",

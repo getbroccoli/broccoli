@@ -2,6 +2,7 @@ import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 
 import { perRequest, type Resolvers } from "../../graphql";
 import { publicRecordType, type FieldDescription, type RecordType } from "@getbroccoli/sdk/records";
+import { maxLengthOf } from "../domain";
 
 /** How a record type's fields read through `FieldDescriptionInfo`, with absent flags as false. */
 export function fieldDescriptionResolvers(
@@ -15,6 +16,10 @@ export function fieldDescriptionResolvers(
         (options ?? []).map((option) => ({ ...option, active: option.active ?? true })),
       required: ({ required }) => required ?? false,
       default: (field) => field.default ?? null,
+      maxLength: (field) => maxLengthOf(field),
+      min: ({ min }) => min ?? null,
+      max: ({ max }) => max ?? null,
+      integer: ({ integer }) => integer ?? false,
       currency: (field, _args, context) =>
         field.kind === "money" && field.currency === "company"
           ? currentCurrency(context)

@@ -64,12 +64,12 @@ test("an inventory manager's agent hands out an asset, and an employee's is refu
   const sam = await signInEmployee(env, "Sam");
   const managersAgent = await connectedAgent(env, manager.browser);
   const samsAgent = await connectedAgent(env, sam.browser);
-  const model = await savedId(managersAgent, "inventory.addModel", {
+  const model = await createdBy(managersAgent, "inventory.Model", {
     name: "MacBook Pro 14",
     manufacturer: "Apple",
     category: ELECTRONIC_DEVICE,
   });
-  const assetId = await savedId(managersAgent, "inventory.addAsset", { model });
+  const assetId = await createdBy(managersAgent, "inventory.Asset", { model });
   const handOut = {
     operation: "inventory.handOut",
     values: { assetId, holder: sam.id, conditionOut: "GOOD" },
@@ -304,10 +304,15 @@ async function accessTokenOf(env: TestEnv, browser: Browser, scope: string) {
   return (await connectAgent(env, browser, { clientId, scope })).accessToken;
 }
 
-async function savedId(agent: Agent, operation: string, values: object): Promise<string> {
-  const { structuredContent } = await agent("run_write", { operation, values });
-  const { result } = structuredContent as { result: { id: string } };
-  return result.id;
+/** Creates a record as the agent's person, and returns its id. */
+async function createdBy(agent: Agent, recordType: string, valuesJson: object): Promise<string> {
+  const { structuredContent } = await agent("run_write", {
+    operation: "records.create",
+    values: { recordType, valuesJson },
+    fields: "record { id }",
+  });
+  const { result } = structuredContent as { result: { record: { id: string } } };
+  return result.record.id;
 }
 
 async function categoryId(browser: Browser, name: string): Promise<string> {

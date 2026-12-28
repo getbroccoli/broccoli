@@ -7,6 +7,7 @@ import {
   dateTimeTextOf,
   dateToneOf,
   hasValue,
+  isPicked,
   namedFieldsOf,
   offeredOptions,
   textValueOf,
@@ -137,6 +138,14 @@ it("offers the options in use, and an inactive one only where the record holds i
   expect(offeredOptions(field, "old").map(({ id }) => id)).toEqual(["new", "old"]);
 });
 
+it.each(["CHOICE", "LINK", "PERSON", "PEOPLE"] as const)("picks a %s value from a list", (kind) => {
+  expect(isPicked(fieldOf({ kind }))).toBe(true);
+});
+
+it("types a text value", () => {
+  expect(isPicked(fieldOf({ kind: "TEXT" }))).toBe(false);
+});
+
 const moneyField = fieldOf({ kind: "MONEY", currency: "EUR", anyCurrency: true });
 
 function fieldOf(field: Partial<Field> & Pick<Field, "kind">): Field {
@@ -151,6 +160,7 @@ function fieldOf(field: Partial<Field> & Pick<Field, "kind">): Field {
     to: null,
     required: false,
     default: null,
+    maxLength: null,
     options: [],
     currency: null,
     anyCurrency: false,

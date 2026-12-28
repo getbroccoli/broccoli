@@ -1,8 +1,10 @@
-import { ApplicationError } from "@getbroccoli/sdk";
+import { ApplicationError, type FieldError } from "@getbroccoli/sdk";
 import type { Tx } from "@getbroccoli/sdk/db";
-import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
+import type { RecordStorage, RecordTypeRegistration } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
+import { databaseFailureOf } from "../../db";
+import { fieldsOfConstraint } from "../db";
 import { recordFacts } from "../domain";
 
 /** A record as its refusals name it. */
@@ -39,8 +41,46 @@ export function cannotChange(label: string, field: string): ApplicationError {
   ]);
 }
 
+/** A refusal of every field a person must fill in again, led by the first one's own sentence. */
+export function refusedValues(errors: readonly FieldError[]): ApplicationError {
+  const message = errors.find((error) => error.message !== undefined)?.message;
+  return new ApplicationError("INVALID_INPUT", message ?? "The input is invalid.", [...errors]);
+}
+
+/** A refusal of a field the type does not have, or does not take from a person. */
+export function unknownField(label: string, field: string): ApplicationError {
+  return new ApplicationError("INVALID_INPUT", `${label} has no field called ${field}.`, [
+    { field, code: "unknown" },
+  ]);
+}
+
+/**
+ * The refusal of values the table's own unique indexes or checks turned down, naming those of the
+ * written `fields` they cover, or all of them when the table declares none; null for another failure,
+ * such as a clash on a value only the module set.
+ */
+export function storageRefusal(
+  error: unknown,
+  { label, storage }: { label: string; storage: RecordStorage },
+  fields: readonly { name: string; label: string }[],
+): ApplicationError | null {
+  const { pgCode, constraint } = databaseFailureOf(error);
+  const refuse = STORAGE_REFUSALS[pgCode ?? ""];
+  if (!refuse) return null;
+  const covered = fieldsOfConstraint(storage, constraint ?? "");
+  const named = fields.filter(({ name }) => covered.has(name));
+  if (covered.size > 0 && named.length === 0) return null;
+  return refuse(label, named.length > 0 ? named : fields);
+}
+
+/** What each Postgres code refuses: a taken value, or one the table's checks turn down. */
+const STORAGE_REFUSALS: Partial<Record<string, typeof takenByAnother>> = {
+  "23505": takenByAnother,
+  "23514": notAllowedNow,
+};
+
 /** A refusal of values the record's table does not take together, such as a handed-out asset's location. */
-export function notAllowedNow(
+function notAllowedNow(
   label: string,
   fields: readonly { name: string; label: string }[],
 ): ApplicationError {
@@ -54,7 +94,7 @@ export function notAllowedNow(
 }
 
 /** A refusal of a value the table keeps unique and another record has. */
-export function takenByAnother(
+function takenByAnother(
   label: string,
   fields: readonly { name: string; label: string }[],
 ): ApplicationError {

@@ -1,4 +1,4 @@
-import { expect, signInEmployee, test, type Browser } from "#test/support";
+import { createRecord, expect, signInEmployee, test, type Browser } from "#test/support";
 
 /** The seeded "Electronic device" category. */
 const LAPTOPS = "c644eef3-1679-48eb-83f7-9baf79e9a004";
@@ -88,18 +88,18 @@ async function giveTeamKeeper(owner: Browser, employeeId: string) {
 
 /** An asset with a price and notes, handed out to the employee. */
 async function assetHeldBy(owner: Browser, employeeId: string): Promise<string> {
-  const model = await call(owner, "inventory.addModel", { name: "MacBook Pro", category: LAPTOPS });
-  const asset = await call(owner, "inventory.addAsset", {
-    model: model.id,
-    purchasePrice: PRICE,
+  const model = await createRecord(owner, "inventory.Model", {
+    name: "MacBook Pro",
+    category: LAPTOPS,
   });
-  await save(owner, asset.id, "notes", NOTES);
+  const assetId = await createRecord(owner, "inventory.Asset", { model, purchasePrice: PRICE });
+  await save(owner, assetId, "notes", NOTES);
   await call(owner, "inventory.handOut", {
-    assetId: asset.id,
+    assetId,
     holder: employeeId,
     conditionOut: "GOOD",
   });
-  return asset.id;
+  return assetId;
 }
 
 async function call(browser: Browser, action: string, valuesJson: object): Promise<{ id: string }> {

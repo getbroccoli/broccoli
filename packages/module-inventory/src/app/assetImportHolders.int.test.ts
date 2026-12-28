@@ -26,7 +26,7 @@ test("refuses a row that hands an asset to the importer and writes nothing for i
   orm,
   seed,
 }) => {
-  const { call, imports, as } = await inventory(orm, seed);
+  const { create, imports, as } = await inventory(orm, seed);
   const ina = await seed.employee({
     firstName: "Ina",
     lastName: "Manager",
@@ -38,7 +38,7 @@ test("refuses a row that hands an asset to the importer and writes nothing for i
     email: "sam@example.com",
   });
   const manager = await as("inventory.MANAGER", ina.id);
-  await call(manager, "inventory.addModel", { name: "Laptop", category: CATEGORY.OTHER });
+  await create(manager, "inventory.Model", { name: "Laptop", category: CATEGORY.OTHER });
   const sheet = "Model,Holder\nLaptop,ina@example.com\nLaptop,sam@example.com";
 
   const result = await imports.create(
@@ -223,10 +223,10 @@ test("copies since and return by onto the asset and its holding", async ({ orm, 
 });
 
 test("adds an overdue loan whose Since is empty", async ({ orm, seed }) => {
-  const { call, imports, as } = await inventory(orm, seed);
+  const { create, imports, as } = await inventory(orm, seed);
   await seed.employee({ firstName: "Sam", lastName: "Carter", email: "sam@example.com" });
   const manager = await as("inventory.MANAGER");
-  await call(manager, "inventory.addModel", { name: "Laptop", category: CATEGORY.OTHER });
+  await create(manager, "inventory.Model", { name: "Laptop", category: CATEGORY.OTHER });
   const sheet = `Model,Holder,Return by\nLaptop,sam@example.com,${RETURN_BY}`;
 
   const file = await imports.readFile(manager, ASSET_TYPE, bytes(sheet));

@@ -1,6 +1,13 @@
 import type { Grant } from "@getbroccoli/sdk/security";
 
-import { expect, recordImporter, seedAsset, test, testTransactor } from "#test/support";
+import {
+  expect,
+  recordImporter,
+  recordsHandle,
+  seedAsset,
+  test,
+  testTransactor,
+} from "#test/support";
 import { exampleAssets, exampleItems } from "../db";
 
 const ITEM_TYPE = "acme.example.Item";
@@ -110,10 +117,11 @@ test("finds no asset by its exact name for an importer who may not read assets",
 
 test("refuses an item whose coordinator names nobody", async ({ orm, seed }) => {
   const { owner, recordTypes } = await recordImporter(orm, seed, ITEM_OWNER);
-  const { create } = recordTypes[ITEM_TYPE]!;
   const values = { reference: "Item 1", coordinator: crypto.randomUUID() };
 
-  const created = testTransactor(orm)((tx) => create!.run(owner, tx, values));
+  const created = testTransactor(orm)((tx) =>
+    recordsHandle(orm, recordTypes).create(owner, tx, { recordType: ITEM_TYPE, values }),
+  );
 
   await expect(created).rejects.toMatchObject({
     code: "INVALID_INPUT",

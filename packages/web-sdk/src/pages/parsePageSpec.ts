@@ -8,15 +8,14 @@ import { z } from "zod";
 import {
   APP_COMPONENTS,
   KIND_ACTIONS,
-  PAGE_ACTIONS,
   PAGE_CATALOG,
-  type PageActionName,
   type PageComponent,
   type PageKind,
   type PagePropsOf,
 } from "./pageCatalog";
 import { mainListProblem } from "./mainListProblem";
 import { childTypeProblem, MAX_ELEMENTS, nestingProblem, slotsOf } from "./nestingProblem";
+import { PAGE_ACTIONS, type PageActionName } from "./pageActions";
 import { childKeysOf, isServerFilledPath } from "./pageState";
 import { recordFormProblem } from "./recordFormProblem";
 import { tabLinkProblem, tabsProblem } from "./tabsProblem";
@@ -196,6 +195,8 @@ function parseBindings(
     const saving = type === "RecordForm" || type === "RecordList";
     if (action === "saveField" && (!saving || event !== "change"))
       return `runs action ${action}, which only a RecordForm's or RecordList's change can run.`;
+    if (action === "createRecord" && type !== "Button")
+      return `runs action ${action}, which only a Button's press can run.`;
     if (type === "RecordList" && event === "change" && action !== "saveField")
       return `binds change to ${action}, which a list can't run; bind saveField.`;
     const parsedParams = PAGE_ACTIONS[action as PageActionName].safeParse(params);

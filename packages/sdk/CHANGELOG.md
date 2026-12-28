@@ -1,5 +1,27 @@
 # @getbroccoli/sdk
 
+## 0.2.26
+
+### Added
+
+- A record type's `create` may be only its `fields`: Broccoli checks the right and the values, inserts the row in the type's `storage` and writes the `CREATED` history line, for pages, imports and agents. `fill` sets the module's own values, `check` refuses a row and `created` runs what follows in the same transaction.
+- `records.create(ctx, tx, { recordType, values })` creates a record the same way from a page action or a job.
+- `maxLength`, `min`, `max` and `integer` on a field. Broccoli refuses a new value past them on create, save, bulk save, import and process pages; a stored one stays.
+
+### Changed
+
+- `RecordCreate.run` is gone. `check` gets an optional `tx`, given when a record is being created.
+- `RecordPort.read` gets an optional third argument `tx`, given when the record may have been created in that transaction.
+- A value a unique index already holds is refused with `INVALID_INPUT` and the field error code `taken`, under its field.
+- Markdown fields without a `maxLength` hold 20,000 characters on the server too.
+
+### What to change in your module
+
+- Replace `create.run`: move the values it set itself to `fill`, its refusals to `check`, and events or related rows to `created`. Remove its rights check, insert and history line.
+- A record type with `create` needs a `storage` on its port.
+- A port with its own `read` that a link points to reads through `tx` when it is given: `read: (ctx, ids, tx) => …ormOf(tx ?? orm)…`. `storedRecordType` does so already.
+- Replace checks of length or range in page actions and `fieldSaved` with the field's limits.
+
 ## 0.2.25
 
 ### Changed

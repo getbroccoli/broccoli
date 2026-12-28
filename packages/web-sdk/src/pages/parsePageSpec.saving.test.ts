@@ -5,6 +5,10 @@ import { parsePageSpec } from "./index";
 const record = { recordType: "acme.fleet.Job", recordId: { $state: "/steps/board/values/jobId" } };
 const listProps = { recordType: "acme.fleet.Job", columns: ["truck", "driver", "status"] };
 const save = { action: "call", params: { name: "acme.fleet.save", values: {} } };
+const createJob = {
+  action: "createRecord",
+  params: { recordType: "acme.fleet.Job", values: { $state: "/draft" } },
+};
 const checkState = { $bindState: "/checked" };
 
 it("accepts saving one form field on change", () => {
@@ -54,6 +58,22 @@ it("refuses saveField on a form's Save button", () => {
 
   expect(appElement(element).problem).toBe(
     "element part runs action saveField, which only a RecordForm's or RecordList's change can run.",
+  );
+});
+
+it("accepts creating a record from a form's state on a button press", () => {
+  const button = {
+    type: "Button",
+    props: { label: "Add job" },
+    on: { press: createJob },
+  };
+
+  expect(appElement(button).problem).toBeNull();
+});
+
+it("refuses creating a record on a form's change", () => {
+  expect(appElement({ ...form(edit), on: { change: createJob } }).problem).toBe(
+    "element part runs action createRecord, which only a Button's press can run.",
   );
 });
 

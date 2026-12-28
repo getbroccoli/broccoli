@@ -16,6 +16,7 @@ import {
   type RecordAttachmentService,
   type RecordAttachmentServiceDependencies,
 } from "./recordAttachmentService";
+import { createRecordCreateService } from "./recordCreateService";
 import { createRecordDeleteService } from "./recordDeleteService";
 import {
   createRecordFieldSaveService,
@@ -105,12 +106,8 @@ export function createRecordsHandle(
 ): Records {
   const history = createRecordHistoryService();
   const { securityForWrite } = attachments;
-  const fieldSaves = createRecordFieldSaveService({
-    recordTypes,
-    employees,
-    logger: attachments.logger,
-    securityForWrite,
-  });
+  const writes = { recordTypes, employees, logger: attachments.logger, securityForWrite };
+  const fieldSaves = createRecordFieldSaveService(writes);
   const saveFields = routedFieldSaves(recordTypes, fieldSaves, setFields, attachments.logger);
   const { writeModes, requireCreate } = createWriteModeService();
   // A new service each call, so it reads the record types registered after the handle was built.
@@ -142,6 +139,7 @@ export function createRecordsHandle(
     },
     writeModes,
     requireCreate,
+    create: createRecordCreateService(writes).create,
     saveField: (ctx, tx, { field, value, ...change }) =>
       saveFields(ctx, tx, { ...change, values: { [field]: value } }),
     saveFields,

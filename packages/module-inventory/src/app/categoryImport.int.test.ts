@@ -53,13 +53,13 @@ test("an import checks a new model with the row that will add it, not one alread
   orm,
   seed,
 }) => {
-  const { call, asAdmin, as, imports } = await inventory(orm, seed);
+  const { call, create, asAdmin, as, imports } = await inventory(orm, seed);
   const manager = await as("inventory.MANAGER");
-  const model = await call(manager, "inventory.addModel", {
+  const model = await create(manager, "inventory.Model", {
     name: "Phone",
     category: CATEGORY.ELECTRONIC_DEVICE,
   });
-  await call(manager, "inventory.addAsset", { model: model!.id, tag: "TAKEN" });
+  await create(manager, "inventory.Asset", { model: model.id, tag: "TAKEN" });
   await call(await asAdmin(), "inventory.changeCategory", {
     categoryId: CATEGORY.OTHER,
     active: false,
@@ -79,9 +79,9 @@ test("an import finds a model whose name differs only in letter case, and adds a
   orm,
   seed,
 }) => {
-  const { call, as, imports } = await inventory(orm, seed);
+  const { create, as, imports } = await inventory(orm, seed);
   const manager = await as("inventory.MANAGER");
-  await call(manager, "inventory.addModel", {
+  await create(manager, "inventory.Model", {
     name: "Phone",
     category: CATEGORY.ELECTRONIC_DEVICE,
   });

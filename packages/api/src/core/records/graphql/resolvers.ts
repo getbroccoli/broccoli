@@ -17,7 +17,12 @@ import { authorResolvers } from "./authorResolvers";
 import { fieldDescriptionResolvers } from "./fieldDescriptionResolvers";
 import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 import { keyOf, perTypeLoader, type RecordKey } from "./perTypeLoader";
-import { saveFieldOfManyResolver, saveFieldResolver } from "./saveFieldResolver";
+import {
+  type CreateRecord,
+  createRecordResolver,
+  saveFieldOfManyResolver,
+  saveFieldResolver,
+} from "./recordWriteResolvers";
 import type {
   CommitFieldSave,
   LoadedRecord,
@@ -47,6 +52,7 @@ export function createResolvers(
     port,
     attachments,
     readEmployeesByUser,
+    createRecord,
     commitFieldSave,
     fieldSavesOfMany,
     companyCurrency,
@@ -56,6 +62,7 @@ export function createResolvers(
     port: RecordPortService;
     attachments: RecordAttachmentService;
     readEmployeesByUser: ReadEmployeesByUser;
+    createRecord: CreateRecord;
     commitFieldSave: CommitFieldSave;
     fieldSavesOfMany: RecordFieldSaveOfManyService;
     companyCurrency: CompanyCurrency;
@@ -123,6 +130,7 @@ export function createResolvers(
       records: () => ({}),
     },
     RecordsMutations: {
+      create: createRecordResolver({ createRecord, port }),
       saveField: saveFieldResolver({ commitFieldSave, port }),
       saveFieldOfMany: saveFieldOfManyResolver(fieldSavesOfMany),
       clone: (_parent, { input }, context) =>

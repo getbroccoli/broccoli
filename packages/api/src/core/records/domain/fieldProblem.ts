@@ -80,7 +80,32 @@ function propertyProblemOf(field: FieldDescription): string | null {
   if (field.pastTone !== undefined && !isNegativePastTone(field.pastTone)) {
     return `has pastTone ${field.pastTone}, which is not NEGATIVE`;
   }
-  return optionIconProblem(field);
+  return limitProblem(field) ?? optionIconProblem(field);
+}
+
+/** Why a field's limits do not fit its kind or each other, or null when they do. */
+function limitProblem({ kind, maxLength, min, max, integer }: FieldDescription): string | null {
+  if (maxLength !== undefined && kind !== "text" && kind !== "markdown") {
+    return "has maxLength, which only a text or markdown field has";
+  }
+  if (maxLength !== undefined && !(Number.isInteger(maxLength) && maxLength > 0)) {
+    return `has maxLength ${maxLength}, which is not a whole number above 0`;
+  }
+  if (integer !== undefined && kind !== "number") {
+    return "has integer, which only a number field has";
+  }
+  if (min === undefined && max === undefined) return null;
+  if (kind !== "number" && kind !== "money") {
+    return "has min or max, which only a number or money field has";
+  }
+  const limits = [min, max].filter((limit) => limit !== undefined);
+  if (!limits.every(kind === "money" ? Number.isInteger : Number.isFinite)) {
+    return `has a limit which is not a ${kind === "money" ? "whole " : ""}number`;
+  }
+  if (min !== undefined && max !== undefined && min > max) {
+    return `has min ${min}, which is above its max ${max}`;
+  }
+  return null;
 }
 
 /** A Phosphor React component name, such as `Laptop` or `CalendarBlank`. */

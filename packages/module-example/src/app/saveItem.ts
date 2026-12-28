@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { invalidInput, type Logger } from "@getbroccoli/sdk";
-import type { Tx } from "@getbroccoli/sdk/db";
+import { type ApplicationError, invalidInput, type Logger } from "@getbroccoli/sdk";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { PageActionRegistration } from "@getbroccoli/sdk/module";
 import type { FieldChange, Records } from "@getbroccoli/sdk/records";
 import { recordPropertyReach } from "@getbroccoli/sdk/records";
@@ -51,8 +51,10 @@ export function saveItem(records: Records, logger?: Logger) {
           item,
           changes.map(({ field }) => field),
         );
-        if (edits.reference !== item.reference)
-          await requireFreeReference(ctx, tx, item.id, edits.reference);
+        if (edits.reference !== item.reference) {
+          const taken = await takenReferences(ctx, tx, [edits.reference]);
+          if (taken.has(edits.reference)) throw referenceTaken();
+        }
         if (changes.length === 0) return { reference: item.reference };
         await saveItemField(tx, records, ctx, {
           itemId: item.id,
@@ -72,25 +74,27 @@ function editsOf({ reference, status, points, notes }: SaveItemParams): ItemEdit
   return { reference, status, points, notes: notes?.trim() ? notes : null };
 }
 
-/** Refuses a reference another item holds; a new item has no id yet. */
-export async function requireFreeReference(
+/** Which of these references an item the caller can read already holds. */
+export async function takenReferences(
   ctx: SecurityContext,
-  tx: Tx,
-  itemId: string | null,
-  reference: string,
-): Promise<void> {
+  db: Orm | Tx,
+  references: readonly string[],
+): Promise<Set<string>> {
   // shortcut: two edits at once can use the same reference; enforce it in storage if it becomes a key.
-  const property = itemProperty(tx);
+  const property = itemProperty(db);
   const reach = await recordPropertyReach(ctx, property, ITEM, "read");
-  const holders = await itemRepository(tx).findByReference(
-    reference,
+  const holders = await itemRepository(db).findByReferences(
+    references,
     reach.condition(property.expression, exampleItems.assigneeId),
   );
-  if (holders.some((holder) => holder.id !== itemId)) {
-    throw invalidInput([
-      { field: "reference", code: "taken", message: "Another item has this reference." },
-    ]);
-  }
+  return new Set(holders.map(({ reference }) => reference));
+}
+
+/** The refusal of a reference another item holds. */
+export function referenceTaken(): ApplicationError {
+  return invalidInput([
+    { field: "reference", code: "taken", message: "Another item has this reference." },
+  ]);
 }
 
 /** Each saved field whose stored text differs, with its before and after as history keeps them. */

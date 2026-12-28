@@ -3,6 +3,7 @@ import type { RecordType, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { newRecordKey, registrationOf, type NewLinkedRecord } from "../domain";
+import type { RecordCreateService } from "./recordCreateService";
 
 /** The record type each link field of an import's type names. */
 export type LinkTypes = ReadonlyMap<string, RecordType>;
@@ -24,29 +25,37 @@ export interface LinkedRecordCreator {
   ): Promise<string>;
 }
 
-export function createLinkedRecordCreator(registry: RecordTypeRegistry): LinkedRecordCreator {
+export function createLinkedRecordCreator(
+  registry: RecordTypeRegistry,
+  creates: RecordCreateService,
+): LinkedRecordCreator {
   return {
     async check(ctx, linkTypes, records) {
       const refused = new Map<string, Error>();
       for (const [field, linked] of Map.groupBy(records, (record) => record.field)) {
-        const { create, port } = registrationOf(registry, linkTypes.get(field)!)!;
-        const refusals = await create!.check?.(
+        const recordType = linkTypes.get(field)!;
+        const refusals = await creates.check(
           ctx,
-          linked.map((record) => valuesOf(port!.title, record)),
+          recordType,
+          linked.map((record) => valuesOf(recordType, record)),
         );
-        refusals?.forEach((refusal, index) => {
+        refusals.forEach((refusal, index) => {
           if (refusal) refused.set(newRecordKey(linked[index]!), refusal);
         });
       }
       return refused;
     },
-    create(ctx, tx, linkTypes, record) {
-      const { create, port } = registrationOf(registry, linkTypes.get(record.field)!)!;
-      return create!.run(ctx, tx, valuesOf(port!.title, record));
+    async create(ctx, tx, linkTypes, record) {
+      const recordType = linkTypes.get(record.field)!;
+      const created = await creates.create(ctx, tx, {
+        recordType,
+        values: valuesOf(recordType, record),
+      });
+      return created.id;
     },
   };
-}
 
-function valuesOf(titleField: string, { title, values }: NewLinkedRecord) {
-  return { ...values, [titleField]: title };
+  function valuesOf(recordType: RecordType, { title, values }: NewLinkedRecord) {
+    return { ...values, [registrationOf(registry, recordType)!.port!.title]: title };
+  }
 }

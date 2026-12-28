@@ -16,6 +16,7 @@ import {
   type NewLinkedRecord,
 } from "../domain";
 import { createLinkedRecordCreator, type LinkTypes } from "./linkedRecordCreator";
+import type { RecordCreateService } from "./recordCreateService";
 
 /**
  * Creates one reviewed import row's record through its type, with the new linked records it names
@@ -54,6 +55,7 @@ export interface ImportTarget {
 
 export interface ImportedRecordCreatorDependencies {
   registry: RecordTypeRegistry;
+  creates: RecordCreateService;
   transact: Transact;
   logger: Logger;
   setFields: Records["setFields"];
@@ -66,25 +68,27 @@ export interface ImportedRecordCreatorDependencies {
 
 export function createImportedRecordCreator({
   registry,
+  creates,
   transact,
   logger,
   setFields,
   customFieldErrors,
 }: ImportedRecordCreatorDependencies): ImportedRecordCreator {
-  const linkedRecords = createLinkedRecordCreator(registry);
+  const linkedRecords = createLinkedRecordCreator(registry, creates);
   return {
-    async check(ctx, { recordType, registration, customIds, linkTypes }, rows) {
+    async check(ctx, { recordType, customIds, linkTypes }, rows) {
       const checked = rows.map((row) =>
         row.problems.length > 0
           ? row
           : { ...row, problems: customFieldProblems(recordType, row.values, customIds) },
       );
       const ready = checked.filter(({ problems }) => problems.length === 0);
-      const refusals = await registration.create!.check?.(
+      const refusals = await creates.check(
         ctx,
+        recordType,
         ready.map(({ values }) => splitValues(values, customIds).own),
       );
-      const refused = new Map(ready.map((row, index) => [row, refusals?.[index]]));
+      const refused = new Map(ready.map((row, index) => [row, refusals[index]]));
       const accepted = ready.filter((row) => !refused.get(row));
       const linkedRefused = await linkedRecords.check(ctx, linkTypes, newLinkedRecords(accepted));
       return checked.map((row) => {
@@ -98,7 +102,7 @@ export function createImportedRecordCreator({
         return { ...row, problems };
       });
     },
-    async createRow(ctx, { recordType, registration, customIds, linkTypes }, values, linked) {
+    async createRow(ctx, { recordType, customIds, linkTypes }, values, linked) {
       const { own, custom } = splitValues(values, customIds);
       let creating: NewLinkedRecord | null = null;
       try {
@@ -109,7 +113,10 @@ export function createImportedRecordCreator({
           }
           creating = null;
           const links = Object.fromEntries(linked.map(({ field }, i) => [field, ids[i]]));
-          const id = await registration.create!.run(ctx, tx, { ...own, ...links });
+          const { id } = await creates.create(ctx, tx, {
+            recordType,
+            values: { ...own, ...links },
+          });
           if (Object.keys(custom).length > 0) await setFields(ctx, tx, recordType, id, custom);
           return ids;
         });

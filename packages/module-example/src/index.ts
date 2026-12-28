@@ -33,8 +33,7 @@ import {
   saveItem,
   assetRecordType,
   assetActions,
-  createAssets,
-  createItems,
+  itemCreate,
   assetPages,
   itemPages,
   checklistPage,
@@ -62,11 +61,11 @@ export const exampleModule = defineModule({
     notifications,
   }: Pick<ModuleCreateDependencies, "orm" | "employees" | "records"> &
     Partial<Pick<ModuleCreateDependencies, "logger" | "notifications">>) => {
-    const items = { ...itemRecordType(orm), create: createItems(employees, records) };
+    const items = { ...itemRecordType(orm), create: itemCreate(orm) };
     return {
       name: manifest.id,
       recordTypes: {
-        "acme.example.Asset": { ...assetRecordType(orm), create: createAssets },
+        "acme.example.Asset": assetRecordType(orm),
         [ITEM_RECORD_TYPE]: items,
       },
       permissions: EXAMPLE_PERMISSIONS,

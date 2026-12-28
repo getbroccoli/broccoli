@@ -40,7 +40,15 @@ export const PURCHASE_PRICE = "purchasePrice";
 
 export const ASSET_FIELDS: FieldDescription[] = [
   { name: "title", label: "Asset", kind: "text", searchable: true, sortable: true },
-  { name: "tag", label: "Tag", kind: "text", searchable: true, sortable: true, filterable: true },
+  {
+    name: "tag",
+    label: "Tag",
+    kind: "text",
+    maxLength: 40,
+    searchable: true,
+    sortable: true,
+    filterable: true,
+  },
   {
     name: "model",
     label: "Model",
@@ -57,7 +65,13 @@ export const ASSET_FIELDS: FieldDescription[] = [
     formula: "model.category",
     filterable: true,
   },
-  { name: "serialNumber", label: "Serial number", kind: "text", searchable: true },
+  {
+    name: "serialNumber",
+    label: "Serial number",
+    kind: "text",
+    maxLength: 200,
+    searchable: true,
+  },
   {
     name: "status",
     label: "Status",
@@ -124,7 +138,13 @@ export const ASSET_FIELDS: FieldDescription[] = [
   },
   { name: "location", label: "Location", kind: "link", to: "location", filterable: true },
   { name: "purchaseDate", label: "Purchase date", kind: "date", filterable: true, sortable: true },
-  { name: PURCHASE_PRICE, label: "Purchase price", kind: "money", currency: "company" },
+  {
+    name: PURCHASE_PRICE,
+    label: "Purchase price",
+    kind: "money",
+    currency: "company",
+    min: 0,
+  },
   {
     name: "warrantyUntil",
     label: "Warranty until",

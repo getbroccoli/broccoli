@@ -1,5 +1,4 @@
-import { z } from "zod";
-import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
+import { parseUuid } from "@getbroccoli/sdk";
 import { eq, inArray, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 import {
   type FieldDescription,
@@ -17,14 +16,19 @@ export const PARKING_SPACE = "acme.parking.space" satisfies PermissionObject;
 export const PARKING_SPACE_TYPE = "acme.parking.Space";
 
 const PARKING_SPACE_FIELDS: FieldDescription[] = [
-  { name: "label", label: "Label", kind: "text", filterable: true, sortable: true },
-  { name: "description", label: "Description", kind: "markdown" },
+  {
+    name: "label",
+    label: "Label",
+    kind: "text",
+    required: true,
+    maxLength: 40,
+    filterable: true,
+    sortable: true,
+  },
+  { name: "description", label: "Description", kind: "markdown", maxLength: 4000 },
   { name: "holder", label: "Holder", kind: "person", filterable: true, groupable: true },
   { name: "assignedBy", label: "Assigned by", kind: "person" },
 ];
-
-/** A cleared description saves as null, and text over 4000 characters is refused. */
-const DESCRIPTION = z.string().max(4000).nullable();
 
 /** Where a space's plain fields are stored, so Broccoli lists and saves them itself. */
 const PARKING_SPACE_STORAGE = recordStorage({
@@ -43,7 +47,7 @@ export function parkingSpaceRecordType(orm: Orm): RecordTypeRegistration {
   return {
     ...storedRecordType(orm, {
       storage: PARKING_SPACE_STORAGE,
-      permissions: { object: PARKING_SPACE, editableFields: ["description", "holder"] },
+      permissions: { object: PARKING_SPACE, editableFields: ["label", "description", "holder"] },
       port: {
         label: "Parking space",
         labelPlural: "Parking spaces",
@@ -58,14 +62,8 @@ export function parkingSpaceRecordType(orm: Orm): RecordTypeRegistration {
         },
       },
     }),
+    create: { fields: ["label"] },
     fieldSaved: async (ctx, tx, { recordId, field, newValue }) => {
-      if (field === "description") {
-        const parsed = DESCRIPTION.safeParse(newValue);
-        if (!parsed.success) {
-          throw new ApplicationError("INVALID_INPUT", parsed.error.issues[0]!.message);
-        }
-        return;
-      }
       if (field === "holder") await assignHolder(ctx, tx, recordId, newValue);
     },
   };

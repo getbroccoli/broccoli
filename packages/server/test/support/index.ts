@@ -220,6 +220,7 @@ export {
   WEB_SDK_VERSION,
 } from "./modulePackageFiles";
 export { buildTemplatePackage, generateWithPackedCodegen } from "./moduleTemplate";
+export { createRecord } from "./createRecord";
 export {
   callCheck,
   callParking,

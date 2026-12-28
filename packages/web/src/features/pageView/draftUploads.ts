@@ -12,7 +12,8 @@ export function draftActionBlocked(
     // Process results send the whole draft; Back and Cancel conventionally leave the edit.
     return action.params.code !== "back" && action.params.code !== "cancel";
   }
-  return action?.action === "call" && readsPendingDraft(action.params, paths);
+  const saves = action?.action === "call" || action?.action === "createRecord";
+  return saves && readsPendingDraft(action.params, paths);
 }
 
 /** A page's pending fields, with a live snapshot for events and a subscription for Save controls. */

@@ -6,13 +6,6 @@ const CATEGORY_TYPE = "inventory.Category";
 const BOTH = [{ field: "active", inJson: [true, false] }];
 const INACTIVE = "This category is inactive: choose another.";
 
-/** The id a page action returned, which the type leaves open. */
-function idOf(row: Readonly<Record<string, string | number | boolean | null>> | null): string {
-  const id = row?.id;
-  if (typeof id !== "string") throw new Error("The action returned no id.");
-  return id;
-}
-
 test("seeds eight categories in order, each active", async ({ orm, seed }) => {
   const { as, ports } = await inventory(orm, seed);
   const manager = await as("inventory.MANAGER");
@@ -32,18 +25,18 @@ test("renaming Vehicle to Company car shows on every vehicle asset and model", a
   orm,
   seed,
 }) => {
-  const { call, asAdmin, ports } = await inventory(orm, seed);
+  const { call, create, asAdmin, ports } = await inventory(orm, seed);
   const admin = await asAdmin();
-  const van = await call(admin, "inventory.addModel", {
+  const van = await create(admin, "inventory.Model", {
     name: "Transit",
     category: CATEGORY.VEHICLE,
   });
-  const bike = await call(admin, "inventory.addModel", {
+  const bike = await create(admin, "inventory.Model", {
     name: "Cargo bike",
     category: CATEGORY.VEHICLE,
   });
-  const vanAsset = await call(admin, "inventory.addAsset", { model: van!.id });
-  const bikeAsset = await call(admin, "inventory.addAsset", { model: bike!.id });
+  const vanAsset = await create(admin, "inventory.Asset", { model: van.id });
+  const bikeAsset = await create(admin, "inventory.Asset", { model: bike.id });
 
   await call(admin, "inventory.changeCategory", {
     categoryId: CATEGORY.VEHICLE,
@@ -52,10 +45,10 @@ test("renaming Vehicle to Company car shows on every vehicle asset and model", a
   });
 
   const assets = await ports.readRecordsByIds(admin, "inventory.Asset", [
-    idOf(vanAsset),
-    idOf(bikeAsset),
+    vanAsset.id,
+    bikeAsset.id,
   ]);
-  const models = await ports.readRecordsByIds(admin, "inventory.Model", [idOf(van), idOf(bike)]);
+  const models = await ports.readRecordsByIds(admin, "inventory.Model", [van.id, bike.id]);
   const [category] = await ports.readRecordsByIds(admin, CATEGORY_TYPE, [CATEGORY.VEHICLE]);
   const found = await ports.listRecords(admin, CATEGORY_TYPE, { titleContains: "Company" });
 
@@ -112,7 +105,7 @@ test("moves a category past one that shares its position", async ({ orm, seed })
 });
 
 test("adds a trimmed category and lets a model use it", async ({ orm, seed }) => {
-  const { call, asAdmin, ports } = await inventory(orm, seed);
+  const { call, create, asAdmin, ports } = await inventory(orm, seed);
   const admin = await asAdmin();
 
   const added = await call(admin, "inventory.addCategory", { name: " Lab equipment " });
@@ -124,7 +117,7 @@ test("adds a trimmed category and lets a model use it", async ({ orm, seed }) =>
     title: "Lab equipment",
     values: { name: "Lab equipment", active: true, position: SEEDED_CATEGORIES.length + 1 },
   });
-  const model = await call(admin, "inventory.addModel", {
+  const model = await create(admin, "inventory.Model", {
     name: "Oscilloscope",
     category: row.id,
   });
@@ -135,18 +128,18 @@ test("hides an inactive category, keeps its assets, and refuses it for a model",
   orm,
   seed,
 }) => {
-  const { call, asAdmin, as, ports, records } = await inventory(orm, seed);
+  const { call, create, asAdmin, as, ports, records } = await inventory(orm, seed);
   const admin = await asAdmin();
   const manager = await as("inventory.MANAGER");
-  const model = await call(manager, "inventory.addModel", {
+  const model = await create(manager, "inventory.Model", {
     name: "Transit",
     category: CATEGORY.VEHICLE,
   });
-  const other = await call(manager, "inventory.addModel", {
+  const other = await create(manager, "inventory.Model", {
     name: "Desk",
     category: CATEGORY.OTHER,
   });
-  const asset = await call(manager, "inventory.addAsset", { model: model!.id });
+  const asset = await create(manager, "inventory.Asset", { model: model.id });
 
   await call(admin, "inventory.changeCategory", {
     categoryId: CATEGORY.VEHICLE,
@@ -154,7 +147,7 @@ test("hides an inactive category, keeps its assets, and refuses it for a model",
     active: false,
   });
 
-  const [kept] = await ports.readRecordsByIds(manager, "inventory.Asset", [idOf(asset)]);
+  const [kept] = await ports.readRecordsByIds(manager, "inventory.Asset", [asset.id]);
   const [category] = await ports.readRecordsByIds(manager, CATEGORY_TYPE, [CATEGORY.VEHICLE]);
   const open = await ports.listRecords(manager, CATEGORY_TYPE, {});
   const filtered = await ports.listRecords(manager, CATEGORY_TYPE, { filter: BOTH });
@@ -164,7 +157,7 @@ test("hides an inactive category, keeps its assets, and refuses it for a model",
   expect(filtered.edges.map(({ node }) => node.title)).toContain("Vehicle");
 
   await expect(
-    call(manager, "inventory.addModel", { name: "Bike", category: CATEGORY.VEHICLE }),
+    create(manager, "inventory.Model", { name: "Bike", category: CATEGORY.VEHICLE }),
   ).rejects.toMatchObject({
     code: "INVALID_INPUT",
     message: INACTIVE,
@@ -173,7 +166,7 @@ test("hides an inactive category, keeps its assets, and refuses it for a model",
   const save = testTransactor(orm)((tx) =>
     records.saveField(manager, tx, {
       recordType: "inventory.Model",
-      recordId: idOf(other),
+      recordId: other.id,
       field: "category",
       value: CATEGORY.VEHICLE,
     }),
@@ -183,12 +176,12 @@ test("hides an inactive category, keeps its assets, and refuses it for a model",
     message: INACTIVE,
     fieldErrors: [{ field: "category" }],
   });
-  const [still] = await ports.readRecordsByIds(manager, "inventory.Model", [idOf(other)]);
+  const [still] = await ports.readRecordsByIds(manager, "inventory.Model", [other.id]);
   expect(still!.values.category).toBe(CATEGORY.OTHER);
 });
 
 test("offers a category again once it is active", async ({ orm, seed }) => {
-  const { call, asAdmin, as, ports } = await inventory(orm, seed);
+  const { call, create, asAdmin, as, ports } = await inventory(orm, seed);
   const admin = await asAdmin();
   const manager = await as("inventory.MANAGER");
   await call(admin, "inventory.changeCategory", {
@@ -205,7 +198,7 @@ test("offers a category again once it is active", async ({ orm, seed }) => {
 
   const open = await ports.listRecords(manager, CATEGORY_TYPE, {});
   expect(open.edges.map(({ node }) => node.title)).toContain("Vehicle");
-  const again = await call(manager, "inventory.addModel", {
+  const again = await create(manager, "inventory.Model", {
     name: "Van",
     category: CATEGORY.VEHICLE,
   });
