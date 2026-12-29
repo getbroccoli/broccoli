@@ -11,6 +11,8 @@ import { useSessionChange } from "@/lib/useSessionChange";
 
 import { NewPasswordField } from "./NewPasswordField";
 import { PASSWORD_LENGTH, newPasswordSchema } from "./newPasswordSchema";
+import { OwnerEmailHint } from "./OwnerEmailHint";
+import { ownerEmailSchema } from "./ownerEmailSchema";
 import { OwnerNameFields } from "./OwnerNameFields";
 import { ownerNameGiven } from "./ownerName";
 import {
@@ -21,7 +23,7 @@ import {
 } from "./setupApi";
 
 const ownerSetupSchema = z.object({
-  email: z.email(t("setup.owner.emailInvalid")),
+  email: ownerEmailSchema,
   password: newPasswordSchema,
 });
 
@@ -177,7 +179,15 @@ export function OwnerSetupForm({
               ? t("setup.review.error.taken")
               : undefined);
           return (
-            <div className="flex flex-col gap-2">
+            <div
+              className="flex flex-col gap-2"
+              onBlur={(event) => {
+                // Moving to "Use a work email" is still editing the email.
+                if (!event.currentTarget.contains(event.relatedTarget)) {
+                  enterEmail(field.state.value);
+                }
+              }}
+            >
               <Label htmlFor="owner-email">
                 {t("setup.owner.email")}
                 <span aria-hidden className="text-destructive">
@@ -196,16 +206,19 @@ export function OwnerSetupForm({
                 className="h-12 rounded-xl bg-muted/30 px-4"
                 value={field.state.value}
                 onChange={(event) => field.handleChange(event.target.value)}
-                onBlur={() => {
-                  field.handleBlur();
-                  enterEmail(field.state.value);
-                }}
+                onBlur={field.handleBlur}
                 aria-invalid={error !== undefined}
                 aria-describedby={error ? "owner-email-hint owner-email-error" : "owner-email-hint"}
               />
-              <p id="owner-email-hint" className="text-sm text-muted-foreground">
-                {t("setup.owner.emailHint")}
-              </p>
+              <OwnerEmailHint
+                id="owner-email-hint"
+                email={field.state.value}
+                disabled={isSubmitting}
+                onChangeEmail={() => {
+                  emailInput.current?.focus();
+                  emailInput.current?.select();
+                }}
+              />
               <FieldError id="owner-email-error" message={error} />
             </div>
           );
