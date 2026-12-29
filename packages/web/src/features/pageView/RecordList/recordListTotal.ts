@@ -15,13 +15,9 @@ export function listReadsAgain(previous: ListReadState, next: ListReadState): bo
   return previous.revision !== next.revision || previous.reset !== next.reset || previous.resetting;
 }
 
-/** The key of a list's rows request, including its cursor and live revision. */
-export function totalRequestKeyOf(
-  queryKey: string,
-  after: string | null,
-  revision: number,
-): string {
-  return JSON.stringify([queryKey, after, revision]);
+/** The key of a list's rows request, including its live revision. */
+export function totalRequestKeyOf(queryKey: string, revision: number): string {
+  return JSON.stringify([queryKey, revision]);
 }
 
 /** Whether a list asks for its total: it holds none for this membership and live revision. */

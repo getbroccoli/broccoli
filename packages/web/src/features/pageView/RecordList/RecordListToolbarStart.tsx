@@ -9,7 +9,7 @@ import { searchQueryOf } from "../searchQueryOf";
 
 /** The left of a record list's toolbar: its filters and their chips. */
 export function RecordListToolbarStart({
-  list: { query, changeSearch, setAfter, viewer, personal },
+  list: { query, changeSearch, viewer, personal },
   filterBar,
   searchHint,
   searchPlaceholder,
@@ -30,13 +30,11 @@ export function RecordListToolbarStart({
             accepts: (text) => searchQueryOf(text) !== undefined,
             onFind: (text) => {
               if (text === undefined) {
-                setAfter(null);
                 changeSearch({ q: undefined });
                 return;
               }
               const normalized = searchQueryOf(text);
               if (normalized === undefined) return;
-              setAfter(null);
               changeSearch({ q: normalized });
             },
             label: (text) => t("processes.list.search", { text }),

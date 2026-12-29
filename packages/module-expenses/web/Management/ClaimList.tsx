@@ -1,5 +1,5 @@
 import { PersonLine } from "@getbroccoli/web-sdk/people";
-import { useQuery } from "@getbroccoli/web-sdk/data";
+import { useQuery, useTablePages } from "@getbroccoli/web-sdk/data";
 import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { useNavigate } from "@getbroccoli/web-sdk/router";
 import { Button, DataTable, type DataTableColumn } from "@getbroccoli/web-sdk/ui";
@@ -46,13 +46,19 @@ export function ClaimList({
   onAfter: (after: string | undefined) => void;
 }) {
   const navigate = useNavigate();
-  const { data, loading, error, refetch } = useQuery(ExpenseClaimsDocument, {
+  const query = useQuery(ExpenseClaimsDocument, {
     variables: { ...claimQueryOf(search, view), after: search.after },
   });
-  const rows = data?.expenseClaims.edges.map(({ node }) => node);
+  const { loading, error, refetch } = query;
+  const { connection, more } = useTablePages(
+    query,
+    (data) => data.expenseClaims,
+    (row) => row.id,
+  );
+  const rows = connection?.edges.map(({ node }) => node);
   useFirstPageWhenEmpty(rows, search.after);
   const { people, namesNotice } = usePayPeople((rows ?? []).map((row) => row.employeeId));
-  const pager = cursorPager(data?.expenseClaims.pageInfo, search.after, onAfter);
+  const pager = cursorPager(connection?.pageInfo, search.after, onAfter);
   const [undoing, setUndoing] = useState<Row | null>(null);
   const { menuItems, panel } = useClaimExports(search, view);
 
@@ -89,7 +95,9 @@ export function ClaimList({
         }
         notice={loadFailedNotice(error, refetch) ?? namesNotice}
         summary={claimCountLabel(rows, pager)}
-        pager={pager}
+        scrollKey={JSON.stringify(query.variables)}
+        more={search.after ? undefined : more}
+        pager={search.after ? pager : undefined}
       />
       {panel}
       {undoing && (

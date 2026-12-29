@@ -77,16 +77,15 @@ export function EmployeeDirectory() {
   const variables = toEmployeeListVariables({ ...search, filter });
   const { selected, select } = usePeopleSelection(variables.filter);
   const listed = customFields.data?.customFields.filter(({ inList }) => inList);
-  const customSort = isCustomSort(search.sort);
-  const sortListed = !!listed?.some(({ id }) => id === search.sort);
+  const missingSort = isCustomSort(search.sort) && !listed?.some(({ id }) => id === search.sort);
+
   // A sort by a field People no longer shows, such as an old link's, becomes name order, from the
   // first page; only once the server says so, as cached fields may predate the field.
-  useResetOnce(
-    customSort && !!listed && !customFields.loading && !customFields.error && !sortListed,
-    () => writeSearch({ sort: "name", after: undefined }, true),
+  useResetOnce(missingSort && !!listed && !customFields.loading && !customFields.error, () =>
+    writeSearch({ sort: "name", after: undefined }, true),
   );
   // A custom sort waits until the fields say People still shows it.
-  const waiting = waitingForFilters || !!filterError || (customSort && !sortListed);
+  const waiting = waitingForFilters || !!filterError || missingSort;
   const read = usePeopleRead(search, variables, waiting);
   const { byDepartment, flat, grouped, error, loading, refetch, loaded } = read;
   const canAct = loaded && !waitingForFilters && !filterError && !error;
@@ -94,11 +93,12 @@ export function EmployeeDirectory() {
   const list = useListPage({
     search,
     writeSearch,
-    current: flat.data?.employees,
+    current: read.pages.connection,
+    pagination: read.pages.more,
     previous: flat.previousData?.employees,
     saved: SAVED_VIEW,
     // Without the fields a custom sort can't be shown, so the list offers to try again.
-    error: filterError ?? error ?? (customSort && !sortListed ? customFields.error : undefined),
+    error: filterError ?? error ?? (missingSort ? customFields.error : undefined),
   });
   const rows = useEmployeeRows(byDepartment ? grouped.openRows : list.rows);
   // A readable row, or departments read with access, proves the existing people grant, also when a
@@ -167,7 +167,7 @@ export function EmployeeDirectory() {
             fields={fields}
             chips={search.filter}
             onFilterChange={changeFilter}
-            customFieldsFailed={!listed && !customSort && !!customFields.error}
+            customFieldsFailed={!listed && !missingSort && !!customFields.error}
             onRetryCustomFields={() => void customFields.refetch()}
             actions={actions}
           />
@@ -190,7 +190,7 @@ export function EmployeeDirectory() {
             onClearQuery={() => list.changeQuery(undefined)}
           />
         }
-        pager={byDepartment ? undefined : list.pager}
+        {...(byDepartment ? undefined : list.pagination)}
       />
       {exports.panel}
       {changingTerms && (

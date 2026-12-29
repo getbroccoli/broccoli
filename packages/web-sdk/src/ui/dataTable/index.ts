@@ -42,3 +42,4 @@ export {
   filterChipValueText,
   filterOptionLabelOf,
 } from "./filterChips";
+export { TableMore, type TableMoreProps } from "./TableMore";

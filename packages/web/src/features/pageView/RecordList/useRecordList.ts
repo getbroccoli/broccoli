@@ -1,3 +1,4 @@
+import { useTablePages } from "@getbroccoli/web-sdk/data";
 import { useQuery, useReactiveVar } from "@apollo/client/react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { portFilterOf, type RecordListProps } from "@getbroccoli/web-sdk/pages";
@@ -33,12 +34,11 @@ import { usePickedRecords } from "./usePickedRecords";
 import { usePersonalListViews } from "./usePersonalListViews";
 
 /**
- * The list's rows: one page of them, or group by group while the list is grouped; and a reader of
+ * The list's rows: cursor pages, or group by group while the list is grouped; and a reader of
  * the ids of every row it matches, for select all.
  */
 function useRecordRows({
   variables,
-  after,
   query,
   skip,
   clearGroup,
@@ -46,30 +46,55 @@ function useRecordRows({
   queryKey,
 }: {
   variables: Omit<RecordListRowsQueryVariables, "after" | "first">;
-  after: string | null;
-  query: Pick<ReturnType<typeof listQueryOf>, "group" | "folded">;
+  query: Pick<ReturnType<typeof listQueryOf>, "group" | "folded" | "view">;
   skip: boolean;
   clearGroup: () => void;
   membership: string;
   queryKey: string;
 }) {
-  const revision = useReactiveVar(recordListsRevision);
-  const totalState = useRecordListTotal({ membership, revision, queryKey, after });
   const grouped = useRecordGroups({
     field: query.group?.name,
+    view: query.view,
     folded: query.folded,
     rows: variables,
     skip,
   });
-  const records = useQuery(RecordListRowsDocument, {
-    variables: { ...variables, after, withTotalCount: totalState.ask },
-    // A grouped list reads its rows group by group.
+  const flat = useFlatRecords({
+    variables,
+    membership,
+    queryKey,
     skip: skip || Boolean(query.group),
+  });
+  return {
+    ...flat,
+    grouped,
+    readIds: useReadIds(variables),
+    tooManyGroups: useTooManyGroups(grouped.error, query.group?.name, clearGroup),
+  };
+}
+
+function useFlatRecords({
+  variables,
+  membership,
+  queryKey,
+  skip,
+}: {
+  variables: Omit<RecordListRowsQueryVariables, "after" | "first">;
+  skip: boolean;
+  membership: string;
+  queryKey: string;
+}) {
+  const revision = useReactiveVar(recordListsRevision);
+  const totalState = useRecordListTotal({ membership, revision, queryKey });
+  const records = useQuery(RecordListRowsDocument, {
+    variables: { ...variables, withTotalCount: totalState.ask },
+    // A grouped list reads its rows group by group.
+    skip,
     // Rows hold only the fields asked for: kept out of the cache, two lists of one record type
     // showing different fields never overwrite each other's values.
     fetchPolicy: "no-cache",
   });
-  const data = useKeptRows(records.data, JSON.stringify([queryKey, after]));
+  const data = useKeptRows(records.data, queryKey);
   totalState.observe(records.data, records.loading ? undefined : records.data?.records.totalCount);
   useRefetchOnRevision(
     records.refetch,
@@ -78,13 +103,20 @@ function useRecordRows({
     totalState.reset,
     totalState.resetPending,
   );
-  const readIds = useReadIds(variables);
-  const tooManyGroups = useTooManyGroups(grouped.error, query.group?.name, clearGroup);
+  const pages = useTablePages(
+    {
+      ...records,
+      data: skip ? undefined : data,
+      variables: { ...variables, withTotalCount: false },
+    },
+    (result) => result.records,
+    (record) => record.id,
+    JSON.stringify([queryKey, totalState.reset, revision]),
+  );
   return {
     records: { ...records, data },
-    grouped,
-    readIds,
-    tooManyGroups,
+    pages,
+    queryKey,
     total: totalState.total,
     resetPending: totalState.resetPending,
   };
@@ -125,7 +157,7 @@ function useRecordListResources(props: RecordListProps) {
   return { types, type, fields, filterFields, labelOptions, personal };
 }
 
-/** Reads one page of a record list, starting again when its query changes. */
+/** Reads a record list, starting again when its query changes. */
 export function useRecordList(props: RecordListProps, withAccess: boolean) {
   const { recordType, selectionField, checkField } = props;
   const { types, type, fields, filterFields, labelOptions, personal } =
@@ -142,7 +174,6 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
   // Who created a row is read beside its values, not as one of them.
   const createdBy = query.columns.includes(CREATED_BY.name) && fields.includes(CREATED_BY);
   const queryKey = recordListQueryKeyOf(recordType, query, filter);
-  const { after, setAfter } = usePageCursor(queryKey);
   const rows = useRecordRows({
     variables: {
       recordType,
@@ -157,7 +188,6 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
       withAccess,
       withCreatedBy: createdBy,
     },
-    after,
     query,
     skip: !type || personal.viewsPending,
     clearGroup: personal.clearGroup,
@@ -168,8 +198,6 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
     types,
     type,
     query,
-    after,
-    setAfter,
     changeSearch: personal.changeSearch,
     ...rows,
     viewer,
@@ -196,15 +224,6 @@ function useChangeSearch() {
       search: (previous: Record<string, unknown>) => ({ ...previous, ...patch }),
       replace: true,
     });
-}
-
-/** The next page's cursor, kept only while the query it belongs to is still the open one. */
-function usePageCursor(queryKey: string) {
-  const [position, setPosition] = useState({ queryKey, after: null as string | null });
-  const after = position.queryKey === queryKey ? position.after : null;
-  const setAfter = (next: string | null) => setPosition({ queryKey, after: next });
-  if (position.queryKey !== queryKey) setAfter(null);
-  return { after, setAfter };
 }
 
 /** The fields that decide whether a column's field shows in a row, so a hidden one's cell stays empty. */

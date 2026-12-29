@@ -197,7 +197,7 @@ Run this on Ana's panel after the section above.
 - [ ] All documents shows each file's person, category and readers; from 1440 px also Added by and Size. At 1280 px the ⋯ menu is in view without scrolling.
 - [ ] All documents lists every document, Fit notes and Disciplinary and grievance included; filtering by Fit notes and searching "contract" narrow the list; searching "zzz" says "Nothing matches “zzz”." with Clear search.
 - [ ] Previewing a document from All documents names its person and category below it, such as "Ana Silva · Contract"; without categories, only the person.
-- [ ] In All documents, Next page and First page page through Chris's 51 notes.
+- [ ] In All documents, scrolling near the last row appends the 51st note once.
 - [ ] Previewing, renaming, moving and deleting from People work: rename Chris's performance review, move it to Other and delete one of his notes; the list updates each time.
 
 ## As Priya, the Company tab

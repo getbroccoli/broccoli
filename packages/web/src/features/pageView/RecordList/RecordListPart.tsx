@@ -59,9 +59,8 @@ export function RecordListPart({
     element.props,
     Boolean(bindings?.checkState) || changeEvent.bound || Boolean(element.props.bulkSetFields),
   );
-  const { types, type, query, after, setAfter, changeSearch, viewer, resetPending, personal } =
-    listState;
-  const { listRead, connection, groupCount, more, total, tableGroups, rows, matching, pager } =
+  const { types, type, query, changeSearch, viewer, resetPending, personal } = listState;
+  const { listRead, connection, groupCount, more, total, tableGroups, rows, matching, loadMore } =
     shownRowsOf(listState, element.props.recordType);
   const { refresh: refreshPage } = useContext(PageCall);
   const listId = useRecordListId(element.props.recordType);
@@ -74,7 +73,7 @@ export function RecordListPart({
   const filtered = Boolean(query.search) || viewer.chipFilters.length > 0;
   // The first list of a tab counts it; it reports after each load.
   useTabRowCount(
-    query.group ? groupCount : after === null ? connection?.edges.length : undefined,
+    query.group ? groupCount : connection?.edges.length,
     more,
     viewerNarrowedList(query, viewer),
     total,
@@ -125,15 +124,13 @@ export function RecordListPart({
     matching,
   );
   const selecting = bulk && bulk.selectedIds.size > 0;
-  const actions = recordListSearchActions(query, { setAfter, changeSearch: personal.showSearch });
+  const actions = recordListSearchActions(query, { changeSearch: personal.showSearch });
   // A list with no rows on its first page says so in one line, without headers or an illustration.
-  const noRows = hasNoRows(notice, after, listRead.data, tableGroups, rows);
+  const noRows = hasNoRows(notice, listRead.data, tableGroups, rows);
   // A filter that matches nothing keeps the table, so the toolbar and the chip being typed stay put.
   const emptyLine = noRows && !filtered;
   const showControls = ownControls || plainListMenuShows(type, refused, emptyLine);
-  const foldedEmpty = Boolean(
-    fold && !notice && after === null && (tableGroups ? groupCount === 0 : !rows?.length),
-  );
+  const foldedEmpty = Boolean(fold && !notice && (tableGroups ? groupCount === 0 : !rows?.length));
   const showEmptyFold = foldedEmpty && (query.views.length > 0 || filtered || viewer.canFilter);
   const showResults = !fold || (foldedEmpty ? showEmptyFold && noRows : open);
   const emptyList = (
@@ -193,7 +190,8 @@ export function RecordListPart({
       sort={sort ?? NO_SORT}
       onSortChange={(next) => changeSearch({ sort: nextSortOf(sort, next) })}
       notice={rowsNotice}
-      pager={pager}
+      scrollKey={listState.queryKey}
+      more={loadMore}
       summary={summary}
     />
   );
@@ -207,9 +205,7 @@ export function RecordListPart({
       {fold && !foldedEmpty && (
         <FoldHeading
           title={
-            notice || after !== null
-              ? fold.title
-              : foldTitleOf(fold.title, groupCount ?? rows?.length ?? 0, more)
+            notice ? fold.title : foldTitleOf(fold.title, groupCount ?? rows?.length ?? 0, more)
           }
           open={open}
           toggle={() => setOpen(!open)}
@@ -293,17 +289,11 @@ function summaryOf(
 
 function hasNoRows(
   notice: ReactNode,
-  after: string | null,
   data: unknown,
   tableGroups: readonly unknown[] | undefined,
   rows: readonly unknown[] | undefined,
 ): boolean {
-  return (
-    !notice &&
-    after === null &&
-    data !== undefined &&
-    (tableGroups ? tableGroups.length === 0 : !rows?.length)
-  );
+  return !notice && data !== undefined && (tableGroups ? tableGroups.length === 0 : !rows?.length);
 }
 
 function listNotice({

@@ -91,6 +91,8 @@ export const sharedEn: {
     readonly "table.groupNone": "None";
     readonly "table.showMore": "Show {count} more";
     readonly "table.groupRetry": "Try again";
+    readonly "table.loadMore": "Load more";
+    readonly "table.loadingMore": "Loading more…";
     readonly "table.selectAll": "Select all {count}";
     readonly "table.selectFirst": "Select first {count}";
     readonly "table.allSelected": "All {count} selected";
@@ -108,7 +110,7 @@ export const sharedEn: {
     readonly "table.selected": "{count} selected";
     readonly "table.clearSelection": "Clear";
     readonly "table.selectRow": "Select {name}";
-    readonly "table.selectPage": "Select this page";
+    readonly "table.selectPage": "Select loaded rows";
     readonly "tasks.result.choose": "Your answer";
     readonly "tasks.result.comment": "Add a comment";
     readonly "tasks.result.commentPlaceholder": "What should others know?";

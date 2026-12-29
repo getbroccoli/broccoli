@@ -26,7 +26,7 @@ export type RecordListToolbarProps = {
 
 export type RecordListToolbarList = Pick<
   ReturnType<typeof useRecordList>,
-  "query" | "changeSearch" | "setAfter" | "viewer" | "tooManyGroups" | "personal"
+  "query" | "changeSearch" | "viewer" | "tooManyGroups" | "personal"
 >;
 
 /**

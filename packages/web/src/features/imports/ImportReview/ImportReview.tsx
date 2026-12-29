@@ -70,6 +70,7 @@ export function ImportReview() {
     search,
     writeSearch,
     current: data?.import.employees,
+    pagination: "manual",
     previous: previousData?.import.employees,
     error,
     saved: SAVED_VIEW,
@@ -201,9 +202,9 @@ export function ImportReview() {
         isLoading={loading}
         notice={list.error ? errorNotice(() => void refetch()) : undefined}
         emptyState={search.q ? noMatches(search.q, () => list.changeQuery(undefined)) : noPeople()}
-        pager={list.pager}
+        pager={list.pagination.pager}
         density="comfortable"
-        summary={peopleCount(totalCount, search.q ? list.rows : undefined, list.pager)}
+        summary={peopleCount(totalCount, search.q ? list.rows : undefined, list.pagination.pager)}
       />
       {(approveError || approveConflict) && (
         <p role="alert" className="text-sm text-destructive">

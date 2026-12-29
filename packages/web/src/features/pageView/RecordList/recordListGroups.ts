@@ -13,7 +13,7 @@ import type { RecordGroupState, useRecordGroups } from "./useRecordGroups";
 import type { useRecordList } from "./useRecordList";
 
 /**
- * What a list shows: one page of rows, or the open groups' rows while it is grouped; the read the
+ * What a list shows: loaded rows, or the open groups' rows while it is grouped; the read the
  * list waits on, and how many rows it matches.
  */
 export function shownRowsOf(
@@ -22,15 +22,14 @@ export function shownRowsOf(
     records,
     grouped,
     changeSearch,
-    after,
-    setAfter,
+    pages,
     readIds,
     viewer,
     total,
   }: ReturnType<typeof useRecordList>,
   recordType: string,
 ) {
-  const connection = records.data?.records;
+  const connection = pages.connection;
   const tableGroups = query.group
     ? tableGroupsOf(grouped, query.group, query.folded, (folded) => changeSearch({ folded }))
     : undefined;
@@ -49,12 +48,12 @@ export function shownRowsOf(
     total: query.group ? undefined : total,
     tableGroups,
     rows,
-    pager: !query.group && connection ? pagerOf(connection, after, setAfter) : undefined,
+    loadMore: pages.more,
     // What the bulk selection needs: the rows on screen, whether the list matches more, its ids
     // and its membership.
     matching: {
       rows,
-      matchesMore: more || after !== null || (groupCount ?? 0) > (rows?.length ?? 0),
+      matchesMore: more || (groupCount ?? 0) > (rows?.length ?? 0),
       readIds,
       scope: bulkScopeOf({
         recordType,
@@ -121,17 +120,4 @@ function groupLabelOf(group: RecordGroupState, field: ListField): string {
 function toggled(ids: readonly string[], id: string): string[] | undefined {
   const next = ids.includes(id) ? ids.filter((each) => each !== id) : [...ids, id];
   return next.length > 0 ? next : undefined;
-}
-
-function pagerOf(
-  { pageInfo }: { pageInfo: { hasNextPage: boolean; endCursor?: string | null } },
-  after: string | null,
-  setAfter: (cursor: string | null) => void,
-) {
-  return {
-    hasNextPage: pageInfo.hasNextPage,
-    isFirstPage: after === null,
-    onNext: pageInfo.endCursor ? () => setAfter(pageInfo.endCursor ?? null) : undefined,
-    onFirst: () => setAfter(null),
-  };
 }
