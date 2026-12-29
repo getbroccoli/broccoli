@@ -8,7 +8,6 @@ import { t } from "@/i18n";
 import { ListCount } from "@/lib/listPage";
 
 import { useIsDesktop } from "./useIsDesktop";
-
 import { FoldHeading } from "./FoldHeading";
 import { foldTitleOf } from "../foldTitleOf";
 import { PageCall } from "../pageCall";
@@ -115,7 +114,7 @@ export function RecordListPart({
     },
   });
   const besideViews = !useIsDesktop() && query.views.length > 0;
-  const summary = !notice && !resetPending && type && loaded !== undefined && (
+  const count = !notice && !resetPending && type && loaded !== undefined && (
     <ListCount {...type} loaded={loaded} more={more} total={total} compact={besideViews} />
   );
   const bulk = useRecordListBulk(
@@ -151,7 +150,7 @@ export function RecordListPart({
           list: shownList,
           columns: tableColumns,
           filterBar,
-          count: !besideViews && summary,
+          count: !besideViews && count,
           searchHint: searchHintOf(type?.fields ?? [], type?.titleField),
           searchPlaceholder: filterBar ? searchPlaceholderOf(type) : undefined,
           ...exports.toolbar,
@@ -194,7 +193,6 @@ export function RecordListPart({
       notice={rowsNotice}
       scrollKey={listState.queryKey}
       more={loadMore}
-      summary={!toolbar && !besideViews && summary}
     />
   );
   // A part that shows nothing renders nothing, so a page's side column keeps no empty box of its
@@ -216,7 +214,7 @@ export function RecordListPart({
       )}
       {showsControls && (
         <RecordListViewsRow
-          count={besideViews && summary}
+          count={besideViews && count}
           personal={shownList.personal}
           hasViews={query.views.length > 0}
           actions={(ownControls || !showControls) && listActions}

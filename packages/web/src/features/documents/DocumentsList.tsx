@@ -169,8 +169,8 @@ export function DocumentsList({
             />
             {!search.after && !list.error && current?.documents && (
               <ListCount
-                loaded={current?.documents.edges.length}
-                more={current?.documents.pageInfo.hasNextPage}
+                loaded={current.documents.edges.length}
+                more={current.documents.pageInfo.hasNextPage}
                 label={t("documents.list.document")}
                 labelPlural={t("documents.folders.documents")}
               />

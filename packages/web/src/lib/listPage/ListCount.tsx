@@ -1,7 +1,9 @@
 import { listCount, type ListCountInput } from "./listCount";
 
+type Props = ListCountInput & { compact?: boolean };
+
 /** Compact counts keep the full description for screen readers. */
-export function ListCount({ compact, ...input }: ListCountInput & { compact?: boolean }) {
+export function ListCount({ compact, ...input }: Props) {
   const count = listCount(input);
   return (
     <span

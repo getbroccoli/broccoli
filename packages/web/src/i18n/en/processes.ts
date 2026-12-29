@@ -96,6 +96,8 @@ export const processesEn = {
   "processes.list.groupEmpty": "No {field}",
   "processes.list.tooManyGroups": "More than 50 values",
   "processes.list.total": "{count} {label}",
+  "processes.list.compactProgress": "{count} / {total}",
+  "processes.list.lowerBound": "{count}+",
   "processes.list.progress": "{count} of {total} {label}",
   "processes.form.none": "None",
   "processes.form.choose": "Choose…",

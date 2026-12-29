@@ -16,9 +16,9 @@ export function listCount({ loaded, more, total, label, labelPlural }: ListCount
     const end = total.toLocaleString("en-GB");
     return {
       text: t("processes.list.progress", { count, total: end, label: name }),
-      compact: `${count} / ${end}`,
+      compact: t("processes.list.compactProgress", { count, total: end }),
     };
   }
-  const compact = more ? `${count}+` : count;
+  const compact = more ? t("processes.list.lowerBound", { count }) : count;
   return { text: t("processes.list.total", { count: compact, label: name }), compact };
 }
