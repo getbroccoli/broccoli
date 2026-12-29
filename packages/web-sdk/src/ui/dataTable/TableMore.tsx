@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 
 import { t } from "../../copy";
 import { Button } from "../button";
+import { endsPage } from "./usePageFit";
 
 export type TableMoreProps = {
   count?: number;
@@ -10,7 +11,7 @@ export type TableMoreProps = {
   onShowMore: () => void;
 };
 
-/** A keyboard fallback and retry at the same place the next rows will appear. */
+/** Loads the next rows as it scrolls into view at the end of a page, or on a click; also retries a failed load. */
 export function TableMore({ count, isLoading, failed, onShowMore }: TableMoreProps) {
   const marker = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -22,7 +23,10 @@ export function TableMore({ count, isLoading, failed, onShowMore }: TableMorePro
     };
   }, []);
   const load = useEffectEvent(() => {
-    if (!isLoading && !failed) onShowMore();
+    // New rows would push the button away from under the keyboard.
+    if (marker.current?.contains(document.activeElement)) return;
+    const list = marker.current?.closest("section");
+    if (!isLoading && !failed && (!list || endsPage(list))) onShowMore();
   });
   useEffect(() => {
     if (isLoading || failed || !marker.current || !window.IntersectionObserver) return;
@@ -45,7 +49,10 @@ export function TableMore({ count, isLoading, failed, onShowMore }: TableMorePro
         size="sm"
         disabled={isLoading}
         focusableWhenDisabled
-        onClick={onShowMore}
+        onClick={({ currentTarget }) => {
+          focusLastRow(currentTarget);
+          onShowMore();
+        }}
         className="text-muted-foreground"
       >
         {isLoading
@@ -58,4 +65,16 @@ export function TableMore({ count, isLoading, failed, onShowMore }: TableMorePro
       </Button>
     </div>
   );
+}
+
+/** Loaded rows push the button away, so its focus goes to the last row: they follow it. */
+function focusLastRow(button: HTMLElement) {
+  const rows = button.closest("section")?.querySelectorAll<HTMLElement>("tbody tr, li") ?? [];
+  // Exactly before the button: a group's button stands in a row of its own.
+  const last = [...rows].findLast(
+    (row) => row.compareDocumentPosition(button) === Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  if (!last) return;
+  last.tabIndex = -1;
+  last.focus();
 }

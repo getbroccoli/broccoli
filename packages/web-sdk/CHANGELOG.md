@@ -1,5 +1,20 @@
 # @getbroccoli/web-sdk
 
+## 0.1.95
+
+### Changed
+
+- A `DataTable` or `RecordList` that ends its page takes the height left in the window: its rows scroll, and the page does not. With content under it, a side column taller than the window, on a phone or in a short window, the table shows all its rows and the page scrolls.
+- A list with content under it loads more rows from its Load more button, not as you scroll. The button's focus moves to the last row, so the new ones come next.
+- A list does not load by itself while its Load more button has the focus.
+- An open group's heading sticks right under the column names.
+- A shade at the table's bottom edge shows that more rows follow.
+- The bar for selected rows stays in view under the page title while the page scrolls.
+
+### What to change in your module
+
+- Nothing. For rows that scroll inside the table, make it the last thing on its page or tab.
+
 ## 0.1.94
 
 ### Added

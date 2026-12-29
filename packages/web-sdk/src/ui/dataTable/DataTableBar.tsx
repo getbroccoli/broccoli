@@ -32,7 +32,7 @@ export function DataTableBar({
 }: Props) {
   if (bulkBar) {
     return (
-      <div className="flex min-h-[53px] flex-wrap items-center gap-3 border-b border-border/60 bg-row-selected px-3 py-2.5">
+      <div className="under-page-header flex min-h-[53px] shrink-0 flex-wrap items-center gap-3 border-b border-border/60 bg-row-selected px-3 py-2.5">
         <fieldset disabled={bulkDisabled} className="contents">
           {bulkBar}
         </fieldset>
@@ -54,7 +54,7 @@ export function DataTableBar({
   if (!toolbar && !toolbarEnd && !menuItems) return null;
   return (
     <TableToolbar
-      className="min-h-[53px] border-b border-border/60 px-3 py-2.5"
+      className="min-h-[53px] shrink-0 border-b border-border/60 px-3 py-2.5"
       start={toolbar}
       end={
         (toolbarEnd || columns) && (

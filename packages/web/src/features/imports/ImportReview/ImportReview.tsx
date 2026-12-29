@@ -31,6 +31,7 @@ import {
 import { useSetupPages } from "@/features/setup";
 import { t } from "@/i18n";
 import { SEARCH_MAX_LENGTH, useListPage } from "@/lib/listPage";
+import { scrollIntoView } from "@/lib/scrollIntoView";
 
 import { IMPORT_REVIEW_COLUMNS, useImportReviewRows } from "./importReviewColumns";
 import {
@@ -176,6 +177,11 @@ export function ImportReview() {
           onShowEveryone={() => writeSearch({ check: undefined, after: undefined }, false)}
         />
       )}
+      {(approveError || approveConflict) && (
+        <p ref={scrollIntoView} role="alert" className="text-sm text-destructive">
+          {t(approveConflict ? "setup.review.peopleChanged" : "setup.review.approveFailed")}
+        </p>
+      )}
       <DataTable
         columns={IMPORT_REVIEW_COLUMNS}
         selection={{
@@ -206,11 +212,6 @@ export function ImportReview() {
         density="comfortable"
         summary={peopleCount(totalCount, search.q ? list.rows : undefined, list.pagination.pager)}
       />
-      {(approveError || approveConflict) && (
-        <p role="alert" className="text-sm text-destructive">
-          {t(approveConflict ? "setup.review.peopleChanged" : "setup.review.approveFailed")}
-        </p>
-      )}
     </SetupStepForm>
   );
 }

@@ -20,7 +20,7 @@ export function GroupHeading({ label, rowCount, columnCount, isCollapsed, onTogg
       <TableHead
         scope="colgroup"
         colSpan={columnCount}
-        className="sticky top-10 z-[15] h-8 bg-[color-mix(in_oklab,var(--color-muted)_30%,var(--color-card))] px-3"
+        className="sticky top-9 z-[15] h-8 bg-[color-mix(in_oklab,var(--color-muted)_30%,var(--color-card))] px-3"
       >
         <button
           type="button"

@@ -32,7 +32,7 @@ export function SetupStepForm({
         onSubmit();
       }}
     >
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div data-page-scroll className="min-h-0 flex-1 overflow-y-auto">
         <div
           className={cn("mx-auto flex w-full flex-col gap-8 p-6 sm:p-10", CONTENT_WIDTHS[width])}
         >

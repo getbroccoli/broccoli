@@ -105,4 +105,20 @@
     scrollbar-width: thin;
     scrollbar-color: color-mix(in oklch, var(--muted-foreground) 38%, transparent) transparent;
   }
+  /* A shadow at the bottom of a scrolling list while more rows follow; the list's end scrolls over it. */
+  .more-below {
+    background:
+      linear-gradient(to top, var(--card) 40%, transparent) bottom / 100% 2.5rem no-repeat local,
+      linear-gradient(to top, rgb(0 0 0 / 0.14), transparent) bottom / 100% 0.875rem no-repeat
+        scroll;
+  }
+  /* Keeps a bar in view under the page's header, which scrolls away in a short window. */
+  [data-page-scroll] .under-page-header {
+    position: sticky;
+    top: var(--page-header-height, 0px);
+    z-index: 25;
+    @media (max-height: 500px) {
+      top: 0;
+    }
+  }
 }

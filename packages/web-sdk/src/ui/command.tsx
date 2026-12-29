@@ -42,8 +42,7 @@ function CommandList({ className, ...props }: React.ComponentProps<typeof Comman
     <CommandPrimitive.List
       data-slot="command-list"
       className={cn(
-        "max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto p-1",
-        "bg-[linear-gradient(to_top,var(--popover)_40%,transparent),linear-gradient(to_top,rgb(0_0_0/0.14),transparent)] bg-[size:100%_2.5rem,100%_0.875rem] bg-bottom bg-no-repeat [background-attachment:local,scroll]",
+        "more-below max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto p-1",
         className,
       )}
       {...props}

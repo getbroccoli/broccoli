@@ -7,14 +7,14 @@ import type { DataTableColumn } from "./DataTable";
 import { rowClickOpens } from "./rowClick";
 
 // The first column stays put while the rows scroll sideways; a compact list marks its edge only then.
-export const PINNED_COLUMN = "sticky left-0 z-10 bg-card";
+export const PINNED_COLUMN = "sticky left-0 z-10";
 export const PINNED_EDGE = "shadow-[inset_-1px_0_0_var(--color-border)]";
 
 type Props<Row> = {
   row: Row;
   columns: DataTableColumn<Row, string>[];
   comfortable: boolean;
-  /** Whether the table is scrolled sideways, so its first column needs an edge line. */
+  /** Whether the table is scrolled sideways, so its first column covers the others and needs an edge line. */
   pinnedEdge: boolean;
   /** Each column's set width, by id. */
   widths: Readonly<Record<string, number>>;
@@ -56,10 +56,11 @@ export function BodyRow<Row>({
           className={cn(
             comfortable ? "px-4 py-2.5" : "px-3 py-2.5",
             fixed && "overflow-hidden text-ellipsis",
-            // Fades with the row, so a pinned cell never lags behind the row's own transition, on hover
-            // and with an open menu.
+            index === 0 && PINNED_COLUMN,
+            // Covers the cells passing under it, and fades with the row on hover and with an open menu.
             index === 0 &&
-              `${PINNED_COLUMN} transition-colors group-hover/row:bg-row-hover group-has-aria-expanded/row:bg-row-hover`,
+              pinnedEdge &&
+              "bg-card transition-colors group-hover/row:bg-row-hover group-has-aria-expanded/row:bg-row-hover",
             index === 0 && !comfortable && pinnedEdge && PINNED_EDGE,
             column.className,
           )}
