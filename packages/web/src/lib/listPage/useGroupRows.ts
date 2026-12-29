@@ -23,6 +23,7 @@ export type LoadedGroups<Row> = {
 
 /** A grouped list, whose counts and rows `useGroupRows` keeps in step. */
 type GroupedList<Row> = {
+  rowId: (row: Row) => string;
   queryKey: string;
   /** The query that counts the groups; null while the list does not read them. */
   counts: { networkStatus: NetworkStatus; refetch: () => unknown } | null;
@@ -70,15 +71,32 @@ export function groupsToRead(
   return groupIds.filter((id) => byGroup.get(id)?.epoch !== epoch && !folded.includes(id));
 }
 
+/** Appends overlapping group pages once and stops at a stalled cursor. */
+export function appendGroupRows<Row>(
+  previous: GroupPage<Row>,
+  next: GroupPage<Row>,
+  rowId: (row: Row) => string,
+): GroupPage<Row> {
+  const rows = new Map(previous.rows.map((row) => [rowId(row), row]));
+  for (const row of next.rows) rows.set(rowId(row), row);
+  const advanced = rows.size > previous.rows.length && next.endCursor !== previous.endCursor;
+  return {
+    ...next,
+    rows: [...rows.values()],
+    hasNextPage: advanced && next.hasNextPage && !!next.endCursor,
+  };
+}
+
 /** Reads a group from its first page until it holds `count` rows again, so "Show more" stays applied. */
 export async function readFirstRows<Row>(
   readPage: (after: string | null) => Promise<GroupPage<Row>>,
   count: number,
+  rowId: (row: Row) => string,
 ): Promise<GroupPage<Row>> {
   let page = await readPage(null);
   while (page.rows.length < count && page.hasNextPage) {
     const next = await readPage(page.endCursor);
-    page = { ...next, rows: [...page.rows, ...next.rows] };
+    page = appendGroupRows(page, next, rowId);
   }
   return page;
 }
@@ -100,6 +118,19 @@ export function withGroupRows<Row>(
   };
 }
 
+async function readGroupPage<Row>(
+  readPage: GroupedList<Row>["readPage"],
+  groupId: string,
+  after: string | null,
+): Promise<GroupPage<Row>> {
+  const { rows, pageInfo } = await readPage(groupId, { first: GROUP_PAGE_SIZE, after });
+  return {
+    rows,
+    endCursor: pageInfo.endCursor ?? null,
+    hasNextPage: !!pageInfo.endCursor && rows.length > 0 && pageInfo.hasNextPage,
+  };
+}
+
 /**
  * The rows of a grouped list's open groups, each read a page at a time; a folded group reads
  * nothing. A new `revision` reads the counts again, and every group reads again with the counts or
@@ -107,6 +138,7 @@ export function withGroupRows<Row>(
  */
 export function useGroupRows<Row>({
   queryKey,
+  rowId,
   counts,
   groupIds,
   folded,
@@ -118,11 +150,6 @@ export function useGroupRows<Row>({
   const [shown, setLoaded] = useLoadedGroups<Row>(queryKey, { refetching, revision });
   const { byGroup } = shown;
 
-  const read = async (groupId: string, after: string | null): Promise<GroupPage<Row>> => {
-    const { rows, pageInfo } = await readPage(groupId, { first: GROUP_PAGE_SIZE, after });
-    return { rows, endCursor: pageInfo.endCursor ?? null, hasNextPage: pageInfo.hasNextPage };
-  };
-
   const load = (groupId: string, after: string | null) => {
     const previous = byGroup.get(groupId);
     const readFor = { queryKey, epoch: shown.epoch };
@@ -130,20 +157,22 @@ export function useGroupRows<Row>({
       setLoaded((current) => withGroupRows(current, readFor, groupId, rows));
     const kept = previous ?? { rows: [], endCursor: null, hasNextPage: false };
     update({ ...kept, loading: true, failed: false });
-    const reading = after
-      ? read(groupId, after)
-      : readFirstRows((cursor) => read(groupId, cursor), kept.rows.length);
+    const read = (cursor: string | null) => readGroupPage(readPage, groupId, cursor);
+    const reading = after ? read(after) : readFirstRows(read, kept.rows.length, rowId);
     reading
-      .then((page) =>
+      .then((page) => {
+        if (previous?.failed) console.info("Group page retry succeeded");
         update({
-          ...page,
-          rows: after ? [...kept.rows, ...page.rows] : page.rows,
+          ...(after ? appendGroupRows(kept, page, rowId) : page),
           loading: false,
           failed: false,
-        }),
-      )
+        });
+      })
       // A retry starts where this read did, so out-of-date rows read again from the first page.
-      .catch(() => update({ ...kept, endCursor: after, loading: false, failed: true }));
+      .catch((error: unknown) => {
+        console.error("Group page failed", error instanceof Error ? error.name : "Unknown");
+        update({ ...kept, endCursor: after, loading: false, failed: true });
+      });
   };
 
   const toLoad = groupsToRead(shown, groupIds ?? [], folded);

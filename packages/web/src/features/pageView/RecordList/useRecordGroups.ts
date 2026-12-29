@@ -24,12 +24,14 @@ export type RecordGroupState = {
 /** A grouped list's groups, counted on the server, and the rows of each open one. */
 export function useRecordGroups({
   field,
+  view,
   folded,
   rows: variables,
   skip,
 }: {
   /** The field the list groups by; undefined when it does not group. */
   field: string | undefined;
+  view: string | null;
   folded: readonly string[];
   /** The list's own rows query, which each group narrows to its value. */
   rows: Omit<RecordListRowsQueryVariables, "after" | "first">;
@@ -51,7 +53,8 @@ export function useRecordGroups({
   const counted = field ? groups.data?.recordGroups : undefined;
   const valueById = new Map(counted?.map(({ valueJson }) => [idOf(valueJson), valueJson ?? null]));
   const loaded = useGroupRows<Edge>({
-    queryKey: JSON.stringify([field, variables]),
+    queryKey: JSON.stringify([view, field, variables]),
+    rowId: (edge) => edge.node.id,
     counts: skip || !field ? null : groups,
     groupIds: counted?.map(({ valueJson }) => idOf(valueJson)),
     folded,

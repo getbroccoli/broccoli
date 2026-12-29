@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from "react";
-import type { DataTablePager, DataTableSort } from "@getbroccoli/web-sdk/ui";
+import type { DataTablePager, DataTableSort, TableMoreProps } from "@getbroccoli/web-sdk/ui";
 
 import { applicationErrorOf } from "@/apollo";
 
@@ -26,6 +26,8 @@ export interface ListPageInput<SortKey extends string, Node> {
    * the search values the route leaves out of the URL; keep them a constant.
    */
   saved?: SavedView;
+  /** A review can keep its current page in the URL. Old links with a cursor do the same. */
+  pagination: "manual" | TableMoreProps | undefined;
 }
 
 export interface ListPage<SortKey extends string, Node> {
@@ -33,7 +35,7 @@ export interface ListPage<SortKey extends string, Node> {
   sort: DataTableSort<SortKey>;
   changeQuery: (q: string | undefined) => void;
   changeSort: (sort: DataTableSort<SortKey>) => void;
-  pager: DataTablePager | undefined;
+  pagination: { scrollKey?: string; pager?: DataTablePager; more?: TableMoreProps };
   /** The query's error, except an invalid cursor, which goes back to the first page. */
   error: unknown;
 }
@@ -46,6 +48,7 @@ export function useListPage<SortKey extends string, Node>({
   previous,
   error,
   saved,
+  pagination,
 }: ListPageInput<SortKey, Node>): ListPage<SortKey, Node> {
   useSavedView(search, writeSearch, saved);
   const apply = useCallback(
@@ -79,12 +82,17 @@ export function useListPage<SortKey extends string, Node>({
     sort: { key: search.sort, direction: search.dir },
     changeQuery,
     changeSort,
-    pager: shown && {
-      hasNextPage: shown.pageInfo.hasNextPage,
-      isFirstPage: !search.after,
-      onNext: endCursor ? () => apply({ type: "next", after: endCursor }) : undefined,
-      onFirst: () => apply({ type: "first" }),
-    },
+    pagination:
+      pagination !== "manual" && !search.after
+        ? { more: pagination, scrollKey: JSON.stringify(search) }
+        : {
+            pager: shown && {
+              hasNextPage: shown.pageInfo.hasNextPage,
+              isFirstPage: !search.after,
+              onNext: endCursor ? () => apply({ type: "next", after: endCursor }) : undefined,
+              onFirst: () => apply({ type: "first" }),
+            },
+          },
     error: hasInvalidCursor ? undefined : error,
   };
 }

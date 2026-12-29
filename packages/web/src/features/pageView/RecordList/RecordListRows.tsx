@@ -1,16 +1,13 @@
 import { CaretDown, CaretRight } from "@phosphor-icons/react";
 import { isFieldShown } from "@getbroccoli/sdk/customFields";
 import {
-  Button,
   cn,
   type DataTableGroup,
-  type DataTablePager,
-  TablePager,
+  type TableMoreProps,
+  TableMore,
   TableSkeleton,
 } from "@getbroccoli/web-sdk/ui";
 import type { ReactNode } from "react";
-
-import { t } from "@/i18n";
 
 import { FieldValue } from "../FieldValue";
 import { hasValue, type ListField } from "../listField";
@@ -44,7 +41,7 @@ type Props = {
   pageCheck?: ReactNode;
   pick?: (row: ListRow) => void;
   notice?: ReactNode;
-  pager?: DataTablePager;
+  more?: TableMoreProps;
   /** Shown at the left of the footer, such as the total record count. */
   summary?: ReactNode;
   className?: string;
@@ -66,13 +63,12 @@ export function RecordListRows({
   pageCheck,
   pick,
   notice,
-  pager,
+  more,
   summary,
   className,
 }: Props) {
   const placeholder = notice;
-  const showPager = pager && !notice && (pager.hasNextPage || !pager.isFirstPage);
-  const showFooter = !notice && Boolean(summary || showPager);
+  const showFooter = !notice && Boolean(summary);
   const value = (field: ListField, row: ListRow) => (
     <FieldValue
       field={field}
@@ -133,22 +129,15 @@ export function RecordListRows({
         ])),
     !group.isCollapsed && group.more && (
       <li key={`more:${group.id}`} className="px-1.5 py-1">
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={group.more.isLoading}
-          onClick={group.more.onShowMore}
-          className="text-muted-foreground"
-        >
-          {group.more.failed
-            ? t("processes.list.groupRetry")
-            : t("processes.list.showMore", { count: String(group.more.count) })}
-        </Button>
+        <TableMore {...group.more} />
       </li>
     ),
   ];
   return (
-    <section className={cn("overflow-hidden rounded-xl border border-border bg-card", className)}>
+    <section
+      tabIndex={-1}
+      className={cn("overflow-hidden rounded-xl border border-border bg-card", className)}
+    >
       {toolbar && <div className="border-b border-border px-3 py-2.5">{toolbar}</div>}
       {!rows && !notice && <TableSkeleton columns={1} />}
       {placeholder}
@@ -158,10 +147,10 @@ export function RecordListRows({
           {groups ? groups.flatMap(groupItems) : rows.map((row) => rowItem(row, row.id))}
         </ul>
       )}
+      {!placeholder && more && <TableMore {...more} />}
       {showFooter && (
         <div className="flex min-h-11 items-center gap-3 border-t border-border/60 px-4 py-1.5 text-[13px] text-muted-foreground tabular-nums">
           {summary}
-          {showPager && <TablePager {...pager} />}
         </div>
       )}
     </section>

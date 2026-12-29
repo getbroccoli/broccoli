@@ -41,7 +41,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] Approve one, reject one with a reason and submit. The employee sees the reason in the list and on the expense, which offers Delete and Claim, and the old claim says it is "Not claimed again" until it is.
 - [ ] A submitted, approved or paid expense offers no Delete on its receipt and says why; "Add file" still works and says only "File added". After the claim is withdrawn, Delete is back.
 - [ ] Withdraw a submitted claim: its expenses go back to not claimed.
-- [ ] With more than 200 rows, My expenses and My claims have "Next page" and "First page"; their totals count every row.
+- [ ] With more than 200 rows, My expenses keeps "Next page" and "First page" for page-specific selection. My claims appends the remaining claims on scroll. Totals count every row.
 - [ ] Two expenses with the same receipt file say "Same receipt as" and name the other one.
 - [ ] When the employee's manager changes while a claim waits, the claim leaves the old manager's tasks, and the new manager gets the task and its email. An approved claim keeps its approver.
 - [ ] Two people claim the same receipt file: Finance sees "Same receipt as" with the other person's name on both claims, on each expense and under "To pay", and it opens the other claim. Neither claimant sees anything; the claims can still be approved and paid.
@@ -66,7 +66,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] Removing someone from People says how many of their claims aren't paid yet; with none, it says nothing.
 - [ ] With two people who may pay, "Mark paid" on your own claim is off and names who can pay it; picked with others, the payment is refused and names your claim. With nobody else who may pay, you can pay it.
 - [ ] Undo paid puts the claim back under "To pay".
-- [ ] With more than 200 rows, To pay, All, Paid and "Everyone’s expenses" have "Next page" and "First page"; a changed filter starts again at the first page.
+- [ ] With more than 200 rows, To pay keeps "Next page" and "First page" for page-specific selection. All, Paid and "Everyone’s expenses" append rows on scroll. Changing a filter starts again at the first page.
 - [ ] Paying every claim of a later page shows the first page. Pressing Back while the payment runs leaves you where you went.
 - [ ] On a phone, All, Paid and "Everyone’s expenses" show the employee's name under each row.
 

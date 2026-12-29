@@ -45,8 +45,8 @@ insert into example_items (reference, status, notes) values ('Unrelated row', 'p
 ## Groups, totals and selection
 
 - [ ] Group the unfiltered list by Status, then search `dynamic modules`: the group counts count only searched rows and sum to 59, and the grouped list shows no footer total.
-- [ ] Un-group the list and search `dynamic modules`: the footer total reads `59 items`, page one shows 50 rows, Next page shows 9, and page two keeps the same total. Clear search brings the unrelated rows back.
-- [ ] Search `dynamic modules`, tick Select this page, then choose `Select all 59`: the bar reads `All 59 selected`, covering the 59 matches from both pages. Clear the selection, tick a row and search another term: the selection clears. Bulk actions in a grouped list follow the same search.
+- [ ] Un-group the list and search `dynamic modules`: the footer total reads `59 items`, page one shows 50 rows, scrolling adds 9, and the total stays the same. Clear search brings the unrelated rows back.
+- [ ] Search `dynamic modules`, tick Select loaded rows, then choose `Select all 59`: the bar reads `All 59 selected`, covering the 59 matches from both pages. Clear the selection, tick a row and search another term: the selection clears. Bulk actions in a grouped list follow the same search.
 
 ## Keyboard, phone and People
 

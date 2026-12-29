@@ -1,3 +1,4 @@
+import { useTablePages } from "@getbroccoli/web-sdk/data";
 import { useQuery } from "@apollo/client/react";
 import { File } from "@phosphor-icons/react";
 import { useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
@@ -68,6 +69,16 @@ export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNo
     fetchPolicy: "cache-and-network",
     skip: !byPerson,
   });
+  const peoplePages = useTablePages(
+    people,
+    (data) => data.documentList?.people,
+    (row) => row.employee?.id ?? "",
+  );
+  const documentPages = useTablePages(
+    documentList,
+    (data) => data.documentList?.documents,
+    (row) => row.id,
+  );
   const peopleAnswer = (people.data ?? people.previousData)?.documentList;
   const listAnswer = (documentList.data ?? documentList.previousData)?.documentList;
   // Until the answer is back, People stays offered, so a reload on its tab does not flash My documents.
@@ -142,7 +153,8 @@ export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNo
             />
           ) : byPerson ? (
             <DocumentPeople
-              current={people.data?.documentList?.people}
+              current={peoplePages.connection}
+              more={peoplePages.more}
               previous={people.previousData?.documentList?.people}
               error={people.error}
               loading={people.loading}
@@ -152,7 +164,12 @@ export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNo
             />
           ) : (
             <DocumentsList
-              current={documentList.data?.documentList ?? undefined}
+              current={
+                documentList.data?.documentList && documentPages.connection
+                  ? { ...documentList.data.documentList, documents: documentPages.connection }
+                  : undefined
+              }
+              more={documentPages.more}
               previous={documentList.previousData?.documentList ?? undefined}
               error={documentList.error}
               loading={documentList.loading}

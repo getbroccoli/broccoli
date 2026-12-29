@@ -1,3 +1,4 @@
+import { useTablePages } from "@getbroccoli/web-sdk/data";
 import { useQuery, useReactiveVar } from "@apollo/client/react";
 import type { DataTableGroup } from "@getbroccoli/web-sdk/ui";
 
@@ -43,6 +44,7 @@ function usePeopleGroups({
   });
   const counted = grouped ? groups.data?.employeeDepartmentGroups : undefined;
   const loaded = useGroupRows<Node>({
+    rowId: (row) => row.id,
     queryKey: JSON.stringify([grouped, variables.filter, variables.orderBy]),
     counts: skip || !grouped ? null : groups,
     groupIds: counted?.map(({ department }) => department?.id ?? NO_DEPARTMENT),
@@ -101,10 +103,17 @@ export function usePeopleRead(
   const folded = search.folded ?? [];
   const grouped = usePeopleGroups({ grouped: byDepartment, folded, variables, skip });
   const flat = useQuery(EmployeesDocument, { variables, skip: skip || byDepartment });
+  const pages = useTablePages(
+    flat,
+    (data) => data.employees,
+    (row) => row.id,
+    { revision: useReactiveVar(employeeListsRevision) + useReactiveVar(recordListsRevision) },
+  );
   const { error, loading, refetch } = byDepartment ? grouped : flat;
   return {
     byDepartment,
     flat,
+    pages,
     grouped,
     error,
     loading,
@@ -114,7 +123,7 @@ export function usePeopleRead(
     /** Whether the list matches more people than it shows now. */
     matchesMore: byDepartment
       ? (grouped.count ?? 0) > (grouped.openRows?.length ?? 0)
-      : !!flat.data?.employees.pageInfo.hasNextPage || !!search.after,
+      : !!pages.connection?.pageInfo.hasNextPage || !!search.after,
   };
 }
 

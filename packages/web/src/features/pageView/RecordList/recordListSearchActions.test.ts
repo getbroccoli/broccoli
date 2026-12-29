@@ -3,12 +3,11 @@ import { expect, it } from "vitest";
 import type { ListSearch } from "./listQueryOf";
 import { recordListSearchActions } from "./recordListSearchActions";
 
-it("clears the word search and resets paging", () => {
+it("clears the word search", () => {
   const calls = actionsOf({ view: "planned-jobs", columns: ["reference"] });
 
   calls.actions.clear();
 
-  expect(calls.after).toEqual([null]);
   expect(calls.patch).toEqual([{ q: undefined }]);
 });
 
@@ -17,7 +16,6 @@ it("removes the chips when there is no filter-free view", () => {
 
   calls.actions.showAll();
 
-  expect(calls.after).toEqual([null]);
   expect(calls.patch).toEqual([{ chips: [] }]);
 });
 
@@ -32,7 +30,6 @@ it("removes the filters of an open filter-free view and keeps its layout", () =>
 
   calls.actions.showAll();
 
-  expect(calls.after).toEqual([null]);
   expect(calls.patch).toEqual([{ chips: [] }]);
 });
 
@@ -69,7 +66,6 @@ it.for<{ name: string; sort?: Query["sort"]; order?: Query["order"]; expected: s
 
   calls.actions.showAll();
 
-  expect(calls.after).toEqual([null]);
   expect(calls.patch).toEqual([
     {
       view: "all-jobs",
@@ -90,7 +86,6 @@ it("forces no explicit sort and no grouping when the query has neither", () => {
 
   calls.actions.showAll();
 
-  expect(calls.after).toEqual([null]);
   expect(calls.patch).toEqual([
     {
       view: "all-jobs",
@@ -105,15 +100,11 @@ it("forces no explicit sort and no grouping when the query has neither", () => {
 type Query = Parameters<typeof recordListSearchActions>[0];
 
 function actionsOf(query: Query) {
-  const after: (string | null)[] = [];
   const patch: ListSearch[] = [];
   const actions = recordListSearchActions(query, {
-    setAfter: (next) => {
-      after.push(next);
-    },
     changeSearch: (next) => {
       patch.push(next);
     },
   });
-  return { actions, after, patch };
+  return { actions, patch };
 }

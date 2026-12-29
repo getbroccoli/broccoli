@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 
 import {
+  appendGroupRows,
   countsReadAgain,
   groupsToRead,
   type LoadedGroups,
@@ -78,9 +79,29 @@ it("reads as many rows again as Show more had loaded", async () => {
     ["2", { rows: ["3", "4"], endCursor: "4", hasNextPage: true }],
   ]);
 
-  expect(await readFirstRows((after) => Promise.resolve(pages.get(after)!), 3)).toEqual({
+  expect(
+    await readFirstRows(
+      (after) => Promise.resolve(pages.get(after)!),
+      3,
+      (id) => id,
+    ),
+  ).toEqual({
     rows: ["1", "2", "3", "4"],
     endCursor: "4",
     hasNextPage: true,
   });
+});
+
+it("appends only new rows when a group overlaps the previous page", () => {
+  const next = appendGroupRows(
+    page(["a", "b"]),
+    { rows: ["b", "c"], endCursor: "c", hasNextPage: true },
+    (id) => id,
+  );
+  expect(next.rows).toEqual(["a", "b", "c"]);
+});
+
+it("stops a group whose next page does not advance", () => {
+  const repeated = { rows: ["a"], endCursor: "a", hasNextPage: true };
+  expect(appendGroupRows(repeated, repeated, (id) => id).hasNextPage).toBe(false);
 });

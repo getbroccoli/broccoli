@@ -24,6 +24,8 @@ export {
   type DataTableSort,
   splitViews,
   TablePager,
+  TableMore,
+  type TableMoreProps,
   TableSearchField,
   TableSkeleton,
   TableState,

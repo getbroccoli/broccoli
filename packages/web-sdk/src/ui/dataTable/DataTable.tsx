@@ -1,8 +1,8 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
-import { Button } from "../button";
+import { TableMore, type TableMoreProps } from "./TableMore";
 import { TableBody, TableCell, TableRow } from "../table";
-import { t } from "../../copy";
+
 import { cn } from "../class-names";
 
 import { type DataTableSort } from "./SortableHeader";
@@ -46,13 +46,7 @@ export interface DataTableGroup<Row> {
   isCollapsed: boolean;
   onToggle: () => void;
   /** Under an open group whose rows are not all loaded: "Show 20 more", or a retry after a failed read. */
-  more?: {
-    /** How many rows the next read adds. */
-    count: number;
-    isLoading: boolean;
-    failed: boolean;
-    onShowMore: () => void;
-  };
+  more?: TableMoreProps;
 }
 
 /** Rows people can pick with checkboxes, such as to act on several at once. */
@@ -101,7 +95,11 @@ interface DataTableProps<Row, SortKey extends string> {
   toolbarEnd?: ReactNode;
   /** Items of the toolbar's "…" menu before Reset columns, such as Export CSV. */
   menu?: ReactNode;
+  /** Explicit page navigation for workflows tied to one page. */
   pager?: DataTablePager;
+  /** Change when a new search, sort or view should start at the top. */
+  scrollKey?: string;
+  more?: TableMoreProps;
   /** Shown at the left of the footer, such as how many rows there are. */
   summary?: ReactNode;
   density?: DataTableDensity;
@@ -117,7 +115,7 @@ interface DataTableProps<Row, SortKey extends string> {
 
 /**
  * The shared table for content lists: a framed card with a toolbar, a header row that stays pinned
- * while the rows scroll, a pager, columns that move by dragging and resize from their right edge.
+ * while the rows scroll, optional cursor loading, columns that move by dragging and resize from their right edge.
  */
 export function DataTable<Row, SortKey extends string>({
   columns: allColumns,
@@ -136,6 +134,8 @@ export function DataTable<Row, SortKey extends string>({
   toolbarEnd,
   menu,
   pager,
+  scrollKey,
+  more,
   summary,
   density = "compact",
   onRowClick,
@@ -151,6 +151,10 @@ export function DataTable<Row, SortKey extends string>({
   const saved = useSavedWidths(tableId ?? columnWidthsId, columnWidthsFallbackId);
   const { widths, controlsOf } = useColumnResize(saved.widths, saved.save);
   const { columns, chosen } = arrangedColumns(allColumns, arranged, tableId);
+  const viewport = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (viewport.current) viewport.current.scrollTop = 0;
+  }, [scrollKey]);
   // The pinned column's edge line marks it only while the rows are scrolled sideways.
   const [scrolled, setScrolled] = useState(false);
   const shownRows = groups
@@ -163,7 +167,7 @@ export function DataTable<Row, SortKey extends string>({
   const showPager = pager && !notice && (pager.hasNextPage || !pager.isFirstPage);
   // The bar stays while the rows reload, its actions disabled, so the toolbar does not flash back.
   const selecting = selection && selection.selectedIds.size > 0;
-  // "Select this page" takes only the rows shown, not those in folded groups.
+  // "Select loaded rows" takes only the rows shown, not those in folded groups.
   const pageRows = selection && shownRows && !placeholder ? shownRows : [];
   const selectablePageRows = selection?.canSelect
     ? pageRows.filter((row) => selection.canSelect!(row))
@@ -209,7 +213,10 @@ export function DataTable<Row, SortKey extends string>({
   );
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+    <section
+      tabIndex={-1}
+      className="overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+    >
       <DataTableBar
         bulkBar={selecting && bulkBar}
         bulkDisabled={Boolean(selection?.disabled)}
@@ -220,6 +227,7 @@ export function DataTable<Row, SortKey extends string>({
         onColumnsChange={save}
       />
       <div
+        ref={viewport}
         className="subtle-scrollbar max-h-[70vh] overflow-auto"
         onScroll={(event) => setScrolled(event.currentTarget.scrollLeft > 0)}
       >
@@ -261,17 +269,7 @@ export function DataTable<Row, SortKey extends string>({
                     !group.isCollapsed && group.more && (
                       <TableRow key={`more:${group.id}`} className="hover:bg-transparent">
                         <TableCell colSpan={columns.length} className="px-3 py-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            disabled={group.more.isLoading}
-                            onClick={group.more.onShowMore}
-                            className="text-muted-foreground"
-                          >
-                            {group.more.failed
-                              ? t("table.groupRetry")
-                              : t("table.showMore", { count: String(group.more.count) })}
-                          </Button>
+                          <TableMore {...group.more} />
                         </TableCell>
                       </TableRow>
                     ),
@@ -282,6 +280,7 @@ export function DataTable<Row, SortKey extends string>({
         </table>
         {!rows && !groups && !notice && <TableSkeleton columns={columns.length} />}
         {placeholder}
+        {!placeholder && rows && more && <TableMore {...more} />}
       </div>
       {(summary || showPager) && (
         <div className={cn(FOOTER, comfortable ? "px-4" : "px-3")}>

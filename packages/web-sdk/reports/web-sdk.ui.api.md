@@ -148,12 +148,7 @@ export interface DataTableGroup<Row> {
     isCollapsed: boolean;
     // (undocumented)
     label: string;
-    more?: {
-        count: number;
-        isLoading: boolean;
-        failed: boolean;
-        onShowMore: () => void;
-    };
+    more?: TableMoreProps;
     // (undocumented)
     onToggle: () => void;
     rows: Row[] | undefined;
@@ -185,14 +180,16 @@ interface DataTableProps<Row, SortKey extends string> {
     groups?: DataTableGroup<Row>[];
     isLoading?: boolean;
     menu?: ReactNode;
+    // (undocumented)
+    more?: TableMoreProps;
     notice?: ReactNode;
     onColumnsReorder?: (order: string[]) => void;
     onRowClick?: (row: Row) => void;
     // (undocumented)
     onSortChange: (sort: DataTableSort<SortKey>) => void;
-    // (undocumented)
     pager?: DataTablePager;
     rows: Row[] | undefined;
+    scrollKey?: string;
     selection?: DataTableSelection<Row>;
     // (undocumented)
     sort: DataTableSort<SortKey>;
@@ -720,6 +717,17 @@ export type StatusTone = "POSITIVE" | "NEGATIVE" | "PENDING" | "NEUTRAL";
 
 // @public (undocumented)
 export function Switch(input: Switch_2.Root.Props): JSX.Element;
+
+// @public
+export function TableMore(input: TableMoreProps): JSX.Element;
+
+// @public (undocumented)
+export type TableMoreProps = {
+    count?: number;
+    isLoading: boolean;
+    failed: boolean;
+    onShowMore: () => void;
+};
 
 // @public
 export function TablePager(input: DataTablePager): JSX.Element;

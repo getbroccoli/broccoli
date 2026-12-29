@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { FragmentType } from "@apollo/client";
 import { useFragment } from "@apollo/client/react";
 import { isFieldShown } from "@getbroccoli/sdk/customFields";
@@ -152,7 +153,7 @@ const EMPTY_VALUE = <span className="text-muted-foreground">—</span>;
  * first page loads, so the table shows its skeleton.
  */
 export function useEmployeeRows(
-  employees: FragmentType<EmployeeColumns_EmployeeFragment>[] | undefined,
+  employees: (FragmentType<EmployeeColumns_EmployeeFragment> & { id: string })[] | undefined,
 ): EmployeeRow[] | undefined {
   const { data, complete } = useFragment({
     fragment: EmployeeColumns_EmployeeFragmentDoc,
@@ -160,7 +161,19 @@ export function useEmployeeRows(
     fragmentName: "EmployeeColumns_employee",
     from: employees ?? [],
   });
-  return employees && complete ? data : undefined;
+  // A live edit evicts the person's fields until their page has loaded again.
+  const [last, setLast] = useState<EmployeeRow[]>();
+  if (!employees) {
+    if (last) setLast(undefined);
+    return undefined;
+  }
+  if (complete) {
+    if (last !== data) setLast(data);
+    return data;
+  }
+  return last?.length === employees.length && last.every((row, i) => row.id === employees[i]?.id)
+    ? last
+    : undefined;
 }
 
 /** The rows the cache holds now for these ids; people it no longer holds are left out. */

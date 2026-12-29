@@ -10,18 +10,15 @@ type SearchQuery = {
 };
 
 type Input = {
-  setAfter: (next: string | null) => void;
   changeSearch: (patch: ListSearch) => void;
 };
 
 /** Clears the word search, or keeps it and removes the view's filters through a filter-free view. */
-export function recordListSearchActions(query: SearchQuery, { setAfter, changeSearch }: Input) {
+export function recordListSearchActions(query: SearchQuery, { changeSearch }: Input) {
   const clear = () => {
-    setAfter(null);
     changeSearch({ q: undefined });
   };
   const showAll = () => {
-    setAfter(null);
     const freeView = query.filterFreeView;
     if (freeView === undefined || freeView === query.view) {
       changeSearch({ chips: [] });

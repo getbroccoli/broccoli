@@ -2,7 +2,7 @@ import {
   DataTable,
   type DataTableColumn,
   type DataTableGroup,
-  type DataTablePager,
+  type TableMoreProps,
   type DataTableSort,
   TableToolbar,
 } from "@getbroccoli/web-sdk/ui";
@@ -27,6 +27,7 @@ type Props = {
   highlight?: string;
   widths: { columnWidthsId: string; columnWidthsFallbackId?: string };
   browserRevision: number;
+  scrollKey: string;
   hasToolbar: boolean;
   changeSearch: (patch: ListSearch) => void;
   shownRows: ListRow[] | undefined;
@@ -42,7 +43,7 @@ type Props = {
   sort: DataTableSort;
   onSortChange: (next: DataTableSort) => void;
   notice: ReactNode;
-  pager: DataTablePager | undefined;
+  more: TableMoreProps | undefined;
   summary: ReactNode;
 };
 
@@ -53,6 +54,7 @@ export function RecordListData({
   highlight,
   widths,
   browserRevision,
+  scrollKey,
   hasToolbar,
   changeSearch,
   shownRows,
@@ -68,7 +70,7 @@ export function RecordListData({
   sort,
   onSortChange,
   notice,
-  pager,
+  more,
   summary,
 }: Props) {
   return (
@@ -76,6 +78,7 @@ export function RecordListData({
       <div className="hidden md:block">
         <DataTable
           key={browserRevision}
+          scrollKey={scrollKey}
           columns={tableColumns}
           columnWidthsId={widths.columnWidthsId}
           columnWidthsFallbackId={widths.columnWidthsFallbackId}
@@ -94,7 +97,7 @@ export function RecordListData({
           // The empty line shows in place of the table, so the table has none of its own.
           emptyState={null}
           notice={notice}
-          pager={pager}
+          more={more}
           summary={summary}
         />
       </div>
@@ -113,7 +116,7 @@ export function RecordListData({
         }
         pick={pick}
         notice={notice}
-        pager={pager}
+        more={more}
         summary={summary}
       />
     </>

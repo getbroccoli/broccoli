@@ -1,5 +1,5 @@
 import { PersonLine } from "@getbroccoli/web-sdk/people";
-import { useQuery } from "@getbroccoli/web-sdk/data";
+import { useQuery, useTablePages } from "@getbroccoli/web-sdk/data";
 import { Link, useNavigate } from "@getbroccoli/web-sdk/router";
 import { DataTable, type DataTableColumn } from "@getbroccoli/web-sdk/ui";
 
@@ -28,14 +28,20 @@ const CLAIMED = ["SUBMITTED", "APPROVED", "REJECTED"] as const;
 /** Every claimed expense, newest spend first. */
 export function ClaimedExpenses({ after, onAfter }: Props) {
   const navigate = useNavigate();
-  const { data, loading, error, refetch } = useQuery(ClaimedExpensesDocument, {
+  const query = useQuery(ClaimedExpensesDocument, {
     variables: { statuses: [...CLAIMED], first: PAGE, after },
   });
-  const rows = data?.expenses.edges.map(({ node }) => node);
+  const { loading, error, refetch } = query;
+  const { connection, more } = useTablePages(
+    query,
+    (data) => data.expenses,
+    (row) => row.id,
+  );
+  const rows = connection?.edges.map(({ node }) => node);
   useFirstPageWhenEmpty(rows, after);
   const { people, namesNotice } = usePayPeople((rows ?? []).map((row) => row.employeeId));
 
-  const pager = cursorPager(data?.expenses.pageInfo, after, onAfter);
+  const pager = cursorPager(connection?.pageInfo, after, onAfter);
 
   return (
     <DataTable
@@ -57,7 +63,8 @@ export function ClaimedExpenses({ after, onAfter }: Props) {
         (count) => t("expenses.count", { count }),
         pager,
       )}
-      pager={pager}
+      more={after ? undefined : more}
+      pager={after ? pager : undefined}
     />
   );
 }

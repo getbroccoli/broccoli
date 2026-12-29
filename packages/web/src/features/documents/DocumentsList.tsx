@@ -1,3 +1,4 @@
+import type { TableMoreProps } from "@getbroccoli/web-sdk/ui";
 import { File } from "@phosphor-icons/react";
 import { useState } from "react";
 import { byteSizeText } from "@getbroccoli/web-sdk/format";
@@ -33,6 +34,7 @@ type ListedDocument = DocumentListAnswer["documents"]["edges"][number]["node"];
 const ROOMY_ONLY = "hidden min-[1440px]:table-cell";
 
 type Props = {
+  more?: TableMoreProps;
   /** The answer the URL's filters ask for; undefined until it returns. */
   current: DocumentListAnswer | undefined;
   /** The answer before the current one, shown while the current one loads. */
@@ -47,6 +49,7 @@ type Props = {
 
 /** The People tab's All documents view: other employees' documents the viewer reads, filtered and paged through the URL. */
 export function DocumentsList({
+  more,
   current,
   previous,
   error,
@@ -57,6 +60,7 @@ export function DocumentsList({
 }: Props) {
   const [previewId, setPreviewId] = useState<string | null>(null);
   const list = useListPage({
+    pagination: more,
     search,
     writeSearch,
     current: current?.documents,
@@ -167,7 +171,7 @@ export function DocumentsList({
         }
         emptyState={emptyState}
         notice={list.error ? <DocumentsLoadFailed onRetry={onRetry} /> : undefined}
-        pager={list.pager}
+        {...list.pagination}
       />
       {bulk.dialog}
       {preview?.employee && (

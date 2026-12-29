@@ -10,19 +10,15 @@ import {
 } from "./recordListTotal";
 
 it("builds the same request key for identical inputs", () => {
-  expect(totalRequestKeyOf("items", null, 1)).toBe(totalRequestKeyOf("items", null, 1));
+  expect(totalRequestKeyOf("items", 1)).toBe(totalRequestKeyOf("items", 1));
 });
 
 it("changes the request key when the query changes", () => {
-  expect(totalRequestKeyOf("items", null, 1)).not.toBe(totalRequestKeyOf("other", null, 1));
-});
-
-it("changes the request key when the cursor changes", () => {
-  expect(totalRequestKeyOf("items", "cursor-1", 1)).not.toBe(totalRequestKeyOf("items", null, 1));
+  expect(totalRequestKeyOf("items", 1)).not.toBe(totalRequestKeyOf("other", 1));
 });
 
 it("changes the request key when the revision changes", () => {
-  expect(totalRequestKeyOf("items", null, 2)).not.toBe(totalRequestKeyOf("items", null, 1));
+  expect(totalRequestKeyOf("items", 2)).not.toBe(totalRequestKeyOf("items", 1));
 });
 
 it("asks for a total when none is held", () => {

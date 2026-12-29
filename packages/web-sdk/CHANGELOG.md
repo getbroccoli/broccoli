@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.93
+
+### Added
+
+- `useTablePages` from `@getbroccoli/web-sdk/data` appends cursor pages to a query's first result. Pass its `more` to `DataTable` or render `TableMore` under a narrow list.
+
+### Changed
+
+- Record lists and open table groups load more rows as you scroll. A button loads the same rows by keyboard and retries a failed request. The host uses `TableRevisionProvider` to refresh loaded pages on live changes and reconnects.
+
+### What to change in your module
+
+- Record lists and static tables need no changes. For custom tables use `useTablePages(query, data => data.items, row => row.id)` and render the returned connection's rows. Keep `pager` for workflows tied to one page.
+
 ## 0.1.92
 
 ### Added

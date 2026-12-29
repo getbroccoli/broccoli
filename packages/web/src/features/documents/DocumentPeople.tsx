@@ -1,3 +1,4 @@
+import type { TableMoreProps } from "@getbroccoli/web-sdk/ui";
 import { Folder, MagnifyingGlass, UsersThree } from "@phosphor-icons/react";
 import { Avatar } from "@getbroccoli/web-sdk/people";
 import {
@@ -26,6 +27,7 @@ type PeopleConnection = NonNullable<DocumentPeopleQuery["documentList"]>["people
 type DocumentPerson = PeopleConnection["edges"][number]["node"];
 
 type Props = {
+  more?: TableMoreProps;
   current: PeopleConnection | undefined;
   previous: PeopleConnection | undefined;
   error: unknown;
@@ -37,6 +39,7 @@ type Props = {
 
 /** The People tab's By person view: one folder per person, which opens their categories. */
 export function DocumentPeople({
+  more,
   current,
   previous,
   error,
@@ -45,7 +48,7 @@ export function DocumentPeople({
   writeSearch,
   onRetry,
 }: Props) {
-  const list = useListPage({ search, writeSearch, current, previous, error });
+  const list = useListPage({ pagination: more, search, writeSearch, current, previous, error });
   const open = ({ employee }: DocumentPerson) =>
     employee && writeSearch({ employeeId: employee.id, q: undefined, after: undefined }, false);
 
@@ -133,7 +136,7 @@ export function DocumentPeople({
         )
       }
       notice={list.error ? <DocumentsLoadFailed onRetry={onRetry} /> : undefined}
-      pager={list.pager}
+      {...list.pagination}
     />
   );
 }

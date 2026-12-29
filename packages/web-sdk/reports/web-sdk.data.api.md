@@ -6,9 +6,11 @@
 
 import { ApolloCache } from '@apollo/client';
 import { ApolloClient } from '@apollo/client';
+import { Context } from 'react';
 import { DocumentNode } from 'graphql';
 import { DocumentNode as DocumentNode_2 } from '@apollo/client';
 import { ErrorLike } from '@apollo/client';
+import { MaybeMasked } from '@apollo/client';
 import { MutationFetchPolicy } from '@apollo/client';
 import { MutationUpdaterFunction } from '@apollo/client';
 import { ObservableQuery } from '@apollo/client';
@@ -57,6 +59,23 @@ export function saveFile(filename: string, content: Blob): void;
 export function saveResponseFile(response: Response, fallbackName: string): Promise<void>;
 
 // @public (undocumented)
+type TablePage<Row> = {
+    edges: {
+        node: Row;
+    }[];
+    pageInfo: {
+        hasNextPage: boolean;
+        endCursor: string | null;
+    };
+};
+
+// @public (undocumented)
+type TableQuery<Data, Variables extends OperationVariables> = Pick<useQuery.Result<Data, Variables, "complete" | "empty">, "client" | "observable" | "variables" | "loading" | "data" | "error">;
+
+// @public
+export const TableRevisionProvider: Context<number>;
+
+// @public (undocumented)
 export function useCache(): ApolloCache;
 
 // @public
@@ -79,6 +98,19 @@ export { useQuery }
 
 // @public
 export function useRefetchOnFocus(query: Pick<ObservableQuery, "getCurrentResult" | "refetch">): void;
+
+// @public
+export function useTablePages<Data, Variables extends OperationVariables, Row>(query: TableQuery<Data, Variables>, pageOf: (data: MaybeMasked<Data>) => TablePage<Row> | null | undefined, rowId: (row: Row) => string, input?: {
+    scope?: string;
+    revision?: number;
+}): {
+    connection: TablePage<Row> | undefined;
+    more: {
+        isLoading: boolean;
+        failed: boolean;
+        onShowMore: () => undefined;
+    } | undefined;
+};
 
 // @public (undocumented)
 type ValueOf<T> = T[Exclude<keyof T, "__typename">];

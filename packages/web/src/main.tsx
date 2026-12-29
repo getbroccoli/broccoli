@@ -6,7 +6,7 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import { createApolloClient, forgetSession } from "./apollo";
+import { createApolloClient, forgetSession, LiveTables } from "./apollo";
 import { useTaskActions } from "./features/tasks";
 import { loadPackagedWebModules, removeLeftOutStylesheets } from "./modulePackages";
 import { composeWebModules } from "./modules";
@@ -67,7 +67,9 @@ createRoot(rootElement).render(
     <ApolloProvider client={apolloClient}>
       {/* A module's task decision runs the app's own mark-done, one run per decision shown. */}
       <TaskActionsProvider value={useTaskActions}>
-        <RouterProvider router={router} />
+        <LiveTables>
+          <RouterProvider router={router} />
+        </LiveTables>
       </TaskActionsProvider>
     </ApolloProvider>
   </StrictMode>,

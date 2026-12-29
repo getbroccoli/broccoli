@@ -15,12 +15,10 @@ export function useRecordListTotal({
   membership,
   revision,
   queryKey,
-  after,
 }: {
   membership: string;
   revision: number;
   queryKey: string;
-  after: string | null;
 }) {
   const reset = useReactiveVar(recordListTotalsReset);
   const settled = useReactiveVar(recordListTotalsSettled);
@@ -35,7 +33,7 @@ export function useRecordListTotal({
     setHeld(undefined);
     setIgnoredData(lastData);
   }
-  const key = totalRequestKeyOf(`${queryKey}#${reset}`, after, revision);
+  const key = totalRequestKeyOf(`${queryKey}#${reset}`, revision);
   const ask = askForTotal({ resetPending, request, key, held, membership, revision });
   if (!resetPending && request?.key !== key) setRequest({ key, ask });
   const observe = (data: unknown, asked: number | null | undefined) => {
