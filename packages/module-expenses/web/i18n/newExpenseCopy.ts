@@ -30,6 +30,7 @@ export const newExpenseCopy = {
   "newExpense.nothingSaved": "Nothing is saved yet.",
   "newExpense.closeKeeps": "Close to keep it as a draft.",
   "newExpense.fixToKeep": "Fill in the marked fields to keep a draft, or discard it.",
+  "newExpense.fixToSave": "Fill in the marked fields to save your changes.",
   "newExpense.discard": "Discard",
   "newExpense.save": "Save",
   "newExpense.claimNow": "Claim now",

@@ -16,6 +16,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] An empty file and one over 10 MB are refused at once, each saying why; nothing is uploaded.
 - [ ] Saving with no category or total points at the first one missing and saves nothing.
 - [ ] Offline, Save keeps the dialog and everything typed, and says "No answer from Broccoli. Check your connection and try again."; closing it stays open and offers Discard. Online again, Save works.
+- [ ] In New expense with a receipt, change the merchant, choose "Split into lines" and leave an Amount empty. × and Escape ask "Discard your changes?": "Keep editing" keeps everything typed, "Discard" closes and the receipt's draft stays as it was. The footer's Discard closes at once and deletes the draft. Save and Claim now still point at the empty field and save nothing.
 - [ ] "Paid in another currency" asks "How many pounds for 1 EUR" and works out the pounds.
 - [ ] In "In pounds", delete and type digits: the field keeps what you type, and the line below says "your rate" beside the ECB rate. With what the card charged and several lines, the claim pays exactly that amount.
 - [ ] Turn a category off in settings, then save a draft that has it: it says the category can no longer be used and to choose another.
