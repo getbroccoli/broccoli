@@ -219,16 +219,17 @@ const FIXED_CREATOR_NAMES: Record<
 function creatorTextOf(recordId: string, lookups: RecordExportLookups): string {
   const author = lookups.creators.get(recordId);
   if (!author) return "";
-  if (author.kind === "SIGNED_IN_USER" || author.kind === "CONNECTED_AGENT") {
-    return userCreatorTextOf(author.id, lookups);
+  if (author.kind === "SIGNED_IN_USER") return userCreatorTextOf(author.id, lookups);
+  if (author.kind === "CONNECTED_AGENT") {
+    return `${userCreatorTextOf(author.id, lookups)} through their agent`;
   }
   return FIXED_CREATOR_NAMES[author.kind] ?? "";
 }
 
 function userCreatorTextOf(userId: string | null, lookups: RecordExportLookups): string {
-  if (!userId) return "";
+  if (!userId) return "Someone";
   const employee = lookups.creatorEmployees.get(userId);
   if (employee) return employee;
   const user = lookups.users.get(userId);
-  return user?.name.trim() || user?.email || "";
+  return user?.name.trim() || user?.email || "Someone";
 }

@@ -1,23 +1,24 @@
 import {
+  type Browser,
   connectedToolAgent,
   downloadByLink,
   exampleTest as test,
   expect,
   ITEM_TYPE,
-  itemForSam,
   signInEmployee,
   uploadByLink,
 } from "#test/support";
 
 const IMPORT_PATH = "/api/record-imports";
+const EXPORT_PATH = "/api/record-exports";
 const ITEMS_CSV = Buffer.from("Reference,Points\nPump,3\nValve,lots");
 
-test("an agent imports an example file as the web routes do, including one bad row", async ({
+test("an agent imports an Item with one bad row and both CSV downloads name its creator", async ({
   env,
 }) => {
   await env.seed.owner();
   const ida = await signInEmployee(env, "Ida", ["acme.example.ITEM_OWNER"]);
-  const sam = await signInEmployee(env, "Sam", ["acme.example.ITEM_OWNER"]);
+  const sam = await signInEmployee(env, "Sam", ["acme.example.ITEM_OWNER"], "Vale");
   const agent = await connectedToolAgent(env, sam.browser);
 
   const webFileResponse = await ida.browser.post(
@@ -93,6 +94,7 @@ test("an agent imports an example file as the web routes do, including one bad r
     },
     ITEMS_CSV,
   );
+  expect(createResponse.status).toBe(200);
   const { result: created } = (await createResponse.json()) as {
     result: {
       created: number;
@@ -109,20 +111,40 @@ test("an agent imports an example file as the web routes do, including one bad r
       problems.map((problem) => ({ row, ...problem })),
     ),
   );
-});
 
-test("an agent downloads an export as the CSV the web route gives", async ({ env }) => {
-  const { ana } = await itemForSam(env);
-  const agent = await connectedToolAgent(env, ana.browser);
-  const body = { recordType: ITEM_TYPE, fields: ["reference", "status"] };
+  const items = await sam.browser.graphql(
+    `query($recordType: ID!) { records(recordType: $recordType) { edges { node { id } } } }`,
+    { recordType: ITEM_TYPE },
+  );
+  const { data } = (await items.json()) as {
+    data: { records: { edges: { node: { id: string } }[] } };
+  };
+  expect(data.records.edges).toHaveLength(1);
+  const itemId = data.records.edges[0]!.node.id;
+  const shared = await sam.browser.graphql(
+    `mutation($input: AppPageCallInput!) {
+      appPages { call(input: $input) { error { __typename } } }
+    }`,
+    { input: { action: "acme.example.shareItem", valuesJson: { itemId } } },
+  );
+  expect(await shared.json()).toEqual({ data: { appPages: { call: { error: null } } } });
 
-  const response = await downloadByLink(env, agent, "recordExports.download", body);
-  const web = await ana.browser.post("/api/record-exports", body);
+  const ana = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
+  await expectCreatorInListAndHistory(ana.browser, itemId);
 
-  expect(response.status).toBe(200);
-  const csv = Buffer.from(await response.arrayBuffer());
-  expect(csv).toEqual(Buffer.from(await web.arrayBuffer()));
-  expect(csv.toString()).toContain("I-1");
+  const body = { recordType: ITEM_TYPE, fields: ["reference", "status", "createdBy"] };
+  const web = await sam.browser.post(EXPORT_PATH, body);
+  const agentDownload = await downloadByLink(env, agent, "recordExports.download", body);
+  const coordinatorDownload = await ana.browser.post(EXPORT_PATH, body);
+  expect(web.status).toBe(200);
+  expect(agentDownload.status).toBe(200);
+  expect(coordinatorDownload.status).toBe(200);
+  const csv = Buffer.from(await web.arrayBuffer());
+  expect(Buffer.from(await agentDownload.arrayBuffer())).toEqual(csv);
+  expect(Buffer.from(await coordinatorDownload.arrayBuffer())).toEqual(csv);
+  expect(csv.toString()).toBe(
+    "\uFEFFReference,Status,Created by\r\nPump,Planned,Sam Vale through their agent\r\n",
+  );
 });
 
 test.for([
@@ -160,3 +182,28 @@ test.for([
     });
   },
 );
+
+async function expectCreatorInListAndHistory(browser: Browser, itemId: string) {
+  const result = await browser.graphql(
+    `query($recordType: ID!, $historyType: String!, $itemId: ID!) {
+      records(recordType: $recordType) {
+        edges { node { id createdBy { kind name email } } }
+      }
+      recordHistory(recordType: $historyType, recordId: $itemId) {
+        edges { node { operation author { kind name email } } }
+      }
+    }`,
+    { recordType: ITEM_TYPE, historyType: ITEM_TYPE, itemId },
+  );
+  const creator = { kind: "CONNECTED_AGENT", name: "Sam Vale", email: "sam@example.com" };
+  expect(await result.json()).toEqual({
+    data: {
+      records: { edges: [{ node: { id: itemId, createdBy: creator } }] },
+      recordHistory: {
+        edges: expect.arrayContaining([
+          { node: { operation: "CREATED", author: creator } },
+        ]) as unknown,
+      },
+    },
+  });
+}
