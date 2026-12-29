@@ -53,7 +53,7 @@ export function AppPage({ page }: Props) {
   const tracking = useRef<TrackedRequest | SavedCallback | null>(null);
   // The field a form's `change` saves through `saveField`, set only while its emit runs.
   const fieldWriteRef = useRef<FieldWrite | null>(null);
-  // One call at a time, and no move while it runs: a row's click is no control the fieldset disables.
+  // One call at a time, and no move while it runs: a row's click or link is no control the fieldset disables.
   const calling = useRef(false);
   // `calling` as a render sees it, so the page stays disabled while a call saves and reads again.
   const [busy, setBusy] = useState(false);
@@ -128,10 +128,14 @@ export function AppPage({ page }: Props) {
     const outcome = followFieldRefusal(request, forms, setFieldRefusal);
     const { from, to } = options.change ?? {};
     if (renamedAddress(router.state.location.pathname, from, to)) {
-      // Moving to the new address would cut off typing.
+      // Moving to the new address would cut off typing, and leaving the page would lose a refusal.
       holdFocus();
+      calling.current = true;
       setBusy(true);
-      void outcome.finally(() => setBusy(false));
+      void outcome.finally(() => {
+        calling.current = false;
+        setBusy(false);
+      });
     }
     return outcome;
   };

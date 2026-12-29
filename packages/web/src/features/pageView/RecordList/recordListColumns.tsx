@@ -106,10 +106,10 @@ function labelsCellOf(row: ListRow, field: ListField, recordType: string) {
   );
 }
 
-/** A title after the first column, linking to the page the row's pick opens, if it opens one. */
+/** A title after the first column, linking to the page the row's pick opens; plain when there is no page or no title. */
 function titleLinkOf(title: ReactNode, row: ListRow, pick: RowPick) {
   const href = pick.addressOf(row);
-  if (!href) return title;
+  if (!href || !row.title) return title;
   return (
     <RowLink href={href} onPick={() => pick.open(row)} skipsTab className="hover:underline">
       {title}

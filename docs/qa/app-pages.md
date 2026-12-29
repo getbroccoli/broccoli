@@ -26,7 +26,7 @@ A manual check that a module's app pages open at their own addresses in the main
 - [ ] Picking an item row opens `/items/<reference>`, titled with the reference, showing its date, status and assignee.
 - [ ] On an asset's page with more items than one page of the list, open an own view with a filter and scroll until the second page loads. Right-click a reference on that page: the browser's link menu offers to open `/items/<reference>` in a new tab. Middle-click and Ctrl-click (Cmd-click on a Mac) open it in another tab, and so does Ctrl-Enter with the reference focused. Each time the list keeps its address, view, filter, loaded rows and scroll. The same holds with rows ticked in a list with bulk actions, such as Inventory's Assets: they stay ticked.
 - [ ] A click on a reference, or Enter with it focused, opens the item in the same tab. Ticking a row, editing a cell and opening a "…" menu open nothing.
-- [ ] Hide or move Reference so another column comes first: that column's cell is a link too, and Reference stays one. Tab stops only at the first of the two.
+- [ ] Move Reference so another column comes first: that column's cell is a link too, and Reference stays one. Tab stops only at the first of the two. With Reference hidden, the first column's cell is the only link.
 - [ ] In the Items manual process, picking an item still gives the step's result: its rows are buttons and right-clicking one offers no link.
 - [ ] Typing `/items/I-5`, whose date, asset and assignee are empty, opens its page with no details block at all: no label stands above nothing.
 - [ ] "New asset" opens a dialog over the page, titled "New asset", with the name field focused and Cancel then Save at the bottom right.
