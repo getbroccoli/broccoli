@@ -24,6 +24,7 @@ export {
   recordsHandle,
   seedOwnWeek,
   seedTermsPeriods,
+  seedTermsWeek,
   seedWorkingPattern,
   SETUP_HOLDER,
   signedIn,
@@ -41,6 +42,7 @@ export { timeOffPolicyRepository } from "../../src/db";
 export { ADMIN, OWNER } from "./securityContexts";
 export { allowanceInputs, balanceOf, calculatedRowsOf, onTopPolicy } from "./allowanceCalculator";
 export { allowanceIdentitySums, allowanceSnapshot } from "./allowanceSnapshot";
+export { seedCarryOverEmployee, TEN_DAYS_UNTIL_MARCH } from "./carryOver";
 export { leaveRequestSetup, pendingRequest } from "./leaveRequests";
 export {
   type Drafts,
@@ -71,14 +73,13 @@ export { storedTextProbe } from "./storedTextProbe";
 export { recordCloneService, termsPublishService, termsService } from "./termsService";
 export { demoFillService } from "./timeOffParts";
 export {
-  type AllowanceLine,
   allowanceService,
   bookTimeOffService,
-  deleteAllEmployees,
+  carryOverService,
+  clearWorkspace,
   giveDefaultTermsStatutoryMinimum,
   giveTermsPolicies,
   ownTimeOffRulesService,
-  readAllowances,
   readTermsPolicies,
   readTermsPolicyVersions,
   seedAnnualLeaveAllowance,
@@ -89,6 +90,7 @@ export {
   transactWithTimeOffEvents,
   whosOutService,
 } from "./timeOffService";
+export { type AllowanceLine, readAllowances } from "./readAllowances";
 export {
   readOwnPatternAssignments,
   readTimeOffTerms,

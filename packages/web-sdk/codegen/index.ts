@@ -45,4 +45,8 @@ const TYPES_CONFIG = {
   scalars: { Date: "string", DateTime: "string", JSON: "unknown" },
 };
 
-const TYPE_POLICIES_PLUGIN = fileURLToPath(new URL("typePolicies.ts", import.meta.url));
+// Source checks the TypeScript sibling; the published build checks the JavaScript sibling.
+const pluginExtension = import.meta.url.endsWith(".ts") ? "ts" : "js";
+const TYPE_POLICIES_PLUGIN = fileURLToPath(
+  new URL(`typePolicies.${pluginExtension}`, import.meta.url),
+);

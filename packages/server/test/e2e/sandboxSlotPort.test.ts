@@ -1,3 +1,4 @@
+// @module-tag slow
 import { access } from "node:fs/promises";
 import { once } from "node:events";
 import { connect, createServer, type AddressInfo } from "node:net";

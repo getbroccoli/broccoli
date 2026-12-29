@@ -42,7 +42,7 @@ jobs:
       contents: read
       id-token: write
     container:
-      image: node:24.21.0-bookworm
+      image: node:26.15.0-bookworm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,6 +52,7 @@ jobs:
           standalone: true
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo build --filter @getbroccoli/sdk --filter @getbroccoli/web-sdk
+      - run: node .github/scripts/checkPackedExports.mjs
       # npm logs each package's provenance in Sigstore's transparency log, which sometimes answers
       # 500. A retry is safe: packages already published are skipped.
       - run: |

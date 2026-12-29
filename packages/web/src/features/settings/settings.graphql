@@ -1,3 +1,38 @@
+query AiSettings {
+  setup {
+    id
+    ai {
+      id
+      source
+      receiptReading {
+        allowed
+        available
+      }
+    }
+  }
+}
+
+mutation SetReceiptReading($input: AiReceiptReadingInput!) {
+  system {
+    setReceiptReading(input: $input) {
+      ai {
+        id
+        receiptReading {
+          allowed
+          available
+        }
+        suggestsReceiptReading
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
 query EmailSettings {
   setup {
     id
@@ -17,6 +52,7 @@ mutation SaveMailSettings($input: MailSettingsInput!) {
         id
         passwordResetByEmail
         inviteDelivery
+        inviteOrigin
         mail {
           id
           source

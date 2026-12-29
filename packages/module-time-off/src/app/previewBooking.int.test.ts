@@ -4,6 +4,7 @@ import {
   giveTermsPolicies,
   OWNER,
   readAllowances,
+  seedCarryOverEmployee,
   test,
   bookTimeOffService,
   whosOutService,
@@ -101,6 +102,7 @@ test("previews two full days and a morning without booking or changing the balan
         remainingAfter: 17.5,
         usedBefore: 0,
         usedAfter: 2.5,
+        expiringCarriedOver: null,
       },
     ],
   });
@@ -187,6 +189,7 @@ test("previews separate leave years without creating next year's allowance", asy
       remainingAfter: 16,
       usedBefore: 0,
       usedAfter: 4,
+      expiringCarriedOver: null,
     },
     {
       periodStart: "2027-01-01",
@@ -196,6 +199,7 @@ test("previews separate leave years without creating next year's allowance", asy
       remainingAfter: 19,
       usedBefore: 0,
       usedAfter: 1,
+      expiringCarriedOver: null,
     },
   ]);
   expect(await readAllowances(orm, person.employeeId)).toEqual(before);
@@ -264,3 +268,25 @@ test("books the cost shown by the preview", async ({ orm, seed, transact }) => {
   expect(preview.cost).toBe(4.5);
   expect(booked.cost).toBe(preview.cost);
 });
+
+test.for([
+  { today: "2027-01-04", date: "2027-04-06", expiring: { days: 5.5, date: "2027-03-31" } },
+  { today: "2027-01-04", date: "2027-03-31", expiring: null },
+  { today: "2027-04-02", date: "2027-04-06", expiring: null },
+])(
+  "on $today, previewing leave on $date warns of expiring days: $expiring",
+  async ({ today, date, expiring }, { orm, seed, transact }) => {
+    const person = await seedCarryOverEmployee(orm, seed, transact);
+    await person.nightlyJob("2027-01-01");
+    await person.nightlyJob(today);
+
+    const preview = await bookTimeOffService(orm, { today }).previewBooking(OWNER, {
+      employeeId: person.employeeId,
+      timeOffTypeId: person.timeOffTypeId,
+      startDate: date,
+      endDate: date,
+    });
+
+    expect(preview.balances).toMatchObject([{ expiringCarriedOver: expiring }]);
+  },
+);

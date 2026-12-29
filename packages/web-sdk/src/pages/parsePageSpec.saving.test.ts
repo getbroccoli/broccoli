@@ -5,6 +5,10 @@ import { parsePageSpec } from "./index";
 const record = { recordType: "acme.fleet.Job", recordId: { $state: "/steps/board/values/jobId" } };
 const listProps = { recordType: "acme.fleet.Job", columns: ["truck", "driver", "status"] };
 const save = { action: "call", params: { name: "acme.fleet.save", values: {} } };
+const createJob = {
+  action: "createRecord",
+  params: { recordType: "acme.fleet.Job", values: { $state: "/draft" } },
+};
 const checkState = { $bindState: "/checked" };
 
 it("accepts saving one form field on change", () => {
@@ -57,6 +61,22 @@ it("refuses saveField on a form's Save button", () => {
   );
 });
 
+it("accepts creating a record from a form's state on a button press", () => {
+  const button = {
+    type: "Button",
+    props: { label: "Add job" },
+    on: { press: createJob },
+  };
+
+  expect(appElement(button).problem).toBeNull();
+});
+
+it("refuses creating a record on a form's change", () => {
+  expect(appElement({ ...form(edit), on: { change: createJob } }).problem).toBe(
+    "element part runs action createRecord, which only a Button's press can run.",
+  );
+});
+
 it("refuses params on saveField", () => {
   const element = {
     ...form(edit),
@@ -86,6 +106,11 @@ it("requires a change call when a form saves as you go", () => {
   expect(appElement(form({ ...edit, save: "as_you_go" })).problem).toContain(
     'A RecordForm with save "as_you_go" needs on.change: saveField on an app page, or call for one computed field.',
   );
+});
+
+it("refuses a change call on the fields admins add, which may be several", () => {
+  const element = { ...form({ ...edit, fields: ["custom.*"] }), on: { change: save } };
+  expect(appElement(element).problem).toContain("saves each change, so it holds one field.");
 });
 
 it("accepts a Save button for several fields", () => {

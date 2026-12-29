@@ -78,6 +78,7 @@ test("uses the latest version's balance kind when a terms' policy has ended", as
           balance: "unlimited_balance",
           bankHolidays: null,
           leaveYear: { kind: "leave_year_from_fixed_date", month: 1, day: 1 },
+          carryOver: null,
           rules: [],
         },
       },

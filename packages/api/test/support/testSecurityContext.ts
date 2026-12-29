@@ -4,8 +4,7 @@ import {
   type SecurityContext,
 } from "@getbroccoli/sdk/security";
 
-import { assembleProfiles } from "../../src/core/security";
-import type { DeclaringModule } from "./testProfiles";
+import { declaredProfiles, type DeclaringModule } from "./testProfiles";
 
 export const emptyEmployeeDirectory: EmployeeDirectory = {
   employeeIdOfUser: () => Promise.resolve(null),
@@ -20,7 +19,7 @@ export function assembledContexts(modules: readonly DeclaringModule[]): {
   ADMIN: SecurityContext;
   OWNER: SecurityContext;
 } {
-  const profiles = assembleProfiles(modules, []);
+  const profiles = declaredProfiles(modules);
   return {
     ADMIN: PrincipalSecurityContext.user(
       {

@@ -1,0 +1,45 @@
+{
+  "read": {
+    "query": "query($id: ID!) { recordsByIds(recordType: \"acme.parking.Rules\", ids: [$id], fields: [\"askToConfirm\"]) { id valuesJson } }",
+    "variables": { "id": "fa30b097-208a-4176-b00c-23d6f00f4598" },
+    "allowed": {
+      "person": "Laura Simmons",
+      "body": {
+        "data": {
+          "recordsByIds": [
+            {
+              "id": "fa30b097-208a-4176-b00c-23d6f00f4598",
+              "valuesJson": { "askToConfirm": true }
+            }
+          ]
+        }
+      }
+    },
+    "denied": {
+      "person": "Sophie Turner",
+      "body": {
+        "data": null,
+        "errors": [{ "path": ["recordsByIds"], "extensions": { "code": "FORBIDDEN" } }]
+      }
+    }
+  },
+  "write": {
+    "query": "mutation($input: AppPageCallInput!) { appPages { call(input: $input) { error { __typename } } } }",
+    "variables": {
+      "input": {
+        "action": "acme.parking.saveRules",
+        "valuesJson": {
+          "rulesId": "fa30b097-208a-4176-b00c-23d6f00f4598",
+          "askToConfirm": false
+        }
+      }
+    },
+    "denied": {
+      "person": "Sophie Turner",
+      "body": {
+        "data": null,
+        "errors": [{ "path": ["appPages", "call"], "extensions": { "code": "FORBIDDEN" } }]
+      }
+    }
+  }
+}

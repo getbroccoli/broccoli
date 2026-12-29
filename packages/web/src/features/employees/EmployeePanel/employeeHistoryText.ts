@@ -1,7 +1,8 @@
 import { DAY_FIELDS, shortDate, type WeekMinutes, weekSummary } from "@getbroccoli/web-sdk/terms";
 
-import type { BankHolidayCalendar } from "@/__generated__/graphql";
-import { calendarName } from "@/features/termsDisplay";
+import type { DocumentVisibility } from "@/__generated__/graphql";
+import { visibilityText } from "@/features/documents";
+import { changedHolidays } from "@/features/termsDisplay";
 import { t } from "@/i18n";
 import { personHistoryParts } from "./moduleParts";
 
@@ -22,7 +23,10 @@ export function employeeChangeSentence({
   oldLabel?: string | null;
   newLabel?: string | null;
 }): string | null {
-  if (field === "workingWeek") return weekSentence(oldValue, newValue);
+  if (field === "workingWeek") return weekSentence(oldValue, newValue, newLabel);
+  if (field === "bankDetails") return t("people.history.bankDetailsChanged");
+  if (field === "avatar") return t("people.history.photoChanged");
+  if (field === "documentVisibility") return visibilitySentence(oldLabel, newLabel);
   const fromModule = personHistoryParts
     .allParts()
     .map(({ changedAs }) => changedAs({ field, oldValue, newValue, oldLabel, newLabel }))
@@ -46,11 +50,27 @@ export function employeeChangeSentence({
   );
 }
 
+/** A change of who can see a document, whose labels are visibilities; null when it is hidden. */
+function visibilitySentence(
+  oldLabel: string | null | undefined,
+  newLabel: string | null | undefined,
+): string | null {
+  if (!newLabel) return null;
+  return t("people.history.documentVisibilityChanged", {
+    from: visibilityText((oldLabel ?? null) as DocumentVisibility | null),
+    to: visibilityText(newLabel as DocumentVisibility),
+  });
+}
+
 /**
  * A change to the person's own week: given, changed, given back to the terms, or a planned change
  * cancelled (no new value).
  */
-function weekSentence(oldValue: string | null, newValue: string | null): string | null {
+function weekSentence(
+  oldValue: string | null,
+  newValue: string | null,
+  calendarName: string | null | undefined,
+): string | null {
   const before = parseWeekChange(oldValue);
   const after = parseWeekChange(newValue);
   if (!after) {
@@ -60,9 +80,7 @@ function weekSentence(oldValue: string | null, newValue: string | null): string 
   if (!after.week) return t("ownWeek.history.back", { date });
   const week = [
     weekSummary(minutesOf(after.week.minutes)),
-    t("people.panel.terms.bankHolidays", {
-      calendar: calendarName(after.week.bankHolidayCalendar.toUpperCase() as BankHolidayCalendar),
-    }),
+    changedHolidays(after.week.bankHolidayCalendar, calendarName),
   ].join(" · ");
   return t(before?.week ? "ownWeek.history.changed" : "ownWeek.history.gave", { week, date });
 }
@@ -83,7 +101,6 @@ function minutesOf(minutes: readonly number[]): WeekMinutes {
   ) as WeekMinutes;
 }
 
-/** A terms change's stored value: the terms and the date it applies from. */
 /** A terms change's stored value: the terms, null for none, and the date it applies from. */
 function parseMove(value: string | null): { termsId: string | null; startDate: string } | null {
   return value === null

@@ -4,7 +4,7 @@ import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 
 import type { PermissionProfile } from "../../cache";
 import { groupsOf, type EditorItem, type EditorSelection } from "../editorItems";
-import type { Ticks } from "../profileGrid";
+import type { ProfileGrant, Ticks } from "../profileGrid";
 import { ObjectList } from "./ObjectList";
 import { ObjectPanel, type ChangeTicks } from "./ObjectPanel";
 
@@ -17,6 +17,8 @@ type Props = {
   operations: readonly OperationEntry[];
   /** The draft's ticks by object, which the list's summaries follow as boxes are ticked. */
   ticks: Record<string, Ticks>;
+  /** The draft's record-restricted and other grants, kept beside the grid. */
+  extraGrants: readonly ProfileGrant[];
   /** A built-in's code ticks by object; empty for a custom profile. */
   codeTicks: Record<string, Ticks>;
   profile: PermissionProfile | null;
@@ -24,6 +26,7 @@ type Props = {
   allowed: readonly string[];
   disabled: boolean;
   onChange: ChangeTicks;
+  onRemoveExtraGrant: (grant: ProfileGrant) => void;
   onToggle: (operation: string, allowed: boolean) => void;
   onReset: (operation: string) => void;
 };
@@ -37,11 +40,13 @@ export function ObjectBrowser({
   objects,
   operations,
   ticks,
+  extraGrants,
   codeTicks,
   profile,
   allowed,
   disabled,
   onChange,
+  onRemoveExtraGrant,
   onToggle,
   onReset,
 }: Props) {
@@ -56,7 +61,7 @@ export function ObjectBrowser({
     // At 390 px the panel sits below the list, so picking an item brings it into view.
     panel.current?.scrollIntoView({ block: "nearest" });
   };
-  const draft = { ticks, operations: allowed };
+  const draft = { ticks, operations: allowed, extraGrants };
   const groups = groupsOf(objects, operations, draft, false);
   const shownGroups = hideNoAccess ? groupsOf(objects, operations, draft, true) : groups;
   const chosen = groups
@@ -82,10 +87,13 @@ export function ObjectBrowser({
           <ObjectPanel
             caption={caption}
             object={object}
+            objects={objects}
             ticks={ticks[object.object] ?? {}}
+            extraGrants={extraGrants}
             codeTicks={codeTicks[object.object]}
             disabled={disabled}
             onChange={onChange}
+            onRemoveExtraGrant={onRemoveExtraGrant}
           />
         )}
         {operation && (

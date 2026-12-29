@@ -8,7 +8,7 @@ import { createRecordHistoryService, parseChangeReason } from "../../records";
 import { taskRepository } from "../db";
 import type { Task } from "../domain";
 import { DIRECT_EDIT } from "./createTasks";
-import { lockVisible } from "./taskService";
+import { lockVisible } from "./taskCompletion";
 
 /** A task's custom field values, which its assignee and the person who asked change while it is to do. */
 export interface TaskFieldsService {

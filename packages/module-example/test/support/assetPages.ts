@@ -1,5 +1,5 @@
 import type { Orm } from "@getbroccoli/sdk/db";
-import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
+import { PERMISSION_PROFILES, type SecurityContext } from "@getbroccoli/sdk/security";
 import {
   checkAppPages,
   createAppPageService,
@@ -9,11 +9,14 @@ import {
   employeesHandle,
   recordsHandle,
   signedIn,
+  testTransactor,
   transactor,
   type TestSeed,
 } from "@getbroccoli/api/testing";
 
 import { exampleModule } from "../../src";
+
+const ASSET_TYPE = "acme.example.Asset";
 
 export function assetPages(
   orm: Orm,
@@ -58,5 +61,29 @@ export function assetPages(
       ]),
     ),
   };
-  return { service, ports, as, grantsOf, profiles, bus, recordTypes: module.recordTypes };
+  const { recordTypes } = module;
+  const records = recordsHandle(orm, recordTypes);
+  const transact = testTransactor(orm);
+  return {
+    service,
+    ports,
+    as,
+    grantsOf,
+    profiles,
+    bus,
+    recordTypes,
+    /** Adds an asset as the page's Save does. */
+    addAsset: (ctx: SecurityContext, name: string) =>
+      transact((tx) => records.create(ctx, tx, { recordType: ASSET_TYPE, values: { name } })),
+    /** Renames an asset as its page's title form does. */
+    renameAsset: (ctx: SecurityContext, recordId: string, name: string) =>
+      transact((tx) =>
+        records.saveField(ctx, tx, {
+          recordType: ASSET_TYPE,
+          recordId,
+          field: "name",
+          value: name,
+        }),
+      ),
+  };
 }

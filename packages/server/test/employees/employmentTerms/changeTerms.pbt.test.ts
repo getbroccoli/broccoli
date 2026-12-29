@@ -35,7 +35,7 @@ test("property: a move does what its preview shows, and allowances stay up to da
       await seedTermsWeek(orm, {
         termsId: scotland,
         minutes: [480, 480, 480, 480, 0, 0, 0],
-        bankHolidayCalendar: "scotland",
+        bankHolidayCalendar: "GB-SCT",
         startDate: "2000-01-01",
       });
       const employee = await seed.employee({ startDate: who.startDate });

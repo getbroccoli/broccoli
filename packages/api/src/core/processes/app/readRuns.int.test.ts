@@ -239,6 +239,24 @@ test("reset removes runs, turns built-in processes on and other processes off", 
   expect(reset.find(({ key }) => key === WELCOME_NEW_STARTER)).toMatchObject({ turnedOnAt: null });
 });
 
+test("reset brings back the shipped version of a ready-made process", async ({ orm, transact }) => {
+  const processes = processService(orm);
+  await processes.builder.saveDraft(ADMIN, {
+    processKey: WELCOME_NEW_STARTER,
+    name: "Welcome",
+    description: "",
+    definition: eventProcess("employees.added"),
+  });
+  await processes.builder.publishDraft(ADMIN, WELCOME_NEW_STARTER);
+
+  await transact((tx) => processes.resetProcesses(ADMIN, tx));
+
+  const listed = await processes.listProcesses(ADMIN);
+  const restored = listed.find(({ key }) => key === WELCOME_NEW_STARTER);
+  expect(restored).toMatchObject({ name: "Welcome a new starter", activeVersion: { version: 1 } });
+  expect(restored?.description).toContain("Welcomes a new person");
+});
+
 function seedReview(orm: Orm, followUpAssignee: "subject" | "subjects_manager") {
   const definition = eventProcess("employees.added");
   const followUp = definition.steps[0]!;

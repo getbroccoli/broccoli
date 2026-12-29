@@ -1,9 +1,6 @@
-import {
-  createBankHolidayService,
-  createStaticBankHolidaySource,
-} from "../../src/modules/bankHolidays";
+import { createHolidayService } from "../../src/modules/holidays";
 
-/** The bank holiday reads over the dates shipped with the code. */
+/** The holidays every workspace has. */
 export function bankHolidayService() {
-  return createBankHolidayService({ bankHolidaySource: createStaticBankHolidaySource() });
+  return createHolidayService();
 }

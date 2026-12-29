@@ -84,7 +84,7 @@ test("refuses an unknown join", () => {
 });
 
 function welcomeDefinition(
-  resultForm: unknown = null,
+  resultForm: StoredTaskStep["task"]["resultForm"] = null,
 ): StoredProcessDefinition & { steps: StoredTaskStep[] } {
   const task: StoredTaskStep["task"] = {
     assignee: { kind: "subject" },
@@ -119,7 +119,7 @@ function welcomeDefinition(
   };
 }
 
-const choiceForm = {
+const choiceForm: StoredTaskStep["task"]["resultForm"] = {
   kind: "choice",
   options: [
     { code: "yes", label: "Yes" },

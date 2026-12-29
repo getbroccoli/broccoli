@@ -52,8 +52,11 @@ export async function saveTimeOffStop(
       if (!inForce) {
         throw invalidInput([{ field: "timeOffTypeId", code: "not_offered" }]);
       }
-      const { balance, bankHolidays, leaveYear, rules } = versionOf(policies, inForce.versionId);
-      return { version: { balance, bankHolidays, leaveYear, rules }, stops: true };
+      const { balance, bankHolidays, leaveYear, carryOver, rules } = versionOf(
+        policies,
+        inForce.versionId,
+      );
+      return { version: { balance, bankHolidays, leaveYear, carryOver, rules }, stops: true };
     }),
   );
   logger.info(

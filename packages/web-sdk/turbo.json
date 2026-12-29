@@ -7,13 +7,14 @@
       "inputs": [
         "codegen.ts",
         "codegen/**",
+        "!codegen/dist/**",
         "!codegen/**/*.test.ts",
         "src/**/*.graphql",
         "$TURBO_ROOT$/packages/api/src/**/*.graphql"
       ]
     },
     // These need the generated core types, not the API's own build or typecheck.
-    "build": { "dependsOn": ["codegen"] },
+    "build": { "dependsOn": ["codegen"], "outputs": ["dist/**", "codegen/dist/**"] },
     "typecheck": { "dependsOn": ["codegen"] },
     "lint": { "dependsOn": ["codegen"] },
     "test": { "dependsOn": ["codegen"] }

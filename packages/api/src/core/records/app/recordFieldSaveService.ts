@@ -1,10 +1,8 @@
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
-import { getTableColumns } from "drizzle-orm";
-import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
-import { eq, ormOf, type Tx } from "@getbroccoli/sdk/db";
+import type { Tx } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import type {
-  FieldDescription,
+  Records,
   RecordStorage,
   RecordType,
   RecordTypeRegistration,
@@ -12,16 +10,33 @@ import type {
 } from "@getbroccoli/sdk/records";
 import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
+import { inSavepoint } from "../../db";
 import { lockRecordRow } from "../db";
-import { editableFieldsOf } from "../domain";
+import { editableFieldsOf, fieldLimitRefusal, recordFacts } from "../domain";
+import {
+  cannotChange,
+  refusedValues,
+  requireEditable,
+  storageRefusal,
+  unknownField,
+} from "./recordFieldRights";
+import {
+  type FieldColumns,
+  columnsOfField,
+  lockColumnsOf,
+  writeFieldColumns,
+} from "./recordFieldColumns";
 import { createRecordHistoryService, type RecordHistoryService } from "./recordHistoryService";
 import {
   type FieldValueChange,
+  type FieldValueReader,
+  type WritableFieldDescription,
   historyChangeOf,
   labelsOf,
   normalizeFieldValue,
   sameFieldValue,
   storedFieldValue,
+  writableDescriptionOf,
 } from "./recordFieldValue";
 import { recordSourceOf } from "./recordSourceOf";
 
@@ -30,10 +45,10 @@ export interface RecordFieldSaveService {
   /**
    * Saves one plain field inside `tx`: refuses a connected agent without write scope, then locks the
    * row and judges the type's `editableFields` and the caller's `editableIds` or grants on it; a
-   * record that is gone or not the caller's is refused alike, as a field they cannot change. It then
-   * validates the value by the field's kind, leaving an unchanged value alone, writes the column,
-   * appends one UPDATED history line with EDITED_DIRECTLY, and calls the type's `fieldSaved` in the
-   * same transaction.
+   * record that is gone or not the caller's is refused alike, as a field they cannot change, and so
+   * is a field the type hides from them. It then validates the value by the field's kind,
+   * leaving an unchanged value alone, writes the column, appends one UPDATED history line with
+   * EDITED_DIRECTLY, and calls the type's `fieldSaved` in the same transaction.
    */
   saveField: (
     ctx: SecurityContext,
@@ -56,15 +71,18 @@ export function createRecordFieldSaveService({
   recordTypes,
   employees,
   logger,
+  securityForWrite,
 }: {
   recordTypes: () => RecordTypeRegistry;
   employees: Employees;
   logger: Logger;
+  securityForWrite: Records["securityForWrite"];
 }): RecordFieldSaveService {
   const dependencies = {
     recordTypes,
     employees,
     logger,
+    securityForWrite,
     history: createRecordHistoryService(),
   };
   return {
@@ -75,11 +93,12 @@ export function createRecordFieldSaveService({
   };
 }
 
-/** What a save reads and writes with: the registry, people, log and history. */
+/** What a save reads and writes with: the registry, people, log, transaction binding and history. */
 type Dependencies = {
   recordTypes: () => RecordTypeRegistry;
   employees: Employees;
   logger: Logger;
+  securityForWrite: Records["securityForWrite"];
   history: RecordHistoryService;
 };
 
@@ -97,22 +116,31 @@ async function save(
   const source = sourceOf(registry, recordType, recordId, sent);
   try {
     requireAgentWriteScope(ctx);
-    const current = await lockRecordRow(tx, source.storage, source.id);
-    if (!current) throw cannotChange(source.label, sent[0]?.[0] ?? "");
-    await requireEditable(
-      ctx,
-      source,
-      sent.map(([field]) => field),
+    const checked = dependencies.securityForWrite(ctx, tx);
+    const current = await lockRecordRow(
+      tx,
+      source.storage,
+      source.id,
+      lockColumnsOf(source.fields),
     );
-    const changed = await changedFieldsOf(dependencies, ctx, registry, source, sent, current);
+    if (!current) throw cannotChange(source.label, sent[0]?.[0] ?? "");
+    const fields = sent.map(([field]) => field);
+    const before = await requireEditable(checked, tx, source, fields);
+    const reader = { ctx: checked, tx, registry, employees: dependencies.employees };
+    const changed = await changedFieldsOf(reader, source, sent, current);
     if (changed.length === 0) return;
-    await writeFields(tx, source.storage, source.id, changed);
+    await writeAndCheckDestination(checked, tx, source, fields, changed, before);
     await appendHistory(dependencies, ctx, tx, registry, source, recordType, changed);
     for (const change of changed) {
       await callFieldSaved(ctx, tx, source.registration, source.id, change);
     }
     logger.info(
-      { recordType, recordId: source.id, fields: fieldNamesOf(changed), outcome: "pending_commit" },
+      {
+        recordType,
+        recordId: source.id,
+        fields: changed.map(({ description }) => description.name),
+        outcome: "pending_commit",
+      },
       "Record field changes pending commit",
     );
   } catch (error) {
@@ -121,59 +149,60 @@ async function save(
   }
 }
 
-/** The fields whose value changed, each normalized as its column stores it. */
+/**
+ * The fields whose value changed, each normalized as its column stores it. One past its field's
+ * limits is refused; an unchanged value from before the limit is not.
+ */
 async function changedFieldsOf(
-  { employees }: Dependencies,
-  ctx: SecurityContext,
-  registry: RecordTypeRegistry,
+  reader: FieldValueReader,
   source: RecordSource,
   sent: readonly (readonly [string, unknown])[],
   current: Record<string, unknown>,
 ): Promise<ChangedField[]> {
   const normalized = await Promise.all(
-    source.fields.map(async ({ description, column }, index) => ({
+    source.fields.map(async ({ description, columns }, index) => ({
       description,
-      column,
+      columns,
       oldValue: storedFieldValue(description.kind, current[description.name]),
-      newValue: await normalizeFieldValue(ctx, registry, employees, description, sent[index]![1]),
+      newValue: await normalizeFieldValue(reader, description, sent[index]![1]),
     })),
   );
-  return normalized.filter(
+  const changed = normalized.filter(
     ({ description, oldValue, newValue }) => !sameFieldValue(description.kind, oldValue, newValue),
   );
-}
-
-/** Writes each changed field's column in one row update, under the row's lock. */
-async function writeFields(
-  tx: Tx,
-  storage: RecordStorage,
-  id: string,
-  changed: readonly ChangedField[],
-): Promise<void> {
-  const table: PgTable = storage.table;
-  const properties = propertyKeysOf(table);
-  await ormOf(tx)
-    .update(table)
-    .set(
-      Object.fromEntries(
-        changed.map(({ column, newValue }) => [
-          // Drizzle sets a column by its property key, not its SQL name.
-          properties.get(column) ?? column.name,
-          newValue,
-        ]),
-      ),
-    )
-    .where(eq(storage.id, id));
-}
-
-/** Each column of the table under the property key Drizzle sets it by. */
-function propertyKeysOf(table: PgTable): Map<AnyPgColumn, string> {
-  return new Map(
-    Object.entries(getTableColumns(table)).map(([property, column]) => [
-      column as AnyPgColumn,
-      property,
-    ]),
+  const refusals = changed.flatMap(
+    ({ description, newValue }) => fieldLimitRefusal(description, newValue) ?? [],
   );
+  if (refusals.length > 0) throw refusedValues(refusals);
+  return changed;
+}
+
+/** A refused write or property change rolls back even if the caller continues the transaction. */
+async function writeAndCheckDestination(
+  ctx: SecurityContext,
+  tx: Tx,
+  { registration, storage, id, label }: RecordSource,
+  fields: readonly string[],
+  changed: readonly ChangedField[],
+  before: Awaited<ReturnType<typeof requireEditable>>,
+): Promise<void> {
+  await inSavepoint(tx, async (pending) => {
+    try {
+      await writeFieldColumns(pending, storage, id, changed);
+    } catch (error) {
+      const descriptions = changed.map(({ description }) => description);
+      throw storageRefusal(error, { label, storage }, descriptions) ?? error;
+    }
+    if (!before || !("permissions" in registration) || !registration.property) return;
+    // The property's expression can depend on several columns or database normalization.
+    const after = await recordFacts(registration, id, pending);
+    if (!after) throw cannotChange(label, fields[0] ?? "");
+    if (after.storedValue !== before.storedValue) {
+      await ctx.requireWrite(registration.permissions.object, [after.subject], fields, {
+        record: after.record,
+      });
+    }
+  });
 }
 
 /** Appends one UPDATED history line for every changed field, with its labels. */
@@ -186,7 +215,7 @@ async function appendHistory(
   recordType: RecordType,
   changed: readonly ChangedField[],
 ): Promise<void> {
-  const labels = await labelsOf(ctx, tx, registry, employees, changed);
+  const labels = await labelsOf({ ctx, tx, registry, employees }, changed);
   const changes = changed.map(({ description, oldValue, newValue }) =>
     historyChangeOf(description, oldValue, newValue, labels),
   );
@@ -198,37 +227,18 @@ async function appendHistory(
   });
 }
 
-/** Refuses a field the caller may not change: by the type's own rule, or by their update grant. */
-async function requireEditable(
-  ctx: SecurityContext,
-  source: RecordSource,
-  fields: readonly string[],
-): Promise<void> {
-  const { registration, id, label } = source;
-  if ("readableIds" in registration) {
-    const editable = registration.editableIds
-      ? await registration.editableIds(ctx, [id])
-      : new Set<string>();
-    if (!editable.has(id)) throw cannotChange(label, fields[0] ?? "");
-    return;
-  }
-  const subject = (await registration.subjectsOf([id])).get(id);
-  if (!subject) throw cannotChange(label, fields[0] ?? "");
-  await ctx.requireWrite(registration.permissions.object, [subject], fields);
-}
-
 /** A record type's table, its record's canonical id, and the fields to save with their columns. */
 interface RecordSource {
   registration: RecordTypeRegistration;
   storage: RecordStorage;
   id: string;
   label: string;
-  fields: readonly { description: FieldDescription; column: AnyPgColumn }[];
+  fields: readonly { description: WritableFieldDescription; columns: FieldColumns }[];
 }
 
-/** A field whose value changed, under its column, with the values before and after. */
+/** A field whose value changed, under its columns, with the values before and after. */
 interface ChangedField extends FieldValueChange {
-  column: AnyPgColumn;
+  columns: FieldColumns;
 }
 
 /** Reads and refuses the type's storage, its editable fields and each field's column. */
@@ -249,15 +259,13 @@ function sourceOf(
   const editable = editableFieldsOf(registration);
   const unknown = names.find((field) => !editable.includes(field));
   if (unknown !== undefined) {
-    throw new ApplicationError("INVALID_INPUT", `${label} has no field called ${unknown}.`, [
-      { field: unknown, code: "unknown" },
-    ]);
+    throw unknownField(label, unknown);
   }
   const fields = sent.map(([field]) => {
-    const description = port.fields.find((each) => each.name === field);
-    const column = storage.columns[field];
-    if (!description || !column) throw cannotChange(label, field);
-    return { description, column };
+    const description = writableDescriptionOf(port.fields.find((each) => each.name === field));
+    const columns = description ? columnsOfField(storage, field, description.kind) : undefined;
+    if (!description || !columns) throw cannotChange(label, field);
+    return { description, columns };
   });
   return { registration, storage, id, label, fields };
 }
@@ -285,17 +293,6 @@ async function callFieldSaved(
       { field: description.name, code: "refused", message },
     ]);
   }
-}
-
-/** A refusal naming the field the caller cannot change. */
-function cannotChange(label: string, field: string): ApplicationError {
-  return new ApplicationError("INVALID_INPUT", `You can't change this ${label.toLowerCase()}.`, [
-    { field, code: "not_editable" },
-  ]);
-}
-
-function fieldNamesOf(changed: readonly ChangedField[]): string[] {
-  return changed.map(({ description }) => description.name);
 }
 
 /** Logs why a save left the record unchanged, with ids and outcomes only. */

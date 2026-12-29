@@ -24,7 +24,7 @@ enum ModuleStopReason {
   DEPENDENCY_OFF
 }
 
-"A module an admin may turn off and on in Settings › Modules."
+"A module an admin may turn off and on in Settings › Manage modules."
 type OptionalModule {
   moduleId: String!
   "From the module id, such as `Time off`."

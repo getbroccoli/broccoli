@@ -1,7 +1,6 @@
 import { useRef, type ReactNode } from "react";
 import { cn, Toaster } from "@getbroccoli/web-sdk/ui";
 
-import { ActingAsBanner } from "@/features/actingAs";
 import { DemoBanner } from "@/features/demo";
 
 import { LeftNav } from "./LeftNav";
@@ -10,33 +9,30 @@ import { useInSettings } from "./useInSettings";
 
 type Props = {
   children: ReactNode;
-  /** What the person's agent is doing, shown at the Your agent menu dot on other pages. */
-  agentActivity: ReactNode;
 };
 
 /**
  * The full-height app frame: navigation above or beside the Canvas, a card that
  * owns its own scroll. The document itself never scrolls.
  */
-export function AppShell({ children, agentActivity }: Props) {
+export function AppShell({ children }: Props) {
   const main = useRef<HTMLElement>(null);
   const inSettings = useInSettings();
   useFocusHeadingOnNavigation(main);
 
   return (
     <div className="flex h-full flex-col">
-      <ActingAsBanner />
       <div
         className={cn(
           "surface-grain flex min-h-0 w-full flex-1 flex-col overflow-hidden transition-colors duration-500 motion-reduce:transition-none md:flex-row",
           inSettings ? "bg-settings-backdrop" : "bg-app-backdrop",
         )}
       >
-        <LeftNav agentActivity={agentActivity} />
+        <LeftNav />
         <main ref={main} className="flex min-h-0 min-w-0 flex-1 p-2 pt-0 md:p-3">
           <div
             className={cn(
-              "w-full scroll-pt-[var(--page-header-height,0px)] overflow-y-auto rounded-2xl border border-border bg-card transition-shadow duration-500 motion-reduce:transition-none",
+              "w-full scroll-pt-[var(--page-header-height,0px)] [@media(max-height:500px)]:scroll-pt-0 overflow-y-auto rounded-2xl border border-border bg-card transition-shadow duration-500 motion-reduce:transition-none",
               // In Settings the card lifts off the darker backdrop.
               inSettings
                 ? "shadow-[0_1px_3px_rgba(33,30,23,0.06),0_18px_50px_rgba(33,30,23,0.12)]"

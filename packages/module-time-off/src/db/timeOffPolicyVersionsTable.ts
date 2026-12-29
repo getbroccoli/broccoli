@@ -5,6 +5,7 @@ import {
   foreignKey,
   index,
   integer,
+  numeric,
   pgTable,
   text,
   unique,
@@ -12,6 +13,7 @@ import {
   uuid,
 } from "@getbroccoli/sdk/db";
 
+import { carryOverChecks } from "./carryOverChecks";
 import { timeOffPolicies } from "./timeOffPoliciesTable";
 
 /**
@@ -44,6 +46,11 @@ export const timeOffPolicyVersions = pgTable(
     }),
     leaveYearStartMonth: integer("leave_year_start_month"),
     leaveYearStartDay: integer("leave_year_start_day"),
+    /** The most unused days a leave year passes on: 0 none, null no limit or no allowance. */
+    carryOverMaxDays: numeric("carry_over_max_days"),
+    /** The last day carried days can be used, both null when they do not expire. */
+    carryOverExpiryMonth: integer("carry_over_expiry_month"),
+    carryOverExpiryDay: integer("carry_over_expiry_day"),
   },
   (table) => [
     // Named here: the generated name would pass Postgres's 63-character limit.
@@ -92,5 +99,6 @@ export const timeOffPolicyVersions = pgTable(
         case when ${table.leaveYearStartMonth} = 2 then 28
           when ${table.leaveYearStartMonth} in (4, 6, 9, 11) then 30 else 31 end`,
     ),
+    ...carryOverChecks(table),
   ],
 );

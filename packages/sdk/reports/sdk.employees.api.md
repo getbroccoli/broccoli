@@ -100,8 +100,11 @@ export interface EmployeePageArgs extends PageArgs {
 export interface Employees {
     list(ctx: SecurityContext, args: EmployeePageArgs): Promise<Connection<Employee>>;
     read(ctx: SecurityContext, employeeIds: readonly string[]): Promise<Map<string, Employee>>;
+    readLeavingDates(ctx: SecurityContext, employeeIds: readonly string[]): Promise<Map<string, CalendarDate>>;
+    readLocations(ctx: SecurityContext, locationIds: readonly string[]): Promise<Map<string, Location>>;
     setUpTerms(ctx: SecurityContext, tx: Tx, setup: TermsSetup): Promise<SetUpTerms>;
     trusted(tx: Tx): TrustedEmployees;
+    withReadableEndDate(ctx: SecurityContext, employeeIds: readonly string[]): Promise<ReadonlySet<string>>;
 }
 
 // @public
@@ -128,6 +131,13 @@ export function firstReplaced<R extends Assignment>(lane: readonly R[], isReplac
 
 // @public
 export function isSameOwner(a: AssignmentOwner, b: AssignmentOwner): boolean;
+
+// @public
+export interface Location {
+    // (undocumented)
+    id: string;
+    name: string;
+}
 
 // @public
 export const locationNameSchema: z.ZodString;
@@ -353,10 +363,16 @@ export interface TrustedEmployees {
     readEmploymentPeriods(employeeIds: readonly string[]): Promise<Map<string, EmploymentPeriod[]>>;
     readTermsMemberIds(termsIds: readonly string[]): Promise<Map<string, string[]>>;
     readTermsMemberships(employeeIds: readonly string[], move?: TermsMovePreview): Promise<Map<string, TermsMembership[]>>;
+    readWhoMay(question: {
+        object: PermissionObject;
+        action: RecordAction;
+        employeeIds: readonly string[];
+    }): Promise<Map<string, Employee[]>>;
     readWorkingWeeks(input: {
         employeeIds: readonly string[];
         from: CalendarDate;
         until: CalendarDate;
+        move?: TermsMovePreview;
     }): Promise<Map<string, WorkingWeek[]>>;
 }
 

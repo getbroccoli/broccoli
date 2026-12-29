@@ -7,7 +7,7 @@ import { ApplicationError } from "@getbroccoli/sdk";
 import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 
-import { createSetupDemoService, createInstanceService, type DemoReset } from "../app";
+import { createSetupDemoService, createInstanceService, type ClearWorkspace } from "../app";
 import { SETUP_SESSION_DAYS } from "../domain";
 import { inAuthTransaction } from "./authTransaction";
 import { setSetupCookie } from "./setupCookie";
@@ -26,7 +26,7 @@ const NOT_IN_DEMO_RESET = {
  * renewing their session never takes it past the deadline, so Better Auth itself refuses
  * it afterwards.
  */
-export function demoPlugin(orm: Orm, transact: Transact, deleteAllEmployees: DemoReset) {
+export function demoPlugin(orm: Orm, transact: Transact, clearWorkspace: ClearWorkspace) {
   return {
     id: "demo",
     init: () => ({
@@ -62,7 +62,7 @@ export function demoPlugin(orm: Orm, transact: Transact, deleteAllEmployees: Dem
                 tx,
                 { userId, now: new Date() },
                 {
-                  clearPeople: deleteAllEmployees,
+                  clearWorkspace,
                   deleteOwner: async () => {
                     await internalAdapter.deleteUserSessions(userId);
                     await internalAdapter.deleteUser(userId);

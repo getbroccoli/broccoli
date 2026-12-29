@@ -27,7 +27,6 @@ const migrationsFolder = fileURLToPath(new URL("../../../../drizzle/", import.me
 const migrations = readMigrationFiles({ migrationsFolder });
 
 const upgradeTest = sandboxTest.extend<{ databaseUrl: string }>({
-  // eslint-disable-next-line no-empty-pattern -- Vitest reads fixture dependencies from this pattern.
   databaseUrl: async ({}, use) => {
     const db = await createEmptyTestDatabase(inject("testRun"));
     onTestFinished(() => db.drop());

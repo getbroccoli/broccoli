@@ -1,3 +1,4 @@
+// @module-tag slow
 import { appendFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { sql } from "@getbroccoli/sdk/db";

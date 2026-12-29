@@ -16,6 +16,7 @@
 
 <p align="center">
   <a href="https://getbroccoli.com">Website</a> ·
+  <a href="https://docs.getbroccoli.com">Documentation</a> ·
   <a href="https://getbroccoli.com/#install">Join the waitlist</a>
 </p>
 

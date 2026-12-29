@@ -25,13 +25,11 @@ export const test = baseTest.extend<{
   transact: Transact;
   fakeDecisions: FakeDecisions;
 }>({
-  // eslint-disable-next-line no-empty-pattern -- Vitest reads fixture dependencies from this pattern.
   env: async ({}, use) => {
     const env = await TestEnv.start();
     await use(env);
     await env.stop();
   },
-  // eslint-disable-next-line no-empty-pattern -- Vitest reads fixture dependencies from this pattern.
   databaseUrl: async ({}, use) => {
     const testDatabase = await createTestDatabase(inject("testRun"));
     try {
@@ -54,7 +52,6 @@ export const test = baseTest.extend<{
   transact: async ({ orm }, use) => {
     await use(testTransactor(orm));
   },
-  // eslint-disable-next-line no-empty-pattern -- Vitest reads fixture dependencies from this pattern.
   fakeDecisions: async ({}, use) => {
     const fake = await startFakeDecisions();
     try {
@@ -70,7 +67,6 @@ export const slackTest = test.extend<{
   slack: Awaited<ReturnType<typeof startFakeSlack>>;
   env: TestEnv;
 }>({
-  // eslint-disable-next-line no-empty-pattern -- Vitest reads fixture dependencies from this pattern.
   slack: async ({}, use) => {
     const slack = await startFakeSlack();
     try {

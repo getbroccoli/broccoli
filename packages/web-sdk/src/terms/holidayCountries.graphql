@@ -1,0 +1,10 @@
+query HolidayCountries {
+  holidayCountries {
+    code
+    name
+    calendars {
+      code
+      name
+    }
+  }
+}

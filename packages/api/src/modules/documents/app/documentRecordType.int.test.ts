@@ -79,6 +79,33 @@ test("a company document's access lets only a writer on all update or delete it"
   }
 });
 
+test("document access offers name and category when an update grant reaches both categories", async ({
+  orm,
+  seed,
+}) => {
+  const { ana, anaContract } = await contracts(orm, seed);
+  const editor = signedIn(orm, {
+    employeeId: ana,
+    grants: [
+      {
+        key: "document.update.categories",
+        object: "document",
+        actions: ["update"],
+        scope: "self",
+        fields: ["name"],
+        onlyRecords: { category: ["contract", "fit_notes"] },
+      },
+    ],
+  });
+
+  const access = await reader(orm).readAccess(editor, "document", [anaContract]);
+
+  expect(access.get(anaContract)).toMatchObject({
+    canUpdate: true,
+    editableFields: ["name", "category"],
+  });
+});
+
 function reader(orm: Orm) {
   return createRecordHistoryReaderService(orm, {
     employee: employeeRecordType(orm),

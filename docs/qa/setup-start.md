@@ -19,21 +19,21 @@ A manual check of choosing how a new company starts, on a development stack: jus
 
 ## The step list
 
-- [ ] With "Fresh company" selected, the list reads "Setup Company" done, "How to start" current, then "Create your account" later (managed: "Ready to start").
-- [ ] With "Import your people" selected, the list reads "Setup Company" done, "How to start" current, then "Setup AI" (self-hosted only), "Add your people", "Company defaults", "Who uses Broccoli" and "Create your account" later.
+- [ ] With "Fresh company" selected, the list reads "Setup Company" done, "How to start" current, then "Setup AI" and "Create your account" later (managed: "Ready to start").
+- [ ] With "Import your people" selected, the list reads "Setup Company" done, "How to start" current, then "Setup AI", "Add your people", "Company defaults", "Who uses Broccoli" and "Create your account" later.
 - [ ] With "Demo data" selected, the list reads only "Setup Company" done and "How to start" current.
-- [ ] On managed, the import path has no "Setup AI" and ends on "Ready to start" instead of "Create your account".
+- [ ] On managed, the import path ends on "Ready to start" instead of "Create your account".
 - [ ] Below 768px wide, one bar per step replaces the list.
 
 ## Fresh company
 
-- [ ] "Continue" approves the empty import and opens `/setup`, headed "Create owner account", with "First name" and "Last name" side by side above "Your email"; no "Company defaults" page comes up, and the list shows "Setup Company" and "How to start" done and "Create your account" current.
+- [ ] "Continue" approves the empty import and opens [Setup AI](setup-ai.md); "Continue" there opens `/setup`, headed "Create owner account", with "First name" and "Last name" side by side above "Your email"; no "Company defaults" page comes up, and the list shows "Setup Company", "How to start" and "Setup AI" done and "Create your account" current.
 - [ ] "First name" and "Last name" carry no required marker and may be left blank. "Your email" and "Password" each carry a `*` and are required.
 - [ ] "Create account" stays disabled until the email and a password of at least 8 characters are filled in; it no longer waits for either name. A name of 100 characters fits, and a 101st is not accepted.
 - [ ] The ring shows the owner's initials alone as they type, such as "AS" for "Avery Stone". With both names blank it uses the email's first letters, so `avery.stone@acme-corp.example` shows "AS" and `avery@acme-corp.example` shows "A". With the names and the email blank it shows the empty circle. The pill reads "Just you for now" instead of "N people · From N files".
 - [ ] Fill in `avery.stone@acme-corp.example` and a password, leave both names blank, then choose "Create account": it signs the owner in and ends on Today (`/`), and `/people` lists the owner as Avery Stone, with "Workspace owner" on their panel.
 - [ ] Time off is on afterwards with the defaults: the owner has an allowance on England and Wales terms, Mon–Fri 7.5 hours a day, on the "20 days plus bank holidays" policy.
-- [ ] On managed, "Continue" opens "Ready to start" with "Setup Company" and "How to start" done. That page is headed "Acme Corp is ready", asks for no names, shows the owner alone in the ring with the email's initials and "Just you for now", and "Start using Broccoli" works at once.
+- [ ] On managed, "Continue" on Setup AI opens "Ready to start" with "Setup Company", "How to start" and "Setup AI" done. That page is headed "Acme Corp is ready", asks for no names, shows the owner alone in the ring with the email's initials and "Just you for now", and "Start using Broccoli" works at once.
 
 ## Fresh company with an import
 
@@ -42,10 +42,10 @@ A manual check of choosing how a new company starts, on a development stack: jus
 
 ## Import your people
 
-- [ ] "Continue" on self-hosted opens `/setup/ai`; on managed it opens `/setup/import`.
+- [ ] "Continue" opens `/setup/ai`, then `/setup/import`.
 - [ ] Adding a file on `/setup/import` and going Back twice, from Add your people and then Setup AI, returns to How to start with "Import your people" selected and the file's people still in the import.
 - [ ] With sources in the import, How to start opens with "Import your people" selected, so coming back after adding files keeps that path.
-- [ ] "Continue" again leads to the same place: Setup AI on self-hosted, Add your people on managed.
+- [ ] "Continue" again leads to Setup AI.
 
 ## Demo data
 
@@ -58,9 +58,9 @@ A manual check of choosing how a new company starts, on a development stack: jus
 
 - [ ] "Back" opens `/setup/company` with the saved name and logo; choosing "Continue" there returns to How to start.
 - [ ] "Back" on Setup AI opens How to start; with no sources yet, "Fresh company" is selected again.
-- [ ] On the fresh path, "Back" on Create your account reopens the review and lands on How to start with "Fresh company" selected. "Continue" approves the empty import again and returns to Create your account.
+- [ ] On the fresh path, "Back" on Create your account opens Setup AI, and "Back" there reopens the review and lands on How to start with "Fresh company" selected. "Continue" approves the empty import again.
 - [ ] On managed's fresh path, "Back" on Ready to start does the same.
-- [ ] On managed, "Back" on Add your people opens How to start.
+- [ ] "Back" on Add your people opens Setup AI.
 
 ## Layout
 

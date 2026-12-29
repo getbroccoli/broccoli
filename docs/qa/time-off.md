@@ -13,6 +13,10 @@ A manual check of the Time off page, booking time off for someone, asking for on
 - [ ] Previous, next and Today move the month; the month is in the URL (`?month=2026-12`) and reloading keeps it.
 - [ ] One row per person, A to Z; "Filter people" narrows them by name, and "Nobody by that name." shows when none match.
 - [ ] Weekends are shaded; England and Wales bank holidays (25 and 28 Dec 2026) are hatched with their names on hover.
+- [ ] A line over the calendar names the month's bank holidays: December 2026 reads "Public holidays", "Fri 25 Christmas Day" and "Mon 28 Boxing Day"; a month without one, or with one only at a weekend, reads "No public holidays on working days this month". "See the whole year" opens [Public holidays](holidays.md).
+- [ ] With two people on terms with Scotland's holidays, 30 November names them after "St Andrew's Day", as in "(Robin Field and Blake Marsh)"; with three or more it reads "(3 people)". Searching for one person changes the calendar, not this line.
+- [ ] As the owner, the gear "Time off settings" beside the page's buttons opens "Time off types" and "Allowances, policies and public holidays", which lead to those pages in Settings. An employee has no gear.
+- [ ] At 390 px, each holiday has its own line and the gear stays on the page.
 - [ ] A person's name opens their panel.
 
 ## Book
@@ -59,7 +63,7 @@ Add two people with `example.com` addresses (demo people can't be invited), make
 - [ ] A second request on Tue 8 Dec is refused as a clash.
 - [ ] Booking details show "Waiting for approval", "Waiting for approval since …" and Withdraw request.
 - [ ] As the colleague outside the line, before any decision: the hatched bar isn't there.
-- [ ] As the manager: the task "Approve <name>'s Annual leave, 7–9 Dec" is in Needs you, with the days, the balance and the note.
+- [ ] As the manager: the task "<name>'s Annual leave, 7–9 Dec" is in Needs you, with the days, the balance and the note. With email set up, theirs reads "<name> asked you to decide: <name>'s Annual leave, 7–9 Dec".
 - [ ] Approve: the bar turns solid, the counts go up, the employee's Time off tab shows Used 2.5, Left 17.5 and the row "Approved", and booking details "Approved by <manager> on …".
 - [ ] Another request, then Reject with a comment: the bar disappears; the row reads "Rejected" with the comment.
 - [ ] As the manager, click a waiting request on the Time off calendar: its card shows Approve and Reject, and no Cancel request. Approve closes the card, the bar turns solid, and the task leaves Needs you.

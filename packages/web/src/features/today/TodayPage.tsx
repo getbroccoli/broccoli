@@ -1,13 +1,13 @@
 import { useFragment, useQuery } from "@apollo/client/react";
 import { useRouteContext } from "@tanstack/react-router";
 import { weekdayDayMonth } from "@getbroccoli/web-sdk/format";
-import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { LoadFailed } from "@getbroccoli/web-sdk/today";
 import { Card } from "@getbroccoli/web-sdk/ui";
 
 import { Today_EmployeeFragmentDoc, TodayPeopleDocument } from "@/__generated__/graphql";
 import { DecidedForYouCard, TasksNeedingYouCard } from "@/features/tasks";
 import { t } from "@/i18n";
+import { useToday } from "@/lib/useToday";
 import { PageHeader } from "@/shell";
 
 import { ComingUpCard } from "./ComingUpCard";
@@ -22,7 +22,7 @@ export function TodayPage() {
   const firstName = me.employee && employee.complete ? employee.data.firstName : null;
   const viewerId = me.employee?.id ?? null;
   const part = partOfDay(new Date());
-  const today = companyToday();
+  const today = useToday();
   const cards = todayCards.useParts();
   const { data, error, refetch } = useQuery(TodayPeopleDocument);
   const people = data?.employees.edges.map(({ node }) => node);

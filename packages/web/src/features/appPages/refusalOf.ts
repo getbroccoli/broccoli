@@ -7,7 +7,7 @@ import {
   NO_FIELD_ERRORS,
   type PageFieldError,
   type TrackedCallOutcome,
-} from "@/features/processes";
+} from "@/features/pageView";
 import { t } from "@/i18n";
 
 /** The refusal's own message, or what to do when there is none to show. */

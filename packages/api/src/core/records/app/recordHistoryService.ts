@@ -1,5 +1,5 @@
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
-import type { SecurityContext } from "@getbroccoli/sdk/security";
+import type { RecordValue, SecurityContext, Subject } from "@getbroccoli/sdk/security";
 import type { Connection, PageArgs } from "@getbroccoli/sdk/db";
 import {
   authorOf,
@@ -15,6 +15,7 @@ import { paginate } from "@getbroccoli/sdk/db";
 import {
   HISTORY_SORT_VALUES,
   type HistoryFieldFilter,
+  type HistoryLineLimits,
   type NewestListAdditionQuery,
   type RecordHistoryRepository,
   type RecordTypeChanges,
@@ -30,7 +31,7 @@ export interface RecordHistoryService {
   append: (
     ctx: SecurityContext,
     tx: Tx,
-    append: HistoryAppend & { checkedDelete?: true },
+    append: HistoryAppend & { checkedDelete?: true; deletedRecordAccess?: DeletedRecordAccess },
   ) => Promise<HistoryLine[]>;
   /**
    * Appends someone's direct edit of these records: only the changes whose value differs, and
@@ -55,7 +56,7 @@ export interface RecordHistoryService {
     db: Orm | Tx,
     recordType: RecordType,
     recordIds: readonly string[],
-    args: PageArgs,
+    args: PageArgs & HistoryLineLimits,
   ) => Promise<Map<string, Connection<HistoryLine>>>;
   /**
    * Each of these records' newest line that added `value` to the ", "-joined list in `field`, whose
@@ -92,31 +93,35 @@ const NEWEST_FIRST = {
 } as const;
 
 /** A history page's arguments: the page, and which lines by the fields they change. */
-export type HistoryPageArgs = PageArgs & HistoryFieldFilter;
+export type HistoryPageArgs = PageArgs & HistoryFieldFilter & HistoryLineLimits;
 
-/** A change to one record, published once its transaction commits; it carries field keys, never values. */
+/** A change to one record, published once its transaction commits. */
 export interface RecordChanged {
   historyId: string;
   recordType: RecordType;
   recordId: string;
   operation: RecordOperation;
+  /** The fields that changed, without one the line keeps only to say what it is about. */
   fields: string[];
   causeKind: CauseKind;
   causeRef: string | null;
   checkedDelete?: true;
+  /** Internal read-authorization facts captured under the row lock before deletion. */
+  deletedRecordAccess?: DeletedRecordAccess;
 }
 
-declare module "@getbroccoli/sdk/events" {
-  interface DomainEvents {
-    "records.changed": RecordChanged;
-  }
+type DeletedRecordAccess = { subject: Subject; record: RecordValue };
+
+/** An entry with one value and one name on both sides only names what the line is about; without names it may be a change whose values stay out of history. */
+function isChanged({ oldValue, newValue, oldLabel, newLabel }: FieldChange): boolean {
+  return oldValue !== newValue || oldLabel !== newLabel || !newLabel;
 }
 
 export function createRecordHistoryService(): RecordHistoryService {
   const append: RecordHistoryService["append"] = async (
     ctx,
     tx,
-    { recordType, operation, cause, reason = null, records, checkedDelete },
+    { recordType, operation, cause, reason = null, records, checkedDelete, deletedRecordAccess },
   ) => {
     const author = authorOf(ctx);
     const lines = await recordHistoryRepository(tx).insert(
@@ -136,10 +141,11 @@ export function createRecordHistoryService(): RecordHistoryService {
         recordType,
         recordId: line.recordId,
         operation,
-        fields: line.changes.map(({ field }) => field),
+        fields: line.changes.filter(isChanged).map(({ field }) => field),
         causeKind: line.cause.kind,
         causeRef: line.cause.ref,
         ...(checkedDelete && { checkedDelete }),
+        ...(operation === "DELETED" && deletedRecordAccess && { deletedRecordAccess }),
       });
     }
     return lines;
@@ -161,7 +167,12 @@ export function createRecordHistoryService(): RecordHistoryService {
         records: edited,
       });
     },
-    read: async (db, recordType, recordId, { changingAnyOf, changingNoneOf, ignoring, ...page }) =>
+    read: async (
+      db,
+      recordType,
+      recordId,
+      { changingAnyOf, changingNoneOf, ignoring, only, omitted, ...page },
+    ) =>
       paginate(page, {
         ...NEWEST_FIRST,
         fetch: ({ after, limit }) =>
@@ -173,9 +184,11 @@ export function createRecordHistoryService(): RecordHistoryService {
             changingAnyOf,
             changingNoneOf,
             ignoring,
+            only,
+            omitted,
           }),
       }),
-    readPages: async (db, recordType, recordIds, page) => {
+    readPages: async (db, recordType, recordIds, { only, omitted, ...page }) => {
       // Every page asks for the same rows, so the first fetch reads them for all.
       let rows: ReturnType<RecordHistoryRepository["findPages"]> | undefined;
       const pages = await Promise.all(
@@ -188,6 +201,8 @@ export function createRecordHistoryService(): RecordHistoryService {
                 recordIds,
                 after,
                 limit,
+                only,
+                omitted,
               });
               return (await rows).get(recordId) ?? [];
             },

@@ -17,6 +17,7 @@ export { TableToolbarButton } from "./TableToolbarButton";
 export { TableViews } from "./TableViews";
 export {
   FilterBar,
+  filterBarText,
   type FilterBarSearch,
   type FilterBarText,
   type FilterLinkPickerProps,
@@ -34,6 +35,10 @@ export {
   type FieldFilter,
   type FilterChip,
   type FilterField,
+  type FilterFieldOption,
   type FilterKind,
   type FilterOperator,
+  type FilterValueText,
+  filterChipValueText,
+  filterOptionLabelOf,
 } from "./filterChips";

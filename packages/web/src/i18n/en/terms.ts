@@ -1,4 +1,4 @@
-/** English copy under `terms.*`: Settings › Employment terms. */
+/** English copy under `terms.*`: Settings › People › Employment terms. */
 export const termsEn = {
   "terms.title": "Employment terms",
   "terms.description":
@@ -11,17 +11,13 @@ export const termsEn = {
   "terms.column.terms": "Terms",
   "terms.column.week": "Working week",
   "terms.column.people": "People",
-  "terms.bankHolidays": "{calendar} bank holidays",
   "terms.people": "{count} people",
   "terms.peopleOne": "1 person",
-  "terms.calendar.englandAndWales": "England and Wales",
-  "terms.calendar.scotland": "Scotland",
-  "terms.calendar.northernIreland": "Northern Ireland",
   "terms.day.off": "Off",
   "terms.week.title": "Working week",
   "terms.week.notSet": "No working week yet",
   "terms.week.weeklyHours": "Hours a week",
-  "terms.week.bankHolidays": "Bank holidays",
+  "terms.week.publicHolidays": "Public holidays",
   "terms.edit.cancel": "Cancel",
   "terms.edit.save": "Save",
   "terms.edit.today": "Today",
@@ -54,16 +50,13 @@ export const termsEn = {
   "terms.publish.overlaps": "A later change on these terms is in the way. Cancel it first.",
   "terms.edit.weekStays": "The working week stays {week} for {people} on {terms}.",
   "terms.edit.weekStaysNone": "{terms} go back to having no working week.",
-  "terms.edit.discardTitle": "Discard your changes?",
-  "terms.edit.discardDetail": "Your changes won't be saved.",
-  "terms.edit.keepEditing": "Keep editing",
   "terms.history.name": "Name",
   "terms.history.weekChanged": "changed the working week to {week}",
   "terms.history.daysHours": "changed {days} to {hours} hours",
   "terms.history.dayOff": "made {days} a day off",
   "terms.history.daysOff": "made {days} days off",
   "terms.history.dayList": "{days} and {last}",
-  "terms.history.bankHolidaysChanged": "changed bank holidays to {calendar}",
+  "terms.history.holidaysChanged": "changed to {holidays}",
   "terms.history.weekCancelled": "cancelled the change to the working week from {date}",
   "terms.new": "New terms",
   "terms.new.title": "New terms",
@@ -76,7 +69,7 @@ export const termsEn = {
   "terms.name.tooLong": "Use 100 characters or fewer.",
   "terms.name.taken": "There are already terms called {name}.",
   "terms.name.takenUnknown": "There are already terms with this name.",
-  "terms.new.bankHolidays": "Bank holidays",
+  "terms.new.publicHolidays": "Public holidays",
   "terms.saveFailed": "The terms could not be saved. Try again.",
   "terms.cancel": "Cancel",
   "terms.more": "More: rename, clone or delete",
@@ -93,9 +86,9 @@ export const termsEn = {
     "The default terms stay, because people without a location start on them.",
   "terms.delete.hadPeople": "Terms people were on stay, so their history stays true.",
   "terms.delete.location":
-    "{locations} starts new people here. Choose other terms for it in Settings › Locations first.",
+    "{locations} starts new people here. Choose other terms for it in Settings › People › Locations first.",
   "terms.delete.locations":
-    "{locations} start new people here. Choose other terms for them in Settings › Locations first.",
+    "{locations} start new people here. Choose other terms for them in Settings › People › Locations first.",
   "terms.delete.done": "{name} deleted",
   "terms.delete.failed": "The terms could not be deleted. Try again.",
 } as const;

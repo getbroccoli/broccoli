@@ -15,7 +15,10 @@ fragment PermissionProfileFields on PermissionProfile {
     actions
     scope
     fields
+    fieldsWildcard
     sensitiveFields
+    onlyRecords
+    hasOnlyRecords
   }
   codeGrants {
     key
@@ -23,7 +26,21 @@ fragment PermissionProfileFields on PermissionProfile {
     actions
     scope
     fields
+    fieldsWildcard
     sensitiveFields
+    onlyRecords
+    hasOnlyRecords
+  }
+  coreGrants {
+    key
+    object
+    actions
+    scope
+    fields
+    fieldsWildcard
+    sensitiveFields
+    onlyRecords
+    hasOnlyRecords
   }
 }
 
@@ -39,6 +56,14 @@ query PermissionSettings {
         name
         label
         sensitive
+      }
+      property {
+        name
+        values {
+          value
+          label
+          sensitive
+        }
       }
     }
     operations {
@@ -176,6 +201,28 @@ mutation DeletePermissionProfile($input: PermissionProfileDeleteInput!) {
         __typename
         ... on Error {
           message
+        }
+      }
+    }
+  }
+}
+
+mutation RemoveProfileCoreGrant($input: PermissionProfileCoreGrantRemoveInput!) {
+  permissions {
+    removeProfileCoreGrant(input: $input) {
+      profile {
+        ...PermissionProfileFields @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
         }
       }
     }

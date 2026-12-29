@@ -6,6 +6,10 @@
 
 import { ErrorLike } from '@apollo/client';
 import { JSX } from 'react';
+import { ReactNode } from 'react';
+
+// @public
+export function downloadExport(path: string, body?: object | Promise<object | null>): Promise<number | null>;
 
 // @public
 export function FilePreview(input: Props): JSX.Element;
@@ -13,17 +17,34 @@ export function FilePreview(input: Props): JSX.Element;
 // @public
 export type HistoryCausesPart = Record<string, string>;
 
+// @public
+type MarkdownAttachment = {
+    id: string;
+    mimeType: string;
+    url: string;
+};
+
+// @public
+export const MAX_ATTACHMENT_BYTES: number;
+
+// @public
+type OrderDirection = 'ASC' | 'DESC';
+
 // @public (undocumented)
 type Props = {
     name: string;
     url: string;
     mimeType: string;
     opensInline: boolean;
+    sizeBytes?: number;
+    attachments?: readonly MarkdownAttachment[];
 };
 
 // @public (undocumented)
 type Props_2 = {
     files: readonly RecordAttachmentFile[];
+    recordType?: string;
+    recordId?: string;
     hasNextPage: boolean;
     onLoadMore: () => void;
 };
@@ -32,6 +53,14 @@ type Props_2 = {
 type Props_3 = {
     recordType: string;
     recordId: string;
+    preview?: "sheet" | "side";
+};
+
+// @public (undocumented)
+type Props_4 = {
+    recordType: string | undefined;
+    words: RecordWords;
+    readRecords: () => RecordsToExport | Promise<RecordsToExport | null>;
 };
 
 // @public
@@ -50,6 +79,7 @@ export function RecordAttachments(input: Props_3): JSX.Element;
 type RecordAttachmentsQuery = {
     recordAttachments: {
         canChange: boolean;
+        keptReason: string | null;
         attachments: {
             edges: Array<{
                 node: {
@@ -86,12 +116,74 @@ type RecordChangeAuthorKind = 'BROCCOLI_ITSELF' |
 /** The browser holding setup before the owner exists. */
 'SETUP_HOLDER' | 'SIGNED_IN_USER';
 
+// @public (undocumented)
+type RecordExports = {
+    menuItems: ReactNode;
+    exportRecords: ((records: RecordsToExport) => void) | undefined;
+    panel: ReactNode;
+};
+
+// @public
+type RecordExportSelection = {
+    filter?: Array<RecordFieldFilter> | null | undefined;
+    format: string | number;
+    includeExported?: boolean | null | undefined;
+    inputsJson?: unknown;
+    leaveOutRecordIds?: Array<string | number> | null | undefined;
+    order?: RecordOrder | null | undefined;
+    recordIds?: Array<string | number> | null | undefined;
+    search?: string | null | undefined;
+};
+
+// @public
+type RecordFieldFilter = {
+    contains?: string | null | undefined;
+    equalsJson?: unknown;
+    field: string;
+    fromJson?: unknown;
+    inJson?: Array<unknown> | null | undefined;
+    isEmpty?: boolean | null | undefined;
+    isMe?: boolean | null | undefined;
+    notInJson?: Array<unknown> | null | undefined;
+    toJson?: unknown;
+};
+
+// @public
+type RecordOrder = {
+    direction: OrderDirection;
+    field: string;
+};
+
+// @public
+type RecordsToExport = Pick<RecordExportSelection, "recordIds" | "filter" | "search" | "order">;
+
+// @public
+type RecordWords = {
+    one: string;
+    other: string;
+};
+
+// @public
+export function sendAttachment(file: File, recordType: string, recordId: string, onProgress?: (percent: number) => void): {
+    result: Promise<StoredAttachment | string>;
+    cancel: () => void;
+};
+
+// @public (undocumented)
+type StoredAttachment = {
+    id: string;
+    name: string;
+    url: string;
+    mimeType: string;
+};
+
 // @public
 export function useRecordAttachments(recordType: string, recordId: string, attachmentIds?: readonly string[]): {
     attachments: {
         id: string;
         name: string;
         mimeType: string;
+        opensInline: boolean;
         sizeBytes: number;
         url: string;
     }[];
@@ -109,6 +201,9 @@ export function useRecordAttachments(recordType: string, recordId: string, attac
     hasMore: boolean;
     loadMore: () => Promise<void>;
 };
+
+// @public
+export function useRecordExports(input: Props_4): RecordExports;
 
 // (No @packageDocumentation comment for this package)
 

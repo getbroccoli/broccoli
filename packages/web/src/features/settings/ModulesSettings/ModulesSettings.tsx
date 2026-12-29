@@ -16,7 +16,7 @@ type Ask =
   | { kind: "on" | "off" | "retry"; module: OptionalModule }
   | { kind: "why"; module: OptionalModule };
 
-/** Settings › Modules: the optional modules this instance can run, and turning them off and on. */
+/** Settings › Manage modules: the optional modules this instance can run, and turning them off and on. */
 export function ModulesSettings() {
   const { data, error, refetch } = useQuery(ModulesSettingsDocument);
   const { me, mode } = useRouteContext({ from: "__root__" });

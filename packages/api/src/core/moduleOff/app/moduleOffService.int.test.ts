@@ -150,7 +150,6 @@ test("refuses an employee's switch", async ({ orm }) => {
   });
 });
 
-// eslint-disable-next-line broccoli-modules/module-id -- An id in the test catalogue only.
 const TIME_OFF = "timeOff";
 
 function moduleOffService(

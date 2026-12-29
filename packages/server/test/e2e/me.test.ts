@@ -31,10 +31,13 @@ test("returns the signed-in owner as the current user", async ({ env }) => {
           "MANAGE_PERMISSIONS",
           "MANAGE_MODULE_OPTIONS",
           "MANAGE_LABELS",
+          "APPROVE_FOR_OTHERS",
           "TURN_MODULES_ON_AND_OFF",
           "employees.MANAGE_TERMS",
           "documents.MANAGE_CATEGORIES",
           "timeOff.MANAGE_SETTINGS",
+          "expenses.MANAGE_SETTINGS",
+          "inventory.MANAGE_CATEGORIES",
           "RESET_WORKSPACE",
           "DEVELOP_MODULES",
         ],
@@ -72,6 +75,22 @@ test("returns the updated email after the owner's email changes", async ({ env }
   expect(await response.json()).toEqual({ data: { me: { email } } });
 });
 
+test("reports that a signed-in password owner has a password", async ({ env }) => {
+  const { browser } = await env.signInAsOwner();
+
+  const response = await browser.graphql("{ me { hasPassword } }");
+
+  expect(await response.json()).toEqual({ data: { me: { hasPassword: true } } });
+});
+
+test("reports no password for a signed-in user with no account", async ({ env }) => {
+  const { browser } = await env.startDemo();
+
+  const response = await browser.graphql("{ me { hasPassword } }");
+
+  expect(await response.json()).toEqual({ data: { me: { hasPassword: false } } });
+});
+
 test("returns no current user after logout", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
 
@@ -101,10 +120,13 @@ test("returns an admin's profiles and workspace operation", async ({ env }) => {
           "MANAGE_PERMISSIONS",
           "MANAGE_MODULE_OPTIONS",
           "MANAGE_LABELS",
+          "APPROVE_FOR_OTHERS",
           "TURN_MODULES_ON_AND_OFF",
           "employees.MANAGE_TERMS",
           "documents.MANAGE_CATEGORIES",
           "timeOff.MANAGE_SETTINGS",
+          "expenses.MANAGE_SETTINGS",
+          "inventory.MANAGE_CATEGORIES",
         ],
       },
     },

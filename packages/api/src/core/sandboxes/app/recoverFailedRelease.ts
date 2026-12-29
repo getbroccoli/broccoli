@@ -111,6 +111,12 @@ export async function recoverFailedRelease({
   }
 }
 
+/** A large database takes long to restore; the operator sees it is still working. */
+export function whileLogging<T>(work: Promise<T>, log: () => void): Promise<T> {
+  const progress = setInterval(log, RECOVERY_PROGRESS_MS);
+  return work.finally(() => clearInterval(progress));
+}
+
 function backupIdentityOf(build: Omit<ModuleBuild, "note">) {
   return backupIdentity.safeParse({
     releaseId: build.releaseId,
@@ -137,10 +143,4 @@ function reconciliationOf(
   const failure = RELEASE_FAILURES.find((known) => known === build.failure) ?? "START_FAILED";
   const migration = failedMigration.safeParse(build.failedMigration);
   return { failure, failedMigration: migration.success ? migration.data : null };
-}
-
-/** A large database takes long to restore; the operator sees it is still working. */
-function whileLogging<T>(work: Promise<T>, log: () => void): Promise<T> {
-  const progress = setInterval(log, RECOVERY_PROGRESS_MS);
-  return work.finally(() => clearInterval(progress));
 }

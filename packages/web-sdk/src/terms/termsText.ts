@@ -1,5 +1,5 @@
 import { type MessageKey, t } from "../copy";
-import { addDays, calendarDayOf, utcDay } from "../format";
+import { addDays, calendarDayOf, dayMonthYear } from "../format";
 
 /** A working week's minutes per day, Monday first. */
 export type WeekMinutes = Record<(typeof DAY_FIELDS)[number], number>;
@@ -105,17 +105,7 @@ function daysText(worked: number[]): string {
 }
 
 /** A `YYYY-MM-DD` day as "1 Dec 2026". */
-export function shortDate(value: string): string {
-  return SHORT_DATE.format(utcDay(value));
-}
-
-// Formatted in UTC from a UTC timestamp, so no time zone moves the calendar day.
-const SHORT_DATE = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
+export const shortDate = dayMonthYear;
 
 /**
  * The row a cancelled one's days go back to: the one before it, when it ends the day before; null

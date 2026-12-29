@@ -23,10 +23,45 @@ export function approvalsModule({
         Promise.resolve(
           logger.info({ approvalProcessKey, recordType, recordId }, "Approval requested"),
         ),
-      "approvals.approval_finished": ({ outcome, ...finished }) =>
-        Promise.resolve(
-          logger.info({ ...finished, outcomeCode: outcome?.code ?? null }, "Approval finished"),
-        ),
+      "approvals.approval_finished": ({
+        runId,
+        approvalProcessKey,
+        recordType,
+        recordId,
+        outcome,
+        endedWithoutOutcome,
+        items,
+      }) => {
+        const approvedCount = items.filter(({ code }) => code === "approved").length;
+        const rejectedCount = items.filter(({ code }) => code === "rejected").length;
+        const logged = logger.info(
+          {
+            runId,
+            approvalProcessKey,
+            recordType,
+            recordId,
+            outcomeCode: outcome?.code ?? null,
+            endedWithoutOutcome,
+            approvedCount,
+            rejectedCount,
+            byEmployeeId: outcome?.byEmployeeId ?? null,
+            onBehalf: outcome?.onBehalfOfEmployeeId != null,
+          },
+          "Approval finished",
+        );
+        if (endedWithoutOutcome !== "replaced") return Promise.resolve(logged);
+        return Promise.resolve(
+          logger.info(
+            {
+              runId,
+              recordType,
+              recordId,
+              cause: "cancelled_because_request_was_replaced",
+            },
+            "Approval request replaced",
+          ),
+        );
+      },
     },
   };
 }

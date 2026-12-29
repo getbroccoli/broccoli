@@ -1,8 +1,9 @@
-import type { Orm } from "@getbroccoli/sdk/db";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 import type {
   FieldDescription,
   PortRecord,
+  RecordCountArgs,
   RecordGroupArgs,
   RecordListArgs,
   RecordPort,
@@ -32,9 +33,8 @@ const LABELS_FIELD: FieldDescription = {
 };
 
 function labelPort<Port extends RecordPort>(port: Port, orm: Orm, recordType: RecordType): Port {
-  const repository = recordLabelRepository(orm);
-  const withValues = async (rows: readonly PortRecord[]) => {
-    const byId = await repository.list(
+  const withValues = async (rows: readonly PortRecord[], db: Orm | Tx = orm) => {
+    const byId = await recordLabelRepository(db).list(
       recordType,
       rows.map(({ id }) => id),
     );
@@ -57,9 +57,13 @@ function labelPort<Port extends RecordPort>(port: Port, orm: Orm, recordType: Re
       groups: (ctx: SecurityContext, args: RecordGroupArgs) =>
         port.groups!(ctx, listArgs(recordType, args)),
     }),
-    read: async (ctx, ids) => {
-      const rows = await port.read(ctx, ids);
-      const fill = await withValues([...rows.values()]);
+    ...(port.count && {
+      count: (ctx: SecurityContext, args: RecordCountArgs) =>
+        port.count!(ctx, listArgs(recordType, args)),
+    }),
+    read: async (ctx, ids, tx) => {
+      const rows = await port.read(ctx, ids, tx);
+      const fill = await withValues([...rows.values()], tx);
       return new Map([...rows].map(([id, row]) => [id, fill(row)]));
     },
   };
@@ -76,6 +80,9 @@ function listArgs<Args extends RecordListArgs | RecordGroupArgs>(
     if ("equals" in condition) return [[condition.equals as string]];
     return [];
   });
+  const noneOf = conditions.flatMap((condition) =>
+    "notIn" in condition ? [...condition.notIn] : [],
+  );
   const none = conditions.some((condition) => "isEmpty" in condition && condition.isEmpty);
   const nonempty = conditions.some((condition) => "isEmpty" in condition && !condition.isEmpty);
   return {
@@ -84,6 +91,8 @@ function listArgs<Args extends RecordListArgs | RecordGroupArgs>(
     labels: {
       recordType,
       ...(none && { none: true }),
+      ...(conditions.some((condition) => "notIn" in condition) && { noneOf }),
+      ...(nonempty && !none && !anyOf && { mustHaveLabels: true as const }),
       anyOf: none && nonempty ? [] : anyOf,
       ...(alsoAnyOf.length > 0 && { alsoAnyOf }),
     },

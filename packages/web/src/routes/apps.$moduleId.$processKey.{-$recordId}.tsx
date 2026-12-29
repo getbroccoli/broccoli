@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { ManualProcessPage, readManualProcessLayout } from "@/features/processes";
 import { requireFinishedSetup } from "@/features/setup";
-import { FullScreenShell } from "@/shell";
+import { FullScreenShell, NotFoundPage } from "@/shell";
 
 /**
  * A manual process, beside the app's routes rather than under them: behind the same sign-in gate,
@@ -17,6 +17,9 @@ export const Route = createFileRoute("/apps/$moduleId/$processKey/{-$recordId}")
   beforeLoad: (gate) => ({ me: requireFinishedSetup(gate) }),
   loader: ({ context, params }) =>
     readManualProcessLayout(context.apolloClient, params.moduleId, params.processKey),
+  // This match owns the not-found page, so a missing process is not a successful
+  // match with no loader data. The screen reads that data.
+  notFoundComponent: NotFoundPage,
   component: function ManualProcessRoute() {
     const layout = Route.useLoaderData();
     const { moduleId, processKey, recordId } = Route.useParams();

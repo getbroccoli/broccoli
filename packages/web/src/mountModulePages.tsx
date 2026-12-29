@@ -21,28 +21,26 @@ import { Route as settingsFrame } from "./routes/_authenticated/settings";
 export function mountModulePages<const TDefinitions extends readonly WebModuleDefinition[]>(
   definitions: TDefinitions,
 ) {
-  for (const { id, pages } of definitions) {
-    // A packaged module is plain JavaScript, so its page may name a frame its types would refuse.
-    const unknown = pages?.find(({ frame }) => !Object.hasOwn(FRAMES, frame));
-    if (unknown)
-      throw new Error(`The web module ${id} has a page in the unknown frame ${unknown.frame}`);
-  }
-  const pagesByFrame = (Object.keys(FRAMES) as PageFrame[]).map((frame) => ({
-    parent: FRAMES[frame] as AnyRoute,
-    pages: definitions.flatMap((definition) =>
-      (definition.pages ?? [])
-        .filter((page) => page.frame === frame)
-        .map((page) => mountedPage(definition, page)),
-    ),
-  }));
+  const pagesByFrame = framePages(definitions);
   // The frames are the generated routes themselves, so a second call would mount pages twice.
   if (mounted) throw new Error("Module pages are mounted once");
+  addToFrames(pagesByFrame);
   mounted = true;
-  for (const { parent, pages } of pagesByFrame) {
-    // The generated tree has already given each frame its file children, as an array.
-    parent.addChildren([...(parent.children as AnyRoute[]), ...pages]);
-  }
   return routeTree._addFileTypes<WithModulePages<PageRoutes<TDefinitions[number]>>>();
+}
+
+/** Refuses pages the router would not take, leaving the route tree as it was. */
+export function checkModulePages(definitions: readonly WebModuleDefinition[]): void {
+  const frames = Object.values(FRAMES) as AnyRoute[];
+  const childrenBefore = frames.map(({ children }) => children as unknown);
+  try {
+    addToFrames(framePages(definitions));
+    refuseTakenAddresses(routeTree);
+  } finally {
+    frames.forEach((frame, index) => {
+      frame.children = childrenBefore[index];
+    });
+  }
 }
 
 /** The route each frame's pages go under. */
@@ -50,9 +48,80 @@ const FRAMES = { app: appFrame, settings: settingsFrame, setup: rootRoute };
 
 let mounted = false;
 
+type FramePages = { parent: AnyRoute; pages: AnyRoute[] };
+
+/** Each frame's route with the pages the definitions put under it. */
+function framePages(definitions: readonly WebModuleDefinition[]): FramePages[] {
+  for (const { id, pages } of definitions) {
+    // A packaged module is plain JavaScript, so its page may name a frame its types would refuse.
+    const unknown = pages?.find(({ frame }) => !Object.hasOwn(FRAMES, frame));
+    if (unknown)
+      throw new Error(`The web module ${id} has a page in the unknown frame ${unknown.frame}`);
+  }
+  return (Object.keys(FRAMES) as PageFrame[]).map((frame) => ({
+    parent: FRAMES[frame] as AnyRoute,
+    pages: definitions.flatMap((definition) =>
+      (definition.pages ?? [])
+        .filter((page) => page.frame === frame)
+        .map((page) => mountedPage(definition, page)),
+    ),
+  }));
+}
+
+function addToFrames(pagesByFrame: readonly FramePages[]): void {
+  for (const { parent, pages } of pagesByFrame) {
+    // The generated tree has already given each frame its file children, as an array.
+    parent.addChildren([...(parent.children as AnyRoute[]), ...pages]);
+  }
+}
+
+/**
+ * Refuses a module's page at an address the app or another module has, which would take it over,
+ * and two routes with one id, on which the router throws. A module may share its own addresses.
+ */
+function refuseTakenAddresses(
+  route: AnyRoute,
+  owners = new Map<string, string>(),
+  ids = new Set<string>(),
+  owner = CORE,
+): void {
+  // Gives the route its id and full path, as creating the router does again.
+  route.init(ids.size);
+  const { id, fullPath } = route as { id: string; fullPath: string };
+  const addresses = addressesOf(fullPath);
+  if (ids.has(id) || addresses.some((address) => (owners.get(address) ?? owner) !== owner))
+    throw new Error(`The app already has a page at ${fullPath}`);
+  ids.add(id);
+  for (const address of addresses) owners.set(address, owner);
+  for (const child of Object.values((route.children ?? {}) as Record<string, AnyRoute>)) {
+    refuseTakenAddresses(child, owners, ids, pageOwners.get(child) ?? owner);
+  }
+}
+
+/** The owner of the app's own routes; no module has an empty id. */
+const CORE = "";
+
+/** The module each page's route belongs to. */
+const pageOwners = new WeakMap<AnyRoute, string>();
+
+/**
+ * The addresses the router opens a path at, whatever its case, closing slash and parameter names:
+ * a path with an optional parameter opens both with and without it.
+ */
+function addressesOf(fullPath: string): string[] {
+  let addresses = [""];
+  for (const segment of fullPath.toLowerCase().split("/").filter(Boolean)) {
+    const address = segment.replace(/^\$.+/, "{$param}").replace(/\{-?\$[^}]+\}/, "{$param}");
+    const longer = addresses.map((start) => `${start}/${address}`);
+    addresses = /^[^$]*\{-\$/.test(segment) ? [...addresses, ...longer] : longer;
+  }
+  return addresses;
+}
+
 function mountedPage(definition: WebModuleDefinition, page: WebModulePage): AnyRoute {
   if (page.frame === "setup") requireSetupStep(definition, page);
   const route: AnyRoute = pageRoute(FRAMES[page.frame], page, definition.id);
+  pageOwners.set(route, definition.id);
   const children = (page.children ?? []).map((child) => childRoute(route, child));
   return children.length > 0 ? route.addChildren(children) : route;
 }

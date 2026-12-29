@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { startFakeHttpServer } from "#test/support";
 
-import { fetchJson } from ".";
+import { fetchJson, readText } from ".";
 
 const schema = z.object({ name: z.string() });
 const options = { timeoutMs: 1_000, maxBytes: 1024 };
@@ -68,4 +68,8 @@ it("rejects a successful response that does not match the schema", async () => {
   onTestFinished(() => server.stop());
 
   await expect(fetchJson(new URL(server.url), schema, options)).rejects.toThrow();
+});
+
+it("reads text without its byte order mark", async () => {
+  await expect(readText(new Response("\ufeff{}"), 1024)).resolves.toBe("{}");
 });

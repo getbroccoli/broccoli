@@ -1,12 +1,16 @@
-import type { CustomFieldDeclaration } from "@getbroccoli/sdk/customFields";
+import type { CustomFieldDeclaration, FieldShownWhen } from "@getbroccoli/sdk/customFields";
 import type {
+  FieldDescription,
   RecordPort,
   RecordTypeRegistration,
   RecordTypeRegistry,
 } from "@getbroccoli/sdk/records";
 import { checkEach, isNamespacedBy, moduleProblem } from "../../../utils";
+import { createProblem, hasColumn } from "./createProblem";
+import { declaresField } from "./declaresField";
 import { editableFieldsOf } from "./editableFieldsOf";
 import { fieldProblem } from "./fieldProblem";
+import { formulaFieldProblem } from "./formulaFieldProblem";
 import { portReferences } from "./withPortReferences";
 
 /** A module as the port check reads it: its id, the modules it depends on and its record types. */
@@ -20,9 +24,13 @@ export interface PortModule {
 
 /**
  * Refuses, naming the module and the record type, a malformed port among the modules' record
- * types, so a screen never meets a title, field or link it cannot draw.
+ * types, so a screen never meets a title, field or link it cannot draw. A link may also reach a
+ * ported record type of core's own, such as `location`.
  */
-export function checkRecordPorts(modules: readonly PortModule[]): void {
+export function checkRecordPorts(
+  modules: readonly PortModule[],
+  core: RecordTypeRegistry = {},
+): void {
   const declared = modules.flatMap((module) =>
     Object.entries(module.recordTypes ?? {}).map(([recordType, registration]) => ({
       module,
@@ -30,18 +38,28 @@ export function checkRecordPorts(modules: readonly PortModule[]): void {
       registration,
     })),
   );
-  const owners = new Map(
-    declared.map(({ module, recordType, registration }) => [
-      recordType,
-      { moduleId: module.id, ported: Boolean(registration?.port) },
-    ]),
-  );
+  const owners = new Map<string, PortOwner>([
+    ...Object.entries(core).map(
+      ([recordType, registration]) =>
+        [recordType, { moduleId: null, ...portOf(registration) }] as const,
+    ),
+    ...declared.map(
+      ({ module, recordType, registration }) =>
+        [recordType, { moduleId: module.id, ...portOf(registration) }] as const,
+    ),
+  ]);
   checkEach(declared, ({ module, recordType, registration }) =>
     checkRecordType(module, recordType, registration, owners),
   );
 }
 
-type PortOwners = ReadonlyMap<string, { moduleId: string; ported: boolean }>;
+/** Each record type's module, null for core's own, whether it has a port, and its port's fields. */
+type PortOwner = { moduleId: string | null; ported: boolean; fields?: readonly FieldDescription[] };
+type PortOwners = ReadonlyMap<string, PortOwner>;
+
+function portOf(registration: RecordTypeRegistration | undefined) {
+  return { ported: Boolean(registration?.port), fields: registration?.port?.fields };
+}
 
 function checkManagedFields(
   module: PortModule,
@@ -61,6 +79,13 @@ function checkManagedFields(
       `record type ${recordType} turns labels on and declares its own labels field`,
     );
   }
+  // Custom field visibility does not follow the record's property value yet.
+  if (registration?.customFields && "permissions" in registration && registration.property) {
+    throw moduleProblem(
+      module.id,
+      `record type ${recordType} registers a property and turns custom fields on`,
+    );
+  }
 }
 
 function checkRecordType(
@@ -70,9 +95,12 @@ function checkRecordType(
   owners: PortOwners,
 ): void {
   checkManagedFields(module, recordType, registration);
-  if (!registration?.port) return;
+  if (!registration) return;
   const refuse = (reason: string) =>
     moduleProblem(module.id, `record type ${recordType} ${reason}`);
+  const createReason = createProblem(registration);
+  if (createReason) throw refuse(createReason);
+  if (!registration.port) return;
   if (!isNamespacedBy(module.id, recordType)) {
     throw refuse(`must be named ${module.id}.<Name> to offer the record port`);
   }
@@ -90,16 +118,68 @@ function checkRecordType(
     const owner = to === undefined ? undefined : owners.get(to);
     return (
       owner?.ported === true &&
-      (owner.moduleId === module.id || module.dependsOn.includes(owner.moduleId))
+      (owner.moduleId === null ||
+        owner.moduleId === module.id ||
+        module.dependsOn.includes(owner.moduleId))
     );
   };
   checkPort(registration.port, refuse, reaches);
+  checkFormulaFields(registration, refuse, (to) => (to ? owners.get(to)?.fields : undefined));
+  checkReadOnlyFields(registration, refuse);
   checkEditableColumns(module, recordType, registration);
   for (const [field, reference] of Object.entries(portReferences(registration.port.fields))) {
     const declared = registration.references?.[field];
     if (declared !== undefined && declared !== reference) {
       throw refuse(`field ${field} must reference ${reference}, as its port field does`);
     }
+  }
+}
+
+/** Refuses a formula field the type cannot read, naming the field, and an expression for no formula field. */
+function checkFormulaFields(
+  registration: RecordTypeRegistration,
+  refuse: (reason: string) => Error,
+  linkedFields: (recordType: string | undefined) => readonly FieldDescription[] | undefined,
+): void {
+  const port = registration.port!;
+  for (const field of port.fields) {
+    if (field.formula === undefined) continue;
+    const reason = formulaFieldProblem(
+      { ...field, formula: field.formula },
+      port,
+      editableFieldsOf(registration),
+      linkedFields,
+    );
+    if (reason) throw refuse(`field ${field.name} ${reason}`);
+  }
+  // A list reads an expression before a column, so one on a stored field would filter by other values.
+  for (const name of Object.keys(port.storage?.expressions ?? {})) {
+    if (port.fields.find((field) => field.name === name)?.formula === undefined) {
+      throw refuse(`names an expression for ${name}, which is no formula field`);
+    }
+  }
+}
+
+/** Refuses an editable field whose kind is read-only, so a save never writes one. */
+function checkReadOnlyFields(
+  registration: RecordTypeRegistration,
+  refuse: (reason: string) => Error,
+): void {
+  const port = registration.port;
+  if (!port) return;
+  const dateTimes = new Set(
+    port.fields.filter(({ kind }) => kind === "datetime").map(({ name }) => name),
+  );
+  const editable = editableFieldsOf(registration).find((name) => dateTimes.has(name));
+  if (editable !== undefined) {
+    throw refuse(`field ${editable} is a date-time field, which cannot be in editableFields`);
+  }
+  const sensitive =
+    "permissions" in registration
+      ? (registration.permissions.sensitiveFields ?? []).find((name) => dateTimes.has(name))
+      : undefined;
+  if (sensitive !== undefined) {
+    throw refuse(`field ${sensitive} is a date-time field, which cannot be in sensitiveFields`);
   }
 }
 
@@ -113,21 +193,35 @@ function checkEditableColumns(
   recordType: string,
   registration: RecordTypeRegistration,
 ): void {
-  const storage = registration.port?.storage;
+  const port = registration.port;
+  const storage = port?.storage;
   if (!storage) return;
   const fields = editableFieldsOf(registration);
   const custom = (field: string) =>
     registration.customFields !== undefined &&
-    (field.startsWith("custom.") ||
-      module.fields?.some(
-        ({ id, on }) => id === field && (on === registration.graphqlType || on === recordType),
-      ) === true);
-  const missing = fields.find((field) => !custom(field) && storage.columns[field] === undefined);
+    (field.startsWith("custom.") || declaresField(module.fields, recordType, registration, field));
+  const missing = fields.find((field) => !custom(field) && !hasColumn(port, field));
   if (missing !== undefined) {
+    const kind = port.fields.find(({ name }) => name === missing)?.kind;
     throw moduleProblem(
       module.id,
-      `${registration.port!.label}'s editable field ${missing} has no column in its storage`,
+      `${port.label}'s editable field ${missing} has no ${kind === "money" ? "money columns" : "column"} in its storage`,
     );
+  }
+  const money = Object.entries(storage.money ?? {});
+  const used = new Set([
+    storage.id.name,
+    ...Object.values(storage.columns).map(({ name }) => name),
+  ]);
+  for (const [field, { minor, currency }] of money) {
+    if (minor.name === currency.name || used.has(minor.name) || used.has(currency.name)) {
+      throw moduleProblem(
+        module.id,
+        `${port.label}'s money field ${field} shares a storage column`,
+      );
+    }
+    used.add(minor.name);
+    used.add(currency.name);
   }
 }
 
@@ -151,8 +245,23 @@ function checkPort(
     if (fieldReason) throw refuse(`field ${field.name} ${fieldReason}`);
     if (field.groupable && !port.groups)
       throw refuse(`marks ${field.name} groupable without groups`);
+    if (field.shownWhen && !decides(port.fields, field.shownWhen)) {
+      const { field: name, values } = field.shownWhen;
+      throw refuse(
+        `field ${field.name} shows when ${name} holds ${values.join(", ")}, which is not a choice option or link of a field without a rule`,
+      );
+    }
   }
   if (!port.fields.some((field) => field.name === port.title && field.kind === "text")) {
     throw refuse(`names title ${port.title}, which is not one of its text fields`);
   }
+}
+
+/** Whether a rule names a link, or a choice and its options, among the port's fields without a rule. */
+function decides(fields: readonly FieldDescription[], rule: FieldShownWhen): boolean {
+  const controller = fields.find(({ name }) => name === rule.field);
+  if (!controller || controller.shownWhen || rule.values.length === 0) return false;
+  if (controller.kind === "link") return true;
+  const ids = controller.options?.map(({ id }) => id) ?? [];
+  return controller.kind === "choice" && rule.values.every((value) => ids.includes(value));
 }

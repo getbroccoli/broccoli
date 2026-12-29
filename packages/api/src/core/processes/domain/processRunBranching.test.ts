@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 
 import type { TaskStep } from "./processDefinition";
-import { decideWaitingSteps, startReadySteps, type RunStep } from "./processRun";
+import type { RunStep } from "./processRun";
+import { decideWaitingSteps, startReadySteps } from "./stepProgress";
 
 test("waiting steps are ready in definition order once all their listed steps are completed", () => {
   const after = [

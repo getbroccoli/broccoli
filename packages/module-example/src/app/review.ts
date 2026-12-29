@@ -5,8 +5,19 @@ import type {
   TriggeringEventRegistration,
 } from "@getbroccoli/sdk/processes";
 
+const ITEM_STATUS_OPTIONS = [
+  { value: "planned", label: "Planned" },
+  { value: "active", label: "Active" },
+  { value: "done", label: "Done" },
+];
+
 /** Connects an item update to the record it changed. */
 export const itemUpdated: TriggeringEventRegistration = {
+  label: "An example item changes",
+  fields: [
+    { name: "oldStatus", label: "Old status", options: ITEM_STATUS_OPTIONS },
+    { name: "newStatus", label: "New status", options: ITEM_STATUS_OPTIONS },
+  ],
   recordType: "acme.example.Item",
   recordIds: (payload) => [z.object({ itemId: z.string() }).parse(payload).itemId],
   payloadFor: (payload) => payload,

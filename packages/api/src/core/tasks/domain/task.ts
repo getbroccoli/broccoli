@@ -65,12 +65,13 @@ export class Task implements Readonly<TaskFields> {
       );
     }
     this.refuseClosed();
-    return this.with({
-      status: "done",
-      doneAt: now,
-      doneByEmployeeId: byEmployeeId,
-      result: acceptResult(this.resultForm, result),
-    });
+    return this.finish(byEmployeeId, now, result);
+  }
+
+  /** Trusted: finishes the task for a decider who need not be its assignee, such as an admin deciding for them. */
+  markDoneFor(deciderId: string, now: Date, result: TaskResult | null = null): Task {
+    this.refuseClosed();
+    return this.finish(deciderId, now, result);
   }
 
   /** Whether the employee may decide it now: they hold it, it is open and it has a result form. */
@@ -97,6 +98,12 @@ export class Task implements Readonly<TaskFields> {
     return this.with({ status: "cancelled", cancelledAt: now, cancelReason: reason });
   }
 
+  /** Trusted, for processes: an open task's due date moves with the date it counts from. */
+  withDueDate(dueDate: CalendarDate | null): Task {
+    this.refuseClosed();
+    return this.with({ dueDate });
+  }
+
   /** Only the person who asked deletes a to-do, while it is open; a feature's task stays with its feature. */
   requireDeletableBy(employeeId: string): void {
     if (this.type !== MANUAL_TO_DO) {
@@ -120,5 +127,14 @@ export class Task implements Readonly<TaskFields> {
 
   private with(changes: Partial<TaskFields>): Task {
     return new Task({ ...this, ...changes });
+  }
+
+  private finish(byEmployeeId: string, now: Date, result: TaskResult | null): Task {
+    return this.with({
+      status: "done",
+      doneAt: now,
+      doneByEmployeeId: byEmployeeId,
+      result: acceptResult(this.resultForm, result),
+    });
   }
 }

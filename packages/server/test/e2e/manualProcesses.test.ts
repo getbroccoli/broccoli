@@ -89,7 +89,7 @@ exampleTest("opens the Items today board at the first step", async ({ env }) => 
       type: "RecordList",
       props: expect.objectContaining({
         recordType: "acme.example.Item",
-        columns: ["asset", "assignee", "status"],
+        columns: ["asset", "assignee", "status", "cost"],
         filter: expect.toBeOneOf(
           [before, after].map((date) => [{ field: "date", from: date, to: date }]),
         ) as unknown,
@@ -154,14 +154,21 @@ exampleTest.for([
     );
 
     const rows = [
-      { node: { id: own, valuesJson: { asset, assignee: viewer.id, status: "active" } } },
-      { node: { id: unassigned, valuesJson: { asset: null, assignee: null, status: "planned" } } },
+      {
+        node: { id: own, valuesJson: { asset, assignee: viewer.id, status: "active", cost: null } },
+      },
+      {
+        node: {
+          id: unassigned,
+          valuesJson: { asset: null, assignee: null, status: "planned", cost: null },
+        },
+      },
       ...(seesOther
         ? [
             {
               node: {
                 id: otherItem,
-                valuesJson: { asset: null, assignee: other.id, status: "done" },
+                valuesJson: { asset: null, assignee: other.id, status: "done", cost: null },
               },
             },
           ]

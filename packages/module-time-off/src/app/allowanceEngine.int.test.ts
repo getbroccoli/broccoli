@@ -170,7 +170,7 @@ test("a Scottish working pattern charges Scotland's ten weekday bank holidays", 
   const pattern = await seedWorkingPattern(orm, {
     name: "Scotland",
     minutes: [450, 450, 450, 450, 450, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   await seedOwnWeek(orm, {
     employeeId: employee.id,

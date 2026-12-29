@@ -1,9 +1,9 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import type { AgentToolRun } from "@getbroccoli/sdk/agents";
 
 import type { SandboxReadoutService, SandboxService } from "../../../core/sandboxes";
 import type { AgentCaller } from "./mcpAgentTools";
+import type { AgentToolRegistrar } from "./mcpAgentToolInput";
 import {
   SANDBOX_CALL,
   SANDBOX_LOGS,
@@ -13,7 +13,7 @@ import {
 
 /** The tools that act inside a running sandbox: sign in, call, read its logs and mail. */
 export function registerSandboxRunTools(
-  server: McpServer,
+  server: AgentToolRegistrar,
   { ctx, origin }: AgentCaller,
   {
     sandboxes,

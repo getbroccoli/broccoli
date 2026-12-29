@@ -1,15 +1,20 @@
 import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
+import { createLabelService } from "../../src/core/labels";
 import { createLogger } from "../../src/core/logger";
 import {
-  createDocumentAccess,
+  createDocumentFolderService,
   createDocumentService,
+  createDocumentSetupService,
+  createDocumentVisibilityService,
   documentRecordType,
 } from "../../src/modules/documents";
-import { createEmployeesHandle } from "../../src/modules/employees";
+import { createEmployeesHandle, securityForWrite } from "../../src/modules/employees";
+import { recordsHandle } from "./recordsHandle";
 import { signedIn } from "./signedIn";
 import { fileStorage } from "./statelessServices";
+import { registeredProfiles } from "./testProfiles";
 import { testTransactor } from "./testTransactor";
 import type { TestSeed } from "./testSeed";
 
@@ -54,8 +59,52 @@ export function documentService(
     orm,
     transact: testTransactor(orm),
     logger: createLogger("silent"),
-    employees: createEmployeesHandle({ orm }),
+    employees: createEmployeesHandle({ orm, profiles: registeredProfiles }),
     files: fileStorage,
+    records: documentRecords(orm),
+    ...overrides,
+  });
+}
+
+/** Clears the documents as a workspace reset does. */
+export function documentSetupService(orm: Orm) {
+  return createDocumentSetupService({ records: documentRecords(orm) });
+}
+
+/** The records handle over documents: their history and labels. */
+export function documentRecords(orm: Orm) {
+  return recordsHandle(orm, { document: documentRecordType(orm) });
+}
+
+/** The labels of documents, with test defaults. */
+export function documentLabels(orm: Orm) {
+  return createLabelService({
+    orm,
+    logger: createLogger("silent"),
+    recordTypes: { document: documentRecordType(orm) },
+    securityForWrite,
+  });
+}
+
+/** Who sees each document, with test defaults. */
+export function documentVisibilityService(orm: Orm) {
+  return createDocumentVisibilityService({
+    orm,
+    transact: testTransactor(orm),
+    logger: createLogger("silent"),
+  });
+}
+
+/** The document folder service with test defaults; pass `clock` to fix its timestamps or `transact` to wrap its transactions. */
+export function documentFolderService(
+  orm: Orm,
+  overrides: { clock?: () => Date; transact?: Transact } = {},
+) {
+  return createDocumentFolderService({
+    orm,
+    employees: createEmployeesHandle({ orm, profiles: registeredProfiles }),
+    transact: testTransactor(orm),
+    logger: createLogger("silent"),
     ...overrides,
   });
 }
@@ -102,7 +151,7 @@ export async function addDocuments(
   return ids;
 }
 
-/** The document record type over the real category-aware access. */
+/** The document record type over the real category-aware registration. */
 export function documentRecordTypeFor(orm: Orm) {
-  return documentRecordType(orm, createDocumentAccess({ orm, logger: createLogger("silent") }));
+  return documentRecordType(orm);
 }

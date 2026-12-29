@@ -5,7 +5,7 @@ import express from "express";
 import type { Logger } from "@getbroccoli/sdk";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 
-import { agentAccessPlugins, agentDiscoveryRouter, MCP_PATH } from "./agentAccess";
+import { AGENT_PATHS, agentAccessPlugins, agentDiscoveryRouter } from "./agentAccess";
 import { authHandler, type DeploymentServer } from "./auth";
 import {
   composeServer,
@@ -17,6 +17,7 @@ import {
 import { connectDatabase, createBeforeCommitBus, migrateBeforeServing, transactor } from "./db";
 import type { Env } from "./env";
 import { createEventBus } from "./events";
+import { finishStart } from "./finishStart";
 import { healthRouter, refuseUntilStarted } from "./health";
 import { actingAsPlugin, refuseBearerAuth, selfHostedServer } from "./instance";
 import {
@@ -29,11 +30,15 @@ import { createLiveNudges, type LiveNudges } from "./live";
 import { managedServer } from "./managedSignIn";
 import type { Modules } from "./moduleManifest";
 import { Readiness } from "./readiness";
-import { recordReleaseStep, SANDBOX_ROLE_CONNECTION_LIMIT, sandboxServer } from "./sandboxes";
+import {
+  markUpdateServed,
+  recordReleaseStep,
+  SANDBOX_ROLE_CONNECTION_LIMIT,
+  sandboxServer,
+} from "./sandboxes";
 import { createSecretBox, ensureSecret } from "./secrets";
 import {
   closeServerResources,
-  finishStart,
   jobHandlersOf,
   listen,
   listenOwnedSlots,
@@ -74,6 +79,7 @@ export async function startServer(
     supervisedJobs,
     afterStop,
     recordFailedStart,
+    release = "1.0",
   }: StartOptions = {},
 ): Promise<RunningServer> {
   if (supervisedJobs && env.deployment.mode === "sandbox") {
@@ -87,6 +93,7 @@ export async function startServer(
   const secretBox = createSecretBox(encryptionKey);
   const liveRelease = supervisedJobs?.liveRelease;
   const supervisedRelease = await liveRelease?.();
+  const imageRelease = supervisedRelease?.image.release ?? release;
   const owner = liveRelease
     ? supervisedRelease?.owner
     : supervisedJobs && (await acquireJobOwner(env.databaseUrl));
@@ -238,7 +245,8 @@ export async function startServer(
   let finishing = Promise.resolve();
   try {
     app.use(healthRouter(readiness, deployment.initStatus));
-    app.use([MCP_PATH, "/api/graphql", "/api/public-processes"], refuseUntilStarted(readiness));
+    const afterStart = [...AGENT_PATHS, "/api/graphql", "/api/public-processes"];
+    app.use(afterStart, refuseUntilStarted(readiness));
     app.use("/api/auth", refuseBearerAuth);
     app.use(deployment.router);
     mountReviewRouter(app, slotServers, {
@@ -264,14 +272,26 @@ export async function startServer(
     // A sandbox is reached only through its runner, which connects on loopback.
     await listen(httpServer, env.port, env.deployment.mode === "sandbox" ? "127.0.0.1" : undefined);
     supervised?.lost.throwIfAborted();
+    if (supervised && env.deployment.mode !== "sandbox") {
+      await markUpdateServed({ transact, release: imageRelease, logger });
+      supervised.lost.throwIfAborted();
+    }
     if (!supervised) {
       slotListeners = await slotServers?.listen();
       const handlers = jobHandlers();
-      finishing = finishStart(readiness, logger, stopped.signal, async () => {
-        await current().modules.loadDeclarations(stopped.signal);
-        stopped.signal.throwIfAborted();
-        await jobRunner.start(handlers);
-      });
+      finishing = finishStart(
+        readiness,
+        logger,
+        stopped.signal,
+        async () => {
+          await current().modules.loadDeclarations(stopped.signal);
+          stopped.signal.throwIfAborted();
+          await jobRunner.start(handlers);
+        },
+        env.deployment.mode === "sandbox"
+          ? undefined
+          : () => markUpdateServed({ transact, release: imageRelease, logger }),
+      );
     }
   } catch (error) {
     return stopFailedStart(error, releaseStartup, stopServing);

@@ -6,8 +6,10 @@ query Session {
     id
     email
     isOwner
+    hasPassword
     permissionProfiles
     operations
+    canAddPeople
     employee {
       id
       ...ProfileMenu_employee

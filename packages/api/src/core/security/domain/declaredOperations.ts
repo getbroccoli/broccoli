@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Operation } from "@getbroccoli/sdk/security";
 
 import { checkEach, isNamespacedBy, moduleProblem } from "../../../utils";
+import type { PermissionObjectProperty } from "./permissionObjectProperty";
 
 /** A module of the build and what its manifest declares about permissions, unchecked. */
 export interface GrantingModule {
@@ -12,6 +13,8 @@ export interface GrantingModule {
   permissions?: unknown;
   /** The permission objects of its record types; the ones named `<module id>.<name>` are its own. */
   objects?: readonly string[];
+  /** Each permission object's registered property with its static values, by object. */
+  properties?: Readonly<Record<string, PermissionObjectProperty>>;
 }
 
 /** An operation a module declares, with the module that declares it, for the editor's catalog. */

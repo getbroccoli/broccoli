@@ -26,6 +26,3 @@ export const parkingBookings = pgTable(
   },
   (table) => [unique("parking_bookings_space_day_unique").on(table.spaceId, table.day)],
 );
-
-/** A booking's row. */
-export type Booking = typeof parkingBookings.$inferSelect;

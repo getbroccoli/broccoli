@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 
 import type { ActionStep, ProcessStep, TaskStep } from "./processDefinition";
-import { startReadySteps, type RunStep } from "./processRun";
+import type { RunStep } from "./processRun";
+import { startReadySteps } from "./stepProgress";
 
 test("completes a ready action and starts the task after it in the same call", () => {
   const action = actionStep("tell_owner", [{ step: "prepare", when: null }]);

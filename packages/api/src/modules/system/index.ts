@@ -9,6 +9,8 @@ import type {
   MailSettingsService,
   PasswordResetEmailService,
 } from "../../core/instance";
+import type { ExchangeRatesService } from "../../core/exchangeRates";
+import type { ReceiptReadService } from "../../core/records";
 import { createSystemService, type SystemServiceDependencies } from "./app";
 import { createResolvers } from "./graphql";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
@@ -24,6 +26,10 @@ export interface SystemDependencies
   /** The sandbox this instance is, in sandbox mode; null otherwise. */
   sandbox: { name: string; release: string } | null;
   aiSettings: AiSettingsService;
+  /** Its job reads queued receipts. */
+  receiptReads: Pick<ReceiptReadService, "jobs">;
+  /** Its job stores the European Central Bank's daily rates. */
+  exchangeRates: Pick<ExchangeRatesService, "jobs">;
   mailSettings: MailSettingsService;
   /** The build's profiles, whose Owner operations hold every core and module one. */
   profiles: ProfileDefinitions;
@@ -37,6 +43,10 @@ export function systemModule(dependencies: SystemDependencies): BuiltInModuleMan
     name: "system",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     resolvers: createResolvers(dependencies, createSystemService(dependencies)),
-    jobs: dependencies.passwordResetEmail.jobs,
+    jobs: {
+      ...dependencies.passwordResetEmail.jobs,
+      ...dependencies.receiptReads.jobs,
+      ...dependencies.exchangeRates.jobs,
+    },
   };
 }

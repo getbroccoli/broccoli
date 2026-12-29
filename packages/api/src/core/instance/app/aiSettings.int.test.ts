@@ -286,3 +286,31 @@ test.for([403, 503])(
     expect(await settings.read(OWNER)).toEqual(before);
   },
 );
+
+test.for(["owner", "ready"] as const)(
+  "saves an AI that can't be reached once the import is approved (%s)",
+  async (step, { orm, seed }) => {
+    await seed.aiSource("external_agent", "saved-key");
+    await seed.setupStep(step);
+    const settings = aiSettings(orm);
+
+    expect((await settings.save(OWNER, { source: "broccoli_ai" })).source).toBe("broccoli_ai");
+    expect((await settings.save(OWNER, { source: "openrouter" })).source).toBe("openrouter");
+  },
+);
+
+test("still checks a new OpenRouter key once the import is approved", async ({
+  orm,
+  seed,
+  fakeDecisions,
+}) => {
+  await seed.setupStep("owner");
+  const settings = aiSettings(orm, { url: fakeDecisions.url });
+
+  await expect(settings.save(OWNER, { source: "openrouter" })).rejects.toMatchObject({
+    fieldErrors: [{ field: "openRouterKey", code: "required" }],
+  });
+  await expect(
+    settings.save(OWNER, { source: "openrouter", openRouterKey: "rejected-key" }),
+  ).rejects.toMatchObject({ fieldErrors: [{ field: "openRouterKey", code: "rejected" }] });
+});

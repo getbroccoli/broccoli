@@ -3,21 +3,19 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button, Skeleton } from "@getbroccoli/web-sdk/ui";
 
-import {
-  type BankHolidayCalendar,
-  EmploymentTermsDocument,
-  type EmploymentTermsQuery,
-} from "@/__generated__/graphql";
+import { EmploymentTermsDocument, type EmploymentTermsQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { NewTermsDialog } from "./NewTermsDialog";
 import { TermsRowCells } from "./TermsRowCells";
 import { useTermsSettingsParts } from "./termsSettingsParts";
 
-/** Settings › Employment terms: every set of terms with its week, Annual leave and people. */
+/** Settings › People › Employment terms: every set of terms with its week, Annual leave and people. */
 export function TermsSettings() {
   // People and versions change from elsewhere, so the list reloads whenever shown.
-  const { data, error, refetch } = useQuery(EmploymentTermsDocument, {});
+  const { data, error, refetch } = useQuery(EmploymentTermsDocument, {
+    fetchPolicy: "cache-and-network",
+  });
   const navigate = useNavigate();
   // Read alongside the list; the modules and the person's operations are fixed for the page's life.
   const columns = useTermsSettingsParts().flatMap(({ listColumn }) =>
@@ -101,7 +99,7 @@ export function TermsSettings() {
 }
 
 /** The default terms' bank holidays today, which new terms start with; England and Wales without any. */
-function defaultCalendarOf(allTerms: EmploymentTermsQuery["allTerms"]): BankHolidayCalendar {
+function defaultCalendarOf(allTerms: EmploymentTermsQuery["allTerms"]): string {
   const today = allTerms.find(({ isDefault }) => isDefault)?.workingWeek[0];
-  return today?.bankHolidayCalendar ?? "ENGLAND_AND_WALES";
+  return today?.bankHolidayCalendar ?? "GB-ENG";
 }

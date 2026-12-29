@@ -136,7 +136,7 @@ function storeBrowserUpload(attachments: RecordAttachmentService): express.Reque
     const { ctx, upload } = response.locals as BrowserUploadLocals;
     const bytes = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
     const attachment = await attachments.add(ctx, { ...upload, bytes });
-    response.status(201).json({ attachment: answerOf(attachment) });
+    response.status(201).json({ attachment: attachmentAnswerOf(attachment) });
   };
 }
 
@@ -169,7 +169,7 @@ function storeLinkUpload(attachments: RecordAttachmentService): express.RequestH
     const { ctx, ticket } = response.locals as LinkUploadLocals;
     const bytes = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
     const attachment = await attachments.addByLink(ctx, { ticket, bytes });
-    response.status(201).json({ attachment: answerOf(attachment) });
+    response.status(201).json({ attachment: attachmentAnswerOf(attachment) });
   };
 }
 
@@ -195,6 +195,13 @@ function downloadAttachment(
 }
 
 /** The upload answer: the fields a browser shows, its `addedAt` as JSON's ISO string. */
-function answerOf({ id, name, sizeBytes, mimeType, url, addedAt }: RecordAttachment) {
+export function attachmentAnswerOf({
+  id,
+  name,
+  sizeBytes,
+  mimeType,
+  url,
+  addedAt,
+}: RecordAttachment) {
   return { id, name, sizeBytes, mimeType, url, addedAt };
 }

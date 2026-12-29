@@ -7,8 +7,18 @@ import type { Connection, PageArgs } from "@getbroccoli/sdk/db";
 import type { HistoryLine, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import { createRecordHistoryReaderService, createRecordHistoryService } from "../../records";
-import type { TaskService } from "../../tasks";
-import { processRepository, processVersionRepository, type StoredProcess } from "../db";
+import type {
+  ApproveTasksInput,
+  ApproveTasksResult,
+  ReadTaskDecisionItems,
+  TaskService,
+} from "../../tasks";
+import {
+  processBuilderRepository,
+  processRepository,
+  processVersionRepository,
+  type StoredProcess,
+} from "../db";
 import {
   FROM_EVENT,
   recordFieldsNamedBy,
@@ -17,10 +27,24 @@ import {
   type TriggeringEvents,
 } from "../domain";
 import type { EventRunService } from "./eventRunService";
+import {
+  createApprovalDecisionService,
+  type ApprovalDecisionService,
+  type ApprovalTaskDecision,
+} from "./approvalDecisionService";
 import { processRecordType } from "./processRecordType";
-import type { PeoplePort, WorkingCalendarsPort } from "../ports";
+import type {
+  PeoplePort,
+  ReadApprovalItemIds,
+  ReadTaskApprovalRecords,
+  WorkingCalendarsPort,
+} from "../ports";
 import type { Process, ProcessRun, ProcessRunDetails, StepProgress } from "./processViews";
 import type { RunCauseReader } from "./runCauses";
+import type { NotifyOverdueAssignee, RunDeadlineService } from "./runDeadlineService";
+import type { ReadCustomFieldLabel } from "./builderCatalog";
+import type { ProcessBuilderService } from "./processBuilderService";
+import type { StartFormService } from "./startFormService";
 import type { RunLifecycleService } from "./runLifecycleService";
 import type { RunReader } from "./runReader";
 import { createRunServices } from "./runServices";
@@ -31,6 +55,10 @@ import type { RegisteredActions } from "../domain";
  * Admins turn them on and start runs; a step's assignee finishes it by marking its task done.
  */
 export interface ProcessService {
+  /** Where admins write processes: their drafts, checks, previews and publishing. */
+  builder: ProcessBuilderService;
+  /** The forms people start processes with. */
+  forms: StartFormService;
   /** Every process, for those who manage the workspace. */
   listProcesses(ctx: SecurityContext): Promise<Process[]>;
   /** Starts new runs automatically from now on, beginning with today's; already on changes nothing. */
@@ -49,6 +77,8 @@ export interface ProcessService {
     input: { processKey: string; recordId: string },
   ): Promise<ProcessRunDetails>;
   readRun(ctx: SecurityContext, runId: string): Promise<ProcessRunDetails>;
+  readDeadlineChanges: RunDeadlineService["readDeadlineChanges"];
+  changeDeadlines: RunDeadlineService["changeDeadlines"];
   /** The process's runs the caller may read, newest first. */
   listRuns(ctx: SecurityContext, processKey: string): Promise<ProcessRun[]>;
   /**
@@ -82,7 +112,7 @@ export interface ProcessService {
    * reset waits for a run's start instead of deadlocking with it.
    */
   lockProcesses(ctx: SecurityContext, tx: Tx): Promise<void>;
-  /** Back to a fresh workspace: deletes every run, turns every built-in process on and every other off, forgets their history; the people's deletion took the tasks. */
+  /** Back to a fresh workspace: deletes every run, forgets their history, deletes the processes admins made, restores the shipped versions and turns on only the built-in ones; the people's deletion took the tasks. */
   resetProcesses(ctx: SecurityContext, tx: Tx): Promise<void>;
   /**
    * Trusted, as the system, before a transaction commits: starts the in-transaction runs its events
@@ -94,6 +124,12 @@ export interface ProcessService {
   /** Trusted, before the commit: completes the steps of the tasks its events marked done. */
   completeStepsOfDoneTasks: RunLifecycleService["completeStepsOfDoneTasks"];
   cancelRunOfRecord: RunLifecycleService["cancelRunOfRecord"];
+  /** Trusted, for tasks: decides a built-in approval task, or null when the task is not one. */
+  decideApproval: ApprovalDecisionService["decide"];
+  /** Approves up to 50 open approval tasks, each in its own transaction. */
+  approveTasks(ctx: SecurityContext, input: ApproveTasksInput): Promise<ApproveTasksResult>;
+  /** Reads the live item rows of these tasks as the caller may see them, by task id. */
+  readTaskDecisionItems: ReadTaskDecisionItems;
   /**
    * Trusted, for loading custom fields: the record fields each process may still read, named by its
    * active version or by the version of a run in progress or a queued start, by process key.
@@ -114,6 +150,18 @@ export interface ProcessServiceDependencies extends Pick<
   triggeringEvents: TriggeringEvents;
   /** The actions modules registered, which action steps name. */
   actions: RegisteredActions;
+  /** What a task's approval reads of its subject record, with the reader's own rights. */
+  readTaskApprovalRecords: ReadTaskApprovalRecords;
+  readApprovalItemIds: ReadApprovalItemIds;
+  /** Queues the assignee's email when someone decides one of their tasks for them. */
+  notifyDecidedForAssignee?: (
+    tx: Tx,
+    decision: { taskId: string; assigneeEmployeeId: string; deciderEmployeeId: string },
+  ) => Promise<void>;
+  /** Queues the assignee's email that their task is overdue; without it nobody is reminded. */
+  notifyOverdueAssignee?: NotifyOverdueAssignee;
+  /** What admins read for a custom field when they build a process; without it, its id. */
+  customFieldLabel?: ReadCustomFieldLabel;
   /** The versions after-commit starts still queued will run, read in `tx`, from the job runner. */
   findQueuedVersionIds(tx: Tx): Promise<string[]>;
   /** The clock: when a process is turned on, and from it today in London. */
@@ -123,11 +171,24 @@ export interface ProcessServiceDependencies extends Pick<
 export function createProcessService(dependencies: ProcessServiceDependencies): ProcessService {
   const { orm, transact, logger, now = () => new Date() } = dependencies;
   const today = () => dateInLondon(now());
-  const { definitionOf, starter, reader, lifecycle, causes, dueRuns, eventRuns } =
-    createRunServices(dependencies, today);
+  const runServices = createRunServices(dependencies, today);
+  const { definitionOf, starter, reader, lifecycle, causes, deadlines, dueRuns } = runServices;
+  const { builder, forms, eventRuns } = runServices;
+  const approvalDecisions = createApprovalDecisionService({
+    transact,
+    tasks: dependencies.tasks,
+    people: dependencies.people,
+    readTaskApprovalRecords: dependencies.readTaskApprovalRecords,
+    readApprovalItemIds: dependencies.readApprovalItemIds,
+    logger,
+    notifyDecidedForAssignee: dependencies.notifyDecidedForAssignee,
+  });
   const historyReader = createRecordHistoryReaderService(orm, { process: processRecordType(orm) });
 
   return {
+    builder,
+    forms,
+
     async listProcesses(ctx) {
       ctx.require("MANAGE_WORKSPACE");
       return (await processRepository(orm).listProcesses()).map(processView);
@@ -159,6 +220,9 @@ export function createProcessService(dependencies: ProcessServiceDependencies): 
       const { recordType } = definition.subject;
       if (recordType === FROM_EVENT) {
         throw new ApplicationError("CONFLICT", `${process.name} starts only from its event.`);
+      }
+      if (definition.trigger.kind === "on_form") {
+        throw new ApplicationError("CONFLICT", `${process.name} starts only from its form.`);
       }
       const run = await transact(async (tx) => {
         await processRepository(tx).lockProcess(process.id);
@@ -200,9 +264,14 @@ export function createProcessService(dependencies: ProcessServiceDependencies): 
       return reader.readDetails(run);
     },
 
+    readDeadlineChanges: (ctx, runId) => deadlines.readDeadlineChanges(ctx, runId),
+    changeDeadlines: (ctx, runId, previewed) => deadlines.changeDeadlines(ctx, runId, previewed),
+
     async listRuns(ctx, processKey) {
-      const process = await reader.requireProcess(orm, processKey);
       const scope = await ctx.recordScope("process_run", "read");
+      const authored = await processBuilderRepository(orm).findProcess(processKey);
+      if (authored?.activeVersion === null) return [];
+      const process = await reader.requireProcess(orm, processKey);
       const runs = await processRepository(orm).listRuns(process.id, scope);
       return runs.map((run) => reader.view(run, process));
     },
@@ -226,6 +295,10 @@ export function createProcessService(dependencies: ProcessServiceDependencies): 
 
     completeStepsOfDoneTasks: (tx, events) => lifecycle.completeStepsOfDoneTasks(tx, events),
     cancelRunOfRecord: (tx, withdrawal) => lifecycle.cancelRunOfRecord(tx, withdrawal),
+    decideApproval: (ctx, tx, decision: ApprovalTaskDecision) =>
+      approvalDecisions.decide(ctx, tx, decision),
+    approveTasks: (ctx, input) => approvalDecisions.approveTasks(ctx, input),
+    readTaskDecisionItems: approvalDecisions.readTaskDecisionItems,
 
     async fieldsInUse(tx) {
       // A queued start runs the version it carries, which may no longer be active.
@@ -241,6 +314,7 @@ export function createProcessService(dependencies: ProcessServiceDependencies): 
     async resetProcesses(ctx, tx) {
       ctx.requireSetupAccess("MANAGE_WORKSPACE");
       await processRepository(tx).reset();
+      await processBuilderRepository(tx).resetToShipped();
       await history.purge(tx, "process");
     },
   };

@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { isFieldShown } from "@getbroccoli/sdk/customFields";
 import { useCache } from "@getbroccoli/web-sdk/data";
 import { companyToday } from "@getbroccoli/web-sdk/terms";
 
@@ -9,6 +10,7 @@ import { t } from "@/i18n";
 
 import { cachedDepartmentName, cachedEmployeeName, cachedLocationName } from "../cache";
 import { useCustomFieldPeople } from "../useCustomFieldPeople";
+import { BankDetailsCard } from "./BankDetailsCard";
 import { PersonField } from "./PersonField";
 import { employeeDescriptionWith } from "./employeeDescription";
 import { termsPeriodsOn } from "./EmploymentTermsTab";
@@ -46,6 +48,9 @@ export function EmployeeDetails({ employee, draft, canEdit, canTest }: Props) {
   const sections = Map.groupBy(fields, (field) => field.section);
   const people = employee.fields.filter(({ field }) => field.type === "PERSON");
   const personFields = new Set(people.map(({ field }) => field.id));
+  const customFields = new Map(employee.fields.map(({ field }) => [field.id, field]));
+  // A custom field shows by the values as edited, so changing its controlling field shows or hides it at once.
+  const current = { ...draft.saved, ...draft.draft };
   // The names of the people custom fields hold, in one read.
   useCustomFieldPeople(people.map(({ valueJson }) => valueJson as string | null));
   const terms =
@@ -74,7 +79,11 @@ export function EmployeeDetails({ employee, draft, canEdit, canTest }: Props) {
               </h3>
               {sectionFields
                 .filter(
-                  (field) => field.key !== "permissionProfiles" || employee.permissionProfiles,
+                  (field) =>
+                    (field.key !== "permissionProfiles" || employee.permissionProfiles) &&
+                    // The server hides the date from colleagues; a "—" would say there is none.
+                    (field.key !== "endDate" || employee.endDate || canEdit("endDate")) &&
+                    isFieldShown(customFields.get(field.key) ?? {}, current),
                 )
                 .map((field) => {
                   const key = field.key;
@@ -102,6 +111,9 @@ export function EmployeeDetails({ employee, draft, canEdit, canTest }: Props) {
               )}
             </section>
           ))}
+        {employee.bankDetails && (
+          <BankDetailsCard employee={employee} details={employee.bankDetails} />
+        )}
       </div>
     </section>
   );

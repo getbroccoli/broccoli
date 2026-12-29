@@ -1,5 +1,6 @@
+import { useRef } from "react";
 import { toast } from "sonner";
-import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,76 +12,101 @@ import {
   AlertDialogTitle,
 } from "@getbroccoli/web-sdk/ui";
 
-import { DeleteDocumentDocument, DocumentListDocument } from "@/__generated__/graphql";
+import {
+  DeleteDocumentDocument,
+  DocumentListDocument,
+  DocumentPeopleDocument,
+} from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { type DocumentSubject, forgetDocument, type DocumentRow } from "./cache";
+import { forgetDocument } from "./cache";
+import { isAlreadyGone, refusalText } from "./documentRefusal";
+import { deleteBody, leftUndeletedText, type OwnedDocument } from "./documentsBulk";
+import { documentsText } from "./folderRows";
+import { useEachDocument } from "./useEachDocument";
 
 type Props = {
-  employee: DocumentSubject;
-  document: DocumentRow;
+  documents: readonly OwnedDocument[];
+  /** Runs for each document deleted, while the others may still wait. */
+  onDeleted?: (id: string) => void;
   onClose: () => void;
 };
 
-/** Confirms deleting a document and its file for good; its history keeps the line. */
-export function DeleteDocumentDialog({ employee, document, onClose }: Props) {
-  const [remove, { loading, payloadError, reset }] = usePayloadMutation(DeleteDocumentDocument, {
-    update: (cache, { data }) => {
-      const deletedId = data?.documents.deleteDocument.deletedDocumentId;
-      if (deletedId) forgetDocument(cache, employee, deletedId);
+/** Confirms deleting documents and their files for good; their history keeps the line. */
+export function DeleteDocumentDialog({ documents, onDeleted, onClose }: Props) {
+  const cache = useCache();
+  const [remove] = usePayloadMutation(DeleteDocumentDocument);
+  // The server doesn't say whether a missing document was deleted or only hidden from the viewer.
+  const someMissing = useRef(false);
+  const { run, running, left, error } = useEachDocument({
+    documents: documents.map(({ document }) => document),
+    change: async ({ id }) => {
+      await remove({ variables: { input: { id } } }).catch((error: unknown) => {
+        if (!isAlreadyGone(error)) throw error;
+        someMissing.current = true;
+      });
+      const deleted = documents.find(({ document }) => document.id === id);
+      if (deleted) forgetDocument(cache, deleted.employee, id);
     },
-    // The People tab's list sorts, filters and pages on the server, so it reads again.
-    refetch: [DocumentListDocument],
+    onChanged: onDeleted,
+    // The People tab's lists sort, filter, count and page on the server, so they read again.
+    refetch: [DocumentListDocument, DocumentPeopleDocument],
   });
-
-  const close = () => {
-    reset();
-    onClose();
-  };
+  const total = documents.length;
+  const reason = refusalText(error);
+  const someDeleted = left.length < total;
   const confirm = async () => {
-    await remove({ variables: { input: { id: document.id } } }).then(
-      () => {
-        toast.success(t("documents.delete.deleted"));
-        onClose();
-      },
-      () => undefined,
-    );
+    if (!(await run())) return;
+    toast.success(doneText(total, someMissing.current));
+    onClose();
   };
 
   return (
     <AlertDialog
       open
       onOpenChange={(nextOpen) => {
-        if (!loading && !nextOpen) close();
+        if (!running && !nextOpen) onClose();
       }}
     >
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {t("documents.delete.title", { name: document.name })}
+            {someDeleted
+              ? t("documents.delete.someDeleted", {
+                  deleted: String(total - left.length),
+                  total: String(total),
+                })
+              : t("documents.delete.title", {
+                  name: total === 1 ? documents[0]!.document.name : documentsText(total),
+                })}
           </AlertDialogTitle>
-          <AlertDialogDescription>
-            {employee
-              ? t("documents.delete.body", { employee: employee.firstName })
-              : t("documents.delete.companyBody")}
-          </AlertDialogDescription>
+          {!someDeleted && <AlertDialogDescription>{deleteBody(documents)}</AlertDialogDescription>}
         </AlertDialogHeader>
-        {payloadError && (
+        {reason && (
           <p role="alert" className="text-sm text-destructive">
-            {payloadError.message}
+            {someDeleted ? leftUndeletedText(left, reason) : reason}
           </p>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={loading}>{t("documents.add.cancel")}</AlertDialogCancel>
+          <AlertDialogCancel disabled={running}>
+            {t(someDeleted ? "documents.delete.close" : "documents.add.cancel")}
+          </AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
-            disabled={loading}
+            disabled={running}
             onClick={() => void confirm()}
           >
-            {t("documents.delete.confirm")}
+            {t(someDeleted ? "documents.delete.retry" : "documents.delete.confirm")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   );
+}
+
+function doneText(total: number, someMissing: boolean): string {
+  if (total === 1) return t(someMissing ? "documents.delete.gone" : "documents.delete.deleted");
+  return t(someMissing ? "documents.delete.goneSeveral" : "documents.delete.deletedSeveral", {
+    count: String(total),
+  });
 }

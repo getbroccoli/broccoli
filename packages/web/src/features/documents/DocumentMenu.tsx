@@ -10,24 +10,33 @@ import {
 
 import { t } from "@/i18n";
 
-import { type DocumentCategoryChoice, type DocumentSubject, type DocumentRow } from "./cache";
+import { type DocumentSubject, type DocumentRow } from "./cache";
 import { DeleteDocumentDialog } from "./DeleteDocumentDialog";
+import { DocumentLabelsDialog } from "./DocumentLabelsDialog";
+import { DocumentVisibilityDialog } from "./DocumentVisibilityDialog";
 import { MoveDocumentDialog } from "./MoveDocumentDialog";
 import { RenameDocumentDialog } from "./RenameDocumentDialog";
 
 type Props = {
   employee: DocumentSubject;
   document: DocumentRow;
-  categories: readonly DocumentCategoryChoice[];
+  /** Opens the preview; left out where the preview is already open. */
+  onOpen?: () => void;
+  /** The trigger's size; the preview's header matches its close button. */
+  triggerSize?: "icon-xs" | "icon-sm";
 };
 
-/** A document's row menu: Rename and Move when the viewer may update it, Delete when it may go. */
-export function DocumentMenu({ employee, document, categories }: Props) {
+/**
+ * A document's menu: Open and Download, Rename, Move and Labels when the viewer may update it, Who can
+ * see it when they decide that, Delete when it may go.
+ */
+export function DocumentMenu({ employee, document, onOpen, triggerSize = "icon-xs" }: Props) {
   const [renaming, setRenaming] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [labelling, setLabelling] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const { canUpdate, canDelete } = document.access;
-  if (!canUpdate && !canDelete) return null;
 
   return (
     <>
@@ -36,15 +45,21 @@ export function DocumentMenu({ employee, document, categories }: Props) {
           render={
             <Button
               variant="ghost"
-              size="icon-xs"
+              size={triggerSize}
               className="ml-auto"
-              aria-label={t("documents.row.menu")}
+              aria-label={t("documents.row.menu", { name: document.name })}
             />
           }
         >
           <DotsThree weight="bold" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto max-w-80">
+          {onOpen && (
+            <DropdownMenuItem onClick={onOpen}>{t("documents.row.open")}</DropdownMenuItem>
+          )}
+          <DropdownMenuItem render={<a href={document.url} download={document.name} />}>
+            {t("documents.row.download")}
+          </DropdownMenuItem>
           {canUpdate && (
             <DropdownMenuItem onClick={() => setRenaming(true)}>
               {t("documents.row.rename")}
@@ -53,6 +68,16 @@ export function DocumentMenu({ employee, document, categories }: Props) {
           {canUpdate && (
             <DropdownMenuItem onClick={() => setMoving(true)}>
               {t("documents.row.move")}
+            </DropdownMenuItem>
+          )}
+          {canUpdate && (
+            <DropdownMenuItem onClick={() => setLabelling(true)}>
+              {t("documents.row.labels")}
+            </DropdownMenuItem>
+          )}
+          {employee && document.canChangeVisibility && (
+            <DropdownMenuItem onClick={() => setSharing(true)}>
+              {t("documents.row.visibility")}
             </DropdownMenuItem>
           )}
           {canDelete && (
@@ -72,15 +97,23 @@ export function DocumentMenu({ employee, document, categories }: Props) {
       {moving && (
         <MoveDocumentDialog
           employee={employee}
-          document={document}
-          categories={categories}
+          documents={[document]}
           onClose={() => setMoving(false)}
+        />
+      )}
+      {labelling && (
+        <DocumentLabelsDialog document={document} onClose={() => setLabelling(false)} />
+      )}
+      {sharing && employee && (
+        <DocumentVisibilityDialog
+          employee={employee}
+          document={document}
+          onClose={() => setSharing(false)}
         />
       )}
       {deleting && (
         <DeleteDocumentDialog
-          employee={employee}
-          document={document}
+          documents={[{ employee, document }]}
           onClose={() => setDeleting(false)}
         />
       )}

@@ -1,39 +1,46 @@
-@keyframes agent-activity-arrive {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-}
-
-@keyframes agent-activity-flash {
+@keyframes agent-activity-tint {
   from {
     background-color: var(--brand-soft);
   }
-}
-
-@keyframes agent-activity-pulse {
-  from {
-    box-shadow: 0 0 0 0 color-mix(in oklch, var(--brand) 50%, transparent);
-  }
   to {
-    box-shadow: 0 0 0 7px transparent;
+    background-color: var(--background);
   }
 }
 
-/* Each line mounts once, as its call arrives, so it slides in and flashes once. */
-.agent-activity-line {
-  animation:
-    agent-activity-arrive 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both,
-    agent-activity-flash 1600ms ease-out;
+.agent-activity-box {
+  max-height: min(432px, 55vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
 }
 
-.agent-activity-pulse {
-  animation: agent-activity-pulse 900ms ease-out;
+.agent-activity-muted {
+  color: oklch(0.5 0.012 80);
+}
+
+/* A new answered row tints once as its batch arrives. */
+.agent-activity-tint {
+  animation: agent-activity-tint 1200ms ease-out;
+}
+
+.agent-activity-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@media (min-width: 640px) {
+  .agent-activity-title {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .agent-activity-line,
-  .agent-activity-pulse {
+  .agent-activity-tint {
     animation: none;
   }
 }

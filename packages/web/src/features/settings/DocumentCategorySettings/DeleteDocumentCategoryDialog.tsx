@@ -11,6 +11,7 @@ import {
 } from "@getbroccoli/web-sdk/ui";
 
 import { DeleteDocumentCategoryDocument } from "@/__generated__/graphql";
+import { changeFailureText } from "@/features/documents";
 import { t } from "@/i18n";
 
 import { type DocumentCategorySetting, forgetCategory } from "./cache";
@@ -26,8 +27,7 @@ type Props = {
 export function DeleteDocumentCategoryDialog({ category, onClose, onStale }: Props) {
   const cache = useCache();
   const [deleteCategory, deletion] = usePayloadMutation(DeleteDocumentCategoryDocument);
-  const refusal = deletion.payloadError;
-  const error = refusal?.message ?? (deletion.error ? t("settings.documents.saveFailed") : null);
+  const error = changeFailureText(deletion);
 
   const remove = async () => {
     const deleted = await deleteCategory({

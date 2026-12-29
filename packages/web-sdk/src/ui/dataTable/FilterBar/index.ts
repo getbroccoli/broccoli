@@ -6,3 +6,4 @@ export {
   type FilterBarViews,
   type FilterPersonPickerProps,
 } from "./FilterBar";
+export { filterBarText } from "./filterBarText";

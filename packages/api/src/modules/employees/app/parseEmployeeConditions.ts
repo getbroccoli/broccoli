@@ -59,12 +59,14 @@ function canonicalChoiceIds(filter: RecordFieldFilterInput): RecordFieldFilterIn
   if (filter.field !== "department" && filter.field !== "location") return filter;
   const canonicalId = (value: unknown) =>
     typeof value === "string" ? (parseUuid(value) ?? value) : value;
-  const { equalsJson, inJson } = filter;
+  const canonicalList = (values: readonly unknown[] | null | undefined) =>
+    values && values.length <= MAX_RECORD_PORT_FILTER_VALUES ? values.map(canonicalId) : values;
+  const { equalsJson, inJson, notInJson } = filter;
   return {
     ...filter,
     equalsJson: canonicalId(equalsJson),
-    inJson:
-      inJson && inJson.length <= MAX_RECORD_PORT_FILTER_VALUES ? inJson.map(canonicalId) : inJson,
+    inJson: canonicalList(inJson),
+    notInJson: canonicalList(notInJson),
   };
 }
 
@@ -75,10 +77,16 @@ async function choiceOptions(
 ) {
   const ids = filters
     .filter(
-      ({ field: name, inJson }) =>
-        name === field && (inJson?.length ?? 0) <= MAX_RECORD_PORT_FILTER_VALUES,
+      ({ field: name, inJson, notInJson }) =>
+        name === field &&
+        (inJson?.length ?? 0) <= MAX_RECORD_PORT_FILTER_VALUES &&
+        (notInJson?.length ?? 0) <= MAX_RECORD_PORT_FILTER_VALUES,
     )
-    .flatMap(({ equalsJson, inJson }) => [equalsJson, ...(inJson ?? [])])
+    .flatMap(({ equalsJson, inJson, notInJson }) => [
+      equalsJson,
+      ...(inJson ?? []),
+      ...(notInJson ?? []),
+    ])
     .flatMap((value) => (typeof value === "string" ? (parseUuid(value) ?? []) : []));
   return ids.length
     ? (await findByIds([...new Set(ids)])).map(({ id, name }) => ({ id, label: name }))

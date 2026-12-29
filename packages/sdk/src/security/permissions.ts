@@ -23,6 +23,8 @@ export interface PermissionObjects {
   process_run: true;
   /** An employee's document; its subject is the employee. */
   document: true;
+  /** A person's UK bank details; its subject is the person. */
+  bank_account: true;
 }
 
 /** A kind of record permissions apply to. */
@@ -61,6 +63,7 @@ export const OPERATIONS = [
   "DEVELOP_MODULES",
   "MANAGE_MODULE_OPTIONS",
   "MANAGE_LABELS",
+  "APPROVE_FOR_OTHERS",
   "TURN_MODULES_ON_AND_OFF",
   "employees.MANAGE_TERMS",
   "documents.MANAGE_CATEGORIES",
@@ -111,6 +114,12 @@ export interface ModuleProfile {
   description: string;
   /** Its grants, each keyed `<module id>.<name>`, on the module's own objects only. */
   grants: readonly Grant[];
+  /**
+   * Grants on core objects for this profile's holders. Read only, and only on `bank_account`, or on
+   * `employee` naming the module's own sensitive fields in `sensitiveFields`: Broccoli refuses to
+   * start on any other object, action, field or onlyRecords. Absent while the module is off.
+   */
+  coreGrants?: readonly Grant[];
 }
 
 /** An operation a module declares, keyed `<module id>.<NAME>`; Admin and Owner hold every one. */
@@ -204,12 +213,19 @@ const ADMIN: ProfileDefinition = {
         category: ["right_to_work", "identity", "fit_notes", "disciplinary"],
       },
     },
+    {
+      key: "bank_account.manage.all",
+      object: "bank_account",
+      actions: ["read", "update"],
+      scope: "all",
+    },
   ],
   operations: [
     "MANAGE_WORKSPACE",
     "MANAGE_PERMISSIONS",
     "MANAGE_MODULE_OPTIONS",
     "MANAGE_LABELS",
+    "APPROVE_FOR_OTHERS",
     "TURN_MODULES_ON_AND_OFF",
     "employees.MANAGE_TERMS",
     "documents.MANAGE_CATEGORIES",
@@ -294,6 +310,12 @@ export const PERMISSION_PROFILES: Record<BuiltInProfile, ProfileDefinition> = {
         actions: ["read"],
         scope: "all_reports",
         onlyRecords: { category: ["certificates", "performance_review"] },
+      },
+      {
+        key: "bank_account.manage.self",
+        object: "bank_account",
+        actions: ["read", "update"],
+        scope: "self",
       },
     ],
     operations: [],

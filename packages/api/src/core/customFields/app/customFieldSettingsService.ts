@@ -6,6 +6,7 @@ import {
   type CustomField,
   SETTINGS_MODULE,
   settingsFieldErrors,
+  shownRuleErrors,
   settingsFieldLimitErrors,
 } from "../domain";
 import type {
@@ -109,8 +110,14 @@ export function createCustomFieldSettingsService({
       ctx.require("MANAGE_WORKSPACE");
       const log: FieldChangeLog = { action: "delete", fieldId: id, by: ctx.user?.userId };
       try {
-        const field = await definitions.change((draft) => removeField(draft, id), ctx);
-        logger.info({ ...log, recordType: field.recordType }, "Deleted a field in Settings");
+        const { field, rulesDropped } = await definitions.change(
+          (draft) => removeField(draft, id),
+          ctx,
+        );
+        logger.info(
+          { ...log, recordType: field.recordType, rulesDropped },
+          "Deleted a field in Settings",
+        );
         return { deletedId: id };
       } catch (error) {
         logRefusal(logger, log, error);
@@ -132,6 +139,7 @@ async function addField(
     ...settingsFieldErrors(fieldForRules(input), activeLabelsOf(record)),
   ]);
   const field = settingsFieldDefinition(input, record, draft.stored);
+  refuseInvalid(shownRuleErrors(field, activeFieldsOf(record)));
   // A stale grant on the id this label gives would hand the new field to its profile at once.
   if (field.sensitive) await refuseNamedField(draft, field);
   return { next: [...draft.stored, field], result: field };
@@ -147,6 +155,8 @@ async function changeField(
   refuseSensitiveWithoutPermissionObject(record, input.sensitive !== undefined);
   const after = settingsFieldAfter(before, input);
   refuseInvalid(settingsFieldErrors(after, activeLabelsOf(record, before.id)));
+  // Only a rule sent is checked, so one its controlling field no longer meets blocks no other change.
+  if (input.shownWhen !== undefined) refuseInvalid(shownRuleErrors(after, activeFieldsOf(record)));
   await refuseProcessUse(draft, before, after);
   await refuseSensitiveChange(draft, before, after);
   return {
@@ -159,7 +169,7 @@ async function changeField(
 async function removeField(
   draft: DefinitionDraft,
   id: string,
-): Promise<DefinitionChange<CustomField>> {
+): Promise<DefinitionChange<{ field: CustomField; rulesDropped: string[] }>> {
   const field = settingsFieldOf(draft.stored, id);
   await refuseNamedField(draft, field);
   const inUse = (await draft.processesUsing(field)).length > 0;
@@ -169,9 +179,16 @@ async function removeField(
       "Records or their history hold values of this field. Make it inactive instead.",
     );
   }
+  const rulesDropped = draft.stored
+    .filter((stored) => stored.shownWhen?.field === field.id)
+    .map((stored) => stored.id);
   return {
-    next: draft.stored.filter((stored) => stored.id !== field.id),
-    result: field,
+    next: draft.stored
+      .filter((stored) => stored.id !== field.id)
+      .map((stored) =>
+        rulesDropped.includes(stored.id) ? { ...stored, shownWhen: undefined } : stored,
+      ),
+    result: { field, rulesDropped },
   };
 }
 
@@ -237,6 +254,14 @@ function activeLabelsOf(record: CustomFieldRecord, exceptId?: string): string[] 
   ];
 }
 
+/** The record type's built-in fields and its active module and Settings fields, as a rule reads them. */
+function activeFieldsOf(record: CustomFieldRecord) {
+  return {
+    builtInFields: record.builtInFields,
+    fields: record.fields.filter(({ active }) => active),
+  };
+}
+
 /** The record type's fields admins add in Settings, inactive ones too. */
 function settingsFieldsOf(record: CustomFieldRecord): readonly CustomField[] {
   return record.fields.filter(({ module }) => module === SETTINGS_MODULE);
@@ -247,6 +272,7 @@ function changedProperties(before: CustomField, after: CustomField): string[] {
   return [
     ...FIELD_PROPERTIES.filter((name) => before[name] !== after[name]),
     ...(sameOptions(before.options, after.options) ? [] : ["options"]),
+    ...(JSON.stringify(before.shownWhen) === JSON.stringify(after.shownWhen) ? [] : ["shownWhen"]),
   ];
 }
 

@@ -1,7 +1,8 @@
-import { ApplicationError } from "@getbroccoli/sdk";
-import { parseCalendarDate } from "@getbroccoli/sdk/dates";
+import { formatDay, parseCalendarDate } from "@getbroccoli/sdk/dates";
+import { moneyText, parseMoney } from "@getbroccoli/sdk/money";
 import type { Employee, Employees } from "@getbroccoli/sdk/employees";
 import type {
+  ApprovalDetail,
   FieldDescription,
   RecordPort,
   RecordType,
@@ -9,7 +10,9 @@ import type {
 } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { registrationOf } from "../domain";
+import { fieldValuesOf, idsOf, personIdsOf } from "../domain";
+import { readLinkTitles } from "./readLinkTitles";
+import { parseInstant } from "./recordFieldValue";
 import { portSourceOf, readPortRows, type RecordRow } from "./recordPortService";
 
 /** The most characters one description holds, so a task panel stays one bounded read. */
@@ -56,6 +59,18 @@ export async function describeRecords(
   );
 }
 
+/** Markdown listing these details as plain text, at most 2,000 characters. */
+export function describeDetails(details: readonly ApprovalDetail[]): string {
+  let text = "";
+  for (const { label, value } of details) {
+    const start = `${text ? "\n" : ""}- ${escapeMarkdownText(label, MAX_DESCRIPTION_LENGTH)}: `;
+    const remaining = MAX_DESCRIPTION_LENGTH - text.length - start.length;
+    if (remaining < 2) break;
+    text += `${start}${escapeMarkdownText(value, remaining)}`;
+  }
+  return text;
+}
+
 /** What the type's own `describe` says about these rows, by id, leaving out an id it does not answer. */
 async function ownDescriptions(
   ctx: SecurityContext,
@@ -90,7 +105,7 @@ async function fieldDescriptions(
     .filter(({ name }) => name !== port.title)
     .slice(0, DESCRIBED_FIELD_COUNT);
   const people = await readablePeople(ctx, employees, fields, undescribed);
-  const links = await readableLinks(ctx, registry, fields, undescribed);
+  const links = await readLinkTitles(ctx, registry, fieldValuesOf(fields, undescribed));
   return new Map(
     undescribed.flatMap((row) => {
       const title = row.title.trim();
@@ -131,54 +146,10 @@ async function readablePeople(
   fields: readonly FieldDescription[],
   rows: readonly RecordRow[],
 ): Promise<ReadonlyMap<string, string>> {
-  const ids = new Set(
-    rows.flatMap((row) =>
-      fields.flatMap((field) => {
-        const value = row.values[field.name];
-        if (field.kind === "person") return typeof value === "string" ? [value] : [];
-        return field.kind === "people" ? idsIn(value) : [];
-      }),
-    ),
-  );
-  if (ids.size === 0) return new Map();
-  const found = await employees.read(ctx, [...ids]);
+  const ids = personIdsOf(fieldValuesOf(fields, rows));
+  if (ids.length === 0) return new Map();
+  const found = await employees.read(ctx, ids);
   return new Map([...found].map(([id, employee]) => [id, nameOf(employee)]));
-}
-
-/** The titles of the records these rows link to, by `<record type>:<id>`, one checked read per type. */
-async function readableLinks(
-  ctx: SecurityContext,
-  registry: RecordTypeRegistry,
-  fields: readonly FieldDescription[],
-  rows: readonly RecordRow[],
-): Promise<ReadonlyMap<string, string>> {
-  const wanted = new Map<RecordType, Set<string>>();
-  for (const { name, kind, to } of fields) {
-    if (kind !== "link" || !to) continue;
-    const recordType = to as RecordType;
-    const target = registrationOf(registry, recordType);
-    for (const row of rows) {
-      const value = row.values[name];
-      const id = typeof value === "string" ? target?.canonicalId(value) : null;
-      if (!id) continue;
-      const ids = wanted.get(recordType) ?? new Set<string>();
-      ids.add(id);
-      wanted.set(recordType, ids);
-    }
-  }
-  const titles = new Map<string, string>();
-  for (const [recordType, ids] of wanted) {
-    const source = portSourceOf(registry, recordType);
-    if (!source) continue;
-    try {
-      for (const { id, title } of await readPortRows(ctx, source, [...ids], [])) {
-        titles.set(`${recordType}:${id}`, title);
-      }
-    } catch (error) {
-      if (!(error instanceof ApplicationError && error.code === "FORBIDDEN")) throw error;
-    }
-  }
-  return titles;
 }
 
 /**
@@ -195,11 +166,15 @@ function displayValue(
     case "choice":
       return field.options?.find(({ id }) => id === value)?.label ?? null;
     case "date":
-      return typeof value === "string" ? formatDay(value) : null;
+      return typeof value === "string" ? dayText(value) : null;
+    case "datetime": {
+      const instant = parseInstant(value);
+      return instant ? MOMENT.format(instant) : null;
+    }
     case "person":
       return typeof value === "string" ? (people.get(value) ?? null) : null;
     case "people": {
-      const names = idsIn(value).flatMap((id) => people.get(id) ?? []);
+      const names = idsOf(value).flatMap((id) => people.get(id) ?? []);
       return names.length > 0 ? names.join(", ") : null;
     }
     case "link":
@@ -210,14 +185,13 @@ function displayValue(
       return typeof value === "boolean" ? (value ? "Yes" : "No") : null;
     case "number":
       return typeof value === "number" ? formatNumber(field, value) : null;
+    case "money": {
+      const money = parseMoney(value);
+      return money ? moneyText(money) : null;
+    }
     default:
       return typeof value === "string" && value.trim() !== "" ? value : null;
   }
-}
-
-/** The ids a `people` value holds, leaving out anything else the module gave back. */
-function idsIn(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
 }
 
 function nameOf(employee: Employee): string {
@@ -228,19 +202,21 @@ function nameOf(employee: Employee): string {
 function formatNumber(field: FieldDescription, value: number): string {
   const options: Intl.NumberFormatOptions = field.currency
     ? { style: "currency", currency: field.currency }
-    : {};
+    : { maximumFractionDigits: 10 };
   return new Intl.NumberFormat("en-GB", options).format(value);
 }
 
-/** A calendar day as a description shows it, such as "10 Dec 2026". */
-const DAY = new Intl.DateTimeFormat("en-GB", {
+function dayText(value: string): string | null {
+  const date = parseCalendarDate(value);
+  return date ? formatDay(date) : null;
+}
+
+/** An instant as a description shows it in London, such as "15 Dec 2026, 14:32". */
+const MOMENT = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
   year: "numeric",
-  timeZone: "UTC",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/London",
 });
-
-function formatDay(value: string): string | null {
-  const date = parseCalendarDate(value);
-  return date ? DAY.format(new Date(`${date}T00:00:00Z`)) : null;
-}

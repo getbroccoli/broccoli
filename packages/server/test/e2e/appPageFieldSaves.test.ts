@@ -117,7 +117,7 @@ test("a coordinator's empty or unknown status is refused naming the status field
   for (const status of ["", "lost"]) {
     const response = await ben.browser.graphql(
       `mutation($input:AppPageCallInput!){
- appPages{call(input:$input){resultJson error{__typename ...on InvalidInputError{fields{field code}}}}}
+ appPages{call(input:$input){resultJson error{__typename ...on InvalidInputError{fields{field code message}}}}}
  }`,
       { input: { action: "acme.example.updateItem", valuesJson: { itemId: id, status } } },
     );
@@ -128,7 +128,7 @@ test("a coordinator's empty or unknown status is refused naming the status field
             resultJson: null,
             error: {
               __typename: "InvalidInputError",
-              fields: [{ field: "status", code: "invalid_value" }],
+              fields: [{ field: "status", code: "invalid_value", message: null }],
             },
           },
         },
@@ -206,23 +206,20 @@ test("a coordinator renames an asset from its title", async ({ env }) => {
   const titleForm = elements.find(
     ({ type, props }) => type === "RecordForm" && props.fields?.join() === "name",
   );
-  expect(titleForm).toMatchObject({
-    on: {
-      change: {
-        action: "call",
-        params: {
-          name: "acme.example.renameAsset",
-          then: { navigate: { page: "/assets/:asset", params: { asset: { $result: "name" } } } },
-        },
+  expect(titleForm).toMatchObject({ on: { change: { action: "saveField" } } });
+  const saved = await browser.graphql(
+    `mutation($input:RecordSaveFieldInput!){records{saveField(input:$input){record{id} error{__typename}}}}`,
+    {
+      input: {
+        recordType: "acme.example.Asset",
+        recordId: assetId,
+        field: "name",
+        valueJson: "Truck",
       },
     },
-  });
-  const saved = await browser.graphql(
-    `mutation($input:AppPageCallInput!){appPages{call(input:$input){resultJson error{__typename}}}}`,
-    { input: { action: "acme.example.renameAsset", valuesJson: { assetId, name: "Truck" } } },
   );
   expect(await saved.json()).toEqual({
-    data: { appPages: { call: { resultJson: { name: "Truck" }, error: null } } },
+    data: { records: { saveField: { record: { id: assetId }, error: null } } },
   });
   const after = await browser.graphql(`{appPage(path:"/assets/Truck"){stateJson}}`);
   expect(await after.json()).toMatchObject({

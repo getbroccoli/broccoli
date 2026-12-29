@@ -1,4 +1,10 @@
-export { ITEM_RECORD_TYPE, itemRecordType } from "./itemRecordType";
+export {
+  ITEM_FIELDS,
+  ITEM_RECORD_TYPE,
+  ITEM_SHARED_VALUES,
+  itemRecordType,
+} from "./itemRecordType";
+export { emailAssignee, itemAssignedEmail } from "./emailAssignee";
 export { itemProblemEmail } from "./itemProblemEmail";
 export { assetRecordType } from "./assetRecordType";
 export { exampleReset } from "./exampleReset";
@@ -9,9 +15,11 @@ export { reviewPage, reviewProcess, itemUpdated } from "./review";
 export { setItemStatus } from "./setItemStatus";
 export { updateItem } from "./updateItem";
 export { saveItem } from "./saveItem";
+export { itemPrivacyActions } from "./itemPrivacyActions";
 export { requestActions } from "./requestActions";
 export { requestPage, requestProcess } from "./request";
 export { assetActions } from "./assetActions";
+export { itemCreate } from "./itemCreate";
 export { assetPages } from "./assetPages";
 export { itemPages } from "./itemPages";
 export { checklistPage, checklistProcess } from "./checklist";

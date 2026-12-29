@@ -2,6 +2,7 @@
 
 - Check every change against the rules in `docs/code-quality.md`, and cite a rule by its ID.
 - Follow `docs/architecture.md`.
+- `docs/develop/` explains modules to the people who build them and is copied to the knowledge base; when a change makes one of its pages or snippets wrong, fix the page in the same PR.
 - Follow `docs/testing.md` when writing or changing tests.
 - Use the words of `docs/thesaurus.md`.
 - Write Markdown without tables; use lists.

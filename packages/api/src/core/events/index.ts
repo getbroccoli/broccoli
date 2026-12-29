@@ -1,5 +1,6 @@
 // Public values.
-export { createEventBus, fromTab, TAB_HEADER, tabOf } from "./eventBus";
+export { createEventBus, fromTab, tabOf } from "./eventBus";
+export { fromRequestTab } from "./fromRequestTab";
 
 // Public types.
 export type { DispatchListener, EventBus } from "./eventBus";

@@ -7,8 +7,7 @@ import type { Records } from "@getbroccoli/sdk/records";
 
 import { bookingTitle, parkingBookings } from "./parkingBookings";
 import { requireRight } from "./parkingRights";
-import { PARKING_SPACE, spacesByIds } from "./parkingRecordType";
-import { appendSpaceHistory } from "./spaceActions";
+import { PARKING_SPACE, PARKING_SPACE_TYPE, spacesByIds } from "./parkingRecordType";
 
 const BOOK_SPACE_PARAMS = z.strictObject({ spaceId: z.uuid() });
 
@@ -31,9 +30,17 @@ export function bookSpace(records: Records, logger?: Logger) {
             .insert(parkingBookings)
             .values({ label: bookingTitle(space.label, day), spaceId, bookerId: booker, day })
             .returning({ id: parkingBookings.id });
-          await appendSpaceHistory(records, ctx, tx, space.id, [
-            { field: "booking", oldValue: null, newValue: day },
-          ]);
+          await records.trusted(tx).appendHistory(ctx, {
+            recordType: PARKING_SPACE_TYPE,
+            operation: "UPDATED",
+            cause: { kind: "EDITED_DIRECTLY" },
+            records: [
+              {
+                recordId: space.id,
+                changes: [{ field: "booking", oldValue: null, newValue: day }],
+              },
+            ],
+          });
           logger?.info({ spaceId, bookingId: booking!.id }, "Parking space booked");
         } catch (error) {
           if (!isUniqueViolation(error, "parking_bookings_space_day_unique")) throw error;

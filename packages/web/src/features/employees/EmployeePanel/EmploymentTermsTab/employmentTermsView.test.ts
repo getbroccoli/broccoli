@@ -10,7 +10,7 @@ it("keeps today's terms current and puts planned moves in date order", () => {
     endDate: "2026-08-31",
   };
   const september = {
-    termsId: "scotland",
+    termsId: "GB-SCT",
     termsName: "Scotland",
     startDate: "2026-09-01",
     endDate: "2026-12-31",
@@ -35,7 +35,7 @@ it("lists earlier terms newest first beside the terms starting today", () => {
     endDate: "2025-12-31",
   };
   const previous = {
-    termsId: "scotland",
+    termsId: "GB-SCT",
     termsName: "Scotland",
     startDate: "2026-01-01",
     endDate: "2026-05-31",
@@ -73,7 +73,7 @@ it("lists only future dates when terms end without other terms taking over, olde
     { ...terms, startDate: "2026-11-12", endDate: "2026-12-31" },
     {
       ...terms,
-      termsId: "scotland",
+      termsId: "GB-SCT",
       termsName: "Scotland",
       startDate: "2027-01-01",
       endDate: "2027-01-31",

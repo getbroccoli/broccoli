@@ -1,7 +1,6 @@
 import { type ReactNode, useState } from "react";
 
 import { Button } from "../button";
-import { Checkbox } from "../checkbox";
 import { TableBody, TableCell, TableRow } from "../table";
 import { t } from "../../copy";
 import { cn } from "../class-names";
@@ -9,6 +8,7 @@ import { cn } from "../class-names";
 import { type DataTableSort } from "./SortableHeader";
 import { BodyRow } from "./BodyRow";
 import { GroupHeading } from "./GroupHeading";
+import { RowCheckbox } from "./RowCheckbox";
 import { TablePager, type DataTablePager } from "./TablePager";
 import { TableSkeleton } from "./TableStates";
 import { useColumnResize } from "./useColumnResize";
@@ -16,6 +16,12 @@ import { useSavedColumns } from "./useSavedColumns";
 import { useSavedWidths } from "./useSavedWidths";
 import { DataTableBar } from "./DataTableBar";
 import { DataTableHead } from "./DataTableHead";
+
+const ROWS_FADE = "transition-opacity duration-200 motion-reduce:transition-none";
+
+/** The footer under the rows; its padding, set by density, starts it where the cells' text does. */
+const FOOTER =
+  "flex min-h-11 items-center gap-3 border-t border-border/60 py-1.5 text-[13px] text-muted-foreground tabular-nums";
 
 /** Compact lists such as the directory, or comfortable ones with fewer, taller rows. */
 type DataTableDensity = "compact" | "comfortable";
@@ -55,6 +61,8 @@ export interface DataTableSelection<Row> {
   onChange: (selectedIds: ReadonlySet<string>) => void;
   /** Names a row for its checkbox, such as a person's name. */
   rowLabel: (row: Row) => string;
+  /** Whether the row can be picked; every row can when absent. */
+  canSelect?: (row: Row) => boolean;
   /** True while the rows are not the query's own, so nobody can be picked or acted on. */
   disabled?: boolean;
 }
@@ -68,6 +76,8 @@ interface DataTableProps<Row, SortKey extends string> {
   tableId?: string;
   /** Where a list without a table id keeps its column widths, such as the id of its saved view. */
   columnWidthsId?: string;
+  /** Where a list reads widths when the column widths id has none of its own yet, such as its list-wide key. */
+  columnWidthsFallbackId?: string;
   /** Writes a dragged column order, for a list that keeps its columns in its address. */
   onColumnsReorder?: (order: string[]) => void;
   /** Undefined while the first page loads. */
@@ -89,7 +99,7 @@ interface DataTableProps<Row, SortKey extends string> {
   toolbar?: ReactNode | ((actions: ReactNode) => ReactNode);
   /** The right side of the toolbar, before Columns, such as a Sort menu. */
   toolbarEnd?: ReactNode;
-  /** Items of the toolbar's "…" menu after Reset columns, such as Reset view. */
+  /** Items of the toolbar's "…" menu before Reset columns, such as Export CSV. */
   menu?: ReactNode;
   pager?: DataTablePager;
   /** Shown at the left of the footer, such as how many rows there are. */
@@ -113,6 +123,7 @@ export function DataTable<Row, SortKey extends string>({
   columns: allColumns,
   tableId,
   columnWidthsId,
+  columnWidthsFallbackId,
   onColumnsReorder,
   rows,
   getRowId,
@@ -137,7 +148,7 @@ export function DataTable<Row, SortKey extends string>({
     tableId,
     listed.map(({ id }) => id),
   );
-  const saved = useSavedWidths(tableId ?? columnWidthsId);
+  const saved = useSavedWidths(tableId ?? columnWidthsId, columnWidthsFallbackId);
   const { widths, controlsOf } = useColumnResize(saved.widths, saved.save);
   const { columns, chosen } = arrangedColumns(allColumns, arranged, tableId);
   // The pinned column's edge line marks it only while the rows are scrolled sideways.
@@ -154,8 +165,16 @@ export function DataTable<Row, SortKey extends string>({
   const selecting = selection && selection.selectedIds.size > 0;
   // "Select this page" takes only the rows shown, not those in folded groups.
   const pageRows = selection && shownRows && !placeholder ? shownRows : [];
+  const selectablePageRows = selection?.canSelect
+    ? pageRows.filter((row) => selection.canSelect!(row))
+    : pageRows;
+  // Without a row to pick or clear, the checkboxes would only take up room.
+  const nothingToPick =
+    selection?.canSelect && selectablePageRows.length === 0 && selection.selectedIds.size === 0;
+  const picking = nothingToPick ? undefined : selection;
   const pageSelected =
-    pageRows.length > 0 && pageRows.every((row) => selection!.selectedIds.has(getRowId(row)));
+    selectablePageRows.length > 0 &&
+    selectablePageRows.every((row) => selection!.selectedIds.has(getRowId(row)));
   const labelledIds = columns.filter(({ header }) => header !== "").map(({ id }) => id);
   const fixed = Object.keys(widths).length > 0;
   const reorder = (order: string[]) => {
@@ -171,9 +190,9 @@ export function DataTable<Row, SortKey extends string>({
     selection!.onChange(next);
   };
 
-  const bodyRow = (row: Row) => (
+  const bodyRow = (row: Row, key: string) => (
     <BodyRow
-      key={getRowId(row)}
+      key={key}
       row={row}
       columns={columns}
       comfortable={comfortable}
@@ -182,13 +201,8 @@ export function DataTable<Row, SortKey extends string>({
       fixed={fixed}
       onRowClick={onRowClick}
       leading={
-        selection && (
-          <Checkbox
-            aria-label={t("table.selectRow", { name: selection.rowLabel(row) })}
-            checked={selection.selectedIds.has(getRowId(row))}
-            disabled={selection.disabled}
-            onCheckedChange={(checked) => toggle([getRowId(row)], checked)}
-          />
+        picking && (
+          <RowCheckbox selection={picking} row={row} id={getRowId(row)} onToggle={toggle} />
         )
       }
     />
@@ -214,9 +228,9 @@ export function DataTable<Row, SortKey extends string>({
             columns={columns}
             sort={sort}
             onSortChange={onSortChange}
-            selection={selection}
+            selection={picking}
             getRowId={getRowId}
-            pageRows={pageRows}
+            pageRows={selectablePageRows}
             pageSelected={pageSelected}
             onToggle={toggle}
             widths={widths}
@@ -227,7 +241,7 @@ export function DataTable<Row, SortKey extends string>({
             scrolled={scrolled}
           />
           {(groups || rows) && !placeholder && (
-            <TableBody className={cn("transition-opacity", isLoading && "opacity-60")}>
+            <TableBody className={cn(ROWS_FADE, isLoading && "opacity-60")}>
               {groups
                 ? groups.flatMap((group) => [
                     <GroupHeading
@@ -241,7 +255,8 @@ export function DataTable<Row, SortKey extends string>({
                     ...(group.isCollapsed
                       ? []
                       : group.rows
-                        ? group.rows.map(bodyRow)
+                        ? // A row that changes group shows in both until both have read again.
+                          group.rows.map((row) => bodyRow(row, `row:${group.id}:${getRowId(row)}`))
                         : [<GroupLoading key={`loading:${group.id}`} columns={columns.length} />]),
                     !group.isCollapsed && group.more && (
                       <TableRow key={`more:${group.id}`} className="hover:bg-transparent">
@@ -261,7 +276,7 @@ export function DataTable<Row, SortKey extends string>({
                       </TableRow>
                     ),
                   ])
-                : rows!.map(bodyRow)}
+                : rows!.map((row) => bodyRow(row, getRowId(row)))}
             </TableBody>
           )}
         </table>
@@ -269,7 +284,7 @@ export function DataTable<Row, SortKey extends string>({
         {placeholder}
       </div>
       {(summary || showPager) && (
-        <div className="flex min-h-11 items-center gap-3 border-t border-border/60 px-4 py-1.5 text-[13px] text-muted-foreground tabular-nums">
+        <div className={cn(FOOTER, comfortable ? "px-4" : "px-3")}>
           {summary}
           {showPager && <TablePager {...pager} />}
         </div>

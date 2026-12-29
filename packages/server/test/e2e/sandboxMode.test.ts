@@ -1,3 +1,4 @@
+// @module-tag slow
 import { onTestFinished } from "vitest";
 import {
   connectDatabase,

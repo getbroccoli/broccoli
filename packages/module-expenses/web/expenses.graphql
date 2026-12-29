@@ -1,0 +1,1079 @@
+fragment ExpenseMoneyParts on ExpenseMoney {
+  minor
+  currency
+}
+
+fragment ExpenseCategoryParts on ExpenseCategory {
+  id
+  name
+  ledgerCode
+  active
+  limit {
+    amount {
+      ...ExpenseMoneyParts @unmask
+    }
+    basis
+    action
+  }
+}
+
+fragment ExpenseRowParts on Expense {
+  id
+  employeeId
+  kind
+  status
+  spendDate
+  merchant
+  description
+  currency
+  total {
+    ...ExpenseMoneyParts @unmask
+  }
+  mileage {
+    miles
+    destination
+    returnJourney
+  }
+  lines {
+    id
+    category {
+      id
+      name
+    }
+  }
+  claim {
+    id
+    title
+    status
+    submittedAt
+  }
+  rejectedFromClaim {
+    id
+    title
+    submittedAt
+  }
+  decisionComment
+  createdAt
+  readingReceipt
+  receiptReadFoundNothing
+  pays {
+    ...ExpenseMoneyParts @unmask
+  }
+  filledFromReceipt
+  receiptTotal {
+    ...ExpenseMoneyParts @unmask
+  }
+  foreign {
+    currency
+    rate
+    source
+    rateDate
+    flag
+  }
+  warnings {
+    code
+    text
+  }
+  sameReceipts {
+    text
+    claimId
+  }
+}
+
+fragment ExpenseParts on Expense {
+  ...ExpenseRowParts @unmask
+  access {
+    canUpdate
+    canDelete
+  }
+  people
+  vat {
+    ...ExpenseMoneyParts @unmask
+  }
+  lines {
+    id
+    position
+    category {
+      ...ExpenseCategoryParts @unmask
+    }
+    description
+    amount {
+      ...ExpenseMoneyParts @unmask
+    }
+    vatRate
+    vat {
+      ...ExpenseMoneyParts @unmask
+    }
+    original {
+      ...ExpenseMoneyParts @unmask
+    }
+    miles
+    ratePence
+    taxable {
+      ...ExpenseMoneyParts @unmask
+    }
+    meals
+    perDiemPlaceId
+  }
+  perDiem {
+    leaveAt
+    returnAt
+    placeId
+    meals
+  }
+  receiptHighlights {
+    attachmentId
+    field
+    page
+    box
+  }
+  mileage {
+    origin
+    destination
+    returnJourney
+    miles
+    vehicle
+    passengers
+    purpose
+  }
+  foreign {
+    currency
+    total {
+      ...ExpenseMoneyParts @unmask
+    }
+    rate
+    source
+    rateDate
+    flag
+  }
+}
+
+fragment ExpenseClaimParts on ExpenseClaim {
+  id
+  employeeId
+  title
+  status
+  submittedAt
+  paidOn
+  paymentMethod
+  paymentReference
+  paidTo
+  approvedByEmployeeId
+  approvedAt
+  approvalHolder {
+    employeeId
+    since
+  }
+  paidByColleagueIds
+  canUndoFromList
+  submittedTotal {
+    ...ExpenseMoneyParts @unmask
+  }
+  total {
+    ...ExpenseMoneyParts @unmask
+  }
+  expenses {
+    ...ExpenseRowParts @unmask
+  }
+}
+
+query ExpenseCategories {
+  expenseCategories {
+    ...ExpenseCategoryParts @unmask
+  }
+}
+
+fragment MyExpenseTotalsParts on MyExpenseTotals {
+  toClaim {
+    total {
+      ...ExpenseMoneyParts @unmask
+    }
+    count
+  }
+  onItsWay {
+    total {
+      ...ExpenseMoneyParts @unmask
+    }
+    count
+  }
+  paid {
+    total {
+      ...ExpenseMoneyParts @unmask
+    }
+    count
+  }
+}
+
+query MyExpenses($statuses: [ExpenseStatus!], $first: Int, $after: String) {
+  myExpenses(statuses: $statuses, first: $first, after: $after) {
+    edges {
+      node {
+        ...ExpenseRowParts @unmask
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+  # A change made with this list on screen refreshes it, so the totals above it refresh too.
+  myExpenseTotals {
+    ...MyExpenseTotalsParts @unmask
+  }
+}
+
+query MyExpenseTotals {
+  myExpenseTotals {
+    ...MyExpenseTotalsParts @unmask
+  }
+}
+
+query ExpenseClaimQuote($expenseIds: [ID!]!) {
+  expenseClaimQuote(expenseIds: $expenseIds) {
+    total {
+      ...ExpenseMoneyParts @unmask
+    }
+    cuts {
+      expenseId
+      name
+      text
+    }
+    refusal
+  }
+}
+
+query MyExpenseClaims($first: Int, $after: String) {
+  myExpenseClaims(first: $first, after: $after) {
+    edges {
+      node {
+        ...ExpenseClaimParts @unmask
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
+query Expense($id: ID!) {
+  expense(id: $id) {
+    ...ExpenseParts @unmask
+  }
+}
+
+# What the receipt reading took from an expense's receipt, for its preview in an approval.
+query ExpenseReceiptHighlights($id: ID!) {
+  expense(id: $id) {
+    id
+    kind
+    receiptHighlights {
+      field
+      attachmentId
+      page
+      box
+    }
+  }
+}
+
+query ExpenseClaim($id: ID!) {
+  expenseClaim(id: $id) {
+    ...ExpenseClaimParts @unmask
+  }
+}
+
+mutation CreateExpense($input: ExpenseCreateInput!) {
+  expenses {
+    create(input: $input) {
+      expense {
+        ...ExpenseParts @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation UpdateExpense($input: ExpenseUpdateInput!) {
+  expenses {
+    update(input: $input) {
+      expense {
+        ...ExpenseParts @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation DeleteExpense($input: ExpenseDeleteInput!) {
+  expenses {
+    delete(input: $input) {
+      deletedId
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation ClaimExpenses($input: ExpenseClaimInput!) {
+  expenses {
+    claim(input: $input) {
+      claim {
+        ...ExpenseClaimParts @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation WithdrawExpenseClaim($input: ExpenseClaimWithdrawInput!) {
+  expenses {
+    withdrawClaim(input: $input) {
+      claim {
+        ...ExpenseClaimParts @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation CreateExpenseCategory($input: ExpenseCategoryCreateInput!) {
+  expenses {
+    createCategory(input: $input) {
+      category {
+        ...ExpenseCategoryParts @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation UpdateExpenseCategory($input: ExpenseCategoryUpdateInput!) {
+  expenses {
+    updateCategory(input: $input) {
+      category {
+        ...ExpenseCategoryParts @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+query ExpenseForm {
+  expenseCurrency
+  expenseReceiptReading
+  canRecordExpenses
+  me {
+    id
+    actingAs {
+      id
+    }
+  }
+  expenseCategories {
+    ...ExpenseCategoryParts @unmask
+  }
+  expenseSettings {
+    vatRegistered
+  }
+}
+
+query ReceiptReadingSetting {
+  setup {
+    id
+    ai {
+      id
+      source
+      receiptReading {
+        allowed
+        available
+      }
+    }
+  }
+}
+
+mutation SetExpenseReceiptReading($input: AiReceiptReadingInput!) {
+  system {
+    setReceiptReading(input: $input) {
+      ai {
+        id
+        receiptReading {
+          allowed
+          available
+        }
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation PrepareReceipt {
+  expenses {
+    prepareReceipt {
+      expense {
+        id
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation SyncReceipt($input: SyncReceiptInput!) {
+  expenses {
+    syncReceipt(input: $input) {
+      expense {
+        id
+        readingReceipt
+        receiptReadFoundNothing
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+query ExpenseSettings {
+  expenseSettings {
+    vatRegistered
+    maxSpendAgeDays
+    receiptRequiredAbove {
+      ...ExpenseMoneyParts @unmask
+    }
+    foreignRateTolerancePercent
+    ratesAvailable
+  }
+}
+
+mutation UpdateExpenseSettings($input: UpdateExpenseSettingsInput!) {
+  expenses {
+    updateSettings(input: $input) {
+      settings {
+        vatRegistered
+        maxSpendAgeDays
+        receiptRequiredAbove {
+          ...ExpenseMoneyParts @unmask
+        }
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+query ExpenseExportSettings {
+  expenseExportSettings {
+    payFromName
+    payFromSortCode
+    payFromAccountNumber
+    bacsServiceUserNumber
+    mileageLedgerCode
+    perDiemLedgerCode
+    sage50Standard20
+    sage50Reduced5
+    sage50ZeroRated
+    sage50NoVat
+  }
+}
+
+mutation SaveExpenseExportSettings($input: ExpenseExportSettingsInput!) {
+  expenses {
+    saveExportSettings(input: $input) {
+      settings {
+        payFromName
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+query ExpenseExchangeRate($currency: String!, $on: Date!, $into: String!) {
+  expenseExchangeRate(currency: $currency, on: $on, into: $into) {
+    rate
+    rateDate
+  }
+}
+
+mutation UpdateForeignRateTolerance($input: ExpenseSettingsInput!) {
+  expenses {
+    updateExpenseSettings(input: $input) {
+      settings {
+        foreignRateTolerancePercent
+        ratesAvailable
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+query MileageQuote($input: MileageQuoteInput!) {
+  mileageQuote(input: $input) {
+    taxYearStart
+    milesBefore
+    milesAfter
+    total {
+      ...ExpenseMoneyParts @unmask
+    }
+    lines {
+      band
+      miles
+      ratePence
+      amount {
+        ...ExpenseMoneyParts @unmask
+      }
+      taxable {
+        ...ExpenseMoneyParts @unmask
+      }
+    }
+  }
+}
+
+query MileageRates {
+  mileageRates {
+    vehicle
+    hmrcFirstPence
+    hmrcAbovePence
+    companyFirstPence
+    companyAbovePence
+  }
+}
+
+mutation CreateMileage($input: MileageInput!) {
+  expenses {
+    createMileage(input: $input) {
+      expense {
+        ...ExpenseParts @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation UpdateMileage($input: MileageUpdateInput!) {
+  expenses {
+    updateMileage(input: $input) {
+      expense {
+        ...ExpenseParts @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+query PerDiemQuote($input: PerDiemInput!, $expenseId: ID) {
+  perDiemQuote(input: $input, expenseId: $expenseId) {
+    lines {
+      start
+      end
+      placeId
+      meals
+      amount {
+        ...ExpenseMoneyParts @unmask
+      }
+      taxable {
+        ...ExpenseMoneyParts @unmask
+      }
+      original {
+        ...ExpenseMoneyParts @unmask
+      }
+      parts {
+        rule
+        meal
+        amount {
+          ...ExpenseMoneyParts @unmask
+        }
+      }
+    }
+    total {
+      ...ExpenseMoneyParts @unmask
+    }
+    conversions {
+      currency
+      rate
+      rateDate
+    }
+  }
+}
+
+query PerDiemPlaces($search: String) {
+  perDiemRates(search: $search) {
+    id
+    country
+    city
+    currency
+  }
+}
+
+mutation CreatePerDiem($input: PerDiemInput!) {
+  expenses {
+    createPerDiem(input: $input) {
+      expense {
+        ...ExpenseParts @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation UpdatePerDiem($input: PerDiemUpdateInput!) {
+  expenses {
+    updatePerDiem(input: $input) {
+      expense {
+        ...ExpenseParts @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation UpdateMileageRates($input: MileageRatesInput!) {
+  expenses {
+    updateMileageRates(input: $input) {
+      rates {
+        vehicle
+        hmrcFirstPence
+        hmrcAbovePence
+        companyFirstPence
+        companyAbovePence
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+query ExpenseClaims(
+  $statuses: [ExpenseClaimStatus!]
+  $employeeIds: [ID!]
+  $excludedEmployeeIds: [ID!]
+  $submittedFrom: Date
+  $submittedTo: Date
+  $labelIds: [ID!]
+  $excludedLabelIds: [ID!]
+  $unlabelled: Boolean
+  $labelled: Boolean
+  $first: Int
+  $after: String
+) {
+  expenseClaims(
+    statuses: $statuses
+    employeeIds: $employeeIds
+    excludedEmployeeIds: $excludedEmployeeIds
+    submittedFrom: $submittedFrom
+    submittedTo: $submittedTo
+    labelIds: $labelIds
+    excludedLabelIds: $excludedLabelIds
+    unlabelled: $unlabelled
+    labelled: $labelled
+    first: $first
+    after: $after
+  ) {
+    edges {
+      node {
+        ...ExpenseClaimParts @unmask
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
+query UnpaidClaims($employeeId: ID!) {
+  expenseClaims(statuses: [SUBMITTED, TO_PAY], employeeIds: [$employeeId], first: 200) {
+    edges {
+      node {
+        id
+      }
+    }
+    pageInfo {
+      hasNextPage
+    }
+  }
+}
+
+query ClaimedExpenses($statuses: [ExpenseStatus!], $first: Int, $after: String) {
+  expenses(statuses: $statuses, first: $first, after: $after) {
+    edges {
+      node {
+        ...ExpenseRowParts @unmask
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
+query FilterEmployees($search: String) {
+  employees(filter: { search: $search }, first: 20) {
+    edges {
+      node {
+        id
+        firstName
+        lastName
+      }
+    }
+  }
+}
+
+query ExpenseLabels {
+  labels {
+    id
+    name
+  }
+}
+
+query PayPeople($ids: [ID!]!) {
+  employeesByIds(ids: $ids) {
+    id
+    firstName
+    lastName
+    avatarUrl
+    bankDetails {
+      account {
+        sortCode
+        accountNumber
+      }
+    }
+  }
+}
+
+mutation MarkClaimsPaid($input: MarkClaimsPaidInput!) {
+  expenses {
+    markClaimsPaid(input: $input) {
+      claims {
+        id
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation UndoClaimPaid($input: UndoClaimPaidInput!) {
+  expenses {
+    undoClaimPaid(input: $input) {
+      claim {
+        id
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation SendExpensesBack($input: SendExpensesBackInput!) {
+  expenses {
+    sendExpensesBack(input: $input) {
+      expenses {
+        id
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+query PerDiemRates($search: String) {
+  perDiemRates(search: $search) {
+    id
+    country
+    city
+    currency
+    hmrcOver5h {
+      minor
+      currency
+    }
+    hmrcOver10h {
+      minor
+      currency
+    }
+    hmrcFullDay {
+      minor
+      currency
+    }
+    companyOver5h {
+      minor
+      currency
+    }
+    companyOver10h {
+      minor
+      currency
+    }
+    companyFullDay {
+      minor
+      currency
+    }
+  }
+}
+
+query PerDiemSettings {
+  perDiemSettings {
+    ukFiveHour {
+      minor
+      currency
+    }
+    ukTenHour {
+      minor
+      currency
+    }
+    ukFifteenHour {
+      minor
+      currency
+    }
+    ukLate {
+      minor
+      currency
+    }
+    breakfastPercent
+    lunchPercent
+    dinnerPercent
+  }
+}
+
+mutation SavePerDiemRates($input: PerDiemRatesInput!) {
+  expenses {
+    savePerDiemRates(input: $input) {
+      rates {
+        id
+        companyOver5h {
+          minor
+          currency
+        }
+        companyOver10h {
+          minor
+          currency
+        }
+        companyFullDay {
+          minor
+          currency
+        }
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation SavePerDiemSettings($input: PerDiemSettingsInput!) {
+  expenses {
+    savePerDiemSettings(input: $input) {
+      settings {
+        ukFiveHour {
+          minor
+          currency
+        }
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}

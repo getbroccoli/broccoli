@@ -24,9 +24,9 @@ export const REVIEW_PERSON_JOB_TITLE_MAX_LENGTH = 100;
 /** The longest return path a review carries; a longer value falls back to the preview's start. */
 export const MAX_REVIEW_RETURN_PATH_LENGTH = 2048;
 /** More pages than a build's menu adds: a longer reply is refused rather than diffed. */
-export const MAX_REVIEW_MENU_PATHS = 200;
+const MAX_REVIEW_MENU_PATHS = 200;
 /** The most a review sends of one module's id or menu label. */
-export const REVIEW_MENU_TEXT_MAX_LENGTH = 100;
+const REVIEW_MENU_TEXT_MAX_LENGTH = 100;
 /** Where a switch returns when the review carries no usable path. */
 export const REVIEW_RETURN_PATH_DEFAULT = "/";
 
@@ -98,7 +98,7 @@ export const reviewPeoplePage = z.strictObject({
 export type ReviewPeoplePage = z.infer<typeof reviewPeoplePage>;
 
 /** One entry of the preview's app menu: the module whose page it opens, its label and its path. */
-export const reviewMenuEntry = z.strictObject({
+const reviewMenuEntry = z.strictObject({
   moduleId: z.string().min(1).max(REVIEW_MENU_TEXT_MAX_LENGTH),
   label: z.string().min(1).max(REVIEW_MENU_TEXT_MAX_LENGTH),
   path: z.string().min(1).max(MAX_REVIEW_RETURN_PATH_LENGTH),

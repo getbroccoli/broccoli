@@ -5,6 +5,7 @@ import {
   sandboxTest as test,
   SYSTEM,
   testLiveImage,
+  type SandboxLive,
 } from "#test/support";
 
 import { session } from "../../auth";
@@ -51,7 +52,8 @@ test("keeps candidate landing on the candidate's new menu path", async ({ live, 
     trustedLiveOrigin: () => Promise.resolve(liveOrigin),
     liveMenuPaths: ["/existing"],
   });
-  const handoff = new URL(url);
+  expect(url).not.toBeNull();
+  const handoff = new URL(url!);
   const exchanged = await service.exchange(SYSTEM, {
     slot: claim.slot,
     credential: claim.credential,
@@ -62,3 +64,55 @@ test("keeps candidate landing on the candidate's new menu path", async ({ live, 
 
   expect(exchanged?.returnPath).toBe("/claims");
 });
+
+test("opens no review handoff while the preview is not serving", async ({ live }) => {
+  const { service, input } = await reviewReadyToOpen(live, () => Promise.resolve(false));
+
+  const opened = await service.open(live.owner, input);
+
+  expect(opened).toEqual({ url: null });
+});
+
+test("returns a review handoff link when the preview is serving", async ({ live }) => {
+  const { service, input } = await reviewReadyToOpen(live, () => Promise.resolve(true));
+
+  const opened = await service.open(live.owner, input);
+
+  expect(opened.url).toMatch(/\/sign-in\?review=1#.+$/);
+});
+
+async function reviewReadyToOpen(
+  live: SandboxLive,
+  runServing: (origin: string) => Promise<boolean>,
+) {
+  const { releaseIdentity } = testLiveImage;
+  const { claim, control, receipt } = await claimFreshPackageRun(live, releaseIdentity);
+  await control.acknowledgeMigration(SYSTEM, claim.credential, receipt);
+  await control.reportRunState(SYSTEM, claim.credential, { state: "READY", releaseIdentity });
+  const sessionId = randomUUID();
+  await live.dependencies.orm.insert(session).values({
+    id: sessionId,
+    token: randomUUID(),
+    userId: live.owner.user!.userId,
+    expiresAt: new Date(Date.now() + 60_000),
+    updatedAt: new Date(),
+  });
+  const service = createSandboxReviewService({
+    ...live.dependencies,
+    releaseIdentity,
+    clock: () => new Date(),
+    slotSites: { AGENT: { runUrl: "https://*.pages.dev" } },
+    runServing,
+  });
+  const liveOrigin = "https://live.test";
+  return {
+    service,
+    input: {
+      sandboxId: claim.sandboxId,
+      sessionId,
+      publicOrigin: () => Promise.resolve(liveOrigin),
+      trustedLiveOrigin: () => Promise.resolve(liveOrigin),
+      liveMenuPaths: ["/existing"],
+    },
+  };
+}

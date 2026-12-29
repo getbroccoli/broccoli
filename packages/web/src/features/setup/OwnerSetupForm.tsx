@@ -10,6 +10,7 @@ import { t, type MessageKey } from "@/i18n";
 import { useSessionChange } from "@/lib/useSessionChange";
 
 import { NewPasswordField } from "./NewPasswordField";
+import { PASSWORD_LENGTH, newPasswordSchema } from "./newPasswordSchema";
 import { OwnerNameFields } from "./OwnerNameFields";
 import { ownerNameGiven } from "./ownerName";
 import {
@@ -19,15 +20,9 @@ import {
   setUpOwner,
 } from "./setupApi";
 
-// The API's password policy.
-const PASSWORD_LENGTH = { min: 8, max: 128 };
-
 const ownerSetupSchema = z.object({
   email: z.email(t("setup.owner.emailInvalid")),
-  password: z
-    .string()
-    .min(PASSWORD_LENGTH.min, t("setup.owner.passwordHint"))
-    .max(PASSWORD_LENGTH.max, t("setup.owner.passwordTooLong")),
+  password: newPasswordSchema,
 });
 
 const FAILURE_MESSAGES: Record<Exclude<SetupResult, "ok" | "conflict">, MessageKey> = {

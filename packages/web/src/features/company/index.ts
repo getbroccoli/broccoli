@@ -1,1 +1,2 @@
-export { uploadLogo, type UploadLogoResult } from "./logoApi";
+export { companyNameSchema } from "./companyName";
+export { LogoField } from "./LogoField";

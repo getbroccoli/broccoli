@@ -1,0 +1,43 @@
+import { eq, ormOf, sql, type Orm, type Tx } from "@getbroccoli/sdk/db";
+
+import { inventoryAssets } from "./inventoryAssetsTable";
+import { inventoryModels } from "./inventoryModelsTable";
+
+/** Reads asset models. */
+export interface ModelRepository {
+  /** The models' own names for those of these names taken in any case, keyed by the name in lower case. */
+  takenNames(names: readonly string[]): Promise<Map<string, string>>;
+  hasAssets(id: string): Promise<boolean>;
+  /** Every model's id, for a workspace reset. */
+  ids(): Promise<string[]>;
+  /** Deletes every model. Assets must already be gone. */
+  deleteAll(): Promise<void>;
+}
+
+export function modelRepository(db: Orm | Tx): ModelRepository {
+  const orm = ormOf(db);
+  return {
+    takenNames: async (names) => {
+      const taken = await orm
+        .select({ key: sql<string>`lower(${inventoryModels.name})`, name: inventoryModels.name })
+        .from(inventoryModels)
+        .where(
+          sql`lower(${inventoryModels.name}) = any(${sql.param(names.map((name) => name.toLowerCase()))}::text[])`,
+        );
+      return new Map(taken.map(({ key, name }) => [key, name]));
+    },
+    hasAssets: async (id) =>
+      (
+        await orm
+          .select({ id: inventoryAssets.id })
+          .from(inventoryAssets)
+          .where(eq(inventoryAssets.modelId, id))
+          .limit(1)
+      ).length > 0,
+    ids: async () =>
+      (await orm.select({ id: inventoryModels.id }).from(inventoryModels)).map(({ id }) => id),
+    deleteAll: async () => {
+      await orm.delete(inventoryModels);
+    },
+  };
+}

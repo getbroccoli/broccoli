@@ -9,7 +9,7 @@ A manual check of how a self-hosted instance sends email, and of resetting a for
 
 ## Settings page
 
-- [ ] "Email" under System in the settings menu opens `/settings/email`, with the saved mail choice selected.
+- [ ] In Settings, the Email tab under "Workspace" opens `/settings/email`, with the saved mail choice selected.
 - [ ] "Your mail server (SMTP)" shows the SMTP URL and From address fields; "Resend" shows the API key and From address fields; "No email" shows none.
 - [ ] Under `pnpm dev`, a fresh instance opens with SMTP selected, `people@example.com`, and its URL shown as "Saved" with Replace. "Send me a test email" is available immediately, without saving first.
 - [ ] After Replace, entering `smtp://mailpit:1025` and choosing "Check and save" shows "Checking…", then "Email settings saved"; the URL field becomes "Saved" with Replace.
@@ -31,6 +31,7 @@ A manual check of how a self-hosted instance sends email, and of resetting a for
 - [ ] `owner@example.com` shows "If that address has an account, we sent a link…", and Mailpit receives "Reset your Broccoli password" within seconds.
 - [ ] `nobody@example.com` shows the same answer, and Mailpit receives nothing.
 - [ ] A sixth request within a minute shows "Too many attempts. Try again in a moment."
+- [ ] On self-hosted, the owner's profile menu has "Password", which opens the "Change password" dialog; a managed owner's "Set a password" dialog sends the same reset email, as [Login and auth gate](login-and-auth-gate.md) checks.
 
 ## Reset password
 

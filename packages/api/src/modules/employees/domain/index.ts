@@ -16,14 +16,11 @@ export {
   type NewEmployee,
   type NewEmployeeInput,
 } from "./employee";
-export {
-  type Department,
-  departmentChanges,
-  DepartmentNameTakenError,
-  parseDepartmentName,
-} from "./department";
-export { type Location, locationChanges, LocationNameTakenError } from "./location";
+export { type Department, departmentChanges, parseDepartmentName } from "./department";
+export { type Location, locationChanges } from "./location";
+export { employmentDatesOf, type EmploymentPeriod, hasLeftBefore } from "./employmentPeriods";
 export { managerChanges } from "./managerChanges";
+export { uniqueHeaders } from "./uniqueHeaders";
 export {
   explainPermission,
   type FixedRule,
@@ -65,5 +62,5 @@ export {
   parseTermsName,
   type Terms,
   type TermsDeleteBlocker,
-  TermsNameTakenError,
 } from "./terms";
+export { type BankAccount, type BankAccountInput, parseBankAccount } from "./bankAccount";

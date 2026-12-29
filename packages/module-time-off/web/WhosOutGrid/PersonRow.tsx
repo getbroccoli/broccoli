@@ -6,6 +6,7 @@ import { cn } from "@getbroccoli/web-sdk/ui";
 
 import { modeOf } from "../timeOffRequestText";
 import { barParts } from "../barParts";
+import { BANK_HOLIDAY_HATCH } from "./bankHolidayHatch";
 import { BookingPart } from "./BookingPart";
 import type { WhosOutPerson, WhosOutTimeOff } from "./WhosOutGrid";
 import { t } from "../i18n";
@@ -57,8 +58,7 @@ export function PersonRow({ person, columns, onOpen, onBook }: Props) {
               "relative h-9 border-l border-border/40",
               day.kind === "NOT_A_WORKING_DAY" && "bg-muted/60",
               day.kind === "NOT_EMPLOYED" && "bg-muted",
-              day.kind === "BANK_HOLIDAY" &&
-                "bg-[repeating-linear-gradient(135deg,var(--color-muted)_0_4px,transparent_4px_8px)]",
+              day.kind === "BANK_HOLIDAY" && BANK_HOLIDAY_HATCH,
             )}
           >
             {parts.map((part) => {

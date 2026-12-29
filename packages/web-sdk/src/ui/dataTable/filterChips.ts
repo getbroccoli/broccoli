@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { formatCalendarDate } from "../../format";
+
 export type FilterKind =
   "text" | "number" | "date" | "boolean" | "choice" | "person" | "labels" | "link";
 
@@ -7,6 +9,7 @@ export type FilterOperator =
   | "contains"
   | "is"
   | "isAnyOf"
+  | "notAnyOf"
   | "isMe"
   | "atLeast"
   | "atMost"
@@ -19,9 +22,18 @@ export interface FilterField {
   name: string;
   label: string;
   kind: FilterKind;
-  options?: readonly { id: string; label: string; className?: string }[];
+  options?: readonly FilterFieldOption[];
   /** For a link field, the record type it links to, which its picker searches. */
   to?: string | null;
+}
+
+/** One value a field offers or a chip holds. */
+export interface FilterFieldOption {
+  id: string;
+  label: string;
+  className?: string;
+  /** The chip shows a placeholder bar; screen readers hear the label, such as "Loading…". */
+  loading?: boolean;
 }
 
 /** One chip, including incomplete chips the bar can show before sending a condition. */
@@ -36,6 +48,7 @@ export interface FieldFilter {
   field: string;
   equalsJson?: unknown;
   inJson?: unknown[];
+  notInJson?: unknown[];
   isEmpty?: boolean;
   fromJson?: unknown;
   toJson?: unknown;
@@ -72,6 +85,8 @@ export function fieldFilterOf({ field, operator, value }: FilterChip): FieldFilt
       return value == null ? null : { field, equalsJson: value };
     case "isAnyOf":
       return Array.isArray(value) && value.length ? { field, inJson: value } : null;
+    case "notAnyOf":
+      return Array.isArray(value) && value.length ? { field, notInJson: value } : null;
     case "isMe":
       return { field, isMe: true };
     case "atLeast":
@@ -90,6 +105,59 @@ export function fieldFilterOf({ field, operator, value }: FilterChip): FieldFilt
     case "isNotEmpty":
       return { field, isEmpty: false };
   }
+}
+
+/** The words a filter bar uses to show a chip's selected value. */
+export type FilterValueText = {
+  yes: string;
+  no: string;
+  select: string;
+  unavailable: string;
+};
+
+/** A list value's label: its option, a person's name, or the unavailable label. */
+export function filterOptionLabelOf(
+  field: Pick<FilterField, "options">,
+  id: string,
+  unavailable: string,
+  personLabel?: (id: string) => string | undefined,
+): string {
+  const option = field.options?.find((item) => item.id === id);
+  return option?.label ?? personLabel?.(id) ?? unavailable;
+}
+
+/** A chip's displayed value, as its picker trigger and a searched empty state both show it. */
+export function filterChipValueText(
+  field: FilterField,
+  operator: FilterOperator,
+  value: unknown,
+  text: FilterValueText,
+  personLabel?: (id: string) => string | undefined,
+): string {
+  if (operator === "isAnyOf" || operator === "notAnyOf") {
+    const values = Array.isArray(value) ? value : [];
+    return values
+      .filter((item): item is string => typeof item === "string")
+      .map((id) => filterOptionLabelOf(field, id, text.unavailable, personLabel))
+      .join(", ");
+  }
+  if (operator === "isMe" || operator === "isEmpty" || operator === "isNotEmpty") return "";
+  if (operator === "between") {
+    const bounds = Array.isArray(value) ? value : [];
+    if (!bounds.some((bound) => bound != null)) return text.select;
+    const from = scalarText(field.kind, bounds[0]) || text.select;
+    const to = scalarText(field.kind, bounds[1]) || text.select;
+    return `${from} – ${to}`;
+  }
+  if (field.kind === "boolean") {
+    return value === true ? text.yes : value === false ? text.no : "";
+  }
+  return scalarText(field.kind, value);
+}
+
+function scalarText(kind: FilterKind, value: unknown): string {
+  if (kind === "date" && typeof value === "string") return formatCalendarDate(value) ?? "";
+  return typeof value === "string" || typeof value === "number" ? String(value) : "";
 }
 
 /** Whether the bar offers this chip's field and operator, whatever its value. */
@@ -111,6 +179,15 @@ export function isAvailable(chip: FilterChip, fields: readonly FilterField[]): b
         (value) => value === null || field.options?.some(({ id }) => id === value),
       );
     case "link":
+      // A link's ids follow its record type's canonical form, which the server checks.
+      return values.every(
+        (value) =>
+          value === null ||
+          (typeof value === "string" &&
+            value.length > 0 &&
+            value.isWellFormed() &&
+            !value.includes("\0")),
+      );
     case "person":
       // A link's options are the titles its picker cached, so a chip holds its ids whatever the
       // cache knows: a title that went away only leaves the chip showing a fallback label.
@@ -133,10 +210,10 @@ const OPERATORS: Record<FilterKind, readonly FilterOperator[]> = {
   number: RANGE_OPERATORS,
   date: RANGE_OPERATORS,
   boolean: ["is"],
-  choice: ["isAnyOf", "isEmpty", "isNotEmpty"],
-  person: ["isAnyOf", "isMe", "isEmpty", "isNotEmpty"],
-  labels: ["isAnyOf"],
-  link: ["isAnyOf", "isEmpty", "isNotEmpty"],
+  choice: ["isAnyOf", "notAnyOf", "isEmpty", "isNotEmpty"],
+  person: ["isAnyOf", "notAnyOf", "isMe", "isEmpty", "isNotEmpty"],
+  labels: ["isAnyOf", "notAnyOf"],
+  link: ["isAnyOf", "notAnyOf", "isEmpty", "isNotEmpty"],
 };
 
 const SHAPES = {
@@ -146,6 +223,7 @@ const SHAPES = {
   atMost: "scalar",
   between: "range",
   isAnyOf: "list",
+  notAnyOf: "list",
   isEmpty: "none",
   isNotEmpty: "none",
   isMe: "none",
@@ -165,14 +243,12 @@ function emptyValue(operator: FilterOperator): unknown {
 }
 
 const calendarDate = z.iso.date().refine((value) => value >= "0001-01-01");
-const scalar = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+const storable = z.string().refine((value) => value.isWellFormed() && !value.includes("\0"));
+const scalar = z.union([storable, z.number(), z.boolean(), z.null()]);
 const CHIP_VALUES = {
-  text: z
-    .string()
-    .max(1000)
-    .refine((value) => value.isWellFormed() && !value.includes("\0")),
+  text: storable.max(1000),
   scalar,
-  list: z.array(z.string()).max(100),
+  list: z.array(storable).max(100),
   range: z.tuple([scalar, scalar]),
   none: z.null(),
 };

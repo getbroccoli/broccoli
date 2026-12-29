@@ -49,7 +49,7 @@ test("keeps a person's own week through a move to other terms", async ({ orm, se
   const service = workingPatternService(orm, { today: "2026-11-09" });
   const scotland = await termsService(orm, { today: "2026-11-09" }).createTerms(OWNER, {
     name: "Scotland",
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   await service.setOwnWorkingWeek(OWNER, {
     employeeId: employee.id,
@@ -149,7 +149,7 @@ test("refuses an own week with no working day", async ({ orm, seed }) => {
     service.setOwnWorkingWeek(OWNER, {
       employeeId: employee.id,
       startDate: "2026-12-01",
-      bankHolidayCalendar: "england_and_wales",
+      bankHolidayCalendar: "GB-ENG",
       minutes: [0, 0, 0, 0, 0, 0, 0],
     }),
   ).rejects.toMatchObject({
@@ -173,9 +173,9 @@ test("refuses a caller who is not an admin setting an own week", async ({ orm, s
 
 const fourDays = {
   minutes: [480, 480, 480, 480, 0, 0, 0] as const,
-  bankHolidayCalendar: "england_and_wales",
+  bankHolidayCalendar: "GB-ENG",
 };
 const sevenHours = {
   minutes: [420, 420, 420, 420, 420, 0, 0] as const,
-  bankHolidayCalendar: "england_and_wales",
+  bankHolidayCalendar: "GB-ENG",
 };

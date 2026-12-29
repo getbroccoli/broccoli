@@ -4,7 +4,7 @@ import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import { createLogger } from "../../src/core/logger";
 import { taskRecordType } from "../../src/core/tasks";
-import { employeeRecordType } from "../../src/modules/employees";
+import { employeeRecordType, securityForWrite } from "../../src/modules/employees";
 import { createCustomFieldsWithProfileHistory } from "../../src/modules/permissions";
 import { employeesHandle } from "./employeesHandle";
 import { notificationFlow } from "./notifications";
@@ -37,5 +37,6 @@ export function customFieldsService(
     recordTypes: { employee: employeeRecordType(orm), task: taskRecordType(orm), ...recordTypes },
     logger: createLogger("silent"),
     transact: testTransactor(orm),
+    securityForWrite,
   });
 }

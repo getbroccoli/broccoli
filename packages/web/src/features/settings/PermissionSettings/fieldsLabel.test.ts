@@ -14,13 +14,13 @@ it("counts the named fields out of every ordinary field", () => {
     sensitiveEdit: [],
   };
 
-  expect(fieldsLabel(row, FIELDS)).toBe("3 of 8 fields");
+  expect(fieldsLabel(row, FIELDS)).toBe("3 of 9 fields");
 });
 
 it("adds the sensitive fields the row reaches", () => {
   const row = { edit: ["jobTitle", "locationId"], sensitiveView: [NI], sensitiveEdit: [NI] };
 
-  expect(fieldsLabel(row, FIELDS)).toBe("2 of 8 fields + 1 sensitive");
+  expect(fieldsLabel(row, FIELDS)).toBe("2 of 9 fields + 1 sensitive");
 });
 
 it("adds the sensitive fields to All fields", () => {
@@ -46,7 +46,7 @@ it("leaves out a field the catalog no longer lists", () => {
     sensitiveEdit: [],
   };
 
-  expect(fieldsLabel(row, FIELDS)).toBe("1 of 8 fields");
+  expect(fieldsLabel(row, FIELDS)).toBe("1 of 9 fields");
 });
 
 it.each(["self", "managers"] as const)(
@@ -62,7 +62,7 @@ it.each(["self", "managers"] as const)(
         object: "employee",
         scope,
         actions: ["update"],
-        fields: ["firstName", "lastName", "locationId", "departmentId", "startDate"],
+        fields: ["firstName", "lastName", "locationId", "departmentId", "startDate", "endDate"],
       },
     ]);
   },
@@ -89,7 +89,7 @@ it.each(["self", "managers"] as const)(
   "counts only selectable ordinary fields in the Fields label on %s",
   (scope) => {
     const row = { edit: ["jobTitle"], sensitiveView: [NI], sensitiveEdit: [] };
-    expect(fieldsLabel(row, selectableFields(scope, FIELDS))).toBe("1 of 6 fields + 1 sensitive");
+    expect(fieldsLabel(row, selectableFields(scope, FIELDS))).toBe("1 of 7 fields + 1 sensitive");
   },
 );
 
@@ -106,6 +106,7 @@ const FIELDS = [
     "locationId",
     "departmentId",
     "startDate",
+    "endDate",
     "managerId",
   ].map((name) => ({ name, label: null, sensitive: false })),
   { name: NI, label: "National Insurance number", sensitive: true },

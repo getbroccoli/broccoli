@@ -1,5 +1,3 @@
-/* eslint-disable boundaries/no-unknown-files -- This integration suite lives in the approvals test folder. */
-
 import {
   assembledContexts,
   checkAppPages,
@@ -51,6 +49,28 @@ test("uses one encoded path segment for a readable record id", async ({ orm, tra
 
   expect(links).toEqual(
     new Map([[subject.id, { label: "Open item", path: "/approval-items/claim%2F20%25" }]]),
+  );
+});
+
+test("links to a readable record after a full batch of missing records", async ({
+  orm,
+  transact,
+}) => {
+  const subject = { id: "claim", label: "Claim" };
+  const registry = itemRegistry(orm, subject);
+  const service = createAppPageService({
+    pages: approvalPages(registry, [detail]),
+    actions: {},
+    records: createRecordPortService(registry),
+    transact,
+    logger: createLogger("silent"),
+  });
+  const missing = Array.from({ length: 1_000 }, (_, index) => ({ id: `missing-${index}` }));
+  const expected = new Map([[subject.id, { label: "Open item", path: "/approval-items/claim" }]]);
+
+  expect(await service.openRecordPage(OWNER, "acme.example.Item", [subject])).toEqual(expected);
+  expect(await service.openRecordPage(OWNER, "acme.example.Item", [...missing, subject])).toEqual(
+    expected,
   );
 });
 

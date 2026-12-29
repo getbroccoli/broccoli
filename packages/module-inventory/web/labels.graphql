@@ -1,0 +1,16 @@
+query Labels($path: String!, $ids: [ID!]!) {
+  appPage(path: $path) {
+    id
+  }
+  recordsByIds(recordType: "inventory.Asset", ids: $ids, fields: ["tag", "model"]) {
+    id
+    # The cache keys a record by its type and id, so a read without the type is dropped.
+    recordType
+    title
+    valuesJson
+  }
+  company {
+    id
+    name
+  }
+}

@@ -242,8 +242,11 @@ test("duplicating an edited Employee copies its effective grants", async ({ orm,
 
   const copy = await permissionProfileService(orm).duplicateProfile(ADMIN, { key: "EMPLOYEE" });
 
+  // A copy holds no core grant such as bank_account.
   expect(copy.grants.map(({ object, actions, scope }) => ({ object, actions, scope }))).toEqual(
-    WITHOUT_REPORTS_EDIT.map(({ object, actions, scope }) => ({ object, actions, scope })),
+    WITHOUT_REPORTS_EDIT.filter(({ object }) => object !== "bank_account").map(
+      ({ object, actions, scope }) => ({ object, actions, scope }),
+    ),
   );
 });
 
@@ -280,10 +283,30 @@ test("a built-in save keeps a removed key code does not have now", async ({ orm,
   expect(withModule.find(({ key }) => key === "EMPLOYEE")?.grants).toEqual(WITHOUT_REPORTS_EDIT);
 });
 
-test("a built-in save keeps an added grant on an object the editor does not offer", async ({
+test("a built-in save keeps an added grant on an object the editor does not offer when echoed", async ({
   orm,
   seed,
 }) => {
+  const added = { ...MODULE_GRANT, key: "custom.example", scope: "all" as const };
+  const addedInput = { object: added.object, actions: added.actions, scope: added.scope };
+  await seed.builtInProfile({ key: "EMPLOYEE", added: [added] });
+  const service = permissionProfileService(orm);
+  const { updatedAt } = (await service.readProfiles(ADMIN)).find(({ key }) => key === "EMPLOYEE")!;
+
+  const saved = await service.saveProfile(ADMIN, {
+    key: "EMPLOYEE",
+    updatedAt,
+    label: "Employee",
+    grants: [...EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT, addedInput],
+  });
+
+  expect(saved.grants).toContainEqual(
+    expect.objectContaining({ object: "example", actions: ["read"], scope: "all" }),
+  );
+  expect(saved.grants.filter(({ object }) => object !== "example")).toEqual(WITHOUT_REPORTS_EDIT);
+});
+
+test("a built-in save removes an added grant the complete list omits", async ({ orm, seed }) => {
   const added = { ...MODULE_GRANT, key: "custom.example", scope: "all" as const };
   await seed.builtInProfile({ key: "EMPLOYEE", added: [added] });
   const service = permissionProfileService(orm);
@@ -296,7 +319,7 @@ test("a built-in save keeps an added grant on an object the editor does not offe
     grants: EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT,
   });
 
-  expect(saved.grants).toEqual([...WITHOUT_REPORTS_EDIT, added]);
+  expect(saved.grants.map(({ object }) => object)).not.toContain("example");
 });
 
 function profileHistory(orm: Orm, transact: Transact) {

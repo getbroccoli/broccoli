@@ -57,9 +57,9 @@ export function PreviewChangedDialog({ tried, onClose }: Props) {
           </div>
         </dl>
         <DialogDescription>{t("studio.changed.description")}</DialogDescription>
-        {error && (
+        {(error || opened.error) && (
           <p role="alert" className="text-sm text-destructive">
-            {t("studio.actionFailed")}
+            {opened.error ?? t("studio.actionFailed")}
           </p>
         )}
         <DialogFooter>
@@ -70,8 +70,9 @@ export function PreviewChangedDialog({ tried, onClose }: Props) {
             disabled={!preview || opened.opening}
             onClick={() => {
               if (!preview) return;
-              onClose();
-              void opened.open(preview.sandbox.id);
+              void opened.open(preview.sandbox.id).then((openedOk) => {
+                if (openedOk) onClose();
+              });
             }}
           >
             {t("studio.card.preview")}

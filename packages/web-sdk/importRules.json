@@ -15,12 +15,21 @@
       "src/people",
       "src/records",
       "src/setup",
+      "src/tasks",
       "src/terms",
       "src/today"
     ],
     "src/pages": [],
     "src/people": ["src/graphql", "src/session", "src/ui"],
-    "src/records": ["src/__generated__", "src/copy", "src/data", "src/format", "src/ui"],
+    "src/records": [
+      "src/__generated__",
+      "src/copy",
+      "src/data",
+      "src/format",
+      "src/markdown",
+      "src/router",
+      "src/ui"
+    ],
     "src/router": [],
     "src/session": [],
     "src/setup": [
@@ -31,10 +40,20 @@
       "src/router",
       "src/ui"
     ],
-    "src/tasks": ["src/copy", "src/data", "src/graphql", "src/ui"],
-    "src/terms": ["src/copy", "src/format", "src/graphql", "src/people", "src/ui"],
+    "src/tasks": ["src/copy", "src/data", "src/graphql", "src/markdown", "src/ui"],
+    "src/terms": [
+      "src/copy",
+      "src/format",
+      "src/graphql",
+      "src/people",
+      "src/ui",
+      "src/__generated__",
+      "src/data"
+    ],
     "src/today": ["src/copy", "src/format", "src/ui"],
     "src/ui": ["src/copy", "src/format", "src/session"]
   },
+  "allowedPackages": { "src/format": ["@getbroccoli/sdk"] },
+  "allowedTestPackages": { "src/format": ["vitest"] },
   "deepImports": ["src/__generated__"]
 }

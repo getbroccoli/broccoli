@@ -2,34 +2,46 @@ import { useCallback, useState } from "react";
 
 import { useOptionalViewer } from "../../session";
 
-import { parseWidths, widthsStorageKey } from "./tableColumns";
+import { widthsFromStorage, widthsStorageKey } from "./tableColumns";
 
 /**
  * The widths of a table's columns, kept in the browser per person and table. One without a known
  * person saves nothing; a browser that refuses storage just forgets the widths.
  */
-export function useSavedWidths(listId: string | undefined) {
+export function useSavedWidths(listId: string | undefined, fallbackListId?: string) {
   const userId = useOptionalViewer()?.id;
-  const key = listId && userId ? widthsStorageKey(userId, listId) : undefined;
-  const [widths, setWidths] = useState<Record<string, number>>(() => read(key));
+  const ownKey = listId && userId ? widthsStorageKey(userId, listId) : undefined;
+  const fallbackKey =
+    listId && fallbackListId && userId ? widthsStorageKey(userId, fallbackListId) : undefined;
+  const identity = ownKey ? `${ownKey}|${fallbackKey ?? ""}` : "";
+  const [stored, setStored] = useState(() => ({
+    identity,
+    widths: read(ownKey, fallbackKey),
+  }));
+  if (stored.identity !== identity) {
+    setStored({ identity, widths: read(ownKey, fallbackKey) });
+  }
   const save = useCallback(
     (next: Record<string, number>) => {
-      setWidths(next);
-      if (!key) return;
+      setStored({ identity, widths: next });
+      if (!ownKey) return;
       try {
-        localStorage.setItem(key, JSON.stringify(next));
+        localStorage.setItem(ownKey, JSON.stringify(next));
       } catch {
         // Storage may be full or refused; the widths then last until the page closes.
       }
     },
-    [key],
+    [identity, ownKey],
   );
-  return { widths, save };
+  return { widths: stored.widths, save };
 }
 
-function read(key: string | undefined): Record<string, number> {
+function read(ownKey: string | undefined, fallbackKey: string | undefined): Record<string, number> {
   try {
-    return key ? parseWidths(localStorage.getItem(key)) : {};
+    return widthsFromStorage(
+      ownKey ? localStorage.getItem(ownKey) : null,
+      fallbackKey ? localStorage.getItem(fallbackKey) : null,
+    );
   } catch {
     return {};
   }

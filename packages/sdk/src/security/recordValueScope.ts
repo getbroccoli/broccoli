@@ -37,6 +37,15 @@ export function grantsWithoutOnlyRecords(
   );
 }
 
+/** Whether a stored `onlyRecords` is an object naming one property with a list of values. */
+export function isWellFormedOnlyRecords(onlyRecords: unknown): boolean {
+  if (typeof onlyRecords !== "object" || onlyRecords === null || Array.isArray(onlyRecords)) {
+    return false;
+  }
+  const keys = Object.keys(onlyRecords);
+  return keys.length === 1 && Array.isArray((onlyRecords as Record<string, unknown>)[keys[0]!]);
+}
+
 /**
  * Whether the grant reaches this record for the action: unnamed when the record is ordinary, and
  * otherwise only through a grant naming exactly this property and value, unless it is `self` and
@@ -50,8 +59,11 @@ export function reachesRecordValue(
   acting: boolean,
 ): boolean {
   if (grant.object !== object || !grant.actions.includes(action)) return false;
+  // A value no property registers is named by no grant; the owner's context clears `unregistered`.
+  if (record.unregistered) return false;
   const { onlyRecords } = grant;
   if (onlyRecords === undefined) return !record.sensitive;
+  if (!isWellFormedOnlyRecords(onlyRecords)) return false;
   const properties = Object.keys(onlyRecords);
   const values: unknown = onlyRecords[record.property];
   return (

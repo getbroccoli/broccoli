@@ -11,6 +11,8 @@ import { tenureOf } from "@/lib/tenure";
 
 type Props = {
   startDate: string | null;
+  /** Tenure stops counting on it. */
+  endDate: string | null;
   /** The work email, edited in place by those who may change it. */
   email: ReactNode;
   /** An unsaved or refused email marks its card as the panel marks its other fields. */
@@ -20,8 +22,8 @@ type Props = {
 };
 
 /** The facts at the top of a person's panel: start date, tenure and work email with sign-in. */
-export function KeyFacts({ startDate, email, emailMark, signIn }: Props) {
-  const tenure = tenureOf(startDate, calendarDayOf(new Date()));
+export function KeyFacts({ startDate, endDate, email, emailMark, signIn }: Props) {
+  const tenure = tenureOf(startDate, calendarDayOf(new Date()), endDate);
   const facts: {
     icon: Icon;
     label: string;

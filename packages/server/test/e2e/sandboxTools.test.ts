@@ -122,7 +122,7 @@ sandboxAgentTest(
 );
 
 sandboxAgentTest(
-  "the four access tools refuse a ready live-settings run",
+  "sample sign-in and its API refuse a ready live-settings run",
   async ({ env, slotAgent, orm, live }) => {
     const started = await callMcpTool(env, slotAgent.accessToken, "sandbox_start", {
       name: "Demo",
@@ -139,8 +139,9 @@ sandboxAgentTest(
       startingData: "LIVE_SETTINGS_WITH_DEMO_PEOPLE",
     });
     await orm.update(sandboxRuns).set({ state: "READY" }).where(eq(sandboxRuns.id, runId));
-    for (const [name, input] of Object.entries(accessInputs)) {
-      const response = await callMcpTool(env, slotAgent.accessToken, name, { runId, ...input });
+    for (const name of ["sandbox_sign_in_as", "sandbox_call"]) {
+      const input = { runId, ...accessInputs[name] };
+      const response = await callMcpTool(env, slotAgent.accessToken, name, input);
       const { result } = (await response.json()) as {
         result: { isError?: boolean; _meta?: Record<string, string> };
       };

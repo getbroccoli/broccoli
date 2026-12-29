@@ -20,8 +20,10 @@ export function LabelChipView({ name, colour, note }: Props) {
         COLOUR_CLASSES[colour],
       )}
     >
-      <span className="[overflow-wrap:anywhere]">{name}</span>
-      {note && <span>· {note}</span>}
+      <span className="[overflow-wrap:anywhere]">
+        {name}
+        {note && ` · ${note}`}
+      </span>
     </span>
   );
 }

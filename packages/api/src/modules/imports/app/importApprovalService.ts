@@ -5,6 +5,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   type AddApprovedPeople,
+  type ClearWorkspace,
   createOwnerService,
   createSetupStepService,
   type SetupFinish,
@@ -74,13 +75,12 @@ export function createImportApprovalService({
   logger,
   invites,
   setupParts,
-  deleteAllEmployees,
+  clearWorkspace,
 }: Pick<ModuleDependencies, "transact" | "logger"> & {
   invites: SetupInvites;
   /** The parts of the modules the build runs; a choice for any other is refused. */
   setupParts: readonly SetupPart[];
-  /** Deletes every employee and what goes with them, such as the terms' time off policies. */
-  deleteAllEmployees: (ctx: SecurityContext, tx: Tx) => Promise<void>;
+  clearWorkspace: ClearWorkspace;
 }): ImportApprovalService {
   return {
     async approveImport(ctx, version, onlyIf) {
@@ -146,7 +146,7 @@ export function createImportApprovalService({
           return false;
         }
         if (await employeeSetup.hasDemoEmployees(ctx, tx)) {
-          await deleteAllEmployees(ctx, tx);
+          await clearWorkspace(ctx, tx);
         }
         return true;
       });

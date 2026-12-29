@@ -78,6 +78,7 @@ export interface ModulePermissions {
 
 // @public
 export interface ModuleProfile {
+    coreGrants?: readonly Grant[];
     description: string;
     grants: readonly Grant[];
     key: string;
@@ -88,7 +89,7 @@ export interface ModuleProfile {
 export type Operation = (typeof OPERATIONS)[number] | `${string}.${string}`;
 
 // @public
-export const OPERATIONS: readonly ["MANAGE_WORKSPACE", "MANAGE_PERMISSIONS", "RESET_WORKSPACE", "DEVELOP_MODULES", "MANAGE_MODULE_OPTIONS", "MANAGE_LABELS", "TURN_MODULES_ON_AND_OFF", "employees.MANAGE_TERMS", "documents.MANAGE_CATEGORIES"];
+export const OPERATIONS: readonly ["MANAGE_WORKSPACE", "MANAGE_PERMISSIONS", "RESET_WORKSPACE", "DEVELOP_MODULES", "MANAGE_MODULE_OPTIONS", "MANAGE_LABELS", "APPROVE_FOR_OTHERS", "TURN_MODULES_ON_AND_OFF", "employees.MANAGE_TERMS", "documents.MANAGE_CATEGORIES"];
 
 // @public
 export function parseGivenProfiles(profiles: readonly PermissionProfile[], definitions?: ProfileDefinitions): PermissionProfile[];
@@ -101,6 +102,7 @@ export type PermissionObject = keyof PermissionObjects;
 
 // @public
 export interface PermissionObjects {
+    bank_account: true;
     document: true;
     // (undocumented)
     employee: true;
@@ -124,6 +126,8 @@ export class PrincipalSecurityContext implements SecurityContext {
     // (undocumented)
     readonly externalAgentSessionId: string | null;
     // (undocumented)
+    hasGrant(object: PermissionObject, action: RecordAction): boolean;
+    // (undocumented)
     readonly isSetupHolder: boolean;
     // (undocumented)
     get isSystem(): boolean;
@@ -131,7 +135,7 @@ export class PrincipalSecurityContext implements SecurityContext {
     readonly publicVisitor: Readonly<PublicVisitor> | null;
     static publicVisitor(visitor: PublicVisitor): SecurityContext;
     // (undocumented)
-    recordAccess(object: PermissionObject, subjects: readonly Subject[]): Promise<Map<Subject, RecordAccess>>;
+    recordAccess(object: PermissionObject, subjects: readonly Subject[], record?: RecordValue): Promise<Map<Subject, RecordAccess>>;
     // (undocumented)
     recordScope(object: PermissionObject, action: RecordAction): Promise<RecordScope>;
     // (undocumented)
@@ -141,7 +145,7 @@ export class PrincipalSecurityContext implements SecurityContext {
     // (undocumented)
     requireEveryRecord(object: PermissionObject, action: RecordAction): void;
     // (undocumented)
-    requireInScope(object: PermissionObject, action: RecordAction, subject: Subject): Promise<void>;
+    requireInScope(object: PermissionObject, action: RecordAction, subject: Subject, record?: RecordValue): Promise<void>;
     // (undocumented)
     requireOwnIdentity(): void;
     // (undocumented)
@@ -151,12 +155,9 @@ export class PrincipalSecurityContext implements SecurityContext {
     // (undocumented)
     requireSystem(): void;
     // (undocumented)
-    requireWrite(object: PermissionObject, subjects: readonly Subject[], fields: readonly string[], input?: {
-        sensitiveFields?: readonly string[];
-        directory?: EmployeeDirectory;
-    }): Promise<void>;
+    requireWrite(object: PermissionObject, subjects: readonly Subject[], fields: readonly string[], options?: Parameters<SecurityContext["requireWrite"]>[3]): Promise<void>;
     // (undocumented)
-    sensitiveFieldScope(object: PermissionObject, action: RecordAction, fieldId: string): Promise<RecordScope>;
+    sensitiveFieldScope(object: PermissionObject, action: RecordAction, fieldId: string, record?: RecordValue): Promise<RecordScope>;
     static setupExternalAgent(sessionId: string): SecurityContext;
     static setupHolder(): SecurityContext;
     static setupOwner(input: {
@@ -171,6 +172,8 @@ export class PrincipalSecurityContext implements SecurityContext {
         agentConnection?: AgentConnectionOfCall | null;
         actor?: SignedInUser | null;
     }): SecurityContext;
+    // (undocumented)
+    withDirectory(directory: EmployeeDirectory): SecurityContext;
 }
 
 // @public (undocumented)
@@ -219,11 +222,15 @@ export type RecordScope = "none" | "all" | readonly Subject[];
 export interface RecordValue {
     property: string;
     sensitive: boolean;
+    unregistered?: boolean;
     value: string;
 }
 
 // @public
 export function requireAgentWriteScope(ctx: SecurityContext): void;
+
+// @public
+export function requireEmployee(ctx: SecurityContext, refusal: string): string;
 
 // @public
 export function requireSignedIn(security: SecurityContext | null): SecurityContext;
@@ -237,15 +244,16 @@ export interface SecurityContext {
     readonly agentConnection: Readonly<AgentConnectionOfCall> | null;
     can(operation: Operation): boolean;
     readonly externalAgentSessionId: string | null;
+    hasGrant(object: PermissionObject, action: RecordAction): boolean;
     readonly isSetupHolder: boolean;
     readonly isSystem: boolean;
     readonly publicVisitor: Readonly<PublicVisitor> | null;
-    recordAccess(object: PermissionObject, subjects: readonly Subject[]): Promise<Map<Subject, RecordAccess>>;
+    recordAccess(object: PermissionObject, subjects: readonly Subject[], record?: RecordValue): Promise<Map<Subject, RecordAccess>>;
     recordScope(object: PermissionObject, action: RecordAction): Promise<RecordScope>;
     recordValueScope(object: PermissionObject, action: RecordAction, record: RecordValue): Promise<RecordScope>;
     require(operation: Operation): void;
     requireEveryRecord(object: PermissionObject, action: RecordAction): void;
-    requireInScope(object: PermissionObject, action: RecordAction, subject: Subject): Promise<void>;
+    requireInScope(object: PermissionObject, action: RecordAction, subject: Subject, record?: RecordValue): Promise<void>;
     requireOwnIdentity(): void;
     requireSetupAccess(operation: Operation): void;
     requireSetupExternalAgent(): string;
@@ -253,9 +261,11 @@ export interface SecurityContext {
     requireWrite(object: PermissionObject, subjects: readonly Subject[], fields: readonly string[], options?: {
         sensitiveFields?: readonly string[];
         directory?: EmployeeDirectory;
+        record?: RecordValue;
     }): Promise<void>;
-    sensitiveFieldScope(object: PermissionObject, action: RecordAction, fieldId: string): Promise<RecordScope>;
+    sensitiveFieldScope(object: PermissionObject, action: RecordAction, fieldId: string, record?: RecordValue): Promise<RecordScope>;
     readonly user: Readonly<SignedInUser> | null;
+    withDirectory?(directory: EmployeeDirectory): SecurityContext;
 }
 
 // @public

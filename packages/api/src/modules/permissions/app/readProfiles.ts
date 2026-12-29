@@ -11,11 +11,13 @@ import {
   catalogOperations,
   effectiveGrants,
   effectiveOperations,
+  isModuleCoreGrant,
   permissionProfileRepository,
   permissionProfilesRepository,
   type StoredBuiltInChanges,
   type StoredOperationChanges,
   type StoredPermissionProfile,
+  withoutRemovedCoreGrants,
 } from "../../../core/security";
 import { createEmployeeReadService } from "../../employees";
 import { definedLabel, hiddenStoredOperations } from "../domain";
@@ -75,6 +77,9 @@ export function listedDefinition(
   row: StoredPermissionProfile | undefined,
   operationCatalog: readonly Operation[],
 ): Omit<EditableProfile, "peopleCount"> {
+  const moduleGrants = definition.builtIn
+    ? []
+    : withoutRemovedCoreGrants(definition.grants, row?.removed ?? []);
   return {
     id: key,
     key,
@@ -84,8 +89,9 @@ export function listedDefinition(
     active: row?.active ?? true,
     grants: definition.builtIn
       ? effectiveGrants(definition.grants, row ?? NO_CHANGES)
-      : [...definition.grants],
+      : moduleGrants,
     codeGrants: definition.builtIn ? [...definition.grants] : [],
+    coreGrants: definition.builtIn ? [] : moduleGrants.filter(isModuleCoreGrant),
     operations: operationsOf(definition, row, operationCatalog),
     codeOperations: definition.builtIn ? [...definition.operations] : [],
     updatedAt: row?.updatedAt.toISOString() ?? CODE_UPDATED_AT,

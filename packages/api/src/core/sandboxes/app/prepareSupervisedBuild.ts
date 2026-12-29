@@ -45,6 +45,8 @@ type SupervisedBuildDependencies = {
       reconciliation: ReleaseReconciliation,
     ): Promise<RestoreResult>;
   };
+  /** Runs after module recovery and reverts, before a pending module release activates. */
+  afterRecovery?: () => Promise<void>;
   lost: AbortSignal;
   logger: Logger;
   activate: (
@@ -61,13 +63,14 @@ export async function prepareSupervisedBuild({
   transact,
   image,
   backup,
+  afterRecovery,
   lost,
   logger,
   activate,
 }: SupervisedBuildDependencies): Promise<SupervisedBuild> {
-  const restore = backup.restore.bind(backup);
-  await recoverFailedRelease({ transact, restore, logger });
+  await recoverFailedRelease({ transact, restore: backup.restore.bind(backup), logger });
   await revertPendingRelease({ transact, image, backup, lost, logger });
+  await afterRecovery?.();
   const { live, pending, previous, historyCutoff } = await readPendingRelease(
     transact,
     image,

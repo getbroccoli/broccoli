@@ -5,6 +5,7 @@ import { createLogger } from "../../src/core/logger";
 import { createTermsPublishService } from "../../src/modules/employees";
 import { calendarDate } from "./calendarDate";
 import { testTransactor } from "./testTransactor";
+import { registeredProfiles } from "./testProfiles";
 
 /** Publishes the working week, and the parts optional modules add, on the supplied date. */
 export function termsPublishService(
@@ -20,6 +21,7 @@ export function termsPublishService(
     transact,
     logger: createLogger("silent"),
     termsParts,
+    profiles: registeredProfiles(),
     today: () => calendarDate(today),
   });
 }

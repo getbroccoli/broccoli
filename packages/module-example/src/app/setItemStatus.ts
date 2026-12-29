@@ -3,14 +3,16 @@ import type { ProcessActionRegistration } from "@getbroccoli/sdk/processes";
 import type { Records } from "@getbroccoli/sdk/records";
 
 import { ITEM_STATUSES, itemRepository } from "../db";
-import { ITEM, lockItem, saveItemField } from "./itemChanges";
+import { lockReadableItem, requireItemWrite, saveItemField } from "./itemChanges";
 
 export function setItemStatus(records: Records): ProcessActionRegistration<SetItemStatus> {
   return {
     params: z.object({ itemId: z.string(), status: z.enum(ITEM_STATUSES) }),
-    run: async (_, tx, { params, author, cause }) => {
-      // Postgres checks the scope again on the item a waited-for change left, which may be out of it.
-      const item = await lockItem(tx, params.itemId, await author.recordScope(ITEM, "read"));
+    run: async (_, tx, { params, author: caller, cause }) => {
+      const author = records.securityForWrite(caller, tx);
+      const item = await lockReadableItem(author, tx, params.itemId);
+      // The Review step lets an assignee update the status of a shared item.
+      if (item.shared !== "true") await requireItemWrite(author, item, ["status"]);
       if (item.status === params.status) return;
       await saveItemField(tx, records, author, {
         itemId: item.id,

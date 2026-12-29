@@ -5,6 +5,7 @@ import {
   addWorkingDays,
   type CalendarDate,
   coversDate,
+  formatDay,
   parseCalendarDate,
   parseDateColumn,
 } from ".";
@@ -23,6 +24,10 @@ it("refuses 29 February in other years", () => {
 
 it("refuses a day that does not exist", () => {
   expect(parseCalendarDate("2026-04-31")).toBeUndefined();
+});
+
+it("refuses year 0, which Postgres cannot hold", () => {
+  expect(parseCalendarDate("0000-01-01")).toBeUndefined();
 });
 
 it("refuses month 13", () => {
@@ -116,17 +121,10 @@ it("covers inclusive boundaries and treats null boundaries as open", () => {
   expect(coversDate({ startDate: null, endDate: null }, "2026-09-01" as CalendarDate)).toBe(true);
 });
 
-it("should leave 0000-01-01 unchanged when adding zero days", () => {
-  // Arrange
-  const date = parseCalendarDate("0000-01-01")!;
-
-  // Act
-  const result = addDays(date, 0);
-
-  // Assert
-  expect(result).toBe(date);
-});
-
 it("finds no working day when none comes within the search", () => {
   expect(addWorkingDays("2026-01-01" as CalendarDate, 1, () => false, 10)).toBeNull();
+});
+
+it("names a day with its year and no weekday", () => {
+  expect(formatDay("2026-12-06" as CalendarDate)).toBe("6 Dec 2026");
 });

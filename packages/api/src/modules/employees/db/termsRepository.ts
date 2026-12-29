@@ -1,9 +1,9 @@
 import { and, asc, countDistinct, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { CalendarDate } from "@getbroccoli/sdk/dates";
-import { anyOf, isUniqueViolation, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
+import { anyOf, nameTakenOr, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 import type { TermsMembership } from "@getbroccoli/sdk/employees";
 
-import { type Terms, TermsNameTakenError } from "../domain";
+import type { Terms } from "../domain";
 import { employeeTerms } from "./employeeTermsTable";
 import { employments } from "./employmentsTable";
 import { locations } from "./locationsTable";
@@ -16,9 +16,9 @@ export interface TermsRepository {
    * since their employment started.
    */
   joinDefaultTerms(employees: readonly { id: string; locationId: string | null }[]): Promise<void>;
-  /** New terms with this name; returns their id. Throws `TermsNameTakenError` when other terms have the name. */
+  /** New terms with this name; returns their id. Throws `INVALID_INPUT` on `name` when other terms have the name. */
   insert(name: string): Promise<string>;
-  /** Throws `TermsNameTakenError` like `insert`. */
+  /** Throws `INVALID_INPUT` on `name` like `insert`. */
   rename(termsId: string, name: string): Promise<void>;
   /** Holds the terms' row until the caller commits, so nobody joins them meanwhile; null when no terms have the id. */
   lock(termsId: string): Promise<Terms | null>;
@@ -234,5 +234,5 @@ function termsOf({ id, name, key }: { id: string; name: string; key: string | nu
 }
 
 function throwNameTaken(error: unknown): never {
-  throw isUniqueViolation(error, TERMS_NAME_UNIQUE) ? new TermsNameTakenError() : error;
+  throw nameTakenOr(error, TERMS_NAME_UNIQUE);
 }

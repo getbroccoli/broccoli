@@ -8,14 +8,14 @@ import type { Logger } from "@getbroccoli/sdk";
 import type { Db } from "pg-boss";
 import { z } from "zod";
 
-import type { ReleaseReconciliation } from "../app";
-import type { BackupIdentity } from "../domain";
+import type { ReleaseReconciliation, UpdateRollbackReconciliation } from "../app";
+import type { BackupAttemptIdentity } from "../domain";
 import { PG_DUMP, PG_RESTORE, PSQL } from "./postgresTools";
 import { recoveryBlockers } from "./recoveryBlockers";
 import { createReleaseBackups } from "./releaseBackups";
 import type { ReleaseBackupMirror } from "./releaseBackupMirror";
 import { withRemoteCopy } from "./remoteCopyBackups";
-import { restoreReleaseBackup } from "./releaseRestore";
+import { restoreBackup } from "./backupRestore";
 import type { ObjectStorage } from "./s3ObjectStorage";
 
 const BACKUP_TIMEOUT_MS = 15 * 60_000;
@@ -102,10 +102,16 @@ export function stockReleaseBackup({
     refusal,
     read: stored.read.bind(stored),
     publish: stored.publish.bind(stored),
+    publishUpdate: stored.publishUpdate.bind(stored),
     publishUndo: stored.publishUndo.bind(stored),
-    restore: async (identity: BackupIdentity, reconciliation: ReleaseReconciliation) => {
-      await remote?.mirror.hydrate(identity.releaseId, owner.lost).catch(() => undefined);
-      return restoreReleaseBackup({ env, dataDir, owner }, identity, reconciliation);
+    readUpdate: stored.readUpdate.bind(stored),
+    restore: async (
+      identity: BackupAttemptIdentity,
+      reconciliation: ReleaseReconciliation | UpdateRollbackReconciliation,
+    ) => {
+      const attemptId = "backupId" in identity ? identity.backupId : identity.releaseId;
+      await remote?.mirror.hydrate(attemptId, owner.lost).catch(() => undefined);
+      return restoreBackup({ env, dataDir, owner }, identity, reconciliation);
     },
     async backupsForRetention() {
       if (remote || (await backupVolumeIsPersistent(dataDir))) return stored;

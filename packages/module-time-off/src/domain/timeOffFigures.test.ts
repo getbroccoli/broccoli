@@ -8,7 +8,13 @@ it("deducts included bank holidays from the statutory entitlement", () => {
     { kind: "bank_holiday_taken", amount: -8 },
   ]);
 
-  expect(figures).toEqual({ entitlement: 28, bankHolidays: 8, used: 0, remaining: 20 });
+  expect(figures).toEqual({
+    entitlement: 28,
+    carriedOver: 0,
+    bankHolidays: 8,
+    used: 0,
+    remaining: 20,
+  });
 });
 
 it("includes bank holidays granted on top in entitlement", () => {
@@ -18,7 +24,13 @@ it("includes bank holidays granted on top in entitlement", () => {
     { kind: "bank_holiday_taken", amount: -8 },
   ]);
 
-  expect(figures).toEqual({ entitlement: 33, bankHolidays: 8, used: 0, remaining: 25 });
+  expect(figures).toEqual({
+    entitlement: 33,
+    carriedOver: 0,
+    bankHolidays: 8,
+    used: 0,
+    remaining: 25,
+  });
 });
 
 it("includes the half-day rounding grant in a joiner's entitlement", () => {
@@ -28,7 +40,13 @@ it("includes the half-day rounding grant in a joiner's entitlement", () => {
     { kind: "bank_holiday_taken", amount: -2 },
   ]);
 
-  expect(figures).toEqual({ entitlement: 6.5, bankHolidays: 2, used: 0, remaining: 4.5 });
+  expect(figures).toEqual({
+    entitlement: 6.5,
+    carriedOver: 0,
+    bankHolidays: 2,
+    used: 0,
+    remaining: 4.5,
+  });
 });
 
 it("adds manual adjustments to entitlement and counts booked days as used", () => {
@@ -38,7 +56,13 @@ it("adds manual adjustments to entitlement and counts booked days as used", () =
     { kind: "time_off_booked", amount: -3 },
   ]);
 
-  expect(figures).toEqual({ entitlement: 30, bankHolidays: 0, used: 3, remaining: 27 });
+  expect(figures).toEqual({
+    entitlement: 30,
+    carriedOver: 0,
+    bankHolidays: 0,
+    used: 3,
+    remaining: 27,
+  });
 });
 
 it("derives remaining days from the figures rounded to two decimals", () => {
@@ -49,7 +73,13 @@ it("derives remaining days from the figures rounded to two decimals", () => {
     { kind: "time_off_booked", amount: -1.333333 },
   ]);
 
-  expect(figures).toEqual({ entitlement: 22.5, bankHolidays: 6.4, used: 1.33, remaining: 14.77 });
+  expect(figures).toEqual({
+    entitlement: 22.5,
+    carriedOver: 0,
+    bankHolidays: 6.4,
+    used: 1.33,
+    remaining: 14.77,
+  });
 });
 
 it("rounds a half-hundredth bank holiday amount up before deriving remaining days", () => {
@@ -58,5 +88,28 @@ it("rounds a half-hundredth bank holiday amount up before deriving remaining day
     { kind: "bank_holiday_taken", amount: -1.005 },
   ]);
 
-  expect(figures).toEqual({ entitlement: 28, bankHolidays: 1.01, used: 0, remaining: 26.99 });
+  expect(figures).toEqual({
+    entitlement: 28,
+    carriedOver: 0,
+    bankHolidays: 1.01,
+    used: 0,
+    remaining: 26.99,
+  });
+});
+
+it("shows carried days on their own and counts an opening balance as entitlement", () => {
+  const figures = timeOffFigures([
+    { kind: "entitlement_grant", amount: 28 },
+    { kind: "opening_balance", amount: -22.5 },
+    { kind: "carried_over", amount: 5.5 },
+    { kind: "carry_over_expired", amount: -3.5 },
+  ]);
+
+  expect(figures).toEqual({
+    entitlement: 5.5,
+    carriedOver: 2,
+    bankHolidays: 0,
+    used: 0,
+    remaining: 7.5,
+  });
 });

@@ -32,7 +32,7 @@ export const issues = pgTable("issues_items", {
   title: text("title").notNull(),
   assigneeId: uuid("assignee_id"),
   priority: text("priority").notNull().default("normal"),
-  /** Whole pounds: a money field with its currency arrives with a later SDK version. */
+  /** Whole pounds. */
   amount: integer("amount"),
   neededBy: date("needed_by"),
   requesterId: uuid("requester_id"),
@@ -217,6 +217,7 @@ async function recordDecision(
   tx: Tx,
   finished: DomainEvents["approvals.approval_finished"],
 ): Promise<void> {
+  if (finished.endedWithoutOutcome === "replaced") return;
   const [issue] = await issuesByIds(tx, [finished.recordId]);
   if (issue?.status !== "pending_approval") return;
   const status = !finished.outcome
@@ -260,9 +261,12 @@ export function issueRecordType(orm: Orm): RecordTypeRegistration {
   return {
     // ...the port and the rest as the template declares them...
     // What a request is about is the person who asked: whose manager MANAGER_APPROVAL asks.
-    subjectsOf: async (ids) =>
+    subjectsOf: async (ids, tx) =>
       new Map(
-        (await issuesByIds(orm, ids)).map(({ id, requesterId }) => [id, requesterId ?? "public"]),
+        (await issuesByIds(tx ?? orm, ids)).map(({ id, requesterId }) => [
+          id,
+          requesterId ?? "public",
+        ]),
       ),
     processes: {
       readSubjects: async (tx, ids) =>
@@ -322,4 +326,11 @@ const approvalGrants = [
 - A request whose approval process is off fails the save with a conflict, and nothing is written: the page saves the issue and asks in one transaction.
 - The requester's own words show in the approver's task, under the record's description: `description` holds them, and leaving it out or passing `null` shows the record's description alone. Give the issue's record type a `describe` hook (`^0.1.16`) when its fields need more than Broccoli's fallback, such as the amount and the date it is needed by; the hook must read only what this approver may read.
 - The approver decides on the task in Today, not on the module's page; a `RecordList` filtered on `status` is where the manager reads the queue and the requester reads their own. The task shows the requester, the record's Markdown description and its attachments, and links to the page that addresses the issue by id when the module declares exactly one such page.
-- `amount` is a whole number of pounds here, and its field label says so. Money with a `currency` in its field description, and a choice field's `tone`, arrive with a later SDK version; switch when it is available.
+- `amount` is a whole number of pounds here, and its field label says so; to adopt exact money (SDK `^0.1.38`), migrate existing amounts to a bigint minor-units column and an ISO currency column (multiply pounds by 100 and fill `GBP`). Map both in `storage.money`, set the field to `kind: "money"`, and update action params, saves and reads to use MoneyJson. To keep the field GBP-only, set `currency: "GBP"` and enforce that currency in the save action. A choice field's `tone` arrived in SDK `^0.1.9` and web SDK `^0.1.19`.
+
+## Items, replacing a request and deciding for someone
+
+- Pass `items` (1 to 100 distinct records, each `{ record: { recordType, recordId } }`) and `requireRejectReason` to ask for one decision per item. The approver's task lists the items; the decision approves, rejects or partly approves them, and `approvals.approval_finished` carries `items` in request order and the overall `outcome.code` (`approved`, `rejected` or `partly_approved`).
+- To replace a waiting request, use the same transaction for `approvals.trusted(tx).cancelApproval` with reason `"replaced"` and the successor `approvals.trusted(tx).requestApproval`. Call `requestApproval` only if cancellation returns a run ID. Cancellation closes the old task with "Replaced by a newer request" and emits `endedWithoutOutcome: "replaced"`. The handler leaves the subject waiting. If creating the successor fails, the transaction rolls back the cancellation. Other cancellation reasons end with `"run_cancelled"`.
+- Use `tasks.markDone` for an explicit choice or individual item answers. `tasks.approve` approves every item on each of up to 50 open approval tasks and returns task-level receipts.
+- To decide for an assignee, pass `forAssignee: true` and a nonblank comment. Delegation requires `APPROVE_FOR_OTHERS`. Admin and Owner hold that operation by default. This operation grants no task or record reads. Assignees making their own decisions omit `forAssignee`. The assignee keeps the task and receives a `task_decided_for` email. The outcome names the decider in `byEmployeeId` and the assignee in `onBehalfOfEmployeeId`. Requesters cannot use this operation on their own requests.

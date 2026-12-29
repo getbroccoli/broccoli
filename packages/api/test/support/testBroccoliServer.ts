@@ -32,6 +32,8 @@ export interface TestBroccoliServerOptions {
   sandboxSlots?: SandboxSlots;
   supervisedJobs?: StartOptions["supervisedJobs"];
   slots?: StartOptions["slots"];
+  /** This build's Broccoli release; defaults to the sandbox release or "1.0". */
+  release?: string;
   releaseIdentity?: string;
   /** The optional modules this build runs; those of `startServersWith` by default. */
   modules?: readonly OptionalModule[];
@@ -75,6 +77,7 @@ export async function startTestBroccoliServer(
     sandboxSlots,
     supervisedJobs,
     slots,
+    release: imageRelease,
     releaseIdentity,
     modules = runModules,
     modulePackages = [],
@@ -94,6 +97,7 @@ export async function startTestBroccoliServer(
 ): Promise<RunningServer> {
   const ownsDataDir = dataDir === undefined;
   const folder = dataDir ?? (await mkdtemp(join(tmpdir(), "broccoli-data-")));
+  const release = imageRelease ?? sandbox?.release ?? "1.0";
   const deployment: Deployment = sandbox
     ? {
         mode: "sandbox",
@@ -133,7 +137,7 @@ export async function startTestBroccoliServer(
       return createModules(core, {
         modules: [...modules, ...loaded.modules],
         deployment,
-        release: sandbox?.release ?? "1.0",
+        release,
         releaseIdentity,
         sandboxes: sandboxSlots?.sandboxes(core),
         sandboxReadouts: sandboxSlots?.readouts(core),
@@ -149,6 +153,7 @@ export async function startTestBroccoliServer(
     },
     {
       clock: sandbox?.clock,
+      release,
       slots: slots ?? (sandboxSlots && ((core) => sandboxSlots.slots(core))),
       supervisedJobs,
     },

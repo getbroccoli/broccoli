@@ -129,7 +129,7 @@ function version(id: string, minutes: WeekdayMinutes): PatternVersion {
     termsId: null,
     revision: 1,
     minutes,
-    bankHolidayCalendar: "england_and_wales",
+    bankHolidayCalendar: "GB-ENG",
   };
 }
 

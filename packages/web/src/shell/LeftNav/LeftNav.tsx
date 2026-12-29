@@ -5,58 +5,41 @@ import {
   CheckSquare,
   FileText,
   House,
+  PaperPlaneTilt,
   Robot,
   Users,
 } from "@phosphor-icons/react";
-import { Link, useRouteContext, useRouterState } from "@tanstack/react-router";
-import { type ReactNode } from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
+import type { MenuItem } from "@getbroccoli/web-sdk/module";
 import { useViewer } from "@getbroccoli/web-sdk/people";
 import { cn } from "@getbroccoli/web-sdk/ui";
 
 import {
-  LeftNavAgentConnectionDocument,
   ModuleMenuDocument,
-  ModuleOptionsSettingsDocument,
+  LeftNavAgentConnectionDocument,
+  RequestsDocument,
 } from "@/__generated__/graphql";
 
-import { useDemoPresent } from "@/features/demo";
 import { useTasksNeedingYou } from "@/features/tasks";
 import { t } from "@/i18n";
 
-import { appMenuItems, settingsMenuItems } from "../moduleMenus";
+import { visibleInSection } from "../appMenuSections";
+import { appMenuItems } from "../moduleMenus";
 import { ProfileMenu } from "../ProfileMenu";
+import { openSettingsEntry, type SettingsEntry } from "../settingsMenu";
 import { useInSettings } from "../useInSettings";
+import { useSettingsMenu } from "../useSettingsMenu";
 import { WorkspaceMenu } from "../WorkspaceMenu";
+import { activeIndexOf } from "./activeMenuPath";
 import { menuIconOf } from "./menuIconOf";
 import { NavList, type NavItem } from "./NavList";
-
-import {
-  CUSTOM_FIELDS_ITEM,
-  DEPARTMENTS_ITEM,
-  DOCUMENTS_ITEM,
-  EMAIL_ITEM,
-  LABELS_ITEM,
-  LOCATIONS_ITEM,
-  MODULES_ITEM,
-  PERMISSIONS_ITEM,
-  STUDIO_ITEM,
-  TERMS_ITEM,
-  WORKSPACE_ITEM,
-} from "./settingsItems";
-
-type Props = {
-  /** What the person's agent is doing, shown at the Your agent dot while it is connected. */
-  agentActivity: ReactNode;
-};
 
 /**
  * The app menu, or the Settings menu while a settings page is open. On wide screens both
  * sit side by side in one strip that slides between them.
  */
-export function LeftNav({ agentActivity }: Props) {
+export function LeftNav() {
   const me = useViewer();
-  const { me: session, mode } = useRouteContext({ from: "__root__" });
-  const demoPresent = useDemoPresent();
   const inSettings = useInSettings();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const tasksNeedingYou = useTasksNeedingYou() ?? 0;
@@ -64,6 +47,11 @@ export function LeftNav({ agentActivity }: Props) {
     useQuery(LeftNavAgentConnectionDocument, { fetchPolicy: "cache-first" }).data
       ?.myAgentConnection,
   );
+  const profiles = me.permissionProfiles ?? [];
+  const moduleItems = appMenuItems
+    .useParts()
+    .flat()
+    .filter((item) => visibleInSection(item, profiles));
   const appItems: NavItem[] = [
     { to: "/", label: t("nav.today"), icon: House },
     {
@@ -75,51 +63,23 @@ export function LeftNav({ agentActivity }: Props) {
     },
     { to: "/people", label: t("nav.people"), icon: Users },
     { to: "/documents", label: t("nav.documents"), icon: FileText },
-    ...appMenuItems
-      .useParts()
-      .flat()
-      .map((item) => ({ ...item, icon: item.icon ?? AppWindow })),
+    ...useRequestsItem(),
+    ...moduleItems.map(moduleNavItem),
     ...useModuleMenuItems(),
     {
       to: "/agent",
       label: t("nav.yourAgent"),
       icon: Robot,
-      dotLabel: agentConnected ? t("nav.agentConnected") : undefined,
-      besideDot: agentConnected && !inSettings ? agentActivity : undefined,
+      dotLabel: agentConnected ? t("mcpAgents.connected.badge") : undefined,
     },
   ];
-  const moduleOptionsItems = useModuleOptionsItems(inSettings);
-  const managesWorkspace = me.operations.includes("MANAGE_WORKSPACE");
-  // Workspace settings open every part; without them, only the parts whose operation the person holds.
-  const heldSettingsParts = settingsMenuItems
-    .useParts()
-    .flat()
-    .filter(({ operation }) =>
-      operation === undefined ? managesWorkspace : me.operations.includes(operation),
-    );
-  const areaItems = [
-    ...(managesWorkspace || me.operations.includes("employees.MANAGE_TERMS") ? [TERMS_ITEM] : []),
-    ...heldSettingsParts,
-    ...moduleOptionsItems,
-    ...(managesWorkspace ? [CUSTOM_FIELDS_ITEM, LOCATIONS_ITEM, DEPARTMENTS_ITEM] : []),
-    ...(me.operations.includes("documents.MANAGE_CATEGORIES") && !session?.actingAs
-      ? [DOCUMENTS_ITEM]
-      : []),
-    ...(me.operations.includes("MANAGE_LABELS") ? [LABELS_ITEM] : []),
-    ...(me.operations.includes("MANAGE_PERMISSIONS") && !session?.actingAs
-      ? [PERMISSIONS_ITEM]
-      : []),
-  ];
-  const systemItems = [
-    ...(managesWorkspace ? [EMAIL_ITEM] : []),
-    ...(me.operations.includes("TURN_MODULES_ON_AND_OFF") && mode !== "SANDBOX"
-      ? [MODULES_ITEM]
-      : []),
-    ...(managesWorkspace && session?.isOwner && mode !== "SANDBOX" ? [STUDIO_ITEM] : []),
-    ...(managesWorkspace && me.operations.includes("RESET_WORKSPACE") && demoPresent === false
-      ? [WORKSPACE_ITEM]
-      : []),
-  ];
+  const settingsMenu = useSettingsMenu();
+  const openEntry = openSettingsEntry(settingsMenu, pathname)?.entry;
+  // An entry opens its first page and stays highlighted on all of them.
+  const settingsList = (entries: SettingsEntry[]) => ({
+    items: entries.flatMap(({ label, pages: [first] }) => (first ? [{ ...first, label }] : [])),
+    activeIndex: entries.findIndex((entry) => entry === openEntry),
+  });
   return (
     <aside className="shrink-0 md:h-full md:w-56 md:overflow-hidden">
       <div
@@ -130,10 +90,14 @@ export function LeftNav({ agentActivity }: Props) {
       >
         {/* `inert` keeps Tab and screen readers out of the menu slid off screen. */}
         <div inert={inSettings} className={cn(menuClass, inSettings && "max-md:hidden")}>
-          <div className="min-w-0 flex-1 md:flex-none md:pt-1 md:pb-4">
+          <div className="max-md:max-w-36 max-md:shrink-0 md:pt-1 md:pb-4">
             <WorkspaceMenu />
           </div>
-          <NavList label={t("nav.label")} items={appItems} activePath={pathname} />
+          <NavList
+            label={t("nav.label")}
+            items={appItems}
+            activeIndex={activeIndexOf(appItems, pathname)}
+          />
           <ProfileMenu />
         </div>
         <div inert={!inSettings} className={cn(menuClass, !inSettings && "max-md:hidden")}>
@@ -147,12 +111,34 @@ export function LeftNav({ agentActivity }: Props) {
           <span className="px-2 pt-3 pb-4 text-lg font-bold tracking-tight max-md:hidden">
             {t("settings.title")}
           </span>
-          <span className={groupLabelClass}>{t("settings.areas")}</span>
-          <NavList label={t("settings.areas")} items={areaItems} />
-          {systemItems.length > 0 && (
+          {settingsMenu.company.length > 0 && (
+            <NavList label={t("settings.title")} {...settingsList(settingsMenu.company)} />
+          )}
+          {settingsMenu.modules.length > 0 && (
             <>
-              <span className={cn(groupLabelClass, "md:pt-4")}>{t("settings.system")}</span>
-              <NavList label={t("settings.system")} items={systemItems} />
+              <span className={cn(groupLabelClass, settingsMenu.company.length > 0 && "md:pt-4")}>
+                {t("settings.group.modules")}
+              </span>
+              <NavList
+                label={t("settings.group.modules")}
+                {...settingsList(settingsMenu.modules)}
+              />
+            </>
+          )}
+          {settingsMenu.personal.length > 0 && (
+            <>
+              <span
+                className={cn(
+                  groupLabelClass,
+                  settingsMenu.company.length + settingsMenu.modules.length > 0 && "md:pt-4",
+                )}
+              >
+                {t("settings.group.personal")}
+              </span>
+              <NavList
+                label={t("settings.group.personal")}
+                {...settingsList(settingsMenu.personal)}
+              />
             </>
           )}
           <ProfileMenu />
@@ -163,50 +149,50 @@ export function LeftNav({ agentActivity }: Props) {
 }
 
 const menuClass =
-  "flex items-center gap-3 px-3 py-2 max-md:overflow-x-auto md:h-full md:w-56 md:flex-col md:items-stretch md:gap-1 md:py-4";
+  "relative flex items-center gap-3 px-3 py-2 max-md:overflow-x-auto md:h-full md:w-56 md:flex-col md:items-stretch md:gap-1 md:py-4";
 
 const groupLabelClass =
-  "px-2 pb-1 text-[10.5px] font-medium tracking-wide text-foreground/40 uppercase max-md:hidden";
+  "px-2 pb-1 text-[10.5px] font-medium tracking-wide text-foreground/70 uppercase max-md:hidden";
 
-/** One Settings entry per module whose settings the person may change, read once Settings opens. */
-function useModuleOptionsItems(inSettings: boolean): NavItem[] {
-  const modules = useQuery(ModuleOptionsSettingsDocument, {
-    fetchPolicy: "cache-first",
-    skip: !inSettings,
-  }).data?.moduleOptions;
-  return (modules ?? []).map(({ id, label }) => ({
-    id: `module-options-${id}`,
-    to: "/settings/modules/$moduleId",
-    params: { moduleId: id },
-    label,
-  }));
+/** A module menu item as a nav link, without the fields that say who sees it. */
+function moduleNavItem(item: MenuItem): NavItem {
+  return { id: item.to, to: item.to, label: item.label, icon: item.icon ?? AppWindow };
 }
 
-/** The app menu's manual process entries, then its app pages, from one cached menu read. */
+/** The Requests page, once there is a form the person may send. */
+function useRequestsItem(): NavItem[] {
+  const forms = useQuery(RequestsDocument, { fetchPolicy: "cache-first" }).data?.processStartForms;
+  return forms?.length
+    ? [{ to: "/requests", label: t("requests.title"), icon: PaperPlaneTilt }]
+    : [];
+}
+
+/** Manual processes and app pages share the same menu read as Studio. */
 function useModuleMenuItems(): NavItem[] {
-  const menu = useQuery(ModuleMenuDocument, { fetchPolicy: "cache-first" }).data;
-  const processItems: NavItem[] = (menu?.manualProcesses ?? []).flatMap(
-    ({ id, moduleId, key, menu: entry }) =>
-      entry
+  const { data } = useQuery(ModuleMenuDocument, { fetchPolicy: "cache-first" });
+  const processes: NavItem[] = (data?.manualProcesses ?? []).flatMap(
+    ({ id, moduleId, key, menu }) =>
+      menu
         ? [
             {
               id,
               to: "/apps/$moduleId/$processKey/{-$recordId}",
               params: { moduleId, processKey: key },
               path: `/apps/${moduleId}/${key}`,
-              label: entry.label,
-              icon: menuIconOf(entry.icon),
+              label: menu.label,
+              icon: menuIconOf(menu.icon),
             },
           ]
         : [],
   );
-  const pageItems: NavItem[] = (menu?.appMenu ?? []).map(({ id, path, label, icon }) => ({
+  const pages: NavItem[] = (data?.appMenu ?? []).map(({ id, path, label, icon, tabPages }) => ({
     id,
     to: "/$",
     params: { _splat: path.slice(1) },
     path,
+    tabPages,
     label,
     icon: menuIconOf(icon),
   }));
-  return [...processItems, ...pageItems];
+  return [...processes, ...pages];
 }

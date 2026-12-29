@@ -1,8 +1,22 @@
 export {
+  APPROVAL_DECIDE_STEP,
+  APPROVAL_PROCESS_KEYS,
+  isApprovalDecideStep,
+  isBuiltInApprovalProcess,
+} from "./approvalProcesses";
+export {
+  approvalRequesterId,
+  approvalRequiresRejectReason,
+  approvalTriggerItems,
+  type ApprovalTriggerItem,
+} from "./approvalTriggerPayload";
+export {
   ASSIGNEE_NOTES,
   type AssigneeCandidates,
   fieldsOfRule,
   recordEmployeeFields,
+  approvalNeedsFallback,
+  resolveApprovalAssignee,
   resolveAssignee,
   type ResolvedAssignee,
 } from "./assigneeRule";
@@ -21,6 +35,9 @@ export {
   type ActionStep,
   type AskedByRule,
   type AssigneeRule,
+  FORM_RECORD_TYPE,
+  type ProcessRole,
+  type StepAssigneeRule,
   type DayOffset,
   FROM_EVENT,
   type OutcomeRule,
@@ -41,7 +58,6 @@ export { moduleProcessFieldUses, recordFieldsNamedBy, type RecordFieldUses } fro
 export {
   CANCEL_CAUSES,
   type CancelCause,
-  decideWaitingSteps,
   isEveryStepDone,
   PROCESS_CANCELLED,
   openTaskIdsOf,
@@ -53,14 +69,20 @@ export {
   SKIP_REASONS,
   MANUAL_START_CAUSES,
   START_CAUSES,
-  startReadySteps,
-  type StepStart,
   SUBJECT_REMOVED,
   type StartCause,
   STEP_STATUSES,
   type StepStatus,
 } from "./processRun";
 export { outcomeOf } from "./runOutcome";
+export {
+  ITEM_DECISION_CODES,
+  type ItemDecisionCode,
+  type ItemDecisionInput,
+  overallOutcomeCode,
+  type ParsedItemDecision,
+  parseItemDecisions,
+} from "./itemDecisions";
 export { menuProblem } from "./processTriggerChecks";
 export {
   checkManualProcesses,
@@ -71,15 +93,15 @@ export {
   type RegisteredActions,
   type ManualProcessModule,
 } from "./checkManualProcesses";
+export { checkPageSpec, UNREACHED } from "./checkPageSpec";
 export {
-  checkPageSpec,
   type PageModule,
   pageRecordChecks,
   type PageRecordChecks,
   type PortOf,
-  UNREACHED,
-} from "./checkPageSpec";
+} from "./pageRecordChecks";
 export { bindingsOf, type ValueBindings } from "./pageSteps";
+export { stateFieldProblem } from "./stateFieldProblem";
 export { actionsAfter, handOffAtStart, openVisitOf, planResult } from "./plannedChange";
 export {
   createScreenRuns,
@@ -98,4 +120,43 @@ export { ownerOf, type ScreenRunStarter, starterSubjectOf } from "./screenRunOwn
 export { MAX_PUBLIC_REQUEST_BYTES, PUBLIC_RESULT_LIMITS } from "./publicProcesses";
 export { actionProblem, referencesIn, resolvedParam, selectedRecordTypeOf } from "./actionParams";
 export { actionVisitBytesOf, type PageState, type StepValues } from "./pageValues";
-export { withToday } from "./withToday";
+export { usesToday, withToday } from "./withToday";
+export {
+  type ApprovalRule,
+  type ApprovalState,
+  approvalStateOf,
+  withApprovalProgress,
+} from "./processApproval";
+export {
+  FORM_SUBMITTED,
+  type FormTrigger,
+  readFormAnswers,
+  type StartFormField,
+} from "./startForm";
+export {
+  dateOfStepDay,
+  recordDateFieldsOf,
+  type StepDay,
+  type StepDayAnchors,
+  stepDaysOf,
+} from "./stepDay";
+export { settleSteps, stepGateOf } from "./stepGate";
+export type { ValueClause } from "./valueClauses";
+export {
+  decideWaitingSteps,
+  startReadySteps,
+  type StepGate,
+  type StepStart,
+  waitingRow,
+} from "./stepProgress";
+export { askerOf, filled } from "./stepTaskText";
+export { checkDraft, type DraftCheck, type DraftProblem } from "./draftCheck";
+export {
+  type PreviewCause,
+  type PreviewScenario,
+  type PreviewStep,
+  type PreviewTask,
+  previewProcess,
+  type ProcessPreview,
+  type RepeatedDecider,
+} from "./processPreview";

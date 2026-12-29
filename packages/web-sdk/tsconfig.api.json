@@ -1,0 +1,5 @@
+{
+  // The API reports read built types, so workspace packages resolve to their build here.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "customConditions": [] }
+}

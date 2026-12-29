@@ -13,8 +13,8 @@ interface AllowanceEventDependencies {
 }
 
 /**
- * Ensures allowances as the system after people are added, or their start dates, working weeks or
- * terms change.
+ * Ensures allowances as the system after people are added, or their start or end dates, working
+ * weeks or terms change.
  */
 export function allowanceEventHandlers(dependencies: AllowanceEventDependencies): EventHandlers {
   return {
@@ -25,6 +25,12 @@ export function allowanceEventHandlers(dependencies: AllowanceEventDependencies)
         kind: "START_DATE_CHANGED",
         ref: startDate,
         previousStartDate,
+      }),
+    "employees.end_date_changed": ({ employeeId, endDate, previousEndDate }) =>
+      ensureAllowances(dependencies, [employeeId], {
+        kind: "END_DATE_CHANGED",
+        ref: endDate,
+        previousEndDate,
       }),
     "employees.working_pattern_changed": ({ employeeIds, from }) =>
       ensureAllowances(dependencies, employeeIds, { kind: "WORKING_PATTERN_CHANGED", ref: from }),

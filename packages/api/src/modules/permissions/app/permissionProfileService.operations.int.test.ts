@@ -17,7 +17,6 @@ import { declaredOperations } from "../../../core/security";
 
 /** Time off as its manifest declares its operation. */
 const TIME_OFF = {
-  // eslint-disable-next-line broccoli-modules/module-id -- the test declares a module manifest.
   id: "timeOff",
   permissions: {
     operations: [
@@ -45,6 +44,7 @@ test("lists core operations first, then each module's with its label", async ({ 
     { key: "MANAGE_PERMISSIONS", module: null, label: null, description: null },
     { key: "MANAGE_MODULE_OPTIONS", module: null, label: null, description: null },
     { key: "MANAGE_LABELS", module: null, label: null, description: null },
+    { key: "APPROVE_FOR_OTHERS", module: null, label: null, description: null },
     { key: "TURN_MODULES_ON_AND_OFF", module: null, label: null, description: null },
     { key: "employees.MANAGE_TERMS", module: "employees", label: null, description: null },
     { key: "documents.MANAGE_CATEGORIES", module: "documents", label: null, description: null },

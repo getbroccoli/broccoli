@@ -7,12 +7,17 @@ export type LedgerLineKind =
   | "bank_holiday_taken"
   | "time_off_booked"
   | "manual_adjustment"
-  | "rounding_up_to_half_day";
+  | "rounding_up_to_half_day"
+  | "opening_balance"
+  | "carried_over"
+  | "carry_over_expired";
 
 /** An allowance's figures as a person reads them, in days. */
 export interface TimeOffFigures {
-  /** Everything granted for the leave year, bank holidays on top and adjustments included. */
+  /** Everything granted for the leave year, bank holidays on top, adjustments and the opening balance included. */
   entitlement: number;
+  /** Days carried over from the leave year before, minus the ones that expired. */
+  carriedOver: number;
   bankHolidays: number;
   used: number;
   remaining: number;
@@ -23,6 +28,7 @@ const ENTITLEMENT_KINDS: readonly LedgerLineKind[] = [
   "bank_holiday_allowance_grant",
   "rounding_up_to_half_day",
   "manual_adjustment",
+  "opening_balance",
 ];
 
 /**
@@ -39,13 +45,15 @@ export function timeOffFigures(
       .reduce((sum, { amount }) => sum.plus(amount), Big(0))
       .round(2);
   const entitlement = total(ENTITLEMENT_KINDS);
+  const carriedOver = total(["carried_over", "carry_over_expired"]);
   const bankHolidays = total(["bank_holiday_taken"]).neg();
   const used = total(["time_off_booked"]).neg();
   return {
     entitlement: toDays(entitlement),
+    carriedOver: toDays(carriedOver),
     bankHolidays: toDays(bankHolidays),
     used: toDays(used),
-    remaining: toDays(entitlement.minus(bankHolidays).minus(used)),
+    remaining: toDays(entitlement.plus(carriedOver).minus(bankHolidays).minus(used)),
   };
 }
 

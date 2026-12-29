@@ -1,13 +1,19 @@
 import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
 
-const CATALOG = "^0.1.7";
+import { itemListPages } from "./itemListPages";
+import { STARTABLE_ITEM } from "./updateItem";
 
-/** One item, found by its reference, with its date and the three fields that save on change beside, and an Edit button. */
+/** The item page uses Note and a sub-menu, which the catalog added in 0.1.50. */
+const ITEM_CATALOG = "^0.1.50";
+
+const EDIT_CATALOG = "^0.1.7";
+
+/** One item, found by its reference. Status shows on the detail and changes from Set status; Start shows while it is planned; Email assignee shows while the caller may update; the other fields save on change, beside an Edit button. */
 const itemPage: AppPageDeclaration = {
   path: "/items/:item",
   frame: "app",
   params: { item: { recordType: "acme.example.Item", field: "reference" } },
-  catalog: CATALOG,
+  catalog: ITEM_CATALOG,
   spec: {
     root: "page",
     elements: {
@@ -18,11 +24,29 @@ const itemPage: AppPageDeclaration = {
           titleField: "reference",
         },
         slots: {
-          actions: ["edit"],
-          side: ["detail", "points", "status", "assignee", "asset", "members"],
+          actions: ["start", "email", "edit", "menu"],
+          side: ["detail", "cost", "points", "assignee", "asset", "location", "members"],
         },
-        children: ["history"],
+        children: ["note", "history"],
       },
+      note: {
+        type: "Note",
+        props: { text: "The date shows in red once it has passed." },
+        children: [],
+      },
+      menu: {
+        type: "Menu",
+        props: { label: "Item actions" },
+        children: ["setStatus"],
+      },
+      setStatus: {
+        type: "Menu",
+        props: { label: "Set status", icon: "Cube" },
+        children: ["markPlanned", "markActive", "markDone"],
+      },
+      markPlanned: statusButton("Planned", "planned", "Clock"),
+      markActive: statusButton("Active", "active", "Play"),
+      markDone: statusButton("Done", "done", "Check"),
       edit: {
         type: "Button",
         props: {
@@ -44,12 +68,57 @@ const itemPage: AppPageDeclaration = {
         },
         children: [],
       },
+      start: {
+        type: "Button",
+        props: {
+          label: "Start",
+          variant: "secondary",
+          shownWhen: { ...STARTABLE_ITEM, recordId: { $state: "/route/item/id" } },
+          requires: {
+            recordType: "acme.example.Item",
+            recordId: { $state: "/route/item/id" },
+            access: "update",
+          },
+        },
+        on: {
+          press: {
+            action: "call",
+            params: {
+              name: "acme.example.startItem",
+              values: { itemId: { $state: "/route/item/id" } },
+            },
+          },
+        },
+        children: [],
+      },
+      email: {
+        type: "Button",
+        props: {
+          label: "Email assignee",
+          variant: "secondary",
+          requires: {
+            recordType: "acme.example.Item",
+            recordId: { $state: "/route/item/id" },
+            access: "update",
+          },
+        },
+        on: {
+          press: {
+            action: "call",
+            params: {
+              name: "acme.example.emailAssignee",
+              values: { itemId: { $state: "/route/item/id" } },
+            },
+          },
+        },
+        children: [],
+      },
       detail: {
         type: "RecordDetail",
         props: {
           recordType: "acme.example.Item",
           recordId: { $state: "/route/item/id" },
-          fields: ["date"],
+          fields: ["date", "status", "assetName"],
         },
         children: [],
       },
@@ -61,8 +130,9 @@ const itemPage: AppPageDeclaration = {
         },
         children: [],
       },
+      cost: savedFieldForm("cost"),
+      location: savedFieldForm("location"),
       points: itemFieldForm("points"),
-      status: itemFieldForm("status"),
       assignee: itemFieldForm("assignee"),
       asset: itemFieldForm("asset"),
       members: itemFieldForm("members"),
@@ -70,8 +140,49 @@ const itemPage: AppPageDeclaration = {
   },
 };
 
+/** A Set status item: it sets the item's status when the viewer may update it. */
+function statusButton(label: string, status: "planned" | "active" | "done", icon: string) {
+  return {
+    type: "Button" as const,
+    props: {
+      label,
+      icon,
+      requires: {
+        recordType: "acme.example.Item",
+        recordId: { $state: "/route/item/id" },
+        access: "update" as const,
+      },
+    },
+    on: {
+      press: {
+        action: "call" as const,
+        params: {
+          name: "acme.example.updateItem",
+          values: { itemId: { $state: "/route/item/id" }, status },
+        },
+      },
+    },
+    children: [],
+  };
+}
+
+/** One field of the item in a form that saves each valid change through Broccoli's field save. */
+function savedFieldForm(field: "cost" | "location") {
+  return {
+    type: "RecordForm",
+    props: {
+      recordType: "acme.example.Item",
+      recordId: { $state: "/route/item/id" },
+      fields: [field],
+      state: { $bindState: `/edit/${field}` },
+    },
+    on: { change: { action: "saveField" } },
+    children: [],
+  };
+}
+
 /** One field of the item in a form that saves each change as the person makes it. */
-function itemFieldForm(field: "points" | "status" | "assignee" | "asset" | "members") {
+function itemFieldForm(field: "points" | "assignee" | "asset" | "members") {
   return {
     type: "RecordForm",
     props: {
@@ -101,7 +212,7 @@ const itemEditPage: AppPageDeclaration = {
   path: "/items/:item/edit",
   frame: "app",
   params: { item: { recordType: "acme.example.Item", field: "reference" } },
-  catalog: CATALOG,
+  catalog: EDIT_CATALOG,
   spec: {
     root: "page",
     elements: {
@@ -143,4 +254,4 @@ const itemEditPage: AppPageDeclaration = {
   },
 };
 
-export const itemPages = [itemPage, itemEditPage];
+export const itemPages = [itemPage, itemEditPage, ...itemListPages];

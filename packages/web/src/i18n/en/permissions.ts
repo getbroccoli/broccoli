@@ -5,8 +5,9 @@ export const permissionsEn = {
   "settings.permissions.description":
     "What each profile lets people do, and who holds it. Everyone has Employee.",
   "settings.permissions.new": "New profile",
+  "settings.permissions.objectInModule": "{object} in {module}",
   "settings.permissions.builtInHint":
-    "Owner and module profiles can't be edited. Employee and Admin are edited by switching their built-in grants off or adding grants. A custom profile can be deleted once nobody holds it.",
+    "You can change Employee, Admin and your own profiles. Owner and the profiles that come with modules stay as they are. You can delete your own profiles once nobody has them.",
   "settings.permissions.column.profile": "Profile",
   "settings.permissions.column.whatItCovers": "What it covers",
   "settings.permissions.column.people": "People",
@@ -29,6 +30,9 @@ export const permissionsEn = {
   "settings.permissions.deactivate.held":
     "{count} people hold {name}; they get nothing from it while it is deactivated.",
   "settings.permissions.delete": "Delete",
+  "settings.permissions.delete.title": "Delete {name}?",
+  "settings.permissions.delete.detail":
+    "Nobody has this profile. Its permissions are deleted with it. This can’t be undone.",
   "settings.permissions.deleteBlockedOne": "Remove it from 1 person first",
   "settings.permissions.deleteBlocked": "Remove it from {count} people first",
   "settings.permissions.deleted": "{name} deleted",
@@ -45,7 +49,7 @@ export const permissionsEn = {
   "settings.permissions.section.workspace": "Workspace",
   "settings.permissions.section.employees": "People",
   "settings.permissions.shownNote":
-    "Shown: what {name} adds. Holders keep Employee's grants too. Rows are whose records, measured from the person holding the profile.",
+    "Choose what people with {name} can do, on top of what Employee gives everyone. Each row says whose records they reach.",
   "settings.permissions.thisProfile": "this profile",
   "settings.permissions.allowedCheckbox": "{operation}: Allowed",
   "settings.permissions.allowed": "Allowed",
@@ -55,6 +59,7 @@ export const permissionsEn = {
   "settings.permissions.operationLabel.moduleOptions": "Module options",
   "settings.permissions.operationLabel.terms": "Terms and working weeks",
   "settings.permissions.operationLabel.labels": "Labels",
+  "settings.permissions.operationLabel.approveForOthers": "Approve for others",
   "settings.permissions.operationLabel.turnModulesOnAndOff": "Turn modules on and off",
   "settings.permissions.operationLabel.documentCategories": "Document categories",
   "settings.permissions.operationLabel.resetWorkspace": "Reset the workspace",
@@ -69,8 +74,10 @@ export const permissionsEn = {
     "Change terms and working weeks, and publish terms to people.",
   "settings.permissions.operationDescription.labels":
     "Create, rename, recolour and archive shared labels.",
+  "settings.permissions.operationDescription.approveForOthers":
+    "Decide approval requests on behalf of another person, with a comment.",
   "settings.permissions.operationDescription.turnModulesOnAndOff":
-    "Turn optional modules on and off in Settings › Modules.",
+    "Turn optional modules on and off in Settings › Manage modules.",
   "settings.permissions.operationDescription.documentCategories":
     "Add, rename, reorder and delete document categories, and choose which are sensitive.",
   "settings.permissions.history.label": "Name",
@@ -88,7 +95,7 @@ export const permissionsEn = {
   "settings.permissions.who.column.jobTitle": "Job title",
   "settings.permissions.who.column.otherProfiles": "Other profiles",
   "settings.permissions.who.column.given": "Given",
-  "settings.permissions.who.givenOn": "{date} by {author}",
+  "settings.permissions.who.givenOn": "{date} · {author}",
   "settings.permissions.who.note":
     "Giving or removing a profile writes a line in each person's History, as the Permissions field on their panel does. The owner's profiles never change.",
   "settings.permissions.who.test": "Test permissions",
@@ -133,8 +140,24 @@ export const permissionsEn = {
   "settings.permissions.rowDescription.allReports": "Their whole reporting line",
   "settings.permissions.rowDescription.managers": "Their managers, up to the top",
   "settings.permissions.gridNote":
-    "Greyed ticks are already covered by a wider scope in the same column. Each row with a tick saves as one grant.",
-  "settings.permissions.object.employee": "Profiles",
+    "A grey tick is already covered by a wider row in the same column.",
+  "settings.permissions.recordRestrictions.title": "Record restrictions",
+  "settings.permissions.recordRestrictions.note":
+    "These grants only reach the records listed. Remove one to stop it giving access.",
+  "settings.permissions.otherGrants.title": "Other grants",
+  "settings.permissions.otherGrants.note":
+    "These grants are on objects or actions this release no longer offers. Remove one to stop it giving access.",
+  "settings.permissions.grant.restriction": "{values} only",
+  "settings.permissions.grant.unknownRestriction": "Unknown record restriction",
+  "settings.permissions.grant.remove": "Remove",
+  "settings.permissions.grant.removeLabel": "Remove {grant}",
+  "settings.permissions.coreGrants.title": "Core grants",
+  "settings.permissions.coreGrants.note":
+    "These grants come from the module. Remove one to stop it giving access.",
+  "settings.permissions.coreGrants.from": "from {module}",
+  "settings.permissions.object.employee": "People",
+  "settings.permissions.object.document": "Documents",
+  "settings.permissions.object.bank_account": "Bank details",
   "settings.permissions.object.time_off": "Time off",
   "settings.permissions.object.working_pattern": "Working patterns",
   "settings.permissions.object.terms": "Employment terms",
@@ -165,12 +188,11 @@ export const permissionsEn = {
   "settings.permissions.risk.managePermissionsWhy":
     "edit every profile and give profiles to anyone, themselves included.",
   "settings.permissions.risk.actAsEveryone": "Act as everyone",
-  "settings.permissions.risk.actAsWhy":
-    "use Broccoli as any person who holds no profile they lack.",
+  "settings.permissions.risk.actAsWhy": "use Broccoli as anyone whose profiles they also have.",
   "settings.permissions.risk.grant": "{object}: {action} · {scope}",
   "settings.permissions.risk.sensitiveField": "{object}: {field} (sensitive) · {action} · {scope}",
   "settings.permissions.risk.askedFor":
-    "Asked for: Manage permissions, Act as beyond direct reports, Delete on people, and any sensitive field.",
+    "Broccoli asks before a profile gets Manage permissions, Act as beyond direct reports, Delete on people or any sensitive field.",
   "settings.permissions.risk.save": "Save and give to {name}",
   "settings.permissions.save": "Save changes",
   "settings.permissions.cancel": "Cancel",
