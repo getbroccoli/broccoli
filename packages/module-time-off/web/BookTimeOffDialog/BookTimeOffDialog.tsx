@@ -84,7 +84,13 @@ export function BookTimeOffDialog({
         <DialogHeader>
           <DialogTitle>{words.title}</DialogTitle>
         </DialogHeader>
-        <div className={cn("grid gap-6", pane && "md:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]")}>
+        <fieldset
+          disabled={saving}
+          className={cn(
+            "grid min-w-0 gap-6 disabled:[&_button]:opacity-50",
+            pane && "md:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]",
+          )}
+        >
           <div className="flex min-w-0 flex-col gap-5 [overflow-wrap:anywhere]">
             <Field label={t("timeOff.dialog.who")}>
               {people.length === 1 && person ? (
@@ -156,7 +162,7 @@ export function BookTimeOffDialog({
                   onChange={(event) => draft.setNote(event.target.value)}
                   placeholder={t("timeOff.dialog.notePlaceholder")}
                   rows={2}
-                  className="min-h-14 resize-none rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="min-h-14 resize-none rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
                 />
               </Field>
             )}
@@ -180,7 +186,7 @@ export function BookTimeOffDialog({
               )}
             </aside>
           )}
-        </div>
+        </fieldset>
         <DialogFooter className="items-center max-sm:mt-auto max-sm:shrink-0 max-sm:rounded-none sm:justify-between">
           <p className="text-sm text-muted-foreground">
             {person ? words.footer : t("timeOff.dialog.pickWho")}

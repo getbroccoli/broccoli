@@ -71,6 +71,7 @@ export function ReverseAdjustmentDialog({ adjustment, balance, today, onRefused,
         </AlertDialogHeader>
         <Input
           value={reason}
+          disabled={loading}
           maxLength={1000}
           aria-label={t("people.panel.timeOff.reverse.reason")}
           aria-describedby={hintId}
