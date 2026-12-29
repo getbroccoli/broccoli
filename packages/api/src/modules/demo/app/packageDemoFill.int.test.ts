@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { onTestFinished } from "vitest";
 import type { Employee } from "@getbroccoli/sdk/employees";
 import { type Orm, ormOf, sql, type Tx } from "@getbroccoli/sdk/db";
+import { SDK_VERSION } from "@getbroccoli/sdk/module";
 import { PERMISSION_PROFILES, type PermissionProfile } from "@getbroccoli/sdk/security";
 
 import {
@@ -21,7 +22,7 @@ import {
 } from "#test/support";
 import { SANDBOX_JOURNAL } from "../../../core/db";
 import { permissionProfileRepository } from "../../../core/security";
-// eslint-disable-next-line boundaries/dependencies -- Use real module composition to register package profiles.
+// eslint-disable-next-line broccoliImports/import-rules -- Use real module composition to register package profiles.
 import { createModules, type OptionalModule } from "../../index";
 import { createSandboxPeopleService } from "../../employees";
 import { createPackageDemoFill } from "./packageDemoFill";
@@ -226,7 +227,7 @@ async function sampleProfileBuild(databaseUrl: string, orm: Orm, returned: unkno
     definition: {
       id: "acme.expenses",
       version: "0.1.0",
-      sdkRange: "^0.1.0",
+      sdkRange: SDK_VERSION,
       dependsOn: [],
       create: () => ({
         name: "Expenses",
@@ -242,7 +243,7 @@ async function sampleProfileBuild(databaseUrl: string, orm: Orm, returned: unkno
     definition: {
       id: "acme.other",
       version: "0.1.0",
-      sdkRange: "^0.1.0",
+      sdkRange: SDK_VERSION,
       dependsOn: [],
       create: () => ({
         name: "Other",

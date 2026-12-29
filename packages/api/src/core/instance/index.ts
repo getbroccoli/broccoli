@@ -1,4 +1,3 @@
-import "./events";
 // Public values.
 export {
   createActingAsService,
@@ -30,10 +29,12 @@ export type { People, Permissions } from "./betterAuth";
 export type {
   ActingAsService,
   AddApprovedPeople,
+  ClearWorkspace,
   DemoStart,
   SetupDemo,
   AiSettingsService,
   OriginalFileReader,
+  ReceiptReadingSettings,
   InstanceMailer,
   MailIntegration,
   MailSettingsService,

@@ -45,6 +45,7 @@ export function ImportPersonCell({
         url={employee.avatarUrl ?? null}
         firstName={firstName.value ?? ""}
         lastName={lastName.value ?? ""}
+        className="max-sm:hidden"
       />
       <div className="flex min-w-0 flex-col items-start">
         <p className="flex max-w-full items-center gap-1 truncate font-medium text-foreground">
@@ -69,7 +70,7 @@ export function ImportPersonCell({
           </span>
         ) : (
           employee.incompleteReason && (
-            <FlagPill className="mt-0.5 h-auto min-h-6 max-w-full py-0.5 whitespace-normal">
+            <FlagPill className="mt-0.5">
               <span className="sr-only">{t("setup.review.wontBeAdded")}</span>
               {t(REASONS[employee.incompleteReason])}
             </FlagPill>

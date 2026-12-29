@@ -1,8 +1,16 @@
 // Public values.
-export { graphqlBrowserSession, startGraphqlApi, stopAfterResponse } from "./apollo";
+export {
+  createSchema,
+  graphqlBrowserSession,
+  MAX_DEPTH,
+  MAX_TOKENS,
+  startGraphqlApi,
+  stopAfterResponse,
+} from "./apollo";
+export { depthLimit } from "./depthLimit";
 export { perRequest } from "./perRequest";
 export { DateScalar, DateTimeScalar } from "./scalars";
 
 // Public types.
-export type { GraphqlApi } from "./apollo";
+export type { ExecuteGraphql, GraphqlAnswer, GraphqlApi } from "./apollo";
 export type { Resolvers, ResolversTypes } from "../../resolvers.gen";

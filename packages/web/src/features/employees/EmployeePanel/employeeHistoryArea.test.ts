@@ -13,7 +13,7 @@ it.each(["terms", "workingPattern", "workingWeek"])(
 );
 
 it("classifies a line changing only other fields as Details", () => {
-  const area = historyAreaOf(["firstName", "startDate", "leaveRules", "termsExtra"]);
+  const area = historyAreaOf(["firstName", "startDate", "endDate", "leaveRules", "termsExtra"]);
 
   expect(area).toBe("DETAILS");
 });

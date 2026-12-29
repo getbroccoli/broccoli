@@ -1,22 +1,74 @@
+import { ApplicationError, invalidInput, type Logger } from "@getbroccoli/sdk";
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
-import type { Records, RecordTypeRegistry, TrustedRecords } from "@getbroccoli/sdk/records";
+import type {
+  PortRecord,
+  Records,
+  RecordType,
+  RecordTypeRegistry,
+  TrustedRecords,
+} from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { isUserAuthor } from "../domain";
+import { isUserAuthor, registrationOf } from "../domain";
 import {
   createRecordAttachmentService,
   type RecordAttachmentService,
   type RecordAttachmentServiceDependencies,
 } from "./recordAttachmentService";
+import { createRecordCreateService } from "./recordCreateService";
 import { createRecordDeleteService } from "./recordDeleteService";
-import { createRecordFieldSaveService } from "./recordFieldSaveService";
+import {
+  createRecordFieldSaveService,
+  type RecordFieldSaveService,
+} from "./recordFieldSaveService";
 import {
   createRecordHistoryReaderService,
   type VisibleHistoryLine,
 } from "./recordHistoryReaderService";
 import { createRecordHistoryService } from "./recordHistoryService";
+import { MAX_RECORD_READ_IDS } from "./recordPortService";
 import { describeRecords } from "./recordDescriptions";
+import { withoutFormulaFields } from "./withFormulaFields";
 import { createWriteModeService } from "./writeModeService";
+
+const MIXED_SAVE = "Save custom fields apart from the record's own fields.";
+
+/**
+ * Saves a record's own fields through their columns, or its custom fields through `setFields`,
+ * which checks their rights and writes their history; refuses a save mixing both.
+ */
+function routedFieldSaves(
+  recordTypes: () => RecordTypeRegistry,
+  fieldSaves: RecordFieldSaveService,
+  setFields: Records["setFields"],
+  logger: Logger,
+): Records["saveFields"] {
+  return async (ctx, tx, change) => {
+    const values = withoutFormulaFields(recordTypes(), change.recordType, change.values);
+    const custom = customFieldsAmong(recordTypes(), change.recordType, Object.keys(values));
+    if (custom.length === 0) return fieldSaves.saveFields(ctx, tx, { ...change, values });
+    if (custom.length < Object.keys(values).length) {
+      logger.info(
+        { recordType: change.recordType, recordId: change.recordId, fields: Object.keys(values) },
+        "Record field save refused: custom and own fields mixed",
+      );
+      throw new ApplicationError("INVALID_INPUT", MIXED_SAVE);
+    }
+    return setFields(ctx, tx, change.recordType, change.recordId, values);
+  };
+}
+
+/** The fields among `names` that are custom fields of the record type, none when it takes none. */
+function customFieldsAmong(
+  registry: RecordTypeRegistry,
+  recordType: RecordType,
+  names: readonly string[],
+): string[] {
+  const builtIn = registrationOf(registry, recordType)?.customFields?.builtInFields;
+  if (!builtIn) return [];
+  return names.filter((name) => !builtIn.some((field) => field.name === name));
+}
 
 /** The employee linked to each of these users, by user id, for naming a history line's author. */
 export type ReadEmployeesByUser = (
@@ -47,17 +99,21 @@ export function createRecordsHandle(
   orm: Orm,
   recordTypes: () => RecordTypeRegistry,
   attachments: RecordAttachmentHandleDependencies,
-  setFields: Records["setFields"],
+  customFields: Pick<Records, "setFields" | "readCustomFields">,
   employees: Employees,
   labels: () => RecordLabels,
   readEmployeesByUser: ReadEmployeesByUser,
 ): Records {
   const history = createRecordHistoryService();
-  const fieldSaves = createRecordFieldSaveService({
+  const { securityForWrite } = attachments;
+  const writes = { recordTypes, employees, logger: attachments.logger, securityForWrite };
+  const fieldSaves = createRecordFieldSaveService(writes);
+  const saveFields = routedFieldSaves(
     recordTypes,
-    employees,
-    logger: attachments.logger,
-  });
+    fieldSaves,
+    customFields.setFields,
+    attachments.logger,
+  );
   const { writeModes, requireCreate } = createWriteModeService();
   // A new service each call, so it reads the record types registered after the handle was built.
   const attachmentService = () =>
@@ -67,6 +123,7 @@ export function createRecordsHandle(
   const deleteLabels: RecordLabels["deleteLabels"] = (...args) => labels().deleteLabels(...args);
   return {
     // The registry is read now, so a record type registered after the handle is described too.
+    read: (ctx, recordType, ids) => readByIds(ctx, recordTypes(), recordType, ids),
     describe: (ctx, recordType, ids) =>
       describeRecords(ctx, recordTypes(), employees, recordType, ids),
     // Hidden as GraphQL hides them, so a module reads no value its caller may not.
@@ -87,17 +144,23 @@ export function createRecordsHandle(
     },
     writeModes,
     requireCreate,
-    saveField: fieldSaves.saveField,
-    saveFields: fieldSaves.saveFields,
+    create: createRecordCreateService(writes).create,
+    saveField: (ctx, tx, { field, value, ...change }) =>
+      saveFields(ctx, tx, { ...change, values: { [field]: value } }),
+    saveFields,
     delete: createRecordDeleteService({
       recordTypes,
       deleteAttachments,
       deleteLabels,
       logger: attachments.logger,
+      securityForWrite,
     }),
-    setFields,
+    securityForWrite,
+    ...customFields,
     listAttachments: (ctx, recordType, recordIds) =>
       attachmentService().listMany(ctx, recordType, recordIds),
+    findSameFiles: (ctx, recordType, recordIds) =>
+      attachmentService().findSameFiles(ctx, recordType, recordIds),
     attachmentUploadLink: (ctx, input) => attachmentService().attachmentUploadLink(ctx, input),
     listLabels: (...args) => labels().listLabels(...args),
     setLabels: (...args) => labels().setLabels(...args),
@@ -135,4 +198,29 @@ async function withAuthorEmployees(
           : null,
     },
   }));
+}
+
+/** The records among these ids the port lets the caller read, keyed as the caller wrote each id; malformed ids are left out. */
+async function readByIds(
+  ctx: SecurityContext,
+  registry: RecordTypeRegistry,
+  recordType: RecordType,
+  ids: readonly string[],
+): Promise<Map<string, PortRecord>> {
+  if (ids.length > MAX_RECORD_READ_IDS) throw invalidInput([{ field: "ids", code: "too_many" }]);
+  const registration = registrationOf(registry, recordType);
+  const canonical = new Map(
+    ids.flatMap((id) => {
+      const own = registration?.canonicalId(id);
+      return own ? [[id, own] as const] : [];
+    }),
+  );
+  if (!registration?.port || canonical.size === 0) return new Map();
+  const found = await registration.port.read(ctx, [...new Set(canonical.values())]);
+  return new Map(
+    [...canonical].flatMap(([id, own]) => {
+      const record = found.get(own);
+      return record?.id === own ? [[id, record] as const] : [];
+    }),
+  );
 }

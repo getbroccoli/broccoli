@@ -1,3 +1,4 @@
+// @module-tag slow
 import {
   expect,
   preparedSandboxTest as test,

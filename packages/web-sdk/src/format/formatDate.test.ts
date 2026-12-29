@@ -4,10 +4,10 @@ import { expect, it } from "vitest";
 
 import { bookingDates, formatCalendarDate } from "./formatDate";
 
-it("formats the calendar day as DD/MM/YYYY west of UTC", () => {
+it("formats the calendar day as day, month and year west of UTC", () => {
   const formatted = formatCalendarDate("2024-03-04");
 
-  expect(formatted).toBe("04/03/2024");
+  expect(formatted).toBe("4 Mar 2024");
 });
 
 it("returns null without a date", () => {
@@ -17,7 +17,7 @@ it("returns null without a date", () => {
 });
 
 it("displays year 0001 as year 1 rather than 1901", () => {
-  expect(Number(formatCalendarDate("0001-01-01")!.split("/")[2])).toBe(1);
+  expect(formatCalendarDate("0001-01-01")).toBe("1 Jan 1");
 });
 
 it.each([

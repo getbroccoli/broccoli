@@ -1,5 +1,5 @@
 import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
-import type { Connection, PageArgs } from "@getbroccoli/sdk/db";
+import type { Connection, PageArgs, Tx } from "@getbroccoli/sdk/db";
 import { RECORD_GROUPS_MAX } from "@getbroccoli/sdk/records";
 import type {
   FieldDescription,
@@ -9,7 +9,7 @@ import type {
   RecordTypeRegistration,
   RecordTypeRegistry,
 } from "@getbroccoli/sdk/records";
-import type { PermissionObject, SecurityContext } from "@getbroccoli/sdk/security";
+import type { RecordAction, SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   MAX_RECORD_PORT_FIELDS,
@@ -22,6 +22,12 @@ import {
   type RecordListParsing,
   registrationOf,
 } from "../domain";
+import {
+  createRecordExportService,
+  type RecordExportInput,
+  type RecordExportResult,
+  type RecordExportWiring,
+} from "./recordExportService";
 
 /**
  * The full name of each employee the caller may read, by employee id; other ids are left out.
@@ -45,7 +51,7 @@ export interface RecordPortService {
     ctx: SecurityContext,
     recordType: RecordType,
     args: PageArgs & RecordListInput & { fields?: readonly string[] | null },
-  ) => Promise<Connection<RecordRow>>;
+  ) => Promise<RecordListPage>;
   /**
    * How many of a type's records the caller may read that meet the filters hold each value of a
    * groupable field, in the order `orderedGroups` gives. Refuses as `listRecords`, and as invalid
@@ -54,7 +60,7 @@ export interface RecordPortService {
   groupRecords: (
     ctx: SecurityContext,
     recordType: RecordType,
-    args: Pick<RecordListInput, "filter" | "titleContains"> & { field: string },
+    args: Pick<RecordListInput, "filter" | "titleContains" | "search"> & { field: string },
   ) => Promise<RecordGroupRow[]>;
   /** The records among these ids the caller may read, in their order; refuses as `listRecords`. */
   readRecordsByIds: (
@@ -63,6 +69,24 @@ export interface RecordPortService {
     ids: readonly string[],
     fields?: readonly string[] | null,
   ) => Promise<RecordRow[]>;
+  /**
+   * Up to 10,000 records the caller may read that meet the filters, search and order, as a CSV
+   * file named after the type's plural label; refuses as `listRecords`, as an unknown or empty
+   * `fields` list, and with `ExportTooManyRowsError` when another record follows the 10,000th.
+   */
+  exportRecords: (
+    ctx: SecurityContext,
+    recordType: RecordType,
+    input: RecordExportInput,
+  ) => Promise<RecordExportResult>;
+}
+
+/** What the record port service needs besides the registry: names for people and export lookups. */
+export interface RecordPortDependencies {
+  /** The full name of each employee the caller may read, by id; used for groups and exports. */
+  readEmployeeNames?: ReadEmployeeNames;
+  /** The readers and label list `exportRecords` resolves its cells with. */
+  exportRecords?: RecordExportWiring;
 }
 
 /** A ported record type as screens discover it. */
@@ -76,6 +100,8 @@ export interface RecordTypeDescription {
   fields: readonly FieldDescription[];
   /** Whether the caller's grants let them create its records. */
   canCreate: boolean;
+  /** Whether the caller may create its records by importing a spreadsheet. */
+  canImport: boolean;
 }
 
 /** A record of a ported type, with the values of the fields asked for, null when empty. */
@@ -86,10 +112,27 @@ export interface RecordRow {
   values: Record<string, unknown>;
 }
 
+/** A page of ported records, with the total of every record matching its conditions read on demand. */
+export interface RecordListPage extends Connection<RecordRow> {
+  /** Counts every readable record matching the page's conditions once when first asked; null without a port count. */
+  totalCount: () => Promise<number | null>;
+}
+
 export function createRecordPortService(
   registry: RecordTypeRegistry,
-  readEmployeeNames: ReadEmployeeNames = () => Promise.resolve(new Map<string, string>()),
+  dependencies: RecordPortDependencies = {},
 ): RecordPortService {
+  const readEmployeeNames =
+    dependencies.readEmployeeNames ?? (() => Promise.resolve(new Map<string, string>()));
+  const exportService = dependencies.exportRecords
+    ? createRecordExportService({
+        registry,
+        readEmployeeNames,
+        readablePortOf: (ctx, recordType) =>
+          readablePort(ctx, recordType, registrationOf(registry, recordType)),
+        ...dependencies.exportRecords,
+      })
+    : undefined;
   const parsing = (ctx: SecurityContext): RecordListParsing => ({
     employeeId: ctx.user?.employeeId ?? null,
     // The port check made every link reach a registered type.
@@ -98,21 +141,24 @@ export function createRecordPortService(
   const ported = Object.entries(registry).flatMap(([recordType, registration]) =>
     registration?.port ? [{ recordType: recordType as RecordType, registration }] : [],
   );
-  return {
-    listRecordTypes: async (ctx) => {
-      const described = await Promise.all(
-        ported.map(async ({ recordType, registration }) => {
-          const object = permissionObjectOf(recordType, registration);
-          if (!(await hasReadGrant(ctx, object))) return [];
-          // A type read by its own rule has no grants that let anyone create its records.
-          const canCreate =
-            "permissions" in registration && (await ctx.recordScope(object, "create")) !== "none";
-          return [{ ...descriptionOf(recordType, registration.port!), canCreate }];
-        }),
-      );
-      return described.flat();
-    },
-    listRecords: async (ctx, recordType, { fields, filter, titleContains, order, ...page }) => {
+  const service: RecordPortService = {
+    listRecordTypes: async (ctx) =>
+      (
+        await Promise.all(
+          ported.map(async ({ recordType, registration }) => {
+            if (!(await portGranted(ctx, recordType, registration, "read"))) return [];
+            const canCreate = await mayCreateSome(ctx, recordType, registration);
+            const canImport = canCreate && takesImports(registration);
+            const description = descriptionOf(recordType, registration.port!);
+            return [{ ...description, canCreate, canImport }];
+          }),
+        )
+      ).flat(),
+    listRecords: async (
+      ctx,
+      recordType,
+      { fields, filter, titleContains, search, order, ...page },
+    ) => {
       const port = await readablePort(ctx, recordType, registrationOf(registry, recordType));
       if (page.first !== undefined && (page.first < 1 || page.first > PAGE_SIZE_MAX)) {
         throw invalidInput([{ field: "first", code: "out_of_range" }]);
@@ -120,22 +166,36 @@ export function createRecordPortService(
       const shown = shownFields(port, fields);
       const checked = parseRecordListArgs(
         port.fields,
-        { filter, titleContains, order },
+        { filter, titleContains, search, order },
         parsing(ctx),
       );
       const { edges, pageInfo } = await port.list(ctx, { ...page, ...checked });
+      let total: Promise<number | null> | undefined;
+      const count = () =>
+        (total ??= port.count
+          ? port.count(ctx, {
+              filter: checked.filter,
+              titleContains: checked.titleContains,
+              search: checked.search,
+            })
+          : Promise.resolve(null));
       return {
         edges: edges.map(({ cursor, node }) => ({ cursor, node: rowOf(recordType, node, shown) })),
         pageInfo,
+        totalCount: count,
       };
     },
-    groupRecords: async (ctx, recordType, { field, filter, titleContains }) => {
+    groupRecords: async (ctx, recordType, { field, filter, titleContains, search }) => {
       const port = await readablePort(ctx, recordType, registrationOf(registry, recordType));
       const grouped = port.fields.find(({ name }) => name === field);
       if (!grouped?.groupable || !port.groups) {
         throw invalidInput([{ field: "field", code: "not_groupable" }]);
       }
-      const checked = parseRecordListArgs(port.fields, { filter, titleContains }, parsing(ctx));
+      const checked = parseRecordListArgs(
+        port.fields,
+        { filter, titleContains, search },
+        parsing(ctx),
+      );
       const groups = await port.groups(ctx, { ...checked, field });
       if (groups.length > RECORD_GROUPS_MAX) {
         throw invalidInput([{ field: "field", code: "too_many_groups" }]);
@@ -147,13 +207,19 @@ export function createRecordPortService(
       return orderedGroups(grouped, groups, await readEmployeeNames(ctx, people));
     },
     readRecordsByIds: async (ctx, recordType, ids, fields) => {
-      if (ids.length > IDS_MAX) throw invalidInput([{ field: "ids", code: "too_many" }]);
+      if (ids.length > MAX_RECORD_READ_IDS)
+        throw invalidInput([{ field: "ids", code: "too_many" }]);
       const registration = registrationOf(registry, recordType);
       const port = await readablePort(ctx, recordType, registration);
       const source = { recordType, registration: registration!, port };
       return readPortRows(ctx, source, ids, shownFields(port, fields));
     },
+    exportRecords: (ctx, recordType, input) => {
+      if (!exportService) throw new Error("Record exports are not configured.");
+      return exportService.exportRecords(ctx, recordType, input);
+    },
   };
+  return service;
 }
 
 /** The most records a page holds, so a screen's page stays one bounded read. */
@@ -167,7 +233,7 @@ export interface PortSource {
 }
 
 /** The most ids one read by ids takes, as for employees. */
-const IDS_MAX = 1_000;
+export const MAX_RECORD_READ_IDS = 1_000;
 
 /**
  * The rows of a ported type among these ids that its port's checked read returns, each once, in
@@ -178,18 +244,15 @@ export async function readPortRows(
   { recordType, registration, port }: PortSource,
   ids: readonly string[],
   shown: readonly string[],
+  tx?: Tx,
 ): Promise<RecordRow[]> {
   const canonical = [...new Set(ids.flatMap((id) => registration.canonicalId(id) ?? []))];
   const found =
-    canonical.length > 0 ? await port.read(ctx, canonical) : new Map<string, PortRecord>();
+    canonical.length > 0 ? await port.read(ctx, canonical, tx) : new Map<string, PortRecord>();
   return canonical.flatMap((id) => {
     const record = found.get(id);
     return record?.id === id ? [rowOf(recordType, record, shown)] : [];
   });
-}
-
-async function hasReadGrant(ctx: SecurityContext, object: PermissionObject): Promise<boolean> {
-  return (await ctx.recordScope(object, "read")) !== "none";
 }
 
 /**
@@ -206,18 +269,50 @@ export function portSourceOf(
 }
 
 /** The type's port; refuses with FORBIDDEN a type without one, or a caller with no read grant on it. */
-async function readablePort(
+export async function readablePort(
   ctx: SecurityContext,
   recordType: RecordType,
   registration: RecordTypeRegistration | undefined,
 ): Promise<RecordPort> {
-  if (
-    !registration?.port ||
-    !(await hasReadGrant(ctx, permissionObjectOf(recordType, registration)))
-  ) {
+  if (!registration?.port || !(await portGranted(ctx, recordType, registration, "read"))) {
     throw new ApplicationError("FORBIDDEN", "You cannot read these records.");
   }
   return registration.port;
+}
+
+/** Whether the type's records can be imported: Broccoli creates them and judges who reads each. */
+export function takesImports(registration: RecordTypeRegistration): boolean {
+  return Boolean(registration.create && registration.port && "permissions" in registration);
+}
+
+/**
+ * Whether the caller may create some record of the type. One with its own reading rules has no
+ * subject to judge a new record on, so it asks for the right to create every record.
+ */
+export async function mayCreateSome(
+  ctx: SecurityContext,
+  recordType: RecordType,
+  registration: RecordTypeRegistration,
+): Promise<boolean> {
+  if ("permissions" in registration) {
+    return portGranted(ctx, recordType, registration, "create");
+  }
+  if (!registration.create) return false;
+  const object = permissionObjectOf(recordType, registration);
+  return (await ctx.recordScope(object, "create")) === "all";
+}
+
+/** Whether the caller's grants allow `action` on the type's records. */
+export async function portGranted(
+  ctx: SecurityContext,
+  recordType: RecordType,
+  registration: RecordTypeRegistration,
+  action: RecordAction,
+): Promise<boolean> {
+  const object = permissionObjectOf(recordType, registration);
+  return "permissions" in registration && registration.property
+    ? ctx.hasGrant(object, action)
+    : (await ctx.recordScope(object, action)) !== "none";
 }
 
 /** The fields whose values a row shows: those asked for, or all; refuses a name the port lacks. */
@@ -241,7 +336,7 @@ function rowOf(recordType: RecordType, record: PortRecord, fields: readonly stri
 function descriptionOf(
   recordType: RecordType,
   port: RecordPort,
-): Omit<RecordTypeDescription, "canCreate"> {
+): Omit<RecordTypeDescription, "canCreate" | "canImport"> {
   return {
     recordType,
     module: moduleOfRecordType(recordType),

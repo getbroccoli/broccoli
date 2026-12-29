@@ -48,11 +48,12 @@ test("reads stored field values only for visible items", async ({ orm, seed }) =
     values: {
       reference: "I-1",
       asset: null,
+      location: null,
       assignee: sam,
       coordinator: null,
       date,
       status: "planned",
-      ...{ notes: null, points: null, done: false, members: [] },
+      ...{ notes: null, points: null, cost: null, done: false, members: [] },
     },
   });
 });
@@ -146,6 +147,22 @@ test.for(["%", "_", "\\"])("matches %s literally in a reference", async (charact
   expect(page.edges.map(({ node }) => node.id)).toEqual([match]);
 });
 
+test("lists only the items at a company location", async ({ orm, seed }) => {
+  const london = await seed.location("London office");
+  const leeds = await seed.location("Leeds");
+  const inLondon = await seedItem(orm, { reference: "I-1", date, locationId: london.id });
+  await seedItem(orm, { reference: "I-2", date, locationId: leeds.id });
+  await seedItem(orm, { reference: "I-3", date });
+
+  const page = await itemPort(orm).list(allReader(orm), {
+    filter: [{ field: "location", equals: london.id }],
+  });
+
+  expect(page.edges.map(({ node }) => [node.id, node.values.location])).toEqual([
+    [inLondon, london.id],
+  ]);
+});
+
 test("searches item titles by case-insensitive literal substring", async ({ orm }) => {
   const match = await seedItem(orm, { reference: "Depot A%_\\B", date });
   await seedItem(orm, { reference: "Depot Ax_\\B", date });
@@ -154,6 +171,258 @@ test("searches item titles by case-insensitive literal substring", async ({ orm 
   const page = await itemPort(orm).list(allReader(orm), { titleContains: "a%_\\b" });
 
   expect(page.edges.map(({ node }) => node.id)).toEqual([match]);
+});
+
+test.for([
+  { name: "title then notes", search: "dynamic modules" },
+  { name: "notes then title", search: "modules dynamic" },
+])(
+  "matches every search word across the title and searchable notes, $name",
+  async ({ search }, { orm }) => {
+    const match = await seedItem(orm, {
+      reference: "Modules load without restart",
+      notes: "Dynamic loading works",
+      date,
+    });
+    await seedItem(orm, { reference: "Static modules", notes: "Loading works", date });
+    await seedItem(orm, { reference: "Dynamic pages", notes: "Restart required", date });
+
+    const page = await itemPort(orm).list(allReader(orm), { search });
+
+    expect(page.edges.map(({ node }) => node.id)).toEqual([match]);
+  },
+);
+
+test("matches search words as case-insensitive literal substrings", async ({ orm }) => {
+  const plural = await seedItem(orm, { reference: "Modules", date });
+  const singular = await seedItem(orm, { reference: "Module", date });
+  const port = itemPort(orm);
+  const reader = allReader(orm);
+
+  const modulePage = await port.list(reader, { search: "MODULE" });
+  const modulesPage = await port.list(reader, { search: "MODULES" });
+
+  expect(modulePage.edges.map(({ node }) => node.id).sort()).toEqual([plural, singular].sort());
+  expect(modulesPage.edges.map(({ node }) => node.id)).toEqual([plural]);
+});
+
+test("matches a multi-word search in either the title or the notes", async ({ orm }) => {
+  const inTitle = await seedItem(orm, { reference: "Issue 12 is broken", date });
+  const inNotes = await seedItem(orm, { reference: "Bug", notes: "See issue 12", date });
+  await seedItem(orm, { reference: "Issue 13", notes: "See ticket 14", date });
+
+  const page = await itemPort(orm).list(allReader(orm), { search: "ISSUE 12" });
+
+  expect(page.edges.map(({ node }) => node.id).sort()).toEqual([inNotes, inTitle].sort());
+});
+
+test.for(["%", "_", "\\"])(
+  "matches %s literally in the title and searchable notes",
+  async (character, { orm }) => {
+    const inTitle = await seedItem(orm, {
+      reference: `Title ${character}`,
+      notes: "Plain",
+      date,
+    });
+    const inNotes = await seedItem(orm, {
+      reference: "Notes",
+      notes: `Note ${character}`,
+      date,
+    });
+    await seedItem(orm, { reference: "Other", notes: "Wildcard", date });
+
+    const page = await itemPort(orm).list(allReader(orm), { search: character });
+
+    expect(page.edges.map(({ node }) => node.id).sort()).toEqual([inNotes, inTitle].sort());
+  },
+);
+
+test.for([
+  { name: "no", search: undefined },
+  { name: "an empty", search: "" },
+  { name: "a whitespace", search: "   " },
+  { name: "a line-break", search: "\t\n" },
+])("returns the normal first page with $name search", async ({ search }, { orm }) => {
+  const first = await seedItem(orm, { reference: "A", date });
+  const second = await seedItem(orm, { reference: "B", date });
+  await seedItem(orm, { reference: "C", date });
+  const port = itemPort(orm);
+  const reader = allReader(orm);
+
+  const page = await port.list(reader, { search, first: 2 });
+
+  expect(page.edges.map(({ node }) => node.id)).toEqual([first, second]);
+  expect(page.pageInfo.hasNextPage).toBe(true);
+});
+
+test("combines a search with a filter and a title search", async ({ orm }) => {
+  const match = await seedItem(orm, {
+    reference: "Report A",
+    status: "planned",
+    notes: "Urgent",
+    date,
+  });
+  await seedItem(orm, { reference: "Report B", status: "done", notes: "Urgent", date });
+  await seedItem(orm, { reference: "Memo C", status: "planned", notes: "Urgent", date });
+  await seedItem(orm, { reference: "Report D", status: "planned", notes: "Calm", date });
+
+  const page = await itemPort(orm).list(allReader(orm), {
+    filter: [{ field: "status", equals: "planned" }],
+    titleContains: "report",
+    search: "urgent",
+  });
+
+  expect(page.edges.map(({ node }) => node.id)).toEqual([match]);
+});
+
+test("pages search results in the requested order with a limit and next-page cursor", async ({
+  orm,
+}) => {
+  const first = await seedItem(orm, {
+    reference: "Match 1",
+    notes: "needle",
+    date: "2026-12-01",
+  });
+  const second = await seedItem(orm, {
+    reference: "Match 2",
+    notes: "needle",
+    date: "2026-12-02",
+  });
+  const third = await seedItem(orm, {
+    reference: "Match 3",
+    notes: "needle",
+    date: "2026-12-03",
+  });
+  await seedItem(orm, { reference: "Match early", notes: "haystack", date: "2026-11-30" });
+  const port = itemPort(orm);
+  const reader = allReader(orm);
+  const order = { field: "date", direction: "ASC" as const };
+
+  const page = await port.list(reader, { search: "needle", order, first: 2 });
+  expect(page.edges.map(({ node }) => node.id)).toEqual([first, second]);
+  expect(page.pageInfo.hasNextPage).toBe(true);
+
+  const next = await port.list(reader, {
+    search: "needle",
+    order,
+    first: 2,
+    after: page.pageInfo.endCursor,
+  });
+  expect(next.edges.map(({ node }) => node.id)).toEqual([third]);
+  expect(next.pageInfo.hasNextPage).toBe(false);
+});
+
+test("applies viewer scope before search and the page limit", async ({ orm, seed }) => {
+  const sam = await seed.employee({ firstName: "Sam" });
+  const ben = await seed.employee({ firstName: "Ben" });
+  await seedItem(orm, {
+    reference: "A Ben",
+    assigneeId: ben.id,
+    notes: "needle",
+    date,
+  });
+  const own = await seedItem(orm, {
+    reference: "B Own",
+    assigneeId: sam.id,
+    notes: "needle",
+    date,
+  });
+
+  const page = await itemPort(orm).list(selfReader(orm, sam.id), { search: "needle", first: 1 });
+
+  expect(page.edges.map(({ node }) => node.id)).toEqual([own]);
+  expect(page.pageInfo.hasNextPage).toBe(false);
+});
+
+test("searches only the items the reader may see", async ({ orm, seed }) => {
+  const sam = await seed.employee({ firstName: "Sam" });
+  const ben = await seed.employee({ firstName: "Ben" });
+  const own = await seedItem(orm, {
+    reference: "A Own",
+    assigneeId: sam.id,
+    notes: "needle",
+    date,
+  });
+  const other = await seedItem(orm, {
+    reference: "B Other",
+    assigneeId: ben.id,
+    notes: "needle",
+    date,
+  });
+  const unassigned = await seedItem(orm, {
+    reference: "C Unassigned",
+    notes: "needle",
+    date,
+  });
+  const port = itemPort(orm);
+
+  const selfPage = await port.list(selfReader(orm, sam.id), { search: "needle" });
+  const allPage = await port.list(allReader(orm), { search: "needle" });
+
+  expect(selfPage.edges.map(({ node }) => node.id)).toEqual([own, unassigned]);
+  expect(allPage.edges.map(({ node }) => node.id)).toEqual([own, other, unassigned]);
+});
+
+test("counts the readable items matching a search", async ({ orm, seed }) => {
+  const sam = await seed.employee({ firstName: "Sam" });
+  const ben = await seed.employee({ firstName: "Ben" });
+  await seedItem(orm, { reference: "Own", assigneeId: sam.id, notes: "needle", date });
+  await seedItem(orm, { reference: "Other", assigneeId: ben.id, notes: "needle", date });
+  await seedItem(orm, { reference: "Unassigned", notes: "needle", date });
+  await seedItem(orm, { reference: "No match", assigneeId: sam.id, notes: "haystack", date });
+  const port = itemPort(orm);
+  const self = selfReader(orm, sam.id);
+  const all = allReader(orm);
+
+  const selfCount = await port.count!(self, { search: "needle" });
+  const allCount = await port.count!(all, { search: "needle" });
+
+  expect(selfCount).toBe(2);
+  expect(allCount).toBe(3);
+  expect(selfCount).toBe((await port.list(self, { search: "needle" })).edges.length);
+  expect(allCount).toBe((await port.list(all, { search: "needle" })).edges.length);
+});
+
+test("searches the title without a searchable flag", async ({ orm }) => {
+  const match = await seedItem(orm, { reference: "Unique heading", notes: "Calm", date });
+  await seedItem(orm, { reference: "Plain title", notes: "Dynamic needle", date });
+
+  const page = await itemPort(orm).list(allReader(orm), { search: "heading" });
+
+  expect(page.edges.map(({ node }) => node.id)).toEqual([match]);
+});
+
+test("returns only normal field values when a search matches notes", async ({ orm }) => {
+  await seedItem(orm, { reference: "Plain title", notes: "Dynamic needle", date });
+
+  const page = await itemPort(orm).list(allReader(orm), { search: "dynamic" });
+
+  expect(page.edges).toHaveLength(1);
+  expect(page.edges[0]!.node.values).toEqual({
+    reference: "Plain title",
+    asset: null,
+    location: null,
+    assignee: null,
+    coordinator: null,
+    date,
+    status: "planned",
+    notes: "Dynamic needle",
+    points: null,
+    cost: null,
+    done: false,
+    members: [],
+  });
+});
+
+test("counts readable items matching a filter and title search", async ({ orm, seed }) => {
+  const { sam } = await assigneeItems(orm, seed);
+  await seedItem(orm, { reference: "Special", assigneeId: sam, date, status: "done" });
+  const port = itemPort(orm),
+    readable = selfReader(orm, sam),
+    all = allReader(orm);
+  expect(await port.count!(readable, {})).toBe((await port.list(readable, {})).edges.length);
+  expect(await port.count!(all, { filter: [{ field: "status", equals: "done" }] })).toBe(1);
+  expect(await port.count!(all, { titleContains: "i-2" })).toBe(1);
 });
 
 test.for(["ASC", "DESC"] as const)(
@@ -306,23 +575,15 @@ test("returns each readable item's own history page newest first", async ({ orm,
 const date = "2026-12-04";
 const readItems = { object: "acme.example.item", actions: ["read"] } as const;
 
-function itemPort(orm: Orm) {
-  return itemRecordType(orm).port!;
-}
+const itemPort = (orm: Orm) => itemRecordType(orm).port!;
 
-function selfReader(orm: Orm, employeeId: string) {
-  return signedIn(orm, {
+const readerOf = (orm: Orm, employeeId: string | null, scope: "self" | "all") =>
+  signedIn(orm, {
     employeeId,
-    grants: [{ ...readItems, key: "acme.example.item.read.self", scope: "self" }],
+    grants: [{ ...readItems, key: `acme.example.item.read.${scope}`, scope }],
   });
-}
-
-function allReader(orm: Orm) {
-  return signedIn(orm, {
-    employeeId: null,
-    grants: [{ ...readItems, key: "acme.example.item.read.all", scope: "all" }],
-  });
-}
+const selfReader = (orm: Orm, employeeId: string) => readerOf(orm, employeeId, "self");
+const allReader = (orm: Orm) => readerOf(orm, null, "all");
 
 async function assigneeItems(orm: Orm, seed: TestSeed) {
   const sam = await seed.employee({ firstName: "Sam" });
@@ -333,14 +594,13 @@ async function assigneeItems(orm: Orm, seed: TestSeed) {
   return { sam: sam.id, own, other, unassigned };
 }
 
-async function manyItems(orm: Orm) {
-  const ids: string[] = [];
-  for (let i = 0; i < 101; i++) ids.push(await seedItem(orm, { reference: `I-${i}`, date }));
-  return ids;
-}
+const manyItems = (orm: Orm) =>
+  Promise.all(
+    Array.from({ length: 101 }, (_, index) => seedItem(orm, { reference: `I-${index}`, date })),
+  );
 
-function appendItemHistory(orm: Orm, ids: readonly string[], change: FieldChange) {
-  return testTransactor(orm)((tx) =>
+const appendItemHistory = (orm: Orm, ids: readonly string[], change: FieldChange) =>
+  testTransactor(orm)((tx) =>
     recordsHandle(orm)
       .trusted(tx)
       .appendHistory(SYSTEM, {
@@ -350,4 +610,3 @@ function appendItemHistory(orm: Orm, ids: readonly string[], change: FieldChange
         records: ids.map((recordId) => ({ recordId, changes: [change] })),
       }),
   );
-}

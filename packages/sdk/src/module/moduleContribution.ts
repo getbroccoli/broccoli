@@ -8,15 +8,14 @@ import type {
   ProcessDeclaration,
   TriggeringEventRegistration,
 } from "../processes";
-import type { RecordTypeRegistry } from "../records";
+import type { RecordExportRegistration, RecordTypeRegistry } from "../records";
 import type { PermissionProfile, SecurityContext } from "../security";
 import type { AppPageDeclaration, PageActionRegistration } from "./appPages";
 import type { ModuleManifest } from "./moduleManifest";
 
 /**
  * Everything a module's `create` may return: its manifest, its record types, its pages and
- * processes, and its parts of the modules it extends. Give `create` this return type so the
- * compiler checks the whole contribution.
+ * processes, and its parts of the modules it extends. `defineModule` checks these keys.
  */
 export interface ModuleContribution extends ModuleManifest {
   recordTypes?: RecordTypeRegistry;
@@ -41,6 +40,8 @@ export interface ModuleContribution extends ModuleManifest {
   appPages?: readonly AppPageDeclaration[];
   /** The actions its app pages' buttons call, by name, each starting with its module id. */
   pageActions?: Readonly<Record<string, PageActionRegistration<unknown>>>;
+  /** The formats people can export records in, by name, each starting with its module id. */
+  recordExports?: Readonly<Record<string, RecordExportRegistration>>;
   /** The emails its notify steps may send, by key, each starting with its module id. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each key has its own values.
   emailTemplates?: Readonly<Record<string, NotificationEmailTemplate<any>>>;

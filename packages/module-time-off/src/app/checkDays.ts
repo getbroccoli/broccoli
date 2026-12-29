@@ -1,8 +1,7 @@
 import { invalidInput } from "@getbroccoli/sdk";
 import type { CalendarDate } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
-import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
-import { BANK_HOLIDAY_CALENDARS, type BankHolidays } from "@getbroccoli/sdk/bankHolidays";
+import type { BankHolidays } from "@getbroccoli/sdk/bankHolidays";
 import type { Employees } from "@getbroccoli/sdk/employees";
 
 import { HELD, timeOffRepository } from "../db";
@@ -14,6 +13,7 @@ import {
   refusalOfDates,
   refusalOfDays,
 } from "../domain";
+import { readBankHolidaysOf } from "./readBankHolidaysOf";
 import type { Person } from "./readPeople";
 import type { ParsedBooking } from "./parseBooking";
 
@@ -71,16 +71,11 @@ async function costBooking(
   booking: ParsedBooking,
 ): Promise<CostedDay[]> {
   const range = { from: booking.startDate, until: booking.endDate };
-  const [weeks, holidays] = await Promise.all([
-    employees.trusted(tx).readWorkingWeeks({
-      employeeIds: [booking.employeeId],
-      ...range,
-    }),
-    bankHolidays.read(PrincipalSecurityContext.system(), {
-      calendars: BANK_HOLIDAY_CALENDARS,
-      ...range,
-    }),
-  ]);
+  const weeks = await employees.trusted(tx).readWorkingWeeks({
+    employeeIds: [booking.employeeId],
+    ...range,
+  });
+  const holidays = await readBankHolidaysOf(bankHolidays, weeks, range);
   return costedDays({
     ...range,
     halfDays: booking.halfDays,

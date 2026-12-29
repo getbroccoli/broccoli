@@ -7,14 +7,6 @@ export interface Location {
   name: string;
 }
 
-/** Another location already has this name, ignoring case and surrounding spaces. */
-export class LocationNameTakenError extends Error {
-  constructor() {
-    super("Another location already has this name");
-    this.name = "LocationNameTakenError";
-  }
-}
-
 /**
  * The history change of a new location: their ids, with their names as labels so the line still
  * reads after a rename or removal; empty when the location stays.

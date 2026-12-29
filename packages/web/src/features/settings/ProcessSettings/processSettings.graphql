@@ -1,0 +1,275 @@
+query ProcessSettings {
+  processes {
+    ...ProcessFields @unmask
+  }
+}
+
+query ProcessBuilder($key: ID!) {
+  process(key: $key) {
+    ...ProcessFields @unmask
+    definitionJson
+  }
+  processCatalog {
+    recordTypes {
+      type
+      label
+      dateFields {
+        name
+        label
+      }
+      employeeFields {
+        name
+        label
+      }
+    }
+    events {
+      type
+      label
+      recordType
+      fields {
+        name
+        label
+        options {
+          value
+          label
+        }
+      }
+    }
+  }
+}
+
+fragment ProcessFields on Process {
+  id
+  key
+  name
+  description
+  isOn
+  isBuiltIn
+  publishedVersion
+  draftVersion
+}
+
+query ProcessDefinitionProblems($definitionJson: JSON!) {
+  processDefinitionProblems(definitionJson: $definitionJson) {
+    code
+    stepKey
+    about
+  }
+}
+
+query ProcessPreview($input: ProcessPreviewInput!) {
+  processPreview(input: $input) {
+    problems {
+      code
+      stepKey
+      about
+    }
+    preview {
+      isStarted
+      startDay
+      isFinished
+      tasks {
+        stepKey
+        attempt
+        title
+        description
+        assigneeId
+        assignedByJson
+        startsOn
+        dueOn
+        startedBy {
+          stepKey
+          result
+        }
+        answer
+        doneOn
+        remindedOn
+      }
+      steps {
+        stepKey
+        status
+        skipReason
+        waitsFor {
+          stepKey
+          result
+        }
+      }
+      approval {
+        status
+        approved
+        rejected
+        open
+        needed
+      }
+      repeatedDeciders {
+        personId
+        stepKeys
+      }
+    }
+  }
+}
+
+query ProcessRuns($processKey: ID!) {
+  processRuns(processKey: $processKey) {
+    ...ProcessRunFields @unmask
+  }
+}
+
+query ProcessRun($id: ID!) {
+  processRun(id: $id) {
+    ...ProcessRunDetailsFields @unmask
+  }
+}
+
+fragment ProcessRunFields on ProcessRun {
+  id
+  processName
+  status
+  startDay
+  createdAt
+  subject {
+    ...EmployeeName @unmask
+  }
+}
+
+fragment ProcessRunDetailsFields on ProcessRunDetails {
+  run {
+    ...ProcessRunFields @unmask
+  }
+  steps {
+    key
+    title
+    status
+    skipReason
+    finishedAt
+    result {
+      code
+      label
+      comment
+    }
+    task {
+      id
+      dueDate
+      isOpen
+      assignee {
+        ...EmployeeName @unmask
+      }
+    }
+  }
+}
+
+query ProcessRunDeadlineChanges($runId: ID!) {
+  processRunDeadlineChanges(runId: $runId) {
+    taskId
+    title
+    from
+    to
+    assignee {
+      ...EmployeeName @unmask
+    }
+  }
+}
+
+fragment ProcessErrorFields on ProcessError {
+  __typename
+  ... on Error {
+    message
+  }
+}
+
+mutation CreateProcess($input: ProcessCreateInput!) {
+  processes {
+    createProcess(input: $input) {
+      process {
+        ...ProcessFields @unmask
+      }
+      error {
+        ...ProcessErrorFields @unmask
+      }
+    }
+  }
+}
+
+mutation SaveProcessDraft($input: ProcessDraftSaveInput!) {
+  processes {
+    saveProcessDraft(input: $input) {
+      process {
+        ...ProcessFields @unmask
+        definitionJson
+      }
+      error {
+        ...ProcessErrorFields @unmask
+      }
+    }
+  }
+}
+
+mutation PublishProcess($input: ProcessKeyInput!) {
+  processes {
+    publishProcess(input: $input) {
+      process {
+        ...ProcessFields @unmask
+        definitionJson
+      }
+      error {
+        ...ProcessErrorFields @unmask
+      }
+    }
+  }
+}
+
+mutation DiscardProcessDraft($input: ProcessKeyInput!) {
+  processes {
+    discardProcessDraft(input: $input) {
+      process {
+        ...ProcessFields @unmask
+        definitionJson
+      }
+      error {
+        ...ProcessErrorFields @unmask
+      }
+    }
+  }
+}
+
+mutation TurnProcessOn($input: ProcessKeyInput!) {
+  processes {
+    turnProcessOn(input: $input) {
+      process {
+        ...ProcessFields @unmask
+      }
+      error {
+        ...ProcessErrorFields @unmask
+      }
+    }
+  }
+}
+
+mutation TurnProcessOff($input: ProcessKeyInput!) {
+  processes {
+    turnProcessOff(input: $input) {
+      process {
+        ...ProcessFields @unmask
+      }
+      error {
+        ...ProcessErrorFields @unmask
+      }
+    }
+  }
+}
+
+mutation ChangeProcessRunDeadlines($input: ProcessRunDeadlinesInput!) {
+  processes {
+    changeProcessRunDeadlines(input: $input) {
+      run {
+        ...ProcessRunDetailsFields @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}

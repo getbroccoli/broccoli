@@ -21,6 +21,7 @@ A manual check that the demo company starts from How to start and that Exit demo
 - [ ] Everyone but Oliver Bennett, the CEO, has a manager on their panel, such as Daniel Okafor for the engineers.
 - [ ] The company keeps the name saved in the setup step.
 - [ ] The banner shows on every page of the shell, such as `/company`.
+- [ ] The demo fills Inventory: about eight models and about thirty assets, some handed out.
 
 ## Exit
 

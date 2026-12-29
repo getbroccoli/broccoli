@@ -10,7 +10,6 @@ import type { CandidateAdmission } from "../ports";
  */
 export function configuredCandidateAdmission(deployment: Deployment): CandidateAdmission {
   return {
-    packageUploads: deployment.mode !== "sandbox",
     // eslint-disable-next-line @typescript-eslint/require-await -- refusals reject, as callers await them.
     requireAdmitted: async (slot) => {
       if (deployment.mode === "managed") return;

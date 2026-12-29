@@ -10,14 +10,18 @@ A manual check of acting as someone from their panel, the banner, and stopping, 
 ## Start
 
 - [ ] In People, a person's ⋯ menu shows "Act as <name>" first. Your own panel never shows it.
-- [ ] "Act as" opens Today greeting that person, with a dark bar across the top: "Acting as <name>" and "Stop acting as". The bar stays put while the page scrolls, and wraps on a phone.
+- [ ] "Act as" opens Today greeting that person, with a dark bar across the top: "Acting as <name>" and "Stop acting as". The bar stays put while the page scrolls, and stays on one line on a phone, shortening a long name.
+- [ ] Open a person's panel while acting, on desktop and phone: it starts below the bar, which stays readable. The first click on the bar closes the panel, and "Stop acting as" then works.
+- [ ] In a preview, the bar is above the yellow preview banner, and a panel still starts below the bar.
+- [ ] On a phone, signed in as an admin, act as another admin and open a category in Settings › Inventory: Cancel and Save stay in sight.
 - [ ] Tasks, Time off and the profile menu are that person's. Requesting time off as them shows "N days requested."
 
 ## While acting
 
 - [ ] The ⋯ menu of other people shows no "Act as", no invite actions and no Remove; the panel offers no Permissions change.
-- [ ] Your agent says to stop acting first, with no connection steps; an agent's Allow page opens Today instead.
+- [ ] Your agent says to stop acting first, with no connection steps; Settings has no Personal tokens; an agent's Allow page opens Today instead.
 - [ ] The profile menu shows the person's name without your sign-in email.
+- [ ] Signed in as a user who sees "Password" before acting, the profile menu offers no "Password" while acting, and offers it again after stopping.
 - [ ] In the demo, the green banner still counts down the demo's days, and the profile menu offers no Sign out.
 - [ ] Before acting, with an unsaved edit in someone's panel, "Act as" in its ⋯ menu first asks to discard it. "Keep editing" leaves you yourself, also after you open Today later; "Discard" starts acting.
 - [ ] With a second tab open, starting or stopping in one reloads the other. If that tab keeps an unsaved edit, it can neither read nor save anything until reloaded.
@@ -30,4 +34,5 @@ A manual check of acting as someone from their panel, the banner, and stopping, 
 ## Who may
 
 - [ ] A manager's ⋯ menu offers "Act as" for a direct report, never for someone further down, a colleague, their own manager, or a report who is an admin.
-- [ ] An admin's menu offers it for everyone but themselves and the owner's person.
+- [ ] An admin's menu offers it for everyone but themselves, the owner's person and anyone holding a profile the admin doesn't.
+- [ ] The owner's menu offers it for everyone but themselves, an admin and the holder of a custom profile included. Acting as the admin, Settings shows the admin's pages except Permissions and Documents, and no Reset.

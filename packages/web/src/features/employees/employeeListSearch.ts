@@ -1,9 +1,8 @@
-import { MAX_LIST_FILTERS } from "@getbroccoli/web-sdk/pages";
-import { fieldFilterOf, filterChipSchema, type FilterChip } from "@getbroccoli/web-sdk/ui";
+import { fieldFilterOf, type FilterChip } from "@getbroccoli/web-sdk/ui";
 import { z } from "zod";
 
 import type { EmployeeOrderField, EmployeesQueryVariables } from "@/__generated__/graphql";
-import { listSearchSchema } from "@/lib/listPage";
+import { filterChipsSchema, listSearchSchema } from "@/lib/listPage";
 
 const PAGE_SIZE = 50;
 
@@ -29,18 +28,7 @@ export const peopleListSearch = employeeListSearch.extend({
     .union([z.enum(SORT_KEYS), z.string().includes(".")])
     .default("name")
     .catch("name"),
-  filter: z
-    .array(z.unknown())
-    .default([])
-    .catch([])
-    .transform((chips) =>
-      chips
-        .flatMap((chip) => {
-          const parsed = filterChipSchema.safeParse(chip);
-          return parsed.success ? [parsed.data] : [];
-        })
-        .slice(0, MAX_LIST_FILTERS),
-    ),
+  filter: filterChipsSchema,
   /** People's one grouping, "department"; a string, as the app's other lists share the key. */
   group: z.string().optional().catch(undefined),
   /** The ids of the groups the viewer folded. */

@@ -1,5 +1,6 @@
 import {
   DAY_NAMES,
+  HolidayCalendarPicker,
   type WeekDraft,
   weekErrors,
   weekHint,
@@ -7,10 +8,7 @@ import {
 } from "@getbroccoli/web-sdk/terms";
 import { cn, FieldError, Input } from "@getbroccoli/web-sdk/ui";
 
-import type { BankHolidayCalendar } from "@/__generated__/graphql";
 import { t } from "@/i18n";
-
-import { calendarName } from "./calendarName";
 
 type Props = {
   draft: WeekDraft;
@@ -19,7 +17,7 @@ type Props = {
   onChange: (draft: WeekDraft) => void;
 };
 
-/** The working week section opened in place: hours each day and bank holidays. */
+/** The working week section opened in place: hours each day and public holidays. */
 export function WeekEditor({ draft, current, onChange }: Props) {
   const errors = weekErrors(draft);
   return (
@@ -49,24 +47,14 @@ export function WeekEditor({ draft, current, onChange }: Props) {
         <FieldError id="week-hours-error" message={errors.hours} />
       </fieldset>
 
-      <label className="flex flex-col gap-1.5">
-        <span className="text-sm font-semibold">{t("terms.week.bankHolidays")}</span>
-        <select
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sm font-semibold">{t("terms.week.publicHolidays")}</span>
+        <HolidayCalendarPicker
+          label={t("terms.week.publicHolidays")}
           value={draft.calendar}
-          className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm"
-          onChange={(event) =>
-            onChange({ ...draft, calendar: event.target.value as BankHolidayCalendar })
-          }
-        >
-          {CALENDARS.map((calendar) => (
-            <option key={calendar} value={calendar}>
-              {calendarName(calendar)}
-            </option>
-          ))}
-        </select>
-      </label>
+          onChange={(calendar) => onChange({ ...draft, calendar })}
+        />
+      </div>
     </div>
   );
 }
-
-const CALENDARS: BankHolidayCalendar[] = ["ENGLAND_AND_WALES", "SCOTLAND", "NORTHERN_IRELAND"];

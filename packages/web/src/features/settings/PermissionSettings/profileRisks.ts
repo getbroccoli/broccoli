@@ -2,7 +2,7 @@ import { t } from "@/i18n";
 
 import type { PermissionProfile } from "../cache";
 import { type CatalogField, fieldLabel } from "./fieldsLabel";
-import { objectLabel } from "./objectLabel";
+import { fullObjectLabel } from "./objectLabel";
 import { ACTION_LABELS, SCOPE_LABELS } from "./profileCoverage";
 import type { ProfileGrant, RecordAction, Scope } from "./profileGrid";
 
@@ -81,7 +81,7 @@ function sensitiveFieldLabel(
   objects: readonly RiskObject[],
 ): string {
   return t("settings.permissions.risk.sensitiveField", {
-    object: objectLabel(risk.object),
+    object: fullObjectLabel(risk.object),
     field: fieldWords(risk.object, risk.field, objects),
     action: t(ACTION_LABELS[risk.action]),
     scope: t(SCOPE_LABELS[risk.scope]),
@@ -91,7 +91,7 @@ function sensitiveFieldLabel(
 /** The words for a new act_as or delete grant. */
 function grantLine(object: string, action: RecordAction, scope: Scope): string {
   return t("settings.permissions.risk.grant", {
-    object: objectLabel(object),
+    object: fullObjectLabel(object),
     action: t(ACTION_LABELS[action]),
     scope: t(SCOPE_LABELS[scope]),
   });

@@ -142,34 +142,49 @@ test("answers no to Oliver deleting himself as nobody deletes the owner, as the 
   ).rejects.toMatchObject({ code: "FORBIDDEN" });
 });
 
-test.for([
-  "without MANAGE_PERMISSIONS",
-  "acting as someone",
-  "who is an admin over an agent connection",
-] as const)("answers nothing to a caller %s", async (caller, { orm, seed }) => {
-  const anaUser = await seed.user({ email: "ana@example.com" });
-  const ana = await seed.employee({ firstName: "Ana", userId: anaUser.id });
-  const ctx =
-    caller === "acting as someone"
-      ? actingAs(orm, { actor: ADMIN, employeeId: ana.id, profiles: ["ADMIN"] })
-      : signedIn(orm, {
-          employeeId: ana.id,
-          ...(caller === "without MANAGE_PERMISSIONS"
-            ? { profiles: ["EMPLOYEE"] }
-            : {
-                profiles: ["EMPLOYEE", "ADMIN"],
-                agentConnection: { id: "agent-connection", scopes: ["broccoli:read"] },
-              }),
-        });
+test.for(["without MANAGE_PERMISSIONS", "acting as someone"] as const)(
+  "answers nothing to a caller %s",
+  async (caller, { orm, seed }) => {
+    const anaUser = await seed.user({ email: "ana@example.com" });
+    const ana = await seed.employee({ firstName: "Ana", userId: anaUser.id });
+    const ctx =
+      caller === "acting as someone"
+        ? actingAs(orm, { actor: ADMIN, employeeId: ana.id, profiles: ["ADMIN"] })
+        : signedIn(orm, {
+            employeeId: ana.id,
+            profiles: ["EMPLOYEE"],
+          });
 
-  const check = await permissionCheckService(orm).checkPermission(ctx, {
+    const check = await permissionCheckService(orm).checkPermission(ctx, {
+      personId: ana.id,
+      action: "read",
+      object: "employee",
+      subjectId: ana.id,
+    });
+
+    expect(check).toBeNull();
+  },
+);
+
+test("answers an admin's agent as it answers the admin", async ({ orm, seed }) => {
+  const ana = await seed.employee({ firstName: "Ana" });
+  const admin = { employeeId: ana.id, profiles: ["EMPLOYEE", "ADMIN"] };
+  const agent = signedIn(orm, {
+    ...admin,
+    agentConnection: { id: "agent-connection", scopes: ["broccoli:read"] },
+  });
+  const question = {
     personId: ana.id,
     action: "read",
     object: "employee",
     subjectId: ana.id,
-  });
+  } as const;
+  const service = permissionCheckService(orm);
 
-  expect(check).toBeNull();
+  const answer = await service.checkPermission(agent, question);
+
+  expect(answer).toMatchObject({ allowed: true });
+  expect(answer).toEqual(await service.checkPermission(signedIn(orm, admin), question));
 });
 
 test.for(["person", "subject"] as const)(

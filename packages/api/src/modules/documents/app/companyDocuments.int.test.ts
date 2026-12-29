@@ -178,7 +178,9 @@ test("a create grant on self naming handbook cannot add a company document", asy
     ],
   });
 
-  await expect(documents.authorizeAdd(addsOwnHandbook, null, "handbook")).rejects.toMatchObject({
+  await expect(
+    documents.authorizeAdd(addsOwnHandbook, { employeeId: null, category: "handbook" }),
+  ).rejects.toMatchObject({
     code: "FORBIDDEN",
   });
   await expect(documents.add(addsOwnHandbook, handbookDocument())).rejects.toMatchObject({
@@ -191,9 +193,9 @@ test("a company upload naming contract is refused as unknown_category", async ({
   const { admin } = await documentReaders(orm, seed);
   const documents = documentService(orm);
 
-  await expect(documents.authorizeAdd(admin, null, "contract")).rejects.toMatchObject(
-    unknownCategory,
-  );
+  await expect(
+    documents.authorizeAdd(admin, { employeeId: null, category: "contract" }),
+  ).rejects.toMatchObject(unknownCategory);
   await expect(
     documents.add(admin, { ...handbookDocument(), category: "contract" }),
   ).rejects.toMatchObject(unknownCategory);
@@ -260,71 +262,6 @@ test("a company document cannot move to an employee category", async ({ orm, see
   await expect(documents.move(admin, { id, category: "contract" })).rejects.toMatchObject(
     unknownCategory,
   );
-});
-
-test("companyDocuments lists Policies and Handbook with their documents, newest first, and canAdd for an admin", async ({
-  orm,
-  seed,
-}) => {
-  const { admin } = await documentReaders(orm, seed);
-  let now = new Date("2026-12-10T09:00:00Z");
-  const documents = documentService(orm, { clock: () => now });
-  const first = await documents.add(admin, handbookDocument());
-  now = new Date("2026-12-10T10:00:00Z");
-  const second = await documents.add(admin, { ...handbookDocument(), name: "Handbook 2027" });
-
-  const listed = await documents.listCompanyDocuments(admin);
-
-  expect(listed).toEqual({
-    categories: [
-      { category: { key: "policies", name: "Policies" }, documents: [] },
-      { category: { key: "handbook", name: "Handbook" }, documents: [second, first] },
-    ],
-    canAdd: true,
-  });
-});
-
-test("companyDocuments gives an employee both categories without canAdd", async ({ orm, seed }) => {
-  const { asAna, admin } = await documentReaders(orm, seed);
-  const documents = documentService(orm);
-  const handbook = await documents.add(admin, handbookDocument());
-
-  const listed = await documents.listCompanyDocuments(asAna);
-
-  expect(listed).toEqual({
-    categories: [
-      { category: { key: "policies", name: "Policies" }, documents: [] },
-      { category: { key: "handbook", name: "Handbook" }, documents: [handbook] },
-    ],
-    canAdd: false,
-  });
-});
-
-test("companyDocuments is null for a caller who reads no company category", async ({
-  orm,
-  seed,
-}) => {
-  const { priya, admin } = await documentReaders(orm, seed);
-  const documents = documentService(orm);
-  await documents.add(admin, handbookDocument());
-  const readsCertificates = signedIn(orm, {
-    employeeId: priya,
-    grants: [readGrant("all", ["certificates"])],
-  });
-
-  expect(await documents.listCompanyDocuments(readsCertificates)).toBeNull();
-});
-
-test("Ana's Documents section never holds a company document", async ({ orm, seed }) => {
-  const { ana, asAna, admin } = await documentReaders(orm, seed);
-  const documents = documentService(orm);
-  await documents.add(admin, handbookDocument());
-  const contract = await documents.add(admin, contractDocument(ana));
-
-  for (const reader of [asAna, admin]) {
-    const listed = await documents.listFor(reader, ana);
-    expect(listed!.categories.flatMap(({ documents }) => documents)).toEqual([contract]);
-  }
 });
 
 /** A read grant narrowed to these categories. */

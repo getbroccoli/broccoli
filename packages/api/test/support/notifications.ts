@@ -55,6 +55,8 @@ export function notificationFlow(
         orm,
         readEmployeeNames: people.readEmployeeNames,
         readOutcomeLabels: (db, taskId) => processes.readOutcomeLabels(db, taskId),
+        readRecipientSecurity: (employeeId) => people.readRecipientSecurity(employeeId),
+        readTaskDecisionItems: (...args) => processes.readTaskDecisionItems(...args),
       }),
     people,
     readMailer: () => mailChoice.readMailer(SYSTEM),
@@ -62,7 +64,22 @@ export function notificationFlow(
   });
   const actions = notifications.actions;
   const transact = transactWithProcesses(orm, { today, jobs, actions, recordTypes });
-  const processes = processService(orm, { today, transact, jobs, actions, recordTypes });
+  const processes = processService(orm, {
+    today,
+    transact,
+    jobs,
+    actions,
+    recordTypes,
+    notifyDecidedForAssignee: async (tx, { taskId, assigneeEmployeeId, deciderEmployeeId }) => {
+      await notifications.trusted(tx).notify({
+        recipientEmployeeId: assigneeEmployeeId,
+        byEmployeeId: deciderEmployeeId,
+        emailTemplateKey: "tasks.task_decided_for",
+        record: { recordType: "task", recordId: taskId },
+        key: `task_decided_for:${taskId}`,
+      });
+    },
+  });
   const startJob = processesManifest(processes, orm).jobs!["processes.startRunsAfterCommit"]!;
   const sendJob = notifications.jobs["notifications.send"]!;
   return {

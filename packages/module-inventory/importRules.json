@@ -1,0 +1,32 @@
+{
+  "elements": {
+    "src": [],
+    "test/support": ["src", "src/agent", "src/app", "src/db", "src/domain"],
+    "web": ["src/domain"]
+  },
+  "allowedPackages": {
+    "src": ["@getbroccoli/sdk", "@getbroccoli/sdk/*", "zod"],
+    "web": [
+      "@getbroccoli/web-sdk",
+      "@getbroccoli/web-sdk/*",
+      "@paulmillr/qr",
+      "@phosphor-icons/react",
+      "react",
+      "react-dom",
+      "sonner"
+    ]
+  },
+  "allowedTestPackages": {
+    "src": ["@getbroccoli/api", "node:fs", "vitest"],
+    "web": ["vitest"]
+  },
+  "layers": {
+    "domain": [],
+    "db": ["domain"],
+    "app": ["db", "domain"],
+    "agent": ["app", "domain"]
+  },
+  "testsMayImport": {
+    "src": ["test/support"]
+  }
+}

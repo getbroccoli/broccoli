@@ -1,0 +1,5 @@
+/* The bar is at the top of the window. Panels open below it, its 2.5rem and the usual gap, so whom
+   you act as stays in sight. */
+:root:has([data-slot="acting-as-banner"]) [data-slot="sheet-content"] {
+  top: 3rem;
+}

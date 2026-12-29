@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { ormOf, type Orm, type Tx } from "@getbroccoli/sdk/db";
 
 import type { RunStep } from "../domain";
@@ -14,6 +14,10 @@ export interface RunStepRepository {
   findSteps(runId: string): Promise<RunStep[]>;
   /** The steps whose tasks are among these, whatever their run. */
   findStepsByTaskIds(taskIds: readonly string[]): Promise<RunStep[]>;
+  /** Records that these tasks' assignees are reminded at `now`; returns the tasks not reminded before. */
+  claimOverdueReminders(taskIds: readonly string[], now: Date): Promise<Set<string>>;
+  /** Lets these tasks be reminded of again, as their due dates moved. */
+  forgetOverdueReminders(taskIds: readonly string[]): Promise<void>;
 }
 
 export function runStepRepository(db: Orm | Tx): RunStepRepository {
@@ -55,6 +59,29 @@ export function runStepRepository(db: Orm | Tx): RunStepRepository {
         .from(runStepProgress)
         .where(inArray(runStepProgress.taskId, [...taskIds]));
       return rows.map(toRunStep);
+    },
+
+    async claimOverdueReminders(taskIds, now) {
+      if (taskIds.length === 0) return new Set();
+      const rows = await orm
+        .update(runStepProgress)
+        .set({ overdueRemindedAt: now })
+        .where(
+          and(
+            inArray(runStepProgress.taskId, [...taskIds]),
+            isNull(runStepProgress.overdueRemindedAt),
+          ),
+        )
+        .returning({ taskId: runStepProgress.taskId });
+      return new Set(rows.flatMap(({ taskId }) => (taskId ? [taskId] : [])));
+    },
+
+    async forgetOverdueReminders(taskIds) {
+      if (taskIds.length === 0) return;
+      await orm
+        .update(runStepProgress)
+        .set({ overdueRemindedAt: null })
+        .where(inArray(runStepProgress.taskId, [...taskIds]));
     },
   };
 }

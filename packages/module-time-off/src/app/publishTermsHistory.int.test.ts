@@ -70,6 +70,7 @@ test("publishing rules records the later policy assignment it cancels", async ({
     balance: "balance_from_allowance",
     entitlementDays: 25,
     bankHolidays: "bank_holidays_on_top_of_allowance",
+    carryOver: { maxDays: 0, useBy: null },
   });
   const cancelled = added.find(({ node }) => node.changes[0]?.newValue === null)!.node;
   expect(cancelled).toMatchObject({
@@ -89,6 +90,7 @@ test("publishing rules records the later policy assignment it cancels", async ({
     balance: "balance_from_allowance",
     entitlementDays: 22,
     bankHolidays: "bank_holidays_on_top_of_allowance",
+    carryOver: { maxDays: 0, useBy: null },
   });
 });
 
@@ -103,7 +105,7 @@ test("publishing a working week records the later working pattern assignment it 
   const planned = await weeks.saveWorkingPattern(OWNER, {
     termsId,
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "england_and_wales",
+    bankHolidayCalendar: "GB-ENG",
   });
   await publisher.publishTerms(OWNER, {
     termsId,
@@ -114,7 +116,7 @@ test("publishing a working week records the later working pattern assignment it 
   const draft = await weeks.saveWorkingPattern(OWNER, {
     termsId,
     minutes: [420, 420, 420, 420, 420, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   const before = await history.readTermsHistory(OWNER, termsId, {});
 
@@ -136,7 +138,7 @@ test("publishing a working week records the later working pattern assignment it 
   expect(JSON.parse(changed.changes[0]!.newValue!)).toEqual({
     startDate: "2026-07-01",
     minutes: [420, 420, 420, 420, 420, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   const cancelled = added.find(({ node }) => node.changes[0]?.newValue === null)!.node;
   expect(cancelled).toMatchObject({
@@ -150,6 +152,6 @@ test("publishing a working week records the later working pattern assignment it 
   expect(JSON.parse(cancelled.changes[0]!.oldValue!)).toEqual({
     startDate: "2027-01-01",
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "england_and_wales",
+    bankHolidayCalendar: "GB-ENG",
   });
 });

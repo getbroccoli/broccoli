@@ -41,6 +41,27 @@ const MOVE = `mutation($input: MoveDocumentInput!) {
 const DELETE = `mutation($input: DeleteDocumentInput!) {
   documents { deleteDocument(input: $input) { deletedDocumentId error { __typename } } }
 }`;
+const CREATE_FOLDER = `mutation($employeeId: ID!, $category: ID!, $parentId: ID, $name: String!) {
+  documents { createDocumentFolder(input: { employeeId: $employeeId, category: $category, parentId: $parentId, name: $name }) {
+    folder { id name parentId }
+    error { __typename ... on InvalidInputError { fields { field code } } }
+  } }
+}`;
+const DELETE_FOLDER = `mutation($id: ID!) {
+  documents { deleteDocumentFolder(input: { id: $id }) { error { __typename } } }
+}`;
+const DOCUMENTS_WITH_FOLDERS = `query($id: ID!) {
+  employee(id: $id) {
+    documents {
+      categories {
+        category { key }
+        folders { id name parentId }
+        documents { id folderId }
+        canAdd
+      }
+    }
+  }
+}`;
 const CREATE_AGENT_TOKEN = `mutation($input: CreateAgentTokenInput!) {
   mcpAgents { createAgentToken(input: $input) { secret } }
 }`;
@@ -48,9 +69,10 @@ const HISTORY = `query($id: ID!) {
   recordHistory(recordType: "EMPLOYEE", recordId: $id, changingAnyOf: ["document*"]) {
     edges { node { operation author { email } changes { field oldLabel newLabel } } }
   }
+  employee(id: $id) { history { edges { node { operation changes { field newLabel } } } } }
 }`;
 
-test("Ben adds Ana Silva contract.pdf to Ana's Contract, it downloads inline with private, no-store, and deleting it removes the bytes while Ana's history keeps the line", async ({
+test("Ben adds Ana Silva contract.pdf to Ana's Contract, it downloads inline with private, no-store, and deleting it removes the bytes and leaves Ben's page of Ana's history without its lines", async ({
   env,
 }) => {
   const { ben, ana } = await staff(env);
@@ -62,6 +84,7 @@ test("Ben adds Ana Silva contract.pdf to Ana's Contract, it downloads inline wit
     id: document.id,
     employeeId: ana.id,
     category: "contract",
+    folderId: null,
     name: "Ana Silva contract.pdf",
     sizeBytes: pdf.length,
     mimeType: "application/pdf",
@@ -107,6 +130,21 @@ test("Ben adds Ana Silva contract.pdf to Ana's Contract, it downloads inline wit
   const { rows } = await orm.execute<{ file_id: string }>(
     sql`select file_id from documents where id = ${document.id}`,
   );
+  const added = {
+    operation: "UPDATED",
+    changes: [
+      { field: "document", newLabel: "Ana Silva contract.pdf" },
+      { field: "documentCategory", newLabel: "Contract" },
+    ],
+  };
+  const beforeDelete = await ben.browser.graphql(HISTORY, { id: ana.id });
+  expect(await beforeDelete.json()).toMatchObject({
+    data: {
+      recordHistory: { edges: [{ node: added }] },
+      employee: { history: { edges: [{ node: added }] } },
+    },
+  });
+
   const deleted = await ben.browser.graphql(DELETE, { input: { id: document.id } });
   expect(await deleted.json()).toEqual({
     data: { documents: { deleteDocument: { deletedDocumentId: document.id, error: null } } },
@@ -123,23 +161,87 @@ test("Ben adds Ana Silva contract.pdf to Ana's Contract, it downloads inline wit
   expect(files.rows).toEqual([]);
   expect((await ben.browser.get(`/api/documents/${document.id}`)).status).toBe(404);
 
-  // A deleted document is gone to Admin, so its history labels stay hidden; only the owner sees them.
+  // A deleted document is gone to Admin, so its history lines are left out; only the owner sees them.
   const history = await ben.browser.graphql(HISTORY, { id: ana.id });
-  expect(await history.json()).toEqual({
+  expect(await history.json()).toMatchObject({
     data: {
-      recordHistory: {
-        edges: [
-          [
-            { field: "document", oldLabel: null, newLabel: null },
-            { field: "documentCategory", oldLabel: null, newLabel: null },
-          ],
-          [
-            { field: "document", oldLabel: null, newLabel: null },
-            { field: "documentCategory", oldLabel: null, newLabel: null },
-          ],
-        ].map((changes) => ({
-          node: { operation: "UPDATED", author: { email: "ben@example.com" }, changes },
-        })),
+      recordHistory: { edges: [] },
+      employee: { history: { edges: [] } },
+    },
+  });
+});
+
+test("Ben creates a folder, uploads into it, sees it in Ana's categories, and cannot delete it while it holds the document", async ({
+  env,
+}) => {
+  const { ben, ana } = await staff(env);
+
+  const created = (await (
+    await ben.browser.graphql(CREATE_FOLDER, {
+      employeeId: ana.id,
+      category: "contract",
+      parentId: null,
+      name: "2026",
+    })
+  ).json()) as {
+    data: { documents: { createDocumentFolder: { folder: { id: string } } } };
+  };
+  const folder = created.data.documents.createDocumentFolder.folder;
+  expect(created).toEqual({
+    data: {
+      documents: {
+        createDocumentFolder: {
+          folder: { id: folder.id, name: "2026", parentId: null },
+          error: null,
+        },
+      },
+    },
+  });
+
+  const uploaded = await ben.browser.post(
+    `${uploadPath(ana.id, "Ana Silva contract.pdf")}&folderId=${folder.id}`,
+    pdf,
+  );
+  expect(uploaded.status).toBe(201);
+  const { document } = (await uploaded.json()) as {
+    document: { id: string; folderId: string | null };
+  };
+  expect(document).toEqual({
+    id: document.id,
+    employeeId: ana.id,
+    category: "contract",
+    folderId: folder.id,
+    name: "Ana Silva contract.pdf",
+    sizeBytes: pdf.length,
+    mimeType: "application/pdf",
+    addedAt: expect.any(String) as unknown,
+  });
+
+  const listed = (await (
+    await ben.browser.graphql(DOCUMENTS_WITH_FOLDERS, { id: ana.id })
+  ).json()) as {
+    data: { employee: { documents: { categories: unknown[] } } };
+  };
+  const { categories } = listed.data.employee.documents;
+  expect(categories).toHaveLength(9);
+  expect(categories[0]).toEqual({
+    category: { key: "contract" },
+    folders: [{ id: folder.id, name: "2026", parentId: null }],
+    documents: [{ id: document.id, folderId: folder.id }],
+    canAdd: true,
+  });
+  expect(categories[1]).toEqual({
+    category: { key: "right_to_work" },
+    folders: [],
+    documents: [],
+    canAdd: true,
+  });
+
+  const deleted = await ben.browser.graphql(DELETE_FOLDER, { id: folder.id });
+  expect(await deleted.json()).toEqual({
+    data: {
+      documents: {
+        deleteDocumentFolder: { error: { __typename: "ConflictError" } },
       },
     },
   });

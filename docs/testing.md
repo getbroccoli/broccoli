@@ -62,6 +62,8 @@ Load tests fill Postgres with a large workspace, such as the daily allowance job
 pnpm --filter "@getbroccoli/*" --no-bail test:load
 ```
 
+A test file whose tests average 3 s or more in CI, such as most sandbox end-to-end tests, starts with `// @module-tag slow`. Pull requests skip these files and main runs them, so a failure in one shows up on main after the merge. Run them before opening a pull request that changes what they cover. `SKIP_SLOW_TESTS=1` skips them locally too.
+
 Each checkout gets its own container on a free port, so worktrees can run the tests at the same time. The test services share a `test` network, so they never join a running stack's database network. The data lives in memory; removing the container discards it, including databases left by an interrupted run. To use another Postgres server, set `TEST_DATABASE_URL` to an admin connection URL; the tests create and drop only databases named `broccoli_test_*`.
 
 ## Evals
@@ -72,8 +74,14 @@ Run the evals when you change the model, a question or what is sent to the model
 
 ```sh
 docker compose up -d --wait postgres-test
-EVAL_OPEN_ROUTER_KEY=… pnpm --filter "@getbroccoli/*" --no-bail eval
+EVAL_OPEN_ROUTER_KEY=… pnpm --filter "@getbroccoli/*" --filter "!@getbroccoli/server" --no-bail eval
 EVAL_OPEN_ROUTER_KEY=… pnpm --filter @getbroccoli/api eval -t simple   # one case
 ```
 
 They call OpenRouter with your key, which costs money: a full run of the import cases costs well under one cent. Each case is one test: it fails when the saved result differs from the expected one, lists the personal values of the file that reached the model and prints what its model calls cost; the run ends with its total cost. Evals never run in `pnpm check` or CI.
+
+An eval of what a connected agent does with Broccoli's instructions and tools needs the whole server, so it lives in `packages/server/test/evals/`: a real model talks to the MCP server through `startLiveAgent`, and the test checks the operations it ran and what they saved. Run it when you change those instructions; the whole file costs about two dollars.
+
+```sh
+EVAL_OPEN_ROUTER_KEY=… pnpm --filter @getbroccoli/server eval -t "opening balance"   # one case
+```

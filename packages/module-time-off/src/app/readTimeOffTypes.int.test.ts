@@ -175,11 +175,15 @@ test("returns used days and null figures for a person's unlimited policy", async
       allowanceId: null,
       periodStart: "2026-01-01",
       periodEnd: "2026-12-31",
+      startsOn: null,
       entitlement: null,
       bankHolidays: null,
       used: 0,
       waiting: 0,
       remaining: null,
+      carriedOver: null,
+      carryOverExpiry: null,
+      nextCarryOver: null,
     },
   ]);
 });
@@ -245,6 +249,7 @@ test("returns every allowance type with Annual leave before company types", asyn
           balance: "balance_from_allowance",
           bankHolidays: "bank_holidays_on_top_of_allowance",
           leaveYear: { kind: "leave_year_from_fixed_date", month: 1, day: 1 },
+          carryOver: { maxDays: 0, useBy: null },
           rules: [
             {
               kind: "yearly_entitlement",

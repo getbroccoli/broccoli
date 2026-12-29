@@ -5,7 +5,7 @@ A manual check of opening the org chart from People, its opening level, report c
 ## Setup
 
 1. Start the stack and create the owner with the demo company as in [QA setup](setup.md); "Demo data" then "Explore the demo" signs you in as the demo company's owner, Oliver Bennett.
-2. The demo has no departments: in Settings › Departments add "Engineering" and "Sales", then in each person's panel set Priya Shah, Daniel Okafor and Ravi Kumar to Engineering and Charlotte Evans to Sales. Oliver Bennett keeps none.
+2. The demo has no departments: in Settings › People › Departments add "Engineering" and "Sales", then in each person's panel set Priya Shah, Daniel Okafor and Ravi Kumar to Engineering and Charlotte Evans to Sales. Oliver Bennett keeps none.
 3. Open `/people`.
 4. The empty, one-person and manager-free charts each need their own data; their sections say how to get it.
 

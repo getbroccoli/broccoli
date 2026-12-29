@@ -10,7 +10,7 @@ import {
 } from "@getbroccoli/api/testing";
 
 import { timeOffTestParts } from "./timeOffParts";
-import { deleteAllEmployees, transactWithTimeOffEvents } from "./timeOffService";
+import { clearWorkspace, transactWithTimeOffEvents } from "./timeOffService";
 
 /** What time off adds to the imports, setup, the demo and a workspace reset, as startup composes it. */
 export function timeOffModuleParts(orm: Orm): ModuleTestParts {
@@ -19,7 +19,7 @@ export function timeOffModuleParts(orm: Orm): ModuleTestParts {
     transact: transactWithTimeOffEvents(orm),
     setupParts: [parts.setup],
     demoParts: [parts.demo],
-    deleteAllEmployees: deleteAllEmployees(orm),
+    clearWorkspace: clearWorkspace(orm),
   };
 }
 

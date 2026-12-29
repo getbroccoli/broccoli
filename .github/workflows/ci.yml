@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # The weekly holiday data pull request starts its own checks.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -12,20 +14,24 @@ permissions:
 # not hash cannot keep a stale pass past the merge.
 env:
   TURBO_FORCE: ${{ github.event_name == 'push' }}
+  # Each job has a 4-vCPU runner to itself; local runs keep the scripts' default of 2.
+  VITEST_MAX_WORKERS: 4
+  # pnpm check: tsc and eslint use one core each, so four tasks at once fill the runner.
+  TURBO_CONCURRENCY: 4
+  # Pull requests skip tests tagged slow; main runs every test.
+  SKIP_SLOW_TESTS: ${{ github.event_name == 'pull_request' && '1' || '' }}
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Jobs run inside containers so that they share no host ports or file ownership
-# with other jobs on the same self-hosted machine.
+# GitHub-hosted runners are free for this public repository and give each job its own
+# machine, so the integration and e2e suites run as parallel shards.
 jobs:
   test:
     name: Test
-    runs-on: self-hosted
-    container:
-      image: node:24.21.0-bookworm
-      options: --cpus 4 --memory 8g --memory-swap 8g
+    runs-on: ubuntu-24.04
+    container: node:26.15.0-bookworm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Installs pnpm from packageManager; pnpm then installs Node from devEngines.
@@ -45,6 +51,8 @@ jobs:
       - run: pnpm build
       # Fails when an SDK's public surface changed without its API reports.
       - run: pnpm --filter @getbroccoli/sdk --filter @getbroccoli/web-sdk api:check
+      # Fails when a packed package is missing a file its exports or bin declare.
+      - run: node .github/scripts/checkPackedExports.mjs
 
   package-versions:
     name: Package versions
@@ -56,41 +64,47 @@ jobs:
           fetch-depth: 0
       # Fails when a pull request changes what an npm package publishes and leaves its version.
       - run: .github/scripts/checkPackageVersions.sh "origin/${{ github.base_ref }}"
+      # Fails when a pull request adds more lint exceptions than it removes, without a reason.
+      - run: .github/scripts/checkRuleExceptions.sh "origin/${{ github.base_ref }}"
 
   e2e:
-    name: End-to-end tests
-    runs-on: self-hosted
-    container:
-      image: node:24.21.0-bookworm
-      options: --cpus 4 --memory 8g --memory-swap 8g
-    services:
-      postgres:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_USER: broccoli
-          # Reachable only on the job network.
-          POSTGRES_HOST_AUTH_METHOD: trust
-        options: >-
-          --cpus 2 --memory 2g --memory-swap 2g
-          --tmpfs /var/lib/postgresql:size=1g
-          --health-cmd "pg_isready -U broccoli -d postgres"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 30
-      s3:
-        image: zenko/cloudserver@sha256:b53e57829cf7df357323e60a19c9f98d2218f1b7ccb1d7cea5761a5a227a9ee3
-        env:
-          SCALITY_ACCESS_KEY_ID: test-key
-          SCALITY_SECRET_ACCESS_KEY: test-secret
-          REMOTE_MANAGEMENT_DISABLE: "1"
-          # Accepts requests addressed to the service's host name.
-          ENDPOINT: s3
-        options: >-
-          --cpus 1 --memory 1g --memory-swap 1g
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Integration tests (1/2)
+            run: pnpm exec turbo run test:integration -- --shard=1/2
+          - name: Integration tests (2/2)
+            run: pnpm exec turbo run test:integration -- --shard=2/2
+          - name: End-to-end tests (1/3)
+            run: pnpm exec turbo run test:e2e -- --shard=1/3
+          - name: End-to-end tests (2/3)
+            run: pnpm exec turbo run test:e2e -- --shard=2/3
+          - name: End-to-end tests (3/3)
+            run: pnpm exec turbo run test:e2e -- --shard=3/3
+    # Services start in the background on the runner, so their image pulls overlap with
+    # pnpm's setup and install; "Wait for services" holds the tests until both answer.
     env:
-      TEST_DATABASE_URL: postgres://broccoli@postgres:5432/postgres
-      TEST_S3_ENDPOINT: http://s3:8000
+      TEST_DATABASE_URL: postgres://broccoli@127.0.0.1:5432/postgres
+      TEST_S3_ENDPOINT: http://127.0.0.1:8000
     steps:
+      - name: Start services
+        # Release backup and recovery tests run PostgreSQL 18's client tools from /usr/lib/postgresql/18/bin.
+        run: |
+          nohup sh -c '
+            docker run -d --name postgres -p 127.0.0.1:5432:5432 \
+              -e POSTGRES_USER=broccoli -e POSTGRES_HOST_AUTH_METHOD=trust \
+              --tmpfs /var/lib/postgresql:size=1g postgres:18-alpine &
+            docker run -d --name s3 -p 127.0.0.1:8000:8000 \
+              -e SCALITY_ACCESS_KEY_ID=test-key -e SCALITY_SECRET_ACCESS_KEY=test-secret \
+              -e REMOTE_MANAGEMENT_DISABLE=1 \
+              zenko/cloudserver@sha256:b53e57829cf7df357323e60a19c9f98d2218f1b7ccb1d7cea5761a5a227a9ee3 &
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y &&
+              sudo apt-get install -y --no-install-recommends postgresql-client-18 &
+            wait
+          ' > /tmp/services.log 2>&1 &
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
@@ -98,16 +112,22 @@ jobs:
           cache: true
       # Turbo reuses code generation and builds from an earlier run of this job; the
       # Postgres tests always run. GitHub scopes the cache by branch, so main never
-      # reads a pull request's entries.
+      # reads a pull request's entries. Each shard restores its own entries: turbo hashes
+      # the --shard argument into every task of the run, builds included.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
-          key: turbo-${{ github.job }}-${{ github.sha }}
-          restore-keys: turbo-${{ github.job }}-
+          key: turbo-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          restore-keys: turbo-${{ github.job }}-${{ strategy.job-index }}-
       - run: pnpm install --frozen-lockfile
-      # Release backup and recovery tests run the image's pinned PostgreSQL 18 client tools.
-      - run: |
-          sh packages/api/image/fetchPostgresTools.sh "$(dpkg --print-architecture)" /tmp/postgres-tools
-          apt-get install -y --no-install-recommends /tmp/postgres-tools/*.deb
-      - run: pnpm test:integration
-      - run: pnpm test:e2e
+      - name: Wait for services
+        run: |
+          for _ in $(seq 300); do
+            if docker exec postgres pg_isready -U broccoli -d postgres -q 2>/dev/null &&
+              curl -so /dev/null http://127.0.0.1:8000 &&
+              [ -x /usr/lib/postgresql/18/bin/pg_dump ]; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/services.log
+          exit 1
+      - run: ${{ matrix.run }}

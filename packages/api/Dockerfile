@@ -3,17 +3,17 @@
 # Pass --build-arg BROCCOLI_VERSION=<server version>[+<commit>] to report that release;
 # without it the image reports the server package's own version.
 
-ARG BROCCOLI_RUNTIME_BASE=node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
+ARG BROCCOLI_RUNTIME_BASE=node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f
 
-FROM node:24.21.0-bookworm AS build
+FROM node:26.15.0-bookworm AS build
 ARG TARGETARCH
 WORKDIR /repo
 # Application changes leave the checksum-pinned tool download cache intact.
 COPY packages/api/image/fetchPostgresTools.sh /tmp/fetchPostgresTools.sh
 RUN sh /tmp/fetchPostgresTools.sh "$TARGETARCH" /out/postgres-tools
-# Corepack installs the pnpm version pinned in package.json. `deploy --legacy`
+# Corepack, no longer part of Node 26, installs the pnpm version pinned in package.json. `deploy --legacy`
 # copies the server's workspace dependencies, such as the API and the SDK, with their build.
-RUN corepack enable
+RUN npm install -g corepack@0.37.0 && corepack enable
 COPY . .
 # The link keeps the external agent code command at the path its instructions give.
 RUN pnpm install --frozen-lockfile \
@@ -39,6 +39,7 @@ RUN --mount=type=bind,from=build,source=/out/postgres-tools,target=/tmp/postgres
     -o Acquire::https::CaInfo=/tmp/packaging-cas.pem install -y --no-install-recommends \
     /tmp/postgres-tools/*.deb libzstd1=1.5.4+dfsg2-5+deb12u1 zlib1g=1:1.2.13.dfsg-1+deb12u1 \
   && rm -rf /var/lib/apt/lists/*
+COPY LICENSE /app/LICENSE
 COPY --from=build /out/server ./
 COPY --from=build /repo/packages/web/dist /app/web
 RUN --mount=type=bind,source=packages/api/image/releaseIdentity.mjs,target=/tmp/releaseIdentity.mjs \

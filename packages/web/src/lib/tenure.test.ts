@@ -47,3 +47,11 @@ it("shows a single year with its remaining months", () => {
 it("pluralises years with remaining months", () => {
   expect(tenureOf("2024-09-23", "2026-10-23")).toBe("2 yrs 1 mo");
 });
+
+it("stops counting tenure on the last day of employment", () => {
+  expect(tenureOf("2026-01-30", "2027-09-30", "2027-06-30")).toBe("1 yr 5 mo");
+});
+
+it("counts tenure through today while the end date is ahead", () => {
+  expect(tenureOf("2026-01-30", "2027-04-30", "2027-06-30")).toBe("1 yr 3 mo");
+});

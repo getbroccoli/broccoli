@@ -4,14 +4,14 @@ A manual check that custom fields show, save and reach history on people and tas
 
 ## Settings
 
-Admins add, change and switch off a record's own custom fields in Settings › Custom fields, without a restart. These checks run on a plain stack with the example module off until the last parts, at desktop width unless a check says otherwise.
+Admins add, change and switch off a record's own custom fields in Settings › Fields & labels › Custom fields, without a restart. These checks run on a plain stack with the example module off until the last parts, at desktop width unless a check says otherwise.
 
 1. Start the stack on a fresh database with `pnpm dev --drop-db`. On "How to start" choose "Demo data" and "Explore the demo" to sign in as the demo's owner, as [QA setup](setup.md) describes.
 2. Open `/settings/custom-fields`.
 
 ### The page
 
-- [ ] The Settings menu lists Custom fields under Areas, after Employment terms and any module's settings, before Locations, not under System.
+- [ ] The Settings menu has "Fields & labels" after "People"; it opens on the Custom fields tab, before Labels.
 - [ ] The left pane lists People and Tasks, each "No custom", and the table beside it shows People's fields: the demo's eight built-in fields A–Z, each with the "Built-in" badge, under the line "8 built-in · 0 custom".
 - [ ] Typing "as" in the search leaves only Tasks; "zz" reads "No record matches “zz”.".
 - [ ] "Hide records without custom fields" leaves the left pane empty, with no message; untick it.
@@ -64,6 +64,7 @@ That sets the same value when setup has already linked them, so run it before th
 
 - [ ] Drawers and rows work by keyboard: Tab reaches each, Enter opens a row, Escape closes a drawer, and a refusal sits under the control it refuses.
 - [ ] Closing a changed drawer with ×, Cancel or Escape asks "Discard 1 unsaved change?"; "Keep editing" stays and "Discard" closes without saving.
+- [ ] On a slow connection, save a change, press Back while it saves, choose "Discard" and open another field: when the first save finishes, the second field's drawer stays open.
 - [ ] At 390 px the left pane becomes a "Record" picker above the list, reading "People · 5 custom", then "Tasks · 1 custom"; rows stay A–Z with their type and an Inactive or Built-in badge, and "Hide built-in fields" stays.
 - [ ] "Add field" at phone width opens a full-width drawer with its footer at the bottom, and adding and editing work there.
 
@@ -202,7 +203,7 @@ A field added in Settings can be sensitive: only the permission profiles ticked 
 
 1. Create Ana, Priya and Carl as [QA setup](setup.md) shows under Add employees, invite Ana and Priya and join as each in its own browser, as [Permissions](permissions.md) setup does; the owner stays signed in in its own.
 2. In Permissions, open New profile and call it HR; on People tick View and Edit on the Everyone row, and save. Then give HR to Ana from the Access section of her panel.
-3. As the owner, open Settings › Custom fields › People and add "Salary band" (Text). Turn Sensitive on: Who sees it lists Employee, Admin and HR under "The owner's own profile never changes, so the owner sees it only through a profile the owner holds."; tick HR's View and Edit, where ticking Edit ticks View too, and Save.
+3. As the owner, open Settings › Fields & labels › Custom fields › People and add "Salary band" (Text). Turn Sensitive on: Who sees it lists Employee, Admin and HR under "The owner's own profile never changes, so the owner sees it only through a profile the owner holds."; tick HR's View and Edit, where ticking Edit ticks View too, and Save.
 
 Desktop 1280 px:
 
@@ -251,7 +252,7 @@ A record type with a record port takes custom fields of its own, whose column th
 
 As the owner:
 
-- [ ] Settings › Custom fields shows Assets in the Record list, under the Example module's name or id, with Name, Points done and Points total as its built-in rows, A–Z.
+- [ ] Settings › Fields & labels › Custom fields shows Assets in the Record list, under the Example module's name or id, with Name, Points done and Points total as its built-in rows, A–Z.
 - [ ] Adding "Warranty end" (Date) saves with no list-column switch in the drawer, and the row reads Added by "Settings".
 - [ ] Adding "Purchased on" (Date) saves the same way.
 - [ ] Adding a field called Name is refused: Assets already has a field with that label.
@@ -280,6 +281,21 @@ At 390 px, as the owner:
 - [ ] The asset page stacks the side column under the items, each detail label above its value, and Warranty end and Purchased on stay readable.
 - [ ] The warranty page fits the width, its date picker opens as a full-width popover, and Save is reachable.
 - [ ] Settings shows Assets in the Record picker, and the add drawer fills the width.
+
+## Shown when
+
+As the owner at 1440 px, with the example on as above.
+
+- [ ] Add on People "Right to work" (Choice: British, Settled status, Visa) and "Visa expiry" (Date, "Show as a column in the people list" on). In Visa expiry's drawer, "Show only when" reads "Always show"; picking Right to work lists British, Settled status and Visa as checkboxes with "Tick at least one value." and Save disabled; ticking Visa enables Save.
+- [ ] After Save, the "Shown" column reads "Right to work is Visa" for Visa expiry and "Always" for the other fields.
+- [ ] Opening Visa expiry again, ticking Settled status as well and saving shows "Right to work is Visa or Settled status" in the column.
+- [ ] Right to work's drawer has no picker under "Show only when"; it reads "Other fields show by this one (Visa expiry), so it always shows."
+- [ ] On a person without a Right to work, Custom fields has no Visa expiry. Picking British and saving still shows none. Picking Visa shows Visa expiry at once, before Save; set a date and Save.
+- [ ] Picking British again and saving hides Visa expiry; People shows that person's Visa expiry cell empty. Picking Visa again shows the date kept.
+- [ ] A task field with a rule hides and shows the same way on the task panel.
+- [ ] Making Right to work inactive shows Visa expiry on every person. Visa expiry's drawer reads "Right to work (can't decide now)" under "Show only when", with "Right to work is inactive, so this field always shows, not only when Right to work is Visa. Make Right to work active again, or pick Always show and save." below it; picking "Always show" and saving clears the rule, and the column reads "Always".
+- [ ] A rule by a linked record, such as "Category is Tools", names the record. While the names load or cannot load it reads "Category is …", never an id. At 390 px a long record name wraps inside the list of values.
+- [ ] At 390 px, Settings shows the rule as the row's second line, "Shown only when Right to work is Visa", the drawer fills the width, and the panel shows or hides Visa expiry as above.
 
 ## Example off
 

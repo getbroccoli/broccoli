@@ -4,6 +4,7 @@ query DocumentList($first: Int, $after: String, $filter: DocumentFilter) {
     categories {
       key
       name
+      general
     }
     documents(first: $first, after: $after, filter: $filter) {
       edges {
@@ -13,6 +14,30 @@ query DocumentList($first: Int, $after: String, $filter: DocumentFilter) {
             id
             firstName
             lastName
+          }
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}
+
+# The people whose documents the viewer reads, for the People tab's By person view.
+query DocumentPeople($first: Int, $after: String, $search: String) {
+  documentList {
+    people(first: $first, after: $after, search: $search) {
+      edges {
+        node {
+          documentCount
+          lastAddedAt
+          employee {
+            id
+            firstName
+            lastName
+            jobTitle
           }
         }
       }

@@ -64,6 +64,8 @@ export function SortableHeader<SortKey extends string>({
     opacity: isDragging ? 0.6 : undefined,
   };
   const drag = draggable ? listeners : undefined;
+  // A right-aligned column's label ends over its numbers, as text-align moves no flex row.
+  const endAligned = className?.includes("text-right") ?? false;
   const content =
     sortKey === undefined ? (
       <span className="truncate">{label}</span>
@@ -73,6 +75,7 @@ export function SortableHeader<SortKey extends string>({
         direction={sort.key === sortKey ? sort.direction : undefined}
         onSortChange={onSortChange}
         sortKey={sortKey}
+        endAligned={endAligned}
       />
     );
   return (
@@ -80,6 +83,8 @@ export function SortableHeader<SortKey extends string>({
       ref={setNodeRef}
       style={headStyle}
       className={headClassName}
+      // Its name is the label alone, not the checkbox and the resize handle beside it.
+      aria-label={label || undefined}
       aria-sort={
         sortKey === undefined
           ? undefined
@@ -92,12 +97,13 @@ export function SortableHeader<SortKey extends string>({
         {...drag}
         className={cn(
           "flex min-w-0 items-center gap-1",
+          endAligned && "justify-end",
           draggable && "cursor-grab active:cursor-grabbing",
         )}
       >
         <HeadContent leading={leading}>{content}</HeadContent>
       </div>
-      {resize && <ResizeHandle {...resize} />}
+      {resize && <ResizeHandle {...resize} width={width} />}
     </TableHead>
   );
 }
@@ -107,6 +113,8 @@ type SortButtonProps<SortKey extends string> = {
   direction: DataTableSort["direction"] | undefined;
   sortKey: SortKey;
   onSortChange: (sort: DataTableSort<SortKey>) => void;
+  /** Puts the direction before the label, so the label's end stays over the column's numbers. */
+  endAligned: boolean;
 };
 
 /** The label with its direction, which a press toggles. */
@@ -115,13 +123,17 @@ function SortButton<SortKey extends string>({
   direction,
   sortKey,
   onSortChange,
+  endAligned,
 }: SortButtonProps<SortKey>) {
   const nextDirection = direction === "asc" ? "desc" : "asc";
   return (
     <button
       type="button"
       onClick={() => onSortChange({ key: sortKey, direction: nextDirection })}
-      className="group/head -mx-1 inline-flex min-w-0 items-center gap-1 rounded-sm px-1 [text-transform:inherit] outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+      className={cn(
+        "group/head -mx-1 inline-flex min-w-0 items-center gap-1 rounded-sm px-1 [text-transform:inherit] outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+        endAligned && "flex-row-reverse",
+      )}
     >
       <span className="truncate">{label}</span>
       <SortIcon direction={direction} />

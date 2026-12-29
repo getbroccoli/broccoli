@@ -1,39 +1,47 @@
 import { ApplicationError, parseUuid, type Logger } from "@getbroccoli/sdk";
 import type { Orm } from "@getbroccoli/sdk/db";
-import {
-  isInRecordScope,
-  type RecordAction,
-  type RecordScope,
-  type SecurityContext,
-  type Subject,
-} from "@getbroccoli/sdk/security";
+import { recordPropertyReach } from "@getbroccoli/sdk/records";
+import { isInRecordScope, type SecurityContext, type Subject } from "@getbroccoli/sdk/security";
 
 import {
+  documentFolderRepository,
+  documentCategoryRepository,
   documentRepository,
-  type DocumentRepository,
+  type DocumentFolderRow,
   type DocumentRow,
-  type StoredDocumentCategory,
 } from "../db";
-import { COMPANY_DOCUMENT_SUBJECT } from "../domain";
-import { DOCUMENT_NOT_FOUND, logDocumentRefusal, refuseDocument } from "./documentRefusal";
+import { COMPANY_DOCUMENT_SUBJECT, keepsCategories } from "../domain";
+import {
+  DOCUMENT_NOT_FOUND,
+  FOLDER_NOT_FOUND,
+  logDocumentRefusal,
+  refuseDocument,
+  type DocumentRefusalIds,
+} from "./documentRefusal";
+import { employeeCategories } from "./documentList";
+import { documentProperty } from "./documentRecordType";
+import { findVisibilities } from "./documentSharing";
 
 const CHANGE_REFUSAL = "You cannot change this employee's documents.";
 const COMPANY_CHANGE_REFUSAL = "You cannot change company documents.";
 
-/**
- * The key standing for a category a deleted document was in; seeded keys are words and a new one is
- * `custom.<uuid>`, so no grant names this value and only the owner and Broccoli itself reach it.
- */
-const GONE_CATEGORY_KEY = "gone.document.category";
-
 /** The document checks of who reads and changes what, by the category and the subject it is about. */
 export interface DocumentAccess {
-  /** The subjects each category's grants reach for the action, by category key, both kinds. */
-  categoryScopes(ctx: SecurityContext, action: RecordAction): Promise<Map<string, RecordScope>>;
   /** The document when the caller may read it; null for a missing, malformed, hidden or unreadable one. */
   findReadable(ctx: SecurityContext, id: string): Promise<DocumentRow | null>;
   /** The document, or the NOT_FOUND refusal that hides one the caller may not read. */
   readable(ctx: SecurityContext, id: string): Promise<DocumentRow>;
+  /**
+   * Whether the caller decides who sees each file of the category, as someone who changes all of
+   * them does; nobody does while the company keeps documents without categories.
+   */
+  choosesVisibility(ctx: SecurityContext): Promise<(category: string) => boolean>;
+  /** Refuses a choice of who sees a file by anyone else. */
+  requireVisibilityChoice(
+    ctx: SecurityContext,
+    category: string,
+    ids: DocumentRefusalIds,
+  ): Promise<void>;
   /** Refuses an add in this category the caller's create grants do not reach, nor any create. */
   requireCreate(ctx: SecurityContext, employeeId: string | null, category: string): Promise<void>;
   /** Refuses a change the caller's grants do not reach; a move also needs update in its new category. */
@@ -43,15 +51,24 @@ export interface DocumentAccess {
     row: DocumentRow,
     toCategory?: string,
   ): Promise<void>;
-  /**
-   * The ids among these the caller may read; a gone document's id only when the caller reads every
-   * category and a category value no grant names, so only the owner and Broccoli itself.
-   */
-  readableIds(ctx: SecurityContext, ids: readonly string[]): Promise<Set<string>>;
-  /** The ids among these whose documents the caller may change now. */
-  editableIds(ctx: SecurityContext, ids: readonly string[]): Promise<Set<string>>;
-  /** The ids among these whose documents the caller may delete now. */
-  deletableIds(ctx: SecurityContext, ids: readonly string[]): Promise<Set<string>>;
+  /** The folder when the caller may read it; null for a missing, malformed or unreadable one. */
+  findReadableFolder(ctx: SecurityContext, id: string): Promise<DocumentFolderRow | null>;
+  /** The folder, or the NOT_FOUND refusal that hides one the caller may not read. */
+  readableFolder(ctx: SecurityContext, id: string): Promise<DocumentFolderRow>;
+  /** What the caller may do to each folder; reads their grants once for many folders. */
+  folderAccess(ctx: SecurityContext): Promise<(folder: DocumentFolderRow) => FolderAccess>;
+  /** Refuses a folder change the caller's grants in its category do not reach. */
+  requireFolderChange(
+    ctx: SecurityContext,
+    action: "update" | "delete",
+    folder: DocumentFolderRow,
+  ): Promise<void>;
+}
+
+/** Whether the caller may rename or move a folder, and delete it. */
+export interface FolderAccess {
+  canUpdate: boolean;
+  canDelete: boolean;
 }
 
 export function createDocumentAccess({
@@ -61,18 +78,59 @@ export function createDocumentAccess({
   orm: Orm;
   logger: Logger;
 }): DocumentAccess {
-  const documents = documentRepository(orm);
+  const property = documentProperty(orm);
+  const choosesVisibility: DocumentAccess["choosesVisibility"] = async (ctx) => {
+    const [reach, categories] = await Promise.all([
+      recordPropertyReach(ctx, property, "document", "update"),
+      employeeCategories(orm),
+    ]);
+    // Without categories every employee file has the same access, so nobody chooses it per file.
+    const chosen = keepsCategories(categories);
+    return (category) => chosen && reach.scopeOf(category) === "all";
+  };
   return {
-    categoryScopes: (ctx, action) => categoryScopesOf(ctx, documents, action),
-    findReadable: (ctx, id) => findReadable(ctx, id, documents, logger),
-    readable: (ctx, id) => readable(ctx, id, documents, logger),
+    findReadable: (ctx, id) => findReadable(ctx, id, orm, property, logger),
+    readable: (ctx, id) => readable(ctx, id, orm, property, logger),
+    choosesVisibility,
+    requireVisibilityChoice: async (ctx, category, ids) => {
+      if ((await choosesVisibility(ctx))(category)) return;
+      throw refuseDocument(logger, "FORBIDDEN", CHANGE_REFUSAL, { action: "update", ...ids });
+    },
     requireCreate: (ctx, employeeId, category) =>
-      requireCreate(ctx, employeeId, category, documents, logger),
+      requireCreate(ctx, employeeId, category, property, logger),
     requireChange: (ctx, action, row, toCategory) =>
-      requireChange(ctx, action, row, toCategory, documents, logger),
-    readableIds: (ctx, ids) => readableIds(ctx, ids, documents),
-    editableIds: (ctx, ids) => changeableIds(ctx, ids, "update", documents),
-    deletableIds: (ctx, ids) => changeableIds(ctx, ids, "delete", documents),
+      requireReach(ctx, action, subjectOf(row), [row.category, toCategory], property, logger, {
+        documentId: row.id,
+        employeeId: row.employeeId,
+      }),
+    findReadableFolder: (ctx, id) => findReadableFolder(ctx, id, orm, property),
+    readableFolder: async (ctx, id) => {
+      const folder = await findReadableFolder(ctx, id, orm, property);
+      if (folder) return folder;
+      throw refuseDocument(logger, "NOT_FOUND", FOLDER_NOT_FOUND, {
+        action: "read",
+        folderId: parseUuid(id) ?? undefined,
+      });
+    },
+    folderAccess: async (ctx) => {
+      const [mayRead, update, remove] = await Promise.all([
+        folderReader(ctx, orm, property),
+        recordPropertyReach(ctx, property, "document", "update"),
+        recordPropertyReach(ctx, property, "document", "delete"),
+      ]);
+      // A folder can show only for a file shared inside it; its reader may not change it.
+      return (folder) => ({
+        canUpdate:
+          mayRead(folder) && isInRecordScope(update.scopeOf(folder.category), subjectOf(folder)),
+        canDelete:
+          mayRead(folder) && isInRecordScope(remove.scopeOf(folder.category), subjectOf(folder)),
+      });
+    },
+    requireFolderChange: (ctx, action, folder) =>
+      requireReach(ctx, action, subjectOf(folder), [folder.category], property, logger, {
+        folderId: folder.id,
+        employeeId: folder.employeeId,
+      }),
   };
 }
 
@@ -80,30 +138,66 @@ export function createDocumentAccess({
 async function findReadable(
   ctx: SecurityContext,
   id: string,
-  documents: DocumentRepository,
+  orm: Orm,
+  property: ReturnType<typeof documentProperty>,
   logger: Logger,
 ): Promise<DocumentRow | null> {
   const parsed = parseUuid(id);
-  const row = parsed ? await documents.findById(parsed) : null;
+  const row = parsed ? await documentRepository(orm).findById(parsed) : null;
   if (row) {
-    const scopes = await categoryScopesOf(ctx, documents, "read");
-    if (reaches(scopes, row.category, subjectOf(row))) return row;
+    const reach = await recordPropertyReach(ctx, property, "document", "read");
+    const sharing = (await findVisibilities(orm, [row])).get(row.id);
+    if (isInRecordScope(reach.sharedScopeOf(row.category, sharing), subjectOf(row))) return row;
+    logDocumentRefusal(logger, "NOT_FOUND", {
+      action: "read",
+      documentId: row.id,
+      ...(reach.values.some(({ value }) => value === row.category)
+        ? { category: row.category }
+        : { valueStatus: "unregistered" }),
+    });
+  } else {
+    logDocumentRefusal(logger, "NOT_FOUND", { action: "read", documentId: parsed ?? undefined });
   }
-  // A document its category hides carries that category, so a log reader can tell it from a missing id.
-  logDocumentRefusal(logger, "NOT_FOUND", {
-    documentId: parsed ?? undefined,
-    category: row?.category,
-  });
   return null;
+}
+
+async function findReadableFolder(
+  ctx: SecurityContext,
+  id: string,
+  orm: Orm,
+  property: ReturnType<typeof documentProperty>,
+): Promise<DocumentFolderRow | null> {
+  const parsed = parseUuid(id);
+  const folder = parsed ? await documentFolderRepository(orm).findById(parsed) : null;
+  if (!folder) return null;
+  return (await folderReader(ctx, orm, property))(folder) ? folder : null;
+}
+
+/** Whether the caller reads a folder: as new files in its category are shared. */
+async function folderReader(
+  ctx: SecurityContext,
+  orm: Orm,
+  property: ReturnType<typeof documentProperty>,
+): Promise<(folder: DocumentFolderRow) => boolean> {
+  const [reach, categories] = await Promise.all([
+    recordPropertyReach(ctx, property, "document", "read"),
+    documentCategoryRepository(orm).findCategories(),
+  ]);
+  const visibilities = new Map(categories.map(({ key, visibility }) => [key, visibility]));
+  return (folder) => {
+    const scope = reach.sharedScopeOf(folder.category, visibilities.get(folder.category));
+    return isInRecordScope(scope, subjectOf(folder));
+  };
 }
 
 async function readable(
   ctx: SecurityContext,
   id: string,
-  documents: DocumentRepository,
+  orm: Orm,
+  property: ReturnType<typeof documentProperty>,
   logger: Logger,
 ): Promise<DocumentRow> {
-  const row = await findReadable(ctx, id, documents, logger);
+  const row = await findReadable(ctx, id, orm, property, logger);
   // The refusal is logged once, with the category that hid the document.
   if (!row) throw new ApplicationError("NOT_FOUND", DOCUMENT_NOT_FOUND);
   return row;
@@ -113,139 +207,51 @@ async function requireCreate(
   ctx: SecurityContext,
   employeeId: string | null,
   category: string,
-  documents: DocumentRepository,
+  property: ReturnType<typeof documentProperty>,
   logger: Logger,
 ): Promise<void> {
   const subject = employeeId ?? COMPANY_DOCUMENT_SUBJECT;
-  const scopes = await categoryScopesOf(ctx, documents, "create");
-  const reachesSubject = [...scopes.values()].some((scope) => isInRecordScope(scope, subject));
+  const reach = await recordPropertyReach(ctx, property, "document", "create");
+  const reachesSubject = reach.values.some(({ scope }) => isInRecordScope(scope, subject));
   // A category no row names is refused by the caller's own category check, not here, and its text
   // is the caller's, so only a stored key is logged (RULE31).
-  const known = scopes.has(category);
-  if (!reachesSubject || (known && !reaches(scopes, category, subject))) {
-    throw refuseDocument(
-      logger,
-      "FORBIDDEN",
-      refusalOf(subject),
-      addRefusalIds(employeeId, known ? category : undefined),
-    );
+  const known = reach.values.some(({ value }) => value === category);
+  if (!reachesSubject || (known && !isInRecordScope(reach.scopeOf(category), subject))) {
+    throw refuseDocument(logger, "FORBIDDEN", refusalOf(subject), {
+      action: "create",
+      employeeId,
+      ...(known ? { category } : { valueStatus: "unregistered" }),
+    });
   }
 }
 
-async function requireChange(
+async function requireReach(
   ctx: SecurityContext,
   action: "update" | "delete",
-  row: DocumentRow,
-  toCategory: string | undefined,
-  documents: DocumentRepository,
+  subject: Subject,
+  categories: (string | undefined)[],
+  property: ReturnType<typeof documentProperty>,
   logger: Logger,
+  ids: DocumentRefusalIds,
 ): Promise<void> {
-  const subject = subjectOf(row);
-  const scopes = await categoryScopesOf(ctx, documents, action);
-  for (const category of [row.category, toCategory]) {
-    if (category !== undefined && !reaches(scopes, category, subject)) {
+  const reach = await recordPropertyReach(ctx, property, "document", action);
+  for (const category of categories) {
+    if (category !== undefined && !isInRecordScope(reach.scopeOf(category), subject)) {
       throw refuseDocument(logger, "FORBIDDEN", refusalOf(subject), {
-        documentId: row.id,
-        ...(row.employeeId && { employeeId: row.employeeId }),
-        category,
+        action,
+        ...ids,
+        ...(reach.values.some(({ value }) => value === category)
+          ? { category }
+          : { valueStatus: "unregistered" }),
       });
     }
   }
 }
 
-/** The documents the caller may read; a gone one only to a reader of every category value. */
-async function readableIds(
-  ctx: SecurityContext,
-  ids: readonly string[],
-  documents: DocumentRepository,
-): Promise<Set<string>> {
-  const categories = await documents.findCategories();
-  const scopes = await scopesOf(ctx, categories, "read");
-  const readsGone = readsEveryCategory(categories, scopes) && (await readsGoneCategory(ctx));
-  if (readsGone) return new Set(ids);
-  const rows = await documents.findByIds(ids);
-  return new Set(rows.filter((row) => reachesRow(scopes, row)).map(({ id }) => id));
-}
-
-/**
- * Whether the caller reads a document whose category is gone: only those reaching a category value no
- * grant names, as a grant finds a category's documents by naming its key.
- */
-async function readsGoneCategory(ctx: SecurityContext): Promise<boolean> {
-  const scope = await ctx.recordValueScope("document", "read", {
-    property: "category",
-    value: GONE_CATEGORY_KEY,
-    sensitive: true,
-  });
-  return scope === "all";
-}
-
-async function changeableIds(
-  ctx: SecurityContext,
-  ids: readonly string[],
-  action: "update" | "delete",
-  documents: DocumentRepository,
-): Promise<Set<string>> {
-  const rows = await documents.findByIds(ids);
-  const scopes = await categoryScopesOf(ctx, documents, action);
-  return new Set(rows.filter((row) => reachesRow(scopes, row)).map(({ id }) => id));
-}
-
-async function categoryScopesOf(
-  ctx: SecurityContext,
-  documents: DocumentRepository,
-  action: RecordAction,
-): Promise<Map<string, RecordScope>> {
-  return scopesOf(ctx, await documents.findCategories(), action);
-}
-
-/** Each category's record value scope; a category the caller may not read values in reaches none. */
-async function scopesOf(
-  ctx: SecurityContext,
-  categories: readonly StoredDocumentCategory[],
-  action: RecordAction,
-): Promise<Map<string, RecordScope>> {
-  const scopes = await Promise.all(
-    categories.map(
-      async ({ key, sensitive }) =>
-        [
-          key,
-          await ctx.recordValueScope("document", action, {
-            property: "category",
-            value: key,
-            sensitive,
-          }),
-        ] as const,
-    ),
-  );
-  return new Map(scopes);
-}
-
-/** Whether the scope reaches a document of this subject in this category; a category with no row reaches none. */
-function reaches(scopes: ReadonlyMap<string, RecordScope>, category: string, subject: Subject) {
-  return isInRecordScope(scopes.get(category) ?? "none", subject);
-}
-
-function reachesRow(scopes: ReadonlyMap<string, RecordScope>, row: DocumentRow): boolean {
-  return reaches(scopes, row.category, subjectOf(row));
-}
-
-function subjectOf(row: DocumentRow): Subject {
+function subjectOf(row: { employeeId: string | null }): Subject {
   return row.employeeId ?? COMPANY_DOCUMENT_SUBJECT;
 }
 
 function refusalOf(subject: Subject): string {
   return subject === COMPANY_DOCUMENT_SUBJECT ? COMPANY_CHANGE_REFUSAL : CHANGE_REFUSAL;
-}
-
-/** The ids an add refusal names; a company document has no employee (RULE31). */
-function addRefusalIds(employeeId: string | null, category: string | undefined) {
-  return { ...(employeeId && { employeeId }), ...(category !== undefined && { category }) };
-}
-
-function readsEveryCategory(
-  categories: readonly StoredDocumentCategory[],
-  scopes: ReadonlyMap<string, RecordScope>,
-): boolean {
-  return categories.every(({ key }) => scopes.get(key) === "all");
 }

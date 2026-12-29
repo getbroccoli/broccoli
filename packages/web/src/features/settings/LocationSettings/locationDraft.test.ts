@@ -10,7 +10,7 @@ it("updates only the terms when the trimmed name is unchanged", () => {
 
 it("updates only the name as typed when the terms are unchanged", () => {
   expect(
-    locationUpdateInput(saved, { name: " Glasgow West ", termsId: "scotland" }, "default-terms"),
+    locationUpdateInput(saved, { name: " Glasgow West ", termsId: "GB-SCT" }, "default-terms"),
   ).toEqual({ id: saved.id, name: " Glasgow West " });
 });
 
@@ -21,7 +21,7 @@ it("sends null when changing to the default terms", () => {
 });
 
 it.for(["Glasgow", " Glasgow "])("has no update when name %s and terms are unchanged", (name) => {
-  expect(locationUpdateInput(saved, { name, termsId: "scotland" }, "default-terms")).toBeNull();
+  expect(locationUpdateInput(saved, { name, termsId: "GB-SCT" }, "default-terms")).toBeNull();
 });
 
 it("leaves out the default terms when creating a location", () => {
@@ -31,9 +31,9 @@ it("leaves out the default terms when creating a location", () => {
 });
 
 it("includes the chosen terms when creating a location", () => {
-  expect(locationCreateInput({ name: "Glasgow", termsId: "scotland" }, "default-terms")).toEqual({
+  expect(locationCreateInput({ name: "Glasgow", termsId: "GB-SCT" }, "default-terms")).toEqual({
     name: "Glasgow",
-    termsId: "scotland",
+    termsId: "GB-SCT",
   });
 });
 
@@ -61,7 +61,7 @@ it("describes renaming only a location", () => {
   expect(
     saveLine({
       saved,
-      draft: { name: "Glasgow West", termsId: "scotland" },
+      draft: { name: "Glasgow West", termsId: "GB-SCT" },
       termsName: "Scotland",
     }),
   ).toBe("Saving renames Glasgow to Glasgow West.");
@@ -83,7 +83,7 @@ it.for(["Glasgow", " Glasgow "])(
   "has no save line when name %s and terms are unchanged",
   (name) => {
     expect(
-      saveLine({ saved, draft: { name, termsId: "scotland" }, termsName: "Scotland" }),
+      saveLine({ saved, draft: { name, termsId: "GB-SCT" }, termsName: "Scotland" }),
     ).toBeNull();
   },
 );
@@ -117,4 +117,4 @@ it.for([
   },
 );
 
-const saved = { id: "glasgow", name: "Glasgow", termsId: "scotland" };
+const saved = { id: "glasgow", name: "Glasgow", termsId: "GB-SCT" };

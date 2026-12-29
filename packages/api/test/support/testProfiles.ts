@@ -1,12 +1,20 @@
 import type { ProfileDefinitions } from "@getbroccoli/sdk/security";
 
-import { assembleProfiles } from "../../src/core/security";
+import {
+  assembleProfiles,
+  type GrantableField,
+  type GrantingModule,
+} from "../../src/core/security";
 
-/** A module's manifest permissions, registered by a package's test support. */
-export interface DeclaringModule {
-  id: string;
-  permissions?: unknown;
-}
+/**
+ * A module's manifest permissions, registered by a package's test support; with its record types'
+ * permission objects and properties when its grants narrow them, and the custom fields its grants
+ * name, as the server reads them.
+ */
+export type DeclaringModule = Pick<
+  GrantingModule,
+  "id" | "permissions" | "objects" | "properties"
+> & { fields?: readonly GrantableField[] };
 
 const declaringModules: DeclaringModule[] = [];
 
@@ -19,5 +27,13 @@ export function registerTestModule(module: DeclaringModule): void {
 
 /** Code's profiles with every registered module's declarations, as the server assembles them. */
 export function registeredProfiles(): ProfileDefinitions {
-  return assembleProfiles(declaringModules, []);
+  return declaredProfiles(declaringModules);
+}
+
+/** Code's profiles with these modules' declarations added. */
+export function declaredProfiles(modules: readonly DeclaringModule[]): ProfileDefinitions {
+  return assembleProfiles(
+    modules,
+    modules.flatMap(({ fields = [] }) => fields),
+  );
 }

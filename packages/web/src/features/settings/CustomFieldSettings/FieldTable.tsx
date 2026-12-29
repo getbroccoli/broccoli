@@ -14,6 +14,7 @@ import {
 } from "./customFieldDisplay";
 import { CustomFieldPill } from "./CustomFieldPill";
 import { type CustomFieldRow, customFieldRows } from "./customFieldRows";
+import { ShownRuleText } from "./ShownWhenPicker";
 
 type Props = {
   record: CustomFieldRecord;
@@ -72,6 +73,9 @@ export function FieldTable({ record, modules, hideBuiltIn, onHideBuiltIn }: Prop
             <th scope="col" className="px-4 py-2.5 font-medium">
               {t("settings.customFields.column.addedBy")}
             </th>
+            <th scope="col" className="px-4 py-2.5 font-medium">
+              {t("settings.customFields.column.shown")}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -101,6 +105,7 @@ function FieldRow({ row, record, modules }: RowProps) {
     ? typeText(field)
     : typeText({ type: builtIn?.kind ?? "text", options: builtIn?.options ?? [] });
   const addedBy = addedByOf(row, modules);
+  const rule = (field ?? builtIn)?.shownWhen;
 
   return (
     <tr
@@ -154,6 +159,12 @@ function FieldRow({ row, record, modules }: RowProps) {
             .filter(Boolean)
             .join(" · ")}
         </span>
+        {rule && (
+          <span className="block text-[13px] text-muted-foreground md:hidden">
+            {t("settings.customFields.shown.moduleRule")}{" "}
+            <ShownRuleText rule={rule} record={record} />
+          </span>
+        )}
       </th>
       <td className="px-4 py-3 max-md:hidden">{type}</td>
       {record.hasList && (
@@ -161,6 +172,13 @@ function FieldRow({ row, record, modules }: RowProps) {
       )}
       <td className="px-4 py-3 max-md:hidden">
         {addedBy.pill ? <CustomFieldPill>{addedBy.pill}</CustomFieldPill> : addedBy.text}
+      </td>
+      <td className={cn("px-4 py-3 max-md:hidden", !rule && "text-muted-foreground")}>
+        {rule ? (
+          <ShownRuleText rule={rule} record={record} />
+        ) : (
+          t("settings.customFields.shown.always")
+        )}
       </td>
       <td className="hidden max-md:block">
         {phonePillOf(row, addedBy) && (

@@ -33,7 +33,7 @@ const EMPLOYEES_BY = gql`
   }
 `;
 const EMPLOYEES_BY_NAMES = gql`
-  query EmployeesByNames($filter: EmployeeFilter) {
+  query EmployeesBy($filter: EmployeeFilter) {
     employees(filter: $filter) {
       id
       jobTitle
@@ -103,35 +103,21 @@ it("reads distinct filters and selections again when a record changes", async ()
 
   await markRecordsStale(client, [{ type: "employee", id: "amira", operation: "UPDATED" }]);
 
-  expect(api.sent.toSorted()).toEqual(["EmployeesBy", "EmployeesBy", "EmployeesByNames"]);
+  expect(api.sent).toEqual(["EmployeesBy", "EmployeesBy", "EmployeesBy"]);
   watchers.forEach((watcher) => watcher.unsubscribe());
 });
 
-it("reads an agent's activity fresh for each call while an earlier read is waiting", async () => {
+it("leaves activity reads to the page that queues calls during a refresh", async () => {
   const { api, client } = clientAnsweringWhenAsked();
-  const seen: string[][] = [];
-  const activity = client.watchQuery({ query: AGENT_ACTIVITY }).subscribe(({ data }) => {
-    const edges = (data as { myAgentActivity?: { edges: { node: { id: string } }[] } } | undefined)
-      ?.myAgentActivity?.edges;
-    if (edges) seen.push(edges.map(({ node }) => node.id));
-  });
+  const activity = client.watchQuery({ query: AGENT_ACTIVITY }).subscribe(() => undefined);
   answerPending(api);
-  await vi.waitFor(() => expect(seen).toContainEqual(["1"]));
+  await vi.waitFor(() => expect(client.readQuery({ query: AGENT_ACTIVITY })).not.toBeNull());
   api.sent.length = 0;
-  api.activities = [{ id: "2", tool: "list_people" }, ...api.activities];
-  const first = markRecordsStale(client, [{ type: "agent_activity", operation: "CREATED" }], {
+  await markRecordsStale(client, [{ type: "agent_activity", operation: "CREATED" }], {
     everyOpenQuery: false,
+    readElsewhere: (name) => name === "YourAgentActivity",
   });
-  await vi.waitFor(() => expect(api.sent).toEqual(["YourAgentActivity"]));
-  api.activities = [{ id: "3", tool: "list_people" }, ...api.activities];
-  const second = markRecordsStale(client, [{ type: "agent_activity", operation: "CREATED" }], {
-    everyOpenQuery: false,
-  });
-  await vi.waitFor(() => expect(api.sent).toEqual(["YourAgentActivity", "YourAgentActivity"]));
-  answerPending(api);
-  answerPending(api);
-  await Promise.all([first, second]);
-  await vi.waitFor(() => expect(seen.at(-1)).toEqual(["3", "2", "1"]));
+  expect(api.sent).toEqual([]);
   activity.unsubscribe();
 });
 

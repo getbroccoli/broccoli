@@ -7,14 +7,20 @@ import { evictRecord } from "@getbroccoli/web-sdk/data";
 
 import {
   type ChangedRecord,
+  clearCacheForAccess,
+  clearRecordListTotals,
   forgetSession,
+  hasBroadRecordChange,
   markRecordsStale,
   readAfterReconnect,
+  settleRecordListTotals,
   TAB_ID,
 } from "@/apollo";
-import { TaskPanelDocument, type TaskPanelQuery } from "@/__generated__/graphql";
+import { AppPageDocument, TaskPanelDocument, type TaskPanelQuery } from "@/__generated__/graphql";
+import { onNewDay } from "@/lib/onNewDay";
 
 import { queueLiveRead } from "./queueLiveRead";
+import { queueRecordChanges } from "./queueRecordChanges";
 
 /** The route of a module's app page, the catch-all for any address no other route takes. */
 const APP_PAGE_ROUTE_ID = "/_authenticated/$";
@@ -48,7 +54,8 @@ type LiveMessage =
  *
  * A dropped stream reopens, and every query on screen reads again then, keeping what it shows until
  * the new answer, for a change made while it was closed; an answer no query on screen reads that
- * root field of reads from the API when it shows next.
+ * root field of reads from the API when it shows next. A new day reads everything again the same
+ * way, as a page's lists keep the date it was opened on.
  */
 export function useLiveNudges(signedIn: boolean): void {
   const apolloClient = useApolloClient();
@@ -72,46 +79,83 @@ export function useLiveNudges(signedIn: boolean): void {
     }, LIVE_READ_DELAY_MS);
     /** Reads the open app page and approval panel again, and everything else that shows the records. */
     const readChangedRecords = async (records: readonly ChangedRecord[]): Promise<void> => {
-      // An agent's calls show only through the fields that hold them, so only those read again.
-      // Connecting, ending and a token change also clear a cached empty connection, which only
-      // the queries that show it see: those rare messages re-read every open query instead.
-      const everyOpenQuery = !records.every(({ type }) => type === "agent_activity");
+      const everyOpenQuery = hasBroadRecordChange(records);
       if (namesOpenApproval(apolloClient, router.state.matches, records)) readPanel.request();
       if (everyOpenQuery) readAppPage.request();
       await markRecordsStale(apolloClient, records, {
         everyOpenQuery,
         readElsewhere: (queryName) => {
+          // AgentActivity queues a read after its in-flight request, including the first load.
+          if (
+            queryName === "YourAgentActivity" &&
+            records.some(({ type }) => type === "agent_activity")
+          )
+            return true;
           if (queryName !== TASK_PANEL_QUERY_NAME) return false;
           readPanel.request();
           return true;
         },
       });
     };
-    const onMessage = async (message: LiveMessage) => {
-      if (message.type === "records.changed") await readChangedRecords(message.records);
-      else if (message.type === "session.changed") {
-        forgetSession();
-        await router.invalidate();
-        // Hidden queries may hold what the person may no longer read.
-        await apolloClient.resetStore();
-      }
+    const recordChanges = queueRecordChanges(readChangedRecords, LIVE_READ_DELAY_MS);
+    const queueAccessReset = createAccessReset(apolloClient, router);
+    const onMessage = (message: LiveMessage) => {
+      if (message.type === "records.changed") recordChanges.add(message.records);
+      else if (message.type === "session.changed") queueAccessReset();
     };
-    const closeStream = openLiveStream(onMessage, () => {
+    const readEverything = () => {
       reconnecting = true;
       readPanel.requestNow();
-    });
+    };
+    const closeStream = openLiveStream(onMessage, readEverything);
+    const stopDays = onNewDay(readEverything);
     return () => {
+      recordChanges.dispose();
       readAppPage.dispose();
       readPanel.dispose();
       closeStream();
+      stopDays();
     };
   }, [apolloClient, router, signedIn]);
 }
 
-function refreshOpenPage(router: ReturnType<typeof useRouter>, apolloClient: ApolloClient) {
-  // The page reads from the cache first, so the open one is dropped to read from the server.
-  evictRecord(apolloClient.cache, "AppPage", router.state.location.pathname);
-  return router.invalidate({
+/** Resets access one message at a time, so two store resets never overlap a route load. */
+function createAccessReset(apolloClient: ApolloClient, router: ReturnType<typeof useRouter>) {
+  let resets = Promise.resolve();
+  return () => {
+    forgetSession();
+    const version = clearRecordListTotals();
+    resets = resets
+      .then(async () => {
+        try {
+          await router.invalidate();
+          // Hidden queries may hold what the person may no longer read.
+          await clearCacheForAccess(apolloClient);
+        } finally {
+          settleRecordListTotals(version);
+        }
+      })
+      // The router shows a failed session or page load; later resets still run.
+      .catch(() => undefined);
+  };
+}
+
+/** Reads the open app page again, keeping it on screen when the server cannot answer, as during a deploy. */
+async function refreshOpenPage(router: ReturnType<typeof useRouter>, apolloClient: ApolloClient) {
+  const path = router.state.location.pathname;
+  if (!router.state.matches.some(({ routeId }) => routeId === APP_PAGE_ROUTE_ID)) return;
+  // The router shows a failed load instead of the page, so it only loads once the server answers.
+  // The answer is not cached: a save meanwhile may have read a newer page.
+  const answered = await apolloClient
+    .query({ query: AppPageDocument, variables: { path }, fetchPolicy: "no-cache" })
+    .then(
+      () => true,
+      () => false,
+    );
+  // The page reads from the cache first, so it is dropped to read from the server, now or when shown next.
+  evictRecord(apolloClient.cache, "AppPage", path);
+  if (!answered) return;
+  await router.invalidate({
     filter: ({ routeId }) => routeId === APP_PAGE_ROUTE_ID,
     // Keep the current page mounted while its new data loads.
     forcePending: false,
@@ -123,7 +167,7 @@ function refreshOpenPage(router: ReturnType<typeof useRouter>, apolloClient: Apo
  * the browser give up, such as a proxy's during a deploy. Returns what closes it.
  */
 function openLiveStream(
-  onMessage: (message: LiveMessage) => Promise<void>,
+  onMessage: (message: LiveMessage) => void,
   onReopened: () => void,
 ): () => void {
   let dropped = false;
@@ -132,7 +176,7 @@ function openLiveStream(
   const open = () => {
     stream = new EventSource(`/api/live?tab=${TAB_ID}`);
     stream.onmessage = (event: MessageEvent<string>) =>
-      void onMessage(JSON.parse(event.data) as LiveMessage);
+      onMessage(JSON.parse(event.data) as LiveMessage);
     stream.onopen = () => {
       if (dropped) onReopened();
       dropped = false;

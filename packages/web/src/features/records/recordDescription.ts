@@ -1,5 +1,11 @@
-import type { MessageKey } from "@/i18n";
 import type { ComponentType } from "react";
+
+import type { RecordHistoryQuery } from "@/__generated__/graphql";
+import type { MessageKey } from "@/i18n";
+
+/** One change of a history line, as the `RecordHistory` query reads it. */
+export type HistoryChange =
+  RecordHistoryQuery["recordHistory"]["edges"][number]["node"]["changes"][number];
 
 /** One field of a record type, as its panel and its history show it. */
 export interface RecordField {
@@ -10,11 +16,15 @@ export interface RecordField {
   section?: string;
   /** A text input, a date picker, a menu of `options`, or the record type's own editor. */
   editor: "text" | "date" | "options" | ComponentType<FieldEditorProps>;
+  /** What the value means, under it for those who may change it. */
+  hint?: string;
+  /** Names the button that empties a date; a date without it can only be replaced. */
+  clearLabel?: string;
   /** Holds Markdown, which history always reads as a line diff rather than as two values. */
   markdown?: boolean;
   /** What the options editor offers, in order; it adds a "none". */
   options?: readonly { value: string; label: string }[];
-  /** How a stored value shows, such as a date as DD/MM/YYYY. */
+  /** How a stored value shows, such as a date as "11 Dec 2026". */
   format: (value: string) => string;
   /** Never among the panel's sections: only in history, such as a person's sign-in, or elsewhere. */
   historyOnly?: boolean;
@@ -46,6 +56,8 @@ export interface RecordDescription {
     },
     madeOn: string,
   ) => string | null;
+  /** How all the changes of one line read together, before `changedAs`; null keeps the usual wording. */
+  lineAs?: (changes: readonly HistoryChange[]) => string | null;
 }
 
 /** What a field's editor gets from the panel. */

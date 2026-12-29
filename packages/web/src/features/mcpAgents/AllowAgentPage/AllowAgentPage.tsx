@@ -1,6 +1,7 @@
 import { useQuery } from "@apollo/client/react";
 import { Check, Robot } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
+import { calendarDayOf, dayMonthYear } from "@getbroccoli/web-sdk/format";
 import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { AllowAgentDocument } from "@/__generated__/graphql";
@@ -28,7 +29,7 @@ export function AllowAgentPage({ signedRequest }: Props) {
   const scopes = new Set((request.get("scope") ?? "").split(" "));
   const clientName = useAgentClientName(clientId);
   const { data, error } = useQuery(AllowAgentDocument);
-  const writePromises = agentParts.useParts().map(({ writePromise }) => writePromise);
+  const writePromises = agentParts.useParts().flatMap(({ writePromise }) => writePromise ?? []);
   const canDevelopModules = (data?.me?.operations ?? []).includes(DEVELOP_MODULES);
   const [answering, setAnswering] = useState(false);
   const [outcome, setOutcome] = useState<"expired" | "failed" | null>(null);
@@ -110,7 +111,7 @@ export function AllowAgentPage({ signedRequest }: Props) {
           <p role="note" className="rounded-lg border px-3 py-2.5 text-sm">
             {t("mcpAgents.allow.replaces", {
               client: replaced.clientName ?? t("mcpAgents.allow.unnamedClient"),
-              date: dayAndMonthOf(replaced.connectedAt),
+              date: dayMonthYear(calendarDayOf(new Date(replaced.connectedAt))),
             })}
           </p>
         )}
@@ -166,12 +167,6 @@ async function signInAsSomeoneElse(signedRequest: string): Promise<boolean> {
   if (!(await signOut())) return false;
   window.location.assign(`/api/auth/agent/sign-in?${signedRequest}`);
   return true;
-}
-
-function dayAndMonthOf(dateTime: string): string {
-  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(
-    new Date(dateTime),
-  );
 }
 
 /** The operation only the owner profile holds today: the person may have their agent build modules. */

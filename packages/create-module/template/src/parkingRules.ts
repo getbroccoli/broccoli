@@ -10,6 +10,3 @@ export const parkingRules = pgTable("parking_rules", {
   name: text("name").notNull().default("Parking rules"),
   askToConfirm: boolean("ask_to_confirm").notNull().default(true),
 });
-
-/** A rules row. */
-export type Rules = typeof parkingRules.$inferSelect;

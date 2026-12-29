@@ -72,13 +72,11 @@ const REVIEW = {
   step: "IMPORT",
 } as const satisfies PageDefinition;
 // Modules' own pages and Who come after Approve, so they belong to the server step of setup's last page.
-const WHO_SELF_HOSTED = {
+const WHO = {
   id: "who",
   title: t("setup.who.step"),
   path: "/setup/who",
-  step: "OWNER",
-} as const satisfies PageDefinition;
-const WHO_WITH_OWNER = { ...WHO_SELF_HOSTED, step: "READY" } as const satisfies PageDefinition;
+} as const satisfies Omit<PageDefinition, "step">;
 // Gathering and review, and Setup AI before them, belong to the server's `import` step, until Approve.
 const PEOPLE = {
   id: "people",
@@ -241,22 +239,22 @@ function stepsOf({
   demo,
   modulePages,
 }: SetupFlow): readonly (PageDefinition | StepDefinition)[] {
-  // On the Fresh company path, Start leads straight to the owner or ready page, so Back from
-  // them must land on Start and reopen the review.
-  const start = fresh ? { ...START, reopensAt: hasOwner ? "READY" : "OWNER" } : START;
+  const last = hasOwner ? READY : OWNER;
+  // On the Fresh company path, Start approves an import without people, so Setup AI belongs to the
+  // last server step, and Back from it must land on Start and reopen the review.
+  const start = fresh ? { ...START, reopensAt: last.step } : START;
   // The demo opens straight from How to start, so nothing after it belongs to setup.
   if (demo) {
     return [COMPANY, start];
   }
+  // A sandbox makes no AI decisions, so it has nothing to set up here.
+  const ai = mode === "SANDBOX" ? [] : [AI];
   // Fresh lists the pages the owner sees alone: no import, modules or Who page.
   if (fresh) {
-    return hasOwner ? [COMPANY, start, READY] : [COMPANY, start, OWNER];
+    return [COMPANY, start, ...ai.map((page) => ({ ...page, step: last.step })), last];
   }
-  const importStep = mode === "SELF_HOSTED" ? [AI, PEOPLE] : [PEOPLE];
-  const first = [COMPANY, start, ...importStep];
-  const own = modulePages.map((page) => ({ ...page, step: hasOwner ? "READY" : "OWNER" }) as const);
-  const who = [hasOwner ? WHO_WITH_OWNER : WHO_SELF_HOSTED];
-  return hasOwner ? [...first, ...own, ...who, READY] : [...first, ...own, ...who, OWNER];
+  const own = modulePages.map((page) => ({ ...page, step: last.step }));
+  return [COMPANY, start, ...ai, PEOPLE, ...own, { ...WHO, step: last.step }, last];
 }
 
 function pagesOf(flow: SetupFlow): readonly PageDefinition[] {
@@ -285,5 +283,26 @@ function stepState(indexes: number[], currentIndex: number): StepState {
 }
 
 function loginRedirect(href: string) {
-  return redirect({ to: "/login", search: { redirect: href }, replace: true });
+  const url = new URL(href, "http://localhost");
+  if (keepsSearchQuery(url.pathname)) {
+    return redirect({ to: "/login", search: { redirect: href }, replace: true });
+  }
+  url.searchParams.delete("q");
+  url.searchParams.delete("after");
+  return redirect({
+    to: "/login",
+    search: { redirect: `${url.pathname}${url.search}${url.hash}` },
+    replace: true,
+  });
+}
+
+/** Built-in lists whose own search keeps `q` and its cursor across sign-in. */
+function keepsSearchQuery(pathname: string): boolean {
+  return (
+    pathname === "/people" ||
+    pathname.startsWith("/people/") ||
+    pathname === "/documents" ||
+    pathname.startsWith("/documents/") ||
+    pathname.startsWith("/setup/import")
+  );
 }

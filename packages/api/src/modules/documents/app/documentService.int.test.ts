@@ -74,7 +74,7 @@ test("lists every employee category in order, newest document first, and whether
   const listed = await documents.listFor(admin, ana);
 
   expect(listed!.canAdd).toBe(true);
-  expect(listed!.categories.map(({ category }) => category)).toEqual([
+  expect(listed!.categories.map(({ category: { key, name } }) => ({ key, name }))).toEqual([
     { key: "contract", name: "Contract" },
     { key: "right_to_work", name: "Right to work" },
     { key: "identity", name: "Identity" },
@@ -156,9 +156,9 @@ test("refuses a category that is unknown or a company category", async ({ orm, s
   const documents = documentService(orm);
 
   for (const category of ["policies", "handbook", "custom.x"]) {
-    await expect(documents.authorizeAdd(admin, ana, category)).rejects.toMatchObject(
-      unknownCategory,
-    );
+    await expect(
+      documents.authorizeAdd(admin, { employeeId: ana, category }),
+    ).rejects.toMatchObject(unknownCategory);
     await expect(
       documents.add(admin, { ...contractDocument(ana), category }),
     ).rejects.toMatchObject(unknownCategory);
@@ -194,7 +194,9 @@ test("refuses adding for an employee that does not exist", async ({ orm, seed })
   const { admin } = await documentPeople(orm, seed);
   const documents = documentService(orm);
 
-  await expect(documents.authorizeAdd(admin, MISSING_EMPLOYEE, "contract")).rejects.toMatchObject({
+  await expect(
+    documents.authorizeAdd(admin, { employeeId: MISSING_EMPLOYEE, category: "contract" }),
+  ).rejects.toMatchObject({
     code: "NOT_FOUND",
   });
   await expect(documents.add(admin, contractDocument(MISSING_EMPLOYEE))).rejects.toMatchObject({

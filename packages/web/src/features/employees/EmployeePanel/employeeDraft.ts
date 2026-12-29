@@ -10,6 +10,7 @@ export const EMPLOYEE_FIELD_KEYS = [
   "department",
   "manager",
   "startDate",
+  "endDate",
   "permissionProfiles",
 ] as const;
 

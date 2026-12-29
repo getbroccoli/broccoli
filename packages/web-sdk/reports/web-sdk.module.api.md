@@ -14,11 +14,25 @@ import { SearchMiddleware } from '@tanstack/react-router';
 
 // @public
 interface AgentPart {
-    abilities: string[];
-    change: string;
-    prompts: string[];
+    // @deprecated (undocumented)
+    abilities?: string[];
+    change?: string;
+    // @deprecated (undocumented)
+    prompts?: string[];
     toolLabels: Record<string, string>;
-    writePromise: string;
+    writePromise?: string;
+}
+
+// @public
+interface ApprovalPreviewPart {
+    component: ComponentType<ApprovalPreviewProps>;
+    recordType: string;
+}
+
+// @public (undocumented)
+interface ApprovalPreviewProps {
+    // (undocumented)
+    recordId: string;
 }
 
 // @public
@@ -86,9 +100,15 @@ export interface MenuItem {
     // (undocumented)
     label: string;
     operation?: string;
+    requiresProfile?: string;
+    // @deprecated (undocumented)
+    section?: MenuSection;
     // (undocumented)
     to: LinkProps["to"];
 }
+
+// @public @deprecated (undocumented)
+type MenuSection = "MAIN" | "MANAGEMENT";
 
 // @public
 interface ModuleSetupPage {
@@ -120,6 +140,11 @@ interface PersonHistoryPart {
     changedAs: (change: HistoryChange) => string | null;
     fields: string[];
 }
+
+// @public
+type PersonRemovalPart = ComponentType<{
+    employee: PersonTabPerson;
+}>;
 
 // @public
 interface PersonTabPart {
@@ -314,6 +339,7 @@ export interface WebModuleParts {
     // (undocumented)
     agent?: AgentPart;
     appMenu?: MenuItem[];
+    approvalPreviews?: readonly ApprovalPreviewPart[];
     // (undocumented)
     employmentTerms?: EmploymentTermsPart;
     historyCauses?: HistoryCausesPart;
@@ -321,6 +347,7 @@ export interface WebModuleParts {
     personCache?: PersonCachePart;
     // (undocumented)
     personHistory?: PersonHistoryPart;
+    personRemoval?: PersonRemovalPart;
     personTabs?: readonly PersonTabPart[];
     settingsMenu?: MenuItem[];
     // (undocumented)

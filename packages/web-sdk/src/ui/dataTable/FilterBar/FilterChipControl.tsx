@@ -15,6 +15,9 @@ type Props = {
   chip: FilterChip;
   field: FilterField | undefined;
   available: boolean;
+  /** Whether the value picker is open. */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onChange: (chip: FilterChip) => void;
   onRemove: () => void;
   text: FilterBarText;
@@ -27,6 +30,8 @@ export function FilterChipControl({
   chip,
   field,
   available,
+  open,
+  onOpenChange,
   onChange,
   onRemove,
   text,
@@ -54,10 +59,8 @@ export function FilterChipControl({
 
   const label = field?.label ?? chip.field;
   return (
-    <span className="inline-flex max-w-full items-center rounded-[7px] border border-border text-xs">
-      <span className="truncate rounded-l-[7px] bg-muted/60 px-2 py-1 text-foreground/70">
-        {label}
-      </span>
+    <span className="inline-flex max-w-full items-center rounded-[7px] border border-border bg-muted/40 text-xs">
+      <span className="truncate px-2 py-1 text-foreground/70">{label}</span>
       {available && field ? (
         <>
           <DropdownMenu>
@@ -84,6 +87,8 @@ export function FilterChipControl({
               field={field}
               chip={chip}
               draft={draft}
+              open={open}
+              onOpenChange={onOpenChange}
               onChange={(next) => {
                 if (chip.operator === "contains" && typeof next === "string") setDraft(next);
                 else onChange({ ...chip, value: next });

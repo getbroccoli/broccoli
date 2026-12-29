@@ -35,12 +35,19 @@ export interface Task {
 }
 
 /** What a task asks its assignee to give when they mark it done; processes copy it from a step. */
-export interface TaskResultForm {
-  /** Only `choice` now; a `text` kind can come later. */
+export type TaskResultForm = ChoiceTaskResultForm | ItemsTaskResultForm;
+
+/** A choice between options a process declared. */
+export interface ChoiceTaskResultForm {
   kind: "choice";
   /** `buttons` in the task's header, at most three; `choices` as a list in its body. */
   display: "buttons" | "choices";
   options: TaskResultOption[];
+}
+
+/** A form whose rows are the request's items, each approved or rejected on its own. */
+export interface ItemsTaskResultForm {
+  kind: "items";
 }
 
 /** One answer a form offers; features match its `code`, never its label. */
@@ -55,3 +62,16 @@ export interface TaskResult {
   code: string;
   comment: string | null;
 }
+
+/** One item's answer in an item decision. */
+export type TaskItemDecisionCode = "approved" | "rejected";
+
+/** One item's stored answer. */
+export interface TaskItemResult {
+  position: number;
+  code: TaskItemDecisionCode;
+  comment: string | null;
+}
+
+/** The longest comment a result or an item reason keeps. */
+export const MAX_RESULT_COMMENT_LENGTH = 2000;

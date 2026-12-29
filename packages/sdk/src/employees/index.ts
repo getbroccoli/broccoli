@@ -43,6 +43,7 @@ export type {
   TermsMovePreview,
   TrustedEmployees,
 } from "./employeesHandle";
+export type { Location } from "./locationName";
 export type { OwnStretch } from "./ownStretches";
 export type { PersonTimeline, PersonVersion } from "./personTimeline";
 export type { StandardWorkingWeek } from "./standardWorkingWeek";

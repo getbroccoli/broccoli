@@ -1,15 +1,10 @@
 import { utcDay } from "./calendarDay";
 
-// Formatted in UTC from a UTC timestamp, so no time zone moves the calendar day.
-const calendarDateFormat = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "short",
-  timeZone: "UTC",
-});
+const formatters = new Map<string, Intl.DateTimeFormat>();
 
-/** Formats a `YYYY-MM-DD` calendar date for display as DD/MM/YYYY. */
+/** A `YYYY-MM-DD` value as every screen shows it, "11 Dec 2026"; null without one. */
 export function formatCalendarDate(value: string | null): string | null {
-  if (!value) return null;
-  return calendarDateFormat.format(utcDay(value));
+  return value ? dayMonthYear(value) : null;
 }
 
 /** A booking's dates with their year: "7–9 Dec 2026", or "30 Dec 2026 – 4 Jan 2027" across years. */
@@ -45,9 +40,14 @@ export function dateRange(from: string, until: string): string {
   return `${format(from, { day: "numeric", month: "short" })} – ${format(until, { day: "numeric", month: "short" })}`;
 }
 
+// In UTC from a UTC timestamp, so no time zone moves the calendar day.
 function format(date: string, options: Intl.DateTimeFormatOptions): string {
+  const key = JSON.stringify(options);
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" });
+    formatters.set(key, formatter);
+  }
   // en-GB puts a comma after the weekday; the copy reads "Tue 8 Dec".
-  return new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" })
-    .format(utcDay(date))
-    .replace(",", "");
+  return formatter.format(utcDay(date)).replace(",", "");
 }

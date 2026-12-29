@@ -31,6 +31,7 @@ export async function expectHistoryReplaysTo(orm: Orm, employeeId: string): Prom
     email: null,
     jobTitle: null,
     startDate: null,
+    endDate: null,
     manager: null,
     location: null,
   };
@@ -44,6 +45,7 @@ export async function expectHistoryReplaysTo(orm: Orm, employeeId: string): Prom
   const employees = employeeServices(orm);
   const employee = await employees.readEmployee(OWNER, employeeId);
   const startDates = await employees.readStartDates(OWNER, [employeeId]);
+  const endDates = await employees.readEndDates(OWNER, [employeeId]);
   const managers = await employees.readManagers(OWNER, [employeeId]);
   expect(replayed).toEqual({
     firstName: employee?.firstName ?? null,
@@ -51,6 +53,7 @@ export async function expectHistoryReplaysTo(orm: Orm, employeeId: string): Prom
     email: employee?.email ?? null,
     jobTitle: employee?.jobTitle ?? null,
     startDate: startDates.get(employeeId) ?? null,
+    endDate: endDates.get(employeeId) ?? null,
     manager: managers.get(employeeId)?.id ?? null,
     location: employee?.locationId ?? null,
   });

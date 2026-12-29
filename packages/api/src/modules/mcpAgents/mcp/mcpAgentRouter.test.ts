@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 
 import type { AgentActivityService } from "../../../core/agentAccess";
 import { createLogger } from "../../../core/logger";
+import { noAgentOperations } from "#test/support";
 import type { McpAgentToolService } from "../app";
 import { mcpAgentRouter } from "./mcpAgentRouter";
 
@@ -21,6 +22,7 @@ it("refuses a module's tool named like another, which would change that tool's s
             part: { scopes: { show_approval: { scope: "broccoli:read" } }, register: () => {} },
           },
         ],
+        operations: noAgentOperations,
         activity: {} as AgentActivityService,
         logger: createLogger("silent"),
       },

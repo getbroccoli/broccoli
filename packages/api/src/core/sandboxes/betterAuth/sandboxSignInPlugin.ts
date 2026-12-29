@@ -71,7 +71,7 @@ async function exchangeTicket(
   raw: unknown,
   options: SandboxSignInOptions,
   kind?: "OPEN" | "SWITCH",
-) {
+): Promise<Response> {
   try {
     const ticket = typeof raw === "string" ? readSandboxTicket(raw, options.sandboxKey) : null;
     if (!ticket || (kind && ticket.personName !== undefined)) return refused();

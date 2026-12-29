@@ -18,7 +18,8 @@ test("opening the ready managed agent run advances its last use", async ({ live 
 
   now = openedAt;
   const { url } = await service.openTicket(live.agent, { sandboxId }, origin);
-  expect(new URL(url).origin).toBe(sites.AGENT.fixedOrigin);
+  expect(url).not.toBeNull();
+  expect(new URL(url!).origin).toBe(sites.AGENT.fixedOrigin);
   expect((await service.read(live.owner, sandboxId)).lastUsedAt).toEqual(openedAt);
 });
 

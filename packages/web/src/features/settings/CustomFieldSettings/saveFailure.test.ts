@@ -32,3 +32,18 @@ it("says the profile is deactivated or the field inactive when either is", () =>
   expect(unsentProfileMessage({ label: "HR", active: false }, true)).toBe(inactive);
   expect(unsentProfileMessage({ label: "HR", active: true }, false)).toBe(inactive);
 });
+
+it("says a rule must name a field that decides, and that a deciding field takes no rule", () => {
+  const params = { label: "Visa expiry", record: "People" };
+  const refused = (code: string) => ({
+    __typename: "InvalidInputError",
+    fields: [{ field: "shownWhen", code }],
+  });
+
+  expect(footerErrorMessage(refused("invalid"), null, params)).toBe(
+    "Pick a choice or link field, and tick values it offers.",
+  );
+  expect(footerErrorMessage(refused("in_use"), null, params)).toBe(
+    "Another field shows only by this one, so this one can't have a rule.",
+  );
+});

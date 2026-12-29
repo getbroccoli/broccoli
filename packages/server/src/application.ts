@@ -32,6 +32,7 @@ import { timeOffSandboxSeed } from "@getbroccoli/module-time-off";
 
 import { optionalModules } from "./modules";
 
+// eslint-disable-next-line broccoli/max-lines-per-function -- the composition root: it wires and starts each part in order.
 export async function startApplication(entryUrl: string) {
   const env = loadEnv();
   const logger = createLogger(env.logLevel);
@@ -141,6 +142,7 @@ export async function startApplication(entryUrl: string) {
     process.exit();
   }
   const server = await startServer(env, logger, composeModules, {
+    release,
     slots: sandboxSlots?.slots,
     afterStop: cleanLiveStaging,
     recordFailedStart: (orm, error) =>

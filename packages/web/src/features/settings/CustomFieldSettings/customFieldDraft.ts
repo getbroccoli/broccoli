@@ -7,6 +7,9 @@ import type {
 
 import type { SensitiveFieldChoice } from "../PermissionSettings/sensitiveFieldChoice";
 
+/** A field's "Show only when" rule: the controlling field and the values that show the field. */
+export type ShownWhenDraft = { field: string; values: string[] };
+
 /** One option as the drawers edit it: its id is null until the field is saved. */
 export type CustomFieldOptionDraft = { id: string | null; label: string; active: boolean };
 
@@ -21,6 +24,8 @@ export type CustomFieldDraft = {
   /** The sensitive choice of each profile the drawer lists, by its key. */
   profiles: Record<string, SensitiveFieldChoice>;
   options: CustomFieldOptionDraft[];
+  /** Null shows the field always. */
+  shownWhen: ShownWhenDraft | null;
 };
 
 /** A saved field the draft starts from. */
@@ -33,6 +38,7 @@ export type SavedCustomField = {
   active: boolean;
   sensitive: boolean;
   options: readonly { id: string; label: string; active: boolean }[];
+  shownWhen?: ShownWhenDraft | null;
 };
 
 /** One save the drawer runs, in order: the field, or one profile's new choice. */
@@ -52,6 +58,7 @@ export const NEW_CUSTOM_FIELD_DRAFT: CustomFieldDraft = {
   sensitive: false,
   profiles: {},
   options: [],
+  shownWhen: null,
 };
 
 /** The draft of a saved field, with its options and the profiles' choices as they stand. */
@@ -68,6 +75,10 @@ export function customFieldDraftOf(
     sensitive: saved.sensitive,
     profiles: { ...profiles },
     options: saved.options.map(({ id, label, active }) => ({ id, label, active })),
+    // Only the rule's own keys: the cache's __typename would make the update input invalid.
+    shownWhen: saved.shownWhen
+      ? { field: saved.shownWhen.field, values: [...saved.shownWhen.values] }
+      : null,
   };
 }
 
@@ -86,6 +97,7 @@ export function customFieldCreateInput(
     ...(draft.type === "CHOICE" && {
       options: draft.options.map(({ label }) => ({ label })),
     }),
+    ...(draft.shownWhen && { shownWhen: draft.shownWhen }),
   };
 }
 
@@ -124,12 +136,38 @@ export function customFieldUpdateInput(
     );
     changed = true;
   }
+  if (!sameShownWhen(saved.shownWhen ?? null, draft.shownWhen)) {
+    changes.shownWhen = draft.shownWhen;
+    changed = true;
+  }
   return changed ? changes : null;
 }
 
 /** Whether a new field can be saved: it needs a label with more than spaces. */
 export function canSaveNew(draft: CustomFieldDraft): boolean {
   return draft.label.trim() !== "";
+}
+
+/** The changes a drawer would discard: the field and the profiles' choices, or 1 for a new field typed into. */
+export function changeCount(
+  saved: SavedCustomField | null,
+  draft: CustomFieldDraft,
+  savedProfiles: Record<string, SensitiveFieldChoice>,
+): number {
+  if (!saved) return sameDraft(draft, NEW_CUSTOM_FIELD_DRAFT) ? 0 : 1;
+  return (
+    Number(customFieldUpdateInput(saved, draft) !== null) +
+    Number(!sameProfileChoices(draft.profiles, savedProfiles))
+  );
+}
+
+/** Whether the drawer may save: a change to a saved field, or a new field with a label, and a rule only once it ticks a value. */
+export function canSave(
+  draft: CustomFieldDraft,
+  drawer: { saved: boolean; changes: number },
+): boolean {
+  const ready = drawer.saved ? drawer.changes > 0 : canSaveNew(draft);
+  return ready && draft.shownWhen?.values.length !== 0;
 }
 
 /** Whether two drafts hold the same values, so a drawer knows it has nothing to discard. */
@@ -142,7 +180,8 @@ export function sameDraft(left: CustomFieldDraft, right: CustomFieldDraft): bool
     left.active === right.active &&
     left.sensitive === right.sensitive &&
     sameProfileChoices(left.profiles, right.profiles) &&
-    sameOptions(left.options, right.options)
+    sameOptions(left.options, right.options) &&
+    sameShownWhen(left.shownWhen, right.shownWhen)
   );
 }
 
@@ -242,5 +281,15 @@ function sameOptions(
         option.label === draft[index]?.label &&
         option.active === draft[index]?.active,
     )
+  );
+}
+
+/** Whether two rules name the same field and the same values, in any order. */
+function sameShownWhen(left: ShownWhenDraft | null, right: ShownWhenDraft | null): boolean {
+  if (left === null || right === null) return left === right;
+  return (
+    left.field === right.field &&
+    left.values.length === right.values.length &&
+    left.values.every((value) => right.values.includes(value))
   );
 }

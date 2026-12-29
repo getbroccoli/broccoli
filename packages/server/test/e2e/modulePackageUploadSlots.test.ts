@@ -25,6 +25,8 @@ test("a third upload can retry once the two admitted uploads finish", async ({
   orm,
 }) => {
   const links = await Promise.all([1, 2, 3].map(() => uploadLink(env, slotAgent.accessToken)));
+  const admitted = links.slice(0, 2);
+  const sides = admitted.map((link) => serverSideOf(link.ticket));
   const uploads: Promise<Response>[] = [];
   await orm
     .transaction(async (tx) => {
@@ -33,21 +35,8 @@ test("a third upload can retry once the two admitted uploads finish", async ({
         .from(user)
         .where(eq(user.id, slotAgent.user.id))
         .for("update");
-      const {
-        rows: [row],
-      } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
-      for (const link of links.slice(0, 2))
-        uploads.push(uploadPackage(link.url, link.ticket, bytes));
-      await expect
-        .poll(
-          async () =>
-            (
-              await orm.execute<{ n: number }>(
-                sql`select count(*)::int as n from pg_stat_activity where datname=current_database() and wait_event_type='Lock' and query ilike '%for update%' and pid<>${row!.pid}`,
-              )
-            ).rows[0]!.n,
-        )
-        .toBe(2);
+      for (const link of admitted) uploads.push(uploadPackage(link.url, link.ticket, bytes));
+      await expectStoring(sides);
       const third = links[2]!;
       const busy = await uploadPackage(third.url, third.ticket, bytes);
       expect(busy.status).toBe(503);
@@ -84,15 +73,6 @@ test("aborting an admitted upload frees its slot while another upload is still a
       } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
       pending = uploadPackage(active!.url, active!.ticket, bytes);
       await expectBlockedBy(orm, row!.pid);
-      const tryNext = async () => {
-        const response = await uploadPackage(
-          next!.url,
-          next!.ticket,
-          Buffer.from("service request"),
-        );
-        await response.text();
-        return response.status;
-      };
       const controller = new AbortController();
       const body = new PassThrough();
       const requests = channel("http.server.request.start");
@@ -107,14 +87,14 @@ test("aborting an admitted upload frees its slot while another upload is still a
         body.write(bytes.subarray(0, 1));
         // The server reads this byte only after the upload holds its slot.
         await expect.poll(() => incoming?.readableDidRead).toBe(true);
-        expect(await tryNext()).toBe(503);
+        expect(await admissionOf(next!)).toBe(503);
       } finally {
         requests.unsubscribe(observe);
         controller.abort();
         body.destroy();
         await expect(abort).rejects.toMatchObject({ name: "AbortError" });
       }
-      await expect.poll(tryNext).toBe(400);
+      await expect.poll(() => admissionOf(next!)).toBe(415);
     })
     .finally(async () => {
       await Promise.allSettled([pending]);
@@ -163,6 +143,7 @@ test("an upload whose client leaves while it is stored keeps its slot until stor
     [1, 2, 3, 4].map(() => uploadLink(env, slotAgent.accessToken)),
   );
   const leaving = serverSideOf(gone!.ticket);
+  const remaining = serverSideOf(staying!.ticket);
   const controller = new AbortController();
   let stays!: Promise<Response>;
   await orm.transaction(async (tx) => {
@@ -170,7 +151,7 @@ test("an upload whose client leaves while it is stored keeps its slot until stor
     await tx.select({ id: user.id }).from(user).where(eq(user.id, slotAgent.user.id)).for("update");
     const abort = uploadPackage(gone!.url, gone!.ticket, bytes, {}, controller.signal);
     stays = uploadPackage(staying!.url, staying!.ticket, bytes);
-    await expect.poll(() => waitingOnLocks(orm)).toBe(2);
+    await expectStoring([leaving, remaining]);
     controller.abort();
     await expect(abort).rejects.toMatchObject({ name: "AbortError" });
     await expect.poll(() => leaving.request()?.destroyed).toBe(true);
@@ -179,9 +160,7 @@ test("an upload whose client leaves while it is stored keeps its slot until stor
     expect(busy.status).toBe(503);
   });
   expect((await stays).status).toBeOneOf([200, 201]);
-  await expect
-    .poll(async () => (await uploadPackage(later!.url, later!.ticket, bytes)).status)
-    .toBe(200);
+  await expect.poll(() => admissionOf(later!)).toBe(415);
 });
 
 /** The server's side of the upload with this ticket, once it arrives. */
@@ -200,6 +179,26 @@ function serverSideOf(ticket: string) {
   return { request: () => request };
 }
 
+/**
+ * Waits until the server has each upload's whole body: it reads a body only once the upload holds
+ * a slot, and starts storing as the body ends, before the slow reading of its manifest.
+ */
+async function expectStoring(sides: ReturnType<typeof serverSideOf>[]) {
+  await expect.poll(() => sides.every((side) => side.request()?.readableEnded)).toBe(true);
+}
+
+/**
+ * 503 while every slot is taken, else 415: an admitted upload with an encoded body is refused at
+ * once, before any manifest is read or its ticket used.
+ */
+async function admissionOf(link: { url: string; ticket: string }) {
+  const response = await uploadPackage(link.url, link.ticket, Buffer.from("probe"), {
+    "content-encoding": "gzip",
+  });
+  await response.text();
+  return response.status;
+}
+
 /** Starts the uploads while the person's row is locked, so both are admitted and waiting at once. */
 async function storingTogether(
   env: { url: string },
@@ -207,20 +206,14 @@ async function storingTogether(
   userId: string,
   links: { url: string; ticket: string }[],
 ) {
+  const sides = links.map((link) => serverSideOf(link.ticket));
   const uploads: Promise<Response>[] = [];
   await orm.transaction(async (tx) => {
     await tx.select({ id: user.id }).from(user).where(eq(user.id, userId)).for("update");
     for (const link of links) uploads.push(uploadPackage(link.url, link.ticket, bytes));
-    await expect.poll(() => waitingOnLocks(orm)).toBe(links.length);
+    await expectStoring(sides);
   });
   return (await Promise.all(uploads)).map((response) => response.status).sort();
-}
-
-async function waitingOnLocks(orm: Parameters<typeof expectBlockedBy>[0]) {
-  const { rows } = await orm.execute<{ n: number }>(
-    sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
-  );
-  return rows[0]!.n;
 }
 
 async function connectionUsedAt(orm: Parameters<typeof expectBlockedBy>[0], userId: string) {

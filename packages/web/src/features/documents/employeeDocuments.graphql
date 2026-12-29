@@ -6,7 +6,9 @@ fragment DocumentRow on Document {
   category {
     key
     name
+    visibility
   }
+  folderId
   sizeBytes
   mimeType
   opensInline
@@ -21,6 +23,23 @@ fragment DocumentRow on Document {
     canUpdate
     canDelete
   }
+  visibility
+  canChangeVisibility
+  labels {
+    id
+  }
+}
+
+# A folder as the Documents section lists it; every folder change's payload selects it too.
+fragment DocumentFolderRow on DocumentFolder {
+  id
+  name
+  parentId
+  createdAt
+  access {
+    canUpdate
+    canDelete
+  }
 }
 
 query CompanyDocuments {
@@ -30,6 +49,13 @@ query CompanyDocuments {
       category {
         key
         name
+        sensitive
+        general
+        visibility
+      }
+      canAdd
+      folders {
+        ...DocumentFolderRow @unmask
       }
       documents {
         ...DocumentRow @unmask
@@ -42,12 +68,21 @@ query EmployeeDocuments($id: ID!) {
   employee(id: $id) {
     id
     firstName
+    lastName
     documents {
       canAdd
       categories {
         category {
           key
           name
+          sensitive
+          general
+          visibility
+        }
+        canAdd
+        canChooseVisibility
+        folders {
+          ...DocumentFolderRow @unmask
         }
         documents {
           ...DocumentRow @unmask
@@ -105,6 +140,108 @@ mutation DeleteDocument($input: DeleteDocumentInput!) {
   documents {
     deleteDocument(input: $input) {
       deletedDocumentId
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation CreateDocumentFolder($input: CreateDocumentFolderInput!) {
+  documents {
+    createDocumentFolder(input: $input) {
+      folder {
+        ...DocumentFolderRow @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation RenameDocumentFolder($input: RenameDocumentFolderInput!) {
+  documents {
+    renameDocumentFolder(input: $input) {
+      folder {
+        ...DocumentFolderRow @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation MoveDocumentFolder($input: MoveDocumentFolderInput!) {
+  documents {
+    moveDocumentFolder(input: $input) {
+      folder {
+        ...DocumentFolderRow @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation DeleteDocumentFolder($input: DeleteDocumentFolderInput!) {
+  documents {
+    deleteDocumentFolder(input: $input) {
+      deletedFolderId
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation SetDocumentVisibility($input: SetDocumentVisibilityInput!) {
+  documents {
+    setDocumentVisibility(input: $input) {
+      document {
+        ...DocumentRow @unmask
+      }
       error {
         __typename
         ... on Error {

@@ -59,6 +59,7 @@ test("shows the result and comment when the task has a result", () => {
 
 const values = {
   result: null,
+  details: [],
   outcome: null,
   recipientEmail: "sam@example.com",
   linkOrigin: "https://broccoli.example.com",

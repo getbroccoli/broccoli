@@ -93,7 +93,7 @@ test("invariant: corrected starts and patterns converge with a fresh person's fi
               number,
               number,
             ],
-            bankHolidayCalendar: "england_and_wales",
+            bankHolidayCalendar: "GB-ENG",
           });
           finalVersionId = pattern.versionId;
           await employees.updateEmployee(OWNER, { id: employee.id, startDate: change.startDate });

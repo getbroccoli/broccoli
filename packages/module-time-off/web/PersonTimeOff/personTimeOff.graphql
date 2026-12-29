@@ -28,7 +28,18 @@ fragment PersonTimeOff_employee on Employee {
     allowanceId
     periodStart
     periodEnd
+    startsOn
     entitlement
+    carriedOver
+    carryOverExpiry {
+      days
+      date
+    }
+    nextCarryOver {
+      days
+      maxDays
+      expiresOn
+    }
     bankHolidays
     remaining
     used

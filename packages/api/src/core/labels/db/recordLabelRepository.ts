@@ -1,4 +1,4 @@
-import { count } from "drizzle-orm";
+import { count, notInArray } from "drizzle-orm";
 import { and, eq, inArray, ormOf, sql, type Orm, type Tx } from "@getbroccoli/sdk/db";
 import type { RecordType } from "@getbroccoli/sdk/records";
 
@@ -7,7 +7,8 @@ import { labels, recordLabels } from "./labelTable";
 
 export interface RecordLabelRepository {
   list(recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, StoredLabel[]>>;
-  countByLabel(): Promise<Map<string, number>>;
+  countByLabel(excluded: readonly RecordType[]): Promise<Map<string, number>>;
+  assignments(recordType: RecordType): Promise<{ recordId: string; labelId: string }[]>;
   add(recordType: RecordType, recordId: string, labelIds: readonly string[]): Promise<void>;
   remove(recordType: RecordType, recordId: string, labelIds: readonly string[]): Promise<void>;
   deleteRecords(recordType: RecordType, recordIds: readonly string[]): Promise<void>;
@@ -33,13 +34,19 @@ export function recordLabelRepository(database: Orm | Tx): RecordLabelRepository
       for (const { recordId, label } of rows) byId.get(recordId)!.push(label);
       return byId;
     },
-    countByLabel: async () => {
+    countByLabel: async (excluded) => {
       const rows = await db
         .select({ id: recordLabels.labelId, count: count() })
         .from(recordLabels)
+        .where(excluded.length ? notInArray(recordLabels.recordType, [...excluded]) : undefined)
         .groupBy(recordLabels.labelId);
       return new Map(rows.map(({ id, count }) => [id, count]));
     },
+    assignments: (recordType) =>
+      db
+        .select({ recordId: recordLabels.recordId, labelId: recordLabels.labelId })
+        .from(recordLabels)
+        .where(eq(recordLabels.recordType, recordType)),
     add: async (recordType, recordId, labelIds) => {
       if (!labelIds.length) return;
       await db

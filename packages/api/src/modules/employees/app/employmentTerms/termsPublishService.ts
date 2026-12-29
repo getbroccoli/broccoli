@@ -3,7 +3,7 @@ import { parseUuid } from "@getbroccoli/sdk";
 import { type CalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
-import type { SecurityContext } from "@getbroccoli/sdk/security";
+import type { ProfileDefinitions, SecurityContext } from "@getbroccoli/sdk/security";
 import {
   type AssignmentOwner,
   type Employee,
@@ -63,13 +63,16 @@ export function createTermsPublishService({
   transact,
   logger,
   termsParts,
+  profiles,
   today = todayInLondon,
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
   /** What other modules keep on terms, such as time off rules, published with the week. */
   termsParts: readonly TermsPartPort[];
+  /** The build's permission profiles, for the employees handle. */
+  profiles: ProfileDefinitions;
   today?: () => CalendarDate;
 }): TermsPublishService {
-  const employees = createEmployeesHandle({ orm });
+  const employees = createEmployeesHandle({ orm, profiles: () => profiles });
   const workingPatterns = createWorkingPatternService({ transact, logger, today });
   return {
     async readPublishSuggestions(ctx, input) {

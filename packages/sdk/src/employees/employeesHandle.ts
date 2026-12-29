@@ -1,7 +1,8 @@
 import type { CalendarDate } from "../dates";
 import type { Connection, PageArgs, Tx } from "../db";
-import type { SecurityContext } from "../security";
+import type { PermissionObject, RecordAction, SecurityContext } from "../security";
 import type { Employee, EmploymentPeriod } from "./employee";
+import type { Location } from "./locationName";
 import type { TermsSetup } from "./termsSetup";
 import type { WorkingWeek } from "./workingPattern";
 import type { TermsMembership } from "./workingPatternTimeline";
@@ -18,8 +19,30 @@ export interface Employees {
   read(ctx: SecurityContext, employeeIds: readonly string[]): Promise<Map<string, Employee>>;
   /** One page of the employees the caller may read, by name, optionally only those matching `search`. */
   list(ctx: SecurityContext, args: EmployeePageArgs): Promise<Connection<Employee>>;
+  /** Each company location among `locationIds`, by id, when the caller may read people; missing ids are left out. */
+  readLocations(
+    ctx: SecurityContext,
+    locationIds: readonly string[],
+  ): Promise<Map<string, Location>>;
   /**
-   * Sets up each nation's terms on its working week in the caller's transaction; refuses a caller
+   * Each readable employee's leaving day, the end of their latest employment, past or future, by the
+   * id asked for; employees not leaving, unreadable or missing are left out.
+   */
+  readLeavingDates(
+    ctx: SecurityContext,
+    employeeIds: readonly string[],
+  ): Promise<Map<string, CalendarDate>>;
+  /**
+   * The people among `employeeIds` whose end date the caller may see: the caller, everyone who
+   * reports up to them and anyone whose end date they may change. Ask before showing something that
+   * tells of a date still to come.
+   */
+  withReadableEndDate(
+    ctx: SecurityContext,
+    employeeIds: readonly string[],
+  ): Promise<ReadonlySet<string>>;
+  /**
+   * Sets up each holiday calendar's terms on its working week in the caller's transaction; refuses a caller
    * without setup access to manage the workspace.
    */
   setUpTerms(ctx: SecurityContext, tx: Tx, setup: TermsSetup): Promise<SetUpTerms>;
@@ -40,12 +63,23 @@ export interface TrustedEmployees {
   ): Promise<Map<string, TermsMembership[]>>;
   /** Everyone with a past, current or future membership of each of these terms, by terms id; ids that name no terms are left out. */
   readTermsMemberIds(termsIds: readonly string[]): Promise<Map<string, string[]>>;
-  /** Each employee's working weeks from `from` to `until`, by id: a new one wherever minutes or calendar change. */
+  /** Each employee's working weeks from `from` to `until`, by id: a new one wherever minutes or calendar change; with `move`, as they would be after it. */
   readWorkingWeeks(input: {
     employeeIds: readonly string[];
     from: CalendarDate;
     until: CalendarDate;
+    move?: TermsMovePreview;
   }): Promise<Map<string, WorkingWeek[]>>;
+  /**
+   * For each employee, the people whose permissions let them do `action` to that employee's
+   * records of `object`, by name: only people who can sign in and have not left. Their own
+   * records count, so leave the employee out to ask who else may.
+   */
+  readWhoMay(question: {
+    object: PermissionObject;
+    action: RecordAction;
+    employeeIds: readonly string[];
+  }): Promise<Map<string, Employee[]>>;
   /**
    * Locks the existing employees in id order until the transaction ends and returns their ids, so
    * work on them and employee changes take turns; missing ones are left out.

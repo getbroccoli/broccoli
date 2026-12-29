@@ -1,5 +1,6 @@
 import {
   allowanceService,
+  employeeServices,
   bookTimeOffService,
   expect,
   giveDefaultTermsStatutoryMinimum,
@@ -114,6 +115,45 @@ test.for(["self", "manager two levels up", "admin", "colleague"] as const)(
         { cause: "allowance_adjusted", comment: "Carry-over" },
         { cause: "time_off_turned_on" },
       ]);
+    }
+  },
+);
+
+test.for([
+  { reader: "a time off reader", cause: "daily_check", causeDate: null },
+  { reader: "the owner", cause: "end_date_changed", causeDate: "2026-06-30" },
+])(
+  "shows the end date correction to $reader as $cause",
+  async ({ reader, cause, causeDate }, { orm, seed, transact }) => {
+    const { employeeId, allowanceId, timeOffTypeId } = await seedAnnualLeaveAllowance(
+      orm,
+      seed,
+      transact,
+    );
+    await bookTimeOffService(orm).bookTimeOff(OWNER, {
+      employeeId,
+      timeOffTypeId,
+      startDate: "2026-08-03",
+      endDate: "2026-08-07",
+    });
+    const ana = await seed.employee({ firstName: "Ana" });
+    const ctx =
+      reader === "the owner"
+        ? OWNER
+        : signedIn(orm, {
+            employeeId: ana.id,
+            grants: [{ key: "read.time_off", object: "time_off", actions: ["read"], scope: "all" }],
+          });
+    await employeeServices(orm).updateEmployee(OWNER, { id: employeeId, endDate: "2026-06-30" });
+
+    const history = await allowanceService(orm).readAllowanceHistory(ctx, {
+      allowanceIds: [allowanceId],
+    });
+
+    const correction = history.get(allowanceId)?.[0];
+    expect(correction).toMatchObject({ cause, causeDate });
+    if (reader === "a time off reader") {
+      expect(correction?.bookedDays).toBeNull();
     }
   },
 );

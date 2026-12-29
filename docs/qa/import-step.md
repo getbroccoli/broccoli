@@ -4,14 +4,14 @@ A manual check of bringing people in from Slack during setup, on a development s
 
 ## Setup
 
-1. Run `pnpm dev` and follow [setup](setup.md) up to and including naming the company. Choose "Import your people" on "How to start" and "Continue"; on self-hosted, continue through Setup AI.
+1. Run `pnpm dev` and follow [setup](setup.md) up to and including naming the company. Choose "Import your people" on "How to start" and "Continue", then continue through Setup AI.
 2. Have a Slack workspace with a few members, including a bot and a guest, and an account that may install apps there.
 
 Instances connect through the relay at `SLACK_RELAY_URL`; the default needs no setting.
 
 ## Connect
 
-- [ ] The page is `/setup/import`, titled "Add your people", with "Setup Company" and "How to start" (and, self-hosted, "Setup AI") done and "Add your people" current.
+- [ ] The page is `/setup/import`, titled "Add your people", with "Setup Company", "How to start" and "Setup AI" done and "Add your people" current.
 - [ ] The Slack row reads "Import the members of your Slack workspace." with "Connect Slack".
 - [ ] "Connect Slack" opens Slack's consent screen for the workspace.
 - [ ] Allowing it returns to `/setup/import`, which imports the members by itself: the row shows "Importing…", then "<workspace> · N people" with "Refresh", where N counts the members with an email, without bots, apps, guests or deactivated accounts.
@@ -44,6 +44,7 @@ On any instance. A self-hosted one without `OPENROUTER_API_KEY` reads files thro
 - [ ] A CSV without a name or email column ends as an amber card "Couldn’t map it from masked rows" with "Retry", the text that AI can read the original file instead and where its personal details go, and "Read the original file".
 - [ ] When Broccoli AI refuses (its free period is over), the card shows the refusal's own words with "Retry".
 - [ ] "Remove" in a card's menu removes the card and its people.
+- [ ] The owner's connected agent adds the same CSV with `imports.addFile`, as [connect your agent](connect-your-agent.md#files) does: its card appears and reads the same people.
 - [ ] While a card reads "Reading columns…", the footer's button reads "Reading your files…" and is disabled; afterwards it reads "Review your people" again.
 
 ## Reading the original file
@@ -59,7 +60,7 @@ With Broccoli AI, then again with OpenRouter, on a self-hosted instance:
 
 ## Leaving the step
 
-- [ ] Before Slack or a file is imported, the footer shows only "Back"; it opens `/setup/ai` (self-hosted) or `/setup/start` (managed), with the company name filled in.
+- [ ] Before Slack or a file is imported, the footer shows only "Back"; it opens `/setup/ai`.
 - [ ] The page has no "Explore the demo" button: the demo starts on How to start.
 - [ ] Pressing Enter on the page never leaves it.
 - [ ] While a just-connected Slack is being imported and no people are in yet, the footer still shows only "Back".

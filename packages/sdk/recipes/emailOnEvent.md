@@ -59,16 +59,14 @@ export const emailAssigneeProcess: EventProcessDeclaration = {
   ],
 };
 
-/** The issue registration's `processes`: the employee field the step names. */
-export const issueProcesses: RecordProcessCapabilities = {
-  readSubjects: async (tx, ids) =>
-    new Map((await issuesByIds(tx, ids)).map(({ id }) => [id, null])),
+/** Employee hooks passed as `processes` to `storedRecordType`. It supplies `readSubjects`. */
+export const issueProcesses = {
   employeeFields: ["assignee"],
   readEmployees: async (tx, id) => {
     const [issue] = await issuesByIds(tx, [id]);
     return issue ? { assignee: issue.assigneeId } : null;
   },
-};
+} satisfies Omit<RecordProcessCapabilities, "readSubjects">;
 
 // In `create`'s return:
 //   triggeringEvents: { "acme.issues.issue_assigned": issueAssigned },

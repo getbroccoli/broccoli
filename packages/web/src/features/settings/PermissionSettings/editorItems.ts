@@ -1,10 +1,11 @@
 import { t } from "@/i18n";
 
+import { moduleOfId } from "./idWords";
 import { moduleSectionLabel } from "./moduleSectionLabel";
 import { objectLabel } from "./objectLabel";
 import { operationLabel } from "./operationLabels";
 import { SCOPE_LABELS } from "./profileCoverage";
-import type { Scope, Ticks } from "./profileGrid";
+import type { ProfileGrant, Scope, Ticks } from "./profileGrid";
 
 /** One item of the editor's left list: an object or an operation, and what the draft makes of it. */
 export type EditorItem = {
@@ -26,18 +27,23 @@ export type EditorSelection = Pick<EditorItem, "kind" | "key">;
 /** An operation as the catalog sends it. */
 type OperationEntry = { key: string; module: string | null; label: string | null };
 
-/** What the left list sums up: the draft's ticks per object, and the operations it allows. */
-type Draft = { ticks: Record<string, Ticks>; operations: readonly string[] };
+/** What the left list sums up: the draft's ticks per object, the operations it allows and its extra grants. */
+type Draft = {
+  ticks: Record<string, Ticks>;
+  operations: readonly string[];
+  extraGrants?: readonly ProfileGrant[];
+};
 
 // eslint-disable-next-line broccoli-modules/module-id -- the left list groups the catalog's objects by module, and the catalog sends none.
 const TIME_OFF_MODULE = "timeOff";
 
-/** The module each core object belongs to; an object missing here goes to Workspace. */
+/** The module each core object belongs to; a core object missing here goes to Workspace. */
 const OBJECT_MODULES: Readonly<Record<string, string>> = {
   employee: "employees",
   terms: "employees",
   time_off: TIME_OFF_MODULE,
   working_pattern: TIME_OFF_MODULE,
+  document: "documents",
 };
 
 /** The rows a summary names its widest from: Everyone, All reports, Direct reports, Everyone above them, Self. */
@@ -56,8 +62,11 @@ export function groupsOf(
   const groups = new Map(
     groupsOfCatalog(objects, operations).map((group) => [group.module, group]),
   );
+  const extraGrants = draft.extraGrants ?? [];
   for (const { object } of objects) {
-    groups.get(objectModule(object))?.items.push(objectItem(object, draft.ticks[object]));
+    groups
+      .get(objectModule(object))
+      ?.items.push(objectItem(object, draft.ticks[object], extraGrants));
   }
   for (const entry of operations) {
     groups.get(entry.module)?.items.push(operationItem(entry, draft.operations));
@@ -80,10 +89,9 @@ export function groupsOfCatalog(
   return [...new Set(modules)].map(groupOf);
 }
 
-/** Which group an object sits in: the module the core objects belong to, else Workspace. */
-// shortcut: objects carry no module; read it from the catalog once modules declare objects.
+/** Which group an object sits in: the module a core object belongs to or a module's own id names, else Workspace. */
 export function objectModule(object: string): string | null {
-  return OBJECT_MODULES[object] ?? null;
+  return OBJECT_MODULES[object] ?? moduleOfId(object);
 }
 
 function groupOf(module: string | null): EditorGroup {
@@ -92,9 +100,17 @@ function groupOf(module: string | null): EditorGroup {
   return { module, label, items: [] };
 }
 
-/** An object's item: no ticks read No access; otherwise its widest ticked row and how many others are ticked. */
-function objectItem(object: string, ticks: Ticks = {}): EditorItem {
-  const rows = WIDEST_FIRST.filter((scope) => (ticks[scope] ?? []).length > 0);
+/** An object's item: no ticks or extra grants read No access; otherwise its widest reached row and how many others are reached. */
+function objectItem(
+  object: string,
+  ticks: Ticks = {},
+  extraGrants: readonly ProfileGrant[] = [],
+): EditorItem {
+  const rows = WIDEST_FIRST.filter(
+    (scope) =>
+      (ticks[scope] ?? []).length > 0 ||
+      extraGrants.some((grant) => grant.object === object && grant.scope === scope),
+  );
   const widest = rows[0];
   return {
     kind: "object",

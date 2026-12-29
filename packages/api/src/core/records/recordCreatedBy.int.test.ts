@@ -7,6 +7,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 import { assert, onTestFinished } from "vitest";
 
 import {
+  companyService,
   createGraphqlContext,
   createLogger,
   employeeRepository,
@@ -24,7 +25,7 @@ import {
   createRecordHistoryReaderService,
   createRecordPortService,
 } from ".";
-import { createRecordFieldSaveOfManyService } from "./app";
+import { createCommitFieldSave, createRecordFieldSaveOfManyService } from "./app";
 import { createResolvers } from "./graphql";
 
 test("names the signed-in user who created the record row", async ({ orm, seed, transact }) => {
@@ -111,6 +112,12 @@ function recordCreation(creator: SecurityContext, transact: Transact) {
 async function readRecordCreator(orm: Orm, transact: Transact, viewer: SecurityContext) {
   const logger = createLogger("silent");
   const records = recordsHandle(orm, registry);
+  const commitFieldSave = createCommitFieldSave({
+    registry,
+    saveField: (ctx, tx, change) => records.saveField(ctx, tx, change),
+    transact,
+    logger,
+  });
   const server = new ApolloServer<GraphqlContext>({
     typeDefs: readFileSync(new URL("../../../schema.gen.graphql", import.meta.url), "utf8"),
     resolvers: createResolvers(registry, {
@@ -127,14 +134,14 @@ async function readRecordCreator(orm: Orm, transact: Transact, viewer: SecurityC
           ]),
         );
       },
-      saveField: (ctx, tx, input) => records.saveField(ctx, tx, input),
-      transact,
+      createRecord: (ctx, record) => transact((tx) => records.create(ctx, tx, record)),
+      commitFieldSave,
       fieldSavesOfMany: createRecordFieldSaveOfManyService({
-        saveField: (ctx, tx, input) => records.saveField(ctx, tx, input),
-        transact,
+        commitFieldSave,
         port: createRecordPortService(registry),
         logger,
       }),
+      companyCurrency: { read: (ctx) => companyService(orm).readCurrency(ctx) },
     }),
   });
   onTestFinished(() => server.stop());

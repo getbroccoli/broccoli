@@ -5,7 +5,7 @@ import {
   type OptionalModuleFieldsFragment,
 } from "@/__generated__/graphql";
 
-/** One optional module as Settings › Modules lists it. */
+/** One optional module as Settings › Manage modules lists it. */
 export type OptionalModule = OptionalModuleFieldsFragment;
 
 /** Puts a switched module's new state in the cached list, which shows it until Broccoli restarts. */

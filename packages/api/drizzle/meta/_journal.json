@@ -414,6 +414,146 @@
       "when": 1797255568961,
       "tag": "0058_module_off",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797270936022,
+      "tag": "0059_agent_token_permissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797283188891,
+      "tag": "0060_broccoli_updates",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1797391767057,
+      "tag": "0061_thick_mongu",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1797395933863,
+      "tag": "0062_round_piledriver",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1797413522608,
+      "tag": "0063_talented_stingray",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797432295688,
+      "tag": "0064_rainy_ultimates",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1797496101283,
+      "tag": "0065_romantic_tigra",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1797522443287,
+      "tag": "0066_approval_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797541711800,
+      "tag": "0068_receipt_reading",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1797580087002,
+      "tag": "0069_bank_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1797617916866,
+      "tag": "0070_exchange_rates",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1797886015151,
+      "tag": "0071_document_folders",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1797940120787,
+      "tag": "0072_list_view_layout",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798007367920,
+      "tag": "0073_document_visibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798033462898,
+      "tag": "0074_agent_activity_connection",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1798159812527,
+      "tag": "0075_list_view_based_on",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798180744488,
+      "tag": "0076_company_plugin_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1798231700889,
+      "tag": "0077_holiday_calendar_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798355713098,
+      "tag": "0078_process_builder",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798454891658,
+      "tag": "0079_record_exports",
+      "breakpoints": true
     }
   ]
 }

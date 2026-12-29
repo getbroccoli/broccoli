@@ -1,7 +1,7 @@
-import type { RecordType, RecordTypeRegistry } from "@getbroccoli/sdk/records";
-import type { ProfileDefinitions, RecordAction } from "@getbroccoli/sdk/security";
+import type { RecordProperty, RecordType, RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type { PermissionObject, ProfileDefinitions, RecordAction } from "@getbroccoli/sdk/security";
 
-import type { PermissionCatalog } from "../domain";
+import type { PermissionCatalog, PermissionObjectProperty } from "../domain";
 
 /** The stored field names a grant may keep though their fields are inactive, by kind. */
 export interface StillNamedFields {
@@ -16,10 +16,10 @@ interface ObjectRegistration {
 }
 
 /**
- * Every object Admin grants, with its actions and the fields a grant may name: its record type's
- * editable and sensitive fields now, and the stored ones `stillNamed` adds, so a grant keeps a field
- * that became inactive; `act_as` is offered only on employees. Read per call, so a field made
- * sensitive later shows without a restart.
+ * Every object Admin grants, with its actions, its registered property and the fields a grant may
+ * name: its record type's editable and sensitive fields now, and the stored ones `stillNamed` adds,
+ * so a grant keeps a field that became inactive; `act_as` is offered only on employees. Read per
+ * call, so a field made sensitive later shows without a restart.
  */
 export function permissionCatalog(
   definitions: ProfileDefinitions,
@@ -27,18 +27,16 @@ export function permissionCatalog(
   stillNamed?: (recordType: RecordType) => StillNamedFields,
 ): PermissionCatalog {
   const registrations = registrationsByObject(recordTypes);
-  const catalog = new Map<
-    string,
-    { actions: RecordAction[]; fields: string[]; sensitiveFields: string[] }
-  >();
+  const catalog = new Map<string, PermissionCatalog[string] & { actions: RecordAction[] }>();
   for (const grant of definitions.ADMIN.grants) {
-    // shortcut: the editor cannot show or save onlyRecords, so no custom profile or built-in edit
-    // holds a document grant.
-    if (grant.object === "document") continue;
+    // Bank details are granted only by code: built-in profiles and module core grants.
+    if (grant.object === "bank_account") continue;
     const registration = registrations.get(grant.object);
+    const property = permissionObjectProperty(recordTypes, grant.object);
     const entry = catalog.get(grant.object) ?? {
       actions: [],
       ...offeredFields(registration, stillNamed),
+      ...(property ? { property: { name: property.name } } : {}),
     };
     for (const action of grant.actions) {
       if (action === "act_as" && grant.object !== "employee") continue;
@@ -63,6 +61,45 @@ export function registrationsByObject(
     });
   }
   return byObject;
+}
+
+/**
+ * The property a permission object's record types agree on, or null when none registers one.
+ */
+export function permissionObjectProperty(
+  recordTypes: RecordTypeRegistry,
+  object: PermissionObject,
+): PermissionObjectProperty | null {
+  let property: RecordProperty | undefined;
+  for (const registration of Object.values(recordTypes)) {
+    if (!registration || !("permissions" in registration)) continue;
+    if (registration.permissions.object !== object) continue;
+    if (!registration.property) continue;
+    if (property && !sameProperty(property, registration.property)) {
+      throw new Error(`Permission object ${object} registers incompatible record properties.`);
+    }
+    property ??= registration.property;
+  }
+  if (!property) return null;
+  const { name, values, loadValues } = property;
+  return values === undefined ? { name, loadValues } : { name, values };
+}
+
+function sameProperty(left: RecordProperty, right: RecordProperty): boolean {
+  if (left.name !== right.name) return false;
+  if (left.values === undefined || right.values === undefined) {
+    return left.loadValues === right.loadValues;
+  }
+  if (left.values.length !== right.values.length) return false;
+  const remaining = [...right.values];
+  return left.values.every(({ value, label, sensitive }) => {
+    const index = remaining.findIndex(
+      (each) => each.value === value && each.label === label && each.sensitive === sensitive,
+    );
+    if (index < 0) return false;
+    remaining.splice(index, 1);
+    return true;
+  });
 }
 
 /** The ordinary and sensitive fields a grant may name: the record type's, and the stored inactive ones still named. */

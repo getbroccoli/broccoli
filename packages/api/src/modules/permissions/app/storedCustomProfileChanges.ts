@@ -6,12 +6,12 @@ import {
   type StoredGrant,
   type StoredPermissionProfile,
 } from "../../../core/security";
-import { hiddenStoredGrants, hiddenStoredOperations, parseOperations } from "../domain";
+import { hiddenStoredOperations, parseOperations } from "../domain";
 import { grantsToStore } from "./profileGrants";
 
 /**
- * A custom profile's stored values after a save: a submitted list replaces what the editor offers,
- * and a stored grant or operation the editor cannot offer stays.
+ * A custom profile's stored values after a save: a submitted grant list replaces the stored one, so
+ * omitting a grant removes it, while a stored operation the editor cannot offer stays.
  */
 export function storedCustomProfileChanges(
   stored: StoredPermissionProfile,
@@ -24,10 +24,7 @@ export function storedCustomProfileChanges(
     added:
       input.grants === undefined
         ? stored.added
-        : [
-            ...hiddenStoredGrants(stored.added, catalog),
-            ...grantsToStore(parseCustomGrants(input.grants, catalog)),
-          ],
+        : grantsToStore(parseCustomGrants(input.grants, catalog, stored.added)),
     operationsAdded:
       input.operations === undefined
         ? stored.operationsAdded

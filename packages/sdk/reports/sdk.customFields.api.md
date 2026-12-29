@@ -25,6 +25,7 @@ export interface CustomFieldDeclaration {
     }[];
     position: number;
     sensitive?: boolean;
+    shownWhen?: FieldShownWhen;
     // (undocumented)
     type: CustomFieldType;
 }
@@ -49,6 +50,7 @@ export interface CustomFieldDefinition {
     position: number;
     // (undocumented)
     sensitive: boolean;
+    shownWhen?: FieldShownWhen;
     // (undocumented)
     type: CustomFieldType;
 }
@@ -72,6 +74,24 @@ export type CustomFieldValue = string | number | boolean;
 
 // @public
 export type CustomFieldValues = Readonly<Record<string, CustomFieldValue>>;
+
+// @public
+export interface FieldShownWhen {
+    field: string;
+    // (undocumented)
+    values: readonly string[];
+}
+
+// @public
+export const fieldShownWhenSchema: z.ZodObject<{
+    field: z.ZodString;
+    values: z.ZodArray<z.ZodString>;
+}, z.core.$strict>;
+
+// @public
+export function isFieldShown(field: {
+    shownWhen?: FieldShownWhen | null;
+}, values: Readonly<Record<string, unknown>>): boolean;
 
 // (No @packageDocumentation comment for this package)
 

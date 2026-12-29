@@ -8,7 +8,7 @@ import { t } from "@/i18n";
 import { AiFooter } from "./AiFooter";
 import { AiForm } from "./AiForm";
 
-/** The Setup AI step: how Broccoli reads the owner's files. */
+/** The Setup AI step: which AI Broccoli uses and what it may read. */
 export function AiStep() {
   // Back from Gather: refresh, as the AI choice may have changed there.
   const { data, error, refetch } = useQuery(AiStepDocument, { fetchPolicy: "cache-and-network" });

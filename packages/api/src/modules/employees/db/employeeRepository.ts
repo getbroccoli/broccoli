@@ -364,7 +364,7 @@ type EmployeeRow = NewEmployee &
 
 /** The fields an update changes on the employee's own row; the start date is on their employments. */
 type EmployeeFields = Omit<NewEmployee, "startDate"> &
-  Pick<Employee, "locationId" | "departmentId"> & { fields: CustomFieldValues };
+  Pick<Employee, "avatarFileId" | "locationId" | "departmentId"> & { fields: CustomFieldValues };
 
 async function exists(orm: ReturnType<typeof ormOf>, condition: SQL | undefined): Promise<boolean> {
   const rows = await orm.select({ id: employees.id }).from(employees).where(condition).limit(1);

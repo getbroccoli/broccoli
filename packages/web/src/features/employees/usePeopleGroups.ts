@@ -1,8 +1,5 @@
-import { NetworkStatus } from "@apollo/client";
-// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Each group reads its own pages on demand, which a rendered query cannot.
-import { useApolloClient, useQuery, useReactiveVar } from "@apollo/client/react";
+import { useQuery, useReactiveVar } from "@apollo/client/react";
 import type { DataTableGroup } from "@getbroccoli/web-sdk/ui";
-import { useEffect, useRef } from "react";
 
 import {
   EmployeesDocument,
@@ -10,8 +7,9 @@ import {
   type EmployeesQueryVariables,
   PeopleDepartmentGroupsDocument,
 } from "@/__generated__/graphql";
+import { recordListsRevision, useReadQuery } from "@/apollo";
 import { t } from "@/i18n";
-import { GROUP_PAGE_SIZE, groupMoreOf, useGroupRows } from "@/lib/listPage";
+import { FRESH_READ, groupMoreOf, useGroupRows } from "@/lib/listPage";
 
 import { employeeListsRevision } from "./cache";
 import type { EmployeeRow } from "./employeeColumns";
@@ -35,41 +33,33 @@ function usePeopleGroups({
   variables: EmployeesQueryVariables;
   skip: boolean;
 }) {
-  const client = useApolloClient();
+  const readQuery = useReadQuery();
   const groups = useQuery(PeopleDepartmentGroupsDocument, {
     variables: { filter: variables.filter },
     skip: skip || !grouped,
     // Counts change with every person added or moved, which no live nudge reports.
     fetchPolicy: "network-only",
+    context: FRESH_READ,
   });
-  // A saved person may have moved department: the counts, and so the open groups, read again.
-  const revision = useReactiveVar(employeeListsRevision);
-  const countedAt = useRef(revision);
-  useEffect(() => {
-    if (countedAt.current === revision) return;
-    countedAt.current = revision;
-    if (grouped) void groups.refetch();
-    // Only a new revision reads the counts again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [revision]);
   const counted = grouped ? groups.data?.employeeDepartmentGroups : undefined;
   const loaded = useGroupRows<Node>({
     queryKey: JSON.stringify([grouped, variables.filter, variables.orderBy]),
+    counts: skip || !grouped ? null : groups,
     groupIds: counted?.map(({ department }) => department?.id ?? NO_DEPARTMENT),
     folded,
-    refetching: groups.networkStatus === NetworkStatus.refetch,
-    readPage: async (groupId, after) => {
+    // A person saved here or by someone else may have moved department.
+    revision: useReactiveVar(employeeListsRevision) + useReactiveVar(recordListsRevision),
+    readPage: async (groupId, page) => {
       const department =
         groupId === NO_DEPARTMENT
           ? { field: "department", isEmpty: true }
           : { field: "department", equalsJson: groupId };
       // Through the cache, so a selected person's row is there for the bulk bar.
-      const { data } = await client.query({
+      const { data } = await readQuery({
         query: EmployeesDocument,
         variables: {
           ...variables,
-          first: GROUP_PAGE_SIZE,
-          after,
+          ...page,
           filter: {
             ...variables.filter,
             fields: [...(variables.filter?.fields ?? []), department],
@@ -77,13 +67,10 @@ function usePeopleGroups({
         },
         // A group's page must match its count, read from the server just now.
         fetchPolicy: "network-only",
+        context: FRESH_READ,
       });
       const { edges, pageInfo } = data!.employees;
-      return {
-        rows: edges.map(({ node }) => node),
-        endCursor: pageInfo.endCursor ?? null,
-        hasNextPage: pageInfo.hasNextPage,
-      };
+      return { rows: edges.map(({ node }) => node), pageInfo };
     },
   });
   const states = counted?.map(({ department, count }) => {

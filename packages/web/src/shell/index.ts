@@ -1,3 +1,4 @@
+export { AppPageNotFound } from "./AppPageNotFound";
 export { AppShell } from "./AppShell";
 export { AuthCard } from "./AuthCard";
 export { FullScreenFrame } from "./FullScreenFrame";
@@ -7,4 +8,5 @@ export { PageHeader, type Crumb } from "./PageHeader";
 export { SettingsHeader } from "./SettingsHeader";
 export { UnreachablePage } from "./UnreachablePage";
 export { appMenuItems, settingsMenuItems } from "./moduleMenus";
+export { settingsMenuOf, settingsPathsOf } from "./settingsMenu";
 export { useLiveNudges } from "./useLiveNudges";

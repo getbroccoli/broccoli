@@ -24,7 +24,9 @@ test("myLeaveBalance shows the caller's Annual leave figures and how to ask for 
         balance: "FROM_ALLOWANCE",
         periodStart: annual!.periodStart,
         periodEnd: annual!.periodEnd,
+        startsOn: null,
         entitlement: annual!.entitlement,
+        carriedOver: annual!.carriedOver,
         bankHolidays: annual!.bankHolidays,
         used: annual!.used,
         waiting: annual!.waiting,
@@ -86,7 +88,7 @@ test("requestLeave sends the manager a task with the requester's name and a link
     needsYou: [
       {
         taskId: task!.id,
-        title: "Approve Amira's Annual leave, 7–9 Dec",
+        title: "Amira's Annual leave, 7–9 Dec",
         description: task!.description,
         dueOn: task!.dueDate,
         status: "TO_DO",

@@ -1,7 +1,7 @@
 import {
   ADMIN,
   bookTimeOffService,
-  deleteAllEmployees,
+  clearWorkspace,
   expect,
   OWNER,
   recordHistory,
@@ -46,7 +46,7 @@ test("starting over removes added types and restores standard types with default
     private: true,
   });
 
-  await transact((tx) => deleteAllEmployees(orm)(OWNER, tx));
+  await transact((tx) => clearWorkspace(orm)(OWNER, tx));
 
   expect(await service.listTimeOffTypes(ADMIN)).toEqual(before);
 });
@@ -82,7 +82,7 @@ test("starting over restores standard names that other standard types took", asy
     approvalProcessKey: other.approvalProcessKey,
   });
 
-  await transact((tx) => deleteAllEmployees(orm)(OWNER, tx));
+  await transact((tx) => clearWorkspace(orm)(OWNER, tx));
 
   expect(await service.listTimeOffTypes(ADMIN)).toEqual(before);
 });
@@ -96,7 +96,7 @@ test("starting over purges time off record history", async ({ orm, seed, transac
   });
   expect((await recordHistory.read(orm, "time_off", booking.id, {})).edges).toHaveLength(1);
 
-  await transact((tx) => deleteAllEmployees(orm)(OWNER, tx));
+  await transact((tx) => clearWorkspace(orm)(OWNER, tx));
 
   expect((await recordHistory.read(orm, "time_off", booking.id, {})).edges).toEqual([]);
 });

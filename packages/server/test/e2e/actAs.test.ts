@@ -21,13 +21,14 @@ test("an admin acting as an employee reads that employee's rights under their ow
   await startActing(browser, employee.id);
 
   const response = await browser.graphql(`{ me {
-    id email employee { id } actingAs { id } permissionProfiles isOwner operations
+    id email hasPassword employee { id } actingAs { id } permissionProfiles isOwner operations
   } }`);
   expect(await response.json()).toEqual({
     data: {
       me: {
         id: user.id,
         email: user.email,
+        hasPassword: true,
         employee: { id: employee.id },
         actingAs: { id: employee.id },
         permissionProfiles: ["EMPLOYEE"],
@@ -112,6 +113,20 @@ test("refuses password reset requests while acting", async ({ env }) => {
   await startActing(browser, employee.id);
 
   const refused = await browser.post("/api/auth/request-password-reset", { email: user.email });
+
+  expect(refused.status).toBe(403);
+  expect(await refused.json()).toMatchObject({ code: "ACTING_AS_EMPLOYEE" });
+});
+
+test("refuses password changes while acting", async ({ env }) => {
+  const { browser } = await signInAdmin(env);
+  const employee = await env.seed.employee();
+  await startActing(browser, employee.id);
+
+  const refused = await browser.post("/api/auth/change-password", {
+    currentPassword: TEST_OWNER.password,
+    newPassword: "a new correct horse battery staple",
+  });
 
   expect(refused.status).toBe(403);
   expect(await refused.json()).toMatchObject({ code: "ACTING_AS_EMPLOYEE" });

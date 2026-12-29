@@ -7,6 +7,7 @@ import {
   type OptionalModule,
 } from "@getbroccoli/api";
 import { migrationPackage, storedCandidate } from "@getbroccoli/api/testing";
+import { exampleJournal } from "@getbroccoli/module-example/testing";
 import { defineModule, SDK_VERSION } from "@getbroccoli/sdk/module";
 import { onTestFinished } from "vitest";
 
@@ -226,7 +227,7 @@ test("a core migration failure writes no off row", async ({ live, orm, databaseU
 });
 
 test("leaves an admin-off built-in module out of the loaded modules", async ({ live, orm }) => {
-  const builtIn = optionalModules({ timeOff: true });
+  const builtIn = optionalModules({ timeOff: true, expenses: false, inventory: false });
   await orm.execute(sql`
     insert into module_off (module_id, cause) values ('timeOff', 'turned_off_by_admin')
   `);
@@ -259,7 +260,7 @@ test(
     expect(next.modules.map(({ definition }) => definition.id)).toEqual([healthy.moduleId]);
     await expectReady(databaseUrl, next.modules);
     expect((await orm.execute(sql`select id from drizzle.__example_migrations`)).rows).toHaveLength(
-      2,
+      exampleJournal().length,
     );
   },
 );

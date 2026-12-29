@@ -6,24 +6,46 @@ import {
   type PortRecord,
   recordCustomFields,
   type RecordPort,
+  recordPropertyReach,
+  recordStorage,
   type RecordTypeRegistration,
 } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { exampleAssets, type Asset, assetRepository, itemRepository, type Points } from "../db";
+import {
+  exampleAssets,
+  exampleItems,
+  type Asset,
+  assetRepository,
+  itemRepository,
+  type Points,
+} from "../db";
+import { ITEM, itemProperty } from "./itemRecordType";
 
 /** Assets' permission object; an asset is about nobody. */
 export const ASSET = "acme.example.asset";
-/** Items' permission object: an asset's points count only the items its reader may read. */
-const ITEM = "acme.example.item";
 
 export function assetRecordType(orm: Orm): RecordTypeRegistration {
   const assets = assetRepository(orm);
   const items = itemRepository(orm);
+  const property = itemProperty(orm);
+  const storage = recordStorage({
+    table: exampleAssets,
+    id: exampleAssets.id,
+    columns: { name: exampleAssets.name },
+  });
   // One query for every asset's points, however many are read.
   const withPoints = async (ctx: SecurityContext, records: PortRecord[]) => {
     const ids = records.map(({ id }) => id);
-    const points = await items.pointsByAsset(ids, await ctx.recordScope(ITEM, "read"));
+    if (ids.length === 0) return records;
+    const reach = await recordPropertyReach(ctx, property, ITEM, "read");
+    if (reach.unnamedScope === "none" && reach.values.every(({ scope }) => scope === "none")) {
+      return records.map((record) => pointedRecord(record));
+    }
+    const points = await items.pointsByAsset(
+      ids,
+      reach.condition(property.expression, exampleItems.assigneeId),
+    );
     return records.map((record) => pointedRecord(record, points.get(record.id)));
   };
   const port: RecordPort = {
@@ -31,15 +53,14 @@ export function assetRecordType(orm: Orm): RecordTypeRegistration {
     labelPlural: "Assets",
     title: "name",
     fields: ASSET_FIELDS,
+    storage,
     list: async (ctx, args) => {
       const page = await listRecords(ctx, args, {
         db: orm,
-        table: exampleAssets,
-        id: exampleAssets.id,
+        storage,
         title: exampleAssets.name,
         scope: { object: ASSET },
         fields: ASSET_FIELDS,
-        columns: { name: exampleAssets.name },
         customFields: exampleAssets.fields,
         toRecord: assetRecord,
       });
@@ -49,8 +70,9 @@ export function assetRecordType(orm: Orm): RecordTypeRegistration {
       );
       return { ...page, edges: page.edges.map((edge, i) => ({ ...edge, node: nodes[i]! })) };
     },
-    read: async (ctx, ids) => {
-      const found = await assets.findByIds(ids, await ctx.recordScope(ASSET, "read"));
+    read: async (ctx, ids, tx) => {
+      const readable = await ctx.recordScope(ASSET, "read");
+      const found = await assetRepository(tx ?? orm).findByIds(ids, readable);
       const records = await withPoints(ctx, found.map(assetRecord));
       return new Map(records.map((record) => [record.id, record]));
     },
@@ -61,9 +83,10 @@ export function assetRecordType(orm: Orm): RecordTypeRegistration {
     // No reader to sum points for: loaded assets carry their name only.
     loadRecords: async (ids) =>
       new Map((await assets.findByIds(ids)).map((asset) => [asset.id, assetRecord(asset)])),
-    subjectsOf: async (ids) =>
-      new Map((await assets.findByIds(ids)).map(({ id }) => [id, "public"])),
+    subjectsOf: async (ids, tx) =>
+      new Map((await assetRepository(tx ?? orm).findByIds(ids)).map(({ id }) => [id, "public"])),
     permissions: { object: ASSET, editableFields: ["name"] },
+    create: { fields: ["name"] },
     customFields: recordCustomFields({
       port,
       id: exampleAssets.id,
@@ -74,7 +97,14 @@ export function assetRecordType(orm: Orm): RecordTypeRegistration {
 }
 
 const ASSET_FIELDS: FieldDescription[] = [
-  { name: "name", label: "Name", kind: "text", filterable: true },
+  {
+    name: "name",
+    label: "Name",
+    kind: "text",
+    required: true,
+    maxLength: 100,
+    filterable: true,
+  },
   { name: "pointsDone", label: "Points done", kind: "number" },
   { name: "pointsTotal", label: "Points", kind: "number" },
 ];

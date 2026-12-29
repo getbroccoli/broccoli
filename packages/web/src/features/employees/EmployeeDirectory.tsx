@@ -6,10 +6,10 @@ import {
   useRouterState,
   useSearch,
 } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { Button, DataTable, TableState, type FilterChip } from "@getbroccoli/web-sdk/ui";
 
-import { InviteDialog } from "@/features/invites";
+import { InviteDialog, useCanInvite } from "@/features/invites";
 import { t } from "@/i18n";
 import { useListPage } from "@/lib/listPage";
 
@@ -29,6 +29,7 @@ import { OrgChart } from "./OrgChart";
 import { PeopleBulkBar } from "./PeopleBulkBar";
 import { usePeopleFilters } from "./usePeopleFilters";
 import { useCustomFieldPeople } from "./useCustomFieldPeople";
+import { usePeopleExports } from "./usePeopleExports";
 import { tableGroupsOf, usePeopleRead } from "./usePeopleGroups";
 import { employeeSelection, usePeopleSelectAll, usePeopleSelection } from "./usePeopleSelection";
 
@@ -39,13 +40,8 @@ import { employeeSelection, usePeopleSelectAll, usePeopleSelection } from "./use
 export function EmployeeDirectory() {
   // Each value on its own, as the route context is a new object on every navigation.
   const me = useRouteContext({ from: "/_authenticated", select: (context) => context.me });
-  const demoExpiresAt = useRouteContext({
-    from: "/_authenticated",
-    select: (context) => context.demoExpiresAt,
-  });
   const isAdmin = me.operations.includes("MANAGE_WORKSPACE");
-  // Nobody signs in as the sample company's people, and nobody invites while acting as someone.
-  const canInvite = isAdmin && !demoExpiresAt && !me.actingAs;
+  const canInvite = useCanInvite();
   const canGivePermissions = me.operations.includes("MANAGE_PERMISSIONS") && !me.actingAs;
   const [inviting, setInviting] = useState(false);
   const [changingTerms, setChangingTerms] = useState(false);
@@ -94,6 +90,7 @@ export function EmployeeDirectory() {
   const read = usePeopleRead(search, variables, waiting);
   const { byDepartment, flat, grouped, error, loading, refetch, loaded } = read;
   const canAct = loaded && !waitingForFilters && !filterError && !error;
+  const exports = usePeopleExports(variables, canAct);
   const list = useListPage({
     search,
     writeSearch,
@@ -162,6 +159,7 @@ export function EmployeeDirectory() {
             onGroupedChange={(on) => writeSearch(groupedSearchOf(on), true)}
           />
         }
+        menu={exports.menu}
         toolbar={(actions) => (
           <PeopleToolbar
             query={search.q}
@@ -194,6 +192,7 @@ export function EmployeeDirectory() {
         }
         pager={byDepartment ? undefined : list.pager}
       />
+      {exports.panel}
       {changingTerms && (
         <ChangeTermsDialog
           employeeIds={selectable.map(({ id }) => id)}
@@ -237,9 +236,9 @@ function usePeopleColumns(
 
 /** Calls `reset` whenever `gone` turns true. */
 function useResetOnce(gone: boolean, reset: () => void) {
+  const onGone = useEffectEvent(reset);
   useEffect(() => {
-    if (gone) reset();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a change of `gone` resets
+    if (gone) onGone();
   }, [gone]);
 }
 

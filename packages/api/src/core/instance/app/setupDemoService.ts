@@ -14,17 +14,17 @@ import { newSetupToken, saveSetupSession } from "./setupSessionService";
 export type DemoStart = (ctx: SecurityContext, tx: Tx) => Promise<void>;
 
 /**
- * Deletes every employee in the caller's transaction when the demo is reset; during the demo
- * they are the demo company and anyone added to it. The employees module provides it.
+ * Deletes every employee and everything about them, such as documents, processes, tasks and each
+ * module's data, in the caller's transaction. The modules provide it, composed at startup.
  */
-export type DemoReset = (ctx: SecurityContext, tx: Tx) => Promise<void>;
+export type ClearWorkspace = (ctx: SecurityContext, tx: Tx) => Promise<void>;
 
 /** What self-hosted setup needs from the modules for the demo. */
 export interface SetupDemo {
   /** The demo company's start, run when setup starts the demo. */
   prepareStart: () => Promise<DemoStart>;
   /** Run when the demo's owner resets setup. */
-  deleteAllEmployees: DemoReset;
+  clearWorkspace: ClearWorkspace;
 }
 
 /** The demo started from self-hosted setup and left before its deadline. */
@@ -54,7 +54,7 @@ export interface SetupDemoService {
   ) => Promise<void>;
   /**
    * Ends the demo for its provisional owner before the deadline and takes setup back to the
-   * company step: runs `clearPeople`, removes the owner and its deadline, runs `deleteOwner`,
+   * company step: runs `clearWorkspace`, removes the owner and its deadline, runs `deleteOwner`,
    * which deletes the provisional user, and gives this browser a new setup session, returned
    * for its cookie. The company and the AI source stay. Refuses with FORBIDDEN anyone else,
    * after the deadline, or without a demo.
@@ -63,7 +63,7 @@ export interface SetupDemoService {
     ctx: SecurityContext,
     tx: Tx,
     exit: { userId: string; now: Date },
-    reset: { clearPeople: DemoReset; deleteOwner: () => Promise<void> },
+    reset: { clearWorkspace: ClearWorkspace; deleteOwner: () => Promise<void> },
   ) => Promise<{ token: string; expiresAt: Date }>;
 }
 
@@ -96,11 +96,11 @@ export function createSetupDemoService(): SetupDemoService {
       await saveOwner(tx, { user: owner }, next);
       await startDemo(ctx, tx);
     },
-    async exitDemo(ctx, tx, { userId, now }, { clearPeople, deleteOwner }) {
+    async exitDemo(ctx, tx, { userId, now }, { clearWorkspace, deleteOwner }) {
       ctx.require("RESET_WORKSPACE");
       const instance = instanceRepository(tx);
       const exited = (await instance.lockInstance()).exitDemo(userId, now);
-      await clearPeople(ctx, tx);
+      await clearWorkspace(ctx, tx);
       // The instance row references the user, so it lets go before the user is deleted.
       await instance.clearOwner(exited.step);
       await instance.saveDemoExpiresAt(exited.demoExpiresAt);

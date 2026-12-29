@@ -7,6 +7,7 @@ import {
   movedColumns,
   parseColumnsState,
   parseWidths,
+  widthsFromStorage,
   widthsStorageKey,
   withWidth,
   withoutWidth,
@@ -185,4 +186,22 @@ it("keys saved widths by user and list", () => {
   expect(widthsStorageKey("user-1", "page:acme.example:/items/:item/acme.example.Item")).toBe(
     "broccoli:table:user-1:page:acme.example:/items/:item/acme.example.Item:widths",
   );
+});
+
+it("uses own widths when own storage has positive widths", () => {
+  expect(widthsFromStorage('{"name":200,"email":"wide"}', '{"name":300}')).toEqual({
+    name: 200,
+  });
+});
+
+it("uses fallback widths when own storage is null", () => {
+  expect(widthsFromStorage(null, '{"name":300}')).toEqual({ name: 300 });
+});
+
+it("keeps explicit empty own widths over fallback widths", () => {
+  expect(widthsFromStorage("{}", '{"name":300}')).toEqual({});
+});
+
+it("returns no widths when neither storage has widths", () => {
+  expect(widthsFromStorage(null, null)).toEqual({});
 });

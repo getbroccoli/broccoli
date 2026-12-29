@@ -2,13 +2,10 @@ import type { PgTable } from "drizzle-orm/pg-core";
 
 import { and, sql } from "../db";
 import type { SecurityContext } from "../security";
-import {
-  fieldValueOf,
-  matchingConditions,
-  type RecordListSource,
-  tableSourceOf,
-  valueExpression,
-} from "./listRecords";
+import { matchingConditions, type RecordListSource, tableSourceOf } from "./listRecords";
+import { fieldValueOf } from "./recordListField";
+import { valueExpression } from "./recordConditionSql";
+import { readableConditionOf } from "./recordProperty";
 import type { RecordGroup, RecordGroupArgs } from "./recordTypeRegistration";
 
 /** The most groups a grouped list shows; a field with more is refused. */
@@ -21,30 +18,22 @@ export const RECORD_GROUPS_MAX = 50;
  */
 export async function countRecordGroups<Table extends PgTable>(
   ctx: SecurityContext,
-  { field, filter = [], titleContains, customFields = [], labels }: RecordGroupArgs,
+  { field, ...conditions }: RecordGroupArgs,
   source: RecordListSource<Table>,
 ): Promise<RecordGroup[]> {
   const listSource = tableSourceOf(source);
-  const { db, scope, table } = listSource;
-  const grouped = fieldValueOf(listSource, customFields, field);
+  const { db, table } = listSource;
+  const grouped = fieldValueOf(listSource, conditions.customFields ?? [], field);
   if (!grouped) throw new Error(`Field ${field} has no column to group by.`);
+  if (grouped.kind === "money") throw new Error(`Money field ${field} cannot be grouped.`);
   const value = valueExpression(grouped);
-  const readable = await ctx.recordScope(scope.object, "read");
+  const readable = await readableConditionOf(ctx, listSource);
   // Drizzle cannot select from a generic table type, only from a table.
   const anyTable: PgTable = table;
   const rows = await db
     .select({ value: sql<string | boolean | null>`${value}`, count: sql<number>`count(*)::int` })
     .from(anyTable)
-    .where(
-      and(
-        ...matchingConditions(listSource, readable, {
-          filter,
-          titleContains,
-          customFields,
-          labels,
-        }),
-      ),
-    )
+    .where(and(...matchingConditions(listSource, readable, conditions)))
     // By position: a JSONB key is bound once per use, so Postgres sees two different expressions.
     .groupBy(sql`1`)
     .limit(RECORD_GROUPS_MAX + 1);

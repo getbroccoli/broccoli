@@ -96,7 +96,7 @@ export function credentialDigest(credential: string) {
 export function ownerOf(ctx: SecurityContext): string {
   ctx.requireOwnIdentity();
   ctx.require("DEVELOP_MODULES");
-  if (ctx.isSystem || ctx.agentConnection || !ctx.user?.isOwner) {
+  if (ctx.isSystem || !ctx.user?.isOwner) {
     throw new ApplicationError("FORBIDDEN", REOPEN);
   }
   return ctx.user.userId;

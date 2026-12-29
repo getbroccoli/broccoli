@@ -39,6 +39,14 @@ export interface PersonHistoryPart {
 }
 
 // @public
+export function PersonLine(input: Props_2): JSX.Element | null;
+
+// @public
+export type PersonRemovalPart = ComponentType<{
+    employee: PersonTabPerson;
+}>;
+
+// @public
 export interface PersonTabPart {
     // (undocumented)
     Component: ComponentType<{
@@ -65,6 +73,26 @@ type Props = {
     className?: string;
 };
 
+// @public (undocumented)
+type Props_2 = {
+    person: {
+        firstName: string;
+        lastName: string;
+        avatarUrl?: string | null;
+        jobTitle?: string | null;
+    } | undefined;
+};
+
+// @public (undocumented)
+type Props_3 = {
+    checking: string;
+    loading: boolean;
+    warning: string | null;
+};
+
+// @public
+export function RemovalWarning(input: Props_3): "" | JSX.Element | null;
+
 // @public
 export function useViewer(): Viewer;
 
@@ -75,6 +103,7 @@ export interface Viewer {
     } | null;
     id: string;
     operations: readonly string[];
+    permissionProfiles?: readonly string[];
 }
 
 // @public

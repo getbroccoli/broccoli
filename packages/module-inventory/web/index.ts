@@ -1,0 +1,1 @@
+export { inventoryWebModule } from "./webModule";

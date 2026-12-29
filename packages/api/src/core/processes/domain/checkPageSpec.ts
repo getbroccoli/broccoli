@@ -1,10 +1,5 @@
 import { satisfies } from "semver";
-import type {
-  FieldKind,
-  RecordPort,
-  RecordTypeRegistration,
-  RecordTypeRegistry,
-} from "@getbroccoli/sdk/records";
+import type { FieldKind } from "@getbroccoli/sdk/records";
 import {
   CREATED_BY_FIELD,
   PAGE_CATALOG_VERSION,
@@ -17,63 +12,11 @@ import {
 
 import { MAX_RECORD_PORT_FIELDS } from "../../records";
 import { listQueryProblem } from "./listQueryProblem";
+import type { CanonicalId, PortOf, RecordCapabilityOn, TakesCustomField } from "./pageRecordChecks";
 import { saveFieldProblem } from "./saveFieldProblem";
-
-/** A module as a page check reads it: its id, the modules it depends on, and its record types. */
-export interface PageModule {
-  id: string;
-  dependsOn: readonly string[];
-  recordTypes?: RecordTypeRegistry;
-}
-
-/** Reads a record type's port, if the declaring module reaches it. */
-export type PortOf = (recordType: string) => RecordPort | undefined;
-
-/** Whether a record type the declaring module reaches turns the named capability on. */
-type RecordCapabilityOn = (recordType: string, capability: "attachments" | "labels") => boolean;
-
-/** Whether a record type's records take custom fields, whose `custom.<id>` names a `RecordDetail` may show. */
-type TakesCustomFields = (recordType: string) => boolean;
-
-/** A record id in its type's stored form, as a link filter's value; null when the type refuses it. */
-export type CanonicalId = (recordType: string, id: string) => string | null;
+import { stateFieldProblem } from "./stateFieldProblem";
 
 export const UNREACHED = "which has no record port in the module or a module it depends on";
-
-export interface PageRecordChecks {
-  registrationOf: (recordType: string) => RecordTypeRegistration | undefined;
-  portOf: PortOf;
-  canonicalId: CanonicalId;
-  capabilityOn: RecordCapabilityOn;
-  takesCustomFields: TakesCustomFields;
-}
-
-/** Record checks for a page's module and the modules it depends on. */
-export function pageRecordChecks(
-  modules: readonly PageModule[],
-): (module: PageModule) => PageRecordChecks {
-  const registrations = registrationsByType(modules);
-  return (module) => {
-    const registrationOf = (recordType: string) => {
-      const owner = registrations.get(recordType);
-      if (!owner) return undefined;
-      return owner.moduleId === module.id || module.dependsOn.includes(owner.moduleId)
-        ? owner.registration
-        : undefined;
-    };
-    return {
-      registrationOf,
-      portOf: (recordType) => registrationOf(recordType)?.port,
-      canonicalId: (recordType, id) => {
-        const owner = registrations.get(recordType);
-        // A core record type has no page declaration with an id parser.
-        return owner ? owner.registration.canonicalId(id) : id;
-      },
-      capabilityOn: (recordType, capability) => registrationOf(recordType)?.[capability] === true,
-      takesCustomFields: (recordType) => registrationOf(recordType)?.customFields !== undefined,
-    };
-  };
-}
 
 /**
  * The page's spec as parsed for its kind, or why it was refused: a catalog range this build does
@@ -86,7 +29,7 @@ export function checkPageSpec(
   portOf: PortOf,
   canonicalId: CanonicalId,
   capabilityOn: RecordCapabilityOn,
-  takesCustomFields: TakesCustomFields,
+  takesCustomField: TakesCustomField,
 ): PageSpec | string {
   if (!satisfies(PAGE_CATALOG_VERSION, catalog)) {
     return `needs page catalog ${catalog}, but this build has ${PAGE_CATALOG_VERSION}`;
@@ -106,7 +49,7 @@ export function checkPageSpec(
       portOf,
       canonicalId,
       capabilityOn,
-      takesCustomFields,
+      takesCustomField,
       titleField,
     );
     if (reason) return `element ${key} ${reason}`;
@@ -124,20 +67,6 @@ function titleFieldOf(spec: PageSpec): string | undefined {
   return undefined;
 }
 
-/** The record types modules register, by type, with the module registering each. */
-function registrationsByType(modules: readonly PageModule[]) {
-  const registrations = new Map<
-    string,
-    { moduleId: string; registration: RecordTypeRegistration }
-  >();
-  for (const { id, recordTypes = {} } of modules) {
-    for (const [recordType, registration] of Object.entries(recordTypes)) {
-      if (registration) registrations.set(recordType, { moduleId: id, registration });
-    }
-  }
-  return registrations;
-}
-
 /** Why an element reading records cannot read them through a port the module reaches; null when none. */
 function recordReadProblem(
   element: PageElement,
@@ -145,7 +74,7 @@ function recordReadProblem(
   portOf: PortOf,
   canonicalId: CanonicalId,
   capabilityOn: RecordCapabilityOn,
-  takesCustomFields: TakesCustomFields,
+  takesCustomField: TakesCustomField,
   titleField: string | undefined,
 ): string | null {
   switch (element.type) {
@@ -153,15 +82,11 @@ function recordReadProblem(
       return recordListProblem(element.props, portOf, canonicalId);
     case "RecordDetail":
     case "Field":
-      return shownFieldsProblem(element, portOf, takesCustomFields);
+      return shownFieldsProblem(element, portOf, takesCustomField);
     case "RecordForm":
-      return recordFormProblem(element, kind, portOf, titleField);
-    case "Button": {
-      const { requires } = element.props;
-      return requires && !portOf(requires.recordType)
-        ? `requires ${requires.access} of record type ${requires.recordType}, ${UNREACHED}`
-        : null;
-    }
+      return recordFormProblem(element, kind, portOf, takesCustomField, titleField);
+    case "Button":
+      return buttonProblem(element.props, portOf);
     case "Status":
     case "Markdown": {
       const { recordType, field } = element.props;
@@ -189,16 +114,30 @@ function recordReadProblem(
   }
 }
 
+/** Why a button's required access or shown-when field names a record it cannot read; null when none. */
+function buttonProblem(
+  { requires, shownWhen }: Extract<PageElement, { type: "Button" }>["props"],
+  portOf: PortOf,
+): string | null {
+  if (requires && !portOf(requires.recordType)) {
+    return `requires ${requires.access} of record type ${requires.recordType}, ${UNREACHED}`;
+  }
+  if (!shownWhen) return null;
+  const problem = recordFieldsProblem(shownWhen.recordType, [shownWhen.field], portOf);
+  const state = problem ? null : stateFieldProblem(portOf(shownWhen.recordType)!, shownWhen);
+  return problem ?? (state && `is ${state}`);
+}
+
 /** Why a record's shown fields cannot be read; who created the record counts as one it describes. */
 function shownFieldsProblem(
   element: Extract<PageElement, { type: "RecordDetail" | "Field" }>,
   portOf: PortOf,
-  takesCustomFields: TakesCustomFields,
+  takesCustomField: TakesCustomField,
 ): string | null {
   const { recordType } = element.props;
   const fields = element.type === "Field" ? [element.props.field] : element.props.fields;
   return recordFieldsProblem(recordType, fields, portOf, {
-    customFields: element.type === "RecordDetail" && takesCustomFields(recordType),
+    customField: (name) => element.type === "RecordDetail" && takesCustomField(recordType, name),
     createdBy: true,
   });
 }
@@ -213,20 +152,29 @@ const SHOWN_FIELD_KINDS = {
 
 /**
  * Why a form cannot edit its fields: one absent, or on a process page one neither a person nor a
- * Markdown field; an app page's form edits every kind.
+ * Markdown field; an app page's form edits every kind, custom fields too.
  */
 function recordFormProblem(
   { props }: Extract<PageElement, { type: "RecordForm" }>,
   kind: PageKind,
   portOf: PortOf,
+  takesCustomField: TakesCustomField,
   titleField: string | undefined,
 ): string | null {
   const { recordType, fields } = props;
-  const problem = recordFieldsProblem(recordType, fields, portOf);
+  const problem = recordFieldsProblem(recordType, fields, portOf, {
+    customField: (name) => kind === "app" && takesCustomField(recordType, name),
+  });
   if (problem) return problem;
   const described = portOf(recordType)!.fields;
   if (fields.includes("labels") && described.some(({ kind }) => kind === "labels")) {
     return "shows labels in a form, which are edited with the Labels element";
+  }
+  const dateTime = fields.find(
+    (name) => described.find((describedField) => describedField.name === name)?.kind === "datetime",
+  );
+  if (dateTime) {
+    return `shows field ${dateTime} in a form, which cannot edit a date-time field; show it with a Field element`;
   }
   if (kind === "app") return null;
   const other = fields.find((name) => {
@@ -257,31 +205,27 @@ function kindedFieldProblem(
 
 /**
  * Why the fields cannot be read from the record type: no port the module reaches, or a field it
- * does not describe; a Settings field when `customFields`, and `createdBy` when it shows who
- * created the record, count as described.
+ * does not describe; a field `customField` takes, and `createdBy` when it shows who created the
+ * record, count as described.
  */
 function recordFieldsProblem(
   recordType: string,
   fieldNames: readonly string[],
   portOf: PortOf,
-  { customFields = false, createdBy = false } = {},
+  {
+    customField = () => false,
+    createdBy = false,
+  }: { customField?: (name: string) => boolean; createdBy?: boolean } = {},
 ): string | null {
   const port = portOf(recordType);
   if (!port) return `names record type ${recordType}, ${UNREACHED}`;
   const unknown = fieldNames.find(
     (name) =>
       !port.fields.some((field) => field.name === name) &&
-      !(customFields && isCustomFieldName(name)) &&
+      !customField(name) &&
       !(createdBy && name === CREATED_BY_FIELD),
   );
   return unknown ? `shows field ${unknown}, which ${recordType} does not describe` : null;
-}
-
-/** A name a page gives a Settings field, which the start accepts as a well-formed one on an opted-in type. */
-const CUSTOM_FIELD_NAME = /^custom\.[a-z][a-zA-Z0-9]*$/;
-
-function isCustomFieldName(name: string): boolean {
-  return CUSTOM_FIELD_NAME.test(name);
 }
 
 function recordListProblem(

@@ -1,4 +1,4 @@
-import { ApplicationError } from "@getbroccoli/sdk";
+import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import { type CalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
@@ -16,7 +16,7 @@ import type { Records } from "@getbroccoli/sdk/records";
 
 import { timeOffPolicyRepository } from "../db";
 import {
-  type AllowanceCause,
+  isUkCalendar,
   type NewPolicyVersion,
   parseStandardLeavePolicyKey,
   RECORD_ONLY_POLICY,
@@ -26,9 +26,14 @@ import {
   type TimeOffType,
   type TimeOffTypeIdentityInput,
 } from "../domain";
-import { ensureAllowancesOf, type EnsuredAllowances } from "./allowanceEngine";
+import {
+  type EnsureAllowancesInput,
+  ensureAllowancesOf,
+  type EnsuredAllowances,
+} from "./allowanceEngine";
 import { listTimeOffTypes, type TimeOffTypeList } from "./listTimeOffTypes";
 import { readTermsTimeOff, type TimeOffWithPolicies } from "./readTermsTimeOff";
+import { type LeaveYearBalance, type LeaveYearsInput, readLeaveYears } from "./readLeaveYears";
 import { type PersonTimeOff, readPersonTimeOff } from "./readPersonTimeOff";
 import { type EmployeeTimeOffType, readTimeOffTypes } from "./readTimeOffTypes";
 import { changeType, createType, deleteType } from "./timeOffTypeIdentity";
@@ -49,12 +54,12 @@ export interface TimeOffService {
   ensureAllowances: (
     ctx: SecurityContext,
     tx: Tx,
-    input: { employeeIds: readonly string[]; cause: AllowanceCause },
+    input: EnsureAllowancesInput,
   ) => Promise<EnsuredAllowances>;
   /**
-   * Turns time off on, joining the caller's transaction: sets up each nation's terms on its working
+   * Turns time off on, joining the caller's transaction: sets up each calendar's terms on its working
    * week (`EmployeeSetupService.setUpTerms`), gives each a copy of its standard Annual leave policy
-   * and a record-only policy for every other type, makes the default nation's Annual leave policy
+   * and a record-only policy for every other type, makes the default calendar's Annual leave policy
    * Annual leave's default rules, and ensures their people's allowances. Refuses
    * with CONFLICT once any terms have a time off policy.
    */
@@ -64,8 +69,9 @@ export interface TimeOffService {
     input: TurnOnTimeOffInput,
   ) => Promise<TurnedOnTimeOff>;
   /**
-   * Each employee's time off types for the leave year containing today, or their start when it
-   * is later, by id, with their figures; ids outside the caller's time off scope are left out.
+   * Each employee's time off types for the leave year containing today, or the day the type starts
+   * for them when it is later, by id, with their figures; ids outside the caller's time off scope
+   * are left out.
    */
   readTimeOffTypes: (
     ctx: SecurityContext,
@@ -80,6 +86,15 @@ export interface TimeOffService {
     ctx: SecurityContext,
     input: { employeeIds: readonly string[]; move?: TermsMovePreview; from?: CalendarDate },
   ) => Promise<Map<string, PersonTimeOff[]>>;
+  /**
+   * Each person's balances for the leave years that have not ended, and the one `from` is in, by
+   * id; with `move`, as they would be after it. Saves nothing; ids outside the caller's time off
+   * scope are left out.
+   */
+  readLeaveYears: (
+    ctx: SecurityContext,
+    input: LeaveYearsInput,
+  ) => Promise<Map<string, LeaveYearBalance[]>>;
   /** Adds a company time off type; no terms offer it until they get rules for it. Admins only. */
   createType: (ctx: SecurityContext, input: TimeOffTypeIdentityInput) => Promise<TimeOffType>;
   /**
@@ -154,6 +169,7 @@ export function createTimeOffService({
       const annualLeaveKeys = input.terms.map(({ annualLeavePolicyKey }) =>
         parseStandardLeavePolicyKey(annualLeavePolicyKey),
       );
+      refuseUkMinimumAbroad(setup, annualLeaveKeys);
       const repository = timeOffPolicyRepository(tx);
       await repository.lockPolicies();
       if (await repository.hasAnyTermsPolicies()) {
@@ -190,6 +206,8 @@ export function createTimeOffService({
     readTimeOffTypes: (ctx, input) => readTimeOffTypes({ transact, employees, today }, ctx, input),
     readPersonTimeOff: (ctx, input) =>
       readPersonTimeOff({ transact, employees, today }, ctx, input),
+    readLeaveYears: (ctx, input) =>
+      readLeaveYears({ transact, employees, today, timeOff: { ensureAllowances } }, ctx, input),
     createType: (ctx, input) => createType(dependencies, ctx, input),
     changeType: (ctx, input) => changeType(dependencies, ctx, input),
     deleteType: (ctx, input) => deleteType(dependencies, ctx, input),
@@ -227,7 +245,7 @@ async function givePolicy(
   });
 }
 
-/** Annual leave, unless it was deleted, offers the default nation's standard policy from now on. */
+/** Annual leave, unless it was deleted, offers the default calendar's standard policy from now on. */
 async function setAnnualLeaveDefault(
   tx: Tx,
   types: readonly TimeOffType[],
@@ -241,7 +259,21 @@ async function setAnnualLeaveDefault(
   }
 }
 
-/** Where the default nation's terms are among the parsed setup's, which always has them. */
+/**
+ * The UK statutory minimum counts bank holidays among its 28 days, which can leave less than
+ * another country's own minimum, so setup offers it to UK companies only.
+ */
+function refuseUkMinimumAbroad(
+  { terms }: TermsSetup,
+  annualLeaveKeys: readonly StandardLeavePolicyKey[],
+): void {
+  const abroad = terms.some(({ bankHolidayCalendar }) => !isUkCalendar(bankHolidayCalendar));
+  if (abroad && annualLeaveKeys.includes("uk_statutory_minimum")) {
+    throw invalidInput([{ field: "annualLeavePolicyKey", code: "invalid" }]);
+  }
+}
+
+/** Where the default calendar's terms are among the parsed setup's, which always has them. */
 function defaultTermsIndex({ terms, defaultBankHolidayCalendar }: TermsSetup): number {
   return terms.findIndex(
     ({ bankHolidayCalendar }) => bankHolidayCalendar === defaultBankHolidayCalendar,

@@ -211,6 +211,13 @@ test.for(["before load", "after load is refused"] as const)(
       fields: [{ fieldId: "example.territory", valueJson: "north" }],
     });
 
+    const loaded = createRecordHistoryReaderService(
+      orm,
+      customFields.addTo({ employee: employeeRecordType(orm) }),
+    );
+    const { edges } = await loaded.readHistory(ADMIN, "employee", id, {});
+    expect(edges).toHaveLength(1);
+
     const fields =
       stage === "before load"
         ? EXAMPLE_FIELDS
@@ -231,18 +238,15 @@ test.for(["before load", "after load is refused"] as const)(
       orm,
       restarted.addTo({ employee: employeeRecordType(orm) }),
     );
-    const { edges } = await reader.readHistory(ADMIN, "employee", id, {});
-    expect(edges).toHaveLength(1);
-
-    await expect(
-      reader.hideOutOfScopeReferences(
-        ADMIN,
-        edges.map(({ node }) => node),
-      ),
-    ).rejects.toMatchObject({
+    const unavailable = {
       code: "CONFLICT",
       message: "History is unavailable until the server is ready.",
-    });
+    };
+
+    await expect(reader.readHistory(ADMIN, "employee", id, {})).rejects.toMatchObject(unavailable);
+    await expect(reader.hideOutOfScopeReferences(ADMIN, [edges[0]!.node])).rejects.toMatchObject(
+      unavailable,
+    );
   },
 );
 

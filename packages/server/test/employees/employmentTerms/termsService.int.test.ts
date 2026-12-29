@@ -256,6 +256,6 @@ test("refuses deleting terms a location chose while the delete was checking", as
   await expect(deleting).rejects.toMatchObject({
     code: "CONFLICT",
     message:
-      "Glasgow starts new people here. Choose other terms for it in Settings › Locations first.",
+      "Glasgow starts new people here. Choose other terms for it in Settings › People › Locations first.",
   });
 });

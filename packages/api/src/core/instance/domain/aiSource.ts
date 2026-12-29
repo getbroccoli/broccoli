@@ -3,7 +3,10 @@ export const AI_SOURCES = ["broccoli_ai", "openrouter", "external_agent"] as con
 
 export type AiSource = (typeof AI_SOURCES)[number];
 
-/** What the owner chose at setup; both null until they choose. */
+/**
+ * What the owner chose at setup; both null until they choose. A managed instance offers no choice
+ * and saves its source once the owner answered for receipts.
+ */
 export interface SavedAiSource {
   source: AiSource | null;
   openRouterKey: string | null;

@@ -264,7 +264,7 @@ async function approvalWords(
     );
   const cost = totalCost(booked);
   return {
-    title: `Approve ${employee!.firstName}'s ${typeName}, ${dateRangeLabel(first, last)}`,
+    title: `${employee!.firstName}'s ${typeName}, ${dateRangeLabel(first, last)}`,
     description: [
       `${typeName}, ${cost} ${cost === 1 ? "day" : "days"}: ${dayLabel(first)} to ${dayLabel(last)} ${last.slice(0, 4)}${halfDays.length > 0 ? `, ${halfDays.join(", ")}` : ""}.`,
       ...balances.flatMap(({ periodStart, remainingBefore, remainingAfter }) =>

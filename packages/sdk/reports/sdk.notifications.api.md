@@ -68,11 +68,40 @@ export interface NotificationEmailTemplate<Values> {
 
 // @public
 export interface Notifications {
+    forPageAction(ctx: SecurityContext, tx: Tx): PageActionMail;
     trusted(tx: Tx): TrustedNotifications;
 }
 
 // @public
 export type NotifyOutcome = "queued" | "no_recipient_for_step" | "recipient_made_the_change";
+
+// @public
+export interface PageActionMail {
+    notify(notice: PageNotice): Promise<NotifyOutcome>;
+}
+
+// @public
+export interface PageNotice {
+    // (undocumented)
+    emailTemplateKey: string;
+    key: string;
+    // (undocumented)
+    recipient: {
+        kind: "employee";
+        employeeId: string;
+    } | {
+        kind: "record_employee";
+        field: string;
+    } | {
+        kind: "record_employees";
+        field: string;
+    };
+    // (undocumented)
+    record: {
+        recordType: string;
+        recordId: string;
+    };
+}
 
 // @public
 export interface TrustedNotifications {

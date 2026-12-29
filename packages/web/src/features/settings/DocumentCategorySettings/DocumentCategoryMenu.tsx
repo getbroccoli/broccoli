@@ -14,10 +14,12 @@ import {
 import { SetDocumentCategorySensitiveDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
+import { affectedProfiles } from "./affectedProfiles";
 import { type DocumentCategorySetting, rememberCategory } from "./cache";
+import { ChangeSensitivityDialog } from "./ChangeSensitivityDialog";
+import { CategoryVisibilityDialog } from "./CategoryVisibilityDialog";
 import { DeleteDocumentCategoryDialog } from "./DeleteDocumentCategoryDialog";
-import { DocumentCategoryNameDialog } from "./DocumentCategoryNameDialog";
-import { TurnOrdinaryDialog } from "./TurnOrdinaryDialog";
+import { RenameDocumentCategoryDialog } from "./RenameDocumentCategoryDialog";
 
 type Props = {
   category: DocumentCategorySetting;
@@ -25,9 +27,11 @@ type Props = {
   onStale: () => void;
 };
 
-/** A category's ⋯ menu: rename, turn it sensitive or ordinary, and delete it while empty. */
+/** A category's ⋯ menu: rename, change who can see it, turn it sensitive or ordinary, and delete it while empty. */
 export function DocumentCategoryMenu({ category, onStale }: Props) {
-  const [open, setOpen] = useState<"rename" | "ordinary" | "delete" | null>(null);
+  const [open, setOpen] = useState<
+    "rename" | "visibility" | "sensitive" | "ordinary" | "delete" | null
+  >(null);
   const cache = useCache();
   const [setSensitive, changing] = usePayloadMutation(SetDocumentCategorySensitiveDocument);
 
@@ -38,6 +42,7 @@ export function DocumentCategoryMenu({ category, onStale }: Props) {
     const setting = changed?.documentCategorySetting;
     if (!setting) {
       toast(t("settings.documents.sensitivityFailed"));
+      onStale();
       return;
     }
     rememberCategory(cache, setting);
@@ -47,10 +52,10 @@ export function DocumentCategoryMenu({ category, onStale }: Props) {
       }),
     );
   };
-  // Only a category someone would gain asks first; none gaining it changes nothing for anyone.
-  const turnOrdinary = () => {
-    if (category.gainsIfOrdinary.length === 0) void changeSensitivity(false);
-    else setOpen("ordinary");
+  // Asks first only when someone would gain or lose the category.
+  const turn = (sensitive: boolean) => {
+    if (affectedProfiles(category, sensitive).length === 0) void changeSensitivity(sensitive);
+    else setOpen(sensitive ? "sensitive" : "ordinary");
   };
   const close = () => setOpen(null);
 
@@ -72,13 +77,14 @@ export function DocumentCategoryMenu({ category, onStale }: Props) {
           <DropdownMenuItem onClick={() => setOpen("rename")}>
             {t("settings.documents.rename")}
           </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={changing.loading}
-            onClick={() => {
-              if (category.sensitive) turnOrdinary();
-              else void changeSensitivity(true);
-            }}
-          >
+          <DropdownMenuItem onClick={() => setOpen("visibility")}>
+            {t(
+              category.kind === "EMPLOYEE_DOCUMENTS"
+                ? "settings.documents.changeNewFiles"
+                : "settings.documents.changeVisibility",
+            )}
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={changing.loading} onClick={() => turn(!category.sensitive)}>
             {t(
               category.sensitive
                 ? "settings.documents.makeOrdinary"
@@ -102,11 +108,15 @@ export function DocumentCategoryMenu({ category, onStale }: Props) {
         </DropdownMenuContent>
       </DropdownMenu>
       {/* Mounted per opening, so each starts from the category as it is now. */}
-      {open === "rename" && (
-        <DocumentCategoryNameDialog category={category} kind={category.kind} onClose={close} />
-      )}
-      {open === "ordinary" && (
-        <TurnOrdinaryDialog category={category} onClose={close} onStale={onStale} />
+      {open === "rename" && <RenameDocumentCategoryDialog category={category} onClose={close} />}
+      {open === "visibility" && <CategoryVisibilityDialog category={category} onClose={close} />}
+      {(open === "sensitive" || open === "ordinary") && (
+        <ChangeSensitivityDialog
+          category={category}
+          sensitive={open === "sensitive"}
+          onClose={close}
+          onStale={onStale}
+        />
       )}
       {open === "delete" && (
         <DeleteDocumentCategoryDialog category={category} onClose={close} onStale={onStale} />

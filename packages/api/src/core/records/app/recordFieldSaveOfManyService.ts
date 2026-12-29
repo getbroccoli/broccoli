@@ -1,8 +1,8 @@
 import { ApplicationError, invalidInput, type Logger } from "@getbroccoli/sdk";
-import type { Transact } from "@getbroccoli/sdk/db";
-import type { Records, RecordType } from "@getbroccoli/sdk/records";
+import type { RecordType } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
+import type { CommitFieldSave } from "./commitFieldSave";
 import type { RecordPortService } from "./recordPortService";
 
 /** Saves one plain field on many records, as a bulk bar sets it on every checked row. */
@@ -21,13 +21,11 @@ export interface RecordFieldSaveOfManyService {
 type RecordFieldValue = { recordId: string; valueJson?: unknown };
 
 export function createRecordFieldSaveOfManyService({
-  saveField,
-  transact,
+  commitFieldSave,
   port,
   logger,
 }: {
-  saveField: Records["saveField"];
-  transact: Transact;
+  commitFieldSave: CommitFieldSave;
   port: RecordPortService;
   logger: Logger;
 }): RecordFieldSaveOfManyService {
@@ -44,7 +42,7 @@ export function createRecordFieldSaveOfManyService({
         ]),
       );
       const { saved, refusedIds } = await saveEach(values, before, (recordId, value) =>
-        transact((tx) => saveField(ctx, tx, { recordType, recordId, field, value })),
+        commitFieldSave(ctx, { recordType, recordId, field, value }),
       );
       logger.info(
         {

@@ -33,14 +33,14 @@ it("uses calendar days across a daylight saving change in the requested zone", (
   expect(groups).toEqual([{ label: "Yesterday", lines: [yesterday] }]);
 });
 
-it("labels older days with a short month and a year only outside the current year", () => {
+it("labels older days with their date", () => {
   const thisYear = { occurredAt: "2026-10-21T12:00:00Z" };
   const lastYear = { occurredAt: "2025-10-21T12:00:00Z" };
 
   const groups = groupByDay([thisYear, lastYear], new Date("2026-10-23T12:00:00Z"), "UTC");
 
   expect(groups).toEqual([
-    { label: "21 Oct", lines: [thisYear] },
+    { label: "21 Oct 2026", lines: [thisYear] },
     { label: "21 Oct 2025", lines: [lastYear] },
   ]);
 });

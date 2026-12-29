@@ -18,7 +18,7 @@ export async function seedWorkingPattern(
   const id = await repository.insertPattern(input.name ?? null);
   const versionId = await repository.insertVersion(id, {
     minutes: input.minutes ?? [450, 450, 450, 450, 450, 0, 0],
-    bankHolidayCalendar: input.bankHolidayCalendar ?? "england_and_wales",
+    bankHolidayCalendar: input.bankHolidayCalendar ?? "GB-ENG",
     status: "published",
   });
   return { id, versionId };

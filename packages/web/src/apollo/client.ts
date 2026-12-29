@@ -52,8 +52,19 @@ export function createApolloClient({
         FieldOption: { keyFields: false },
         // A screen run's page has no id: each visit's page replaces the last one's fields.
         ScreenRunPage: { merge: true },
+        // The Tasks list reads only the form summary and whether it is an approval.
+        TaskResultForm: { merge: true },
+        TaskApproval: { merge: true },
         // A record's id is unique within its record type only.
         RecordRow: { keyFields: ["recordType", "id"] },
+        // A saved profile returns its complete grant lists, so a shorter list replaces the cache.
+        PermissionProfile: {
+          fields: {
+            grants: { merge: false },
+            codeGrants: { merge: false },
+            coreGrants: { merge: false },
+          },
+        },
       }),
     }),
     dataMasking: true,

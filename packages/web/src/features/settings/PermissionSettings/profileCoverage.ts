@@ -1,7 +1,9 @@
-import { type MessageKey, t } from "@/i18n";
+import { t } from "@/i18n";
 
 import type { PermissionProfile } from "../cache";
+import { coreGrantsCoverage } from "./coreGrants";
 import { groupsOfCatalog, objectModule } from "./editorItems";
+import { LIST } from "./grantWords";
 import { operationNameOf } from "./operationLabels";
 import { ACTIONS, type RecordAction, SCOPES, type Scope } from "./profileGrid";
 
@@ -10,8 +12,11 @@ type ObjectEntry = { object: string; actions: readonly string[] };
 /** One operation the editor offers, as the server describes it. */
 type OperationEntry = { key: string; module: string | null; label: string | null };
 
-/** What a profile covers needs its kind, its own grants and the built-in ones it may have switched off. */
-type CoveredProfile = Pick<PermissionProfile, "key" | "grants" | "codeGrants" | "operations">;
+/** What a profile covers needs its kind, its own grants, core grants and the built-in ones it may have switched off. */
+type CoveredProfile = Pick<
+  PermissionProfile,
+  "key" | "grants" | "codeGrants" | "coreGrants" | "operations"
+>;
 
 type CoverageGrant = {
   object: string;
@@ -19,25 +24,7 @@ type CoverageGrant = {
   scope: Scope;
 };
 
-/** What the grid's columns call each action. */
-export const ACTION_LABELS: Record<RecordAction, MessageKey> = {
-  read: "settings.permissions.column.view",
-  create: "settings.permissions.column.add",
-  update: "settings.permissions.column.edit",
-  delete: "settings.permissions.column.delete",
-  act_as: "settings.permissions.column.actAs",
-};
-
-/** What the grid's rows call each scope. */
-export const SCOPE_LABELS: Record<Scope, MessageKey> = {
-  self: "settings.permissions.row.self",
-  all: "settings.permissions.row.everyone",
-  direct_reports: "settings.permissions.row.directReports",
-  all_reports: "settings.permissions.row.allReports",
-  managers: "settings.permissions.row.managers",
-};
-
-export const LIST = new Intl.ListFormat("en-GB", { type: "unit", style: "short" });
+export { ACTION_LABELS, LIST, SCOPE_LABELS } from "./grantWords";
 
 /** What a profile covers in one line: the groups it reaches, its operations, and the built-in grants it lost. */
 export function profileCoverage(
@@ -59,6 +46,7 @@ function coverageParts(
   const grants = effectiveGrants(profile.grants, objects);
   return [
     groupsCoverage(grants, objects, operations),
+    coreGrantsCoverage(profile.coreGrants, profile.key),
     operationsCoverage(profile.operations, operations),
     switchedOffCoverage(profile),
   ].filter((part): part is string => part !== null);

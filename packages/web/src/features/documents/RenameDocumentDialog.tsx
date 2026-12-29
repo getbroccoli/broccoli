@@ -6,7 +6,7 @@ import { DocumentListDocument, RenameDocumentDocument } from "@/__generated__/gr
 import { t } from "@/i18n";
 
 import { type DocumentSubject, placeDocument, type DocumentRow } from "./cache";
-import { documentUploadErrorText } from "./documentRefusal";
+import { changeFailureText, documentUploadErrorText } from "./documentRefusal";
 import { DocumentFieldDialog } from "./DocumentFieldDialog";
 
 type Props = {
@@ -18,14 +18,17 @@ type Props = {
 /** Asks for a document's new name; a refused name shows under the field. Mounted as it opens. */
 export function RenameDocumentDialog({ employee, document, onClose }: Props) {
   const [name, setName] = useState(document.name);
-  const [rename, { loading, payloadError, reset }] = usePayloadMutation(RenameDocumentDocument, {
-    update: (cache, { data }) => {
-      const changed = data?.documents.renameDocument.document;
-      if (changed) placeDocument(cache, employee, changed);
+  const [rename, { loading, error, payloadError, reset }] = usePayloadMutation(
+    RenameDocumentDocument,
+    {
+      update: (cache, { data }) => {
+        const changed = data?.documents.renameDocument.document;
+        if (changed) placeDocument(cache, employee, changed);
+      },
+      // The People tab's list sorts, filters and pages on the server, so it reads again.
+      refetch: [DocumentListDocument],
     },
-    // The People tab's list sorts, filters and pages on the server, so it reads again.
-    refetch: [DocumentListDocument],
-  });
+  );
   const fields = payloadError?.__typename === "InvalidInputError" ? payloadError.fields : [];
   const code = fields.find(({ field }) => field === "name")?.code;
 
@@ -44,7 +47,7 @@ export function RenameDocumentDialog({ employee, document, onClose }: Props) {
       title={t("documents.rename.title")}
       submitLabel={t("documents.rename.submit")}
       loading={loading}
-      failure={payloadError && !code ? payloadError.message : null}
+      failure={code ? null : changeFailureText({ error, payloadError })}
       onClose={close}
       onSubmit={submit}
     >

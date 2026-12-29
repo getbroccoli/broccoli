@@ -1,4 +1,15 @@
-import { callMcpTool, connectAgent, expect, registerAgentClient, test } from "#test/support";
+import { afterEach, beforeEach, vi } from "vitest";
+
+import {
+  callMcpTool,
+  connectAgent,
+  expect,
+  expectUnsupportedArguments,
+  registerAgentClient,
+  setUpRequests,
+  test,
+  toolResultOf,
+} from "#test/support";
 
 test("a read-only agent can check leave, preview it and list tasks", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
@@ -7,6 +18,9 @@ test("a read-only agent can check leave, preview it and list tasks", async ({ en
   const reason = "You have no employee record in Broccoli.";
 
   const balance = await callMcpTool(env, accessToken, "my_leave_balance");
+  const refusedBalance = await callMcpTool(env, accessToken, "my_leave_balance", {
+    statuz: "done",
+  });
   const preview = await callMcpTool(env, accessToken, "preview_leave", {
     timeOffTypeId: "00000000-0000-4000-8000-000000000001",
     startDate: "2026-12-07",
@@ -17,6 +31,13 @@ test("a read-only agent can check leave, preview it and list tasks", async ({ en
   expect(await balance.json()).toMatchObject({
     result: { structuredContent: { types: [], reason } },
   });
+  expect(refusedBalance.status).toBe(200);
+  expectUnsupportedArguments(
+    await toolResultOf(refusedBalance),
+    "my_leave_balance",
+    ["statuz"],
+    ["done"],
+  );
   expect(preview.status).toBe(200);
   expect(await tasks.json()).toMatchObject({
     result: {
@@ -50,10 +71,75 @@ test("request_leave tells a read-only agent which scopes to request", async ({ e
   const clientId = await registerAgentClient(env, "Read client");
   const { accessToken } = await connectAgent(env, browser, { clientId });
 
-  const response = await callMcpTool(env, accessToken, "request_leave");
+  const response = await callMcpTool(env, accessToken, "request_leave", { statuz: "done" });
 
   expect(response.status).toBe(403);
   const challenge = response.headers.get("www-authenticate");
   expect(challenge).toContain('error="insufficient_scope"');
   expect(challenge).toContain('scope="broccoli:read broccoli:write"');
 });
+
+test("request_leave rejects an unsupported field beside valid ones and requests nothing", async ({
+  env,
+}) => {
+  const { amira, input } = await setUpRequests(env);
+  const clientId = await registerAgentClient(env, "Leave writer");
+  const { accessToken } = await connectAgent(env, amira.browser, {
+    clientId,
+    scope: "broccoli:read broccoli:write offline_access",
+  });
+  const valid = {
+    timeOffTypeId: input.timeOffTypeId,
+    startDate: input.startDate,
+    endDate: input.endDate,
+    halfDays: input.halfDays,
+    expectedDays: 2.5,
+  };
+
+  const response = await callMcpTool(env, accessToken, "request_leave", {
+    ...valid,
+    expectedDay: 2.5,
+  });
+
+  expect(response.status).toBe(200);
+  const raw = await response.clone().text();
+  expect(raw).not.toContain("2.5");
+  for (const value of [valid.startDate, valid.endDate, valid.timeOffTypeId, amira.id]) {
+    expect(raw).not.toContain(value);
+  }
+  expectUnsupportedArguments(
+    await toolResultOf(response),
+    "request_leave",
+    ["expectedDay"],
+    [valid.startDate, valid.endDate, valid.timeOffTypeId, amira.id, 2.5],
+  );
+  const requests = await amira.browser.graphql(
+    "query Requests($id: ID!) { employee(id: $id) { timeOffRequests { id } } }",
+    { id: amira.id },
+  );
+  expect(await requests.json()).toEqual({ data: { employee: { timeOffRequests: [] } } });
+});
+
+test("preview_leave accepts a valid request without halfDays", async ({ env }) => {
+  const { amira, input } = await setUpRequests(env);
+  const clientId = await registerAgentClient(env, "Read client");
+  const { accessToken } = await connectAgent(env, amira.browser, { clientId });
+
+  const response = await callMcpTool(env, accessToken, "preview_leave", {
+    timeOffTypeId: input.timeOffTypeId,
+    startDate: input.startDate,
+    endDate: input.endDate,
+  });
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    result: { structuredContent: { totalDays: 3, refusal: null } },
+  });
+});
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-27T12:00:00Z"));
+});
+
+afterEach(() => vi.useRealTimers());

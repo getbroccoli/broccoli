@@ -12,12 +12,12 @@ export function FilterPillButton({ label, className, ...props }: Props) {
     <Button
       variant="outline"
       className={cn(
-        "h-8 w-[260px] max-w-full justify-start gap-2 rounded-full px-3 font-normal text-muted-foreground",
+        "h-11 min-w-28 flex-1 justify-start gap-2 rounded-full px-3 font-normal text-muted-foreground md:h-8 md:w-[260px] md:max-w-full md:flex-none",
         className,
       )}
       {...props}
     >
-      <Lightning weight="fill" className="text-primary" aria-hidden />
+      <Lightning aria-hidden />
       {label}
     </Button>
   );

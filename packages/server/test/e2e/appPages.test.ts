@@ -1,5 +1,3 @@
-/* eslint-disable max-lines -- Keep the app-page HTTP contracts on the shared page fixtures. */
-
 import { onTestFinished } from "vitest";
 import { exampleModule, exampleMigrations } from "@getbroccoli/module-example";
 import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
@@ -18,21 +16,60 @@ import {
   test,
 } from "#test/support";
 
-exampleTest("the menu has Assets, and the assets page opens by its address", async ({ env }) => {
-  await env.seed.owner();
-  const { browser } = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
+exampleTest(
+  "a coordinator's menu has All items and Assets, and the assets page opens by its address",
+  async ({ env }) => {
+    await env.seed.owner();
+    const { browser } = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
 
-  expect(await appMenu(browser)).toEqual([
-    { id: "/assets", path: "/assets", label: "Assets", position: 20, moduleId: "acme.example" },
-  ]);
-  expect(await appPage(browser, "/assets")).toMatchObject({
-    id: "/assets",
+    expect(await appMenu(browser)).toEqual([
+      {
+        id: "/all-items",
+        path: "/all-items",
+        label: "All items",
+        position: 10,
+        moduleId: "acme.example",
+        tabPages: [],
+      },
+      {
+        id: "/assets",
+        path: "/assets",
+        label: "Assets",
+        position: 20,
+        moduleId: "acme.example",
+        tabPages: [],
+      },
+      {
+        id: "/my-inventory",
+        path: "/my-inventory",
+        label: "Inventory",
+        position: 40,
+        moduleId: "inventory",
+        tabPages: ["/inventory"],
+      },
+    ]);
+    expect(await appPage(browser, "/assets")).toMatchObject({
+      id: "/assets",
+      moduleId: "acme.example",
+      specJson: {
+        root: "page",
+        elements: { page: { props: { title: "Assets" } }, newAsset: { type: "Dialog" } },
+      },
+      stateJson: { route: {} },
+    });
+  },
+);
+
+exampleTest("an employee without the profile opens All items directly", async ({ env }) => {
+  await env.seed.owner();
+  const sam = await signInEmployee(env, "Sam");
+
+  const page = await appPage(sam.browser, "/all-items");
+
+  expect(page).toMatchObject({
+    id: "/all-items",
     moduleId: "acme.example",
-    specJson: {
-      root: "page",
-      elements: { page: { props: { title: "Assets" } }, newAsset: { type: "Dialog" } },
-    },
-    stateJson: { route: {} },
+    specJson: { elements: { page: { props: { title: "All items" } } } },
   });
 });
 
@@ -82,10 +119,19 @@ exampleTest(
   },
 );
 
-test("a Broccoli without the Example has no app pages", async ({ env }) => {
+test("a Broccoli without the Example still lists Inventory", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
 
-  expect(await appMenu(browser)).toEqual([]);
+  expect(await appMenu(browser)).toEqual([
+    {
+      id: "/my-inventory",
+      path: "/my-inventory",
+      label: "Inventory",
+      position: 40,
+      moduleId: "inventory",
+      tabPages: ["/inventory"],
+    },
+  ]);
   expect(await appPage(browser, "/assets")).toBeNull();
 });
 
@@ -358,7 +404,9 @@ async function itemHistory(browser: Browser, id: string) {
 }
 
 async function appMenu(browser: Browser) {
-  const response = await browser.graphql("{ appMenu { id path label position moduleId } }");
+  const response = await browser.graphql(
+    "{ appMenu { id path label position moduleId tabPages } }",
+  );
   const body = (await response.json()) as { data: { appMenu: unknown[] } };
   expect(body).not.toHaveProperty("errors");
   return body.data.appMenu;

@@ -5,6 +5,7 @@ export const codegenMappers = {
   UnpublishedTimeOffRules: "../domain#PolicyVersion as UnpublishedTimeOffRulesModel",
   TimeOffWithPolicies: "../app#TimeOffWithPolicies as TimeOffWithPoliciesModel",
   PersonTimeOff: "../app#PersonTimeOff as PersonTimeOffModel",
+  LeaveYearBalance: "../app#LeaveYearBalance as LeaveYearBalanceModel",
   TimeOff: "../app#WhosOutTimeOff as TimeOffModel",
   TimeOffDecision: "../app#RequestDecision as TimeOffDecisionModel",
   TimeOffCancellation: "../app#TimeOffCancellation as TimeOffCancellationModel",

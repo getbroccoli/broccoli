@@ -159,6 +159,15 @@ test("saves notes as a coordinator and the record port reads them back unchanged
   expect(await example.notesOf(itemId)).toBe(NOTES);
 });
 
+test("refuses a Coordinator's notes on another person's unshared item", async ({ orm, seed }) => {
+  const example = await itemActions(orm, seed);
+  const { id } = await seed.employee();
+  const itemId = await seedItem(orm, { reference: "I-1", assigneeId: id, shared: "false" });
+
+  await expect(example.setNotes(itemId, NOTES)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  expect(await itemRepository(orm).findByIds([itemId])).toMatchObject([{ notes: null }]);
+});
+
 test("saves notes without a history line or an item change event", async ({ orm, seed }) => {
   const example = await itemActions(orm, seed);
   const itemId = await seedItem(orm, { reference: "I-1" });

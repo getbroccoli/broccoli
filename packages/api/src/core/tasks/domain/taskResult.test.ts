@@ -96,6 +96,10 @@ test.each([
   ).toThrow(ZodError);
 });
 
+test("accepts an items form, whose items the task's run holds", () => {
+  expect(TASK_RESULT_FORM_SCHEMA.parse({ kind: "items" })).toEqual({ kind: "items" });
+});
+
 test("accepts four options displayed as choices", () => {
   const options = [
     { code: "ready", label: "Ready", commentRequired: false },

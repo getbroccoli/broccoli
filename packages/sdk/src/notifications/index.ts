@@ -9,5 +9,7 @@ export type {
   Notice,
   Notifications,
   NotifyOutcome,
+  PageActionMail,
+  PageNotice,
   TrustedNotifications,
 } from "./notificationsHandle";

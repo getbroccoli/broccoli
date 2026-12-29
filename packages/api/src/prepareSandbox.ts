@@ -80,6 +80,8 @@ export async function prepareSandbox(input: PrepareSandboxInput): Promise<void> 
       await prepareLiveCopy(transact, liveDemoKeys, created.profiles);
       return;
     }
+    // The demo fills fields modules declare, which the serving process would only load later.
+    await created.loadDeclarations();
     const startDemo = importSettings
       ? await prepareSettingsDemo(importSettings)
       : await created.setupDemo.prepareStart();

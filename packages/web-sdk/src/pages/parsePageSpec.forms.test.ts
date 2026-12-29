@@ -29,6 +29,17 @@ it("refuses a RecordForm hint for a field outside the form", () => {
   );
 });
 
+it("refuses a RecordForm hint for the fields admins add", () => {
+  const form = {
+    type: "RecordForm",
+    props: { ...recordFormProps, fields: ["custom.*"], hints: { "custom.*": "Ask IT." } },
+  };
+
+  expect(parsePageSpec({ root: "form", elements: { form } }, { kind: "app" }).problem).toBe(
+    "element form gives a hint for custom.*, which is not one of its fields.",
+  );
+});
+
 it("refuses a RecordForm hint longer than 120 characters", () => {
   const form = {
     type: "RecordForm",

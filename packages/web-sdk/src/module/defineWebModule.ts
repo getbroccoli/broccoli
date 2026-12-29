@@ -1,12 +1,17 @@
 import type { Icon } from "@phosphor-icons/react";
 import type { LinkProps, RouteComponent, SearchMiddleware } from "@tanstack/react-router";
 
-// eslint-disable-next-line boundaries/no-unknown-dependencies -- the package's own metadata, outside its source folders.
 import packageJson from "../../package.json" with { type: "json" };
 import type { AgentPart } from "../agents";
-import type { PersonCachePart, PersonHistoryPart, PersonTabPart } from "../people";
+import type {
+  PersonCachePart,
+  PersonHistoryPart,
+  PersonRemovalPart,
+  PersonTabPart,
+} from "../people";
 import type { HistoryCausesPart } from "../records";
 import type { SetupPart } from "../setup";
+import type { ApprovalPreviewPart } from "../tasks";
 import type { EmploymentTermsPart, TermsSettingsPart } from "../terms";
 import type { TodayCardsPart } from "../today";
 
@@ -89,10 +94,12 @@ export interface WebModuleChildPage {
 export interface WebModuleParts {
   /** Items in the app menu, after the built-in ones. */
   appMenu?: MenuItem[];
-  /** Items in Settings' Areas menu, after Terms. */
+  /** Items in the Settings menu, under Modules, listed with the other modules' from A to Z. */
   settingsMenu?: MenuItem[];
   /** Tabs in a person's panel, after Overview; each shows for the people its hook says. */
   personTabs?: readonly PersonTabPart[];
+  /** A warning in the dialog that asks to remove a person. */
+  personRemoval?: PersonRemovalPart;
   personCache?: PersonCachePart;
   personHistory?: PersonHistoryPart;
   employmentTerms?: EmploymentTermsPart;
@@ -102,7 +109,12 @@ export interface WebModuleParts {
   today?: TodayCardsPart;
   setup?: SetupPart;
   agent?: AgentPart;
+  /** What an approval of the module's records shows of each; without one, the record's first file. */
+  approvalPreviews?: readonly ApprovalPreviewPart[];
 }
+
+/** @deprecated The left menu has one list; a menu item needs no section. */
+export type MenuSection = "MAIN" | "MANAGEMENT";
 
 /** A module's item in a menu. */
 export interface MenuItem {
@@ -111,4 +123,11 @@ export interface MenuItem {
   icon?: Icon;
   /** The operation that opens what it links to; without one, only workspace settings open it. */
   operation?: string;
+  /**
+   * @deprecated The left menu has one list, so leave it out. A MANAGEMENT item shows among the
+   * others, still only to holders of its profile, Admin and Owner.
+   */
+  section?: MenuSection;
+  /** A full profile key, such as `expenses.FINANCE`. Holders, Admin and Owner see the item. */
+  requiresProfile?: string;
 }

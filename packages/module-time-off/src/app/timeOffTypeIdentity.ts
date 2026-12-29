@@ -1,4 +1,4 @@
-import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
+import { ApplicationError } from "@getbroccoli/sdk";
 import { parseUuid } from "@getbroccoli/sdk";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
@@ -9,7 +9,6 @@ import {
   type TimeOffType,
   type TimeOffTypeIdentityInput,
   TimeOffTypeBookedError,
-  TimeOffTypeNameTakenError,
 } from "../domain";
 
 type Dependencies = Pick<ModuleDependencies, "transact" | "logger">;
@@ -31,9 +30,7 @@ export async function createType(
 ): Promise<TimeOffType> {
   ctx.require("timeOff.MANAGE_SETTINGS");
   const identity = parseTimeOffTypeIdentity(input, null);
-  const type = await refuseTakenName(() =>
-    transact((tx) => timeOffPolicyRepository(tx).insertType(identity)),
-  );
+  const type = await transact((tx) => timeOffPolicyRepository(tx).insertType(identity));
   logger.info(
     {
       timeOffTypeId: type.id,
@@ -62,22 +59,20 @@ export async function changeType(
   if (!id) {
     throw typeNotFound();
   }
-  const { before, after } = await refuseTakenName(() =>
-    transact(async (tx) => {
-      const repository = timeOffPolicyRepository(tx);
-      const before = (await repository.findAllTypes()).find((type) => type.id === id);
-      if (!before) {
-        throw typeNotFound();
-      }
-      const identity = parseTimeOffTypeIdentity(input, before.typeKey);
-      // A delete can land between the read and the update.
-      const after = await repository.updateType(id, identity);
-      if (!after) {
-        throw typeNotFound();
-      }
-      return { before, after };
-    }),
-  );
+  const { before, after } = await transact(async (tx) => {
+    const repository = timeOffPolicyRepository(tx);
+    const before = (await repository.findAllTypes()).find((type) => type.id === id);
+    if (!before) {
+      throw typeNotFound();
+    }
+    const identity = parseTimeOffTypeIdentity(input, before.typeKey);
+    // A delete can land between the read and the update.
+    const after = await repository.updateType(id, identity);
+    if (!after) {
+      throw typeNotFound();
+    }
+    return { before, after };
+  });
   logger.info(
     {
       timeOffTypeId: id,
@@ -124,17 +119,6 @@ export async function deleteType(
     throw error;
   }
   logger.info({ timeOffTypeId: id }, "Deleted a time off type");
-}
-
-async function refuseTakenName<T>(write: () => Promise<T>): Promise<T> {
-  try {
-    return await write();
-  } catch (error) {
-    if (error instanceof TimeOffTypeNameTakenError) {
-      throw invalidInput([{ field: "name", code: "taken" }]);
-    }
-    throw error;
-  }
 }
 
 function typeNotFound(): ApplicationError {

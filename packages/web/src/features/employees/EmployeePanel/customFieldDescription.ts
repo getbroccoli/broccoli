@@ -1,7 +1,5 @@
-import { formatCalendarDate } from "@getbroccoli/web-sdk/format";
-
 import type { CustomFieldReadingFragment } from "@/__generated__/graphql";
-import type { RecordField } from "@/features/records";
+import { dateText, numberText, type RecordField } from "@/features/records";
 import { t } from "@/i18n";
 
 import { AnyEmployeePicker } from "../EmployeePicker";
@@ -39,7 +37,9 @@ export function customValues(
 function editing(field: CustomField): Pick<RecordField, "editor" | "format" | "options"> {
   switch (field.type) {
     case "DATE":
-      return { editor: "date", format: (value) => formatCalendarDate(value) ?? value };
+      return { editor: "date", format: dateText };
+    case "NUMBER":
+      return { editor: "text", format: numberText };
     case "BOOLEAN":
       return optionsOf(YES_NO, YES_NO);
     case "CHOICE": {

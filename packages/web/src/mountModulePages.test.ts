@@ -64,12 +64,12 @@ it("opens a report by id under its settings page", async () => {
   expect(matches.at(-1)).toMatchObject({ status: "success", params: { reportId: "weekly" } });
 });
 
-it("sends a member without workspace management away from module settings", async () => {
+it("sends a member without workspace management to their own settings", async () => {
   const { redirect } = await openPage("/settings/reports", {
     me: { ...admin, operations: [], permissionProfiles: ["EMPLOYEE"] },
   });
 
-  expect(redirect).toBe("/");
+  expect(redirect).toBe("/settings/tokens");
 });
 
 it("opens a module's setup page for the holder at its step", async () => {
@@ -103,65 +103,97 @@ it("names the module and its unknown page frame when mounting fails", async () =
   // The shared Reports route tree has already mounted; a new app mounts its pages once.
   vi.resetModules();
   const { mountModulePages } = await import("./mountModulePages");
-  const expenses = defineWebModule({
-    id: "expenses",
+  const travel = defineWebModule({
+    id: "travel",
     webSdkRange: "^0.1.0",
     parts: {},
     pages: [
       {
         // @ts-expect-error A packaged JavaScript module can supply an unknown frame.
         frame: "setting",
-        path: "/expenses",
+        path: "/travel",
         component: () => null,
       },
     ],
   });
 
-  expect(() => mountModulePages([expenses])).toThrow(
-    "The web module expenses has a page in the unknown frame setting",
+  expect(() => mountModulePages([travel])).toThrow(
+    "The web module travel has a page in the unknown frame setting",
   );
 });
 
 it("refuses a module that declares a setup page without a setup step", () => {
-  const expenses = defineWebModule({
-    id: "expenses",
+  const travel = defineWebModule({
+    id: "travel",
     webSdkRange: "^0.1.0",
     parts: {},
-    pages: [{ frame: "setup", path: "/expenses", component: () => null }],
+    pages: [{ frame: "setup", path: "/travel", component: () => null }],
   });
 
-  expect(() => mountModulePages([expenses])).toThrow(
-    new Error("The web module expenses has a setup page but no setup step with its id and path"),
+  expect(() => mountModulePages([travel])).toThrow(
+    new Error("The web module travel has a setup page but no setup step with its id and path"),
   );
 });
 
 it.each([
-  ["expenseDefaults", "/setup/expenses" as ModuleSetupPage["path"]],
-  ["expenses", "/setup/who"],
+  ["travelDefaults", "/setup/travel" as ModuleSetupPage["path"]],
+  ["travel", "/setup/who"],
 ] as const)(
-  "refuses setup step %s at %s for the expenses module's /setup/expenses page",
+  "refuses setup step %s at %s for the travel module's /setup/travel page",
   (id, path) => {
-    const expenses = defineWebModule({
-      id: "expenses",
+    const travel = defineWebModule({
+      id: "travel",
       webSdkRange: "^0.1.0",
       parts: {
         setup: {
-          page: { id, title: "Expenses", path },
+          page: { id, title: "Travel", path },
           finishInput: () => ({}),
           forget: () => {},
         },
       },
-      pages: [{ frame: "setup", path: "/expenses", component: () => null }],
+      pages: [{ frame: "setup", path: "/travel", component: () => null }],
     });
 
-    expect(() => mountModulePages([expenses])).toThrow(
-      new Error("The web module expenses has a setup page but no setup step with its id and path"),
+    expect(() => mountModulePages([travel])).toThrow(
+      new Error("The web module travel has a setup page but no setup step with its id and path"),
     );
   },
 );
 
 it("refuses to mount module pages a second time", () => {
   expect(() => mountModulePages([reports])).toThrow(new Error("Module pages are mounted once"));
+});
+
+it("marks an unknown app page not found", async () => {
+  const { matches } = await openPage("/inventory", {}, missingPages);
+
+  expect(matches.at(-1)).toMatchObject({ routeId: "/_authenticated/$", status: "notFound" });
+});
+
+it("marks an unknown manual process not found", async () => {
+  const { matches } = await openPage("/apps/inventory/missing", {}, missingPages);
+
+  expect(matches.at(-1)).toMatchObject({
+    routeId: "/apps/$moduleId/$processKey/{-$recordId}",
+    status: "notFound",
+  });
+});
+
+it("marks an unknown task page not found", async () => {
+  const { matches } = await openPage("/tasks/missing/page", {}, missingPages);
+
+  expect(matches.at(-1)).toMatchObject({ routeId: "/tasks/$taskId/page", status: "notFound" });
+});
+
+it("marks an unknown public process not found", async () => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 404 }));
+
+  const { matches } = await openPage("/f/inventory/missing", {}, missingPages);
+
+  expect(matches.at(-1)).toMatchObject({
+    routeId: "/f/$moduleId/$processKey",
+    status: "notFound",
+  });
 });
 
 const reports = defineWebModule({
@@ -211,8 +243,10 @@ const admin: NonNullable<SessionQuery["me"]> = {
   id: "admin",
   email: "admin@example.com",
   isOwner: false,
+  hasPassword: true,
   permissionProfiles: ["ADMIN"],
   operations: ["MANAGE_WORKSPACE"],
+  canAddPeople: false,
   employee: null,
   actingAs: null,
 };
@@ -235,8 +269,14 @@ const setupHolder = {
 
 afterEach(() => vi.restoreAllMocks());
 
-async function openPage(path: string, session: Partial<SessionQuery> = {}) {
-  const data = { me: admin, setup, enabledModules: [{ id: "reports" }], ...session };
+const missingPages = { appPage: null, manualProcesses: [], taskPage: null };
+
+async function openPage(
+  path: string,
+  session: Partial<SessionQuery> = {},
+  pages: Record<string, unknown> = {},
+) {
+  const data = { me: admin, setup, enabledModules: [{ id: "reports" }], ...pages, ...session };
   if (data.setup.holder === "YOU") {
     // The setup holder renews the cookie over HTTP when the session is first read.
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));

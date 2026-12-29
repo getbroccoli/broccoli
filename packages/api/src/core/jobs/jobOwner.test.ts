@@ -47,6 +47,20 @@ beforeEach(() => {
   });
 });
 
+it.each([
+  {
+    failure: Object.assign(new Error("password authentication failed"), { code: "28P01" }),
+    reason: "28P01",
+  },
+  { failure: new Error("timeout expired"), reason: "timeout expired" },
+])("says why the database refused the connection: $reason", async ({ failure, reason }) => {
+  connect.mockRejectedValueOnce(failure);
+
+  await expect(acquireJobOwner(databaseUrl)).rejects.toThrow(
+    `Job owner connection failed: ${reason}.`,
+  );
+});
+
 it("disconnects and returns no owner when ordinary startup allows an unsupported version", async () => {
   query.mockResolvedValueOnce({ command: "SELECT", rows: [], rowCount: 0 });
 

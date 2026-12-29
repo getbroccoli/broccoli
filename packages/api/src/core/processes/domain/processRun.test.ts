@@ -4,7 +4,8 @@ import { parseCalendarDate } from "@getbroccoli/sdk/dates";
 import { taskStep } from "#test/support";
 
 import { resolveAssignee } from "./assigneeRule";
-import { ProcessRun, startReadySteps, type RunStatus, type RunStep } from "./processRun";
+import { ProcessRun, type RunStatus, type RunStep } from "./processRun";
+import { startReadySteps } from "./stepProgress";
 
 test.for([
   { field: "is set", owner: "account-owner", expected: "account-owner" },

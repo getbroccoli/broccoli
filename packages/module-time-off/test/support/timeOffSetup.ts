@@ -2,22 +2,15 @@ import { coversDate, parseCalendarDate } from "@getbroccoli/sdk/dates";
 import { asc, type Orm } from "@getbroccoli/sdk/db";
 import type { Decisions } from "@getbroccoli/sdk/ai";
 
-import {
-  bankHolidayService,
-  createLogger,
-  terms,
-  workingPatternRepository,
-} from "@getbroccoli/api/testing";
+import { createLogger, terms, workingPatternRepository } from "@getbroccoli/api/testing";
 
 import { createTimeOffSetupService, type TurnOnTimeOffInput } from "../../src";
 
-/** Time off setup with the supplied decision boundary and shipped bank holidays. */
+/** Time off setup with the supplied decision boundary. */
 export function timeOffSetupService(orm: Orm, decisions: Decisions) {
   return createTimeOffSetupService({
     decisions,
     logger: createLogger("silent"),
-    bankHolidays: bankHolidayService(),
-    today: () => parseCalendarDate("2026-06-01")!,
   });
 }
 
@@ -26,19 +19,19 @@ export function scotlandTimeOffSetup(): TurnOnTimeOffInput {
   return {
     terms: [
       {
-        bankHolidayCalendar: "england_and_wales",
+        bankHolidayCalendar: "GB-ENG",
         workingWeek: "monday_to_friday_7_5_hours",
         annualLeavePolicyKey: "uk_statutory_minimum",
       },
       {
-        bankHolidayCalendar: "scotland",
+        bankHolidayCalendar: "GB-SCT",
         workingWeek: "monday_to_thursday_8_hours",
         annualLeavePolicyKey: "uk_25_days_plus_bank_holidays",
       },
     ],
     locationTerms: [
-      { locationName: "Glasgow", bankHolidayCalendar: "scotland" },
-      { locationName: "Leeds", bankHolidayCalendar: "england_and_wales" },
+      { locationName: "Glasgow", bankHolidayCalendar: "GB-SCT" },
+      { locationName: "Leeds", bankHolidayCalendar: "GB-ENG" },
     ],
   };
 }

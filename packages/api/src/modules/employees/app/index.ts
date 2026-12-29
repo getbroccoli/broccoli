@@ -19,6 +19,11 @@ export {
   type EmployeeReadService,
 } from "./employeeReadService";
 export { createEmployeesHandle } from "./employeesHandle";
+export {
+  createEmployeeAvatarService,
+  type EmployeeAvatarService,
+  MAX_AVATAR_BYTES,
+} from "./employeeAvatarService";
 export { createEmployeeService, type EmployeeService } from "./employeeService";
 export {
   createEmployeeSetupService,
@@ -36,7 +41,7 @@ export {
   type LocationService,
   type LocationWithPeopleCount,
 } from "./locationService";
-export { employeeDirectory } from "./employeeDirectory";
+export { employeeDirectory, securityForWrite } from "./employeeDirectory";
 export {
   createWorkingPatternService,
   type WorkingPatternService,
@@ -57,6 +62,7 @@ export {
   type OwnWorkingWeekService,
 } from "./employmentTerms/ownWorkingWeekService";
 export { employeeRecordType } from "./employeeRecordType";
+export { employeesCsvExport } from "./employeesCsvExport";
 export { EMPLOYEE_TRIGGERING_EVENTS } from "./employeeTriggeringEvents";
 export { createTermsService, type TermsService } from "./employmentTerms/termsService";
 export {
@@ -64,6 +70,7 @@ export {
   type TermsPublishService,
 } from "./employmentTerms/termsPublishService";
 export { termsRecordType } from "./employmentTerms/termsRecordType";
+export { locationRecordType } from "./locationRecordType";
 export type { DatedWorkingWeek, TermsOverview } from "./employmentTerms/readTermsOverviews";
 export {
   createEmployeeInviteService,
@@ -71,3 +78,9 @@ export {
   type InviteDetails,
 } from "./invites/employeeInviteService";
 export { createSandboxPeopleService } from "./sandboxPeopleService";
+export {
+  type BankAccountService,
+  type BankDetails,
+  createBankAccountService,
+  type SavedBankAccount,
+} from "./bankAccounts/bankAccountService";

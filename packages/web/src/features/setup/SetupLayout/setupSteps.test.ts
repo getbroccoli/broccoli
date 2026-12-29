@@ -34,7 +34,8 @@ it.each([
   ["owner", "SELF_HOSTED", "/setup/who"],
   ["company", "MANAGED", undefined],
   ["start", "MANAGED", "/setup/company"],
-  ["import", "MANAGED", "/setup/start"],
+  ["ai", "MANAGED", "/setup/start"],
+  ["import", "MANAGED", "/setup/ai"],
   ["review", "MANAGED", "/setup/import"],
   ["extra", "MANAGED", "/setup/import/review"],
   ["who", "MANAGED", "/setup/time-off"],
@@ -53,7 +54,8 @@ it.each([
   ["who", "SELF_HOSTED", "/setup"],
   ["owner", "SELF_HOSTED", "/"],
   ["company", "MANAGED", "/setup/start"],
-  ["start", "MANAGED", "/setup/import"],
+  ["start", "MANAGED", "/setup/ai"],
+  ["ai", "MANAGED", "/setup/import"],
   ["import", "MANAGED", "/setup/import/review"],
   ["review", "MANAGED", "/setup/time-off"],
   ["extra", "MANAGED", "/setup/who"],
@@ -74,18 +76,36 @@ it.each([
 });
 
 it.each([
-  ["SELF_HOSTED", "/setup", true],
-  ["SELF_HOSTED", "/setup", false],
-  ["MANAGED", "/setup/ready", true],
-  ["MANAGED", "/setup/ready", false],
+  ["start", "SELF_HOSTED", "/setup/ai", true],
+  ["start", "SELF_HOSTED", "/setup/ai", false],
+  ["ai", "SELF_HOSTED", "/setup", true],
+  ["ai", "SELF_HOSTED", "/setup", false],
+  ["start", "MANAGED", "/setup/ai", true],
+  ["start", "MANAGED", "/setup/ai", false],
+  ["ai", "MANAGED", "/setup/ready", true],
+  ["ai", "MANAGED", "/setup/ready", false],
 ] as const)(
-  "continues from How to start on the fresh path in %s to %s",
-  (mode, destination, withModulePage) => {
-    expect(nextPage("start", flow(mode, mode === "MANAGED", true, false, withModulePage))).toBe(
+  "continues from %s on the fresh path in %s to %s",
+  (page, mode, destination, withModulePage) => {
+    expect(nextPage(page, flow(mode, mode === "MANAGED", true, false, withModulePage))).toBe(
       destination,
     );
   },
 );
+
+it.each([
+  ["OWNER", "SELF_HOSTED"],
+  ["READY", "MANAGED"],
+] as const)("enters %s on the fresh path in %s through Setup AI", (step, mode) => {
+  expect(setupStepPage(step, flow(mode, mode === "MANAGED", true))).toBe("/setup/ai");
+});
+
+it.each([
+  [true, "/setup/ready"],
+  [false, "/setup/import"],
+])("leaves Setup AI out of a sandbox, which has no AI (fresh: %s)", (fresh, destination) => {
+  expect(nextPage("start", flow("SANDBOX", true, fresh))).toBe(destination);
+});
 
 it("sends a signed-out visitor without setup to login with their destination", () => {
   const href = "/setup/import?source=slack";
@@ -93,6 +113,60 @@ it("sends a signed-out visitor without setup to login with their destination", (
 
   try {
     requireSetupPage("import", {
+      context: {
+        me: null,
+        holdsSetup: false,
+        setupStep: "COMPANY",
+        setupFlow: flow("SELF_HOSTED", false),
+      },
+      location: { href },
+    });
+  } catch (error) {
+    caught = error;
+  }
+
+  assert(isRedirect(caught));
+  expect(caught.options).toMatchObject({
+    to: "/login",
+    search: { redirect: href },
+    replace: true,
+  });
+});
+
+it.each([
+  ["/all-items?view=open-items&q=issue+12#section", "/all-items?view=open-items#section"],
+  ["/all-items?q=issue+12&after=cursor", "/all-items"],
+] as const)("strips record-list search from the setup login return URL %s", (href, redirect) => {
+  let caught: unknown;
+
+  try {
+    requireSetupPage("company", {
+      context: {
+        me: null,
+        holdsSetup: false,
+        setupStep: "COMPANY",
+        setupFlow: flow("SELF_HOSTED", false),
+      },
+      location: { href },
+    });
+  } catch (error) {
+    caught = error;
+  }
+
+  assert(isRedirect(caught));
+  expect(caught.options).toMatchObject({
+    to: "/login",
+    search: { redirect },
+    replace: true,
+  });
+});
+
+it("keeps q in the import review setup login return URL", () => {
+  const href = "/setup/import/review?q=Avery";
+  let caught: unknown;
+
+  try {
+    requireSetupPage("review", {
       context: {
         me: null,
         holdsSetup: false,
@@ -129,6 +203,7 @@ it.each([
   ["company", "COMPANY", "MANAGED", { id: "owner" }, false],
   ["company", "IMPORT", "MANAGED", { id: "owner" }, false],
   ["start", "IMPORT", "MANAGED", { id: "owner" }, false],
+  ["ai", "IMPORT", "MANAGED", { id: "owner" }, false],
   ["import", "IMPORT", "MANAGED", { id: "owner" }, false],
   ["review", "IMPORT", "MANAGED", { id: "owner" }, false],
   ["extra", "READY", "MANAGED", { id: "owner" }, false],
@@ -152,7 +227,6 @@ it.each([
 );
 
 it.each([
-  ["ai", "IMPORT", "MANAGED", { id: "owner" }, false, "/setup/start"],
   ["company", "DONE", "SELF_HOSTED", { id: "owner" }, false, "/"],
   ["import", "DONE", "SELF_HOSTED", { id: "owner" }, false, "/"],
   ["import", "OWNER", "SELF_HOSTED", null, true, "/setup/time-off"],
@@ -256,3 +330,59 @@ it.each([
     replace: true,
   });
 });
+
+it.each([
+  ["/all-items?view=open-items&q=issue+12#section", "/all-items?view=open-items#section"],
+  ["/all-items?q=issue+12&after=cursor", "/all-items"],
+] as const)("strips record-list search from the app login return URL %s", (href, redirect) => {
+  let caught: unknown;
+
+  try {
+    requireFinishedSetup({
+      context: {
+        me: null,
+        holdsSetup: false,
+        setupStep: "COMPANY",
+        setupFlow: flow("SELF_HOSTED", false),
+      },
+      location: { href },
+    });
+  } catch (error) {
+    caught = error;
+  }
+
+  assert(isRedirect(caught));
+  expect(caught.options).toMatchObject({
+    to: "/login",
+    search: { redirect },
+    replace: true,
+  });
+});
+
+it.each(["/people?q=Priya&after=cursor#x", "/documents?q=urgent", "/people?search=alex"])(
+  "keeps q in the app login return URL %s",
+  (href) => {
+    let caught: unknown;
+
+    try {
+      requireFinishedSetup({
+        context: {
+          me: null,
+          holdsSetup: false,
+          setupStep: "COMPANY",
+          setupFlow: flow("SELF_HOSTED", false),
+        },
+        location: { href },
+      });
+    } catch (error) {
+      caught = error;
+    }
+
+    assert(isRedirect(caught));
+    expect(caught.options).toMatchObject({
+      to: "/login",
+      search: { redirect: href },
+      replace: true,
+    });
+  },
+);

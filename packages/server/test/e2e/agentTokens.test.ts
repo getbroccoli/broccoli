@@ -49,7 +49,7 @@ test("a token is refused a tool outside its areas", async ({ env }) => {
   const sam = await signInSam(env);
   const { secret } = await createToken(sam.browser, { modules: ["timeOff"] });
 
-  const response = await callMcpTool(env, secret, "find_people", { query: "Sam" });
+  const response = await callMcpTool(env, secret, "find_people", { search: "Sam" });
 
   expect(response.status).toBe(403);
   expect(await response.json()).toEqual({

@@ -1,3 +1,4 @@
+// @module-tag slow
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { beforeAll } from "vitest";
@@ -18,9 +19,8 @@ import {
   migrationPackage,
   SYSTEM,
   type SandboxLive,
+  buildExampleVersion,
 } from "#test/support";
-// eslint-disable-next-line boundaries/no-unknown-dependencies -- Use Example's test-only packager without a runtime dependency from the API to Example.
-import { buildExampleVersion } from "../../../../../module-example/test/support/buildExampleVersion";
 import { createSandboxService } from "../app";
 import { sandboxes } from "../db";
 import { sandboxDatabaseName } from "../domain";
@@ -139,6 +139,13 @@ test.for(["start", "startStored", "update", "reset"] as const)(
     expect(await sandboxStateSnapshot(orm)).toEqual(before);
   },
 );
+
+test("refuses an upload for the reason a start with it would be refused", async ({ live }) => {
+  await expect(live.service.requireUploadsAdmitted()).rejects.toMatchObject({
+    code: "UNAVAILABLE",
+    message: "Sandboxes can't run uploaded modules yet.",
+  });
+});
 
 test("starts, updates, resets and restarts a demo build without checking candidate admission", async ({
   live,

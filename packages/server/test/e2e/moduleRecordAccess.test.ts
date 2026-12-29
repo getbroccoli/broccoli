@@ -11,9 +11,77 @@ test("describes only the record types the caller may read", async ({ env }) => {
     }
   }`);
 
-  expect(await response.json()).toEqual({
+  const { data } = (await response.json()) as { data: { recordTypes: { module: string }[] } };
+  const isInventory = ({ module }: { module: string }) => module === "inventory";
+  expect(data.recordTypes.filter(isInventory)).toMatchObject([
+    { recordType: "inventory.Asset" },
+    { recordType: "inventory.Model" },
+    { recordType: "inventory.Category" },
+    { recordType: "inventory.Holding" },
+  ]);
+  expect({ data: { recordTypes: data.recordTypes.filter((type) => !isInventory(type)) } }).toEqual({
     data: {
       recordTypes: [
+        {
+          recordType: "LOCATION",
+          module: "broccoli",
+          label: "Location",
+          labelPlural: "Locations",
+          titleField: "name",
+          fields: [{ ...fieldDefaults, name: "name", label: "Name", kind: "TEXT" }],
+        },
+        {
+          recordType: "expenses.Claim",
+          module: "expenses",
+          label: "Claim",
+          labelPlural: "Claims",
+          titleField: "title",
+          fields: [
+            { ...fieldDefaults, name: "title", label: "Claim", kind: "TEXT" },
+            { ...fieldDefaults, name: "employee", label: "Employee", kind: "PERSON" },
+            {
+              ...fieldDefaults,
+              name: "submitted",
+              label: "Submitted",
+              kind: "DATE",
+              sortable: true,
+            },
+            {
+              ...fieldDefaults,
+              name: "status",
+              label: "Status",
+              kind: "CHOICE",
+              options: [
+                { id: "submitted", label: "Submitted" },
+                { id: "withdrawn", label: "Withdrawn" },
+                { id: "to_pay", label: "To pay" },
+                { id: "closed", label: "Closed" },
+                { id: "paid", label: "Paid" },
+              ],
+            },
+            { ...fieldDefaults, name: "paidOn", label: "Paid date", kind: "DATE", sortable: true },
+            {
+              ...fieldDefaults,
+              name: "paymentMethod",
+              label: "Payment method",
+              kind: "CHOICE",
+              options: [
+                { id: "bank_transfer", label: "Bank transfer" },
+                { id: "payroll", label: "Payroll" },
+                { id: "other", label: "Other" },
+              ],
+            },
+            {
+              ...fieldDefaults,
+              name: "paymentReference",
+              label: "Payment reference",
+              kind: "TEXT",
+              filterable: false,
+            },
+            { ...fieldDefaults, name: "total", label: "Total", kind: "MONEY", filterable: false },
+            { ...fieldDefaults, name: "labels", label: "Labels", kind: "LABELS" },
+          ],
+        },
         {
           recordType: "acme.example.Item",
           module: "acme.example",
@@ -28,6 +96,14 @@ test("describes only the record types the caller may read", async ({ env }) => {
               label: "Asset",
               kind: "LINK",
               to: "acme.example.Asset",
+            },
+            { ...fieldDefaults, name: "assetName", label: "Asset name", kind: "TEXT" },
+            {
+              ...fieldDefaults,
+              name: "location",
+              label: "Location",
+              kind: "LINK",
+              to: "LOCATION",
             },
             { ...fieldDefaults, name: "assignee", label: "Assignee", kind: "PERSON" },
             { ...fieldDefaults, name: "coordinator", label: "Coordinator", kind: "PERSON" },
@@ -51,6 +127,7 @@ test("describes only the record types the caller may read", async ({ env }) => {
               filterable: false,
             },
             { ...fieldDefaults, name: "points", label: "Points", kind: "NUMBER" },
+            { ...fieldDefaults, name: "cost", label: "Cost", kind: "MONEY", sortable: true },
             { ...fieldDefaults, name: "done", label: "Done", kind: "BOOLEAN", filterable: false },
             {
               ...fieldDefaults,
@@ -81,7 +158,7 @@ test("refuses an assignee who asks to list assets", async ({ env }) => {
   });
 });
 
-test("reports that an admin may delete both records and edit the item's assignee and notes and the asset's name", async ({
+test("reports that an admin may delete both records and edit the item's assignee, notes and asset and the asset's name", async ({
   env,
 }) => {
   const { admin, own, asset } = await exampleItems(env);
@@ -95,7 +172,11 @@ test("reports that an admin may delete both records and edit the item's assignee
     { item: own, asset },
   );
 
-  const itemAccess = { canUpdate: true, canDelete: true, editableFields: ["assignee", "notes"] };
+  const itemAccess = {
+    canUpdate: true,
+    canDelete: true,
+    editableFields: ["assignee", "notes", "asset", "location", "cost"],
+  };
   const assetAccess = { canUpdate: true, canDelete: true, editableFields: ["name"] };
   expect(await response.json()).toEqual({
     data: {

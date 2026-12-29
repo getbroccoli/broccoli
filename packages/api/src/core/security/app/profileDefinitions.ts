@@ -9,7 +9,7 @@ import {
 } from "@getbroccoli/sdk/security";
 
 import { permissionProfilesRepository, type StoredPermissionProfile } from "../db";
-import { effectiveGrants, type GiveableProfiles } from "../domain";
+import { effectiveGrants, type GiveableProfiles, withoutRemovedCoreGrants } from "../domain";
 
 /** The stored operation changes of a built-in profile row. */
 export interface StoredOperationChanges {
@@ -136,6 +136,17 @@ export function mergeProfileDefinitions(
       .filter(({ builtIn: isBuiltIn, key }) => isBuiltIn && isStoredBuiltIn(key))
       .map((row) => [row.key, withStoredChanges(base[row.key]!, row, catalog)]),
   );
+  const moduleProfiles = Object.fromEntries(
+    rows
+      .filter(({ builtIn, key }) => builtIn && base[key] !== undefined && !base[key].builtIn)
+      .map(({ key, removed }) => [
+        key,
+        {
+          ...base[key]!,
+          grants: withoutRemovedCoreGrants(base[key]!.grants, removed),
+        },
+      ]),
+  );
   const custom = Object.fromEntries(
     rows
       .filter(({ builtIn, active }) => !builtIn && (active || includeDeactivatedCustom))
@@ -152,7 +163,7 @@ export function mergeProfileDefinitions(
         },
       ]),
   );
-  return { ...base, ...builtIn, ...custom };
+  return { ...base, ...builtIn, ...moduleProfiles, ...custom };
 }
 
 /** A built-in definition with its stored row applied; deactivated, it keeps the key and gives nothing. */

@@ -5,7 +5,7 @@ import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 
-import { PageView } from "./PageView";
+import { PageView } from "@/features/pageView";
 import {
   givePublicResult,
   type PublicMove,

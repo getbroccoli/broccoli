@@ -17,8 +17,9 @@ import {
   saveTimeOff,
 } from "./bookingSteps";
 import { cancelTimeOff } from "./cancelTimeOff";
-import { balancesAfter } from "./previewBalances";
+import { balancesAfter, readRemaining } from "./previewBalances";
 import { parseBooking } from "./parseBooking";
+import { rolledBack } from "./rolledBack";
 import type { TimeOffService } from "./timeOffService";
 import type { WhosOutTimeOff } from "./whosOutService";
 
@@ -68,6 +69,8 @@ export interface BalanceChange {
   remainingAfter: number | null;
   usedBefore: number;
   usedAfter: number;
+  /** Carried days that will have expired unused before a booked day; null when none will. */
+  expiringCarriedOver: { days: number; date: CalendarDate } | null;
 }
 
 /** A booking as it was saved: only the days that cost something. */
@@ -106,30 +109,30 @@ async function previewBooking(
   const booking = parseBooking({ ...input, expectedDays: null });
   // Whoever may create the time off previews it, including someone who may only ask for it.
   await ctx.requireInScope("time_off", "create", booking.employeeId);
-  try {
-    return await dependencies.transact(async (tx) => {
-      const person = await begin(dependencies, tx, booking, ctx.user?.employeeId ?? null);
-      const { days, refusal } = await checkBooking(dependencies, tx, booking, person);
-      const cost = totalCost(days);
-      if (refusal) {
-        return { days, cost, balances: [], refusal };
-      }
-      // Rolled back with the rest: waiting days count as taken, so "before" is what is free now.
-      await timeOffRequestRepository(tx).approveRequested(booking);
-      const { booked } = await saveTimeOff(dependencies.records, ctx, tx, booking, {
-        days,
-        status: "approved",
-      });
-      await ensureBooked(dependencies, ctx, tx, { employeeId: booking.employeeId, id: null });
-      const balances = await balancesAfter(tx, person, booking, booked);
-      throw new PreviewDone({ days, cost, balances, refusal: null });
-    });
-  } catch (error) {
-    if (error instanceof PreviewDone) {
-      return error.preview;
+  return rolledBack(dependencies.transact, async (tx) => {
+    const person = await begin(dependencies, tx, booking, ctx.user?.employeeId ?? null);
+    const { days, refusal } = await checkBooking(dependencies, tx, booking, person);
+    const cost = totalCost(days);
+    if (refusal) {
+      return { days, cost, balances: [], refusal };
     }
-    throw error;
-  }
+    // Rolled back with the rest: waiting days count as taken, so "before" is what is free now.
+    await timeOffRequestRepository(tx).approveRequested(booking);
+    const engineRun = { employeeId: booking.employeeId, id: null };
+    await ensureBooked(dependencies, ctx, tx, engineRun);
+    const remainingBefore = await readRemaining(tx, booking.employeeId);
+    const { booked } = await saveTimeOff(dependencies.records, ctx, tx, booking, {
+      days,
+      status: "approved",
+    });
+    await ensureBooked(dependencies, ctx, tx, engineRun);
+    const balances = await balancesAfter(tx, person, booking, {
+      booked,
+      remainingBefore,
+      today: dependencies.today(),
+    });
+    return { days, cost, balances, refusal: null };
+  });
 }
 
 /** Books approved time off for its working days and runs the engine for the person. */
@@ -200,10 +203,3 @@ function ensureBooked(
 
 /** Why booking refuses a caller who may only ask for this person's time off, such as their own. */
 const NEEDS_REQUEST = "Your time off needs to be requested.";
-
-/** Thrown to roll a preview's writes back, carrying what it found. */
-class PreviewDone extends Error {
-  constructor(readonly preview: BookingPreview) {
-    super("Preview done");
-  }
-}

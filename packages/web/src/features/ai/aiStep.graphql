@@ -5,6 +5,11 @@ query AiStep {
       id
       source
       openRouterKey
+      receiptReading {
+        allowed
+        available
+      }
+      suggestsReceiptReading
     }
   }
 }
@@ -20,6 +25,11 @@ mutation ChooseExternalAgent {
           externalAgent {
             id
           }
+          receiptReading {
+            allowed
+            available
+          }
+          suggestsReceiptReading
         }
       }
       error {
@@ -44,6 +54,11 @@ mutation SaveAiSource($input: AiSourceInput!) {
           externalAgent {
             id
           }
+          receiptReading {
+            allowed
+            available
+          }
+          suggestsReceiptReading
         }
       }
       error {
