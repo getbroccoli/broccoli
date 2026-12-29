@@ -16,6 +16,7 @@ import { receiptBoxFieldsHeld } from "./receiptMarks";
 import {
   type ExpenseValues,
   type TouchedField,
+  touchedFields,
   valuesAfterSettledSave,
   valuesOnServer,
 } from "./expenseValues";
@@ -157,17 +158,4 @@ function addTouched(
   const added = touchedFields(prev, next).filter((field) => !current.has(field));
   if (added.length === 0) return current;
   return new Set([...current, ...added]);
-}
-
-function touchedFields(prev: ExpenseValues, next: ExpenseValues): TouchedField[] {
-  const fields: TouchedField[] = [];
-  if (prev.merchant !== next.merchant) fields.push("merchant");
-  if (prev.spendDate !== next.spendDate) fields.push("spendDate");
-  if (prev.description !== next.description) fields.push("description");
-  if (prev.people !== next.people) fields.push("people");
-  if (prev.split !== next.split || JSON.stringify(prev.lines) !== JSON.stringify(next.lines)) {
-    fields.push("lines");
-  }
-  if (JSON.stringify(prev.foreign) !== JSON.stringify(next.foreign)) fields.push("foreign");
-  return fields;
 }

@@ -171,10 +171,11 @@ function itemsOf(items: ReceiptReading["items"], total: Total): Item[] | null {
   for (const item of items.value) {
     const description = shortText(item.description);
     const amount = parseMoneyAmount(item.amount.trim(), total.currency);
-    if (!description || !amount || amount.minor <= 0n) return null;
+    if (!description || !amount || amount.minor < 0n) return null;
+    if (amount.minor === 0n) continue;
     lines.push({ description, minor: amount.minor });
   }
-  return sum(lines.map((line) => line.minor)) === total.minor ? lines : null;
+  return lines.length >= 2 && sum(lines.map((line) => line.minor)) === total.minor ? lines : null;
 }
 
 function priceItems(

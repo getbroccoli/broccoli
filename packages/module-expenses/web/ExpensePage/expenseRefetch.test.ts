@@ -1,9 +1,11 @@
 import { expect, it } from "vitest";
 
 import {
+  type ExpenseValues,
   NEW_LINE,
   newValues,
   type TouchedField,
+  touchedFields,
   valuesAfterSettledSave,
   valuesOnServer,
 } from "./expenseValues";
@@ -20,7 +22,13 @@ it("keeps a category chosen while reading a receipt and fills the itemised amoun
     ],
   };
 
-  const result = valuesOnServer(local, new Set(["lines"]), baseline, server, null);
+  const result = valuesOnServer(
+    local,
+    new Set(touchedFields(baseline, local)),
+    baseline,
+    server,
+    null,
+  );
 
   expect(result.values.split).toBe(true);
   expect(result.values.lines).toEqual([
@@ -35,12 +43,68 @@ it("keeps a chosen VAT rate when the receipt fills a single total and category",
   const local = { ...baseline, lines: [{ ...NEW_LINE, vatRate: "ZERO_RATED" as const }] };
   const server = { ...baseline, lines: [{ ...NEW_LINE, categoryId: "travel", amount: "12.00" }] };
 
-  const result = valuesOnServer(local, new Set(["lines"]), baseline, server, null);
+  const result = valuesOnServer(
+    local,
+    new Set(touchedFields(baseline, local)),
+    baseline,
+    server,
+    null,
+  );
 
   expect(result.values.lines).toEqual([
     { ...NEW_LINE, categoryId: "travel", amount: "12.00", vatRate: "ZERO_RATED" },
   ]);
 });
+
+it("keeps the category but drops scanned amounts when the receipt is removed before saving", () => {
+  const empty = newValues("2026-12-10");
+  const local = { ...empty, lines: [{ ...NEW_LINE, categoryId: "equipment" }] };
+  const scanned = {
+    ...empty,
+    split: true,
+    lines: [
+      { ...NEW_LINE, description: "Mouse", amount: "31.98" },
+      { ...NEW_LINE, description: "Delivery", amount: "3.99" },
+    ],
+  };
+  const first = valuesOnServer(local, new Set(touchedFields(empty, local)), empty, scanned, null);
+
+  const removed = valuesOnServer(first.values, first.touched, scanned, empty, null);
+
+  expect(removed.values).toEqual(local);
+});
+
+const blank = newValues("2026-12-10");
+const typed = { ...blank, lines: [{ ...NEW_LINE, amount: "12.00" }] };
+
+it.each([
+  ["a typed amount", blank, typed],
+  ["a cleared amount", typed, blank],
+  [
+    "a manual split",
+    blank,
+    { ...blank, split: true, lines: [NEW_LINE, NEW_LINE] } satisfies ExpenseValues,
+  ],
+] as const)(
+  "keeps %s in the original currency when a foreign receipt arrives",
+  (_, before, local) => {
+    const server = {
+      ...blank,
+      foreign: { currency: "EUR", rate: "0.85", source: "ECB_DAILY" as const, charged: "" },
+      lines: [{ ...NEW_LINE, amount: "14.00" }],
+    };
+
+    const result = valuesOnServer(
+      local,
+      new Set(touchedFields(before, local)),
+      before,
+      server,
+      null,
+    );
+
+    expect(result.values).toEqual(local);
+  },
+);
 
 it("takes the server values once a pending save lands", () => {
   const local = { ...newValues("2026-12-10"), merchant: " Pret " };
