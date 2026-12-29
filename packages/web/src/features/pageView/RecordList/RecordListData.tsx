@@ -44,10 +44,9 @@ type Props = {
   onSortChange: (next: DataTableSort) => void;
   notice: ReactNode;
   more: TableMoreProps | undefined;
-  summary: ReactNode;
 };
 
-/** The list's wide-screen table and narrow-screen rows, sharing their data and footer. */
+/** The list's wide-screen table and narrow-screen rows, sharing the same rows and toolbar. */
 export function RecordListData({
   tableColumns,
   titleField,
@@ -71,7 +70,6 @@ export function RecordListData({
   onSortChange,
   notice,
   more,
-  summary,
 }: Props) {
   return (
     <>
@@ -98,7 +96,6 @@ export function RecordListData({
           emptyState={null}
           notice={notice}
           more={more}
-          summary={summary}
         />
       </div>
       <RecordListRows
@@ -117,7 +114,6 @@ export function RecordListData({
         pick={pick}
         notice={notice}
         more={more}
-        summary={summary}
       />
     </>
   );

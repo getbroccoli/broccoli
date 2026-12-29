@@ -5,7 +5,9 @@ import { Button, cn, type DataTableSort, TableState, TableToolbar } from "@getbr
 import { type ReactNode, useContext, useState } from "react";
 
 import { t } from "@/i18n";
+import { ListCount } from "@/lib/listPage";
 
+import { useIsDesktop } from "./useIsDesktop";
 import { FoldHeading } from "./FoldHeading";
 import { foldTitleOf } from "../foldTitleOf";
 import { PageCall } from "../pageCall";
@@ -72,13 +74,8 @@ export function RecordListPart({
   const ownControls = main || filterBar || personal.canRestore;
   const filtered = Boolean(query.search) || viewer.chipFilters.length > 0;
   // The first list of a tab counts it; it reports after each load.
-  useTabRowCount(
-    query.group ? groupCount : connection?.edges.length,
-    more,
-    viewerNarrowedList(query, viewer),
-    total,
-    resetPending,
-  );
+  const loaded = query.group ? groupCount : connection?.edges.length;
+  useTabRowCount(loaded, more, viewerNarrowedList(query, viewer), total, resetPending);
   const imports = useImportSheet(type);
   const exports = useRecordListExports(element.props.recordType, type, listState);
   const fields = columnsFieldsOf(columns, type);
@@ -116,7 +113,10 @@ export function RecordListPart({
       if (listRead.error) void listRead.refetch();
     },
   });
-  const summary = summaryOf(notice, total, type?.label, type?.labelPlural);
+  const besideViews = !useIsDesktop() && query.views.length > 0;
+  const count = !notice && !resetPending && type && loaded !== undefined && (
+    <ListCount {...type} loaded={loaded} more={more} total={total} compact={besideViews} />
+  );
   const bulk = useRecordListBulk(
     element.props.bulkSelection,
     bindings?.bulkSelection,
@@ -150,6 +150,7 @@ export function RecordListPart({
           list: shownList,
           columns: tableColumns,
           filterBar,
+          count: !besideViews && count,
           searchHint: searchHintOf(type?.fields ?? [], type?.titleField),
           searchPlaceholder: filterBar ? searchPlaceholderOf(type) : undefined,
           ...exports.toolbar,
@@ -192,7 +193,6 @@ export function RecordListPart({
       notice={rowsNotice}
       scrollKey={listState.queryKey}
       more={loadMore}
-      summary={summary}
     />
   );
   // A part that shows nothing renders nothing, so a page's side column keeps no empty box of its
@@ -214,6 +214,7 @@ export function RecordListPart({
       )}
       {showsControls && (
         <RecordListViewsRow
+          count={besideViews && count}
           personal={shownList.personal}
           hasViews={query.views.length > 0}
           actions={(ownControls || !showControls) && listActions}
@@ -271,20 +272,6 @@ function EmptyRecordList({ title, actions }: { title: string; actions: ReactNode
 function nextSortOf(current: DataTableSort | undefined, { key, direction }: DataTableSort) {
   if (current?.key === key && current.direction === "desc") return undefined;
   return direction === "asc" ? key : `-${key}`;
-}
-
-function summaryOf(
-  notice: ReactNode,
-  total: number | null | undefined,
-  label: string | undefined,
-  labelPlural: string | undefined,
-): string | undefined {
-  if (notice || total == null || total <= 0) return undefined;
-  const name = total === 1 ? (label ?? "") : (labelPlural ?? "");
-  return t("processes.list.total", {
-    count: String(total),
-    label: name.toLowerCase(),
-  });
 }
 
 function hasNoRows(

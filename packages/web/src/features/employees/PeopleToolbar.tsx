@@ -3,11 +3,12 @@ import { Button, type FilterChip, type FilterField } from "@getbroccoli/web-sdk/
 import type { ReactNode } from "react";
 
 import { t } from "@/i18n";
-import { SEARCH_MAX_LENGTH } from "@/lib/listPage";
+import { ListCount, SEARCH_MAX_LENGTH } from "@/lib/listPage";
 
 import { EmployeeFilterBar } from "./EmployeeFilterBar";
 
 type Props = {
+  count?: { loaded?: number; more?: boolean };
   query: string | undefined;
   onQueryChange: (query: string | undefined) => void;
   fields: readonly FilterField[];
@@ -22,6 +23,7 @@ type Props = {
 
 /** The left of the People toolbar: the filter field, which also searches, and a retry for missing columns. */
 export function PeopleToolbar({
+  count,
   query,
   onQueryChange,
   fields,
@@ -43,7 +45,19 @@ export function PeopleToolbar({
           onFind: (text) => onQueryChange(text?.slice(0, SEARCH_MAX_LENGTH)),
           label: (text) => t("people.search.find", { text }),
         }}
-        trailing={actions}
+        trailing={
+          <>
+            {count?.loaded !== undefined && (
+              <ListCount
+                loaded={count.loaded}
+                more={count.more}
+                label={t("people.person")}
+                labelPlural={t("people.title")}
+              />
+            )}
+            {actions}
+          </>
+        }
       />
       {customFieldsFailed && (
         <p

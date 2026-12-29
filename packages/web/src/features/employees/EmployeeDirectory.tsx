@@ -169,6 +169,7 @@ export function EmployeeDirectory() {
             onFilterChange={changeFilter}
             customFieldsFailed={!listed && !missingSort && !!customFields.error}
             onRetryCustomFields={() => void customFields.refetch()}
+            count={canAct ? read.count : undefined}
             actions={actions}
           />
         )}

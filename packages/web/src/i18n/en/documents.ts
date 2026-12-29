@@ -26,6 +26,7 @@ export const documentsEn = {
   "documents.list.allDocuments": "All documents",
   "documents.list.searchPeople": "Search people",
   "documents.list.person": "Person",
+  "documents.list.document": "Document",
   "documents.list.jobTitle": "Job title",
   "documents.list.noPeople": "No people.",
   "documents.list.noPeopleMatch": "No people match “{query}”.",

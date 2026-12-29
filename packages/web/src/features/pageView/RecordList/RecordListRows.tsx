@@ -42,8 +42,6 @@ type Props = {
   pick?: (row: ListRow) => void;
   notice?: ReactNode;
   more?: TableMoreProps;
-  /** Shown at the left of the footer, such as the total record count. */
-  summary?: ReactNode;
   className?: string;
 };
 
@@ -64,11 +62,9 @@ export function RecordListRows({
   pick,
   notice,
   more,
-  summary,
   className,
 }: Props) {
   const placeholder = notice;
-  const showFooter = !notice && Boolean(summary);
   const value = (field: ListField, row: ListRow) => (
     <FieldValue
       field={field}
@@ -148,11 +144,6 @@ export function RecordListRows({
         </ul>
       )}
       {!placeholder && more && <TableMore {...more} />}
-      {showFooter && (
-        <div className="flex min-h-11 items-center gap-3 border-t border-border/60 px-4 py-1.5 text-[13px] text-muted-foreground tabular-nums">
-          {summary}
-        </div>
-      )}
     </section>
   );
 }

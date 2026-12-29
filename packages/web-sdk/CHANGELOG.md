@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.94
+
+### Added
+
+- None.
+
+### Changed
+
+- The record list page description now explains how the app shows loaded rows and matching totals beside the filters.
+
+### What to change in your module
+
+- Nothing. Existing record ports and pages work unchanged.
+
 ## 0.1.93
 
 ### Added
