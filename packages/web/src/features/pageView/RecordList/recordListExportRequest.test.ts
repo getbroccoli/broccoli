@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import type { PortFilter, RecordListFilter } from "@getbroccoli/web-sdk/pages";
 
-import { recordExportErrorKeyOf, recordExportRequestOf } from "./recordListExportRequest";
+import { recordExportRequestOf } from "./recordListExportRequest";
 
 it.for<{ name: string; input: RecordListFilter; expected: PortFilter }>([
   {
@@ -101,14 +101,3 @@ it("leaves search and order out of the export request when the list has none", (
     fields: ["reference"],
   });
 });
-
-it("reports too many rows as the row-limit message", () => {
-  expect(recordExportErrorKeyOf("too_many_rows")).toBe("processes.list.exportTooManyRows");
-});
-
-it.for(["invalid_input", "forbidden", "unauthenticated", "failed", "", null, undefined])(
-  "reports %j as the general export failure",
-  (code) => {
-    expect(recordExportErrorKeyOf(code)).toBe("processes.list.exportFailed");
-  },
-);

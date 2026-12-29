@@ -18,6 +18,7 @@ import {
   createLeftoverAttachmentService,
   createRecordAttachmentService,
   createRecordCloneService,
+  createRecordExportFormatService,
   createRecordFieldSaveOfManyService,
   createRecordHistoryReaderService,
   createRecordCreateService,
@@ -30,7 +31,8 @@ import {
   type RecordAttachmentHandleDependencies,
   type RecordImportInputs,
 } from "./app";
-import { causeResolvers, createResolvers } from "./graphql";
+import type { RecordExportFormats } from "./domain";
+import { causeResolvers, createResolvers, withRecordExports } from "./graphql";
 import { recordAttachmentsRouter, recordExportRouter, recordImportRouter } from "./http";
 import { type RecordFileServices, recordFileOperations } from "./recordFileOperations";
 
@@ -53,6 +55,7 @@ export {
   describeDetails,
   MAX_RECORD_READ_IDS,
   mayCreateSome,
+  recordExportReset,
   recordProcessActions,
   withFormulaFields,
 } from "./app";
@@ -60,6 +63,7 @@ export {
   assertRecordFilterCount,
   changeReasonSchema,
   checkHistoryCauses,
+  checkRecordExports,
   checkRecordPorts,
   declaresField,
   editableFieldsOf,
@@ -84,12 +88,13 @@ export {
 } from "./domain";
 
 // Public types.
-export type { HistoryCauseModule } from "./domain";
+export type { HistoryCauseModule, RecordExportFormats } from "./domain";
 export type {
   AttachmentDownload,
   ReceiptReadDependencies,
   ReceiptReadService,
   LoadedRecord,
+  PastExport,
   ReadEmployeeNames,
   ReadEmployeesByUser,
   ReadLabels,
@@ -99,6 +104,8 @@ export type {
   RecordAttachmentServiceDependencies,
   RecordChanged,
   RecordAttachmentHandleDependencies,
+  RecordExportFormat,
+  RecordExportPreview,
   RecordFieldSaveService,
   RecordHistoryReaderService,
   RecordImportDependencies,
@@ -129,40 +136,41 @@ export function recordsManifest(
   historyCauseLabels: Readonly<Record<string, string>>,
   companyCurrency: CompanyCurrency,
   imports: RecordImportInputs,
+  formats: RecordExportFormats,
 ): RecordsManifest {
-  const attachmentService = createRecordAttachmentService({ orm, registry, ...attachments });
+  const shared = { orm, registry, transact, logger };
   const reader = createRecordHistoryReaderService(orm, registry);
   const port = createRecordPortService(registry, {
     readEmployeeNames,
     exportRecords: { readEmployeesByUser, readLabels, reader, logger },
   });
-  const creates = createRecordCreateService({
-    recordTypes: () => registry,
-    employees: imports.employees,
-    logger,
-    securityForWrite: attachments.securityForWrite,
+  const creates = createServiceFor(registry, attachments, imports);
+  const files = {
+    registry,
+    attachments: createRecordAttachmentService({ orm, registry, ...attachments }),
+    imports: createRecordImportService({ ...shared, creates, companyCurrency, ...imports }),
+    port,
+    exportFormats: createRecordExportFormatService({ ...shared, formats }),
+  };
+  const commitFieldSave = createCommitFieldSave({ registry, saveField, transact, logger });
+  const resolvers = createResolvers(registry, {
+    reader,
+    cloner: createRecordCloneService(shared),
+    port,
+    attachments: files.attachments,
+    readEmployeesByUser,
+    createRecord: (ctx, record) => transact((tx) => creates.create(ctx, tx, record)),
+    commitFieldSave,
+    fieldSavesOfMany: createRecordFieldSaveOfManyService({ commitFieldSave, port, logger }),
+    companyCurrency,
   });
-  const writes = { registry, transact, logger };
-  const importer = createRecordImportService({ ...writes, creates, companyCurrency, ...imports });
-  const files = { registry, attachments: attachmentService, imports: importer, port };
-  const commitFieldSave = createCommitFieldSave({ ...writes, saveField });
   return {
     name: "records",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     events: logCheckedDeletes(logger),
-    jobs: leftoverJobs({ orm, registry, transact, attachments: attachmentService, logger }),
+    jobs: leftoverJobs({ ...shared, attachments: files.attachments }),
     resolvers: {
-      ...createResolvers(registry, {
-        reader,
-        cloner: createRecordCloneService({ orm, transact, logger, registry }),
-        port,
-        attachments: attachmentService,
-        readEmployeesByUser,
-        createRecord: (ctx, record) => transact((tx) => creates.create(ctx, tx, record)),
-        commitFieldSave,
-        fieldSavesOfMany: createRecordFieldSaveOfManyService({ commitFieldSave, port, logger }),
-        companyCurrency,
-      }),
+      ...withRecordExports(resolvers, files.exportFormats),
       ...causeResolvers(historyCauseLabels),
     },
     router: (resolveSecurity, _publicOrigin, resolveAgentSecurity) =>
@@ -185,16 +193,30 @@ interface RecordsManifest {
   fileOperations: () => readonly FileOperation[];
 }
 
+/** Creates records for pages and imports, with the rights every other write is checked against. */
+function createServiceFor(
+  registry: RecordTypeRegistry,
+  { logger, securityForWrite }: RecordAttachmentHandleDependencies,
+  { employees }: RecordImportInputs,
+) {
+  return createRecordCreateService({
+    recordTypes: () => registry,
+    employees,
+    logger,
+    securityForWrite,
+  });
+}
+
 /** The browser's routes that take or give a record's file. */
 function recordsRouter(
-  { attachments, imports, port, logger }: RecordFileServices & { logger: Logger },
+  { attachments, imports, logger, ...exports }: RecordFileServices & { logger: Logger },
   resolveSecurity: SecurityResolver,
   resolveAgentSecurity: AgentSecurityResolver,
 ): express.Router {
   return express
     .Router()
     .use(recordAttachmentsRouter(attachments, resolveSecurity, resolveAgentSecurity, logger))
-    .use(recordExportRouter(port, resolveSecurity))
+    .use(recordExportRouter(exports, resolveSecurity))
     .use(recordImportRouter(imports, resolveSecurity));
 }
 

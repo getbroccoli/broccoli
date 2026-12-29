@@ -9,6 +9,7 @@ import type {
   ExpenseCheckService,
   ExpenseService,
   ExpenseSettingsModel,
+  ExportSettingsService,
   OwnTotalsService,
   PayoutService,
   SameReceiptService,
@@ -30,6 +31,7 @@ import {
 export interface ExpensesResolverServices {
   categories: CategoryService;
   settings: SettingsService;
+  exportSettings: ExportSettingsService;
   expenses: ExpenseService;
   claims: ClaimService;
   checks: ExpenseCheckService;
@@ -61,6 +63,8 @@ export function createResolvers(services: ExpensesResolverServices): Resolvers {
     Query: {
       expenseCurrency: (_parent, _args, context) => expenses.readCurrency(context.getActor()),
       expenseSettings: (_parent, _args, context) => readSettings(context),
+      expenseExportSettings: (_parent, _args, context) =>
+        services.exportSettings.read(context.getActor()),
       canRecordExpenses: (_parent, _args, context) => expenses.canRecord(context.getActor()),
       expenseReceiptReading: (_parent, _args, context) =>
         expenses.receiptReadingAvailable(context.getActor()),
@@ -182,6 +186,13 @@ export function createResolvers(services: ExpensesResolverServices): Resolvers {
           await settings.update(context.getActor(), input);
           return { settings: await readSettings(context) };
         }, ["INVALID_INPUT"]),
+      saveExportSettings: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["ExpenseExportSettingsSavePayload"]>(
+          async () => ({
+            settings: await services.exportSettings.update(context.getActor(), input),
+          }),
+          ["INVALID_INPUT"],
+        ),
       createCategory: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["ExpenseCategorySavePayload"]>(async () => {
           const actor = context.getActor();

@@ -20,6 +20,7 @@ export { type Department, departmentChanges, parseDepartmentName } from "./depar
 export { type Location, locationChanges } from "./location";
 export { employmentDatesOf, type EmploymentPeriod, hasLeftBefore } from "./employmentPeriods";
 export { managerChanges } from "./managerChanges";
+export { uniqueHeaders } from "./uniqueHeaders";
 export {
   explainPermission,
   type FixedRule,

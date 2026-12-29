@@ -5,7 +5,7 @@
     "web": []
   },
   "allowedPackages": {
-    "src": ["@getbroccoli/sdk", "@getbroccoli/sdk/*", "dataloader", "zod"],
+    "src": ["@getbroccoli/sdk", "@getbroccoli/sdk/*", "dataloader", "node:crypto", "zod"],
     "web": [
       "@getbroccoli/web-sdk",
       "@getbroccoli/web-sdk/*",

@@ -1,5 +1,6 @@
+import { dateTimeText } from "@getbroccoli/web-sdk/format";
+
 import { t } from "@/i18n";
-import { dateTimeText } from "@/lib/dateTimeText";
 
 import { personName, type Outcome } from "../taskText";
 

@@ -37,8 +37,8 @@ export interface GrantableField {
  * or reaching further than the profile's built-in grants do; and, naming the module and the key, an
  * operation keyed outside its module, declared twice, or without a label or description; and,
  * naming the profile, a module profile that is malformed, keyed outside its module or twice, holds
- * operations or grants on anything but the module's own objects, or core grants other than reads
- * of bank details, which its definition holds after its own grants.
+ * operations or grants on anything but the module's own objects, or a core grant modules cannot
+ * be given; its definition holds core grants after its own.
  */
 export function assembleProfiles(
   modules: readonly GrantingModule[],
@@ -173,7 +173,7 @@ function checkProfile(
     const refuse = (reason: string) =>
       moduleProblem(module.id, `${named} core grant ${grant.key} ${reason}`);
     checkProfileGrantKey(module.id, grant.key, keys, refuse);
-    checkCoreGrant(grant, refuse);
+    checkCoreGrant(module.id, grant, known.fields, refuse);
   }
 }
 
@@ -191,8 +191,16 @@ function checkProfileGrantKey(
   keys.add(key);
 }
 
-/** Refuses a core grant on an object modules cannot be granted, for anything but reading, naming fields or narrowing records. */
-function checkCoreGrant(grant: Grant, refuse: (reason: string) => Error): void {
+/**
+ * Refuses a core grant modules cannot be given. They get only reads: of bank details, and of
+ * people for the module's own sensitive fields, which the grant must name.
+ */
+function checkCoreGrant(
+  moduleId: string,
+  grant: Grant,
+  fields: readonly GrantableField[],
+  refuse: (reason: string) => Error,
+): void {
   if (!(MODULE_GRANTABLE_CORE_OBJECTS as readonly string[]).includes(grant.object)) {
     throw refuse(
       `names object ${grant.object}, which modules cannot be granted: only ${MODULE_GRANTABLE_CORE_OBJECTS.join(", ")}`,
@@ -201,10 +209,15 @@ function checkCoreGrant(grant: Grant, refuse: (reason: string) => Error): void {
   if (grant.actions.length === 0 || grant.actions.some((action) => action !== "read")) {
     throw refuse("may only read");
   }
-  if (grant.fields !== undefined || grant.sensitiveFields !== undefined) {
+  if (grant.onlyRecords !== undefined) throw refuse("narrows records by onlyRecords");
+  const ofPeople = grant.object === "employee";
+  if (grant.fields !== undefined || (!ofPeople && grant.sensitiveFields !== undefined)) {
     throw refuse("names fields");
   }
-  if (grant.onlyRecords !== undefined) throw refuse("narrows records by onlyRecords");
+  if (ofPeople && !grant.sensitiveFields?.length) {
+    throw refuse("reads people without naming the module's own sensitive fields");
+  }
+  checkGrantFields(moduleId, grant, fields, refuse);
 }
 
 function checkGrant(

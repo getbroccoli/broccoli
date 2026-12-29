@@ -151,6 +151,16 @@ export interface Records {
     values: Readonly<Record<string, unknown>>,
   ): Promise<void>;
   /**
+   * The custom fields the caller may read on each of these records, by record id, then field id,
+   * such as `{ "expenses.supplierCode": "BEN01" }`. An empty field is null; a field the caller may
+   * not read, and a record they may not, is left out.
+   */
+  readCustomFields(
+    ctx: SecurityContext,
+    recordType: RecordType,
+    recordIds: readonly string[],
+  ): Promise<Map<string, Readonly<Record<string, unknown>>>>;
+  /**
    * Each of these records' attachments the caller may read, by canonical id; inaccessible records
    * are left out. One read for all of them.
    */

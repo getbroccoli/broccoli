@@ -182,7 +182,7 @@ Both definitions read their fields from the manifest, so the ids always match.
 
 The entry's default export is `{ definition, migrations }`. `migrations` is `{ folder, table }`: `folder` is the URL of the module's `drizzle/` folder, and `table` its own journal table, `__<name>_migrations`.
 
-`create` receives `ModuleCreateDependencies` from `@getbroccoli/sdk/module`: the core services and Broccoli's handles, such as `employees` (`Employees` from `@getbroccoli/sdk/employees`) and `records` (`Records` from `@getbroccoli/sdk/records`). Leave the parameter unannotated, or name a subset with `Pick<ModuleCreateDependencies, "orm" | "records">`. Each module in `dependsOn` adds its exports under its id. List that id as a string literal so the compiler knows the name; the handle is `unknown` until the parameter types it, such as `({ "acme.lookup": lookup }: ModuleCreateDependencies & { "acme.lookup": Lookup })`. From SDK 0.1.44, `bankAccounts` (`BankAccounts` from `@getbroccoli/sdk/bankAccounts`) reads saved UK account digits with `read(ctx, employeeIds)`: a missing id is unreadable and `null` means none is saved. `notifications` (`Notifications` from `@getbroccoli/sdk/notifications`) queues a module's own email with `trusted(tx).notify` after the module has registered that template; the recipient who made the change is not emailed. From SDK 0.1.27, `employees.list(ctx, { search: "Aisha", first: 5 })` finds the people the caller may read whose full name or email contains the text. `decisions` (`Decisions` from `@getbroccoli/sdk/ai`) asks the installation's AI questions about a JSON state and rejects with `DecisionsError`. `files` (`Files` from `@getbroccoli/sdk/files`) reads receipts attached to records once the workspace allows it: `readReceipt(tx, { attachmentId, categoryNames })` queues a reading in the caller's transaction and the module hears `files.receipt_read`; `receiptReadingAvailable(ctx)` says whether scanning is on. From SDK 0.1.45, `exchangeRates` (`ExchangeRates` from `@getbroccoli/sdk/exchangeRates`) reads the European Central Bank's daily rates: `rateFor(tx, { from, to, on })` returns the cross rate for that day, and `available(ctx)` says whether any rate has been stored. In tests, `queryCounter` from `@getbroccoli/sdk/testing` counts a call's queries, so a test can check that a bulk call's queries do not grow with its ids.
+`create` receives `ModuleCreateDependencies` from `@getbroccoli/sdk/module`: the core services and Broccoli's handles, such as `employees` (`Employees` from `@getbroccoli/sdk/employees`) and `records` (`Records` from `@getbroccoli/sdk/records`). Leave the parameter unannotated, or name a subset with `Pick<ModuleCreateDependencies, "orm" | "records">`. Each module in `dependsOn` adds its exports under its id. List that id as a string literal so the compiler knows the name; the handle is `unknown` until the parameter types it, such as `({ "acme.lookup": lookup }: ModuleCreateDependencies & { "acme.lookup": Lookup })`. From SDK 0.1.44, `bankAccounts` (`BankAccounts` from `@getbroccoli/sdk/bankAccounts`) reads saved UK accounts with `read(ctx, employeeIds)`: the name on the account, its digits and a building society roll number; a missing id is unreadable and `null` means none is saved. `notifications` (`Notifications` from `@getbroccoli/sdk/notifications`) queues a module's own email with `trusted(tx).notify` after the module has registered that template; the recipient who made the change is not emailed. From SDK 0.1.27, `employees.list(ctx, { search: "Aisha", first: 5 })` finds the people the caller may read whose full name or email contains the text. `decisions` (`Decisions` from `@getbroccoli/sdk/ai`) asks the installation's AI questions about a JSON state and rejects with `DecisionsError`. `files` (`Files` from `@getbroccoli/sdk/files`) reads receipts attached to records once the workspace allows it: `readReceipt(tx, { attachmentId, categoryNames })` queues a reading in the caller's transaction and the module hears `files.receipt_read`; `receiptReadingAvailable(ctx)` says whether scanning is on. From SDK 0.1.45, `exchangeRates` (`ExchangeRates` from `@getbroccoli/sdk/exchangeRates`) reads the European Central Bank's daily rates: `rateFor(tx, { from, to, on })` returns the cross rate for that day, and `available(ctx)` says whether any rate has been stored. In tests, `queryCounter` from `@getbroccoli/sdk/testing` counts a call's queries, so a test can check that a bulk call's queries do not grow with its ids.
 
 What `create` may return; each key is optional except `name`:
 
@@ -193,11 +193,15 @@ What `create` may return; each key is optional except `name`:
 - `fields`: custom fields on other modules' records, from `@getbroccoli/sdk/customFields`.
 - `grants` and `permissions`: grants and permission profiles, from `@getbroccoli/sdk/security`. A grant to a built-in profile names in `fields` only custom fields the module declares in `fields` on that object, never a record type's own fields such as `title`, and never `"*"`. A grant without `fields` reaches the records but lets `ctx.requireWrite` write none of their fields. `"*"`, every ordinary field, works only in the module's own profiles: to let people write fields such as `title`, grant them there. `ctx.recordScope` says which records a grant reaches, not which fields it writes, so it never replaces `ctx.requireWrite`.
 
-  From SDK 0.1.43, a module profile may hold `coreGrants`: read grants on core objects, of which only `bank_account` (a person's UK bank details) may be granted. Any other object, an action other than `read`, `fields`, `sensitiveFields` or `onlyRecords` keeps the module from starting, and a module that is off gives none. A Finance profile that reads everyone's bank details:
+  From SDK 0.1.43, a module profile may hold `coreGrants`: read grants on core objects: `bank_account` (a person's UK bank details) and, from SDK 0.2.28, `employee`, only to read sensitive fields the module itself declares in `fields`. An `employee` grant must name them in `sensitiveFields`, and its holders also read the ordinary fields of the people it reaches. Any other object, an action other than `read`, `fields` or `onlyRecords` keeps the module from starting, and a module that is off gives none. A Finance profile that reads everyone's bank details and payroll number:
 
   ```ts
   { key: "acme.example.FINANCE", label: "Finance", description: "Reads everyone's bank details.", grants: [],
-    coreGrants: [{ key: "acme.example.bank_account.read.all", object: "bank_account", actions: ["read"], scope: "all" }] }
+    coreGrants: [
+      { key: "acme.example.bank_account.read.all", object: "bank_account", actions: ["read"], scope: "all" },
+      { key: "acme.example.payroll_number.read.all", object: "employee", actions: ["read"], scope: "all",
+        sensitiveFields: ["acme.example.payrollNumber"] },
+    ] }
   ```
 
 - `options`: settings admins change in Settings, from `@getbroccoli/sdk/module`; see "Settings admins change".
@@ -235,6 +239,7 @@ What `create` may return; each key is optional except `name`:
 
   From SDK 0.1.18, a port may also give `describe(ctx, ids)`, the Markdown an approval task shows about these records, such as the claim's amount, month and receipt notes. It must read only the fields and related records this viewer may read, and core cuts each answer at 2,000 characters. Leave it out when the title and the other readable fields say enough: core then describes each record from its title and up to four fields, a record the hook leaves out gets the same fallback, and a type without a port shows no record description.
 
+- `recordExports`: the formats people can export records in, from `@getbroccoli/sdk/records`; see "Exporting records in other formats".
 - `exports`: the handles it gives the modules that depend on it.
 - `processes`, `pages`, `processActions` and `triggeringEvents`: manual and event processes (`EventProcessDeclaration`, trigger `on_event`) and their pages, actions and starting events, from `@getbroccoli/sdk/processes`.
 - `emailTemplates`: the emails its process steps and page actions send, from `@getbroccoli/sdk/notifications`; see "Page actions that email" and "Processes that email people".
@@ -497,6 +502,25 @@ From SDK 0.1.50, a record type that declares [`create`](#creating-a-record) gets
 The review shows every refusal of `create` beforehand, `check` included, so nobody approves a row that then fails. Only a rule about a linked record the import itself adds waits: that record has no id yet, so its field is missing from the row, and `check` runs again as the row is created. Broccoli saves custom fields itself once the record is saved.
 
 `create.createsMissing` lets a link field add the linked records no title matches, such as a new model named in an asset sheet: `createsMissing: { model: ["manufacturer"] }`. The linked type needs its own `create`, and the importer its `read` and `create` grants; otherwise an unknown title is a problem on its row. An importer whose `read` scope is narrower than their `create` scope can add a record that matches one they cannot see. The review lists each new record once, and approving creates it, through the linked type's own `create` with its title and the listed fields, in the transaction of the first row that names it: when that row is refused, the record is not created either, and the next row that names it tries again. So `check` and a port's `read` must use the `tx` they are given, and in the review a row leaves out a link to a record the import adds. Each listed field adds an import column named `<link>.<field>`, such as `model.manufacturer`, filled from the first row that names the record.
+
+### Exporting records in other formats
+
+Every record list has **Export CSV**. From SDK 0.2.28, a module adds other formats with `recordExports`, by a name that starts with its module id: the file an accounting app, a payroll provider or a bank imports. A format may be for the module's own records or another module's, such as Expenses claims (`expenses.Claim`) or people (`employee`).
+
+```ts
+recordExports: {
+  "acme.issues.audit": {
+    label: "Audit file",
+    recordType: ISSUE_TYPE,
+    summary: "one row per issue",
+    write: async (ctx, issueIds) => ({ rows: await auditRows(ctx, issueIds) }),
+  },
+},
+```
+
+Broccoli shows the format under "Export in another format…" on the type's lists. For ticked rows, a list you build yourself passes them to `useRecordExports().exportRecords`. Broccoli previews the rows, points out missing values (`null`), shows the problems `write` returns, makes the file, and remembers which records went out in it, so the next export can leave them out. An export holds at most 10,000 records. Broccoli keeps no files: a later download runs `write` again on today's records. `write` gets only records the caller may read; read everything else with the same `ctx`, such as a supplier code with `records.readCustomFields(ctx, "employee", employeeIds)`, which leaves out the fields the caller may not read. Name a record type that isn't your module's in `RecordTypes` first, as the recipe does.
+
+The recipe `recordExport.md` has a whole format, with a missing value, a problem that stops the download and a question to ask first. It reads claims through the handle Expenses exports, `readClaimLines(ctx, claimIds)`.
 
 ## Page patterns
 
@@ -813,6 +837,7 @@ Short recipes with working code, beside this guide in the SDK package. They assu
 - `node_modules/@getbroccoli/sdk/recipes/approvalRequest.md`: someone asks a manager to approve a record, and the decision writes itself onto it.
 - `node_modules/@getbroccoli/sdk/recipes/emailOnEvent.md`: email someone when a record changes, such as its new assignee, with no task.
 - `node_modules/@getbroccoli/sdk/recipes/labels.md`: show and filter shared labels on records and assign them from a module tool.
+- `node_modules/@getbroccoli/sdk/recipes/recordExport.md`: export records in a new format, such as the file a payroll provider imports.
 - `node_modules/@getbroccoli/sdk/recipes/privateRecords.md`: keep records private until shared with a stored property and narrowed grants.
 - `node_modules/@getbroccoli/sdk/recipes/demoHistory.md`: demo rows whose `History` shows how each began.
 

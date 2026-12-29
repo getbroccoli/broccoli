@@ -21,3 +21,8 @@ export { deleteRecordRow, fieldsOfConstraint, lockRecordRow, recordVersion } fro
 export { type Author, findAuthors } from "./findAuthors";
 export { findCreators } from "./findCreators";
 export { findHistoryValues } from "./findHistoryValues";
+export {
+  type PastRecordExport,
+  RECORD_EXPORT_SORT_VALUES,
+  recordExportRepository,
+} from "./recordExportRepository";

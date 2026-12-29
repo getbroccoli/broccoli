@@ -1,7 +1,6 @@
-import { calendarDayOf, dayMonthYear } from "@getbroccoli/web-sdk/format";
+import { calendarDayOf, dateTimeText, dayMonthYear } from "@getbroccoli/web-sdk/format";
 
 import { t } from "@/i18n";
-import { dateTimeText } from "@/lib/dateTimeText";
 
 /** A time of day as a card says it: "16:20". */
 export const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });

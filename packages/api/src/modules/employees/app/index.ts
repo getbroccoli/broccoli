@@ -62,6 +62,7 @@ export {
   type OwnWorkingWeekService,
 } from "./employmentTerms/ownWorkingWeekService";
 export { employeeRecordType } from "./employeeRecordType";
+export { employeesCsvExport } from "./employeesCsvExport";
 export { EMPLOYEE_TRIGGERING_EVENTS } from "./employeeTriggeringEvents";
 export { createTermsService, type TermsService } from "./employmentTerms/termsService";
 export {

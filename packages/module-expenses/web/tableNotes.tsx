@@ -35,6 +35,19 @@ export function cursorPager(
   };
 }
 
+/** `countLabel` for a table of claims, such as "3 claims". */
+export function claimCountLabel(
+  claims: readonly unknown[] | undefined,
+  pager?: DataTablePager,
+): string | undefined {
+  return countLabel(
+    claims,
+    t("management.claimsCountOne"),
+    (count) => t("management.claimsCount", { count }),
+    pager,
+  );
+}
+
 /** One row, or the counted label, once loaded; nothing for one page of a longer list. */
 export function countLabel(
   rows: readonly unknown[] | undefined,

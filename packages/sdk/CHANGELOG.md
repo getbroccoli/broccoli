@@ -1,5 +1,23 @@
 # @getbroccoli/sdk
 
+## 0.2.28
+
+### Added
+
+- `recordExports` in a module's contribution: formats people can export records in, their own or another module's, with a preview, problems, a download and past exports (`RecordExportRegistration` and its parts, from `@getbroccoli/sdk/records`). The recipe `recordExport.md` shows a whole one.
+- `Records.readCustomFields(ctx, recordType, recordIds)`: the custom fields the caller may read on many records at once.
+- A module profile's `coreGrants` may name `employee`, only to read sensitive fields the module declares itself.
+- `BankAccounts.read` also gives the account name and the building society roll number.
+
+### Changed
+
+- `BankAccountDigits` is now `BankAccountDetails`, and the old name is deprecated.
+
+### What to change in your module
+
+- Import `BankAccountDetails` in place of `BankAccountDigits`. The old name still works.
+- If you build a `BankAccounts` or `Records` of your own in tests, add the new members.
+
 ## 0.2.27
 
 ### Added

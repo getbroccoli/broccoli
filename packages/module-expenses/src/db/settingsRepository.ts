@@ -24,6 +24,20 @@ export interface StoredPerDiemSettings {
   dinnerPercent: number;
 }
 
+/** What export formats need to know about the company. Null means nobody has set it. */
+export interface StoredExportSettings {
+  payFromName: string | null;
+  payFromSortCode: string | null;
+  payFromAccountNumber: string | null;
+  bacsServiceUserNumber: string | null;
+  mileageLedgerCode: string | null;
+  perDiemLedgerCode: string | null;
+  sage50Standard20: string | null;
+  sage50Reduced5: string | null;
+  sage50ZeroRated: string | null;
+  sage50NoVat: string | null;
+}
+
 export interface SettingsRepository {
   /** The saved options, or the defaults when nobody has saved any. */
   read(): Promise<StoredExpenseSettings>;
@@ -31,6 +45,9 @@ export interface SettingsRepository {
   update(settings: StoredExpenseSettings): Promise<StoredExpenseSettings>;
   readPerDiem(): Promise<StoredPerDiemSettings>;
   updatePerDiem(settings: StoredPerDiemSettings): Promise<StoredPerDiemSettings>;
+  readExports(): Promise<StoredExportSettings>;
+  /** Sets the named export settings and keeps the others. */
+  updateExports(changes: Partial<StoredExportSettings>): Promise<StoredExportSettings>;
 }
 
 const DEFAULTS: StoredExpenseSettings = {
@@ -67,8 +84,46 @@ export function settingsRepository(db: Orm | Tx): SettingsRepository {
         .returning();
       return perDiemOf(row!);
     },
+    async readExports() {
+      const [row] = await orm().select(EXPORT_COLUMNS).from(expenseSettings);
+      return row ?? NO_EXPORT_SETTINGS;
+    },
+    async updateExports(changes) {
+      const [row] = await orm()
+        .insert(expenseSettings)
+        .values({ id: "only", ...changes })
+        .onConflictDoUpdate({ target: expenseSettings.id, set: { id: "only", ...changes } })
+        .returning(EXPORT_COLUMNS);
+      return row!;
+    },
   };
 }
+
+const EXPORT_COLUMNS = {
+  payFromName: expenseSettings.payFromName,
+  payFromSortCode: expenseSettings.payFromSortCode,
+  payFromAccountNumber: expenseSettings.payFromAccountNumber,
+  bacsServiceUserNumber: expenseSettings.bacsServiceUserNumber,
+  mileageLedgerCode: expenseSettings.mileageLedgerCode,
+  perDiemLedgerCode: expenseSettings.perDiemLedgerCode,
+  sage50Standard20: expenseSettings.sage50Standard20,
+  sage50Reduced5: expenseSettings.sage50Reduced5,
+  sage50ZeroRated: expenseSettings.sage50ZeroRated,
+  sage50NoVat: expenseSettings.sage50NoVat,
+};
+
+const NO_EXPORT_SETTINGS: StoredExportSettings = {
+  payFromName: null,
+  payFromSortCode: null,
+  payFromAccountNumber: null,
+  bacsServiceUserNumber: null,
+  mileageLedgerCode: null,
+  perDiemLedgerCode: null,
+  sage50Standard20: null,
+  sage50Reduced5: null,
+  sage50ZeroRated: null,
+  sage50NoVat: null,
+};
 
 const PER_DIEM_DEFAULTS: StoredPerDiemSettings = {
   ukFiveHourMinor: 500n,

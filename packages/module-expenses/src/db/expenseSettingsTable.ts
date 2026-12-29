@@ -40,6 +40,20 @@ export const expenseSettings = pgTable(
     perDiemBreakfastPercent: integer("per_diem_breakfast_percent").notNull().default(20),
     perDiemLunchPercent: integer("per_diem_lunch_percent").notNull().default(40),
     perDiemDinnerPercent: integer("per_diem_dinner_percent").notNull().default(40),
+    /** The account bank files pay from: all three or none. */
+    payFromName: text("pay_from_name"),
+    payFromSortCode: text("pay_from_sort_code"),
+    payFromAccountNumber: text("pay_from_account_number"),
+    /** What Bacs calls the company, for a bank that lets it send its own Standard 18 files. */
+    bacsServiceUserNumber: text("bacs_service_user_number"),
+    /** Mileage and per diem have no category to take a ledger code from. */
+    mileageLedgerCode: text("mileage_ledger_code"),
+    perDiemLedgerCode: text("per_diem_ledger_code"),
+    /** The Sage 50 tax code of each VAT rate, such as T1. */
+    sage50Standard20: text("sage_50_standard_20"),
+    sage50Reduced5: text("sage_50_reduced_5"),
+    sage50ZeroRated: text("sage_50_zero_rated"),
+    sage50NoVat: text("sage_50_no_vat"),
   },
   (table) => [
     check("expense_settings_only", sql`${table.id} = 'only'`),
@@ -55,6 +69,10 @@ export const expenseSettings = pgTable(
     check(
       "expense_settings_per_diem_meals",
       sql`${table.perDiemBreakfastPercent} between 0 and 100 and ${table.perDiemLunchPercent} between 0 and 100 and ${table.perDiemDinnerPercent} between 0 and 100`,
+    ),
+    check(
+      "expense_settings_pay_from",
+      sql`num_nulls(${table.payFromName}, ${table.payFromSortCode}, ${table.payFromAccountNumber}) in (0, 3)`,
     ),
     // 3650 is MAX_SPEND_AGE_DAYS. A bound value would be a query parameter, which a check cannot use.
     check("expense_settings_age_range", sql`${table.maxSpendAgeDays} between 0 and 3650`),

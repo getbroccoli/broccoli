@@ -102,6 +102,8 @@ test("returns every editable field and deletion access to the owner", async ({ e
             "endDate",
             "managerId",
             "avatar",
+            "expenses.supplierCode",
+            "expenses.payrollNumber",
           ],
         },
       },

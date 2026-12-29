@@ -10,5 +10,10 @@ export const codegenMappers = {
   RecordGroup: "./core/records#RecordGroupRow",
   RecordTypeDescription: "./core/records#RecordTypeDescription as RecordTypeDescriptionModel",
   FieldDescriptionInfo: "@getbroccoli/sdk/records#FieldDescription",
+  RecordExportFormat: "./core/records#RecordExportFormat as RecordExportFormatModel",
+  RecordExportInput: "@getbroccoli/sdk/records#RecordExportInput as RecordExportInputModel",
+  RecordExportPreview: "./core/records#RecordExportPreview as RecordExportPreviewModel",
+  RecordExportProblem: "@getbroccoli/sdk/records#RecordExportProblem as RecordExportProblemModel",
+  PastRecordExport: "./core/records#PastExport",
   RecordsMutations: "Record<PropertyKey, never>",
 };

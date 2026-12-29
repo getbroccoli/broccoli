@@ -41,19 +41,25 @@ export interface RecordExportLookups {
 }
 
 /** A record refused because the export would hold more rows than the cap allows. */
-export class ExportTooManyRowsError extends Error {
-  readonly code = "too_many_rows";
-
+export class ExportTooManyRowsError extends ApplicationError {
   constructor() {
-    super(EXPORT_TOO_MANY_ROWS_MESSAGE);
+    super("CONFLICT", EXPORT_TOO_MANY_ROWS_MESSAGE);
     this.name = "ExportTooManyRowsError";
   }
 }
 
+/** Why an export was refused, as the browser and the logs name it. */
+export type RecordExportRefusal =
+  | "too_many_rows"
+  | "invalid_input"
+  | "unauthenticated"
+  | "forbidden"
+  /** The format cannot make this file; the error's message says why. */
+  | "blocked"
+  | "not_found";
+
 /** The refusal code an export failure answers as, or null when it is an unexpected failure. */
-export function recordExportRefusalOf(
-  error: unknown,
-): "too_many_rows" | "invalid_input" | "unauthenticated" | "forbidden" | null {
+export function recordExportRefusalOf(error: unknown): RecordExportRefusal | null {
   if (error instanceof ExportTooManyRowsError) return "too_many_rows";
   if (!(error instanceof ApplicationError)) return null;
   switch (error.code) {
@@ -63,6 +69,10 @@ export function recordExportRefusalOf(
       return "forbidden";
     case "UNAUTHENTICATED":
       return "unauthenticated";
+    case "CONFLICT":
+      return "blocked";
+    case "NOT_FOUND":
+      return "not_found";
     default:
       return null;
   }

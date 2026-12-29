@@ -99,7 +99,7 @@ interface DataTableProps<Row, SortKey extends string> {
   toolbar?: ReactNode | ((actions: ReactNode) => ReactNode);
   /** The right side of the toolbar, before Columns, such as a Sort menu. */
   toolbarEnd?: ReactNode;
-  /** Items of the toolbar's "…" menu after Reset columns, such as Reset view. */
+  /** Items of the toolbar's "…" menu before Reset columns, such as Export CSV. */
   menu?: ReactNode;
   pager?: DataTablePager;
   /** Shown at the left of the footer, such as how many rows there are. */

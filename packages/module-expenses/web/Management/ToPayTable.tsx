@@ -18,7 +18,7 @@ import { claimTitle, submittedDay, subtotalsText } from "../expenseText";
 import { t } from "../i18n";
 import type { ClaimFilterSearch, ManagementSearch } from "../managementSearch";
 import { ownClaimNote } from "../ownClaimText";
-import { countLabel, cursorPager, loadFailedNotice } from "../tableNotes";
+import { claimCountLabel, cursorPager, loadFailedNotice } from "../tableNotes";
 import { SameReceiptChips } from "../SameReceiptChips";
 import { useFirstPageWhenEmpty } from "../useFirstPageWhenEmpty";
 
@@ -28,6 +28,7 @@ import { ClaimExportMenu } from "./ClaimExportMenu";
 import { ClaimToolbar } from "./ClaimToolbar";
 import { MarkPaidDialog } from "./MarkPaidDialog";
 import { payerNames, type PayPerson, personName, toPayGroupLabel, usePayPeople } from "./payPeople";
+import { useClaimExports } from "./useClaimExports";
 
 type Row = ExpenseClaimPartsFragment;
 
@@ -60,6 +61,7 @@ export function ToPayTable({ search, toPayCount, onView, onSearch, onAfter }: Pr
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [paying, setPaying] = useState(false);
+  const { menuItems, exportRecords, panel } = useClaimExports(search, "to_pay");
   const picked = (rows ?? []).filter((row) => selected.has(row.id));
   const groups = rows && groupsOf(rows, people, namesReady, collapsed, setCollapsed);
   // Names are the only employee label at phone width, so wait instead of painting a placeholder.
@@ -86,7 +88,7 @@ export function ToPayTable({ search, toPayCount, onView, onSearch, onAfter }: Pr
             actions={actions}
           />
         )}
-        toolbarEnd={<ClaimExportMenu search={search} view="to_pay" />}
+        toolbarEnd={<ClaimExportMenu search={search} view="to_pay" otherFormats={menuItems} />}
         selection={{
           // A tick on a claim that is no longer listed does not count.
           selectedIds: new Set(picked.map(({ id }) => id)),
@@ -106,6 +108,16 @@ export function ToPayTable({ search, toPayCount, onView, onSearch, onAfter }: Pr
                 <Button type="button" size="sm" onClick={() => setPaying(true)}>
                   {t("management.markPaid")}
                 </Button>
+                {exportRecords && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => exportRecords({ recordIds: picked.map(({ id }) => id) })}
+                  >
+                    {t("management.export.picked")}
+                  </Button>
+                )}
               </>
             }
           />
@@ -121,14 +133,10 @@ export function ToPayTable({ search, toPayCount, onView, onSearch, onAfter }: Pr
           />
         }
         notice={loadFailedNotice(error, refetch) ?? namesNotice}
-        summary={countLabel(
-          rows,
-          t("management.claimsCountOne"),
-          (count) => t("management.claimsCount", { count }),
-          pager,
-        )}
+        summary={claimCountLabel(rows, pager)}
         pager={pager}
       />
+      {panel}
       {paying && (
         <MarkPaidDialog
           claims={picked.map((row) => ({

@@ -27,6 +27,7 @@
       "src/data",
       "src/format",
       "src/markdown",
+      "src/router",
       "src/ui"
     ],
     "src/router": [],

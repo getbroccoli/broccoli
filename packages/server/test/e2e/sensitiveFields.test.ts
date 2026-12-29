@@ -223,7 +223,7 @@ async function saveSalary(browser: Browser, id: string) {
 async function startWithSalary(grants: ModuleGrant[]) {
   const env = await TestEnv.start({
     modules: [
-      ...optionalModules({ timeOff: true }),
+      ...optionalModules({ timeOff: true, expenses: false }),
       exampleFieldsModule([...EXAMPLE_FIELDS, EXAMPLE_SALARY], grants),
     ],
   });

@@ -48,7 +48,15 @@ export {
   recordExportRefusalOf,
   type RecordExportColumn,
   type RecordExportLookups,
+  type RecordExportRefusal,
 } from "./recordExport";
+export {
+  recordExportCsvOf,
+  recordExportSheetOf,
+  type RecordExportSheet,
+} from "./recordExportSheet";
+export { parseRecordExportInputs } from "./parseRecordExportInputs";
+export { checkRecordExports, type RecordExportFormats } from "./checkRecordExports";
 export { orderedGroups, type RecordGroupRow } from "./recordGroups";
 export { withPortReferences } from "./withPortReferences";
 export {

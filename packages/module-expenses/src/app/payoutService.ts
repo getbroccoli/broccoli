@@ -1,7 +1,7 @@
 import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
 import type { CalendarDate } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
-import type { SecurityContext } from "@getbroccoli/sdk/security";
+import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { claimRepository, type StoredClaim } from "../db";
 import {
@@ -13,7 +13,7 @@ import {
   parseReason,
   parseReference,
 } from "../domain";
-import { CLAIM_RECORD_TYPE } from "./claimRecordType";
+import { CLAIM, CLAIM_RECORD_TYPE } from "./claimRecordType";
 import { toClaimViews, type ClaimView } from "./claimView";
 import type { ExpensesDependencies } from "./dependencies";
 import type { ExpenseView } from "./expenseView";
@@ -140,7 +140,9 @@ async function readColleaguesWhoPay(
   ctx: SecurityContext,
   employeeIds: readonly string[],
 ): Promise<Map<string, string[]>> {
-  const payers = await deps.transact((tx) => colleaguesWhoPay(deps, ctx, tx, employeeIds));
+  const scope = await ctx.recordScope(CLAIM, "update");
+  const paidByCaller = employeeIds.filter((id) => isInRecordScope(scope, id));
+  const payers = await deps.transact((tx) => colleaguesWhoPay(deps, ctx, tx, paidByCaller));
   const readable = await deps.employees.read(ctx, [...new Set([...payers.values()].flat())]);
   return new Map([...payers].map(([id, ids]) => [id, ids.filter((payer) => readable.has(payer))]));
 }

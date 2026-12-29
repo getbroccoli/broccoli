@@ -9,9 +9,11 @@ import {
   approvalService,
   createExchangeRatesService,
   createLogger,
+  customFieldsService,
   employeeRecordType,
   employeesHandle,
   processService,
+  recordCustomFields,
   recordsHandle,
   registeredProfiles,
   signedIn,
@@ -21,11 +23,14 @@ import {
 } from "@getbroccoli/api/testing";
 
 import {
+  accountingExports,
   createCategoryService,
   createClaimLineExport,
   createClaimService,
   createExpenseCheckService,
   createExpenseService,
+  createExpensesHandle,
+  createExportSettingsService,
   createOwnTotalsService,
   createPayoutService,
   createSettingsService,
@@ -35,6 +40,8 @@ import {
   createSameReceiptService,
   finishClaimApprovals,
   moveClaimsToNewManager,
+  paymentExports,
+  PERSON_FIELDS,
 } from "../../src/app";
 
 const noBankAccounts: BankAccounts = { read: () => Promise.resolve(new Map()) };
@@ -77,12 +84,16 @@ export function expensesServices(
     recordTypes,
     decideApproval: (ctx, tx, input) => processes.decideApproval(ctx, tx, input),
   });
+  const customFields = customFieldsService(orm, [{ id: "expenses", fields: PERSON_FIELDS }]);
   const deps = {
     orm,
     tasks,
     transact,
     logger: createLogger("silent"),
-    records: recordsHandle(orm, recordTypes),
+    records: {
+      ...recordsHandle(orm, recordTypes),
+      ...recordCustomFields(() => customFields),
+    },
     companyCurrency: { read: () => Promise.resolve(currency) },
     approvals: approvalService(orm, { today, transact, recordTypes }),
     employees: employeesHandle(orm),
@@ -118,12 +129,16 @@ export function expensesServices(
     records: deps.records,
     exchangeRates: deps.exchangeRates,
     settings: createSettingsService(deps),
+    exportSettings: createExportSettingsService(deps),
     checks,
     sameReceipts,
     categories: createCategoryService(deps),
     expenses: createExpenseService(deps),
     claims,
     lines: createClaimLineExport(deps),
+    recordExports: { ...accountingExports(deps), ...paymentExports(deps) },
+    claimLines: createExpensesHandle(deps),
+    customFields,
     payouts: createPayoutService(deps),
     notices,
     tasks,

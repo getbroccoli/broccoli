@@ -6,6 +6,7 @@ import type { BuiltInModuleManifest } from "../core/moduleManifest";
 import {
   type ReadEmployeesByUser,
   type ReadLabels,
+  type RecordExportFormats,
   type RecordImportInputs,
   recordsManifest,
 } from "../core/records";
@@ -22,6 +23,7 @@ export function recordsModule(
   historyCauseLabels: Readonly<Record<string, string>>,
   companyCurrency: CompanyCurrency,
   imports: RecordImportInputs,
+  exportFormats: RecordExportFormats,
 ): BuiltInModuleManifest {
   return recordsManifest(
     core,
@@ -34,5 +36,6 @@ export function recordsModule(
     historyCauseLabels,
     companyCurrency,
     imports,
+    exportFormats,
   );
 }

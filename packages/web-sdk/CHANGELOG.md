@@ -1,5 +1,21 @@
 # @getbroccoli/web-sdk
 
+## 0.1.92
+
+### Added
+
+- `useRecordExports` from `@getbroccoli/web-sdk/records`: the menu entries "Export in another format…" and "Past exports" for a list you build yourself, their panel, and an export of picked records. Broccoli's own record lists have them already.
+- `downloadExport` from `@getbroccoli/web-sdk/records`: downloads the answer of an export request under the name the server gives it.
+- `dateTimeText` from `@getbroccoli/web-sdk/format`: a day and time, such as "28 Dec 2026, 10:07".
+
+### Changed
+
+- A `DataTable`'s own `menu` entries come before Reset columns.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.91
 
 ### Added

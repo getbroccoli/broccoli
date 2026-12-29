@@ -373,6 +373,66 @@ export interface RecordDelete {
 }
 
 // @public
+export interface RecordExportContent {
+    facts?: readonly RecordExportFact[];
+    file?: {
+        name: string;
+        text: string;
+    };
+    // (undocumented)
+    problems?: readonly RecordExportProblem[];
+    rows: readonly RecordExportRow[];
+}
+
+// @public
+export interface RecordExportFact {
+    // (undocumented)
+    label: string;
+    link?: {
+        label: string;
+        to: string;
+    };
+    // (undocumented)
+    text: string;
+}
+
+// @public
+export interface RecordExportInput {
+    // (undocumented)
+    kind: "date";
+    // (undocumented)
+    label: string;
+    // (undocumented)
+    name: string;
+}
+
+// @public
+export type RecordExportInputValues = Readonly<Record<string, string>>;
+
+// @public
+export interface RecordExportProblem {
+    blocks: boolean;
+    // (undocumented)
+    message: string;
+    recordIds?: readonly string[];
+}
+
+// @public
+export interface RecordExportRegistration {
+    allowed?(ctx: SecurityContext): Promise<boolean>;
+    inputs?: readonly RecordExportInput[];
+    label: string;
+    note?: string;
+    plain?: boolean;
+    recordType: RecordType;
+    summary: string;
+    write(ctx: SecurityContext, recordIds: readonly string[], inputs: RecordExportInputValues): Promise<RecordExportContent>;
+}
+
+// @public
+export type RecordExportRow = Readonly<Record<string, string | null>>;
+
+// @public
 export interface RecordFieldSave {
     // (undocumented)
     field: string;
@@ -546,6 +606,7 @@ export interface Records {
     listAttachments(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, RecordAttachment[]>>;
     listLabels(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, Label[]>>;
     read(ctx: SecurityContext, recordType: RecordType, ids: readonly string[]): Promise<Map<string, PortRecord>>;
+    readCustomFields(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, Readonly<Record<string, unknown>>>>;
     readHistory(ctx: SecurityContext, recordType: RecordType, recordId: string, args: PageArgs): Promise<Connection<HistoryLine>>;
     requireCreate(ctx: SecurityContext, object: PermissionObject, subject: Subject, record?: RecordValue): Promise<Exclude<WriteMode, "refused">>;
     saveField(ctx: SecurityContext, tx: Tx, change: RecordFieldSave): Promise<void>;

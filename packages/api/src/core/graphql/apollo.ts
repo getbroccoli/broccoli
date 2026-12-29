@@ -31,6 +31,8 @@ import { singleMutationField } from "./singleMutationField";
 export const MAX_DEPTH = 10;
 /** Largest document the parser accepts; also bounds wide queries such as alias floods. */
 export const MAX_TOKENS = 2000;
+/** Room for the ids of the 10,000 records an export preview may pick, and as many it leaves out. */
+const MAX_BODY_BYTES = 1024 * 1024;
 
 /** The origin browsers reach this instance at, for the request they sent. */
 export type PublicOrigin = (request: express.Request) => Promise<string>;
@@ -120,7 +122,7 @@ export async function startGraphqlApi(
   return {
     router: express.Router().use(
       "/api/graphql",
-      express.json(),
+      express.json({ limit: MAX_BODY_BYTES }),
       fromRequestTab,
       expressMiddleware(apollo, {
         context: createContext(resolveSecurity, publicOrigin, stop, trustedPublicOrigin),

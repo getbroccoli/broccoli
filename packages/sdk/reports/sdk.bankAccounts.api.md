@@ -5,17 +5,22 @@
 ```ts
 
 // @public
-export interface BankAccountDigits {
+export interface BankAccountDetails {
+    accountName: string;
     // (undocumented)
     accountNumber: string;
+    rollNumber: string | null;
     // (undocumented)
     sortCode: string;
 }
 
+// @public @deprecated (undocumented)
+export type BankAccountDigits = BankAccountDetails;
+
 // @public
 export interface BankAccounts {
     // (undocumented)
-    read(ctx: SecurityContext, employeeIds: readonly string[]): Promise<Map<string, BankAccountDigits | null>>;
+    read(ctx: SecurityContext, employeeIds: readonly string[]): Promise<Map<string, BankAccountDetails | null>>;
 }
 
 // (No @packageDocumentation comment for this package)

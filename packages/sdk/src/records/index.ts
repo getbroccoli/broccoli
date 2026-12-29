@@ -78,3 +78,12 @@ export type {
   RecordTypeRegistration,
   RecordTypeRegistry,
 } from "./recordTypeRegistration";
+export type {
+  RecordExportContent,
+  RecordExportFact,
+  RecordExportInput,
+  RecordExportInputValues,
+  RecordExportProblem,
+  RecordExportRegistration,
+  RecordExportRow,
+} from "./recordExportRegistration";

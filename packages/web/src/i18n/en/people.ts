@@ -42,6 +42,10 @@ export const peopleEn = {
     "{name} was added. Their email already has an account, so no invite was created.",
   "people.add.hasAccountPermissions":
     "{name} was added. Their email already has an account, so no invite was created and the permissions weren’t given.",
+  "people.export.person": "person",
+  "people.export.tooMany":
+    "This export has more than 10,000 rows. Narrow the filters and try again.",
+  "people.export.people": "people",
   "people.empty.title": "No people yet",
   "people.empty.detail": "People you add appear here.",
   "people.empty.filters.title": "Nobody matches these filters",

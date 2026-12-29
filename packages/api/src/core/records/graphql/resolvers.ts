@@ -17,6 +17,7 @@ import { authorResolvers } from "./authorResolvers";
 import { fieldDescriptionResolvers } from "./fieldDescriptionResolvers";
 import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 import { keyOf, perTypeLoader, type RecordKey } from "./perTypeLoader";
+import { readableType } from "./readableType";
 import {
   type CreateRecord,
   createRecordResolver,
@@ -323,16 +324,6 @@ type RecordAccessView = { canUpdate: boolean; canDelete: boolean; editableFields
 
 /** What a caller may do to a record the access read leaves out: nothing. */
 const NO_ACCESS: RecordAccessView = { canUpdate: false, canDelete: false, editableFields: [] };
-
-/**
- * The stored record type a client names; one no type could have reads as a type nobody registered,
- * which every read refuses.
- */
-function readableType(publicId: string): RecordType {
-  const recordType = parseRecordType(publicId);
-  if (!recordType) throw new ApplicationError("FORBIDDEN", "You cannot read these records.");
-  return recordType;
-}
 
 /** The GraphQL types that implement `AnyRecord`, as the generated resolver types list them. */
 type AnyRecordTypeName = Extract<

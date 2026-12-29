@@ -15,8 +15,8 @@ test("an admin shows Visa expiry only when Right to work is Visa, then always", 
   await admin.graphql(update, { input: { id: "custom.visaExpiry", shownWhen: null } });
   const always = await admin.graphql(ruleOfVisaExpiry);
 
-  expect(await ruled.json()).toEqual(employeeFieldRules([null, rule]));
-  expect(await always.json()).toEqual(employeeFieldRules([null, null]));
+  expect(await ruled.json()).toMatchObject(visaExpiryRule(rule));
+  expect(await always.json()).toMatchObject(visaExpiryRule(null));
 });
 
 const create = `mutation Create($input: CustomFieldCreateInput!) {
@@ -27,8 +27,12 @@ const update = `mutation Update($input: CustomFieldUpdateInput!) {
   customFields { update(input: $input) { field { id } error { __typename } } }
 }`;
 
-const ruleOfVisaExpiry = `{ customFields(on: "Employee") { shownWhen { field values } } }`;
+const ruleOfVisaExpiry = `{ customFields(on: "Employee") { id shownWhen { field values } } }`;
 
-function employeeFieldRules(rules: ({ field: string; values: string[] } | null)[]) {
-  return { data: { customFields: rules.map((shownWhen) => ({ shownWhen })) } };
+function visaExpiryRule(shownWhen: { field: string; values: string[] } | null) {
+  const fields = [
+    { id: "custom.rightToWork", shownWhen: null },
+    { id: "custom.visaExpiry", shownWhen },
+  ];
+  return { data: { customFields: expect.arrayContaining(fields) as unknown } };
 }

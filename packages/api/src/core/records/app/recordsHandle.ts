@@ -99,7 +99,7 @@ export function createRecordsHandle(
   orm: Orm,
   recordTypes: () => RecordTypeRegistry,
   attachments: RecordAttachmentHandleDependencies,
-  setFields: Records["setFields"],
+  customFields: Pick<Records, "setFields" | "readCustomFields">,
   employees: Employees,
   labels: () => RecordLabels,
   readEmployeesByUser: ReadEmployeesByUser,
@@ -108,7 +108,12 @@ export function createRecordsHandle(
   const { securityForWrite } = attachments;
   const writes = { recordTypes, employees, logger: attachments.logger, securityForWrite };
   const fieldSaves = createRecordFieldSaveService(writes);
-  const saveFields = routedFieldSaves(recordTypes, fieldSaves, setFields, attachments.logger);
+  const saveFields = routedFieldSaves(
+    recordTypes,
+    fieldSaves,
+    customFields.setFields,
+    attachments.logger,
+  );
   const { writeModes, requireCreate } = createWriteModeService();
   // A new service each call, so it reads the record types registered after the handle was built.
   const attachmentService = () =>
@@ -151,7 +156,7 @@ export function createRecordsHandle(
       securityForWrite,
     }),
     securityForWrite,
-    setFields,
+    ...customFields,
     listAttachments: (ctx, recordType, recordIds) =>
       attachmentService().listMany(ctx, recordType, recordIds),
     findSameFiles: (ctx, recordType, recordIds) =>

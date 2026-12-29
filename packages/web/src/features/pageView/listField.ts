@@ -1,4 +1,4 @@
-import { calendarDayOf, formatCalendarDate } from "@getbroccoli/web-sdk/format";
+import { calendarDayOf, dateTimeText, formatCalendarDate } from "@getbroccoli/web-sdk/format";
 import { CREATED_BY_FIELD, SETTINGS_FIELDS } from "@getbroccoli/web-sdk/pages";
 import { z } from "zod";
 
@@ -6,7 +6,6 @@ import type { RecordListTypeQuery } from "@/__generated__/graphql";
 import { personName } from "@/features/employees";
 import { dateText, isCalendarDay, numberText } from "@/features/records";
 import { t } from "@/i18n";
-import { dateTimeText } from "@/lib/dateTimeText";
 
 import { moneyTextOf } from "./moneyValue";
 

@@ -29,6 +29,7 @@ import {
   type EmployeeInviteService,
   employeeDirectory,
   employeeRecordType,
+  employeesCsvExport,
   locationRecordType,
   termsRecordType,
 } from "./app";
@@ -174,6 +175,7 @@ export function employeesModule({
       location: locationRecordType(dependencies.orm),
       terms: { ...termsRecordType(dependencies.orm), clone: services.cloneTerms },
     },
+    recordExports: { "employees.csv": employeesCsvExport(services, customFields) },
     jobs: { ...invites.jobs, ...bankAccounts.jobs },
     authPlugin: invitePlugin(invites, dependencies),
     router: (resolveSecurity) =>

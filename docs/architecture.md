@@ -47,6 +47,8 @@ The server allows one namespace and one operation per mutation because GraphQL g
 
 A filtered record list also downloads through the record port: `POST /api/record-exports` returns at most 10,000 readable records matching the list's filters, search and order as a CSV attachment, limited to the port's fields and the caller's read grants. A larger match answers with the row-cap refusal instead of a partial file.
 
+**Record exports.** A module registers formats in `recordExports`, and core (`core/records`) knows nothing about what a format is for: it lists, previews and downloads them, and refuses what the caller may not read. A format's `write` turns record ids into rows, problems and, for a layout that is not a table, a file; core makes the CSV. `POST /api/record-exports` with a format saves who exported which records with which answers in `exports` and `export_records`, never the file; a `plain` format, such as People’s CSV, saves nothing. "Download again" runs `write` on today's records.
+
 Express and Apollo serve the app and API on one origin. HTTP handles bounded file uploads, and a worker isolates untrusted workbook parsing from the API thread. Core owns attachment uploads and downloads for record types that turn them on, checked against the record's read and update rights.
 
 ## 3. MCP

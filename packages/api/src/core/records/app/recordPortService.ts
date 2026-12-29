@@ -269,7 +269,7 @@ export function portSourceOf(
 }
 
 /** The type's port; refuses with FORBIDDEN a type without one, or a caller with no read grant on it. */
-async function readablePort(
+export async function readablePort(
   ctx: SecurityContext,
   recordType: RecordType,
   registration: RecordTypeRegistration | undefined,
