@@ -2,7 +2,7 @@ import { ArrowsInSimple, ArrowsOutSimple } from "@phosphor-icons/react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { toast } from "sonner";
 
-import { t } from "../../copy";
+import { moduleT } from "../../copy";
 import { byteSizeText } from "../../format";
 import type { MarkdownAttachment } from "../../markdown";
 import { Button, buttonVariants } from "../../ui";
@@ -15,6 +15,14 @@ import { CsvAttachmentPreview } from "./CsvAttachmentPreview";
 import { isCsvMimeType } from "./csvPreviewRows";
 import { useNativeFullScreen } from "./useNativeFullScreen";
 
+/** The shared copy and full screen's own, kept here so the SDK's public copy gains no keys. */
+const t = moduleT({
+  "fullScreen.open": "Full screen",
+  "fullScreen.exit": "Exit full screen",
+  "fullScreen.failed":
+    "Couldn’t switch to full screen. You can still preview or download the file.",
+});
+
 type Props = {
   file: RecordAttachmentFile;
   text: string | null | undefined;
@@ -23,7 +31,7 @@ type Props = {
   close: ReactNode;
   /** Whether the preview fills the viewport inside the page, where the browser has no full screen. */
   expanded: boolean;
-  onExpandedChange: (expanded: boolean) => void;
+  onToggleExpanded: () => void;
 };
 
 /** An attachment preview's header, body and footer, shared by the Sheet and the side panel. */
@@ -34,12 +42,13 @@ export function AttachmentPreview({
   title,
   close,
   expanded,
-  onExpandedChange,
+  onToggleExpanded,
 }: Props) {
   const preview = useRef<HTMLDivElement>(null);
   const fullScreenButton = useRef<HTMLButtonElement>(null);
   const native = useNativeFullScreen(preview);
   const full = native || expanded;
+  const isPdf = file.opensInline && file.mimeType === "application/pdf";
 
   // Escape can end full screen while focus is inside the PDF, so the button takes focus back.
   useEffect(() => {
@@ -49,16 +58,12 @@ export function AttachmentPreview({
   }, [full]);
 
   const toggleFullScreen = () => {
-    if (expanded) {
-      onExpandedChange(false);
-    } else if (native) {
+    if (native) {
       void document.exitFullscreen();
-    } else if (document.fullscreenEnabled) {
-      preview.current
-        ?.requestFullscreen()
-        .catch(() => toast.error(t("attachments.fullScreenFailed")));
+    } else if (expanded || !document.fullscreenEnabled) {
+      onToggleExpanded();
     } else {
-      onExpandedChange(true);
+      preview.current?.requestFullscreen().catch(() => toast.error(t("fullScreen.failed")));
     }
   };
 
@@ -67,7 +72,7 @@ export function AttachmentPreview({
     <div ref={preview} className="@container flex min-h-0 min-w-0 flex-1 flex-col bg-card">
       <header className="flex items-start gap-3 border-b border-border p-4">
         {title}
-        {file.opensInline && file.mimeType === "application/pdf" && (
+        {isPdf && (
           <Button
             ref={fullScreenButton}
             type="button"
@@ -77,7 +82,7 @@ export function AttachmentPreview({
           >
             <FullScreenIcon size={14} aria-hidden className="@md:hidden" />
             <span className="sr-only @md:not-sr-only">
-              {t(full ? "attachments.exitFullScreen" : "attachments.fullScreen")}
+              {t(full ? "fullScreen.exit" : "fullScreen.open")}
             </span>
           </Button>
         )}
@@ -99,7 +104,8 @@ export function AttachmentPreview({
           <FilePreview
             key={file.url}
             name={file.name}
-            url={file.url}
+            // The browser's PDF viewer then fits the page to the new width in full screen.
+            url={isPdf ? `${file.url}#view=FitH` : file.url}
             mimeType={file.mimeType}
             opensInline={file.opensInline}
             sizeBytes={file.sizeBytes}

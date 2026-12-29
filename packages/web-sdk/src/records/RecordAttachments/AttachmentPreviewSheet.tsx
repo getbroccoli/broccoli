@@ -1,5 +1,4 @@
 import { X } from "@phosphor-icons/react";
-import { useState } from "react";
 
 import { t } from "../../copy";
 import type { MarkdownAttachment } from "../../markdown";
@@ -11,8 +10,8 @@ type Props = {
   file: RecordAttachmentFile;
   text: string | null | undefined;
   attachments: readonly MarkdownAttachment[];
-  /** Opens filling the viewport, and leaving that closes the Sheet. */
-  startExpanded?: boolean;
+  expanded: boolean;
+  onToggleExpanded: () => void;
   onClose: () => void;
 };
 
@@ -21,18 +20,17 @@ export function AttachmentPreviewSheet({
   file,
   text,
   attachments,
-  startExpanded = false,
+  expanded,
+  onToggleExpanded,
   onClose,
 }: Props) {
-  const [expanded, setExpanded] = useState(startExpanded);
-  const collapse = startExpanded ? onClose : () => setExpanded(false);
   return (
     <Sheet
       open
       onOpenChange={(open) => {
         // A browser may also pass the page the Escape that ends its full screen.
         if (open || document.fullscreenElement) return;
-        if (expanded) collapse();
+        if (expanded) onToggleExpanded();
         else onClose();
       }}
     >
@@ -52,7 +50,7 @@ export function AttachmentPreviewSheet({
             </SheetClose>
           }
           expanded={expanded}
-          onExpandedChange={(expand) => (expand ? setExpanded(true) : collapse())}
+          onToggleExpanded={onToggleExpanded}
         />
       </SheetContent>
     </Sheet>

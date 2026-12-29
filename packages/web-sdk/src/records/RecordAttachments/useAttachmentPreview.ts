@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { RecordAttachmentImagesDocument } from "../../__generated__/graphql";
 import { useQuery } from "../../data";
@@ -19,12 +19,18 @@ type Props = {
 
 /**
  * The selected attachment's preview state, above the layouts that show it: its text when it is a
- * CSV or Markdown file, and the record's attachments including images named in the Markdown.
+ * CSV or Markdown file, the record's attachments including images named in the Markdown, and
+ * whether it fills the viewport inside the page, where the browser has no full screen.
  */
 export function useAttachmentPreview({ recordType, recordId, files, opened }: Props): {
   text: string | null | undefined;
   attachments: ReturnType<typeof mergeMarkdownAttachments>;
+  expanded: boolean;
+  onToggleExpanded: () => void;
 } {
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const openedId = opened?.id ?? null;
+  const expanded = openedId !== null && openedId === expandedId;
   const readsText =
     opened !== null && (isMarkdownMimeType(opened.mimeType) || isCsvMimeType(opened.mimeType));
   const text = usePreviewText(
@@ -47,5 +53,10 @@ export function useAttachmentPreview({ recordType, recordId, files, opened }: Pr
   });
   const found = lookup.data?.recordAttachments.byIds;
   const attachments = useMemo(() => mergeMarkdownAttachments(files, found), [files, found]);
-  return { text: readsText ? text : undefined, attachments };
+  return {
+    text: readsText ? text : undefined,
+    attachments,
+    expanded,
+    onToggleExpanded: () => setExpandedId(expanded ? null : openedId),
+  };
 }

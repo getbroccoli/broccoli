@@ -12,66 +12,59 @@ A manual check that on a module record, someone who may change it attaches and d
 ## Sample files
 
 ```sh
-# plan.pdf: a small one-page PDF.
-python3 - <<'PY'
-from pathlib import Path
-
-stream = b"BT /F1 18 Tf 20 100 Td (Attachment test) Tj ET"
-objects = [
-    b"<< /Type /Catalog /Pages 2 0 R >>",
-    b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
-    b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream",
-    b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-]
-out = bytearray(b"%PDF-1.4\n")
-offsets = []
-for number, body in enumerate(objects, 1):
-    offsets.append(len(out))
-    out += f"{number} 0 obj\n".encode() + body + b"\nendobj\n"
-xref = len(out)
-out += b"xref\n0 " + str(len(objects) + 1).encode() + b"\n0000000000 65535 f \n"
-for offset in offsets:
-    out += f"{offset:010d} 00000 n \n".encode()
-out += b"trailer\n<< /Size " + str(len(objects) + 1).encode() + b" /Root 1 0 R >>\nstartxref\n" + str(xref).encode() + b"\n%%EOF\n"
-Path("plan.pdf").write_bytes(out)
-PY
-
-# review.pdf: six pages, each a generated screenshot with a red ring and small text.
+# plan.pdf: one small page. review.pdf: six pages, each a picture with a red ring and small text.
 python3 - <<'PY'
 import zlib
 from pathlib import Path
-# Six landscape pages, each with a generated "screenshot" (a raster image) and small annotation text.
-W, H, PAGES = 960, 540, 6
-def shot(page):
-    rows = []
-    for y in range(H):
-        row = bytearray()
-        for x in range(W):
-            if y < 40: c = (40, 44, 52)
-            elif x < 180: c = (225, 230, 238)
-            elif (x // 60 + y // 45 + page) % 2: c = (250, 250, 250)
-            else: c = ((page * 40) % 256, 140, 200 - page * 20)
-            if (x - 600) ** 2 + (y - 300) ** 2 in range(3600, 4100): c = (220, 30, 30)
-            row += bytes(c)
-        rows.append(bytes(row))
-    return zlib.compress(b"".join(rows))
-objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
-        b"<< /Type /Pages /Kids [%s] /Count %d >>" % (b" ".join(b"%d 0 R" % (4 + i * 3) for i in range(PAGES)), PAGES),
-        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
-for i in range(PAGES):
-    img = shot(i + 1)
-    text = b"q 960 0 0 540 40 60 cm /Im Do Q BT /F1 22 Tf 40 625 Td (Synthetic review, page %d of %d) Tj ET BT /F1 9 Tf 660 260 Td (Annotation %d: small text) Tj ET" % (i + 1, PAGES, i + 1)
-    objs += [b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1040 660] /Resources << /Font << /F1 3 0 R >> /XObject << /Im %d 0 R >> >> /Contents %d 0 R >>" % (6 + i * 3, 5 + i * 3),
-             b"<< /Length %d >>\nstream\n" % len(text) + text + b"\nendstream",
-             b"<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length %d >>\nstream\n" % (W, H, len(img)) + img + b"\nendstream"]
-out, offs = bytearray(b"%PDF-1.4\n"), []
-for n, b in enumerate(objs, 1):
-    offs.append(len(out)); out += b"%d 0 obj\n" % n + b + b"\nendobj\n"
-x = len(out)
-out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1) + b"".join(b"%010d 00000 n \n" % o for o in offs)
-out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, x)
-Path("review.pdf").write_bytes(out)
+
+FONT = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
+CATALOG = b"<< /Type /Catalog /Pages 2 0 R >>"
+
+def stream(body, entries=b""):
+    return b"<< %s/Length %d >>\nstream\n%s\nendstream" % (entries, len(body), body)
+
+def write_pdf(name, objects):
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n%s\nendobj\n" % (number, body)
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    for offset in offsets:
+        out += b"%010d 00000 n \n" % offset
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, xref)
+    Path(name).write_bytes(out)
+
+write_pdf("plan.pdf", [
+    CATALOG,
+    b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+    stream(b"BT /F1 18 Tf 20 100 Td (Attachment test) Tj ET"),
+    FONT,
+])
+
+WIDTH, HEIGHT, PAGES = 960, 540, 6
+
+def pixel(page, x, y):
+    if 3600 <= (x - 600) ** 2 + (y - 300) ** 2 < 4100: return (220, 30, 30)
+    if y < 40: return (40, 44, 52)
+    if x < 180: return (225, 230, 238)
+    if (x // 60 + y // 45 + page) % 2: return (250, 250, 250)
+    return (page * 40, 140, 200 - page * 20)
+
+pages = []
+for page in range(1, PAGES + 1):
+    picture = bytes(part for y in range(HEIGHT) for x in range(WIDTH) for part in pixel(page, x, y))
+    text = b"q 960 0 0 540 40 60 cm /Im Do Q BT /F1 22 Tf 40 625 Td (Synthetic review, page %d of %d) Tj ET BT /F1 9 Tf 660 260 Td (Annotation %d: small text) Tj ET" % (page, PAGES, page)
+    first = 3 * page + 1
+    pages += [
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1040 660] /Resources << /Font << /F1 3 0 R >> /XObject << /Im %d 0 R >> >> /Contents %d 0 R >>" % (first + 2, first + 1),
+        stream(text),
+        stream(zlib.compress(picture), b"/Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode " % (WIDTH, HEIGHT)),
+    ]
+kids = b" ".join(b"%d 0 R" % (3 * page + 1) for page in range(1, PAGES + 1))
+write_pdf("review.pdf", [CATALOG, b"<< /Type /Pages /Kids [%s] /Count %d >>" % (kids, PAGES), FONT, *pages])
 PY
 
 # diagram.png: a 1x1 PNG.
@@ -198,12 +191,14 @@ On a page whose `Attachments` element sets `preview: "side"` (the issue tracker 
 
 Add `review.pdf` and `diagram.png` there too. A browser's own Escape needs a visible browser and a real key press: a headless browser sends a simulated Escape to the page instead.
 
-- [ ] At 1440 px, picking `review.pdf` shows **Full screen** before Download. Pressing it fills the screen with the same PDF, with **Exit full screen** and Download in the header and no Close, no download and no second request for the file. Pages 1 and 6 are readable.
+- [ ] At 1440 px, picking `review.pdf` shows **Full screen** before Download. Pressing it fills the screen with the same PDF, its page now as wide as the viewer, with **Exit full screen** and Download in the header and no Close, no download and no second request for the file. Pages 1 and 6 are readable.
 - [ ] Scroll to page 3, then **Exit full screen**: the same tab, file and page show in the panel, and focus is on **Full screen**.
+- [ ] Zoom in with the PDF viewer's own button, then open and leave full screen: the zoom you chose stays.
 - [ ] Open full screen again and press Escape, once with focus on the header and once after a click inside the PDF: each time one Escape leaves full screen and the file stays open.
-- [ ] In a 900 px window on a wider screen, **Full screen** in the Sheet stays on without another request for the file, and leaving it returns to the Sheet. The next Escape closes the Sheet.
+- [ ] In a window where `matchMedia("(min-width: 64rem)").matches` is false, on a screen where it turns true in full screen, scroll to page 3 and press **Full screen** in the Sheet: full screen stays on. **Exit full screen**, and on a second try a real Escape, return to the same Sheet at page 3 with no new request for the file. The next Escape closes the Sheet.
 - [ ] `diagram.png`, `notes.md` and a CSV show no **Full screen**.
-- [ ] With browser full screen disabled (add `Permissions-Policy: fullscreen=()` to the page's response, so `document.fullscreenEnabled` is false), **Full screen** fills the page area instead, with one more request to the same URL. **Exit full screen**, and Escape while focus is outside the PDF, return to the panel with the same file and focus on **Full screen**. After a click inside the PDF, Escape does nothing and the button leaves.
+- [ ] With browser full screen disabled (add `Permissions-Policy: fullscreen=()` to the page's response, so `document.fullscreenEnabled` is false), **Full screen** fills the page area instead, with one more request to the same URL. **Exit full screen**, and Escape while focus is outside the PDF, return to the panel with the same file and focus on **Full screen**. After a click inside the PDF, the viewer may keep Escape to itself; **Exit full screen** stays visible and leaves.
+- [ ] Still with it disabled, scroll the filled page's PDF to page 3 and resize across 64rem, from wide to narrow and, on another try, from narrow to wide: the PDF keeps filling the page at page 3 with no new request. Leaving returns to the panel or Sheet it came from, and the next file picked opens in the layout for the new width.
 
 ## At 390 px
 
@@ -212,7 +207,7 @@ Add `review.pdf` and `diagram.png` there too. A browser's own Escape needs a vis
 - [ ] **Delete** opens a dialog that fits the screen, its buttons are reachable by touch, and **Keep file** cancels.
 - [ ] Adding `diagram.svg` shows its refusal as a toast.
 - [ ] Picking `notes.md` opens the Sheet with its formatted Markdown; picking `large.md` shows the unavailable message with Download.
-- [ ] Picking `review.pdf` opens the Sheet with a **Full screen** icon button and a readable file name. Full screen and back work as in [Full screen](#full-screen), with the Sheet still open after leaving. With browser full screen disabled, the Sheet itself grows to the whole viewport and makes no second request for the file.
+- [ ] Attach `review.pdf` to the item and pick it: the Sheet shows a **Full screen** icon button and a readable file name. In full screen the page fits the width, and pinching or Ctrl + wheel makes small text readable: the viewer hides its zoom buttons this narrow. Leaving full screen returns to the Sheet with the same file open. With browser full screen disabled, **Full screen** grows the Sheet to the whole viewport and leaving shrinks it back, with no second request for the file.
 
 ## Afterwards
 

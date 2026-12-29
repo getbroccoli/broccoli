@@ -48,8 +48,6 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
   const [loadingMore, setLoadingMore] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [openedId, setOpenedId] = useState<string | null>(null);
-  const wide = useWideScreen();
-  const showSidePanel = preview === "side" && wide;
   const input = useRef<HTMLInputElement>(null);
   const cancels = useRef(new Map<string, () => void>());
   const nextRowId = useRef(0);
@@ -68,6 +66,8 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
   if (openedId !== null && opened === null) setOpenedId(null);
   const chosen = attachments.find(({ id }) => id === deletingId) ?? null;
   const previewState = useAttachmentPreview({ recordType, recordId, files: attachments, opened });
+  const wide = useWideScreen(openedId, previewState.expanded);
+  const showSidePanel = preview === "side" && wide;
 
   useEffect(
     () => () => {
@@ -190,8 +190,7 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
         </div>
         {showSidePanel && attachments.length > 0 && (
           <SideAttachmentPreview
-            text={previewState.text}
-            attachments={previewState.attachments}
+            {...previewState}
             opened={opened}
             onClose={() => setOpenedId(null)}
           />
@@ -216,12 +215,7 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
         onConfirm={confirmDelete}
       />
       {opened && !showSidePanel && (
-        <AttachmentPreviewSheet
-          file={opened}
-          text={previewState.text}
-          attachments={previewState.attachments}
-          onClose={() => setOpenedId(null)}
-        />
+        <AttachmentPreviewSheet {...previewState} file={opened} onClose={() => setOpenedId(null)} />
       )}
     </section>
   );

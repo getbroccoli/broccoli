@@ -1,5 +1,4 @@
 import { X } from "@phosphor-icons/react";
-import { useState } from "react";
 
 import { t } from "../../copy";
 import type { MarkdownAttachment } from "../../markdown";
@@ -12,12 +11,20 @@ type Props = {
   text: string | null | undefined;
   attachments: readonly MarkdownAttachment[];
   opened: RecordAttachmentFile | null;
+  expanded: boolean;
+  onToggleExpanded: () => void;
   onClose: () => void;
 };
 
 /** The attachment preview panel beside the list on wide screens, with a prompt until one is picked. */
-export function SideAttachmentPreview({ text, attachments, opened, onClose }: Props) {
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+export function SideAttachmentPreview({
+  text,
+  attachments,
+  opened,
+  expanded,
+  onToggleExpanded,
+  onClose,
+}: Props) {
   return (
     <aside className="flex h-[min(70vh,40rem)] min-w-0 flex-col overflow-hidden rounded-xl border bg-card text-sm">
       {opened ? (
@@ -43,15 +50,16 @@ export function SideAttachmentPreview({ text, attachments, opened, onClose }: Pr
               </Button>
             }
             expanded={false}
-            onExpandedChange={() => setExpandedId(opened.id)}
+            onToggleExpanded={onToggleExpanded}
           />
-          {opened.id === expandedId && (
+          {expanded && (
             <AttachmentPreviewSheet
               file={opened}
               text={text}
               attachments={attachments}
-              startExpanded
-              onClose={() => setExpandedId(null)}
+              expanded
+              onToggleExpanded={onToggleExpanded}
+              onClose={onClose}
             />
           )}
         </>
