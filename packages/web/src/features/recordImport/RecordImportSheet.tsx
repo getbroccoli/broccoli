@@ -31,7 +31,7 @@ const STEPS: readonly ImportStep[] = ["file", "columns", "review"];
  */
 export function RecordImportSheet({ type, onClose }: Props) {
   const names = { label: type.label.toLowerCase(), labelPlural: type.labelPlural.toLowerCase() };
-  const flow = useRecordImport(type.recordType, names, onClose);
+  const flow = useRecordImport(type.recordType, onClose);
   const close = () => onClose(flow.created ?? 0);
   const { step, read, busy } = flow;
   const fields = (read?.file.fields ?? []).map(

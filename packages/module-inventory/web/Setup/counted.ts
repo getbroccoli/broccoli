@@ -7,6 +7,7 @@ type Counted =
   | "inventorySetup.manufacturer.chosen"
   | "inventorySetup.pick.add"
   | "inventorySetup.done.models"
+  | "inventorySetup.done.models.text"
   | "inventorySetup.done.assets"
   | "inventorySetup.done.assets.text"
   | "inventorySetup.done.assets.models";

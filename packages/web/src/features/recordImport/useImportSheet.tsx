@@ -1,5 +1,8 @@
 import { type ReactNode, Suspense, useState } from "react";
+import { flushSync } from "react-dom";
+import { toast } from "sonner";
 
+import { countText } from "./countText";
 import { LazyRecordImportSheet } from "./lazyRecordImportSheet";
 import type { ImportedType } from "./RecordImportSheet";
 
@@ -9,7 +12,7 @@ export interface ImportSheet {
   sheet: ReactNode;
 }
 
-/** `onCreated` hears how many records an import created, once its sheet closes. */
+/** `onCreated` hears how many records an import created, once its sheet closes; a toast says it otherwise. */
 export function useImportSheet(
   type: (ImportedType & { canImport: boolean }) | undefined,
   onCreated?: (created: number) => void,
@@ -22,8 +25,16 @@ export function useImportSheet(
         <LazyRecordImportSheet
           type={type}
           onClose={(created) => {
-            setOpen(false);
-            if (created > 0) onCreated?.(created);
+            // Gone first, so focus is back on the page before `onCreated` shows another one.
+            flushSync(() => setOpen(false));
+            if (created === 0) return;
+            if (onCreated) return onCreated(created);
+            toast.success(
+              countText(created, "records.import.created", {
+                label: type.label.toLowerCase(),
+                labelPlural: type.labelPlural.toLowerCase(),
+              }),
+            );
           }}
         />
       </Suspense>

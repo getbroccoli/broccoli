@@ -20,7 +20,7 @@ export function ModelsAdded({ count, steps, canAddAssets, onImport }: Props) {
     <DoneStep
       steps={steps}
       title={counted("inventorySetup.done.models", count)}
-      text={t("inventorySetup.done.models.text")}
+      text={counted("inventorySetup.done.models.text", count)}
       canAddAssets={canAddAssets}
     >
       {onImport && (

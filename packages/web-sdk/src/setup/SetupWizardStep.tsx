@@ -85,7 +85,7 @@ export function SetupWizardStep(props: SetupWizardStepProps) {
               {note}
             </p>
           )}
-          <Button type="submit" size="lg" disabled={props.submitDisabled}>
+          <Button type="submit" size="lg" className={PHONE_HEIGHT} disabled={props.submitDisabled}>
             {props.submitLabel}
           </Button>
           {onBack && (
@@ -93,7 +93,7 @@ export function SetupWizardStep(props: SetupWizardStepProps) {
               type="button"
               size="lg"
               variant="ghost"
-              className={cn("order-2", FAR_LEFT)}
+              className={cn("order-2", PHONE_HEIGHT, FAR_LEFT)}
               onClick={onBack}
             >
               {t("setup.back")}
@@ -103,7 +103,7 @@ export function SetupWizardStep(props: SetupWizardStepProps) {
             buttonVariants({
               variant: "ghost",
               size: "lg",
-              className: onBack ? "sm:order-1" : FAR_LEFT,
+              className: cn(PHONE_HEIGHT, onBack ? "sm:order-1" : FAR_LEFT),
             }),
           )}
         </div>
@@ -113,3 +113,4 @@ export function SetupWizardStep(props: SetupWizardStepProps) {
 }
 
 const FAR_LEFT = "mr-auto -ml-2.5";
+const PHONE_HEIGHT = "max-md:h-11";

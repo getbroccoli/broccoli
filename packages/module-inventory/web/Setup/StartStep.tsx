@@ -32,7 +32,7 @@ export function StartStep(props: Props) {
       title={t(has ? "inventorySetup.again.title" : "inventorySetup.start.title")}
       description={
         has && has.assets + has.models > 0
-          ? t("inventorySetup.again.text", {
+          ? t(has.assets > 0 ? "inventorySetup.again.text" : "inventorySetup.again.modelsOnly", {
               assets: counted("inventorySetup.assets", has.assets),
               models: counted("inventorySetup.models", has.models),
             })

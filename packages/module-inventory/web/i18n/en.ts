@@ -130,6 +130,8 @@ export const setupEn = {
   "inventorySetup.again.title": "What do you want to add?",
   "inventorySetup.again.text":
     "You have {assets} and {models}. Setup only adds to them. It never changes or deletes anything.",
+  "inventorySetup.again.modelsOnly":
+    "You have {models}. Setup only adds more. It never changes or deletes anything.",
   "inventorySetup.assets.one": "1 asset",
   "inventorySetup.assets": "{count} assets",
   "inventorySetup.models.one": "1 model",
@@ -196,6 +198,7 @@ export const setupEn = {
   "inventorySetup.pick.add": "Add {count} models",
   "inventorySetup.done.models.one": "1 model added",
   "inventorySetup.done.models": "{count} models added",
+  "inventorySetup.done.models.text.one": "Use it whenever you add an asset. It’s under Models.",
   "inventorySetup.done.models.text": "Use them whenever you add an asset. They’re under Models.",
   "inventorySetup.done.assets.one": "1 asset added",
   "inventorySetup.done.assets": "{count} assets added",

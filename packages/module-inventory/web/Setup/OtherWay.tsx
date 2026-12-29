@@ -10,7 +10,7 @@ export function OtherWay({ title, text, action, onOpen }: Props) {
         <h2 className="text-[15px] font-semibold">{title}</h2>
         <p className="text-sm text-muted-foreground">{text}</p>
       </div>
-      <Button type="button" variant="outline" onClick={onOpen}>
+      <Button type="button" variant="outline" className="max-md:h-11" onClick={onOpen}>
         {action}
       </Button>
     </section>
