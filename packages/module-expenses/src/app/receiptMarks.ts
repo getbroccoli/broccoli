@@ -1,7 +1,7 @@
 import type { ExpenseFields, StoredExpense, StoredLine } from "../db";
 import { RECEIPT_MARKS, type ReceiptMark } from "../domain";
 
-/** The marks an edit keeps: a changed field loses its mark, an unchanged one keeps it. */
+/** Drop marks for edited fields and keep the saved VAT until prices change. */
 export function keepReceiptFields(
   expense: StoredExpense,
   fields: ExpenseFields,

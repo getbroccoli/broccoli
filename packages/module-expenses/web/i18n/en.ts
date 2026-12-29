@@ -97,7 +97,7 @@ export const expensesEn = {
   "expense.vat": "VAT",
   "expense.description": "Description",
   "expense.split": "Split into lines",
-  "expense.undoSplit": "Undo split",
+  "expense.undoSplit": "Use one total",
   "expense.lines": "Lines",
   "expense.line.description": "Description",
   "expense.line.amount": "Amount",

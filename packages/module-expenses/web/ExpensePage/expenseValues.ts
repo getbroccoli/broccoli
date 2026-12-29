@@ -73,20 +73,20 @@ type SavedExpense = {
   receiptTotal?: Money | null;
 };
 
-/** Whether a saved expense still has nothing a receipt could tell. */
+/** A typed description can stay while a replacement receipt fills the rest. */
 export function hasNoDetails({
   merchant,
-  description,
+  filledFromReceipt,
   spendDate,
   total,
   lines,
 }: Pick<
   ExpensePartsFragment,
-  "merchant" | "description" | "spendDate" | "total" | "lines"
+  "merchant" | "filledFromReceipt" | "spendDate" | "total" | "lines"
 >): boolean {
   return (
     merchant === null &&
-    description === null &&
+    !filledFromReceipt.includes("DESCRIPTION") &&
     spendDate === null &&
     total === null &&
     lines.length === 0

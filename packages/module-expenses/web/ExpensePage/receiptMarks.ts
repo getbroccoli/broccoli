@@ -79,7 +79,8 @@ export function receiptNotes(
     vat: held.vat && marks.includes("VAT"),
     currency: fromReceipt("CURRENCY", held.currency),
   };
-  const sum = linesSum(values.lines, currency, notes.vat ? "receipt" : "line");
+  // Only company VAT is stored. Show a single rate on the original currency total.
+  const sum = linesSum(values.lines, currency, notes.vat || values.foreign ? "receipt" : "line");
   if (sum && held.vat && baseline.savedVat?.currency === currency) sum.vat = baseline.savedVat;
   return {
     ...notes,

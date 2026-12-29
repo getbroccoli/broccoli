@@ -114,6 +114,24 @@ it("shows saved VAT on unchanged lines even after the receipt is removed", () =>
   expect(receiptNotes(values, values, [], null, "GBP").sum?.vat).toEqual(values.savedVat);
 });
 
+it("keeps the original currency VAT after removing a foreign receipt", () => {
+  const values = {
+    ...baseline(),
+    split: true,
+    foreign: { currency: "GBP", source: "ECB_DAILY" as const, rate: "1.1975", charged: "150.20" },
+    savedVat: { minor: "2503", currency: "EUR" },
+    lines: ["34.99", "31.98", "27.50", "17.97", "8.99", "3.99"].map((amount) => ({
+      ...baseline().lines[0]!,
+      amount,
+    })),
+  };
+
+  expect(receiptNotes(values, values, [], null, "GBP").sum?.vat).toEqual({
+    minor: "2090",
+    currency: "GBP",
+  });
+});
+
 it("recalculates VAT when the amount switches to the company currency", () => {
   const before = {
     ...baseline(),

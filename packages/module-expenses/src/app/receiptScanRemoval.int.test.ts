@@ -117,7 +117,7 @@ test("clears them when the ids are written in capitals", async ({ orm, seed, tra
   expect(removed).toMatchObject({ merchant: null, total: null, filledFromReceipt: [] });
 });
 
-test("queues the replacement attachment after a scanned attachment is removed", async ({
+test("reads a replacement receipt and keeps the description the person typed", async ({
   orm,
   seed,
   transact,
@@ -125,6 +125,7 @@ test("queues the replacement attachment after a scanned attachment is removed", 
   const { services, reads } = servicesWith(orm);
   const employee = await expensesEmployee(orm, seed);
   const { expenseId, attachmentId } = await filledReceipt(services, employee, transact);
+  await changePret(services, employee.ctx, expenseId, { description: "Client lunch" });
   await services.expenses.syncReceipt(employee.ctx, { expenseId, attachmentId, removed: true });
   const replacement = await attach(services, transact, employee.ctx, expenseId);
 
@@ -137,6 +138,14 @@ test("queues the replacement attachment after a scanned attachment is removed", 
   expect(reads).toHaveLength(2);
   expect(reads[1]?.attachmentId).toBe(replacement.id);
   expect(synced.readingReceipt).toBe(true);
+  await deliver(services, transact, replacement.id, {
+    status: "read",
+    reading: pretReading({ receiptNumber: field("A123") }),
+  });
+  expect(await expenseOf(services, employee.ctx, expenseId)).toMatchObject({
+    description: "Client lunch",
+    merchant: "Pret",
+  });
 });
 
 test("keeps a merchant the person changed when their receipt is removed", async ({
@@ -225,14 +234,14 @@ function changePret(
   services: Services,
   ctx: SecurityContext,
   expenseId: string,
-  overrides: { merchant?: string },
+  overrides: { merchant?: string; description?: string },
 ) {
   return categoryId(services, "Meals").then((meals) =>
     services.expenses.changeExpense(ctx, {
       expenseId,
       spendDate: "2026-12-08",
       merchant: overrides.merchant ?? "Pret",
-      description: null,
+      description: overrides.description ?? null,
       lines: [{ categoryId: meals, description: null, amount: "11.40", vatRate: "standard_20" }],
     }),
   );

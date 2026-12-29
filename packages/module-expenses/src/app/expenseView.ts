@@ -196,14 +196,14 @@ export function expenseView(
   };
 }
 
-/** Whether an expense still waits for everything a receipt could tell. */
+/** A typed description can stay while a replacement receipt fills the rest. */
 export function hasNoReceiptDetails(
-  { merchant, description, spendDate, totalMinor }: StoredExpense,
+  { merchant, filledFromReceipt, spendDate, totalMinor }: StoredExpense,
   lines: readonly StoredLine[],
 ): boolean {
   return (
     merchant === null &&
-    description === null &&
+    !filledFromReceipt.includes("description") &&
     spendDate === null &&
     totalMinor === null &&
     lines.length === 0
