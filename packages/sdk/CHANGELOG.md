@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.2.30
+
+### Added
+
+- `RecordPort.closedWhen` names a filterable choice field and the option ids that close a record. `storedRecordType` accepts the same rule on its port.
+
+### Changed
+
+- With this rule, pickers for setting a link leave out closed records. Existing links, lists and filters still show them.
+
+### What to change in your module
+
+- Nothing is required. To leave finished jobs out of link pickers, for example, add `closedWhen: { field: "status", values: ["done"] }` to the job port.
+
 ## 0.2.29
 
 ### Added

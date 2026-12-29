@@ -26,6 +26,7 @@ type Props = {
   field: ListField;
   attachmentRecord?: { recordType: string; recordId: string; canUpload: boolean };
   value: FormValue;
+  savedValue?: FormValue;
   /** The page action's refusal of this field's value, which it shows under the field. */
   error?: string;
   /** A line under the field's label saying what to put in it. */
@@ -96,13 +97,14 @@ const CONTROL_OF: Record<ListField["kind"], (props: Props) => ReactNode> = {
       onPersonPicked={onPersonPicked}
     />
   ),
-  LINK: ({ id, field, value, error, hint, disabled, onChange }) =>
+  LINK: ({ id, field, value, savedValue, error, hint, disabled, onChange }) =>
     Boolean(field.to) && (
       <RecordPicker
         id={id}
         label={field.label}
         recordType={field.to ?? ""}
         value={typeof value === "string" ? value : null}
+        savedValue={typeof savedValue === "string" ? savedValue : null}
         error={error}
         hint={hint}
         disabled={disabled}

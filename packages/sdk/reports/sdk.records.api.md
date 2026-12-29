@@ -291,6 +291,14 @@ export interface RecordAttachmentUploadLinkInput {
     recordType: RecordType;
 }
 
+// @public
+export interface RecordClosedWhen {
+    // (undocumented)
+    field: string;
+    // (undocumented)
+    values: readonly string[];
+}
+
 // @public (undocumented)
 export type RecordCompletion = (records: readonly PortRecord[], ctx?: SecurityContext) => readonly PortRecord[] | Promise<readonly PortRecord[]>;
 
@@ -513,6 +521,7 @@ export interface RecordOrder {
 
 // @public
 export interface RecordPort {
+    closedWhen?: RecordClosedWhen;
     count?(ctx: SecurityContext, args: RecordCountArgs): Promise<number>;
     describe?(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, string>>;
     // (undocumented)
@@ -665,7 +674,7 @@ export interface StoredRecordInput<Table extends PgTable = PgTable> {
         sensitiveFields?: readonly string[];
         updateFieldsByAction?: true;
     };
-    port: Pick<RecordPort, "label" | "labelPlural" | "title" | "fields">;
+    port: Pick<RecordPort, "label" | "labelPlural" | "title" | "fields" | "closedWhen">;
     processes?: Omit<RecordProcessCapabilities, "readSubjects">;
     property?: Extract<RecordProperty, {
         values: readonly RecordPropertyValue[];

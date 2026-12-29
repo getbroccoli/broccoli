@@ -255,6 +255,19 @@ function checkPort(
   if (!port.fields.some((field) => field.name === port.title && field.kind === "text")) {
     throw refuse(`names title ${port.title}, which is not one of its text fields`);
   }
+  if (port.closedWhen) {
+    const { field, values } = port.closedWhen;
+    const choice = port.fields.find(({ name }) => name === field);
+    if (choice?.kind !== "choice" || !choice.filterable) {
+      throw refuse(`closedWhen on ${field} must name a filterable choice field`);
+    }
+    if (!values?.length) throw refuse(`closedWhen on ${field} must name at least one option`);
+    for (const value of values) {
+      if (!choice.options?.some(({ id }) => id === value)) {
+        throw refuse(`closedWhen on ${field} names an unknown option ${value}`);
+      }
+    }
+  }
 }
 
 /** Whether a rule names a link, or a choice and its options, among the port's fields without a rule. */
