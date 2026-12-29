@@ -18,6 +18,11 @@ import { t } from "./i18n";
 const inventoryPages = [
   {
     frame: "app",
+    path: "/inventory/setup",
+    component: lazyRouteComponent(() => import("./Setup/SetupPage"), "SetupPage"),
+  },
+  {
+    frame: "app",
     path: "/inventory/labels/$assets",
     component: lazyRouteComponent(() => import("./LabelsPage/LabelsPage"), "LabelsPage"),
   },
@@ -49,7 +54,7 @@ const inventoryPages = [
   },
 ] as const satisfies readonly WebModulePage[];
 
-/** The labels print page, the bulk change pages and Settings › Inventory. The catalogue itself stays a JSON app page. */
+/** Setup, the labels print page, the bulk change pages and Settings › Inventory. The catalogue itself stays a JSON app page. */
 export const inventoryWebModule: WebModuleDefinition<typeof inventoryPages> = defineWebModule({
   id: "inventory",
   webSdkRange: broccoli.webSdk,

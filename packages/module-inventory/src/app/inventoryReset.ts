@@ -3,7 +3,7 @@ import type { ResetPart } from "@getbroccoli/sdk/module";
 import type { Records } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { assetRepository, holdingRepository, modelRepository } from "../db";
+import { assetRepository, holdingRepository, modelRepository, setupRepository } from "../db";
 import { ASSET_RECORD_TYPE, HOLDING_RECORD_TYPE, MODEL_RECORD_TYPE } from "./names";
 
 /** Clears inventory on Exit demo and workspace reset. Categories stay: they are seeded, and settings owns them. */
@@ -27,6 +27,7 @@ async function clearInventory(records: Records, ctx: SecurityContext, tx: Tx): P
   await assetRepository(tx).deleteAll();
   await modelRepository(tx).deleteAll();
   await assetRepository(tx).resetTagCounter();
+  await setupRepository(tx).clear();
   await trusted.purgeHistory(ASSET_RECORD_TYPE);
   await trusted.purgeHistory(MODEL_RECORD_TYPE);
   await trusted.purgeHistory(HOLDING_RECORD_TYPE);

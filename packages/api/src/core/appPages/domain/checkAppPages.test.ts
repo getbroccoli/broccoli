@@ -309,6 +309,22 @@ it("refuses opening a page with other params than its path's", () => {
   );
 });
 
+it("refuses opening first a page it cannot open in a page's place", () => {
+  const first = (page: string) => ({ page, when: () => Promise.resolve(true) });
+  const refusalFor = (page: string, other: AppPageDeclaration = job) =>
+    refusal(fleetPages([{ ...jobs, opensFirst: first(page) }, other]));
+
+  expect(refusalFor("/setup")).toBe(
+    "Module acme.fleet: page /jobs first opens page /setup, which its module does not declare.",
+  );
+  expect(refusalFor("/jobs/:job")).toBe(
+    "Module acme.fleet: page /jobs first opens page /jobs/:job with params none, but it takes job.",
+  );
+  expect(refusalFor("/jobs")).toBe(
+    "Module acme.fleet: page /jobs first opens page /jobs, which opens another first.",
+  );
+});
+
 it("refuses calling an action its module does not register", () => {
   expect(refusal(fleetPages([jobs, job], { pageActions: {} }))).toBe(
     "Module acme.fleet: page /jobs/:job element rename calls action acme.fleet.renameJob, which its module does not register.",

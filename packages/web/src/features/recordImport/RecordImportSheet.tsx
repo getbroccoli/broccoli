@@ -17,7 +17,11 @@ export type ImportedType = {
   fields: readonly { name: string; label: string; kind?: string }[];
 };
 
-type Props = { type: ImportedType; onClose: () => void };
+type Props = {
+  type: ImportedType;
+  onCreated?: (created: number) => void;
+  onClose: () => void;
+};
 
 const STEPS: readonly ImportStep[] = ["file", "columns", "review"];
 
@@ -25,9 +29,9 @@ const STEPS: readonly ImportStep[] = ["file", "columns", "review"];
  * Imports a spreadsheet into a record list in three steps: the file, which column fills which
  * field, and every row with its problems, approving to create the ready rows.
  */
-export function RecordImportSheet({ type, onClose }: Props) {
+export function RecordImportSheet({ type, onCreated, onClose }: Props) {
   const names = { label: type.label.toLowerCase(), labelPlural: type.labelPlural.toLowerCase() };
-  const flow = useRecordImport(type.recordType, names, onClose);
+  const flow = useRecordImport(type.recordType, names, { onCreated, onClose });
   const { step, read, busy } = flow;
   const fields = (read?.file.fields ?? []).map(
     (name) =>

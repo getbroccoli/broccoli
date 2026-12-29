@@ -1,30 +1,33 @@
-import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef } from "react";
-import { Button, buttonVariants, cn } from "@getbroccoli/web-sdk/ui";
 
-import { StepBars, type StepView } from "@/features/setup";
-import { t } from "@/i18n";
+import { t } from "../copy";
+import { Button, buttonVariants, cn } from "../ui";
+import { SetupStepBars, type SetupStepView } from "./SetupStepBars";
 
-type Props = {
-  steps: StepView[];
+interface SetupWizardStepProps {
+  /** Every step with its state; empty on a page that belongs to none, such as the first choice. */
+  steps: SetupStepView[];
   title: string;
   description: string;
   /** How wide the step's content runs, such as "max-w-[720px]". */
   widthClass: string;
-  submitLabel: string;
-  submitDisabled: boolean;
+  submitLabel: ReactNode;
+  submitDisabled?: boolean;
   /** Why the last try failed, said above the buttons. */
-  failure: string | null;
+  failure?: string | null;
   /** Beside the button, such as how many categories are chosen. */
   note?: string;
-  /** Goes to the step before; the first step offers Set up later instead. */
+  /** Goes to the step before. */
   onBack?: () => void;
+  /** The way out of setup, a link or button drawn with the classes given. */
+  leave?: (className: string) => ReactNode;
   onSubmit: () => void;
   children: ReactNode;
-};
+}
 
-export function DocumentSetupFrame(props: Props) {
-  const { steps, title, widthClass, failure, note, onBack } = props;
+/** One step of a module's own first setup, inside the app: its heading, content and buttons. */
+export function SetupWizardStep(props: SetupWizardStepProps) {
+  const { steps, title, failure, note, onBack } = props;
   const heading = useRef<HTMLHeadingElement>(null);
   const current = steps.findIndex(({ state }) => state === "current") + 1;
 
@@ -36,21 +39,23 @@ export function DocumentSetupFrame(props: Props) {
   return (
     <form
       noValidate
-      className={cn("mx-auto scroll-mt-6 md:scroll-mt-8", widthClass)}
+      className={cn("mx-auto scroll-mt-6 md:scroll-mt-8", props.widthClass)}
       onSubmit={(event) => {
         event.preventDefault();
         props.onSubmit();
       }}
     >
       <title>{`${title} · ${t("app.name")}`}</title>
-      <nav aria-label={t("documents.setup.progress")} className="relative mb-5">
-        <StepBars steps={steps} />
-        {steps.length > 1 && (
-          <p className="absolute top-0 right-0 text-sm text-muted-foreground">
-            {t("documents.setup.stepOf", { step: String(current), count: String(steps.length) })}
-          </p>
-        )}
-      </nav>
+      {steps.length > 0 && (
+        <nav aria-label={t("setup.steps")} className="relative mb-5">
+          <SetupStepBars steps={steps} />
+          {steps.length > 1 && current > 0 && (
+            <p className="absolute top-0 right-0 text-sm text-muted-foreground">
+              {t("setup.stepOf", { step: String(current), count: String(steps.length) })}
+            </p>
+          )}
+        </nav>
+      )}
       <h1
         ref={heading}
         tabIndex={-1}
@@ -87,24 +92,23 @@ export function DocumentSetupFrame(props: Props) {
               type="button"
               size="lg"
               variant="ghost"
-              className="order-2 mr-auto -ml-2.5"
+              className={cn("order-2", FAR_LEFT)}
               onClick={onBack}
             >
-              {t("documents.setup.back")}
+              {t("setup.back")}
             </Button>
           )}
-          <Link
-            to="/"
-            className={buttonVariants({
+          {props.leave?.(
+            buttonVariants({
               variant: "ghost",
               size: "lg",
-              className: onBack ? "hidden sm:inline-flex sm:order-1" : "mr-auto -ml-2.5",
-            })}
-          >
-            {t("documents.setup.later")}
-          </Link>
+              className: onBack ? "sm:order-1" : FAR_LEFT,
+            }),
+          )}
         </div>
       </footer>
     </form>
   );
 }
+
+const FAR_LEFT = "mr-auto -ml-2.5";

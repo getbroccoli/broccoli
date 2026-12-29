@@ -25,6 +25,10 @@ export interface AppPageDeclaration {
         section?: "MAIN" | "MANAGEMENT";
         requiresProfile?: string;
     };
+    opensFirst?: {
+        page: string;
+        when(ctx: SecurityContext): Promise<boolean>;
+    };
     params?: Readonly<Record<string, {
         recordType: string;
         field?: string;

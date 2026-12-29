@@ -172,7 +172,7 @@ Editing in the table:
 - Bind event `change` to `saveField`, and people edit choice, person, people, labels, date and checkbox cells in place. If rows can be picked, the first column stays read-only.
 - The record type must have a storage and list these fields in `editableFields`. Custom fields don't need listing.
 
-Slot `actions` holds buttons and menus above the list.
+Slot `actions` holds buttons and menus above the list. Slot `menu` holds buttons shown as items of the list's own "…" menu, after Import.
 
 ### TaskList
 

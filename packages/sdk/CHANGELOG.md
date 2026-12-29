@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.2.30
+
+### Added
+
+- An app page may set `opensFirst`: another page of the module that opens in its place while `when` is true for the viewer, such as a setup nobody has finished.
+
+### Changed
+
+- The module guide covers `opensFirst`, a list's `menu` slot and opening the spreadsheet import from your own screen.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.2.29
 
 ### Added

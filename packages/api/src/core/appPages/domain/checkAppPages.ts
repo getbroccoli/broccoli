@@ -47,6 +47,7 @@ export interface RecordParam {
 /** Whether a record type's updates may change the field, if its module reaches the type; a custom field's save checks its rights itself. */
 type Editable = (recordType: string, field: string) => boolean;
 type AppPageMenu = NonNullable<AppPageDeclaration["menu"]>;
+type AppPageOpensFirst = NonNullable<AppPageDeclaration["opensFirst"]>;
 
 /** A module's app page as checked at startup, with its path and spec parsed. */
 export interface CheckedAppPage {
@@ -56,6 +57,8 @@ export interface CheckedAppPage {
   menu: Omit<AppPageMenu, "section"> | null;
   /** The params that address a record, by name; the other params are plain text. */
   recordParams: Readonly<Record<string, RecordParam>>;
+  /** The page that opens in its place, and for whom; null for most. */
+  opensFirst: AppPageOpensFirst | null;
   spec: PageSpec;
 }
 
@@ -63,7 +66,8 @@ export interface CheckedAppPage {
  * Refuses, naming the module and its page or element, an app page that could not open: a path
  * Broccoli cannot route or another page already answers, a menu entry on a page with params, a
  * param that cannot find its record, a spec the catalog refuses, or a button opening a page or
- * calling an action its module lacks, or a tab opening a page it cannot. Returns the pages checked.
+ * calling an action its module lacks, or a tab or `opensFirst` opening a page it cannot. Returns the
+ * pages checked.
  */
 export function checkAppPages(modules: readonly AppPageModule[]): CheckedAppPage[] {
   const checksFor = pageRecordChecks(modules);
@@ -113,6 +117,7 @@ function checkBindings(
   const paramsByPath = new Map(pages.map((page) => [page.path, paramNamesOf(page.segments)]));
   checkEach(pages, (page) => {
     const reason =
+      opensFirstProblem(page, pages, paramsByPath) ??
       bindingsProblem(page.spec, paramsByPath, (name) => Object.hasOwn(pageActions, name)) ??
       tabLinkProblem(page.spec, pages, (name) => declaresProfile(id, name, permissions));
     if (reason) throw refuse(`page ${page.path} ${reason}`);
@@ -154,6 +159,7 @@ function checkedPage(
     segments,
     menu,
     recordParams,
+    opensFirst: page.opensFirst ?? null,
     spec,
   };
 }
@@ -295,6 +301,21 @@ function savedFieldsOf(element: PageElement) {
 /** The fields a record type's updates change, or none when the page's module does not reach it. */
 function editableFieldsIn(registration: RecordTypeRegistration | undefined): readonly string[] {
   return registration ? editableFieldsOf(registration) : [];
+}
+
+/** Why the page that opens in this one's place cannot: its module lacks it, it takes params, or it gives way itself. */
+function opensFirstProblem(
+  { opensFirst }: CheckedAppPage,
+  pages: readonly CheckedAppPage[],
+  paramsByPath: ReadonlyMap<string, readonly string[]>,
+): string | null {
+  if (!opensFirst) return null;
+  const reason = navigateProblem({ page: opensFirst.page }, paramsByPath);
+  if (reason) return `first ${reason}`;
+  // Two pages giving way to each other would never open either.
+  return pages.some(({ path, opensFirst: next }) => path === opensFirst.page && next)
+    ? `first opens page ${opensFirst.page}, which opens another first`
+    : null;
 }
 
 /** Why a button cannot do what it asks: open a page its module lacks or with other params, or call an action its module lacks. */

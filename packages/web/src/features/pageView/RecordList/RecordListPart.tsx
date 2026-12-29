@@ -4,6 +4,7 @@ import { type RecordListProps } from "@getbroccoli/web-sdk/pages";
 import { Button, cn, type DataTableSort, TableState, TableToolbar } from "@getbroccoli/web-sdk/ui";
 import { type ReactNode, useContext, useState } from "react";
 
+import { useImportSheet } from "@/features/recordImport";
 import { t } from "@/i18n";
 import { ListCount } from "@/lib/listPage";
 
@@ -13,7 +14,6 @@ import { foldTitleOf } from "../foldTitleOf";
 import { PageCall } from "../pageCall";
 import { fieldsOf, type ListRecordType } from "../listField";
 import { RecordListBulkBar } from "./RecordListBulkBar";
-import { useImportSheet } from "./RecordImport";
 import { RecordListData } from "./RecordListData";
 import { RecordListViewsRow } from "./RecordListViewsRow";
 import { recordListSearchActions } from "./recordListSearchActions";
@@ -155,6 +155,7 @@ export function RecordListPart({
           searchPlaceholder: filterBar ? searchPlaceholderOf(type) : undefined,
           ...exports.toolbar,
           onImport: imports.open,
+          menuItems: slots?.menu,
           // A list whose only control is the "…" menu keeps its buttons beside it.
           actions: !ownControls && listActions,
         })

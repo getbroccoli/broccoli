@@ -1,12 +1,14 @@
 import "./styles.css";
 
 import { ApolloProvider } from "@apollo/client/react";
+import { RecordImportSheetProvider } from "@getbroccoli/web-sdk/records";
 import { TaskActionsProvider } from "@getbroccoli/web-sdk/tasks";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { createApolloClient, forgetSession, LiveTables } from "./apollo";
+import { useRecordImportSheet } from "./features/recordImport";
 import { useTaskActions } from "./features/tasks";
 import { loadPackagedWebModules, removeLeftOutStylesheets } from "./modulePackages";
 import { composeWebModules } from "./modules";
@@ -67,9 +69,11 @@ createRoot(rootElement).render(
     <ApolloProvider client={apolloClient}>
       {/* A module's task decision runs the app's own mark-done, one run per decision shown. */}
       <TaskActionsProvider value={useTaskActions}>
-        <LiveTables>
-          <RouterProvider router={router} />
-        </LiveTables>
+        <RecordImportSheetProvider value={useRecordImportSheet}>
+          <LiveTables>
+            <RouterProvider router={router} />
+          </LiveTables>
+        </RecordImportSheetProvider>
       </TaskActionsProvider>
     </ApolloProvider>
   </StrictMode>,

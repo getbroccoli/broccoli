@@ -72,6 +72,8 @@ export interface OpenedAppPage {
   /** The module's pages above this one, shortest first. */
   trail: { title: string; address: string }[];
   state: { me: string | null; route: Record<string, unknown> };
+  /** The address of the page to open in its place for this viewer, or null. */
+  opensFirst: string | null;
 }
 
 /** A link to one record on its module's page. */
@@ -145,6 +147,8 @@ export function createAppPageService({
         ),
         trail: trailOf(pages, page, values, titles),
         state,
+        opensFirst:
+          page.opensFirst && (await page.opensFirst.when(ctx)) ? page.opensFirst.page : null,
       };
     },
     menu: (ctx) =>

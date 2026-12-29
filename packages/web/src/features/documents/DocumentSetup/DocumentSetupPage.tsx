@@ -1,22 +1,21 @@
 import { Folder, Lock } from "@phosphor-icons/react";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { SetupChoiceCard, type SetupStepView, SetupWizardStep } from "@getbroccoli/web-sdk/setup";
+import { cn } from "@getbroccoli/web-sdk/ui";
 
 import {
   type DocumentSetupStateFragment,
   SetUpDocumentsWithCategoriesDocument,
   SetUpDocumentsWithoutCategoriesDocument,
 } from "@/__generated__/graphql";
-import type { StepView } from "@/features/setup";
 import { t } from "@/i18n";
 
 import { rememberDocumentSetup } from "../cache";
 import { setUpInputOf, suggestedChoices } from "./categoryChoices";
 import { ChooseCategories } from "./ChooseCategories";
-import { DocumentSetupFrame } from "./DocumentSetupFrame";
-import { SetupCard } from "./SetupCard";
 
 type Props = { suggestions: DocumentSetupStateFragment["suggestions"] };
 
@@ -30,7 +29,7 @@ export function DocumentSetupPage({ suggestions }: Props) {
   if (step === "categories") {
     const chosen = choices.filter((choice) => choice.chosen).length;
     return (
-      <DocumentSetupFrame
+      <SetupWizardStep
         steps={stepsOf(withCategories, step)}
         title={t("documents.setup.categories.title")}
         description={t("documents.setup.categories.description")}
@@ -47,14 +46,15 @@ export function DocumentSetupPage({ suggestions }: Props) {
           clearFailure();
           setStep("setup");
         }}
+        leave={(className) => setUpLater(cn(className, "hidden sm:inline-flex"))}
         onSubmit={() => void save(choices)}
       >
         <ChooseCategories choices={choices} onChange={setChoices} />
-      </DocumentSetupFrame>
+      </SetupWizardStep>
     );
   }
   return (
-    <DocumentSetupFrame
+    <SetupWizardStep
       steps={stepsOf(withCategories, step)}
       title={t("documents.setup.choose.title")}
       description={t("documents.setup.choose.description")}
@@ -62,6 +62,7 @@ export function DocumentSetupPage({ suggestions }: Props) {
       submitLabel={t(withCategories ? "documents.setup.continue" : "documents.setup.submit")}
       submitDisabled={saving}
       failure={failure}
+      leave={setUpLater}
       onSubmit={() => {
         if (!withCategories) {
           void save(null);
@@ -73,7 +74,8 @@ export function DocumentSetupPage({ suggestions }: Props) {
     >
       <fieldset className="grid gap-3 sm:grid-cols-2">
         <legend className="sr-only">{t("documents.setup.choose.title")}</legend>
-        <SetupCard
+        <SetupChoiceCard
+          name="document-setup"
           icon={Folder}
           title={t("documents.setup.simple.title")}
           hint={t("documents.setup.simple.hint")}
@@ -86,7 +88,8 @@ export function DocumentSetupPage({ suggestions }: Props) {
           selected={!withCategories}
           onSelect={() => setWithCategories(false)}
         />
-        <SetupCard
+        <SetupChoiceCard
+          name="document-setup"
           icon={Lock}
           title={t("documents.setup.withCategories.title")}
           hint={t("documents.setup.withCategories.hint")}
@@ -101,7 +104,15 @@ export function DocumentSetupPage({ suggestions }: Props) {
           onSelect={() => setWithCategories(true)}
         />
       </fieldset>
-    </DocumentSetupFrame>
+    </SetupWizardStep>
+  );
+}
+
+function setUpLater(className: string) {
+  return (
+    <Link to="/" className={className}>
+      {t("documents.setup.later")}
+    </Link>
   );
 }
 
@@ -140,14 +151,13 @@ function useSetUpDocuments() {
 }
 
 /** The steps the choice leads to: Simple is done after the first. */
-function stepsOf(withCategories: boolean, step: "setup" | "categories"): StepView[] {
+function stepsOf(withCategories: boolean, step: "setup" | "categories"): SetupStepView[] {
   const onFirst = step === "setup";
   return [
     {
       id: "setup",
       title: t("documents.setup.step.setup"),
       state: onFirst ? "current" : "done",
-      pages: [],
     },
     ...(withCategories
       ? [
@@ -155,7 +165,6 @@ function stepsOf(withCategories: boolean, step: "setup" | "categories"): StepVie
             id: "categories",
             title: t("documents.setup.step.categories"),
             state: onFirst ? ("later" as const) : ("current" as const),
-            pages: [],
           },
         ]
       : []),

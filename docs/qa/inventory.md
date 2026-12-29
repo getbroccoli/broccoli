@@ -7,6 +7,24 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 1. Start the stack and explore the demo company as in [QA setup](setup.md); you are the demo's owner.
 2. Open Inventory in the left menu, then "Assets". That tab and "Models" show to an Admin, an Owner and whoever holds the "Inventory manager" profile; anyone else sees neither.
 
+## First opening
+
+Start from a company with no assets and no models; the demo company has some.
+
+- [ ] As an Admin, an Owner or an Inventory manager, "Inventory" in the left menu opens "How do you want to start your inventory?" with the left menu still there, and the cards "Import a spreadsheet" (chosen), "Pick common models" and "Start empty". Someone without those rights gets "My assets" and never setup, and `/inventory/setup` is not found for them.
+- [ ] "Pick common models" › Continue goes through "Step 1 of 3" to "Step 3 of 3": Category, Manufacturer and Models. Nothing is ticked beforehand, and Continue is off until something is. Back keeps what was ticked.
+- [ ] Category lists the company's active categories under their own names: rename Vehicle in Settings › Inventory and make Furniture inactive, and it shows the new name and no Furniture.
+- [ ] Manufacturer has a list for Electronic device and one for Office equipment, side by side on a wide screen. With neither ticked the step is left out and Models is "Step 2 of 2".
+- [ ] Models groups by manufacturer, or by category where no manufacturer was asked. The first group is open, each head counts its models and the ticked ones, and the arrow on a row shows its manufacturer and category. The button reads "Add models", then "Add 1 model" and "Add N models".
+- [ ] Adding shows "N models added" with every bar green. "New asset" opens the New asset page with those models to choose from, "Go to Inventory" opens Assets, and "Import a spreadsheet" opens the import. No asset was created.
+- [ ] Leaving halfway, by the left menu or a reload, saves nothing, and Inventory opens setup again.
+- [ ] "Import a spreadsheet" opens the import over setup; closing it returns to setup. After an import that created assets, setup reads "N assets added" and how many models came with them, and offers "Pick common models", where the imported ones say "Already added" and can't be ticked, and "Cancel" takes the place of "Start empty".
+- [ ] "Start empty", on the first page or below any step, opens the empty Assets tab. Inventory opens Assets from then on, also after every asset and model is deleted.
+- [ ] On Assets, "…" › "Set up inventory", under Import, opens "What do you want to add?" with how many assets and models there are, two cards and Cancel. Cancel returns to Assets and changes nothing.
+- [ ] A company with an asset or a model never sees setup by itself.
+- [ ] At phone width the cards show no list of points, "Back" and "Start empty" both stay in view beside the main button, and the bar with them stays at the bottom while the models scroll.
+- [ ] All of it works with the keyboard alone.
+
 ## Models
 
 - [ ] `/inventory` reads "Inventory", "Every asset the company owns: who holds it and where it is.", with the tabs "My assets", "Assets" and "Models", the last two with their count. "My assets" goes back to `/my-inventory`.
@@ -99,7 +117,7 @@ Give someone with reports a profile that may update assets of their reports only
 
 Be an Admin or Owner, or hold the "Inventory manager" profile. AI is off, so columns match by header name. A sample sheet has about 40 assets, a few model names that are not in the catalogue yet, and holders named by work email. Have a "London office" location for the rows that stay in stock.
 
-- [ ] On Assets, "…" includes Import beside Export CSV.
+- [ ] On Assets, "…" includes Import beside Export CSV, with "Set up inventory" under it.
 - [ ] The dialog is "Import assets", with the steps File, Columns and Review. Choosing a file does not save anything yet.
 - [ ] Columns read "Matched by name", and say AI is off. Model, Tag, Holder, Since, Location and the Model manufacturer and Model category columns are matched. Columns headed just "Manufacturer" and "Category", as Export CSV writes the latter, match them too. Holder reads "Matched by work email". A tag typed `42` is saved as `00042`. The columns step does not say the tag will be padded.
 - [ ] However wide the file, the Check column stays in view on the right of Review. At 390 px a long problem wraps, and the row's number and tag stay visible beside it.

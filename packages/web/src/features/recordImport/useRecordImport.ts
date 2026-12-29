@@ -47,7 +47,7 @@ export interface RecordImport {
 export function useRecordImport(
   recordType: string,
   names: { label: string; labelPlural: string },
-  onClose: () => void,
+  { onCreated, onClose }: { onCreated?: (created: number) => void; onClose: () => void },
 ): RecordImport {
   const [step, setStep] = useState<ImportStep>("file");
   const [read, setRead] = useState<RecordImport["read"]>(null);
@@ -116,6 +116,7 @@ export function useRecordImport(
       }
       const result = answer.value;
       toast.success(countText(result.created, "records.import.created", names));
+      onCreated?.(result.created);
       if (result.problems.length === 0) return onClose();
       setCreated(result.created);
       setReviews(result.problems);

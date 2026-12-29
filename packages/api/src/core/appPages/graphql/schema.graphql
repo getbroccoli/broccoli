@@ -11,6 +11,8 @@ type AppPage {
   stateJson: JSON!
   "The module's pages above this one, shortest first, each with its title and address."
   trailJson: JSON!
+  "The address of the page to open in its place for the viewer, such as a setup nobody has finished; null for most."
+  opensFirst: String
 }
 
 "A menu entry that opens an app page."

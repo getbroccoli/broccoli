@@ -16,6 +16,7 @@ export function createResolvers(appPages: AppPageService): Resolvers {
             specJson: page.spec,
             stateJson: page.state,
             trailJson: page.trail,
+            opensFirst: page.opensFirst,
           }
         );
       },

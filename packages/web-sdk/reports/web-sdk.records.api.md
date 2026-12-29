@@ -4,6 +4,7 @@
 
 ```ts
 
+import { Context } from 'react';
 import { ErrorLike } from '@apollo/client';
 import { JSX } from 'react';
 import { ReactNode } from 'react';
@@ -149,6 +150,9 @@ type RecordFieldFilter = {
 };
 
 // @public
+export const RecordImportSheetProvider: Context<UseRecordImportSheet | null>;
+
+// @public
 type RecordOrder = {
     direction: OrderDirection;
     field: string;
@@ -204,6 +208,18 @@ export function useRecordAttachments(recordType: string, recordId: string, attac
 
 // @public
 export function useRecordExports(input: Props_4): RecordExports;
+
+// @public
+export type UseRecordImportSheet = (options: {
+    recordType: string;
+    onCreated?: (created: number) => void;
+}) => {
+    open: (() => void) | undefined;
+    sheet: ReactNode;
+};
+
+// @public
+export const useRecordImportSheet: UseRecordImportSheet;
 
 // (No @packageDocumentation comment for this package)
 

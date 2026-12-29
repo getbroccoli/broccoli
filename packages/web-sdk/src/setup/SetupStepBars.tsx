@@ -1,17 +1,22 @@
-import { cn } from "@getbroccoli/web-sdk/ui";
+import { t } from "../copy";
+import { cn } from "../ui";
 
-import { t } from "@/i18n";
+/** A step of a setup and how far it is; `pages` are its own pages, if it has several. */
+export interface SetupStepView {
+  id: string;
+  title: string;
+  state: "done" | "current" | "later";
+  pages?: Omit<SetupStepView, "pages">[];
+}
 
-import type { StepView } from "./setupSteps";
-
-/** The current step's title over one bar per step, for setup. */
-export function StepBars({ steps }: { steps: StepView[] }) {
+/** The current step's title over one bar per step; "Done" once every step is. */
+export function SetupStepBars({ steps }: { steps: SetupStepView[] }) {
   const step = steps.find(({ state }) => state === "current");
-  const current = step?.pages.find(({ state }) => state === "current") ?? step;
+  const current = step?.pages?.find(({ state }) => state === "current") ?? step;
   return (
     <div>
       <p aria-hidden className="text-sm font-semibold">
-        {current?.title}
+        {current?.title ?? t("setup.done")}
       </p>
       <ol className="mt-1 flex gap-1">
         {steps.map(({ id, title, state }) => (
