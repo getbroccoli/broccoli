@@ -1,5 +1,5 @@
-/** The page catalog the inventory pages were written for: `createRecord` came in 0.1.90. */
-export const CATALOG = "^0.1.90";
+/** The page catalog the inventory pages were written for: a list's `menu` slot came in 0.1.98. */
+export const CATALOG = "^0.1.98";
 
 /** A Button that opens the dialog whose `open` state is `statePath`, for whoever may add `recordType`. */
 export function openDialogButton(label: string, recordType: string, statePath: string) {
@@ -66,19 +66,26 @@ export function deleteWithDialog(options: {
  * A dialog with a blank form of `fields` written to `/form/<key>`; Save adds the
  * record and opens its page, whose param `param` takes its id.
  */
-export function newRecordDialog(options: NewRecordDialogOptions) {
-  const form = `/form/${options.key}`;
+export function newRecordDialog(options: NewRecordFormOptions) {
   return {
     [`${options.key}Dialog`]: {
       type: "Dialog",
       props: {
         title: options.title,
         open: { $bindState: `/dialog/${options.key}` },
-        form: { $bindState: form },
+        form: { $bindState: `/form/${options.key}` },
       },
       slots: { actions: [`${options.key}Save`] },
       children: [`${options.key}Form`],
     },
+    ...newRecordForm(options),
+  };
+}
+
+/** The blank form and Save button of `newRecordDialog`, for a page of their own. */
+export function newRecordForm(options: NewRecordFormOptions) {
+  const form = `/form/${options.key}`;
+  return {
     [`${options.key}Form`]: {
       type: "RecordForm",
       props: {
@@ -93,7 +100,7 @@ export function newRecordDialog(options: NewRecordDialogOptions) {
   };
 }
 
-interface NewRecordDialogOptions {
+export interface NewRecordFormOptions {
   key: string;
   title: string;
   recordType: string;
@@ -103,10 +110,10 @@ interface NewRecordDialogOptions {
   param: string;
 }
 
-function saveNewRecordButton({ recordType, page, param }: NewRecordDialogOptions, form: string) {
+function saveNewRecordButton({ recordType, page, param }: NewRecordFormOptions, form: string) {
   return {
     type: "Button",
-    props: { label: "Save", variant: "primary" },
+    props: { label: "Save", variant: "primary", requires: { recordType, access: "create" } },
     on: {
       press: {
         action: "createRecord",

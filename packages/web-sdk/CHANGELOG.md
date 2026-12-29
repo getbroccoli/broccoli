@@ -1,10 +1,10 @@
 # @getbroccoli/web-sdk
 
-## 0.1.97
+## 0.1.99
 
 ### Added
 
-- `RecordColour` in the page catalog: the menu item "Set colour" for one record, with None and the ten label colours, and an optional `icon`. It goes in a `Menu`, and its record type sets `colour: true` (SDK 0.2.31).
+- `RecordColour` in the page catalog: the menu item "Set colour" for one record, with None and the ten label colours, and an optional `icon`. It goes in a `Menu`, and its record type sets `colour: true` (SDK 0.2.32).
 
 ### Changed
 
@@ -12,7 +12,37 @@
 
 ### What to change in your module
 
-- Nothing. To let people colour records, raise the page's `catalog` to `^0.1.97` and add a `RecordColour` to its menu.
+- Nothing. To let people colour records, raise the page's `catalog` to `^0.1.99` and add a `RecordColour` to its menu.
+
+## 0.1.98
+
+### Added
+
+- `RecordList` takes a `menu` slot: Buttons shown as items of the list's own "…" menu, after Import.
+- `useRecordImportSheet` from `@getbroccoli/web-sdk/records` opens the app's spreadsheet import from a module's own screen and says how many records it created.
+- `SetupWizardStep`, `SetupChoiceCard`, `SetupChecklist`, `SetupChecklistRow` and `SetupStepBars` from `@getbroccoli/web-sdk/setup`: the parts of a setup inside the app, as Documents and Inventory have.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- Nothing.
+
+## 0.1.97
+
+### Added
+
+- Page helpers resolve visible list views and their record queries for the web app and API.
+
+### Changed
+
+- The filter bar and page helpers share the same chip validation and field operators.
+
+### What to change in your module
+
+- Nothing. Existing page declarations and saved views work unchanged.
 
 ## 0.1.96
 

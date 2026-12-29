@@ -7,14 +7,7 @@ export { ownerNameForRing } from "./ownerName";
 export { OwnerSetupForm } from "./OwnerSetupForm";
 export { readSession } from "./readSession";
 export { SetupInProgress } from "./SetupInProgress";
-export {
-  requireFinishedSetup,
-  requireSetupPage,
-  SetupLayout,
-  setupStepPage,
-  StepBars,
-  type StepView,
-} from "./SetupLayout";
+export { requireFinishedSetup, requireSetupPage, SetupLayout, setupStepPage } from "./SetupLayout";
 export { StartStep } from "./StartStep";
 export { useSetupPages } from "./useSetupPages";
 export { finishInputOf, freshFinishInputOf, setupParts } from "./setupParts";

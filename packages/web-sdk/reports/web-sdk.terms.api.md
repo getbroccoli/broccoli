@@ -363,7 +363,11 @@ const sharedEn: {
     readonly "ownWeek.edit": "Edit";
     readonly "settings.email.retry": "Try again";
     readonly "setup.back": "Back";
+    readonly "setup.completed": "(completed)";
+    readonly "setup.done": "Done";
     readonly "setup.reopenFailed": "Couldn’t go back to the review. Try again.";
+    readonly "setup.stepOf": "Step {step} of {count}";
+    readonly "setup.steps": "Setup steps";
     readonly "table.columns": "Columns";
     readonly "table.resetColumns": "Reset columns";
     readonly "table.views": "Views";

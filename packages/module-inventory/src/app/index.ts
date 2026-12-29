@@ -21,6 +21,7 @@ export { modelActions } from "./modelActions";
 export { modelCreate } from "./modelCreate";
 export { modelPage } from "./modelPage";
 export { modelRecordType } from "./modelRecordType";
+export { newAssetPage } from "./newAssetPage";
 export {
   ASSET,
   ASSET_RECORD_TYPE,
@@ -34,5 +35,7 @@ export {
 } from "./names";
 export { inventoryDemo } from "./inventoryDemo";
 export { inventoryReset } from "./inventoryReset";
+export { setupActions } from "./setupActions";
+export { setupFirst, setupPage } from "./setupPage";
 export { inventoryPermissions, MANAGER_PROFILE_KEY } from "./permissions";
 export { bulkPages } from "./bulkPages";

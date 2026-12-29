@@ -17,7 +17,11 @@ export type ImportedType = {
   fields: readonly { name: string; label: string; kind?: string }[];
 };
 
-type Props = { type: ImportedType; onClose: () => void };
+type Props = {
+  type: ImportedType;
+  /** Hears how many records the import created; 0 when it was closed before. */
+  onClose: (created: number) => void;
+};
 
 const STEPS: readonly ImportStep[] = ["file", "columns", "review"];
 
@@ -27,7 +31,8 @@ const STEPS: readonly ImportStep[] = ["file", "columns", "review"];
  */
 export function RecordImportSheet({ type, onClose }: Props) {
   const names = { label: type.label.toLowerCase(), labelPlural: type.labelPlural.toLowerCase() };
-  const flow = useRecordImport(type.recordType, names, onClose);
+  const flow = useRecordImport(type.recordType, onClose);
+  const close = () => onClose(flow.created ?? 0);
   const { step, read, busy } = flow;
   const fields = (read?.file.fields ?? []).map(
     (name) =>
@@ -38,7 +43,7 @@ export function RecordImportSheet({ type, onClose }: Props) {
   );
   const ready = flow.reviews.filter(({ problems }) => problems.length === 0).length;
   return (
-    <Drawer busy={Boolean(busy)} className="max-w-[60rem]" onClose={onClose}>
+    <Drawer busy={Boolean(busy)} className="max-w-[60rem]" onClose={close}>
       <DrawerHeader
         busy={Boolean(busy)}
         icon={<UploadSimple size={20} />}
@@ -134,7 +139,7 @@ export function RecordImportSheet({ type, onClose }: Props) {
               )}
             </>
           ) : (
-            <Button type="button" onClick={onClose}>
+            <Button type="button" onClick={close}>
               {t("records.import.done")}
             </Button>
           )}

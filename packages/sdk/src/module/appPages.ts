@@ -42,6 +42,12 @@ export interface AppPageDeclaration {
    * page opens only when the viewer reads every one.
    */
   params?: Readonly<Record<string, { recordType: string; field?: string; many?: boolean }>>;
+  /**
+   * Another page of the module, without params, that opens in this one's place while `when` is true
+   * for the viewer, such as a setup nobody has finished. `when` runs each time the page is read and
+   * writes nothing.
+   */
+  opensFirst?: { page: string; when(ctx: SecurityContext): Promise<boolean> };
   /** The page catalog versions the spec was written for, such as `^0.1.5`. */
   catalog: string;
   /** A flat spec: `root` and `elements`, each element a catalog component with its props, children and slots. */

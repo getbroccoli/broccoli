@@ -1,6 +1,6 @@
 # @getbroccoli/sdk
 
-## 0.2.31
+## 0.2.32
 
 ### Added
 
@@ -12,7 +12,21 @@
 
 ### What to change in your module
 
-- Nothing. Colours are off until you turn them on. To offer them, set `colour: true` and put a `RecordColour` in the record page's menu (web SDK 0.1.97).
+- Nothing. Colours are off until you turn them on. To offer them, set `colour: true` and put a `RecordColour` in the record page's menu (web SDK 0.1.99).
+
+## 0.2.31
+
+### Added
+
+- An app page may set `opensFirst`: another page of the module that opens in its place while `when` is true for the viewer, such as a setup nobody has finished.
+
+### Changed
+
+- The module guide covers `opensFirst`, a list's `menu` slot and opening the spreadsheet import from your own screen.
+
+### What to change in your module
+
+- Nothing.
 
 ## 0.2.30
 

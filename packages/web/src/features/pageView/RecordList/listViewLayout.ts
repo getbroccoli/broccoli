@@ -1,11 +1,6 @@
+import type { ListViewLayout } from "@getbroccoli/web-sdk/pages";
+export type { ListViewLayout } from "@getbroccoli/web-sdk/pages";
 import type { FilterChip } from "@getbroccoli/web-sdk/ui";
-
-/** A view's sort in address form, shown columns and group field; null follows the list's own. */
-export type ListViewLayout = {
-  sort: string | null;
-  columns: string[] | null;
-  group: string | null;
-};
 
 /** One view's changes not saved to the account yet; null chips are still the saved ones. */
 export type UnsavedListView = ListViewLayout & { chips: FilterChip[] | null };

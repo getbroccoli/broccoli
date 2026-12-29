@@ -121,7 +121,12 @@ export function PageHeader({
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <h1
             tabIndex={-1}
-            className="min-w-0 text-[26px] leading-tight font-semibold tracking-tight break-words outline-none"
+            className={cn(
+              "min-w-0 text-[26px] leading-tight font-semibold tracking-tight break-words outline-none",
+              // An editable title takes the row's free width; the actions stay beside it, however
+              // long it is, until it would be too narrow to edit.
+              titleHost !== undefined && "grow basis-60",
+            )}
           >
             {titleHost && <span ref={titleHost} className="peer block" />}
             <span className="peer-not-empty:hidden">{title}</span>

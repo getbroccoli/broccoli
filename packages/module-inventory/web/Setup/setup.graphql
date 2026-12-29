@@ -1,0 +1,47 @@
+query InventorySetup($after: String) {
+  appPage(path: "/inventory") {
+    id
+    opensFirst
+  }
+  # The left menu opens this page, so reading it here shows a finish from another tab.
+  myInventory: appPage(path: "/my-inventory") {
+    id
+    opensFirst
+  }
+  recordTypes {
+    recordType
+    canCreate
+    canImport
+  }
+  categories: records(
+    recordType: "inventory.Category"
+    filter: [{ field: "active", inJson: [true] }]
+    order: { field: "position", direction: ASC }
+    first: 100
+  ) {
+    edges {
+      node {
+        id
+        recordType
+        title
+      }
+    }
+  }
+  assets: records(recordType: "inventory.Asset", first: 1) {
+    totalCount
+  }
+  models: records(recordType: "inventory.Model", first: 100, after: $after) {
+    edges {
+      node {
+        id
+        recordType
+        title
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+    totalCount
+  }
+}

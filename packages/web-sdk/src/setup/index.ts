@@ -1,4 +1,9 @@
 export { BackToReview } from "./BackToReview";
+export { SetupChecklist } from "./SetupChecklist";
+export { SetupChecklistRow } from "./SetupChecklistRow";
+export { SetupChoiceCard } from "./SetupChoiceCard";
+export { SetupStepBars, type SetupStepView } from "./SetupStepBars";
+export { SetupWizardStep } from "./SetupWizardStep";
 export {
   DEFAULT_SETUP_INVITE_SEARCH,
   parseSetupInviteSearch,

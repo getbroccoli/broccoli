@@ -1,10 +1,11 @@
+import { savedViewListId } from "@getbroccoli/web-sdk/pages";
 import { useLocation } from "@tanstack/react-router";
 import { useContext } from "react";
 
 import { useSavedView } from "@/lib/listPage";
 
 import type { ListSearch } from "./listQueryOf";
-import { type PageScope, PageScopeContext } from "../pageScope";
+import { PageScopeContext } from "../pageScope";
 
 const NO_DEFAULTS = {};
 /** A viewer who removed every chip chose to show the rows without them. */
@@ -38,18 +39,4 @@ export function useRecordListId(recordType: string): string {
   const scope = useContext(PageScopeContext);
   const pathname = useLocation({ select: ({ pathname: path }) => path });
   return savedViewListId(scope, pathname, recordType);
-}
-
-/**
- * The view's id: one per module page pattern, so every parent's page shares it; a list outside an
- * app page has one address, so its address is its id.
- */
-export function savedViewListId(
-  scope: PageScope | null,
-  pathname: string,
-  recordType: string,
-): string {
-  return scope
-    ? `page:${scope.moduleId}:${scope.path}:${recordType}`
-    : `page:${pathname}:${recordType}`;
 }

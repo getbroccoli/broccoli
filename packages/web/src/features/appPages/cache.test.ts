@@ -15,6 +15,7 @@ const PAGE = {
   specJson: {},
   stateJson: { route: { asset: { id: "asset-1", title: "Van 1" } } },
   trailJson: [],
+  opensFirst: null,
 };
 
 const recordQuery = {

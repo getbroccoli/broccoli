@@ -59,6 +59,28 @@ The manager then saves the vehicle's details on the asset page (mutation `record
 { "fields": { "inventory.vin": "WF0XXXTTGXKY12345", "inventory.registration": "AB12 CDE" } }
 ```
 
+## First opening
+
+While the company has no assets and no models and nobody has finished setup, `/inventory` and `/my-inventory` open `/inventory/setup` for whoever may add every model. It offers a spreadsheet import, common models, or an empty Inventory.
+
+Picking common models (`inventory.addCommonModels`):
+
+```json
+{ "names": ["MacBook Pro 14", "Ergonomic office chair"] }
+```
+
+It adds the ones the company lacks, as models only, never assets, and finishes setup:
+
+```json
+{ "added": 2 }
+```
+
+```json
+{ "inventory_setup": { "id": 1, "finished_at": "2026-12-29T09:00:00Z" } }
+```
+
+An import from setup, or "Start empty", finishes it through `inventory.finishSetup` with `{}`.
+
 ## Rules
 
 - Tags count up from 00001 in one transaction with the add, skipping any tag already taken, so a failed add takes no number. A manager may set any tag; a taken one is refused with "Tag 00042 is taken.".
@@ -74,6 +96,8 @@ The manager then saves the vehicle's details on the asset page (mutation `record
 - An assigned asset is with its holder, so it has no location, and setting one is refused until it is taken back.
 - Removing a person deletes their holdings. An asset they still held stays assigned with no holder until it is taken back or marked lost. The dialog that removes the person warns first, with how many they hold.
 - An import's review refuses what adding the row would: a tag or a model's name taken or twice in the file, and a hand-out the rules above refuse. It also refuses a row whose model and serial number an asset already has, so a list without tags can be imported again; a serial number with no digit from 1 to 9, such as "n/a", doesn't count. A new model is added with the first row that names it, so a refused row leaves none behind.
+- Setup opens by itself until it is finished once, and never again, even when every asset and model is deleted later. A company that has an asset or a model never sees it by itself. "Set up inventory" in the "…" menu of Assets opens it again, and it only adds.
+- Common models take the company's own category of the same fixed id under its current name. One whose category is inactive is not offered, and one whose name the company has, in any case, is left out.
 
 ## Data model
 
@@ -82,6 +106,7 @@ The manager then saves the vehicle's details on the asset page (mutation `record
 - `inventory_assets`: tag (unique in any case), title, model, serial number, status, condition, holder, holder since, return by, the person it is reserved for and from which day, location, purchase date and price, warranty end, notes and the custom `fields`.
 - `inventory_holdings`: asset, employee, title, from, until, return by, condition out and in, outcome, the location it came back to, notes.
 - `inventory_tag_counter`: one row, the last tag number handed out.
+- `inventory_setup`: one row, when setup was first finished; none until then.
 
 ## Access
 

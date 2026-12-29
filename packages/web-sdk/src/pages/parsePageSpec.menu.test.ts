@@ -19,6 +19,26 @@ it("accepts a Note and a Menu that opens a Set status sub-menu", () => {
   expect(parsePageSpec({ root: "page", elements }, { kind: "app" }).problem).toBeNull();
 });
 
+it("takes only Buttons in a list's own menu", () => {
+  const listWith = (item: string) => ({
+    page: { type: "Page", props: { title: "Items" }, children: ["items"] },
+    items: {
+      type: "RecordList",
+      props: { recordType: "example.Item", columns: ["title"] },
+      slots: { menu: [item] },
+    },
+    setUp: { type: "Button", props: { label: "Set up" } },
+    more: { type: "Menu", props: {}, children: ["setUp"] },
+  });
+  const problemWith = (item: string) =>
+    parsePageSpec({ root: "page", elements: listWith(item) }, { kind: "app" }).problem;
+
+  expect(problemWith("setUp")).toBeNull();
+  expect(problemWith("more")).toBe(
+    "element items puts more in slot menu, which takes only Button.",
+  );
+});
+
 it("accepts two sub-menus in one menu", () => {
   const elements = {
     page: { type: "Page", props: { title: "Item" }, slots: { actions: ["menu"] } },

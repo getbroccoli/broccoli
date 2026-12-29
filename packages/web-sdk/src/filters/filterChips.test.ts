@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { formatCalendarDate } from "../../format";
+import { formatCalendarDate } from "../format";
 import {
   type FieldFilter,
   type FilterChip,
@@ -16,7 +16,7 @@ import {
   newChip,
   operatorsOf,
   withOperator,
-} from "./filterChips";
+} from "./index";
 
 /** A linked record's id, which a chip keeps whatever its cached title. */
 const LAPTOP = "4b7d2b90-8a2e-4a1e-8a7c-2f6f6c0f2b1d";

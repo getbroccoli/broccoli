@@ -263,6 +263,8 @@
       "src/core/records"
     ],
     "src/core/listViews": [
+      "src/core/appPages",
+      "src/core/records",
       "src/core/auth",
       "src/core/db",
       "src/core/graphql",

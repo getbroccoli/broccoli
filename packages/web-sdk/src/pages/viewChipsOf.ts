@@ -1,11 +1,11 @@
-import type { RecordListFilter } from "@getbroccoli/web-sdk/pages";
+import type { RecordListFilter } from "./pageCatalog";
 import {
   isAvailable,
   operatorsOf,
   type FilterChip,
   type FilterField,
   type FilterOperator,
-} from "@getbroccoli/web-sdk/ui";
+} from "../filters";
 
 /**
  * A view's conditions split into the chips its filter bar can show, as `canShow` decides, and those

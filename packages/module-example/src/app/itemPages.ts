@@ -3,8 +3,8 @@ import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
 import { itemListPages } from "./itemListPages";
 import { STARTABLE_ITEM } from "./updateItem";
 
-/** The item page uses RecordColour, which the catalog added in 0.1.97. */
-const ITEM_CATALOG = "^0.1.97";
+/** The item page uses RecordColour, which the catalog added in 0.1.99. */
+const ITEM_CATALOG = "^0.1.99";
 
 const EDIT_CATALOG = "^0.1.7";
 

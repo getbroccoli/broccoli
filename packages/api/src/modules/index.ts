@@ -54,6 +54,7 @@ import {
   checkRecordPorts,
   createReceiptReadService,
   createRecordsHandle,
+  createRecordPortService,
   historyCausesOf,
   readableAmong,
   recordProcessActions,
@@ -522,7 +523,13 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
   const allManifests: BuiltInModuleManifest[] = [
     ...manifests,
     labelsManifest(labels, core.logger),
-    listViewsManifest(listViews),
+    listViewsManifest({
+      listViews,
+      pages: appPages,
+      records: createRecordPortService(allRecordTypes),
+      readLabels: labels.list,
+      logger: core.logger,
+    }),
     recordsModule(
       core,
       allRecordTypes,

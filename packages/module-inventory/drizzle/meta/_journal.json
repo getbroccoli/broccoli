@@ -50,6 +50,13 @@
       "when": 1798237639567,
       "tag": "0006_asset_reservation",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798544202787,
+      "tag": "0007_inventory_setup",
+      "breakpoints": true
     }
   ]
 }

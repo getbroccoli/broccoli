@@ -1,6 +1,7 @@
 import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
 
-import { ASSET_RECORD_TYPE, MODEL_RECORD_TYPE } from "./names";
+import { ASSET_RECORD_TYPE, MODEL_RECORD_TYPE, SETUP_PATH } from "./names";
+import { NEW_ASSET } from "./newAssetPage";
 import { CATALOG, newRecordDialog, openDialogButton } from "./pageParts";
 
 /** An assigned asset whose return date has passed: before today, not on it. */
@@ -75,6 +76,7 @@ export const inventoryPage: AppPageDeclaration = {
         slots: {
           actions: ["newAsset"],
           bulkActions: ["handOutAssets", "takeBackAssets", "setLocation", "printLabels"],
+          menu: ["setUp"],
         },
         on: {
           select: {
@@ -91,19 +93,18 @@ export const inventoryPage: AppPageDeclaration = {
       takeBackAssets: bulkButton("Take back", "/inventory/take-back/:assets"),
       setLocation: bulkButton("Set location", "/inventory/set-location/:assets"),
       printLabels: bulkButton("Print labels", "/inventory/labels/:assets", "Printer"),
-      newAsset: openDialogButton("New asset", ASSET_RECORD_TYPE, "/dialog/asset"),
-      ...newRecordDialog({
-        key: "asset",
-        title: "New asset",
-        recordType: ASSET_RECORD_TYPE,
-        fields: ["model", "tag", "serialNumber", "location", "purchaseDate", "purchasePrice"],
-        hints: {
-          model: "Not listed? Add it in Models first.",
-          tag: "Leave empty for the next number.",
+      setUp: {
+        type: "Button",
+        props: {
+          label: "Set up inventory",
+          icon: "Package",
+          requires: { recordType: MODEL_RECORD_TYPE, access: "create" },
         },
-        page: "/inventory/assets/:asset",
-        param: "asset",
-      }),
+        on: { press: { action: "navigate", params: { page: SETUP_PATH } } },
+        children: [],
+      },
+      newAsset: openDialogButton("New asset", ASSET_RECORD_TYPE, "/dialog/asset"),
+      ...newRecordDialog(NEW_ASSET),
       models: {
         type: "RecordList",
         props: {
