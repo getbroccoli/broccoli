@@ -1,11 +1,11 @@
 import { mutationPayload } from "@getbroccoli/sdk/graphql";
 
 import { spendRecordPage, type Resolvers, type ResolversTypes } from "../../graphql";
-import { pageListViews, type PageListViewDependencies } from "../app";
+import { createPageListViewService, type PageListViewDependencies } from "../app";
 
 export function createResolvers(dependencies: PageListViewDependencies): Resolvers {
   const { listViews } = dependencies;
-  const views = pageListViews(dependencies);
+  const views = createPageListViewService(dependencies);
   return {
     Query: {
       pageListViews: (_parent, { path }, context) => {
