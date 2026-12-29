@@ -158,6 +158,7 @@ Picking a row:
 - Event `select` runs when someone picks a row, usually to open its page.
 - `selection`: the state path that gets the row's id.
 - `selectionField`: use this field's value instead of the id.
+- When `select` runs `navigate`, each row's first column and title are links to that page, so people can open it in a new tab.
 
 Ticking rows:
 

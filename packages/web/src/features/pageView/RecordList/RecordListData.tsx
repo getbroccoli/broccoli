@@ -13,6 +13,7 @@ import { RecordListRows, type ListRow } from "./RecordListRows";
 import type { ListField } from "../listField";
 import type { ListSearch } from "./listQueryOf";
 import type { recordListToolbar } from "./recordListToolbar";
+import type { RowPick } from "./rowControls";
 import type { LinkedLabels } from "../useLinkedLabels";
 import type { useRecordListBulk } from "./useRecordListBulk";
 
@@ -35,7 +36,7 @@ type Props = {
   fields: ListField[];
   labels: LinkedLabels;
   check: ((row: ListRow) => ReactNode) | undefined;
-  pick: ((row: ListRow) => void) | undefined;
+  pick: RowPick | undefined;
   bulk: Bulk | undefined;
   bulkBar: ReactNode;
   inCard: boolean;
@@ -86,7 +87,7 @@ export function RecordListData({
           rows={shownRows}
           groups={groups}
           getRowId={({ id }) => id}
-          onRowClick={pick}
+          onRowClick={pick?.open}
           selection={bulk}
           bulkBar={inCard && bulkBar}
           toolbar={inCard && toolbar?.start}

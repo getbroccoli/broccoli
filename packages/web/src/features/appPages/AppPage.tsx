@@ -18,11 +18,11 @@ import {
   PageNotice,
   PageTrail,
   PageView,
+  renamedAddress,
   type TrackedCallOutcome,
   useFocusKept,
   usePageForms,
 } from "@/features/pageView";
-import { renamedAddress } from "./addressOf";
 import { forgetRecordReads } from "./cache";
 import { useReadPageAgain } from "./refreshPage";
 import { partitionFieldErrors, refusalOf, refusedOutcome } from "./refusalOf";
