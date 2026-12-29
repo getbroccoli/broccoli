@@ -77,6 +77,23 @@ it("keeps the category but drops scanned amounts when the receipt is removed bef
 const blank = newValues("2026-12-10");
 const typed = { ...blank, lines: [{ ...NEW_LINE, amount: "12.00" }] };
 
+it("fills the total after undoing a typed amount while the receipt is being read", () => {
+  const local = { ...blank, lines: [{ ...NEW_LINE, categoryId: "equipment" }] };
+  const server = { ...blank, lines: [{ ...NEW_LINE, amount: "12.00" }] };
+
+  const result = valuesOnServer(local, new Set(["lines", "category"]), blank, server, null);
+
+  expect(result.values.lines).toEqual([{ ...NEW_LINE, categoryId: "equipment", amount: "12.00" }]);
+});
+
+it("drops a scanned single total when only its category changed before removing the receipt", () => {
+  const local = { ...typed, lines: [{ ...NEW_LINE, amount: "12.00", categoryId: "equipment" }] };
+
+  const result = valuesOnServer(local, new Set(touchedFields(typed, local)), typed, blank, null);
+
+  expect(result.values.lines).toEqual([{ ...NEW_LINE, categoryId: "equipment" }]);
+});
+
 it.each([
   ["a typed amount", blank, typed],
   ["a cleared amount", typed, blank],

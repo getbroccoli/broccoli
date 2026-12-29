@@ -126,7 +126,14 @@ export function touchedFields(prev: ExpenseValues, next: ExpenseValues): Touched
   if (prev.people !== next.people) fields.push("people");
   const before = prev.lines[0];
   const after = next.lines[0];
-  if (!prev.split && !next.split && before?.amount === "" && after?.amount === "") {
+  if (
+    !prev.split &&
+    !next.split &&
+    before &&
+    after &&
+    before.amount === after.amount &&
+    before.description === after.description
+  ) {
     if (before.categoryId !== after.categoryId) fields.push("category");
     if (before.vatRate !== after.vatRate) fields.push("vatRate");
   } else if (
@@ -216,6 +223,10 @@ export function valuesOnServer(
 ): { values: ExpenseValues; touched: ReadonlySet<TouchedField>; dirty: boolean } {
   if ((pendingSave !== null && sameValues(pendingSave, local)) || sameValues(local, baseline)) {
     return { values: server, touched: new Set(), dirty: false };
+  }
+  // Undoing a split or a typed amount must not block a pending receipt.
+  if (touched.has("lines") && !baseline.split && !local.split) {
+    touched = new Set(touchedFields(baseline, local));
   }
   const values = valuesAfterRefetch(local, touched, server);
   return { values, touched, dirty: !sameValues(values, server) };
