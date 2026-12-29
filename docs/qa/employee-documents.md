@@ -80,6 +80,7 @@ A new workspace has no document category. The Simple check needs a workspace of 
 - [ ] As Priya, Documents stays selected in the app navigation. Setup opens in the main area with Simple chosen and With categories beside it. Set up later returns to the app, and Documents opens the setup again.
 - [ ] With categories, Continue: company and employee categories side by side, none ticked, Set up documents disabled until one is.
 - [ ] Edit Contract with the pencil. Check that The employee starts ticked. Tick Their manager and Sensitive, then Save. Contract appears once, ticked, with both readers and the Sensitive label. Reopen it and restore the original settings for the checks below.
+- [ ] Edit Fit notes. Sensitive starts ticked. Admin keeps explicit access, so there is no warning about Admin. Save without changes.
 - [ ] Edit Policies with the pencil. Untick Everyone in the company, tick Sensitive and check the warning about Admin. Save, go Back and Continue. Policies appears once, ticked and Sensitive. Untick it to omit it, or edit it again and restore Everyone for the checks below.
 - [ ] Add your own under employee categories: "Other", HR and the employee; it lists ticked. The same name again says "Another category already has this name.".
 - [ ] Add your own "Visas" with Sensitive ticked: "These profiles won’t see it: Admin." shows before Add. Untick it in the list and add "Visas" again: it is listed once. Untick it.
@@ -288,7 +289,7 @@ As Chris, who holds only the categories operation:
 - [ ] The workspace menu shows Settings, and Settings shows Documents alone, with no Workspace, Permissions or Modules entries.
 - [ ] The page reads "Documents" over "The categories documents belong in, and who can see each one.", with Employee documents and Company documents, a "New category" button each, and "Owner reaches every category." below them.
 - [ ] Employee documents lists Contract, Right to work, Identity, Payslips, Fit notes, Certificates and training, Performance review, Disciplinary and grievance and Other. The column reads "Who can see new files" there and "Who can see it" under Company documents.
-- [ ] Contract shows 1 document and "Admin · Employee: own"; Right to work shows the Sensitive badge and "Admin"; Certificates and training shows "Admin · Employee: own, all reports"; Company documents lists Policies and Handbook, each "Admin · Employee: own".
+- [ ] Contract shows 1 document and "Admin · Employee: own"; Right to work shows the Sensitive badge and "Admin"; Certificates and training shows "Admin · Employee: own, all reports"; Company documents lists Policies and Handbook, each "Everyone".
 - [ ] New category in Employee documents, named "Visa letters", Only HR: the toast reads "Visa letters added" and it lists last with 0 documents and "Admin".
 - [ ] New category named " payslips ": "Another category already has this name." shows under Name, and nothing is added.
 - [ ] New category in Employee documents with Sensitive ticked: "These profiles won’t see it: Admin." shows under it, and unticking hides it. Cancel adds nothing.

@@ -65,7 +65,13 @@ export function ChooseCategories({ choices, onChange }: Props) {
         />
       </div>
       {dialog && (
-        <CategoryDraftDialog {...dialog} nameError={nameError} onSave={save} onClose={close} />
+        <CategoryDraftDialog
+          {...dialog}
+          suggestionKey={dialog.editing?.suggestion?.key}
+          nameError={nameError}
+          onSave={save}
+          onClose={close}
+        />
       )}
     </>
   );

@@ -26,6 +26,7 @@ import { VisibilityFields } from "./VisibilityFields";
 type Props = {
   kind: DocumentCategoryKind;
   editing?: CategoryDraft;
+  suggestionKey?: string;
   opener?: HTMLElement;
   saving?: boolean;
   /** Why the last save refused the name. */
@@ -40,6 +41,7 @@ type Props = {
 export function CategoryDraftDialog({
   kind,
   editing,
+  suggestionKey,
   opener,
   saving = false,
   nameError,
@@ -62,6 +64,7 @@ export function CategoryDraftDialog({
   const forEveryone = visibility === "VISIBLE_TO_EVERYONE";
   const losing = useQuery(ProfilesLosingNewSensitiveCategoryDocument, {
     // Computed on the server from the profiles, which no nudge names.
+    variables: { suggestionKey },
     fetchPolicy: "cache-and-network",
   });
   const losingProfiles = losing.data?.profilesLosingNewSensitiveCategory;

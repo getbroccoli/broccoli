@@ -255,3 +255,77 @@ test("without categories, employees' files cannot be made sensitive", async ({ o
   await categories.create(hr, { name: "Contracts", kind: "EMPLOYEE_DOCUMENTS" });
   expect(await makeSensitive()).toMatchObject({ sensitive: true });
 });
+
+test("renaming Fit notes keeps Admin's explicit access and the chosen sharing default", async ({
+  orm,
+  seed,
+}) => {
+  const { admin, ana, asBen, asAna } = await documentReaders(orm, seed);
+  const first = await firstDocumentCategories(orm);
+  await first.setUpWithCategories(admin, {
+    suggestionKeys: ["fit_notes"],
+    suggestionEdits: [
+      {
+        key: "fit_notes",
+        name: "Medical notes",
+        sensitive: true,
+        visibility: "VISIBLE_TO_HR_AND_MANAGER",
+      },
+    ],
+    ownCategories: [],
+  });
+  const documents = documentService(orm);
+  expect(await documents.listAllCategories()).toMatchObject([
+    { key: "fit_notes", name: "Medical notes", sensitive: true },
+  ]);
+  const { id } = await documents.add(admin, { ...contractDocument(ana), category: "fit_notes" });
+  expect(await documents.readDownload(asBen, id)).not.toBeNull();
+  expect(await documents.readDownload(asAna, id)).toBeNull();
+});
+
+test("making a suggestion sensitive requires confirmation of lost access", async ({
+  orm,
+  seed,
+}) => {
+  const first = await firstDocumentCategories(orm);
+  const hr = await hrHolder(orm, seed);
+  await expect(
+    first.setUpWithCategories(hr, {
+      suggestionKeys: ["contract"],
+      suggestionEdits: [
+        { key: "contract", name: "Contract", sensitive: true, visibility: "VISIBLE_TO_HR_ONLY" },
+      ],
+      ownCategories: [],
+    }),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+});
+
+test.for([
+  {
+    reason: "a different kind's visibility",
+    keys: ["contract"],
+    visibility: "VISIBLE_TO_EVERYONE",
+  },
+  { reason: "an unchosen key", keys: ["handbook"], visibility: "VISIBLE_TO_HR_ONLY" },
+  { reason: "a repeated key", keys: ["contract", "contract"], visibility: "VISIBLE_TO_HR_ONLY" },
+] as const)(
+  "refuses suggestion edits with $reason",
+  async ({ keys, visibility }, { orm, seed }) => {
+    const first = await firstDocumentCategories(orm);
+    const hr = await hrHolder(orm, seed);
+    const suggestionEdits = keys.map((key) => ({
+      key,
+      name: "Contract",
+      sensitive: false,
+      visibility,
+    }));
+
+    await expect(
+      first.setUpWithCategories(hr, {
+        suggestionKeys: ["contract"],
+        suggestionEdits,
+        ownCategories: [],
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  },
+);

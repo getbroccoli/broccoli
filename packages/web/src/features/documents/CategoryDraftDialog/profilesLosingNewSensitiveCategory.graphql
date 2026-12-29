@@ -1,5 +1,5 @@
-query ProfilesLosingNewSensitiveCategory {
-  profilesLosingNewSensitiveCategory {
+query ProfilesLosingNewSensitiveCategory($suggestionKey: ID) {
+  profilesLosingNewSensitiveCategory(suggestionKey: $suggestionKey) {
     profileKey
     profileLabel
   }

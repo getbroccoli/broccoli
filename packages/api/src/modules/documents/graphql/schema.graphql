@@ -238,10 +238,21 @@ type SetDocumentVisibilityPayload {
 }
 
 input SetUpDocumentCategoriesInput {
-  "Keys of the suggestions chosen; any other key is ignored."
+  "Keys of the suggestions chosen."
   suggestionKeys: [ID!]!
+  "Optional changes to chosen suggestions. Each retains its kind, position and permission key."
+  suggestionEdits: [DocumentSuggestionEdit!]! = []
   "The company's own, after the suggested ones."
   ownCategories: [CreateDocumentCategoryInput!]!
+}
+
+input DocumentSuggestionEdit {
+  key: ID!
+  name: String!
+  sensitive: Boolean!
+  visibility: DocumentVisibility!
+  "Profiles from profilesLosingNewSensitiveCategory for this key, once the person confirmed the loss."
+  confirmedLosingProfileKeys: [ID!]
 }
 
 "The setup after it was chosen, or why it was refused."
@@ -331,7 +342,7 @@ extend type Query {
   "Every document category, by kind and position, as Settings → Documents shows it; FORBIDDEN without documents.MANAGE_CATEGORIES or while acting."
   documentCategorySettings: [DocumentCategorySetting!]!
   "The profiles that would see a new document category, but not if it starts sensitive: tell the person who they are before creating one. FORBIDDEN without documents.MANAGE_CATEGORIES or while acting."
-  profilesLosingNewSensitiveCategory: [DocumentCategoryReach!]!
+  profilesLosingNewSensitiveCategory(suggestionKey: ID): [DocumentCategoryReach!]!
 }
 
 "A document category with what managing it needs."

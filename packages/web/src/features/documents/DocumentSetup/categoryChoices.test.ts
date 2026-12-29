@@ -9,7 +9,13 @@ import {
 
 const contract: CategoryChoice = {
   rowId: 0,
-  suggestionKey: "contract",
+  suggestion: {
+    key: "contract",
+    name: "Contract",
+    kind: "EMPLOYEE_DOCUMENTS",
+    sensitive: false,
+    visibility: "VISIBLE_TO_HR_AND_EMPLOYEE",
+  },
   name: "Contract",
   kind: "EMPLOYEE_DOCUMENTS",
   sensitive: false,
@@ -20,7 +26,7 @@ const contract: CategoryChoice = {
 const visaLetters: CategoryChoice = {
   ...contract,
   rowId: 1,
-  suggestionKey: null,
+  suggestion: null,
   name: "Visa letters",
   sensitive: true,
   confirmedLosingProfileKeys: ["ADMIN"],
@@ -29,13 +35,14 @@ const visaLetters: CategoryChoice = {
 test("only the ticked categories are set up", () => {
   const input = setUpInputOf([
     contract,
-    { ...contract, suggestionKey: "payslips", name: "Payslips", chosen: false },
+    { ...contract, name: "Payslips", chosen: false },
     visaLetters,
     { ...visaLetters, name: "Board papers", chosen: false },
   ]);
 
   expect(input).toEqual({
     suggestionKeys: ["contract"],
+    suggestionEdits: [],
     ownCategories: [
       {
         name: "Visa letters",
@@ -69,13 +76,19 @@ test.each([
   expect(ownNameRefusal(name, [contract])).toBe(refusal);
 });
 
-test("editing Policies replaces the suggestion with the confirmed sensitive category", () => {
+test("editing Policies keeps its key and sends the confirmed change", () => {
   const policies: CategoryChoice = {
     ...contract,
     rowId: 1,
     name: "Policies",
     kind: "COMPANY_DOCUMENTS",
-    suggestionKey: "policies",
+    suggestion: {
+      key: "policies",
+      name: "Policies",
+      kind: "COMPANY_DOCUMENTS",
+      sensitive: false,
+      visibility: "VISIBLE_TO_EVERYONE",
+    },
     visibility: "VISIBLE_TO_EVERYONE",
     chosen: false,
   };
@@ -91,8 +104,27 @@ test("editing Policies replaces the suggestion with the confirmed sensitive cate
   expect(ownNameRefusal(draft.name, choices, policies)).toBeNull();
   const edited = withOwnChoice(draft, choices, policies);
   expect(edited).toEqual([
-    { ...draft, rowId: policies.rowId, suggestionKey: null, chosen: true },
+    { ...draft, rowId: policies.rowId, suggestion: policies.suggestion, chosen: true },
     contract,
   ]);
-  expect(setUpInputOf(edited)).toEqual({ suggestionKeys: ["contract"], ownCategories: [draft] });
+  expect(setUpInputOf(edited)).toEqual({
+    suggestionKeys: ["policies", "contract"],
+    suggestionEdits: [
+      {
+        key: "policies",
+        name: "Policies",
+        sensitive: true,
+        visibility: "VISIBLE_TO_HR_ONLY",
+        confirmedLosingProfileKeys: ["ADMIN"],
+      },
+    ],
+    ownCategories: [],
+  });
+});
+
+test("restoring Contract's defaults keeps its built-in access", () => {
+  const edited = withOwnChoice({ ...contract, name: "Agreement" }, [contract], contract);
+  const restored = withOwnChoice(contract, edited, edited[0]);
+
+  expect(setUpInputOf(restored)).toEqual(setUpInputOf([contract]));
 });

@@ -28,6 +28,7 @@ type DocumentCategoryRefusalReason =
   | "already_set_up"
   | "gaining_profiles_changed"
   | "has_documents"
+  | "invalid_suggestion_edit"
   | "invalid_visibility"
   | "losing_profiles_unconfirmed"
   | "name_taken"
