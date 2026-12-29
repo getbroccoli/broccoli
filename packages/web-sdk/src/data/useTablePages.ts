@@ -1,12 +1,15 @@
 import type { MaybeMasked, OperationVariables } from "@apollo/client";
 import type { useQuery } from "@apollo/client/react";
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { appendPage, nextCursor, type TablePage } from "./tablePages";
+import { appendPage, heldPage, nextCursor, type TablePage } from "./tablePages";
 
 type Pages<Row> = {
   key: string;
   first: unknown;
+  refreshing: boolean;
+  revision?: number;
+  held?: TablePage<Row>;
   shown: TablePage<Row> | undefined;
   used: string[];
   status: "idle" | "loading" | "failed";
@@ -30,19 +33,41 @@ function readPage<Data, Variables extends OperationVariables>(
   });
 }
 
-/** Adds cursor pages to a query's first result. Include the saved view in scope when views share variables. */
+function usePageState<Row>(
+  key: string,
+  data: unknown,
+  first: TablePage<Row> | undefined,
+  refreshing: boolean,
+  revision?: number,
+) {
+  const initial: Pages<Row> = {
+    key,
+    first: data,
+    refreshing,
+    revision,
+    shown: first,
+    used: [],
+    status: "idle",
+  };
+  const [pages, setPages] = useState(initial);
+  if (pages.key !== key) setPages(initial);
+  else if (pages.first !== data || pages.refreshing !== refreshing || pages.revision !== revision) {
+    setPages({ ...initial, held: heldPage(pages.held ?? pages.shown, first) });
+  }
+  return [pages, setPages] as const;
+}
+
+/** Adds cursor pages to a query's first result. A scope change starts over. A new revision refreshes loaded rows. */
 export function useTablePages<Data, Variables extends OperationVariables, Row>(
   query: TableQuery<Data, Variables>,
   pageOf: (data: MaybeMasked<Data>) => TablePage<Row> | null | undefined,
   rowId: (row: Row) => string,
-  scope?: string,
+  { scope, revision }: { scope?: string; revision?: number } = {},
 ) {
   const first = query.data ? (pageOf(query.data) ?? undefined) : undefined;
   const key = JSON.stringify([query.variables, scope]);
-  const initial: Pages<Row> = { key, first: query.data, shown: first, used: [], status: "idle" };
-  const [pages, setPages] = useState(initial);
+  const [pages, setPages] = usePageState(key, query.data, first, query.loading, revision);
   const pending = useRef<Pages<Row> | null>(null);
-  if (pages.key !== key || pages.first !== query.data) setPages(initial);
   const { shown, used, status } = pages;
   const after = shown && nextCursor(shown, used);
   const load = async () => {
@@ -67,12 +92,16 @@ export function useTablePages<Data, Variables extends OperationVariables, Row>(
       setPages((current) => (current === reading ? { ...pages, status: "failed" } : current));
     }
   };
+  const restore = useEffectEvent(load);
+  useEffect(() => {
+    if (pages.held && status === "idle" && !query.loading && !query.error) void restore();
+  }, [pages, status, query.loading, query.error]);
   return {
-    connection: shown,
+    connection: status === "failed" ? shown : (pages.held ?? shown),
     more:
       after && !query.error
         ? {
-            isLoading: query.loading || status === "loading",
+            isLoading: query.loading || status === "loading" || (!!pages.held && status === "idle"),
             failed: status === "failed",
             onShowMore: () => void load(),
           }
@@ -85,11 +114,17 @@ function appendRows<Row>(
   next: TablePage<Row>,
   rowId: (row: Row) => string,
 ): Pages<Row> {
-  const { shown, after, used, first, key } = reading;
+  const { shown, after, used } = reading;
   const merged = appendPage(shown, next, rowId);
   const cursors = [...used, after];
   if (merged.edges.length === shown.edges.length || !nextCursor(next, cursors)) {
     merged.pageInfo = { ...merged.pageInfo, hasNextPage: false };
   }
-  return { key, first, shown: merged, used: cursors, status: "idle" };
+  return {
+    ...reading,
+    held: heldPage(reading.held, merged),
+    shown: merged,
+    used: cursors,
+    status: "idle",
+  };
 }

@@ -377,6 +377,7 @@ const sharedEn: {
     readonly "table.showMore": "Show {count} more";
     readonly "table.groupRetry": "Try again";
     readonly "table.loadMore": "Load more";
+    readonly "table.loadFailed": "Couldn’t load rows.";
     readonly "table.loadingMore": "Loading more…";
     readonly "table.selectAll": "Select all {count}";
     readonly "table.selectFirst": "Select first {count}";

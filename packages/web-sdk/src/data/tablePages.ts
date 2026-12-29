@@ -24,3 +24,16 @@ export function appendPage<Row>(
   });
   return { edges: [...previous.edges, ...added], pageInfo: next.pageInfo };
 }
+
+/** Keep the previous rows on screen while the same list refreshes its loaded range. */
+export function heldPage<Row>(
+  previous: TablePage<Row> | undefined,
+  refreshed: TablePage<Row> | undefined,
+) {
+  return previous &&
+    refreshed &&
+    nextCursor(refreshed, []) &&
+    refreshed.edges.length < previous.edges.length
+    ? previous
+    : undefined;
+}

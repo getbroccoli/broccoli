@@ -134,7 +134,10 @@ export function RecordListRows({
     ),
   ];
   return (
-    <section className={cn("overflow-hidden rounded-xl border border-border bg-card", className)}>
+    <section
+      tabIndex={-1}
+      className={cn("overflow-hidden rounded-xl border border-border bg-card", className)}
+    >
       {toolbar && <div className="border-b border-border px-3 py-2.5">{toolbar}</div>}
       {!rows && !notice && <TableSkeleton columns={1} />}
       {placeholder}

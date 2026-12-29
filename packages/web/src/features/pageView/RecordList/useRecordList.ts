@@ -111,7 +111,7 @@ function useFlatRecords({
     },
     (result) => result.records,
     (record) => record.id,
-    JSON.stringify([queryKey, totalState.reset, revision]),
+    { scope: JSON.stringify([queryKey, totalState.reset]) },
   );
   return {
     records: { ...records, data },

@@ -1,5 +1,5 @@
 import { useTablePages } from "@getbroccoli/web-sdk/data";
-import { useQuery } from "@apollo/client/react";
+import { useQuery, useReactiveVar } from "@apollo/client/react";
 import { File } from "@phosphor-icons/react";
 import { useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
 import { useCallback, type ReactNode } from "react";
@@ -11,6 +11,7 @@ import {
   DocumentListDocument,
   DocumentPeopleDocument,
 } from "@/__generated__/graphql";
+import { recordListsRevision } from "@/apollo";
 import { t } from "@/i18n";
 
 import { CompanyDocuments } from "./CompanyDocuments";
@@ -69,15 +70,18 @@ export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNo
     fetchPolicy: "cache-and-network",
     skip: !byPerson,
   });
+  const revision = useReactiveVar(recordListsRevision);
   const peoplePages = useTablePages(
     people,
     (data) => data.documentList?.people,
     (row) => row.employee?.id ?? "",
+    { revision },
   );
   const documentPages = useTablePages(
     documentList,
     (data) => data.documentList?.documents,
     (row) => row.id,
+    { revision },
   );
   const peopleAnswer = (people.data ?? people.previousData)?.documentList;
   const listAnswer = (documentList.data ?? documentList.previousData)?.documentList;

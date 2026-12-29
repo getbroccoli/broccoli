@@ -78,6 +78,7 @@ export const sharedEn = {
   "table.showMore": "Show {count} more",
   "table.groupRetry": "Try again",
   "table.loadMore": "Load more",
+  "table.loadFailed": "Couldn’t load rows.",
   "table.loadingMore": "Loading more…",
   "table.selectAll": "Select all {count}",
   "table.selectFirst": "Select first {count}",

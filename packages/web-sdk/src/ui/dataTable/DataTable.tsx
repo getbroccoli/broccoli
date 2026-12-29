@@ -151,11 +151,11 @@ export function DataTable<Row, SortKey extends string>({
   const saved = useSavedWidths(tableId ?? columnWidthsId, columnWidthsFallbackId);
   const { widths, controlsOf } = useColumnResize(saved.widths, saved.save);
   const { columns, chosen } = arrangedColumns(allColumns, arranged, tableId);
-  // The pinned column's edge line marks it only while the rows are scrolled sideways.
   const viewport = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (viewport.current) viewport.current.scrollTop = 0;
   }, [scrollKey]);
+  // The pinned column's edge line marks it only while the rows are scrolled sideways.
   const [scrolled, setScrolled] = useState(false);
   const shownRows = groups
     ? groups.flatMap((group) => (group.isCollapsed ? [] : (group.rows ?? [])))
@@ -213,7 +213,10 @@ export function DataTable<Row, SortKey extends string>({
   );
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+    <section
+      tabIndex={-1}
+      className="overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+    >
       <DataTableBar
         bulkBar={selecting && bulkBar}
         bulkDisabled={Boolean(selection?.disabled)}

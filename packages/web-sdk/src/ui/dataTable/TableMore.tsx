@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 
 import { t } from "../../copy";
 import { Button } from "../button";
@@ -13,6 +13,14 @@ export type TableMoreProps = {
 /** A keyboard fallback and retry at the same place the next rows will appear. */
 export function TableMore({ count, isLoading, failed, onShowMore }: TableMoreProps) {
   const marker = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const button = marker.current;
+    return () => {
+      if (button?.contains(document.activeElement)) {
+        button.closest("section")?.focus({ preventScroll: true });
+      }
+    };
+  }, []);
   const load = useEffectEvent(() => {
     if (!isLoading && !failed) onShowMore();
   });
@@ -29,6 +37,9 @@ export function TableMore({ count, isLoading, failed, onShowMore }: TableMorePro
   }, [isLoading, failed]);
   return (
     <div ref={marker} aria-live="polite">
+      {failed && (
+        <span className="px-3 text-sm text-muted-foreground">{t("table.loadFailed")}</span>
+      )}
       <Button
         variant="ghost"
         size="sm"

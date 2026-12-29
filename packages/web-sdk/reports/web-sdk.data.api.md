@@ -96,7 +96,10 @@ export { useQuery }
 export function useRefetchOnFocus(query: Pick<ObservableQuery, "getCurrentResult" | "refetch">): void;
 
 // @public
-export function useTablePages<Data, Variables extends OperationVariables, Row>(query: TableQuery<Data, Variables>, pageOf: (data: MaybeMasked<Data>) => TablePage<Row> | null | undefined, rowId: (row: Row) => string, scope?: string): {
+export function useTablePages<Data, Variables extends OperationVariables, Row>(query: TableQuery<Data, Variables>, pageOf: (data: MaybeMasked<Data>) => TablePage<Row> | null | undefined, rowId: (row: Row) => string, input?: {
+    scope?: string;
+    revision?: number;
+}): {
     connection: TablePage<Row> | undefined;
     more: {
         isLoading: boolean;

@@ -107,6 +107,7 @@ export function usePeopleRead(
     flat,
     (data) => data.employees,
     (row) => row.id,
+    { revision: useReactiveVar(employeeListsRevision) + useReactiveVar(recordListsRevision) },
   );
   const { error, loading, refetch } = byDepartment ? grouped : flat;
   return {
