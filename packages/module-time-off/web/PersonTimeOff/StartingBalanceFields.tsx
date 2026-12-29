@@ -25,7 +25,7 @@ export function StartingBalanceFields({ draft, years, daysInvalid, onChange }: P
   const change = (part: Partial<StartingBalanceDraft>) => onChange({ ...draft, ...part });
   return (
     <>
-      <fieldset className="flex flex-col gap-2">
+      <fieldset className="flex flex-col gap-2 disabled:pointer-events-none disabled:opacity-50">
         <legend className={`mb-2 ${LABEL}`}>
           {t("people.panel.timeOff.startingBalance.known")}
         </legend>
@@ -46,7 +46,7 @@ export function StartingBalanceFields({ draft, years, daysInvalid, onChange }: P
           <span className={LABEL}>{t("people.panel.timeOff.startingBalance.leaveYear")}</span>
           <select
             value={draft.leaveYear}
-            className="h-8 rounded-lg border border-input bg-background px-2 text-sm"
+            className="h-8 rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
             onChange={(event) => {
               const leaveYear = event.target.value as CarryOverLeaveYear;
               const { useBy, asOf } = years[leaveYear];
