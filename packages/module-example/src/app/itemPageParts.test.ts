@@ -32,7 +32,7 @@ it("shows a note and a Set status sub-menu on the item page", () => {
   });
   expect(spec?.elements.menu).toMatchObject({
     type: "Menu",
-    children: ["setStatus"],
+    children: ["setStatus", "setColour"],
   });
   expect(spec?.elements.markDone).toMatchObject({
     type: "Button",

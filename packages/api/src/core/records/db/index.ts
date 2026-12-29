@@ -17,6 +17,7 @@ export {
   type StoredRecordAttachment,
 } from "./recordAttachmentRepository";
 export { recordAttachments } from "./recordAttachmentsTable";
+export { recordColourRepository, type RecordColourRepository } from "./recordColourRepository";
 export { deleteRecordRow, fieldsOfConstraint, lockRecordRow, recordVersion } from "./recordStorage";
 export { type Author, findAuthors } from "./findAuthors";
 export { findCreators } from "./findCreators";

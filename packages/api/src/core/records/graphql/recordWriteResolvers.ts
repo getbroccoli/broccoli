@@ -2,6 +2,7 @@ import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import { mutationPayload } from "@getbroccoli/sdk/graphql";
 import {
   type CreatedRecord,
+  type LabelColour,
   parseRecordType,
   type RecordCreation,
   type RecordType,
@@ -12,6 +13,7 @@ import { isPlainObject } from "../../../utils";
 import type { Resolvers, ResolversTypes } from "../../graphql";
 import type {
   CommitFieldSave,
+  RecordColourService,
   RecordFieldSaveOfManyService,
   RecordPortService,
   RecordRow,
@@ -70,6 +72,29 @@ export function saveFieldResolver({
       return { record: record ?? null };
     }, ["INVALID_INPUT", "NOT_FOUND"]);
 }
+
+/** Gives a record a colour or takes it away, then returns the record as the caller may read it. */
+export function setColourResolver({
+  colours,
+  port,
+}: {
+  colours: RecordColourService;
+  port: RecordPortService;
+}): SetColourResolver {
+  return (_parent, { input }, context) =>
+    mutationPayload<ResolversTypes["RecordSetColourPayload"]>(async () => {
+      const ctx = context.getActor();
+      const recordType = parseRecordType(input.recordType);
+      if (!recordType) throw invalidInput([{ field: "recordType", code: "invalid" }]);
+      const { recordId } = input;
+      const colour = (input.colour?.toLowerCase() as LabelColour | undefined) ?? null;
+      await colours.setColour(ctx, { recordType, recordId, colour });
+      const [record] = await port.readRecordsByIds(ctx, recordType, [recordId]);
+      return { record: record ?? null };
+    }, ["INVALID_INPUT", "NOT_FOUND"]);
+}
+
+type SetColourResolver = NonNullable<Resolvers["RecordsMutations"]>["setColour"];
 
 /** Saves one plain field on many records; each record is saved or refused on its own. */
 export function saveFieldOfManyResolver(

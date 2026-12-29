@@ -256,6 +256,14 @@ Event `press` runs its action.
 
 A **…** menu of buttons. It goes in the `actions` slot of a page or list, or in `bulkActions`. A menu can hold other menus, one level deep. Those need a `label`, and can have an `icon`.
 
+### RecordColour
+
+The menu item **Set colour**, for one record. Put it in a `Menu`, not in a menu inside a menu. People who may update the record pick one of the label colours, or None. Everyone who sees the record gets the colour as a dot before its name, in its list and wherever another record links to it. From web SDK 0.1.97.
+
+- `recordType` and `recordId`.
+
+The record type must set `colour: true`.
+
 ## Actions
 
 An event runs one action, written as `{ action, params }`.

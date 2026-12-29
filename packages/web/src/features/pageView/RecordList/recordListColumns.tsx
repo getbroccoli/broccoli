@@ -131,6 +131,7 @@ function fieldValueOf(
       labels={labels}
       highlight={highlight}
       titleField={titleField}
+      colour={row.colour}
     />
   );
 }

@@ -37,8 +37,17 @@ const type = {
 it("describes the title and port fields used by history", () => {
   expect(historyDescriptionOf(type)).toMatchObject({
     titleField: "reference",
-    fields: [{ key: "status", label: "Item status", editor: "text" }],
+    fields: [
+      { key: "status", label: "Item status", editor: "text" },
+      { key: "recordColour", label: "Record colour", editor: "text" },
+    ],
   });
+});
+
+it("names a record's colour", () => {
+  const colour = historyDescriptionOf(type).fields.find(({ key }) => key === "recordColour");
+
+  expect(colour?.format("purple")).toBe("Purple");
 });
 
 it("shows a choice's label", () => {

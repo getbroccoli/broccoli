@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.2.31
+
+### Added
+
+- A record type may set `colour: true`: people who may update a record can give it one of the label colours, shown as a dot before its name in its list and wherever it is linked. Core stores the colour, writes it to the record's history and removes it with `records.delete`.
+
+### Changed
+
+- None.
+
+### What to change in your module
+
+- Nothing. Colours are off until you turn them on. To offer them, set `colour: true` and put a `RecordColour` in the record page's menu (web SDK 0.1.97).
+
 ## 0.2.30
 
 ### Added

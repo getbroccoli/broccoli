@@ -8,13 +8,13 @@ import type {
 } from "@getbroccoli/sdk/records";
 import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
-import { deleteRecordRow, lockRecordRow } from "../db";
+import { deleteRecordRow, lockRecordRow, recordColourRepository } from "../db";
 import { recordFacts } from "../domain";
 import type { RecordAttachmentService } from "./recordAttachmentService";
 import { createRecordHistoryService } from "./recordHistoryService";
 import { recordSourceOf } from "./recordSourceOf";
 
-/** Deletes a record, its attachments and label links in the caller's transaction, keeping history. */
+/** Deletes a record, its attachments, label links and colour in the caller's transaction, keeping history. */
 export function createRecordDeleteService({
   recordTypes,
   deleteAttachments,
@@ -54,6 +54,7 @@ export function createRecordDeleteService({
       });
       await deleteAttachments(tx, recordType, [id]);
       await deleteLabels(tx, recordType, [id]);
+      await recordColourRepository(tx).delete(recordType, id);
     } catch (error) {
       logDeleteRefusal(logger, identifiers, error);
       throw error;

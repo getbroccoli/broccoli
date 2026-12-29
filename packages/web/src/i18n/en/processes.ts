@@ -10,6 +10,10 @@ export const processesEn = {
   "processes.page.retryMenuAction": "Retry loading {label}",
   "processes.page.imagePreviewsFailed": "Some image previews couldn’t load.",
   "processes.page.moreActions": "More actions",
+  "processes.page.setColour": "Set colour",
+  "processes.page.recordColour": "Record colour",
+  "processes.page.noColour": "None",
+  "processes.page.setColourFailed": "Couldn't save the colour. Try again.",
   "processes.page.resultRefused": "That can't be saved as it is. Change your choice and try again.",
   "processes.run.waiting":
     "This process is with someone else now. Come back to this page once it returns to you.",

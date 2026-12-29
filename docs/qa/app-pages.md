@@ -129,6 +129,20 @@ On the same stack, at 1440 and 390 px.
 - [ ] Checking a row swaps the toolbar for the bulk bar in the same place; the bar stays while the rows reload after Set, its buttons disabled until they load.
 - [ ] Open a page with tabs and check the active underline and any tab counts. On an asset page the read-only side values share the edit rows' label alignment and show as plain text. A `RecordDetail` in the main column still shows its card.
 
+## Record colours
+
+On the example module's Items and Assets, at 1440 and 390 px:
+
+- [ ] On an item of `Asset 1`, open "…" › Set colour: None and ten colours, each named in words beside its dot, with None marked. Pick Purple: the menu closes and nothing on the item's own page heading changes.
+- [ ] In All items a purple dot stands before that item's name and no space stands before names without a colour. The same dot shows on the item list of its asset's page. A long name still shortens beside its dot.
+- [ ] Open "…" › Set colour again: Purple is marked. Pick None: the dot is gone from both lists without a reload.
+- [ ] On Asset 1's page set Green: the dot shows in Assets, before Asset 1 in the Asset column of All items, on the item's Asset row and in its asset picker once Asset 1 is chosen. The picker's search results show no dots.
+- [ ] Keep All items open in a second person's browser while the owner changes a colour: the dot changes there without a reload.
+- [ ] The item's History names the field "Record colour" and the colours in words, such as Green → Purple, with the person who changed it. Picking the colour a record already has adds no line.
+- [ ] As Samuel, an employee, open an item assigned to him: no Set colour in "…", and the dots show in the lists he may open.
+- [ ] Block only the `SetRecordColour` GraphQL operation in devtools and pick a colour: a toast says exactly "Couldn't save the colour. Try again." and the old dot stays.
+- [ ] A screen reader reads a coloured name as the name alone, and each menu choice as its colour's name.
+
 ## Bulk set links and list totals
 
 On the example module's All items page (`/all-items`) with at least two pages of items, two assets (`A Source` and `B Target`), and three items on `A Source`: a Done item worth 3 points and two Planned items worth 1 point each, at 1440 and 390 px:

@@ -97,10 +97,11 @@ function recordReadProblem(
       return kindedFieldProblem(recordType, [done, total], SHOWN_FIELD_KINDS.Progress, portOf);
     }
     case "Attachments":
-    case "Labels": {
+    case "Labels":
+    case "RecordColour": {
       const { recordType } = element.props;
       if (!portOf(recordType)) return `names record type ${recordType}, ${UNREACHED}`;
-      const capability = element.type === "Labels" ? "labels" : "attachments";
+      const capability = CAPABILITY_OF[element.type];
       return capabilityOn(recordType, capability)
         ? null
         : `shows ${capability} of record type ${recordType}, which does not turn ${capability} on`;
@@ -113,6 +114,13 @@ function recordReadProblem(
       return null;
   }
 }
+
+/** What a record type must turn on for each of these components to show it. */
+const CAPABILITY_OF = {
+  Attachments: "attachments",
+  Labels: "labels",
+  RecordColour: "colour",
+} as const;
 
 /** Why a button's required access or shown-when field names a record it cannot read; null when none. */
 function buttonProblem(

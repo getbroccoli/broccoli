@@ -15,6 +15,7 @@ import { MenuPart } from "./MenuPart";
 import { NotePart } from "./NotePart";
 import { PagePart } from "./PagePart";
 import { ProgressPart } from "./ProgressPart";
+import { RecordColourPart } from "./RecordColourPart";
 import { RecordDetailPart } from "./RecordDetailPart";
 import { RecordFormPart } from "./RecordFormPart";
 import { RecordListPart } from "./RecordList";
@@ -44,6 +45,7 @@ export const PAGE_REGISTRY: ComponentRegistry = {
   Button: withDraftGuard(ButtonPart),
   Note: NotePart,
   Menu: MenuPart,
+  RecordColour: RecordColourPart,
   Dialog: DialogPart,
   Attachments: AttachmentsPart,
   Labels: LabelsPart,

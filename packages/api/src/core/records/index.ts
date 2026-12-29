@@ -18,6 +18,7 @@ import {
   createLeftoverAttachmentService,
   createRecordAttachmentService,
   createRecordCloneService,
+  createRecordColourService,
   createRecordExportFormatService,
   createRecordFieldSaveOfManyService,
   createRecordHistoryReaderService,
@@ -162,6 +163,7 @@ export function recordsManifest(
     createRecord: (ctx, record) => transact((tx) => creates.create(ctx, tx, record)),
     commitFieldSave,
     fieldSavesOfMany: createRecordFieldSaveOfManyService({ commitFieldSave, port, logger }),
+    colours: createRecordColourService(shared),
     companyCurrency,
   });
   return {
