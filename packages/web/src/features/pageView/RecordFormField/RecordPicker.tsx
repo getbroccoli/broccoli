@@ -30,6 +30,7 @@ type Props = {
   /** The record type the field links to. */
   recordType: string;
   value: string | null;
+  savedValue: string | null;
   /** The page action's refusal of this field's value, which it shows and which marks the field invalid. */
   error?: string;
   /** A line under the field's label saying what to put in it. */
@@ -45,6 +46,7 @@ export function RecordPicker({
   label,
   recordType,
   value,
+  savedValue,
   error,
   hint,
   disabled,
@@ -58,19 +60,18 @@ export function RecordPicker({
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const [searchKey, setSearchKey] = useState(0);
   const typing = search !== "";
+  const ids = savedValue ? [savedValue] : [];
+  if (value && value !== savedValue && value !== picked?.id) ids.push(value);
   const linked = useQuery(RecordListLinkedTitlesDocument, {
-    variables: { recordType, ids: value ? [value] : [] },
-    skip: !value,
+    variables: { recordType, ids },
+    skip: ids.length === 0,
   });
-  const title =
-    picked?.id === value
-      ? picked.title
-      : linked.data?.recordsByIds.find((record) => record.id === value)?.title;
-  // A quick reopen can still have the previous search's matches until the empty query settles.
-  const matches = typing || settled ? found.records : [];
-  const { records, active } = recordPickerOptions(matches, {
+  const linkedRecord = (id: string | null) =>
+    linked.data?.recordsByIds.find((row) => row.id === id);
+  const { records, active, title } = recordPickerOptions(found.records, {
     value,
-    title,
+    title: picked?.id === value ? picked.title : linkedRecord(value)?.title,
+    saved: linkedRecord(savedValue),
     typing,
     highlighted,
   });
@@ -87,7 +88,7 @@ export function RecordPicker({
     else setSearch("");
   };
   const pick = (record: { id: string; title: string } | null) => {
-    if (!settled) return;
+    if (record && !settled) return;
     changeOpen(false);
     if (record?.id === value) return;
     setPicked(record);
@@ -134,6 +135,8 @@ export function RecordPicker({
               {records.map((record) => (
                 <CommandItem
                   key={record.id}
+                  // Skip cmdk's automatic move to None when the highlighted row disappears.
+                  forceMount
                   value={recordOptionValueOf(record.id)}
                   onSelect={() => pick(record)}
                 >

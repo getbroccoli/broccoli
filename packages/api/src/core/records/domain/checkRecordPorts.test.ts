@@ -221,14 +221,15 @@ it.for([
   { field: "name", reason: "must name a filterable choice field" },
   { field: "stage", reason: "must name a filterable choice field" },
   { field: "status", reason: "names an unknown option done" },
-])("refuses closedWhen on $field that $reason", ({ field, reason }) => {
+  { field: "status", values: [], reason: "must name at least one option" },
+])("refuses closedWhen on $field that $reason", ({ field, values = ["done"], reason }) => {
   const choice = { kind: "choice", options: [{ id: "planned", label: "Planned" }] } as const;
   const registration = jobWith(
     { ...textField("name", "Name"), filterable: true },
     { ...choice, name: "stage", label: "Stage" },
     { ...choice, name: "status", label: "Status", filterable: true },
   );
-  const port = { ...registration.port, closedWhen: { field, values: ["done"] } };
+  const port = { ...registration.port, closedWhen: { field, values } };
 
   expect(() => checkRecordPorts([fleet({ [job]: { ...registration, port } })])).toThrow(
     new Error(`Module acme.fleet: record type acme.fleet.Job closedWhen on ${field} ${reason}.`),

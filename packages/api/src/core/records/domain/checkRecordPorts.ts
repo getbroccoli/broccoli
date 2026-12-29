@@ -261,6 +261,7 @@ function checkPort(
     if (choice?.kind !== "choice" || !choice.filterable) {
       throw refuse(`closedWhen on ${field} must name a filterable choice field`);
     }
+    if (!values?.length) throw refuse(`closedWhen on ${field} must name at least one option`);
     for (const value of values) {
       if (!choice.options?.some(({ id }) => id === value)) {
         throw refuse(`closedWhen on ${field} names an unknown option ${value}`);

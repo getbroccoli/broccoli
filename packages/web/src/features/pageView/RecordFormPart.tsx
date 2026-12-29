@@ -198,6 +198,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
               field={field}
               attachmentRecord={attachmentRecordOf(element.props, id, record.canUpdate)}
               value={values[field.name] ?? null}
+              savedValue={blankWithoutId ? null : start[field.name]}
               error={errorTextOf(field)}
               hint={hints?.[field.name]}
               shown={(id) => formPersonName(personOf(id), record.labels.peopleLoading)}

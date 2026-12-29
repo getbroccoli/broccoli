@@ -3,21 +3,25 @@ import { NO_RECORD_OPTION, recordOptionValueOf } from "../recordOptionValue";
 type PickerState = {
   value: string | null;
   title: string | undefined;
+  saved?: { id: string; title: string };
   typing: boolean;
   highlighted: string | null;
 };
 
 export function recordPickerOptions(
   matches: readonly { id: string; title: string }[],
-  { value, title, typing, highlighted }: PickerState,
+  { value, title, saved, typing, highlighted }: PickerState,
 ) {
+  const currentTitle = title ?? matches.find(({ id }) => id === value)?.title;
   const current = !typing && value;
-  const records = current ? matches.filter(({ id }) => id !== current) : matches;
-  const shown = current && title !== undefined ? [{ id: current, title }, ...records] : records;
-  const options = shown.map(({ id }) => recordOptionValueOf(id));
+  const pinned =
+    current && currentTitle !== undefined ? [{ id: current, title: currentTitle }] : [];
+  if (!typing && saved && saved.id !== value) pinned.push(saved);
+  const records = [...pinned, ...matches.filter(({ id }) => !pinned.some((row) => row.id === id))];
+  const options = records.map(({ id }) => recordOptionValueOf(id));
   if (!typing) options.unshift(NO_RECORD_OPTION);
   // An unmatched value keeps cmdk from selecting None while the title is unavailable.
   const initial = current ? recordOptionValueOf(current) : (options[0] ?? "");
   const active = highlighted && options.includes(highlighted) ? highlighted : initial;
-  return { records: shown, active };
+  return { records, active, title: currentTitle };
 }
