@@ -63,8 +63,8 @@ export function CategoryDraftDialog({
       } as const);
   const forEveryone = visibility === "VISIBLE_TO_EVERYONE";
   const losing = useQuery(ProfilesLosingNewSensitiveCategoryDocument, {
-    // Computed on the server from the profiles, which no nudge names.
     variables: { suggestionKey },
+    // Computed on the server from the profiles, which no nudge names.
     fetchPolicy: "cache-and-network",
   });
   const losingProfiles = losing.data?.profilesLosingNewSensitiveCategory;
