@@ -37,6 +37,43 @@ out += b"trailer\n<< /Size " + str(len(objects) + 1).encode() + b" /Root 1 0 R >
 Path("plan.pdf").write_bytes(out)
 PY
 
+# review.pdf: six pages, each a generated screenshot with a red ring and small text.
+python3 - <<'PY'
+import zlib
+from pathlib import Path
+# Six landscape pages, each with a generated "screenshot" (a raster image) and small annotation text.
+W, H, PAGES = 960, 540, 6
+def shot(page):
+    rows = []
+    for y in range(H):
+        row = bytearray()
+        for x in range(W):
+            if y < 40: c = (40, 44, 52)
+            elif x < 180: c = (225, 230, 238)
+            elif (x // 60 + y // 45 + page) % 2: c = (250, 250, 250)
+            else: c = ((page * 40) % 256, 140, 200 - page * 20)
+            if (x - 600) ** 2 + (y - 300) ** 2 in range(3600, 4100): c = (220, 30, 30)
+            row += bytes(c)
+        rows.append(bytes(row))
+    return zlib.compress(b"".join(rows))
+objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [%s] /Count %d >>" % (b" ".join(b"%d 0 R" % (4 + i * 3) for i in range(PAGES)), PAGES),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+for i in range(PAGES):
+    img = shot(i + 1)
+    text = b"q 960 0 0 540 40 60 cm /Im Do Q BT /F1 22 Tf 40 625 Td (Synthetic review, page %d of %d) Tj ET BT /F1 9 Tf 660 260 Td (Annotation %d: small text) Tj ET" % (i + 1, PAGES, i + 1)
+    objs += [b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1040 660] /Resources << /Font << /F1 3 0 R >> /XObject << /Im %d 0 R >> >> /Contents %d 0 R >>" % (6 + i * 3, 5 + i * 3),
+             b"<< /Length %d >>\nstream\n" % len(text) + text + b"\nendstream",
+             b"<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length %d >>\nstream\n" % (W, H, len(img)) + img + b"\nendstream"]
+out, offs = bytearray(b"%PDF-1.4\n"), []
+for n, b in enumerate(objs, 1):
+    offs.append(len(out)); out += b"%d 0 obj\n" % n + b + b"\nendobj\n"
+x = len(out)
+out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1) + b"".join(b"%010d 00000 n \n" % o for o in offs)
+out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, x)
+Path("review.pdf").write_bytes(out)
+PY
+
 # diagram.png: a 1x1 PNG.
 printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC' | base64 -d > diagram.png
 
@@ -157,6 +194,17 @@ On a page whose `Attachments` element sets `preview: "side"` (the issue tracker 
 - [ ] With throttling on, resizing across 64rem with a CSV or Markdown preview open keeps the preview and makes no second request for the file.
 - [ ] At 390 px, picking a file opens the right Sheet with the same header, preview and footer instead, with Escape and Close dismissing it and Download reachable.
 
+### Full screen
+
+Add `review.pdf` and `diagram.png` there too. A browser's own Escape needs a visible browser and a real key press: a headless browser sends a simulated Escape to the page instead.
+
+- [ ] At 1440 px, picking `review.pdf` shows **Full screen** before Download. Pressing it fills the screen with the same PDF, with **Exit full screen** and Download in the header and no Close, no download and no second request for the file. Pages 1 and 6 are readable.
+- [ ] Scroll to page 3, then **Exit full screen**: the same tab, file and page show in the panel, and focus is on **Full screen**.
+- [ ] Open full screen again and press Escape, once with focus on the header and once after a click inside the PDF: each time one Escape leaves full screen and the file stays open.
+- [ ] In a 900 px window on a wider screen, **Full screen** in the Sheet stays on without another request for the file, and leaving it returns to the Sheet. The next Escape closes the Sheet.
+- [ ] `diagram.png`, `notes.md` and a CSV show no **Full screen**.
+- [ ] With browser full screen disabled (add `Permissions-Policy: fullscreen=()` to the page's response, so `document.fullscreenEnabled` is false), **Full screen** fills the page area instead, with one more request to the same URL. **Exit full screen**, and Escape while focus is outside the PDF, return to the panel with the same file and focus on **Full screen**. After a click inside the PDF, Escape does nothing and the button leaves.
+
 ## At 390 px
 
 - [ ] The Attachments list wraps without overflow, and a long name truncates with its full name readable.
@@ -164,6 +212,7 @@ On a page whose `Attachments` element sets `preview: "side"` (the issue tracker 
 - [ ] **Delete** opens a dialog that fits the screen, its buttons are reachable by touch, and **Keep file** cancels.
 - [ ] Adding `diagram.svg` shows its refusal as a toast.
 - [ ] Picking `notes.md` opens the Sheet with its formatted Markdown; picking `large.md` shows the unavailable message with Download.
+- [ ] Picking `review.pdf` opens the Sheet with a **Full screen** icon button and a readable file name. Full screen and back work as in [Full screen](#full-screen), with the Sheet still open after leaving. With browser full screen disabled, the Sheet itself grows to the whole viewport and makes no second request for the file.
 
 ## Afterwards
 

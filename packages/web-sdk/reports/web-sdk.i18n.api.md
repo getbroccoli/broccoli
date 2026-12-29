@@ -217,6 +217,9 @@ export const sharedEn: {
     readonly "discard.keepEditing": "Keep editing";
     readonly "attachments.title": "Attachments";
     readonly "attachments.close": "Close";
+    readonly "attachments.fullScreen": "Full screen";
+    readonly "attachments.exitFullScreen": "Exit full screen";
+    readonly "attachments.fullScreenFailed": "This file couldn’t open in full screen. Try again.";
     readonly "attachments.empty": "No attachments yet";
     readonly "attachments.previewEmpty": "Select a file to preview.";
     readonly "attachments.more": "Show more";
