@@ -18,7 +18,7 @@ export function nestingProblem(root: string, elements: Record<string, PageElemen
     if (path.length === MAX_DEPTH) return `nests elements more than ${MAX_DEPTH} deep.`;
     if (++shown > MAX_ELEMENTS) return `shows more than ${MAX_ELEMENTS} elements.`;
     const element = elements[key]!;
-    if (path.length === 0 && isPlaced(element.type))
+    if (path.length === 0 && hasRestrictedPlacement(element.type))
       return `element ${key} is a ${element.type}, which belongs in ${PLACES[element.type]}.`;
     if (isMainList(element)) {
       if (repeated || shownMainLists.has(key))
@@ -64,7 +64,9 @@ export function childTypeProblem(elements: Record<string, PageElement>): string 
     for (const [slot, keys] of Object.entries(slots ?? {})) {
       const takes = slotsOf(type)[slot];
       const wrong = keys.find((child) =>
-        takes ? !takes.includes(elements[child]!.type) : isPlaced(elements[child]!.type),
+        takes
+          ? !takes.includes(elements[child]!.type)
+          : hasRestrictedPlacement(elements[child]!.type),
       );
       if (wrong !== undefined) {
         const child = wrong || '""';
@@ -97,12 +99,13 @@ function subMenusOf(elements: Record<string, PageElement>): Set<string> {
 
 /** Whether a parent may hold this child. A sub-menu holds Buttons; a menu also holds sub-menus and RecordColour. */
 function childFits(parent: string, child: string, nestedMenu: boolean): boolean {
-  if (parent === "Menu") return child === "Button" || (isPlaced(child) && !nestedMenu);
-  return !isPlaced(child);
+  if (parent === "Menu")
+    return child === "Button" || (hasRestrictedPlacement(child) && !nestedMenu);
+  return !hasRestrictedPlacement(child);
 }
 
-function isPlaced(type: string): type is keyof typeof PLACES {
-  return type in PLACES;
+function hasRestrictedPlacement(type: string): type is keyof typeof PLACES {
+  return Object.hasOwn(PLACES, type);
 }
 
 /** The components that show only in certain places, each with those places. */

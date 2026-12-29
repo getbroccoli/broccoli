@@ -39,6 +39,7 @@ export {
   createRecordFieldSaveOfManyService,
   type RecordFieldSaveOfManyService,
 } from "./recordFieldSaveOfManyService";
+export { NO_ACCESS, type RecordValueAccess } from "./recordAccessReader";
 export { createRecordColourService, type RecordColourService } from "./recordColourService";
 export { recordProcessActions } from "./recordProcessActions";
 export {

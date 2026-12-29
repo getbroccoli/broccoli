@@ -26,6 +26,7 @@ import {
   saveFieldResolver,
   setColourResolver,
 } from "./recordWriteResolvers";
+import { NO_ACCESS } from "../app";
 import type {
   CommitFieldSave,
   LoadedRecord,
@@ -36,6 +37,7 @@ import type {
   RecordFieldSaveOfManyService,
   RecordHistoryReaderService,
   RecordPortService,
+  RecordValueAccess,
   VisibleHistoryLine,
 } from "../app";
 
@@ -100,7 +102,6 @@ export function createResolvers(
   const histories = historyLoader(reader);
   const creators = perTypeLoader<HistoryAuthor | null>(reader.readCreators, null);
   const colourOf = perTypeLoader<LabelColour | null>(colours.readColours, null);
-  const maySetColour = perTypeLoader(colours.readMaySet, false);
   const hiddenFields = perTypeLoader<ReadonlySet<string>>(reader.readHiddenFields, new Set());
   return {
     ...authorResolvers(reader, readEmployeesByUser),
@@ -210,8 +211,10 @@ export function createResolvers(
         });
         return colour && toEnum(colour);
       },
-      canSetColour: (row, _args, context) =>
-        maySetColour(context).load({ recordType: row.recordType, recordId: row.id }),
+      canSetColour: async (row, _args, context) => {
+        const rights = await access(context).load({ recordType: row.recordType, recordId: row.id });
+        return rights.canSetColour ?? false;
+      },
       createdBy: (row, _args, context) =>
         creators(context).load({ recordType: row.recordType, recordId: row.id }),
     },
@@ -235,7 +238,7 @@ const RECORD_PAGES_MAX = 20;
  */
 function accessResolvers(
   registry: RecordTypeRegistry,
-  access: ReturnType<typeof perTypeLoader<RecordAccessView>>,
+  access: ReturnType<typeof perTypeLoader<RecordValueAccess>>,
 ): Resolvers {
   return Object.fromEntries(
     Object.entries(registry).flatMap(([recordType, registration]) =>
@@ -275,12 +278,6 @@ async function loadRecords(
   }
   return lines.map((line) => loaded.get(keyOf(line)) ?? null);
 }
-
-/** What `AnyRecord.access` shows. */
-type RecordAccessView = { canUpdate: boolean; canDelete: boolean; editableFields: string[] };
-
-/** What a caller may do to a record the access read leaves out: nothing. */
-const NO_ACCESS: RecordAccessView = { canUpdate: false, canDelete: false, editableFields: [] };
 
 /** The GraphQL types that implement `AnyRecord`, as the generated resolver types list them. */
 type AnyRecordTypeName = Extract<

@@ -32,6 +32,7 @@ import {
   createReadAccess,
   createReadHiddenFields,
   createReadMayUpdate,
+  type RecordValueAccess,
 } from "./recordAccessReader";
 
 /** Reads the history of a record of any type, its records and their access, for whoever its type allows. */
@@ -95,7 +96,7 @@ export interface RecordHistoryReaderService {
     ctx: SecurityContext,
     recordType: RecordType,
     recordIds: readonly string[],
-  ) => Promise<Map<string, { canUpdate: boolean; canDelete: boolean; editableFields: string[] }>>;
+  ) => Promise<Map<string, RecordValueAccess>>;
   /** Whether the caller may update each of these records, by id, so also give it labels or a colour. */
   readMayUpdate: (
     ctx: SecurityContext,

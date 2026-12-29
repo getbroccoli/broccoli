@@ -71,11 +71,6 @@ it("refuses a Menu nested inside a sub-menu", () => {
   );
 });
 
-const setColour = {
-  type: "RecordColour",
-  props: { recordType: "acme.fleet.Job", recordId: { $state: "/route/job/id" } },
-};
-
 it("accepts a RecordColour beside the buttons of a menu", () => {
   const elements = {
     page: { type: "Page", props: { title: "Job" }, slots: { actions: ["menu"] } },
@@ -127,3 +122,8 @@ it("refuses a RecordColour as the whole page", () => {
     parsePageSpec({ root: "setColour", elements: { setColour } }, { kind: "app" }).problem,
   ).toBe("element setColour is a RecordColour, which belongs in a Menu.");
 });
+
+const setColour = {
+  type: "RecordColour",
+  props: { recordType: "acme.fleet.Job", recordId: { $state: "/route/job/id" } },
+};
