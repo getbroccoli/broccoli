@@ -22,7 +22,7 @@ export type PortOf = (recordType: string) => RecordPort | undefined;
 /** Whether a record type the declaring module reaches turns the named capability on. */
 export type RecordCapabilityOn = (
   recordType: string,
-  capability: "attachments" | "labels",
+  capability: "attachments" | "labels" | "colour",
 ) => boolean;
 
 /** Whether a record type's records take custom fields. */

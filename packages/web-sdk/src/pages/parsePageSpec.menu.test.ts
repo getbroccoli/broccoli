@@ -90,3 +90,60 @@ it("refuses a Menu nested inside a sub-menu", () => {
     "element setStatus puts deeper among its children, which take only Button.",
   );
 });
+
+it("accepts a RecordColour beside the buttons of a menu", () => {
+  const elements = {
+    page: { type: "Page", props: { title: "Job" }, slots: { actions: ["menu"] } },
+    menu: { type: "Menu", props: {}, children: ["setColour", "done"] },
+    setColour: { ...setColour, props: { ...setColour.props, icon: "Palette" } },
+    done: { type: "Button", props: { label: "Done" } },
+  };
+
+  expect(parsePageSpec({ root: "page", elements }, { kind: "app" }).problem).toBeNull();
+});
+
+it("refuses a RecordColour inside a sub-menu", () => {
+  const elements = {
+    page: { type: "Page", props: { title: "Job" }, slots: { actions: ["menu"] } },
+    menu: { type: "Menu", props: {}, children: ["more"] },
+    more: { type: "Menu", props: { label: "More" }, children: ["setColour"] },
+    setColour,
+  };
+
+  expect(parsePageSpec({ root: "page", elements }, { kind: "app" }).problem).toBe(
+    "element more puts setColour among its children, which take only Button.",
+  );
+});
+
+it("refuses a RecordColour among a page's children", () => {
+  const elements = {
+    page: { type: "Page", props: { title: "Job" }, children: ["setColour"] },
+    setColour,
+  };
+
+  expect(parsePageSpec({ root: "page", elements }, { kind: "app" }).problem).toBe(
+    "element page puts setColour among its children, which do not take RecordColour.",
+  );
+});
+
+it("refuses a RecordColour in a page's side slot", () => {
+  const elements = {
+    page: { type: "Page", props: { title: "Job" }, slots: { side: ["setColour"] } },
+    setColour,
+  };
+
+  expect(parsePageSpec({ root: "page", elements }, { kind: "app" }).problem).toBe(
+    "element page puts setColour in slot side, which does not take RecordColour.",
+  );
+});
+
+it("refuses a RecordColour as the whole page", () => {
+  expect(
+    parsePageSpec({ root: "setColour", elements: { setColour } }, { kind: "app" }).problem,
+  ).toBe("element setColour is a RecordColour, which belongs in a Menu.");
+});
+
+const setColour = {
+  type: "RecordColour",
+  props: { recordType: "acme.fleet.Job", recordId: { $state: "/route/job/id" } },
+};

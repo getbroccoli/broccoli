@@ -9,6 +9,8 @@ import {
 } from "@getbroccoli/web-sdk/ui";
 import type { ReactNode } from "react";
 
+import type { LabelColour } from "@/__generated__/graphql";
+
 import { FieldValue } from "../FieldValue";
 import { hasValue, type ListField } from "../listField";
 import { PickButton } from "./PickButton";
@@ -19,6 +21,7 @@ export type ListRow = {
   id: string;
   title: string;
   values: Record<string, unknown>;
+  colour?: LabelColour | null;
   /** Whether the viewer may update the record, read only when the list's rows can be ticked. */
   canUpdate?: boolean;
   /** The fields the viewer may change, read only when the list saves its cells. */
@@ -73,6 +76,7 @@ export function RecordListRows({
       labels={labels}
       highlight={highlight}
       titleField={titleField}
+      colour={row.colour}
     />
   );
   // A card has no column to keep, so it leaves out the label of a field without a value.

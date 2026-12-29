@@ -102,6 +102,7 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
     },
     attachments: true,
     labels: true,
+    colour: true,
     port: {
       label: "Item",
       labelPlural: "Items",

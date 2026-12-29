@@ -6,6 +6,7 @@ import {
   type RecordTypeRegistry,
 } from "@getbroccoli/sdk/records";
 import {
+  AGENT_WRITE_SCOPE,
   isInRecordScope,
   isWritableField,
   type RecordScope,
@@ -16,16 +17,21 @@ import {
 } from "@getbroccoli/sdk/security";
 import { ApplicationError } from "@getbroccoli/sdk";
 
-import { effectiveValue, registrationOf } from "../domain";
+import { editableFieldsOf, effectiveValue, registrationOf } from "../domain";
 
 /** What the caller may do to one record. */
 export type RecordValueAccess = {
   canUpdate: boolean;
   canDelete: boolean;
+  canSetColour?: boolean;
   editableFields: string[];
 };
 
-const NO_ACCESS: RecordValueAccess = { canUpdate: false, canDelete: false, editableFields: [] };
+export const NO_ACCESS: RecordValueAccess = {
+  canUpdate: false,
+  canDelete: false,
+  editableFields: [],
+};
 
 type ScopedRegistration = Extract<RecordTypeRegistration, { permissions: unknown }>;
 type OwnRegistration = Extract<RecordTypeRegistration, { readableIds: unknown }>;
@@ -43,9 +49,47 @@ export function createReadAccess(
     if (!registration) {
       throw new ApplicationError("FORBIDDEN", "You cannot read this history.");
     }
-    return "readableIds" in registration
-      ? ownAccess(ctx, registration, recordIds)
-      : scopedAccess(ctx, registration, recordIds);
+    const granted =
+      "readableIds" in registration
+        ? await ownAccess(ctx, registration, recordIds)
+        : await scopedAccess(ctx, registration, recordIds);
+    const hasFields = editableFieldsOf(registration).length > 0;
+    if (hasFields && !registration.colour) return granted;
+    // An update grant lets people colour a record even when it has no editable fields.
+    const mayWrite = ctx.agentConnection?.scopes.has(AGENT_WRITE_SCOPE) ?? true;
+    return new Map(
+      [...granted].map(([id, access]) => [
+        id,
+        {
+          ...access,
+          canUpdate: hasFields && access.canUpdate,
+          ...(registration.colour && { canSetColour: mayWrite && access.canUpdate }),
+        },
+      ]),
+    );
+  };
+}
+
+/**
+ * Reads whether the caller may update each of a type's records, by id. Unlike `readAccess` it also
+ * holds for a type with no editable field, whose records still take labels and a colour.
+ */
+export function createReadMayUpdate(
+  registry: RecordTypeRegistry,
+): (
+  ctx: SecurityContext,
+  recordType: RecordType,
+  recordIds: readonly string[],
+) => Promise<Map<string, boolean>> {
+  return async (ctx, recordType, recordIds) => {
+    const registration = registrationOf(registry, recordType);
+    if (!registration) return new Map();
+    if ("readableIds" in registration) {
+      const editable = await registration.editableIds?.(ctx, recordIds);
+      return new Map(recordIds.map((id) => [id, editable?.has(id) ?? false]));
+    }
+    const granted = await scopedAccess(ctx, registration, recordIds);
+    return new Map([...granted].map(([id, { canUpdate }]) => [id, canUpdate]));
   };
 }
 
@@ -68,7 +112,7 @@ async function ownAccess(
 ): Promise<Map<string, RecordValueAccess>> {
   const editableFields = [...(registration.editableFields ?? [])];
   const editable =
-    editableFields.length > 0 && registration.editableIds
+    (editableFields.length > 0 || registration.colour) && registration.editableIds
       ? await registration.editableIds(ctx, recordIds)
       : new Set<string>();
   const deletable = registration.deletableIds
@@ -210,8 +254,7 @@ function accessOf(
     isInRecordScope(sensitiveScopes[index]!, subject),
   );
   return {
-    // A type with no editable field, such as time off, is never updated.
-    canUpdate: canUpdate && editableFields.length > 0,
+    canUpdate,
     canDelete,
     editableFields: [
       ...editableFields.filter(

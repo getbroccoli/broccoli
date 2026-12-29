@@ -22,9 +22,9 @@ import {
   test,
 } from "#test/support";
 
-import { recordAttachmentRepository } from "./db";
+import { recordAttachmentRepository, recordColourRepository } from "./db";
 
-test("deletes an issue, its attachment and its label link while keeping its history", async ({
+test("deletes an issue, its attachment, label link and colour while keeping its history", async ({
   orm,
   seed,
   transact,
@@ -40,6 +40,8 @@ test("deletes an issue, its attachment and its label link while keeping its hist
   );
   const attachments = recordAttachmentRepository(orm);
   const { fileId } = (await attachments.findById(attachment.id))!;
+  const colours = recordColourRepository(orm);
+  await colours.save(target.recordType, target.recordId, "green");
 
   await transact((tx) => records.delete(caller, tx, target));
 
@@ -49,6 +51,7 @@ test("deletes an issue, its attachment and its label link while keeping its hist
   expect(await attachments.findById(attachment.id)).toBeNull();
   expect(await fileStorage.readFile(orm, fileId)).toBeNull();
   expect(await countLabelLinks()).toBe(0);
+  expect(await colours.find(target.recordType, [target.recordId])).toEqual(new Map());
 });
 
 test("refuses a delete vetoed by the module and preserves the issue, attachment, label link and history", async ({

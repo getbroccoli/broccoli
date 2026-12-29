@@ -98,6 +98,7 @@ export function rowOf({
   return {
     id: node.id,
     title: node.title,
+    colour: node.colour,
     values: withCreatedBy(node),
     canUpdate: node.access?.canUpdate,
     // A value the viewer may not read arrives empty, so its cell would save over it.

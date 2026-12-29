@@ -79,6 +79,16 @@ function checkManagedFields(
       `record type ${recordType} turns labels on and declares its own labels field`,
     );
   }
+  if (registration?.colour === true && namesRecordField(registration, "recordColour")) {
+    throw moduleProblem(
+      module.id,
+      `record type ${recordType} turns colours on and names a field recordColour`,
+    );
+  }
+  // Only a record read through its port shows its colour.
+  if (registration?.colour === true && !registration.port) {
+    throw moduleProblem(module.id, `record type ${recordType} turns colours on without a port`);
+  }
   // Custom field visibility does not follow the record's property value yet.
   if (registration?.customFields && "permissions" in registration && registration.property) {
     throw moduleProblem(

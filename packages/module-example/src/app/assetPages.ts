@@ -1,6 +1,6 @@
 import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
 
-const CATALOG = "^0.1.90";
+const CATALOG = "^0.1.99";
 
 /** The asset's name, written to `/form/name`. */
 const NAME_FORM = {
@@ -126,8 +126,14 @@ const assetPage: AppPageDeclaration = {
       page: {
         type: "Page",
         props: { title: { $state: "/route/asset/title" }, titleField: "name" },
-        slots: { side: ["facts", "title"] },
+        slots: { actions: ["menu"], side: ["facts", "title"] },
         children: ["items"],
+      },
+      menu: { type: "Menu", props: {}, children: ["setColour"] },
+      setColour: {
+        type: "RecordColour",
+        props: { recordType: "acme.example.Asset", recordId: { $state: "/route/asset/id" } },
+        children: [],
       },
       items: {
         type: "RecordList",

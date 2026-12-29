@@ -3,7 +3,8 @@ import { Avatar } from "@getbroccoli/web-sdk/people";
 import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { StatusPill } from "@getbroccoli/web-sdk/ui";
 
-import { LabelChips } from "@/features/labels";
+import type { LabelColour } from "@/__generated__/graphql";
+import { ColouredTitle, LabelChips } from "@/features/labels";
 
 import { LinkedTitle } from "./LinkedTitle";
 import { hasMoneyAmount, moneyValueOf } from "./moneyValue";
@@ -24,8 +25,10 @@ type Props = {
   variant?: "list" | "detail";
   /** The word search whose matches highlight in this title field. */
   highlight?: string;
-  /** The record type's title field, the only field a word search highlights. */
+  /** The record type's title field, the only field a word search highlights and a colour marks. */
   titleField?: string | null;
+  /** The record's own colour, whose dot stands before its title. */
+  colour?: LabelColour | null;
 };
 
 /**
@@ -40,6 +43,7 @@ export function FieldValue({
   variant = "list",
   highlight,
   titleField,
+  colour,
 }: Props) {
   if (field === CREATED_BY) return <CreatedByValue author={value as RecordAuthor | null} />;
   if (field.kind === "MONEY") {
@@ -127,10 +131,11 @@ export function FieldValue({
     case "MARKDOWN":
       return textValueOf(field, id);
     case "TEXT":
-      return highlight && field.name === titleField ? (
-        <HighlightedTitle title={id} search={highlight} />
-      ) : (
-        textValueOf(field, id)
+      if (field.name !== titleField) return textValueOf(field, id);
+      return (
+        <ColouredTitle colour={colour}>
+          {highlight ? <HighlightedTitle title={id} search={highlight} /> : textValueOf(field, id)}
+        </ColouredTitle>
       );
   }
 }

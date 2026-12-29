@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.99
+
+### Added
+
+- `RecordColour` in the page catalog: the menu item "Set colour" for one record, with None and the ten label colours, and an optional `icon`. It goes in a `Menu`, and its record type sets `colour: true` (SDK 0.2.32).
+
+### Changed
+
+- None.
+
+### What to change in your module
+
+- Nothing. To let people colour records, raise the page's `catalog` to `^0.1.99` and add a `RecordColour` to its menu.
+
 ## 0.1.98
 
 ### Added

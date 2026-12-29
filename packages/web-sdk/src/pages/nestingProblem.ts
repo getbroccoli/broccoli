@@ -18,8 +18,8 @@ export function nestingProblem(root: string, elements: Record<string, PageElemen
     if (path.length === MAX_DEPTH) return `nests elements more than ${MAX_DEPTH} deep.`;
     if (++shown > MAX_ELEMENTS) return `shows more than ${MAX_ELEMENTS} elements.`;
     const element = elements[key]!;
-    if (element.type === "Menu" && path.length === 0)
-      return `element ${key} is a Menu, which belongs in Page.actions, RecordList.actions or RecordList.bulkActions.`;
+    if (path.length === 0 && hasRestrictedPlacement(element.type))
+      return `element ${key} is a ${element.type}, which belongs in ${PLACES[element.type]}.`;
     if (isMainList(element)) {
       if (repeated || shownMainLists.has(key))
         return `element ${key} shows more than once; a page has at most one list with views, a toolbar or a filter bar.`;
@@ -56,21 +56,23 @@ export function childTypeProblem(elements: Record<string, PageElement>): string 
     if (wrongChild !== undefined) {
       const child = wrongChild || '""';
       if (type !== "Menu") {
-        return `element ${key || '""'} puts ${child} among its children, which do not take Menu.`;
+        return `element ${key || '""'} puts ${child} among its children, which do not take ${elements[wrongChild]!.type}.`;
       }
-      const takes = subMenus.has(key) ? "Button" : "Button and Menu";
+      const takes = subMenus.has(key) ? "Button" : "Button, Menu and RecordColour";
       return `element ${key || '""'} puts ${child} among its children, which take only ${takes}.`;
     }
     for (const [slot, keys] of Object.entries(slots ?? {})) {
       const takes = slotsOf(type)[slot];
       const wrong = keys.find((child) =>
-        takes ? !takes.includes(elements[child]!.type) : elements[child]!.type === "Menu",
+        takes
+          ? !takes.includes(elements[child]!.type)
+          : hasRestrictedPlacement(elements[child]!.type),
       );
       if (wrong !== undefined) {
         const child = wrong || '""';
         return takes
           ? `element ${key || '""'} puts ${child} in slot ${slot}, which takes only ${takes.join(", ")}.`
-          : `element ${key || '""'} puts ${child} in slot ${slot}, which does not take Menu.`;
+          : `element ${key || '""'} puts ${child} in slot ${slot}, which does not take ${elements[wrong]!.type}.`;
       }
     }
   }
@@ -95,8 +97,19 @@ function subMenusOf(elements: Record<string, PageElement>): Set<string> {
   return nested;
 }
 
-/** Whether a parent may hold this child. A sub-menu holds Buttons; a menu also holds sub-menus. */
+/** Whether a parent may hold this child. A sub-menu holds Buttons; a menu also holds sub-menus and RecordColour. */
 function childFits(parent: string, child: string, nestedMenu: boolean): boolean {
-  if (parent === "Menu") return child === "Button" || (child === "Menu" && !nestedMenu);
-  return child !== "Menu";
+  if (parent === "Menu")
+    return child === "Button" || (hasRestrictedPlacement(child) && !nestedMenu);
+  return !hasRestrictedPlacement(child);
 }
+
+function hasRestrictedPlacement(type: string): type is keyof typeof PLACES {
+  return Object.hasOwn(PLACES, type);
+}
+
+/** The components that show only in certain places, each with those places. */
+const PLACES = {
+  Menu: "Page.actions, RecordList.actions or RecordList.bulkActions",
+  RecordColour: "a Menu",
+} as const;

@@ -629,7 +629,7 @@ export const PAGE_CATALOG: {
         }, z.core.$strict>;
         readonly takesChildren: true;
         readonly events: readonly [];
-        readonly description: "An overflow menu (`^0.1.24`) of Button children, or of sub-menus one level deep (`^0.1.50`), in the Page actions or RecordList actions and bulkActions slots. Its screen-reader label defaults to \"More actions\". Each shown Button is a menu item with its own press action. A Menu child is a sub-menu: its label is the item, with a ›, and its Buttons open beside it. A sub-menu needs a label and holds only Buttons. Its `icon` (`^0.1.50`), a Phosphor component name, is drawn before that label.";
+        readonly description: "An overflow menu (`^0.1.24`) of Button children, of sub-menus one level deep (`^0.1.50`) or of a RecordColour (`^0.1.99`), in the Page actions or RecordList actions and bulkActions slots. Its screen-reader label defaults to \"More actions\". Each shown Button is a menu item with its own press action. A Menu child is a sub-menu: its label is the item, with a ›, and its Buttons open beside it. A sub-menu needs a label and holds only Buttons. Its `icon` (`^0.1.50`), a Phosphor component name, is drawn before that label.";
     };
     readonly Dialog: {
         readonly props: z.ZodObject<{
@@ -702,6 +702,22 @@ export const PAGE_CATALOG: {
         readonly takesChildren: false;
         readonly events: readonly [];
         readonly description: "A record's labels, including archived ones. A viewer who may update the record can assign and remove labels, or create one from the search with a colour of its own (`^0.1.34`). Its record type turns labels on.";
+    };
+    readonly RecordColour: {
+        readonly props: z.ZodObject<{
+            icon: z.ZodOptional<z.ZodString>;
+            recordType: z.ZodString;
+            recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "The menu item \"Set colour\" (`^0.1.99`), only inside a Menu that is not a sub-menu: gives one record a colour or takes it away. Everyone sees the colour as a dot before the record's name in its list and wherever it is linked. Shows nothing to a viewer who may not update the record. `icon`, a Phosphor component name, is drawn before the label. Its record type turns `colour` on.";
     };
 };
 

@@ -1,10 +1,10 @@
 import DataLoader from "dataloader";
-import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
-import { type GraphqlContext, mutationPayload } from "@getbroccoli/sdk/graphql";
-import type { Connection } from "@getbroccoli/sdk/db";
+import { invalidInput } from "@getbroccoli/sdk";
+import { type GraphqlContext, mutationPayload, toEnum } from "@getbroccoli/sdk/graphql";
 import {
   type HistoryAuthor,
   type HistoryLine,
+  type LabelColour,
   parseRecordType,
   publicRecordType,
   type RecordType,
@@ -16,6 +16,7 @@ import { perRequest, spendRecordPage, type Resolvers, type ResolversTypes } from
 import { authorResolvers } from "./authorResolvers";
 import { fieldDescriptionResolvers } from "./fieldDescriptionResolvers";
 import type { CompanyCurrency } from "@getbroccoli/sdk/money";
+import { historyLoader } from "./historyLoader";
 import { keyOf, perTypeLoader, type RecordKey } from "./perTypeLoader";
 import { readableType } from "./readableType";
 import {
@@ -23,16 +24,20 @@ import {
   createRecordResolver,
   saveFieldOfManyResolver,
   saveFieldResolver,
+  setColourResolver,
 } from "./recordWriteResolvers";
+import { NO_ACCESS } from "../app";
 import type {
   CommitFieldSave,
   LoadedRecord,
   ReadEmployeesByUser,
   RecordAttachmentService,
   RecordCloneService,
+  RecordColourService,
   RecordFieldSaveOfManyService,
   RecordHistoryReaderService,
   RecordPortService,
+  RecordValueAccess,
   VisibleHistoryLine,
 } from "../app";
 
@@ -56,6 +61,7 @@ export function createResolvers(
     createRecord,
     commitFieldSave,
     fieldSavesOfMany,
+    colours,
     companyCurrency,
   }: {
     reader: RecordHistoryReaderService;
@@ -66,6 +72,7 @@ export function createResolvers(
     createRecord: CreateRecord;
     commitFieldSave: CommitFieldSave;
     fieldSavesOfMany: RecordFieldSaveOfManyService;
+    colours: RecordColourService;
     companyCurrency: CompanyCurrency;
   },
 ): Resolvers {
@@ -87,6 +94,7 @@ export function createResolvers(
   const access = perTypeLoader(reader.readAccess, NO_ACCESS);
   const histories = historyLoader(reader);
   const creators = perTypeLoader<HistoryAuthor | null>(reader.readCreators, null);
+  const colourOf = perTypeLoader<LabelColour | null>(colours.readColours, null);
   const hiddenFields = perTypeLoader<ReadonlySet<string>>(reader.readHiddenFields, new Set());
   return {
     ...authorResolvers(reader, readEmployeesByUser),
@@ -127,6 +135,7 @@ export function createResolvers(
       create: createRecordResolver({ createRecord, port }),
       saveField: saveFieldResolver({ commitFieldSave, port }),
       saveFieldOfMany: saveFieldOfManyResolver(fieldSavesOfMany),
+      setColour: setColourResolver({ colours, port }),
       clone: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["RecordClonePayload"]>(async () => {
           const recordType = parseRecordType(input.recordType);
@@ -188,6 +197,17 @@ export function createResolvers(
         }),
       access: (row, _args, context) =>
         access(context).load({ recordType: row.recordType, recordId: row.id }),
+      colour: async (row, _args, context) => {
+        const colour = await colourOf(context).load({
+          recordType: row.recordType,
+          recordId: row.id,
+        });
+        return colour && toEnum(colour);
+      },
+      canSetColour: async (row, _args, context) => {
+        const rights = await access(context).load({ recordType: row.recordType, recordId: row.id });
+        return rights.canSetColour ?? false;
+      },
       createdBy: (row, _args, context) =>
         creators(context).load({ recordType: row.recordType, recordId: row.id }),
     },
@@ -199,73 +219,13 @@ export function createResolvers(
   };
 }
 
-/** The most history lines one request's `RecordRow.history` selections may ask for, as one history page may. */
-const HISTORY_LINES_MAX = 10_000;
-
-/**
- * `RecordRow.history`: one read per record type and page arguments, however many rows a page
- * holds. One allowance per request: each distinct page counts its `first` lines once, and asking
- * for more than the allowance is refused before any history is read.
- */
-function historyLoader(reader: RecordHistoryReaderService) {
-  return perRequest((context) => {
-    let allowance = HISTORY_LINES_MAX;
-    return new DataLoader<HistoryKey, Connection<HistoryLine>, string>(
-      async (keys) => {
-        const pages = [
-          ...Map.groupBy(keys, (key) => historyKeyOf({ ...key, recordId: "" })).values(),
-        ];
-        // A page size out of range is refused as its own error, so it spends nothing.
-        const asked = keys
-          .filter(({ first }) => first >= 1 && first <= HISTORY_LINES_MAX)
-          .reduce((sum, { first }) => sum + first, 0);
-        if (asked > allowance) {
-          return keys.map(() => invalidInput([{ field: "first", code: "out_of_range" }]));
-        }
-        allowance -= asked;
-        const found = new Map<string, Connection<HistoryLine> | Error>();
-        for (const page of pages) {
-          const { recordType, first, after } = page[0]!;
-          const ids = page.map(({ recordId }) => recordId);
-          try {
-            const read = await reader.readHistories(context.getActor(), recordType, ids, {
-              first,
-              after,
-            });
-            for (const [recordId, connection] of read) {
-              found.set(historyKeyOf({ recordType, recordId, first, after }), connection);
-            }
-          } catch (error) {
-            // An invalid page refuses only the selections that asked for it.
-            for (const key of page) found.set(historyKeyOf(key), error as Error);
-          }
-        }
-        // A row the caller may not read the history of is refused, as `recordHistory` refuses it.
-        return keys.map(
-          (key) =>
-            found.get(historyKeyOf(key)) ??
-            new ApplicationError("FORBIDDEN", "You cannot read this history."),
-        );
-      },
-      { cacheKeyFn: historyKeyOf },
-    );
-  });
-}
-
-/** One record's history page, as `RecordRow.history` asks for it. */
-type HistoryKey = RecordKey & { first: number; after: string | null | undefined };
-
-function historyKeyOf({ recordType, recordId, first, after }: HistoryKey): string {
-  return JSON.stringify([recordType, first, after ?? null, recordId]);
-}
-
 /**
  * `access` on each registered GraphQL type but `RecordRow`, whose rows name their own record type;
  * core cannot name the types statically.
  */
 function accessResolvers(
   registry: RecordTypeRegistry,
-  access: ReturnType<typeof perTypeLoader<RecordAccessView>>,
+  access: ReturnType<typeof perTypeLoader<RecordValueAccess>>,
 ): Resolvers {
   return Object.fromEntries(
     Object.entries(registry).flatMap(([recordType, registration]) =>
@@ -305,12 +265,6 @@ async function loadRecords(
   }
   return lines.map((line) => loaded.get(keyOf(line)) ?? null);
 }
-
-/** What `AnyRecord.access` shows. */
-type RecordAccessView = { canUpdate: boolean; canDelete: boolean; editableFields: string[] };
-
-/** What a caller may do to a record the access read leaves out: nothing. */
-const NO_ACCESS: RecordAccessView = { canUpdate: false, canDelete: false, editableFields: [] };
 
 /** The GraphQL types that implement `AnyRecord`, as the generated resolver types list them. */
 type AnyRecordTypeName = Extract<

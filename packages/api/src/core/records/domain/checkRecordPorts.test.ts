@@ -533,6 +533,22 @@ it.for([{ location: "port" }, { location: "editable fields" }])(
   },
 );
 
+it("refuses a field that history keeps for the record's colour", () => {
+  const registration = { ...jobWith(textField("recordColour", "Colour")), colour: true };
+
+  expect(() => checkRecordPorts([fleet({ [job]: registration })])).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job turns colours on and names a field recordColour.",
+    ),
+  );
+});
+
+it("refuses colours on a type without a record port, which nothing could show", () => {
+  expect(() => checkRecordPorts([fleet({ [job]: { ...scoped, colour: true } })])).toThrow(
+    new Error("Module acme.fleet: record type acme.fleet.Job turns colours on without a port."),
+  );
+});
+
 const job = "acme.fleet.Job",
   truck = "acme.fleet.Truck",
   jobObject = "acme.fleet.job" as PermissionObject;

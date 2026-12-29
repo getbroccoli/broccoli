@@ -25,7 +25,11 @@ import {
   createRecordHistoryReaderService,
   createRecordPortService,
 } from ".";
-import { createCommitFieldSave, createRecordFieldSaveOfManyService } from "./app";
+import {
+  createCommitFieldSave,
+  createRecordColourService,
+  createRecordFieldSaveOfManyService,
+} from "./app";
 import { createResolvers } from "./graphql";
 
 test("names the signed-in user who created the record row", async ({ orm, seed, transact }) => {
@@ -125,6 +129,7 @@ async function readRecordCreator(orm: Orm, transact: Transact, viewer: SecurityC
       cloner: createRecordCloneService({ orm, transact, logger, registry }),
       port: createRecordPortService(registry),
       attachments: recordAttachmentService(orm, registry),
+      colours: createRecordColourService({ orm, registry, transact, logger }),
       readEmployeesByUser: async (ids) => {
         const employees = await employeeRepository(orm).findByUserIds(ids);
         return new Map(

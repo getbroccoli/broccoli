@@ -3,8 +3,8 @@ import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
 import { itemListPages } from "./itemListPages";
 import { STARTABLE_ITEM } from "./updateItem";
 
-/** The item page uses Note and a sub-menu, which the catalog added in 0.1.50. */
-const ITEM_CATALOG = "^0.1.50";
+/** The item page uses RecordColour, which the catalog added in 0.1.99. */
+const ITEM_CATALOG = "^0.1.99";
 
 const EDIT_CATALOG = "^0.1.7";
 
@@ -37,7 +37,16 @@ const itemPage: AppPageDeclaration = {
       menu: {
         type: "Menu",
         props: { label: "Item actions" },
-        children: ["setStatus"],
+        children: ["setStatus", "setColour"],
+      },
+      setColour: {
+        type: "RecordColour",
+        props: {
+          recordType: "acme.example.Item",
+          recordId: { $state: "/route/item/id" },
+          icon: "Palette",
+        },
+        children: [],
       },
       setStatus: {
         type: "Menu",

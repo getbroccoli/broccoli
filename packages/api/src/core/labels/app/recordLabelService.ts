@@ -153,8 +153,10 @@ function labelAccess(
 ) {
   const canRead = async (ctx: SecurityContext, { recordType, recordId }: LabelRecord) =>
     (await reader.filterReadable(ctx, recordType, [recordId])).includes(recordId);
-  const canChange = async (ctx: SecurityContext, recordType: RecordType, recordId: string) =>
-    mayChangeLabels(ctx, requireType(recordType, CHANGE_REFUSAL), recordId);
+  const canChange = async (ctx: SecurityContext, recordType: RecordType, recordId: string) => {
+    requireType(recordType, CHANGE_REFUSAL);
+    return (await reader.readMayUpdate(ctx, recordType, [recordId])).get(recordId) === true;
+  };
   const requireChange = async (ctx: SecurityContext, asked: LabelRecord) => {
     requireAgentWriteScope(ctx);
     const registration = requireType(asked.recordType, CHANGE_REFUSAL);
@@ -185,18 +187,6 @@ function labelAccess(
     return new Map(stillReadable.map((id) => [id, byId.get(id)!.map(labelOf)]));
   };
   return { canRead, canChange, requireChange, listLabels };
-}
-
-async function mayChangeLabels(
-  ctx: SecurityContext,
-  registration: RecordTypeRegistration,
-  recordId: string,
-): Promise<boolean> {
-  if ("readableIds" in registration) {
-    return (await registration.editableIds?.(ctx, [recordId]))?.has(recordId) === true;
-  }
-  const facts = await recordFacts(registration, recordId);
-  return facts !== null && canUpdate(ctx, registration.permissions.object, facts);
 }
 
 async function canUpdate(

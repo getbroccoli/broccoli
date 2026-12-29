@@ -378,6 +378,12 @@ type RecordsMutations {
   """
   saveFieldOfMany(input: RecordSaveFieldOfManyInput!): RecordSaveFieldOfManyPayload!
   """
+  Gives one record a colour, shown as a dot before its name, for a type whose module turns colours
+  on. The caller must be able to change the record. Writes one history line of `recordColour`; a
+  colour the record already has changes nothing.
+  """
+  setColour(input: RecordSetColourInput!): RecordSetColourPayload!
+  """
   Starts a new record from this one under a new name. Terms get today's working week, and each
   type's time off rules from the start of the current leave year; planned changes to both keep
   their dates. Nobody is on the new terms and no location starts people on them. Refused on
@@ -441,6 +447,23 @@ type RecordSaveFieldPayload {
 }
 
 union RecordSaveFieldError = InvalidInputError | NotFoundError
+
+input RecordSetColourInput {
+  "A namespaced record type in its exact case, such as acme.fleet.Job."
+  recordType: String!
+  recordId: ID!
+  "The new colour; null takes the record's colour away."
+  colour: LabelColour
+}
+
+type RecordSetColourPayload {
+  "The record with its new colour; null on failure."
+  record: RecordRow
+  "The refusal; null when the colour is set."
+  error: RecordSetColourError
+}
+
+union RecordSetColourError = InvalidInputError | NotFoundError
 
 input RecordSaveFieldOfManyInput {
   "A record type without a dot in capitals, such as EMPLOYEE or TIME_OFF; a namespaced one in its exact case, such as acme.fleet.Job."
@@ -614,6 +637,10 @@ type RecordRow implements AnyRecord {
   "Changes to this record, newest first."
   history("Page size, 1 to 10000." first: Int = 50, after: String): RecordChangeConnection!
   access: RecordAccess!
+  "The colour people gave this record; null when it has none."
+  colour: LabelColour
+  "Whether the caller may set this record's colour; false for a record type that has none."
+  canSetColour: Boolean!
   "Who created this record, as its history names them; null when its history holds no creation."
   createdBy: RecordChangeAuthor
 }

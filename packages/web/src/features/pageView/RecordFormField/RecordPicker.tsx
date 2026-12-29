@@ -13,6 +13,7 @@ import {
 } from "@getbroccoli/web-sdk/ui";
 
 import { RecordListLinkedTitlesDocument } from "@/__generated__/graphql";
+import { ColouredTitle } from "@/features/labels";
 import { PickerButton } from "@/features/records";
 import { t } from "@/i18n";
 
@@ -61,20 +62,22 @@ export function RecordPicker({
   const [searchKey, setSearchKey] = useState(0);
   const typing = search !== "";
   const ids = savedValue ? [savedValue] : [];
-  if (value && value !== savedValue && value !== picked?.id) ids.push(value);
+  if (value && value !== savedValue) ids.push(value);
   const linked = useQuery(RecordListLinkedTitlesDocument, {
     variables: { recordType, ids },
     skip: ids.length === 0,
   });
   const linkedRecord = (id: string | null) =>
     (linked.data ?? linked.previousData)?.recordsByIds.find((row) => row.id === id);
+  const chosen = linkedRecord(value);
   const { records, active, title } = recordPickerOptions(found.records, {
     value,
-    title: picked?.id === value ? picked.title : linkedRecord(value)?.title,
+    title: picked?.id === value ? picked.title : chosen?.title,
     saved: linkedRecord(savedValue),
     typing,
     highlighted,
   });
+  const shown = title ?? (value ? "" : t("processes.form.none"));
   const changeSearch = (input: string) => {
     const next = input.trimStart();
     // Clearing cmdk's search selects the first row (None). Reopen on the current link instead.
@@ -103,7 +106,8 @@ export function RecordPicker({
             <PickerButton
               id={id}
               label={label}
-              shown={title ?? (value ? "" : t("processes.form.none"))}
+              shown={<ColouredTitle colour={chosen?.colour}>{shown}</ColouredTitle>}
+              shownLabel={shown}
               empty={!value}
               disabled={disabled}
               aria-invalid={error !== undefined}
