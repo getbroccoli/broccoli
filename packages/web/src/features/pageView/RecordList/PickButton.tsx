@@ -27,7 +27,9 @@ export function PickButton({ row, pick, children, className }: Props) {
   );
   const content = (
     <>
-      <span className="sr-only">{t("processes.list.pick", { title: row.title })}</span>
+      <span className="sr-only">
+        {t(href ? "processes.list.open" : "processes.list.pick", { title: row.title })}
+      </span>
       {children}
     </>
   );
