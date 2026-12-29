@@ -27,7 +27,7 @@ type Props = {
 const TITLE_TYPE = "text-[26px]! leading-tight font-semibold! tracking-tight wrap-anywhere";
 
 /** The control's and the editor's edges, which match so the title's text stays put on a click. */
-const TITLE_BOX = "-mx-2 rounded-lg border px-2! py-0!";
+const TITLE_BOX = "-mx-2 rounded-lg border px-[7px]! py-0!";
 
 /**
  * A page's title, a record field edited in place at the heading's own width and line breaks: click
@@ -117,7 +117,8 @@ export function TitleInput({ value, maxLength, error, editable, disabled, save, 
           className={cn(
             TITLE_TYPE,
             TITLE_BOX,
-            "h-auto! justify-start! self-start text-left whitespace-normal!",
+            // The fill tells the focused title from the editor, which has the same ring.
+            "h-auto! justify-start! self-start text-left whitespace-normal! focus-visible:bg-muted",
           )}
         >
           {value || t("appPages.title.blank")}
