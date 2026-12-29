@@ -6,9 +6,8 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import { createApolloClient, forgetSession } from "./apollo";
+import { createApolloClient, forgetSession, LiveTables } from "./apollo";
 import { useTaskActions } from "./features/tasks";
-import { LiveTables } from "./LiveTables";
 import { loadPackagedWebModules, removeLeftOutStylesheets } from "./modulePackages";
 import { composeWebModules } from "./modules";
 import { parseAppSearch } from "./parseAppSearch";

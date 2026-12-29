@@ -21,3 +21,4 @@ export {
 export { readAfterReconnect } from "./readAfterReconnect";
 export { forgetSession, startSessionRead } from "./sessionRead";
 export { markSessionStale } from "./staleSessionLink";
+export { LiveTables } from "./LiveTables";
