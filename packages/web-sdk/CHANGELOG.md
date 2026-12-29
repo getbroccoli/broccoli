@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.100
+
+### Added
+
+- PDF attachment previews have a Full screen button, in the Sheet and in the side panel.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.99
 
 ### Added

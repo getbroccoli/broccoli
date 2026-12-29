@@ -41,12 +41,7 @@ export function ReadOnlyRecordAttachments({
         onLoadMore={onLoadMore}
       />
       {opened && (
-        <AttachmentPreviewSheet
-          file={opened}
-          text={preview.text}
-          attachments={preview.attachments}
-          onClose={() => setOpenedId(null)}
-        />
+        <AttachmentPreviewSheet {...preview} file={opened} onClose={() => setOpenedId(null)} />
       )}
     </>
   );

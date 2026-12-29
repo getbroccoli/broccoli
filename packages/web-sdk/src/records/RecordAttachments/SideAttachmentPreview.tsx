@@ -10,11 +10,18 @@ type Props = {
   text: string | null | undefined;
   attachments: readonly MarkdownAttachment[];
   opened: RecordAttachmentFile | null;
+  onToggleExpanded: () => void;
   onClose: () => void;
 };
 
 /** The attachment preview panel beside the list on wide screens, with a prompt until one is picked. */
-export function SideAttachmentPreview({ text, attachments, opened, onClose }: Props) {
+export function SideAttachmentPreview({
+  text,
+  attachments,
+  opened,
+  onToggleExpanded,
+  onClose,
+}: Props) {
   return (
     <aside className="flex h-[min(70vh,40rem)] min-w-0 flex-col overflow-hidden rounded-xl border bg-card text-sm">
       {opened ? (
@@ -38,6 +45,9 @@ export function SideAttachmentPreview({ text, attachments, opened, onClose }: Pr
               <X />
             </Button>
           }
+          // Filling the page happens in a Sheet over this panel, which keeps its own page beneath.
+          expanded={false}
+          onToggleExpanded={onToggleExpanded}
         />
       ) : (
         <div className="flex flex-1 items-center justify-center p-6">
