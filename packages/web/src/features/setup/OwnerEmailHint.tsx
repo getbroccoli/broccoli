@@ -26,7 +26,7 @@ export function OwnerEmailHint({ id, email, disabled, onChangeEmail }: Props) {
         <Button
           type="button"
           variant="link"
-          className="self-start px-0"
+          className="-ml-2.5 self-start underline"
           disabled={disabled}
           // Safari does not focus a clicked button, so the press would look like leaving the email.
           onMouseDown={(event) => event.preventDefault()}
