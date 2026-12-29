@@ -1,5 +1,5 @@
 import { ApolloClient, ApolloLink, gql, InMemoryCache } from "@apollo/client";
-import { of } from "rxjs";
+import { of, throwError } from "rxjs";
 import { expect, it, vi } from "vitest";
 
 import {
@@ -52,7 +52,7 @@ it("reloads the page and fetches its record lists, records and history again, sk
   await vi.waitFor(() =>
     expect(sent.toSorted()).toEqual(["PageRecord", "RecordHistory", "RecordListRows"]),
   );
-  const router = { invalidate: vi.fn(() => Promise.resolve()) };
+  const router = { invalidate: vi.fn(() => Promise.resolve()), navigate: vi.fn() };
 
   await refreshPage(router, apolloClient, "acme.example/asset/A-1");
 
@@ -93,10 +93,42 @@ it("reads open attachments again after a page action", async () => {
     await vi.waitFor(() => expect(sent).toEqual(["RecordAttachments"]));
     sent.length = 0;
 
-    await refreshPage({ invalidate: () => Promise.resolve() }, apolloClient, "/items/I-1");
+    await refreshPage(
+      { invalidate: () => Promise.resolve(), navigate: () => Promise.resolve() },
+      apolloClient,
+      "/items/I-1",
+    );
 
     expect(sent).toContain("RecordAttachments");
   } finally {
     subscription.unsubscribe();
   }
+});
+
+it("opens the page above when the call put the page's record out of the viewer's reach", async () => {
+  const link = new ApolloLink(() => of({ data: { appPage: null } }));
+  const apolloClient = new ApolloClient({ link, cache: new InMemoryCache() });
+  const router = {
+    invalidate: vi.fn(() => Promise.resolve()),
+    navigate: vi.fn(() => Promise.resolve()),
+  };
+
+  await refreshPage(router, apolloClient, "/inventory/assets/A-1", "/inventory");
+
+  expect(router.navigate).toHaveBeenCalledExactlyOnceWith({ href: "/inventory", replace: true });
+  expect(router.invalidate).not.toHaveBeenCalled();
+});
+
+it("still reads the page again when the check for the page's record fails", async () => {
+  const link = new ApolloLink(() => throwError(() => new Error("offline")));
+  const apolloClient = new ApolloClient({ link, cache: new InMemoryCache() });
+  const router = {
+    invalidate: vi.fn(() => Promise.resolve()),
+    navigate: vi.fn(() => Promise.resolve()),
+  };
+
+  await refreshPage(router, apolloClient, "/inventory/assets/A-1", "/inventory");
+
+  expect(router.navigate).not.toHaveBeenCalled();
+  expect(router.invalidate).toHaveBeenCalledOnce();
 });

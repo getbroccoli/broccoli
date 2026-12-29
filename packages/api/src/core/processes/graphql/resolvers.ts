@@ -3,22 +3,25 @@ import { type GraphqlContext, mutationPayload, toEnum } from "@getbroccoli/sdk/g
 import { publicRecordType } from "@getbroccoli/sdk/records";
 
 import { perRequest, type Resolvers, type ResolversTypes } from "../../graphql";
-import type { TaskService } from "../../tasks";
+import type { TaskDecisionItemsLoader, TaskService } from "../../tasks";
 import {
   type ManualProcessService,
   type ProcessService,
   type ReadTaskApprovalRecords,
   type TaskApprovalRecord,
   type TaskApprovalSubjectKey,
-  UNREADABLE_TASK_APPROVAL,
+  type TaskApprovalView,
 } from "../app";
+import { createBuilderResolvers } from "./builderResolvers";
 
 export function createResolvers(
   processes: ProcessService,
   manualProcesses: ManualProcessService,
   tasks: TaskService,
   readTaskApprovalRecords: ReadTaskApprovalRecords,
+  decisionItems: TaskDecisionItemsLoader,
 ): Resolvers {
+  const builder = createBuilderResolvers(processes);
   // The process runs behind a list of tasks, read together; a manual run read once per request, however often a query names it.
   const loaders = perRequest((context) => ({
     run: new DataLoader(async (taskIds: readonly string[]) => {
@@ -35,7 +38,9 @@ export function createResolvers(
     approvalRecord: taskApprovalLoader(context, readTaskApprovalRecords),
   }));
   return {
+    ...builder,
     Query: {
+      ...builder.Query,
       manualProcesses: (_parent, _args, context) =>
         manualProcesses.listManualProcesses(context.getActor()),
       manualProcessRun: (_parent, { id }, context) => loaders(context).manualRun.load(id),
@@ -46,6 +51,7 @@ export function createResolvers(
       processes: () => ({}),
     },
     ProcessesMutations: {
+      ...builder.ProcessesMutations,
       startScreenRun: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["ScreenRunStartPayload"]>(
           () =>
@@ -91,15 +97,26 @@ export function createResolvers(
     },
     Task: {
       processRun: ({ id }, _args, context) => loaders(context).run.load(id),
-      approval: async ({ id }, _args, context) => {
+      approval: async ({ id, resultForm }, _args, context): Promise<TaskApprovalView | null> => {
         const subject = (await loaders(context).run.load(id))?.approval;
-        if (!subject) return null;
-        const found = await loaders(context).approvalRecord.load(subject);
-        return found ?? UNREADABLE_TASK_APPROVAL;
+        return subject ? { taskId: id, subject, decidesItems: resultForm?.kind === "items" } : null;
       },
     },
     TaskApproval: {
-      recordType: ({ recordType }) => (recordType === null ? null : publicRecordType(recordType)),
+      recordType: async ({ subject }, _args, context) =>
+        (await loaders(context).approvalRecord.load(subject))
+          ? publicRecordType(subject.recordType)
+          : null,
+      recordId: async ({ subject }, _args, context) =>
+        (await loaders(context).approvalRecord.load(subject))?.recordId ?? null,
+      descriptionMarkdown: async ({ subject }, _args, context) =>
+        (await loaders(context).approvalRecord.load(subject))?.descriptionMarkdown ?? null,
+      attachments: async ({ subject }, _args, context) =>
+        (await loaders(context).approvalRecord.load(subject))?.attachments ?? null,
+      openPage: async ({ subject }, _args, context) =>
+        (await loaders(context).approvalRecord.load(subject))?.openPage ?? null,
+      items: async ({ taskId, decidesItems }, _args, context) =>
+        decidesItems ? ((await decisionItems(context).rows.load(taskId))?.items ?? []) : [],
     },
     ManualProcess: {
       layout: ({ layout }) => toEnum(layout),

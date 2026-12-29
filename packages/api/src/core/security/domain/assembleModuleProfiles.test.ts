@@ -274,6 +274,21 @@ it("refuses a grant added to a built-in profile giving every field of the module
   );
 });
 
+it("keeps a module profile's core grants from its manifest", () => {
+  const readBankAccounts = {
+    key: "acme.fleet.bank_account.read.all",
+    object: "bank_account",
+    actions: ["read"],
+    scope: "all",
+  };
+
+  const profiles = assembleFleetProfiles([
+    { ...dispatcher, grants: [], coreGrants: [readBankAccounts] },
+  ]);
+
+  expect(profiles["acme.fleet.DISPATCHER"]?.grants).toEqual([readBankAccounts]);
+});
+
 function assembleFleetProfiles(profiles: unknown) {
   return assembleProfiles([{ ...fleet, permissions: { profiles } }], []);
 }

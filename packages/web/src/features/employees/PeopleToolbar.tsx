@@ -1,5 +1,6 @@
 import { MAX_LIST_FILTERS } from "@getbroccoli/web-sdk/pages";
 import { Button, type FilterChip, type FilterField } from "@getbroccoli/web-sdk/ui";
+import type { ReactNode } from "react";
 
 import { t } from "@/i18n";
 import { SEARCH_MAX_LENGTH } from "@/lib/listPage";
@@ -15,6 +16,8 @@ type Props = {
   /** Whether People hides its custom field columns because they did not load. */
   customFieldsFailed: boolean;
   onRetryCustomFields: () => void;
+  /** The toolbar's right side, which the chips take beside them. */
+  actions?: ReactNode;
 };
 
 /** The left of the People toolbar: the filter field, which also searches, and a retry for missing columns. */
@@ -26,6 +29,7 @@ export function PeopleToolbar({
   onFilterChange,
   customFieldsFailed,
   onRetryCustomFields,
+  actions,
 }: Props) {
   return (
     <>
@@ -39,6 +43,7 @@ export function PeopleToolbar({
           onFind: (text) => onQueryChange(text?.slice(0, SEARCH_MAX_LENGTH)),
           label: (text) => t("people.search.find", { text }),
         }}
+        trailing={actions}
       />
       {customFieldsFailed && (
         <p

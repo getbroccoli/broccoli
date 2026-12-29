@@ -13,6 +13,7 @@ export function employeeResolvers(
   return {
     avatarUrl: ({ avatarFileId }) => avatarFileId && avatarUrl(avatarFileId),
     startDate: (employee, _args, context) => loaders(context).startDate.load(employee.id),
+    endDate: (employee, _args, context) => loaders(context).endDate.load(employee.id),
     fields: (employee, _args, context) => loaders(context).fields.load(employee.id),
     managerId: async (employee, _args, context) =>
       (await loaders(context).manager.load(employee.id))?.id ?? null,
@@ -59,3 +60,13 @@ const PERMITS = {
   request: "ALLOWED_WITH_APPROVAL",
   refused: "NOT_ALLOWED",
 } as const;
+
+/** A department group's department, null for the employees in none. */
+export function departmentGroupResolvers(
+  loaders: (context: GraphqlContext) => EmployeeLoaders,
+): NonNullable<Resolvers["EmployeeDepartmentGroup"]> {
+  return {
+    department: ({ departmentId }, _args, context) =>
+      departmentId ? loaders(context).department.load(departmentId) : null,
+  };
+}

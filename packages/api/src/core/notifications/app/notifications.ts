@@ -15,11 +15,18 @@ import type { ProcessActionRegistration, ProcessActionRegistrations } from "../.
 import { type EmailTemplate, MailRefusedError, senderName } from "../../../integrations/mail";
 import { ModuleEmailRefusedError } from "../domain";
 import type { NotificationPeoplePort } from "../ports";
+import { sendPageMail } from "./pageActionMail";
+import { MAX_NOTIFY_RECIPIENTS, personFieldRegistered, readRecordPeople } from "./recipientFields";
 import type { NotifyParams } from "./registrations";
 
 /** An email a module registers for its records, by key, such as "tasks.task_assigned". */
 export interface NotificationEmailTemplateRegistration<Values> {
   template: EmailTemplate<Values & NotificationEmailContext>;
+  /**
+   * The template's record type. Page mail refuses a notice about another type. A registration a
+   * process step built by hand may leave it out; the send job still drops a mismatched record.
+   */
+  recordType?: string;
   /**
    * The record as it is now for this recipient, and who the email comes from; null drops it, when
    * the record is gone or the recipient may no longer see it.
@@ -54,12 +61,6 @@ export interface NotificationService extends Notifications {
 }
 
 /**
- * One step queues every job in the run's transaction, so this bounds that transaction and its
- * mail burst.
- */
-const MAX_NOTIFY_RECIPIENTS = 200;
-
-/**
  * A notify step says who to tell and with which email; the send job is the only place that knows
  * about email, so another channel later changes no process.
  */
@@ -72,7 +73,8 @@ export function createNotifications(dependencies: NotificationsDependencies): No
   };
 }
 
-function notificationsHandle({ jobs }: NotificationsDependencies): Notifications {
+function notificationsHandle(dependencies: NotificationsDependencies): Notifications {
+  const { jobs } = dependencies;
   return {
     trusted: (tx) => ({
       async notify({ recipientEmployeeId, byEmployeeId, emailTemplateKey, record, key }) {
@@ -87,6 +89,9 @@ function notificationsHandle({ jobs }: NotificationsDependencies): Notifications
         }
         return outcome;
       },
+    }),
+    forPageAction: (ctx, tx) => ({
+      notify: (notice) => sendPageMail(dependencies, ctx, tx, notice),
     }),
   };
 }
@@ -177,21 +182,17 @@ async function resolveRecipients(
   recipient: NotifyParams["recipient"],
   capabilities: RecordProcessCapabilities | undefined,
 ): Promise<(string | null)[]> {
-  if (recipient.kind === "record_employee") {
-    if (!capabilities?.readEmployees || !capabilities.employeeFields?.includes(recipient.field)) {
-      throw new Error(`A ${run.recordType} has no employee field ${recipient.field}`);
-    }
-    const employees = await capabilities.readEmployees(tx, run.recordId, [recipient.field]);
-    return [employees?.[recipient.field] ?? null];
+  if (!personFieldRegistered(capabilities, recipient)) {
+    throw new Error(processFieldError(run.recordType, recipient));
   }
-  if (
-    !capabilities?.readEmployeeLists ||
-    !capabilities.employeeListFields?.includes(recipient.field)
-  ) {
-    throw new Error(`A ${run.recordType} has no person-list field ${recipient.field}`);
-  }
-  const lists = await capabilities.readEmployeeLists(tx, run.recordId, [recipient.field]);
-  return [...new Set(lists?.[recipient.field] ?? [])];
+  return readRecordPeople(tx, run.recordId, recipient, capabilities);
+}
+
+/** The process step's own refusal: a page action words the same miss differently. */
+function processFieldError(recordType: string, recipient: NotifyParams["recipient"]): string {
+  return recipient.kind === "record_employee"
+    ? `A ${recordType} has no employee field ${recipient.field}`
+    : `A ${recordType} has no person-list field ${recipient.field}`;
 }
 
 /** Who made the change the triggering event names, if anyone. */

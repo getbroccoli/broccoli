@@ -1,3 +1,4 @@
+import type { Tx } from "@getbroccoli/sdk/db";
 import type { RecordType } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
@@ -12,37 +13,36 @@ export interface TaskApprovalSubjectKey {
  * to its own page. Only a record the reader may read gets one.
  */
 export interface TaskApprovalRecord extends TaskApprovalSubjectKey {
+  /** The record's title as the port reads it; null when it has none or the reader cannot open it. */
+  title?: string | null;
   /** Markdown describing the record to this reader; null when it has none. */
   descriptionMarkdown: string | null;
   /** The record's attachments, as a viewer who may not change it; null when its type has none. */
   attachments: { recordType: RecordType; recordId: string; canChange: false } | null;
   /** A link opening the record's own page; null when no single page opens it. */
   openPage: { label: string; path: string } | null;
+  /** Short notes for the approver. Empty when the type has none or this read is titles only. */
+  notes?: readonly string[];
 }
 
 /**
- * A task panel's approval subject; every field is null when the reader cannot read the record or it
- * is gone, so the task still shows its own header and request text.
+ * How much of each record a read fills: the whole subject, an item without its attachments, or the
+ * title alone.
  */
-export type TaskApprovalSubject = TaskApprovalRecord | UnreadableTaskApproval;
-
-/** What an approval shows when its subject is unreadable; the task's own fields stay as they are. */
-export type UnreadableTaskApproval = {
-  [Field in keyof TaskApprovalRecord]: null;
-};
-
-/** What an approval shows when its subject is unreadable. */
-export const UNREADABLE_TASK_APPROVAL: UnreadableTaskApproval = {
-  recordType: null,
-  recordId: null,
-  descriptionMarkdown: null,
-  attachments: null,
-  openPage: null,
-};
+export type TaskApprovalRecordView = "WHOLE_SUBJECT" | "ITEM" | "TITLE_ONLY";
 
 /** The approval subject of each of a record type's records `ctx` may read, by record id. */
 export type ReadTaskApprovalRecords = (
   ctx: SecurityContext,
   recordType: RecordType,
   ids: readonly string[],
+  view?: TaskApprovalRecordView,
 ) => Promise<Map<string, TaskApprovalRecord>>;
+
+/** The existing approval items `ctx` may read while deciding in `tx`, with its reporting line read in `tx`. */
+export type ReadApprovalItemIds = (
+  ctx: SecurityContext,
+  tx: Tx,
+  recordType: RecordType,
+  ids: readonly string[],
+) => Promise<Set<string>>;

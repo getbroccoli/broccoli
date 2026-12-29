@@ -1,12 +1,16 @@
 import { useQuery } from "@apollo/client/react";
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 
+import { recordListsRevision } from "@/apollo";
+
 import {
   CreateLabelDocument,
+  DocumentListDocument,
   LabelRecordCountsDocument,
   LabelsDocument,
   PageRecordDocument,
   RecordHistoryDocument,
+  RecordListGroupsDocument,
   RecordListRowsDocument,
   SetRecordLabelsDocument,
   UpdateLabelDocument,
@@ -34,12 +38,19 @@ export function useUpdateLabel() {
 
 export function useSetRecordLabels() {
   return usePayloadMutation(SetRecordLabelsDocument, {
-    update: writeRecordLabels,
+    update: (cache, info, context) => {
+      writeRecordLabels(cache, info, context);
+      if (info.data && !info.data.setRecordLabels.error) {
+        recordListsRevision(recordListsRevision() + 1);
+      }
+    },
     // These results include server-computed fields, filters, history or counts.
     refetch: [
       PageRecordDocument,
       RecordListRowsDocument,
+      RecordListGroupsDocument,
       RecordHistoryDocument,
+      DocumentListDocument,
       LabelRecordCountsDocument,
     ],
     awaitRefetch: false,

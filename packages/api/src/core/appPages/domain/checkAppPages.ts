@@ -1,5 +1,7 @@
+import { z } from "zod";
 import type { AppPageDeclaration, PageActionRegistration } from "@getbroccoli/sdk/module";
 import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
+import type { ModulePermissions } from "@getbroccoli/sdk/security";
 import type { PageActionBinding, PageElement, PageSpec } from "@getbroccoli/web-sdk/pages";
 
 import {
@@ -9,6 +11,7 @@ import {
   pageRecordChecks,
   type PageRecordChecks,
   type PortOf,
+  stateFieldProblem,
   UNREACHED,
 } from "../../processes";
 import { editableFieldsOf } from "../../records";
@@ -21,31 +24,36 @@ import {
   type PathSegment,
 } from "../../../utils";
 import { addressShapeOf, paramNamesOf } from "./appPagePath";
+import { createRecordProblem } from "./createRecordProblem";
 import { pagePatternProblem } from "./pagePatternProblem";
+import { tabLinkProblem } from "./tabLinks";
 
 /** A module as the check reads it: its record types, the app pages it declares and the page actions it registers. */
 export interface AppPageModule extends PageModule {
   appPages?: readonly AppPageDeclaration[];
   pageActions?: Readonly<Record<string, PageActionRegistration<unknown>>>;
+  permissions?: ModulePermissions;
 }
 
-/** A param that addresses a record: by its id, or by the value of `field`. */
+/** A param that addresses a record: by its id, or by the value of `field`; with `many`, records by their ids. */
 export interface RecordParam {
   recordType: string;
   field: string | null;
+  many: boolean;
   /** What the record type is called, as a link to one of its records names it. */
   label: string;
 }
 
-/** Reads the fields a record type's updates may change, if its module reaches it. */
-type EditableFieldsOf = (recordType: string) => readonly string[];
+/** Whether a record type's updates may change the field, if its module reaches the type; a custom field's save checks its rights itself. */
+type Editable = (recordType: string, field: string) => boolean;
+type AppPageMenu = NonNullable<AppPageDeclaration["menu"]>;
 
 /** A module's app page as checked at startup, with its path and spec parsed. */
 export interface CheckedAppPage {
   moduleId: string;
   path: string;
   segments: readonly PathSegment[];
-  menu: NonNullable<AppPageDeclaration["menu"]> | null;
+  menu: Omit<AppPageMenu, "section"> | null;
   /** The params that address a record, by name; the other params are plain text. */
   recordParams: Readonly<Record<string, RecordParam>>;
   spec: PageSpec;
@@ -55,27 +63,29 @@ export interface CheckedAppPage {
  * Refuses, naming the module and its page or element, an app page that could not open: a path
  * Broccoli cannot route or another page already answers, a menu entry on a page with params, a
  * param that cannot find its record, a spec the catalog refuses, or a button opening a page or
- * calling an action its module lacks. Returns the pages checked.
+ * calling an action its module lacks, or a tab opening a page it cannot. Returns the pages checked.
  */
 export function checkAppPages(modules: readonly AppPageModule[]): CheckedAppPage[] {
   const checksFor = pageRecordChecks(modules);
   const shapes = new Map<string, { moduleId: string; path: string }>();
   return checkEach(modules, (module) => {
     const refuse = (reason: string) => moduleProblem(module.id, reason);
+    const checks = checksFor(module);
     const problems = collectProblems();
     // One more dot would let a module whose id extends this one's register the same name.
     problems.check(() =>
-      checkEach(Object.keys(module.pageActions ?? {}), (name) => {
+      checkEach(Object.entries(module.pageActions ?? {}), ([name, action]) => {
         if (!isNamespacedBy(module.id, name)) {
           throw refuse(`registers page action ${name}, which must be named ${module.id}.<name>`);
         }
+        const reason = shownWhenProblem(action, checks.portOf);
+        if (reason) throw refuse(`registers page action ${name} ${reason}`);
       }),
     );
-    const checks = checksFor(module);
     const pages =
       problems.check(() =>
         checkEach(module.appPages ?? [], (page) => {
-          const checked = checkedPage(module.id, page, checks);
+          const checked = checkedPage(module.id, module.permissions, page, checks);
           if (typeof checked === "string") throw refuse(`page ${page.path} ${checked}`);
           const shape = addressShapeOf(checked.segments);
           const taken = shapes.get(shape);
@@ -90,39 +100,95 @@ export function checkAppPages(modules: readonly AppPageModule[]): CheckedAppPage
       ) ?? [];
     // A binding names the module's other pages, so it is checked once every page passed.
     problems.throwIfAny();
-    checkBindings(pages, module.pageActions ?? {}, refuse);
+    checkBindings(module, pages, refuse);
     return pages;
   }).flat();
 }
 
 function checkBindings(
+  { id, pageActions = {}, permissions }: AppPageModule,
   pages: readonly CheckedAppPage[],
-  actions: Readonly<Record<string, unknown>>,
   refuse: (reason: string) => Error,
 ): void {
   const paramsByPath = new Map(pages.map((page) => [page.path, paramNamesOf(page.segments)]));
   checkEach(pages, (page) => {
-    const reason = bindingsProblem(page.spec, paramsByPath, (name) => Object.hasOwn(actions, name));
+    const reason =
+      bindingsProblem(page.spec, paramsByPath, (name) => Object.hasOwn(pageActions, name)) ??
+      tabLinkProblem(page.spec, pages, (name) => declaresProfile(id, name, permissions));
     if (reason) throw refuse(`page ${page.path} ${reason}`);
   });
 }
 
 function checkedPage(
   moduleId: string,
+  permissions: ModulePermissions | undefined,
   page: AppPageDeclaration,
-  { canonicalId, capabilityOn, portOf, registrationOf, takesCustomFields }: PageRecordChecks,
+  { canonicalId, capabilityOn, portOf, registrationOf, takesCustomField }: PageRecordChecks,
 ): CheckedAppPage | string {
   const segments = parseAppPagePath(page.path);
   if (typeof segments === "string") return segments;
   if (page.frame !== "app") return `has frame ${String(page.frame)}, which is not app`;
   const names = paramNamesOf(segments);
   if (page.menu && names.length > 0) return "has a menu entry, but its path has params";
-  if (page.menu && page.menu.position === undefined) return "has a menu entry without a position";
-  const menuReason = menuProblem(page.menu);
-  if (menuReason) return menuReason;
+  const menu = checkedMenu(page.menu, moduleId, permissions);
+  if (typeof menu === "string") return menu;
+  const recordParams = checkedRecordParams(names, page.params, portOf);
+  if (typeof recordParams === "string") return recordParams;
+  const spec = checkPageSpec(page, "app", portOf, canonicalId, capabilityOn, takesCustomField);
+  if (typeof spec === "string") return spec;
+  const patternReason = pagePatternProblem(spec, portOf);
+  if (patternReason) return patternReason;
+  const saveReason = unsaveableFieldProblem(
+    spec,
+    (recordType, field) =>
+      editableFieldsIn(registrationOf(recordType)).includes(field) ||
+      takesCustomField(recordType, field),
+    portOf,
+  );
+  if (saveReason) return saveReason;
+  const createReason = createRecordProblem(spec, registrationOf);
+  if (createReason) return createReason;
+  return {
+    moduleId,
+    path: page.path,
+    segments,
+    menu,
+    recordParams,
+    spec,
+  };
+}
+
+/**
+ * Why an action's record state cannot be read: a record id param its params lack, a record type its
+ * module does not reach, or a field that is missing or cannot decide.
+ */
+function shownWhenProblem(
+  { shownWhen, params }: PageActionRegistration<unknown>,
+  portOf: PortOf,
+): string | null {
+  if (!shownWhen) return null;
+  const { recordType, recordIdParam, field } = shownWhen;
+  if (params instanceof z.ZodObject && !Object.hasOwn(params.shape, recordIdParam)) {
+    return `shown by the record its param ${recordIdParam} names, which its params lack`;
+  }
+  const port = portOf(recordType);
+  if (!port) return `shown by a record of type ${recordType}, ${UNREACHED}`;
+  return port.fields.some(({ name }) => name === field)
+    ? stateFieldProblem(port, shownWhen)
+    : `shown while field ${field} holds values, which ${recordType} does not describe`;
+}
+
+function checkedRecordParams(
+  names: readonly string[],
+  params: AppPageDeclaration["params"],
+  portOf: PortOf,
+): Record<string, RecordParam> | string {
   const recordParams: Record<string, RecordParam> = {};
-  for (const [name, { recordType, field }] of Object.entries(page.params ?? {})) {
+  for (const [name, { recordType, field, many = false }] of Object.entries(params ?? {})) {
     if (!names.includes(name)) return `has param ${name}, which its path does not name`;
+    if (many && field !== undefined) {
+      return `lists param ${name} by field ${field}, which a param listing records cannot; it lists them by id`;
+    }
     const port = portOf(recordType);
     if (!port) return `has param ${name} of record type ${recordType}, ${UNREACHED}`;
     const found =
@@ -133,49 +199,62 @@ function checkedPage(
       );
     if (!found)
       return `finds param ${name} by field ${field}, which is no filterable text field of ${recordType}`;
-    recordParams[name] = { recordType, field: field ?? null, label: port.label };
+    recordParams[name] = { recordType, field: field ?? null, many, label: port.label };
   }
-  const spec = checkPageSpec(page, "app", portOf, canonicalId, capabilityOn, takesCustomFields);
-  if (typeof spec === "string") return spec;
-  const patternReason = pagePatternProblem(spec, portOf);
-  if (patternReason) return patternReason;
-  const saveReason = unsaveableFieldProblem(
-    spec,
-    (recordType) => editableFieldsIn(registrationOf(recordType)),
-    portOf,
-  );
-  if (saveReason) return saveReason;
-  return {
-    moduleId,
-    path: page.path,
-    segments,
-    menu: checkedMenu(page.menu),
-    recordParams,
-    spec,
-  };
+  return recordParams;
 }
 
-/** The menu entry with its icon only when it is a string, since an older or untyped package may send anything. */
-function checkedMenu(menu: AppPageDeclaration["menu"]): CheckedAppPage["menu"] {
+/** Whether the module declares `name` among its own profiles, keyed `<module id>.<name>`. */
+function declaresProfile(
+  moduleId: string,
+  name: string,
+  permissions: ModulePermissions | undefined,
+): boolean {
+  return permissions?.profiles?.some(({ key }) => key === `${moduleId}.${name}`) ?? false;
+}
+
+function checkedMenu(
+  menu: AppPageDeclaration["menu"],
+  moduleId: string,
+  permissions: ModulePermissions | undefined,
+): CheckedAppPage["menu"] | string {
   if (!menu) return null;
-  const { label, position, icon } = menu;
-  return typeof icon === "string" ? { label, position, icon } : { label, position };
+  const { label, position, icon, section = "MAIN", requiresProfile } = menu;
+  if (position === undefined) return "has a menu entry without a position";
+  if (typeof label !== "string") return "has a menu entry with a non-string label";
+  const reason = menuProblem(menu);
+  if (reason) return reason;
+  if (section !== "MAIN" && section !== "MANAGEMENT") {
+    return "has a menu entry whose section is not MAIN or MANAGEMENT";
+  }
+  if (section === "MANAGEMENT" && requiresProfile === undefined) {
+    return "has a menu entry in section MANAGEMENT without requiresProfile";
+  }
+  if (requiresProfile !== undefined) {
+    if (typeof requiresProfile !== "string")
+      return "has a menu entry with a non-string requiresProfile";
+    if (!declaresProfile(moduleId, requiresProfile, permissions)) {
+      return "has a menu entry whose requiresProfile does not name a profile declared by the module";
+    }
+  }
+  return {
+    label,
+    position,
+    ...(icon === undefined ? {} : { icon }),
+    ...(requiresProfile === undefined ? {} : { requiresProfile }),
+  };
 }
 
 /**
  * Why a form that saves each change cannot save: one of its fields is not one the record type's
  * updates change, so the save would be refused after the person saw their own edit.
  */
-function unsaveableFieldProblem(
-  spec: PageSpec,
-  editableFields: EditableFieldsOf,
-  portOf: PortOf,
-): string | null {
+function unsaveableFieldProblem(spec: PageSpec, editable: Editable, portOf: PortOf): string | null {
   for (const [key, element] of Object.entries(spec.elements)) {
     const named = savedFieldsOf(element);
     if (!named) continue;
     const { recordType, fields, prop } = named;
-    const field = fields.find((name) => !editableFields(recordType).includes(name));
+    const field = fields.find((name) => !editable(recordType, name));
     if (field === undefined) continue;
     const label = portOf(recordType)?.label ?? recordType;
     return `element ${key} ${prop} for field ${field}, which ${label}'s updates can't change`;
@@ -183,9 +262,9 @@ function unsaveableFieldProblem(
   return bulkKindProblem(spec, portOf);
 }
 
-const BULK_SET_KINDS = ["choice", "person", "date", "boolean"];
+const BULK_SET_KINDS = ["choice", "person", "date", "boolean", "link"];
 
-/** Why a list's bulk bar cannot set a field: only choice, person, date and checkbox fields have a menu. */
+/** Why a list's bulk bar cannot set a field: only choice, person, date, checkbox and link fields have a menu. */
 function bulkKindProblem(spec: PageSpec, portOf: PortOf): string | null {
   for (const [key, element] of Object.entries(spec.elements)) {
     if (element.type !== "RecordList") continue;
@@ -195,7 +274,7 @@ function bulkKindProblem(spec: PageSpec, portOf: PortOf): string | null {
       (name) => !BULK_SET_KINDS.includes(described.find((one) => one.name === name)?.kind ?? ""),
     );
     if (field !== undefined)
-      return `element ${key} sets bulkSetFields for field ${field}, which is no choice, person, date or checkbox field`;
+      return `element ${key} sets bulkSetFields for field ${field}, which is no choice, person, date, checkbox or link field`;
   }
   return null;
 }
@@ -238,12 +317,13 @@ function bindingProblem(
   paramsByPath: ReadonlyMap<string, readonly string[]>,
   registered: (action: string) => boolean,
 ): string | null {
-  if (binding.action === "call") {
-    const { name, then } = binding.params;
-    if (!registered(name)) return `calls action ${name}, which its module does not register`;
-    return then ? navigateProblem(then.navigate, paramsByPath) : null;
+  if (binding.action === "navigate") return navigateProblem(binding.params, paramsByPath);
+  if (binding.action !== "call" && binding.action !== "createRecord") return null;
+  if (binding.action === "call" && !registered(binding.params.name)) {
+    return `calls action ${binding.params.name}, which its module does not register`;
   }
-  return binding.action === "navigate" ? navigateProblem(binding.params, paramsByPath) : null;
+  const { then } = binding.params;
+  return then ? navigateProblem(then.navigate, paramsByPath) : null;
 }
 
 function navigateProblem(

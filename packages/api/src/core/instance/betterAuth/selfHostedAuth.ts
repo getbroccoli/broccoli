@@ -3,7 +3,7 @@ import type { Logger } from "@getbroccoli/sdk";
 import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 
-import { createBetterAuth, fixedAuth, type AuthSource } from "../../auth";
+import { createBetterAuth, fixedAuth, passwordChangeLogPlugin, type AuthSource } from "../../auth";
 import type { AddApprovedPeople, PasswordResetEmailService, SetupDemo } from "../app";
 import { demoPlugin } from "./demoPlugin";
 import { setupPlugin } from "./setupPlugin";
@@ -44,8 +44,9 @@ export function selfHostedAuth({
           addApprovedPeople,
           publicUrl: options.publicUrl,
         }),
-        demoPlugin(options.orm, transact, demo.deleteAllEmployees),
+        demoPlugin(options.orm, transact, demo.clearWorkspace),
         ...plugins,
+        passwordChangeLogPlugin({ logger: options.logger, mode: "self_hosted" }),
       ],
     }),
   );

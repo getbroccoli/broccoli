@@ -4,13 +4,13 @@ import { onTestFinished } from "vitest";
 
 import { approveReviewedImport } from "./approveReviewedImport";
 import { startFakeResend } from "./fakeResend";
-import { TestEnv, TEST_OWNER } from "./testEnv";
+import { TestEnv, TEST_OWNER, type TestEnvOptions } from "./testEnv";
 
 /** A real password owner, signed in after setup, with a local mail provider. */
-export async function startMailTestEnv() {
+export async function startMailTestEnv(options: Pick<TestEnvOptions, "modules"> = {}) {
   const resend = await startFakeResend();
   onTestFinished(() => resend.stop());
-  const env = await TestEnv.start({ resendApiUrl: resend.url });
+  const env = await TestEnv.start({ ...options, resendApiUrl: resend.url });
   onTestFinished(() => env.stop());
   const owner = await env.startSetupAtImport();
   assert.deepEqual(await (await approveReviewedImport(owner)).json(), {

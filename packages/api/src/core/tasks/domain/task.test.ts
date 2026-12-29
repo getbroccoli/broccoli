@@ -46,6 +46,50 @@ test.each([
   ).toThrowError(expect.objectContaining({ code: "CONFLICT", message }));
 });
 
+test("marks a task done for its assignee, recording the decider and keeping the assignee", () => {
+  const task = taskIn("to_do", resultForm);
+  const now = new Date("2026-11-09T12:00:00Z");
+  const decider = "00000000-0000-4000-8000-000000000005";
+
+  const done = task.markDoneFor(decider, now, { code: "yes", comment: " On leave " });
+
+  expect(done).toMatchObject({
+    status: "done",
+    doneAt: now,
+    doneByEmployeeId: decider,
+    assigneeEmployeeId: task.assigneeEmployeeId,
+    result: { code: "yes", comment: "On leave" },
+  });
+  expect(task.status).toBe("to_do");
+});
+
+test.each([
+  ["done", "This task is already done."],
+  ["cancelled", "This task was cancelled."],
+] as const)("refuses to mark a %s task done for its assignee", (status, message) => {
+  const task = taskIn(status, resultForm);
+
+  expect(() =>
+    task.markDoneFor("00000000-0000-4000-8000-000000000005", new Date("2026-11-09T12:00:00Z"), {
+      code: "yes",
+      comment: null,
+    }),
+  ).toThrowError(expect.objectContaining({ code: "CONFLICT", message }));
+});
+
+test("checks the result when marking a task done for its assignee", () => {
+  const task = taskIn("to_do", resultForm);
+
+  expect(() =>
+    task.markDoneFor("00000000-0000-4000-8000-000000000005", new Date("2026-11-09T12:00:00Z"), {
+      code: "no",
+      comment: null,
+    }),
+  ).toThrowError(
+    expect.objectContaining({ code: "INVALID_INPUT", message: "Add a comment to this result." }),
+  );
+});
+
 test("cancels a task to do with a reason", () => {
   const task = taskIn("to_do");
   const original = { ...task };

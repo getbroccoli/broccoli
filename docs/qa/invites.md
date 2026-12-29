@@ -36,6 +36,11 @@ A manual check of inviting people from People, by email and by copied link, and 
 - [ ] The Sign-in column shows "Pending · expires in 7 days" for both.
 - [ ] Inviting a pending person again shows "gets a new link; the old one stops working"; afterwards the old link shows "This invite link no longer works".
 
+## Address only this computer can open
+
+- [ ] At `http://localhost:…` without `SELF_HOSTED_PUBLIC_URL`, the invite dialog, every dialog that shows links to copy (from People, a person's panel and setup) and setup's invite page say that invites open at that address, which only works on this computer, and link to setting SELF_HOSTED_PUBLIC_URL. In the invite dialog and setup's page the warning comes before the people and choices. Inviting still works.
+- [ ] With an address others can open in `SELF_HOSTED_PUBLIC_URL`, the warning is absent, also in a browser at `localhost`.
+
 ## By email (SMTP to Mailpit in Settings)
 
 - [ ] On a fresh `pnpm dev` instance, Invite offers email delivery without first visiting Settings.
@@ -74,7 +79,8 @@ On a managed workspace created through the website, inviting a real mailbox you 
 - [ ] The invite arrives from "<your name> via Broccoli" at `noreply@notifications.getbroccoli.com`, with no reply-to, in the same layout with the Broccoli mark loaded from the workspace's address, and the message headers show SPF, DKIM and DMARC passing.
 - [ ] Its link opens the invite page on the workspace's own address; joining works as above.
 - [ ] Signed out, `/login` offers "Forgot password?" under the email form; the invited person gets the reset email from "Broccoli" and the new password works.
-- [ ] The owner's own address gets no reset email: the owner signs in through the accounts service.
+- [ ] The invited person changes their password from the profile menu: a wrong current password is refused, a right one succeeds and keeps them signed in.
+- [ ] Signed out, `/login` offers "Forgot password?" under the email form; the owner's own address gets the reset email, the link sets a first password, and the owner signs in with that password or the accounts service.
 
 ## Removing
 

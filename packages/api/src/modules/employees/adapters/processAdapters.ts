@@ -1,8 +1,11 @@
 import { ApplicationError } from "@getbroccoli/sdk";
 import { addDays, type CalendarDate } from "@getbroccoli/sdk/dates";
+import { ormOf } from "@getbroccoli/sdk/db";
+import { and, asc, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import type { BankHolidays } from "@getbroccoli/sdk/bankHolidays";
+import { userPermissionProfiles } from "../../../core/security";
 
 import {
   type IsWorkingDay,
@@ -12,7 +15,8 @@ import {
   workingDaysOf,
 } from "../../../core/processes";
 import { employeeDirectory } from "../app";
-import { employmentRepository } from "../db";
+import { employees as employeesTable, employmentRepository } from "../db";
+import { hasLeftBefore } from "../domain";
 
 /** Processes read people through this: whom a run is about, their managers and the owner. */
 export function createPeopleAdapter({ employees }: { employees: Employees }): PeoplePort {
@@ -27,9 +31,44 @@ export function createPeopleAdapter({ employees }: { employees: Employees }): Pe
         ]),
       );
     },
-    readManagersOn: (tx, { employeeIds, date }) =>
-      employmentRepository(tx).findManagerIds(employeeIds, date),
+    async readManagersOn(tx, { employeeIds, date }) {
+      const employments = employmentRepository(tx);
+      const managersAbove = await employments.findManagersAbove(employeeIds, date);
+      const periods = await employments.findPeriods([
+        ...new Set([...managersAbove.values()].flat()),
+      ]);
+      return new Map(
+        [...managersAbove].flatMap(([employeeId, managerIds]) => {
+          const employed = managerIds.find((id) => !hasLeftBefore(date, periods.get(id)));
+          return employed ? [[employeeId, employed] as const] : [];
+        }),
+      );
+    },
     readOwner: (tx) => employeeDirectory(tx).ownersEmployeeId(),
+    async readOtherAdmins(tx, { excluding, date }) {
+      const rows = await ormOf(tx)
+        .select({ id: employeesTable.id })
+        .from(employeesTable)
+        .innerJoin(userPermissionProfiles, eq(userPermissionProfiles.userId, employeesTable.userId))
+        .where(
+          and(
+            eq(userPermissionProfiles.profile, "ADMIN"),
+            excluding ? ne(employeesTable.id, excluding) : undefined,
+          ),
+        )
+        .orderBy(asc(employeesTable.createdAt), asc(employeesTable.id));
+      const adminIds = rows.map(({ id }) => id);
+      const periods = await employmentRepository(tx).findPeriods(adminIds);
+      return adminIds.filter((id) => !hasLeftBefore(date, periods.get(id)));
+    },
+    async readPeopleWhoCanSignIn(tx, employeeIds) {
+      if (employeeIds.length === 0) return new Set();
+      const rows = await ormOf(tx)
+        .select({ id: employeesTable.id })
+        .from(employeesTable)
+        .where(and(inArray(employeesTable.id, [...employeeIds]), isNotNull(employeesTable.userId)));
+      return new Set(rows.map(({ id }) => id));
+    },
   };
 }
 
@@ -83,7 +122,7 @@ function isBankHolidayIn(
     if (!calendar) return false;
     const days = holidays.get(calendar) ?? [];
     const year = date.slice(0, 4);
-    // Every UK calendar has bank holidays each year: none means the data ends before it.
+    // Every calendar has holidays each year: none means the data ends before it.
     if (!days.some((holiday) => holiday.date.startsWith(year))) {
       throw new ApplicationError("CONFLICT", `No bank holidays are known for ${year}.`);
     }

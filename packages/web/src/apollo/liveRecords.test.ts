@@ -2,88 +2,25 @@ import { ApolloClient, ApolloLink, gql, InMemoryCache } from "@apollo/client";
 import { delay, of } from "rxjs";
 import { expect, it, vi } from "vitest";
 
-import { markRecordsStale } from "./liveRecords";
+import { agentActivityRevision, markRecordsStale, recordListsRevision } from "./liveRecords";
+import { readAfterReconnect } from "./readAfterReconnect";
 
-const PANEL = gql`
-  query Panel {
-    employee(id: "amira") {
-      id
-      jobTitle
-    }
-  }
-`;
-const LIST = gql`
-  query List {
-    employees {
-      id
-      jobTitle
-    }
-  }
-`;
-const TIME_OFF = gql`
-  query TimeOff {
-    employee(id: "amira") {
-      id
-      timeOff {
-        id
-      }
-    }
-  }
-`;
-const LOCATIONS = gql`
-  query Locations {
-    locations {
-      id
-      name
-    }
-  }
-`;
-const TASK_PAGE = gql`
-  query TaskPage {
-    taskPage(taskId: "task-1") {
-      task {
-        id
-        status
-      }
-    }
-  }
-`;
-const PAGE_RECORD = gql`
-  query PageRecord {
-    recordsByIds(recordType: "employee", ids: ["amira"]) {
-      id
-      recordType
-      title
-      valuesJson
-      access {
-        canUpdate
-      }
-    }
-  }
-`;
-const HISTORY = gql`
-  query RecordHistory {
-    recordHistory(recordType: "EMPLOYEE", recordId: "amira") {
-      edges {
-        node {
-          id
-        }
-      }
-    }
-  }
-`;
-const AGENT_ACTIVITY = gql`
-  query YourAgentActivity {
-    myAgentActivity(first: 3) {
-      edges {
-        node {
-          id
-          tool
-        }
-      }
-    }
-  }
-`;
+const PANEL = gql(`query Panel { employee(id: "amira") { id jobTitle } }`);
+const LIST = gql(`query List { employees { id jobTitle } }`);
+const TIME_OFF = gql(`query TimeOff { employee(id: "amira") { id timeOff { id } } }`);
+const LOCATIONS = gql(`query Locations { locations { id name } }`);
+const COMPANY_CURRENCY = gql(`query CompanyCurrency { company { id currency } }`);
+const RECORD_TYPES = gql(`query RecordTypes { recordTypes { recordType } }`);
+const TASK_PAGE = gql(`query TaskPage { taskPage(taskId: "task-1") { task { id status } } }`);
+const PAGE_RECORD = gql(
+  `query PageRecord { recordsByIds(recordType: "employee", ids: ["amira"]) { id recordType title valuesJson access { canUpdate } } }`,
+);
+const HISTORY = gql(
+  `query RecordHistory { recordHistory(recordType: "EMPLOYEE", recordId: "amira") { edges { node { id } } } }`,
+);
+const AGENT_ACTIVITY = gql(
+  `query YourAgentActivity { myAgentActivity(first: 3) { edges { node { id tool } } } }`,
+);
 
 it("reads a query on screen again when a record it shows changed, showing the old value meanwhile", async () => {
   const { api, client } = clientAnswering();
@@ -103,6 +40,77 @@ it("reads a query on screen again when a record it shows changed, showing the ol
   expect(api.sent.toSorted()).toEqual(["Locations", "Panel", "Panel"]);
   panel.unsubscribe();
   locations.unsubscribe();
+});
+
+it("counts a new revision of the record lists, so grouped lists read their groups again", async () => {
+  const { client } = clientAnswering();
+  const before = recordListsRevision();
+
+  await markRecordsStale(client, [{ type: "employee", id: "amira", operation: "UPDATED" }]);
+
+  expect(recordListsRevision()).toBe(before + 1);
+});
+
+it("leaves the record lists alone when an agent calls a tool", async () => {
+  const { client } = clientAnswering();
+  const lists = recordListsRevision();
+  const activity = agentActivityRevision();
+
+  await markRecordsStale(client, [{ type: "agent_activity" }], { everyOpenQuery: false });
+
+  expect(recordListsRevision()).toBe(lists);
+  expect(agentActivityRevision()).toBe(activity + 1);
+});
+
+it.each(["change", "reconnect"])(
+  "keeps agent reads visible to a call arriving during a %s",
+  async (event) => {
+    const { client } = clientAnswering();
+    const card = client.watchQuery({
+      query: gql(`query YourAgent { myAgentConnection { id lastAnsweredAt } }`),
+    });
+    const activity = client.watchQuery({ query: AGENT_ACTIVITY });
+    const subscriptions = [card, activity].map((query) => query.subscribe(() => undefined));
+    await vi.waitFor(() => {
+      expect(card.getCurrentResult().loading).toBe(false);
+      expect(activity.getCurrentResult().loading).toBe(false);
+    });
+
+    const refresh =
+      event === "change"
+        ? markRecordsStale(client, [{ type: "employee", operation: "CREATED" }])
+        : readAfterReconnect(client);
+    // Both readers must wait for these answers before they ask for the new call.
+    const pending = [card, activity].map((query) => query.getCurrentResult().loading);
+    await refresh;
+    for (const subscription of subscriptions) subscription.unsubscribe();
+    expect(pending).toEqual([true, true]);
+  },
+);
+
+it("finishes a refresh when a new grant replaces the open activity list", async () => {
+  const { client } = clientAnswering();
+  const list = client.watchQuery({ query: AGENT_ACTIVITY });
+  const subscription = list.subscribe(() => undefined);
+  await vi.waitFor(() => expect(list.getCurrentResult().loading).toBe(false));
+
+  const refresh = markRecordsStale(client, [{ type: "agent_connection" }]);
+  subscription.unsubscribe();
+  await expect(refresh).resolves.toBeUndefined();
+});
+
+it("reads a query once when several parts of the page show it", async () => {
+  const { api, client } = clientAnswering();
+  const cells = [1, 2, 3].map(() =>
+    client.watchQuery({ query: LOCATIONS }).subscribe(() => undefined),
+  );
+  await vi.waitFor(() => expect(client.readQuery({ query: LOCATIONS })).not.toBeNull());
+  api.sent.length = 0;
+
+  await markRecordsStale(client, [{ type: "working_pattern" }]);
+
+  expect(api.sent).toEqual(["Locations"]);
+  cells.forEach((cell) => cell.unsubscribe());
 });
 
 it("reads a hidden list from the API when shown again, still holding the changed person", async () => {
@@ -129,6 +137,37 @@ it("reads every query on screen again for a record type the page cannot place", 
 
   expect(api.sent).toEqual(["Locations", "Locations"]);
   locations.unsubscribe();
+});
+
+it.for([
+  {
+    name: "reads only the company currency and record types for a company currency nudge",
+    types: ["company.currency"],
+    expected: ["CompanyCurrency", "RecordTypes"],
+  },
+  {
+    name: "reads other open queries when a company currency nudge also names an unplaced record type",
+    types: ["company.currency", "working_pattern"],
+    expected: ["CompanyCurrency", "Locations", "RecordTypes"],
+  },
+])("$name", async ({ types, expected }) => {
+  const { api, client } = clientAnswering();
+  const queries = [COMPANY_CURRENCY, LOCATIONS, RECORD_TYPES];
+  const subscriptions = queries.map((query) =>
+    client.watchQuery({ query }).subscribe(() => undefined),
+  );
+  for (const query of queries) {
+    await vi.waitFor(() => expect(client.readQuery({ query })).not.toBeNull());
+  }
+  api.sent.length = 0;
+
+  await markRecordsStale(
+    client,
+    types.map((type) => ({ type })),
+  );
+
+  subscriptions.forEach((subscription) => subscription.unsubscribe());
+  expect(api.sent.toSorted()).toEqual(expected);
 });
 
 it("reads a hidden list of a type the page cannot place from the API when shown again", async () => {
@@ -228,7 +267,7 @@ it("reads a hidden agent activity list again when the agent calls a tool", async
   expect(client.readQuery({ query: AGENT_ACTIVITY })).toBeNull();
 });
 
-/** A client whose API answers with Amira's current job title, and which counts what it sends. */
+/** A client whose API answers with Amira's job title and the company currency, counting what it sends. */
 function clientAnswering() {
   const api = { jobTitle: "Engineer", sent: [] as string[] };
   const link = new ApolloLink((operation) => {
@@ -266,12 +305,15 @@ function clientAnswering() {
     // Later, as a real API answers.
     return of({
       data: {
+        company: { __typename: "Company", id: "company", currency: "GBP" },
         employee: amira,
         employees: [amira],
         locations,
         recordsByIds,
+        recordTypes: [{ __typename: "RecordTypeDescription", recordType: "acme.example.Item" }],
         recordHistory,
         taskPage: { task },
+        myAgentConnection: { __typename: "AgentConnection", id: "grant", lastAnsweredAt: null },
         myAgentActivity,
       },
     }).pipe(delay(0));

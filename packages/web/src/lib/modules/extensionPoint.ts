@@ -25,7 +25,6 @@ export function extensionPoint<Part>(name: string) {
 /** For a route's `beforeLoad`: a page of a module the build leaves out is not found. */
 export function requireModule(enabledModules: ReadonlySet<string>, id: string): void {
   if (!enabledModules.has(id)) {
-    // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router's not-found signal is a plain object.
     throw notFound();
   }
 }

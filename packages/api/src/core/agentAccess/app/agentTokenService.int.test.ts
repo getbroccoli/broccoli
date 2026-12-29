@@ -17,9 +17,42 @@ import {
 } from "#test/support";
 import { user } from "../../auth";
 import { agentTokens } from "../db";
-import { AGENT_TOKEN_CLIENT_ID, hashAgentTokenSecret } from "../domain";
+import { AGENT_TOKEN_CLIENT_ID, hashAgentTokenSecret, scopesOf } from "../domain";
 
 const FACTORY = { name: "Factory", modules: ["acme.example"], access: "READ_AND_WRITE" as const };
+
+const PUBLISH_TOKEN = {
+  ...FACTORY,
+  modules: ["sandboxes"],
+  permissions: ["PUBLISH"] as const,
+};
+
+test("refuses a non-owner's publish permission before its areas, storing nothing", async ({
+  orm,
+  seed,
+}) => {
+  await seed.user({ id: ADMIN.user!.userId, email: "admin@example.com" });
+  const input = { ...PUBLISH_TOKEN, modules: ["acme.example"] };
+
+  await expect(agentTokenService(orm).createToken(ADMIN, input)).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "permissions", code: "not_allowed" }],
+  });
+  expect(await orm.select().from(agentTokens)).toEqual([]);
+});
+
+test("uses the owner's token with the publish permission", async ({ orm, seed }) => {
+  const owner = await seed.owner();
+  const service = agentTokenService(orm);
+  const { secret } = await service.createToken(owner, PUBLISH_TOKEN);
+
+  const used = await service.useToken(SYSTEM, { secret });
+  const listed = await service.listMyTokens(owner, {});
+
+  expect(used).toMatchObject({ userId: owner.user!.userId, access: "READ_AND_WRITE" });
+  expect(scopesOf(used!)).toContain("broccoli:publish");
+  expect(listed.edges.map(({ node }) => node.permissions)).toEqual([["PUBLISH"]]);
+});
 
 test("create returns the secret once and stores only its hash", async ({ orm, seed }) => {
   await seed.user({ id: OWNER.user!.userId, email: "owner@example.com" });
@@ -41,6 +74,7 @@ test("a new token lives 90 days unless another lifetime is picked", async ({ orm
     name: "Factory",
     modules: ["acme.example"],
     access: "READ_AND_WRITE",
+    permissions: [],
     createdAt: new Date("2026-12-08T10:00:00Z"),
     expiresAt: new Date("2027-03-08T10:00:00Z"),
     lastUsedAt: null,
@@ -227,6 +261,7 @@ test("using a token returns its creator, areas and access and notes the use", as
     tokenId: id,
     modules: ["acme.example", "employees"],
     access: "READ_ONLY",
+    permissions: [],
   });
   const [row] = await orm.select().from(agentTokens).where(eq(agentTokens.id, id));
   expect(row?.lastUsedAt).toEqual(new Date("2026-12-08T10:00:00Z"));

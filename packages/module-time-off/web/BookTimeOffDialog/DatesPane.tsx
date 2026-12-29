@@ -14,6 +14,7 @@ export function DatesPane({ draft, window }: Props) {
   const selected = draft.range && { from: toDate(draft.range.from), to: toDate(draft.range.until) };
   return (
     <Calendar
+      className="mx-auto w-fit"
       mode="range"
       numberOfMonths={2}
       selected={selected ?? undefined}

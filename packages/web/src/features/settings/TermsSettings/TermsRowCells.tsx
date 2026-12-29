@@ -1,9 +1,14 @@
 import { Link } from "@tanstack/react-router";
-import { companyToday, DraftPill, splitVersions, weekSummary } from "@getbroccoli/web-sdk/terms";
+import {
+  companyToday,
+  DraftPill,
+  holidaysOf,
+  splitVersions,
+  weekSummary,
+} from "@getbroccoli/web-sdk/terms";
 
 import type { EmploymentTermsQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
-import { calendarName } from "@/features/termsDisplay";
 
 import { DefaultPill } from "./DefaultPill";
 
@@ -34,7 +39,7 @@ export function TermsRowCells({ terms, columns }: Props) {
         </span>
         {week && (
           <span className="block text-[13px] text-muted-foreground">
-            {t("terms.bankHolidays", { calendar: calendarName(week.bankHolidayCalendar) })}
+            {holidaysOf(week.bankHolidayCalendar, week.bankHolidayCalendarName)}
           </span>
         )}
       </th>

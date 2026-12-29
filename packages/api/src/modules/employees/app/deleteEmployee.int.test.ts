@@ -4,6 +4,7 @@ import { assert } from "vitest";
 import {
   actingAs,
   ADMIN,
+  bankAccountService,
   signedIn,
   recordChangedEvents,
   employeeServices,
@@ -78,6 +79,26 @@ test("removing a manager clears them from every report with a history line", asy
     cause: { kind: "EDITED_DIRECTLY", ref: null },
     reason: "Left the company",
   });
+});
+
+test("deletion records the removed end date", async ({ orm }) => {
+  const employees = employeeServices(orm);
+  const sam = await employees.createEmployee(OWNER, {
+    firstName: "Sam",
+    lastName: "Stone",
+    email: "sam@example.com",
+  });
+  assert(sam);
+  await employees.updateEmployee(OWNER, { id: sam.id, endDate: "2027-06-30" });
+
+  await employees.deleteEmployee(OWNER, { id: sam.id });
+
+  const { edges } = await employees.readEmployeeHistory(OWNER, sam.id, {});
+  expect(edges[0]!.node.operation).toBe("DELETED");
+  expect(edges[0]!.node.changes).toContainEqual(
+    expect.objectContaining({ field: "endDate", oldValue: "2027-06-30", newValue: null }),
+  );
+  await expectHistoryReplaysTo(orm, sam.id);
 });
 
 test("a removed person's deletion line keeps their manager", async ({ orm, seed }) => {
@@ -254,6 +275,33 @@ test("deleting a joined employee deletes their user and keeps the owner", async 
   expect(await employeeServices(orm).readEmployee(owner, employee.id)).toBeNull();
 });
 
+test("deleting a person removes their bank details", async ({ orm, seed }) => {
+  const aisha = await seed.employee();
+  const bankAccounts = bankAccountService(orm);
+  await bankAccounts.setBankAccount(OWNER, { id: aisha.id, account: AISHA_ACCOUNT });
+
+  await employeeServices(orm).deleteEmployee(OWNER, { id: aisha.id });
+
+  const details = await bankAccounts.readBankDetails(OWNER, [aisha.id]);
+  expect(details.get(aisha.id)?.account ?? null).toBeNull();
+});
+
+test("deleting the person who changed bank details keeps the details", async ({ orm, seed }) => {
+  const robin = await seed.employee();
+  const aisha = await seed.employee();
+  const bankAccounts = bankAccountService(orm);
+  const admin = signedIn(orm, { employeeId: robin.id, profiles: ["EMPLOYEE", "ADMIN"] });
+  await bankAccounts.setBankAccount(admin, { id: aisha.id, account: AISHA_ACCOUNT });
+
+  await employeeServices(orm).deleteEmployee(OWNER, { id: robin.id });
+
+  const details = await bankAccounts.readBankDetails(OWNER, [aisha.id]);
+  expect(details.get(aisha.id)?.account).toMatchObject({
+    sortCode: "201575",
+    accountNumber: "31261234",
+  });
+});
+
 test("rolls back the linked user deletion with the employee deletion", async ({
   orm,
   seed,
@@ -279,3 +327,9 @@ test("rolls back the linked user deletion with the employee deletion", async ({
     { id: joined.id },
   ]);
 });
+
+const AISHA_ACCOUNT = {
+  accountName: "Aisha Begum",
+  sortCode: "20-15-75",
+  accountNumber: "31261234",
+};

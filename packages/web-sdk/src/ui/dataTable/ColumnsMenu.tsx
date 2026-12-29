@@ -13,7 +13,7 @@ import type { ColumnsState } from "./tableColumns";
 import { TableToolbarButton } from "./TableToolbarButton";
 
 interface Props {
-  /** The columns after the pinned one, in the order shown, with their headings. */
+  /** The columns in the order shown, with their headings. */
   columns: { id: string; header: string; visible: boolean }[];
   onChange: (state: ColumnsState) => void;
 }
@@ -47,8 +47,8 @@ export function ColumnsMenu({ columns, onChange }: Props) {
             <DropdownMenuCheckboxItem
               className="flex-1"
               checked={visible}
-              // The last shown column stays, so the table never empties.
-              disabled={visible && shown === 1}
+              // The first column stays, so a table keeps the column that names its rows.
+              disabled={index === 0 || (visible && shown === 1)}
               onCheckedChange={(checked) => toggle(id, checked)}
             >
               {header}

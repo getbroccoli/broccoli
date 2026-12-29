@@ -23,6 +23,7 @@ import {
   type ReviewPeopleQuery,
   type SlotSites,
 } from "../domain";
+import { originServing } from "../helpers";
 import type { SlotReadouts } from "../ports";
 import { createSandboxAccess } from "./sandboxAccess";
 import {
@@ -40,8 +41,8 @@ import { readSandboxSecrets } from "./sandboxSecrets";
 /** Owner browser reviews of an exact ready run, with each control decision rechecked on live. */
 export interface SandboxReviewService {
   /** Binds the owner's session to the ready run and returns its one-time handoff URL, which opens
-   * the first page the preview adds to live's menu. */
-  open(ctx: SecurityContext, input: BrowserOpen): Promise<{ url: string }>;
+   * the first page the preview adds to live's menu; null while its origin is not serving yet. */
+  open(ctx: SecurityContext, input: BrowserOpen): Promise<{ url: string | null }>;
   /** The run's people as the bound session may see them; null once the review is stale. */
   readPeople(
     ctx: SecurityContext,
@@ -97,8 +98,10 @@ export function createSandboxReviewService(dependencies: {
   releaseIdentity?: string;
   slotSites: SlotSites;
   readouts?: SlotReadouts;
+  runServing?: (origin: string) => Promise<boolean>;
 }): SandboxReviewService {
   const { orm, clock, logger, readouts, releaseIdentity, slotSites } = dependencies;
+  const runServing = dependencies.runServing ?? originServing;
   const runs = sandboxRepository(orm);
   const state = createSandboxReviewState(clock);
   const current = reviewAuthority(orm, clock, state);
@@ -126,6 +129,7 @@ export function createSandboxReviewService(dependencies: {
       const session = await current.session(ownerId, input.sessionId);
       if (!session) throw new ApplicationError("FORBIDDEN", REOPEN);
       const origin = runOrigin(run, await input.publicOrigin(), slotSites);
+      if (!(await runServing(origin))) return { url: null };
       const liveOrigin = await input.trustedLiveOrigin();
       const mode = run.build.packages.length > 0 ? "CANDIDATE" : "DEMO";
       const opened = state.open(

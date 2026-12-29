@@ -43,19 +43,19 @@ export async function seedLiveSettings(orm: Orm, seed: TestSeed) {
     startDate: "2026-01-01",
     endDate: "2026-12-31",
     minutes: [351, 372, 393, 414, 435, 56, 17],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   await seedTermsWeek(orm, {
     termsId,
     startDate: "2027-01-01",
     minutes: [120, 0, 240, 0, 300, 0, 0],
-    bankHolidayCalendar: "northern_ireland",
+    bankHolidayCalendar: "GB-NIR",
   });
   const draft = await weeks.insertVersion(current.workingPatternId, {
     termsId,
     status: "draft",
     minutes: [1, 0, 0, 0, 0, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   const ownWeek = await seedWorkingPattern(orm, {
     name: "Fixture personal week",
@@ -88,6 +88,7 @@ export async function seedLiveSettings(orm: Orm, seed: TestSeed) {
       balance: "balance_from_allowance",
       bankHolidays: "bank_holidays_on_top_of_allowance",
       leaveYear: { kind: "leave_year_from_fixed_date", month: 4, day: 6 },
+      carryOver: { maxDays: 5, useBy: { month: 6, day: 30 } },
       rules: [
         {
           kind: "yearly_entitlement",
@@ -104,6 +105,7 @@ export async function seedLiveSettings(orm: Orm, seed: TestSeed) {
     balance: "balance_from_allowance",
     bankHolidays: "bank_holidays_on_top_of_allowance",
     leaveYear: { kind: "leave_year_from_employee_start_date" },
+    carryOver: { maxDays: null, useBy: null },
     rules: [
       {
         kind: "yearly_entitlement",

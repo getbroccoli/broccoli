@@ -120,8 +120,7 @@ export function createBuildApprovals({
   });
 
   return {
-    publishVersion: async (ctx, input) =>
-      publish(requireBuildOwner(ctx, "Only the owner can publish a version."), input),
+    publishVersion: publish,
 
     revertPreview: revert.preview,
 

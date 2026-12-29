@@ -1,6 +1,6 @@
+export type { HistoryFieldFilter, HistoryLineLimits } from "./historyLineFilters";
 export {
   HISTORY_SORT_VALUES,
-  type HistoryFieldFilter,
   type NewestListAdditionQuery,
   type RecordTypeChanges,
   recordHistoryRepository,
@@ -8,6 +8,7 @@ export {
 } from "./recordHistoryRepository";
 export {
   ATTACHMENT_SORT_VALUES,
+  type AttachmentAge,
   type AttachmentSortValues,
   type NewRecordAttachment,
   recordAttachmentRepository,
@@ -16,6 +17,12 @@ export {
   type StoredRecordAttachment,
 } from "./recordAttachmentRepository";
 export { recordAttachments } from "./recordAttachmentsTable";
-export { deleteRecordRow, lockRecordRow, recordVersion } from "./recordStorage";
+export { deleteRecordRow, fieldsOfConstraint, lockRecordRow, recordVersion } from "./recordStorage";
 export { type Author, findAuthors } from "./findAuthors";
 export { findCreators } from "./findCreators";
+export { findHistoryValues } from "./findHistoryValues";
+export {
+  type PastRecordExport,
+  RECORD_EXPORT_SORT_VALUES,
+  recordExportRepository,
+} from "./recordExportRepository";

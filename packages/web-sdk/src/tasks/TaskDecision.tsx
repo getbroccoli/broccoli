@@ -1,8 +1,16 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
+import { t } from "../copy";
 import type { RefetchQuery } from "../data";
 import type { TaskResultInput } from "../graphql";
-import { useAppTaskActions, type TaskDecisionForm, type MarkDoneOutcome } from "./taskActions";
+import {
+  type MarkDoneOutcome,
+  type TaskDecisionForm,
+  type TaskDecisionItem,
+  useAppTaskActions,
+} from "./taskActions";
+import { clearTaskDecisionDraft } from "./taskDecisionDrafts";
+import { TaskItemDecision } from "./TaskItemDecision";
 import { TaskResultButtons } from "./TaskResultButtons";
 import { TaskResultForm } from "./TaskResultForm";
 
@@ -15,42 +23,113 @@ type Props = {
    * that may not have reached the API, the form stays, with its comment, to try again.
    */
   onSettled: (outcome: Exclude<MarkDoneOutcome, "FAILED">) => void;
+  /** The requester's first name, for the comment placeholder. */
+  commentForName?: string | null;
+  /**
+   * The draft of a partial item decision: choices stay in local storage, reasons and comments in
+   * this page only. A decision made or cancelled clears it; a refused one keeps it. None keeps no
+   * draft.
+   */
+  draftKey?: string | null;
+  /** Current assignee's display name for the choices. Enables delegation and requires a comment. */
+  forAssignee?: string | null;
+  /** The Tasks panel uses the page decision path. */
+  inTaskPanel?: boolean;
+  /** Runs when the person cancels an item decision, after its draft is cleared. */
+  onCancel?: () => void;
+  /** What an item decision shows of the selected item beside its details, such as its file. */
+  itemPreview?: (item: TaskDecisionItem) => ReactNode;
+  /** What an item decision shows under its items, such as the request itself. */
+  about?: ReactNode;
 };
 
 /**
- * A task's result form outside its panel, such as Approve and Reject on the time off it asks to
- * decide: buttons or choices, and a comment when the chosen option requires one.
+ * A task's result form outside its panel, such as its decision in Tasks or on a record's dialog:
+ * choice buttons or choices, or one decision per item, which fills the panel it is in.
  */
-export function TaskDecision({ task, refetch, onSettled }: Props) {
+export function TaskDecision({
+  task,
+  refetch,
+  onSettled,
+  commentForName = null,
+  draftKey = null,
+  forAssignee = null,
+  inTaskPanel = false,
+  onCancel,
+  itemPreview,
+  about,
+}: Props) {
   const actions = useAppTaskActions({ refetch });
-  const [chosenCode, setChosenCode] = useState<string | null>(null);
   const form = task.resultForm;
-  const finish = (result: TaskResultInput) =>
-    void actions
-      .markDone(task.id, result)
-      .then((outcome) => outcome !== "FAILED" && onSettled(outcome));
-
+  const [chosenCode, setChosenCode] = useState<string | null>(null);
+  const choice = choiceFormOf(form, forAssignee);
+  const finish = async (result: TaskResultInput) => {
+    const outcome = await actions.markDone(task.id, result, {
+      forAssignee: Boolean(forAssignee),
+      fromDialog: !inTaskPanel,
+    });
+    if (outcome === "DONE" && draftKey) clearTaskDecisionDraft(draftKey);
+    if (outcome !== "FAILED") onSettled(outcome);
+    return outcome;
+  };
+  if (form.kind === "ITEMS") {
+    return (
+      <TaskItemDecision
+        key={JSON.stringify([task.id, draftKey])}
+        items={form.items ?? []}
+        requireRejectReason={Boolean(form.requireRejectReason)}
+        commentForName={commentForName}
+        forAssignee={forAssignee}
+        draftKey={draftKey}
+        isPending={actions.isPending}
+        itemPreview={itemPreview}
+        about={about}
+        onSubmit={finish}
+        onCancel={() => {
+          if (draftKey) clearTaskDecisionDraft(draftKey);
+          onCancel?.();
+        }}
+      />
+    );
+  }
+  const finishChoice = ({ code, comment }: TaskResultInput) =>
+    void finish({ code, comment: comment ?? null });
   return (
     <div className="flex flex-col gap-3">
-      {form.display === "BUTTONS" && (
+      {choice.display === "BUTTONS" && (
         <TaskResultButtons
-          options={form.options}
+          options={choice.options}
           chosenCode={chosenCode}
           isPending={actions.isPending}
-          onChoose={(option) =>
-            option.commentRequired
-              ? setChosenCode(option.code)
-              : finish({ code: option.code, comment: null })
+          onChoose={({ code, commentRequired }) =>
+            commentRequired ? setChosenCode(code) : finishChoice({ code })
           }
         />
       )}
       <TaskResultForm
-        form={form}
+        form={{ kind: "CHOICE", display: choice.display, options: choice.options }}
         chosenCode={chosenCode}
         onChoose={setChosenCode}
         isPending={actions.isPending}
-        onSend={finish}
+        onSend={finishChoice}
       />
     </div>
   );
+}
+
+function choiceFormOf(form: TaskDecisionForm, forAssignee: string | null) {
+  return {
+    display: form.display ?? "BUTTONS",
+    options: (form.options ?? []).map((option) => ({
+      ...option,
+      label: forAssignee ? labelFor(option.code, option.label, forAssignee) : option.label,
+      commentRequired: forAssignee ? true : option.commentRequired,
+    })),
+  };
+}
+
+function labelFor(code: string, fallback: string, name: string): string {
+  if (code === "approved") return t("tasks.decision.approveFor", { name });
+  if (code === "rejected") return t("tasks.decision.rejectFor", { name });
+  return fallback;
 }

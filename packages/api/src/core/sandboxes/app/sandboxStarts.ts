@@ -138,7 +138,9 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
     },
 
     async startStored(ctx, { sandboxId, packageIds, replaceRunId, rebase }) {
-      const sandbox = await access.requireSandbox(ctx, sandboxId, "RESTART");
+      // A restart with other packages changes the preview.
+      const action = packageIds ? "UPDATE" : "RESTART";
+      const sandbox = await access.requireSandbox(ctx, sandboxId, action);
       await requireUsableSlot(live, sandbox.slot);
       requireStartable(live, {
         startingData: sandbox.startingData,

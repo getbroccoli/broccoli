@@ -1,4 +1,5 @@
-const DATE_FORMAT = /^\d{4}-\d{2}-\d{2}$/;
+// Without year 0, which Postgres cannot hold.
+const DATE_FORMAT = /^(?!0000)\d{4}-\d{2}-\d{2}$/;
 
 /** A `YYYY-MM-DD` day that exists; only `parseCalendarDate` makes one. */
 export type CalendarDate = string & { readonly __brand: "CalendarDate" };
@@ -122,12 +123,22 @@ export function dateInLondon(moment: Date): CalendarDate {
   ) as CalendarDate;
 }
 
-/** The day as an email names it, such as "Fri 20 Nov". */
+/** The day by its weekday, for a sentence about a day near now, such as "Fri 20 Nov". */
 export function formatShortDay(date: CalendarDate): string {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
     weekday: "short",
     day: "numeric",
     month: "short",
+    timeZone: "UTC",
+  });
+}
+
+/** The day with its year, as lists, forms and records show it, such as "20 Nov 2026". */
+export function formatDay(date: CalendarDate): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
     timeZone: "UTC",
   });
 }

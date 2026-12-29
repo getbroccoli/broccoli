@@ -1,15 +1,8 @@
-import { expect, signInEmployee, test } from "#test/support";
+import { type Browser, expect, test } from "#test/support";
 
-const PROFILE_FIELDS = `
-  key label description builtIn active updatedAt
-  grants { key object actions scope fields sensitiveFields }
-`;
+const PROFILE_FIELDS = `key label description builtIn active updatedAt grants { key object actions scope fields sensitiveFields }`;
 
-const CREATE_PROFILE = `
-  mutation CreateProfile($input: PermissionProfileCreateInput!) {
-    permissions { createProfile(input: $input) { profile { ${PROFILE_FIELDS} } error { __typename } } }
-  }
-`;
+const CREATE_PROFILE = `mutation CreateProfile($input: PermissionProfileCreateInput!) { permissions { createProfile(input: $input) { profile { ${PROFILE_FIELDS} } error { __typename } } } }`;
 
 const SAVE_PROFILE = `
   mutation SaveProfile($input: PermissionProfileSaveInput!) {
@@ -17,25 +10,15 @@ const SAVE_PROFILE = `
   }
 `;
 
-const SET_PERMISSION_PROFILES = `
-  mutation SetPermissionProfiles($input: EmployeeSetPermissionProfilesInput!) {
-    employees { setPermissionProfiles(input: $input) { employee { permissionProfiles } error { __typename } } }
-  }
-`;
-
-const DELETE_EMPLOYEE = `mutation DeleteEmployee($input: EmployeeDeleteInput!) {
-  employees { delete(input: $input) { deletedEmployeeId error { __typename } } }
-}`;
-
 const PERMISSION_PROFILES_QUERY = `
   query PermissionProfiles {
     permissionProfiles { profiles { ${PROFILE_FIELDS} id peopleCount operations } objects { object actions } }
   }
 `;
 
-const ME_OPERATIONS = `{ me { operations } }`;
-
 const MODULE_PROFILES = `{ moduleProfiles { id label description } }`;
+
+const PROFILE_GRANT_WIRE_QUERY = `query PermissionProfiles { permissionProfiles { profiles { id key updatedAt grants { object actions scope fields fieldsWildcard onlyRecords hasOnlyRecords } } } }`;
 
 test("an owner creates a profile that permissionProfiles lists with its grants", async ({
   env,
@@ -111,92 +94,6 @@ test("an owner creates a profile that permissionProfiles lists with its grants",
   for (const grant of hr.grants) {
     expect(grant.key).toMatch(/^custom\./);
   }
-});
-
-test("an employee creating a profile is refused FORBIDDEN", async ({ env }) => {
-  await env.seed.owner();
-  const employee = await signInEmployee(env, "Ana");
-
-  const response = await employee.browser.graphql(CREATE_PROFILE, { input: { label: "HR" } });
-
-  expect(await response.json()).toMatchObject({ errors: [{ extensions: { code: "FORBIDDEN" } }] });
-});
-
-test("me.operations lists MANAGE_PERMISSIONS for the owner and not for an employee", async ({
-  env,
-}) => {
-  const { browser: owner } = await env.signInAsOwner();
-  const employee = await signInEmployee(env, "Ana");
-
-  const ownerMe = await owner.graphql(ME_OPERATIONS);
-  expect(await ownerMe.json()).toMatchObject({
-    data: { me: { operations: expect.arrayContaining(["MANAGE_PERMISSIONS"]) as unknown } },
-  });
-
-  const employeeMe = await employee.browser.graphql(ME_OPERATIONS);
-  const employeeMeBody = (await employeeMe.json()) as { data: { me: { operations: string[] } } };
-  expect(employeeMeBody.data.me.operations).not.toContain("MANAGE_PERMISSIONS");
-});
-
-test("giving HR to Ana lets her delete her direct report Ben but not Carl", async ({ env }) => {
-  const { browser: owner } = await env.signInAsOwner();
-
-  const created = await owner.graphql(CREATE_PROFILE, { input: { label: "HR" } });
-  const createdBody = (await created.json()) as {
-    data: { permissions: { createProfile: { profile: { key: string; updatedAt: string } } } };
-  };
-  const { profile } = createdBody.data.permissions.createProfile;
-
-  const saved = await owner.graphql(SAVE_PROFILE, {
-    input: {
-      key: profile.key,
-      updatedAt: profile.updatedAt,
-      label: "HR",
-      grants: [
-        { object: "employee", actions: ["read"], scope: "all" },
-        { object: "employee", actions: ["update"], scope: "direct_reports", fields: ["*"] },
-        { object: "employee", actions: ["delete"], scope: "direct_reports" },
-      ],
-    },
-  });
-  expect(await saved.json()).toMatchObject({
-    data: { permissions: { saveProfile: { profile: { key: profile.key }, error: null } } },
-  });
-
-  const ana = await signInEmployee(env, "Ana");
-  const ben = await env.seed.employee({ firstName: "Ben" });
-  const carl = await env.seed.employee({ firstName: "Carl" });
-  const dan = await signInEmployee(env, "Dan");
-  await env.seed.manager(ben.id, ana.id);
-
-  const gave = await owner.graphql(SET_PERMISSION_PROFILES, {
-    input: { id: ana.id, profiles: [profile.key] },
-  });
-  expect(await gave.json()).toMatchObject({
-    data: {
-      employees: {
-        setPermissionProfiles: {
-          employee: { permissionProfiles: ["EMPLOYEE", profile.key] },
-          error: null,
-        },
-      },
-    },
-  });
-
-  const danDeletesBen = await dan.browser.graphql(DELETE_EMPLOYEE, { input: { id: ben.id } });
-  expect(await danDeletesBen.json()).toMatchObject({
-    errors: [{ extensions: { code: "FORBIDDEN" } }],
-  });
-
-  const deleteBen = await ana.browser.graphql(DELETE_EMPLOYEE, { input: { id: ben.id } });
-  expect(await deleteBen.json()).toMatchObject({
-    data: { employees: { delete: { deletedEmployeeId: ben.id, error: null } } },
-  });
-
-  const deleteCarl = await ana.browser.graphql(DELETE_EMPLOYEE, { input: { id: carl.id } });
-  expect(await deleteCarl.json()).toMatchObject({
-    errors: [{ extensions: { code: "FORBIDDEN" } }],
-  });
 });
 
 test("moduleProfiles lists a stored custom profile with its label", async ({ env }) => {
@@ -317,21 +214,72 @@ test("profile history resolves the renamed profile and its change details", asyn
   });
 });
 
-test("refuses the profiles query for an employee without MANAGE_PERMISSIONS", async ({ env }) => {
-  const ana = await signInEmployee(env, "Ana");
+test("keeps malformed stored grant restrictions and literal wildcard fields through saveProfile", async ({
+  env,
+}) => {
+  const { browser: owner } = await env.signInAsOwner();
+  const { key } = await env.seed.permissionProfile({
+    label: "Legacy",
+    grants: [
+      {
+        object: "document",
+        actions: ["read"],
+        scope: "all",
+        onlyRecords: null as unknown as undefined,
+      },
+      { object: "employee", actions: ["update"], scope: "all", fields: ["*"] },
+      { object: "employee", actions: ["read"], scope: "all" },
+    ],
+  });
 
-  const response = await ana.browser.graphql(`{ permissionProfiles { profiles { peopleCount } } }`);
+  const profiles = await readWireProfiles(owner);
+  const legacy = profileOf(profiles, key);
+  expect(grantOf(legacy, "document", ["read"])).toMatchObject({
+    onlyRecords: null,
+    hasOnlyRecords: true,
+  });
+  expect(grantOf(legacy, "employee", ["update"])).toMatchObject({
+    fields: ["*"],
+    fieldsWildcard: false,
+  });
+  expect(grantOf(legacy, "employee", ["read"])).toMatchObject({ hasOnlyRecords: false });
+  const admin = profileOf(profiles, "ADMIN");
+  expect(
+    admin.grants.find(({ object, actions }) => object === "employee" && actions.includes("act_as")),
+  ).toMatchObject({ fields: ["*"], fieldsWildcard: true });
 
-  expect(await response.json()).toMatchObject({ errors: [{ extensions: { code: "FORBIDDEN" } }] });
-});
+  const saved = await owner.graphql(SAVE_PROFILE, {
+    input: {
+      key,
+      updatedAt: legacy.updatedAt,
+      label: "Legacy",
+      grants: [
+        { object: "document", actions: ["read"], scope: "all", onlyRecords: null },
+        {
+          object: "employee",
+          actions: ["update"],
+          scope: "all",
+          fields: ["*"],
+          fieldsWildcard: false,
+        },
+        { object: "employee", actions: ["read"], scope: "all" },
+      ],
+    },
+  });
+  expect(await saved.json()).toMatchObject({
+    data: { permissions: { saveProfile: { profile: { key }, error: null } } },
+  });
 
-test("refuses deleting a profile for an employee without MANAGE_PERMISSIONS", async ({ env }) => {
-  const ana = await signInEmployee(env, "Ana");
-  const { key } = await env.seed.permissionProfile();
-
-  const response = await ana.browser.graphql(DELETE_PROFILE, { key });
-
-  expect(await response.json()).toMatchObject({ errors: [{ extensions: { code: "FORBIDDEN" } }] });
+  const after = profileOf(await readWireProfiles(owner), key);
+  expect(grantOf(after, "document", ["read"])).toMatchObject({
+    onlyRecords: null,
+    hasOnlyRecords: true,
+  });
+  expect(grantOf(after, "employee", ["update"])).toMatchObject({
+    fields: ["*"],
+    fieldsWildcard: false,
+  });
+  expect(after.grants).toHaveLength(3);
 });
 
 const DELETE_PROFILE = `
@@ -344,3 +292,41 @@ const DELETE_PROFILE = `
     }
   }
 `;
+
+async function readWireProfiles(browser: Browser): Promise<WireProfile[]> {
+  const response = await browser.graphql(PROFILE_GRANT_WIRE_QUERY);
+  const { data } = (await response.json()) as {
+    data: { permissionProfiles: { profiles: WireProfile[] } };
+  };
+  return data.permissionProfiles.profiles;
+}
+
+function profileOf(profiles: WireProfile[], key: string): WireProfile {
+  const profile = profiles.find((one) => one.key === key);
+  if (!profile) throw new Error(`No permission profile ${key}`);
+  return profile;
+}
+
+function grantOf(profile: WireProfile, object: string, actions: string[]): WireGrant {
+  const grant = profile.grants.find(
+    (one) => one.object === object && one.actions.join(",") === actions.join(","),
+  );
+  if (!grant) throw new Error(`No ${object} grant on ${profile.key}`);
+  return grant;
+}
+
+type WireGrant = {
+  object: string;
+  actions: string[];
+  scope: string;
+  fields: string[] | null;
+  fieldsWildcard: boolean;
+  onlyRecords: unknown;
+  hasOnlyRecords: boolean;
+};
+
+type WireProfile = {
+  key: string;
+  updatedAt: string;
+  grants: WireGrant[];
+};

@@ -100,7 +100,9 @@ query BookingPersonTypes($id: ID!) {
         approval
       }
       balance
+      startsOn
       entitlement
+      carriedOver
       remaining
       used
       waiting
@@ -126,6 +128,10 @@ query TimeOffBookingPreview($input: TimeOffBookInput!) {
       remainingAfter
       usedBefore
       usedAfter
+      expiringCarriedOver {
+        days
+        date
+      }
     }
     refusal {
       reason

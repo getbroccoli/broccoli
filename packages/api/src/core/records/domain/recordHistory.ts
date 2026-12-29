@@ -1,8 +1,13 @@
 import { z } from "zod";
 import { invalidInput } from "@getbroccoli/sdk";
-import type { FieldChange } from "@getbroccoli/sdk/records";
+import type { AuthorKind, FieldChange } from "@getbroccoli/sdk/records";
 
 const REASON_MAX_LENGTH = 500;
+
+/** A person made the change, in the browser or through their connected agent. */
+export function isUserAuthor(kind: AuthorKind): boolean {
+  return kind === "SIGNED_IN_USER" || kind === "CONNECTED_AGENT";
+}
 
 /**
  * The `changeReason` an input sends with a change, kept as the line's reason: trimmed, at most

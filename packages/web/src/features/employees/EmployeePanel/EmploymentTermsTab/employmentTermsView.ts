@@ -1,9 +1,5 @@
 import { addDays } from "@getbroccoli/web-sdk/format";
-import { type WeekMinutes, weekSummary } from "@getbroccoli/web-sdk/terms";
-
-import type { BankHolidayCalendar } from "@/__generated__/graphql";
-import { calendarName } from "@/features/termsDisplay";
-import { t } from "@/i18n";
+import { holidaysOf, type WeekMinutes, weekSummary } from "@getbroccoli/web-sdk/terms";
 
 /** One stretch of a person on one set of terms, as the panel reads it. */
 export type TermsPeriod = {
@@ -45,16 +41,14 @@ function covers({ startDate, endDate }: TermsPeriod, date: string): boolean {
   return (startDate ?? "") <= date && (endDate == null || endDate >= date);
 }
 
-/** A week as its row reads it: "Mon–Fri, 7.5 hours", then its bank holidays. */
+/** A week as its row reads it: "Mon–Fri, 7.5 hours", then its public holidays. */
 export function describeWeek({
   week,
 }: {
-  week: WeekMinutes & { bankHolidayCalendar: BankHolidayCalendar };
+  week: WeekMinutes & { bankHolidayCalendar: string; bankHolidayCalendarName: string };
 }) {
   return {
     text: weekSummary(week),
-    detail: t("people.panel.terms.bankHolidays", {
-      calendar: calendarName(week.bankHolidayCalendar),
-    }),
+    detail: holidaysOf(week.bankHolidayCalendar, week.bankHolidayCalendarName),
   };
 }

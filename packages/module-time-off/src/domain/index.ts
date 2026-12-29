@@ -24,13 +24,24 @@ export {
   type CalculatedAllowanceLine,
   type DatedPolicy,
   type DatedWorkingWeek,
+  upToHalfDay,
   yearlyDays,
 } from "./allowanceCalculator";
 export { cancelRefusal, type CancelRefusal } from "./cancelRefusal";
+export {
+  carriedInto,
+  type CarryOverLine,
+  carryOverLines,
+  type CarryOverRule,
+  NO_CARRY_OVER,
+  unusedCarriedDays,
+  useByDateAfter,
+} from "./carryOver";
 export { chargedDays } from "./chargedDays";
 export { dateRangeLabel, datesLabel, dayLabel } from "./dateLabels";
 export {
   type BookedDayLine,
+  changedFromOf,
   ledgerDifference,
   type LedgerSum,
   type NewLedgerLine,
@@ -82,7 +93,6 @@ export {
   type TimeOffTypeIdentity,
   type TimeOffTypeIdentityInput,
   TimeOffTypeBookedError,
-  TimeOffTypeNameTakenError,
 } from "./timeOffTypeIdentity";
 export {
   DEFAULT_TIME_OFF_TYPE_LOOK,
@@ -91,3 +101,4 @@ export {
   type TimeOffTypeColour,
   type TimeOffTypeIcon,
 } from "./timeOffTypeLook";
+export { isUkCalendar } from "./ukCalendar";

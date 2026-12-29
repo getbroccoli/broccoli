@@ -11,6 +11,7 @@ import { Logger } from 'pino';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { PgTable } from 'drizzle-orm/pg-core';
+import { SQL } from 'drizzle-orm';
 import { z } from 'zod';
 
 // @public
@@ -21,17 +22,22 @@ export interface AppPageDeclaration {
         label: string;
         position: number;
         icon?: MenuIcon;
+        section?: "MAIN" | "MANAGEMENT";
+        requiresProfile?: string;
     };
     params?: Readonly<Record<string, {
         recordType: string;
         field?: string;
+        many?: boolean;
     }>>;
     path: string;
     spec: unknown;
 }
 
 // @public
-export function defineModule<Dependencies, Contribution>(definition: ModuleDefinition<Dependencies, Contribution>): ModuleDefinition<Dependencies, Contribution>;
+export function defineModule<const DependencyId extends string, Contribution extends InferableContribution, Dependencies extends Partial<ModuleCreateDependencies> = ModuleCreateDependencies & Record<ProviderIds<DependencyId>, unknown>>(definition: ModuleDefinition<Dependencies, CheckedContribution<Contribution>> & {
+    dependsOn: readonly DependencyId[] & (UndeclaredProviderIds<NoInfer<Dependencies>, NoInfer<DependencyId>> extends never ? unknown : `Undeclared id: ${UndeclaredProviderIds<NoInfer<Dependencies>, NoInfer<DependencyId>> & string}`);
+}): ModuleDefinition<Dependencies, Contribution>;
 
 // @public
 export interface DemoPart {
@@ -74,9 +80,38 @@ export interface ModuleContribution extends ModuleManifest {
     parts?: Partial<ModuleParts>;
     processActions?: ProcessActionRegistrations;
     processes?: readonly ProcessDeclaration[];
+    recordExports?: Readonly<Record<string, RecordExportRegistration>>;
     // (undocumented)
     recordTypes?: RecordTypeRegistry;
     triggeringEvents?: Readonly<Record<string, TriggeringEventRegistration>>;
+}
+
+// @public
+export interface ModuleCreateDependencies extends ModuleDependencies {
+    // (undocumented)
+    approvals: Approvals;
+    bankAccounts: BankAccounts;
+    // (undocumented)
+    bankHolidays: BankHolidays;
+    // (undocumented)
+    companyCurrency: CompanyCurrency;
+    // (undocumented)
+    decisions: Decisions;
+    // (undocumented)
+    employees: Employees;
+    // (undocumented)
+    exchangeRates: ExchangeRates;
+    // (undocumented)
+    files: Files;
+    notifications: Notifications;
+    options: ModuleOptionsReader;
+    // (undocumented)
+    perRequest: PerRequest;
+    readSdl: (moduleUrl: string, path: string) => string;
+    // (undocumented)
+    records: Records;
+    // (undocumented)
+    tasks: Tasks;
 }
 
 // @public
@@ -162,10 +197,19 @@ export interface PageActionRegistration<Params> {
     // (undocumented)
     params: z.ZodType<Params>;
     run(ctx: SecurityContext, tx: Tx, params: Params): Promise<void | PageActionResult>;
+    shownWhen?: PageActionShownWhen;
 }
 
 // @public
 export type PageActionResult = Readonly<Record<string, string | number | boolean | null>>;
+
+// @public
+export interface PageActionShownWhen {
+    field: string;
+    recordIdParam: string;
+    recordType: string;
+    values: readonly string[];
+}
 
 // @public
 export interface ResetPart {

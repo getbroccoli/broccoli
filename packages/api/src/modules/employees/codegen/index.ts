@@ -5,6 +5,7 @@ export const codegenMappers = {
   Employee: "@getbroccoli/sdk/employees#Employee as EmployeeModel",
   Location: "./modules/employees/app#LocationWithPeopleCount as LocationModel",
   Department: "./modules/employees/app#DepartmentWithPeopleCount as DepartmentModel",
+  EmployeeDepartmentGroup: "./modules/employees/db#DepartmentCount",
   Terms: "./modules/employees/app#TermsOverview as TermsModel",
   WorkingWeekVersion: "./modules/employees/app#DatedWorkingWeek as WorkingWeekVersionModel",
   UnpublishedWorkingWeek:

@@ -203,3 +203,27 @@ test("returns 404 for the first logo URL after the owner uploads a second logo",
   expect(second.status).toBe(200);
   expect((await browser.get(firstLogoUrl)).status).toBe(404);
 });
+
+test("the owner shares a ChatGPT plugin link on the company", async ({ env }) => {
+  const { browser } = await env.signInAsOwner();
+
+  const response = await browser.graphql(`
+    mutation { company { setAgentPluginUrl(client: CHATGPT, url: "https://chatgpt.com/plugins/plugin_example") {
+      company { id chatgptPluginUrl } error { __typename ... on Error { message } }
+    } } }
+  `);
+
+  expect(await response.json()).toEqual({
+    data: {
+      company: {
+        setAgentPluginUrl: {
+          company: {
+            id: "company",
+            chatgptPluginUrl: "https://chatgpt.com/plugins/plugin_example",
+          },
+          error: null,
+        },
+      },
+    },
+  });
+});

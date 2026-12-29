@@ -50,6 +50,12 @@ type RunOptions<Variables> = Record<string, never> extends Variables ? [options?
     variables: Variables;
 }];
 
+// @public
+export function saveFile(filename: string, content: Blob): void;
+
+// @public
+export function saveResponseFile(response: Response, fallbackName: string): Promise<void>;
+
 // @public (undocumented)
 export function useCache(): ApolloCache;
 

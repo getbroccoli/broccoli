@@ -1,27 +1,36 @@
-import { File, WarningCircle } from "@phosphor-icons/react";
-import { Link } from "@tanstack/react-router";
+import { File } from "@phosphor-icons/react";
 import { useState } from "react";
-import {
-  Button,
-  DataTable,
-  type DataTableColumn,
-  TableSearchField,
-  TableState,
-} from "@getbroccoli/web-sdk/ui";
+import { byteSizeText } from "@getbroccoli/web-sdk/format";
+import { DataTable, type DataTableColumn, TableState } from "@getbroccoli/web-sdk/ui";
 
 import type { DocumentListQuery } from "@/__generated__/graphql";
+import { LabelChips } from "@/features/labels";
 import { t } from "@/i18n";
-import { SEARCH_MAX_LENGTH, useListPage } from "@/lib/listPage";
+import { useListPage } from "@/lib/listPage";
 
 import { documentAddedOn } from "./documentAddedOn";
+import { DocumentFilterBar } from "./DocumentFilterBar";
+import { DocumentFileIcon } from "./DocumentFileIcon";
+import { DocumentLabels } from "./DocumentLabels";
+import { DocumentMenu } from "./DocumentMenu";
+import { PeopleViewSwitch } from "./DocumentPeople";
 import { DocumentPreview } from "./DocumentPreview";
+import { Person } from "./FolderNameCell";
+import { NAME_COLUMN, WIDE_ONLY } from "./folderColumns";
+import { DocumentsLoadFailed } from "./DocumentsLoadFailed";
 import type { DocumentsListSearch } from "./documentsListSearch";
+import { NoMatches } from "./NoMatches";
+import { useDocumentsBulk } from "./useDocumentsBulk";
+import { visibilityText } from "./visibility";
 
 /** The People tab's answer: null when the viewer's grants reach no employee's documents but their own. */
 type DocumentListAnswer = NonNullable<DocumentListQuery["documentList"]>;
 
 /** One document as the People tab lists it, the employee it is about beside it. */
 type ListedDocument = DocumentListAnswer["documents"]["edges"][number]["node"];
+
+/** Shown where the person, the category and its readers leave room before the row's menu. */
+const ROOMY_ONLY = "hidden min-[1440px]:table-cell";
 
 type Props = {
   /** The answer the URL's filters ask for; undefined until it returns. */
@@ -36,7 +45,7 @@ type Props = {
   onRetry: () => void;
 };
 
-/** The People tab: other employees' documents the viewer reads, filtered and paged through the URL. */
+/** The People tab's All documents view: other employees' documents the viewer reads, filtered and paged through the URL. */
 export function DocumentsList({
   current,
   previous,
@@ -55,53 +64,81 @@ export function DocumentsList({
     error,
   });
   const categories = (current ?? previous)?.categories ?? [];
+  // Without categories there is none to name, and every file has the same readers.
+  const categorized = categories.some(({ general }) => !general);
+  const query = search.q?.trim() ?? "";
+  const clear = () => writeSearch({ q: undefined, filter: [], after: undefined }, true);
+  const filtered = search.filter.length > 0;
+  const emptyState =
+    filtered || query ? (
+      <NoMatches
+        query={query}
+        filtered={filtered}
+        onClear={filtered ? clear : () => list.changeQuery("")}
+      />
+    ) : (
+      <TableState icon={File} title={t("documents.list.empty")} />
+    );
+  // A document named without its employee has no menu either: its changes need to know whose it is.
+  const bulk = useDocumentsBulk(
+    list.rows ?? [],
+    (document) => document.employee && { employee: document.employee, document },
+    current === undefined,
+  );
   const preview = list.rows?.find(({ id }) => id === previewId);
 
   const columns: DataTableColumn<ListedDocument>[] = [
     {
-      id: "employee",
-      header: t("documents.list.employee"),
-      className: "w-36 min-w-32 max-w-48",
-      cell: ({ employee }) =>
-        employee && (
-          <Link
-            to="/people/$employeeId"
-            params={{ employeeId: employee.id }}
-            className="truncate font-medium hover:underline"
-          >{`${employee.firstName} ${employee.lastName}`}</Link>
-        ),
-    },
-    {
-      id: "category",
-      header: t("documents.list.category"),
-      className: "w-40",
-      cell: ({ category }) => category.name,
-    },
-    {
       id: "name",
       header: t("documents.list.name"),
-      className: "min-w-40",
-      cell: (document) =>
-        // A document named without its employee can still be listed, but not previewed: its menu
-        // names the employee and its file is theirs.
-        document.employee ? (
-          <button
-            type="button"
-            title={document.name}
-            onClick={() => setPreviewId(document.id)}
-            className="min-w-0 max-w-full truncate text-left font-medium underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            {document.name}
-          </button>
-        ) : (
-          <span className="block truncate font-medium">{document.name}</span>
-        ),
+      className: NAME_COLUMN,
+      cell: (document) => (
+        <NameCell document={document} categorized={categorized} onOpen={setPreviewId} />
+      ),
+    },
+    {
+      id: "employee",
+      header: t("documents.list.person"),
+      className: `w-48 ${WIDE_ONLY}`,
+      cell: ({ employee }) => <Person person={employee} />,
+    },
+    ...(categorized ? CATEGORY_COLUMNS : []),
+    {
+      id: "labels",
+      header: t("documents.list.labels"),
+      className: `w-44 ${WIDE_ONLY}`,
+      cell: (document) => <DocumentLabels document={document} />,
+    },
+    {
+      id: "addedBy",
+      header: t("documents.folders.addedBy"),
+      className: `w-44 ${ROOMY_ONLY}`,
+      cell: ({ addedBy }) => <Person person={addedBy} />,
     },
     {
       id: "added",
       header: t("documents.list.added"),
-      className: "w-24 tabular-nums",
+      className: `w-28 tabular-nums ${WIDE_ONLY}`,
       cell: ({ addedAt }) => documentAddedOn(addedAt) ?? "",
+    },
+    {
+      id: "size",
+      header: t("documents.folders.size"),
+      className: `w-24 text-right tabular-nums ${ROOMY_ONLY}`,
+      cell: ({ sizeBytes }) => byteSizeText(sizeBytes),
+    },
+    {
+      id: "actions",
+      header: "",
+      className: "w-10",
+      cell: (document) =>
+        document.employee && (
+          <DocumentMenu
+            employee={document.employee}
+            document={document}
+            onOpen={() => setPreviewId(document.id)}
+          />
+        ),
     },
   ];
 
@@ -111,47 +148,33 @@ export function DocumentsList({
         columns={columns}
         rows={list.rows}
         getRowId={({ id }) => id}
+        selection={bulk.selection}
+        bulkBar={bulk.bar}
         sort={NEWEST_FIRST}
         onSortChange={() => {}}
         isLoading={loading && current !== undefined}
         toolbar={
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <TableSearchField
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <PeopleViewSwitch search={search} writeSearch={writeSearch} />
+            <DocumentFilterBar
               query={search.q}
-              onQueryChange={list.changeQuery}
-              label={t("documents.list.search")}
-              placeholder={t("documents.list.search")}
-              maxLength={SEARCH_MAX_LENGTH}
+              onQueryChange={(text) => list.changeQuery(text ?? "")}
+              chips={search.filter}
+              onChipsChange={(filter) => writeSearch({ filter, after: undefined }, true)}
+              categories={categorized ? categories : undefined}
             />
-            <label className="flex h-7 min-w-0 items-center gap-1.5 rounded-sm border border-input bg-background px-2 text-[12.5px] focus-within:ring-2 focus-within:ring-ring focus-within:outline-none">
-              <span className="shrink-0 text-muted-foreground">{t("documents.list.category")}</span>
-              <select
-                aria-label={t("documents.list.category")}
-                className="min-w-0 flex-1 truncate bg-transparent font-semibold focus-visible:outline-none"
-                value={search.category ?? ""}
-                onChange={(event) =>
-                  writeSearch({ category: event.target.value || undefined, after: undefined }, true)
-                }
-              >
-                <option value="">{t("documents.list.allCategories")}</option>
-                {categories.map(({ key, name }) => (
-                  <option key={key} value={key}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
           </div>
         }
-        emptyState={<TableState icon={File} title={t("documents.list.empty")} />}
-        notice={list.error ? errorNotice(onRetry) : undefined}
+        emptyState={emptyState}
+        notice={list.error ? <DocumentsLoadFailed onRetry={onRetry} /> : undefined}
         pager={list.pager}
       />
+      {bulk.dialog}
       {preview?.employee && (
         <DocumentPreview
           employee={preview.employee}
           document={preview}
-          categories={categories}
+          path={belongsTo(preview, categorized)}
           onClose={() => setPreviewId(null)}
         />
       )}
@@ -159,21 +182,73 @@ export function DocumentsList({
   );
 }
 
+/** What categories add to the list: each document's own, and who can see it. */
+const CATEGORY_COLUMNS: DataTableColumn<ListedDocument>[] = [
+  {
+    id: "category",
+    header: t("documents.list.category"),
+    className: `w-40 ${WIDE_ONLY}`,
+    cell: ({ category }) => category.name,
+  },
+  {
+    id: "visibility",
+    header: t("documents.visibility.label"),
+    className: `w-48 ${WIDE_ONLY}`,
+    cell: ({ visibility }) => (
+      <span className="text-muted-foreground">{visibilityText(visibility)}</span>
+    ),
+  },
+];
+
 /** The People list sorts newest first on the server, so no column sorts. */
 const NEWEST_FIRST = { key: "added", direction: "desc" } as const;
 
-/** The table's load failure, with a retry of the read. */
-function errorNotice(retry: () => void) {
+/** "Ana Silva · Contract": whose document it is and, with categories, which one it is in. */
+function belongsTo({ employee, category }: ListedDocument, categorized: boolean): string {
+  const person = employee && `${employee.firstName} ${employee.lastName}`;
+  return [person, categorized && category.name].filter(Boolean).join(" · ");
+}
+
+/**
+ * The file's icon and name, which opens the preview. A document named without its employee can still
+ * be listed, but not previewed: its menu names the employee and its file is theirs.
+ */
+function NameCell({
+  document,
+  categorized,
+  onOpen,
+}: {
+  document: ListedDocument;
+  /** Whether the phone's line names the category. */
+  categorized: boolean;
+  onOpen: (id: string) => void;
+}) {
+  const { employee } = document;
   return (
-    <TableState
-      isError
-      icon={WarningCircle}
-      title={t("documents.section.error")}
-      action={
-        <Button variant="outline" size="sm" onClick={retry}>
-          {t("documents.section.retry")}
-        </Button>
-      }
-    />
+    <div className="flex min-w-0 items-center gap-2.5">
+      <DocumentFileIcon mimeType={document.mimeType} />
+      <div className="min-w-0">
+        {employee ? (
+          <button
+            type="button"
+            title={document.name}
+            onClick={() => onOpen(document.id)}
+            className="block max-w-full truncate text-left font-medium outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {document.name}
+          </button>
+        ) : (
+          <span className="block truncate font-medium">{document.name}</span>
+        )}
+        <p className="text-xs whitespace-normal text-muted-foreground sm:hidden">
+          {belongsTo(document, categorized)}
+        </p>
+        {document.labels.length > 0 && (
+          <div className="mt-1 sm:hidden">
+            <LabelChips ids={document.labels.map(({ id }) => id)} />
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

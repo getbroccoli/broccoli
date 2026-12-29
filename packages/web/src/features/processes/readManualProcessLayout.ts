@@ -17,7 +17,6 @@ export async function readManualProcessLayout(
   const process = data?.manualProcesses.find(
     (candidate) => candidate.moduleId === moduleId && candidate.key === processKey,
   );
-  // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router's not-found signal is a plain object.
   if (!process) throw notFound();
   return process.layout;
 }

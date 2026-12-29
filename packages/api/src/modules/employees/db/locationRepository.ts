@@ -1,7 +1,7 @@
 import { asc, count, eq, sql } from "drizzle-orm";
-import { isUniqueViolation, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
+import { nameTakenOr, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 
-import { type Location, LocationNameTakenError } from "../domain";
+import type { Location } from "../domain";
 import { employees } from "./employeesTable";
 import { LOCATION_NAME_UNIQUE, locations } from "./locationsTable";
 
@@ -15,9 +15,9 @@ export interface LocationRepository {
   findByIds(ids: readonly string[]): Promise<Location[]>;
   /** The location, held until the caller commits so nobody deletes it meanwhile; null when there is none. */
   findAndHold(id: string): Promise<Location | null>;
-  /** Throws `LocationNameTakenError` when another location has the name; `termsId` null: the default terms. */
+  /** Throws `INVALID_INPUT` on `name` when another location has the name; `termsId` null: the default terms. */
   insert(name: string, termsId?: string | null): Promise<Location>;
-  /** Writes the changes given; throws `LocationNameTakenError` like `insert`. */
+  /** Writes the changes given; throws `INVALID_INPUT` on `name` like `insert`. */
   update(id: string, changes: { name?: string; termsId?: string | null }): Promise<void>;
   /**
    * Holds the location's row until the caller commits, so nobody moves into it while it is
@@ -79,7 +79,7 @@ export function locationRepository(db: Orm | Tx): LocationRepository {
           .returning(LOCATION);
         return location!;
       } catch (error) {
-        throw nameTakenOr(error);
+        throw nameTakenOr(error, LOCATION_NAME_UNIQUE);
       }
     },
 
@@ -90,7 +90,7 @@ export function locationRepository(db: Orm | Tx): LocationRepository {
           .set({ name, defaultTermsId: termsId })
           .where(eq(locations.id, id));
       } catch (error) {
-        throw nameTakenOr(error);
+        throw nameTakenOr(error, LOCATION_NAME_UNIQUE);
       }
     },
 
@@ -163,7 +163,3 @@ const LOCATION = { id: locations.id, name: locations.name };
 
 /** Rows per insert, well below Postgres's limit of 65,535 parameters. */
 const INSERT_BATCH_SIZE = 1_000;
-
-function nameTakenOr(error: unknown): unknown {
-  return isUniqueViolation(error, LOCATION_NAME_UNIQUE) ? new LocationNameTakenError() : error;
-}

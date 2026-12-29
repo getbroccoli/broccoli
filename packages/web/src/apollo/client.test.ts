@@ -1,6 +1,6 @@
 import { gql } from "@apollo/client";
 import type { WebModuleCache } from "@getbroccoli/web-sdk/module";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { createApolloClient } from "@/apollo";
 
@@ -108,6 +108,58 @@ it("keeps records of two types with the same id apart", () => {
 
   expect(cache.readQuery(truckQuery)).toEqual({ recordsByIds: [truck] });
   expect(cache.readQuery(vanQuery)).toEqual({ recordsByIds: [van] });
+});
+
+it("replaces a saved profile's shorter grant lists without an Apollo cache-loss warning", () => {
+  const cache = createApolloClient({ onUnauthenticated: () => {}, moduleCaches: [] }).cache;
+  const query = gql`
+    query ProfileGrantLists {
+      permissionProfiles {
+        profiles {
+          id
+          key
+          grants {
+            key
+          }
+          codeGrants {
+            key
+          }
+          coreGrants {
+            key
+          }
+        }
+      }
+    }
+  `;
+  const profile = (grants: string[], codeGrants: string[], coreGrants: string[]) => ({
+    __typename: "PermissionProfile",
+    id: "custom.1",
+    key: "custom.1",
+    grants: grants.map((key) => ({ __typename: "PermissionGrant", key })),
+    codeGrants: codeGrants.map((key) => ({ __typename: "PermissionGrant", key })),
+    coreGrants: coreGrants.map((key) => ({ __typename: "PermissionGrant", key })),
+  });
+  const initial = profile(["a", "b"], ["code"], ["core"]);
+  const saved = profile(["a"], [], []);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+  try {
+    cache.writeQuery({
+      query,
+      data: { permissionProfiles: { __typename: "PermissionProfilesView", profiles: [initial] } },
+    });
+    cache.writeQuery({
+      query,
+      data: { permissionProfiles: { __typename: "PermissionProfilesView", profiles: [saved] } },
+    });
+
+    expect(warn).not.toHaveBeenCalled();
+    expect(cache.readQuery({ query })).toMatchObject({
+      permissionProfiles: { profiles: [saved] },
+    });
+  } finally {
+    warn.mockRestore();
+  }
 });
 
 function leaveCache() {

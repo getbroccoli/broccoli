@@ -7,8 +7,8 @@ import type { CustomField } from "./customField";
 /** The longest text a text field holds; longer belongs in a document, not a field. */
 export const MAX_CUSTOM_TEXT_LENGTH = 1000;
 
-/** A value sent for a field as it would be stored, null to empty the field, or the code of why it is refused. */
-export type ParsedValue = { value: CustomFieldValue | null } | { code: string };
+/** A value sent for a field as it would be stored, null to empty the field, or why it is refused. */
+export type ParsedValue = { value: CustomFieldValue | null } | { code: string; message?: string };
 
 /**
  * Parses `valueJson` against the field's type: text one line of at most 1000 characters, a finite
@@ -60,6 +60,8 @@ function parseText(valueJson: unknown): ParsedValue {
   }
   const text = valueJson.trim();
   if (text === "") return { code: "required" };
-  if (text.length > MAX_CUSTOM_TEXT_LENGTH) return { code: "too_long" };
+  if (text.length > MAX_CUSTOM_TEXT_LENGTH) {
+    return { code: "too_long", message: `Use at most ${MAX_CUSTOM_TEXT_LENGTH} characters.` };
+  }
   return { value: text };
 }

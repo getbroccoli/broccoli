@@ -1,9 +1,14 @@
 export { employeeRepository, type EmployeeRepository } from "./employeeRepository";
+export {
+  employeeAvatarRepository,
+  type EmployeeAvatarRepository,
+} from "./employeeAvatarRepository";
 export { findDemoEmployeeIdsWithUsers } from "./findDemoEmployeeIdsWithUsers";
 export { findEmployeeNamesByUserIds } from "./findEmployeeNamesByUserIds";
+export { findEmployeesWithUsers } from "./findEmployeesWithUsers";
 export { findSandboxSampleUserId } from "./findSandboxSampleUserId";
 export { employeeSortValues } from "./employeeOrder";
-export type { EmployeeCondition } from "./employeePageQuery";
+export type { DepartmentCount, EmployeeCondition, EmployeeFilterQuery } from "./employeePageQuery";
 export { employmentRepository, type EmploymentRepository } from "./employmentRepository";
 export { employeeFieldValuesRepository } from "./employeeFieldValuesRepository";
 export { employees } from "./employeesTable";
@@ -20,5 +25,11 @@ export {
 } from "./inviteRepository";
 export { departmentRepository } from "./departmentRepository";
 export { locationRepository } from "./locationRepository";
+export { locations } from "./locationsTable";
 export { prepareEmployeeSandboxImport, readEmployeeSandboxSeed } from "./employeeSandboxSeed";
 export { sandboxPeopleRepository } from "./sandboxPeopleRepository";
+export {
+  bankAccountRepository,
+  type BankAccountRepository,
+  type StoredBankAccount,
+} from "./bankAccountRepository";

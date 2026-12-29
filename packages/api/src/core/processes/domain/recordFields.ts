@@ -18,7 +18,7 @@ export interface RecordFieldUses {
 }
 
 /**
- * The record fields a stored definition names: its trigger's date field, and the employee fields of
+ * The record fields a stored definition names: the date fields its trigger and steps count from, and the employee fields of
  * its task steps' assignees, fallbacks included, and of its actions' params, such as a recipient.
  */
 export function recordFieldsNamedBy(
@@ -30,7 +30,7 @@ export function recordFieldsNamedBy(
       subject.recordType === FROM_EVENT
         ? (eventRecordTypes(trigger, catalog) ?? [])
         : [subject.recordType],
-    dateFields: trigger.kind === "on_record_date" ? [trigger.dateField] : [],
+    dateFields: dateFieldsOf(trigger, steps),
     employeeFields: [...new Set(steps.flatMap((step) => employeeFieldsOf(step, catalog.actions)))],
     customFields: [],
   };
@@ -57,25 +57,45 @@ export function moduleProcessFieldUses(
 }
 
 /**
- * Refuses an assignee, fallbacks included, or action naming an employee field one of its record
- * types does not list; a process from an event knows its record types only when its `when` lists them.
+ * The employee fields an assignee, fallbacks included, or action names that one of its record types
+ * does not list; a process from an event knows its record types only when its `when` lists them.
  */
-export function refuseUnlistedEmployeeFields(
+export function unlistedEmployeeFields(
   { subject, trigger, steps }: ProcessDefinition,
   catalog: ProcessCatalog,
-): void {
+): { field: string; message: string }[] {
   const types =
     subject.recordType === FROM_EVENT ? eventRecordTypes(trigger, catalog) : [subject.recordType];
-  for (const field of steps.flatMap((step) => employeeFieldsOf(step, catalog.actions))) {
+  const named = new Set(steps.flatMap((step) => employeeFieldsOf(step, catalog.actions)));
+  return [...named].flatMap((field) => {
     if (!types) {
-      throw new Error(`A process on its event's record cannot name employee field ${field}.`);
+      const message = `A process on its event's record cannot name employee field ${field}.`;
+      return [{ field, message }];
     }
     const unlisted = types.find(
       (type) => !catalog.recordTypes[type]?.employeeFields?.includes(field),
     );
-    if (unlisted !== undefined)
-      throw new Error(`Record type ${unlisted} has no employee field ${field}.`);
-  }
+    if (unlisted === undefined) return [];
+    return [{ field, message: `Record type ${unlisted} has no employee field ${field}.` }];
+  });
+}
+
+/** The record's date fields the trigger and the steps' days count from. */
+function dateFieldsOf(
+  trigger: StoredProcessDefinition["trigger"],
+  steps: StoredProcessDefinition["steps"],
+): string[] {
+  const triggering = trigger.kind === "on_record_date" ? [trigger.dateField] : [];
+  const days = steps.flatMap((step) => [
+    step.startOn,
+    ...(step.kind === "task" ? [step.task.due] : []),
+  ]);
+  return [
+    ...new Set([
+      ...triggering,
+      ...days.flatMap((day) => (typeof day?.from === "object" ? [day.from.recordDate] : [])),
+    ]),
+  ];
 }
 
 /** The record types an event trigger's `when` limits its records to; null when it does not. */
@@ -83,10 +103,13 @@ function eventRecordTypes(
   trigger: StoredProcessDefinition["trigger"],
   { triggeringEvents }: Pick<ProcessCatalog, "triggeringEvents">,
 ): string[] | null {
-  if (trigger.kind !== "on_event" || !trigger.when || !("in" in trigger.when)) return null;
-  const { field, in: values } = trigger.when;
-  if (field !== triggeringEvents[trigger.event]?.recordTypeField) return null;
-  return values.flatMap((value) => value ?? []);
+  if (trigger.kind !== "on_event") return null;
+  const typeField = triggeringEvents[trigger.event]?.recordTypeField;
+  for (const clause of [trigger.when ?? []].flat()) {
+    if ("in" in clause && clause.field === typeField)
+      return clause.in.flatMap((type) => type ?? []);
+  }
+  return null;
 }
 
 /** The record's employee fields a step names: its assignee's and fallbacks', or its action's. */
@@ -105,7 +128,9 @@ function customEmployeeFieldsOf(step: CheckedStep, actions: RegisteredActions): 
   if ("action" in step) {
     return actions[step.action.name]?.employeeFieldsOf?.(step.action.params) ?? [];
   }
-  return fieldsOfRule(step.assignee as AssigneeRule).filter((field) => field.includes("."));
+  // A page without an assignee goes to whoever runs the process.
+  if (!step.assignee) return [];
+  return fieldsOfRule(step.assignee).filter((field) => field.includes("."));
 }
 
 /** The custom fields a checked step's action writes. */

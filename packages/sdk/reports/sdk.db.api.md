@@ -7,7 +7,9 @@
 import { and } from 'drizzle-orm';
 import { asc } from 'drizzle-orm';
 import { between } from 'drizzle-orm';
+import { bigint } from 'drizzle-orm/pg-core';
 import { boolean } from 'drizzle-orm/pg-core';
+import { char } from 'drizzle-orm/pg-core';
 import { check } from 'drizzle-orm/pg-core';
 import { Column } from 'drizzle-orm';
 import { countDistinct } from 'drizzle-orm';
@@ -22,6 +24,7 @@ import { index } from 'drizzle-orm/pg-core';
 import { integer } from 'drizzle-orm/pg-core';
 import { isNotNull } from 'drizzle-orm';
 import { isNull } from 'drizzle-orm';
+import { lte } from 'drizzle-orm';
 import { min } from 'drizzle-orm';
 import { ne } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -53,7 +56,11 @@ export type BeforeCommitHandler = (tx: Tx, events: readonly PublishedEvent[]) =>
 
 export { between }
 
+export { bigint }
+
 export { boolean }
+
+export { char }
 
 export { check }
 
@@ -183,7 +190,12 @@ export interface ListOrder<Field extends string> {
     field: Field;
 }
 
+export { lte }
+
 export { min }
+
+// @public
+export function nameTakenOr(error: unknown, constraint: string): unknown;
 
 export { ne }
 

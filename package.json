@@ -4,12 +4,12 @@
   "type": "module",
   "packageManager": "pnpm@11.22.0",
   "engines": {
-    "node": ">=24.21.0 <25"
+    "node": ">=26.15.0"
   },
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": "24.21.0",
+      "version": "^26.15.0",
       "onFail": "download"
     }
   },
@@ -26,7 +26,7 @@
     "format": "prettier --write . --ignore-path .gitignore --ignore-path packages/config/.prettierignore",
     "format:check": "prettier --check . --ignore-path .gitignore --ignore-path packages/config/.prettierignore",
     "duplicates": "jscpd packages/*/src packages/*/web",
-    "check": "pnpm format:check && pnpm duplicates && turbo run lint typecheck test --concurrency=2",
+    "check": "pnpm format:check && pnpm duplicates && turbo run lint typecheck test --concurrency=${TURBO_CONCURRENCY:-2}",
     "codegen": "turbo run codegen",
     "postinstall": "pnpm codegen"
   },

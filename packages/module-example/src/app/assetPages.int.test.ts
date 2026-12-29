@@ -16,22 +16,15 @@ import {
 } from "#test/support";
 import { assetRepository, exampleAssets } from "../db";
 
-const RENAME = "acme.example.renameAsset";
+const SET_FIELDS = "acme.example.setAssetFields";
 
-test("an asset manager can edit the asset's name and gets its new name back", async ({
-  orm,
-  seed,
-}) => {
-  const { service, as, recordTypes } = assetPages(orm, seed);
+test("an asset manager renames an asset on its page", async ({ orm, seed }) => {
+  const { renameAsset, as, recordTypes } = assetPages(orm, seed);
   const assetId = await seedAsset(orm, { name: "Van 1" });
   const manager = await as("acme.example.ASSET_MANAGER");
 
-  const result = await service.call(manager, {
-    action: RENAME,
-    values: { assetId, name: " Van 2 " },
-  });
+  await renameAsset(manager, assetId, " Van 2 ");
 
-  expect(result).toEqual({ name: "Van 2" });
   expect(await names(orm, assetId)).toEqual(["Van 2"]);
   const access = await createRecordHistoryReaderService(orm, recordTypes).readAccess(
     manager,
@@ -45,78 +38,66 @@ test("an asset manager can edit the asset's name and gets its new name back", as
 });
 
 test("an asset manager adds an asset", async ({ orm, seed }) => {
-  const { service, as } = assetPages(orm, seed);
+  const { addAsset, as } = assetPages(orm, seed);
 
-  const result = await service.call(await as("acme.example.ASSET_MANAGER"), {
-    action: "acme.example.addAsset",
-    values: { name: "Crane" },
-  });
+  const { id } = await addAsset(await as("acme.example.ASSET_MANAGER"), "Crane");
 
-  expect(result).toEqual({ name: "Crane", message: "Asset added" });
+  expect(await names(orm, id)).toEqual(["Crane"]);
 });
 
-test("a taken name is a conflict", async ({ orm, seed }) => {
-  const { service, as } = assetPages(orm, seed);
+test("a taken name is refused under the name field", async ({ orm, seed }) => {
+  const { addAsset, renameAsset, as } = assetPages(orm, seed);
   const assetId = await seedAsset(orm, { name: "Van 1" });
   await seedAsset(orm, { name: "Van 2" });
+  const manager = await as("acme.example.ASSET_MANAGER");
+  const taken = { code: "INVALID_INPUT", fieldErrors: [{ field: "name", code: "taken" }] };
 
-  await expect(
-    service.call(await as("acme.example.ASSET_MANAGER"), {
-      action: RENAME,
-      values: { assetId, name: "Van 2" },
-    }),
-  ).rejects.toMatchObject({ code: "CONFLICT", message: "An asset with this name already exists." });
+  await expect(renameAsset(manager, assetId, "Van 2")).rejects.toMatchObject(taken);
+  await expect(addAsset(manager, "Van 2")).rejects.toMatchObject(taken);
 });
 
 test("a coordinator, who reads assets, may not rename one", async ({ orm, seed }) => {
-  const { service, as } = assetPages(orm, seed);
+  const { renameAsset, as } = assetPages(orm, seed);
   const assetId = await seedAsset(orm, { name: "Van 1" });
 
   await expect(
-    service.call(await as("acme.example.COORDINATOR"), {
-      action: RENAME,
-      values: { assetId, name: "Van 2" },
-    }),
-  ).rejects.toMatchObject({ code: "FORBIDDEN", message: "You can't change assets." });
+    renameAsset(await as("acme.example.COORDINATOR"), assetId, "Van 2"),
+  ).rejects.toMatchObject({ code: "FORBIDDEN" });
   expect(await names(orm, assetId)).toEqual(["Van 1"]);
 });
 
-test.for([{ action: "acme.example.addAsset" }, { action: RENAME, renames: true }])(
-  "$action refuses a grant on the person's own record, which reaches no asset",
-  async ({ action, renames }, { orm, seed }) => {
-    const { service } = assetPages(orm, seed);
-    const assetId = await seedAsset(orm, { name: "Van 1" });
-    const own = signedIn(orm, {
-      employeeId: (await seed.employee()).id,
-      grants: [
-        {
-          key: "acme.example.asset.manage.self",
-          object: "acme.example.asset",
-          actions: ["read", "update", "create"],
-          scope: "self",
-        },
-      ],
-    });
+test("a grant on the person's own record reaches no asset", async ({ orm, seed }) => {
+  const { addAsset, renameAsset } = assetPages(orm, seed);
+  const assetId = await seedAsset(orm, { name: "Van 1" });
+  const own = signedIn(orm, {
+    employeeId: (await seed.employee()).id,
+    grants: [
+      {
+        key: "acme.example.asset.manage.self",
+        object: "acme.example.asset",
+        actions: ["read", "update", "create"],
+        scope: "self",
+      },
+    ],
+  });
 
-    await expect(
-      service.call(own, { action, values: { ...(renames && { assetId }), name: "Van 2" } }),
-    ).rejects.toMatchObject({ code: "FORBIDDEN" });
-    expect(await names(orm, assetId)).toEqual(["Van 1"]);
-  },
-);
+  await expect(addAsset(own, "Van 2")).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await expect(renameAsset(own, assetId, "Van 2")).rejects.toMatchObject({ code: "FORBIDDEN" });
+  expect(await names(orm, assetId)).toEqual(["Van 1"]);
+});
 
 test.for([
-  { reason: "an empty name", values: { name: "" } },
-  { reason: "a name of 10,000 characters", values: { name: "x".repeat(10_000) } },
-  { reason: "an extra key", values: { name: "Van 2", colour: "red" } },
-  { reason: "a null name", values: { name: null } },
+  { reason: "a missing value", values: {} },
+  { reason: "a value of another kind", values: { values: "red" } },
+  { reason: "an extra key", values: { values: {}, colour: "red" } },
+  { reason: "a null value", values: { values: null } },
 ])("refuses $reason as invalid input", async ({ values }, { orm, seed }) => {
   const { service, as } = assetPages(orm, seed);
   const assetId = await seedAsset(orm, { name: "Van 1" });
 
   await expect(
     service.call(await as("acme.example.ASSET_MANAGER"), {
-      action: RENAME,
+      action: SET_FIELDS,
       values: { assetId, ...values },
     }),
   ).rejects.toMatchObject({ code: "INVALID_INPUT" });
@@ -124,7 +105,7 @@ test.for([
 
 test("returns the refused field's message in the page action payload", async ({ orm, seed }) => {
   const { service, as } = assetPages(orm, seed, {
-    [RENAME]: {
+    [SET_FIELDS]: {
       params: z.strictObject({ name: z.string() }),
       run: () =>
         Promise.reject(
@@ -135,7 +116,7 @@ test("returns the refused field's message in the page action payload", async ({ 
   const manager = await as("acme.example.ASSET_MANAGER");
   const payload = await mutationPayload<{ resultJson?: unknown; error?: { fields: FieldError[] } }>(
     async () => ({
-      resultJson: await service.call(manager, { action: RENAME, values: { name: "Van" } }),
+      resultJson: await service.call(manager, { action: SET_FIELDS, values: { name: "Van" } }),
     }),
     ["INVALID_INPUT"],
   );
@@ -147,7 +128,7 @@ test("refuses values over 64 KB as invalid input", async ({ orm, seed }) => {
 
   await expect(
     service.call(await as("acme.example.ASSET_MANAGER"), {
-      action: RENAME,
+      action: SET_FIELDS,
       values: { name: "x".repeat(70_000) },
     }),
   ).rejects.toMatchObject({
@@ -156,7 +137,7 @@ test("refuses values over 64 KB as invalid input", async ({ orm, seed }) => {
   });
 });
 
-test.for(["acme.example.deleteAsset", "acme.other.renameAsset", "toString"])(
+test.for(["acme.example.deleteAsset", "acme.other.setAssetFields", "toString"])(
   "refuses action %s, which no module registers, as not found",
   async (action, { orm, seed }) => {
     const { service, as } = assetPages(orm, seed);
@@ -169,14 +150,14 @@ test.for(["acme.example.deleteAsset", "acme.other.renameAsset", "toString"])(
 
 test("refuses the setup holder, who is no signed-in person", async ({ orm, seed }) => {
   const { service } = assetPages(orm, seed);
+  const assetId = await seedAsset(orm, { name: "Van 1" });
 
   await expect(
     service.call(PrincipalSecurityContext.setupHolder(), {
-      action: "acme.example.addAsset",
-      values: { name: "Van 2" },
+      action: SET_FIELDS,
+      values: { assetId, values: {} },
     }),
   ).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
-  expect(await orm.select().from(exampleAssets)).toEqual([]);
 });
 
 test("refuses an agent without write scope", async ({ orm, seed }) => {
@@ -189,15 +170,12 @@ test("refuses an agent without write scope", async ({ orm, seed }) => {
   const assetId = await seedAsset(orm, { name: "Van 1" });
 
   await expect(
-    service.call(agent, { action: RENAME, values: { assetId, name: "Van 2" } }),
-  ).rejects.toMatchObject({
-    code: "FORBIDDEN",
-  });
-  expect(await names(orm, assetId)).toEqual(["Van 1"]);
+    service.call(agent, { action: SET_FIELDS, values: { assetId, values: {} } }),
+  ).rejects.toMatchObject({ code: "FORBIDDEN" });
 });
 
 test("runs as the acted employee, with their rights", async ({ orm, seed }) => {
-  const { service, profiles } = assetPages(orm, seed);
+  const { renameAsset, profiles } = assetPages(orm, seed);
   const owner = signedIn(orm, { employeeId: (await seed.employee()).id, profiles: ["OWNER"] });
   const coordinator = actingAs(orm, {
     actor: owner,
@@ -207,9 +185,7 @@ test("runs as the acted employee, with their rights", async ({ orm, seed }) => {
   });
   const assetId = await seedAsset(orm, { name: "Van 1" });
 
-  await expect(
-    service.call(coordinator, { action: RENAME, values: { assetId, name: "Van 2" } }),
-  ).rejects.toMatchObject({
+  await expect(renameAsset(coordinator, assetId, "Van 2")).rejects.toMatchObject({
     code: "FORBIDDEN",
   });
 });
@@ -230,16 +206,18 @@ test("rolls back what an action wrote before it threw or returned a bad result",
     },
   });
   const { service, as } = assetPages(orm, seed, {
-    "acme.example.addAsset": writeThen(() => Promise.reject(new Error("broken"))),
-    "acme.example.renameAsset": writeThen(() => Promise.resolve({ name: "x".repeat(201) })),
+    "acme.example.throws": writeThen(() => Promise.reject(new Error("broken"))),
+    "acme.example.returnsTooMuch": writeThen(() => Promise.resolve({ name: "x".repeat(201) })),
   });
   const manager = await as("acme.example.ASSET_MANAGER");
 
   await expect(
-    service.call(manager, { action: "acme.example.addAsset", values: { name: "Crane" } }),
+    service.call(manager, { action: "acme.example.throws", values: { name: "Crane" } }),
   ).rejects.toThrow("broken");
-  await expect(service.call(manager, { action: RENAME, values: { name: "Van" } })).rejects.toThrow(
-    "Page action acme.example.renameAsset returned a result that has value name that is no text of at most 200 characters, number, boolean or null.",
+  await expect(
+    service.call(manager, { action: "acme.example.returnsTooMuch", values: { name: "Van" } }),
+  ).rejects.toThrow(
+    "Page action acme.example.returnsTooMuch returned a result that has value name that is no text of at most 200 characters, number, boolean or null.",
   );
   expect(await orm.select().from(exampleAssets)).toEqual([]);
 });

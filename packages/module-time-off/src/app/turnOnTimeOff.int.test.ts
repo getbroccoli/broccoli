@@ -20,7 +20,7 @@ test("a Scotland default gives people without a location Scotland's calendar on 
 }) => {
   const employee = await seed.employee({ startDate: "2025-01-01" });
   const input = scotlandTimeOffSetup();
-  input.defaultBankHolidayCalendar = "scotland";
+  input.defaultBankHolidayCalendar = "GB-SCT";
   input.terms = [{ ...input.terms[1]!, workingWeek: "monday_to_friday_7_5_hours" }];
   input.locationTerms = [];
 
@@ -40,7 +40,7 @@ test("a Scotland default gives people without a location Scotland's calendar on 
     until: "2026-12-31",
   });
   expect(weeks.get(employee.id)).toMatchObject([
-    { minutes: [450, 450, 450, 450, 450, 0, 0], bankHolidayCalendar: "scotland" },
+    { minutes: [450, 450, 450, 450, 450, 0, 0], bankHolidayCalendar: "GB-SCT" },
   ]);
 });
 
@@ -49,7 +49,7 @@ test("turning time off on takes Annual leave defaults from the default nation an
   transact,
 }) => {
   const input = scotlandTimeOffSetup();
-  input.defaultBankHolidayCalendar = "scotland";
+  input.defaultBankHolidayCalendar = "GB-SCT";
   input.locationTerms = [];
   const service = timeOffService(orm);
 
@@ -125,7 +125,7 @@ test.for([
     expect(current!.workingWeek[0]!.version).toMatchObject({
       status: "published",
       minutes: [minutes, minutes, minutes, minutes, minutes, 0, 0],
-      bankHolidayCalendar: "england_and_wales",
+      bankHolidayCalendar: "GB-ENG",
     });
   },
 );
@@ -170,7 +170,7 @@ test("Northern Ireland gets its own pattern and terms in the requested order", a
   transact,
 }) => {
   const input = scotlandTimeOffSetup();
-  input.terms = [{ ...input.terms[0]!, bankHolidayCalendar: "northern_ireland" }, input.terms[0]!];
+  input.terms = [{ ...input.terms[0]!, bankHolidayCalendar: "GB-NIR" }, input.terms[0]!];
   input.locationTerms = [];
 
   const result = await transact((tx) => timeOffService(orm).turnOnTimeOff(OWNER, tx, input));
@@ -183,6 +183,37 @@ test("Northern Ireland gets its own pattern and terms in the requested order", a
     workingPatternId: result.createdPatternIds[0],
     status: "published",
     minutes: [450, 450, 450, 450, 450, 0, 0],
-    bankHolidayCalendar: "northern_ireland",
+    bankHolidayCalendar: "GB-NIR",
   });
+});
+
+test("a Berlin default gives its people 25 days with none added for public holidays", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const employee = await seed.employee({ startDate: "2025-01-01" });
+
+  await transact((tx) =>
+    timeOffService(orm).turnOnTimeOff(OWNER, tx, {
+      terms: [
+        {
+          bankHolidayCalendar: "DE-BE",
+          workingWeek: "monday_to_friday_8_hours",
+          annualLeavePolicyKey: "uk_25_days_plus_bank_holidays",
+        },
+      ],
+      locationTerms: [],
+      defaultBankHolidayCalendar: "DE-BE",
+    }),
+  );
+
+  expect(await readTimeOffTerms(orm)).toMatchObject([{ name: "Germany – Berlin" }]);
+  const allowances = await readAllowances(orm, employee.id);
+  expect(allowances.length).toBeGreaterThan(0);
+  for (const { lines } of allowances) {
+    expect(lines.map(({ kind, amount }) => [kind, Number(amount)])).toEqual([
+      ["entitlement_grant", 25],
+    ]);
+  }
 });

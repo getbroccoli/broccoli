@@ -1,3 +1,4 @@
+// @module-tag slow
 import { todayInLondon } from "@getbroccoli/sdk/dates";
 import { sql } from "@getbroccoli/sdk/db";
 import { seedItem } from "@getbroccoli/module-example/testing";

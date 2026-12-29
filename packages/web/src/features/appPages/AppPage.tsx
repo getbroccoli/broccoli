@@ -1,9 +1,6 @@
-// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- A call reads the page's lists and records again, which the cache alone cannot.
-import { useApolloClient } from "@apollo/client/react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { toast } from "sonner";
 
 import {
   type AppPageQuery,
@@ -22,24 +19,29 @@ import {
   PageTrail,
   PageView,
   type TrackedCallOutcome,
+  useFocusKept,
   usePageForms,
-} from "@/features/processes";
-import { addressOf, renamedAddress, withResult } from "./addressOf";
-import { refreshPage } from "./refreshPage";
-import { savedToastOf } from "./savedToastOf";
+} from "@/features/pageView";
+import { renamedAddress } from "./addressOf";
+import { forgetRecordReads } from "./cache";
+import { useReadPageAgain } from "./refreshPage";
 import { partitionFieldErrors, refusalOf, refusedOutcome } from "./refusalOf";
+import { toastSaved, usePageMoves } from "./usePageMoves";
+import { usePressedAction } from "./usePressedAction";
 
 type Props = { page: NonNullable<AppPageQuery["appPage"]> };
 
 /**
  * A module's page at its own address in the main layout. Its buttons call the module's page
- * actions as the viewer, one at a time, and move to its other pages; nothing is stored by opening it.
+ * actions and create records as the viewer, one at a time, and move to its other pages; nothing is stored by opening it.
  */
 export function AppPage({ page }: Props) {
   const navigate = useNavigate();
   const router = useRouter();
-  const apolloClient = useApolloClient();
-  const [call, called] = usePayloadMutation(CallPageActionDocument);
+  const cache = useCache();
+  const readAgain = useReadPageAgain(page.id);
+  const trail = trailOf(page.trailJson);
+  const pressed = usePressedAction();
   // The page's forms, so a refusal reaches the form that submitted it and no other.
   const forms = usePageForms();
   const { fields: mountedFields, action } = useSyncExternalStore(forms.subscribe, forms.snapshot);
@@ -55,13 +57,14 @@ export function AppPage({ page }: Props) {
   const calling = useRef(false);
   // `calling` as a render sees it, so the page stays disabled while a call saves and reads again.
   const [busy, setBusy] = useState(false);
-  // A call answered after the viewer left the page neither moves them nor reloads.
-  const left = useRef(false);
+  const holdFocus = useFocusKept(busy);
+  // A call answered after the viewer left the page neither moves them nor toasts.
+  const left = useLeft();
   // Counts the calls that saved and kept the viewer here, so a dialog over the page closes on each.
   const [saves, setSaves] = useState(0);
   // Open dialogs, each showing the refusal in place of the page, from none.
   const [dialogs, setDialogs] = useState(0);
-  const { reset } = called;
+  const { reset } = pressed;
   const takeRefusal = useCallback(() => {
     // A call still on its way keeps its outcome, wherever it shows.
     const clear = () => {
@@ -75,17 +78,17 @@ export function AppPage({ page }: Props) {
       setDialogs((count) => count - 1);
     };
   }, [reset]);
-  useEffect(() => {
-    left.current = false;
-    return () => {
-      left.current = true;
-    };
-  }, []);
-
-  const { moveTo, moveAfter } = usePageMoves();
+  const { moveTo, moveAfter } = usePageMoves(cache);
+  /** After a save that ended once the viewer left, the page they are on may show the old value. */
+  const refreshElsewhere = async () => {
+    forgetRecordReads(cache);
+    await readAgain();
+    return null;
+  };
   /**
    * Reads the page again after a call saved and kept the viewer here; a page whose address read the
-   * value the call changed moves to the new address first, as the old one now finds nothing.
+   * value the call changed moves to the new address first, as the old one now finds nothing. When
+   * the call put the record out of the viewer's reach, they move to the page above.
    */
   const refreshAfter = async (options: CallOptions, resultJson: unknown) => {
     const { pathname, searchStr, hash } = router.state.location;
@@ -93,56 +96,26 @@ export function AppPage({ page }: Props) {
       options.change && renamedAddress(pathname, options.change.from, options.change.to);
     if (renamed)
       await navigate({ href: `${renamed}${searchStr}${hash ? `#${hash}` : ""}`, replace: true });
-    await refreshPage(router, apolloClient, page.id).catch((error: unknown) => {
-      // Only its name: an error's text may carry record values.
-      console.error("Page failed to refresh after a call", (error as Error).name);
-    });
+    await readAgain(renamed ? undefined : trail.at(-1)?.to);
     if (options.toast) toastSaved(resultJson);
   };
-  /** A call a part follows on its own: the page stays usable, and several may run at once. */
-  const callTracked = async (
-    { name, values, then }: Record<string, unknown>,
+  const outcomeOf = (error: unknown, callForm: object | null, { field }: CallOptions) =>
+    left.current ? null : refusedOutcome(error, callForm, forms.snapshot().fields, field);
+  /** A save a part follows on its own: the page stays usable, and several may run at once. */
+  const track = async (
+    save: () => Promise<unknown>,
+    then: unknown,
     options: CallOptions,
     callForm: object | null,
   ): Promise<TrackedCallOutcome | null> => {
     let resultJson: unknown;
     try {
-      ({ resultJson } = await trackedCall({
-        variables: { input: { action: String(name), valuesJson: values } },
-      }));
+      resultJson = await save();
     } catch (error) {
-      return left.current
-        ? null
-        : refusedOutcome(error, callForm, forms.snapshot().fields, options.field);
+      return outcomeOf(error, callForm, options);
     }
-    if (left.current) return null;
+    if (left.current) return refreshElsewhere();
     if (!moveAfter(resultJson, then, options)) await refreshAfter(options, resultJson);
-    return { status: "saved" };
-  };
-  /** Saves the field a form's `change` sent through `saveField`, as a tracked call with no toast. */
-  const saveFieldTracked = async (
-    write: FieldWrite,
-    options: CallOptions,
-    callForm: object | null,
-  ): Promise<TrackedCallOutcome | null> => {
-    try {
-      await trackedSave({
-        variables: {
-          input: {
-            recordType: write.recordType,
-            recordId: write.recordId,
-            field: write.field,
-            valueJson: write.value,
-          },
-        },
-      });
-    } catch (error) {
-      return left.current
-        ? null
-        : refusedOutcome(error, callForm, forms.snapshot().fields, options.field);
-    }
-    if (left.current) return null;
-    await refreshAfter(options, null);
     return { status: "saved" };
   };
   /**
@@ -152,7 +125,15 @@ export function AppPage({ page }: Props) {
   const callFrom = (emit: () => void, options: CallOptions) => {
     const request: TrackedRequest = { ...options };
     emitFollowing(emit, request);
-    return followFieldRefusal(request, forms, setFieldRefusal);
+    const outcome = followFieldRefusal(request, forms, setFieldRefusal);
+    const { from, to } = options.change ?? {};
+    if (renamedAddress(router.state.location.pathname, from, to)) {
+      // Moving to the new address would cut off typing.
+      holdFocus();
+      setBusy(true);
+      void outcome.finally(() => setBusy(false));
+    }
+    return outcome;
   };
   const emitFollowing = (emit: () => void, request: TrackedRequest | SavedCallback) => {
     tracking.current = request;
@@ -166,6 +147,29 @@ export function AppPage({ page }: Props) {
     if (!calling.current) reset();
     return forms.startAction();
   };
+  /** Runs what a press saves, one at a time, with the page disabled until it moved or read again. */
+  const runPress = (run: () => Promise<unknown>, then: unknown, onSaved?: () => void) => {
+    if (calling.current) return;
+    setSubmittedForm(startAction());
+    calling.current = true;
+    holdFocus();
+    setBusy(true);
+    void run()
+      .then(async (resultJson) => {
+        // A result that addresses no page still saved, so the page says so where it is.
+        if (left.current) return refreshElsewhere();
+        onSaved?.();
+        if (moveAfter(resultJson, then, { toast: true })) return;
+        setSaves((count) => count + 1);
+        await refreshAfter({ toast: true }, resultJson);
+      })
+      // A failure shows through `payloadError` or `error`.
+      .catch(() => undefined)
+      .finally(() => {
+        calling.current = false;
+        setBusy(false);
+      });
+  };
   const handlers: AppPageHandlers = {
     navigate: (params) => {
       if (!calling.current) moveTo(params);
@@ -176,52 +180,45 @@ export function AppPage({ page }: Props) {
       if (!request || "onSaved" in request || !write) return;
       // One emit follows one save; a later action of the same binding runs as any other.
       tracking.current = null;
-      request.outcome = saveFieldTracked(write, request, startAction());
+      // No result, so no toast.
+      const { value: valueJson, ...address } = write;
+      const input = { ...address, valueJson };
+      const save = () => trackedSave({ variables: { input } }).then(() => null);
+      request.outcome = track(save, undefined, request, startAction());
     },
     call: (params) => {
       const request = tracking.current;
       tracking.current = null;
       if (request && !("onSaved" in request)) {
         // One emit follows one call; a later action of the same binding runs as any other.
-        request.outcome = callTracked(params, request, startAction());
+        const input = { action: String(params.name), valuesJson: params.values };
+        const save = () => trackedCall({ variables: { input } }).then((call) => call.resultJson);
+        request.outcome = track(save, params.then, request, startAction());
         return;
       }
-      const { name, values, then } = params;
-      if (calling.current) return;
-      setSubmittedForm(startAction());
-      calling.current = true;
-      setBusy(true);
-      void call({ variables: { input: { action: String(name), valuesJson: values } } })
-        .then(async ({ resultJson }) => {
-          // A result that addresses no page still saved, so the page says so where it is.
-          if (left.current) return;
-          request?.onSaved();
-          if (moveAfter(resultJson, then, { toast: true })) return;
-          setSaves((count) => count + 1);
-          await refreshAfter({ toast: true }, resultJson);
-        })
-        // A failure shows through `payloadError` or `error`.
-        .catch(() => undefined)
-        .finally(() => {
-          calling.current = false;
-          setBusy(false);
-        });
+      runPress(() => pressed.callAction(params), params.then, request?.onSaved);
+    },
+    createRecord: (params) => {
+      const request = tracking.current;
+      tracking.current = null;
+      const onSaved = request && "onSaved" in request ? request.onSaved : undefined;
+      runPress(() => pressed.createRecord(params), params.then, onSaved);
     },
   };
   const part = useMemo(
     () =>
       partitionFieldErrors(
-        called.payloadError?.__typename === "InvalidInputError"
-          ? (called.payloadError.fields ?? NO_FIELD_ERRORS)
+        pressed.payloadError?.__typename === "InvalidInputError"
+          ? (pressed.payloadError.fields ?? NO_FIELD_ERRORS)
           : NO_FIELD_ERRORS,
         submittedForm,
         mountedFields,
       ),
-    [called.payloadError, mountedFields, submittedForm],
+    [pressed.payloadError, mountedFields, submittedForm],
   );
   const failure =
     (fieldRefusal?.action === action && fieldRefusal.reason) ||
-    refusalOf(called.payloadError, called.error, new Set(part.inline.map(({ field }) => field)));
+    refusalOf(pressed.payloadError, pressed.error, new Set(part.inline.map(({ field }) => field)));
   const fieldErrorsOf = useCallback(
     (form: object) => (form === submittedForm ? part.inline : NO_FIELD_ERRORS),
     [part, submittedForm],
@@ -234,7 +231,7 @@ export function AppPage({ page }: Props) {
     <fieldset disabled={busy} className="min-w-0">
       {!framed && alert}
       <PageNotice value={framed && alert}>
-        <PageTrail value={trailOf(page.trailJson)}>
+        <PageTrail value={trail}>
           <PageFieldWrite value={fieldWriteRef}>
             <PageCall
               value={{
@@ -254,7 +251,7 @@ export function AppPage({ page }: Props) {
                 state={page.stateJson}
                 focusHeading={false}
                 actions={{ kind: "app", handlers }}
-                ids={{ moduleId: page.moduleId }}
+                ids={{ moduleId: page.moduleId, path: page.path }}
               />
             </PageCall>
           </PageFieldWrite>
@@ -262,6 +259,18 @@ export function AppPage({ page }: Props) {
       </PageNotice>
     </fieldset>
   );
+}
+
+/** Whether the viewer left the page, for a call answered later. */
+function useLeft() {
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
+  return left;
 }
 
 function refusalAlert(reason: string) {
@@ -284,40 +293,7 @@ function rootTypeOf(spec: unknown): unknown {
 type TrackedRequest = CallOptions & { outcome?: Promise<TrackedCallOutcome | null> };
 type SavedCallback = { onSaved: () => void };
 
-/** The result's own message as a toast; a call without one saves quietly. */
-function toastSaved(resultJson: unknown) {
-  const message = savedToastOf(resultJson);
-  if (message) toast.success(message);
-}
-
 type FieldRefusal = { action: number; reason: string };
-
-/** Publishes a field save's remaining reason while its action is still current. */
-/** Moves to the page params address, or to the one a call's `then` addresses with its result. */
-function usePageMoves() {
-  const navigate = useNavigate();
-  /** Opens the page the params address; false when they address none. */
-  const moveTo = (params: Record<string, unknown>, beforeMoving?: () => void) => {
-    const address = addressOf(String(params.page), params.params as Record<string, unknown>);
-    if (address) {
-      beforeMoving?.();
-      void navigate({ href: address });
-    }
-    return address !== null;
-  };
-  /** Opens the page the call's `then` addresses with its result, toasting first when asked; false when it addresses none. */
-  const moveAfter = (resultJson: unknown, then: unknown, options: { toast: boolean }) => {
-    const next = (then as { navigate?: Record<string, unknown> } | undefined)?.navigate;
-    const params = next && withResult(next.params as Record<string, unknown>, resultJson);
-    return (
-      next !== undefined &&
-      moveTo({ ...next, params }, () => {
-        if (options.toast) toastSaved(resultJson);
-      })
-    );
-  };
-  return { moveTo, moveAfter };
-}
 
 async function followFieldRefusal(
   request: TrackedRequest,

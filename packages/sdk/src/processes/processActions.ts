@@ -5,7 +5,6 @@ import type { CauseKind } from "../records";
 import type { SecurityContext } from "../security";
 
 /** Actions an action step may name, by name, with their params; modules add theirs by declaration merging. */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- filled by declaration merging, like Jobs.
 export interface ProcessActions {}
 
 /** The run an action's step belongs to, as the action reads it. */

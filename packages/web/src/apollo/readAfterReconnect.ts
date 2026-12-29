@@ -7,6 +7,14 @@ import {
   type SelectionSetNode,
 } from "graphql";
 
+import {
+  forgetCompanyCurrency,
+  readsCompanyCurrency,
+  startCurrencyRefresh,
+} from "./companyCurrency";
+import { recordListsRevision } from "./liveRecords";
+import { readLiveQuery } from "./readLiveQuery";
+
 /** What the cache holds under a query's variables: the values a store field name is made from. */
 type QueryVariables = Record<string, unknown> | undefined;
 
@@ -20,15 +28,20 @@ type QueryVariables = Record<string, unknown> | undefined;
  * would empty the screen too.
  */
 export async function readAfterReconnect(client: ApolloClient): Promise<void> {
+  // What a list reads outside its query, such as its groups' rows, reads again too.
+  recordListsRevision(recordListsRevision() + 1);
   const cache = client.cache as InMemoryCache;
   const shown = rootFieldsShown(client);
   const attempted = new Set<string>();
   const answered = new Set<string>();
   const failed = new Set<string>();
+  const refreshCurrency = startCurrencyRefresh(client);
+  const currencyReads: Promise<void>[] = [];
   let failure: Error | undefined;
-  await client.refetchQueries({
+  const refreshed = client.refetchQueries({
     include: "active",
     updateCache: (cache) => {
+      forgetCompanyCurrency(cache);
       cache.modify({
         id: "ROOT_QUERY",
         fields: (value: unknown, { storeFieldName, DELETE }) =>
@@ -38,26 +51,23 @@ export async function readAfterReconnect(client: ApolloClient): Promise<void> {
     onQueryUpdated: (query) => {
       const fields = rootFieldsOf(query.query, query.variables, cache);
       for (const field of fields) attempted.add(field);
-      return client
-        .query({
-          query: query.query,
-          variables: query.variables,
-          // A new read: one in flight may have asked before the stream dropped.
-          fetchPolicy: "network-only",
-          context: { queryDeduplication: false },
-        })
-        .then(
-          () => {
-            for (const field of fields) answered.add(field);
-          },
-          (error: unknown) => {
-            failure ??=
-              error instanceof Error ? error : new Error("A read after a reconnect failed");
-            for (const field of fields) failed.add(field);
-          },
-        );
+      const currency = readsCompanyCurrency(query.query);
+      const read = currency ? refreshCurrency(query) : readLiveQuery(client, query);
+      const settled = read.then(
+        () => {
+          for (const field of fields) answered.add(field);
+        },
+        (error: unknown) => {
+          failure ??= error instanceof Error ? error : new Error("A read after a reconnect failed");
+          for (const field of fields) failed.add(field);
+        },
+      );
+      if (!currency) return settled;
+      currencyReads.push(settled);
+      return false;
     },
   });
+  await Promise.all([refreshed, ...currencyReads]);
   // A failed read gives no answer, so drop what it showed, unless another read answered it, or a
   // query on screen read it here only from the cache and has no way to read it again.
   const unread = new Set([...shown].filter((field) => !attempted.has(field)));

@@ -1,4 +1,4 @@
-import type { ApolloCache, MutationUpdaterFunction } from "@apollo/client";
+import type { ApolloCache, MutationUpdaterFunction, Reference } from "@apollo/client";
 
 import {
   type CreateLabelMutation,
@@ -29,4 +29,14 @@ export const writeRecordLabels: MutationUpdaterFunction<
     variables: { recordType, recordId },
     data: { recordLabels },
   });
+  // Documents carry their labels themselves, so their lists show the change at once.
+  if (recordType === "DOCUMENT") {
+    cache.modify<{ labels: readonly Reference[] }>({
+      id: cache.identify({ __typename: "Document", id: recordId }),
+      fields: {
+        labels: (_labels, { toReference }) =>
+          recordLabels.labels.flatMap((label) => toReference({ ...label }) ?? []),
+      },
+    });
+  }
 };

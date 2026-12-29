@@ -4,7 +4,7 @@ import type { MessageKey } from "@/i18n";
 /** What went wrong, worded for the owner; `onKey` when it is about the pasted key. */
 export function failureOf(
   error: SaveAiSourceError | null,
-  source: AiSource,
+  source: AiSource | null,
 ): { message: MessageKey; onKey: boolean } {
   if (error?.__typename === "InvalidInputError") {
     const code = error.fields[0]?.code;

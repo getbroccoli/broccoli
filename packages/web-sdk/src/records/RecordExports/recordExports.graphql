@@ -1,0 +1,64 @@
+query RecordExportFormats($recordType: String!) {
+  recordExportFormats(recordType: $recordType) {
+    name
+    label
+    summary
+    inputs {
+      name
+      label
+      kind
+    }
+    note
+    plain
+  }
+}
+
+query RecordExportPreview($selection: RecordExportSelection!) {
+  recordExportPreview(selection: $selection) {
+    recordIds
+    recordCount
+    exportedCount
+    headers
+    rows
+    rowCount
+    emptyColumns {
+      header
+      rowCount
+    }
+    problems {
+      message
+      recordIds
+      blocks
+    }
+    facts {
+      label
+      text
+      link {
+        label
+        to
+      }
+    }
+  }
+}
+
+query PastRecordExports($recordType: String!, $after: String) {
+  pastRecordExports(recordType: $recordType, first: 50, after: $after) {
+    edges {
+      node {
+        id
+        label
+        recordCount
+        exportedBy {
+          kind
+          email
+          name
+        }
+        exportedAt
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}

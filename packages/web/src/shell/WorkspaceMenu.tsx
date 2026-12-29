@@ -14,22 +14,15 @@ import {
   DropdownMenuTrigger,
 } from "@getbroccoli/web-sdk/ui";
 
-import { ModuleOptionsSettingsDocument } from "@/__generated__/graphql";
 import { ExitDemoDialog, useDemoPresent } from "@/features/demo";
 import { t } from "@/i18n";
+import { useFavicon } from "@/lib/useFavicon";
 
 import { CompanyLogo } from "./CompanyLogo";
+import { settingsPathsOf } from "./settingsMenu";
 import { useMenuFinalFocus } from "./useMenuFinalFocus";
+import { useSettingsMenu } from "./useSettingsMenu";
 import { WorkspaceName } from "./WorkspaceName";
-
-/** The operations, besides workspace settings and module options, that open a Settings page of their own. */
-const SETTINGS_OPERATIONS = [
-  "MANAGE_PERMISSIONS",
-  "employees.MANAGE_TERMS",
-  "timeOff.MANAGE_SETTINGS",
-  "documents.MANAGE_CATEGORIES",
-  "MANAGE_LABELS",
-];
 
 /** The workspace menu: the company's name and logo, and the actions on the whole workspace. */
 export function WorkspaceMenu() {
@@ -37,18 +30,12 @@ export function WorkspaceMenu() {
   const { mode } = useRouteContext({ from: "__root__" });
   const demoPresent = useDemoPresent();
   const company = useQuery(WorkspaceMenuDocument).data?.company;
+  useFavicon(company?.logoUrl);
   const { onOpenChange, finalFocus } = useMenuFinalFocus();
   // Outside the menu, which closes when an item is chosen.
   const [exitingDemo, setExitingDemo] = useState(false);
   const logo = <CompanyLogo url={company?.logoUrl} />;
-  const managesWorkspace = me.operations.includes("MANAGE_WORKSPACE");
-  // Without workspace settings, Settings opens on the module settings and module options the person changes.
-  const changesModuleOptions = !!useQuery(ModuleOptionsSettingsDocument, { skip: managesWorkspace })
-    .data?.moduleOptions.length;
-  const opensSettingsPage = SETTINGS_OPERATIONS.some((operation) =>
-    me.operations.includes(operation),
-  );
-  const canManage = managesWorkspace || changesModuleOptions || opensSettingsPage;
+  const hasSettings = settingsPathsOf(useSettingsMenu()).length > 0;
   const canReset = me.operations.includes("RESET_WORKSPACE");
 
   return (
@@ -66,7 +53,7 @@ export function WorkspaceMenu() {
                 className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight"
               />
               {mode === "SANDBOX" && (
-                <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 max-md:hidden">
                   {t("sandbox.banner.label")}
                 </span>
               )}
@@ -88,8 +75,8 @@ export function WorkspaceMenu() {
               />
             </DropdownMenuLabel>
           </DropdownMenuGroup>
-          {canManage && <DropdownMenuSeparator />}
-          {canManage && (
+          {hasSettings && <DropdownMenuSeparator />}
+          {hasSettings && (
             <DropdownMenuItem render={<Link to="/settings" />}>
               <GearSix size={14} />
               {t("settings.title")}

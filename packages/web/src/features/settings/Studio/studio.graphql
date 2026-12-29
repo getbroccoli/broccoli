@@ -9,12 +9,18 @@ query Studio($after: String) {
       lastName
     }
   }
-  setup {
-    id
-    mode
-  }
   myAgentConnection {
     id
+  }
+  myAgentTokens(first: 50) {
+    edges {
+      node {
+        id
+        access
+        modules
+        expiresAt
+      }
+    }
   }
   sandboxes {
     preview {
@@ -63,6 +69,7 @@ query Studio($after: String) {
 fragment StudioAttempt on SandboxBuildReleaseAttempt {
   id
   module
+  moduleName
   version
   note
   outcome
@@ -146,6 +153,7 @@ mutation StudioOpenPreview($id: ID!) {
   sandboxes {
     openSandbox(id: $id) {
       url
+      preparing
       error {
         __typename
         ... on Error {

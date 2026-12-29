@@ -12,7 +12,7 @@ import {
   SYSTEM,
   testLiveImage,
 } from "#test/support";
-import { createSandboxService } from "../app";
+import { createSandboxService, createSlotControlService } from "../app";
 import { sandboxRepository, sandboxes, sandboxRuns } from "../db";
 import { sandboxDatabaseName } from "../domain";
 import { createBuildApprovals } from "./buildApprovals";
@@ -20,6 +20,11 @@ import { createBuildApprovals } from "./buildApprovals";
 const now = new Date("2026-01-15T10:00:00Z");
 const minute = 60_000;
 const day = 1440 * minute;
+const admitsPackages = configuredCandidateAdmission({
+  mode: "self_hosted",
+  publicUrl: "https://live.test",
+  agentSandboxRunUrl: "https://*.pages.dev",
+});
 
 test("stops a run unused for over two hours once", async ({ live, orm }) => {
   const started = new Date(+now - 121 * minute);
@@ -177,6 +182,28 @@ test("follows a newly released build with the same packages and ready mark", asy
   });
 });
 
+test("restarts a ready preview on a new Broccoli image when its runner asks first", async ({
+  live,
+  orm,
+}) => {
+  const { claim } = await previewBeforeRelease(live);
+  const updated = { ...live.dependencies, releaseIdentity: "sha256:" + "2".repeat(64) };
+
+  const claimed = await createSlotControlService(updated).claim(
+    SYSTEM,
+    "AGENT",
+    updated.releaseIdentity,
+  );
+  await createSandboxService({ ...updated, admission: admitsPackages }).followLive(SYSTEM);
+
+  expect(claimed).toBeNull();
+  const run = await sandboxRepository(orm).findLiveRun(claim.sandboxId);
+  expect(run).toMatchObject({
+    state: "PREPARING",
+    build: { ...claim.build, releaseIdentity: updated.releaseIdentity },
+  });
+});
+
 test("keeps a running preview when its live baseline is unknown", async ({ live, orm }) => {
   const { sandboxId, runId } = await live.start();
   const repository = sandboxRepository(orm);
@@ -256,11 +283,7 @@ test("leaves the run created by a concurrent agent update in place", async ({ li
   const updating = createSandboxService({
     ...live.dependencies,
     ...testLiveImage,
-    admission: configuredCandidateAdmission({
-      mode: "self_hosted",
-      publicUrl: "https://live.test",
-      agentSandboxRunUrl: "https://*.pages.dev",
-    }),
+    admission: admitsPackages,
     transact: wait.beforeCommit(live.dependencies.transact),
   });
   const update = updating.update(live.agent, { sandboxId: claim.sandboxId, packageIds: [] });

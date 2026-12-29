@@ -1,8 +1,9 @@
-import { Info, WarningCircle } from "@phosphor-icons/react";
+import { Info, WarningCircle, X } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import {
   Button,
   Dialog,
+  DialogClose,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -102,10 +103,7 @@ export function OrgChart({
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent
-        className="top-auto bottom-0 left-0 flex h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-xl rounded-b-none p-0 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:h-[96vh] sm:max-h-[calc(100dvh-2rem)] sm:w-[90vw] sm:max-w-[90vw] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-b-xl"
-        closeLabel={t("people.orgChart.close")}
-      >
+      <DialogContent className="top-auto bottom-0 left-0 flex h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-xl rounded-b-none p-0 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:h-[96vh] sm:max-h-[calc(100dvh-2rem)] sm:w-[90vw] sm:max-w-[90vw] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-b-xl">
         <div
           aria-hidden
           className="mx-auto mt-2 h-1 w-10 rounded-full bg-muted-foreground/30 sm:hidden"
@@ -204,6 +202,12 @@ export function OrgChart({
             </div>
           </>
         )}
+        <DialogClose
+          render={<Button variant="ghost" size="icon-sm" className="absolute top-4 right-5 z-30" />}
+        >
+          <X />
+          <span className="sr-only">{t("people.orgChart.close")}</span>
+        </DialogClose>
       </DialogContent>
     </Dialog>
   );

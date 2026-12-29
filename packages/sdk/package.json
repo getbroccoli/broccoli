@@ -1,6 +1,6 @@
 {
   "name": "@getbroccoli/sdk",
-  "version": "0.1.23",
+  "version": "0.2.28",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
@@ -17,6 +17,11 @@
       "development": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./csv": {
+      "development": "./src/csv/index.ts",
+      "types": "./dist/csv/index.d.ts",
+      "default": "./dist/csv/index.js"
     },
     "./dates": {
       "development": "./src/dates/index.ts",
@@ -63,6 +68,11 @@
       "types": "./dist/bankHolidays/index.d.ts",
       "default": "./dist/bankHolidays/index.js"
     },
+    "./money": {
+      "development": "./src/money/index.ts",
+      "types": "./dist/money/index.d.ts",
+      "default": "./dist/money/index.js"
+    },
     "./approvals": {
       "development": "./src/approvals/index.ts",
       "types": "./dist/approvals/index.d.ts",
@@ -78,6 +88,16 @@
       "types": "./dist/records/index.d.ts",
       "default": "./dist/records/index.js"
     },
+    "./files": {
+      "development": "./src/files/index.ts",
+      "types": "./dist/files/index.d.ts",
+      "default": "./dist/files/index.js"
+    },
+    "./exchangeRates": {
+      "development": "./src/exchangeRates/index.ts",
+      "types": "./dist/exchangeRates/index.d.ts",
+      "default": "./dist/exchangeRates/index.js"
+    },
     "./processes": {
       "development": "./src/processes/index.ts",
       "types": "./dist/processes/index.d.ts",
@@ -92,6 +112,11 @@
       "development": "./src/notifications/index.ts",
       "types": "./dist/notifications/index.d.ts",
       "default": "./dist/notifications/index.js"
+    },
+    "./bankAccounts": {
+      "development": "./src/bankAccounts/index.ts",
+      "types": "./dist/bankAccounts/index.d.ts",
+      "default": "./dist/bankAccounts/index.js"
     },
     "./agents": {
       "development": "./src/agents/index.ts",

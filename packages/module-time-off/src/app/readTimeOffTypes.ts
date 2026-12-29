@@ -1,9 +1,16 @@
 import { parseUuid } from "@getbroccoli/sdk";
-import { type CalendarDate, isWithin } from "@getbroccoli/sdk/dates";
+import { addDays, type CalendarDate, isWithin } from "@getbroccoli/sdk/dates";
 import type { Transact, Tx } from "@getbroccoli/sdk/db";
 import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
-import { type Allowance, allowanceRepository, type BookedDay, timeOffRepository } from "../db";
+import {
+  type Allowance,
+  allowanceRepository,
+  type BookedDay,
+  carryOverRepository,
+  type FixedCarryOver,
+  timeOffRepository,
+} from "../db";
 import {
   dayCount,
   type LedgerLineKind,
@@ -14,7 +21,14 @@ import {
   type TimeOffTypeKey,
 } from "../domain";
 import { type AllowanceEngineDependencies } from "./allowanceEngine";
-import { type Person, readPeople } from "./readPeople";
+import {
+  carryOverAhead,
+  type CarryOverAhead,
+  carryOverExpiry,
+  nextCarryOver,
+  readUnusedCarriedDays,
+} from "./carriedDays";
+import { currentDayOf, type Person, readPeople } from "./readPeople";
 
 /** One time off type a person has in their current leave year, with its figures in days. */
 export interface EmployeeTimeOffType {
@@ -26,14 +40,22 @@ export interface EmployeeTimeOffType {
   /** The leave year, or the calendar year for a type with no balance. */
   periodStart: CalendarDate;
   periodEnd: CalendarDate;
+  /** The day the type starts for the person; null once it has. */
+  startsOn: CalendarDate | null;
   /** Set on `balance_from_allowance` only. */
   entitlement: number | null;
+  /** Days carried over from the leave year before, minus the ones that expired. */
+  carriedOver: number | null;
   bankHolidays: number | null;
   remaining: number | null;
   /** Days used from an allowance, or recorded for a type with no balance, in the period. */
   used: number;
   /** Days of requested time off waiting for approval in the period; a half day counts 0.5. */
   waiting: number;
+  /** The carried over days still to use, 0 once their last day has passed; null when they do not expire. */
+  carryOverExpiry: { days: number; date: CalendarDate } | null;
+  /** What carries into the next leave year; null when nothing does. */
+  nextCarryOver: (CarryOverAhead & { days: number | null }) | null;
 }
 
 type Dependencies = Pick<AllowanceEngineDependencies, "employees" | "today"> & {
@@ -45,8 +67,13 @@ interface ShownType {
   employeeId: string;
   policy: { timeOffType: TimeOffType; balance: PolicyVersion["balance"] };
   period: { start: CalendarDate; end: CalendarDate };
+  startsOn: CalendarDate | null;
   allowance: Allowance | null;
+  /** What the policy carries into the next leave year, and that year's allowance once it exists. */
+  ahead: { rule: CarryOverAhead | null; allowance: Allowance | undefined };
 }
+
+const NOTHING_AHEAD: ShownType["ahead"] = { rule: null, allowance: undefined };
 
 /** What the shown types' figures are made of: ledger sums by allowance, and days recorded. */
 interface Figures {
@@ -54,13 +81,17 @@ interface Figures {
   recorded: { employeeId: string; timeOffTypeId: string; year: number; days: number }[];
   /** Days of requested time off over every shown period, by `employeeId:timeOffTypeId`. */
   waiting: Map<string, BookedDay[]>;
+  /** Carried over days not used yet, by allowance id. */
+  unusedCarried: Map<string, number>;
+  /** The days an admin fixed for next leave years already, by allowance id. */
+  fixedCarryOvers: Map<string, FixedCarryOver>;
 }
 
 const TYPE_ORDER: readonly TimeOffTypeKey[] = ["annual_leave", "sickness", "family_leave", "other"];
 
 /**
- * Each in-scope employee's time off types for the leave year containing today, or their start
- * when it is later, by id; ids the caller may not read are left out.
+ * Each in-scope employee's time off types for the leave year containing today, or the day the type
+ * starts for them when it is later, by id; ids the caller may not read are left out.
  */
 export async function readTimeOffTypes(
   { transact, employees, today }: Dependencies,
@@ -86,7 +117,7 @@ export async function readTimeOffTypesInTransaction(
   return new Map(
     people.map(({ employeeId }, index) => [
       employeeId,
-      shown[index]!.map((type) => toEmployeeTimeOffType(type, figures)),
+      shown[index]!.map((type) => toEmployeeTimeOffType(type, figures, today())),
     ]),
   );
 }
@@ -116,19 +147,19 @@ async function readableIds(
   );
 }
 
-/** The person's types on today, or on their start when it is later, Annual leave first. */
+/** The person's types today, or when each starts for them later, Annual leave first. */
 function shownTypes(
   person: Person,
   policies: readonly TimeOffPolicy[],
   today: CalendarDate,
 ): ShownType[] {
-  const date = person.serviceStart && person.serviceStart > today ? person.serviceStart : today;
   const types = new Map(policies.map(({ timeOffType }) => [timeOffType.id, timeOffType]));
   return [...types.values()].sort(byTypeOrder).flatMap((type) => {
+    const date = currentDayOf(person, type.id, today);
     const version = person.timelineOf(type.id).getVersionOnDate(date);
     const shown =
       version && shownType(person, { timeOffType: type, balance: version.balance }, date);
-    return shown ? [shown] : [];
+    return shown ? [{ ...shown, startsOn: date > today ? date : null }] : [];
   });
 }
 
@@ -137,12 +168,12 @@ function shownType(
   person: Person,
   policy: ShownType["policy"],
   date: CalendarDate,
-): ShownType | null {
+): Omit<ShownType, "startsOn"> | null {
   const { employeeId } = person;
   if (policy.balance === "no_balance") {
     const year = calendarYearOf(date);
     return person.periods.some((period) => overlaps(period, year))
-      ? { employeeId, policy, period: year, allowance: null }
+      ? { employeeId, policy, period: year, allowance: null, ahead: NOTHING_AHEAD }
       : null;
   }
   const allowance = person.allowances.find(
@@ -155,6 +186,17 @@ function shownType(
         policy,
         period: { start: allowance.leaveYearStart, end: allowance.leaveYearEnd },
         allowance,
+        ahead:
+          policy.balance === "balance_from_allowance"
+            ? {
+                rule: carryOverAhead(person, allowance),
+                allowance: person.allowances.find(
+                  ({ timeOffTypeId, leaveYearStart }) =>
+                    timeOffTypeId === allowance.timeOffTypeId &&
+                    leaveYearStart === addDays(allowance.leaveYearEnd, 1),
+                ),
+              }
+            : NOTHING_AHEAD,
       }
     : null;
 }
@@ -190,7 +232,16 @@ async function readFigures(
             .at(-1)!,
           statuses: ["pending_approval"],
         });
+  const nextIds = shown.flatMap(({ ahead }) => (ahead.allowance ? [ahead.allowance.id] : []));
   return {
+    unusedCarried: await readUnusedCarriedDays(
+      tx,
+      shown.flatMap(({ allowance }) => allowance ?? []),
+    ),
+    fixedCarryOvers:
+      nextIds.length === 0
+        ? new Map<string, FixedCarryOver>()
+        : await carryOverRepository(tx).findFixed(nextIds),
     sums,
     recorded,
     waiting: Map.groupBy(waiting, (day) => `${day.employeeId}:${day.timeOffTypeId}`),
@@ -198,9 +249,11 @@ async function readFigures(
 }
 
 function toEmployeeTimeOffType(
-  { employeeId, policy, period, allowance }: ShownType,
-  { sums, recorded, waiting }: Figures,
+  { employeeId, policy, period, startsOn, allowance, ahead }: ShownType,
+  figures: Figures,
+  today: CalendarDate,
 ): EmployeeTimeOffType {
+  const { sums, recorded, waiting } = figures;
   const { timeOffType, balance } = policy;
   const row = {
     employeeId,
@@ -208,13 +261,13 @@ function toEmployeeTimeOffType(
     balance,
     periodStart: period.start,
     periodEnd: period.end,
+    startsOn,
     waiting: dayCount(
       (waiting.get(`${employeeId}:${timeOffType.id}`) ?? []).filter(({ date }) =>
         isWithin(date, period.start, period.end),
       ),
     ),
   };
-  const noFigures = { allowanceId: null, entitlement: null, bankHolidays: null, remaining: null };
   if (!allowance) {
     const days = recorded.find(
       (line) =>
@@ -222,12 +275,22 @@ function toEmployeeTimeOffType(
         line.timeOffTypeId === timeOffType.id &&
         line.year === Number(period.start.slice(0, 4)),
     );
-    return { ...row, ...noFigures, used: days?.days ?? 0 };
+    return { ...row, ...NO_FIGURES, used: days?.days ?? 0 };
   }
-  const figures = timeOffFigures(sums.get(allowance.id) ?? []);
+  const allowanceFigures = timeOffFigures(sums.get(allowance.id) ?? []);
   return balance === "balance_from_allowance"
-    ? { ...row, allowanceId: allowance.id, ...figures }
-    : { ...row, ...noFigures, used: figures.used };
+    ? {
+        ...row,
+        allowanceId: allowance.id,
+        ...allowanceFigures,
+        carryOverExpiry: carryOverExpiry(
+          allowance,
+          figures.unusedCarried.get(allowance.id) ?? 0,
+          today,
+        ),
+        nextCarryOver: nextCarryOver(ahead, figures.fixedCarryOvers),
+      }
+    : { ...row, ...NO_FIGURES, used: allowanceFigures.used };
 }
 
 function overlaps(
@@ -239,3 +302,13 @@ function overlaps(
     (period.endDate === null || period.endDate >= range.start)
   );
 }
+
+const NO_FIGURES = {
+  allowanceId: null,
+  entitlement: null,
+  carriedOver: null,
+  bankHolidays: null,
+  remaining: null,
+  carryOverExpiry: null,
+  nextCarryOver: null,
+};

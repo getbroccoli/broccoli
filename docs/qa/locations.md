@@ -9,7 +9,7 @@ A manual check of managing locations and their terms in Settings, against a deve
 
 ## The table
 
-- [ ] The Settings menu lists Locations under Areas, after Employment terms, Time off and Custom fields, as [Custom fields](custom-fields.md) shows, not under System.
+- [ ] In Settings, "People" has the Locations tab, between Employment terms and Departments.
 - [ ] The table lists London, Manchester and Remote by name, with columns Location, Terms and People; each shows its terms ("England and Wales" with the "Default" pill) and how many people are in it.
 - [ ] Without demo data (after Exit demo), it reads "No locations yet. Add one with New location."
 - [ ] At phone width the table scrolls sideways in its box.
@@ -25,7 +25,7 @@ A manual check of managing locations and their terms in Settings, against a deve
 
 ## Terms
 
-Add a second set of terms first: in the database, or by finishing setup with time off turned on per location's nation, so Scotland exists.
+Add a second set of terms first: in the database, or by finishing setup with time off turned on per location's country, so Scotland exists.
 
 - [ ] The Terms select lists every set of terms, the default first as "England and Wales (default)", with the hint "New people here start on these terms."
 - [ ] Picking Scotland on London shows the amber note "London's new people will start on Scotland instead of England and Wales. The <count> people already in London stay on their terms." and the save line "Saving changes where new people in London start. Nobody moves today."
@@ -50,3 +50,12 @@ Add a second set of terms first: in the database, or by finishing setup with tim
 ## Access
 
 - [ ] Signed in as an employee who is not an admin, `/settings` and `/settings/locations` redirect to People.
+
+## Records that link to a location
+
+With the example module loaded as in [module records](module-records.md#setup), at 1440 and 390 px:
+
+- [ ] On an item's page, Location offers every location by name; choosing "London office" saves it, and History reads "You set location to London office".
+- [ ] On All items (`/all-items`), the Location column shows "London office", and the filter "Location is any of London office" lists only the items there.
+- [ ] Renaming "London office" to "London HQ" here shows "London HQ" on the item's page and in its list; History keeps the name it had when set.
+- [ ] Deleting a location an item links to leaves the item with no location; its History still names the location as it was when set.

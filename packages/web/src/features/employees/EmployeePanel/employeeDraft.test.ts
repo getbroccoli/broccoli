@@ -55,6 +55,17 @@ it("sends a cleared field as null", () => {
   expect(input).toStrictEqual({ id: "employee-1", email: null });
 });
 
+it("sends a cleared end date as null", () => {
+  const input = toUpdateInput(
+    "employee-1",
+    { ...saved, endDate: "2027-06-30" },
+    { endDate: "" },
+    "",
+  );
+
+  expect(input).toStrictEqual({ id: "employee-1", endDate: null });
+});
+
 it("sends a changed manager as managerId", () => {
   const input = toUpdateInput("employee-1", saved, { manager: "employee-2" }, "");
 
@@ -244,5 +255,6 @@ const saved: EmployeeValues = {
   department: null,
   manager: null,
   startDate: null,
+  endDate: null,
   permissionProfiles: null,
 };

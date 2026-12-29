@@ -5,6 +5,7 @@ import type { ProcessActionRegistration } from "@getbroccoli/sdk/processes";
 import type { HistoryCause, RecordType, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
+import { isPlainObject } from "../../../utils";
 import { registrationOf, takesWritableCustomFields } from "../domain";
 import type { SetFieldsParams } from "./registrations";
 
@@ -58,8 +59,4 @@ export function recordProcessActions({
 function customFieldsOf(params: unknown): string[] {
   const values = (params as { values?: unknown } | null)?.values;
   return isPlainObject(values) ? Object.keys(values) : [];
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

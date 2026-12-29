@@ -1,6 +1,14 @@
 import { invalidInput } from "@getbroccoli/sdk";
 import type { FieldError } from "@getbroccoli/sdk";
-import type { Grant, RecordAction, Scope } from "@getbroccoli/sdk/security";
+import {
+  type Grant,
+  isWritableField,
+  type RecordAction,
+  type Scope,
+  wildcardFields,
+} from "@getbroccoli/sdk/security";
+
+import { onlyRecordsKey } from "./onlyRecords";
 
 /**
  * What the editor may grant on one object: the actions it supports, its ordinary editable
@@ -12,6 +20,8 @@ export type PermissionCatalog = Record<
     actions: readonly RecordAction[];
     fields: readonly string[];
     sensitiveFields: readonly string[];
+    /** The registered property this object's records narrow by, when it has one. */
+    property?: { name: string };
   }
 >;
 
@@ -43,24 +53,28 @@ const SCOPES: Record<Scope, true> = {
   all: true,
 };
 
-/** The ordinary fields `"*"` withholds on `self` and `managers`; mirrors the SDK's wildcard rule. */
-const WITHHELD_FIELDS: readonly string[] = ["managerId", "email"];
-
 /** Whether a grant may name an action at a scope: nobody is the subject of a record being created, so only Everyone may Add. */
 export function mayGrantAtScope(action: RecordAction, scope: Scope): boolean {
   return action !== "create" || scope === "all";
 }
 
-/** Draft grants in the editor's shape; throws `invalidInput` with one field error per problem. */
+/**
+ * Draft grants in the editor's shape; throws `invalidInput` with one field error per problem. A
+ * grant equal by shape to one in `stored` is echoed unchanged, so stored grants the editor cannot
+ * validate stay as they are.
+ */
 export function parseCustomGrants(
   input: unknown,
   catalog: PermissionCatalog,
+  stored: readonly StoredGrant[] = [],
 ): Omit<Grant, "key">[] {
   if (!Array.isArray(input)) {
     throw invalidInput([{ field: "grants", code: "invalid" }]);
   }
   const errors: FieldError[] = [];
   const grants = input.flatMap((raw, index) => {
+    const echoed = echoOf(raw, stored);
+    if (echoed) return [echoed];
     const grant = parseGrant(raw, index, catalog, errors);
     return grant ? [grant] : [];
   });
@@ -68,6 +82,67 @@ export function parseCustomGrants(
     throw invalidInput(errors);
   }
   return grants;
+}
+
+/** The submitted grant unchanged when its shape matches a stored grant, else null. */
+function echoOf(raw: unknown, stored: readonly StoredGrant[]): Omit<Grant, "key"> | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  const input = raw as Record<string, unknown>;
+  if (!stored.some((grant) => sameGrantShape(input, grant))) return null;
+  const grant: Omit<Grant, "key"> = {
+    object: input.object as Grant["object"],
+    actions: [...(input.actions as readonly RecordAction[])],
+    scope: input.scope as Scope,
+  };
+  if (input.fields !== undefined) {
+    grant.fields = input.fields === "*" ? "*" : [...(input.fields as readonly string[])];
+  }
+  if (input.sensitiveFields !== undefined) {
+    grant.sensitiveFields = [...(input.sensitiveFields as readonly string[])];
+  }
+  if (input.onlyRecords !== undefined) {
+    grant.onlyRecords = input.onlyRecords as Grant["onlyRecords"];
+  }
+  return grant;
+}
+
+/** Whether two grants agree in shape, ignoring keys and the order of every list. */
+function sameGrantShape(input: Record<string, unknown>, stored: StoredGrant): boolean {
+  return (
+    input.object === stored.object &&
+    input.scope === stored.scope &&
+    sameStringList(input.actions, stored.actions) &&
+    sameFieldsShape(input.fields, stored.fields) &&
+    sameOptionalStringList(input.sensitiveFields, stored.sensitiveFields) &&
+    onlyRecordsKey(input.onlyRecords) === onlyRecordsKey(stored.onlyRecords)
+  );
+}
+
+function sameFieldsShape(left: unknown, right: unknown): boolean {
+  if (left === "*" || right === "*") return left === right;
+  return sameOptionalStringList(left, right);
+}
+
+function sameOptionalStringList(left: unknown, right: unknown): boolean {
+  if (left === undefined || right === undefined) return left === right;
+  return sameStringList(left, right);
+}
+
+function sameStringList(left: unknown, right: unknown): boolean {
+  const leftList = stringListOf(left);
+  const rightList = stringListOf(right);
+  if (leftList === null || rightList === null || leftList.length !== rightList.length) {
+    return false;
+  }
+  const rightSorted = rightList.toSorted();
+  return leftList.toSorted().every((value, index) => value === rightSorted[index]);
+}
+
+function stringListOf(value: unknown): string[] | null {
+  if (!Array.isArray(value) || !value.every((item): item is string => typeof item === "string")) {
+    return null;
+  }
+  return value;
 }
 
 /** One draft grant; pushes each problem it finds and returns null unless all of them passed. */
@@ -96,7 +171,15 @@ function parseGrant(
   const draft: DraftGrant = { index, offered, actions, scope };
   const fields = parseFields(input.fields, draft, errors);
   const sensitiveFields = parseSensitiveFields(input.sensitiveFields, draft, errors);
-  if (!offered || !actions || !scope || fields === null || sensitiveFields === null) {
+  const onlyRecords = parseOnlyRecords(input.onlyRecords, draft, errors);
+  if (
+    !offered ||
+    !actions ||
+    !scope ||
+    fields === null ||
+    sensitiveFields === null ||
+    onlyRecords === null
+  ) {
     return null;
   }
   return {
@@ -105,6 +188,7 @@ function parseGrant(
     scope,
     ...(fields === undefined ? {} : { fields }),
     ...(sensitiveFields === undefined ? {} : { sensitiveFields }),
+    ...(onlyRecords === undefined ? {} : { onlyRecords }),
   };
 }
 
@@ -145,6 +229,48 @@ function parseScope(raw: unknown, index: number, errors: FieldError[]): Scope | 
   return raw as Scope;
 }
 
+/**
+ * The record restriction a grant can save: one key naming the object's registered property, with a
+ * non-empty list of unique non-empty strings; unknown values stay because the runtime refuses them.
+ */
+function parseOnlyRecords(
+  raw: unknown,
+  draft: DraftGrant,
+  errors: FieldError[],
+): Readonly<Record<string, readonly string[]>> | undefined | null {
+  const { index, offered } = draft;
+  if (raw === undefined) return undefined;
+  if (!offered) return null;
+  const field = `grants.${index}.onlyRecords`;
+  const entries = plainEntries(raw);
+  if (entries === null || entries.length !== 1) {
+    errors.push({ field, code: "invalid" });
+    return null;
+  }
+  const entry = entries[0];
+  const [key, value] = entry ?? ["", undefined];
+  const values = stringListOf(value);
+  if (
+    values === null ||
+    values.length === 0 ||
+    values.some((one) => one.length === 0) ||
+    new Set(values).size !== values.length
+  ) {
+    errors.push({ field, code: "invalid" });
+    return null;
+  }
+  if (!offered.property || key !== offered.property.name) {
+    errors.push({ field, code: "not_allowed" });
+    return null;
+  }
+  return { [key]: [...values] };
+}
+
+function plainEntries(raw: unknown): [string, unknown][] | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  return Object.entries(raw as Record<string, unknown>);
+}
+
 /** The parts of a draft grant the field rules depend on: its place in the list and what it parsed to. */
 type DraftGrant = {
   index: number;
@@ -177,9 +303,7 @@ function parseFields(
   if (names === null) return null;
   const creates = actions?.includes("create") ?? false;
   const withheld =
-    scope !== null &&
-    (scope === "self" || scope === "managers") &&
-    names.some((name) => WITHHELD_FIELDS.includes(name));
+    scope !== null && names.some((name) => !isWritableField(wildcardFields(scope), name));
   if (creates || withheld) {
     errors.push({ field: `grants.${index}.fields`, code: "not_allowed" });
     return null;

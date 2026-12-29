@@ -1,5 +1,7 @@
-import { vi } from "vitest";
-import { expect, pendingRequest, signedIn, test } from "#test/support";
+import { approvalParticipants, observeApprovals, type TestSeed } from "@getbroccoli/api/testing";
+import type { Orm } from "@getbroccoli/sdk/db";
+import { onTestFinished, vi } from "vitest";
+import { approvalRequest, expect, pendingRequest, signedIn, test } from "#test/support";
 
 test("the holder can approve their time off task with its decision token", async ({
   orm,
@@ -28,16 +30,102 @@ test("the holder can approve their time off task with its decision token", async
   });
 });
 
-test("a decision without a token leaves the agent's task open", async ({ orm, seed }) => {
-  const { tasks, managerAgent, task } = await pendingRequest(orm, seed);
+test("an expired card refuses an invalid rejection with the expired wording and leaves the task open", async ({
+  orm,
+  seed,
+}) => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
+  const { tasks, managerAgent, task } = await builtInChoiceApproval(orm, seed);
+  const { token } = await tasks.issueDecisionToken(managerAgent, task.id);
+  vi.setSystemTime(new Date("2026-12-01T13:00:01Z"));
 
-  await expect(tasks.markDone(managerAgent, task.id, { result: approved })).rejects.toMatchObject(
-    invalidToken,
-  );
+  await expect(
+    tasks.markDone(managerAgent, task.id, {
+      result: { code: "rejected", comment: null },
+      decisionToken: token,
+    }),
+  ).rejects.toMatchObject({
+    code: "FORBIDDEN",
+    message: "This card has expired. Ask your agent to show it again.",
+  });
   expect(await tasks.readTask(managerAgent, task.id)).toMatchObject({
     status: "to_do",
     result: null,
   });
+});
+
+test("an invalid rejection with a fresh card token leaves the token usable", async ({
+  orm,
+  seed,
+}) => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
+  const { tasks, managerAgent, task } = await builtInChoiceApproval(orm, seed);
+  const { token } = await tasks.issueDecisionToken(managerAgent, task.id);
+
+  await expect(
+    tasks.markDone(managerAgent, task.id, {
+      result: { code: "rejected", comment: null },
+      decisionToken: token,
+    }),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "result.comment", code: "required" }],
+  });
+  expect(await tasks.readTask(managerAgent, task.id)).toMatchObject({
+    status: "to_do",
+    result: null,
+  });
+
+  const { task: done } = await tasks.markDone(managerAgent, task.id, {
+    result: { code: "approved", comment: null },
+    decisionToken: token,
+  });
+
+  expect(done).toMatchObject({ status: "done", result: { code: "approved", comment: null } });
+});
+
+test("an agent decides its person's task without a card", async ({ orm, seed }) => {
+  const { tasks, managerAgent, task, requests, requester, request } = await pendingRequest(
+    orm,
+    seed,
+  );
+
+  await tasks.markDone(managerAgent, task.id, { result: approved });
+
+  expect((await requests.readStatuses(requester, [request.id])).get(request.id)).toMatchObject({
+    status: "approved",
+  });
+});
+
+test("a read-only agent cannot decide its person's task", async ({ orm, seed }) => {
+  const { tasks, managerId, task } = await pendingRequest(orm, seed);
+  const readOnly = signedIn(orm, {
+    employeeId: managerId,
+    profiles: ["EMPLOYEE"],
+    agentConnection: { id: "rachel-agent", scopes: ["broccoli:read"] },
+  });
+
+  await expect(tasks.markDone(readOnly, task.id, { result: approved })).rejects.toMatchObject({
+    code: "FORBIDDEN",
+    message: "Allow your agent to change things in Broccoli first.",
+  });
+});
+
+test("an agent of someone who doesn't hold the task cannot decide it", async ({ orm, seed }) => {
+  const { tasks, manager, requesterAgent, task } = await pendingRequest(orm, seed);
+
+  await expect(tasks.markDone(requesterAgent, task.id, { result: approved })).rejects.toMatchObject(
+    { code: expect.stringMatching(/FORBIDDEN|NOT_FOUND/) as string },
+  );
+  expect(await tasks.readTask(manager, task.id)).toMatchObject({ status: "to_do" });
 });
 
 test("a used decision token cannot finish another open task of the same holder", async ({
@@ -146,5 +234,19 @@ const approved = { code: "approved", comment: null };
 const invalidToken = {
   code: "FORBIDDEN",
   message:
-    "Your agent can't decide this. Press the button on the card, or open the task in Broccoli.",
+    "This card can't decide this task. Ask your agent to show it again, or open the task in Broccoli.",
 };
+
+/** The built-in manager approval's choice task, with the manager's writable agent. */
+async function builtInChoiceApproval(orm: Orm, seed: TestSeed) {
+  const { sam, mia } = await approvalParticipants(orm, seed);
+  const flow = observeApprovals(orm);
+  await flow.transact((tx) => flow.approvals.trusted(tx).requestApproval(approvalRequest(sam.id)));
+  const managerAgent = signedIn(orm, {
+    employeeId: mia.id,
+    profiles: ["EMPLOYEE"],
+    agentConnection: { id: "mia-agent", scopes: ["broccoli:read", "broccoli:write"] },
+  });
+  const [task] = (await flow.tasks.listMyTasks(managerAgent)).needsYou;
+  return { tasks: flow.tasks, managerAgent, task: task! };
+}

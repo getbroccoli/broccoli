@@ -10,9 +10,6 @@ import { JSX } from 'react';
 import { ReactNode } from 'react';
 
 // @public
-type BankHolidayCalendar = 'ENGLAND_AND_WALES' | 'NORTHERN_IRELAND' | 'SCOTLAND';
-
-// @public
 export function CancelChangeDialog(input: Props): JSX.Element;
 
 // @public
@@ -49,6 +46,9 @@ export const DAY_FIELDS: readonly ["mondayMinutes", "tuesdayMinutes", "wednesday
 
 // @public
 export const DAY_NAMES: MessageKey[];
+
+// @public
+function dayMonthYear(date: string): string;
 
 // @public
 export const DEFAULT_WEEK: WeekVersion;
@@ -109,7 +109,16 @@ interface HistoryChange {
 }
 
 // @public
+export function HolidayCalendarPicker(input: Props_3): JSX.Element;
+
+// @public
+export function holidaysOf(calendar: string, name: string): string;
+
+// @public
 export function hoursOf(minutes: number): string;
+
+// @public
+export function isUkCalendar(calendar: string): boolean;
 
 // @public (undocumented)
 type MessageKey = keyof typeof sharedEn;
@@ -156,6 +165,14 @@ type Props_2<V extends string> = {
 
 // @public (undocumented)
 type Props_3 = {
+    value: string | null;
+    onChange: (calendar: string) => void;
+    label: string;
+    disabled?: boolean;
+};
+
+// @public (undocumented)
+type Props_4 = {
     value: string;
     earliest: string;
     hint: string;
@@ -163,7 +180,7 @@ type Props_3 = {
 };
 
 // @public (undocumented)
-type Props_4 = {
+type Props_5 = {
     value: string;
     earliest: string;
     first: {
@@ -176,7 +193,7 @@ type Props_4 = {
 };
 
 // @public (undocumented)
-type Props_5 = {
+type Props_6 = {
     label: ReactNode;
     name: string;
     value: {
@@ -225,7 +242,7 @@ export interface PublishPart {
 }
 
 // @public
-export function ReturnDateField(input: Props_3): JSX.Element;
+export function ReturnDateField(input: Props_4): JSX.Element;
 
 // @public
 type RowAction = {
@@ -297,7 +314,37 @@ const sharedEn: {
     readonly "people.panel.terms.cancelled": "Change cancelled.";
     readonly "people.panel.terms.cancelFailed": "The change could not be cancelled. Try again.";
     readonly "changeTerms.appliesFrom": "Applies from";
+    readonly "filters.add": "Filter…";
+    readonly "filters.search": "Search fields or choice values…";
+    readonly "filters.properties": "Fields";
+    readonly "filters.values": "Choice values";
+    readonly "filters.noMatches": "No matches";
+    readonly "filters.select": "select…";
+    readonly "filters.clear": "Clear";
+    readonly "filters.unavailable": "Unavailable";
+    readonly "filters.notApplied": "Not applied";
+    readonly "filters.remove": "Remove filter for {field}";
+    readonly "filters.contains": "contains";
+    readonly "filters.is": "is";
+    readonly "filters.isAnyOf": "is any of";
+    readonly "filters.notAnyOf": "is not any of";
+    readonly "filters.isMe": "is me";
+    readonly "filters.atLeast": "at least";
+    readonly "filters.atMost": "at most";
+    readonly "filters.onOrAfter": "on or after";
+    readonly "filters.onOrBefore": "on or before";
+    readonly "filters.between": "between";
+    readonly "filters.isEmpty": "is empty";
+    readonly "filters.isNotEmpty": "is not empty";
+    readonly "filters.from": "From";
+    readonly "filters.to": "To";
+    readonly "filters.yes": "Yes";
+    readonly "filters.no": "No";
+    readonly "datePicker.clear": "Clear";
     readonly "markdown.image": "Image";
+    readonly "markdown.image.unavailable": "Image unavailable";
+    readonly "markdown.image.remove": "Remove";
+    readonly "markdown.image.removeImage": "Remove image";
     readonly "markdown.toolbar.bold": "Bold";
     readonly "markdown.toolbar.italic": "Italic";
     readonly "markdown.toolbar.heading": "Heading";
@@ -322,12 +369,24 @@ const sharedEn: {
     readonly "table.views": "Views";
     readonly "table.moreViews": "More…";
     readonly "table.sort": "Sort";
-    readonly "table.sortedBy": "Sort · {count}";
+    readonly "table.sortedBy": "Sort · {column}";
+    readonly "table.group": "Group";
+    readonly "table.groupedBy": "Group · {field}";
+    readonly "table.groupBy": "Group by";
+    readonly "table.groupNone": "None";
+    readonly "table.showMore": "Show {count} more";
+    readonly "table.groupRetry": "Try again";
+    readonly "table.selectAll": "Select all {count}";
+    readonly "table.selectFirst": "Select first {count}";
+    readonly "table.allSelected": "All {count} selected";
     readonly "table.ascending": "Ascending";
     readonly "table.descending": "Descending";
     readonly "table.menu": "More table options";
     readonly "table.moveUp": "Move {name} up";
     readonly "table.moveDown": "Move {name} down";
+    readonly "table.resizeColumn": "Resize {name}";
+    readonly "table.automaticWidth": "Automatic width";
+    readonly "table.columnWidth": "{width} pixels wide";
     readonly "table.loading": "Loading…";
     readonly "table.firstPage": "First page";
     readonly "table.nextPage": "Next page";
@@ -339,6 +398,46 @@ const sharedEn: {
     readonly "tasks.result.comment": "Add a comment";
     readonly "tasks.result.commentPlaceholder": "What should others know?";
     readonly "tasks.result.send": "Send";
+    readonly "tasks.decision.approveAll": "Approve all";
+    readonly "tasks.decision.groupLabel": "Decision for {name}, item {position}";
+    readonly "tasks.decision.item": "Item {position}";
+    readonly "tasks.decision.approve": "Approve";
+    readonly "tasks.decision.reject": "Reject";
+    readonly "tasks.decision.reasonLabel": "Why you reject it";
+    readonly "tasks.decision.comment": "Comment";
+    readonly "tasks.decision.commentPlaceholder": "Optional, for {name}";
+    readonly "tasks.decision.commentOptional": "Optional";
+    readonly "tasks.decision.commentRequired": "Required";
+    readonly "tasks.decision.submit": "Submit decision";
+    readonly "tasks.decision.submitFor": "Submit decision for {name}";
+    readonly "tasks.decision.cancel": "Cancel";
+    readonly "tasks.decision.counts": "{approved} approved · {rejected} rejected";
+    readonly "tasks.decision.items": "{count} items";
+    readonly "tasks.decision.itemsOne": "1 item";
+    readonly "tasks.decision.toDecide": "To decide";
+    readonly "tasks.decision.approved": "Approved";
+    readonly "tasks.decision.rejected": "Rejected";
+    readonly "tasks.decision.reasonNeeded": "Reason needed";
+    readonly "tasks.decision.yours": "Your decision";
+    readonly "tasks.decision.decided": "{decided} of {total} decided";
+    readonly "tasks.decision.itemOf": "Item {position} of {total}";
+    readonly "tasks.decision.previous": "Previous item";
+    readonly "tasks.decision.next": "Next item";
+    readonly "tasks.decision.unreadableItem": "You can’t open this item";
+    readonly "tasks.decision.itemsUnreadable": "You can’t open every item, so you can’t decide. Ask whoever sent this to withdraw it and send it again.";
+    readonly "tasks.decision.approveFor": "Approve for {name}";
+    readonly "tasks.decision.rejectFor": "Reject for {name}";
+    readonly "holidays.bankHolidaysOf": "{calendar} bank holidays";
+    readonly "holidays.publicHolidaysOf": "{calendar} public holidays";
+    readonly "holidays.picker.country": "Country";
+    readonly "holidays.picker.region": "Region";
+    readonly "holidays.picker.chooseCountry": "Choose a country";
+    readonly "holidays.picker.wholeCountry": "National holidays only";
+    readonly "holidays.picker.selected": "Selected";
+    readonly "holidays.picker.noData": "No data yet";
+    readonly "holidays.picker.noMatch": "No matches";
+    readonly "holidays.picker.loading": "Loading countries…";
+    readonly "holidays.picker.failed": "Countries could not be loaded. Reload the page.";
     readonly "terms.retry": "Try again";
     readonly "terms.draft": "Draft";
     readonly "terms.day.mon": "Mon";
@@ -377,12 +476,27 @@ const sharedEn: {
     readonly "today.loadFailed": "This couldn’t load.";
     readonly "today.retry": "Try again";
     readonly "filePreview.noPreview": "This type cannot be shown here. Download it to open it.";
+    readonly "filePreview.loading": "Loading preview…";
+    readonly "filePreview.markdownUnavailable": "This Markdown file cannot be shown here. Download it to open it.";
     readonly "filePreview.csvUnavailable": "This CSV cannot be shown here. Download it to open it.";
     readonly "filePreview.csvTruncated": "Showing the first {rows} rows. Download the file to see all rows.";
     readonly "filePreview.download": "Download";
+    readonly "drawer.cancel": "Cancel";
+    readonly "drawer.close": "Close";
+    readonly "drawer.retry": "Try again";
+    readonly "drawer.save": "Save";
+    readonly "discard.title": "Discard your changes?";
+    readonly "discard.titleOne": "Discard 1 unsaved change?";
+    readonly "discard.titleCount": "Discard {count} unsaved changes?";
+    readonly "discard.detail": "Your changes won’t be saved.";
+    readonly "discard.detailOneOf": "Your change to {name} won’t be saved.";
+    readonly "discard.detailOf": "Your changes to {name} won’t be saved.";
+    readonly "discard.confirm": "Discard";
+    readonly "discard.keepEditing": "Keep editing";
     readonly "attachments.title": "Attachments";
     readonly "attachments.close": "Close";
     readonly "attachments.empty": "No attachments yet";
+    readonly "attachments.previewEmpty": "Select a file to preview.";
     readonly "attachments.more": "Show more";
     readonly "attachments.loadMoreFailed": "More attachments could not be loaded. Try again.";
     readonly "attachments.add": "Add file";
@@ -416,10 +530,47 @@ const sharedEn: {
     readonly "attachments.rateLimited": "Too many uploads. Try again later.";
     readonly "attachments.uploadFailed": "The file could not be uploaded.";
     readonly "attachments.refreshFailed": "The file was saved, but the list could not refresh. Reload the page to see it.";
+    readonly "exports.menuExport": "Export in another format…";
+    readonly "exports.menuPast": "Past exports";
+    readonly "exports.title": "Export {records}";
+    readonly "exports.format": "Format";
+    readonly "exports.chooseDate": "Choose a date";
+    readonly "exports.dateFirst": "Choose a date above to see the preview.";
+    readonly "exports.leaveOutExported": "Leave out {records} already exported";
+    readonly "exports.exportedBeforeOne": "It was in an earlier file in this format.";
+    readonly "exports.exportedBefore": "They were in an earlier file in this format.";
+    readonly "exports.leaveOut": "Leave out {records}";
+    readonly "exports.preview": "Preview";
+    readonly "exports.oneRow": "1 row";
+    readonly "exports.allRows": "{total} of {total} rows";
+    readonly "exports.firstRows": "First {shown} of {total} rows";
+    readonly "exports.emptyCell": "Empty";
+    readonly "exports.emptyOnRow": "{column} is empty on 1 row.";
+    readonly "exports.emptyOnRows": "{column} is empty on {count} rows.";
+    readonly "exports.contents": "{records}, {summary}.";
+    readonly "exports.nothing": "There is nothing to export.";
+    readonly "exports.previewFailed": "The preview could not be loaded.";
+    readonly "exports.readFailed": "The records to export could not be read. Try again.";
+    readonly "exports.failed": "The file could not be made. Try again.";
+    readonly "exports.download": "Download";
+    readonly "exports.downloading": "Downloading…";
+    readonly "exports.pastTitle": "Past exports of {records}";
+    readonly "exports.filesNotKept": "Broccoli keeps no files. Download again builds a new file from today’s records.";
+    readonly "exports.pastEmpty": "Nothing has been exported yet.";
+    readonly "exports.pastFailed": "The past exports could not be loaded.";
+    readonly "exports.columnRecords": "Exported";
+    readonly "exports.columnBy": "By";
+    readonly "exports.columnWhen": "When";
+    readonly "exports.columnFile": "File";
+    readonly "exports.downloadAgain": "Download again";
+    readonly "exports.downloadAgainFormat": "Download {format} again";
+    readonly "exports.more": "Show more";
+    readonly "exports.missingOne": "The file leaves out 1 record that is gone or that you can’t see.";
+    readonly "exports.missingCount": "The file leaves out {count} records that are gone or that you can’t see.";
 };
 
 // @public
-export function shortDate(value: string): string;
+export const shortDate: typeof dayMonthYear;
 
 // @public
 export function splitVersions<V extends {
@@ -431,7 +582,7 @@ export function splitVersions<V extends {
 };
 
 // @public
-export function StartChoice(input: Props_4): JSX.Element;
+export function StartChoice(input: Props_5): JSX.Element;
 
 // @public
 export const TERMS_SETTINGS_QUERIES: string[];
@@ -446,7 +597,7 @@ export interface TermsMove {
 }
 
 // @public
-export function TermsRuleRow(input: Props_5): JSX.Element;
+export function TermsRuleRow(input: Props_6): JSX.Element;
 
 // @public
 export interface TermsSectionEdit {
@@ -513,8 +664,7 @@ export function versionToEditFrom<Version extends {
 
 // @public
 export interface WeekDraft {
-    // (undocumented)
-    calendar: BankHolidayCalendar;
+    calendar: string;
     // (undocumented)
     hours: string[];
 }
@@ -539,7 +689,7 @@ export function weekSummary(week: WeekMinutes): string;
 
 // @public
 export type WeekVersion = WeekMinutes & {
-    bankHolidayCalendar: BankHolidayCalendar;
+    bankHolidayCalendar: string;
 };
 
 // (No @packageDocumentation comment for this package)

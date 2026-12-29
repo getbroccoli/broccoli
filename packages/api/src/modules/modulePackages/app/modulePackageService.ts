@@ -13,7 +13,7 @@ import { satisfies } from "semver";
 
 import type { AgentConnectionService } from "../../../core/agentAccess";
 import { managedTicketRepository } from "../../../core/auth";
-import type { FileStorageService } from "../../../core/files";
+import { type FileStorageService, uploadCommand } from "../../../core/files";
 import { WEB_SDK_VERSION } from "../../../core/modulePackageWeb";
 import { modulePackageRepository, type StoredModulePackage } from "../db";
 import {
@@ -112,7 +112,12 @@ export function createModulePackageService({
       return {
         uploadUrl,
         expiresAt: expiresAt.toISOString(),
-        command: uploadCommand(ticket, uploadUrl),
+        command: uploadCommand({
+          ticket,
+          url: uploadUrl,
+          path: "dist/broccoli-module.tgz",
+          contentType: "application/gzip",
+        }),
       };
     },
 
@@ -219,13 +224,6 @@ async function readCheckedManifest(bytes: Buffer) {
     );
   }
   return manifest;
-}
-
-function uploadCommand(ticket: string, uploadUrl: string): string {
-  return [
-    `printf 'Authorization: Bearer %s\\n' '${ticket}'`,
-    `curl -sS --fail-with-body -H @- -H 'content-type: application/gzip' --data-binary @dist/broccoli-module.tgz ${uploadUrl}`,
-  ].join(" | ");
 }
 
 function uploadedOf(row: StoredModulePackage): UploadedPackage {

@@ -43,6 +43,8 @@ export function forgetCategory(cache: ApolloCache, key: string): void {
       : data,
   );
   evictRecord(cache, "DocumentCategorySetting", key);
+  // Deleting the last category brings the setup back.
+  cache.evict({ id: "ROOT_QUERY", fieldName: "documentSetup" });
 }
 
 /** The kinds in the order Settings lists them, employee documents first. */

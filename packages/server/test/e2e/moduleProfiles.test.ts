@@ -24,14 +24,35 @@ exampleTest(
       data: {
         moduleProfiles: [
           {
+            id: "expenses.FINANCE",
+            label: "Finance",
+            description: "Pays expense claims, undoes a payment and sends expenses back.",
+          },
+          {
+            id: "inventory.MANAGER",
+            label: "Inventory manager",
+            description: "Keeps the catalogue: adds, changes and deletes assets and models.",
+          },
+          {
             id: "acme.example.COORDINATOR",
             label: "Coordinator",
-            description: "Coordinates all items.",
+            description: "Views and updates shared items across assignees.",
           },
           {
             id: "acme.example.ASSET_MANAGER",
             label: "Asset manager",
             description: "Adds and renames assets.",
+          },
+          {
+            id: "acme.example.ITEM_OWNER",
+            label: "Item owner",
+            description:
+              "Creates items for themselves and edits items assigned to them. Deletes their own unshared items.",
+          },
+          {
+            id: "acme.example.FINANCE",
+            label: "Finance",
+            description: "Reads everyone's bank details.",
           },
         ],
       },
@@ -114,7 +135,7 @@ exampleTest(
   },
 );
 
-test("with the example module absent a signed-in Coordinator sees only EMPLOYEE and no module profiles", async ({
+test("with the example module absent a signed-in Coordinator sees only the EMPLOYEE permission profile and the built-in module profiles", async ({
   env,
 }) => {
   await env.seed.owner();
@@ -123,6 +144,79 @@ test("with the example module absent a signed-in Coordinator sees only EMPLOYEE 
   const response = await ana.browser.graphql("{ me { permissionProfiles } moduleProfiles { id } }");
 
   expect(await response.json()).toEqual({
-    data: { me: { permissionProfiles: ["EMPLOYEE"] }, moduleProfiles: [] },
+    data: {
+      me: { permissionProfiles: ["EMPLOYEE"] },
+      moduleProfiles: [{ id: "expenses.FINANCE" }, { id: "inventory.MANAGER" }],
+    },
   });
+});
+
+exampleTest("removing a module profile's core grant revokes it", async ({ env }) => {
+  const { browser: owner } = await env.signInAsOwner();
+
+  const listed = await owner.graphql(
+    `{ permissionProfiles { profiles { key updatedAt coreGrants { key object actions scope } grants { key } } } }`,
+  );
+  const { data } = (await listed.json()) as {
+    data: {
+      permissionProfiles: {
+        profiles: {
+          key: string;
+          updatedAt: string;
+          coreGrants: { key: string; object: string; actions: string[]; scope: string }[];
+          grants: { key: string }[];
+        }[];
+      };
+    };
+  };
+  const finance = data.permissionProfiles.profiles.find(
+    ({ key }) => key === "acme.example.FINANCE",
+  )!;
+  expect(finance.coreGrants).toContainEqual({
+    key: "acme.example.bank_account.read.all",
+    object: "bank_account",
+    actions: ["read"],
+    scope: "all",
+  });
+
+  const removed = await owner.graphql(
+    `mutation RemoveProfileCoreGrant($input: PermissionProfileCoreGrantRemoveInput!) {
+      permissions {
+        removeProfileCoreGrant(input: $input) {
+          profile { key coreGrants { key } grants { key } }
+          error { __typename }
+        }
+      }
+    }`,
+    {
+      input: {
+        key: "acme.example.FINANCE",
+        updatedAt: finance.updatedAt,
+        grantKey: "acme.example.bank_account.read.all",
+      },
+    },
+  );
+  const result = (await removed.json()) as {
+    data: {
+      permissions: {
+        removeProfileCoreGrant: {
+          profile: { key: string; coreGrants: { key: string }[]; grants: { key: string }[] };
+          error: { __typename: string } | null;
+        };
+      };
+    };
+  };
+  expect(result).toMatchObject({
+    data: {
+      permissions: {
+        removeProfileCoreGrant: {
+          profile: { key: "acme.example.FINANCE", coreGrants: [] },
+          error: null,
+        },
+      },
+    },
+  });
+  expect(
+    result.data.permissions.removeProfileCoreGrant.profile.grants.map(({ key }) => key),
+  ).not.toContain("acme.example.bank_account.read.all");
 });

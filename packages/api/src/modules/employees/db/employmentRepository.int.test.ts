@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { parseCalendarDate } from "@getbroccoli/sdk/dates";
 
-import { expect, test } from "#test/support";
+import { expect, seedEmploymentEnd, test } from "#test/support";
 
 import { employmentRepository } from ".";
 
@@ -58,4 +58,23 @@ test("stops at a stored reporting loop without repeating managers", async ({ orm
   });
 
   expect(managers).toEqual(new Map([[carl.id, [ben.id, anna.id]]]));
+});
+
+test("keeps the reporting chain in both directions after Sam leaves", async ({ orm, seed }) => {
+  const priya = await seed.employee({ firstName: "Priya" });
+  const sam = await seed.employee({ firstName: "Sam" });
+  const ana = await seed.employee({ firstName: "Ana" });
+  await seed.manager(sam.id, priya.id);
+  await seed.manager(ana.id, sam.id);
+  await seedEmploymentEnd(orm, sam.id, "2027-06-30");
+  const jobs = employmentRepository(orm);
+  const july = parseCalendarDate("2027-07-01")!;
+
+  expect((await jobs.findManagersAbove([ana.id], july)).get(ana.id)).toEqual([sam.id, priya.id]);
+  expect(await jobs.findReportsBelow(priya.id, july)).toEqual(
+    expect.arrayContaining([
+      { id: sam.id, depth: 1 },
+      { id: ana.id, depth: 2 },
+    ]),
+  );
 });

@@ -7,7 +7,7 @@ it("lists a decision the viewer asked for in the last week", () => {
   const task = decision("task-1", "2026-12-10T09:00:00.000Z");
 
   expect(decidedForYou([task], asker.id, now)).toEqual([
-    { task, entry: "Mia Park approved: Buy a bike", comment: "Over budget for this quarter." },
+    { task, outcome: task.processRun!.outcome },
   ]);
 });
 

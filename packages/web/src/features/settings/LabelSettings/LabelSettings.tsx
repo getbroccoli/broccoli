@@ -33,6 +33,7 @@ export function LabelSettings() {
 
   return (
     <section className="flex flex-col gap-3">
+      <p className="text-sm text-muted-foreground">{t("labels.settingsDescription")}</p>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label className="flex items-center gap-2 text-sm">
           <Checkbox checked={showArchived} onCheckedChange={setShowArchived} />

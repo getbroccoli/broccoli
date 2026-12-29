@@ -9,6 +9,8 @@ type AgentConnection {
   connectedAt: DateTime!
   "When the agent last called Broccoli; when it was allowed, until its first call."
   lastUsedAt: DateTime!
+  "Latest successful tool call recorded for this connection in the last 30 days."
+  lastAnsweredAt: DateTime
   "Whether the person allowed it to change things, such as asking for leave, not only to read."
   canChangeThings: Boolean!
 }
@@ -42,6 +44,7 @@ type AgentToken {
   modules: [String!]!
   "Whether it may only read, or also change things."
   access: AgentTokenAccess!
+  permissions: [AgentTokenPermission!]!
   createdAt: DateTime!
   "When it stops working; every token has one."
   expiresAt: DateTime!
@@ -56,6 +59,12 @@ enum AgentTokenAccess {
   READ_ONLY
   "The token may read and change things."
   READ_AND_WRITE
+}
+
+"A power a token may hold beyond its access."
+enum AgentTokenPermission {
+  "The token may publish a build its person marked ready in their own preview. Only the owner, the user who set up the instance, may give it; it needs access READ_AND_WRITE and the sandboxes area."
+  PUBLISH
 }
 
 type AgentTokenEdge {
@@ -74,12 +83,14 @@ type AgentTokenArea {
   name: String!
 }
 
-"The areas and lifetimes a person may choose for a token."
+"The areas, lifetimes and permissions a person may choose for a token."
 type AgentTokenOptions {
   areas: [AgentTokenArea!]!
   "How many days a token lives when the person picks none."
   defaultDays: Int!
   maxDays: Int!
+  "The permissions the caller may give a token."
+  permissions: [AgentTokenPermission!]!
 }
 
 "One tool call of the caller's agent: which tool and how Broccoli ended it, never what it read."
@@ -92,16 +103,28 @@ type AgentActivity {
   "The tool's name, such as who_am_i."
   tool: String!
   outcome: AgentActivityOutcome!
+  "Whether the answered call's tool declared it read-only when recorded. False for a change, a missing hint, a refused or failed call, or an answered row recorded before this field existed (those display as Changed); false does not prove a write."
+  readOnly: Boolean!
   "How many records the call returned, for tools that count; null otherwise."
   resultCount: Int
   calledAt: DateTime!
 }
 
+"Who made a call."
+enum AgentActivityCaller {
+  "The agent the person connected."
+  CONNECTED_AGENT
+  "A script or agent holding one of the person's tokens."
+  AGENT_TOKEN
+}
+
 enum AgentActivityOutcome {
   "Broccoli answered the call."
   ANSWERED_BY_BROCCOLI
-  "Broccoli refused the call: the agent lacked the permission, the person may not do it, or its input was invalid."
+  "Broccoli refused the call: the agent lacked the permission, or the person may not do it now."
   REFUSED_BY_BROCCOLI
+  "The agent's call had a mistake, such as a wrong field, value or id."
+  MISTAKE_IN_AGENT_CALL
   "Broccoli could not answer the call."
   FAILED_IN_BROCCOLI
 }
@@ -117,8 +140,14 @@ type AgentActivityConnection {
 }
 
 type Query {
-  "The caller's agent activity, newest first; kept 30 days."
-  myAgentActivity("Page size, 1 to 10000." first: Int = 50, after: String): AgentActivityConnection!
+  "The person's agent activity, newest first; kept 30 days."
+  myAgentActivity(
+    "Page size, 1 to 10000."
+    first: Int = 50
+    after: String
+    "Only the calls of this kind of caller; all calls when left out."
+    caller: AgentActivityCaller
+  ): AgentActivityConnection!
   "The caller's own agent connection; null without one."
   myAgentConnection: AgentConnection
   "The caller's most recently ended agent connection; null when none has ended."
@@ -135,6 +164,8 @@ input CreateAgentTokenInput {
   "At least one area from agentTokenOptions."
   modules: [String!]!
   access: AgentTokenAccess!
+  "From agentTokenOptions; none when left out."
+  permissions: [AgentTokenPermission!]
   "1 to maxDays days; defaultDays when left out."
   expiresInDays: Int
 }

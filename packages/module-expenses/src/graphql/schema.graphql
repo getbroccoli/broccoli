@@ -1,0 +1,1016 @@
+"An amount of money: signed minor units as decimal text, so pence never round, and the currency's ISO 4217 code."
+type ExpenseMoney {
+  minor: String!
+  currency: String!
+}
+
+"Where an expense stands."
+enum ExpenseStatus {
+  "Free to change, delete and claim."
+  NOT_CLAIMED
+  "Waiting in a submitted claim; withdraw the claim to change it."
+  SUBMITTED
+  "Approved in its claim, to be paid back."
+  APPROVED
+  "Rejected from its claim with a reason; free to change, delete and claim again."
+  REJECTED
+}
+
+"Where a claim stands."
+enum ExpenseClaimStatus {
+  SUBMITTED
+  "Withdrawn by its employee; its expenses went back to not claimed."
+  WITHDRAWN
+  "Decided with at least one expense approved; their total waits to be paid."
+  TO_PAY
+  "Decided with every expense rejected; nothing to pay."
+  CLOSED
+  "Paid outside Broccoli. Undo paid puts it back to to pay."
+  PAID
+}
+
+"How Finance paid a claim, outside Broccoli."
+enum ExpensePaymentMethod {
+  BANK_TRANSFER
+  PAYROLL
+  OTHER
+}
+
+"The UK VAT rate of a line."
+enum ExpenseVatRate {
+  STANDARD_20
+  REDUCED_5
+  "Zero-rated: VAT applies at 0%, such as most food and train tickets."
+  ZERO_RATED
+  "Outside VAT, such as a bus fare abroad or a supplier not registered for VAT."
+  NO_VAT
+}
+
+"Where a line's money went, such as Meals. Every signed-in person reads them; admins set them."
+type ExpenseCategory {
+  id: ID!
+  name: String!
+  "The company's account code for exports."
+  ledgerCode: String
+  "Whether employees can pick it; a retired one stays on the lines that have it."
+  active: Boolean!
+  "Null when the category has no limit."
+  limit: ExpenseCategoryLimit
+}
+
+"How a category limit adds up the lines of that category."
+enum ExpenseLimitBasis {
+  "This expense's own lines."
+  PER_EXPENSE
+  "This expense's own lines, for each person it covers."
+  PER_PERSON
+  "Lines on the same spend date, including others already submitted or approved."
+  PER_DAY
+  "Lines in the same calendar month, including others already submitted or approved."
+  PER_MONTH
+}
+
+"What happens to a claim that goes over the limit."
+enum ExpenseLimitAction {
+  "The claim goes in; the approver sees a warning."
+  WARN
+  "The claim goes in, but pays no more than the limit. The earliest spend is paid first."
+  PAY_UP_TO_LIMIT
+  "The claim cannot go in."
+  BLOCK
+}
+
+"A category's limit, in the company currency."
+type ExpenseCategoryLimit {
+  amount: ExpenseMoney!
+  basis: ExpenseLimitBasis!
+  action: ExpenseLimitAction!
+}
+
+enum ExpenseWarningCode {
+  MISSING_RECEIPT
+  RECEIPT_TOTAL_DIFFERS
+  TOO_OLD
+  IN_FUTURE
+  OVER_LIMIT
+  "A category limit leaves less than the total to pay."
+  CUT_TO_LIMIT
+  POSSIBLE_DUPLICATE
+}
+
+"A warning on an expense, before submit and on the approver's decision."
+type ExpenseWarning {
+  code: ExpenseWarningCode!
+  "Short text, such as \"Over the Meals limit\"."
+  text: String!
+  "True when submitting is refused until this is resolved."
+  blocks: Boolean!
+}
+
+"One part of an expense. A receipt line has a category; a mileage line has miles and a rate."
+type ExpenseLine {
+  id: ID!
+  "From 1, in the order the person entered them."
+  position: Int!
+  "Null on a mileage line, which is Mileage rather than a category."
+  category: ExpenseCategory
+  description: String
+  "Gross, VAT included."
+  amount: ExpenseMoney!
+  vatRate: ExpenseVatRate!
+  "The VAT the amount holds, worked out from its rate."
+  vat: ExpenseMoney!
+  "Set on a mileage line, one decimal, such as 120.0."
+  miles: String
+  "Company pence per mile on a mileage line."
+  ratePence: Int
+  "The part of the amount above the HMRC rate. Zero when the company pays the HMRC rate or less."
+  taxable: ExpenseMoney!
+  "The amount as typed, when the expense was paid in another currency."
+  original: ExpenseMoney
+  "On a per diem line: the meals provided in its 24 hours."
+  meals: [PerDiemMeal!]
+  "On a per diem line abroad: the place priced. Null in the UK."
+  perDiemPlaceId: ID
+}
+
+"Whether an expense is a receipt, a mileage journey or a per diem trip."
+enum ExpenseKind {
+  RECEIPT
+  MILEAGE
+  PER_DIEM
+}
+
+"A meal provided on a per diem trip, which lowers the day's amount."
+enum PerDiemMeal {
+  BREAKFAST
+  LUNCH
+  DINNER
+}
+
+"The trip stored for a per diem expense. Times are local, such as 2027-01-04T06:10."
+type PerDiemTrip {
+  leaveAt: String!
+  returnAt: String!
+  "Null for a trip in the UK."
+  placeId: ID
+  meals: [PerDiemMeal!]!
+}
+
+"One priced 24-hour period of a per diem quote."
+type PerDiemQuoteLine {
+  start: String!
+  end: String!
+  placeId: ID
+  meals: [PerDiemMeal!]!
+  amount: ExpenseMoney!
+  "The part above HMRC's rate."
+  taxable: ExpenseMoney!
+  "The amount in the place's currency, when it is not the company currency."
+  original: ExpenseMoney
+  "How the amount was made, at the company's rates in the place's currency. Empty under 5 hours."
+  parts: [PerDiemQuotePart!]!
+}
+
+"The rule a part of a per diem period's amount comes from."
+enum PerDiemRule {
+  UK_FIVE_HOURS
+  UK_TEN_HOURS
+  UK_FIFTEEN_HOURS
+  UK_LATE_SUPPLEMENT
+  UK_EVERY_MEAL_PROVIDED
+  ABROAD_OVER_FIVE_HOURS
+  ABROAD_OVER_TEN_HOURS
+  ABROAD_FULL_DAY
+  ABROAD_MEAL_PROVIDED
+}
+
+"One part of a period's amount. A meal provided abroad takes away, so its amount is negative."
+type PerDiemQuotePart {
+  rule: PerDiemRule!
+  "Set on ABROAD_MEAL_PROVIDED."
+  meal: PerDiemMeal
+  amount: ExpenseMoney!
+}
+
+"A currency the trip is paid back from, at the leave day's ECB rate into the company currency."
+type PerDiemConversion {
+  currency: String!
+  "Company currency units for one unit of `currency`, such as 0.8612000000."
+  rate: String!
+  "The rate's own date, on or before the leave day."
+  rateDate: Date!
+}
+
+"What a trip would pay now, one line per 24 hours from leaving."
+type PerDiemQuote {
+  lines: [PerDiemQuoteLine!]!
+  total: ExpenseMoney!
+  "Empty when every place uses the company currency."
+  conversions: [PerDiemConversion!]!
+}
+
+"A place abroad with HMRC's and the company's day rates, in the place's currency."
+type PerDiemPlace {
+  id: ID!
+  country: String!
+  "Null when one rate covers the whole country."
+  city: String
+  currency: String!
+  hmrcOver5h: ExpenseMoney!
+  hmrcOver10h: ExpenseMoney!
+  hmrcFullDay: ExpenseMoney!
+  companyOver5h: ExpenseMoney!
+  companyOver10h: ExpenseMoney!
+  companyFullDay: ExpenseMoney!
+}
+
+"The company's UK per diem rates, in pounds, and what each provided meal takes off a day abroad."
+type PerDiemSettings {
+  ukFiveHour: ExpenseMoney!
+  ukTenHour: ExpenseMoney!
+  ukFifteenHour: ExpenseMoney!
+  "Added to the 5 or 10 hour rate when the trip runs past 8pm."
+  ukLate: ExpenseMoney!
+  breakfastPercent: Int!
+  lunchPercent: Int!
+  dinnerPercent: Int!
+}
+
+"A receipt field a reading found, for drawing a box on the receipt image."
+enum ExpenseReceiptHighlightField {
+  MERCHANT
+  DATE
+  TOTAL
+  VAT
+  CURRENCY
+}
+
+"Where a reading found one field, as fractions of the page: x, y, width, height."
+type ExpenseReceiptHighlight {
+  attachmentId: ID!
+  field: ExpenseReceiptHighlightField!
+  "From 0."
+  page: Int!
+  box: [Float!]!
+}
+
+"The vehicle a mileage journey was made in."
+enum MileageVehicle {
+  CAR_OR_VAN
+  MOTORCYCLE
+  BICYCLE
+}
+
+"Which part of the tax year's 10,000 miles a mileage line pays."
+enum MileageBand {
+  FIRST
+  ABOVE
+  PASSENGER
+}
+
+"Who a mileage rate row prices. Passengers are not a vehicle the journey records."
+enum MileageRateVehicle {
+  CAR_OR_VAN
+  MOTORCYCLE
+  BICYCLE
+  PASSENGER
+}
+
+"The journey stored for a mileage expense."
+type MileageJourney {
+  origin: String!
+  destination: String!
+  "True when the miles are a round trip."
+  returnJourney: Boolean!
+  "One decimal, such as 151.0."
+  miles: String!
+  vehicle: MileageVehicle!
+  passengers: Int!
+  purpose: String
+}
+
+"One priced band of a mileage quote."
+type MileageQuoteLine {
+  band: MileageBand!
+  "One decimal."
+  miles: String!
+  ratePence: Int!
+  amount: ExpenseMoney!
+  taxable: ExpenseMoney!
+}
+
+"What expenses would pay as one claim, and the ones that pay less than their total."
+type ExpenseClaimQuote {
+  total: ExpenseMoney!
+  cuts: [ExpenseClaimCut!]!
+  "Why submitting these expenses would be refused; null when the claim can go in."
+  refusal: String
+}
+
+"An expense that pays less than its total: a category limit, miles after 10,000, or a changed rate."
+type ExpenseClaimCut {
+  expenseId: ID!
+  name: String!
+  "What the employee gets and the rule behind it."
+  text: String!
+}
+
+"What a journey would pay now, and where it sits against the tax year's 10,000 miles."
+type MileageQuote {
+  lines: [MileageQuoteLine!]!
+  total: ExpenseMoney!
+  "The 6 April that opens the tax year of the spend date."
+  taxYearStart: Date!
+  "Car and van miles already counted this tax year, one decimal."
+  milesBefore: String!
+  "Those miles plus this journey, when it is a car or van."
+  milesAfter: String!
+}
+
+"HMRC and company pence per mile in force for one vehicle."
+type MileageRate {
+  vehicle: MileageRateVehicle!
+  effectiveFrom: Date!
+  hmrcFirstPence: Int!
+  hmrcAbovePence: Int!
+  companyFirstPence: Int!
+  companyAbovePence: Int!
+}
+
+"A field a receipt reading wrote. The client never sends these."
+enum ExpenseReceiptField {
+  MERCHANT
+  SPEND_DATE
+  TOTAL
+  VAT
+  CATEGORY
+  CURRENCY
+}
+
+"One thing a person paid for with their own money. Only its employee reads it until its first claim."
+type Expense implements AnyRecord {
+  id: ID!
+  "Changes to this expense, newest first; field changes only once it was claimed."
+  history("Page size, 1 to 10000." first: Int = 50, after: String): RecordChangeConnection!
+  "What the signed-in user's grants allow; a claimed expense still refuses changes until it is withdrawn."
+  access: RecordAccess!
+  employeeId: ID!
+  kind: ExpenseKind!
+  status: ExpenseStatus!
+  "Null until a receipt is filled or typed. A claimed expense always has one."
+  spendDate: Date
+  "Null for a mileage journey, and until a receipt is filled or typed."
+  merchant: String
+  description: String
+  "How many people it covers. A category limit per person multiplies by it."
+  people: Int!
+  "The currency its amounts are in. It keeps this one when the company changes its own."
+  currency: String!
+  "The sum of its lines. Null until a receipt has a total."
+  total: ExpenseMoney
+  "What its claim pays when a category limit cuts it. Null when the total is paid."
+  pays: ExpenseMoney
+  "The VAT its lines hold. Null when it has no lines."
+  vat: ExpenseMoney
+  "Fields the last receipt reading wrote. Empty once the person changes that field."
+  filledFromReceipt: [ExpenseReceiptField!]!
+  "True while a receipt reading is queued for this expense."
+  readingReceipt: Boolean!
+  "True when the last receipt reading failed or found nothing, and the expense still has no merchant, date, total or lines."
+  receiptReadFoundNothing: Boolean!
+  "The total printed on the receipt, when a reading stored one."
+  receiptTotal: ExpenseMoney
+  lines: [ExpenseLine!]!
+  "The journey, when this expense is mileage."
+  mileage: MileageJourney
+  "The trip, when this expense is per diem."
+  perDiem: PerDiemTrip
+  "Where the last reading found each field on the receipt. Empty when it found none."
+  receiptHighlights: [ExpenseReceiptHighlight!]!
+  "Set when the receipt was paid in another currency. The paid total stays `total`."
+  foreign: ExpenseForeign
+  "The claim it waits in or was approved in; null while not claimed or once rejected."
+  claim: ExpenseClaim
+  "The claim it was last rejected from; null unless rejected."
+  rejectedFromClaim: ExpenseClaim
+  "Why it was rejected, or the approver's note on approving it."
+  decisionComment: String
+  createdAt: DateTime!
+  "What the caller should see before they submit, and the approver after. Empty when nothing applies."
+  warnings: [ExpenseWarning!]!
+  "Other people's claims that hold a file this claimed expense holds too, for a caller who may read both claims. Empty for everyone else, and nothing is blocked."
+  sameReceipts: [ExpenseSameReceipt!]!
+}
+
+"Another person's claim with the same receipt file."
+type ExpenseSameReceipt {
+  "What the screen shows, naming the person and their claim."
+  text: String!
+  claimId: ID!
+}
+
+"Expenses a person sent together to be approved by their manager and paid back."
+type ExpenseClaim implements AnyRecord {
+  id: ID!
+  "Changes to this claim, newest first: how it was decided or withdrawn."
+  history("Page size, 1 to 10000." first: Int = 50, after: String): RecordChangeConnection!
+  "What the signed-in user's grants allow; nobody changes a claim directly."
+  access: RecordAccess!
+  employeeId: ID!
+  "Optional; screens show its submission date without one."
+  title: String
+  status: ExpenseClaimStatus!
+  "What its expenses paid when submitted, after category limits; it never changes."
+  submittedTotal: ExpenseMoney!
+  "What gets paid: the submitted total, a withdrawn claim keeps it; once decided, what the approved expenses pay."
+  total: ExpenseMoney!
+  submittedAt: DateTime!
+  "The day it was marked paid; null until then."
+  paidOn: Date
+  "How it was paid; null until then."
+  paymentMethod: ExpensePaymentMethod
+  "The payment reference, shown to the employee; null when none was given."
+  paymentReference: String
+  "Sort code and the last four digits at the moment of a bank transfer, such as 20-15-75 ••••1234."
+  paidTo: String
+  "The employee who approved its expenses, when one did."
+  approvedByEmployeeId: ID
+  "When its expenses were approved, when one was."
+  approvedAt: DateTime
+  "Who its approval waits for now; null once decided or withdrawn."
+  approvalHolder: ExpenseApprovalHolder
+  "The colleagues who have to mark it paid, by name, when it is the signed-in person's own claim and somebody else can pay it; empty when none of them can be shown. Null when that does not stop the signed-in person."
+  paidByColleagueIds: [ID!]
+  "Whether the claims list offers Undo paid: paid within the last 30 days."
+  canUndoFromList: Boolean!
+  "Its expenses, rejected ones too until claimed again, earliest spend first; none once withdrawn."
+  expenses: [Expense!]!
+}
+
+"The employee an approval waits for, and since when."
+type ExpenseApprovalHolder {
+  employeeId: ID!
+  since: DateTime!
+}
+
+"Money and how many expenses or claims make it up."
+type ExpenseTotal {
+  total: ExpenseMoney!
+  count: Int!
+}
+
+"The signed-in person's own expense money."
+type MyExpenseTotals {
+  "Expenses not claimed yet, sent-back ones too; one with no total yet counts as zero."
+  toClaim: ExpenseTotal!
+  "Claims sent and not paid yet."
+  onItsWay: ExpenseTotal!
+  "Claims paid this calendar year."
+  paid: ExpenseTotal!
+}
+
+type ExpenseEdge {
+  node: Expense!
+  cursor: String!
+}
+
+type ExpenseConnection {
+  edges: [ExpenseEdge!]!
+  pageInfo: PageInfo!
+}
+
+type ExpenseClaimEdge {
+  node: ExpenseClaim!
+  cursor: String!
+}
+
+type ExpenseClaimConnection {
+  edges: [ExpenseClaimEdge!]!
+  pageInfo: PageInfo!
+}
+
+"The accounts file for the claims a filter shows: one row per expense line."
+type ExpenseClaimLinesExport {
+  "The download name, `claim-lines.csv`."
+  name: String!
+  "UTF-8 CSV text, with a byte order mark and CRLF row endings."
+  text: String!
+  "How many lines the file holds. The header is not counted."
+  rowCount: Int!
+}
+
+input SyncReceiptInput {
+  expenseId: ID!
+  attachmentId: ID!
+  "True when the file was removed. Clears the fields that file filled."
+  removed: Boolean!
+}
+
+type Query {
+  "The company currency, which a new expense is kept in."
+  expenseCurrency: String!
+  "VAT, the receipt threshold, how old a spend may be, and the foreign-rate tolerance. Any signed-in person."
+  expenseSettings: ExpenseSettings!
+  "Whether the caller may record an expense now; false while acting as someone, whose unclaimed expenses are private."
+  canRecordExpenses: Boolean!
+  "Whether this workspace can read a receipt into an expense. Any signed-in caller."
+  expenseReceiptReading: Boolean!
+  "Every category by name, retired ones too."
+  expenseCategories: [ExpenseCategory!]!
+  "The caller's own expenses, newest spend first, of these statuses when given."
+  myExpenses(statuses: [ExpenseStatus!], first: Int, after: String): ExpenseConnection!
+  "The caller's own claims, newest first."
+  myExpenseClaims(first: Int, after: String): ExpenseClaimConnection!
+  "The signed-in person's own totals: to claim, on its way and paid this year."
+  myExpenseTotals: MyExpenseTotals!
+  "An expense the caller may read; null otherwise."
+  expense(id: ID!): Expense
+  "A claim the caller may read; null otherwise."
+  expenseClaim(id: ID!): ExpenseClaim
+  "What the caller's own expenses would pay as one claim, now. Expenses they cannot read are left out."
+  expenseClaimQuote(expenseIds: [ID!]!): ExpenseClaimQuote!
+  "What a mileage journey would pay now. The caller's own miles are the ones already counted."
+  mileageQuote(input: MileageQuoteInput!): MileageQuote!
+  "The mileage rates in force today, HMRC and company pence. Any signed-in person."
+  mileageRates: [MileageRate!]!
+  "What a per diem trip would pay now."
+  perDiemQuote(
+    input: PerDiemInput!
+    "The caller's saved trip, priced in the currency it is kept in."
+    expenseId: ID
+  ): PerDiemQuote!
+  "Places abroad by country, then city. `search` matches either. Any signed-in person."
+  perDiemRates(search: String): [PerDiemPlace!]!
+  "The UK rates and meal percents. Any signed-in person."
+  perDiemSettings: PerDiemSettings!
+  "What export formats write about the company. Needs expenses settings."
+  expenseExportSettings: ExpenseExportSettings!
+  "The claims the caller may read, newest first. Statuses, people, submitted days and labels narrow it."
+  expenseClaims(
+    statuses: [ExpenseClaimStatus!]
+    "Matches a claim whose employee is one of these. Empty matches nothing."
+    employeeIds: [ID!]
+    excludedEmployeeIds: [ID!]
+    "A London calendar day. The claim's submitted day is on or after it."
+    submittedFrom: Date
+    "A London calendar day. The claim's submitted day is on or before it."
+    submittedTo: Date
+    "Matches a claim carrying any of these labels. Empty matches nothing."
+    labelIds: [ID!]
+    excludedLabelIds: [ID!]
+    "Only claims with no label."
+    unlabelled: Boolean
+    "Only claims with at least one label."
+    labelled: Boolean
+    first: Int
+    after: String
+  ): ExpenseClaimConnection!
+  "One row per line of the claims this filter shows. Only a caller who reads every claim."
+  expenseClaimLinesExport(
+    statuses: [ExpenseClaimStatus!]
+    employeeIds: [ID!]
+    excludedEmployeeIds: [ID!]
+    submittedFrom: Date
+    submittedTo: Date
+    labelIds: [ID!]
+    excludedLabelIds: [ID!]
+    unlabelled: Boolean
+    labelled: Boolean
+  ): ExpenseClaimLinesExport!
+  "The expenses the caller may read, newest spend first, of these statuses when given."
+  expenses(statuses: [ExpenseStatus!], first: Int, after: String): ExpenseConnection!
+  "The ECB rate from `currency` on `on`, or null. Any signed-in person."
+  expenseExchangeRate(
+    currency: String!
+    on: Date!
+    "The currency to convert to. The company currency when left out."
+    into: String
+  ): ExpenseExchangeRate
+}
+
+"How a foreign amount was turned into the company currency."
+enum ExpenseForeignSource {
+  "The European Central Bank rate for the spend date."
+  ECB_DAILY
+  "A rate the person typed."
+  ENTERED_RATE
+  "The rate implied by the card statement total."
+  CARD_STATEMENT
+}
+
+"A card rate further from the ECB rate than the tolerance allows. It does not block the claim."
+enum ExpenseForeignFlag {
+  DIFFERS_FROM_REFERENCE
+}
+
+"A receipt paid in another currency. `total` is what gets paid back, in the company currency."
+type ExpenseForeign {
+  currency: String!
+  total: ExpenseMoney!
+  "Ten decimal places."
+  rate: String!
+  source: ExpenseForeignSource!
+  rateDate: Date!
+  flag: ExpenseForeignFlag
+}
+
+"The account the company pays from and the codes its accounting product uses. Null means not set."
+type ExpenseExportSettings {
+  payFromName: String
+  "Six digits. A change may have spaces or dashes."
+  payFromSortCode: String
+  "Eight digits."
+  payFromAccountNumber: String
+  "Six digits, for a company that sends its own Bacs files."
+  bacsServiceUserNumber: String
+  "Mileage and per diem have no category to take a ledger code from."
+  mileageLedgerCode: String
+  perDiemLedgerCode: String
+  "The Sage 50 tax code of each VAT rate, such as T1."
+  sage50Standard20: String
+  sage50Reduced5: String
+  sage50ZeroRated: String
+  sage50NoVat: String
+}
+
+"A setting left out stays as it is; null or blank text clears it. The account paid from is its name, sort code and number together, or none."
+input ExpenseExportSettingsInput {
+  payFromName: String
+  "Six digits. A change may have spaces or dashes."
+  payFromSortCode: String
+  "Eight digits."
+  payFromAccountNumber: String
+  "Six digits, for a company that sends its own Bacs files."
+  bacsServiceUserNumber: String
+  "Mileage and per diem have no category to take a ledger code from."
+  mileageLedgerCode: String
+  perDiemLedgerCode: String
+  "The Sage 50 tax code of each VAT rate, such as T1."
+  sage50Standard20: String
+  sage50Reduced5: String
+  sage50ZeroRated: String
+  sage50NoVat: String
+}
+
+"The expenses settings a signed-in person can read."
+type ExpenseSettings {
+  "How far a card rate may differ from the ECB rate before a warning, as a whole percent."
+  foreignRateTolerancePercent: Int!
+  "False until a daily rate has been stored."
+  ratesAvailable: Boolean!
+  "Off hides the VAT fields."
+  vatRegistered: Boolean!
+  "A receipt expense above this needs a receipt. Zero means every one does."
+  receiptRequiredAbove: ExpenseMoney!
+  "A spend older than this many days cannot be claimed."
+  maxSpendAgeDays: Int!
+}
+
+"The ECB rate from one currency into another on one date."
+type ExpenseExchangeRate {
+  "Ten decimal places."
+  rate: String!
+  rateDate: Date!
+}
+
+input ExpenseLineInput {
+  categoryId: ID!
+  description: String
+  "Gross, VAT included, in the company currency as typed, such as `12.50`. Omit it when `original` is set."
+  amount: String
+  "Gross in `foreign.currency` when the receipt was paid in another currency."
+  original: String
+  vatRate: ExpenseVatRate!
+}
+
+input ExpenseForeignInput {
+  currency: String!
+  source: ExpenseForeignSource!
+  "Required for ENTERED_RATE. Ignored for ECB_DAILY."
+  rate: String
+  "Required for CARD_STATEMENT. The card total in the company currency, such as `160.74`."
+  chargedTotal: String
+}
+
+input ExpenseCreateInput {
+  spendDate: Date!
+  merchant: String!
+  description: String
+  "How many people it covers, 1 to 1000. Left out, 1."
+  people: Int
+  "At least one, at most 50."
+  lines: [ExpenseLineInput!]!
+  "Set when the receipt was paid in another currency. Each line then sends `original` and no `amount`."
+  foreign: ExpenseForeignInput
+}
+
+input ExpenseUpdateInput {
+  id: ID!
+  spendDate: Date!
+  merchant: String!
+  description: String
+  "How many people it covers, 1 to 1000. Left out, the number stays."
+  people: Int
+  "Replace every line."
+  lines: [ExpenseLineInput!]!
+  foreign: ExpenseForeignInput
+}
+
+input ExpenseSettingsInput {
+  foreignRateTolerancePercent: Int!
+}
+
+input ExpenseDeleteInput {
+  id: ID!
+}
+
+input ExpenseClaimInput {
+  "The caller's not-claimed or rejected expenses, at most 100; their approver sees them by spend date."
+  expenseIds: [ID!]!
+  title: String
+}
+
+input ExpenseClaimWithdrawInput {
+  claimId: ID!
+}
+
+input MileageInput {
+  spendDate: Date!
+  origin: String!
+  destination: String!
+  returnJourney: Boolean!
+  "Miles as typed, at most one decimal, such as 151.0."
+  miles: String!
+  vehicle: MileageVehicle!
+  passengers: Int!
+  purpose: String
+}
+
+input MileageUpdateInput {
+  id: ID!
+  spendDate: Date!
+  origin: String!
+  destination: String!
+  returnJourney: Boolean!
+  miles: String!
+  vehicle: MileageVehicle!
+  passengers: Int!
+  purpose: String
+}
+
+input MileageQuoteInput {
+  "The caller's saved journey: left out of the miles already counted, and priced in its own currency."
+  expenseId: ID
+  spendDate: Date!
+  origin: String!
+  destination: String!
+  returnJourney: Boolean!
+  miles: String!
+  vehicle: MileageVehicle!
+  passengers: Int!
+  purpose: String
+}
+
+"One 24-hour period's place and meals, to override the trip's own."
+input PerDiemDayInput {
+  "Null for the UK."
+  placeId: ID
+  meals: [PerDiemMeal!]!
+}
+
+input PerDiemInput {
+  description: String
+  "Local time, such as 2027-01-04T06:10."
+  leaveAt: String!
+  returnAt: String!
+  "Null for a trip in the UK."
+  placeId: ID
+  meals: [PerDiemMeal!]!
+  "One entry per 24 hours from leaving, when the days differ."
+  days: [PerDiemDayInput!]
+}
+
+input PerDiemUpdateInput {
+  id: ID!
+  description: String
+  leaveAt: String!
+  returnAt: String!
+  placeId: ID
+  meals: [PerDiemMeal!]!
+  days: [PerDiemDayInput!]
+}
+
+"Company day rates of one place, in its currency's minor units as digits, such as 4000."
+input PerDiemRateInput {
+  id: ID!
+  over5hMinor: String!
+  over10hMinor: String!
+  fullDayMinor: String!
+}
+
+input PerDiemRatesInput {
+  rates: [PerDiemRateInput!]!
+}
+
+"UK rates in pence as digits, such as 500, and meal percents from 0 to 100."
+input PerDiemSettingsInput {
+  ukFiveHourMinor: String!
+  ukTenHourMinor: String!
+  ukFifteenHourMinor: String!
+  ukLateMinor: String!
+  breakfastPercent: Int!
+  lunchPercent: Int!
+  dinnerPercent: Int!
+}
+
+input MileageRateInput {
+  vehicle: MileageRateVehicle!
+  companyFirstPence: Int!
+  companyAbovePence: Int!
+}
+
+input MileageRatesInput {
+  rates: [MileageRateInput!]!
+}
+
+input MarkClaimsPaidInput {
+  "At most 50, all to pay."
+  claimIds: [ID!]!
+  "Not after today."
+  paidOn: Date!
+  method: ExpensePaymentMethod!
+  "At most 35 characters; blank is none. Shown to each employee."
+  reference: String
+}
+
+input UndoClaimPaidInput {
+  claimId: ID!
+  "Why the payment was undone, such as a transfer that bounced."
+  reason: String!
+}
+
+input SendExpensesBackInput {
+  "Approved expenses of claims that are to pay, at most 100."
+  expenseIds: [ID!]!
+  "Why they were sent back. Each employee is emailed."
+  reason: String!
+}
+
+input ExpenseCategoryLimitInput {
+  "Major units of the company currency, such as 25.00."
+  amount: String!
+  basis: ExpenseLimitBasis!
+  action: ExpenseLimitAction!
+}
+
+input UpdateExpenseSettingsInput {
+  vatRegistered: Boolean!
+  "Major units. Zero means every receipt expense needs a receipt."
+  receiptRequiredAbove: String!
+  maxSpendAgeDays: Int!
+}
+
+input ExpenseCategoryCreateInput {
+  name: String!
+  ledgerCode: String
+  limit: ExpenseCategoryLimitInput
+}
+
+input ExpenseCategoryUpdateInput {
+  id: ID!
+  name: String!
+  ledgerCode: String
+  active: Boolean!
+  "Null clears the limit. Omit it to leave the saved limit as it is."
+  limit: ExpenseCategoryLimitInput
+}
+
+union ExpenseSaveError = InvalidInputError | NotFoundError | ConflictError
+
+type ExpenseSavePayload {
+  expense: Expense
+  error: ExpenseSaveError
+}
+
+union ExpenseDeleteError = NotFoundError | ConflictError
+
+type ExpenseDeletePayload {
+  deletedId: ID
+  error: ExpenseDeleteError
+}
+
+union ExpenseClaimError = InvalidInputError | NotFoundError | ConflictError
+
+type ExpenseClaimPayload {
+  claim: ExpenseClaim
+  error: ExpenseClaimError
+}
+
+union MileageRatesSaveError = InvalidInputError
+
+union PerDiemSaveError = InvalidInputError
+
+type PerDiemRatesSavePayload {
+  rates: [PerDiemPlace!]
+  error: PerDiemSaveError
+}
+
+type PerDiemSettingsSavePayload {
+  settings: PerDiemSettings
+  error: PerDiemSaveError
+}
+
+type ExpenseExportSettingsSavePayload {
+  settings: ExpenseExportSettings
+  error: ExpenseSettingsSaveError
+}
+
+type MileageRatesSavePayload {
+  rates: [MileageRate!]
+  error: MileageRatesSaveError
+}
+
+union ExpenseClaimsPaidError = InvalidInputError | NotFoundError | ConflictError
+
+type ExpenseClaimsPaidPayload {
+  claims: [ExpenseClaim!]
+  error: ExpenseClaimsPaidError
+}
+
+union SendExpensesBackError = InvalidInputError | NotFoundError | ConflictError
+
+type SendExpensesBackPayload {
+  expenses: [Expense!]
+  error: SendExpensesBackError
+}
+
+union ExpenseSettingsSaveError = InvalidInputError
+
+type ExpenseSettingsPayload {
+  settings: ExpenseSettings
+  error: ExpenseSettingsSaveError
+}
+
+union ExpenseCategorySaveError = InvalidInputError | NotFoundError | ConflictError
+
+type ExpenseCategorySavePayload {
+  category: ExpenseCategory
+  error: ExpenseCategorySaveError
+}
+
+type Mutation {
+  expenses: ExpensesMutations!
+}
+
+type ExpensesMutations {
+  "Records an expense of the caller, not claimed and seen only by them."
+  create(input: ExpenseCreateInput!): ExpenseSavePayload!
+  "Records an empty receipt of the caller, ready to be filled from a scan or by hand."
+  prepareReceipt: ExpenseSavePayload!
+  "Queues a reading of a file on the expense, or clears what that file filled when it is removed."
+  syncReceipt(input: SyncReceiptInput!): ExpenseSavePayload!
+  "Changes a not-claimed or rejected expense of the caller; CONFLICT while it is in a claim."
+  update(input: ExpenseUpdateInput!): ExpenseSavePayload!
+  "Deletes a not-claimed or rejected expense with its receipts; CONFLICT while it is in a claim."
+  delete(input: ExpenseDeleteInput!): ExpenseDeletePayload!
+  "Submits the caller's not-claimed or rejected expenses as one claim for their manager to approve; they are shared from now on."
+  claim(input: ExpenseClaimInput!): ExpenseClaimPayload!
+  "Withdraws a submitted claim of the caller and its approval; its expenses go back to not claimed."
+  withdrawClaim(input: ExpenseClaimWithdrawInput!): ExpenseClaimPayload!
+  "Marks to-pay claims paid, outside Broccoli, with one date, method and reference. Finance only."
+  markClaimsPaid(input: MarkClaimsPaidInput!): ExpenseClaimsPaidPayload!
+  "Puts a paid claim back to to pay and emails its employee. Finance only."
+  undoClaimPaid(input: UndoClaimPaidInput!): ExpenseClaimPayload!
+  "Rejects approved expenses of a to-pay claim and emails their employees. An empty claim closes."
+  sendExpensesBack(input: SendExpensesBackInput!): SendExpensesBackPayload!
+  "Admins: sets VAT, the receipt threshold and the maximum age of a spend."
+  updateSettings(input: UpdateExpenseSettingsInput!): ExpenseSettingsPayload!
+  "Admins: adds a category."
+  createCategory(input: ExpenseCategoryCreateInput!): ExpenseCategorySavePayload!
+  "Admins: renames, recodes, retires or brings back a category."
+  updateCategory(input: ExpenseCategoryUpdateInput!): ExpenseCategorySavePayload!
+  "Records a mileage journey of the caller, not claimed and seen only by them."
+  createMileage(input: MileageInput!): ExpenseSavePayload!
+  "Changes a not-claimed mileage journey of the caller; CONFLICT once it waits in a claim."
+  updateMileage(input: MileageUpdateInput!): ExpenseSavePayload!
+  "Admins: sets the company pence of the mileage rates in force today. HMRC pence stay as they are."
+  updateMileageRates(input: MileageRatesInput!): MileageRatesSavePayload!
+  "Records a per diem trip of the caller, priced at the leave day's rates."
+  createPerDiem(input: PerDiemInput!): ExpenseSavePayload!
+  "Replaces a not-claimed per diem trip."
+  updatePerDiem(input: PerDiemUpdateInput!): ExpenseSavePayload!
+  "Sets company day rates of places. Needs expenses settings."
+  savePerDiemRates(input: PerDiemRatesInput!): PerDiemRatesSavePayload!
+  "Sets the UK rates and meal percents. Needs expenses settings."
+  savePerDiemSettings(input: PerDiemSettingsInput!): PerDiemSettingsSavePayload!
+  "Sets the named export settings and keeps the others. Needs expenses settings."
+  saveExportSettings(input: ExpenseExportSettingsInput!): ExpenseExportSettingsSavePayload!
+  "Admins: sets how far a card rate may differ from the ECB rate before a warning."
+  updateExpenseSettings(input: ExpenseSettingsInput!): ExpenseSettingsSavePayload!
+}
+
+type ExpenseSettingsSavePayload {
+  settings: ExpenseSettings
+  error: ExpenseSettingsSaveError
+}

@@ -1,5 +1,6 @@
 import { todayInUtc } from "@getbroccoli/sdk/dates";
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
+import type { Records } from "@getbroccoli/sdk/records";
 import type { EmployeeDirectory } from "@getbroccoli/sdk/security";
 
 import { createOwnerService } from "../../../core/instance";
@@ -26,3 +27,7 @@ export function employeeDirectory(db: Orm | Tx): EmployeeDirectory {
       new Map((await employees.findByIds(employeeIds)).map(({ id, userId }) => [id, userId])),
   };
 }
+
+/** The caller's record checks with the reporting line read in `tx`, as `Records.securityForWrite` says. */
+export const securityForWrite: Records["securityForWrite"] = (ctx, tx) =>
+  ctx.withDirectory?.(employeeDirectory(tx)) ?? ctx;

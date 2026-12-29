@@ -45,7 +45,7 @@ export function LabelTable({ labels, counts, onEdit, onArchive, updating }: Prop
         <tbody>
           {labels.map((label) => (
             <tr key={label.id} className="border-b border-border last:border-0">
-              <th scope="row" className="px-4 py-3 text-left">
+              <th scope="row" className="min-w-36 px-4 py-3 text-left">
                 <LabelChip id={label.id} />
               </th>
               <td className="px-4 py-3">{t(`labels.colour.${label.colour}`)}</td>

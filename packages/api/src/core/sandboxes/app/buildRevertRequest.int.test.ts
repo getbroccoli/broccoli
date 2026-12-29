@@ -30,11 +30,12 @@ const now = new Date("2026-12-08T12:00:00Z");
 const firstPackage = "sha256:" + "a".repeat(64);
 const secondPackage = "sha256:" + "b".repeat(64);
 const notCurrent =
-  "Live no longer runs this release. Open Revert again to see the current release.";
+  "This version is no longer the live one. Open Undo again to see what is live now.";
 const stale =
-  "Live’s recorded changes have changed since you reviewed them. Open Revert again to review them.";
-const noBackup = "The backup taken before this release is unavailable, so it can’t be reverted.";
-const inProgress = "Another build is being released.";
+  "Your team changed something since you opened this. Open Undo again to see what would be lost.";
+const noBackup =
+  "The backup taken before this version went live is gone, so this can’t be undone. Ask your agent to publish a fix instead.";
+const inProgress = "Another publish or undo is under way. Try again when it’s done.";
 
 test("shows the owner the release, the previous build and the changes recorded since", async ({
   orm,
@@ -52,7 +53,7 @@ test("shows the owner the release, the previous build and the changes recorded s
   });
 });
 
-test("requires the owner's own session before reading a release or checking capability", async ({
+test("requires the owner's own identity before reading a release or checking capability", async ({
   orm,
   transact,
 }) => {
@@ -73,31 +74,29 @@ test("requires the owner's own session before reading a release or checking capa
       message: "Stop acting as someone else to do this.",
     });
   }
-  for (const ctx of [
-    ADMIN,
-    EMPLOYEE,
-    SETUP_HOLDER,
-    SETUP_EXTERNAL_AGENT,
-    SYSTEM,
-    ownerAgent(orm, ["broccoli:read"]),
-    ownerAgent(orm, ["broccoli:read", "broccoli:write"]),
-  ]) {
+  for (const ctx of [ADMIN, EMPLOYEE, SETUP_HOLDER, SETUP_EXTERNAL_AGENT, SYSTEM]) {
     for (const request of requests(ctx)) {
       await expect(request).rejects.toMatchObject({
         code: "FORBIDDEN",
-        message: "Only the owner can revert a release.",
+        message: "Only the owner can undo a publish.",
       });
     }
   }
 });
 
-test("reports invalid and unknown release IDs to the owner", async ({ orm, transact }) => {
+test("reports invalid and unknown release IDs to the owner and their agent", async ({
+  orm,
+  transact,
+}) => {
   const service = reverts(orm, transact);
-  for (const releaseId of ["invalid", randomUUID()]) {
-    await expect(service.revertPreview(OWNER, releaseId)).rejects.toMatchObject({
-      code: "NOT_FOUND",
-      message: "This release doesn't exist.",
-    });
+  const agent = ownerAgent(orm, ["broccoli:read", "broccoli:write"]);
+  for (const ctx of [OWNER, agent]) {
+    for (const releaseId of ["invalid", randomUUID()]) {
+      await expect(service.revertPreview(ctx, releaseId)).rejects.toMatchObject({
+        code: "NOT_FOUND",
+        message: "This release doesn't exist.",
+      });
+    }
   }
 });
 
@@ -129,6 +128,18 @@ test("records one revert request and returns the same request on a retry", async
   expect(await moduleBuildsRepository(orm).findApproval(second.id)).toEqual(requested.release);
 });
 
+test("lets the owner's agent revert a release", async ({ orm, transact }) => {
+  const { second } = await liveWithTwoReleases(orm);
+  const service = reverts(orm, transact);
+  const agent = ownerAgent(orm, ["broccoli:read", "broccoli:write"]);
+  const { evidence } = await service.revertPreview(agent, second.releaseId!);
+
+  const input = { releaseId: second.releaseId!, evidence, acknowledged: true };
+  const requested = await service.revertRelease(agent, input);
+
+  expect(requested.created).toBe(true);
+});
+
 test("refuses a preview made stale by another edit that keeps the counts equal", async ({
   orm,
   transact,
@@ -154,7 +165,7 @@ test("refuses a confirmation without the acknowledgement", async ({ orm, transac
     service.revertRelease(OWNER, { releaseId: second.releaseId!, evidence, acknowledged: false }),
   ).rejects.toMatchObject({
     code: "INVALID_INPUT",
-    message: "Confirm that the listed changes will be lost before reverting.",
+    message: "Confirm that the listed changes will be lost before undoing.",
   });
   expect(await moduleBuildsRepository(orm).findApproval(second.id)).toEqual(second);
 });
@@ -201,7 +212,8 @@ test("refuses a release built on a different image than live runs", async ({ orm
     service.revertRelease(OWNER, { releaseId: second.releaseId!, evidence, acknowledged: true }),
   ).rejects.toMatchObject({
     code: "CONFLICT",
-    message: "Live runs a different Broccoli image than this release, so it can’t be reverted.",
+    message:
+      "Broccoli has been updated since the earlier version, so this can’t be undone. Ask your agent to publish a fix instead.",
   });
   expect(await moduleBuildsRepository(orm).findApproval(second.id)).toEqual(second);
 });

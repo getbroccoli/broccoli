@@ -1,14 +1,24 @@
 import type { OptionalModule } from "@getbroccoli/api";
-import { timeOffMigrations, timeOffModule, timeOffSandboxSeed } from "@getbroccoli/module-time-off";
+import { expensesMigrations, expensesModule } from "@getbroccoli/module-expenses";
+import { inventoryMigrations, inventoryModule } from "@getbroccoli/module-inventory";
+import { timeOffMigrations, timeOffModule } from "@getbroccoli/module-time-off";
 
-import type { EnabledModules } from "./enabledModules";
-
-/** The optional modules a build with `enabled` runs, in the order they start. */
-export function optionalModules(enabled: EnabledModules): OptionalModule[] {
-  return enabled.timeOff ? [{ definition: timeOffModule, migrations: timeOffMigrations }] : [];
+/** The built-in modules a test start may leave out; expenses and inventory are in unless left out by name. */
+export interface EnabledModules {
+  timeOff: boolean;
+  expenses?: boolean;
+  inventory?: boolean;
 }
 
-/** Live and the prepare entry use only the seed part built into this release. */
-export function builtInTimeOffSeed(enabled: EnabledModules) {
-  return enabled.timeOff ? timeOffSandboxSeed : undefined;
+/** The built-in optional modules, in the order they start; an admin turns them off at runtime. */
+export function optionalModules(enabled: EnabledModules = { timeOff: true }): OptionalModule[] {
+  return [
+    ...(enabled.timeOff ? [{ definition: timeOffModule, migrations: timeOffMigrations }] : []),
+    ...(enabled.expenses === false
+      ? []
+      : [{ definition: expensesModule, migrations: expensesMigrations }]),
+    ...(enabled.inventory === false
+      ? []
+      : [{ definition: inventoryModule, migrations: inventoryMigrations }]),
+  ];
 }

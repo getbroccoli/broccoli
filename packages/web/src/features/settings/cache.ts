@@ -7,7 +7,8 @@ import {
   type PermissionProfileFieldsFragment,
 } from "@/__generated__/graphql";
 import { forgetSession } from "@/apollo";
-import { forgetProfileAssignments } from "@/features/employees";
+import { forgetProfileAssignments, isCustomProfileKey } from "@/features/employees";
+import { forgetRecordTypes } from "@/features/records";
 
 /** Removes a deleted department from every cached list. */
 export function forgetDepartment(cache: ApolloCache, id: string): void {
@@ -30,6 +31,11 @@ export function isEditableProfile(profile: { key: string }): boolean {
   return isCustomProfile(profile) || EDITABLE_BUILT_IN_KEYS.has(profile.key);
 }
 
+/** Whether a profile is a module's own read-only profile, whose core grants an admin may review and remove. */
+export function isModuleProfile(profile: { key: string; builtIn: boolean }): boolean {
+  return !profile.builtIn && !isCustomProfile(profile);
+}
+
 /** Removes a deleted location from every cached list. */
 export function forgetLocation(cache: ApolloCache, id: string): void {
   evictRecord(cache, "Location", id);
@@ -42,7 +48,7 @@ export function forgetLocation(cache: ApolloCache, id: string): void {
 export function forgetCustomFields(cache: ApolloCache): void {
   cache.evict({ id: "ROOT_QUERY", fieldName: "customFields" });
   cache.evict({ id: "ROOT_QUERY", fieldName: "customFieldRecords" });
-  cache.evict({ id: "ROOT_QUERY", fieldName: "recordTypes" });
+  forgetRecordTypes(cache);
   // Apollo types the snapshot as unknown; it holds one entry per cached object, by its cache id.
   for (const id of Object.keys(cache.extract() as Record<string, unknown>)) {
     if (id.startsWith("Employee:") || id.startsWith("Task:")) {
@@ -130,9 +136,7 @@ function byLabel(left: { label: string }, right: { label: string }): number {
   return left.label.toLowerCase() < right.label.toLowerCase() ? -1 : 1;
 }
 
-/** A workspace custom profile's key: `custom.` and a UUID, never a module's longer namespace. */
-const CUSTOM_PROFILE_KEY = /^custom\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-function isCustomProfileKey(key: string): boolean {
-  return CUSTOM_PROFILE_KEY.test(key);
+/** Removes a process that went with its only draft from the cached list. */
+export function forgetProcess(cache: ApolloCache, id: string): void {
+  evictRecord(cache, "Process", id);
 }

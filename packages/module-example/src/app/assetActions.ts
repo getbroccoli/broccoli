@@ -1,40 +1,10 @@
 import { z } from "zod";
-import { ApplicationError } from "@getbroccoli/sdk";
-import { isUniqueViolation } from "@getbroccoli/sdk/db";
 import type { PageActionRegistration } from "@getbroccoli/sdk/module";
 import type { Records } from "@getbroccoli/sdk/records";
-import {
-  isInRecordScope,
-  type RecordAction,
-  type SecurityContext,
-} from "@getbroccoli/sdk/security";
 
-import { ASSET_NAME_INDEX, type Asset, assetRepository } from "../db";
-import { ASSET } from "./assetRecordType";
-
-const assetName = z.string().trim().min(1).max(100);
-
-/** The page actions of the asset pages: add an asset, rename one and set its fields, each as the person who pressed the button. */
+/** The asset page's own action: sets an asset's custom fields as the person who pressed the button. */
 export function assetActions(records: Records) {
   return {
-    "acme.example.addAsset": {
-      params: z.strictObject({ name: assetName }),
-      run: async (ctx, tx, { name }) => {
-        await requireAssetRight(ctx, "create");
-        const asset = await savingName(() => assetRepository(tx).insert(name));
-        // A page that stays put after the call shows the message as a toast.
-        return { name: asset.name, message: "Asset added" };
-      },
-    } satisfies PageActionRegistration<{ name: string }>,
-    "acme.example.renameAsset": {
-      params: z.strictObject({ assetId: z.uuid(), name: assetName }),
-      run: async (ctx, tx, { assetId, name }) => {
-        await requireAssetRight(ctx, "update");
-        const asset = await savingName(() => assetRepository(tx).rename(assetId, name));
-        if (!asset) throw new ApplicationError("NOT_FOUND", "There is no such asset.");
-        return { name: asset.name };
-      },
-    } satisfies PageActionRegistration<{ assetId: string; name: string }>,
     // Core checks the asset's update grant and each field, as built-in fields are checked.
     "acme.example.setAssetFields": {
       params: z.strictObject({
@@ -46,22 +16,4 @@ export function assetActions(records: Records) {
       },
     } satisfies PageActionRegistration<{ assetId: string; values: Record<string, unknown> }>,
   };
-}
-
-/** Assets are about nobody: only a scope holding "public", such as "all", reaches them. */
-async function requireAssetRight(ctx: SecurityContext, action: RecordAction): Promise<void> {
-  if (!isInRecordScope(await ctx.recordScope(ASSET, action), "public")) {
-    throw new ApplicationError("FORBIDDEN", "You can't change assets.");
-  }
-}
-
-async function savingName<Saved extends Asset | null>(save: () => Promise<Saved>): Promise<Saved> {
-  try {
-    return await save();
-  } catch (error) {
-    if (isUniqueViolation(error, ASSET_NAME_INDEX)) {
-      throw new ApplicationError("CONFLICT", "An asset with this name already exists.");
-    }
-    throw error;
-  }
 }

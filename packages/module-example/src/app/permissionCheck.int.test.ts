@@ -1,20 +1,20 @@
 import {
   ADMIN,
-  assembleProfiles,
   createRecordHistoryReaderService,
   employeeRecordType,
   employeesHandle,
   exampleModule,
+  exampleProfiles,
   expect,
   permissionCheckService,
   readProfileDefinitions,
   recordsHandle,
-  seedItem,
+  seedAsset,
   signedIn,
   test,
 } from "#test/support";
 
-test("answers no to the Coordinator editing an item's notes, as the real edit does, and agrees with itself", async ({
+test("answers no to the Coordinator renaming an asset, as the real edit does, and agrees with itself", async ({
   orm,
   seed,
 }) => {
@@ -23,23 +23,14 @@ test("answers no to the Coordinator editing an item's notes, as the real edit do
     employees: employeesHandle(orm),
     records: recordsHandle(orm),
   });
-  const profiles = assembleProfiles(
-    [
-      {
-        id: "acme.example",
-        permissions: module.permissions,
-        objects: ["acme.example.item", "acme.example.asset"],
-      },
-    ],
-    [],
-  );
+  const profiles = exampleProfiles(module);
   const anaUser = await seed.user({
     email: "ana@example.com",
     permissionProfiles: ["acme.example.COORDINATOR"],
   });
   const ana = await seed.employee({ firstName: "Ana", userId: anaUser.id });
   const carl = await seed.employee({ firstName: "Carl" });
-  const item = await seedItem(orm, { reference: "I-1", assigneeId: carl.id });
+  const asset = await seedAsset(orm, { name: "Laptop" });
 
   const check = await permissionCheckService(orm, {
     profiles,
@@ -47,8 +38,8 @@ test("answers no to the Coordinator editing an item's notes, as the real edit do
   }).checkPermission(ADMIN, {
     personId: ana.id,
     action: "update",
-    object: "acme.example.item",
-    field: "notes",
+    object: "acme.example.asset",
+    field: "name",
     subjectId: carl.id,
   });
 
@@ -66,8 +57,8 @@ test("answers no to the Coordinator editing an item's notes, as the real edit do
   });
   const access = await createRecordHistoryReaderService(orm, module.recordTypes).readAccess(
     asAna,
-    "acme.example.Item",
-    [item],
+    "acme.example.Asset",
+    [asset],
   );
-  expect(access.get(item)!.editableFields).not.toContain("notes");
+  expect(access.get(asset)!.editableFields).not.toContain("name");
 });

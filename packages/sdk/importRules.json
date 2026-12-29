@@ -11,9 +11,10 @@
     "src/index": ["src/applicationError", "src/fieldErrors", "src/uuid"],
     "src/applicationError": [],
     "src/uuid": [],
+    "src/csv": [],
     "src/dates": [],
     "src/db": ["src/applicationError", "src/events"],
-    "src/events": [],
+    "src/events": ["src/receiptReading"],
     "src/jobs": ["src/db"],
     "src/graphql": ["src/applicationError", "src/security"],
     "src/security": ["src/applicationError"],
@@ -29,11 +30,21 @@
       "src/notifications",
       "src/processes",
       "src/records",
-      "src/security"
+      "src/security",
+      "src/ai",
+      "src/approvals",
+      "src/bankAccounts",
+      "src/bankHolidays",
+      "src/exchangeRates",
+      "src/files",
+      "src/money",
+      "src/tasks"
     ],
     "src/module/menuIcons": [],
     "src/fieldErrors": ["src/applicationError"],
+    "src/bankAccounts": ["src/security"],
     "src/bankHolidays": ["src/applicationError", "src/dates", "src/security"],
+    "src/money": ["src/security"],
     "src/employees": [
       "src/applicationError",
       "src/bankHolidays",
@@ -50,6 +61,7 @@
       "src/applicationError",
       "src/dates",
       "src/db",
+      "src/money",
       "src/security",
       "src/customFields",
       "src/uuid"
@@ -58,6 +70,9 @@
     "src/processes": ["src/db", "src/module/menuIcons", "src/records", "src/security"],
     "src/agents": ["src/security"],
     "src/ai": [],
-    "src/customFields": []
+    "src/customFields": [],
+    "src/receiptReading": [],
+    "src/files": ["src/db", "src/security", "src/receiptReading"],
+    "src/exchangeRates": ["src/db", "src/money", "src/security"]
   }
 }

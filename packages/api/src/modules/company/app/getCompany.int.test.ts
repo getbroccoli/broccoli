@@ -11,6 +11,9 @@ test("suggests a name from the owner's domain before the company is named", asyn
     name: null,
     suggestedName: "Example",
     logoFileId: null,
+    currency: "GBP",
+    chatgptPluginUrl: null,
+    claudePluginUrl: null,
   });
 });
 
@@ -28,6 +31,9 @@ test("suggests the stored brand name after owner setup", async ({ orm, seed }) =
     name: null,
     suggestedName: "Example Labs",
     logoFileId: null,
+    currency: "GBP",
+    chatgptPluginUrl: null,
+    claudePluginUrl: null,
   });
 });
 
@@ -38,6 +44,9 @@ test("returns no suggested name before an owner or brand exists", async ({ orm }
     name: null,
     suggestedName: null,
     logoFileId: null,
+    currency: "GBP",
+    chatgptPluginUrl: null,
+    claudePluginUrl: null,
   });
 });
 

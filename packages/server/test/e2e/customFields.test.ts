@@ -91,7 +91,10 @@ test("hides the reason for an edit to a now-sensitive field even when only reaso
     field.id === "example.territory" ? { ...field, sensitive: true } : field,
   );
   await env.restart({
-    modules: [...optionalModules({ timeOff: true }), exampleFieldsModule(sensitive)],
+    modules: [
+      ...optionalModules({ timeOff: true, expenses: false }),
+      exampleFieldsModule(sensitive),
+    ],
   });
 
   for (const selection of ["reason", "reason changes { field }"]) {
@@ -142,6 +145,7 @@ test("returns the refused custom field and code in the mutation payload", async 
 test("returns an empty Employee.fields list in a build without the declaring module", async ({
   env,
 }) => {
+  await env.restart({ modules: optionalModules({ timeOff: true, expenses: false }) });
   const { browser } = await env.signInAsOwner();
   const { id } = await env.seed.employee();
 
@@ -258,7 +262,7 @@ test("a wildcard admin sees ordinary list fields and is refused salary sorting",
 
 async function startWithExampleFields(fields = EXAMPLE_FIELDS) {
   const env = await TestEnv.start({
-    modules: [...optionalModules({ timeOff: true }), exampleFieldsModule(fields)],
+    modules: [...optionalModules({ timeOff: true, expenses: false }), exampleFieldsModule(fields)],
   });
   onTestFinished(() => env.stop());
   return env;

@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { expect, inject, onTestFinished } from "vitest";
 import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 import { ApplicationError } from "@getbroccoli/sdk";
+import { SDK_VERSION } from "@getbroccoli/sdk/module";
 import type { Orm } from "@getbroccoli/sdk/db";
 
 import { createLiveSettingsExporter } from "../../src/sandboxSeed";
@@ -20,18 +20,16 @@ import {
   sandboxRuns,
   selfHostedSlots,
   createSandboxService,
-  createPostgresSandboxDatabases,
   createProcessPrepareLauncher,
   createSlotControlService,
-  type SandboxDatabases,
 } from "../../src/core/sandboxes";
 import { test } from "./fixture";
 import { domainEvents } from "./domainEvents";
-import { createTestDatabase } from "./testDatabases";
+import { createTestDatabase, testSandboxDatabases } from "./testDatabases";
 import { connectDatabase } from "../../src/core/db";
 import { WRITE_SCOPES, seedAgentConnection } from "./seedAgentConnection";
 import { emptyEmployeeDirectory, SYSTEM } from "./testSecurityContext";
-import { migrationPackage } from "./migrationPackage";
+import { migrationPackage, type PackageCandidate } from "./migrationPackage";
 import { fileStorage, owners } from "./statelessServices";
 import { TEST_SECRET_BOX } from "./testSecretBox";
 import { connectAgent, registerAgentClient } from "./agentClient";
@@ -46,7 +44,6 @@ export const demoSandbox = {
 } as const;
 export const sandboxTest = test.extend<{ live: SandboxLive; databaseUrl: string; orm: Orm }>({
   // The live database must outlast the runner and control socket's onTestFinished hooks.
-  // eslint-disable-next-line no-empty-pattern -- Vitest reads fixture dependencies from this pattern.
   databaseUrl: async ({}, use) => {
     const db = await createTestDatabase(inject("testRun"));
     onTestFinished(() => db.drop());
@@ -62,6 +59,18 @@ export const sandboxTest = test.extend<{ live: SandboxLive; databaseUrl: string;
   },
 });
 
+/** The run URL the agent slot serves in these tests; nothing reaches the wildcard. */
+export const sandboxRunUrl = "https://*.pages.dev";
+
+const liveUrl = "https://live.test";
+
+/** Admits uploaded packages to the agent slot, as its run URL is on a site of its own. */
+export const candidateAdmission = configuredCandidateAdmission({
+  mode: "self_hosted",
+  publicUrl: liveUrl,
+  agentSandboxRunUrl: sandboxRunUrl,
+});
+
 /** MCP and upload routes backed by the same live database, with prepare jobs driven by the test. */
 export const sandboxAgentTest = sandboxTest.extend<{
   env: TestEnv;
@@ -69,7 +78,6 @@ export const sandboxAgentTest = sandboxTest.extend<{
   live: SandboxLive;
   slotAgent: Awaited<ReturnType<typeof connectSlotAgent>>;
 }>({
-  // eslint-disable-next-line no-empty-pattern -- Vitest reads fixture dependencies from this pattern.
   env: async ({}, use) => {
     const env = await TestEnv.start();
     onTestFinished(() => env.stop());
@@ -86,7 +94,7 @@ export const sandboxAgentTest = sandboxTest.extend<{
     const slotFolder = join(env.dataDir, "agent-slot");
     await mkdir(slotFolder);
     const slot = selfHostedSlots({
-      admission: live.dependencies.admission,
+      admission: candidateAdmission,
       slots: [{ slot: "AGENT", slotFolder, port: 0 }],
       packages: modulePackageCatalog,
       release: live.dependencies.release,
@@ -95,7 +103,11 @@ export const sandboxAgentTest = sandboxTest.extend<{
     await env.restart({
       sandboxSlots: {
         sandboxes: (core) =>
-          createSandboxService({ ...live.dependencies, transact: core.transact }),
+          createSandboxService({
+            ...live.dependencies,
+            admission: candidateAdmission,
+            transact: core.transact,
+          }),
         readouts: slot.readouts,
         slots: (core) => ({ ...slot.slots(core), jobs: {} }),
       },
@@ -112,31 +124,6 @@ async function connectSlotAgent(env: TestEnv) {
     scope: "broccoli:read broccoli:write offline_access",
   });
   return { browser, user, clientId, accessToken };
-}
-
-export function testSandboxDatabases(databaseServerUrl: string): SandboxDatabases {
-  const url = new URL(databaseServerUrl);
-  const databases = createPostgresSandboxDatabases({
-    server: { host: url.hostname, port: Number(url.port || 5432) },
-    dataFolder: tmpdir(),
-    admin: () =>
-      Promise.resolve({
-        user: decodeURIComponent(url.username),
-        password: decodeURIComponent(url.password) || undefined,
-      }),
-  });
-  const ids = new Set<string>();
-  onTestFinished(async () => {
-    for (const id of ids) await databases.drop(id);
-  });
-  return {
-    ...databases,
-    freeBytes: () => Promise.resolve(Number.MAX_SAFE_INTEGER),
-    create: async (id, password) => {
-      ids.add(id);
-      await databases.create(id, password);
-    },
-  };
 }
 
 async function sandboxLive(orm: Orm, databaseUrl: string, owner: SecurityContext) {
@@ -167,6 +154,7 @@ async function sandboxLive(orm: Orm, databaseUrl: string, owner: SecurityContext
     secretBox: TEST_SECRET_BOX,
     logger,
     release: "1.0",
+    runServing: () => Promise.resolve(true),
     exportLiveSettings: createLiveSettingsExporter(orm),
     prepareLauncher: createProcessPrepareLauncher({
       command: [process.execPath, "-e", "process.exit(0)"],
@@ -210,7 +198,7 @@ export async function nextSandboxRun(orm: Orm, runId: string) {
 
 export async function storedCandidate(
   live: SandboxLive,
-  candidate = migrationPackage("acme.example"),
+  candidate: PackageCandidate = migrationPackage("acme.example"),
   viaAgentConnection = live.agent.agentConnection!.id,
 ) {
   const { orm } = live.dependencies;
@@ -226,7 +214,7 @@ export async function storedCandidate(
     digest,
     module: moduleId,
     version,
-    manifest: { sdk: "^0.1.0", webSdk: "^0.1.4", dependsOn: [] },
+    manifest: candidate.manifest ?? { sdk: SDK_VERSION, webSdk: "^0.1.4", dependsOn: [] },
     submittedBy: live.owner.user!.userId,
     viaAgentConnection,
     submittedAt: new Date("2026-01-01T00:00:00Z"),
@@ -258,21 +246,12 @@ export async function startPackageRun(
 ) {
   const candidate = options.candidate ?? (await storedCandidate(live));
   const deps = { ...live.dependencies, releaseIdentity };
-  const liveUrl = "https://live.test";
-  const runUrl = "https://*.pages.dev";
-  const service = createSandboxService({
-    ...deps,
-    admission: configuredCandidateAdmission({
-      mode: "self_hosted",
-      publicUrl: liveUrl,
-      agentSandboxRunUrl: runUrl,
-    }),
-  });
+  const service = createSandboxService({ ...deps, admission: candidateAdmission });
   const { runId } = await service.start(live.agent, { ...demoSandbox, packageIds: [candidate.id] });
   const control = createSlotControlService({
     ...deps,
     clock: options.clock,
-    runHosts: { liveUrl, runUrl, sites: PUBLIC_SUFFIX_SITES, sharedSite: false },
+    runHosts: { liveUrl, runUrl: sandboxRunUrl, sites: PUBLIC_SUFFIX_SITES, sharedSite: false },
   });
   return { service, control, runId, candidate };
 }

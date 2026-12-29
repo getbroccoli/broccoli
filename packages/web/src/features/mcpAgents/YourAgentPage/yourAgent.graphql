@@ -11,16 +11,12 @@ query YourAgent {
       id
     }
   }
-  setup {
-    id
-    mode
-  }
   myAgentConnection {
     id
     clientName
     connectedAt
     canChangeThings
-    lastUsedAt
+    lastAnsweredAt
   }
   myLastEndedAgentConnection {
     id
@@ -41,8 +37,8 @@ mutation DisconnectAgent {
   }
 }
 
-query YourAgentActivity {
-  myAgentActivity(first: 50) {
+query YourAgentActivity($caller: AgentActivityCaller!) {
+  myAgentActivity(first: 50, caller: $caller) {
     edges {
       node {
         id
@@ -50,16 +46,21 @@ query YourAgentActivity {
         tokenName
         tool
         outcome
+        readOnly
         resultCount
         calledAt
       }
     }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
   }
 }
 
-# Not refetched on live nudges, which would drop the pages already loaded.
-query YourAgentActivityHistory($after: String) {
-  myAgentActivity(first: 30, after: $after) {
+# Older pages are read on request; live nudges only refetch YourAgentActivity.
+query YourAgentActivityHistory($caller: AgentActivityCaller!, $after: String) {
+  myAgentActivity(first: 30, after: $after, caller: $caller) {
     edges {
       node {
         id
@@ -67,6 +68,7 @@ query YourAgentActivityHistory($after: String) {
         tokenName
         tool
         outcome
+        readOnly
         resultCount
         calledAt
       }

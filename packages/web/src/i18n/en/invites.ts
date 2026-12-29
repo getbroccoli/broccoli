@@ -41,6 +41,9 @@ export const invitesEn = {
   "invites.dialog.failed": "Couldn't create the invites. Try again.",
   "invites.dialog.sent": "{count} invites sent",
   "invites.dialog.sentOne": "Invite sent",
+  "invites.localAddress":
+    "Invites open at {host}, which only works on this computer. To invite people, first give Broccoli an address they can reach.",
+  "invites.localAddress.guide": "How to set the address",
   "invites.links.title": "{count} invite links",
   "invites.links.titleOne": "Invite link for {name}",
   "invites.links.detail":

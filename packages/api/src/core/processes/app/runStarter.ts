@@ -2,11 +2,13 @@ import { addDays, type CalendarDate } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { RecordProcessCapabilities } from "@getbroccoli/sdk/records";
 
-import { type NewRunRow, processRepository, type StoredProcess } from "../db";
+import { type NewRunRow, processRepository, runItemRepository, type StoredProcess } from "../db";
 import {
+  approvalTriggerItems,
   type DayOffset,
   dueTriggerDate,
   isEveryStepDone,
+  type IsWorkingDay,
   type ProcessDefinition,
   type ProcessRunFields,
   type RecordDateTrigger,
@@ -14,7 +16,7 @@ import {
   type StartCause,
   type TriggerEvent,
 } from "../domain";
-import type { PeoplePort, RunSubject } from "../ports";
+import type { PeoplePort, RunSubject, WorkingCalendarsPort } from "../ports";
 import type { RunEndings } from "./runEndings";
 import type { StepStarter } from "./stepStarter";
 
@@ -61,27 +63,45 @@ export interface RunStarter {
    * of `starts`.
    */
   startMany(tx: Tx, starts: readonly RunStart[]): Promise<ProcessRunFields[]>;
-  /** The records whose date triggers a run today, with the date it triggered on. */
+  /** The records, of `recordIds` if given, whose date triggers a run today, with that date. */
   findDue(
     tx: Tx,
     trigger: RecordDateTrigger,
     days: { today: CalendarDate; turnedOnDay: CalendarDate },
+    recordIds?: readonly string[],
   ): Promise<{ recordId: string; triggerDate: CalendarDate }[]>;
 }
 
 export function createRunStarter({
   people,
+  workingCalendars,
   recordTypes,
   steps,
   runEndings,
 }: {
   people: PeoplePort;
+  workingCalendars: WorkingCalendarsPort;
   recordTypes: ProcessRecordTypes;
   steps: StepStarter;
   runEndings: RunEndings;
 }): RunStarter {
   const readPeople = (tx: Tx, ids: readonly string[]) =>
     ids.length === 0 ? Promise.resolve(new Map<string, RunSubject>()) : people.readPeople(tx, ids);
+
+  /** The working days of whom each record is about, for an offset in business days. */
+  async function readWorkingDaysOf(
+    tx: Tx,
+    { recordType, offset }: RecordDateTrigger,
+    dates: ReadonlyMap<string, CalendarDate>,
+  ): Promise<(recordId: string) => IsWorkingDay | null> {
+    if (offset.unit === "calendar_days" || dates.size === 0) return () => null;
+    const subjectIds = await recordTypes[recordType]!.readSubjects(tx, [...dates.keys()]);
+    const workingDays = await workingCalendars.readWorkingDays(tx, {
+      employeeIds: [...new Set([...subjectIds.values()].flatMap((id) => (id ? [id] : [])))],
+      days: [...dates.values()],
+    });
+    return (recordId) => workingDays.get(subjectIds.get(recordId) ?? "") ?? null;
+  }
 
   return {
     async readRecordSubjects(tx, recordType, recordIds) {
@@ -103,17 +123,37 @@ export function createRunStarter({
 
     async startMany(tx, starts) {
       if (starts.length === 0) return [];
-      const firstSteps = await steps.planFirstSteps(tx, starts);
+      const firstSteps = await steps.planFirstSteps(
+        tx,
+        starts.map((start) => ({
+          definition: start.definition,
+          processKey: start.process.key,
+          builtIn: start.process.builtIn,
+          record: start.record,
+          subject: start.subject,
+          triggerEvent: start.triggerEvent,
+          startDay: start.startDay,
+        })),
+      );
       const now = new Date();
       const runs = await processRepository(tx).insertRuns(
         starts.map((start, index) => newRun(start, firstSteps[index]!.progress, now)),
       );
+      const items = starts.flatMap((start, index) =>
+        approvalTriggerItems(start.triggerEvent).map((item, itemIndex) => ({
+          runId: runs[index]!.id,
+          position: itemIndex + 1,
+          ...item,
+        })),
+      );
+      await runItemRepository(tx).insertItems(items);
       await steps.saveFirstSteps(
         tx,
         runs.map((run, index) => ({
           ...starts[index]!,
           run,
           processKey: starts[index]!.process.key,
+          builtIn: starts[index]!.process.builtIn,
           first: firstSteps[index]!,
         })),
       );
@@ -125,16 +165,18 @@ export function createRunStarter({
       return runs;
     },
 
-    async findDue(tx, trigger, days) {
+    async findDue(tx, trigger, days, recordIds) {
       // A record's trigger date is at most the offset's span away from its date.
       const span = spanOf(trigger.offset) + trigger.maxDaysLate;
       const dates = await recordTypes[trigger.recordType]!.findByDateBetween!(tx, {
         field: trigger.dateField,
         from: addDays(days.today, -span),
         until: addDays(days.today, span),
+        recordIds,
       });
+      const workingDayOf = await readWorkingDaysOf(tx, trigger, dates);
       return [...dates].flatMap(([recordId, date]) => {
-        const triggerDate = dueTriggerDate(trigger, date, days);
+        const triggerDate = dueTriggerDate(trigger, date, days, workingDayOf(recordId));
         return triggerDate ? [{ recordId, triggerDate }] : [];
       });
     },

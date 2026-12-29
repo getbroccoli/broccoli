@@ -14,6 +14,14 @@ import { PgTable } from 'drizzle-orm/pg-core';
 import { SQL } from 'drizzle-orm';
 
 // @public
+export interface ApprovalDetail {
+    // (undocumented)
+    label: string;
+    // (undocumented)
+    value: string;
+}
+
+// @public
 export type AuthorKind = "SIGNED_IN_USER" | "CONNECTED_AGENT" | "BROCCOLI_ITSELF" | "SETUP_HOLDER" | "EXTERNAL_AGENT" | "PUBLIC_VISITOR";
 
 // @public
@@ -27,6 +35,20 @@ export interface CauseKinds {
     ADDED_WITH_DEMO: true;
     // (undocumented)
     EDITED_DIRECTLY: true;
+}
+
+// @public
+export function countRecordGroups<Table extends PgTable>(ctx: SecurityContext, input: RecordGroupArgs, source: RecordListSource<Table>): Promise<RecordGroup[]>;
+
+// @public
+export function countRecords<Table extends PgTable>(ctx: SecurityContext, conditions: RecordCountArgs, source: RecordListSource<Table>): Promise<number>;
+
+// @public
+export interface CreatedRecord {
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    values: Readonly<Record<string, unknown>>;
 }
 
 // @public
@@ -50,23 +72,34 @@ export interface FieldDescription {
     default?: string;
     // (undocumented)
     filterable?: boolean;
+    formula?: string;
+    groupable?: boolean;
+    integer?: boolean;
     // (undocumented)
     kind: FieldKind;
     // (undocumented)
     label: string;
+    max?: number;
+    maxLength?: number;
+    min?: number;
     name: string;
     options?: readonly FieldOption[];
+    pastTone?: "NEGATIVE";
     required?: boolean;
+    searchable?: boolean;
+    shownWhen?: FieldShownWhen;
     // (undocumented)
     sortable?: boolean;
     to?: string;
 }
 
 // @public
-export type FieldKind = "text" | "number" | "date" | "boolean" | "choice" | "person" | "people" | "link" | "markdown" | "labels";
+export type FieldKind = "text" | "number" | "money" | "date" | "datetime" | "boolean" | "choice" | "person" | "people" | "link" | "markdown" | "labels";
 
 // @public
 export interface FieldOption {
+    active?: boolean;
+    icon?: string;
     // (undocumented)
     id: string;
     // (undocumented)
@@ -111,6 +144,7 @@ export interface HistoryAppend {
 
 // @public (undocumented)
 export interface HistoryAuthor {
+    employeeId?: string | null;
     id: string | null;
     // (undocumented)
     kind: AuthorKind;
@@ -164,6 +198,9 @@ export const LABEL_COLOURS: readonly ["grey", "red", "orange", "yellow", "green"
 export type LabelColour = (typeof LABEL_COLOURS)[number];
 
 // @public
+export function labelConditions(id: AnyPgColumn, input: NonNullable<RecordListArgs["labels"]>): SQL<unknown> | undefined;
+
+// @public
 export function listRecords<Table extends PgTable>(ctx: SecurityContext, input: RecordListArgs, source: RecordListSource<Table>): Promise<Connection<PortRecord>>;
 
 // @public
@@ -189,6 +226,18 @@ export interface PortRecord {
 export function publicRecordType(recordType: RecordType): string;
 
 // @public
+export function readableConditionOf(ctx: SecurityContext, source: {
+    scope: {
+        object: PermissionObject;
+        subject?: AnyPgColumn;
+    };
+    property?: RecordProperty;
+}): Promise<SQL>;
+
+// @public
+export const RECORD_GROUPS_MAX = 50;
+
+// @public
 export interface RecordAttachment {
     // (undocumented)
     addedAt: Date;
@@ -202,6 +251,7 @@ export interface RecordAttachment {
     recordId: string;
     // (undocumented)
     recordType: RecordType;
+    sha256: string;
     // (undocumented)
     sizeBytes: number;
     url: string;
@@ -241,6 +291,9 @@ export interface RecordAttachmentUploadLinkInput {
     recordType: RecordType;
 }
 
+// @public (undocumented)
+export type RecordCompletion = (records: readonly PortRecord[], ctx?: SecurityContext) => readonly PortRecord[] | Promise<readonly PortRecord[]>;
+
 // @public
 export type RecordCondition = {
     field: string;
@@ -250,18 +303,49 @@ export type RecordCondition = {
     in: readonly unknown[];
 } | {
     field: string;
+    notIn: readonly unknown[];
+} | {
+    field: string;
     isEmpty: boolean;
 } | {
     field: string;
-    from: number | string | null;
-    to: number | string | null;
+    from: number | string | {
+        minor: string;
+        currency: string;
+    } | null;
+    to: number | string | {
+        minor: string;
+        currency: string;
+    } | null;
 } | {
     field: string;
     contains: string;
 };
 
 // @public
-export function recordConditionSql(expression: SQL, kind: FieldKind | undefined, condition: RecordCondition): SQL | undefined;
+export function recordConditionSql(expression: SQL, kind: FieldKind | undefined, condition: RecordCondition, currencyExpression?: SQL): SQL | undefined;
+
+// @public
+export type RecordCountArgs = Pick<RecordListArgs, "filter" | "titleContains" | "search" | "customFields" | "labels">;
+
+// @public
+export interface RecordCreate {
+    check?: (ctx: SecurityContext, rows: readonly Readonly<Record<string, unknown>>[], tx?: Tx) => Promise<readonly (ApplicationError | null)[]>;
+    created?: (ctx: SecurityContext, tx: Tx, record: CreatedRecord & {
+        given: Readonly<Record<string, unknown>>;
+    }) => Promise<void>;
+    createsMissing?: Readonly<Record<string, readonly string[]>>;
+    fields: readonly string[];
+    fill?: (ctx: SecurityContext, tx: Tx, values: Readonly<Record<string, unknown>>) => Promise<Readonly<Record<string, unknown>>>;
+}
+
+// @public
+export interface RecordCreation {
+    // (undocumented)
+    recordType: RecordType;
+    // (undocumented)
+    values: Readonly<Record<string, unknown>>;
+}
 
 // @public
 export interface RecordCustomFields {
@@ -289,6 +373,66 @@ export interface RecordDelete {
 }
 
 // @public
+export interface RecordExportContent {
+    facts?: readonly RecordExportFact[];
+    file?: {
+        name: string;
+        text: string;
+    };
+    // (undocumented)
+    problems?: readonly RecordExportProblem[];
+    rows: readonly RecordExportRow[];
+}
+
+// @public
+export interface RecordExportFact {
+    // (undocumented)
+    label: string;
+    link?: {
+        label: string;
+        to: string;
+    };
+    // (undocumented)
+    text: string;
+}
+
+// @public
+export interface RecordExportInput {
+    // (undocumented)
+    kind: "date";
+    // (undocumented)
+    label: string;
+    // (undocumented)
+    name: string;
+}
+
+// @public
+export type RecordExportInputValues = Readonly<Record<string, string>>;
+
+// @public
+export interface RecordExportProblem {
+    blocks: boolean;
+    // (undocumented)
+    message: string;
+    recordIds?: readonly string[];
+}
+
+// @public
+export interface RecordExportRegistration {
+    allowed?(ctx: SecurityContext): Promise<boolean>;
+    inputs?: readonly RecordExportInput[];
+    label: string;
+    note?: string;
+    plain?: boolean;
+    recordType: RecordType;
+    summary: string;
+    write(ctx: SecurityContext, recordIds: readonly string[], inputs: RecordExportInputValues): Promise<RecordExportContent>;
+}
+
+// @public
+export type RecordExportRow = Readonly<Record<string, string | null>>;
+
+// @public
 export interface RecordFieldSave {
     // (undocumented)
     field: string;
@@ -311,6 +455,19 @@ export interface RecordFieldsSave {
 }
 
 // @public
+export interface RecordGroup {
+    // (undocumented)
+    count: number;
+    // (undocumented)
+    value: string | boolean | null;
+}
+
+// @public
+export type RecordGroupArgs = RecordCountArgs & {
+    field: string;
+};
+
+// @public
 export interface RecordListArgs extends PageArgs {
     customFields?: readonly FieldDescription[];
     filter?: readonly RecordCondition[];
@@ -318,9 +475,12 @@ export interface RecordListArgs extends PageArgs {
         recordType: RecordType;
         anyOf?: readonly string[];
         none?: true;
+        noneOf?: readonly string[];
+        mustHaveLabels?: true;
         alsoAnyOf?: readonly (readonly string[])[];
     };
     order?: RecordOrder;
+    search?: string;
     titleContains?: string;
 }
 
@@ -329,11 +489,15 @@ export type RecordListSource<Table extends PgTable> = RecordListDetails<Table> &
     table: Table;
     id: AnyPgColumn;
     columns: Readonly<Record<string, AnyPgColumn>>;
+    money?: RecordStorage<Table>["money"];
+    expressions?: RecordStorage<Table>["expressions"];
 } | {
     storage: RecordStorage<Table>;
     table?: never;
     id?: never;
     columns?: never;
+    money?: never;
+    expressions?: never;
 });
 
 // @public (undocumented)
@@ -349,14 +513,16 @@ export interface RecordOrder {
 
 // @public
 export interface RecordPort {
+    count?(ctx: SecurityContext, args: RecordCountArgs): Promise<number>;
     describe?(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, string>>;
     // (undocumented)
     fields: readonly FieldDescription[];
+    groups?(ctx: SecurityContext, args: RecordGroupArgs): Promise<RecordGroup[]>;
     label: string;
     // (undocumented)
     labelPlural: string;
     list(ctx: SecurityContext, args: RecordListArgs): Promise<Connection<PortRecord>>;
-    read(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, PortRecord>>;
+    read(ctx: SecurityContext, ids: readonly string[], tx?: Tx): Promise<Map<string, PortRecord>>;
     storage?: RecordStorage;
     title: string;
 }
@@ -378,26 +544,89 @@ export interface RecordProcessCapabilities {
 }
 
 // @public
+export type RecordProperty = RecordPropertyBase & ({
+    values: readonly RecordPropertyValue[];
+    loadValues?: never;
+} | {
+    loadValues: (tx?: Tx) => Promise<readonly RecordPropertyValue[]>;
+    values?: never;
+});
+
+// @public
+export interface RecordPropertyReach {
+    condition(valueExpression: SQL, subjectExpression: SQL | AnyPgColumn): SQL;
+    scopeOf(value: string | null | undefined): RecordScope;
+    sharedScopeOf(value: string | null | undefined, sharing: string | null | undefined): RecordScope;
+    unnamedScope: RecordScope;
+    values: readonly (RecordPropertyValue & {
+        scope: RecordScope;
+    })[];
+}
+
+// @public
+export function recordPropertyReach(ctx: SecurityContext, property: RecordProperty, object: PermissionObject, action: RecordAction): Promise<RecordPropertyReach>;
+
+// @public
+export interface RecordPropertyRow {
+    // (undocumented)
+    record: unknown;
+    sharing?: string | null;
+    // (undocumented)
+    subject: Subject | null;
+    // (undocumented)
+    value: string | null;
+}
+
+// @public
+export interface RecordPropertySharing {
+    expression: SQL;
+    scopesOf(ctx: SecurityContext): Promise<ReadonlyMap<string, RecordScope>>;
+}
+
+// @public
+export interface RecordPropertyValue {
+    // (undocumented)
+    label: string;
+    // (undocumented)
+    sensitive: boolean;
+    // (undocumented)
+    value: string;
+}
+
+// @public
+export function recordPropertyValues(property: RecordProperty, tx?: Tx): Promise<readonly RecordPropertyValue[]>;
+
+// @public
 export interface Records {
     attachmentUploadLink(ctx: SecurityContext, input: RecordAttachmentUploadLinkInput): Promise<RecordAttachmentUploadLink>;
+    create(ctx: SecurityContext, tx: Tx, record: RecordCreation): Promise<CreatedRecord>;
     delete(ctx: SecurityContext, tx: Tx, target: RecordDelete): Promise<void>;
     describe(ctx: SecurityContext, recordType: RecordType, ids: readonly string[]): Promise<Map<string, string>>;
+    findSameFiles(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, string[]>>;
     listAttachments(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, RecordAttachment[]>>;
     listLabels(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, Label[]>>;
+    read(ctx: SecurityContext, recordType: RecordType, ids: readonly string[]): Promise<Map<string, PortRecord>>;
+    readCustomFields(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, Readonly<Record<string, unknown>>>>;
     readHistory(ctx: SecurityContext, recordType: RecordType, recordId: string, args: PageArgs): Promise<Connection<HistoryLine>>;
-    requireCreate(ctx: SecurityContext, object: PermissionObject, subject: Subject): Promise<Exclude<WriteMode, "refused">>;
+    requireCreate(ctx: SecurityContext, object: PermissionObject, subject: Subject, record?: RecordValue): Promise<Exclude<WriteMode, "refused">>;
     saveField(ctx: SecurityContext, tx: Tx, change: RecordFieldSave): Promise<void>;
     saveFields(ctx: SecurityContext, tx: Tx, change: RecordFieldsSave): Promise<void>;
+    securityForWrite(ctx: SecurityContext, tx: Tx): SecurityContext;
     setFields(ctx: SecurityContext, tx: Tx, recordType: RecordType, recordId: string, values: Readonly<Record<string, unknown>>): Promise<void>;
     setLabels(ctx: SecurityContext, recordType: RecordType, recordId: string, labelIds: readonly string[]): Promise<Label[]>;
     trusted(tx: Tx): TrustedRecords;
-    writeModes(ctx: SecurityContext, object: PermissionObject, action: RecordAction, subjects: readonly Subject[]): Promise<Map<Subject, WriteMode>>;
+    writeModes(ctx: SecurityContext, object: PermissionObject, action: RecordAction, subjects: readonly Subject[], record?: RecordValue): Promise<Map<Subject, WriteMode>>;
 }
 
 // @public
 export interface RecordStorage<Table extends PgTable = PgTable> {
     columns: Readonly<Record<string, AnyPgColumn>>;
+    expressions?: Readonly<Record<string, SQL>>;
     id: AnyPgColumn;
+    money?: Readonly<Record<string, {
+        minor: AnyPgColumn;
+        currency: AnyPgColumn;
+    }>>;
     // (undocumented)
     table: Table;
 }
@@ -407,6 +636,8 @@ export function recordStorage<Table extends PgTable>(input: {
     table: Table;
     id: TableColumn<Table>;
     columns: Readonly<Record<string, TableColumn<Table>>>;
+    money?: Readonly<Record<string, TableMoneyColumns<Table>>>;
+    expressions?: Readonly<Record<string, SQL>>;
 }): RecordStorage<Table>;
 
 // @public (undocumented)
@@ -420,6 +651,35 @@ export type RecordTypeRegistry = { [Type in RecordType]?: RecordTypeRegistration
 
 // @public
 export interface RecordTypes {}
+
+// @public
+export function recordValueOf(property: Pick<RecordProperty, "name">, values: readonly RecordPropertyValue[], value: string | null | undefined): RecordValue;
+
+// @public
+export interface StoredRecordInput<Table extends PgTable = PgTable> {
+    complete?: RecordCompletion;
+    count?: true;
+    permissions: {
+        object: PermissionObject;
+        editableFields: readonly string[];
+        sensitiveFields?: readonly string[];
+        updateFieldsByAction?: true;
+    };
+    port: Pick<RecordPort, "label" | "labelPlural" | "title" | "fields">;
+    processes?: Omit<RecordProcessCapabilities, "readSubjects">;
+    property?: Extract<RecordProperty, {
+        values: readonly RecordPropertyValue[];
+    }>;
+    storage: RecordStorage<Table>;
+    subject?: AnyPgColumn;
+}
+
+// @public
+export function storedRecordType<Table extends PgTable>(db: Orm, input: StoredRecordInput<Table>): Extract<RecordTypeRegistration, {
+    subjectsOf: unknown;
+}> & {
+    port: RecordPort;
+};
 
 // @public
 export interface TrustedRecords {

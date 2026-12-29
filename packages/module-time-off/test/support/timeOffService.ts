@@ -1,5 +1,5 @@
 import { type CalendarDate, coversDate } from "@getbroccoli/sdk/dates";
-import { asc, eq, type Orm, ormOf, type Transact } from "@getbroccoli/sdk/db";
+import { eq, type Orm, ormOf, type Transact } from "@getbroccoli/sdk/db";
 
 import {
   OWNER,
@@ -8,7 +8,7 @@ import {
   calendarDate,
   createEventBus,
   createLogger,
-  deleteAllEmployees as deleteAllWithParts,
+  clearWorkspace as clearWorkspaceWithParts,
   employeeTerms,
   employeesHandle,
   perRequest,
@@ -23,6 +23,7 @@ import {
 import {
   createAllowanceService,
   createBookTimeOffService,
+  createCarryOverService,
   createOwnTimeOffRulesService,
   createTimeOffPolicyService,
   createTimeOffSetupService,
@@ -30,13 +31,7 @@ import {
   createWhosOutService,
   timeOffManifest,
 } from "../../src";
-import {
-  allowanceLedgerLines,
-  allowances,
-  timeOffAllowanceRules,
-  timeOffPolicyRepository,
-  timeOffTypes,
-} from "../../src/db";
+import { timeOffPolicyRepository, timeOffTypes } from "../../src/db";
 import {
   type NewPolicyVersion,
   RECORD_ONLY_POLICY,
@@ -74,6 +69,17 @@ export function allowanceService(
   });
 }
 
+/** The service that sets carried days and opening balances; `today` is its date. */
+export function carryOverService(orm: Orm, { today }: { today: string }) {
+  return createCarryOverService({
+    employees: employeesHandle(orm),
+    transact: testTransactor(orm),
+    logger: createLogger("silent"),
+    timeOff: timeOffService(orm, { today }),
+    today: () => calendarDate(today),
+  });
+}
+
 /** The booking service on `orm`, with the engine of `timeOffService`; `today` is its date. */
 export function bookTimeOffService(
   orm: Orm,
@@ -96,8 +102,9 @@ export function bookTimeOffService(
 }
 
 /** The who's out service on `orm`. */
-export function whosOutService(orm: Orm) {
+export function whosOutService(orm: Orm, { today = "2026-06-01" }: { today?: string } = {}) {
   return createWhosOutService({
+    today: () => calendarDate(today),
     employees: employeesHandle(orm),
     transact: testTransactor(orm),
     bankHolidays: bankHolidayService(),
@@ -272,7 +279,6 @@ export function transactWithTimeOffEvents(orm: Orm, { today }: { today?: string 
       timeOffSetup: createTimeOffSetupService({
         logger: createLogger("silent"),
         decisions: { decide: () => Promise.reject(new Error("Unexpected model request")) },
-        bankHolidays: bankHolidayService(),
       }),
       bankHolidays: bankHolidayService(),
       approvals: approvalService(orm),
@@ -286,51 +292,9 @@ export function transactWithTimeOffEvents(orm: Orm, { today }: { today?: string 
 }
 
 /** Deletes every employee and resets time off, processes and tasks, as startup composes it. */
-export function deleteAllEmployees(orm: Orm) {
+export function clearWorkspace(orm: Orm) {
   const timeOff = timeOffService(orm);
-  return deleteAllWithParts(orm, {
+  return clearWorkspaceWithParts(orm, {
     resetParts: [{ lock: timeOff.lockPolicies, reset: timeOff.resetTimeOff }],
   });
 }
-
-/** An employee's allowances, oldest first, each with its lines in the order they were appended (with their rule's kind) and their sum. */
-export async function readAllowances(orm: Orm, employeeId: string) {
-  const rows = await orm
-    .select({ allowance: allowances, typeKey: timeOffTypes.typeKey })
-    .from(allowances)
-    .innerJoin(timeOffTypes, eq(timeOffTypes.id, allowances.timeOffTypeId))
-    .where(eq(allowances.employeeId, employeeId))
-    .orderBy(asc(allowances.leaveYearStart));
-  return Promise.all(
-    rows.map(async ({ allowance, typeKey }) => {
-      const lines = await orm
-        .select({
-          kind: allowanceLedgerLines.kind,
-          rule: timeOffAllowanceRules.kind,
-          amount: allowanceLedgerLines.amount,
-          effectiveDate: allowanceLedgerLines.effectiveDate,
-          causeKind: allowanceLedgerLines.causeKind,
-          causeRef: allowanceLedgerLines.causeRef,
-        })
-        .from(allowanceLedgerLines)
-        .leftJoin(
-          timeOffAllowanceRules,
-          eq(timeOffAllowanceRules.id, allowanceLedgerLines.allowanceRuleId),
-        )
-        .where(eq(allowanceLedgerLines.allowanceId, allowance.id))
-        // uuidv7 ids sort in insertion order.
-        .orderBy(asc(allowanceLedgerLines.id));
-      const parsed = lines.map((line) => ({ ...line, amount: Number(line.amount) }));
-      return {
-        typeKey,
-        leaveYearStart: allowance.leaveYearStart,
-        leaveYearEnd: allowance.leaveYearEnd,
-        total: Math.round(parsed.reduce((sum, { amount }) => sum + amount, 0) * 1e6) / 1e6,
-        lines: parsed,
-      };
-    }),
-  );
-}
-
-/** A ledger line as `readAllowances` returns it. */
-export type AllowanceLine = Awaited<ReturnType<typeof readAllowances>>[number]["lines"][number];

@@ -36,11 +36,16 @@ function CommandInput({
   );
 }
 
+/** A shadow at the bottom shows while more rows follow; the list's end scrolls over it. */
 function CommandList({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.List>) {
   return (
     <CommandPrimitive.List
       data-slot="command-list"
-      className={cn("max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto p-1", className)}
+      className={cn(
+        "max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto p-1",
+        "bg-[linear-gradient(to_top,var(--popover)_40%,transparent),linear-gradient(to_top,rgb(0_0_0/0.14),transparent)] bg-[size:100%_2.5rem,100%_0.875rem] bg-bottom bg-no-repeat [background-attachment:local,scroll]",
+        className,
+      )}
       {...props}
     />
   );

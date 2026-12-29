@@ -1,5 +1,3 @@
-import { DrizzleQueryError } from "drizzle-orm";
-import { DatabaseError } from "pg";
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
 import { dateInLondon } from "@getbroccoli/sdk/dates";
 import { isUniqueViolation, type Orm, type Transact, type Tx } from "@getbroccoli/sdk/db";
@@ -8,6 +6,7 @@ import type { ProcessActionRun } from "@getbroccoli/sdk/processes";
 import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
+import { retryOnDeadlock } from "../../db";
 import type { TaskService } from "../../tasks";
 import {
   manualRunRepository,
@@ -124,16 +123,13 @@ export function createScreenRunStore(dependencies: ScreenRunStoreDependencies): 
         return transact((tx) => storeChangeIn(dependencies, actions, tx, ctx, process, change));
       };
       try {
-        return await attempt().catch((error: unknown) => {
-          // A task answer and an event moving that task lock its record and task in turn; a
-          // rolled-back attempt left nothing behind, so the change goes again, once, checks first.
-          if (!isDeadlock(error)) throw error;
+        // A task answer and an event moving that task lock its record and task in turn.
+        return await retryOnDeadlock(attempt, () =>
           dependencies.logger.info(
             { screenRunId: change.screenRunId, taskId: change.answeredTaskId, outcome: "deadlock" },
             "Screen run change tried again",
-          );
-          return attempt();
-        });
+          ),
+        );
       } catch (error) {
         // Another instance stored the same run or visit first.
         if (isUniqueViolation(error, VISIT_KEY) || isUniqueViolation(error, RUN_KEY)) {
@@ -167,15 +163,6 @@ export function createScreenRunStore(dependencies: ScreenRunStoreDependencies): 
     },
   };
 }
-
-/** Whether Postgres rolled the transaction back to break a deadlock. */
-function isDeadlock(error: unknown): boolean {
-  const cause = error instanceof DrizzleQueryError ? error.cause : error;
-  return cause instanceof DatabaseError && cause.code === DEADLOCK_DETECTED;
-}
-
-/** Postgres's code for a transaction it rolled back to break a deadlock. */
-const DEADLOCK_DETECTED = "40P01";
 
 async function storeChangeIn(
   dependencies: ScreenRunStoreDependencies,

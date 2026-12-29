@@ -3,6 +3,7 @@ export {
   createAiSettingsService,
   type AiSettingsService,
   type OriginalFileReader,
+  type ReceiptReadingSettings,
 } from "./aiSettingsService";
 export { createExternalAgentChoiceService } from "./externalAgentChoiceService";
 export { readInstanceCredential } from "./instanceCredential";
@@ -21,7 +22,7 @@ export {
 } from "./passwordResetEmailService";
 export {
   createSetupDemoService,
-  type DemoReset,
+  type ClearWorkspace,
   type DemoStart,
   type SetupDemo,
 } from "./setupDemoService";

@@ -18,6 +18,7 @@ export async function seedMixedCountsEmployee(orm: Orm, seed: TestSeed, transact
       balance: "unlimited_balance",
       bankHolidays: null,
       leaveYear: { kind: "leave_year_from_fixed_date", month: 1, day: 1 },
+      carryOver: null,
       rules: [],
     },
   });

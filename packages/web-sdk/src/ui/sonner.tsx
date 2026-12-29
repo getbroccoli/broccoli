@@ -15,6 +15,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       className="toaster group"
       position="top-center"
       offset={12}
+      // Sonner shifts its list by a phone's side offset, which would push the centred pill off the edge.
+      mobileOffset={{ top: 12, left: 0, right: 0 }}
       duration={4000}
       gap={8}
       icons={{
@@ -30,7 +32,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
         unstyled: true,
         classNames: {
           toast:
-            "inset-x-0 mx-auto flex min-h-10 w-max max-w-[calc(100vw-2rem)] items-center gap-2 rounded-[10px] border bg-background py-2 pr-2 pl-3 text-foreground shadow-[0_4px_12px_rgba(0,0,0,0.08)]",
+            "inset-x-0 mx-auto flex min-h-10 w-max! max-w-[calc(100vw-2rem)] items-center gap-2 rounded-[10px] border bg-background py-2 pr-2 pl-3 text-foreground shadow-[0_4px_12px_rgba(0,0,0,0.08)]",
           error: "border-destructive/30",
           title: "text-[13.5px] leading-5 font-medium",
           description: "text-xs text-muted-foreground",

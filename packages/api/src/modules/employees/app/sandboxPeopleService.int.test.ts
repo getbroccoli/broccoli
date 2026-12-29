@@ -1,7 +1,8 @@
 import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 
-import { expect, SYSTEM, test } from "#test/support";
+import { expect, registeredProfiles, SYSTEM, test } from "#test/support";
 
+import { permissionProfileRepository } from "../../../core/security";
 import { createSandboxPeopleService } from "./sandboxPeopleService";
 
 test("fills each person's job title", async ({ orm, seed }) => {
@@ -40,6 +41,21 @@ test("names the manager when that manager is in the same list", async ({ orm, se
   expect(page.people).toContainEqual(
     expect.objectContaining({ id: benUser.id, managerId: markUser.id }),
   );
+});
+
+test("a review person holding a custom profile reads its label", async ({ orm, seed }) => {
+  await seed.owner();
+  const user = await seed.user({ email: "nadia@example.com" });
+  await seed.employee({ firstName: "Nadia", lastName: "Hussain", userId: user.id });
+  const profile = await seed.permissionProfile({ label: "People Partner" });
+  await permissionProfileRepository(orm).changeProfiles([user.id], [profile.key], []);
+
+  const page = await createSandboxPeopleService(orm, registeredProfiles()).readPeople(SYSTEM, {
+    search: "Nadia",
+    after: null,
+  });
+
+  expect(page.people).toMatchObject([{ name: "Nadia Hussain", label: "People Partner" }]);
 });
 
 test("finds people by job title", async ({ orm, seed }) => {

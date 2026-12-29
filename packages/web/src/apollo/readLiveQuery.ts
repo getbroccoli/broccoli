@@ -1,0 +1,21 @@
+import type { ApolloClient, ObservableQuery } from "@apollo/client";
+
+/** Re-reads an open query after a record change or a stream reconnect. */
+export function readLiveQuery(client: ApolloClient, query: ObservableQuery): Promise<unknown> {
+  // The card and list queue calls that arrive mid-read. A separate client.query
+  // would hide this request from their loading state and could overwrite a later call.
+  if (query.queryName === "YourAgent" || query.queryName === "YourAgentActivity") {
+    return query.refetch().catch((error: unknown) => {
+      // Replacing a grant unmounts its list and cancels that list's pending read.
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      throw error;
+    });
+  }
+  return client.query({
+    query: query.query,
+    variables: query.variables,
+    // A request already in flight may have read the record before the change.
+    fetchPolicy: "network-only",
+    context: { queryDeduplication: false },
+  });
+}

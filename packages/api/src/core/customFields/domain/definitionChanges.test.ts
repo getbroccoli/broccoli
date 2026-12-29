@@ -5,8 +5,11 @@ import { CustomFieldDefinitionsRefused, checkFieldsInUse } from "./definitionCha
 
 it("refuses making a custom field inactive while a process uses it", () => {
   const declared = [{ ...warrantyEnd, active: false }];
+  const moduleIds = [warrantyEnd.module];
 
-  expect(() => checkFieldsInUse({ declared, stored: [warrantyEnd], offered, uses })).toThrow(
+  expect(() =>
+    checkFieldsInUse({ declared, stored: [warrantyEnd], offered, uses, moduleIds }),
+  ).toThrow(
     new CustomFieldDefinitionsRefused(
       "acme.example",
       warrantyEnd.id,
@@ -17,8 +20,11 @@ it("refuses making a custom field inactive while a process uses it", () => {
 
 it("refuses making a custom field sensitive while a process uses it", () => {
   const declared = [{ ...warrantyEnd, sensitive: true }];
+  const moduleIds = [warrantyEnd.module];
 
-  expect(() => checkFieldsInUse({ declared, stored: [warrantyEnd], offered, uses })).toThrow(
+  expect(() =>
+    checkFieldsInUse({ declared, stored: [warrantyEnd], offered, uses, moduleIds }),
+  ).toThrow(
     new CustomFieldDefinitionsRefused(
       "acme.example",
       warrantyEnd.id,
@@ -29,7 +35,25 @@ it("refuses making a custom field sensitive while a process uses it", () => {
 
 it("accepts an active ordinary custom field a process uses", () => {
   expect(() =>
-    checkFieldsInUse({ declared: [warrantyEnd], stored: [warrantyEnd], offered, uses }),
+    checkFieldsInUse({
+      declared: [warrantyEnd],
+      stored: [warrantyEnd],
+      offered,
+      uses,
+      moduleIds: [warrantyEnd.module],
+    }),
+  ).not.toThrow();
+});
+
+it("accepts a process using a stored custom field of a module left out of the start", () => {
+  expect(() =>
+    checkFieldsInUse({
+      declared: [],
+      stored: [warrantyEnd],
+      offered,
+      uses,
+      moduleIds: ["employees"],
+    }),
   ).not.toThrow();
 });
 

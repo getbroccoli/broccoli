@@ -1,7 +1,7 @@
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { cn } from "@getbroccoli/web-sdk/ui";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { t } from "@/i18n";
 
@@ -16,6 +16,8 @@ interface PageHeaderProps {
   trail?: Crumb[];
   /** A tab list, under the title; it scrolls sideways when it does not fit. */
   tabs?: ReactNode;
+  /** The open tab, when it is a page of its own, so the browser's title names it before the heading. */
+  openTab?: string;
   /**
    * Receives the node the heading holds for an editable title; the plain title shows while that node
    * stays empty, so a page that draws nothing there keeps its own title.
@@ -37,6 +39,7 @@ export function PageHeader({
   actions,
   trail = [],
   tabs,
+  openTab,
   titleHost,
 }: PageHeaderProps) {
   const sentinel = useRef<HTMLDivElement>(null);
@@ -45,16 +48,20 @@ export function PageHeader({
   const parent = trail.at(-1);
 
   useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => setStuck(!entry?.isIntersecting));
+    const observer = new IntersectionObserver((entries) =>
+      // A busy page delivers several at once, oldest first.
+      setStuck(!entries.at(-1)!.isIntersecting),
+    );
     observer.observe(sentinel.current!);
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => {
+  // Measured before paint: the router scrolls to a link's anchor as soon as the page is in place.
+  useLayoutEffect(() => {
     const root = document.documentElement;
-    const measure = new ResizeObserver(() =>
-      root.style.setProperty(BAR_HEIGHT, `${bar.current!.offsetHeight}px`),
-    );
+    const setBarHeight = () => root.style.setProperty(BAR_HEIGHT, `${bar.current!.offsetHeight}px`);
+    setBarHeight();
+    const measure = new ResizeObserver(setBarHeight);
     measure.observe(bar.current!);
     return () => {
       measure.disconnect();
@@ -68,15 +75,16 @@ export function PageHeader({
       <div ref={sentinel} aria-hidden className="-mb-px h-px" />
       <header
         ref={bar}
+        // On a short screen the bar scrolls away, as a long title would leave no room for the page.
         // The negative margins let the bar span the card, and keep the page where it was before it sticks.
         className={cn(
-          "sticky top-0 z-30 -mx-4 -mt-3 flex flex-col gap-2 border-b border-transparent px-4 pt-3 md:-mx-8 md:px-8",
+          "sticky top-0 z-30 [@media(max-height:500px)]:static -mx-4 -mt-3 flex flex-col gap-2 border-b border-transparent px-4 pt-3 md:-mx-8 md:px-8",
           tabs || description ? "pb-0" : "pb-3",
           stuck && "bg-card",
           stuck && !tabs && "border-border",
         )}
       >
-        <title>{`${title} · ${t("app.name")}`}</title>
+        <title>{[openTab, title, t("app.name")].filter(Boolean).join(" · ")}</title>
         {parent && (
           <nav
             aria-label={t("shell.breadcrumb")}
@@ -118,7 +126,7 @@ export function PageHeader({
             {titleHost && <span ref={titleHost} className="peer block" />}
             <span className="peer-not-empty:hidden">{title}</span>
           </h1>
-          {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+          {actions && <div className="flex max-w-full shrink-0 items-center gap-2">{actions}</div>}
         </div>
         {tabs && <div className="overflow-x-auto [&_[data-slot=tabs-list]]:min-w-max">{tabs}</div>}
       </header>

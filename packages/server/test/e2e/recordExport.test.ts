@@ -1,0 +1,107 @@
+import { sql } from "drizzle-orm";
+
+import { createBrowser, exampleTest as test, expect, ITEM_TYPE, itemForSam } from "#test/support";
+
+const EXPORT_PATH = "/api/record-exports";
+
+test("a Coordinator downloads the Items export as CSV", async ({ env }) => {
+  const { ana } = await itemForSam(env);
+
+  const response = await ana.browser.post(EXPORT_PATH, {
+    recordType: ITEM_TYPE,
+    fields: ["reference", "status"],
+  });
+
+  expect(response.status).toBe(200);
+  expect(Object.fromEntries(response.headers)).toMatchObject({
+    "content-type": "text/csv; charset=utf-8",
+    "content-disposition": 'attachment; filename="items.csv"',
+    "cache-control": "private, no-store",
+    "x-content-type-options": "nosniff",
+    "content-security-policy": "default-src 'none'; sandbox",
+    "cross-origin-resource-policy": "same-origin",
+  });
+  expect(Buffer.from(await response.arrayBuffer())).toEqual(
+    Buffer.from("\uFEFFReference,Status\r\nI-1,Planned\r\n", "utf8"),
+  );
+});
+
+test("refuses an export without a browser session", async ({ env }) => {
+  const response = await createBrowser(env.url).post(EXPORT_PATH, {
+    recordType: ITEM_TYPE,
+    fields: ["reference"],
+  });
+
+  expect(response.status).toBe(401);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.json()).toEqual({ error: "Sign in to continue.", code: "unauthenticated" });
+});
+
+test("refuses an export sent with an Authorization header even with session cookies", async ({
+  env,
+}) => {
+  const { ana } = await itemForSam(env);
+
+  const response = await ana.browser.post(
+    EXPORT_PATH,
+    { recordType: ITEM_TYPE, fields: ["reference"] },
+    { authorization: "Bearer test" },
+  );
+
+  expect(response.status).toBe(401);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.json()).toEqual({ error: "Sign in to continue.", code: "unauthenticated" });
+});
+
+test("refuses an export of Assets to an employee with no grant on them", async ({ env }) => {
+  const { sam } = await itemForSam(env);
+
+  const response = await sam.browser.post(EXPORT_PATH, {
+    recordType: "acme.example.Asset",
+    fields: ["name"],
+  });
+
+  expect(response.status).toBe(403);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.json()).toEqual({
+    error: "You cannot export these records.",
+    code: "forbidden",
+  });
+});
+
+test("refuses an export naming a field Items do not have", async ({ env }) => {
+  const { ana } = await itemForSam(env);
+
+  const response = await ana.browser.post(EXPORT_PATH, {
+    recordType: ITEM_TYPE,
+    fields: ["missing"],
+  });
+
+  expect(response.status).toBe(400);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.json()).toEqual({
+    error: "The export request is invalid.",
+    code: "invalid_input",
+  });
+});
+
+test("refuses an export of more than 10,000 Items", async ({ env }) => {
+  const { ana, orm } = await itemForSam(env);
+  await orm.execute(sql`
+    insert into example_items (reference, status)
+    select 'Bulk ' || n, 'planned' from generate_series(1, 10001) as n
+  `);
+
+  const response = await ana.browser.post(EXPORT_PATH, {
+    recordType: ITEM_TYPE,
+    fields: ["reference"],
+  });
+
+  expect(response.status).toBe(400);
+  expect(response.headers.get("content-type")).not.toContain("text/csv");
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.json()).toEqual({
+    error: "This export has more than 10,000 rows. Narrow the filters and try again.",
+    code: "too_many_rows",
+  });
+});

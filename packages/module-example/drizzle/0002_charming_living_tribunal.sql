@@ -1,0 +1,3 @@
+ALTER TABLE "example_items" ADD COLUMN "cost_minor" bigint;--> statement-breakpoint
+ALTER TABLE "example_items" ADD COLUMN "cost_currency" char(3);--> statement-breakpoint
+ALTER TABLE "example_items" ADD CONSTRAINT "example_items_cost_pair_check" CHECK (("example_items"."cost_minor" is null and "example_items"."cost_currency" is null) or ("example_items"."cost_minor" is not null and "example_items"."cost_currency" is not null));

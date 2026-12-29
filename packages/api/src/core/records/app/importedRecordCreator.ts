@@ -1,0 +1,201 @@
+import { ApplicationError, type FieldError, type Logger } from "@getbroccoli/sdk";
+import type { Transact } from "@getbroccoli/sdk/db";
+import type {
+  RecordType,
+  RecordTypeRegistration,
+  RecordTypeRegistry,
+  Records,
+} from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
+
+import {
+  newLinkedRecords,
+  newRecordKey,
+  type ImportProblem,
+  type ImportRowReview,
+  type NewLinkedRecord,
+} from "../domain";
+import { createLinkedRecordCreator, type LinkTypes } from "./linkedRecordCreator";
+import type { RecordCreateService } from "./recordCreateService";
+
+/**
+ * Creates one reviewed import row's record through its type, with the new linked records it names
+ * through theirs and its custom field values.
+ */
+export interface ImportedRecordCreator {
+  /**
+   * The rows, each ready one with its custom field values no save takes, what its type's `check`
+   * finds, or what the `check` of a new linked record's type finds about that record.
+   */
+  check(
+    ctx: SecurityContext,
+    target: ImportTarget,
+    rows: readonly ImportRowReview[],
+  ): Promise<ImportRowReview[]>;
+  /**
+   * Whether the record was created, with `linked` and its custom field values in one transaction,
+   * so a refused row leaves nothing behind; the ids `linked` got, in their order; and the row's
+   * problem when anything was refused.
+   */
+  createRow(
+    ctx: SecurityContext,
+    target: ImportTarget,
+    values: ImportRowReview["values"],
+    linked: readonly NewLinkedRecord[],
+  ): Promise<{ created: boolean; linkedIds: string[]; problem: ImportProblem | null }>;
+}
+
+export interface ImportTarget {
+  recordType: RecordType;
+  registration: RecordTypeRegistration;
+  /** The type's custom field ids; core saves those, never the module. */
+  customIds: ReadonlySet<string>;
+  linkTypes: LinkTypes;
+}
+
+export interface ImportedRecordCreatorDependencies {
+  registry: RecordTypeRegistry;
+  creates: RecordCreateService;
+  transact: Transact;
+  logger: Logger;
+  setFields: Records["setFields"];
+  /** Why each custom field value can't be saved on a record of the type, naming its field. */
+  customFieldErrors: (
+    recordType: RecordType,
+    values: Readonly<Record<string, unknown>>,
+  ) => readonly FieldError[];
+}
+
+export function createImportedRecordCreator({
+  registry,
+  creates,
+  transact,
+  logger,
+  setFields,
+  customFieldErrors,
+}: ImportedRecordCreatorDependencies): ImportedRecordCreator {
+  const linkedRecords = createLinkedRecordCreator(registry, creates);
+  return {
+    async check(ctx, { recordType, customIds, linkTypes }, rows) {
+      const checked = rows.map((row) =>
+        row.problems.length > 0
+          ? row
+          : { ...row, problems: customFieldProblems(recordType, row.values, customIds) },
+      );
+      const ready = checked.filter(({ problems }) => problems.length === 0);
+      const refusals = await creates.check(
+        ctx,
+        recordType,
+        ready.map(({ values }) => splitValues(values, customIds).own),
+      );
+      const refused = new Map(ready.map((row, index) => [row, refusals[index]]));
+      const accepted = ready.filter((row) => !refused.get(row));
+      const linkedRefused = await linkedRecords.check(ctx, linkTypes, newLinkedRecords(accepted));
+      return checked.map((row) => {
+        if (row.problems.length > 0) return row;
+        const refusal = refused.get(row);
+        if (refusal) return { ...row, problems: [refusalOf(refusal, recordType, row.values)] };
+        const problems = row.newRecords.flatMap((record) => {
+          const linkedRefusal = linkedRefused.get(newRecordKey(record));
+          return linkedRefusal ? [linkedRefusalOf(linkedRefusal, linkTypes, record)] : [];
+        });
+        return { ...row, problems };
+      });
+    },
+    async createRow(ctx, { recordType, customIds, linkTypes }, values, linked) {
+      const { own, custom } = splitValues(values, customIds);
+      let creating: NewLinkedRecord | null = null;
+      try {
+        const linkedIds = await transact(async (tx) => {
+          const ids: string[] = [];
+          for (creating of linked) {
+            ids.push(await linkedRecords.create(ctx, tx, linkTypes, creating));
+          }
+          creating = null;
+          const links = Object.fromEntries(linked.map(({ field }, i) => [field, ids[i]]));
+          const { id } = await creates.create(ctx, tx, {
+            recordType,
+            values: { ...own, ...links },
+          });
+          if (Object.keys(custom).length > 0) await setFields(ctx, tx, recordType, id, custom);
+          return ids;
+        });
+        return { created: true, linkedIds, problem: null };
+      } catch (error) {
+        return {
+          created: false,
+          linkedIds: [],
+          problem: creating
+            ? linkedRefusalOf(error, linkTypes, creating)
+            : refusalOf(error, recordType, values),
+        };
+      }
+    },
+  };
+
+  function customFieldProblems(
+    recordType: RecordType,
+    values: ImportRowReview["values"],
+    customIds: ReadonlySet<string>,
+  ): ImportProblem[] {
+    return customFieldErrors(recordType, splitValues(values, customIds).custom).map(
+      ({ field, message }) => ({ field, code: "CUSTOM_FIELD_REFUSED", text: message ?? "" }),
+    );
+  }
+
+  /** The problem, on its link field, of a new linked record its type refused. */
+  function linkedRefusalOf(
+    error: unknown,
+    linkTypes: LinkTypes,
+    { field }: NewLinkedRecord,
+  ): ImportProblem {
+    const { text } = refusalOf(error, linkTypes.get(field)!, {});
+    return { field, code: "LINKED_RECORD_REFUSED", text };
+  }
+
+  /**
+   * A refused row's problem: the module's sentence, on the field it names when it has one; no
+   * sentence for an unexpected failure, which the person reads as the row not being created.
+   */
+  function refusalOf(
+    error: unknown,
+    recordType: RecordType,
+    values: Readonly<Record<string, unknown>>,
+  ): ImportProblem {
+    if (!(error instanceof ApplicationError)) {
+      logger.error({ err: error, recordType }, "Failed to create an imported record");
+      return { field: null, code: "RECORD_REFUSED", text: "" };
+    }
+    const [fieldError] = error.fieldErrors;
+    const field = fieldError?.field.replace(/^fields\./, "");
+    return {
+      field: field !== undefined && field in values ? field : null,
+      code: "RECORD_REFUSED",
+      text: fieldError?.message ?? error.message,
+    };
+  }
+}
+
+/**
+ * A row's values for its type's `create`, and the filled ones of custom fields, which core saves. A
+ * custom text holds one line, so the line breaks a spreadsheet cell may hold become spaces.
+ */
+function splitValues(values: ImportRowReview["values"], customIds: ReadonlySet<string>) {
+  const entries = Object.entries(values);
+  return {
+    own: Object.fromEntries(entries.filter(([name]) => !customIds.has(name))),
+    custom: Object.fromEntries(
+      entries
+        .filter(([name, value]) => customIds.has(name) && value !== null)
+        .map(([name, value]) => [name, typeof value === "string" ? oneLine(value) : value]),
+    ),
+  };
+}
+
+function oneLine(text: string): string {
+  return text
+    .split(/[\r\n]+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join(" ");
+}

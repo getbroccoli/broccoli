@@ -1,28 +1,31 @@
-import { invalidInput, parseUuid } from "@getbroccoli/sdk";
+import { ApplicationError, invalidInput, parseUuid } from "@getbroccoli/sdk";
 import { paginate, type Connection, type PageArgs, type Tx } from "@getbroccoli/sdk/db";
 import type {
   HistoryLine,
   RecordAttachment,
   RecordAttachmentInput,
+  Records,
   RecordType,
 } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import type { FileStorageService } from "../../files";
 import { ATTACHMENT_SORT_VALUES, recordAttachmentRepository } from "../db";
-import { registrationOf } from "../domain";
+import { recordRefusalDetails, registrationOf } from "../domain";
 import {
   createRecordAttachmentLinkService,
   type RecordAttachmentLinkDependencies,
   type RecordAttachmentLinkService,
 } from "./recordAttachmentLinkService";
 import {
+  attachmentsVisibleTo,
   canChange as canChangeRecord,
   canRead,
-  CHANGE_REFUSAL,
   checkedAttachmentTarget,
-  enabledRegistration,
+  keptReasonOf,
   readableType,
+  requireLockedAttachmentChange,
+  requireUnlockedAttachmentChange,
   READ_REFUSAL,
   RECORD_NOT_FOUND,
   refuse,
@@ -37,6 +40,7 @@ import {
   storeAttachment,
   storeOnCheckedRecord,
 } from "./recordAttachmentStore";
+import { findSameFiles, listMany } from "./recordAttachmentsOfMany";
 import { createRecordHistoryReaderService } from "./recordHistoryReaderService";
 import { createRecordHistoryService } from "./recordHistoryService";
 
@@ -54,6 +58,14 @@ export interface AttachmentDownload {
   name: string;
   mimeType: string;
   content: Buffer;
+}
+
+/** What a caller may do to one record's attachments. */
+export interface AttachmentChangeRights {
+  /** Whether they may add files, and delete them while there is no `keptReason`. */
+  canChange: boolean;
+  /** Why nobody may delete the record's files now; null when they may be deleted. */
+  keptReason: string | null;
 }
 
 /** The record attachment use cases: list, add, delete and download, each checked against the record. */
@@ -78,6 +90,12 @@ export interface RecordAttachmentService extends RecordAttachmentLinkService {
     recordType: RecordType,
     recordIds: readonly string[],
   ): Promise<Map<string, RecordAttachment[]>>;
+  /** By canonical id, the other readable records of this type that hold a byte-identical file. */
+  findSameFiles(
+    ctx: SecurityContext,
+    recordType: RecordType,
+    recordIds: readonly string[],
+  ): Promise<Map<string, string[]>>;
   /** Adds a file the caller may change the record for; a history line keeps its name. */
   add(ctx: SecurityContext, input: RecordAttachmentInput): Promise<RecordAttachment>;
   /**
@@ -85,9 +103,16 @@ export interface RecordAttachmentService extends RecordAttachmentLinkService {
    * and may change it. An unreadable record answers NOT_FOUND; a read-only one FORBIDDEN.
    */
   authorizeAdd(ctx: SecurityContext, recordType: RecordType, recordId: string): Promise<void>;
-  /** True when the caller may add and delete a record's attachments; FORBIDDEN when they may not read it. */
-  canChange(ctx: SecurityContext, recordType: RecordType, recordId: string): Promise<boolean>;
-  /** Deletes an attachment the caller may change the record for, and returns the deletion's history line. */
+  /** What the caller may do to a record's attachments; FORBIDDEN when they may not read it. */
+  changeRights(
+    ctx: SecurityContext,
+    recordType: RecordType,
+    recordId: string,
+  ): Promise<AttachmentChangeRights>;
+  /**
+   * Deletes an attachment the caller may change the record for, and returns the deletion's history
+   * line; CONFLICT while the record's type keeps its files.
+   */
   delete(ctx: SecurityContext, id: string): Promise<HistoryLine>;
   /** An attachment's bytes for a caller who may read its record; null for a missing, disabled or hidden one. */
   readDownload(ctx: SecurityContext, id: string): Promise<AttachmentDownload | null>;
@@ -100,12 +125,14 @@ export interface RecordAttachmentService extends RecordAttachmentLinkService {
 /** The service's dependencies; the link dependencies are taken for the upload link's methods. */
 export type RecordAttachmentServiceDependencies = RecordAttachmentLinkDependencies & {
   files: Pick<FileStorageService, "storeFile" | "deleteFiles" | "readFile">;
+  securityForWrite: Records["securityForWrite"];
 };
 
 export function createRecordAttachmentService(
   dependencies: RecordAttachmentServiceDependencies,
 ): RecordAttachmentService {
-  const { orm, registry, transact, logger, files, clock = () => new Date() } = dependencies;
+  const { orm, registry, transact, logger, files, securityForWrite } = dependencies;
+  const { clock = () => new Date() } = dependencies;
   const reader = createRecordHistoryReaderService(orm, registry);
   const history = createRecordHistoryService();
   const lookup: AttachmentLookup = { orm, registry, reader, logger };
@@ -114,7 +141,10 @@ export function createRecordAttachmentService(
     const registration = readableType(registry, type, logger);
     const canonicalId = registration.canonicalId(id);
     if (!canonicalId || !(await canRead(ctx, reader, type, canonicalId))) {
-      throw refuse(logger, "FORBIDDEN", READ_REFUSAL, { recordType: type });
+      throw refuse(logger, "FORBIDDEN", READ_REFUSAL, {
+        recordType: type,
+        ...(await recordRefusalDetails(registration, canonicalId ?? undefined, "read")),
+      });
     }
     return canonicalId;
   };
@@ -122,6 +152,9 @@ export function createRecordAttachmentService(
     ...link,
     list: async (ctx, recordType, recordId, args) => {
       const canonicalId = await requireReadableRecord(ctx, recordType, recordId);
+      const since = await registrationOf(registry, recordType)?.attachmentsReadableSince?.(ctx, [
+        canonicalId,
+      ]);
       return paginate(
         { ...args, first: args.first ?? ATTACHMENT_PAGE_SIZE },
         {
@@ -130,6 +163,7 @@ export function createRecordAttachmentService(
             recordAttachmentRepository(orm).findPage({
               recordType,
               recordId: canonicalId,
+              since: since?.get(canonicalId),
               after,
               limit,
             }),
@@ -142,11 +176,20 @@ export function createRecordAttachmentService(
       if (ids.length > 1_000) throw invalidInput([{ field: "ids", code: "too_many" }]);
       const canonicalId = await requireReadableRecord(ctx, recordType, recordId);
       const parsed = [...new Set(ids.flatMap((id) => parseUuid(id) ?? []))];
-      return recordAttachmentRepository(orm).findForRecordByIds(recordType, canonicalId, parsed);
+      const found = await recordAttachmentRepository(orm).findForRecordByIds(
+        recordType,
+        canonicalId,
+        parsed,
+      );
+      const registration = registrationOf(registry, recordType);
+      return found.filter(await attachmentsVisibleTo(ctx, registration, [canonicalId]));
     },
 
     listMany: (ctx, recordType, recordIds) =>
       listMany(ctx, recordType, recordIds, { orm, registry, reader }),
+
+    findSameFiles: (ctx, recordType, recordIds) =>
+      findSameFiles(ctx, recordType, recordIds, { orm, registry, reader }),
 
     add: async (ctx, input) => {
       const added = await storeOnCheckedRecord(
@@ -177,20 +220,33 @@ export function createRecordAttachmentService(
       await checkedAttachmentTarget(ctx, { recordType, recordId }, lookup);
     },
 
-    canChange: async (ctx, recordType, recordId) => {
+    changeRights: async (ctx, recordType, recordId) => {
       const canonicalId = await requireReadableRecord(ctx, recordType, recordId);
-      return canChangeRecord(ctx, reader, recordType, canonicalId);
+      const [canChange, keptReason] = await Promise.all([
+        canChangeRecord(ctx, reader, recordType, canonicalId),
+        keptReasonOf(registrationOf(registry, recordType), canonicalId),
+      ]);
+      return { canChange, keptReason };
     },
 
     delete: async (ctx, id) => {
       const attachment = await visibleAttachment(ctx, id, lookup);
-      if (!(await canChangeRecord(ctx, reader, attachment.recordType, attachment.recordId))) {
-        throw refuse(logger, "FORBIDDEN", CHANGE_REFUSAL, {
-          attachmentId: attachment.id,
-          recordType: attachment.recordType,
-        });
-      }
+      const registration = registrationOf(registry, attachment.recordType);
+      const scoped =
+        registration && "permissions" in registration && registration.property
+          ? registration
+          : undefined;
+      if (!scoped) await requireUnlockedAttachmentChange(ctx, lookup, attachment);
       const line = await transact(async (tx) => {
+        if (scoped) {
+          await requireLockedAttachmentChange(
+            securityForWrite(ctx, tx),
+            tx,
+            scoped,
+            attachment,
+            logger,
+          );
+        }
         const deleted = await recordAttachmentRepository(tx).deleteById(attachment.id);
         if (!deleted) {
           throw refuse(logger, "NOT_FOUND", "Attachment not found.", {
@@ -201,31 +257,17 @@ export function createRecordAttachmentService(
         const [appended] = await history.append(ctx, tx, deletion(deleted));
         return appended!;
       });
-      logger.info(
-        {
-          attachmentId: attachment.id,
-          recordType: attachment.recordType,
-          recordId: attachment.recordId,
-        },
-        "Record attachment deleted",
-      );
+      const { id: attachmentId, recordType, recordId } = attachment;
+      logger.info({ attachmentId, recordType, recordId }, "Record attachment deleted");
       return line;
     },
 
     readDownload: async (ctx, id) => {
-      const parsed = parseUuid(id);
-      const attachment = parsed ? await recordAttachmentRepository(orm).findById(parsed) : null;
-      if (!attachment || !enabledRegistration(registry, attachment.recordType)) {
-        logger.warn({ reason: "NOT_FOUND", attachmentId: parsed }, "Record attachment refused");
-        return null;
-      }
-      if (!(await canRead(ctx, reader, attachment.recordType, attachment.recordId))) {
-        logger.warn(
-          { reason: "NOT_FOUND", attachmentId: attachment.id, recordType: attachment.recordType },
-          "Record attachment refused",
-        );
-        return null;
-      }
+      const attachment = await visibleAttachment(ctx, id, lookup).catch((error: unknown) => {
+        if (error instanceof ApplicationError && error.code === "NOT_FOUND") return null;
+        throw error;
+      });
+      if (!attachment) return null;
       const file = await files.readFile(orm, attachment.fileId);
       if (!file) {
         logger.warn(
@@ -279,25 +321,4 @@ export function createRecordAttachmentService(
       );
     },
   };
-}
-
-/** Each requested record's readable attachments, by canonical id, in one query for all of them. */
-async function listMany(
-  ctx: SecurityContext,
-  recordType: RecordType,
-  recordIds: readonly string[],
-  { orm, registry, reader }: Pick<AttachmentLookup, "orm" | "registry" | "reader">,
-): Promise<Map<string, RecordAttachment[]>> {
-  const registration = enabledRegistration(registry, recordType);
-  if (!registration) return new Map();
-  const canonical = [...new Set(recordIds.flatMap((id) => registration.canonicalId(id) ?? []))];
-  const [readable, records] = await Promise.all([
-    reader.filterReadable(ctx, recordType, canonical),
-    registration.loadRecords(canonical),
-  ]);
-  const visible = canonical.filter((id) => readable.includes(id) && records.has(id));
-  const stored = await recordAttachmentRepository(orm).findByRecords(recordType, visible);
-  const byRecord = new Map(visible.map((id) => [id, [] as RecordAttachment[]]));
-  for (const attachment of stored) byRecord.get(attachment.recordId)?.push(attachment);
-  return byRecord;
 }

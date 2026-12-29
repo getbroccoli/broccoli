@@ -31,6 +31,7 @@ fragment EmploymentTermsTab_terms on EmployeeEmploymentTerms {
       saturdayMinutes
       sundayMinutes
       bankHolidayCalendar
+      bankHolidayCalendarName
     }
   }
 }

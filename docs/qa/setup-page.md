@@ -17,9 +17,9 @@ A manual check of a self-hosted setup held by one browser, with the owner accoun
 
 ## Owner form, the last step
 
-Name the company and start with just the owner in A ([QA setup](setup.md)): choose "Fresh company" on "How to start" and "Continue". A lands on `/setup` with "Setup Company" and "How to start" done and "Create your account" current; "Company defaults" is not in the list and never comes up.
+Name the company and start with just the owner in A ([QA setup](setup.md)): choose "Fresh company" on "How to start" and "Continue", then "Continue" on "Setup AI". A lands on `/setup` with "Setup Company", "How to start" and "Setup AI" done and "Create your account" current; "Company defaults" is not in the list and never comes up.
 
-- [ ] On "How to start", choosing "Fresh company" lists three steps, "Setup Company", "How to start" and "Create your account"; choosing "Demo data" lists only the first two.
+- [ ] On "How to start", choosing "Fresh company" lists four steps, "Setup Company", "How to start", "Setup AI" and "Create your account"; choosing "Demo data" lists only the first two.
 - [ ] "First name" and "Last name" carry no required marker and may be left blank. "Your email" and "Password" each carry a `*`.
 - [ ] "Create account" stays disabled until the email and a password of at least 8 characters are filled in; it no longer waits for either name.
 - [ ] `bad` as the email with an 8-character password shows "Enter a valid email address." after submitting.

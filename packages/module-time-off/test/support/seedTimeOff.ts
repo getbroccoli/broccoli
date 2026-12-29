@@ -4,7 +4,7 @@ import type { Orm } from "@getbroccoli/sdk/db";
 import { calendarDate } from "@getbroccoli/api/testing";
 
 import { timeOff, timeOffDays, timeOffPolicyRepository, timeOffTypes } from "../../src/db";
-import type { NewPolicyVersion } from "../../src/domain";
+import type { CarryOverRule, NewPolicyVersion } from "../../src/domain";
 
 /** A published policy without an assignment, its leave year from 1 January. */
 export async function seedTimeOffPolicy(
@@ -14,6 +14,7 @@ export async function seedTimeOffPolicy(
     timeOffTypeId?: string;
     balance: "balance_from_allowance" | "unlimited_balance";
     entitlementDays?: number;
+    carryOver?: CarryOverRule;
   },
 ): Promise<{ id: string; timeOffTypeId: string; versionId: string }> {
   const timeOffTypeId = input.timeOffTypeId ?? (await seedTimeOffType(orm, input.name)).id;
@@ -24,6 +25,10 @@ export async function seedTimeOffPolicy(
     balance: input.balance,
     bankHolidays:
       input.balance === "balance_from_allowance" ? "bank_holidays_on_top_of_allowance" : null,
+    carryOver:
+      input.balance === "balance_from_allowance"
+        ? (input.carryOver ?? { maxDays: 0, useBy: null })
+        : null,
     leaveYear: { kind: "leave_year_from_fixed_date", month: 1, day: 1 },
     rules:
       input.entitlementDays === undefined

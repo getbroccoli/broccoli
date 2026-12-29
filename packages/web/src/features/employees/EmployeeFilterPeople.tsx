@@ -37,8 +37,8 @@ export function EmployeeFilterPeople({ field, ids, onChange }: FilterPersonPicke
           label={field.label}
           excludedIds={ids}
           selectedId={ids[0] ?? ""}
-          noneLabel={t("filters.clear")}
-          onPick={(person) => onChange(person ? [...ids, person.id] : [])}
+          offersNone={false}
+          onPick={(person) => person && onChange([...ids, person.id])}
         />
       )}
     </div>

@@ -48,26 +48,30 @@ test("a second browser is refused setup and private company access", async ({ en
   });
 });
 
-test("the setup holder names the company through GraphQL", async ({ env }) => {
+test("the setup holder names the company and reads its currency through GraphQL", async ({
+  env,
+}) => {
   const browser = env.browser();
   await browser.post("/api/auth/setup/start", undefined);
 
   const response = await browser.graphql(`
-    mutation { company { update(input: { name: "Acme Corp" }) { company { id name } error { __typename ... on Error { message } } } } }
+    mutation { company { update(input: { name: "Acme Corp" }) { company { id name currency } error { __typename ... on Error { message } } } } }
   `);
 
   expect(await response.json()).toEqual({
     data: {
       company: {
         update: {
-          company: { id: "company", name: "Acme Corp" },
+          company: { id: "company", name: "Acme Corp", currency: "GBP" },
           error: null,
         },
       },
     },
   });
-  const company = await browser.graphql("query { company { id name } }");
-  expect(await company.json()).toEqual({ data: { company: { id: "company", name: "Acme Corp" } } });
+  const company = await browser.graphql("query { company { id name currency } }");
+  expect(await company.json()).toEqual({
+    data: { company: { id: "company", name: "Acme Corp", currency: "GBP" } },
+  });
 });
 
 test("the setup holder can upload and read the company logo through REST", async ({ env }) => {

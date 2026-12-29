@@ -1,4 +1,4 @@
-import { invalidInput } from "@getbroccoli/sdk";
+import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import type {
   BuiltInProfile,
   PermissionProfile,
@@ -30,6 +30,20 @@ export function assertProfileLabelAvailable(definitions: ProfileDefinitions, lab
   if (taken) {
     throw invalidInput([{ field: "label", code: "taken" }]);
   }
+}
+
+/** Whether a write lost a race for a label another profile just took. */
+export function isLabelTaken(error: unknown): boolean {
+  return (
+    error instanceof ApplicationError &&
+    error.code === "INVALID_INPUT" &&
+    error.fieldErrors.some(({ field, code }) => field === "label" && code === "taken")
+  );
+}
+
+/** The reason a profile cannot go until nobody holds it, with the exact people it names. */
+export function heldProfileRefusal(peopleCount: number): string {
+  return `Remove it from ${peopleCount} ${peopleCount === 1 ? "person" : "people"} first`;
 }
 
 /** The first available name for a copy of `label`, counting a numbered suffix when it is taken. */

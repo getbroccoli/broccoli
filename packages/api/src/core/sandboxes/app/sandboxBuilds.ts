@@ -45,8 +45,8 @@ export interface SandboxBuilds {
   stored(db: Orm | Tx, sandbox: Pick<StoredSandbox, "slot" | "build">): Promise<SelectedBuild>;
   /** The packages of these digests in their order, named from live's stored rows. */
   entriesOf(db: Orm | Tx, digests: readonly string[]): Promise<BuildPackageEntry[]>;
-  /** False for a fixed slot origin on live's site, or before live has its origin; such a slot refuses candidates. */
-  apartFromLive(slot: SandboxSlot): Promise<boolean>;
+  /** Refuses a slot that may not run module packages, saying what it lacks. */
+  requireAdmitted(slot: SandboxSlot): Promise<void>;
 }
 
 export interface SelectedBuild {
@@ -81,8 +81,6 @@ export function createSandboxBuilds({
   const builds: SandboxBuilds = {
     async resolve(tx, ctx, slot, packageIds) {
       const ids = [...new Set(packageIds)];
-      if (ids.length > 0 && candidates.admission.packageUploads === false)
-        await requireAdmitted(candidates, slot);
       const usable = (await packages.findByIds(tx, ids)).filter(
         ({ uploadedBy }) => !ctx.agentConnection || uploadedBy === ctx.user?.userId,
       );
@@ -142,7 +140,7 @@ export function createSandboxBuilds({
       });
     },
 
-    apartFromLive: (slot) => apartFromLive(candidates, slot),
+    requireAdmitted: (slot) => requireAdmitted(candidates, slot),
   };
   return builds;
 }
@@ -188,7 +186,7 @@ async function requireAdmitted(candidates: CandidateSites, slot: SandboxSlot): P
   );
 }
 
-/** A fixed slot origin on live's site would share live's cookies and storage with a candidate. */
+/** False for a fixed slot origin on live's site, whose cookies and storage a candidate would share, or before live has its origin. */
 async function apartFromLive(
   { slotSites = {}, managedOrigin }: CandidateSites,
   slot: SandboxSlot,

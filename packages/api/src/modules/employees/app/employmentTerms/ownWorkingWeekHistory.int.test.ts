@@ -44,7 +44,7 @@ test("records the previous and new own weeks in one history line", async ({ orm,
   await service.setOwnWorkingWeek(OWNER, {
     employeeId: employee.id,
     startDate: "2026-12-01",
-    ...fourDays,
+    ...fourDaysInBavaria,
   });
 
   const page = await employeeServices(orm).readEmployeeHistory(OWNER, employee.id, {});
@@ -56,8 +56,12 @@ test("records the previous and new own weeks in one history line", async ({ orm,
     changes: [{ field: "workingWeek" }],
   });
   const change = page.edges[0]!.node.changes[0]!;
+  expect(change).toMatchObject({ oldLabel: "England and Wales", newLabel: "Germany – Bavaria" });
   expect(JSON.parse(change.oldValue!)).toEqual({ week: sevenHours, startDate: "2026-12-01" });
-  expect(JSON.parse(change.newValue!)).toEqual({ week: fourDays, startDate: "2026-12-01" });
+  expect(JSON.parse(change.newValue!)).toEqual({
+    week: fourDaysInBavaria,
+    startDate: "2026-12-01",
+  });
 });
 
 test("records returning to the terms' week in one history line", async ({ orm, seed }) => {
@@ -156,9 +160,10 @@ test("publishes the person and date for each committed own-week change", async (
 
 const fourDays = {
   minutes: [480, 480, 480, 480, 0, 0, 0] as const,
-  bankHolidayCalendar: "england_and_wales",
+  bankHolidayCalendar: "GB-ENG",
 };
+const fourDaysInBavaria = { ...fourDays, bankHolidayCalendar: "DE-BY" };
 const sevenHours = {
   minutes: [420, 420, 420, 420, 420, 0, 0] as const,
-  bankHolidayCalendar: "england_and_wales",
+  bankHolidayCalendar: "GB-ENG",
 };

@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
+import { expect } from "vitest";
 
 import type { Browser } from "./browser";
 import type { TestEnv } from "./testEnv";
 
-export async function registerAgentClient(env: TestEnv, name: string): Promise<string> {
+export async function registerAgentClient(
+  env: Pick<TestEnv, "url">,
+  name: string,
+): Promise<string> {
   const response = await fetch(`${env.url}/api/auth/oauth2/register`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -22,7 +26,7 @@ export async function registerAgentClient(env: TestEnv, name: string): Promise<s
 }
 
 export async function connectAgent(
-  env: TestEnv,
+  env: Pick<TestEnv, "url">,
   browser: Browser,
   options: { clientId: string; scope?: string; resource?: string },
 ): Promise<{ accessToken: string; refreshToken: string; scope: string }> {
@@ -49,7 +53,7 @@ export async function connectAgent(
 }
 
 export async function authorizeAgent(
-  env: TestEnv,
+  env: Pick<TestEnv, "url">,
   browser: Browser,
   {
     clientId,
@@ -87,7 +91,7 @@ export async function authorizeAgent(
 }
 
 export function exchangeAgentCode(
-  env: TestEnv,
+  env: Pick<TestEnv, "url">,
   {
     clientId,
     code,
@@ -110,7 +114,7 @@ export function exchangeAgentCode(
 }
 
 export function refreshAgent(
-  env: TestEnv,
+  env: Pick<TestEnv, "url">,
   {
     clientId,
     refreshToken,
@@ -127,6 +131,37 @@ export function refreshAgent(
       resource,
     }),
   });
+}
+
+/** A tool call's result, as the MCP server answers it on the JSON-RPC `result` path. */
+export interface McpToolResult {
+  isError?: boolean;
+  content?: { type: string; text?: string }[];
+  structuredContent?: unknown;
+}
+
+export async function toolResultOf(response: Response): Promise<McpToolResult> {
+  const { result } = (await response.json()) as { result: McpToolResult };
+  return result;
+}
+
+/**
+ * Asserts a tool call failed as invalid arguments: names the tool and each unsupported key,
+ * points at `tools/list`, and echoes none of the submitted values.
+ */
+export function expectUnsupportedArguments(
+  result: McpToolResult,
+  tool: string,
+  unsupported: readonly string[],
+  submitted: readonly unknown[] = [],
+): void {
+  expect(result).toMatchObject({ isError: true, content: [{ type: "text" }] });
+  expect(result.structuredContent).toBeUndefined();
+  const text = result.content?.[0]?.text ?? "";
+  expect(text).toContain(tool);
+  for (const key of unsupported) expect(text).toMatch(fieldNameToken(key));
+  expect(text).toContain("tools/list");
+  for (const value of submitted) expect(text).not.toContain(String(value));
 }
 
 export function callMcpTool(
@@ -160,7 +195,7 @@ export function callMcpMethod(
  * endpoint answers with the redirect as JSON, as it does for a page's fetch.
  */
 export async function authorize(
-  env: TestEnv,
+  env: Pick<TestEnv, "url">,
   browser: Browser,
   params: URLSearchParams,
 ): Promise<URL> {
@@ -168,4 +203,9 @@ export async function authorize(
   assert.equal(response.status, 200);
   const { url } = (await response.json()) as { url: string };
   return new URL(url, env.url);
+}
+
+/** A field name that is not part of a longer identifier. */
+function fieldNameToken(key: string): RegExp {
+  return new RegExp(`(?<![\\w$])${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w$])`);
 }

@@ -22,9 +22,6 @@ export type DispatchListener = (
 
 const originTabs = new AsyncLocalStorage<string>();
 
-/** The header a browser tab names itself in, as its live stream does in its `tab` parameter. */
-export const TAB_HEADER = "x-broccoli-tab";
-
 /** The tab id a request names, or null when it names none or something no tab id looks like. */
 export function tabOf(value: unknown): string | null {
   return typeof value === "string" && /^[\w-]{1,64}$/.test(value) ? value : null;

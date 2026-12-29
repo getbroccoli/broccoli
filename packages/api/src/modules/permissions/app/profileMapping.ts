@@ -23,6 +23,7 @@ export function listedCustomProfile({
     active,
     grants: added,
     codeGrants: [],
+    coreGrants: [],
     operations: operationsAdded,
     codeOperations: [],
     updatedAt: updatedAt.toISOString(),

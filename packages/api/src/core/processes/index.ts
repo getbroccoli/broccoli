@@ -22,6 +22,7 @@ export {
   menuProblem,
   moduleProcessFieldUses,
   pageRecordChecks,
+  stateFieldProblem,
   UNREACHED,
   withToday,
   FROM_EVENT,
@@ -32,19 +33,28 @@ export {
 
 // Public types.
 export type {
+  ApprovalDecisionService,
+  ApprovalTaskDecision,
   ProcessActionRegistration,
   ProcessActionRegistrations,
   ProcessActions,
+  ProcessRunDetails,
   ProcessService,
 } from "./app";
-import type { TaskService } from "../tasks";
+import {
+  createTaskDecisionItemsLoader,
+  type TaskDecisionItemsLoader,
+  type TaskService,
+} from "../tasks";
 import type { BuiltInModuleManifest } from "../moduleManifest";
 import type { ReadTaskApprovalRecords } from "./ports";
 export type {
   PeoplePort,
+  ReadApprovalItemIds,
   ReadTaskApprovalRecords,
   RunSubject,
   TaskApprovalRecord,
+  TaskApprovalRecordView,
   WorkingCalendarsPort,
 } from "./ports";
 export type {
@@ -65,16 +75,24 @@ export function processesModule({
   manualProcesses,
   tasks,
   readTaskApprovalRecords,
+  decisionItems = createTaskDecisionItemsLoader(processes.readTaskDecisionItems),
 }: Pick<ModuleDependencies, "logger"> & {
   processes: ProcessService;
   manualProcesses: ManualProcessService;
   tasks: TaskService;
   readTaskApprovalRecords: ReadTaskApprovalRecords;
+  decisionItems?: TaskDecisionItemsLoader;
 }): BuiltInModuleManifest {
   return {
     name: "processes",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
-    resolvers: createResolvers(processes, manualProcesses, tasks, readTaskApprovalRecords),
+    resolvers: createResolvers(
+      processes,
+      manualProcesses,
+      tasks,
+      readTaskApprovalRecords,
+      decisionItems,
+    ),
     jobs: {
       ...startDueRunsJob({ processes, logger }),
       ...cancelIdleRunsJob({ manualProcesses, logger }),

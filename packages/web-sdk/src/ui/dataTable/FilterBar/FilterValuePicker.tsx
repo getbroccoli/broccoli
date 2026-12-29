@@ -1,17 +1,25 @@
-import { type ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 
-import { formatCalendarDate } from "../../../format";
 import { Checkbox } from "../../checkbox";
-import { DatePicker } from "../../date-picker";
+import { cn } from "../../class-names";
+import { CalendarDayPicker, DatePicker } from "../../date-picker";
 import { Input } from "../../input";
 import { Popover, PopoverContent, PopoverTrigger } from "../../popover";
-import type { FilterChip, FilterField } from "../filterChips";
+import {
+  filterChipValueText,
+  filterOptionLabelOf,
+  type FilterChip,
+  type FilterField,
+} from "../filterChips";
+import { FILTER_MENU_EDGE } from "./filterMenuEdge";
 import type { FilterBarText, FilterLinkPickerProps, FilterPersonPickerProps } from "./FilterBar";
 
 type Props = {
   field: FilterField;
   chip: FilterChip;
   draft: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onChange: (value: unknown) => void;
   text: FilterBarText;
   renderPersonPicker?: (props: FilterPersonPickerProps) => ReactNode;
@@ -23,38 +31,31 @@ export function FilterValuePicker({
   field,
   chip,
   draft,
+  open,
+  onOpenChange,
   onChange,
   text,
   renderPersonPicker,
   personLabel,
   renderLinkPicker,
 }: Props) {
+  const trigger = useRef<HTMLButtonElement>(null);
   const { value, operator } = chip;
   const values: unknown[] = Array.isArray(value) ? value : [];
-  const ids =
-    operator === "isAnyOf" ? values.filter((item): item is string => typeof item === "string") : [];
+  const ids = takesList(operator)
+    ? values.filter((item): item is string => typeof item === "string")
+    : [];
   const labels = ids.map((id) => {
     const option = field.options?.find((item) => item.id === id);
     return {
       id,
-      label: option?.label ?? personLabel?.(id) ?? text.unavailable,
+      label: filterOptionLabelOf(field, id, text.unavailable, personLabel),
       className: option?.className,
+      loading: option?.loading,
     };
   });
-  const format = (scalar: unknown) =>
-    field.kind === "date" && typeof scalar === "string"
-      ? formatCalendarDate(scalar)
-      : inputText(scalar);
-  const shown =
-    operator === "between"
-      ? values.some((bound) => bound != null)
-        ? `${format(values[0]) || text.select} – ${format(values[1]) || text.select}`
-        : text.select
-      : field.kind === "boolean" && value !== null
-        ? value
-          ? text.yes
-          : text.no
-        : format(value);
+  const picksOneDate = field.kind === "date" && operator !== "between";
+  const shown = filterChipValueText(field, operator, value, text, personLabel);
   const input = (label: string, scalar: unknown, change: (value: unknown) => void) =>
     field.kind === "date" ? (
       <DatePicker
@@ -76,23 +77,38 @@ export function FilterValuePicker({
     );
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger
-        className="flex min-w-0 items-center gap-1 truncate border-l border-border px-2 py-1 font-medium hover:bg-muted/40"
-        aria-label={`${field.label}: ${(operator === "isAnyOf" ? labels.map(({ label }) => label).join(", ") : shown) || text.select}`}
+        ref={trigger}
+        className="flex min-w-0 items-center gap-1 border-l border-border px-2 py-1 font-medium hover:bg-muted/40"
+        aria-label={`${field.label}: ${(takesList(operator) ? labels.map(({ label }) => label).join(", ") : shown) || text.select}`}
       >
-        {operator === "isAnyOf"
+        {takesList(operator)
           ? labels.length
-            ? labels.map(({ id, label, className }, index) => (
-                <span key={id} className="truncate">
-                  <span className={className}>{label}</span>
+            ? labels.map(({ id, label, className, loading }, index) => (
+                <span key={id}>
+                  {loading ? (
+                    <span
+                      aria-hidden
+                      className="inline-block h-2.5 w-14 animate-pulse rounded bg-muted-foreground/25 align-middle motion-reduce:animate-none"
+                    />
+                  ) : (
+                    <span className={className}>{label}</span>
+                  )}
                   {index < labels.length - 1 && ", "}
                 </span>
               ))
             : text.select
           : shown || text.select}
       </PopoverTrigger>
-      <PopoverContent align="start" className="max-w-[90vw]" aria-label={field.label}>
+      <PopoverContent
+        align="start"
+        collisionPadding={FILTER_MENU_EDGE}
+        className={cn("max-w-[calc(100vw-3.25rem)]", picksOneDate && "w-auto p-0")}
+        aria-label={field.label}
+        // Escape goes back to the chip, even one just added; a click elsewhere keeps its own focus.
+        finalFocus={(closedWith) => (closedWith === "keyboard" ? trigger.current : false)}
+      >
         {field.kind === "choice" || field.kind === "labels" ? (
           <ChoiceOptions options={field.options} ids={ids} onChange={onChange} />
         ) : field.kind === "person" ? (
@@ -113,6 +129,16 @@ export function FilterValuePicker({
               </button>
             ))}
           </div>
+        ) : picksOneDate ? (
+          <CalendarDayPicker
+            value={inputText(value)}
+            onPick={(day) => {
+              onChange(day || null);
+              onOpenChange(false);
+              trigger.current?.focus();
+            }}
+            autoFocus
+          />
         ) : operator === "between" ? (
           <>
             {input(text.from, values[0], (next) => onChange([next, values[1]]))}
@@ -124,6 +150,11 @@ export function FilterValuePicker({
       </PopoverContent>
     </Popover>
   );
+}
+
+/** Whether the operator picks a list of values, like is any of and is not any of. */
+function takesList(operator: FilterChip["operator"]): boolean {
+  return operator === "isAnyOf" || operator === "notAnyOf";
 }
 
 function NumberBound({

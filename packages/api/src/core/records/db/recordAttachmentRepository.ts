@@ -1,4 +1,5 @@
-import { and, asc, eq, gt, inArray } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, ne } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 import type { KeysetRow } from "@getbroccoli/sdk/db";
@@ -25,6 +26,11 @@ export interface RecordAttachmentRepository {
     recordType: RecordType,
     recordIds: readonly string[],
   ): Promise<StoredRecordAttachment[]>;
+  /** Each file of these records with every file of another record of its type that has its hash. */
+  findSameFiles(
+    recordType: RecordType,
+    recordIds: readonly string[],
+  ): Promise<{ file: AttachmentAge; other: AttachmentAge }[]>;
   /** Matches the requested attachments belonging to this record. */
   findForRecordByIds(
     recordType: RecordType,
@@ -33,6 +39,8 @@ export interface RecordAttachmentRepository {
   ): Promise<StoredRecordAttachment[]>;
   /** The attachment with this id, or null. */
   findById(id: string): Promise<StoredRecordAttachment | null>;
+  /** The ids of this type's records that have attachments, each once. */
+  findRecordIds(recordType: RecordType): Promise<string[]>;
   /** Deletes the attachment and returns it, or null when it is already gone. */
   deleteById(id: string): Promise<StoredRecordAttachment | null>;
   /** Deletes these records' attachments and returns them, for deleting their files too. */
@@ -50,6 +58,7 @@ export interface NewRecordAttachment {
   name: string;
   sizeBytes: number;
   mimeType: string;
+  sha256: string;
   addedBy: HistoryAuthor;
   addedAt: Date;
 }
@@ -58,6 +67,9 @@ export interface NewRecordAttachment {
 export interface StoredRecordAttachment extends RecordAttachment {
   fileId: string;
 }
+
+/** Whose attachment it is and since when: what decides who may see it. */
+export type AttachmentAge = Pick<StoredRecordAttachment, "recordId" | "addedAt">;
 
 /** An attachment's sort values in a cursor: its id. */
 export type AttachmentSortValues = [string];
@@ -68,6 +80,8 @@ export const ATTACHMENT_SORT_VALUES = z.tuple([z.uuid()]);
 export interface RecordAttachmentPageQuery {
   recordType: RecordType;
   recordId: string;
+  /** Leaves out attachments added before it. */
+  since?: Date;
   after: AttachmentSortValues | null;
   limit: number;
 }
@@ -86,6 +100,7 @@ export function recordAttachmentRepository(db: Orm | Tx): RecordAttachmentReposi
           name: attachment.name,
           sizeBytes: attachment.sizeBytes,
           mimeType: attachment.mimeType,
+          sha256: attachment.sha256,
           addedByKind: lowercase(attachment.addedBy.kind),
           addedById: attachment.addedBy.id,
           addedAt: attachment.addedAt,
@@ -94,7 +109,7 @@ export function recordAttachmentRepository(db: Orm | Tx): RecordAttachmentReposi
       return toStored(row!);
     },
 
-    findPage: async ({ recordType, recordId, after, limit }) => {
+    findPage: async ({ recordType, recordId, since, after, limit }) => {
       const rows = await orm()
         .select()
         .from(recordAttachments)
@@ -102,6 +117,7 @@ export function recordAttachmentRepository(db: Orm | Tx): RecordAttachmentReposi
           and(
             eq(recordAttachments.recordType, recordType),
             eq(recordAttachments.recordId, recordId),
+            since ? gte(recordAttachments.addedAt, since) : undefined,
             after ? gt(recordAttachments.id, after[0]) : undefined,
           ),
         )
@@ -128,6 +144,32 @@ export function recordAttachmentRepository(db: Orm | Tx): RecordAttachmentReposi
       return rows.map(toStored);
     },
 
+    findSameFiles: async (recordType, recordIds) => {
+      if (recordIds.length === 0) return [];
+      const other = alias(recordAttachments, "other");
+      return orm()
+        .select({
+          file: { recordId: recordAttachments.recordId, addedAt: recordAttachments.addedAt },
+          other: { recordId: other.recordId, addedAt: other.addedAt },
+        })
+        .from(recordAttachments)
+        .innerJoin(
+          other,
+          and(
+            eq(other.sha256, recordAttachments.sha256),
+            eq(other.recordType, recordAttachments.recordType),
+            ne(other.recordId, recordAttachments.recordId),
+          ),
+        )
+        .where(
+          and(
+            eq(recordAttachments.recordType, recordType),
+            inArray(recordAttachments.recordId, [...recordIds]),
+          ),
+        )
+        .orderBy(asc(recordAttachments.recordId), asc(other.recordId));
+    },
+
     findForRecordByIds: async (recordType, recordId, ids) => {
       if (ids.length === 0) return [];
       const rows = await orm()
@@ -149,6 +191,14 @@ export function recordAttachmentRepository(db: Orm | Tx): RecordAttachmentReposi
         .from(recordAttachments)
         .where(eq(recordAttachments.id, id));
       return row ? toStored(row) : null;
+    },
+
+    findRecordIds: async (recordType) => {
+      const rows = await orm()
+        .selectDistinct({ recordId: recordAttachments.recordId })
+        .from(recordAttachments)
+        .where(eq(recordAttachments.recordType, recordType));
+      return rows.map(({ recordId }) => recordId);
     },
 
     deleteById: async (id) => {
@@ -186,6 +236,7 @@ function toStored(row: RecordAttachmentRow): StoredRecordAttachment {
     name: row.name,
     sizeBytes: row.sizeBytes,
     mimeType: row.mimeType,
+    sha256: row.sha256,
     addedBy: { kind: uppercase<AuthorKind>(row.addedByKind), id: row.addedById },
     addedAt: row.addedAt,
     url: recordAttachmentUrl(row.id),

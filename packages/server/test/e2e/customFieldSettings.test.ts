@@ -8,6 +8,9 @@ import {
   type TestEnv,
 } from "#test/support";
 
+/** The fields Expenses adds to people in every build here. */
+const expensesFields = [{ id: "expenses.supplierCode" }, { id: "expenses.payrollNumber" }];
+
 test("an admin adds T-shirt size to people, sets it, sorts by it and makes it inactive", async ({
   env,
 }) => {
@@ -25,7 +28,7 @@ test("an admin adds T-shirt size to people, sets it, sorts by it and makes it in
             module: "custom",
             label: "T-shirt size",
             type: "CHOICE",
-            position: 10,
+            position: 12,
             inList: true,
             active: true,
             addedInSettings: true,
@@ -71,7 +74,12 @@ test("an admin adds T-shirt size to people, sets it, sorts by it and makes it in
 
   const read = await admin.graphql(readEmployee, { id: zoe.id });
   expect(await read.json()).toEqual({
-    data: { employee: { fields: [], history: { edges: [{ node: line }] } } },
+    data: {
+      employee: {
+        fields: expensesFields.map((field) => ({ field })),
+        history: { edges: [{ node: line }] },
+      },
+    },
   });
 });
 
@@ -172,7 +180,10 @@ test("an admin lists record types, then creates, updates and deletes a field", a
   expect(await fields.json()).toMatchObject({
     data: {
       customFieldRecords: expect.arrayContaining([
-        { recordType: "employee", fields: [] },
+        {
+          recordType: "employee",
+          fields: expensesFields,
+        },
       ]) as unknown,
     },
   });
@@ -189,12 +200,16 @@ test("an admin adds a sensitive field to people and is refused one on tasks", as
   });
 
   const records = await admin.graphql(`{
-    customFieldRecords { recordType permissionObject fields { sensitive } }
+    customFieldRecords { recordType permissionObject fields { id sensitive } }
   }`);
   expect(await records.json()).toMatchObject({
     data: {
       customFieldRecords: expect.arrayContaining([
-        { recordType: "employee", permissionObject: "employee", fields: [{ sensitive: true }] },
+        {
+          recordType: "employee",
+          permissionObject: "employee",
+          fields: expect.arrayContaining([{ id: "custom.salaryBand", sensitive: true }]) as unknown,
+        },
         { recordType: "task", permissionObject: null, fields: [] },
       ]) as unknown,
     },

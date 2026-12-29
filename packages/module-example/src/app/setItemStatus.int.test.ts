@@ -39,7 +39,12 @@ test("the assignee sets the item status with their history attribution and a com
       },
     },
   ]);
-  expect(example.events).toEqual([{ payload: { itemId, fields: ["status"] }, status: "done" }]);
+  expect(example.events).toEqual([
+    {
+      payload: { itemId, fields: ["status"], oldStatus: "active", newStatus: "done" },
+      status: "done",
+    },
+  ]);
 });
 
 test("a coordinator can set the status of another assignee's item", async ({ orm, seed }) => {
@@ -65,6 +70,27 @@ test("an employee cannot set the status of an item they cannot read", async ({ o
   expect(await itemRepository(orm).findByIds([itemId])).toMatchObject([{ status: "planned" }]);
   expect(await example.history(itemId)).toEqual([]);
   expect(example.events).toEqual([]);
+});
+
+test("a Coordinator cannot set the status of another assignee's unshared item", async ({
+  orm,
+  seed,
+}) => {
+  const example = await itemStatusAction(orm, seed);
+  const coordinator = signedIn(orm, {
+    employeeId: (await seed.employee()).id,
+    grants: example.coordinatorGrants,
+  });
+  const itemId = await seedItem(orm, {
+    reference: "I-1",
+    assigneeId: example.assigneeId,
+    shared: "false",
+  });
+
+  await expect(example.setStatus(itemId, "active", coordinator)).rejects.toMatchObject({
+    code: "NOT_FOUND",
+  });
+  expect(await itemRepository(orm).findByIds([itemId])).toMatchObject([{ status: "planned" }]);
 });
 
 test("setting the same status leaves history and events empty", async ({ orm, seed }) => {

@@ -7,8 +7,9 @@ import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk
 
 import { parseRasterImage, type RasterImage } from "../../../utils";
 import { createEmployeeSetupService } from "../../employees";
+import { permissionProfilesRepository } from "../../../core/security";
 import type { TaskService } from "../../../core/tasks";
-import { type DemoTask, demoPeople, demoTasks } from "../domain";
+import { type DemoTask, DEMO_PEOPLE_PARTNER, demoPeople, demoTasks } from "../domain";
 
 const employeeSetup = createEmployeeSetupService();
 
@@ -51,13 +52,16 @@ export function createDemoFillService({
   };
 }
 
-/** Reads the bundled avatars and returns the sample roster's usual setup, including managers. */
+/**
+ * Reads the bundled avatars and returns the sample roster's usual setup, including managers, which
+ * also writes the demo company's People Partner profile.
+ */
 export async function prepareDemoPeople(today = todayInUtc()) {
   const people = demoPeople(today);
   const avatars = await readAvatars(people.map(({ key }) => key));
   const ctx = PrincipalSecurityContext.system();
-  return (tx: Tx) =>
-    employeeSetup.createDemoEmployees(
+  return async (tx: Tx) => {
+    const idsByEmail = await employeeSetup.createDemoEmployees(
       ctx,
       tx,
       people.map(({ employee, managerEmail, locationName, isOwner }, index) => ({
@@ -69,6 +73,9 @@ export async function prepareDemoPeople(today = todayInUtc()) {
       })),
       { kind: "ADDED_WITH_DEMO" },
     );
+    if (idsByEmail) await addDemoPeoplePartnerProfile(tx);
+    return idsByEmail;
+  };
 }
 
 async function addDemoTasks(
@@ -88,6 +95,20 @@ async function addDemoTasks(
       askedByEmployeeId: idsByEmail.get(askedByEmail)!,
     });
   }
+}
+
+/**
+ * Writes the demo's People Partner profile with nobody holding it: a self-hosted demo signs in only
+ * the owner, and a sandbox gives it to the HR person.
+ */
+async function addDemoPeoplePartnerProfile(tx: Tx) {
+  await permissionProfilesRepository(tx).insert({
+    key: DEMO_PEOPLE_PARTNER.key,
+    label: DEMO_PEOPLE_PARTNER.label,
+    description: DEMO_PEOPLE_PARTNER.description,
+    added: [...DEMO_PEOPLE_PARTNER.grants],
+    operationsAdded: [],
+  });
 }
 
 /** The shipped avatars are 256 px WebP files of about 10 KB. */

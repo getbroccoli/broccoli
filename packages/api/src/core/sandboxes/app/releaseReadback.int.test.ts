@@ -10,7 +10,6 @@ import {
   sandboxTest as test,
   seedBuildApproval,
   SETUP_HOLDER,
-  signedIn,
   SYSTEM,
   testLiveImage,
 } from "#test/support";
@@ -20,17 +19,12 @@ const digest = "sha256:" + "a".repeat(64);
 const next = "sha256:" + "b".repeat(64);
 const unavailable = "This installation cannot release builds.";
 
-test("requires the owner's own session for the release overview and the effective live build", async ({
+test("requires the owner's own identity for the release overview and the effective live build", async ({
   live,
   orm,
 }) => {
   const approvals = createBuildApprovals({ ...live.dependencies, ...testLiveImage });
-  const reader = signedIn(orm, {
-    profiles: ["OWNER"],
-    employeeId: null,
-    agentConnection: { id: randomUUID(), scopes: ["broccoli:read"] },
-  });
-  for (const ctx of [ADMIN, EMPLOYEE, SETUP_HOLDER, SYSTEM, live.agent, reader]) {
+  for (const ctx of [ADMIN, EMPLOYEE, SETUP_HOLDER, SYSTEM]) {
     await expect(approvals.releaseReadback(ctx)).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(approvals.liveBuild(ctx)).rejects.toMatchObject({ code: "FORBIDDEN" });
   }
@@ -39,6 +33,12 @@ test("requires the owner's own session for the release overview and the effectiv
     code: "FORBIDDEN",
     message: "Stop acting as someone else to do this.",
   });
+});
+
+test("an owner's agent reads the release overview the owner reads", async ({ live }) => {
+  const approvals = createBuildApprovals({ ...live.dependencies, ...testLiveImage });
+
+  expect(await approvals.releaseReadback(live.agent)).toMatchObject({ confirmed: null });
 });
 
 test.for(["pending", "latest"])(

@@ -17,6 +17,16 @@ it("names the field of a flat object's refused value", () => {
   expect(fieldErrorsOf(issues)).toEqual([{ field: "name", code: "too_small" }]);
 });
 
+it("carries the message the module wrote for the refused value", () => {
+  const issues = issuesOf(z.strictObject({ name: z.string().max(3, "Keep it short.") }), {
+    name: "long",
+  });
+
+  expect(fieldErrorsOf(issues)).toEqual([
+    { field: "name", code: "too_big", message: "Keep it short." },
+  ]);
+});
+
 it("names the field inside the one union branch whose keys match", () => {
   const issues = issuesOf(ONE_FIELD, { itemId: ITEM_ID, status: "" });
 
@@ -41,5 +51,5 @@ it("names a nested path with dots", () => {
 });
 
 function issuesOf(schema: z.ZodType, values: unknown) {
-  return schema.safeParse(values).error?.issues ?? [];
+  return schema.safeParse(values, { error: () => "" }).error?.issues ?? [];
 }

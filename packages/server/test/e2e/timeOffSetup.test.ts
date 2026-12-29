@@ -12,7 +12,6 @@ test("the setup holder can read time off choices and ask for a location's calend
   const response = await browser.graphql(`query {
     timeOffSetup {
       annualLeavePolicies { key name daysForFiveDayWeek bankHolidaysOnTop }
-      bankHolidayCalendars { calendar countThisYear }
     }
     locationCalendarSuggestions(locationNames: ["Glasgow"]) { locationName bankHolidayCalendar unsure }
   }`);
@@ -27,7 +26,6 @@ test("the setup holder can read time off choices and ask for a location's calend
           daysForFiveDayWeek: number;
           bankHolidaysOnTop: boolean;
         }[];
-        bankHolidayCalendars: { calendar: string; countThisYear: number }[];
       };
     };
   };
@@ -52,18 +50,10 @@ test("the setup holder can read time off choices and ask for a location's calend
       bankHolidaysOnTop: false,
     },
   ]);
-  expect(body.data.timeOffSetup.bankHolidayCalendars).toHaveLength(3);
-  expect(body.data.timeOffSetup.bankHolidayCalendars).toEqual(
-    expect.arrayContaining([
-      { calendar: "ENGLAND_AND_WALES", countThisYear: expect.any(Number) as unknown },
-      { calendar: "SCOTLAND", countThisYear: expect.any(Number) as unknown },
-      { calendar: "NORTHERN_IRELAND", countThisYear: expect.any(Number) as unknown },
-    ]),
-  );
   expect(body).toMatchObject({
     data: {
       locationCalendarSuggestions: [
-        { locationName: "Glasgow", bankHolidayCalendar: "SCOTLAND", unsure: false },
+        { locationName: "Glasgow", bankHolidayCalendar: "GB-SCT", unsure: false },
       ],
     },
   });

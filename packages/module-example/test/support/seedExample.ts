@@ -14,9 +14,14 @@ export async function seedItem(
   orm: Orm,
   input: Pick<
     typeof exampleItems.$inferInsert,
-    "reference" | "date" | "assigneeId" | "coordinatorId" | "assetId" | "notes"
+    "reference" | "date" | "assigneeId" | "coordinatorId" | "assetId" | "locationId" | "notes"
   > &
-    Partial<Pick<typeof exampleItems.$inferInsert, "status" | "points" | "memberIds">>,
+    Partial<
+      Pick<
+        typeof exampleItems.$inferInsert,
+        "status" | "points" | "memberIds" | "costMinor" | "costCurrency" | "shared"
+      >
+    >,
 ): Promise<string> {
   const [item] = await orm
     .insert(exampleItems)

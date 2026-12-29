@@ -1,0 +1,4 @@
+ALTER TABLE "expense_categories" DROP CONSTRAINT "expense_categories_limit_action_known";--> statement-breakpoint
+ALTER TABLE "expense_lines" ADD COLUMN "pays_minor" bigint;--> statement-breakpoint
+ALTER TABLE "expense_categories" ADD CONSTRAINT "expense_categories_limit_action_known" CHECK ("expense_categories"."limit_action" is null or "expense_categories"."limit_action" in ('warn', 'pay_up_to_limit', 'block'));--> statement-breakpoint
+ALTER TABLE "expense_lines" ADD CONSTRAINT "expense_lines_pays_less" CHECK ("expense_lines"."pays_minor" >= 0 and "expense_lines"."pays_minor" < "expense_lines"."amount_minor");

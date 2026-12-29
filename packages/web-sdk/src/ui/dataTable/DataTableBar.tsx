@@ -1,7 +1,8 @@
+import { ArrowCounterClockwise } from "@phosphor-icons/react";
 import type { ComponentProps, ReactNode } from "react";
 
 import { t } from "../../copy";
-import { DropdownMenuItem } from "../dropdown-menu";
+import { DropdownMenuItem, DropdownMenuSeparator } from "../dropdown-menu";
 
 import { ColumnsMenu } from "./ColumnsMenu";
 import type { ColumnsState } from "./tableColumns";
@@ -11,7 +12,7 @@ type Props = {
   bulkBar: ReactNode;
   /** The rows reload, so the bulk bar's actions wait. */
   bulkDisabled: boolean;
-  toolbar: ReactNode;
+  toolbar: ReactNode | ((actions: ReactNode) => ReactNode);
   toolbarEnd: ReactNode;
   menu: ReactNode;
   /** The columns a person may choose, when the table offers Columns. */
@@ -40,12 +41,14 @@ export function DataTableBar({
   }
   const menuItems = (columns || menu) && (
     <>
+      {menu}
+      {menu && columns && <DropdownMenuSeparator />}
       {columns && (
         <DropdownMenuItem onClick={() => onColumnsChange(undefined)}>
+          <ArrowCounterClockwise aria-hidden />
           {t("table.resetColumns")}
         </DropdownMenuItem>
       )}
-      {menu}
     </>
   );
   if (!toolbar && !toolbarEnd && !menuItems) return null;

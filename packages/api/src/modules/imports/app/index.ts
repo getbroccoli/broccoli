@@ -1,10 +1,8 @@
-import type { Tx } from "@getbroccoli/sdk/db";
 import type { JobQueue } from "@getbroccoli/sdk/jobs";
 import type { ModuleDependencies, SetupPart } from "@getbroccoli/sdk/module";
-import type { SecurityContext } from "@getbroccoli/sdk/security";
 import type { Decisions } from "@getbroccoli/sdk/ai";
 
-import type { OriginalFileReader } from "../../../core/instance";
+import type { ClearWorkspace, OriginalFileReader } from "../../../core/instance";
 import { createEmployeeChoiceService, type EmployeeChoiceService } from "./employeeChoiceService";
 import { createFileSourceService, type FileSourceService } from "./fileSourceService";
 import {
@@ -65,7 +63,7 @@ export function createImportServices({
   prepareDemoFill,
   invites,
   setupParts,
-  deleteAllEmployees,
+  clearWorkspace,
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
   slack: ImportSlack;
   decisions: Decisions;
@@ -75,7 +73,7 @@ export function createImportServices({
   invites: SetupInvites;
   /** The setup parts of the modules the build runs. */
   setupParts: readonly SetupPart[];
-  deleteAllEmployees: (ctx: SecurityContext, tx: Tx) => Promise<void>;
+  clearWorkspace: ClearWorkspace;
 }): ImportServices {
   const readUpload = createUploadReader();
   return {
@@ -85,7 +83,7 @@ export function createImportServices({
       logger,
       invites,
       setupParts,
-      deleteAllEmployees,
+      clearWorkspace,
     }),
     ...createImportLifecycleService({ transact, logger }),
     ...createImportDemoService({ transact, prepareDemoFill }),

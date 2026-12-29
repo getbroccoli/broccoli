@@ -11,7 +11,7 @@ it("giving HR Act as on Everyone lists one Act as risk named Act as everyone, wi
   expect(risks).toEqual([{ kind: "ACT_AS", object: "employee", scope: "all" }]);
   expect(riskLabel(risks[0]!, OBJECTS)).toEqual({
     name: "Act as everyone",
-    why: "use Broccoli as any person who holds no profile they lack.",
+    why: "use Broccoli as anyone whose profiles they also have.",
   });
 });
 
@@ -36,7 +36,7 @@ it("names Act as on All reports by its grant line, without why", () => {
   const risk = { kind: "ACT_AS" as const, object: "employee", scope: "all_reports" as const };
 
   expect(riskLabel(risk, OBJECTS)).toEqual({
-    name: "Profiles: Act as · All reports",
+    name: "People: Act as · All reports",
     why: null,
   });
 });
@@ -105,7 +105,7 @@ it("a sensitive field ticked for View at All reports is a risk", () => {
     },
   ]);
   expect(riskLabel(risks[0]!, OBJECTS)).toEqual({
-    name: "Profiles: National Insurance number (sensitive) · View · All reports",
+    name: "People: National Insurance number (sensitive) · View · All reports",
     why: null,
   });
 });
@@ -166,14 +166,14 @@ it("Reset to built-in on an Admin without Manage permissions is a risk", () => {
   expect(profileRisks(edited, reset)).toEqual([{ kind: "MANAGE_PERMISSIONS" }]);
 });
 
-it("a new profile with Delete on people lists it, named Profiles: Delete · Direct reports", () => {
+it("a new profile with Delete on people lists it, named People: Delete · Direct reports", () => {
   const draft = { grants: [grant(["delete"], "direct_reports")], operations: [] };
 
   const risks = profileRisks(NEW_PROFILE, draft);
 
   expect(risks).toEqual([{ kind: "DELETE_PEOPLE", scope: "direct_reports" }]);
   expect(riskLabel(risks[0]!, OBJECTS)).toEqual({
-    name: "Profiles: Delete · Direct reports",
+    name: "People: Delete · Direct reports",
     why: null,
   });
 });
@@ -209,6 +209,38 @@ it.for([1, 0])("deactivating a custom profile %i people hold is no risk", (peopl
 it("activating a profile is no risk", () => {
   expect(deactivationRisk({ key: "ADMIN", active: false, peopleCount: 5 })).toBe(null);
 });
+
+it("keeping a loaded restricted document grant is no risk", () => {
+  const loaded = { grants: [restrictedDocument({ category: ["certificates"] })], operations: [] };
+  const draft = {
+    grants: [restrictedDocument({ category: ["certificates"] })],
+    operations: [],
+  };
+
+  expect(profileRisks(loaded, draft)).toEqual([]);
+});
+
+it("removing a loaded restricted document grant is no risk", () => {
+  const loaded = { grants: [restrictedDocument({ category: ["certificates"] })], operations: [] };
+
+  expect(profileRisks(loaded, NEW_PROFILE)).toEqual([]);
+});
+
+it("changing a restriction value only is no risk", () => {
+  const loaded = { grants: [restrictedDocument({ category: ["certificates"] })], operations: [] };
+  const draft = { grants: [restrictedDocument({ category: ["contract"] })], operations: [] };
+
+  expect(profileRisks(loaded, draft)).toEqual([]);
+});
+
+function restrictedDocument(onlyRecords: Record<string, readonly string[]>) {
+  return {
+    object: "document",
+    actions: ["read"] as const,
+    scope: "all" as const,
+    onlyRecords,
+  };
+}
 
 function grant(
   actions: readonly ("read" | "update" | "delete" | "act_as")[],

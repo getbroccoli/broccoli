@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import { expect, inject, it, onTestFinished } from "vitest";
-import type { OptionalModule, OptionalModuleDependencies } from "@getbroccoli/api";
+import type { OptionalModule } from "@getbroccoli/api";
 import { timeOffModule } from "@getbroccoli/module-time-off";
-import { defineModule, SDK_VERSION } from "@getbroccoli/sdk/module";
+import { defineModule, SDK_VERSION, type ModuleCreateDependencies } from "@getbroccoli/sdk/module";
 
 import {
   connectDatabase,
@@ -320,7 +320,7 @@ function employeeModules() {
     version: "0.1.0",
     sdkRange: timeOffModule.sdkRange,
     dependsOn: ["employeeLookup"],
-    create(deps: OptionalModuleDependencies & { employeeLookup: EmployeeLookup }) {
+    create(deps: ModuleCreateDependencies & { employeeLookup: EmployeeLookup }) {
       created.push("employeeSummary");
       descriptions.push(deps.employeeLookup.describe("42"));
       return { name: "employeeSummary" };

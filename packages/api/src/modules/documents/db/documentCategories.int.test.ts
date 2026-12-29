@@ -1,43 +1,80 @@
-import { sql } from "@getbroccoli/sdk/db";
+import type { SQL } from "drizzle-orm";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { expect, inject, it, onTestFinished } from "vitest";
 
-import { expect, test } from "#test/support";
+import { sql, type Orm } from "@getbroccoli/sdk/db";
+import { coreMigrationsBefore, createEmptyTestDatabase, createLogger } from "#test/support";
 
-test("seeds the nine employee and two company categories with their sensitive flags and approval keys", async ({
-  orm,
-}) => {
-  const { rows } = await orm.execute(sql`
-    select key, name, kind, sensitive, approval_process_key, position
-    from document_categories order by position`);
+import { connectDatabase, CORE_JOURNAL_TABLE } from "../../../core/db";
 
-  expect(rows).toEqual([
-    row("contract", "Contract", "EMPLOYEE_DOCUMENTS", false, null, 1),
-    row("right_to_work", "Right to work", "EMPLOYEE_DOCUMENTS", true, null, 2),
-    row("identity", "Identity", "EMPLOYEE_DOCUMENTS", true, null, 3),
-    row("payslips", "Payslips", "EMPLOYEE_DOCUMENTS", false, null, 4),
-    row("fit_notes", "Fit notes", "EMPLOYEE_DOCUMENTS", true, null, 5),
-    row(
-      "certificates",
-      "Certificates and training",
-      "EMPLOYEE_DOCUMENTS",
-      false,
-      "manager_approval",
-      6,
-    ),
-    row("performance_review", "Performance review", "EMPLOYEE_DOCUMENTS", false, null, 7),
-    row("disciplinary", "Disciplinary and grievance", "EMPLOYEE_DOCUMENTS", true, null, 8),
-    row("other", "Other", "EMPLOYEE_DOCUMENTS", false, null, 9),
-    row("policies", "Policies", "COMPANY_DOCUMENTS", false, null, 10),
-    row("handbook", "Handbook", "COMPANY_DOCUMENTS", false, null, 11),
-  ]);
+it("starts a new company without document categories", async () => {
+  const database = await databaseBeforeSetup();
+
+  await database.migrate([]);
+
+  expect(await categoryCount(database.orm)).toBe(0);
 });
 
-function row(
-  key: string,
-  name: string,
-  kind: string,
-  sensitive: boolean,
-  approvalProcessKey: string | null,
-  position: number,
-) {
-  return { key, name, kind, sensitive, approval_process_key: approvalProcessKey, position };
+it("keeps the categories of a company that has people", async () => {
+  const database = await databaseBeforeSetup();
+  await database.orm.execute(sql`
+    insert into employees (first_name, last_name, email)
+    values ('Ana', 'Silva', 'ana@example.com')`);
+
+  await database.migrate([]);
+
+  expect(await categoryCount(database.orm)).toBe(11);
+});
+
+const TRACES_OF_USE: [string, SQL][] = [
+  [
+    "documents",
+    sql`with file as (
+          insert into files (content, mime_type) values ('pdf', 'application/pdf') returning id)
+        insert into documents
+          (category, name, file_id, size_bytes, mime_type, added_at, updated_at)
+        select 'handbook', 'Handbook', id, 3, 'application/pdf', now(), now() from file`,
+  ],
+  [
+    "folders",
+    sql`insert into document_folders (category, name, created_at, updated_at)
+        values ('handbook', '2026', now(), now())`,
+  ],
+  [
+    "a changed category",
+    sql`insert into record_history (record_type, record_id, operation, author_kind, cause_kind, changes)
+        values ('document_category', 'payslips', 'updated', 'signed_in_user', 'edited_directly', '[]')`,
+  ],
+];
+
+it.for(TRACES_OF_USE)(
+  "keeps the categories of a company without people that has %s",
+  async ([, trace]) => {
+    const database = await databaseBeforeSetup();
+    await database.orm.execute(trace);
+
+    await database.migrate([]);
+
+    expect(await categoryCount(database.orm)).toBe(11);
+  },
+);
+
+/** A database from before a company chose its categories, when each started with eleven. */
+async function databaseBeforeSetup() {
+  const created = await createEmptyTestDatabase(inject("testRun"));
+  onTestFinished(() => created.drop());
+  const database = connectDatabase(created.url, createLogger("silent"));
+  onTestFinished(() => database.close());
+  await migrate(database.orm, {
+    migrationsFolder: coreMigrationsBefore("0072_"),
+    migrationsTable: CORE_JOURNAL_TABLE,
+  });
+  return database;
+}
+
+async function categoryCount(orm: Orm): Promise<number> {
+  const { rows } = await orm.execute<{ count: number }>(
+    sql`select count(*)::int as count from document_categories`,
+  );
+  return rows[0]!.count;
 }

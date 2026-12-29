@@ -8,6 +8,7 @@ import pg from "pg";
 
 import { type JournalCount, MigrationFailed, sqlStateOf } from "./migrationFailure";
 import { readJournalEntries, readLineage } from "./migrationLineage";
+import { anyModuleOff } from "./moduleOffJournals";
 import {
   type FreshMigrationJournal,
   MIGRATIONS_SCHEMA,
@@ -197,6 +198,9 @@ async function freshPackageJournals(
   return fresh;
 }
 
+/** The journals of the server's built-in modules, Time off, Expenses and Inventory. */
+const BUILT_IN_JOURNALS = ["time_off", "expenses", "inventory"].map((id) => `__${id}_migrations`);
+
 /** Checks journal ownership before trusted sandbox preparation writes migrations. */
 async function requireInstalledModuleJournals(
   db: NodePgDatabase,
@@ -214,13 +218,13 @@ async function requireInstalledModuleJournals(
     }
     owned.add(table);
   }
-  // Time off can be absent from an image even when it ran earlier as a built-in.
-  owned.add("__time_off_migrations");
+  // Built-in modules can be absent from an image even when they ran earlier.
+  for (const table of BUILT_IN_JOURNALS) owned.add(table);
   const { rows } = await db.execute<{ tablename: string }>(sql`
     select tablename from pg_catalog.pg_tables where schemaname = ${MIGRATIONS_SCHEMA}
   `);
   const missing = rows.find(({ tablename }) => !owned.has(tablename));
-  if (missing) {
+  if (missing && !(await anyModuleOff(db))) {
     throw new MigrationFailed({
       journal: missing.tablename,
       moduleId: undefined,

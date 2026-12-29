@@ -1,3 +1,4 @@
+import type { ReceiptReadResult } from "../receiptReading";
 import type { ApprovalFinishedPayload, ApprovalRequestedPayload } from "./approvalEvents";
 
 /**
@@ -9,6 +10,8 @@ export interface DomainEvents {
   "approvals.approval_requested": ApprovalRequestedPayload;
   /** An approval ended, published before the commit of the change that ended it. */
   "approvals.approval_finished": ApprovalFinishedPayload;
+  /** One receipt finished reading, or could not be read, after the job its caller queued. */
+  "files.receipt_read": { attachmentId: string } & ReceiptReadResult;
 }
 
 export type EventType = keyof DomainEvents;

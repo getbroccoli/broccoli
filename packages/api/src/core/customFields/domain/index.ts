@@ -21,6 +21,7 @@ export {
 } from "./customFieldChanges";
 export { parseCustomFieldValue } from "./customFieldValue";
 export { descriptionOfField } from "./descriptionOfField";
+export { shownRuleErrors, withValidShownRules } from "./shownRules";
 export {
   nextPosition,
   optionIds,

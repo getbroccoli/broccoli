@@ -29,6 +29,8 @@ export interface TaskRepository {
   saveFieldValues(id: string, fields: CustomFieldValues): Promise<Task>;
   /** Writes the task's status and the columns that follow it, its result among them. */
   saveStatus(task: Task): Promise<Task>;
+  /** Writes an open task's due date. */
+  saveDueDate(task: Pick<Task, "id" | "dueDate">): Promise<Task>;
   /**
    * The tasks the employee holds or asked for that are open, or that were done or cancelled
    * at or after `closedSince`.
@@ -40,6 +42,11 @@ export interface TaskRepository {
     recordType: string,
     recordIds: readonly string[],
   ): Promise<Task[]>;
+  /** Who holds each open task on these records, the first asked first. */
+  listOpenHoldersOnRecords(
+    recordType: string,
+    recordIds: readonly string[],
+  ): Promise<{ recordId: string; assigneeEmployeeId: string; since: Date }[]>;
   /** The open tasks of one type on one record, whoever holds them. */
   listOpenOnRecord(type: string, recordType: string, recordId: string): Promise<Task[]>;
 }
@@ -134,6 +141,15 @@ export function taskRepository(db: Orm | Tx): TaskRepository {
       return toTask(row!);
     },
 
+    async saveDueDate({ id, dueDate }) {
+      const [row] = await orm
+        .update(tasks)
+        .set({ dueDate, updatedAt: new Date() })
+        .where(eq(tasks.id, id))
+        .returning(TASK_COLUMNS);
+      return toTask(row!);
+    },
+
     async listForEmployee(employeeId, closedSince) {
       const rows = await orm
         .select(TASK_COLUMNS)
@@ -166,6 +182,26 @@ export function taskRepository(db: Orm | Tx): TaskRepository {
         )
         .orderBy(asc(tasks.dueDate), asc(tasks.id));
       return rows.map(toTask);
+    },
+
+    async listOpenHoldersOnRecords(recordType, recordIds) {
+      if (recordIds.length === 0) return [];
+      const rows = await orm
+        .select({
+          recordId: tasks.recordId,
+          assigneeEmployeeId: tasks.assigneeEmployeeId,
+          since: tasks.createdAt,
+        })
+        .from(tasks)
+        .where(
+          and(
+            eq(tasks.recordType, recordType),
+            inArray(tasks.recordId, [...recordIds]),
+            eq(tasks.status, "to_do"),
+          ),
+        )
+        .orderBy(asc(tasks.createdAt), asc(tasks.id));
+      return rows.flatMap(({ recordId, ...holder }) => (recordId ? [{ recordId, ...holder }] : []));
     },
 
     async listOpenOnRecord(type, recordType, recordId) {

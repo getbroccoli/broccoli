@@ -13,6 +13,7 @@ import { createResolvers } from "./graphql";
 
 // Public values.
 export { createCustomFieldsWithProfileHistory, createPermissionProfileService } from "./app";
+export { definedLabel } from "./domain";
 
 /** The workspace's permission profiles and the advanced editor's grid over them. */
 export function permissionsModule({

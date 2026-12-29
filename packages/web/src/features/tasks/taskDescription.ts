@@ -1,5 +1,5 @@
 import { type CustomField, customRecordFields } from "@/features/employees";
-import type { RecordDescription } from "@/features/records";
+import { dateText, type RecordDescription } from "@/features/records";
 import { t } from "@/i18n";
 
 /** A task's fields as its history shows them. */
@@ -19,6 +19,13 @@ export const TASK_DESCRIPTION: RecordDescription = {
       label: t("tasks.history.status"),
       editor: "text",
       format: (value) => STATUS_LABELS[value] ?? value,
+      historyOnly: true,
+    },
+    {
+      key: "dueDate",
+      label: t("tasks.history.dueDate"),
+      editor: "text",
+      format: dateText,
       historyOnly: true,
     },
   ],

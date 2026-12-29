@@ -1,9 +1,10 @@
 import type { BetterAuthPlugin } from "better-auth";
 import type express from "express";
+import type { GraphQLSchema } from "graphql";
 import { satisfies } from "semver";
 import { type ModuleDefinition, type ModuleManifest, SDK_VERSION } from "@getbroccoli/sdk/module";
 import type { EmployeeDirectory, ProfileDefinitions } from "@getbroccoli/sdk/security";
-import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type { RecordExportRegistration, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 import type { Tx } from "@getbroccoli/sdk/db";
 
 import type {
@@ -11,9 +12,11 @@ import type {
   AgentSecurityResolver,
   AgentTokenService,
 } from "./agentAccess";
+import type { FileOperation } from "./files";
+import type { StopRequest } from "./liveStop";
 import { CORE_JOURNAL_TABLE, type ModuleJournal, postgresName, SANDBOX_JOURNAL_TABLE } from "./db";
 import { checkEach, ModuleDefinitionInvalid } from "../utils";
-import type { Resolvers } from "./graphql";
+import type { ExecuteGraphql, Resolvers } from "./graphql";
 import type { SamplePerson } from "./sandboxes";
 import type { AddApprovedPeople, PasswordResetEmailService, SetupDemo } from "./instance";
 import type {
@@ -33,18 +36,35 @@ export interface BuiltInModuleManifest extends ModuleManifest {
   resolvers?: Resolvers;
   /** The record types the module owns that keep history: who may read it and how to load them. */
   recordTypes?: RecordTypeRegistry;
+  /** The formats its records can be exported in, each named `<module name>.<name>`. */
+  recordExports?: Readonly<Record<string, RecordExportRegistration>>;
   /**
    * HTTP routes under `/api/` that GraphQL cannot serve, such as images; `publicOrigin` is the
-   * origin browsers reach the instance at, and `resolveAgentSecurity` resolves a
-   * person's own agent from its token or from its connection.
+   * origin browsers reach the instance at, `resolveAgentSecurity` resolves a
+   * person's own agent from its token or from its connection, `requestStop` stops live
+   * so the supervisor applies a newly committed release, and `graphql` runs the whole composed
+   * schema as a person.
    */
   router?: (
     resolveSecurity: SecurityResolver,
     publicOrigin: (request: express.Request) => Promise<string>,
     resolveAgentSecurity: AgentSecurityResolver,
+    requestStop: (request: StopRequest) => void | Promise<void>,
+    graphql: GraphqlRunner,
   ) => express.Router;
+  /**
+   * What a person does with files here, which their agent runs as operations; read once every
+   * module is composed. A new route that takes or gives a file adds one.
+   */
+  fileOperations?: () => readonly FileOperation[];
   /** Endpoints under `/api/auth/` that sign people in, on both modes; the module's router mounts first. */
   authPlugin?: BetterAuthPlugin;
+}
+
+/** The composed schema, and what runs a document on it once the server serves requests. */
+export interface GraphqlRunner {
+  schema: GraphQLSchema;
+  execute: ExecuteGraphql;
 }
 
 /** Every module of the API, and what self-hosted setup and sign-in need from them. */

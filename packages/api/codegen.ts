@@ -2,6 +2,7 @@ import type { CodegenConfig } from "@graphql-codegen/cli";
 
 import { codegenMappers as appPageMappers } from "./src/core/appPages/codegen";
 import { codegenMappers as customFieldMappers } from "./src/core/customFields/codegen";
+import { codegenMappers as moduleOffMappers } from "./src/core/moduleOff/codegen";
 import { codegenMappers as moduleOptionMappers } from "./src/core/moduleOptions/codegen";
 import { codegenMappers as recordMappers } from "./src/core/records/codegen";
 import { codegenMappers as companyMappers } from "./src/modules/company/codegen";
@@ -44,6 +45,7 @@ const config: CodegenConfig = {
       ...externalAgentMappers,
       ...importMappers,
       ...mcpAgentMappers,
+      ...moduleOffMappers,
       ...moduleOptionMappers,
       ...permissionMappers,
       ...processMappers,

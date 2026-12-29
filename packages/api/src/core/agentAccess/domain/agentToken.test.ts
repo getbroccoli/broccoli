@@ -1,9 +1,47 @@
 import { expect, it } from "vitest";
 
-import { isAgentTokenSecret, newAgentTokenSecret, parseNewAgentToken } from "./agentToken";
+import {
+  isAgentTokenSecret,
+  newAgentTokenSecret,
+  parseNewAgentToken,
+  scopesOf,
+} from "./agentToken";
 
 const AREAS = ["acme.example", "employees"];
 const input = { name: "Factory", modules: ["acme.example"], access: "READ_AND_WRITE" as const };
+
+it("grants the publish scope to a read and write token with PUBLISH", () => {
+  expect(scopesOf({ access: "READ_AND_WRITE", permissions: ["PUBLISH"] })).toEqual([
+    "broccoli:read",
+    "broccoli:write",
+    "broccoli:publish",
+  ]);
+});
+
+it("refuses PUBLISH without the sandboxes area", () => {
+  expect(() =>
+    parseNewAgentToken({ ...input, permissions: ["PUBLISH"] }, [...AREAS, "sandboxes"]),
+  ).toThrowError(
+    expect.objectContaining({
+      code: "INVALID_INPUT",
+      fieldErrors: [{ field: "permissions", code: "needs_sandboxes" }],
+    }),
+  );
+});
+
+it("refuses PUBLISH on a read-only token", () => {
+  expect(() =>
+    parseNewAgentToken(
+      { ...input, modules: ["sandboxes"], access: "READ_ONLY", permissions: ["PUBLISH"] },
+      ["sandboxes"],
+    ),
+  ).toThrowError(
+    expect.objectContaining({
+      code: "INVALID_INPUT",
+      fieldErrors: [{ field: "permissions", code: "needs_write" }],
+    }),
+  );
+});
 
 it("trims the name", () => {
   expect(parseNewAgentToken({ ...input, name: "  Factory  " }, AREAS).name).toBe("Factory");

@@ -37,6 +37,8 @@ export interface EmployeeLoaders {
   manager: DataLoader<string, Employee | null>;
   /** An employee's start date: the start of their first employment. */
   startDate: DataLoader<string, CalendarDate | null>;
+  /** The end of an employee's latest employment; null without one or when the caller may not see it. */
+  endDate: DataLoader<string, CalendarDate | null>;
   /** The profiles of the user who signs in as an employee, or null without one. */
   permissionProfiles: DataLoader<string, PermissionProfile[] | null>;
   /** The newest history line that gave a profile to an employee, or null without one. */
@@ -103,10 +105,7 @@ export function employeeLoaders(
       const managers = await services.readManagers(context.getActor(), employeeIds);
       return employeeIds.map((id) => managers.get(id) ?? null);
     }),
-    startDate: new DataLoader<string, CalendarDate | null>(async (employeeIds) => {
-      const startDates = await services.readStartDates(context.getActor(), employeeIds);
-      return employeeIds.map((id) => startDates.get(id) ?? null);
-    }),
+    ...employmentDateLoaders(services, context.getActor()),
     permissionProfiles: permissionProfilesLoader(services, context.getActor()),
     profileGiven: profileGivenLoader(services, context.getActor()),
     permissionTest: permissionTestLoader(services, context.getActor()),
@@ -145,6 +144,20 @@ function fieldsLoader(
     const read = await customFields.readValues(ctx, "employee", employeeIds);
     return employeeIds.map((id) => read.get(id) ?? []);
   });
+}
+
+/** `startDate` and `endDate`: every listed person's date in one read each. */
+function employmentDateLoaders(services: LoadedServices, ctx: SecurityContext) {
+  return {
+    startDate: new DataLoader<string, CalendarDate | null>(async (employeeIds) => {
+      const startDates = await services.readStartDates(ctx, employeeIds);
+      return employeeIds.map((id) => startDates.get(id) ?? null);
+    }),
+    endDate: new DataLoader<string, CalendarDate | null>(async (employeeIds) => {
+      const endDates = await services.readEndDates(ctx, employeeIds);
+      return employeeIds.map((id) => endDates.get(id) ?? null);
+    }),
+  };
 }
 
 /** `actable`: whom the caller may act as, in one read for every employee a request asks about. */

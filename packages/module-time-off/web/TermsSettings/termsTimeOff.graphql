@@ -50,6 +50,13 @@ query TermsTimeOff($id: ID!) {
         stops
         balance
         bankHolidays
+        carryOver {
+          maxDays
+          useBy {
+            month
+            day
+          }
+        }
         leaveYearStart {
           kind
           month
@@ -66,6 +73,13 @@ query TermsTimeOff($id: ID!) {
         endDate
         balance
         bankHolidays
+        carryOver {
+          maxDays
+          useBy {
+            month
+            day
+          }
+        }
         leaveYearStart {
           kind
           month

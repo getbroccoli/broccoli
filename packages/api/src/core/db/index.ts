@@ -1,6 +1,8 @@
 // Public values.
+export { coreJournalHasPending } from "./coreJournalPending";
 export { connectDatabase, readOnlySnapshot } from "./database";
 export { databaseFailureOf } from "./databaseFailure";
+export { retryOnDeadlock } from "./deadlockRetry";
 export { migrateBeforeServing } from "./migrateBeforeServing";
 export { APPLIED_MIGRATION_DIFFERS_EXIT_CODE, migrationExitCode } from "./migrationExitCode";
 export { sqlStateOf } from "./migrationFailure";
@@ -16,6 +18,7 @@ export {
 } from "./migrationRun";
 export { MIGRATIONS_SCHEMA } from "./preparedMigrations";
 export { createBeforeCommitBus } from "./beforeCommitBus";
+export { inSavepoint } from "./savepoint";
 export { transactor } from "./transaction";
 
 // Public types.

@@ -4,6 +4,8 @@ import { addDays, todayInUtc } from "@getbroccoli/sdk/dates";
 import { ormOf } from "@getbroccoli/sdk/db";
 
 import {
+  calendarDate,
+  seedEmploymentEnd,
   recordChangedEvents,
   employeeServices,
   expect,
@@ -13,7 +15,87 @@ import {
   test,
 } from "#test/support";
 
-import { employeeRepository, employmentRepository } from "../db";
+import { employeeRepository, employmentRepository, employments } from "../db";
+
+test.for([
+  { action: "sets", previous: null, endDate: "2027-06-30" },
+  { action: "moves", previous: "2027-06-30", endDate: "2027-07-31" },
+  { action: "clears", previous: "2027-06-30", endDate: null },
+])("$action the end date with one history line", async ({ previous, endDate }, { orm, seed }) => {
+  const { id } = await seed.employee({ firstName: "Sam" });
+  if (previous) await seedEmploymentEnd(orm, id, previous);
+  const employees = employeeServices(orm);
+
+  await employees.updateEmployee(OWNER, { id, endDate });
+
+  expect(await employees.readEndDates(OWNER, [id])).toEqual(
+    endDate ? new Map([[id, endDate]]) : new Map(),
+  );
+  const { edges } = await employees.readEmployeeHistory(OWNER, id, {});
+  expect(edges).toMatchObject([
+    { node: { changes: [{ field: "endDate", oldValue: previous, newValue: endDate }] } },
+  ]);
+});
+
+test("keeps the end date when only the job title changes", async ({ orm, seed }) => {
+  const { id } = await seed.employee({ firstName: "Sam" });
+  await seedEmploymentEnd(orm, id, "2027-06-30");
+  const employees = employeeServices(orm);
+
+  await employees.updateEmployee(OWNER, { id, jobTitle: "Lead" });
+
+  expect((await employees.readEndDates(OWNER, [id])).get(id)).toBe("2027-06-30");
+});
+
+test("refuses an end date before the start", async ({ orm, seed }) => {
+  const { id } = await seed.employee({ firstName: "Sam", startDate: "2027-07-01" });
+
+  await expect(
+    employeeServices(orm).updateEmployee(OWNER, { id, endDate: "2027-06-30" }),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "endDate", code: "before_start" }],
+  });
+});
+
+test("refuses moving the start beyond the end date", async ({ orm, seed }) => {
+  const { id } = await seed.employee({ firstName: "Sam" });
+  await seedEmploymentEnd(orm, id, "2027-06-30");
+
+  await expect(
+    employeeServices(orm).updateEmployee(OWNER, { id, startDate: "2027-07-01" }),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "startDate", code: "after_end" }],
+  });
+});
+
+test("moves both dates beyond the old end in one edit", async ({ orm, seed }) => {
+  const { id } = await seed.employee({ firstName: "Sam", startDate: "2027-01-01" });
+  await seedEmploymentEnd(orm, id, "2027-06-30");
+  const employees = employeeServices(orm);
+
+  await employees.updateEmployee(OWNER, { id, startDate: "2027-07-01", endDate: "2027-12-31" });
+
+  expect((await employees.readStartDates(OWNER, [id])).get(id)).toBe("2027-07-01");
+  expect((await employees.readEndDates(OWNER, [id])).get(id)).toBe("2027-12-31");
+});
+
+test("ends only the latest employment", async ({ orm, seed }) => {
+  const { id } = await seed.employee({ firstName: "Sam", startDate: "2027-01-01" });
+  await orm.insert(employments).values({
+    employeeId: id,
+    startDate: calendarDate("2025-01-01"),
+    endDate: calendarDate("2025-12-31"),
+  });
+
+  await employeeServices(orm).updateEmployee(OWNER, { id, endDate: "2027-06-30" });
+
+  expect((await employmentRepository(orm).findPeriods([id])).get(id)).toMatchObject([
+    { startDate: "2025-01-01", endDate: "2025-12-31" },
+    { startDate: "2027-01-01", endDate: "2027-06-30" },
+  ]);
+});
 
 test("saves a manager with other fields in one history line", async ({ orm, seed }) => {
   const employee = await seed.employee({ firstName: "Avery", lastName: "Stone" });

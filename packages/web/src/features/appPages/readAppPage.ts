@@ -12,7 +12,7 @@ import "./cache";
  * or its record can't be read.
  */
 export async function readAppPage(
-  apolloClient: ApolloClient,
+  apolloClient: Pick<ApolloClient, "query">,
   path: string,
 ): Promise<NonNullable<AppPageQuery["appPage"]>> {
   const { data } = await apolloClient.query({
@@ -21,7 +21,6 @@ export async function readAppPage(
     // A read that starts after an older one never joins it, so the page never shows the older answer.
     context: { queryDeduplication: false },
   });
-  // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router's not-found signal is a plain object.
   if (!data?.appPage) throw notFound();
   return data.appPage;
 }
