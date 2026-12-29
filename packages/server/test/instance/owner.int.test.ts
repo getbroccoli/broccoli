@@ -1,16 +1,22 @@
 import { ormOf, type Tx } from "@getbroccoli/sdk/db";
 
 import {
+  coreImportServices,
   createEventBus,
   createLogger,
   EMPLOYEE,
+  employeeDirectory,
   expect,
+  finishSelfHostedSetup,
   importServices,
   instances,
   NO_SETUP_INVITES,
   owners,
+  readTermsPolicies,
+  readTimeOffTerms,
   recordHistory,
   scotlandTimeOffSetup,
+  SETUP_HOLDER,
   SYSTEM,
   test,
   transactor,
@@ -88,6 +94,76 @@ test("creates the owner for the holder, completes setup and ends the session", a
   expect((await instances.readInstance(orm)).setupSession).toBeNull();
   expect(completed).toEqual([null]);
   expect(claimed).toEqual([{ userId: owner.user.id, email: owner.user.email }]);
+});
+
+test("finishing setup after demo fill keeps the existing time off terms and policies", async ({
+  orm,
+  seed,
+}) => {
+  await seed.setupStep("import");
+  await importServices(orm).startDemo(SETUP_HOLDER);
+  const termsId = await seed.defaultTermsId();
+  const terms = await readTimeOffTerms(orm);
+  const policies = await readTermsPolicies(orm, termsId);
+  expect(policies).toContainEqual(expect.objectContaining({ typeKey: "annual_leave" }));
+
+  await finishSelfHostedSetup(orm, { moduleChoices: { timeOff: scotlandTimeOffSetup() } });
+
+  expect((await instances.readInstance(orm)).step).toBe("done");
+  expect(await employeeDirectory(orm).ownersEmployeeId()).toEqual(expect.any(String));
+  expect(await readTimeOffTerms(orm)).toEqual(terms);
+  expect(new Set(await readTermsPolicies(orm, termsId))).toEqual(new Set(policies));
+});
+
+test("finishing setup turns on time off when the demo fill installed no policies", async ({
+  orm,
+  seed,
+}) => {
+  await seed.setupStep("import");
+  await coreImportServices(orm).startDemo(SETUP_HOLDER);
+  const termsId = await seed.defaultTermsId();
+  expect(await readTermsPolicies(orm, termsId)).toEqual([]);
+
+  await finishSelfHostedSetup(orm, { moduleChoices: { timeOff: scotlandTimeOffSetup() } });
+
+  expect(await readTermsPolicies(orm, termsId)).toContainEqual(
+    expect.objectContaining({ typeKey: "annual_leave" }),
+  );
+});
+
+test("refuses a demo employee's email and lets the setup holder retry with their own", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  await seed.setupStep("owner");
+  await seed.employee({ email: "oliver.bennett@example.com", isDemo: true });
+  await seed.setupSession({ expiresAt: new Date("2026-01-04T12:00:00Z") });
+  const createOwner = (id: string) =>
+    transact((tx) =>
+      owners.createOwnerAtSetup(
+        SYSTEM,
+        tx,
+        { token: "setup-token", now: new Date("2026-01-02T12:00:00Z") },
+        () => insertOwner(tx, id),
+        importServices(orm).addApprovedPeople,
+        CHOICES,
+      ),
+    );
+
+  await expect(createOwner("oliver.bennett")).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "email", code: "taken" }],
+  });
+  expect(await instances.readInstance(orm)).toMatchObject({ step: "owner", ownerUserId: null });
+  expect(await orm.select().from(user)).toEqual([]);
+
+  const { owner } = await createOwner("new-owner");
+  expect(await instances.readInstance(orm)).toMatchObject({
+    step: "done",
+    ownerUserId: owner.user.id,
+  });
+  expect(await employeeDirectory(orm).employeeIdOfUser(owner.user.id)).toEqual(expect.any(String));
 });
 
 test("attributes the terms set up during owner creation to the new owner", async ({
