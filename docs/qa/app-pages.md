@@ -146,6 +146,7 @@ At 1440 and 390 px, use a link to a type with `closedWhen` on a filterable statu
 - [ ] In a form and in the bulk Set menu, search for the closed record by name. Neither offers it. A record with no status is available in both.
 - [ ] Open a link to the closed record. It appears once, ticked and highlighted directly under None. Press Enter and reload. The link stays. Repeat with an open record beyond the first 50 and one on the first page.
 - [ ] Type another name. Only matches appear. Clear the search and check the current link is highlighted again. Pick another record, save and reopen. The old closed record is gone.
+- [ ] Search for a record and press Enter twice quickly. The new link stays. In the form and bulk Set menu, search again and press Escape then Enter while the picker closes. No links change.
 - [ ] In a form with a Save button, edit another field and replace the closed link. Reopen the picker. The saved record appears once below the ticked choice. Pick it to restore the link without losing the other edit. Pick None and reopen. The closed record stays until you save.
 - [ ] Delay the title read. If the current link is in the search results, its title and tick appear. If neither query returns its title, no row is highlighted and Enter leaves the link alone.
 - [ ] Highlight another record and close it in a second session. When its row disappears, Enter keeps the current link. If the search fails, explicitly choosing None by mouse or keyboard still clears the link.

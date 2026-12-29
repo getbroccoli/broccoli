@@ -67,7 +67,7 @@ export function RecordPicker({
     skip: ids.length === 0,
   });
   const linkedRecord = (id: string | null) =>
-    linked.data?.recordsByIds.find((row) => row.id === id);
+    (linked.data ?? linked.previousData)?.recordsByIds.find((row) => row.id === id);
   const { records, active, title } = recordPickerOptions(found.records, {
     value,
     title: picked?.id === value ? picked.title : linkedRecord(value)?.title,
@@ -88,7 +88,7 @@ export function RecordPicker({
     else setSearch("");
   };
   const pick = (record: { id: string; title: string } | null) => {
-    if (record && !settled) return;
+    if (!open || (record && !settled && record.id !== savedValue)) return;
     changeOpen(false);
     if (record?.id === value) return;
     setPicked(record);

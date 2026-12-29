@@ -43,7 +43,7 @@ export function LinkMenu({ field, disabled, onSet }: Props) {
     return record ? [{ ...option, title: record.title }] : [];
   });
   const pick = (id: string | null) => {
-    if (id !== null && !settled) return;
+    if (!open || (id !== null && !settled)) return;
     setOpen(false);
     onSet(id);
   };
