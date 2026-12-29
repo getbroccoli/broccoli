@@ -107,6 +107,26 @@ it("reads distinct filters and selections again when a record changes", async ()
   watchers.forEach((watcher) => watcher.unsubscribe());
 });
 
+it("keeps the activity refresh when the first of two views closes", async () => {
+  const { api, client } = clientAnsweringWhenAsked();
+  const first = client.watchQuery({ query: AGENT_ACTIVITY }).subscribe(() => undefined);
+  const second = client.watchQuery({ query: AGENT_ACTIVITY });
+  const subscription = second.subscribe(() => undefined);
+  answerPending(api);
+  await vi.waitFor(() => expect(second.getCurrentResult().loading).toBe(false));
+  api.sent.length = 0;
+  api.activities = [{ id: "2", tool: "list_people" }];
+  const refresh = markRecordsStale(client, [{ type: "agent_connection" }]);
+  first.unsubscribe();
+  answerPending(api);
+  await refresh;
+  expect(api.sent).toEqual(["YourAgentActivity"]);
+  expect(second.getCurrentResult().data).toMatchObject({
+    myAgentActivity: { edges: [{ node: { id: "2" } }] },
+  });
+  subscription.unsubscribe();
+});
+
 it("leaves activity reads to the page that queues calls during a refresh", async () => {
   const { api, client } = clientAnsweringWhenAsked();
   const activity = client.watchQuery({ query: AGENT_ACTIVITY }).subscribe(() => undefined);
@@ -157,8 +177,12 @@ it("starts a fresh read for each change of a record while an earlier refresh is 
   await vi.waitFor(() => expect(latest()).toEqual(["Engineer", "Engineer"]));
   api.sent.length = 0;
   api.jobTitle = "First";
+  vi.useFakeTimers();
   const first = markRecordsStale(client, [{ type: "employee", id: "amira", operation: "UPDATED" }]);
-  await vi.waitFor(() => expect(api.sent).toEqual(["Panel"]));
+  // Let Apollo notify its watchers while the network response is still pending.
+  await vi.runAllTimersAsync();
+  vi.useRealTimers();
+  expect(api.sent).toEqual(["Panel"]);
   await markRecordsStale(client, [{ type: "agent_activity", operation: "CREATED" }], {
     everyOpenQuery: false,
   });
