@@ -61,6 +61,7 @@ export function RecordColourPart({ element }: ComponentRenderProps<Props>) {
           onValueChange={(colour: LabelColour | null) => void save(colour)}
         >
           <DropdownMenuRadioItem value={null} closeOnClick>
+            <span aria-hidden className="size-2 shrink-0" />
             {t("processes.page.noColour")}
           </DropdownMenuRadioItem>
           {LABEL_COLOURS.map((colour) => (
