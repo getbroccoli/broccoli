@@ -205,7 +205,7 @@ export const setupEn = {
   "inventorySetup.done.assets.text.one": "Find it under Assets.",
   "inventorySetup.done.assets.text": "Find them under Assets.",
   "inventorySetup.done.assets.models.one": "1 model was added too.",
-  "inventorySetup.done.assets.models": "Their {count} models were added too.",
+  "inventorySetup.done.assets.models": "{count} models were added too.",
   "inventorySetup.done.import.title": "Have a list of your assets?",
   "inventorySetup.done.import.text":
     "Import a CSV or Excel file. Models with the same name are used again.",
