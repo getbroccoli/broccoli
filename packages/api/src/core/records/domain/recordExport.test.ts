@@ -263,10 +263,10 @@ it.for<{
     expected: "Sam Vale",
   },
   {
-    name: "the employee name of a connected agent",
+    name: "the employee name with the connected agent suffix",
     author: { kind: "CONNECTED_AGENT", id: "user-1" },
     creatorEmployees: [["user-1", "Sam Vale"]],
-    expected: "Sam Vale",
+    expected: "Sam Vale through their agent",
   },
   {
     name: "a trimmed account name when no employee is linked",
@@ -276,15 +276,20 @@ it.for<{
     expected: "Sam Vale",
   },
   {
-    name: "the account email when the account name is blank",
+    name: "the account email with the connected agent suffix when the account name is blank",
     author: { kind: "CONNECTED_AGENT", id: "user-1" },
     users: [["user-1", { name: "   ", email: "sam@example.com" }]],
-    expected: "sam@example.com",
+    expected: "sam@example.com through their agent",
   },
   {
-    name: "nothing when the employee and account are both missing",
+    name: "Someone when the employee and account are both missing",
     author: { kind: "SIGNED_IN_USER", id: "user-1" },
-    expected: "",
+    expected: "Someone",
+  },
+  {
+    name: "Someone through their agent when the employee and account are both missing",
+    author: { kind: "CONNECTED_AGENT", id: "user-1" },
+    expected: "Someone through their agent",
   },
 ])("names the creator by $name", ({ author, creatorEmployees, users, expected }) => {
   expect(creatorCellsOf(author, { creatorEmployees, users })).toEqual([expected]);

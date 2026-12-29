@@ -1,6 +1,15 @@
 import { sql } from "drizzle-orm";
 
-import { createBrowser, exampleTest as test, expect, ITEM_TYPE, itemForSam } from "#test/support";
+import {
+  connectedToolAgent,
+  createBrowser,
+  exampleTest as test,
+  expect,
+  ITEM_TYPE,
+  itemForSam,
+  signInEmployee,
+  uploadByLink,
+} from "#test/support";
 
 const EXPORT_PATH = "/api/record-exports";
 
@@ -23,6 +32,53 @@ test("a Coordinator downloads the Items export as CSV", async ({ env }) => {
   });
   expect(Buffer.from(await response.arrayBuffer())).toEqual(
     Buffer.from("\uFEFFReference,Status\r\nI-1,Planned\r\n", "utf8"),
+  );
+});
+
+test("the Items CSV says when a connected agent created an item", async ({ env }) => {
+  await env.seed.owner();
+  const ana = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
+  const sam = await signInEmployee(env, "Sam", ["acme.example.ITEM_OWNER"], "Vale");
+  const agent = await connectedToolAgent(env, sam.browser);
+  const imported = await uploadByLink(
+    env,
+    agent,
+    "run_write",
+    {
+      operation: "recordImports.create",
+      values: { recordType: ITEM_TYPE, mapping: { reference: 0 } },
+      file: { name: "items.csv" },
+    },
+    Buffer.from("Reference\nI-1\n"),
+  );
+  expect(imported.status).toBe(200);
+  expect(await imported.json()).toMatchObject({ result: { created: 1 } });
+
+  const items = await sam.browser.graphql(
+    `query($recordType: ID!) { records(recordType: $recordType) { edges { node { id } } } }`,
+    { recordType: ITEM_TYPE },
+  );
+  const { data } = (await items.json()) as {
+    data: { records: { edges: { node: { id: string } }[] } };
+  };
+  expect(data.records.edges).toHaveLength(1);
+  const itemId = data.records.edges[0]!.node.id;
+  const shared = await sam.browser.graphql(
+    `mutation($input: AppPageCallInput!) {
+      appPages { call(input: $input) { error { __typename } } }
+    }`,
+    { input: { action: "acme.example.shareItem", valuesJson: { itemId } } },
+  );
+  expect(await shared.json()).toEqual({ data: { appPages: { call: { error: null } } } });
+
+  const response = await ana.browser.post(EXPORT_PATH, {
+    recordType: ITEM_TYPE,
+    fields: ["reference", "createdBy"],
+  });
+
+  expect(response.status).toBe(200);
+  expect(await response.text()).toBe(
+    "Reference,Created by\r\nI-1,Sam Vale through their agent\r\n",
   );
 });
 

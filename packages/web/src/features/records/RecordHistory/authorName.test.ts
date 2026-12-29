@@ -69,14 +69,20 @@ it("names Broccoli's own changes Broccoli", () => {
   expect(authorName(author, "reader")).toBe("Broccoli");
 });
 
-it("names the setup holder Setup", () => {
+it("names the setup holder Setup holder", () => {
   const author = { kind: "SETUP_HOLDER", userId: null, email: null, name: null } as const;
 
-  expect(authorName(author, "reader")).toBe("Setup");
+  expect(authorName(author, "reader")).toBe("Setup holder");
 });
 
-it("names an external agent Your agent", () => {
+it("names an external agent External agent", () => {
   const author = { kind: "EXTERNAL_AGENT", userId: null, email: null, name: null } as const;
 
-  expect(authorName(author, "reader")).toBe("Your agent");
+  expect(authorName(author, "reader")).toBe("External agent");
+});
+
+it("names a public visitor Public visitor", () => {
+  const author = { kind: "PUBLIC_VISITOR", userId: null, email: null, name: null } as const;
+
+  expect(authorName(author, "reader")).toBe("Public visitor");
 });
