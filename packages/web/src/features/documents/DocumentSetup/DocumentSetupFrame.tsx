@@ -61,7 +61,7 @@ export function DocumentSetupFrame(props: Props) {
       <p className="mt-2 text-[15px] leading-[1.5] text-muted-foreground sm:mt-3 sm:text-[17px]">
         {props.description}
       </p>
-      <div className="mt-6 sm:mt-8">{props.children}</div>
+      <div className="mt-6 sm:mt-8 [&_:focus]:scroll-mb-28">{props.children}</div>
       <footer className="sticky bottom-0 z-10 mt-6 border-t border-border bg-card py-3">
         {failure && (
           <p role="alert" className="mb-3 text-sm text-destructive sm:text-right">
