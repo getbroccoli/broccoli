@@ -118,6 +118,19 @@ export function withGroupRows<Row>(
   };
 }
 
+async function readGroupPage<Row>(
+  readPage: GroupedList<Row>["readPage"],
+  groupId: string,
+  after: string | null,
+): Promise<GroupPage<Row>> {
+  const { rows, pageInfo } = await readPage(groupId, { first: GROUP_PAGE_SIZE, after });
+  return {
+    rows,
+    endCursor: pageInfo.endCursor ?? null,
+    hasNextPage: !!pageInfo.endCursor && rows.length > 0 && pageInfo.hasNextPage,
+  };
+}
+
 /**
  * The rows of a grouped list's open groups, each read a page at a time; a folded group reads
  * nothing. A new `revision` reads the counts again, and every group reads again with the counts or
@@ -137,15 +150,6 @@ export function useGroupRows<Row>({
   const [shown, setLoaded] = useLoadedGroups<Row>(queryKey, { refetching, revision });
   const { byGroup } = shown;
 
-  const read = async (groupId: string, after: string | null): Promise<GroupPage<Row>> => {
-    const { rows, pageInfo } = await readPage(groupId, { first: GROUP_PAGE_SIZE, after });
-    return {
-      rows,
-      endCursor: pageInfo.endCursor ?? null,
-      hasNextPage: !!pageInfo.endCursor && rows.length > 0 && pageInfo.hasNextPage,
-    };
-  };
-
   const load = (groupId: string, after: string | null) => {
     const previous = byGroup.get(groupId);
     const readFor = { queryKey, epoch: shown.epoch };
@@ -153,17 +157,17 @@ export function useGroupRows<Row>({
       setLoaded((current) => withGroupRows(current, readFor, groupId, rows));
     const kept = previous ?? { rows: [], endCursor: null, hasNextPage: false };
     update({ ...kept, loading: true, failed: false });
-    const reading = after
-      ? read(groupId, after)
-      : readFirstRows((cursor) => read(groupId, cursor), kept.rows.length, rowId);
+    const read = (cursor: string | null) => readGroupPage(readPage, groupId, cursor);
+    const reading = after ? read(after) : readFirstRows(read, kept.rows.length, rowId);
     reading
-      .then((page) =>
+      .then((page) => {
+        if (previous?.failed) console.info("Group page retry succeeded");
         update({
           ...(after ? appendGroupRows(kept, page, rowId) : page),
           loading: false,
           failed: false,
-        }),
-      )
+        });
+      })
       // A retry starts where this read did, so out-of-date rows read again from the first page.
       .catch((error: unknown) => {
         console.error("Group page failed", error instanceof Error ? error.name : "Unknown");
