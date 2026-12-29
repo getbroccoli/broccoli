@@ -30,7 +30,7 @@ export function LinkMenu({ field, disabled, onSet }: Props) {
   const [open, setOpen] = useState(false);
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const userNavigated = useRef(false);
-  const found = useRecordSearch(field.to, open);
+  const found = useRecordSearch(field.to, { active: open, openOnly: true });
   const { search, setSearch, records, settled } = found;
   const typing = search.trim() !== "";
   const options = linkMenuOptionsOf(records, field.required);

@@ -139,6 +139,16 @@ On the example module's All items page (`/all-items`) with at least two pages of
 - [ ] Beside the filter, check “50 of 120 items”, then “100 of 120 items” and finally “120 items” as rows load. Change the view or filter and check the new result count. Without a port count, Assets shows “50+ assets” until the last page. Grouped lists count all groups, including collapsed ones. A folded list keeps its title count.
 - [ ] The Items tab's count shows the full total without a `+` and stays while paging; the Assets tab on the same page shows the loaded count with a `+` when more pages follow. At 390 px check the compact count beside the view selector and its full screen reader text.
 
+## Closed records in link pickers
+
+At 1440 and 390 px, use a link to a type with `closedWhen` on a filterable status choice, one closed record and over 50 open records.
+
+- [ ] In a form and in the bulk Set menu, search for the closed record by name. Neither offers it. A record with no status is available in both.
+- [ ] Open a link to the closed record. It appears once, ticked and highlighted directly under None. Press Enter and reload. The link stays. Repeat with an open record beyond the first 50 and one on the first page.
+- [ ] Type another name. Only matches appear. Clear the search and check the current link is highlighted again. Pick another record, save and reopen. The old closed record is gone.
+- [ ] While the current title loads, and as a viewer who cannot read it, no row is highlighted. Enter leaves the link alone.
+- [ ] Find the closed record in its list. Filter the other list by that link and check the linked rows appear.
+
 ## Viewer filter chips
 
 - [ ] Set `filterBar: true` on an Item `RecordList` with a list filter excluding Done and an active view with its own filter and at least two pages. Scroll until the second page loads. Pick Planned from Choice values and confirm the list returns to page one with only Planned items from the view. Add Assignee and check both chips apply. Markdown and multi-person fields stay out of Fields.

@@ -34,6 +34,8 @@ From these fields Broccoli builds lists, filters and forms. Because `holder` is 
 
 [parkingRecordType.ts](https://github.com/getbroccoli/broccoli/blob/main/packages/create-module/template/src/parkingRecordType.ts)
 
+Suppose you add a filterable `status` choice to a space. Put `closedWhen: { field: "status", values: ["retired"] }` on its port to keep retired spaces out of link pickers. Use option ids from that field. A space with no status stays available. Existing links still show the space, and you can still find it in lists and filters.
+
 ## Permissions: who may see and change it
 
 A **grant** lets a group of people do something with a kind of record. This one lets every employee read every space:

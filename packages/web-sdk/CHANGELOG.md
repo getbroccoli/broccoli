@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.96
+
+### Added
+
+- The generated GraphQL schema includes the optional `openOnly` argument on `records`.
+
+### Changed
+
+- Link pickers in forms and bulk edits leave out records the linked type marks closed. List filters still offer them.
+
+### What to change in your module
+
+- Nothing. To mark records closed, set `closedWhen` on their record port with server SDK 0.2.30 or later.
+
 ## 0.1.95
 
 ### Changed

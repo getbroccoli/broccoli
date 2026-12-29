@@ -21,6 +21,7 @@ import { FieldLabel } from "../FieldLabel";
 import { NO_RECORD_OPTION, recordOptionValueOf } from "../recordOptionValue";
 import { RecordSearchNote } from "../RecordSearchNote";
 import { useRecordSearch } from "../useRecordSearch";
+import { recordPickerOptions } from "./recordPickerOptions";
 
 type Props = {
   id: string;
@@ -52,18 +53,11 @@ export function RecordPicker({
   const [open, setOpen] = useState(false);
   // The picked record's title, so the button shows it before the page reads the record again.
   const [picked, setPicked] = useState<{ id: string; title: string } | null>(null);
-  const found = useRecordSearch(recordType, open);
-  const { search, setSearch, records, settled } = found;
-  const [highlighted, setHighlighted] = useState(
-    value ? recordOptionValueOf(value) : NO_RECORD_OPTION,
-  );
-  const typing = search.trim() !== "";
-  const options = [
-    ...(typing ? [] : [NO_RECORD_OPTION]),
-    ...records.map((each) => recordOptionValueOf(each.id)),
-  ];
-  // New results replace the list, so the highlight falls back to its first row.
-  const active = options.includes(highlighted) ? highlighted : (options[0] ?? "");
+  const found = useRecordSearch(recordType, { active: open, openOnly: true });
+  const { search, setSearch, settled } = found;
+  const [highlighted, setHighlighted] = useState<string | null>(null);
+  const [searchKey, setSearchKey] = useState(0);
+  const typing = search !== "";
   const linked = useQuery(RecordListLinkedTitlesDocument, {
     variables: { recordType, ids: value ? [value] : [] },
     skip: !value,
@@ -72,11 +66,24 @@ export function RecordPicker({
     picked?.id === value
       ? picked.title
       : linked.data?.recordsByIds.find((record) => record.id === value)?.title;
+  const { records, active } = recordPickerOptions(found.records, {
+    value,
+    title,
+    typing,
+    highlighted,
+  });
+  const changeSearch = (next: string) => {
+    // Clearing cmdk's search selects the first row (None). Reopen on the current link instead.
+    if (value && typing && !next) setSearchKey((key) => key + 1);
+    setSearch(next);
+    setHighlighted(null);
+  };
   const pick = (record: { id: string; title: string } | null) => {
     if (!settled) return;
+    setOpen(false);
+    if (record?.id === value) return;
     setPicked(record);
     onChange(record?.id ?? null);
-    setOpen(false);
   };
   return (
     <div className="grid gap-1.5">
@@ -86,7 +93,7 @@ export function RecordPicker({
         onOpenChange={(next) => {
           setOpen(next);
           // A new search starts empty, as a people search does each time it opens.
-          if (!next) setSearch("");
+          if (next) changeSearch("");
         }}
       >
         <PopoverTrigger
@@ -103,10 +110,16 @@ export function RecordPicker({
           }
         />
         <PopoverContent align="start" className="w-72 p-0">
-          <Command shouldFilter={false} label={label} value={active} onValueChange={setHighlighted}>
+          <Command
+            key={searchKey}
+            shouldFilter={false}
+            label={label}
+            value={active}
+            onValueChange={setHighlighted}
+          >
             <CommandInput
               value={search}
-              onValueChange={setSearch}
+              onValueChange={changeSearch}
               placeholder={t("processes.form.searchRecords")}
               autoFocus
             />
@@ -129,7 +142,7 @@ export function RecordPicker({
                   )}
                 </CommandItem>
               ))}
-              <RecordSearchNote {...found} />
+              {(found.failed || records.length === 0) && <RecordSearchNote {...found} />}
             </CommandList>
           </Command>
         </PopoverContent>
