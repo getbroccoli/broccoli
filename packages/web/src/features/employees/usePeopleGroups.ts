@@ -118,6 +118,11 @@ export function usePeopleRead(
     error,
     loading,
     refetch,
+    count: search.after
+      ? undefined
+      : byDepartment
+        ? { loaded: grouped.count }
+        : { loaded: pages.connection?.edges.length, more: pages.connection?.pageInfo.hasNextPage },
     loaded: byDepartment ? !!grouped.groups : !!flat.data,
     hasPeople: (flat.data?.employees.edges.length ?? 0) > 0 || (grouped.count ?? 0) > 0,
     /** Whether the list matches more people than it shows now. */

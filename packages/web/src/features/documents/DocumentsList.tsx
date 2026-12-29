@@ -7,7 +7,7 @@ import { DataTable, type DataTableColumn, TableState } from "@getbroccoli/web-sd
 import type { DocumentListQuery } from "@/__generated__/graphql";
 import { LabelChips } from "@/features/labels";
 import { t } from "@/i18n";
-import { useListPage } from "@/lib/listPage";
+import { ListCount, useListPage } from "@/lib/listPage";
 
 import { documentAddedOn } from "./documentAddedOn";
 import { DocumentFilterBar } from "./DocumentFilterBar";
@@ -167,6 +167,14 @@ export function DocumentsList({
               onChipsChange={(filter) => writeSearch({ filter, after: undefined }, true)}
               categories={categorized ? categories : undefined}
             />
+            {!search.after && !list.error && current?.documents && (
+              <ListCount
+                loaded={current?.documents.edges.length}
+                more={current?.documents.pageInfo.hasNextPage}
+                label={t("documents.list.document")}
+                labelPlural={t("documents.folders.documents")}
+              />
+            )}
           </div>
         }
         emptyState={emptyState}

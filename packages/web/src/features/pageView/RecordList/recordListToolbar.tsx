@@ -10,6 +10,7 @@ export type RecordListToolbarProps = {
   /** The table's columns; those with a sort key fill the Sort menu. */
   columns: readonly { sortKey?: string; header: string }[];
   filterBar: boolean;
+  count: ReactNode;
   /** The searched fields' labels shown under the filter field's search entry. */
   searchHint: string | undefined;
   /** The filter input's placeholder naming the records and fields it searches. */
@@ -42,7 +43,17 @@ export function recordListToolbar(props: RecordListToolbarProps) {
     (hasToolbar || views.length > 0 || canRestore) &&
     allowedFields.some(({ sortable }) => sortable);
   return {
-    start: (actions: ReactNode) => <RecordListToolbarStart {...props} trailing={actions} />,
+    start: (actions: ReactNode) => (
+      <RecordListToolbarStart
+        {...props}
+        trailing={
+          <>
+            {props.count}
+            {actions}
+          </>
+        }
+      />
+    ),
     end: (actions || sorts || hasColumnMenu || groupFields.length > 0) && (
       <>
         <RecordListToolbarEnd {...props} sorts={sorts} />

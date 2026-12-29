@@ -14,7 +14,7 @@ import {
 
 import type { DocumentPeopleQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
-import { SEARCH_MAX_LENGTH, useListPage } from "@/lib/listPage";
+import { SEARCH_MAX_LENGTH, ListCount, useListPage } from "@/lib/listPage";
 
 import { documentAddedOn } from "./documentAddedOn";
 import { DocumentsLoadFailed } from "./DocumentsLoadFailed";
@@ -118,6 +118,14 @@ export function DocumentPeople({
             placeholder={t("documents.list.searchPeople")}
             maxLength={SEARCH_MAX_LENGTH}
           />
+          {!search.after && !list.error && current && (
+            <ListCount
+              loaded={current.edges.length}
+              more={current.pageInfo.hasNextPage}
+              label={t("people.person")}
+              labelPlural={t("people.title")}
+            />
+          )}
         </div>
       }
       emptyState={
