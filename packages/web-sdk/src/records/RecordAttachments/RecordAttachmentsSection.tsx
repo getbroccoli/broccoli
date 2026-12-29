@@ -214,7 +214,7 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
         onClose={() => setDeletingId(null)}
         onConfirm={confirmDelete}
       />
-      {opened && !showSidePanel && (
+      {opened && (!showSidePanel || previewState.expanded) && (
         <AttachmentPreviewSheet {...previewState} file={opened} onClose={() => setOpenedId(null)} />
       )}
     </section>

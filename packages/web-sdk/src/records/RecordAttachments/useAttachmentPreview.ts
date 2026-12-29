@@ -30,6 +30,8 @@ export function useAttachmentPreview({ recordType, recordId, files, opened }: Pr
 } {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const openedId = opened?.id ?? null;
+  // A file picked again later opens in its usual place, even one that left the list while expanded.
+  if (expandedId !== null && expandedId !== openedId) setExpandedId(null);
   const expanded = openedId !== null && openedId === expandedId;
   const readsText =
     opened !== null && (isMarkdownMimeType(opened.mimeType) || isCsvMimeType(opened.mimeType));

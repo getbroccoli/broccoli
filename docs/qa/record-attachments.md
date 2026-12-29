@@ -189,16 +189,18 @@ On a page whose `Attachments` element sets `preview: "side"` (the issue tracker 
 
 ### Full screen
 
-Add `review.pdf` and `diagram.png` there too. A browser's own Escape needs a visible browser and a real key press: a headless browser sends a simulated Escape to the page instead.
+Add `review.pdf` and `diagram.png` there too. A browser's own Escape needs a visible browser and a real key press: a headless browser sends a simulated Escape to the page instead. The checks marked Chrome describe its PDF viewer on a computer with a mouse; another browser's viewer may fit and zoom pages its own way.
 
-- [ ] At 1440 px, picking `review.pdf` shows **Full screen** before Download. Pressing it fills the screen with the same PDF, its page now as wide as the viewer, with **Exit full screen** and Download in the header and no Close, no download and no second request for the file. Pages 1 and 6 are readable.
+- [ ] At 1440 px, picking `review.pdf` shows **Full screen** before Download. Pressing it fills the screen with the same PDF, with **Exit full screen** and Download in the header and no Close, no download and no second request for the file. Pages 1 and 6 are readable.
+- [ ] Chrome: the page is as wide as the viewer, in the panel and in full screen.
 - [ ] Scroll to page 3, then **Exit full screen**: the same tab, file and page show in the panel, and focus is on **Full screen**.
-- [ ] Zoom in with the PDF viewer's own button, then open and leave full screen: the zoom you chose stays.
+- [ ] Chrome: zoom in with the PDF viewer's own button, then open and leave full screen: the zoom you chose stays.
 - [ ] Open full screen again and press Escape, once with focus on the header and once after a click inside the PDF: each time one Escape leaves full screen and the file stays open.
 - [ ] In a window where `matchMedia("(min-width: 64rem)").matches` is false, on a screen where it turns true in full screen, scroll to page 3 and press **Full screen** in the Sheet: full screen stays on. **Exit full screen**, and on a second try a real Escape, return to the same Sheet at page 3 with no new request for the file. The next Escape closes the Sheet.
 - [ ] `diagram.png`, `notes.md` and a CSV show no **Full screen**.
-- [ ] With browser full screen disabled (add `Permissions-Policy: fullscreen=()` to the page's response, so `document.fullscreenEnabled` is false), **Full screen** fills the page area instead, with one more request to the same URL. **Exit full screen**, and Escape while focus is outside the PDF, return to the panel with the same file and focus on **Full screen**. After a click inside the PDF, the viewer may keep Escape to itself; **Exit full screen** stays visible and leaves.
-- [ ] Still with it disabled, scroll the filled page's PDF to page 3 and resize across 64rem, from wide to narrow and, on another try, from narrow to wide: the PDF keeps filling the page at page 3 with no new request. Leaving returns to the panel or Sheet it came from, and the next file picked opens in the layout for the new width.
+- [ ] With browser full screen disabled (add `Permissions-Policy: fullscreen=()` to the page's response and reload, so `document.fullscreenEnabled` is false), **Full screen** fills the page area instead, with one more request to the same URL. **Exit full screen**, and Escape while focus is outside the PDF, return to the panel with the same file and focus on **Full screen**. After a click inside the PDF, the viewer may keep Escape to itself; **Exit full screen** stays visible and leaves.
+- [ ] Still disabled, from the panel: scroll its PDF to page 2, press **Full screen**, scroll to page 3 and narrow the window below 64rem. The PDF keeps filling the page at page 3 with no new request. **Exit full screen** returns to the panel at page 2. Close it and pick the file again: it opens in the Sheet.
+- [ ] Still disabled, from the Sheet: press **Full screen**, scroll to page 3 and widen the window past 64rem. The PDF keeps filling the page at page 3 with no new request. **Exit full screen** returns to the Sheet at page 3. Close it and pick the file again: it opens in the panel.
 
 ## At 390 px
 
@@ -207,7 +209,9 @@ Add `review.pdf` and `diagram.png` there too. A browser's own Escape needs a vis
 - [ ] **Delete** opens a dialog that fits the screen, its buttons are reachable by touch, and **Keep file** cancels.
 - [ ] Adding `diagram.svg` shows its refusal as a toast.
 - [ ] Picking `notes.md` opens the Sheet with its formatted Markdown; picking `large.md` shows the unavailable message with Download.
-- [ ] Attach `review.pdf` to the item and pick it: the Sheet shows a **Full screen** icon button and a readable file name. In full screen the page fits the width, and pinching or Ctrl + wheel makes small text readable: the viewer hides its zoom buttons this narrow. Leaving full screen returns to the Sheet with the same file open. With browser full screen disabled, **Full screen** grows the Sheet to the whole viewport and leaving shrinks it back, with no second request for the file.
+- [ ] Attach `review.pdf` to the item, remove any `Permissions-Policy` override, reload, and check that `document.fullscreenEnabled` is true. Picking the file shows a **Full screen** icon button and a readable file name in the Sheet. Pressing it fills the screen, **Exit full screen** stays visible, and leaving returns to the Sheet with the same file and page, with no second request for the file.
+- [ ] Chrome, in that full screen: the page fits the width, and Ctrl + wheel makes small text readable. Chrome hides its zoom buttons this narrow.
+- [ ] Disable browser full screen again as above and reload: **Full screen** grows the Sheet to the whole viewport and **Exit full screen** shrinks it back to the same file and page, with no second request for the file.
 
 ## Afterwards
 

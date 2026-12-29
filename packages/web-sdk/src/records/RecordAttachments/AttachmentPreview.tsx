@@ -104,8 +104,9 @@ export function AttachmentPreview({
           <FilePreview
             key={file.url}
             name={file.name}
-            // The browser's PDF viewer then fits the page to the new width in full screen.
-            url={isPdf ? `${file.url}#view=FitH` : file.url}
+            // The browser's PDF viewer then fits the page to the new width in full screen. An address
+            // that already says where to open keeps its own fragment.
+            url={isPdf && !file.url.includes("#") ? `${file.url}#view=FitH` : file.url}
             mimeType={file.mimeType}
             opensInline={file.opensInline}
             sizeBytes={file.sizeBytes}
