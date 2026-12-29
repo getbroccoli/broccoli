@@ -187,14 +187,16 @@ it("starts a fresh read for each change of a record while an earlier refresh is 
     everyOpenQuery: false,
   });
   expect(api.sent).toEqual(["Panel"]);
+  const middle = markRecordsStale(client, [{ type: "task", operation: "CREATED" }]);
   api.jobTitle = "Second";
   const second = markRecordsStale(client, [
     { type: "employee", id: "amira", operation: "UPDATED" },
   ]);
-  await vi.waitFor(() => expect(api.sent).toEqual(["Panel", "Panel"]));
+  await vi.waitFor(() => expect(api.sent).toEqual(["Panel", "Panel", "Panel"]));
   answerPending(api);
   answerPending(api);
-  await Promise.all([first, second]);
+  answerPending(api);
+  await Promise.all([first, middle, second]);
   await vi.waitFor(() => expect(latest()).toEqual(["Second", "Second"]));
   watchers.forEach((watcher) => watcher.unsubscribe());
 });

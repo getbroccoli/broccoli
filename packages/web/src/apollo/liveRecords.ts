@@ -152,7 +152,14 @@ function trackPendingRead(
   recordChanges: readonly ChangedRecord[],
   read: Promise<unknown>,
 ): void {
-  const state = { changes: recordChanges };
+  // An unrelated list refresh can start while an earlier field is still missing.
+  // Keep that field eligible for another change until the latest read succeeds.
+  const earlier = pendingReads.get(query)?.changes ?? [];
+  const changes = earlier.filter(
+    (before) =>
+      !recordChanges.some((after) => before.type === after.type && before.id === after.id),
+  );
+  const state = { changes: [...changes, ...recordChanges] };
   pendingReads.set(query, state);
   read.then(
     () => {
