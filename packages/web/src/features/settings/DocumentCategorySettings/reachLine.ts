@@ -1,15 +1,20 @@
-import type { DocumentCategoryKind } from "@/__generated__/graphql";
+import type { DocumentVisibility } from "@/__generated__/graphql";
 import { hasMessage, t } from "@/i18n";
 
 /** A profile and the grant scopes through which it reaches a category. */
 type CategoryReach = { profileLabel: string; scopes: readonly string[] };
 
 /** Who reaches a category in one line: profiles reaching all first, then each other profile's scopes. */
-export function reachLine(kind: DocumentCategoryKind, reach: readonly CategoryReach[]): string {
+export function reachLine({
+  visibility,
+  reachedBy: reach,
+}: {
+  visibility: DocumentVisibility | null;
+  reachedBy: readonly CategoryReach[];
+}): string {
   const everyone = reach.filter(reachesEveryone).map(({ profileLabel }) => profileLabel);
-  // A company file has no employee for an own or reports grant to match.
-  if (kind === "COMPANY_DOCUMENTS")
-    return everyone.join(", ") || t("settings.documents.reach.ownerOnly");
+  // Explicit sharing replaces scoped grants. Older categories may still rely on them.
+  if (visibility) return everyone.join(", ") || t("settings.documents.reach.ownerOnly");
   const scoped = reach.filter((one) => !reachesEveryone(one)).map(scopedLine);
   const parts = [everyone.join(", "), ...scoped].filter((part) => part !== "");
   return parts.length === 0 ? t("settings.documents.reach.ownerOnly") : parts.join(" · ");

@@ -298,7 +298,7 @@ As Chris, who holds only the categories operation:
 - [ ] As Priya, Ana's panel lists "Visa and residence letters" above Payslips.
 - [ ] Contract's ⋯ menu shows Delete disabled with "Delete or move this category’s documents first.", where an empty category's Delete is enabled.
 - [ ] Delete "Visa and residence letters": the dialog "Delete Visa and residence letters?" reads "It has no documents. Any empty folders in it are deleted too. This can’t be undone.", Delete toasts "Visa and residence letters deleted" and the row is gone.
-- [ ] Make Payslips sensitive from its ⋯ menu: the dialog "Make Payslips sensitive?" lists "Admin · all" before anything changes; Cancel keeps it ordinary, and confirming toasts "Payslips is now sensitive.", its badge shows, and its line reads "Employee: own".
+- [ ] Make Payslips sensitive from its ⋯ menu: the dialog "Make Payslips sensitive?" lists "Admin · all" before anything changes; Cancel keeps it ordinary, and confirming toasts "Payslips is now sensitive.", its badge shows, and the profile line for all files reads "Owner only".
 - [ ] As Priya, an admin and not the owner, Ana's panel no longer lists Payslips, the payslip's URL copied from its preview sheet answers 404 in a new tab, and Ana's History has no line about the payslip.
 - [ ] As the owner, Ana's panel still lists the payslip, and as Ana her own payslip lists.
 - [ ] Make Payslips ordinary: the dialog "Make Payslips ordinary?" lists "Admin · all" before anything changes; Cancel keeps it sensitive, and confirming toasts "Payslips is ordinary again." and shows it to Priya again.

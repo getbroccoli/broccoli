@@ -341,7 +341,7 @@ union DocumentError = InvalidInputError | NotFoundError
 extend type Query {
   "Every document category, by kind and position, as Settings → Documents shows it; FORBIDDEN without documents.MANAGE_CATEGORIES or while acting."
   documentCategorySettings: [DocumentCategorySetting!]!
-  "The profiles that would see a new document category, but not if it starts sensitive: tell the person who they are before creating one. FORBIDDEN without documents.MANAGE_CATEGORIES or while acting."
+  "The profiles that would see a new document category, but not if it starts sensitive: pass the suggestion key to account for its existing grants. NOT_FOUND for an unknown suggestion. Tell the person who loses access before creating one. FORBIDDEN without documents.MANAGE_CATEGORIES or while acting."
   profilesLosingNewSensitiveCategory(suggestionKey: ID): [DocumentCategoryReach!]!
 }
 

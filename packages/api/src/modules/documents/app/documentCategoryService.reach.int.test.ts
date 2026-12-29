@@ -172,6 +172,20 @@ test("refuses a new sensitive category until the caller confirms who won't see i
   ).toMatchObject({ name: "Visas", sensitive: true });
 });
 
+test("the setup warning keeps Admin's explicit grant for Fit notes", async ({ orm, seed }) => {
+  const hr = await hrHolder(orm, seed);
+  const categories = documentCategoryService(orm);
+  expect(await categories.listLosingNewSensitive(hr, "fit_notes")).toEqual([]);
+});
+
+test("the setup warning refuses unknown suggestions", async ({ orm, seed }) => {
+  const hr = await hrHolder(orm, seed);
+  const categories = documentCategoryService(orm);
+  await expect(categories.listLosingNewSensitive(hr, "unknown")).rejects.toMatchObject({
+    code: "NOT_FOUND",
+  });
+});
+
 type Categories = ReturnType<typeof documentCategoryService>;
 type Setting = Awaited<ReturnType<Categories["listSettings"]>>[number];
 

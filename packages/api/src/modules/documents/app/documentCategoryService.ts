@@ -99,7 +99,8 @@ export interface SetDocumentCategorySensitiveInput {
 export interface DocumentCategoryService {
   /** Every category, employee documents first, then the company's, each by position. */
   listSettings(ctx: SecurityContext): Promise<DocumentCategorySetting[]>;
-  /** The profiles that would see a new category, but not if it starts sensitive. */
+  /** Profiles losing access if a new category starts sensitive. A suggestion keeps its grants.
+   * An unknown suggestion key gives NOT_FOUND. */
   listLosingNewSensitive(
     ctx: SecurityContext,
     suggestionKey?: string | null,
