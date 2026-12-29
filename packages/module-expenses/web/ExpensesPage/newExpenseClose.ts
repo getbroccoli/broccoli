@@ -1,5 +1,5 @@
-/** What closing a new expense dialog does: nothing to keep, keep a draft, or stay to fix the marked fields. */
-export type CloseOutcome = "nothing" | "draft" | "stay";
+/** What closing a new expense dialog does: nothing to keep, keep a draft, or ask before dropping what a draft can't keep. */
+export type CloseOutcome = "nothing" | "draft" | "ask";
 
 export function closeOutcome({
   changed,
@@ -9,5 +9,5 @@ export function closeOutcome({
   valid: boolean;
 }): CloseOutcome {
   if (!changed) return "nothing";
-  return valid ? "draft" : "stay";
+  return valid ? "draft" : "ask";
 }

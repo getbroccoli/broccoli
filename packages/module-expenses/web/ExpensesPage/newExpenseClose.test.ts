@@ -10,6 +10,6 @@ it("saves a draft when the changed form is valid", () => {
   expect(closeOutcome({ changed: true, valid: true })).toBe("draft");
 });
 
-it("stays open when the changed form is invalid", () => {
-  expect(closeOutcome({ changed: true, valid: false })).toBe("stay");
+it("asks before dropping changes an invalid form can't keep", () => {
+  expect(closeOutcome({ changed: true, valid: false })).toBe("ask");
 });
