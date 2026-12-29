@@ -24,6 +24,10 @@ A manual check that a module's app pages open at their own addresses in the main
 - [ ] At desktop width a single breadcrumb is hidden and two or more still show. At 390 px the single back link shows.
 - [ ] The table lists the assets by name; picking Asset 1 opens `/assets/Asset%201`, titled "Asset 1", with its items in the main column and its points in the side column.
 - [ ] Picking an item row opens `/items/<reference>`, titled with the reference, showing its date, status and assignee.
+- [ ] On an asset's page with more items than one page of the list, open an own view with a filter and scroll until the second page loads. Right-click a reference on that page: the browser's link menu offers to open `/items/<reference>` in a new tab. Middle-click and Ctrl-click (Cmd-click on a Mac) open it in another tab, and so does Ctrl-Enter with the reference focused. Each time the list keeps its address, view, filter, loaded rows and scroll. The same holds with rows ticked in a list with bulk actions, such as Inventory's Assets: they stay ticked.
+- [ ] A click on a reference, or Enter with it focused ("Open I-1" to a screen reader), opens the item in the same tab. Ticking a row, editing a cell and opening a "…" menu open nothing.
+- [ ] Move Reference so another column comes first: that column's cell is a link too, and Reference stays one. Tab stops only at the first of the two. With Reference hidden, the first column's cell is the only link.
+- [ ] In the Items manual process, picking an item still gives the step's result: its rows are buttons and right-clicking one offers no link.
 - [ ] Typing `/items/I-5`, whose date, asset and assignee are empty, opens its page with no details block at all: no label stands above nothing.
 - [ ] "New asset" opens a dialog over the page, titled "New asset", with the name field focused and Cancel then Save at the bottom right.
 - [ ] Entering `Truck-12` and Save closes the dialog and says "Truck-12 added" at the top centre; the address stays `/assets` and Truck-12 is in the list. "New asset" has focus again.
@@ -92,7 +96,7 @@ On the same stack, seed the asset with eight items C-1 to C-8 as [a checklist](m
 On the same stack, at 1440 and 390 px.
 
 - [ ] As the owner, open an asset. The title shows the asset's name. Click it, change it, press Enter: nothing under the title; the page stays on the asset and the address shows the new name; no toast.
-- [ ] While the title saves, the item list and buttons stay usable.
+- [ ] With the save slowed down, press a button or click an item row while the title saves: neither does anything. Both work again once the name is saved or refused.
 - [ ] Rename the asset to another asset's name: the reason shows under the title with "Undo"; Undo puts the old name back, with no call.
 - [ ] Click the title, type, press Esc: the old name is back and nothing saved.
 - [ ] On an item, change the status in the side panel: rows show the label left and the value right; the status saves as you go.

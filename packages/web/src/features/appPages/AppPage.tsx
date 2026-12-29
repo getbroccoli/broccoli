@@ -18,11 +18,11 @@ import {
   PageNotice,
   PageTrail,
   PageView,
+  renamedAddress,
   type TrackedCallOutcome,
   useFocusKept,
   usePageForms,
 } from "@/features/pageView";
-import { renamedAddress } from "./addressOf";
 import { forgetRecordReads } from "./cache";
 import { useReadPageAgain } from "./refreshPage";
 import { partitionFieldErrors, refusalOf, refusedOutcome } from "./refusalOf";
@@ -53,7 +53,7 @@ export function AppPage({ page }: Props) {
   const tracking = useRef<TrackedRequest | SavedCallback | null>(null);
   // The field a form's `change` saves through `saveField`, set only while its emit runs.
   const fieldWriteRef = useRef<FieldWrite | null>(null);
-  // One call at a time, and no move while it runs: a row's click is no control the fieldset disables.
+  // One call at a time, and no move while it runs: a row's click or link is no control the fieldset disables.
   const calling = useRef(false);
   // `calling` as a render sees it, so the page stays disabled while a call saves and reads again.
   const [busy, setBusy] = useState(false);
@@ -127,11 +127,16 @@ export function AppPage({ page }: Props) {
     emitFollowing(emit, request);
     const outcome = followFieldRefusal(request, forms, setFieldRefusal);
     const { from, to } = options.change ?? {};
-    if (renamedAddress(router.state.location.pathname, from, to)) {
-      // Moving to the new address would cut off typing.
+    // A press that already runs holds the page, and must stay the one to release it.
+    if (!calling.current && renamedAddress(router.state.location.pathname, from, to)) {
+      // Moving to the new address would cut off typing, and leaving the page would lose a refusal.
       holdFocus();
+      calling.current = true;
       setBusy(true);
-      void outcome.finally(() => setBusy(false));
+      void outcome.finally(() => {
+        calling.current = false;
+        setBusy(false);
+      });
     }
     return outcome;
   };

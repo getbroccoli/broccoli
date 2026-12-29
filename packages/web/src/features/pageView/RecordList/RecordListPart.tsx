@@ -53,9 +53,9 @@ export function RecordListPart({
   on,
   slots,
 }: ComponentRenderProps<RecordListProps>) {
-  const { fold, checkField, selectionField, empty } = element.props;
+  const { fold, checkField, empty } = element.props;
   const changeEvent = on("change");
-  const pick = useRowPick(bindings?.selection, selectionField, on("select"));
+  const pick = useRowPick(element, bindings?.selection, on("select"));
   const [open, setOpen] = useState(false);
   const listState = useRecordList(
     element.props,

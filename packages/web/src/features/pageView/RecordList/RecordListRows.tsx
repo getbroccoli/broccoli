@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 import { FieldValue } from "../FieldValue";
 import { hasValue, type ListField } from "../listField";
 import { PickButton } from "./PickButton";
+import type { RowPick } from "./rowControls";
 import type { LinkedLabels } from "../useLinkedLabels";
 
 export type ListRow = {
@@ -39,7 +40,7 @@ type Props = {
   /** The row's checkbox, before its values. */
   check?: (row: ListRow) => ReactNode;
   pageCheck?: ReactNode;
-  pick?: (row: ListRow) => void;
+  pick?: RowPick;
   notice?: ReactNode;
   more?: TableMoreProps;
   className?: string;
@@ -84,12 +85,8 @@ export function RecordListRows({
       <div className="grid min-w-0 flex-1 gap-1 wrap-anywhere">
         {first &&
           (pick ? (
-            // The button stretches over the row, so a tap anywhere on it picks the row.
-            <PickButton
-              title={row.title}
-              onPick={() => pick(row)}
-              className="font-medium after:absolute after:inset-0"
-            >
+            // The pick stretches over the row, so a tap anywhere on it picks the row.
+            <PickButton row={row} pick={pick} className="font-medium after:absolute after:inset-0">
               {value(first, row)}
             </PickButton>
           ) : (

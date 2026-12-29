@@ -1,9 +1,17 @@
-import { useBoundProp } from "@json-render/react";
+import { type ComponentRenderProps, useBoundProp, useStateStore } from "@json-render/react";
+import type { PageActionBinding, RecordListProps } from "@getbroccoli/web-sdk/pages";
 
 import { t } from "@/i18n";
 
 import type { ListRow } from "./RecordListRows";
+import { rowAddressOf } from "./rowAddressOf";
 import { RowCheck } from "./RowCheck";
+
+/** What picking a row does, and the address of the page it opens, null when it opens none. */
+export type RowPick = {
+  open: (row: ListRow) => void;
+  addressOf: (row: ListRow) => string | null;
+};
 
 /** The read-only or editable checkbox of a list's `checkField` before each row, if it has one. */
 export function useRowCheck(
@@ -29,15 +37,25 @@ export function useRowCheck(
 
 /** Picks a row into the list's `selection`, or its `selectionField` value, then gives `select`. */
 export function useRowPick(
+  { props: { selectionField }, on }: ComponentRenderProps<RecordListProps>["element"],
   selection: string | undefined,
-  selectionField: string | undefined,
   selectEvent: { bound: boolean; emit: () => void },
-) {
+): RowPick | undefined {
+  const { state } = useStateStore();
   const [, select] = useBoundProp<string>(undefined, selection);
   if (!selection && !selectEvent.bound) return undefined;
-  return ({ id, values }: ListRow) => {
-    select(selectionField ? textOf(values[selectionField]) : id);
-    selectEvent.emit();
+  const pickedOf = ({ id, values }: ListRow) =>
+    selectionField ? textOf(values[selectionField]) : id;
+  return {
+    open: (row) => {
+      select(pickedOf(row));
+      selectEvent.emit();
+    },
+    addressOf: (row) =>
+      rowAddressOf(on?.select as PageActionBinding | undefined, state, {
+        path: selection,
+        value: pickedOf(row),
+      }),
   };
 }
 

@@ -11,6 +11,8 @@ import { FieldValue } from "../FieldValue";
 import { CELL_EDIT_KINDS, type ListField } from "../listField";
 import { PickButton } from "./PickButton";
 import type { ListRow } from "./RecordListRows";
+import type { RowPick } from "./rowControls";
+import { RowLink } from "./RowLink";
 import type { LinkedLabels } from "../useLinkedLabels";
 
 type RenderProps = ComponentRenderProps<RecordListProps>;
@@ -29,7 +31,7 @@ export function recordListColumns({
 }: {
   fields: ListField[];
   main: boolean;
-  pick?: (row: ListRow) => void;
+  pick?: RowPick;
   check?: (row: ListRow) => ReactNode;
   changeEvent: ReturnType<RenderProps["on"]>;
   titleField?: string | null;
@@ -50,24 +52,7 @@ export function recordListColumns({
       // Labels change through their own save, which checks the record's update right rather than a
       // field's, so a list whose cells save at all shows them as the button that opens their picker.
       if (field.kind === "LABELS" && pickable && changeEvent.bound && row.canUpdate) {
-        const value = row.values[field.name];
-        const labelIds = Array.isArray(value) ? value.map(String) : [];
-        return (
-          // An empty cell shows nothing until the row is hovered or the cell has the keyboard.
-          <div
-            className={cn(
-              "min-w-32",
-              labelIds.length === 0 &&
-                "opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100",
-            )}
-          >
-            <RecordLabelPicker
-              record={{ recordType: element.props.recordType, recordId: row.id }}
-              labelIds={labelIds}
-              canChange
-            />
-          </div>
-        );
+        return labelsCellOf(row, field, element.props.recordType);
       }
       const editable =
         pickable &&
@@ -89,10 +74,11 @@ export function recordListColumns({
         );
       }
       const value = shown ? fieldValueOf(field, row, labels, titleField, highlight) : null;
+      if (!pick) return value;
+      if (index > 0) return field.name === titleField ? titleLinkOf(value, row, pick) : value;
       // Keyboard users pick a row through its first cell; a click anywhere in the row picks it too.
-      if (index > 0 || !pick) return value;
       return (
-        <PickButton title={row.title} onPick={() => pick(row)}>
+        <PickButton row={row} pick={pick}>
           {value}
         </PickButton>
       );
@@ -101,6 +87,34 @@ export function recordListColumns({
   return check
     ? [{ id: "$check", header: "", className: "w-10 pr-0", cell: check }, ...fieldColumns]
     : fieldColumns;
+}
+
+function labelsCellOf(row: ListRow, field: ListField, recordType: string) {
+  const value = row.values[field.name];
+  const labelIds = Array.isArray(value) ? value.map(String) : [];
+  return (
+    // An empty cell shows nothing until the row is hovered or the cell has the keyboard.
+    <div
+      className={cn(
+        "min-w-32",
+        labelIds.length === 0 &&
+          "opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100",
+      )}
+    >
+      <RecordLabelPicker record={{ recordType, recordId: row.id }} labelIds={labelIds} canChange />
+    </div>
+  );
+}
+
+/** A title after the first column, linking to the page the row's pick opens; plain when there is no page or no title. */
+function titleLinkOf(title: ReactNode, row: ListRow, pick: RowPick) {
+  const href = pick.addressOf(row);
+  if (!href || !row.title) return title;
+  return (
+    <RowLink href={href} onPick={() => pick.open(row)} skipsTab className="hover:underline">
+      {title}
+    </RowLink>
+  );
 }
 
 function fieldValueOf(

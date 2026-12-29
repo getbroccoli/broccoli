@@ -24,6 +24,7 @@ export const processesEn = {
   "processes.page.startAgain":
     "This process can't go on from here. Reload the page to start it again.",
   "processes.list.pick": "Choose {title}",
+  "processes.list.open": "Open {title}",
   "processes.list.selectRow": "Select {title}",
   "processes.list.selectPage": "Select loaded rows",
   "processes.list.bulkSet.set": "Set {field}",
