@@ -8,6 +8,7 @@ import { createRoot } from "react-dom/client";
 
 import { createApolloClient, forgetSession } from "./apollo";
 import { useTaskActions } from "./features/tasks";
+import { LiveTables } from "./LiveTables";
 import { loadPackagedWebModules, removeLeftOutStylesheets } from "./modulePackages";
 import { composeWebModules } from "./modules";
 import { parseAppSearch } from "./parseAppSearch";
@@ -67,7 +68,9 @@ createRoot(rootElement).render(
     <ApolloProvider client={apolloClient}>
       {/* A module's task decision runs the app's own mark-done, one run per decision shown. */}
       <TaskActionsProvider value={useTaskActions}>
-        <RouterProvider router={router} />
+        <LiveTables>
+          <RouterProvider router={router} />
+        </LiveTables>
       </TaskActionsProvider>
     </ApolloProvider>
   </StrictMode>,

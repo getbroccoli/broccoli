@@ -8,4 +8,4 @@ export { saveFile, saveResponseFile } from "./saveFile";
 export { useCache } from "./useCache";
 export { PayloadFailure, type RefetchQuery, usePayloadMutation } from "./usePayloadMutation";
 export { useRefetchOnFocus } from "./useRefetchOnFocus";
-export { useTablePages } from "./useTablePages";
+export { TableRevisionProvider, useTablePages } from "./useTablePages";

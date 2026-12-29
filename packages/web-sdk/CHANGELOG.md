@@ -8,7 +8,7 @@
 
 ### Changed
 
-- Record lists and open table groups load more rows as you scroll. A button loads the same rows by keyboard and retries a failed request.
+- Record lists and open table groups load more rows as you scroll. A button loads the same rows by keyboard and retries a failed request. The host uses `TableRevisionProvider` to refresh loaded pages on live changes and reconnects.
 
 ### What to change in your module
 

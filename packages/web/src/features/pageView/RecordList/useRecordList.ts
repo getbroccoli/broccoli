@@ -111,7 +111,8 @@ function useFlatRecords({
     },
     (result) => result.records,
     (record) => record.id,
-    { scope: JSON.stringify([queryKey, totalState.reset]) },
+    // The uncached first page already refetches on each live revision.
+    { scope: JSON.stringify([queryKey, totalState.reset]), revision: 0 },
   );
   return {
     records: { ...records, data },

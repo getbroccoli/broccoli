@@ -1,8 +1,11 @@
 import type { MaybeMasked, OperationVariables } from "@apollo/client";
 import type { useQuery } from "@apollo/client/react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { createContext, use, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { appendPage, heldPage, nextCursor, type TablePage } from "./tablePages";
+
+/** The host advances this on live record changes and reconnects. */
+export const TableRevisionProvider = createContext(0);
 
 type Pages<Row> = {
   key: string;
@@ -66,7 +69,8 @@ export function useTablePages<Data, Variables extends OperationVariables, Row>(
 ) {
   const first = query.data ? (pageOf(query.data) ?? undefined) : undefined;
   const key = JSON.stringify([query.variables, scope]);
-  const [pages, setPages] = usePageState(key, query.data, first, query.loading, revision);
+  const live = use(TableRevisionProvider);
+  const [pages, setPages] = usePageState(key, query.data, first, query.loading, revision ?? live);
   const pending = useRef<Pages<Row> | null>(null);
   const { shown, used, status } = pages;
   const after = shown && nextCursor(shown, used);
@@ -97,7 +101,7 @@ export function useTablePages<Data, Variables extends OperationVariables, Row>(
     if (pages.held && status === "idle" && !query.loading && !query.error) void restore();
   }, [pages, status, query.loading, query.error]);
   return {
-    connection: status === "failed" ? shown : (pages.held ?? shown),
+    connection: pages.held ?? shown,
     more:
       after && !query.error
         ? {

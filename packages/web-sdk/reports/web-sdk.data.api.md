@@ -6,6 +6,7 @@
 
 import { ApolloCache } from '@apollo/client';
 import { ApolloClient } from '@apollo/client';
+import { Context } from 'react';
 import { DocumentNode } from 'graphql';
 import { DocumentNode as DocumentNode_2 } from '@apollo/client';
 import { ErrorLike } from '@apollo/client';
@@ -70,6 +71,9 @@ type TablePage<Row> = {
 
 // @public (undocumented)
 type TableQuery<Data, Variables extends OperationVariables> = Pick<useQuery.Result<Data, Variables, "complete" | "empty">, "client" | "observable" | "variables" | "loading" | "data" | "error">;
+
+// @public
+export const TableRevisionProvider: Context<number>;
 
 // @public (undocumented)
 export function useCache(): ApolloCache;
