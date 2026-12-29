@@ -66,21 +66,29 @@ export function RecordPicker({
     picked?.id === value
       ? picked.title
       : linked.data?.recordsByIds.find((record) => record.id === value)?.title;
-  const { records, active } = recordPickerOptions(found.records, {
+  // A quick reopen can still have the previous search's matches until the empty query settles.
+  const matches = typing || settled ? found.records : [];
+  const { records, active } = recordPickerOptions(matches, {
     value,
     title,
     typing,
     highlighted,
   });
-  const changeSearch = (next: string) => {
+  const changeSearch = (input: string) => {
+    const next = input.trimStart();
     // Clearing cmdk's search selects the first row (None). Reopen on the current link instead.
     if (value && typing && !next) setSearchKey((key) => key + 1);
     setSearch(next);
     setHighlighted(null);
   };
+  const changeOpen = (next: boolean) => {
+    setOpen(next);
+    if (next) setHighlighted(null);
+    else setSearch("");
+  };
   const pick = (record: { id: string; title: string } | null) => {
     if (!settled) return;
-    setOpen(false);
+    changeOpen(false);
     if (record?.id === value) return;
     setPicked(record);
     onChange(record?.id ?? null);
@@ -88,14 +96,7 @@ export function RecordPicker({
   return (
     <div className="grid gap-1.5">
       <FieldLabel htmlFor={id} label={label} hint={hint} />
-      <Popover
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next);
-          // A new search starts empty, as a people search does each time it opens.
-          if (next) changeSearch("");
-        }}
-      >
+      <Popover open={open} onOpenChange={changeOpen}>
         <PopoverTrigger
           render={
             <PickerButton
