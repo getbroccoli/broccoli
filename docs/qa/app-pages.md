@@ -99,9 +99,10 @@ On the same stack, at 1440 and 390 px.
 - [ ] With the save slowed down, press a button or click an item row while the title saves: neither does anything. Both work again once the name is saved or refused.
 - [ ] Rename the asset to another asset's name: the reason shows under the title with "Undo"; Undo puts the old name back, with no call.
 - [ ] Click the title, type, press Esc: the old name is back and nothing saved.
+- [ ] Name the asset with its 100 characters and click the title: the editor covers the same lines as the heading did, with the whole name readable, the cursor after it and nothing below it moving. It grows and shrinks a line as you type, and a pasted line break is saved as a space. After Enter or Esc the title has the focus, on a grey fill that the editor does not have, or the page's heading when the rename changed the address, and Enter on the title opens it again. Buttons in the header, on a page that has them, stay beside a long title, or go below it at 390 px when they do not fit.
 - [ ] On an item, change the status in the side panel: rows show the label left and the value right; the status saves as you go.
 - [ ] Open the same asset in Inventory in two browsers. Change its Notes in one: the other, with nothing typed, shows the new text by itself. Text being typed there stays when the first browser saves another field, and saving your own notes never moves the cursor or reloads the editor.
-- [ ] Type in Notes, a text field or Purchase price and press the browser's Back without leaving the field: the change is saved. Type in one of them and reload: the browser asks first; with nothing typed it does not. Change the tag and press Back: the list shows the new tag.
+- [ ] Type in Notes, a text field, Purchase price or the page's title and press the browser's Back without leaving the field: the change is saved. Type in one of them and reload: the browser asks first; with nothing typed it does not. Change the tag and press Back: the list shows the new tag.
 - [ ] Press "Edit" on an item. Save is disabled. Change the points: Save enables. Press Cancel: the old points are back.
 - [ ] Change the reference to another item's reference and press Save: "Another item has this reference." under the title; other values kept.
 - [ ] Fix it and press Save: spinner, no toast, the item page opens with the new reference; history shows one entry with every changed field.
@@ -138,6 +139,19 @@ On the example module's All items page (`/all-items`) with at least two pages of
 - [ ] The link menu shows "No `<field>`" first for an optional link, only linked records the viewer may read, and no "No `<field>`" for a required link; while a search is unsettled its record rows are disabled and Enter does not clear the link, an empty search says "No records found." and a failed search says "Couldn’t search records. Type again to retry."; Escape closes it and returns focus to "Set `<field>`", and keyboard arrows and Enter pick a row. At 390 px the menu stays inside the viewport.
 - [ ] Beside the filter, check “50 of 120 items”, then “100 of 120 items” and finally “120 items” as rows load. Change the view or filter and check the new result count. Without a port count, Assets shows “50+ assets” until the last page. Grouped lists count all groups, including collapsed ones. A folded list keeps its title count.
 - [ ] The Items tab's count shows the full total without a `+` and stays while paging; the Assets tab on the same page shows the loaded count with a `+` when more pages follow. At 390 px check the compact count beside the view selector and its full screen reader text.
+
+## Closed records in link pickers
+
+At 1440 and 390 px, use a link to a type with `closedWhen` on a filterable status choice, one closed record and over 50 open records.
+
+- [ ] In a form and in the bulk Set menu, search for the closed record by name. Neither offers it. A record with no status is available in both.
+- [ ] Open a link to the closed record. It appears once, ticked and highlighted directly under None. Press Enter and reload. The link stays. Repeat with an open record beyond the first 50 and one on the first page.
+- [ ] Type another name. Only matches appear. Clear the search and check the current link is highlighted again. Pick another record, save and reopen. The old closed record is gone.
+- [ ] Search for a record and press Enter twice quickly. The new link stays. In the form and bulk Set menu, search again and press Escape then Enter while the picker closes. No links change.
+- [ ] In a form with a Save button, edit another field and replace the closed link. Reopen the picker. The saved record appears once below the ticked choice. Pick it to restore the link without losing the other edit. Pick None and reopen. The closed record stays until you save.
+- [ ] Delay the title read. If the current link is in the search results, its title and tick appear. If neither query returns its title, no row is highlighted and Enter leaves the link alone.
+- [ ] Highlight another record and close it in a second session. When its row disappears, Enter keeps the current link. If the search fails, explicitly choosing None by mouse or keyboard still clears the link.
+- [ ] Find the closed record in its list. Filter the other list by that link and check the linked rows appear.
 
 ## Viewer filter chips
 

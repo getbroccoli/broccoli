@@ -216,6 +216,26 @@ it.for([
   );
 });
 
+it.for([
+  { field: "missing", reason: "must name a filterable choice field" },
+  { field: "name", reason: "must name a filterable choice field" },
+  { field: "stage", reason: "must name a filterable choice field" },
+  { field: "status", reason: "names an unknown option done" },
+  { field: "status", values: [], reason: "must name at least one option" },
+])("refuses closedWhen on $field that $reason", ({ field, values = ["done"], reason }) => {
+  const choice = { kind: "choice", options: [{ id: "planned", label: "Planned" }] } as const;
+  const registration = jobWith(
+    { ...textField("name", "Name"), filterable: true },
+    { ...choice, name: "stage", label: "Stage" },
+    { ...choice, name: "status", label: "Status", filterable: true },
+  );
+  const port = { ...registration.port, closedWhen: { field, values } };
+
+  expect(() => checkRecordPorts([fleet({ [job]: { ...registration, port } })])).toThrow(
+    new Error(`Module acme.fleet: record type acme.fleet.Job closedWhen on ${field} ${reason}.`),
+  );
+});
+
 it("refuses a rule naming a field that is not a choice or link", () => {
   const notes = {
     ...textField("notes", "Notes"),

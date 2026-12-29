@@ -310,6 +310,8 @@ export interface RecordPort {
   /** The text field that names a record, such as "reference". */
   title: string;
   fields: readonly FieldDescription[];
+  /** Closed records stay readable but leave the pickers for setting a link. */
+  closedWhen?: RecordClosedWhen;
   /** One keyset page of the records the caller may read that meet `args`, in its order. */
   list(ctx: SecurityContext, args: RecordListArgs): Promise<Connection<PortRecord>>;
   /**
@@ -340,6 +342,12 @@ export interface RecordPort {
    * `table`, `id` and `columns`.
    */
   storage?: RecordStorage;
+}
+
+/** A record is closed when this filterable choice field holds one of these option ids. */
+export interface RecordClosedWhen {
+  field: string;
+  values: readonly string[];
 }
 
 /** A field of a record type as screens see it. */

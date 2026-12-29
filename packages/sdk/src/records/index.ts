@@ -61,6 +61,7 @@ export type {
   FieldSavedChange,
   FieldOptionTone,
   PortRecord,
+  RecordClosedWhen,
   RecordCountArgs,
   RecordCondition,
   RecordCreate,

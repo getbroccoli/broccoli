@@ -180,6 +180,8 @@ type Query {
   records(
     "One that recordTypes names, in its exact case, such as acme.fleet.Job."
     recordType: ID!
+    "Leave out closed records when the type declares a closedWhen rule."
+    openOnly: Boolean
     "Conditions every record meets, at most 20."
     filter: [RecordFieldFilter!]
     "Only records whose title contains this text literally, ignoring case; at most 1000 characters."

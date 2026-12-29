@@ -10,7 +10,7 @@ import {
   filterOptionLabelOf,
   type FilterChip,
   type FilterField,
-} from "../filterChips";
+} from "../../../filters";
 import { FILTER_MENU_EDGE } from "./filterMenuEdge";
 import type { FilterBarText, FilterLinkPickerProps, FilterPersonPickerProps } from "./FilterBar";
 

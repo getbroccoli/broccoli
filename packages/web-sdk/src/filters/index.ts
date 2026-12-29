@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { formatCalendarDate } from "../../format";
+import { formatCalendarDate } from "../format";
 
 export type FilterKind =
   "text" | "number" | "date" | "boolean" | "choice" | "person" | "labels" | "link";

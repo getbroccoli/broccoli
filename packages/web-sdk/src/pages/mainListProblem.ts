@@ -1,5 +1,7 @@
-import { MAX_LIST_FILTERS, type RecordListFilter } from "./pageCatalog";
-import type { PageElement } from "./parsePageSpec";
+import { evaluateVisibility, resolvePropValue } from "@json-render/core";
+import { childKeysOf } from "./pageState";
+import { MAX_LIST_FILTERS, type RecordListFilter, type RecordListProps } from "./pageCatalog";
+import type { PageElement, PageSpec } from "./parsePageSpec";
 import { tabSlugOf } from "./tabSlugOf";
 
 /** The first problem with the list whose views, toolbar or filter bar use the page address. */
@@ -50,4 +52,25 @@ export function isMainList(
     element.type === "RecordList" &&
     Boolean(element.props.views || element.props.toolbar || element.props.filterBar)
   );
+}
+
+/** The visible list with view tabs, with its fixed conditions filled from the open page. */
+export function pageListWithViews(
+  { root, elements }: PageSpec,
+  state: Record<string, unknown>,
+): RecordListProps | undefined {
+  const context = { stateModel: state };
+  function visit(key: string): RecordListProps | undefined {
+    const element = elements[key];
+    if (!element || !evaluateVisibility(element.visible, context)) return;
+    if (isMainList(element) && element.props.views?.length) {
+      const filter = resolvePropValue(element.props.filter, context) as RecordListProps["filter"];
+      return { ...element.props, filter };
+    }
+    for (const child of childKeysOf(element)) {
+      const list = visit(child);
+      if (list) return list;
+    }
+  }
+  return visit(root);
 }

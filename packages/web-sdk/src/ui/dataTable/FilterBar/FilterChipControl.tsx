@@ -7,7 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../dropdown-menu";
-import { type FilterChip, type FilterField, operatorsOf, withOperator } from "../filterChips";
+import { type FilterChip, type FilterField, operatorsOf, withOperator } from "../../../filters";
 import type { FilterBarText, FilterLinkPickerProps, FilterPersonPickerProps } from "./FilterBar";
 import { FilterValuePicker } from "./FilterValuePicker";
 

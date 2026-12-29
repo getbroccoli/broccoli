@@ -1,6 +1,7 @@
 import { useBlocker } from "@tanstack/react-router";
-import type { RefObject } from "react";
+import { type RefObject, use } from "react";
 
+import { PageTitle } from "./pageTitle";
 import type { typedText } from "./typedText";
 
 type Props = {
@@ -15,11 +16,14 @@ type Props = {
  * that saves as you go saves a field on blur. A reload may drop that save, so the browser asks first.
  */
 export function SaveOnLeave({ form, typed, sendNow }: Props) {
+  // The heading holds the form's title field, outside the form itself.
+  const heading = use(PageTitle)?.host;
   const saveAll = () => {
     // A blur leaves Markdown unsaved while an image uploads.
     typed.saveAllTyped();
     const field = document.activeElement;
-    if (field instanceof HTMLElement && form.current?.contains(field)) field.blur();
+    if (!(field instanceof HTMLElement)) return;
+    if (form.current?.contains(field) || heading?.contains(field)) field.blur();
   };
   useBlocker({
     shouldBlockFn: () => {

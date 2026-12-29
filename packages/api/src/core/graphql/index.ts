@@ -9,6 +9,7 @@ export {
 } from "./apollo";
 export { depthLimit } from "./depthLimit";
 export { perRequest } from "./perRequest";
+export { spendRecordPage } from "./spendRecordPage";
 export { DateScalar, DateTimeScalar } from "./scalars";
 
 // Public types.

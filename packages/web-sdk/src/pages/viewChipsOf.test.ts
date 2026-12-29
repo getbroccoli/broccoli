@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
-import type { RecordListFilter } from "@getbroccoli/web-sdk/pages";
-import type { FilterChip } from "@getbroccoli/web-sdk/ui";
+import type { RecordListFilter } from "./pageCatalog";
+import type { FilterChip } from "../filters";
 
 import { fieldsLeftOpen, viewChipsOf } from "./viewChipsOf";
 

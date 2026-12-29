@@ -5,3 +5,4 @@ export {
   type ListViewService,
   type SaveListViewInput,
 } from "./listViewService";
+export { createPageListViewService, type PageListViewDependencies } from "./pageListViewService";

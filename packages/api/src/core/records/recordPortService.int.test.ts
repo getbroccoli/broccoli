@@ -1,4 +1,5 @@
-import type { Orm } from "@getbroccoli/sdk/db";
+import { type Orm, pgTable, sql, text, uuid } from "@getbroccoli/sdk/db";
+import { recordStorage, storedRecordType } from "@getbroccoli/sdk/records";
 import type {
   FieldDescription,
   PortRecord,
@@ -18,6 +19,20 @@ import {
 } from "#test/support";
 
 const recordType = "example";
+
+test("excludes closed records before paging and counting only when requested", async ({ orm }) => {
+  const service = await jobService(orm);
+  const ctx = reader(orm);
+  const search = { titleContains: "Job", first: 1 };
+
+  const open = await service.listRecords(ctx, recordType, { ...search, openOnly: true });
+  const all = await service.listRecords(ctx, recordType, search);
+
+  expect(open.edges.map(({ node }) => node.title)).toEqual(["Job B"]);
+  expect(await open.totalCount()).toBe(2);
+  expect(all.edges.map(({ node }) => node.title)).toEqual(["Job A"]);
+  expect(await all.totalCount()).toBe(3);
+});
 
 test("returns null without calling a port's missing count", async ({ orm }) => {
   const service = createRecordPortService(registryWith(basePort()));
@@ -138,9 +153,44 @@ const fields: FieldDescription[] = [
     label: "Status",
     kind: "choice",
     filterable: true,
-    options: [{ id: "planned", label: "Planned" }],
+    options: [
+      { id: "planned", label: "Planned" },
+      { id: "done", label: "Done" },
+    ],
   },
 ];
+
+async function jobService(orm: Orm) {
+  const jobs = pgTable("jobs", {
+    id: uuid().primaryKey(),
+    title: text().notNull(),
+    status: text(),
+  });
+  await orm.execute(sql`create table jobs (id uuid primary key, title text not null, status text)`);
+  await orm.insert(jobs).values([
+    { id: "00000000-0000-4000-8000-000000000001", title: "Job A", status: "done" },
+    { id: "00000000-0000-4000-8000-000000000002", title: "Job B", status: null },
+    { id: "00000000-0000-4000-8000-000000000003", title: "Job C", status: "planned" },
+    { id: "00000000-0000-4000-8000-000000000004", title: "Other", status: "planned" },
+  ]);
+  const example = storedRecordType(orm, {
+    storage: recordStorage({
+      table: jobs,
+      id: jobs.id,
+      columns: { title: jobs.title, status: jobs.status },
+    }),
+    permissions: { object: "example", editableFields: [] },
+    port: {
+      label: "Job",
+      labelPlural: "Jobs",
+      title: "title",
+      fields,
+      closedWhen: { field: "status", values: ["done"] },
+    },
+    count: true,
+  });
+  return createRecordPortService({ example });
+}
 
 function basePort(): RecordPort {
   return {

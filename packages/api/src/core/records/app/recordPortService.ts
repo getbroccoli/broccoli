@@ -50,7 +50,11 @@ export interface RecordPortService {
   listRecords: (
     ctx: SecurityContext,
     recordType: RecordType,
-    args: PageArgs & RecordListInput & { fields?: readonly string[] | null },
+    args: PageArgs &
+      RecordListInput & {
+        fields?: readonly string[] | null;
+        openOnly?: boolean | null;
+      },
   ) => Promise<RecordListPage>;
   /**
    * How many of a type's records the caller may read that meet the filters hold each value of a
@@ -157,7 +161,7 @@ export function createRecordPortService(
     listRecords: async (
       ctx,
       recordType,
-      { fields, filter, titleContains, search, order, ...page },
+      { fields, filter, titleContains, search, order, openOnly, ...page },
     ) => {
       const port = await readablePort(ctx, recordType, registrationOf(registry, recordType));
       if (page.first !== undefined && (page.first < 1 || page.first > PAGE_SIZE_MAX)) {
@@ -169,6 +173,10 @@ export function createRecordPortService(
         { filter, titleContains, search, order },
         parsing(ctx),
       );
+      if (openOnly && port.closedWhen) {
+        const { field, values } = port.closedWhen;
+        checked.filter = [...(checked.filter ?? []), { field, notIn: values }];
+      }
       const { edges, pageInfo } = await port.list(ctx, { ...page, ...checked });
       let total: Promise<number | null> | undefined;
       const count = () =>

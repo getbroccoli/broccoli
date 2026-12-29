@@ -5,7 +5,7 @@ import { t } from "@/i18n";
 
 import { LinkFilterPicker } from "./LinkFilterPicker";
 import type { RecordListToolbarProps } from "./recordListToolbar";
-import { searchQueryOf } from "../searchQueryOf";
+import { searchQueryOf } from "@getbroccoli/web-sdk/pages";
 
 /** The left of a record list's toolbar: its filters and their chips. */
 export function RecordListToolbarStart({

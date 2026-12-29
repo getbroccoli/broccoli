@@ -4,10 +4,13 @@ import { RecordPickerOptionsDocument } from "@/__generated__/graphql";
 import { usePersonSearch } from "@/features/employees";
 
 /** A search of one record type's readable records by title, read only while `active`. */
-export function useRecordSearch(recordType: string | null | undefined, active = true) {
+export function useRecordSearch(
+  recordType: string | null | undefined,
+  { active = true, openOnly }: { active?: boolean; openOnly?: boolean } = {},
+) {
   const { search, setSearch, typed, query } = usePersonSearch();
   const { data, previousData, loading, error } = useQuery(RecordPickerOptionsDocument, {
-    variables: { recordType: recordType ?? "", titleContains: query || null },
+    variables: { recordType: recordType ?? "", titleContains: query || null, openOnly },
     skip: !active || !recordType,
     // Records of any type list here as rows, which a nudge cannot place.
     fetchPolicy: "cache-and-network",

@@ -36,7 +36,7 @@ export interface StoredRecordInput<Table extends PgTable = PgTable> {
     updateFieldsByAction?: true;
   };
   /** The names and fields screens show. */
-  port: Pick<RecordPort, "label" | "labelPlural" | "title" | "fields">;
+  port: Pick<RecordPort, "label" | "labelPlural" | "title" | "fields" | "closedWhen">;
   /** The employee this record is about. Absent means every row is public. */
   subject?: AnyPgColumn;
   /** Offer `count` for list totals. */

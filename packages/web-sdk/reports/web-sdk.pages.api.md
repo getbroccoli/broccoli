@@ -11,6 +11,90 @@ import { z } from 'zod';
 export const CREATED_BY_FIELD = "createdBy";
 
 // @public
+export type DeclaredListView = NonNullable<RecordListProps["views"]>[number];
+
+// @public (undocumented)
+type Field = {
+    name: string;
+    sortable: boolean;
+    groupable?: boolean;
+};
+
+// @public
+interface FieldFilter {
+    // (undocumented)
+    contains?: string;
+    // (undocumented)
+    equalsJson?: unknown;
+    // (undocumented)
+    field: string;
+    // (undocumented)
+    fromJson?: unknown;
+    // (undocumented)
+    inJson?: unknown[];
+    // (undocumented)
+    isEmpty?: boolean;
+    // (undocumented)
+    isMe?: true;
+    // (undocumented)
+    notInJson?: unknown[];
+    // (undocumented)
+    toJson?: unknown;
+}
+
+// @public
+export function fieldFilterOf(input: FilterChip): FieldFilter | null;
+
+// @public
+export function fieldsLeftOpen<F extends {
+    name: string;
+    kind: string;
+}>(fields: readonly F[], filter?: readonly RecordListFilter[]): F[];
+
+// @public
+interface FilterChip {
+    // (undocumented)
+    field: string;
+    // (undocumented)
+    operator: FilterOperator;
+    // (undocumented)
+    value: unknown;
+}
+
+// @public
+interface FilterField {
+    // (undocumented)
+    kind: FilterKind;
+    // (undocumented)
+    label: string;
+    // (undocumented)
+    name: string;
+    // (undocumented)
+    options?: readonly FilterFieldOption[];
+    to?: string | null;
+}
+
+// @public
+interface FilterFieldOption {
+    // (undocumented)
+    className?: string;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    label: string;
+    loading?: boolean;
+}
+
+// @public (undocumented)
+type FilterKind = "text" | "number" | "date" | "boolean" | "choice" | "person" | "labels" | "link";
+
+// @public (undocumented)
+type FilterOperator = "contains" | "is" | "isAnyOf" | "notAnyOf" | "isMe" | "atLeast" | "atMost" | "between" | "isEmpty" | "isNotEmpty";
+
+// @public
+export function hasFilterBar(input: Pick<RecordListProps, "toolbar" | "filterBar">): boolean;
+
+// @public
 const INPUT_KINDS: {
     readonly text: "text";
     readonly email: "email";
@@ -27,6 +111,99 @@ export type InputKind = keyof typeof INPUT_KINDS;
 
 // @public
 export function inputStateOf(spec: PageSpec, state: unknown): Record<string, unknown>;
+
+// @public (undocumented)
+type List = Pick<RecordListProps, "columns" | "filter" | "order" | "optionalColumns" | "toolbar" | "views" | "filterBar">;
+
+// @public (undocumented)
+type ListField = {
+    name: string;
+    label: string;
+    kind: string;
+    filterable?: boolean;
+    options?: readonly FilterFieldOption[];
+    to?: string | null;
+};
+
+// @public
+export function listQueryOf<F extends Field>(search: RawSearch, list: List, fields: readonly F[], chipFields: readonly FilterField[], personal?: {
+    tabs: readonly ResolvedListView[];
+}): {
+    groupFields: F[];
+    group: F | undefined;
+    folded: string[];
+    hasToolbar: boolean;
+    hasColumnMenu: boolean;
+    allowedFields: F[];
+    defaultColumns: string[];
+    columns: string[];
+    sort: {
+        key: string;
+        direction: "desc" | "asc";
+    } | undefined;
+    order: {
+        field: string;
+        direction: "ASC" | "DESC";
+    } | undefined;
+    views: View[];
+    view: string | null;
+    viewName: string | undefined;
+    filterFreeView: string | undefined;
+    search: string | undefined;
+    searchFilters: FilterChip[];
+    searchCanBroaden: boolean;
+    chips: FilterChip[];
+    filterSlots: number;
+    filter: {
+        field: string;
+        equals?: unknown;
+        in?: unknown[] | undefined;
+        notIn?: unknown[] | undefined;
+        isEmpty?: boolean | undefined;
+        from?: unknown;
+        to?: unknown;
+        contains?: string | undefined;
+        isMe?: true | undefined;
+    }[];
+};
+
+// @public (undocumented)
+export type ListSearch = {
+    q?: string;
+    view?: string;
+    sort?: string;
+    columns?: string[];
+    chips?: FilterChip[];
+    group?: string;
+    folded?: string[];
+};
+
+// @public
+export type ListViewLayout = {
+    sort: string | null;
+    columns: string[] | null;
+    group: string | null;
+};
+
+// @public
+export type ListViewRow = {
+    id: string;
+    listId: string;
+    builtIn: string | null;
+    basedOn: string | null;
+    name: string | null;
+    hidden: boolean;
+    chips: unknown;
+    layout: ListViewLayout | null;
+    position: number;
+};
+
+// @public
+export type ListViewTarget = {
+    id: string;
+} | {
+    builtIn: string;
+};
 
 // @public
 export function longestInputStateOf(spec: PageSpec, fill: string): Record<string, unknown>;
@@ -51,6 +228,9 @@ export const MAX_MARKDOWN_LENGTH = 20000;
 
 // @public
 export const MONTH_INPUT_PATTERN: RegExp;
+
+// @public
+export function openTabOf(asked: unknown, shown: readonly string[]): string | null;
 
 // @public
 export const PAGE_ACTIONS: {
@@ -241,7 +421,7 @@ export const PAGE_CATALOG: {
             readonly menu: readonly ["Button"];
         };
         readonly events: readonly ["select", "check", "change"];
-        readonly description: "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its loaded row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown before each row's columns: a read-only checkbox, or an editable one when the list has a `checkState` path, whose tick writes `{ id, value }` there and then runs `on.check`'s action when bound. On a narrow screen each row shows as a line of its values. With no rows it shows one line, `empty` or \"Nothing here yet.\", without column headers. Slot `actions` holds Buttons and Menus (`^0.1.24`) above the list, below its empty text when empty, or beside its fold title when folded. Slot `menu` (`^0.1.96`) holds Buttons shown as items of the list's own \"…\" menu, after Import. `bulkSelection` (`^0.1.24`) stores checked row ids as a string[] and gives the list checkboxes, including one to select the loaded rows. Give each list's bulkSelection and its ordinary row selection separate, non-overlapping state paths. It takes the place of `checkField`. While rows are selected, the `bulkActions` slot (`^0.1.24`) shows Buttons and Menus with the count and a Clear button in place of the toolbar. A successful call from a bulk action clears the checked ids in bulkSelection. `bulkSetFields` (`^0.1.30`) names choice, person, date, checkbox and link (`^0.1.38`) fields registered in the record type's `editableFields` that `saveField` could change in place; with it the bulk bar starts with a \"Set <field>\" menu for each, whose values open with it (`^0.1.34`), so one click changes that field on every checked row the viewer may update, and it says how many rows it could not change. A link field's menu searches the linked type's records the viewer may read; an optional link starts with \"No <field>\" to clear the link. It needs `bulkSelection` and a record type whose port holds a `storage`. Give one list per page `views` (2–6 named views with optional `filter`, `order` and `columns`) or `toolbar: true` to let the viewer sort by a sortable column. Views switch as tabs in the list's toolbar row and keep the list's own filter as a base; from `^0.1.31` that row also holds a Filter pill, a Sort menu and a \"…\" menu to reset columns or the whole view. From `^0.1.40`, on a list with `filterBar: true`, the Filter pill's first entry searches the title and the fields whose record type marks `searchable` for every word, ignoring case as a literal substring, and shows the query as a search chip kept in the address as `?q=`; matched words are highlighted in the title, and a searched list with no rows names its active filters from applied chips, offering Search all when it can broaden the results while keeping the query and base filter, and Clear search. The toolbar adds a column menu when `optionalColumns` names extra fields and, from `^0.1.86`, includes everything `filterBar: true` gives. A view's filter holds fixed values, so a condition that reads the page's state belongs on the list's own `filter`. The open view, sort, filters, chips and shown columns live in the page address. From `^0.1.39`, a filter condition may also exclude values with `notIn`, which matches records without a value unless another condition narrows them and, on labels, records carrying none of the listed labels; with `filterBar: true`, exclusions show as editable \"is not any of\" chips only on choice, person, labels and link fields, while other filterable fields apply the exclusion without a chip. From `^0.1.39`, every list with `views` gives each person their own saved views: module views can be edited, renamed, hidden and restored per person, people add their own views with `+ New view` (up to three own views beside the module tabs, the rest under More), chips save to the account, and sort, shown columns, order, group, folded groups and widths stay in the browser per view. Reselecting a view clears the address's overrides but keeps its saved chips; Reset view clears browser layout; Restore built-in views discards saved built-in changes. A list without `views` keeps the browser-remembered view. Give one list per page `filterBar: true` (`^0.1.27`) for editable viewer filter chips on its filterable text, number, date, boolean, choice, person, labels and link fields, without the toolbar's column menu; from `^0.1.87` it leaves out a field the list's own `filter` holds to one value, except labels; a chip on `labels` picks from the shared labels and one on a `link` field picks the linked type's records (`^0.1.32`). A view's conditions on chip fields show as its chips, so the open view reads as a saved filter. Chips narrow the list and active view, with up to 20 conditions total; they live in the page address, come back on the next visit, and for a list without personal saved views the open view puts its own back when picked again. Bind `change` to `saveField` (`^0.1.23`) on an app page, with a record type whose port holds a `storage`, to let a viewer who may update a row change its choice, person, people, labels (`^0.1.34`), date and checkbox cells in place, each saving its own field through Broccoli; a labels cell follows the record's update right and needs no column in the storage; a refused save shows the reason and Undo on the cell. Text, number and Markdown cells and the title stay read-only, and so does the first column of a list whose rows can be picked: it picks the row, so put editable fields after it. Show `createdBy` (`^0.1.23`) as a column for who created the row. When the record type's port counts its records (`^0.1.38`), the list asks for a total on its first page and keeps it as rows load. The toolbar shows progress against that total for the current view and filters. A Tab's `count` shows the exact total. Without a port count, the list and tab show a + while more rows are available. Grouped lists and tabs sum the group counts, including collapsed groups.";
+        readonly description: "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its loaded row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown before each row's columns: a read-only checkbox, or an editable one when the list has a `checkState` path, whose tick writes `{ id, value }` there and then runs `on.check`'s action when bound. On a narrow screen each row shows as a line of its values. With no rows it shows one line, `empty` or \"Nothing here yet.\", without column headers. Slot `actions` holds Buttons and Menus (`^0.1.24`) above the list, below its empty text when empty, or beside its fold title when folded. Slot `menu` (`^0.1.98`) holds Buttons shown as items of the list's own \"…\" menu, after Import. `bulkSelection` (`^0.1.24`) stores checked row ids as a string[] and gives the list checkboxes, including one to select the loaded rows. Give each list's bulkSelection and its ordinary row selection separate, non-overlapping state paths. It takes the place of `checkField`. While rows are selected, the `bulkActions` slot (`^0.1.24`) shows Buttons and Menus with the count and a Clear button in place of the toolbar. A successful call from a bulk action clears the checked ids in bulkSelection. `bulkSetFields` (`^0.1.30`) names choice, person, date, checkbox and link (`^0.1.38`) fields registered in the record type's `editableFields` that `saveField` could change in place; with it the bulk bar starts with a \"Set <field>\" menu for each, whose values open with it (`^0.1.34`), so one click changes that field on every checked row the viewer may update, and it says how many rows it could not change. A link field's menu searches readable records, excluding those the linked type marks closed with `closedWhen`. An optional link starts with \"No <field>\" to clear the link. It needs `bulkSelection` and a record type whose port holds a `storage`. Give one list per page `views` (2–6 named views with optional `filter`, `order` and `columns`) or `toolbar: true` to let the viewer sort by a sortable column. Views switch as tabs in the list's toolbar row and keep the list's own filter as a base; from `^0.1.31` that row also holds a Filter pill, a Sort menu and a \"…\" menu to reset columns or the whole view. From `^0.1.40`, on a list with `filterBar: true`, the Filter pill's first entry searches the title and the fields whose record type marks `searchable` for every word, ignoring case as a literal substring, and shows the query as a search chip kept in the address as `?q=`; matched words are highlighted in the title, and a searched list with no rows names its active filters from applied chips, offering Search all when it can broaden the results while keeping the query and base filter, and Clear search. The toolbar adds a column menu when `optionalColumns` names extra fields and, from `^0.1.86`, includes everything `filterBar: true` gives. A view's filter holds fixed values, so a condition that reads the page's state belongs on the list's own `filter`. The open view, sort, filters, chips and shown columns live in the page address. From `^0.1.39`, a filter condition may also exclude values with `notIn`, which matches records without a value unless another condition narrows them and, on labels, records carrying none of the listed labels; with `filterBar: true`, exclusions show as editable \"is not any of\" chips only on choice, person, labels and link fields, while other filterable fields apply the exclusion without a chip. From `^0.1.39`, every list with `views` gives each person their own saved views: module views can be edited, renamed, hidden and restored per person, people add their own views with `+ New view` (up to three own views beside the module tabs, the rest under More), chips save to the account, and sort, shown columns, order, group, folded groups and widths stay in the browser per view. Reselecting a view clears the address's overrides but keeps its saved chips; Reset view clears browser layout; Restore built-in views discards saved built-in changes. A list without `views` keeps the browser-remembered view. Give one list per page `filterBar: true` (`^0.1.27`) for editable viewer filter chips on its filterable text, number, date, boolean, choice, person, labels and link fields, without the toolbar's column menu; from `^0.1.87` it leaves out a field the list's own `filter` holds to one value, except labels; a chip on `labels` picks from the shared labels and one on a `link` field picks the linked type's records (`^0.1.32`). A view's conditions on chip fields show as its chips, so the open view reads as a saved filter. Chips narrow the list and active view, with up to 20 conditions total; they live in the page address, come back on the next visit, and for a list without personal saved views the open view puts its own back when picked again. Bind `change` to `saveField` (`^0.1.23`) on an app page, with a record type whose port holds a `storage`, to let a viewer who may update a row change its choice, person, people, labels (`^0.1.34`), date and checkbox cells in place, each saving its own field through Broccoli; a labels cell follows the record's update right and needs no column in the storage; a refused save shows the reason and Undo on the cell. Text, number and Markdown cells and the title stay read-only, and so does the first column of a list whose rows can be picked: it picks the row, so put editable fields after it. Show `createdBy` (`^0.1.23`) as a column for who created the row. When the record type's port counts its records (`^0.1.38`), the list asks for a total on its first page and keeps it as rows load. The toolbar shows progress against that total for the current view and filters. A Tab's `count` shows the exact total. Without a port count, the list and tab show a + while more rows are available. Grouped lists and tabs sum the group counts, including collapsed groups.";
     };
     readonly Progress: {
         readonly props: z.ZodObject<{
@@ -579,6 +759,9 @@ export function pageInputsOf(input: PageSpec): PageInput[];
 export type PageKind = "process" | "app";
 
 // @public
+export function pageListWithViews(input: PageSpec, state: Record<string, unknown>): RecordListProps | undefined;
+
+// @public
 export type PagePropsOf<Component extends PageComponent> = z.infer<(typeof PAGE_CATALOG)[Component]["props"]>;
 
 // @public
@@ -628,6 +811,12 @@ export interface PortFilter {
 // @public
 export function portFilterOf(input: RecordListFilter): PortFilter;
 
+// @public (undocumented)
+type RawSearch = { [K in keyof ListSearch]?: unknown; };
+
+// @public
+export function recordFilterFields<F extends ListField>(fields: readonly F[], labels: readonly FilterFieldOption[], pickedRecordsOf: (field: F) => FilterFieldOption[]): FilterField[];
+
 // @public
 export type RecordFormProps = z.infer<(typeof PAGE_CATALOG)["RecordForm"]["props"]>;
 
@@ -651,6 +840,39 @@ const recordListFilterSchema: z.ZodObject<{
 export type RecordListProps = z.infer<(typeof PAGE_CATALOG)["RecordList"]["props"]>;
 
 // @public
+export type ResolvedListView = {
+    slug: string;
+    name: string;
+    own: boolean;
+    target: ListViewTarget;
+    declared: DeclaredListView | undefined;
+    row: ListViewRow | undefined;
+    columns: string[] | undefined;
+    order: RecordListProps["order"] | undefined;
+    hidden: RecordListFilter[];
+    chips: FilterChip[];
+    conditions: RecordListFilter[];
+};
+
+// @public
+export function resolveListViewTabs(declared: readonly DeclaredListView[], rows: readonly ListViewRow[], chipFields: readonly FilterField[], filterBar: boolean): ResolvedListView[];
+
+// @public
+export function savedListViewSlug(id: string): string;
+
+// @public
+export function savedViewListId(scope: {
+    moduleId: string;
+    path: string;
+} | null, pathname: string, recordType: string): string;
+
+// @public
+export function searchQueryOf(raw: unknown): string | undefined;
+
+// @public
+export function searchWordsOf(search: string | undefined): string[];
+
+// @public
 export const SETTINGS_FIELDS = "custom.*";
 
 // @public
@@ -658,6 +880,19 @@ export function stateValueAt(state: unknown, path: string): unknown;
 
 // @public
 export function tabSlugOf(label: string): string;
+
+// @public (undocumented)
+type View = {
+    slug: string;
+    name: string;
+    own?: boolean;
+    columns?: string[];
+    order?: RecordListProps["order"];
+    filter?: RecordListFilter[];
+    hidden?: RecordListFilter[];
+    chips?: FilterChip[];
+    conditions?: RecordListFilter[];
+};
 
 // (No @packageDocumentation comment for this package)
 

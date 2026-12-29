@@ -205,7 +205,7 @@ Inputs for a record's fields. You don't choose the inputs: each field's kind dec
 - A date gets a date picker, and a checkbox a checkbox.
 - A choice gets its options.
 - A person or people field gets a people picker.
-- A link gets a search for the other record.
+- A link gets a search for the other record. Forms and bulk edits leave out records the linked type marks closed with `closedWhen`. A form still shows the current link when the search is empty. List filters include closed records.
 - A Markdown field gets an editor.
 
 Labels, and fields with both a date and a time, can't be in a form. Use the `Labels` and `Field` components for those.
