@@ -62,6 +62,7 @@ export {
   kindName,
   type LineInput,
   MAX_LINES,
+  MAX_TEXT_LENGTH,
   type PricedLine,
   priceLines,
   VAT_RATES,

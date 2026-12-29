@@ -70,11 +70,7 @@ export async function applyReceiptRead(
     return;
   }
   if (filled.outcome === "filled") {
-    await receiptStore(tx).writeFilled(
-      expense.id,
-      patchOf(filled),
-      filled.line ? lineOf(filled.line) : null,
-    );
+    await receiptStore(tx).writeFilled(expense.id, patchOf(filled), filled.lines.map(lineOf));
   }
   await scans.setRead(
     event.attachmentId,
@@ -101,6 +97,7 @@ async function filledFrom(
     categories: categories.map(({ id, name }) => ({ id, name })),
     stored: {
       merchant: expense.merchant,
+      description: expense.description,
       spendDate: expense.spendDate,
       totalMinor: expense.totalMinor,
       lineCount: lines.length,
@@ -125,6 +122,7 @@ async function rateForReading(
 function patchOf(filled: ReceiptFill): ReceiptColumnPatch {
   return {
     filledFromReceipt: filled.marks,
+    ...(filled.description !== null ? { description: filled.description } : {}),
     ...(filled.merchant !== null ? { merchant: filled.merchant } : {}),
     ...(filled.spendDate !== null ? { spendDate: filled.spendDate } : {}),
     ...(filled.totalMinor !== null ? { totalMinor: filled.totalMinor } : {}),
@@ -147,19 +145,13 @@ function patchOf(filled: ReceiptFill): ReceiptColumnPatch {
   };
 }
 
-function lineOf(line: ReceiptFillLine): ExpenseLineWrite {
+function lineOf(line: ReceiptFillLine, index: number): ExpenseLineWrite {
   return {
-    position: 1,
-    categoryId: line.categoryId,
-    description: null,
-    amountMinor: line.amountMinor,
-    vatRate: line.vatRate,
-    vatMinor: line.vatMinor,
+    ...line,
+    position: index + 1,
     miles: null,
     ratePence: null,
     taxableMinor: 0n,
-    originalMinor: line.originalMinor,
-    originalCurrency: line.originalCurrency,
   };
 }
 

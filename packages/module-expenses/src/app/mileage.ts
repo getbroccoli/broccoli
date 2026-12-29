@@ -4,6 +4,7 @@ import type { Money } from "@getbroccoli/sdk/money";
 
 import { type ExpenseFields, mileageRepository, type StoredMileageRate } from "../db";
 import {
+  MAX_TEXT_LENGTH,
   countedTenths,
   type DatedMiles,
   isPayable,
@@ -17,7 +18,7 @@ import {
   rateInForce,
   taxYearStart,
 } from "../domain";
-import { MAX_TEXT_LENGTH, spendDateRefusals } from "./expenseInput";
+import { spendDateRefusals } from "./expenseInput";
 
 /** A mileage journey as its employee sends it. Miles are text, such as "151.0" or "9880". */
 export interface MileageInput {

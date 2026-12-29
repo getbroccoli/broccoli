@@ -24,6 +24,9 @@ export const VAT_NAMES: Record<VatRate, string> = {
   no_vat: "No VAT",
 };
 
+/** Most characters of a merchant, a place, a purpose or a description. */
+export const MAX_TEXT_LENGTH = 200;
+
 /** Most lines one expense holds; a receipt longer than this is several expenses. */
 export const MAX_LINES = 50;
 

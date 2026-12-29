@@ -1,0 +1,2 @@
+ALTER TABLE "expenses" DROP CONSTRAINT "expenses_filled_from_receipt";--> statement-breakpoint
+ALTER TABLE "expenses" ADD CONSTRAINT "expenses_filled_from_receipt" CHECK ("expenses"."filled_from_receipt" <@ ARRAY['merchant', 'spend_date', 'total', 'vat', 'category', 'currency', 'description']::text[]);

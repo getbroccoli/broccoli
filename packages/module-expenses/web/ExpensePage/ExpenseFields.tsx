@@ -4,7 +4,7 @@ import { Button, DatePicker, Input } from "@getbroccoli/web-sdk/ui";
 import { CheckCircle } from "@phosphor-icons/react";
 
 import type { ExpenseCategoryPartsFragment, ExpenseReceiptField } from "../__generated__/graphql";
-import { linesSum, type Money } from "../expenseText";
+import type { Money } from "../expenseText";
 import { t } from "../i18n";
 import { LimitNotice } from "../LimitNotice";
 
@@ -22,7 +22,7 @@ import { VatRateSelect } from "./VatRateSelect";
 
 type Props = {
   values: ExpenseValues;
-  /** The expense as stored. A line edit hides the total, VAT and category marks together. */
+  /** The expense as stored. */
   baseline: ExpenseValues;
   marks: readonly ExpenseReceiptField[];
   receiptTotal: Money | null;
@@ -53,7 +53,6 @@ export function ExpenseFields({
   const moneyCurrency = values.foreign?.currency ?? currency;
   const set = (change: Partial<ExpenseValues>) => onChange({ ...values, ...change });
   const setLine = (change: Partial<LineValues>) => set({ lines: [{ ...line, ...change }] });
-  const vat = linesSum([line], moneyCurrency)?.vat;
   const notes = receiptNotes(values, baseline, marks, receiptTotal, moneyCurrency);
 
   return (
@@ -133,7 +132,7 @@ export function ExpenseFields({
           {showVat && (
             <VatRow
               rate={line.vatRate}
-              vat={vat}
+              vat={notes.sum?.vat}
               fromReceipt={notes.vat}
               disabled={disabled}
               onRate={(vatRate) => setLine({ vatRate })}
@@ -153,6 +152,7 @@ export function ExpenseFields({
           disabled={disabled}
           className="min-h-16 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
         />
+        <Mark text={notes.description} />
       </Row>
       {values.split && (
         <section aria-labelledby="expense-lines" className="flex flex-col gap-2">
@@ -165,12 +165,14 @@ export function ExpenseFields({
             />
           )}
           {values.foreign && <Mark text={notes.currency} />}
-          <Mark text={notes.total} />
           <Note text={notes.mismatch} />
-          <div className="flex items-center justify-between">
-            <h2 id="expense-lines" className="text-[15px] font-semibold">
-              {t("expense.lines")}
-            </h2>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 id="expense-lines" className="text-[15px] font-semibold">
+                {t("expense.lines")}
+              </h2>
+              <Mark text={notes.total} />
+            </div>
             {!disabled && (
               <Button
                 type="button"
@@ -187,8 +189,8 @@ export function ExpenseFields({
               lines={values.lines}
               onChange={(lines) => set({ lines })}
               categories={categories}
-              currency={moneyCurrency}
               disabled={disabled}
+              sum={notes.sum}
               showVat={showVat}
             />
           </div>

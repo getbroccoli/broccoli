@@ -6,6 +6,8 @@ Finance pays claims from the Everyone’s claims tab of Expenses and downloads t
 
 An empty expense can be filled from its receipt. `prepareReceipt` stores the draft, `syncReceipt` queues a reading of one attachment, and `files.receipt_read` fills the empty fields. The marks in `filledFromReceipt` say which fields the reading wrote; they are not history. A reading that fails, or that core gives up on after its retries, ends as `failed`, so the expense can be claimed. `receiptReadFoundNothing` says that the last reading ended with an empty expense, and the web then offers to read again; where reading is off, it says so instead. A log line carries the expense id, the attachment id, the outcome and how many fields were written, never the values.
 
+A confident receipt number fills an empty description. Two to fifty confident, named items with positive amounts become editable lines when they add up exactly to the printed total. Otherwise the draft uses one line for the total. The category for each item comes from an exact active name match, then the receipt category, then Other if active. Each line is converted separately. A single supported VAT rate applies across the receipt when the printed VAT agrees. Editing a label or category preserves that rounding. Removing the file clears untouched fields and keeps edited lines.
+
 ## Main flow
 
 An employee records a receipt with two lines (mutation `expenses.create`, amounts gross as typed):

@@ -1,35 +1,47 @@
-import type { ExpenseFields, ExpenseLineWrite, StoredExpense, StoredLine } from "../db";
+import type { ExpenseFields, StoredExpense, StoredLine } from "../db";
 import { RECEIPT_MARKS, type ReceiptMark } from "../domain";
 
 /** The marks an edit keeps: a changed field loses its mark, an unchanged one keeps it. */
-export function keptMarks(
+export function keepReceiptFields(
   expense: StoredExpense,
   fields: ExpenseFields,
   before: readonly StoredLine[],
-): ReceiptMark[] {
+): { fields: ExpenseFields; marks: ReceiptMark[] } {
   const marks = new Set(expense.filledFromReceipt);
   if (fields.merchant !== expense.merchant) marks.delete("merchant");
   if (fields.spendDate !== expense.spendDate) marks.delete("spend_date");
-  if (linesChanged(before, fields.lines)) {
+  if (fields.description !== expense.description) marks.delete("description");
+  const priceChanged =
+    before.length !== fields.lines.length ||
+    before.some((line, index) => {
+      const next = fields.lines[index]!;
+      return (
+        line.amountMinor !== next.amountMinor ||
+        line.originalMinor !== next.originalMinor ||
+        line.originalCurrency !== next.originalCurrency ||
+        line.vatRate !== next.vatRate
+      );
+    });
+  if (priceChanged) marks.delete("vat");
+  const changedCurrency = foreignChanged(expense, fields);
+  if (
+    changedCurrency ||
+    priceChanged ||
+    before.some(
+      (line, index) =>
+        line.categoryId !== fields.lines[index]!.categoryId ||
+        line.description !== fields.lines[index]!.description,
+    )
+  ) {
     marks.delete("total");
-    marks.delete("vat");
     marks.delete("category");
   }
-  if (foreignChanged(expense, fields)) marks.delete("currency");
-  return RECEIPT_MARKS.filter((mark) => marks.has(mark));
-}
-
-function linesChanged(before: readonly StoredLine[], after: readonly ExpenseLineWrite[]): boolean {
-  if (before.length !== after.length) return true;
-  return before.some((line, index) => {
-    const next = after[index]!;
-    return (
-      line.categoryId !== next.categoryId ||
-      line.amountMinor !== next.amountMinor ||
-      line.vatRate !== next.vatRate ||
-      line.vatMinor !== next.vatMinor
-    );
-  });
+  if (changedCurrency) marks.delete("currency");
+  // Saving just a label or category must not round the receipt's VAT again per line.
+  const lines = !priceChanged
+    ? fields.lines.map((line, index) => ({ ...line, vatMinor: before[index]!.vatMinor }))
+    : fields.lines;
+  return { fields: { ...fields, lines }, marks: RECEIPT_MARKS.filter((mark) => marks.has(mark)) };
 }
 
 function foreignChanged(expense: StoredExpense, fields: ExpenseFields): boolean {

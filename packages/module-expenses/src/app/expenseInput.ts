@@ -5,12 +5,9 @@ import type { Tx } from "@getbroccoli/sdk/db";
 import type { ExchangeRates } from "@getbroccoli/sdk/exchangeRates";
 
 import { categoryRepository, type ExpenseFields } from "../db";
-import type { VatRate } from "../domain";
+import { MAX_TEXT_LENGTH, type VatRate } from "../domain";
 
 import { pricedReceipt } from "./foreignSpend";
-
-/** Most characters of a merchant, a place, a purpose or a description. */
-export const MAX_TEXT_LENGTH = 200;
 
 /** Most people one expense may cover. */
 const MAX_PEOPLE = 1000;

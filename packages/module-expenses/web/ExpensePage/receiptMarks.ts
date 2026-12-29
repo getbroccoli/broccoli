@@ -4,25 +4,39 @@ import { t } from "../i18n";
 
 import type { ExpenseValues } from "./expenseValues";
 
-/** Which filled fields still match the stored expense. A line edit or a split drops the three line marks together. */
+/** Which filled fields still match the stored expense. */
 export function receiptMarksHeld(
   baseline: ExpenseValues,
   values: ExpenseValues,
 ): {
   merchant: boolean;
+  description: boolean;
   date: boolean;
   total: boolean;
   category: boolean;
   vat: boolean;
   currency: boolean;
 } {
-  const line = lineEdited(baseline, values);
+  const samePrices =
+    values.split === baseline.split &&
+    values.lines.length === baseline.lines.length &&
+    values.lines.every((line, index) => {
+      const before = baseline.lines[index]!;
+      return line.amount === before.amount && line.vatRate === before.vatRate;
+    });
+  const sameLines =
+    samePrices &&
+    values.lines.every((line, index) => {
+      const before = baseline.lines[index]!;
+      return line.categoryId === before.categoryId && line.description === before.description;
+    });
   return {
     merchant: values.merchant === baseline.merchant,
     date: values.spendDate === baseline.spendDate,
-    total: !line,
-    category: !line,
-    vat: !line,
+    description: values.description === baseline.description,
+    total: sameLines,
+    category: sameLines,
+    vat: samePrices,
     currency: JSON.stringify(values.foreign) === JSON.stringify(baseline.foreign),
   };
 }
@@ -44,20 +58,6 @@ export function receiptBoxFieldsHeld(
   return boxes.filter(([, mark, kept]) => kept && marks.includes(mark)).map(([field]) => field);
 }
 
-/** A change to the amount, the category, the VAT rate, the split, or the number of lines. Description text is not one. */
-function lineEdited(baseline: ExpenseValues, values: ExpenseValues): boolean {
-  if (values.split !== baseline.split || values.lines.length !== baseline.lines.length) return true;
-  return values.lines.some((line, index) => {
-    const before = baseline.lines[index];
-    return (
-      !before ||
-      line.amount !== before.amount ||
-      line.categoryId !== before.categoryId ||
-      line.vatRate !== before.vatRate
-    );
-  });
-}
-
 /** The "From receipt" notes of the fields a reading filled and nobody changed since. */
 export function receiptNotes(
   values: ExpenseValues,
@@ -69,8 +69,8 @@ export function receiptNotes(
   const held = receiptMarksHeld(baseline, values);
   const fromReceipt = (field: ExpenseReceiptField, same: boolean) =>
     same && marks.includes(field) ? t("expense.fromReceipt") : null;
-  const live = linesSum(values.lines, currency)?.total ?? null;
   const notes = {
+    description: fromReceipt("DESCRIPTION", held.description),
     merchant: fromReceipt("MERCHANT", held.merchant),
     date: fromReceipt("SPEND_DATE", held.date),
     total: fromReceipt("TOTAL", held.total),
@@ -78,9 +78,12 @@ export function receiptNotes(
     vat: held.vat && marks.includes("VAT"),
     currency: fromReceipt("CURRENCY", held.currency),
   };
+  const sum = linesSum(values.lines, currency, notes.vat ? "receipt" : "line");
+  if (sum && held.vat && baseline.savedVat?.currency === currency) sum.vat = baseline.savedVat;
   return {
     ...notes,
+    sum,
     any: Object.values(notes).some(Boolean),
-    mismatch: receiptMismatchText(receiptTotal, live),
+    mismatch: receiptMismatchText(receiptTotal, sum?.total ?? null),
   };
 }

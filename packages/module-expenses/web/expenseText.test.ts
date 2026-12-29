@@ -311,3 +311,12 @@ const receipt = {
   description: null,
   mileage: null,
 } as const;
+
+it("rounds VAT once for the single rate read from a receipt", () => {
+  const lines = [
+    { amount: "9.99", vatRate: "STANDARD_20" },
+    { amount: "1.41", vatRate: "STANDARD_20" },
+  ] as const;
+
+  expect(linesSum(lines, "GBP", "receipt")?.vat.minor).toBe("190");
+});

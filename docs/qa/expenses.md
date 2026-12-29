@@ -27,6 +27,9 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] Without receipt reading, a receipt with no details says "Broccoli isn’t set up to read receipts here."; the owner gets the link "Check receipt reading in Settings", an employee is told to ask an admin. Typing the details and saving works.
 - [ ] In a workspace set up with an OpenRouter key or its own agent, Settings › AI opens with "Receipt reading is not available here." and why; the switch reads "Not available" and is disabled.
 - [ ] With receipt reading on, an unreadable receipt, such as a blank page, first reads "Reading your receipt…", then "Broccoli couldn’t read this receipt." with "Read again". What you typed stays, and the expense can be claimed.
+- [ ] Upload an itemised receipt with delivery and an order number. Check its description, editable lines, categories, total and VAT at desktop and phone widths. Change a category, save and reopen. The total and VAT stay the same.
+- [ ] Remove a scanned receipt. Untouched items and the order number clear. Repeat after saving an edited line and description. Both edits stay.
+- [ ] A receipt whose items miss the printed total by a penny opens with one line for the total.
 - [ ] Change the merchant, then follow a menu link: "Discard your changes?" keeps you on the page with "Keep editing" and leaves with "Discard".
 - [ ] Type a journey in New expense › Mileage, then press the browser's Back: the same question; "Keep editing" keeps what was typed.
 - [ ] Save a change offline and leave at once: a message says the expense couldn’t be saved.

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import type { ExpenseReceiptField } from "../__generated__/graphql";
 
-import { receiptBoxFieldsHeld, receiptMarksHeld } from "./receiptMarks";
+import { receiptBoxFieldsHeld, receiptMarksHeld, receiptNotes } from "./receiptMarks";
 import { newValues } from "./expenseValues";
 
 function baseline() {
@@ -87,4 +87,29 @@ it("draws no merchant box for a merchant typed before the reading", () => {
   const marks = ALL_MARKS.filter((mark) => mark !== "MERCHANT");
 
   expect(receiptBoxFieldsHeld(typed, typed, marks)).not.toContain("MERCHANT");
+});
+
+it("releases the order number when the person edits the expense description", () => {
+  const before = { ...baseline(), description: "123" };
+  const after = { ...before, description: "Team lunch" };
+
+  expect(receiptMarksHeld(before, after).description).toBe(false);
+});
+
+it("keeps the receipt VAT when only an item description changes", () => {
+  const before = baseline();
+  const after = { ...before, lines: before.lines.map((line) => ({ ...line, description: "Tea" })) };
+
+  expect(receiptMarksHeld(before, after)).toMatchObject({ total: false, vat: true });
+});
+
+it("shows saved VAT on unchanged lines even after the receipt is removed", () => {
+  const values = {
+    ...baseline(),
+    split: true,
+    savedVat: { minor: "190", currency: "GBP" },
+    lines: ["9.99", "1.41"].map((amount) => ({ ...baseline().lines[0]!, amount })),
+  };
+
+  expect(receiptNotes(values, values, [], null, "GBP").sum?.vat).toEqual(values.savedVat);
 });

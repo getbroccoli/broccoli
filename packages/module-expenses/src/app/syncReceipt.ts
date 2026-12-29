@@ -108,20 +108,20 @@ async function removeScan(tx: Tx, expense: StoredExpense, attachmentId: string):
   const scans = receiptScanRepository(tx);
   const scan = await scans.findByExpense(expense.id);
   if (scan?.attachmentId !== attachmentId) return;
-  const lines = await expenseRepository(tx).linesOf([expense.id]);
   const marks = new Set(expense.filledFromReceipt);
-  const deleteLine = marks.has("total") && lines.length === 1;
+  const deleteLines = marks.has("total");
   await receiptStore(tx).clearFilled(
     expense.id,
     {
       filledFromReceipt: [],
       receiptTotalMinor: null,
       receiptTotalCurrency: null,
+      ...(marks.has("description") ? { description: null } : {}),
       ...(marks.has("merchant") ? { merchant: null } : {}),
       ...(marks.has("spend_date") ? { spendDate: null } : {}),
-      ...(deleteLine ? { totalMinor: null, ...NO_FOREIGN } : {}),
+      ...(deleteLines ? { totalMinor: null, ...NO_FOREIGN } : {}),
     },
-    deleteLine,
+    deleteLines,
   );
   await scans.delete(expense.id);
 }

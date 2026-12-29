@@ -24,10 +24,129 @@ const UNREAD_FIELDS: ReceiptReading = {
 };
 
 describe("fillFromReceipt", () => {
+  it("keeps all six lines of an online order and reconciles the printed VAT", () => {
+    const filled = fillFromReceipt(baseInput({ result: onlineOrder() }));
+
+    expect(filled.description).toBe("204-5550123-0000");
+    expect(filled.lines.map((line) => [line.description, line.amountMinor])).toEqual([
+      ["USB-C hub, 7 ports", 3499n],
+      ["Wireless mouse", 3198n],
+      ["Laptop stand, aluminium", 2750n],
+      ["HDMI cable 2 m", 1797n],
+      ["Desk cable tidy", 899n],
+      ["Delivery", 399n],
+    ]);
+    expect(filled.lines.reduce((total, line) => total + line.vatMinor, 0n)).toBe(2090n);
+    expect(filled.totalMinor).toBe(12542n);
+  });
+
+  it("converts each item before adding up the reimbursement", () => {
+    const filled = fillFromReceipt(
+      baseInput({
+        result: onlineOrder(),
+        companyCurrency: "EUR",
+        rate: { rate: "1.1975", rateDate: "2026-12-11" },
+      }),
+    );
+
+    expect(filled.totalMinor).toBe(15020n);
+    expect(filled.foreign?.totalMinor).toBe(12542n);
+    expect(filled.lines[5]).toMatchObject({
+      originalMinor: 399n,
+      originalCurrency: "GBP",
+      amountMinor: 478n,
+    });
+  });
+
+  it.each([
+    ["low confidence", 0.79, "10.00", "1.40", "Tea"],
+    ["one penny missing", 1, "10.00", "1.39", "Tea"],
+    ["a negative adjustment", 1, "12.40", "-1.00", "Discount"],
+    ["an empty label", 1, "10.00", "1.40", " "],
+    ["an invalid amount", 1, "10.00", "?", "Tea"],
+  ] as const)("keeps one total for %s", (_case, confidence, first, amount, description) => {
+    const items = {
+      confidence,
+      value: [
+        { description: "Food", amount: first },
+        { description, amount },
+      ],
+    };
+    const filled = fillFromReceipt(baseInput({ result: pret({ items }) }));
+
+    expect(filled.lines).toMatchObject([{ description: null, amountMinor: 1140n }]);
+  });
+
+  it("keeps one total when the receipt has more lines than the editor accepts", () => {
+    const items = {
+      confidence: 1,
+      value: Array.from({ length: 60 }, () => ({ description: "Tea", amount: "0.19" })),
+    };
+
+    expect(fillFromReceipt(baseInput({ result: pret({ items }) })).lines).toMatchObject([
+      { description: null, amountMinor: 1140n },
+    ]);
+  });
+
+  it("offers Other on split items without a suggested category when it is active", () => {
+    const filled = fillFromReceipt(
+      baseInput({
+        result: onlineOrder(),
+        categories: [
+          { id: "other", name: "Other" },
+          { id: "post", name: "Delivery" },
+        ],
+      }),
+    );
+
+    expect(filled.lines.map((line) => line.categoryId)).toEqual([
+      "other",
+      "other",
+      "other",
+      "other",
+      "other",
+      "post",
+    ]);
+  });
+
+  it("leaves a typed description in place of the receipt number", () => {
+    const input = baseInput({ result: onlineOrder() });
+    input.stored.description = "For the team";
+
+    expect(fillFromReceipt(input).description).toBeNull();
+  });
+
+  it("does not apply a VAT rate that contradicts the printed tax amount", () => {
+    const filled = fillFromReceipt(baseInput({ result: pret({ vatAmount: field("1.20") }) }));
+
+    expect(filled.lines[0]).toMatchObject({ vatRate: "no_vat", vatMinor: 0n });
+  });
+
+  it("suggests the matching active category per item and otherwise uses the receipt category", () => {
+    const items = {
+      confidence: 1,
+      value: [
+        { description: "Tea", amount: "10" },
+        { description: "delivery", amount: "1.40" },
+      ],
+    };
+    const filled = fillFromReceipt(
+      baseInput({
+        result: pret({ items }),
+        categories: [
+          { id: MEALS, name: "Meals" },
+          { id: "post", name: "Delivery" },
+        ],
+      }),
+    );
+
+    expect(filled.lines.map((line) => line.categoryId)).toEqual([MEALS, "post"]);
+  });
+
   it("fills no VAT for a company that is not VAT registered", () => {
     const filled = fillFromReceipt(baseInput({ vatRegistered: false }));
 
-    expect(filled.line).toMatchObject({ amountMinor: 1_140n, vatRate: "no_vat", vatMinor: 0n });
+    expect(filled.lines[0]).toMatchObject({ amountMinor: 1_140n, vatRate: "no_vat", vatMinor: 0n });
     expect(filled.marks).toEqual(["merchant", "spend_date", "total", "category"]);
   });
 
@@ -36,16 +155,19 @@ describe("fillFromReceipt", () => {
       outcome: "filled",
       fieldCount: 5,
       merchant: "Pret",
+      description: null,
       spendDate: "2026-12-08",
-      line: {
-        categoryId: MEALS,
-        description: null,
-        amountMinor: 1_140n,
-        vatRate: "standard_20",
-        vatMinor: 190n,
-        originalMinor: null,
-        originalCurrency: null,
-      },
+      lines: [
+        {
+          categoryId: MEALS,
+          description: null,
+          amountMinor: 1_140n,
+          vatRate: "standard_20",
+          vatMinor: 190n,
+          originalMinor: null,
+          originalCurrency: null,
+        },
+      ],
       totalMinor: 1_140n,
       receiptTotal: { minor: 1_140n, currency: "GBP" },
       foreign: null,
@@ -105,6 +227,7 @@ describe("fillFromReceipt", () => {
         result: pret(),
         stored: {
           merchant: "Typed Cafe",
+          description: null,
           spendDate: "2026-12-08",
           totalMinor: 1_140n,
           lineCount: 1,
@@ -117,7 +240,7 @@ describe("fillFromReceipt", () => {
       fieldCount: 0,
       merchant: null,
       spendDate: null,
-      line: null,
+      lines: [],
       totalMinor: null,
       marks: [],
     });
@@ -129,6 +252,7 @@ describe("fillFromReceipt", () => {
         result: pret(),
         stored: {
           merchant: "Typed Cafe",
+          description: null,
           spendDate: null,
           totalMinor: null,
           lineCount: 0,
@@ -149,17 +273,23 @@ describe("fillFromReceipt", () => {
   it.each([
     [
       "date",
-      { merchant: null, spendDate: "2026-12-08", totalMinor: null, lineCount: 0 },
+      {
+        merchant: null,
+        description: null,
+        spendDate: "2026-12-08",
+        totalMinor: null,
+        lineCount: 0,
+      },
       ["merchant", "total", "vat", "category"],
     ],
     [
       "total",
-      { merchant: null, spendDate: null, totalMinor: 1_140n, lineCount: 0 },
+      { merchant: null, description: null, spendDate: null, totalMinor: 1_140n, lineCount: 0 },
       ["merchant", "spend_date"],
     ],
     [
       "line",
-      { merchant: null, spendDate: null, totalMinor: null, lineCount: 1 },
+      { merchant: null, description: null, spendDate: null, totalMinor: null, lineCount: 1 },
       ["merchant", "spend_date"],
     ],
   ] as const)("leaves a stored %s unwritten and unmarked", (_field, stored, marks) => {
@@ -174,7 +304,7 @@ describe("fillFromReceipt", () => {
     expect(filled).toMatchObject({
       outcome: "filled",
       fieldCount: 4,
-      line: { categoryId: null, amountMinor: 1_140n },
+      lines: [{ categoryId: null, amountMinor: 1_140n }],
       marks: ["merchant", "spend_date", "total", "vat"],
     });
   });
@@ -183,7 +313,7 @@ describe("fillFromReceipt", () => {
     const filled = fillFromReceipt(baseInput({ result: pret({ vatRate: field("12.5") }) }));
 
     expect(filled).toMatchObject({
-      line: { vatRate: "no_vat", vatMinor: 0n },
+      lines: [{ vatRate: "no_vat", vatMinor: 0n }],
       marks: ["merchant", "spend_date", "total", "category"],
     });
   });
@@ -198,7 +328,7 @@ describe("fillFromReceipt", () => {
   ] as const)("maps the receipt's VAT rate %s to %s", (text, vatRate, vatMinor) => {
     const filled = fillFromReceipt(baseInput({ result: pret({ vatRate: field(text) }) }));
 
-    expect(filled.line).toMatchObject({ vatRate, vatMinor });
+    expect(filled.lines[0]).toMatchObject({ vatRate, vatMinor });
     expect(filled.marks).toContain("vat");
   });
 
@@ -211,8 +341,9 @@ describe("fillFromReceipt", () => {
         outcome: "failed",
         fieldCount: 0,
         merchant: null,
+        description: null,
         spendDate: null,
-        line: null,
+        lines: [],
         totalMinor: null,
         receiptTotal: null,
         foreign: null,
@@ -231,7 +362,7 @@ describe("fillFromReceipt", () => {
     expect(filled).toMatchObject({
       outcome: "filled",
       fieldCount: 2,
-      line: null,
+      lines: [],
       totalMinor: null,
       receiptTotal: null,
       marks: ["merchant", "spend_date"],
@@ -250,16 +381,19 @@ describe("fillFromReceipt", () => {
       outcome: "filled",
       fieldCount: 4,
       merchant: "Hotel",
+      description: null,
       spendDate: "2026-12-08",
-      line: {
-        categoryId: null,
-        description: null,
-        amountMinor: 15_523n,
-        vatRate: "no_vat",
-        vatMinor: 0n,
-        originalMinor: 18_000n,
-        originalCurrency: "EUR",
-      },
+      lines: [
+        {
+          categoryId: null,
+          description: null,
+          amountMinor: 15_523n,
+          vatRate: "no_vat",
+          vatMinor: 0n,
+          originalMinor: 18_000n,
+          originalCurrency: "EUR",
+        },
+      ],
       totalMinor: 15_523n,
       receiptTotal: { minor: 18_000n, currency: "EUR" },
       foreign: {
@@ -280,8 +414,9 @@ describe("fillFromReceipt", () => {
       outcome: "filled",
       fieldCount: 3,
       merchant: "Hotel",
+      description: null,
       spendDate: "2026-12-08",
-      line: null,
+      lines: [],
       totalMinor: null,
       receiptTotal: { minor: 18_000n, currency: "EUR" },
       foreign: null,
@@ -332,8 +467,31 @@ function baseInput(overrides: Partial<ReceiptFillInput> = {}): ReceiptFillInput 
     companyCurrency: "GBP",
     vatRegistered: true,
     categories: [{ id: MEALS, name: "Meals" }],
-    stored: { merchant: null, spendDate: null, totalMinor: null, lineCount: 0 },
+    stored: { merchant: null, description: null, spendDate: null, totalMinor: null, lineCount: 0 },
     rate: null,
     ...overrides,
   };
+}
+
+function onlineOrder() {
+  return read({
+    merchant: field("Parcelbox UK Ltd"),
+    receiptNumber: field("204-5550123-0000"),
+    date: field("2026-12-12"),
+    currency: field("GBP"),
+    total: field("125.42"),
+    vatRate: field("20"),
+    vatAmount: field("20.90"),
+    items: {
+      confidence: 0.95,
+      value: [
+        { description: "USB-C hub, 7 ports", amount: "34.99" },
+        { description: "Wireless mouse", amount: "31.98" },
+        { description: "Laptop stand, aluminium", amount: "27.50" },
+        { description: "HDMI cable 2 m", amount: "17.97" },
+        { description: "Desk cable tidy", amount: "8.99" },
+        { description: "Delivery", amount: "3.99" },
+      ],
+    },
+  });
 }
