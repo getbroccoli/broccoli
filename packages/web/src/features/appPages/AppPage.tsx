@@ -127,7 +127,8 @@ export function AppPage({ page }: Props) {
     emitFollowing(emit, request);
     const outcome = followFieldRefusal(request, forms, setFieldRefusal);
     const { from, to } = options.change ?? {};
-    if (renamedAddress(router.state.location.pathname, from, to)) {
+    // A press that already runs holds the page, and must stay the one to release it.
+    if (!calling.current && renamedAddress(router.state.location.pathname, from, to)) {
       // Moving to the new address would cut off typing, and leaving the page would lose a refusal.
       holdFocus();
       calling.current = true;

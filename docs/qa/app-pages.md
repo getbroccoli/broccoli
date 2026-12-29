@@ -96,7 +96,7 @@ On the same stack, seed the asset with eight items C-1 to C-8 as [a checklist](m
 On the same stack, at 1440 and 390 px.
 
 - [ ] As the owner, open an asset. The title shows the asset's name. Click it, change it, press Enter: nothing under the title; the page stays on the asset and the address shows the new name; no toast.
-- [ ] While the title saves, the item list and buttons stay usable.
+- [ ] With the save slowed down, press a button or click an item row while the title saves: neither does anything. Both work again once the name is saved or refused.
 - [ ] Rename the asset to another asset's name: the reason shows under the title with "Undo"; Undo puts the old name back, with no call.
 - [ ] Click the title, type, press Esc: the old name is back and nothing saved.
 - [ ] On an item, change the status in the side panel: rows show the label left and the value right; the status saves as you go.
