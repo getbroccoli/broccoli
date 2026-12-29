@@ -18,6 +18,7 @@ export function receiptMarksHeld(
   currency: boolean;
 } {
   const samePrices =
+    values.foreign?.currency === baseline.foreign?.currency &&
     values.split === baseline.split &&
     values.lines.length === baseline.lines.length &&
     values.lines.every((line, index) => {

@@ -122,6 +122,22 @@ test.for<{ outcome: string; result: ReceiptReadResult }>([
   });
 });
 
+test("counts an order number alone as a successful reading", async ({ orm, seed, transact }) => {
+  const { services } = servicesWith(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const { expenseId, attachmentId } = await preparedScan(services, employee.ctx, transact);
+
+  await deliver(services, transact, attachmentId, {
+    status: "read",
+    reading: { ...UNREAD_FIELDS, receiptNumber: field("A123") },
+  });
+
+  expect(await expenseOf(services, employee.ctx, expenseId)).toMatchObject({
+    description: "A123",
+    receiptReadFoundNothing: false,
+  });
+});
+
 test("applies only confident fields and active categories from a reading", async ({
   orm,
   seed,

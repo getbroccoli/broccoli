@@ -76,11 +76,21 @@ type SavedExpense = {
 /** Whether a saved expense still has nothing a receipt could tell. */
 export function hasNoDetails({
   merchant,
+  description,
   spendDate,
   total,
   lines,
-}: Pick<ExpensePartsFragment, "merchant" | "spendDate" | "total" | "lines">): boolean {
-  return merchant === null && spendDate === null && total === null && lines.length === 0;
+}: Pick<
+  ExpensePartsFragment,
+  "merchant" | "description" | "spendDate" | "total" | "lines"
+>): boolean {
+  return (
+    merchant === null &&
+    description === null &&
+    spendDate === null &&
+    total === null &&
+    lines.length === 0
+  );
 }
 
 /** A new expense spent today. */
