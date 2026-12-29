@@ -6,6 +6,7 @@
 
 import { ComponentType } from 'react';
 import { Context } from 'react';
+import { Icon } from '@phosphor-icons/react';
 import { JSX } from 'react';
 import { LinkProps } from '@tanstack/react-router';
 import { ReactNode } from 'react';
@@ -34,6 +35,59 @@ export function parseSetupInviteSearch(search: Record<string, unknown>): SetupIn
 type Props = {
     to?: string;
 };
+
+// @public
+export function SetupChecklist(props: SetupChecklistProps): JSX.Element;
+
+// @public (undocumented)
+interface SetupChecklistProps {
+    children: ReactNode;
+    columns: readonly [string, string];
+    footer?: ReactNode;
+    hasActions?: boolean;
+    // (undocumented)
+    hint?: string;
+    title: string;
+    // (undocumented)
+    titleHidden?: boolean;
+}
+
+// @public
+export function SetupChecklistRow(props: SetupChecklistRowProps): JSX.Element;
+
+// @public (undocumented)
+interface SetupChecklistRowProps {
+    action?: ReactNode;
+    // (undocumented)
+    checked: boolean;
+    detail: string;
+    // (undocumented)
+    name: ReactNode;
+    // (undocumented)
+    onToggle: () => void;
+}
+
+// @public
+export function SetupChoiceCard(props: SetupChoiceCardProps): JSX.Element;
+
+// @public (undocumented)
+interface SetupChoiceCardProps {
+    // (undocumented)
+    gives: string[];
+    // (undocumented)
+    hint: string;
+    // (undocumented)
+    icon: Icon;
+    lacks?: string;
+    name: string;
+    // (undocumented)
+    onSelect: () => void;
+    // (undocumented)
+    selected: boolean;
+    shortOnPhone?: boolean;
+    // (undocumented)
+    title: string;
+}
 
 // @public
 export interface SetupFrame {
@@ -82,6 +136,11 @@ export interface SetupPart {
 }
 
 // @public
+export function SetupStepBars(input: {
+    steps: SetupStepView[];
+}): JSX.Element;
+
+// @public
 export function SetupStepForm(input: SetupStepFormProps): JSX.Element;
 
 // @public (undocumented)
@@ -95,7 +154,44 @@ interface SetupStepFormProps {
 }
 
 // @public
+export interface SetupStepView {
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    pages?: Omit<SetupStepView, "pages">[];
+    // (undocumented)
+    state: "done" | "current" | "later";
+    // (undocumented)
+    title: string;
+}
+
+// @public
 export type SetupWidth = "narrow" | "default" | "wide";
+
+// @public
+export function SetupWizardStep(props: SetupWizardStepProps): JSX.Element;
+
+// @public (undocumented)
+interface SetupWizardStepProps {
+    // (undocumented)
+    children: ReactNode;
+    // (undocumented)
+    description: string;
+    failure?: string | null;
+    leave?: (className: string) => ReactNode;
+    note?: string;
+    onBack?: () => void;
+    // (undocumented)
+    onSubmit: () => void;
+    steps: SetupStepView[];
+    // (undocumented)
+    submitDisabled?: boolean;
+    // (undocumented)
+    submitLabel: ReactNode;
+    // (undocumented)
+    title: string;
+    widthClass: string;
+}
 
 // @public
 export function useSetupFrame(): SetupFrame;

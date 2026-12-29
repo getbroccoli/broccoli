@@ -4,7 +4,6 @@ import { toast } from "sonner";
 import { recordListsRevision } from "@/apollo";
 import { t } from "@/i18n";
 
-import { countText } from "./countText";
 import {
   type Answer,
   createImport,
@@ -46,8 +45,7 @@ export interface RecordImport {
 
 export function useRecordImport(
   recordType: string,
-  names: { label: string; labelPlural: string },
-  onClose: () => void,
+  onClose: (created: number) => void,
 ): RecordImport {
   const [step, setStep] = useState<ImportStep>("file");
   const [read, setRead] = useState<RecordImport["read"]>(null);
@@ -112,11 +110,10 @@ export function useRecordImport(
         if (answer.refusal !== "failed") return;
         // Rows may have been created before the answer was lost, so a second Create could repeat them.
         toast.error(t("records.import.createFailed"));
-        return onClose();
+        return onClose(0);
       }
       const result = answer.value;
-      toast.success(countText(result.created, "records.import.created", names));
-      if (result.problems.length === 0) return onClose();
+      if (result.problems.length === 0) return onClose(result.created);
       setCreated(result.created);
       setReviews(result.problems);
       setNewRecords([]);

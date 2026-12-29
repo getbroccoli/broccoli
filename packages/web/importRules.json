@@ -4,6 +4,7 @@
     "public/favicon.svg": [],
     "src/main": [
       "src/apollo",
+      "src/features/recordImport",
       "src/features/tasks",
       "src/modulePackages",
       "src/modules",
@@ -116,7 +117,6 @@
       "src/__generated__",
       "src/apollo",
       "src/features/labels",
-      "src/features/setup",
       "src/i18n",
       "src/lib/listPage",
       "src/lib/scrollIntoView",
@@ -262,6 +262,13 @@
       "src/features/pageView",
       "src/i18n"
     ],
+    "src/features/recordImport": [
+      "src/__generated__",
+      "src/apollo",
+      "src/i18n",
+      "src/lib/postJson",
+      "src/lib/useFileDrop"
+    ],
     "src/features/pageView": [
       "src/lib/ChipFieldTrigger",
       "src/lib/listPage",
@@ -271,9 +278,8 @@
       "src/features/records",
       "src/features/labels",
       "src/i18n",
-      "src/lib/postJson",
-      "src/lib/useFileDrop",
-      "src/shell"
+      "src/shell",
+      "src/features/recordImport"
     ],
     "src/features/processes": [
       "src/__generated__",

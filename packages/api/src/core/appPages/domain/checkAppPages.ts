@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { AppPageDeclaration, PageActionRegistration } from "@getbroccoli/sdk/module";
 import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
 import type { ModulePermissions } from "@getbroccoli/sdk/security";
-import type { PageActionBinding, PageElement, PageSpec } from "@getbroccoli/web-sdk/pages";
+import type { PageElement, PageSpec } from "@getbroccoli/web-sdk/pages";
 
 import {
   checkPageSpec,
@@ -25,6 +25,7 @@ import {
 } from "../../../utils";
 import { addressShapeOf, paramNamesOf } from "./appPagePath";
 import { createRecordProblem } from "./createRecordProblem";
+import { bindingsProblem, opensFirstProblem } from "./pageLinks";
 import { pagePatternProblem } from "./pagePatternProblem";
 import { tabLinkProblem } from "./tabLinks";
 
@@ -47,6 +48,7 @@ export interface RecordParam {
 /** Whether a record type's updates may change the field, if its module reaches the type; a custom field's save checks its rights itself. */
 type Editable = (recordType: string, field: string) => boolean;
 type AppPageMenu = NonNullable<AppPageDeclaration["menu"]>;
+type AppPageOpensFirst = NonNullable<AppPageDeclaration["opensFirst"]>;
 
 /** A module's app page as checked at startup, with its path and spec parsed. */
 export interface CheckedAppPage {
@@ -56,6 +58,8 @@ export interface CheckedAppPage {
   menu: Omit<AppPageMenu, "section"> | null;
   /** The params that address a record, by name; the other params are plain text. */
   recordParams: Readonly<Record<string, RecordParam>>;
+  /** The page that opens in its place, and for whom; null for most. */
+  opensFirst: AppPageOpensFirst | null;
   spec: PageSpec;
 }
 
@@ -63,7 +67,8 @@ export interface CheckedAppPage {
  * Refuses, naming the module and its page or element, an app page that could not open: a path
  * Broccoli cannot route or another page already answers, a menu entry on a page with params, a
  * param that cannot find its record, a spec the catalog refuses, or a button opening a page or
- * calling an action its module lacks, or a tab opening a page it cannot. Returns the pages checked.
+ * calling an action its module lacks, or a tab or `opensFirst` opening a page it cannot. Returns the
+ * pages checked.
  */
 export function checkAppPages(modules: readonly AppPageModule[]): CheckedAppPage[] {
   const checksFor = pageRecordChecks(modules);
@@ -113,6 +118,7 @@ function checkBindings(
   const paramsByPath = new Map(pages.map((page) => [page.path, paramNamesOf(page.segments)]));
   checkEach(pages, (page) => {
     const reason =
+      opensFirstProblem(page, pages, paramsByPath) ??
       bindingsProblem(page.spec, paramsByPath, (name) => Object.hasOwn(pageActions, name)) ??
       tabLinkProblem(page.spec, pages, (name) => declaresProfile(id, name, permissions));
     if (reason) throw refuse(`page ${page.path} ${reason}`);
@@ -154,6 +160,7 @@ function checkedPage(
     segments,
     menu,
     recordParams,
+    opensFirst: page.opensFirst ?? null,
     spec,
   };
 }
@@ -295,44 +302,4 @@ function savedFieldsOf(element: PageElement) {
 /** The fields a record type's updates change, or none when the page's module does not reach it. */
 function editableFieldsIn(registration: RecordTypeRegistration | undefined): readonly string[] {
   return registration ? editableFieldsOf(registration) : [];
-}
-
-/** Why a button cannot do what it asks: open a page its module lacks or with other params, or call an action its module lacks. */
-function bindingsProblem(
-  spec: PageSpec,
-  paramsByPath: ReadonlyMap<string, readonly string[]>,
-  registered: (action: string) => boolean,
-): string | null {
-  for (const [key, element] of Object.entries(spec.elements)) {
-    for (const binding of Object.values(element.on ?? {})) {
-      const reason = bindingProblem(binding, paramsByPath, registered);
-      if (reason) return `element ${key} ${reason}`;
-    }
-  }
-  return null;
-}
-
-function bindingProblem(
-  binding: PageActionBinding,
-  paramsByPath: ReadonlyMap<string, readonly string[]>,
-  registered: (action: string) => boolean,
-): string | null {
-  if (binding.action === "navigate") return navigateProblem(binding.params, paramsByPath);
-  if (binding.action !== "call" && binding.action !== "createRecord") return null;
-  if (binding.action === "call" && !registered(binding.params.name)) {
-    return `calls action ${binding.params.name}, which its module does not register`;
-  }
-  const { then } = binding.params;
-  return then ? navigateProblem(then.navigate, paramsByPath) : null;
-}
-
-function navigateProblem(
-  { page, params = {} }: { page: string; params?: Record<string, unknown> },
-  paramsByPath: ReadonlyMap<string, readonly string[]>,
-): string | null {
-  const takes = paramsByPath.get(page);
-  if (!takes) return `opens page ${page}, which its module does not declare`;
-  const gives = Object.keys(params).sort();
-  if (gives.join() === [...takes].sort().join()) return null;
-  return `opens page ${page} with params ${gives.join(", ") || "none"}, but it takes ${takes.join(", ") || "none"}`;
 }

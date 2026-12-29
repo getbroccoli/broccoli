@@ -1,5 +1,21 @@
 # @getbroccoli/web-sdk
 
+## 0.1.98
+
+### Added
+
+- `RecordList` takes a `menu` slot: Buttons shown as items of the list's own "…" menu, after Import.
+- `useRecordImportSheet` from `@getbroccoli/web-sdk/records` opens the app's spreadsheet import from a module's own screen and says how many records it created.
+- `SetupWizardStep`, `SetupChoiceCard`, `SetupChecklist`, `SetupChecklistRow` and `SetupStepBars` from `@getbroccoli/web-sdk/setup`: the parts of a setup inside the app, as Documents and Inventory have.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.97
 
 ### Added

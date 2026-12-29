@@ -7,7 +7,6 @@ export const setupEn = {
     "Someone started setting up this workspace in another browser. Continue there.",
   "setup.inProgress.reset":
     "If that browser is gone, whoever runs the server can start over on an empty database with",
-  "setup.completed": "(completed)",
   "setup.owner.title": "Create your account",
   "setup.owner.heading": "Create owner account",
   "setup.reset.open": "Reset setup",

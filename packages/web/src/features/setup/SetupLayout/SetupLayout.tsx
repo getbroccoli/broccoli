@@ -2,7 +2,7 @@ import { useQuery } from "@apollo/client/react";
 import { Plant } from "@phosphor-icons/react";
 import { useRouteContext } from "@tanstack/react-router";
 import { useEffect, useRef, type ReactNode } from "react";
-import type { SetupWidth } from "@getbroccoli/web-sdk/setup";
+import { SetupStepBars, type SetupWidth } from "@getbroccoli/web-sdk/setup";
 import { cn } from "@getbroccoli/web-sdk/ui";
 
 import { SetupWorkspaceDocument } from "@/__generated__/graphql";
@@ -10,7 +10,6 @@ import { t } from "@/i18n";
 import { useFavicon } from "@/lib/useFavicon";
 
 import { type SetupFlow, type SetupStepId, stepViews } from "./setupSteps";
-import { StepBars } from "./StepBars";
 import { StepList } from "./StepList";
 
 interface SetupLayoutProps {
@@ -72,7 +71,7 @@ export function SetupLayout({
         <nav aria-label={t("setup.progress")} className="px-2 md:px-0">
           <StepList steps={steps} />
           <div className="md:hidden">
-            <StepBars steps={steps} />
+            <SetupStepBars steps={steps} />
           </div>
         </nav>
       </aside>
