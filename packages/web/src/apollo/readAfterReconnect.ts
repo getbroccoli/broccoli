@@ -13,7 +13,7 @@ import {
   startCurrencyRefresh,
 } from "./companyCurrency";
 import { recordListsRevision } from "./liveRecords";
-import { readLiveQuery } from "./readLiveQuery";
+import { createLiveQueryReader } from "./readLiveQuery";
 
 /** What the cache holds under a query's variables: the values a store field name is made from. */
 type QueryVariables = Record<string, unknown> | undefined;
@@ -35,6 +35,7 @@ export async function readAfterReconnect(client: ApolloClient): Promise<void> {
   const attempted = new Set<string>();
   const answered = new Set<string>();
   const failed = new Set<string>();
+  const readLiveQuery = createLiveQueryReader(client);
   const refreshCurrency = startCurrencyRefresh(client);
   const currencyReads: Promise<void>[] = [];
   let failure: Error | undefined;
@@ -52,7 +53,7 @@ export async function readAfterReconnect(client: ApolloClient): Promise<void> {
       const fields = rootFieldsOf(query.query, query.variables, cache);
       for (const field of fields) attempted.add(field);
       const currency = readsCompanyCurrency(query.query);
-      const read = currency ? refreshCurrency(query) : readLiveQuery(client, query);
+      const read = currency ? refreshCurrency(query) : readLiveQuery(query);
       const settled = read.then(
         () => {
           for (const field of fields) answered.add(field);

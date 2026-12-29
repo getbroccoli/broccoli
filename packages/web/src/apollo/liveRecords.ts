@@ -4,6 +4,7 @@ import {
   gql,
   type InMemoryCache,
   makeVar,
+  type ObservableQuery,
 } from "@apollo/client";
 import type { FragmentDefinitionNode } from "graphql";
 
@@ -12,7 +13,7 @@ import {
   readsCompanyCurrency,
   startCurrencyRefresh,
 } from "./companyCurrency";
-import { readLiveQuery } from "./readLiveQuery";
+import { createLiveQueryReader } from "./readLiveQuery";
 
 /** Marks what a feature caches beyond the graph stale when a record changes. */
 export type ChangedRecordHandler = (cache: ApolloCache, record: ChangedRecord) => void;
@@ -44,6 +45,9 @@ const ANY_RECORD = gql`
 
 /** Fields that name a cached object rather than tell about it. */
 const KEY_FIELDS = new Set(["__typename", "id", "recordType"]);
+
+/** The changes the latest fresh read of an open query is reading, kept until that read succeeds. */
+const pendingReads = new WeakMap<ObservableQuery, { changes: readonly ChangedRecord[] }>();
 
 const changedRecordHandlers: ChangedRecordHandler[] = [];
 
@@ -87,8 +91,26 @@ export async function markRecordsStale(
     ? startCurrencyRefresh(client)
     : undefined;
   const currencyReads = new Set<Promise<void>>();
-  // Many cells may watch one query, such as a column's linked titles, which then reads once.
-  const reads = new Map<string, Promise<unknown>>();
+  const readLiveQuery = createLiveQueryReader(client);
+  const freshReads = new Set<Promise<unknown>>();
+  const requestedQueries = new Set<ObservableQuery>();
+  const requestRead = (query: ObservableQuery) => {
+    if (requestedQueries.has(query)) return;
+    requestedQueries.add(query);
+    if (readElsewhere(query.queryName ?? "")) {
+      pendingReads.delete(query);
+      return;
+    }
+    if (refreshCurrency && readsCompanyCurrency(query.query)) {
+      pendingReads.delete(query);
+      currencyReads.add(refreshCurrency(query));
+      return;
+    }
+
+    const read = readLiveQuery(query);
+    freshReads.add(read);
+    trackPendingRead(query, recordChanges, read);
+  };
   const refreshed = client.refetchQueries({
     updateCache: (cache) => {
       for (const record of records) {
@@ -109,19 +131,56 @@ export async function markRecordsStale(
     ...(listed.length > 0 && everyOpenQuery ? { include: "active" } : {}),
     // A new read: one already in flight may have read the records before they changed.
     onQueryUpdated: (query) => {
-      if (readElsewhere(query.queryName ?? "")) return false;
-      if (refreshCurrency && readsCompanyCurrency(query.query)) {
-        currencyReads.add(refreshCurrency(query));
-        // Avoid a second read when this watcher sees the eviction.
-        return false;
-      }
-      const key = JSON.stringify([query.queryName, query.variables]);
-      const read = reads.get(key) ?? readLiveQuery(client, query);
-      reads.set(key, read);
-      return read;
+      requestRead(query);
+      // Keeps the stale update from reaching the watcher, which would otherwise start a second
+      // request while the fresh read runs; the fresh answer's cache write updates it instead.
+      return false;
     },
   });
-  await Promise.all([refreshed, ...currencyReads]);
+  // Fields an earlier read failed to refresh or is still refreshing no longer change in the cache,
+  // so read those queries again here when this change touches what they are reading.
+  for (const query of client.getObservableQueries("active")) {
+    const pending = pendingReads.get(query);
+    if (!pending || !recordsOverlap(pending.changes, recordChanges)) continue;
+    requestRead(query);
+  }
+  await Promise.all([refreshed, ...currencyReads, ...freshReads]);
+}
+
+function trackPendingRead(
+  query: ObservableQuery,
+  recordChanges: readonly ChangedRecord[],
+  read: Promise<unknown>,
+): void {
+  // An unrelated list refresh can start while an earlier field is still missing.
+  // Keep that field eligible for another change until the latest read succeeds.
+  const earlier = pendingReads.get(query)?.changes ?? [];
+  const changes = earlier.filter(
+    (before) =>
+      !recordChanges.some((after) => before.type === after.type && before.id === after.id),
+  );
+  const state = { changes: [...changes, ...recordChanges] };
+  pendingReads.set(query, state);
+  read.then(
+    () => {
+      if (pendingReads.get(query) === state) pendingReads.delete(query);
+    },
+    () => undefined,
+  );
+}
+
+/** Whether a change can touch what a failed read was refreshing. */
+function recordsOverlap(
+  failed: readonly ChangedRecord[],
+  current: readonly ChangedRecord[],
+): boolean {
+  return failed.some((before) =>
+    current.some(
+      (after) =>
+        before.type === after.type &&
+        (before.id === undefined || after.id === undefined || before.id === after.id),
+    ),
+  );
 }
 
 /** Whether the record is one of the app's own record objects, whose cache id this page knows. */
