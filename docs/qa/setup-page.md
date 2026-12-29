@@ -23,9 +23,8 @@ Name the company and start with just the owner in A ([QA setup](setup.md)): choo
 - [ ] "First name" and "Last name" carry no required marker and may be left blank. "Your email" and "Password" each carry a `*`.
 - [ ] "Create account" stays disabled until the email and a password of at least 8 characters are filled in; it no longer waits for either name.
 - [ ] `bad` as the email with an 8-character password shows "Enter a valid email address." after submitting.
-- [ ] A Gmail address in "Your email", in any letter case, adds "A work email keeps account access with your company. You can still use Gmail." and "Use a work email" under the field. `avery..stone@gmail.com`, which the form refuses, `avery@gmail.com.acme-corp.example` and a work address add nothing.
-- [ ] "Use a work email" puts the cursor in "Your email" with the address selected and changes nothing else; typing a work address removes the hint.
-- [ ] Ignoring the hint, "Create account" works with the Gmail address.
+- [ ] `qa_owner@gmail.com` and `qa_owner@googlemail.com`, each in any letter case, add "A work email keeps account access with your company. You can still use Gmail." after "Used to sign in to this workspace." and "Use a work email" under it. `avery..stone@gmail.com`, which the form refuses, `avery@gmail.com.acme-corp.example` and a work address add nothing.
+- [ ] "Use a work email" puts the cursor in "Your email" with the address selected and changes nothing else; typing a work address removes the Gmail message and the button, and "Used to sign in to this workspace." stays.
 - [ ] "Generate" fills a 20-character password, shows it in clear text and says "Save this password in your password manager."
 - [ ] "Hide" hides it; "Copy" shows "Copied"; typing brings back "Use at least 8 characters."
 
@@ -33,6 +32,7 @@ Name the company and start with just the owner in A ([QA setup](setup.md)): choo
 
 - [ ] Submitting `Avery`, `Stone`, `owner@acme-corp.example` and a password ends on Today (`/`) with the app's navigation; the `broccoli_setup` cookie is gone.
 - [ ] On another run, leaving both names blank with `avery.stone@acme-corp.example` ends on Today, and `/people` lists the owner as Avery Stone.
+- [ ] On another run, submitting `qa_owner@gmail.com` without choosing "Use a work email" ends on Today.
 - [ ] With only a first name, such as `Avery`, the owner's employee still takes both names from the email, so `avery.stone@acme-corp.example` gives Avery Stone.
 - [ ] Time off is on: the owner has an allowance on England and Wales terms, Mon–Fri 7.5 hours a day, on the "20 days plus bank holidays" policy.
 - [ ] `/setup` and `/setup/company` both end on Today.

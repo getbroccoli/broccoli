@@ -12,6 +12,7 @@ import { useSessionChange } from "@/lib/useSessionChange";
 import { NewPasswordField } from "./NewPasswordField";
 import { PASSWORD_LENGTH, newPasswordSchema } from "./newPasswordSchema";
 import { OwnerEmailHint } from "./OwnerEmailHint";
+import { ownerEmailSchema } from "./ownerEmailSchema";
 import { OwnerNameFields } from "./OwnerNameFields";
 import { ownerNameGiven } from "./ownerName";
 import {
@@ -22,7 +23,7 @@ import {
 } from "./setupApi";
 
 const ownerSetupSchema = z.object({
-  email: z.email(t("setup.owner.emailInvalid")),
+  email: ownerEmailSchema,
   password: newPasswordSchema,
 });
 
