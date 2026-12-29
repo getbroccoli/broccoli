@@ -1,4 +1,4 @@
-# A direct process URL's layout read; it selects the same manualProcesses fields as ModuleMenu, so the cache fills the other.
+# A direct process URL can reuse the manual processes cached by ModuleMenu.
 query ManualProcesses {
   manualProcesses {
     id

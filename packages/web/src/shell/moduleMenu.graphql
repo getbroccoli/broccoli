@@ -1,4 +1,4 @@
-# The app menu in one read: app pages and manual processes, in menu order.
+# Studio and the sidebar share this read of app pages and manual processes.
 query ModuleMenu {
   appMenu {
     id

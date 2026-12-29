@@ -1,7 +1,8 @@
 import { useQuery } from "@apollo/client/react";
 import { useEffect, useRef, useState } from "react";
 
-import { StudioDocument, type StudioQuery } from "@/__generated__/graphql";
+import { ModuleMenuDocument, StudioDocument, type StudioQuery } from "@/__generated__/graphql";
+import { useRefetchQueries } from "@/apollo";
 
 import { type LiveRelease, liveReleaseChanged } from "./liveRelease";
 import { isPublishing, shouldReload } from "./publishAttempt";
@@ -17,7 +18,7 @@ const STARTED_WITH_KEY = "studio.liveRelease";
  * The Studio read, kept fresh while a publish, undo or preview start is under way.
  * A failed poll keeps the last state and reports it unreachable: Broccoli restarts mid-publish.
  */
-export function useStudioPolling(lostUndo: object | null, refetchMenu: () => Promise<unknown>) {
+export function useStudioPolling(lostUndo: object | null) {
   const { data, previousData, error, refetch, startPolling, stopPolling } = useQuery(
     StudioDocument,
     {
@@ -43,7 +44,7 @@ export function useStudioPolling(lostUndo: object | null, refetchMenu: () => Pro
     stopPolling,
   );
   useReloadWhenDone(attempt, publishRequested);
-  useMenuWhenLiveChanges(overview, refetchMenu);
+  useMenuWhenLiveChanges(overview);
 
   const [dismissed, setDismissed] = useState(() => sessionStorage.getItem(DISMISSED_KEY));
   const dismiss = (attemptId: string) => {
@@ -64,13 +65,11 @@ export function useStudioPolling(lostUndo: object | null, refetchMenu: () => Pro
 }
 
 /**
- * Refreshes the menu observer once when Studio meets a live release this tab did not start from,
- * such as a publish that finished while the owner was not on Studio. Both views then see the cache.
+ * Reads the menu again when Studio meets a live release this tab did not start from, such as a
+ * publish that finished while the owner was not on Studio.
  */
-function useMenuWhenLiveChanges(
-  overview: NonNullable<StudioQuery["sandboxes"]> | undefined,
-  refetchMenu: () => Promise<unknown>,
-) {
+function useMenuWhenLiveChanges(overview: NonNullable<StudioQuery["sandboxes"]> | undefined) {
+  const refetchQueries = useRefetchQueries();
   useEffect(() => {
     if (!overview) return;
     const live = overview.activeRelease ?? null;
@@ -81,14 +80,16 @@ function useMenuWhenLiveChanges(
     }
     if (!liveReleaseChanged(startedWith, live)) return;
     rememberStartedWith(live);
-    void refetchMenu().catch((error: unknown) => {
-      // Only its name or type: an error's text may carry record values.
+    void refetchQueries({
+      include: [ModuleMenuDocument],
+      onQueryUpdated: (query) => query.options.fetchPolicy !== "standby",
+    }).catch((error: unknown) => {
       console.error(
         "ModuleMenu failed to refresh after a live release changed",
         error instanceof Error ? error.name : typeof error,
       );
     });
-  }, [overview, refetchMenu]);
+  }, [overview, refetchQueries]);
 }
 
 /** The release this tab's Studio started from; undefined before its first read in this tab. */

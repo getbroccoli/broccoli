@@ -2,7 +2,7 @@ import { useQuery } from "@apollo/client/react";
 import { WorkspaceMenuDocument } from "@getbroccoli/web-sdk/graphql";
 import { Button, Skeleton, Tabs, TabsList, TabsPanel, TabsTab } from "@getbroccoli/web-sdk/ui";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ModuleMenuDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
@@ -30,11 +30,6 @@ export function StudioPage() {
   const publish = useStudioPublish();
   const undo = useStudioUndo();
   const menuRead = useQuery(ModuleMenuDocument, { fetchPolicy: "cache-first" });
-  // `.retain()` lets the refresh finish after Studio closes, so the navigation sees the new menu.
-  const refreshMenu = useCallback(
-    () => menuRead.observable.refetch().retain(),
-    [menuRead.observable],
-  );
   const {
     data,
     dismissedAttemptId,
@@ -45,7 +40,7 @@ export function StudioPage() {
     beginPublish,
     cancelPublish,
     publishRequested,
-  } = useStudioPolling(undo.lost, refreshMenu);
+  } = useStudioPolling(undo.lost);
   const company = useQuery(WorkspaceMenuDocument, { fetchPolicy: "cache-first" }).data?.company;
   const menu = {
     pages: menuRead.data?.appMenu ?? [],
