@@ -80,7 +80,7 @@ it("accepts a RecordColour beside the buttons of a menu", () => {
   const elements = {
     page: { type: "Page", props: { title: "Job" }, slots: { actions: ["menu"] } },
     menu: { type: "Menu", props: {}, children: ["setColour", "done"] },
-    setColour,
+    setColour: { ...setColour, props: { ...setColour.props, icon: "Palette" } },
     done: { type: "Button", props: { label: "Done" } },
   };
 

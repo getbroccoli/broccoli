@@ -17,13 +17,14 @@ import { t } from "@/i18n";
 
 import { idOf } from "./idOf";
 import { InMenu } from "./inMenu";
+import { OptionIcon } from "./OptionIcon";
 import { useSetRecordColour } from "./useSetRecordColour";
 
-type Props = { recordType: string; recordId: unknown };
+type Props = { recordType: string; recordId: unknown; icon?: string };
 
 /** A menu's Set colour item, for whoever may set it: None or one of the label colours. */
 export function RecordColourPart({ element }: ComponentRenderProps<Props>) {
-  const { recordType, recordId } = element.props;
+  const { recordType, recordId, icon } = element.props;
   const id = idOf(recordId);
   const inMenu = use(InMenu);
   const [setColour] = useSetRecordColour();
@@ -50,7 +51,10 @@ export function RecordColourPart({ element }: ComponentRenderProps<Props>) {
     );
   return (
     <DropdownMenuSub>
-      <DropdownMenuSubTrigger ref={inMenu}>{label}</DropdownMenuSubTrigger>
+      <DropdownMenuSubTrigger ref={inMenu}>
+        {icon && <OptionIcon name={icon} />}
+        {label}
+      </DropdownMenuSubTrigger>
       <DropdownMenuSubContent className="w-auto max-w-80">
         <DropdownMenuRadioGroup
           value={record.colour ?? null}

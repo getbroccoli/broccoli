@@ -261,6 +261,7 @@ A **…** menu of buttons. It goes in the `actions` slot of a page or list, or i
 The menu item **Set colour**, for one record. Put it in a `Menu`, not in a menu inside a menu. People who may update the record pick one of the label colours, or None. Everyone who sees the record gets the colour as a dot before its name, in its list and wherever another record links to it. From web SDK 0.1.97.
 
 - `recordType` and `recordId`.
+- `icon`: optional, drawn before the label.
 
 The record type must set `colour: true`.
 

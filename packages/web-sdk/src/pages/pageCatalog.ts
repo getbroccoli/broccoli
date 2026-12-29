@@ -278,11 +278,11 @@ export const PAGE_CATALOG = {
       "A record's labels, including archived ones. A viewer who may update the record can assign and remove labels, or create one from the search with a colour of its own (`^0.1.34`). Its record type turns labels on.",
   },
   RecordColour: {
-    props: z.object({ ...recordSchema }).strict(),
+    props: z.object({ ...recordSchema, icon: phosphorIcon.optional() }).strict(),
     takesChildren: false,
     events: [],
     description:
-      'The menu item "Set colour" (`^0.1.97`), only inside a Menu that is not a sub-menu: gives one record a colour or takes it away. Everyone sees the colour as a dot before the record\'s name in its list and wherever it is linked. Shows nothing to a viewer who may not update the record. Its record type turns `colour` on.',
+      'The menu item "Set colour" (`^0.1.97`), only inside a Menu that is not a sub-menu: gives one record a colour or takes it away. Everyone sees the colour as a dot before the record\'s name in its list and wherever it is linked. Shows nothing to a viewer who may not update the record. `icon`, a Phosphor component name, is drawn before the label. Its record type turns `colour` on.',
   },
 } as const;
 

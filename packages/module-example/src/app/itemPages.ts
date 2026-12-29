@@ -41,7 +41,11 @@ const itemPage: AppPageDeclaration = {
       },
       setColour: {
         type: "RecordColour",
-        props: { recordType: "acme.example.Item", recordId: { $state: "/route/item/id" } },
+        props: {
+          recordType: "acme.example.Item",
+          recordId: { $state: "/route/item/id" },
+          icon: "Palette",
+        },
         children: [],
       },
       setStatus: {

@@ -524,6 +524,7 @@ export const PAGE_CATALOG: {
     };
     readonly RecordColour: {
         readonly props: z.ZodObject<{
+            icon: z.ZodOptional<z.ZodString>;
             recordType: z.ZodString;
             recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
                 $state: z.ZodString;
@@ -535,7 +536,7 @@ export const PAGE_CATALOG: {
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly [];
-        readonly description: "The menu item \"Set colour\" (`^0.1.97`), only inside a Menu that is not a sub-menu: gives one record a colour or takes it away. Everyone sees the colour as a dot before the record's name in its list and wherever it is linked. Shows nothing to a viewer who may not update the record. Its record type turns `colour` on.";
+        readonly description: "The menu item \"Set colour\" (`^0.1.97`), only inside a Menu that is not a sub-menu: gives one record a colour or takes it away. Everyone sees the colour as a dot before the record's name in its list and wherever it is linked. Shows nothing to a viewer who may not update the record. `icon`, a Phosphor component name, is drawn before the label. Its record type turns `colour` on.";
     };
 };
 

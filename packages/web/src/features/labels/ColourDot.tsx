@@ -12,7 +12,8 @@ export function ColourDot({ colour, className }: Props) {
     <span
       aria-hidden
       className={cn(
-        "inline-block size-2 shrink-0 rounded-full align-middle",
+        // Centred on capital letters; align-middle centres on small ones and sits too low.
+        "inline-block size-2 shrink-0 rounded-full align-[calc(0.35em-0.25rem)]",
         SWATCH_CLASSES[colour],
         className,
       )}

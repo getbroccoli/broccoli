@@ -4,7 +4,7 @@
 
 ### Added
 
-- `RecordColour` in the page catalog: the menu item "Set colour" for one record, with None and the ten label colours. It goes in a `Menu`, and its record type sets `colour: true` (SDK 0.2.31).
+- `RecordColour` in the page catalog: the menu item "Set colour" for one record, with None and the ten label colours, and an optional `icon`. It goes in a `Menu`, and its record type sets `colour: true` (SDK 0.2.31).
 
 ### Changed
 
