@@ -23,6 +23,9 @@ export const setupEn = {
   "setup.owner.email": "Your email",
   "setup.owner.emailPlaceholder": "name@company.com",
   "setup.owner.emailHint": "Used to sign in to this workspace.",
+  "setup.owner.gmailHint":
+    "A work email keeps account access with your company. You can still use Gmail.",
+  "setup.owner.useWorkEmail": "Use a work email",
   "setup.owner.emailInvalid": "Enter a valid email address.",
   "setup.owner.password": "Password",
   "setup.owner.passwordPlaceholder": "Enter a password",

@@ -23,6 +23,9 @@ Name the company and start with just the owner in A ([QA setup](setup.md)): choo
 - [ ] "First name" and "Last name" carry no required marker and may be left blank. "Your email" and "Password" each carry a `*`.
 - [ ] "Create account" stays disabled until the email and a password of at least 8 characters are filled in; it no longer waits for either name.
 - [ ] `bad` as the email with an 8-character password shows "Enter a valid email address." after submitting.
+- [ ] A Gmail address in "Your email", in any letter case, adds "A work email keeps account access with your company. You can still use Gmail." and "Use a work email" under the field. `avery..stone@gmail.com`, which the form refuses, `avery@gmail.com.acme-corp.example` and a work address add nothing.
+- [ ] "Use a work email" puts the cursor in "Your email" with the address selected and changes nothing else; typing a work address removes the hint.
+- [ ] Ignoring the hint, "Create account" works with the Gmail address.
 - [ ] "Generate" fills a 20-character password, shows it in clear text and says "Save this password in your password manager."
 - [ ] "Hide" hides it; "Copy" shows "Copied"; typing brings back "Use at least 8 characters."
 
