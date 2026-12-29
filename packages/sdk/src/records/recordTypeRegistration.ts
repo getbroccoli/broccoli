@@ -78,7 +78,7 @@ interface RecordTypeBasics {
   ): Promise<Map<string, readonly ApprovalDetail[]>>;
   /** True when people may label these records with the instance's shared labels. */
   labels?: boolean;
-  /** True when people may give each of these records a colour, shown as a dot before its name. */
+  /** True when people may give each of these records a colour, shown as a dot before its name. Needs a `port`. */
   colour?: boolean;
   /**
    * The change fields in each record's history whose values the caller may not read, such as a

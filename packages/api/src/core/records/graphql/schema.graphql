@@ -639,6 +639,8 @@ type RecordRow implements AnyRecord {
   access: RecordAccess!
   "The colour people gave this record; null when it has none."
   colour: LabelColour
+  "Whether the caller may set this record's colour; false for a record type that has none."
+  canSetColour: Boolean!
   "Who created this record, as its history names them; null when its history holds no creation."
   createdBy: RecordChangeAuthor
 }

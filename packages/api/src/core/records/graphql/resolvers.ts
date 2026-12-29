@@ -100,6 +100,7 @@ export function createResolvers(
   const histories = historyLoader(reader);
   const creators = perTypeLoader<HistoryAuthor | null>(reader.readCreators, null);
   const colourOf = perTypeLoader<LabelColour | null>(colours.readColours, null);
+  const maySetColour = perTypeLoader(colours.readMaySet, false);
   const hiddenFields = perTypeLoader<ReadonlySet<string>>(reader.readHiddenFields, new Set());
   return {
     ...authorResolvers(reader, readEmployeesByUser),
@@ -209,6 +210,8 @@ export function createResolvers(
         });
         return colour && toEnum(colour);
       },
+      canSetColour: (row, _args, context) =>
+        maySetColour(context).load({ recordType: row.recordType, recordId: row.id }),
       createdBy: (row, _args, context) =>
         creators(context).load({ recordType: row.recordType, recordId: row.id }),
     },

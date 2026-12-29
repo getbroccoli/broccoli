@@ -274,6 +274,7 @@ query PageRecordAccess($recordType: ID!, $ids: [ID!]!) {
     id
     recordType
     colour
+    canSetColour
     access {
       canUpdate
       canDelete

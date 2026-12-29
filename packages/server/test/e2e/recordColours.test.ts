@@ -11,7 +11,7 @@ exampleTest("sets and reads an example item's colour over GraphQL", async ({ env
   );
   const read = await admin.browser.graphql(
     `query($recordType: ID!, $ids: [ID!]!) {
-      recordsByIds(recordType: $recordType, ids: $ids, fields: []) { id colour }
+      recordsByIds(recordType: $recordType, ids: $ids, fields: []) { id colour canSetColour }
     }`,
     { recordType: ITEM_TYPE, ids: [own] },
   );
@@ -20,5 +20,7 @@ exampleTest("sets and reads an example item's colour over GraphQL", async ({ env
   expect(await changed.json()).toEqual({
     data: { records: { setColour: { record, error: null } } },
   });
-  expect(await read.json()).toEqual({ data: { recordsByIds: [record] } });
+  expect(await read.json()).toEqual({
+    data: { recordsByIds: [{ ...record, canSetColour: true }] },
+  });
 });

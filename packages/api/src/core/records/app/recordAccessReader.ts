@@ -43,9 +43,31 @@ export function createReadAccess(
     if (!registration) {
       throw new ApplicationError("FORBIDDEN", "You cannot read this history.");
     }
-    return "readableIds" in registration
-      ? ownAccess(ctx, registration, recordIds)
-      : scopedAccess(ctx, registration, recordIds);
+    const granted = await grantedAccess(ctx, registration, recordIds);
+    const { editableFields = [] } =
+      "permissions" in registration ? registration.permissions : registration;
+    if (editableFields.length > 0) return granted;
+    // A type with no editable field, such as time off, is never updated.
+    return new Map([...granted].map(([id, access]) => [id, { ...access, canUpdate: false }]));
+  };
+}
+
+/**
+ * Reads whether the caller may update each of a type's records, by id. Unlike `readAccess` it also
+ * holds for a type with no editable field, whose records still take labels and a colour.
+ */
+export function createReadMayUpdate(
+  registry: RecordTypeRegistry,
+): (
+  ctx: SecurityContext,
+  recordType: RecordType,
+  recordIds: readonly string[],
+) => Promise<Map<string, boolean>> {
+  return async (ctx, recordType, recordIds) => {
+    const registration = registrationOf(registry, recordType);
+    if (!registration) return new Map();
+    const granted = await grantedAccess(ctx, registration, recordIds);
+    return new Map([...granted].map(([id, { canUpdate }]) => [id, canUpdate]));
   };
 }
 
@@ -61,16 +83,25 @@ export function createReadHiddenFields(
     (await registrationOf(registry, recordType)?.hiddenFields?.(ctx, recordIds)) ?? new Map();
 }
 
+function grantedAccess(
+  ctx: SecurityContext,
+  registration: RecordTypeRegistration,
+  recordIds: readonly string[],
+): Promise<Map<string, RecordValueAccess>> {
+  return "readableIds" in registration
+    ? ownAccess(ctx, registration, recordIds)
+    : scopedAccess(ctx, registration, recordIds);
+}
+
 async function ownAccess(
   ctx: SecurityContext,
   registration: OwnRegistration,
   recordIds: readonly string[],
 ): Promise<Map<string, RecordValueAccess>> {
   const editableFields = [...(registration.editableFields ?? [])];
-  const editable =
-    editableFields.length > 0 && registration.editableIds
-      ? await registration.editableIds(ctx, recordIds)
-      : new Set<string>();
+  const editable = registration.editableIds
+    ? await registration.editableIds(ctx, recordIds)
+    : new Set<string>();
   const deletable = registration.deletableIds
     ? await registration.deletableIds(ctx, recordIds)
     : new Set<string>();
@@ -210,8 +241,7 @@ function accessOf(
     isInRecordScope(sensitiveScopes[index]!, subject),
   );
   return {
-    // A type with no editable field, such as time off, is never updated.
-    canUpdate: canUpdate && editableFields.length > 0,
+    canUpdate,
     canDelete,
     editableFields: [
       ...editableFields.filter(

@@ -1,5 +1,5 @@
 import type { Orm } from "@getbroccoli/sdk/db";
-import type { LabelColour } from "@getbroccoli/sdk/records";
+import type { LabelColour, RecordTypeRegistration } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
@@ -82,6 +82,30 @@ test("refuses a reader who may not change the record", async ({ orm, seed }) => 
   expect(await colourOf(recordId)).toBeUndefined();
 });
 
+test("lets whoever may update a record colour it, even when its type has no editable field", async ({
+  orm,
+  seed,
+}) => {
+  const { id: recordId } = await seed.employee();
+  const { setColour, colourOf, maySetColour } = colours(orm, { editableFields: [] });
+  const editor = await signedInWith(orm, seed, {
+    employeeId: recordId,
+    actions: ["read", "update"],
+  });
+
+  await setColour(editor, recordId, "green");
+
+  expect(await colourOf(recordId)).toBe("green");
+  expect(await maySetColour(editor, recordId)).toBe(true);
+});
+
+test("tells a reader that they may not set the colour", async ({ orm, seed }) => {
+  const { id: recordId } = await seed.employee();
+  const reader = await signedInWith(orm, seed, { employeeId: recordId, actions: ["read"] });
+
+  expect(await colours(orm).maySetColour(reader, recordId)).toBe(false);
+});
+
 test("hides a record from a person who may not read it", async ({ orm, seed }) => {
   const { id: recordId } = await seed.employee();
   const { id: employeeId } = await seed.employee();
@@ -127,10 +151,20 @@ test("neither sets nor shows a colour on a type that does not turn colours on", 
   expect(await off.colourOf(recordId)).toBeUndefined();
 });
 
-function colours(orm: Orm, { colour } = { colour: true }) {
+function colours(
+  orm: Orm,
+  { colour = true, editableFields }: { colour?: boolean; editableFields?: [] } = {},
+) {
+  const permissions = editableFields && { permissions: { object: "employee", editableFields } };
   const service = createRecordColourService({
     orm,
-    registry: { [recordType]: { ...employeeRecordType(orm), colour } },
+    registry: {
+      [recordType]: {
+        ...employeeRecordType(orm),
+        ...permissions,
+        colour,
+      } as RecordTypeRegistration,
+    },
     transact: testTransactor(orm),
     logger: createLogger("silent"),
   });
@@ -139,6 +173,8 @@ function colours(orm: Orm, { colour } = { colour: true }) {
       service.setColour(ctx, { recordType, recordId, colour: chosen }),
     colourOf: async (recordId: string) =>
       (await service.readColours(OWNER, recordType, [recordId])).get(recordId),
+    maySetColour: async (ctx: SecurityContext, recordId: string) =>
+      (await service.readMaySet(ctx, recordType, [recordId])).get(recordId),
   };
 }
 

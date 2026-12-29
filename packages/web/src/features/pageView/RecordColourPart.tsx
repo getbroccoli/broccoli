@@ -21,7 +21,7 @@ import { useSetRecordColour } from "./useSetRecordColour";
 
 type Props = { recordType: string; recordId: unknown };
 
-/** A menu's Set colour item, for whoever may update the record: None or one of the label colours. */
+/** A menu's Set colour item, for whoever may set it: None or one of the label colours. */
 export function RecordColourPart({ element }: ComponentRenderProps<Props>) {
   const { recordType, recordId } = element.props;
   const id = idOf(recordId);
@@ -42,7 +42,7 @@ export function RecordColourPart({ element }: ComponentRenderProps<Props>) {
     );
   }
   const record = data?.recordsByIds[0];
-  if (!record?.access.canUpdate) return null;
+  if (!record?.canSetColour) return null;
   // The menu closes on the pick and takes this item with it, so a failure shows as a toast.
   const save = (colour: LabelColour | null) =>
     setColour({ variables: { input: { recordType, recordId: id, colour } } }).catch(() =>
@@ -52,7 +52,10 @@ export function RecordColourPart({ element }: ComponentRenderProps<Props>) {
     <DropdownMenuSub>
       <DropdownMenuSubTrigger ref={inMenu}>{label}</DropdownMenuSubTrigger>
       <DropdownMenuSubContent className="w-auto max-w-80">
-        <DropdownMenuRadioGroup value={record.colour ?? null} onValueChange={save}>
+        <DropdownMenuRadioGroup
+          value={record.colour ?? null}
+          onValueChange={(colour: LabelColour | null) => void save(colour)}
+        >
           <DropdownMenuRadioItem value={null} closeOnClick>
             {t("processes.page.noColour")}
           </DropdownMenuRadioItem>
