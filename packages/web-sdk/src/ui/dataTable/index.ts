@@ -41,5 +41,5 @@ export {
   type FilterValueText,
   filterChipValueText,
   filterOptionLabelOf,
-} from "./filterChips";
+} from "../../filters";
 export { TableMore, type TableMoreProps } from "./TableMore";

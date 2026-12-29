@@ -11,6 +11,90 @@ import { z } from 'zod';
 export const CREATED_BY_FIELD = "createdBy";
 
 // @public
+export type DeclaredListView = NonNullable<RecordListProps["views"]>[number];
+
+// @public (undocumented)
+type Field = {
+    name: string;
+    sortable: boolean;
+    groupable?: boolean;
+};
+
+// @public
+interface FieldFilter {
+    // (undocumented)
+    contains?: string;
+    // (undocumented)
+    equalsJson?: unknown;
+    // (undocumented)
+    field: string;
+    // (undocumented)
+    fromJson?: unknown;
+    // (undocumented)
+    inJson?: unknown[];
+    // (undocumented)
+    isEmpty?: boolean;
+    // (undocumented)
+    isMe?: true;
+    // (undocumented)
+    notInJson?: unknown[];
+    // (undocumented)
+    toJson?: unknown;
+}
+
+// @public
+export function fieldFilterOf(input: FilterChip): FieldFilter | null;
+
+// @public
+export function fieldsLeftOpen<F extends {
+    name: string;
+    kind: string;
+}>(fields: readonly F[], filter?: readonly RecordListFilter[]): F[];
+
+// @public
+interface FilterChip {
+    // (undocumented)
+    field: string;
+    // (undocumented)
+    operator: FilterOperator;
+    // (undocumented)
+    value: unknown;
+}
+
+// @public
+interface FilterField {
+    // (undocumented)
+    kind: FilterKind;
+    // (undocumented)
+    label: string;
+    // (undocumented)
+    name: string;
+    // (undocumented)
+    options?: readonly FilterFieldOption[];
+    to?: string | null;
+}
+
+// @public
+interface FilterFieldOption {
+    // (undocumented)
+    className?: string;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    label: string;
+    loading?: boolean;
+}
+
+// @public (undocumented)
+type FilterKind = "text" | "number" | "date" | "boolean" | "choice" | "person" | "labels" | "link";
+
+// @public (undocumented)
+type FilterOperator = "contains" | "is" | "isAnyOf" | "notAnyOf" | "isMe" | "atLeast" | "atMost" | "between" | "isEmpty" | "isNotEmpty";
+
+// @public
+export function hasFilterBar(input: Pick<RecordListProps, "toolbar" | "filterBar">): boolean;
+
+// @public
 const INPUT_KINDS: {
     readonly text: "text";
     readonly email: "email";
@@ -27,6 +111,99 @@ export type InputKind = keyof typeof INPUT_KINDS;
 
 // @public
 export function inputStateOf(spec: PageSpec, state: unknown): Record<string, unknown>;
+
+// @public (undocumented)
+type List = Pick<RecordListProps, "columns" | "filter" | "order" | "optionalColumns" | "toolbar" | "views" | "filterBar">;
+
+// @public (undocumented)
+type ListField = {
+    name: string;
+    label: string;
+    kind: string;
+    filterable?: boolean;
+    options?: readonly FilterFieldOption[];
+    to?: string | null;
+};
+
+// @public
+export function listQueryOf<F extends Field>(search: RawSearch, list: List, fields: readonly F[], chipFields: readonly FilterField[], personal?: {
+    tabs: readonly ResolvedListView[];
+}): {
+    groupFields: F[];
+    group: F | undefined;
+    folded: string[];
+    hasToolbar: boolean;
+    hasColumnMenu: boolean;
+    allowedFields: F[];
+    defaultColumns: string[];
+    columns: string[];
+    sort: {
+        key: string;
+        direction: "desc" | "asc";
+    } | undefined;
+    order: {
+        field: string;
+        direction: "ASC" | "DESC";
+    } | undefined;
+    views: View[];
+    view: string | null;
+    viewName: string | undefined;
+    filterFreeView: string | undefined;
+    search: string | undefined;
+    searchFilters: FilterChip[];
+    searchCanBroaden: boolean;
+    chips: FilterChip[];
+    filterSlots: number;
+    filter: {
+        field: string;
+        equals?: unknown;
+        in?: unknown[] | undefined;
+        notIn?: unknown[] | undefined;
+        isEmpty?: boolean | undefined;
+        from?: unknown;
+        to?: unknown;
+        contains?: string | undefined;
+        isMe?: true | undefined;
+    }[];
+};
+
+// @public (undocumented)
+export type ListSearch = {
+    q?: string;
+    view?: string;
+    sort?: string;
+    columns?: string[];
+    chips?: FilterChip[];
+    group?: string;
+    folded?: string[];
+};
+
+// @public
+export type ListViewLayout = {
+    sort: string | null;
+    columns: string[] | null;
+    group: string | null;
+};
+
+// @public
+export type ListViewRow = {
+    id: string;
+    listId: string;
+    builtIn: string | null;
+    basedOn: string | null;
+    name: string | null;
+    hidden: boolean;
+    chips: unknown;
+    layout: ListViewLayout | null;
+    position: number;
+};
+
+// @public
+export type ListViewTarget = {
+    id: string;
+} | {
+    builtIn: string;
+};
 
 // @public
 export function longestInputStateOf(spec: PageSpec, fill: string): Record<string, unknown>;
@@ -51,6 +228,9 @@ export const MAX_MARKDOWN_LENGTH = 20000;
 
 // @public
 export const MONTH_INPUT_PATTERN: RegExp;
+
+// @public
+export function openTabOf(asked: unknown, shown: readonly string[]): string | null;
 
 // @public
 export const PAGE_ACTIONS: {
@@ -578,6 +758,9 @@ export function pageInputsOf(input: PageSpec): PageInput[];
 export type PageKind = "process" | "app";
 
 // @public
+export function pageListWithViews(input: PageSpec, state: Record<string, unknown>): RecordListProps | undefined;
+
+// @public
 export type PagePropsOf<Component extends PageComponent> = z.infer<(typeof PAGE_CATALOG)[Component]["props"]>;
 
 // @public
@@ -627,6 +810,12 @@ export interface PortFilter {
 // @public
 export function portFilterOf(input: RecordListFilter): PortFilter;
 
+// @public (undocumented)
+type RawSearch = { [K in keyof ListSearch]?: unknown; };
+
+// @public
+export function recordFilterFields<F extends ListField>(fields: readonly F[], labels: readonly FilterFieldOption[], pickedRecordsOf: (field: F) => FilterFieldOption[]): FilterField[];
+
 // @public
 export type RecordFormProps = z.infer<(typeof PAGE_CATALOG)["RecordForm"]["props"]>;
 
@@ -650,6 +839,39 @@ const recordListFilterSchema: z.ZodObject<{
 export type RecordListProps = z.infer<(typeof PAGE_CATALOG)["RecordList"]["props"]>;
 
 // @public
+export type ResolvedListView = {
+    slug: string;
+    name: string;
+    own: boolean;
+    target: ListViewTarget;
+    declared: DeclaredListView | undefined;
+    row: ListViewRow | undefined;
+    columns: string[] | undefined;
+    order: RecordListProps["order"] | undefined;
+    hidden: RecordListFilter[];
+    chips: FilterChip[];
+    conditions: RecordListFilter[];
+};
+
+// @public
+export function resolveListViewTabs(declared: readonly DeclaredListView[], rows: readonly ListViewRow[], chipFields: readonly FilterField[], filterBar: boolean): ResolvedListView[];
+
+// @public
+export function savedListViewSlug(id: string): string;
+
+// @public
+export function savedViewListId(scope: {
+    moduleId: string;
+    path: string;
+} | null, pathname: string, recordType: string): string;
+
+// @public
+export function searchQueryOf(raw: unknown): string | undefined;
+
+// @public
+export function searchWordsOf(search: string | undefined): string[];
+
+// @public
 export const SETTINGS_FIELDS = "custom.*";
 
 // @public
@@ -657,6 +879,19 @@ export function stateValueAt(state: unknown, path: string): unknown;
 
 // @public
 export function tabSlugOf(label: string): string;
+
+// @public (undocumented)
+type View = {
+    slug: string;
+    name: string;
+    own?: boolean;
+    columns?: string[];
+    order?: RecordListProps["order"];
+    filter?: RecordListFilter[];
+    hidden?: RecordListFilter[];
+    chips?: FilterChip[];
+    conditions?: RecordListFilter[];
+};
 
 // (No @packageDocumentation comment for this package)
 

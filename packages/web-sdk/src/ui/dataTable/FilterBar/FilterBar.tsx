@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react";
 import { X } from "@phosphor-icons/react";
 
 import { Button } from "../../button";
-import { type FilterChip, type FilterField, isAvailable, newChip } from "../filterChips";
+import { type FilterChip, type FilterField, isAvailable, newChip } from "../../../filters";
 import { FilterChipControl } from "./FilterChipControl";
 import { FilterCommand } from "./FilterCommand";
 import { filterBarText } from "./filterBarText";

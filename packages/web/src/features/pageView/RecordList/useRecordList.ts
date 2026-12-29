@@ -1,14 +1,17 @@
 import { useTablePages } from "@getbroccoli/web-sdk/data";
 import { useQuery, useReactiveVar } from "@apollo/client/react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { portFilterOf, type RecordListProps } from "@getbroccoli/web-sdk/pages";
+import {
+  fieldsLeftOpen,
+  recordFilterFields,
+  portFilterOf,
+  type RecordListProps,
+} from "@getbroccoli/web-sdk/pages";
 import {
   fieldFilterOf,
   isAvailable,
   type FilterChip,
-  type FilterField,
   type FilterFieldOption,
-  type FilterKind,
 } from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
 
@@ -23,7 +26,7 @@ import { COLOUR_CLASSES, useLabels } from "@/features/labels";
 
 import { CREATED_BY, fieldsOf, type ListField } from "../listField";
 import { hasFilterBar, listQueryOf, totalMembershipOf, type ListSearch } from "./listQueryOf";
-import { fieldsLeftOpen } from "./viewChipsOf";
+
 import { useTooManyGroups } from "@/lib/listPage";
 import { useRecordGroups } from "./useRecordGroups";
 import { useRecordListTotal } from "./useRecordListTotal";
@@ -274,35 +277,6 @@ function useRecordListChips({ filterBar, query, fields, labelOptions, setChips }
     chipFilters,
     canFilter,
   };
-}
-
-const FILTER_KINDS: Partial<Record<ListField["kind"], FilterKind>> = {
-  TEXT: "text",
-  NUMBER: "number",
-  DATE: "date",
-  BOOLEAN: "boolean",
-  CHOICE: "choice",
-  PERSON: "person",
-  LABELS: "labels",
-  LINK: "link",
-};
-
-/** The bar's fields, each with the labels or records it picks: a gone one is no option, so not applied. */
-function recordFilterFields(
-  fields: readonly ListField[],
-  labels: readonly FilterFieldOption[],
-  pickedRecordsOf: (field: ListField) => FilterFieldOption[],
-): FilterField[] {
-  return fields.flatMap((field) => {
-    const { filterable, name, label, kind, options, to } = field;
-    const filterKind = FILTER_KINDS[kind];
-    if (!filterable || !filterKind) return [];
-    if (kind === "LABELS") return [{ name, label, kind: filterKind, options: labels }];
-    if (kind === "LINK") {
-      return [{ name, label, kind: filterKind, to, options: pickedRecordsOf(field) }];
-    }
-    return [{ name, label, kind: filterKind, options }];
-  });
 }
 
 function labelOptionsOf(labels: readonly { id: string; name: string; colour: LabelColour }[]) {

@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 
 import type { ListSearch } from "./listQueryOf";
-import { savedRecordListSearch, savedViewListId } from "./useSavedRecordListView";
+import { savedViewListId } from "@getbroccoli/web-sdk/pages";
+import { savedRecordListSearch } from "./useSavedRecordListView";
 
 it("keeps all of a list's address but its view, which its saved views own", () => {
   expect(savedRecordListSearch(search)).toEqual(withoutView);

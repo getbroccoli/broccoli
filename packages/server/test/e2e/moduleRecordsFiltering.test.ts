@@ -311,13 +311,16 @@ test("allows twenty records selections and refuses the twenty-first", async ({ e
   );
 });
 
-test("counts group counts against the same twenty selections", async ({ env }) => {
+test.for([
+  'recordGroups(recordType: "acme.example.Item", field: "assignee") { count }',
+  'pageListViews(path: "/all-items")',
+  'recordsInView(path: "/all-items", name: "All items") { totalCount }',
+])("counts %s against the same twenty selections", async (selection, { env }) => {
   const { admin } = await exampleItems(env);
   const aliases = Array.from({ length: 20 }, (_, i) => `items${i + 1}`);
-  const groups = `groups: recordGroups(recordType: "acme.example.Item", field: "assignee") { count }`;
 
   const overLimit = await admin.browser.graphql(
-    aliasedItems(aliases).replace(/ }$/, `\n${groups} }`),
+    aliasedItems(aliases).replace(/ }$/, `\n${selection} }`),
   );
   const body = (await overLimit.json()) as { data: unknown; errors?: { extensions: unknown }[] };
   expect(body.data).toBeNull();

@@ -8,7 +8,7 @@ import { use, useCallback, useState } from "react";
 import { recordListTotalsReset } from "@/apollo";
 
 import { countTextOf } from "./foldTitleOf";
-import { openTabOf } from "./openTabOf";
+import { openTabOf } from "@getbroccoli/web-sdk/pages";
 import { PageSpec } from "./pageSpec";
 import { type ListCount, nextTabCounts, TabCounts } from "./tabRows";
 
