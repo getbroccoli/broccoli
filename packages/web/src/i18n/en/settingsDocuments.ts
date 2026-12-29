@@ -15,7 +15,7 @@ export const settingsDocumentsEn = {
   "settings.documents.column.documents": "Documents",
   "settings.documents.column.actions": "Actions",
   "settings.documents.reach.ownerOnly": "Owner only",
-  "settings.documents.reach.sensitive": "Profiles with access: {reach}",
+  "settings.documents.reach.sensitive": "Profiles with access to all files: {reach}",
   "settings.documents.reach.profile": "{profile}: {scopes}",
   "settings.documents.reach.scope.self": "own",
   "settings.documents.reach.scope.direct_reports": "direct reports",

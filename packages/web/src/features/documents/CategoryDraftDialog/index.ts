@@ -1,2 +1,2 @@
 export { categoryNameMessage } from "./categoryNameMessage";
-export { NewCategoryDialog } from "./NewCategoryDialog";
+export { CategoryDraftDialog } from "./CategoryDraftDialog";

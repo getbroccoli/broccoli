@@ -50,6 +50,19 @@ export function visibilityText(visibility: DocumentVisibility | null, own = fals
   return t((own && OWN_VISIBILITY_TEXTS[visibility]) || VISIBILITY_TEXTS[visibility]);
 }
 
+/** Sensitive categories exclude general HR grants, even when the visibility reads “Only HR”. */
+export function categoryVisibilityText(
+  category: {
+    visibility: DocumentVisibility | null;
+    sensitive: boolean;
+  },
+  format: VisibilityText = visibilityText,
+): string {
+  return category.sensitive && category.visibility === HR_ONLY
+    ? t("documents.visibility.sensitiveReaders")
+    : format(category.visibility);
+}
+
 const VISIBILITY_TEXTS: Record<DocumentVisibility, MessageKey> = {
   VISIBLE_TO_EVERYONE: "documents.visibility.everyone",
   VISIBLE_TO_HR_ONLY: "documents.visibility.hrOnly",

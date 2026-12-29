@@ -71,7 +71,9 @@ export function SetupLayout({
         </div>
         <nav aria-label={t("setup.progress")} className="px-2 md:px-0">
           <StepList steps={steps} />
-          <StepBars steps={steps} />
+          <div className="md:hidden">
+            <StepBars steps={steps} />
+          </div>
         </nav>
       </aside>
       <main className="m-2 mt-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-300 md:my-3 md:mr-3 md:ml-0">

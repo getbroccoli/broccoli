@@ -16,7 +16,11 @@ import {
   requireCategoryManager,
 } from "./documentCategoryRefusal";
 import type { CreateDocumentCategoryInput } from "./documentCategoryService";
-import { insertDocumentCategory, newDocumentCategory } from "./documentCategoryWrites";
+import {
+  customCategory,
+  insertDocumentCategory,
+  newDocumentCategory,
+} from "./documentCategoryWrites";
 
 /** Whether the company chose how it keeps documents, and what the caller may choose from. */
 export interface DocumentSetup {
@@ -29,6 +33,9 @@ export interface DocumentSetup {
 /** The categories a company starts with: suggested ones by key, and its own. */
 export interface ChooseDocumentCategoriesInput {
   suggestionKeys: readonly string[];
+  suggestionEdits?: readonly (Omit<SuggestedDocumentCategory, "kind"> & {
+    confirmedLosingProfileKeys?: readonly string[] | null;
+  })[];
   ownCategories: readonly CreateDocumentCategoryInput[];
 }
 
@@ -91,7 +98,7 @@ export function createFirstDocumentCategoriesService({
       return createAll(ctx, GENERAL_DOCUMENT_CATEGORIES);
     },
 
-    setUpWithCategories: async (ctx, { suggestionKeys, ownCategories }) => {
+    setUpWithCategories: async (ctx, { suggestionKeys, suggestionEdits = [], ownCategories }) => {
       requireCategoryManager(ctx);
       const chosen = SUGGESTED_DOCUMENT_CATEGORIES.filter(({ key }) =>
         suggestionKeys.includes(key),
@@ -100,15 +107,33 @@ export function createFirstDocumentCategoriesService({
         logCategoryRefusal(logger, "unknown_suggestion");
         throw invalidInput([{ field: "suggestionKeys", code: "invalid" }]);
       }
+      const edits = new Map(suggestionEdits.map((edit) => [edit.key, edit]));
+      if (
+        edits.size !== suggestionEdits.length ||
+        suggestionEdits.some(({ key }) => !suggestionKeys.includes(key))
+      ) {
+        logCategoryRefusal(logger, "invalid_suggestion_edit");
+        throw invalidInput([{ field: "suggestionEdits", code: "invalid" }]);
+      }
       const definitions = await readProfileDefinitions(orm, profiles);
+      const suggestions = chosen.map((suggestion) => {
+        const edit = edits.get(suggestion.key);
+        if (!edit) return suggestion;
+        return newDocumentCategory(
+          { ...edit, kind: suggestion.kind },
+          suggestion,
+          definitions,
+          logger,
+        );
+      });
       const own = ownCategories.map((category) =>
-        newDocumentCategory(category, newId(), definitions, logger),
+        newDocumentCategory(category, customCategory(newId()), definitions, logger),
       );
       if (chosen.length + own.length === 0) {
         logCategoryRefusal(logger, "none_chosen");
         throw invalidInput([{ field: "suggestionKeys", code: "required" }]);
       }
-      return createAll(ctx, [...chosen, ...own]);
+      return createAll(ctx, [...suggestions, ...own]);
     },
   };
 }

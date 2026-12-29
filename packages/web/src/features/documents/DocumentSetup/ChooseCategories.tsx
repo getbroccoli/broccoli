@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { DocumentCategoryKind } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { categoryNameMessage, NewCategoryDialog } from "../NewCategoryDialog";
+import { categoryNameMessage, CategoryDraftDialog } from "../CategoryDraftDialog";
 import type { CategoryDraft } from "../visibility";
 import { type CategoryChoice, ownNameRefusal, withOwnChoice } from "./categoryChoices";
 import { CategoryChecklist } from "./CategoryChecklist";
@@ -15,22 +15,28 @@ type Props = {
 
 /** The wizard's second step: the company and employee categories to start with, side by side. */
 export function ChooseCategories({ choices, onChange }: Props) {
-  const [adding, setAdding] = useState<DocumentCategoryKind | null>(null);
+  const [dialog, setDialog] = useState<{
+    kind: DocumentCategoryKind;
+    editing?: CategoryChoice;
+    opener?: HTMLElement;
+  } | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
 
-  const add = (draft: CategoryDraft) => {
-    const refusal = ownNameRefusal(draft.name, choices);
+  const save = (draft: CategoryDraft) => {
+    const refusal = ownNameRefusal(draft.name, choices, dialog?.editing);
     if (refusal) {
       setNameError(categoryNameMessage(refusal));
       return;
     }
-    onChange(withOwnChoice(draft, choices));
+    onChange(withOwnChoice(draft, choices, dialog?.editing));
     close();
   };
   const close = () => {
-    setAdding(null);
+    setDialog(null);
     setNameError(null);
   };
+  const edit = (editing: CategoryChoice, opener: HTMLElement) =>
+    setDialog({ kind: editing.kind, editing, opener });
   const toggle = (toggled: CategoryChoice) =>
     onChange(
       choices.map((choice) =>
@@ -46,18 +52,26 @@ export function ChooseCategories({ choices, onChange }: Props) {
           hint={t("documents.setup.companyHint")}
           choices={choices.filter(({ kind }) => kind === "COMPANY_DOCUMENTS")}
           onToggle={toggle}
-          onAddOwn={() => setAdding("COMPANY_DOCUMENTS")}
+          onEdit={edit}
+          onAddOwn={() => setDialog({ kind: "COMPANY_DOCUMENTS" })}
         />
         <CategoryChecklist
           title={t("settings.documents.employeeDocuments")}
           hint={t("documents.setup.employeeHint")}
           choices={choices.filter(({ kind }) => kind === "EMPLOYEE_DOCUMENTS")}
           onToggle={toggle}
-          onAddOwn={() => setAdding("EMPLOYEE_DOCUMENTS")}
+          onEdit={edit}
+          onAddOwn={() => setDialog({ kind: "EMPLOYEE_DOCUMENTS" })}
         />
       </div>
-      {adding && (
-        <NewCategoryDialog kind={adding} nameError={nameError} onAdd={add} onClose={close} />
+      {dialog && (
+        <CategoryDraftDialog
+          {...dialog}
+          suggestionKey={dialog.editing?.suggestion?.key}
+          nameError={nameError}
+          onSave={save}
+          onClose={close}
+        />
       )}
     </>
   );

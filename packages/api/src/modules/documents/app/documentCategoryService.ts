@@ -15,6 +15,7 @@ import {
   keepsCategories,
   losesIfSensitive,
   parseFolderName,
+  SUGGESTED_DOCUMENT_CATEGORIES,
   type DocumentCategoryReach,
   type DocumentVisibility,
 } from "../domain";
@@ -22,7 +23,7 @@ import { deleteDocumentCategory } from "./documentCategoryDeletion";
 import { createDocumentCategoryHistory } from "./documentCategoryHistory";
 import { readSettings, settingOfKey } from "./documentCategorySettings";
 import {
-  customCategoryKey,
+  customCategory,
   insertDocumentCategory,
   newDocumentCategory,
 } from "./documentCategoryWrites";
@@ -98,8 +99,12 @@ export interface SetDocumentCategorySensitiveInput {
 export interface DocumentCategoryService {
   /** Every category, employee documents first, then the company's, each by position. */
   listSettings(ctx: SecurityContext): Promise<DocumentCategorySetting[]>;
-  /** The profiles that would see a new category, but not if it starts sensitive. */
-  listLosingNewSensitive(ctx: SecurityContext): Promise<DocumentCategoryReach[]>;
+  /** Profiles losing access if a new category starts sensitive. A suggestion keeps its grants.
+   * An unknown suggestion key gives NOT_FOUND. */
+  listLosingNewSensitive(
+    ctx: SecurityContext,
+    suggestionKey?: string | null,
+  ): Promise<DocumentCategoryReach[]>;
   /** Refused for a sensitive one until the caller confirmed who will not see it. */
   create(
     ctx: SecurityContext,
@@ -161,18 +166,20 @@ export function createDocumentCategoryService({
       return readSettings(orm, profiles);
     },
 
-    async listLosingNewSensitive(ctx) {
+    async listLosingNewSensitive(ctx, suggestionKey) {
       requireCategoryManager(ctx);
-      return losesIfSensitive(await readProfileDefinitions(orm, profiles), {
-        key: customCategoryKey(newId()),
-        sensitive: false,
-      });
+      const category =
+        suggestionKey == null
+          ? customCategory(newId())
+          : SUGGESTED_DOCUMENT_CATEGORIES.find(({ key }) => key === suggestionKey);
+      if (!category) throw categoryNotFound(logger, suggestionKey!);
+      return losesIfSensitive(await readProfileDefinitions(orm, profiles), category);
     },
 
     async create(ctx, input) {
       requireCategoryManager(ctx);
       const definitions = await readProfileDefinitions(orm, profiles);
-      const category = newDocumentCategory(input, newId(), definitions, logger);
+      const category = newDocumentCategory(input, customCategory(newId()), definitions, logger);
       const position = (await highestPosition(orm, input.kind)) + 1;
       await refuseTakenName(logger, () =>
         transact((tx) => insertDocumentCategory(ctx, tx, { ...category, position })),

@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import {
   EMPLOYEE_VISIBILITIES,
+  categoryVisibilityText,
   employeeFileReaders,
   employeeVisibility,
   visibilityText,
@@ -28,4 +29,19 @@ test("the employee reads who can see their own file as themselves", () => {
     "HR and your manager",
     "HR, you and your manager",
   ]);
+});
+
+test("sensitive HR-only categories name the narrower audience", () => {
+  expect(categoryVisibilityText({ sensitive: true, visibility: "VISIBLE_TO_HR_ONLY" })).toBe(
+    "Owner and profiles with explicit access",
+  );
+});
+
+test("employee category text keeps the viewer's own wording for shared files", () => {
+  expect(
+    categoryVisibilityText(
+      { sensitive: true, visibility: "VISIBLE_TO_HR_AND_EMPLOYEE" },
+      (visibility) => visibilityText(visibility, true),
+    ),
+  ).toBe("HR and you");
 });

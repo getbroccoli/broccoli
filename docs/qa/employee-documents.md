@@ -77,8 +77,11 @@ printf 'PK\003\004' > notes.docx
 A new workspace has no document category. The Simple check needs a workspace of its own.
 
 - [ ] As Ana, `/documents` says "Documents aren’t set up yet" and "An admin needs to set them up first."; nothing offers the setup.
-- [ ] As Priya, Documents opens "Set up documents" with Simple chosen and With categories beside it. Set up later returns to the app, and Documents opens the setup again.
+- [ ] As Priya, Documents stays selected in the app navigation. Setup opens in the main area with Simple chosen and With categories beside it. Set up later returns to the app, and Documents opens the setup again.
 - [ ] With categories, Continue: company and employee categories side by side, none ticked, Set up documents disabled until one is.
+- [ ] Edit Contract with the pencil. Check that The employee starts ticked. Tick Their manager and Sensitive, then Save. Contract appears once, ticked, with both readers and the Sensitive label. Reopen it and restore the original settings for the checks below.
+- [ ] Edit Fit notes. Sensitive starts ticked. Admin keeps explicit access, so there is no warning about Admin. Save without changes.
+- [ ] Edit Policies with the pencil. Untick Everyone in the company, tick Sensitive and check the warning about Admin. Save, go Back and Continue. Policies appears once, ticked and Sensitive. Untick it to omit it, or edit it again and restore Everyone for the checks below.
 - [ ] Add your own under employee categories: "Other", HR and the employee; it lists ticked. The same name again says "Another category already has this name.".
 - [ ] Add your own "Visas" with Sensitive ticked: "These profiles won’t see it: Admin." shows before Add. Untick it in the list and add "Visas" again: it is listed once. Untick it.
 - [ ] Tick every category but Visas and Set up documents: toast "Documents are ready", and Documents opens on the Company tab, which lists the company ones.
@@ -128,7 +131,7 @@ Add one document to each of Ana's Contract, Payslips, Fit notes, Performance rev
 
 Run this in Documents → Company › Policies, with "New folder" named "Several" open. Make the files with `for i in $(seq -w 1 12); do cp plan.pdf "policy $i.pdf"; done` in a folder of their own, and delete the folder's documents between checks.
 
-- [ ] Add document, Choose files: the system picker takes several files at once. Pick the 12 policies: the title reads "Add documents", each file is a card with its size, the list scrolls, there is no Name, Folder reads "Several" and the button reads "Add 12 documents".
+- [ ] Add documents, Choose files: the system picker takes several files at once. Pick the 12 policies: the title reads "Add documents", each file is a card with its size, the list scrolls, there is no Name, Folder reads "Several" and the button reads "Add 12 documents".
 - [ ] On Ana's panel, add three files to Contract with "Only HR" and the label Signed: the note ends "You changed it for these files.", and all three show "Only HR" and Signed.
 - [ ] Add more files appends to the list, and so does a drop on the dialog, also when one file is chosen. × takes a file off, and the button's count follows.
 - [ ] Slow the network down in DevTools, then Add: the cards read Added, Adding… and Waiting, the button counts "Adding 2 of 12…", and Folder is disabled. The dialog closes with the toast "12 documents added", the folder lists all 12, and the Network tab shows the list read once after the last upload.
@@ -202,15 +205,15 @@ Run this on Ana's panel after the section above.
 
 ## As Priya, the Company tab
 
-- [ ] Documents shows **Company** first, with the Policies and Handbook folders, both 0, and Add document.
-- [ ] Add document: drop `Employee handbook.pdf`; Name fills with "Employee handbook.pdf"; choose Handbook under Folder; Add. Toast "Document added"; Handbook shows 1 document and lists it with size and date.
+- [ ] Documents shows **Company** first, with the Policies and Handbook folders, both 0, and Add documents.
+- [ ] Add documents: drop `Employee handbook.pdf`; Name fills with "Employee handbook.pdf"; choose Handbook under Folder; Add. Toast "Document added"; Handbook shows 1 document and lists it with size and date.
 - [ ] Previewing it shows the PDF inline, with "Handbook", "Added by Priya Shah on <today>" and "Who can see it: Everyone".
 - [ ] DevTools Network: the file's response has `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and `Content-Disposition: inline; …`.
 
 ## As Ana, the Company tab
 
 - [ ] `/documents` shows **Company** first, then My documents. The Handbook folder holds "Employee handbook.pdf"; Policies says "No documents in Policies yet.".
-- [ ] There is no Add document, and a row's ⋯ menu offers only Open and Download, because she may only read it.
+- [ ] There is no Add documents, and a row's ⋯ menu offers only Open and Download, because she may only read it.
 - [ ] Clicking the row opens the preview; the PDF shows inline. Download saves "Employee handbook.pdf".
 - [ ] Her own panel's Documents tab has no handbook.
 
@@ -228,7 +231,7 @@ Run this on Ana's panel after the section above.
 - [ ] The dialog's file picker opens the system picker and takes several files; the list, its progress and both buttons fit; Category and Name fit; field errors wrap.
 - [ ] The preview sheet fills the width; the PDF shows (iOS Safari may show the first page only: note it) and Download is reachable.
 - [ ] Repeat the Company tab's add, open and delete at 390 px: the tabs fit or scroll, Added on and Size hide, and a line under each name shows them instead.
-- [ ] On the Company tab at 390 px, Add document and the row menu stay reachable, and the preview opens full width.
+- [ ] On the Company tab at 390 px, Add documents and the row menu stay reachable, and the preview opens full width.
 
 ## Priya's connected agent
 
@@ -286,7 +289,7 @@ As Chris, who holds only the categories operation:
 - [ ] The workspace menu shows Settings, and Settings shows Documents alone, with no Workspace, Permissions or Modules entries.
 - [ ] The page reads "Documents" over "The categories documents belong in, and who can see each one.", with Employee documents and Company documents, a "New category" button each, and "Owner reaches every category." below them.
 - [ ] Employee documents lists Contract, Right to work, Identity, Payslips, Fit notes, Certificates and training, Performance review, Disciplinary and grievance and Other. The column reads "Who can see new files" there and "Who can see it" under Company documents.
-- [ ] Contract shows 1 document and "Admin · Employee: own"; Right to work shows the Sensitive badge and "Admin"; Certificates and training shows "Admin · Employee: own, all reports"; Company documents lists Policies and Handbook, each "Admin · Employee: own".
+- [ ] Contract shows 1 document and "Admin · Employee: own"; Right to work shows the Sensitive badge and "Admin"; Certificates and training shows "Admin · Employee: own, all reports"; Company documents lists Policies and Handbook, each "Everyone".
 - [ ] New category in Employee documents, named "Visa letters", Only HR: the toast reads "Visa letters added" and it lists last with 0 documents and "Admin".
 - [ ] New category named " payslips ": "Another category already has this name." shows under Name, and nothing is added.
 - [ ] New category in Employee documents with Sensitive ticked: "These profiles won’t see it: Admin." shows under it, and unticking hides it. Cancel adds nothing.
@@ -295,7 +298,7 @@ As Chris, who holds only the categories operation:
 - [ ] As Priya, Ana's panel lists "Visa and residence letters" above Payslips.
 - [ ] Contract's ⋯ menu shows Delete disabled with "Delete or move this category’s documents first.", where an empty category's Delete is enabled.
 - [ ] Delete "Visa and residence letters": the dialog "Delete Visa and residence letters?" reads "It has no documents. Any empty folders in it are deleted too. This can’t be undone.", Delete toasts "Visa and residence letters deleted" and the row is gone.
-- [ ] Make Payslips sensitive from its ⋯ menu: the dialog "Make Payslips sensitive?" lists "Admin · all" before anything changes; Cancel keeps it ordinary, and confirming toasts "Payslips is now sensitive.", its badge shows, and its line reads "Employee: own".
+- [ ] Make Payslips sensitive from its ⋯ menu: the dialog "Make Payslips sensitive?" lists "Admin · all" before anything changes; Cancel keeps it ordinary, and confirming toasts "Payslips is now sensitive.", its badge shows, and the profile line for all files reads "Owner only".
 - [ ] As Priya, an admin and not the owner, Ana's panel no longer lists Payslips, the payslip's URL copied from its preview sheet answers 404 in a new tab, and Ana's History has no line about the payslip.
 - [ ] As the owner, Ana's panel still lists the payslip, and as Ana her own payslip lists.
 - [ ] Make Payslips ordinary: the dialog "Make Payslips ordinary?" lists "Admin · all" before anything changes; Cancel keeps it sensitive, and confirming toasts "Payslips is ordinary again." and shows it to Priya again.

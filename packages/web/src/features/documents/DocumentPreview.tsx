@@ -17,6 +17,7 @@ import { documentAddedOn } from "./documentAddedOn";
 import { DocumentFileIcon } from "./DocumentFileIcon";
 import { DocumentMenu } from "./DocumentMenu";
 import { useVisibilityText } from "./useVisibilityText";
+import { categoryVisibilityText } from "./visibility";
 
 type Props = {
   employee: DocumentSubject;
@@ -69,7 +70,11 @@ export function DocumentPreview({ employee, document, path, onClose }: Props) {
             </p>
             {visibility && (
               <p className="text-muted-foreground">
-                {t("documents.preview.visibility", { visibility: visibilityText(visibility) })}
+                {t("documents.preview.visibility", {
+                  visibility: employee
+                    ? visibilityText(visibility)
+                    : categoryVisibilityText(document.category),
+                })}
               </p>
             )}
           </div>

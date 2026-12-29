@@ -25,29 +25,45 @@ import { VisibilityFields } from "./VisibilityFields";
 
 type Props = {
   kind: DocumentCategoryKind;
+  editing?: CategoryDraft;
+  suggestionKey?: string;
+  opener?: HTMLElement;
   saving?: boolean;
-  /** Why the last Add refused the name. */
+  /** Why the last save refused the name. */
   nameError: string | null;
-  /** Why the last Add failed otherwise. */
+  /** Why the last save failed otherwise. */
   failure?: string | null;
-  onAdd: (draft: CategoryDraft) => void;
+  onSave: (draft: CategoryDraft) => void;
   onClose: () => void;
 };
 
-/** Asks for a new category's name, who can see its files, and whether it is sensitive. */
-export function NewCategoryDialog({
+/** Asks for a draft category’s name, who can see its files, and whether it is sensitive. */
+export function CategoryDraftDialog({
   kind,
+  editing,
+  suggestionKey,
+  opener,
   saving = false,
   nameError,
   failure,
-  onAdd,
+  onSave,
   onClose,
 }: Props) {
-  const [name, setName] = useState("");
-  const [visibility, setVisibility] = useState(HR_ONLY);
-  const [sensitive, setSensitive] = useState(false);
+  const [name, setName] = useState(editing?.name ?? "");
+  const [visibility, setVisibility] = useState(editing?.visibility ?? HR_ONLY);
+  const [sensitive, setSensitive] = useState(editing?.sensitive ?? false);
+  const titles = editing
+    ? ({
+        COMPANY_DOCUMENTS: "documents.setup.editCompanyTitle",
+        EMPLOYEE_DOCUMENTS: "documents.setup.editEmployeeTitle",
+      } as const)
+    : ({
+        COMPANY_DOCUMENTS: "documents.newCategory.companyTitle",
+        EMPLOYEE_DOCUMENTS: "documents.newCategory.employeeTitle",
+      } as const);
   const forEveryone = visibility === "VISIBLE_TO_EVERYONE";
   const losing = useQuery(ProfilesLosingNewSensitiveCategoryDocument, {
+    variables: { suggestionKey },
     // Computed on the server from the profiles, which no nudge names.
     fetchPolicy: "cache-and-network",
   });
@@ -56,7 +72,10 @@ export function NewCategoryDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
-      <DialogContent closeLabel={t("documents.dialog.close")}>
+      <DialogContent
+        finalFocus={opener ? () => opener : undefined}
+        closeLabel={t("documents.dialog.close")}
+      >
         <form
           noValidate
           className="flex flex-col gap-5"
@@ -64,7 +83,7 @@ export function NewCategoryDialog({
             event.preventDefault();
             // React passes a dialog's submit on to the form it opened from, here the setup's.
             event.stopPropagation();
-            onAdd({
+            onSave({
               name: name.trim(),
               kind,
               visibility,
@@ -76,13 +95,7 @@ export function NewCategoryDialog({
           }}
         >
           <DialogHeader>
-            <DialogTitle>
-              {t(
-                kind === "COMPANY_DOCUMENTS"
-                  ? "documents.newCategory.companyTitle"
-                  : "documents.newCategory.employeeTitle",
-              )}
-            </DialogTitle>
+            <DialogTitle>{t(titles[kind])}</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-2">
             <Label htmlFor="new-category-name">{t("settings.documents.name")}</Label>
@@ -102,23 +115,28 @@ export function NewCategoryDialog({
             sensitive={startsSensitive}
             onChange={setVisibility}
           />
-          {!forEveryone && (
+          {(editing || !forEveryone) && (
             <div className="border-t border-border pt-5">
               <CheckboxField
                 label={t("documents.folders.sensitive")}
-                hint={t("documents.newCategory.sensitiveHint")}
-                checked={sensitive}
+                disabled={forEveryone}
+                hint={t(
+                  forEveryone
+                    ? "documents.setup.restrictFirst"
+                    : "documents.newCategory.sensitiveHint",
+                )}
+                checked={startsSensitive}
                 onChange={setSensitive}
               />
               <div role="status" className="pl-6.5 text-sm">
-                {sensitive && losingProfiles && losingProfiles.length > 0 && (
+                {startsSensitive && losingProfiles && losingProfiles.length > 0 && (
                   <p className="pt-2">
                     {t("documents.newCategory.sensitiveLoses", {
                       profiles: losingProfiles.map(({ profileLabel }) => profileLabel).join(", "),
                     })}
                   </p>
                 )}
-                {sensitive && !losingProfiles && losing.error && (
+                {startsSensitive && !losingProfiles && losing.error && (
                   <p className="pt-2 text-destructive">
                     {t("documents.newCategory.sensitiveLosesFailed")}{" "}
                     <Button
@@ -144,7 +162,7 @@ export function NewCategoryDialog({
               {t("documents.add.cancel")}
             </DialogClose>
             <Button type="submit" disabled={saving || (startsSensitive && !losingProfiles)}>
-              {t("documents.add.submit")}
+              {t(editing ? "documents.visibility.save" : "documents.add.submit")}
             </Button>
           </DialogFooter>
         </form>

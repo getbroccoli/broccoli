@@ -5,5 +5,5 @@ export { DocumentsPage } from "./DocumentsPage";
 export { DEFAULT_DOCUMENTS_LIST_SEARCH, documentsListSearch } from "./documentsListSearch";
 export { SensitiveTag } from "./SensitiveTag";
 export { VisibilityChoice } from "./VisibilityChoice";
-export { categoryNameMessage, NewCategoryDialog } from "./NewCategoryDialog";
+export { categoryNameMessage, CategoryDraftDialog } from "./CategoryDraftDialog";
 export { type CategoryDraft, visibilityText } from "./visibility";

@@ -83,7 +83,7 @@ A new company has no document category, and nobody can add a document before it 
 
 - "Set up" means at least one category exists; there is no setting for it. A second setup answers `CONFLICT`.
 - The two general categories are ordinary rows. While a kind holds only its general one, the app hides the category and shows its folders at the top; adding another category in Settings shows both, and until then the general one cannot be deleted.
-- Suggestions keep the keys the built-in grants name, such as `contract`.
+- Suggestions keep the keys the built-in grants name, such as `contract`. Setup accepts one edit per selected key in `suggestionEdits`. It keeps the original kind and order and checks who loses access when an edit makes it Sensitive.
 
 ## Who sees a file
 

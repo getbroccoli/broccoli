@@ -16,8 +16,8 @@ export function documentCategoryResolvers(categories: DocumentCategoryService) {
     Query: {
       documentCategorySettings: (_parent, _args, context) =>
         categories.listSettings(context.getActor()),
-      profilesLosingNewSensitiveCategory: (_parent, _args, context) =>
-        categories.listLosingNewSensitive(context.getActor()),
+      profilesLosingNewSensitiveCategory: (_parent, { suggestionKey }, context) =>
+        categories.listLosingNewSensitive(context.getActor(), suggestionKey),
     },
     DocumentsMutation: {
       createCategory: (_parent, { input }, context) =>

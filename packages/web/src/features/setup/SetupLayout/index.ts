@@ -11,4 +11,3 @@ export {
   type StepView,
 } from "./setupSteps";
 export { StepBars } from "./StepBars";
-export { StepList } from "./StepList";

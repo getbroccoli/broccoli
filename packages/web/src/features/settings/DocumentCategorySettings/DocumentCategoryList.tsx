@@ -102,11 +102,11 @@ export function DocumentCategoryList({ kind, title, categories, onStale }: Props
                   <td className="px-4 py-3 text-muted-foreground">
                     {category.visibility
                       ? visibilityText(category.visibility)
-                      : reachLine(category.reachedBy)}
+                      : reachLine(category)}
                     {category.sensitive && category.visibility && (
                       <span className="block text-[13px]">
                         {t("settings.documents.reach.sensitive", {
-                          reach: reachLine(category.reachedBy),
+                          reach: reachLine(category),
                         })}
                       </span>
                     )}

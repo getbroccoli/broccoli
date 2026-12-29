@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 
 import type { DocumentCategorySection, DocumentSubject } from "../cache";
 import { useVisibilityText } from "../useVisibilityText";
-import type { VisibilityText } from "../visibility";
+import { categoryVisibilityText, type VisibilityText } from "../visibility";
 import { VisibilityChoice } from "../VisibilityChoice";
 
 type Props = {
@@ -40,7 +40,7 @@ export function DocumentChoices({ employee, section, several, disabled, ...choic
           <div className="flex flex-col gap-1">
             <p className="text-sm font-medium">{t("documents.visibility.label")}</p>
             <p className="text-sm text-muted-foreground">
-              {visibilityText(section.category.visibility)}
+              {categoryVisibilityText(section.category, visibilityText)}
             </p>
           </div>
         )
@@ -60,14 +60,14 @@ export function DocumentChoices({ employee, section, several, disabled, ...choic
 
 /** Says what the category starts its files with, and that these differ once they do. */
 function startText(
-  category: { name: string; visibility: DocumentVisibility | null },
+  category: DocumentCategorySection["category"],
   shown: DocumentVisibility | null,
   several: boolean,
   visibilityText: VisibilityText,
 ): string {
   const start = t("documents.visibility.startsWith", {
     category: category.name,
-    visibility: visibilityText(category.visibility),
+    visibility: categoryVisibilityText(category, visibilityText),
   });
   if (shown === category.visibility) return start;
   const changed = several ? "documents.visibility.changedSeveral" : "documents.visibility.changed";
