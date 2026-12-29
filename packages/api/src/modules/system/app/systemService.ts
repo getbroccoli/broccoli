@@ -67,6 +67,7 @@ export function createSystemService({
           return addApprovedPeople(ctx, tx, {
             ...choices,
             ownerUserId: owner.userId,
+            ownerAccount: "existing",
             ownerEmail: owner.email,
           });
         });

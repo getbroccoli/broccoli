@@ -167,7 +167,12 @@ export function createTimeOffService({
   return {
     ensureAllowances,
     async applyTimeOffSetup(ctx, tx, input) {
-      await setUpTimeOffPolicies(engine, ctx, tx, input);
+      if (!(await setUpTimeOffPolicies(engine, ctx, tx, input))) {
+        logger.info(
+          { userId: ctx.user?.userId },
+          "Keeping existing time off policies during setup",
+        );
+      }
     },
     async turnOnTimeOff(ctx, tx, input) {
       const result = await setUpTimeOffPolicies(engine, ctx, tx, input);

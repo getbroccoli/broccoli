@@ -78,6 +78,7 @@ export function createOwnerService(): OwnerService {
       const invites = await addApprovedPeople(PrincipalSecurityContext.setupOwner(owner.user), tx, {
         ...choices,
         ownerUserId: owner.user.id,
+        ownerAccount: "new",
         ownerEmail: owner.user.email,
       });
       await setupSteps.completeOwnerStep(ctx, tx);

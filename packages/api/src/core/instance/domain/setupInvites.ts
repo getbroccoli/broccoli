@@ -29,6 +29,8 @@ export const NO_SETUP_INVITES: SetupChoices = {
 
 /** The choices with what finishing needs: the owner's user and sign-in email, and where invite links point. */
 export interface SetupFinish extends SetupChoices {
+  /** Only a new account can retry setup with another sign-in email. */
+  ownerAccount: "new" | "existing";
   ownerUserId: string;
   ownerEmail: string;
   linkOrigin: string;

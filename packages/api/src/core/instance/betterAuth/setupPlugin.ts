@@ -237,7 +237,7 @@ function createDemoOwner(
 }
 
 /**
- * Answers the refusals of setup as HTTP conflicts, and an invalid invite note as a bad request
+ * Answers the refusals of setup as HTTP conflicts, and a taken email or invalid invite note as a bad request
  * naming its fields; `stepConflict` names a wrong step.
  */
 async function refusingSetupConflicts<T>(

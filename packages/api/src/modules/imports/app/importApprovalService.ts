@@ -126,13 +126,20 @@ export function createImportApprovalService({
       try {
         return await addApprovedPeople({ invites, setupParts }, ctx, tx, finish);
       } catch (error) {
-        logger.warn(
-          {
-            userId: finish.ownerUserId,
-            code: error instanceof ApplicationError ? error.code : "UNEXPECTED",
-          },
-          "Adding approved people at setup failed",
-        );
+        // Managed setup logs the failure in completeSetup.
+        if (finish.ownerAccount === "new") {
+          logger.warn(
+            {
+              userId: finish.ownerUserId,
+              code: error instanceof ApplicationError ? error.code : "UNEXPECTED",
+              fields:
+                error instanceof ApplicationError
+                  ? error.fieldErrors.map(({ field, code }) => ({ field, code }))
+                  : undefined,
+            },
+            "Adding approved people at setup failed",
+          );
+        }
         throw error;
       }
     },
@@ -239,8 +246,9 @@ async function addOwnerAsEmployee(
     [{ ...owner, userId: finish.ownerUserId }],
     { kind: "ADDED_AS_OWNER_AT_SETUP" },
   );
-  const ownerEmployeeId = idsByEmail.get(owner.email);
-  if (!ownerEmployeeId) throw invalidInput([{ field: "email", code: "taken" }]);
+  const ownerEmployeeId = idsByEmail.get(owner.email) ?? null;
+  if (!ownerEmployeeId && finish.ownerAccount === "new")
+    throw invalidInput([{ field: "email", code: "taken" }]);
   // An owner who signed up without a name gets the employee's.
   if (!ownerUser.name.trim()) {
     await owners.setUserName(ctx, tx, finish.ownerUserId, `${owner.firstName} ${owner.lastName}`);
