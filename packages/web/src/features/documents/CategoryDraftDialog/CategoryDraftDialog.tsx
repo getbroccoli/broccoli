@@ -36,7 +36,7 @@ type Props = {
   onClose: () => void;
 };
 
-/** Asks for a new category's name, who can see its files, and whether it is sensitive. */
+/** Asks for a draft category’s name, who can see its files, and whether it is sensitive. */
 export function CategoryDraftDialog({
   kind,
   editing,

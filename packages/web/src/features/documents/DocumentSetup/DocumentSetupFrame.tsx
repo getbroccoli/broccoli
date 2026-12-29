@@ -62,7 +62,12 @@ export function DocumentSetupFrame(props: Props) {
         {props.description}
       </p>
       <div className="mt-6 sm:mt-8 [&_:focus]:scroll-mb-28">{props.children}</div>
-      <footer className="sticky bottom-0 z-10 mt-6 border-t border-border bg-card py-3">
+      <footer
+        className={cn(
+          "mt-6 border-t border-border bg-card py-3",
+          !failure && "sticky bottom-0 z-10 [@media(max-height:500px)]:static",
+        )}
+      >
         {failure && (
           <p role="alert" className="mb-3 text-sm text-destructive sm:text-right">
             {failure}

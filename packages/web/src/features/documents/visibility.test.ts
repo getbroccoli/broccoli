@@ -36,3 +36,12 @@ test("sensitive HR-only categories name the narrower audience", () => {
     "Owner and profiles with explicit access",
   );
 });
+
+test("employee category text keeps the viewer's own wording for shared files", () => {
+  expect(
+    categoryVisibilityText(
+      { sensitive: true, visibility: "VISIBLE_TO_HR_AND_EMPLOYEE" },
+      (visibility) => visibilityText(visibility, true),
+    ),
+  ).toBe("HR and you");
+});
