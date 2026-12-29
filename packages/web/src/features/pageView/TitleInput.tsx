@@ -30,10 +30,9 @@ const TITLE_TYPE = "text-[26px]! leading-tight font-semibold! tracking-tight wra
 const TITLE_BOX = "-mx-2 rounded-lg border px-2! py-0!";
 
 /**
- * A page's title, a record field edited in place: click it, and Enter or leaving it saves while
- * Escape puts the value back. The editor wraps as the heading does and grows with the text, so a
- * long title is read whole while it is edited. The form that lists the field owns the save and its
- * mode.
+ * A page's title, a record field edited in place at the heading's own width and line breaks: click
+ * it, and Enter or leaving it saves while Escape puts the value back. The form that lists the field
+ * owns the save and its mode.
  */
 export function TitleInput({ value, maxLength, error, editable, disabled, save, onChange }: Props) {
   const [editing, setEditing] = useState(false);
@@ -56,8 +55,8 @@ export function TitleInput({ value, maxLength, error, editable, disabled, save, 
     if (committed.current) return;
     committed.current = true;
     setEditing(false);
-    // Trimmed as the server stores it, since the page's address may hold the title.
-    const text = typed?.text.trim();
+    // A title is one line, trimmed as the server stores it, since the page's address may hold it.
+    const text = typed?.text.replaceAll("\n", " ").trim();
     // Text typed back to what it was changes nothing, so a newer title stays.
     if (text !== undefined && text !== value && text !== typed?.from) onChange(text);
   };
@@ -65,7 +64,8 @@ export function TitleInput({ value, maxLength, error, editable, disabled, save, 
     <div className="grid min-w-0 gap-1">
       {editing ? (
         <textarea
-          rows={1}
+          // Only for a browser without field-sizing, which scrolls a longer title inside them.
+          rows={3}
           autoFocus
           enterKeyHint="done"
           aria-label={t("appPages.title.edit")}
@@ -74,13 +74,7 @@ export function TitleInput({ value, maxLength, error, editable, disabled, save, 
           value={typed?.text ?? value}
           maxLength={maxLength}
           disabled={disabled}
-          onChange={(event) =>
-            // A title is one line, so a pasted line break becomes a space.
-            setTyped({
-              text: event.target.value.replaceAll("\n", " "),
-              from: typed?.from ?? value,
-            })
-          }
+          onChange={(event) => setTyped({ text: event.target.value, from: typed?.from ?? value })}
           // A textarea opens with the caret before its text; typing goes on after it.
           onFocus={({ target }) =>
             target.setSelectionRange(target.value.length, target.value.length)
@@ -105,7 +99,7 @@ export function TitleInput({ value, maxLength, error, editable, disabled, save, 
           className={cn(
             TITLE_TYPE,
             TITLE_BOX,
-            "field-sizing-content w-[calc(100%+1rem)] resize-none overflow-hidden border-ring bg-transparent ring-3 ring-ring/50 outline-none aria-invalid:border-destructive aria-invalid:ring-destructive/20",
+            "field-sizing-content w-[calc(100%+1rem)] resize-none border-ring bg-transparent ring-3 ring-ring/50 outline-none aria-invalid:border-destructive aria-invalid:ring-destructive/20 supports-[field-sizing:content]:overflow-hidden",
           )}
         />
       ) : (
@@ -113,13 +107,13 @@ export function TitleInput({ value, maxLength, error, editable, disabled, save, 
           type="button"
           variant="ghost"
           autoFocus={closedByKey}
-          aria-label={t("appPages.title.edit")}
+          aria-description={t("appPages.title.edit")}
           aria-invalid={error !== undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           disabled={disabled}
           onClick={start}
           // The Enter that saved, still held down, does not open the editor again.
-          onKeyDown={(event) => event.repeat && event.preventDefault()}
+          onKeyDown={(event) => event.key === "Enter" && event.repeat && event.preventDefault()}
           className={cn(
             TITLE_TYPE,
             TITLE_BOX,
