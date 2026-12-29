@@ -114,16 +114,18 @@ export type TouchedField =
 export function valuesAfterRefetch(
   local: ExpenseValues,
   touched: ReadonlySet<TouchedField>,
+  baseline: ExpenseValues,
   server: ExpenseValues,
 ): ExpenseValues {
+  const { split, lines } = linesAfterRefetch(local, touched, baseline, server);
   return {
     ...server,
     merchant: touched.has("merchant") ? local.merchant : server.merchant,
     spendDate: touched.has("spendDate") ? local.spendDate : server.spendDate,
     description: touched.has("description") ? local.description : server.description,
     people: touched.has("people") ? local.people : server.people,
-    split: touched.has("lines") ? local.split : server.split,
-    lines: touched.has("lines") ? local.lines : server.lines,
+    split,
+    lines,
     foreign: touched.has("foreign") ? local.foreign : server.foreign,
   };
 }
@@ -171,7 +173,7 @@ export function valuesOnServer(
   if ((pendingSave !== null && sameValues(pendingSave, local)) || sameValues(local, baseline)) {
     return { values: server, touched: new Set(), dirty: false };
   }
-  const values = valuesAfterRefetch(local, touched, server);
+  const values = valuesAfterRefetch(local, touched, baseline, server);
   return { values, touched, dirty: !sameValues(values, server) };
 }
 
@@ -182,6 +184,29 @@ export function valuesAfterSettledSave(server: ExpenseValues): {
   dirty: false;
 } {
   return { values: server, touched: new Set(), dirty: false };
+}
+
+function linesAfterRefetch(
+  local: ExpenseValues,
+  touched: ReadonlySet<TouchedField>,
+  baseline: ExpenseValues,
+  server: ExpenseValues,
+): Pick<ExpenseValues, "split" | "lines"> {
+  if (!touched.has("lines")) return server;
+  if (local.split || baseline.split || touched.has("foreign")) return local;
+  const before = baseline.lines[0];
+  const edited = local.lines[0];
+  if (before?.amount !== "" || edited?.amount !== "" || !server.lines[0]?.amount) return local;
+
+  // A category or VAT choice made during scanning applies to the whole receipt.
+  return {
+    split: server.split,
+    lines: server.lines.map((line) => ({
+      ...line,
+      categoryId: edited.categoryId === before.categoryId ? line.categoryId : edited.categoryId,
+      vatRate: edited.vatRate === before.vatRate ? line.vatRate : edited.vatRate,
+    })),
+  };
 }
 
 function sameValues(left: ExpenseValues, right: ExpenseValues): boolean {

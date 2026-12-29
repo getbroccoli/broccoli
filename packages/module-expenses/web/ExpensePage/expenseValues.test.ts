@@ -180,7 +180,7 @@ it("keeps a touched field and refetches an untouched one", () => {
   const local = { ...newValues("2026-12-10"), merchant: "Typed Cafe", spendDate: "2026-12-10" };
   const server = { ...newValues("2026-12-08"), merchant: "Pret", spendDate: "2026-12-08" };
 
-  const values = valuesAfterRefetch(local, new Set(["merchant"] as const), server);
+  const values = valuesAfterRefetch(local, new Set(["merchant"]), newValues("2026-12-10"), server);
 
   expect(values.merchant).toBe("Typed Cafe");
   expect(values.spendDate).toBe("2026-12-08");

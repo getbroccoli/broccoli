@@ -1,11 +1,46 @@
 import { expect, it } from "vitest";
 
 import {
+  NEW_LINE,
   newValues,
   type TouchedField,
   valuesAfterSettledSave,
   valuesOnServer,
 } from "./expenseValues";
+
+it("keeps a category chosen while reading a receipt and fills the itemised amounts", () => {
+  const baseline = newValues("2026-12-10");
+  const local = { ...baseline, lines: [{ ...NEW_LINE, categoryId: "equipment" }] };
+  const server = {
+    ...baseline,
+    split: true,
+    lines: [
+      { ...NEW_LINE, categoryId: "other", description: "Mouse", amount: "31.98" },
+      { ...NEW_LINE, categoryId: "other", description: "Delivery", amount: "3.99" },
+    ],
+  };
+
+  const result = valuesOnServer(local, new Set(["lines"]), baseline, server, null);
+
+  expect(result.values.split).toBe(true);
+  expect(result.values.lines).toEqual([
+    { ...NEW_LINE, categoryId: "equipment", description: "Mouse", amount: "31.98" },
+    { ...NEW_LINE, categoryId: "equipment", description: "Delivery", amount: "3.99" },
+  ]);
+  expect(result.dirty).toBe(true);
+});
+
+it("keeps a chosen VAT rate when the receipt fills a single total and category", () => {
+  const baseline = newValues("2026-12-10");
+  const local = { ...baseline, lines: [{ ...NEW_LINE, vatRate: "ZERO_RATED" as const }] };
+  const server = { ...baseline, lines: [{ ...NEW_LINE, categoryId: "travel", amount: "12.00" }] };
+
+  const result = valuesOnServer(local, new Set(["lines"]), baseline, server, null);
+
+  expect(result.values.lines).toEqual([
+    { ...NEW_LINE, categoryId: "travel", amount: "12.00", vatRate: "ZERO_RATED" },
+  ]);
+});
 
 it("takes the server values once a pending save lands", () => {
   const local = { ...newValues("2026-12-10"), merchant: " Pret " };
