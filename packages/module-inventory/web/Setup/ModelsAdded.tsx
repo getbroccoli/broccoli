@@ -9,17 +9,19 @@ import { OtherWay } from "./OtherWay";
 type Props = {
   count: number;
   steps: SetupStepView[];
+  canAddAssets: boolean;
   /** Undefined while the viewer may not import. */
   onImport: (() => void) | undefined;
 };
 
 /** Done, after common models. */
-export function ModelsAdded({ count, steps, onImport }: Props) {
+export function ModelsAdded({ count, steps, canAddAssets, onImport }: Props) {
   return (
     <DoneStep
       steps={steps}
       title={counted("inventorySetup.done.models", count)}
       text={t("inventorySetup.done.models.text")}
+      canAddAssets={canAddAssets}
     >
       {onImport && (
         <OtherWay

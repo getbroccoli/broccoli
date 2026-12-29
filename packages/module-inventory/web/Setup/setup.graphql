@@ -3,9 +3,15 @@ query InventorySetup($after: String) {
     id
     opensFirst
   }
+  # The left menu opens this page, so reading it here shows a finish from another tab.
+  myInventory: appPage(path: "/my-inventory") {
+    id
+    opensFirst
+  }
   recordTypes {
     recordType
     canCreate
+    canImport
   }
   categories: records(
     recordType: "inventory.Category"

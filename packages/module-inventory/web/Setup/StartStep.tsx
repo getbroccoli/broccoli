@@ -13,7 +13,8 @@ type Props = {
   saving: boolean;
   failure: string | null;
   leave: (className: string) => ReactNode;
-  /** Undefined while the viewer may not import. */
+  canImport: boolean;
+  /** Undefined until the import is ready to open. */
   onImport: (() => void) | undefined;
   onPickModels: () => void;
   onStartEmpty: () => void;
@@ -21,9 +22,9 @@ type Props = {
 
 /** The first choice: a spreadsheet, common models or, the first time, nothing. */
 export function StartStep(props: Props) {
-  const { has, onImport, onPickModels, onStartEmpty } = props;
+  const { has, canImport, onImport, onPickModels, onStartEmpty } = props;
   const [way, setWay] = useState<"import" | "common" | "empty">(has ? "common" : "import");
-  const chosen = way === "import" && !onImport ? "common" : way;
+  const chosen = way === "import" && !canImport ? "common" : way;
   const start = { import: onImport, common: onPickModels, empty: onStartEmpty }[chosen];
   return (
     <SetupWizardStep
@@ -39,14 +40,14 @@ export function StartStep(props: Props) {
       }
       widthClass={has ? "max-w-[720px]" : "max-w-[1000px]"}
       submitLabel={t("inventorySetup.continue")}
-      submitDisabled={props.saving}
+      submitDisabled={props.saving || !start}
       failure={props.failure}
       leave={has && props.leave}
       onSubmit={() => start?.()}
     >
       <fieldset className={cn("grid gap-3", has ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
         <legend className="sr-only">{t("inventorySetup.start.legend")}</legend>
-        {onImport && (
+        {canImport && (
           <SetupChoiceCard
             name="inventory-setup"
             icon={UploadSimple}

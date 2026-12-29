@@ -8,6 +8,7 @@ type Counted =
   | "inventorySetup.pick.add"
   | "inventorySetup.done.models"
   | "inventorySetup.done.assets"
+  | "inventorySetup.done.assets.text"
   | "inventorySetup.done.assets.models";
 
 /** Copy with a count, such as "1 model" or "12 models". */

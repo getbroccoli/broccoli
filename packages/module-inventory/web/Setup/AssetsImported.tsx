@@ -20,8 +20,9 @@ export function AssetsImported({ assets, models, onPickModels }: Props) {
       text={
         models > 0
           ? counted("inventorySetup.done.assets.models", models)
-          : t("inventorySetup.done.assets.text")
+          : counted("inventorySetup.done.assets.text", assets)
       }
+      canAddAssets
     >
       <OtherWay
         title={t("inventorySetup.done.common.title")}

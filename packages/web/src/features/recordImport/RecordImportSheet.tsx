@@ -19,8 +19,8 @@ export type ImportedType = {
 
 type Props = {
   type: ImportedType;
-  onCreated?: (created: number) => void;
-  onClose: () => void;
+  /** Hears how many records the import created; 0 when it was closed before. */
+  onClose: (created: number) => void;
 };
 
 const STEPS: readonly ImportStep[] = ["file", "columns", "review"];
@@ -29,9 +29,10 @@ const STEPS: readonly ImportStep[] = ["file", "columns", "review"];
  * Imports a spreadsheet into a record list in three steps: the file, which column fills which
  * field, and every row with its problems, approving to create the ready rows.
  */
-export function RecordImportSheet({ type, onCreated, onClose }: Props) {
+export function RecordImportSheet({ type, onClose }: Props) {
   const names = { label: type.label.toLowerCase(), labelPlural: type.labelPlural.toLowerCase() };
-  const flow = useRecordImport(type.recordType, names, { onCreated, onClose });
+  const flow = useRecordImport(type.recordType, names, onClose);
+  const close = () => onClose(flow.created ?? 0);
   const { step, read, busy } = flow;
   const fields = (read?.file.fields ?? []).map(
     (name) =>
@@ -42,7 +43,7 @@ export function RecordImportSheet({ type, onCreated, onClose }: Props) {
   );
   const ready = flow.reviews.filter(({ problems }) => problems.length === 0).length;
   return (
-    <Drawer busy={Boolean(busy)} className="max-w-[60rem]" onClose={onClose}>
+    <Drawer busy={Boolean(busy)} className="max-w-[60rem]" onClose={close}>
       <DrawerHeader
         busy={Boolean(busy)}
         icon={<UploadSimple size={20} />}
@@ -138,7 +139,7 @@ export function RecordImportSheet({ type, onCreated, onClose }: Props) {
               )}
             </>
           ) : (
-            <Button type="button" onClick={onClose}>
+            <Button type="button" onClick={close}>
               {t("records.import.done")}
             </Button>
           )}

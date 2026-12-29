@@ -69,7 +69,8 @@ export function SetupWizardStep(props: SetupWizardStepProps) {
       <div className="mt-6 sm:mt-8 [&_:focus]:scroll-mb-28">{props.children}</div>
       <footer
         className={cn(
-          "mt-6 border-t border-border bg-card py-3",
+          // One pixel wider on each side, to cover the outline of a chosen card scrolled under it.
+          "-mx-px mt-6 border-t border-border bg-card px-px py-3",
           !failure && "sticky bottom-0 z-10 [@media(max-height:500px)]:static",
         )}
       >

@@ -21,11 +21,11 @@ type Props = {
   onImported: () => void;
 };
 
-/** Where setup is. An import remembers the models there were, to say how many came with it. */
+/** Where setup is. */
 type Stage =
   | { name: "start" | "pick" }
   | { name: "modelsAdded"; count: number; steps: SetupStepView[] }
-  | { name: "imported"; assets: number; modelsBefore: number };
+  | { name: "imported"; assets: number };
 
 /** Setup from the first choice to Done: an import, common models, or an empty Inventory. */
 export function SetupWizard({ setup, onPick, onImported }: Props) {
@@ -33,6 +33,8 @@ export function SetupWizard({ setup, onPick, onImported }: Props) {
   const [firstOpen, setFirstOpen] = useState(setup.appPage?.opensFirst != null);
   const [stage, setStage] = useState<Stage>({ name: "start" });
   const [choices, setChoices] = useState(NOTHING_CHOSEN);
+  // Counted as an import opens, to say how many came with it.
+  const [modelsBefore, setModelsBefore] = useState(0);
   const save = useSaveSetup();
   const navigate = useNavigate();
   const models = setup.models.totalCount ?? 0;
@@ -40,20 +42,33 @@ export function SetupWizard({ setup, onPick, onImported }: Props) {
   const importSheet = useRecordImportSheet({
     recordType: "inventory.Asset",
     onCreated: (assets) => {
-      if (assets === 0) return;
       setFirstOpen(false);
-      setStage({ name: "imported", assets, modelsBefore: models });
+      setStage({ name: "imported", assets });
       onImported();
       void save.finish();
     },
   });
+  const { open } = importSheet;
+  const openImport =
+    open &&
+    (() => {
+      setModelsBefore(models);
+      open();
+    });
   const openInventory = () => void navigate({ href: "/inventory" });
   const startEmpty = async () => {
     if (await save.finish()) openInventory();
   };
+  const canAddAssets = setup.recordTypes.some(
+    (type) => type.recordType === "inventory.Asset" && type.canImport,
+  );
+  const goTo = (name: "start" | "pick") => {
+    save.clearFailure();
+    setStage({ name });
+  };
   const pickModels = () => {
     onPick();
-    setStage({ name: "pick" });
+    goTo("pick");
   };
   const leave = (className: string) => (
     <button
@@ -75,7 +90,8 @@ export function SetupWizard({ setup, onPick, onImported }: Props) {
             saving={save.saving}
             failure={save.failure}
             leave={leave}
-            onImport={importSheet.open}
+            canImport={canAddAssets}
+            onImport={openImport}
             onPickModels={pickModels}
             onStartEmpty={() => void startEmpty()}
           />
@@ -88,17 +104,24 @@ export function SetupWizard({ setup, onPick, onImported }: Props) {
             save={save}
             leave={leave}
             onChange={setChoices}
-            onBack={() => setStage({ name: "start" })}
+            onBack={() => goTo("start")}
             onAdded={(count, steps) => setStage({ name: "modelsAdded", count, steps })}
           />
         );
       case "modelsAdded":
-        return <ModelsAdded count={stage.count} steps={stage.steps} onImport={importSheet.open} />;
+        return (
+          <ModelsAdded
+            count={stage.count}
+            steps={stage.steps}
+            canAddAssets={canAddAssets}
+            onImport={openImport}
+          />
+        );
       case "imported":
         return (
           <AssetsImported
             assets={stage.assets}
-            models={models - stage.modelsBefore}
+            models={models - modelsBefore}
             onPickModels={pickModels}
           />
         );

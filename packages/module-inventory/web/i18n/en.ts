@@ -199,8 +199,9 @@ export const setupEn = {
   "inventorySetup.done.models.text": "Use them whenever you add an asset. They’re under Models.",
   "inventorySetup.done.assets.one": "1 asset added",
   "inventorySetup.done.assets": "{count} assets added",
+  "inventorySetup.done.assets.text.one": "Find it under Assets.",
   "inventorySetup.done.assets.text": "Find them under Assets.",
-  "inventorySetup.done.assets.models.one": "1 new model was added too.",
+  "inventorySetup.done.assets.models.one": "1 model was added too.",
   "inventorySetup.done.assets.models": "Their {count} models were added too.",
   "inventorySetup.done.import.title": "Have a list of your assets?",
   "inventorySetup.done.import.text":

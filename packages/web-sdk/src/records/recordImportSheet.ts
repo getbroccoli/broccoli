@@ -3,7 +3,7 @@ import { createContext, type ReactNode, use } from "react";
 /**
  * The app's spreadsheet import into `recordType`, the one a record list opens: `open` shows it, and
  * is undefined while the viewer may not import; draw `sheet` on the screen. `onCreated` hears how
- * many records an import created, while its sheet may still list the rows it left out.
+ * many records an import created, once the viewer has seen the rows it left out and its sheet closes.
  */
 export type UseRecordImportSheet = (options: {
   recordType: string;

@@ -113,7 +113,7 @@ export interface NewRecordFormOptions {
 function saveNewRecordButton({ recordType, page, param }: NewRecordFormOptions, form: string) {
   return {
     type: "Button",
-    props: { label: "Save", variant: "primary" },
+    props: { label: "Save", variant: "primary", requires: { recordType, access: "create" } },
     on: {
       press: {
         action: "createRecord",
