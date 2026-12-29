@@ -1,6 +1,7 @@
 import { ArrowsDownUp } from "@phosphor-icons/react";
 
 import { t } from "../../copy";
+import { cn } from "../class-names";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,6 +12,7 @@ import {
 } from "../dropdown-menu";
 
 import type { DataTableSort } from "./SortableHeader";
+import { TOUCH_ROWS } from "./touchRows";
 import { TableToolbarButton } from "./TableToolbarButton";
 
 type Props<SortKey extends string> = {
@@ -19,17 +21,23 @@ type Props<SortKey extends string> = {
   onSortChange: (sort: DataTableSort<SortKey>) => void;
 };
 
-/** "Sort · 1": the sortable columns, and which way the table sorts by the chosen one. */
+/** "Sort · Name ↑": the sortable columns, and which way the table sorts by the chosen one. */
 export function SortMenu<SortKey extends string>({ columns, sort, onSortChange }: Props<SortKey>) {
-  const sorted = columns.some(({ sortKey }) => sortKey === sort.key);
+  const column = columns.find(({ sortKey }) => sortKey === sort.key);
+  const sorted = column !== undefined;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={<TableToolbarButton icon={<ArrowsDownUp aria-hidden />} label={t("table.sort")} />}
       >
-        {sorted ? t("table.sortedBy", { count: "1" }) : t("table.sort")}
+        {t("table.sort")}
+        {column && (
+          <span className="text-muted-foreground">
+            {` · ${column.header} ${sort.direction === "asc" ? "↑" : "↓"}`}
+          </span>
+        )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="end" className={cn("w-56", TOUCH_ROWS)}>
         <DropdownMenuRadioGroup
           value={sorted ? sort.key : ""}
           onValueChange={(key: SortKey) =>

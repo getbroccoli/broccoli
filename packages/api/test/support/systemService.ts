@@ -3,7 +3,7 @@ import type { Orm } from "@getbroccoli/sdk/db";
 import type { Mode } from "../../src/core/env";
 import { createLogger } from "../../src/core/logger";
 import { createSystemService } from "../../src/modules/system";
-import { deleteAllEmployees } from "./deleteAllEmployees";
+import { clearWorkspace } from "./clearWorkspace";
 import type { ModuleTestParts } from "./moduleTestParts";
 import { employeeInviteService, importServices } from "./services";
 import { testTransactor } from "./testTransactor";
@@ -19,7 +19,7 @@ export function systemService(
     transact: testTransactor(orm),
     logger: createLogger("silent"),
     addApprovedPeople: imports.addApprovedPeople,
-    deleteAllEmployees: moduleParts.deleteAllEmployees ?? deleteAllEmployees(orm),
+    clearWorkspace: moduleParts.clearWorkspace ?? clearWorkspace(orm),
     deleteFinishedImport: imports.deleteFinishedImport,
   });
   return { ...service, sentJobs: invites.sentJobs };

@@ -18,10 +18,11 @@ import {
 } from "#test/support";
 
 const pdf = Buffer.from("%PDF-1.7\n");
+const PDF_SHA256 = "0716f9264c9fe19f5d7455276107f3ddcc1d3497f63d60689a73558ae8a1bf5e";
 const list = `query($id: ID!) {
   recordAttachments(recordType: "acme.example.Item", recordId: $id) {
     canChange
-    attachments { edges { node { id name sizeBytes mimeType opensInline url addedBy { kind email } } } }
+    attachments { edges { node { id name sizeBytes mimeType opensInline url sha256 addedBy { kind email } } } }
   }
 }`;
 const remove = `mutation($id: ID!) {
@@ -60,6 +61,7 @@ test("the picked item lets a Coordinator attach and delete a PDF and its assigne
                 node: {
                   ...expected,
                   opensInline: true,
+                  sha256: PDF_SHA256,
                   addedBy: { kind: "SIGNED_IN_USER", email: "ana@example.com" },
                 },
               },

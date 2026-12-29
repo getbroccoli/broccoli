@@ -20,7 +20,8 @@ export type ModulePackageRefusal =
   | "MANIFEST_DIFFERS_FROM_BUILD"
   | "MANIFEST_DIFFERS_FROM_DEFINITION"
   | "SERVER_ENTRY_INVALID"
-  | "WEB_SDK_RANGE_UNMET";
+  | "WEB_SDK_RANGE_UNMET"
+  | "SDK_RANGE_UNMET";
 
 /**
  * A selected module package that start refuses. The message names only the trusted selection,
@@ -92,4 +93,6 @@ const REFUSAL_PHRASES: Record<ModulePackageRefusal, string> = {
   MANIFEST_DIFFERS_FROM_DEFINITION: "its manifest differs from its server definition",
   SERVER_ENTRY_INVALID: "its server entry is invalid",
   WEB_SDK_RANGE_UNMET: `its web SDK range doesn't include this server's web SDK ${WEB_SDK_VERSION}`,
+  // No version here: the manifest worker loads this file, and the SDK is not resolvable there.
+  SDK_RANGE_UNMET: "its SDK range doesn't include this server's SDK",
 };

@@ -1,3 +1,4 @@
+// @module-tag slow
 import { readFile } from "node:fs/promises";
 import { request, type IncomingMessage, type RequestOptions } from "node:http";
 import { join } from "node:path";

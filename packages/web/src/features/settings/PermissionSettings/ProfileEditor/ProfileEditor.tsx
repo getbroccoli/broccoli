@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { Tabs, TabsList, TabsPanel, TabsTab } from "@getbroccoli/web-sdk/ui";
+import { DiscardPrompt, Tabs, TabsList, TabsPanel, TabsTab } from "@getbroccoli/web-sdk/ui";
 
 import type { PermissionSettingsQuery } from "@/__generated__/graphql";
-import { DiscardChangesDialog } from "@/features/employees";
 import { RecordHistory } from "@/features/records";
 import { t } from "@/i18n";
 import { PageHeader } from "@/shell";
@@ -22,6 +21,7 @@ import type { ChangeTicks } from "./ObjectPanel";
 import { ProfileActions } from "./ProfileActions";
 import { ProfileKind } from "./ProfileKind";
 import { ProfileNameFields } from "./ProfileNameFields";
+import { useExtraGrants } from "./useExtraGrants";
 
 type ProfileTab = "permissions" | "who";
 
@@ -46,6 +46,7 @@ export function ProfileEditor({ profile, objects, operations, onEdit, onClose }:
   const [renaming, setRenaming] = useState(false);
   const [edits, setEdits] = useState<{ label?: string; description?: string }>({});
   const [ticks, setTicks] = useState<Record<string, Ticks>>(() => ticksOfProfile(profile, objects));
+  const { extraGrants, removeExtraGrant } = useExtraGrants(profile, objects, onEdit);
   const operationDraft = useAllowedOperations(profile, operations, onEdit);
   const builtIn = profile?.builtIn ?? false;
   const codeTicks = builtIn && profile ? codeTicksOfProfile(profile, objects) : {};
@@ -59,14 +60,13 @@ export function ProfileEditor({ profile, objects, operations, onEdit, onClose }:
     label,
     description,
     ticks,
+    extraGrants,
   });
   const changes =
-    changedCount({ profile, objects, label, description, ticks }) +
+    changedCount({ profile, objects, label, description, ticks, extraGrants }) +
     (operationDraft.changes ? 1 : 0);
 
-  const { blocker, finish } = useUnsavedChanges(changes, onClose);
-  // A save in flight keeps the page open, so its refusal still shows.
-  const close = () => !busy && onClose();
+  const { unsaved, finish } = useUnsavedChanges(changes, onClose);
   const changeTicks: ChangeTicks = (object, change) => {
     onEdit();
     setTicks((current) => ({ ...current, [object]: change(current[object] ?? {}) }));
@@ -75,11 +75,11 @@ export function ProfileEditor({ profile, objects, operations, onEdit, onClose }:
     profile,
     objects,
     ticks,
+    extraGrants,
     operations: { saved: operationDraft.saved, allowed: operationDraft.allowed },
     save,
     finish,
   });
-  const onPermissionsTab = tab === "permissions";
 
   return (
     <section className="flex flex-col gap-4">
@@ -104,12 +104,13 @@ export function ProfileEditor({ profile, objects, operations, onEdit, onClose }:
             </>
           }
           actions={
-            onPermissionsTab && (
+            // A save in flight keeps the page open, so its refusal still shows.
+            tab === "permissions" && (
               <ProfileActions
                 renamable={Boolean(stored) && !builtIn}
                 busy={busy}
                 onRename={() => setRenaming(true)}
-                onCancel={close}
+                onCancel={() => !busy && onClose()}
               />
             )
           }
@@ -173,11 +174,13 @@ export function ProfileEditor({ profile, objects, operations, onEdit, onClose }:
               objects={objects}
               operations={operations}
               ticks={ticks}
+              extraGrants={extraGrants}
               codeTicks={codeTicks}
               profile={profile}
               allowed={operationDraft.allowed}
               disabled={busy}
               onChange={changeTicks}
+              onRemoveExtraGrant={removeExtraGrant}
               onToggle={operationDraft.toggle}
               onReset={operationDraft.reset}
             />
@@ -199,13 +202,7 @@ export function ProfileEditor({ profile, objects, operations, onEdit, onClose }:
         )}
       </Tabs>
 
-      <DiscardChangesDialog
-        open={blocker.status === "blocked"}
-        count={changes}
-        name={name}
-        onDiscard={() => blocker.proceed?.()}
-        onKeepEditing={() => blocker.reset?.()}
-      />
+      <DiscardPrompt unsaved={unsaved} changes={{ count: changes, name }} />
 
       <RiskyChangeDialog
         open={riskySave.lines !== null}

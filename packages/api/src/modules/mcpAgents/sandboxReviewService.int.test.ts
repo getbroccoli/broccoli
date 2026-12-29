@@ -9,6 +9,7 @@ import {
   createEventBus,
   employeeDirectory,
   expect,
+  noAppPages,
   type SandboxLive,
   sandboxTest,
   seedBuildApproval,
@@ -18,9 +19,8 @@ import {
   taskService,
   testLiveImage,
   transactor,
+  buildExampleVersion,
 } from "#test/support";
-// eslint-disable-next-line boundaries/no-unknown-dependencies -- Package the Example fixture for a second preview version.
-import { buildExampleVersion } from "../../../../module-example/test/support/buildExampleVersion";
 import { createAgentTokenService } from "../../core/agentAccess";
 import { createModuleOptionsService } from "../../core/moduleOptions";
 import { createBuildApprovals } from "../../core/sandboxes";
@@ -84,17 +84,17 @@ test("replaces the open review task with a task named after the preview", async 
   expect(await review.tasks.readTask(review.owner, taskId)).toMatchObject({ status: "cancelled" });
 });
 
-test("describes the changed module and the agent's note in the review task", async ({
+test("describes the changed module and sums up the agent's note in the review task", async ({
   live,
   review,
 }) => {
-  const note = "Adds an approval step for expenses.";
+  const note = "Adds an approval step for expenses.\n\n## Key pages\n- **Expenses**: the claims";
 
   const { taskId } = await review.service.requestReview(live.agent, { ...review.input, note });
 
   expect(await review.tasks.readTask(review.owner, taskId)).toMatchObject({
     description:
-      "Version 0.1.0 of acme.example is ready to try.\nNote from the agent: Adds an approval step for expenses.",
+      "Version 0.1.0 of Example is ready to try.\nNote from the agent: Adds an approval step for expenses.",
   });
 });
 
@@ -213,6 +213,9 @@ async function reviewOf(live: SandboxLive, copyLive?: typeof availableCopy) {
   const { eventsBeforeCommit: handler } = mcpAgentsModule({
     ...core,
     toolParts: [],
+    fileOperations: () => [],
+    recordTypes: () => ({}),
+    appPages: () => noAppPages,
     tasks,
     agentTokens: createAgentTokenService({ ...core, areas: [] }),
     moduleOptions: createModuleOptionsService({ ...core, declarations: () => new Map() }),

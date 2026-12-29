@@ -45,7 +45,7 @@ it("refuses startup when a module declares a field outside its namespace", async
   );
 });
 
-it("keeps health available and rejects GraphQL and MCP after a module drops a stored field", async () => {
+it("keeps health available and rejects GraphQL, MCP and agent file links after a module drops a stored field", async () => {
   const { url } = await emptyDatabase();
   const first = await startTestBroccoliServer(url, { modules: [exampleFieldsModule()] });
   try {
@@ -65,7 +65,8 @@ it("keeps health available and rejects GraphQL and MCP after a module drops a st
   expect((await browser.get("/healthz")).status).toBe(200);
   const graphql = await browser.graphql("{ me { email } }");
   const mcp = await browser.post("/api/mcp", { jsonrpc: "2.0", id: 1, method: "ping" });
-  for (const response of [graphql, mcp]) {
+  const fileLink = await browser.post("/api/agent-files", {});
+  for (const response of [graphql, mcp, fileLink]) {
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({
       errors: [{ message: "The server is not ready.", extensions: { code: "UNAVAILABLE" } }],

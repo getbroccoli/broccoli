@@ -113,11 +113,82 @@ test("an unchanged start date or an unrelated edit publishes no start date event
   expect(changed).toEqual([]);
 });
 
+test("changing a manager says who no longer manages whom, once per manager", async ({
+  orm,
+  seed,
+}) => {
+  const [mia, noah, ivy] = [await seed.employee(), await seed.employee(), await seed.employee()];
+  const [first, second, unmanaged] = [
+    await seed.employee(),
+    await seed.employee(),
+    await seed.employee(),
+  ];
+  await seed.manager(first.id, mia.id);
+  await seed.manager(second.id, noah.id);
+  const { transact, managerChanged } = employmentEvents(orm);
+
+  await employeeServices(orm, { transact }).setManagers(OWNER, {
+    employeeIds: [first.id, second.id, unmanaged.id],
+    managerId: ivy.id,
+  });
+
+  expect(managerChanged).toEqual([
+    { employeeIds: [first.id], previousManagerId: mia.id },
+    { employeeIds: [second.id], previousManagerId: noah.id },
+  ]);
+});
+
+test("setting the same manager again publishes no manager event", async ({ orm, seed }) => {
+  const manager = await seed.employee();
+  const employee = await seed.employee();
+  await seed.manager(employee.id, manager.id);
+  const { transact, managerChanged } = employmentEvents(orm);
+
+  await employeeServices(orm, { transact }).setManagers(OWNER, {
+    employeeIds: [employee.id],
+    managerId: manager.id,
+  });
+
+  expect(managerChanged).toEqual([]);
+});
+
+test("deleting a manager says they no longer manage their reports", async ({ orm, seed }) => {
+  const manager = await seed.employee();
+  const employee = await seed.employee();
+  await seed.manager(employee.id, manager.id);
+  const { transact, managerChanged } = employmentEvents(orm);
+
+  await employeeServices(orm, { transact }).deleteEmployee(OWNER, { id: manager.id });
+
+  expect(managerChanged).toEqual([{ employeeIds: [employee.id], previousManagerId: manager.id }]);
+});
+
+test("publishes the previous and new end dates only when the date changes", async ({
+  orm,
+  seed,
+}) => {
+  const { id } = await seed.employee({ firstName: "Sam" });
+  const { transact, endChanged } = employmentEvents(orm);
+  const employees = employeeServices(orm, { transact });
+
+  for (const endDate of ["2027-06-30", "2027-06-30", "2027-07-31", null]) {
+    await employees.updateEmployee(OWNER, { id, endDate });
+  }
+
+  expect(endChanged).toEqual([
+    { employeeId: id, previousEndDate: null, endDate: "2027-06-30" },
+    { employeeId: id, previousEndDate: "2027-06-30", endDate: "2027-07-31" },
+    { employeeId: id, previousEndDate: "2027-07-31", endDate: null },
+  ]);
+});
+
 const PERSON = { firstName: "Sam", lastName: "Stone", email: "sam@example.com" };
 
 function employmentEvents(orm: Orm) {
   const added: DomainEvents["employees.added"][] = [];
   const changed: DomainEvents["employees.start_date_changed"][] = [];
+  const endChanged: DomainEvents["employees.end_date_changed"][] = [];
+  const managerChanged: DomainEvents["employees.manager_changed"][] = [];
   const eventBus = createEventBus(createLogger("silent"));
   eventBus.subscribe({
     "employees.added": (event) => {
@@ -128,6 +199,14 @@ function employmentEvents(orm: Orm) {
       changed.push(event);
       return Promise.resolve();
     },
+    "employees.end_date_changed": (event) => {
+      endChanged.push(event);
+      return Promise.resolve();
+    },
+    "employees.manager_changed": (event) => {
+      managerChanged.push(event);
+      return Promise.resolve();
+    },
   });
-  return { transact: transactor(orm, eventBus), added, changed };
+  return { transact: transactor(orm, eventBus), added, changed, endChanged, managerChanged };
 }

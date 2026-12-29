@@ -191,3 +191,15 @@ it("sends a complete field condition without search text", () => {
     fields: [{ field: "department", inJson: ["sales"] }],
   });
 });
+
+it("sends a notAnyOf chip as a notInJson field condition", () => {
+  const variables = toEmployeeListVariables({
+    sort: "name",
+    dir: "asc",
+    filter: [{ field: "department", operator: "notAnyOf", value: ["sales"] }],
+  });
+
+  expect(variables.filter).toStrictEqual({
+    fields: [{ field: "department", notInJson: ["sales"] }],
+  });
+});

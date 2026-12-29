@@ -1,7 +1,13 @@
 import { parseCalendarDate } from "@getbroccoli/sdk/dates";
-import { employeeRepository } from "@getbroccoli/api/testing";
-import { sql, type Tx } from "@getbroccoli/sdk/db";
+import {
+  employeeRepository,
+  permissionProfileService,
+  prepareDemoPeople,
+} from "@getbroccoli/api/testing";
+import { sql, type Orm, type Tx } from "@getbroccoli/sdk/db";
 import type { Employee } from "@getbroccoli/sdk/employees";
+
+import { inventoryParts } from "./inventoryParts";
 
 import {
   ADMIN,
@@ -65,6 +71,29 @@ test("filling the demo links England and Wales terms' time off policies and gran
   expect(await readAllowances(orm, edges[0]!.node.id)).toMatchObject([
     { typeKey: "annual_leave", leaveYearStart: "2026-01-01", leaveYearEnd: "2026-12-31" },
   ]);
+});
+
+test("fills a People Partner profile with time off for everyone", async ({ orm, transact }) => {
+  await transact(await prepareDemoPeople(today));
+
+  const profiles = await permissionProfileService(orm).readProfiles(OWNER);
+
+  const peoplePartner = profiles.find(({ label }) => label === "People Partner");
+  expect(peoplePartner).toMatchObject({
+    builtIn: false,
+    active: true,
+    peopleCount: 0,
+    operations: [],
+  });
+  expect(
+    peoplePartner!.grants.map(({ object, actions, scope }) => ({ object, actions, scope })),
+  ).toEqual(
+    expect.arrayContaining([
+      { object: "time_off", actions: ["read", "delete"], scope: "all" },
+      { object: "time_off", actions: ["create"], scope: "all" },
+      { object: "time_off", actions: ["update"], scope: "all" },
+    ]),
+  );
 });
 
 test("adds nothing when demo data has already been filled", async ({ orm, transact }) => {
@@ -201,4 +230,40 @@ test("ignores profiles returned by a live demo part", async ({ orm, seed, transa
   expect(rows).toEqual([]);
 });
 
+test("fills Inventory with models and assets, some handed out", async ({ orm, transact }) => {
+  const { demo } = await inventoryParts(orm);
+
+  await transact(await demoFillService(orm, { demoParts: [demo] }).prepareDemoFill(today));
+
+  expect(await inventoryFill(orm)).toEqual({
+    assets: 30,
+    openHoldings: 20,
+    places: "London,Manchester",
+  });
+  expect(await queuedNotificationJobs(orm)).toEqual([]);
+});
+
 const today = parseCalendarDate("2026-10-13")!;
+
+/** What only the server fill can prove: people and places committed in the same transaction. */
+async function inventoryFill(orm: Orm) {
+  const { rows } = await orm.execute<{ assets: number; openHoldings: number; places: string }>(sql`
+    select
+      (select count(*)::int from inventory_assets) as assets,
+      (select count(*)::int from inventory_holdings where until is null) as "openHoldings",
+      (select string_agg(distinct l.name, ',' order by l.name) from inventory_assets a
+        join locations l on l.id = a.location_id) as places
+  `);
+  return rows[0];
+}
+
+async function queuedNotificationJobs(orm: Orm) {
+  const present = await orm.execute<{ name: string | null }>(
+    sql`select to_regclass('pgboss.job')::text as name`,
+  );
+  if (present.rows[0]?.name == null) return [];
+  const jobs = await orm.execute(
+    sql`select name from pgboss.job where name = 'notifications.send'`,
+  );
+  return jobs.rows;
+}

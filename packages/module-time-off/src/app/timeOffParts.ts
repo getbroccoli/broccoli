@@ -19,7 +19,7 @@ export function timeOffAppParts(timeOff: Parts) {
       prepare(choice: unknown) {
         const parsed = CHOICE.safeParse(choice);
         if (!parsed.success) throw invalidInput([{ field: "timeOff", code: "invalid" }]);
-        const input = lowerCased(parsed.data);
+        const input = withLowerCaseKeys(parsed.data);
         return (ctx: SecurityContext, tx: Tx) => timeOff.applyTimeOffSetup(ctx, tx, input);
       },
     },
@@ -35,7 +35,7 @@ export function timeOffAppParts(timeOff: Parts) {
 }
 
 /**
- * The owner's choice, with its values in GraphQL's capitals or the sign-up's lower case; shapes
+ * The owner's choice, with its keys in GraphQL's capitals or the sign-up's lower case; shapes
  * only: turning time off on checks the values.
  */
 const CHOICE = z.object({
@@ -53,7 +53,7 @@ const CHOICE = z.object({
 const DEMO_CHOICE = {
   terms: [
     {
-      bankHolidayCalendar: "england_and_wales",
+      bankHolidayCalendar: "GB-ENG",
       workingWeek: "monday_to_friday_7_5_hours",
       annualLeavePolicyKey: "uk_statutory_minimum",
     },
@@ -61,18 +61,19 @@ const DEMO_CHOICE = {
   locationTerms: [],
 };
 
-/** The choice as turning time off on takes it: its values in lower case. */
-function lowerCased({ terms, locationTerms, defaultBankHolidayCalendar }: z.infer<typeof CHOICE>) {
+/** The choice as turning time off on takes it: its keys in lower case, calendars as they are. */
+function withLowerCaseKeys({
+  terms,
+  defaultBankHolidayCalendar,
+  ...choice
+}: z.infer<typeof CHOICE>) {
   return {
+    ...choice,
     terms: terms.map(({ bankHolidayCalendar, workingWeek, annualLeavePolicyKey }) => ({
-      bankHolidayCalendar: bankHolidayCalendar.toLowerCase(),
+      bankHolidayCalendar,
       workingWeek: workingWeek.toLowerCase(),
       annualLeavePolicyKey: annualLeavePolicyKey.toLowerCase(),
     })),
-    locationTerms: locationTerms.map(({ locationName, bankHolidayCalendar }) => ({
-      locationName,
-      bankHolidayCalendar: bankHolidayCalendar.toLowerCase(),
-    })),
-    defaultBankHolidayCalendar: defaultBankHolidayCalendar?.toLowerCase(),
+    defaultBankHolidayCalendar: defaultBankHolidayCalendar ?? undefined,
   };
 }

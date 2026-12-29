@@ -1,4 +1,5 @@
 import { CaretDown } from "@phosphor-icons/react";
+import { dayMonthYear, formatDayCount } from "@getbroccoli/web-sdk/format";
 import {
   Button,
   DropdownMenu,
@@ -7,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@getbroccoli/web-sdk/ui";
 
+import { daysInYear } from "../balanceLines";
 import type { DialogMode } from "../timeOffRequestText";
 
 import { TypeDot } from "./TypeDot";
@@ -51,7 +53,7 @@ export function TypeMenu({ draft, firstName, mode }: Props) {
         <CaretDown aria-hidden className="text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        {types.map(({ timeOffType, balance, entitlement, remaining }) => (
+        {types.map(({ timeOffType, balance, remaining, startsOn, ...granted }) => (
           <DropdownMenuItem
             key={timeOffType.id}
             onClick={() => draft.setTypeId(timeOffType.id)}
@@ -65,12 +67,13 @@ export function TypeMenu({ draft, firstName, mode }: Props) {
               <span className="pl-4 text-xs text-muted-foreground tabular-nums">
                 {balance === "BALANCE_FROM_ALLOWANCE"
                   ? t("timeOff.dialog.typeLeft", {
-                      left: String(remaining ?? 0),
-                      total: String(entitlement ?? 0),
+                      left: formatDayCount(remaining ?? 0),
+                      total: formatDayCount(daysInYear(granted)),
                     })
                   : balance === "UNLIMITED_BALANCE"
                     ? t("timeOff.dialog.typeUnlimited")
                     : t("timeOff.dialog.typeDoesntCount")}
+                {startsOn && ` · ${t("timeOff.text.starts", { date: dayMonthYear(startsOn) })}`}
               </span>
             )}
           </DropdownMenuItem>

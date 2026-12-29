@@ -1,6 +1,8 @@
 import { isStaticAppPagePath, moduleIdSchema } from "../../../utils";
 import type { AppMenuEntry } from "./appMenu";
 
+type MenuEntry = Pick<AppMenuEntry, "label" | "icon" | "moduleId" | "path">;
+
 /** A start warning about the candidate's combined app menu, named by fixed values only. */
 export type AppMenuWarningCode =
   "APP_MENU_ICON_MISSING" | "APP_MENU_LABEL_REPEATED" | "APP_MENU_ICON_REPEATED";
@@ -20,7 +22,7 @@ const MAX_WARNINGS = 10;
  * label or icon another entry repeats, and each entry without an icon. An entry whose identifiers
  * aren't as checked at startup is left out, so it names nothing unsafe.
  */
-export function appMenuWarnings(entries: readonly AppMenuEntry[]): AppMenuWarning[] {
+export function appMenuWarnings(entries: readonly MenuEntry[]): AppMenuWarning[] {
   const reported = entries.flatMap((entry) => reportedEntryOf(entry) ?? []);
   const labels = countsOf(reported.map(({ label }) => label));
   const icons = countsOf(reported.flatMap(({ icon }) => (icon ? [icon] : [])));
@@ -34,7 +36,7 @@ export function appMenuWarnings(entries: readonly AppMenuEntry[]): AppMenuWarnin
   return warnings.slice(0, MAX_WARNINGS);
 }
 
-function reportedEntryOf(entry: AppMenuEntry) {
+function reportedEntryOf(entry: MenuEntry) {
   const moduleId = moduleIdSchema.safeParse(entry.moduleId);
   if (!moduleId.success) return null;
   if (!isStaticAppPagePath(entry.path)) return null;

@@ -22,7 +22,6 @@ import {
 } from "#test/support";
 
 const withoutTimeOff = test.extend<{ env: TestEnv }>({
-  // eslint-disable-next-line no-empty-pattern -- Vitest reads fixture dependencies from this pattern.
   env: async ({}, use) => {
     const env = await TestEnv.start({ modules: optionalModules({ timeOff: false }) });
     try {
@@ -147,7 +146,7 @@ withoutTimeOff(
       timeOff: {
         terms: [
           {
-            bankHolidayCalendar: "england_and_wales",
+            bankHolidayCalendar: "GB-ENG",
             workingWeek: "monday_to_friday_7_5_hours",
             annualLeavePolicyKey: "uk_statutory_minimum",
           },

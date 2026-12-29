@@ -1,0 +1,49 @@
+fragment OptionalModuleFields on OptionalModule {
+  moduleId
+  name
+  origin
+  needs
+  off {
+    cause
+    reason
+    neededModuleId
+  }
+}
+
+query ModulesSettings {
+  optionalModules {
+    ...OptionalModuleFields @unmask
+  }
+}
+
+mutation TurnModuleOff($moduleId: String!) {
+  optionalModules {
+    turnOff(moduleId: $moduleId) {
+      optionalModule {
+        ...OptionalModuleFields @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation TurnModuleOn($moduleId: String!) {
+  optionalModules {
+    turnOn(moduleId: $moduleId) {
+      optionalModule {
+        ...OptionalModuleFields @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}

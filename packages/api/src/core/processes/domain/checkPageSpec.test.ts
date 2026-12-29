@@ -1,3 +1,4 @@
+import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
 import { expect, it } from "vitest";
 
 import { board, fleet, garage, job, jobList, selectedJob } from "#test/support";
@@ -253,6 +254,43 @@ it("refuses createdBy in RecordForm fields", () => {
     "shows field createdBy, which acme.fleet.Job does not describe",
   );
 });
+
+it("refuses a date-time field in a RecordForm", () => {
+  const details = {
+    type: "RecordForm",
+    props: { ...selectedJob, fields: ["createdAt"], state: { $bindState: "/edit" } },
+  };
+  const page = job({ details });
+
+  expect(() =>
+    checkManualProcesses([
+      fleet({
+        recordTypes: fleetWithCreatedAtField(),
+        pages: [board(), page],
+      }),
+    ]),
+  ).toThrow(
+    new Error(
+      "Module acme.fleet: page job element details shows field createdAt in a form, which cannot edit a date-time field; show it with a Field element.",
+    ),
+  );
+});
+
+function fleetWithCreatedAtField(): Record<string, RecordTypeRegistration> {
+  const recordTypes = fleet().recordTypes!;
+  const jobType = recordTypes["acme.fleet.Job"]!;
+  if (!jobType.port || !("permissions" in jobType)) {
+    throw new Error("Missing scoped job record port");
+  }
+  const fields = [
+    ...jobType.port.fields,
+    { name: "createdAt", label: "Created", kind: "datetime", sortable: true } as const,
+  ];
+  return {
+    ...recordTypes,
+    "acme.fleet.Job": { ...jobType, port: { ...jobType.port, fields } },
+  };
+}
 
 it("refuses a status field that is not a choice", () => {
   const status = { type: "Status", props: { ...selectedJob, field: "date" } };

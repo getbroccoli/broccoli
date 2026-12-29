@@ -3,6 +3,7 @@ import { useState } from "react";
 import { cn } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
+import { scrollIntoView } from "@/lib/scrollIntoView";
 
 import type { RecordField } from "../recordDescription";
 import { FieldEditor } from "./FieldEditor";
@@ -87,8 +88,11 @@ export function FieldValue({
           />
         </button>
       )}
+      {field.hint && !readOnly && (
+        <p className="px-1.5 pt-1 text-xs text-muted-foreground">{field.hint}</p>
+      )}
       {error && (
-        <p id={errorId} className="px-1.5 pt-1 text-xs text-destructive">
+        <p ref={scrollIntoView} id={errorId} className="px-1.5 pt-1 text-xs text-destructive">
           {error}
         </p>
       )}

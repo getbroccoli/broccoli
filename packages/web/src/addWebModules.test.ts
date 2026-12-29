@@ -20,8 +20,6 @@ it("adds a module's parts to their extension points", () => {
       appMenu: [{ to: "/time-off", label: "Time off" }],
       historyCauses: { LEAVE_REQUESTED: "Requested leave" },
       agent: {
-        prompts: ["How much leave do I have?"],
-        abilities: ["Check your allowance"],
         change: "Ask for leave",
         writePromise: "Asks for leave",
         toolLabels: { request_leave: "Requested leave" },
@@ -50,7 +48,7 @@ it("keeps menu parts in definition order", () => {
 });
 
 it("leaves a turned-off module out of the app menu", () => {
-  addWebModules([menuModule("expenses", "Expenses")]);
+  addWebModules([menuModule("travel", "Travel")]);
 
   expect(appMenuItems.partsOf(new Set())).toEqual([]);
 });

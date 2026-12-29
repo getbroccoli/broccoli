@@ -95,8 +95,22 @@ test.for(["ADMIN", "OWNER", "example.DISPATCHER"] as const)(
       operations: [],
     });
     expect(copy.grants).toEqual(
-      source.grants.map((grant) => ({ ...grant, key: expect.any(String) as string })),
+      source.grants
+        .filter(({ object }) => object !== "bank_account")
+        .map((grant) => ({ ...grant, key: expect.any(String) as string })),
     );
+  },
+);
+
+test.for(["ADMIN", "EMPLOYEE", "example.FINANCE"] as const)(
+  "copies no bank_account grant from %s",
+  async (key, { orm }) => {
+    const profiles = assembleProfiles([FINANCE_MODULE], []);
+    const service = permissionProfileService(orm, { profiles });
+
+    const copy = await service.duplicateProfile(ADMIN, { key });
+
+    expect(copy.grants.filter(({ object }) => object === "bank_account")).toEqual([]);
   },
 );
 
@@ -195,3 +209,25 @@ test.for(["without MANAGE_PERMISSIONS", "acting as an admin"] as const)(
     expect(await service.readProfiles(ADMIN)).toEqual(before);
   },
 );
+
+const FINANCE_MODULE = {
+  id: "example",
+  permissions: {
+    profiles: [
+      {
+        key: "example.FINANCE",
+        label: "Finance",
+        description: "Reads everyone's bank details.",
+        grants: [],
+        coreGrants: [
+          {
+            key: "example.bank_account.read.all",
+            object: "bank_account",
+            actions: ["read"],
+            scope: "all",
+          },
+        ],
+      },
+    ],
+  },
+};

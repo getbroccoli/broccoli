@@ -1,12 +1,38 @@
 import type { Tx } from "../db";
+import type { SecurityContext } from "../security";
 
 /** Why a notification told nobody, or that it queued the email. */
 export type NotifyOutcome = "queued" | "no_recipient_for_step" | "recipient_made_the_change";
 
-/** Telling people about their records: trusted only, as only process steps tell people today. */
+/** Telling people about their records. A process step uses `trusted`. A page action uses `forPageAction` and only its own template. */
 export interface Notifications {
   /** Runs as the system in `tx`: never from GraphQL resolvers, MCP tools or agent tools. */
   trusted(tx: Tx): TrustedNotifications;
+  /** Emails as the signed-in person in `tx`. Email only, and only a template this module owns. */
+  forPageAction(ctx: SecurityContext, tx: Tx): PageActionMail;
+}
+
+/** What `Notifications.forPageAction(ctx, tx)` offers, in the caller's transaction. */
+export interface PageActionMail {
+  /**
+   * Queues the email `emailTemplateKey` about `record` to `recipient` in `tx`. Email only. The
+   * email reads the record as it is when it is sent. Reuse `key` for the same email: the send
+   * passes it to the mail provider as its idempotency key, where the provider supports one, and
+   * queueing itself does not deduplicate.
+   */
+  notify(notice: PageNotice): Promise<NotifyOutcome>;
+}
+
+/** Whom a page action emails, with which of this module's templates, about which record. */
+export interface PageNotice {
+  recipient:
+    | { kind: "employee"; employeeId: string }
+    | { kind: "record_employee"; field: string }
+    | { kind: "record_employees"; field: string };
+  emailTemplateKey: string;
+  record: { recordType: string; recordId: string };
+  /** 1 to 200 characters. A list's jobs are keyed `${key}:${employeeId}`. */
+  key: string;
 }
 
 /** What `Notifications.trusted(tx)` offers, in the caller's transaction. */

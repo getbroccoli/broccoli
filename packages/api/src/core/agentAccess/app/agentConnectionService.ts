@@ -9,7 +9,7 @@ import {
   type StoredAgentConnection,
   type StoredEndedAgentConnection,
 } from "../db";
-import { AGENT_TOKEN_CLIENT_ID, type AgentConnectionEnding, scopesOfAccess } from "../domain";
+import { AGENT_TOKEN_CLIENT_ID, type AgentConnectionEnding, scopesOf } from "../domain";
 import { agentUserOf } from "./agentUserOf";
 
 /** A connection unused this long ends. */
@@ -130,7 +130,7 @@ export function createAgentConnectionService({
       await connections.lockPerson(userId);
       if (clientId === AGENT_TOKEN_CLIENT_ID) {
         const token = await agentTokenRepository(tx).findLiveById(userId, connectionId, new Date());
-        return token ? { scopes: scopesOfAccess(token.access) } : null;
+        return token ? { scopes: scopesOf(token) } : null;
       }
       const connection = await connections.findConnectionOf(userId, clientId);
       return connection?.id === connectionId ? { scopes: connection.scopes } : null;
@@ -213,7 +213,7 @@ async function connectionOfToken(
     id: userId,
     email: token.email,
     connectionId: token.id,
-    scopes: scopesOfAccess(token.access),
+    scopes: scopesOf(token),
   };
 }
 

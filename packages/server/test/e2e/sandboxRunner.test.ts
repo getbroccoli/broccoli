@@ -1,3 +1,4 @@
+// @module-tag slow
 import { once } from "node:events";
 import { access, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { get } from "node:http";

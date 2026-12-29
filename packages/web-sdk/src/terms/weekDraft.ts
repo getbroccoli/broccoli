@@ -1,4 +1,3 @@
-import type { BankHolidayCalendar } from "../graphql";
 import { t } from "../copy";
 import { calendarDayParts } from "../format";
 
@@ -7,11 +6,12 @@ import { DAY_FIELDS, hoursOf, type WeekMinutes, weekSummary } from "./termsText"
 /** The working week form: hours as typed, Monday first. */
 export interface WeekDraft {
   hours: string[];
-  calendar: BankHolidayCalendar;
+  /** The code of the calendar whose public holidays apply, such as `GB-ENG`. */
+  calendar: string;
 }
 
 /** A week as the form starts from it. */
-export type WeekVersion = WeekMinutes & { bankHolidayCalendar: BankHolidayCalendar };
+export type WeekVersion = WeekMinutes & { bankHolidayCalendar: string };
 
 /** The week a form starts from on terms without one: Monday to Friday, 7.5 hours a day. */
 export const DEFAULT_WEEK: WeekVersion = {
@@ -22,7 +22,7 @@ export const DEFAULT_WEEK: WeekVersion = {
   fridayMinutes: 450,
   saturdayMinutes: 0,
   sundayMinutes: 0,
-  bankHolidayCalendar: "ENGLAND_AND_WALES",
+  bankHolidayCalendar: "GB-ENG",
 };
 
 /** The week form filled from a week: the unpublished one, else today's. */

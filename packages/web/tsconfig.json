@@ -12,6 +12,7 @@
     "declaration": false,
     "types": ["vite/client"],
     "paths": {
+      "/favicon.svg": ["./public/favicon.svg"],
       "@/*": ["./src/*"]
     }
   },

@@ -13,6 +13,20 @@ query Employees($first: Int, $after: String, $orderBy: EmployeeOrder, $filter: E
   }
 }
 
+# The people an export takes, as the list finds and orders them.
+query EmployeeIds($first: Int, $orderBy: EmployeeOrder, $filter: EmployeeFilter) {
+  employees(first: $first, orderBy: $orderBy, filter: $filter) {
+    edges {
+      node {
+        id
+      }
+    }
+    pageInfo {
+      hasNextPage
+    }
+  }
+}
+
 # The custom fields People may show as columns.
 query PeopleCustomFields {
   customFields(on: "Employee") {
@@ -24,6 +38,10 @@ query PeopleCustomFields {
       id
       label
       active
+    }
+    shownWhen {
+      field
+      values
     }
   }
 }

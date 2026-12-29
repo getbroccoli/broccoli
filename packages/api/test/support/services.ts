@@ -23,6 +23,7 @@ import {
   type OriginalFileReader,
 } from "../../src/core/instance";
 import { createLogger } from "../../src/core/logger";
+import { createListViewService } from "../../src/core/listViews";
 import { type BrandLookup } from "../../src/integrations/brandLookup";
 import type { SlackApi, SlackAuthorization } from "../../src/integrations/slack";
 import { createCompanyService } from "../../src/modules/company";
@@ -35,7 +36,7 @@ import { TEST_SECRET_BOX } from "./testSecretBox";
 import type { ModuleTestParts } from "./moduleTestParts";
 import { demoFillService } from "./demoFillService";
 import { testTransactor } from "./testTransactor";
-import { deleteAllEmployees } from "./deleteAllEmployees";
+import { clearWorkspace } from "./clearWorkspace";
 
 /**
  * The company service on `orm` with test defaults: no brand is found and logs are
@@ -60,14 +61,20 @@ export function aiSettings(
     mode = "self_hosted",
     url = "http://127.0.0.1:9",
     environmentKey = null,
-  }: { mode?: Exclude<Mode, "sandbox">; url?: string; environmentKey?: string | null } = {},
+    secretBox = TEST_SECRET_BOX,
+  }: {
+    mode?: Mode;
+    url?: string;
+    environmentKey?: string | null;
+    secretBox?: SecretBox;
+  } = {},
 ): AiSettingsService {
   const dataDir = mkdtempSync(join(tmpdir(), "broccoli-data-"));
   onTestFinished(() => rm(dataDir, { recursive: true, force: true }));
   return createAiSettingsService({
     orm,
     transact: testTransactor(orm),
-    secretBox: TEST_SECRET_BOX,
+    secretBox,
     dataDir,
     deployment:
       mode === "managed"
@@ -77,8 +84,18 @@ export function aiSettings(
             accountsOrigin: "https://accounts.example.com",
             mailRelayUrl: "http://127.0.0.1:9",
           }
-        : { mode },
-    broccoliAiUrl: url,
+        : mode === "sandbox"
+          ? {
+              mode,
+              sandboxId: "test-sandbox",
+              runId: "test-run",
+              readoutToken: "test-readout",
+              name: "Test sandbox",
+              release: "1.0",
+              slot: "AGENT",
+            }
+          : { mode },
+    broccoliAiUrl: mode === "sandbox" ? null : url,
     openRouter: { url, key: environmentKey },
   });
 }
@@ -183,7 +200,7 @@ export function importServices(
     invites = employeeInviteService(orm),
     transact = testTransactor(orm),
     setupParts = [],
-    deleteAllEmployees: deleteAll = deleteAllEmployees(orm),
+    clearWorkspace: clear = clearWorkspace(orm),
   }: {
     slackApi?: Partial<SlackApi>;
     decisions?: Decisions;
@@ -204,7 +221,7 @@ export function importServices(
     prepareDemoFill: prepareFill,
     invites,
     setupParts,
-    deleteAllEmployees: deleteAll,
+    clearWorkspace: clear,
     jobs: jobs ?? {
       send: (_tx, name, payload) => {
         sentJobs.push({ name, payload });
@@ -279,3 +296,7 @@ export function externalAgentServices(
 }
 
 const DEMO_TODAY = parseCalendarDate("2026-10-13")!;
+
+export function listViewService(orm: Orm) {
+  return createListViewService({ orm, logger: createLogger("silent") });
+}

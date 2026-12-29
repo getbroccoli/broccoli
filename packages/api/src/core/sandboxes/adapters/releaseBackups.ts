@@ -17,11 +17,15 @@ import {
   backupIdentity,
   completedBackup,
   completedUndo,
+  completedUpdateBackup,
   sameBackupIdentity,
+  sameUpdateBackupIdentity,
+  updateBackupIdentity,
   type BackupIdentity,
   type CompletedBackup,
   type CompletedUndo,
-  type VerifiedReleaseBackup,
+  type CompletedUpdateBackup,
+  type UpdateBackupIdentity,
 } from "../domain";
 import {
   archiveEvidence,
@@ -41,39 +45,47 @@ export interface BackupTools {
 export interface ReleaseBackups {
   /** Existing validated publication for the same attempt, or one new immutable publication. */
   publish(identity: BackupIdentity): Promise<CompletedBackup>;
+  /** Existing backup of the same Broccoli update attempt, or one new immutable publication. */
+  publishUpdate(identity: UpdateBackupIdentity): Promise<CompletedUpdateBackup>;
   /** The current live database saved before this revert replaces it, or an existing verified one. */
   publishUndo(identity: BackupIdentity, revertRequestedAt: string): Promise<CompletedUndo>;
-  /** Consumers may recover ancestry by release ID even after the database has been replaced. */
+  /** Consumers may recover ancestry by attempt ID even after the database has been replaced. */
   read(attempt: string | BackupIdentity, signal?: AbortSignal): Promise<CompletedBackup | null>;
+  readUpdate(
+    attempt: string | UpdateBackupIdentity,
+    signal?: AbortSignal,
+  ): Promise<CompletedUpdateBackup | null>;
   readUndo(
     attempt: BackupIdentity,
     revertRequestedAt: string,
     signal?: AbortSignal,
   ): Promise<CompletedUndo | null>;
   reclaimStaging(): Promise<void>;
-  /** Only the installation's writer calls this for an attempt cleared by release retention. */
-  remove(releaseId: string, signal?: AbortSignal): Promise<void>;
+  /** Only the installation's writer calls this for an attempt cleared by retention. */
+  remove(attemptId: string, signal?: AbortSignal): Promise<void>;
 }
 
-/** Publishes a private archive then its completion record, under the installation's writer lock. */
+/** Publishes private archives then their completion records, under the installation's writer lock. */
 export function createReleaseBackups(dataDir: string, tools: BackupTools): ReleaseBackups {
   const folder = join(dataDir, "backups");
   const backups: ReleaseBackups = {
-    async publish(identity) {
-      const { releaseId } = backupIdentity.parse(identity);
-      await prepareStorage();
-      const existing = await backups.read(identity);
-      if (existing) {
-        await syncBackupFolder(folder);
-        return existing;
-      }
-      const files = backupFiles(folder, releaseId);
-      if (await exists(files.record)) throw new Error("Completed backup could not be verified");
-      await tools.beforeDump?.();
-      // An interrupted publication with no record is not a completed backup.
-      await removeFile(files.dump);
-      return stageAndPublish(folder, releaseId, tools, files, (evidence) =>
-        completedBackup.parse({ ...identity, formatVersion: 1, ...evidence }),
+    publish(identity) {
+      const parsed = backupIdentity.parse(identity);
+      return publishImmutable(
+        parsed.releaseId,
+        backupFiles(folder, parsed.releaseId),
+        () => backups.read(parsed),
+        (evidence) => completedBackup.parse({ ...parsed, formatVersion: 1, ...evidence }),
+      );
+    },
+
+    publishUpdate(identity) {
+      const parsed = updateBackupIdentity.parse(identity);
+      return publishImmutable(
+        parsed.backupId,
+        backupFiles(folder, parsed.backupId),
+        () => backups.readUpdate(parsed),
+        (evidence) => completedUpdateBackup.parse({ ...parsed, formatVersion: 1, ...evidence }),
       );
     },
 
@@ -103,8 +115,26 @@ export function createReleaseBackups(dataDir: string, tools: BackupTools): Relea
     },
 
     read(attempt, signal) {
-      return withVerifiedReleaseBackup(dataDir, attempt, ({ record }) => record, signal).catch(
-        () => null,
+      const id = typeof attempt === "string" ? attempt : attempt.releaseId;
+      return readVerified(
+        id,
+        completedBackup,
+        (record) =>
+          record.releaseId === id &&
+          (typeof attempt === "string" || sameBackupIdentity(record, attempt)),
+        signal,
+      );
+    },
+
+    readUpdate(attempt, signal) {
+      const id = typeof attempt === "string" ? attempt : attempt.backupId;
+      return readVerified(
+        id,
+        completedUpdateBackup,
+        (record) =>
+          record.backupId === id &&
+          (typeof attempt === "string" || sameUpdateBackupIdentity(record, attempt)),
+        signal,
       );
     },
 
@@ -128,14 +158,44 @@ export function createReleaseBackups(dataDir: string, tools: BackupTools): Relea
       }
     },
 
-    async remove(releaseId, signal) {
-      const id = z.uuid().parse(releaseId);
+    async remove(attemptId, signal) {
+      const id = z.uuid().parse(attemptId);
       if (!(await privateBackupFolder(folder))) throw new Error("Backup storage is not private");
       await removeStoredBackup(backupFiles(folder, id), signal);
       await removeStoredBackup(undoFiles(folder, id), signal);
     },
   };
   return backups;
+
+  async function publishImmutable<T>(
+    attemptId: string,
+    files: { dump: string; record: string },
+    readExisting: () => Promise<T | null>,
+    complete: (evidence: ArchiveEvidence) => T,
+  ): Promise<T> {
+    await prepareStorage();
+    const existing = await readExisting();
+    if (existing) {
+      await syncBackupFolder(folder);
+      return existing;
+    }
+    if (await exists(files.record)) throw new Error("Completed backup could not be verified");
+    await tools.beforeDump?.();
+    // An interrupted publication with no record is not a completed backup.
+    await removeFile(files.dump);
+    return stageAndPublish(folder, attemptId, tools, files, complete);
+  }
+
+  async function readVerified<T extends ArchiveEvidence>(
+    id: string,
+    schema: z.ZodType<T>,
+    accept: (record: T) => boolean,
+    signal?: AbortSignal,
+  ): Promise<T | null> {
+    return withVerifiedBackup(dataDir, id, schema, accept, ({ record }) => record, signal).catch(
+      () => null,
+    );
+  }
 
   async function prepareStorage() {
     await mkdir(folder, { mode: 0o700, recursive: true });
@@ -145,22 +205,22 @@ export function createReleaseBackups(dataDir: string, tools: BackupTools): Relea
   }
 }
 
-/** Uses the same open archive whose bytes were verified against the original v1 record. */
-export async function withVerifiedReleaseBackup<T>(
+/** Opens the verified archive of one attempt and hands it to `use` before closing it. */
+export async function withVerifiedBackup<T extends ArchiveEvidence, R = T>(
   dataDir: string,
-  attempt: BackupIdentity | string,
-  use: (backup: VerifiedReleaseBackup, archive: FileHandle) => T | Promise<T>,
+  attemptId: string,
+  schema: z.ZodType<T>,
+  accept: (record: T) => boolean,
+  use: (backup: { record: T; recordDigest: string }, archive: FileHandle) => R | Promise<R>,
   signal?: AbortSignal,
-): Promise<T | null> {
+): Promise<R | null> {
   signal?.throwIfAborted();
-  const id = z.uuid().safeParse(typeof attempt === "string" ? attempt : attempt.releaseId);
+  const id = z.uuid().safeParse(attemptId);
   if (!id.success) return null;
   const verified = await openVerifiedBackup(
     backupFiles(join(dataDir, "backups"), id.data),
-    completedBackup,
-    (record) =>
-      record.releaseId === id.data &&
-      (typeof attempt === "string" || sameBackupIdentity(record, attempt)),
+    schema,
+    accept,
     signal,
   );
   if (!verified) return null;
@@ -199,12 +259,12 @@ function undoFiles(folder: string, id: string) {
 
 async function stageAndPublish<T>(
   folder: string,
-  releaseId: string,
+  attemptId: string,
   tools: BackupTools,
   files: { dump: string; record: string },
   complete: (evidence: ArchiveEvidence) => T,
 ): Promise<T> {
-  const staging = await mkdtemp(join(folder, `.${releaseId}-`));
+  const staging = await mkdtemp(join(folder, `.${attemptId}-`));
   try {
     const archive = join(staging, "archive");
     const record = join(staging, "record");

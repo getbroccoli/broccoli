@@ -11,7 +11,9 @@ import type { Mode } from "../../core/env";
 import type { CustomFields } from "../../core/customFields";
 import { createActingAsService } from "../../core/instance";
 import {
+  type BankAccountService,
   createDepartmentService,
+  createEmployeeAvatarService,
   createEmployeeManagerService,
   createEmployeePermissionService,
   createEmployeeReadService,
@@ -27,16 +29,21 @@ import {
   type EmployeeInviteService,
   employeeDirectory,
   employeeRecordType,
+  employeesCsvExport,
+  locationRecordType,
   termsRecordType,
 } from "./app";
 import { invitePlugin } from "./betterAuth";
-import { createResolvers, employeeLoaders } from "./graphql";
+import { avatarFileOperations } from "./avatarFileOperations";
+import { createResolvers, employeeLoaders, withBankAccountResolvers } from "./graphql";
 import { avatarRouter, inviteRateLimit } from "./http";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
 // Public values.
 export {
+  createBankAccountService,
   createDepartmentService,
+  createEmployeeAvatarService,
   createEmployeeInviteService,
   createEmployeeManagerService,
   createEmployeePermissionService,
@@ -56,19 +63,25 @@ export {
   EMPLOYEE_TRIGGERING_EVENTS,
   employeeDirectory,
   employeeRecordType,
+  locationRecordType,
+  securityForWrite,
   termsRecordType,
 } from "./app";
 export {
   createNotificationPeopleAdapter,
   createPeopleAdapter,
-  createRecordAuthorNames,
+  createRecordAuthorEmployees,
+  createRecordPersonNames,
   createWorkingCalendarsAdapter,
 } from "./adapters";
 export { employeeFieldErrors, parseEmployeeField, parseNewEmployee } from "./domain";
 
 // Public types.
 export type {
+  BankAccountService,
+  BankDetails,
   DepartmentService,
+  EmployeeAvatarService,
   EmployeeInviteService,
   EmployeeManagerService,
   EmployeePermissionService,
@@ -97,6 +110,7 @@ export type { EmployeeOrder, EmployeeOrderField, NewEmployee, NewEmployeeInput }
 export function employeesModule({
   mode,
   invites,
+  bankAccounts,
   termsParts,
   customFields,
   profiles,
@@ -106,6 +120,8 @@ export function employeesModule({
   mode: Mode;
   /** Built by startup, which setup's last step shares. */
   invites: EmployeeInviteService;
+  /** People's bank details, built by startup beside the invites with the mail settings. */
+  bankAccounts: BankAccountService;
   /** What other modules keep on terms, such as time off rules: locked, copied and published with them. */
   termsParts: readonly TermsPartPort[];
   /** Checks and reads the custom fields modules add to employees. */
@@ -117,13 +133,14 @@ export function employeesModule({
 }): BuiltInModuleManifest {
   const services = {
     ...createEmployeeService({ ...dependencies, customFields }),
-    ...createEmployeeReadService({ ...dependencies, customFields }),
+    ...createEmployeeAvatarService(dependencies),
+    ...createEmployeeReadService({ ...dependencies, customFields, recordTypes }),
     ...createEmployeeManagerService(dependencies),
     ...createEmployeePermissionService({ ...dependencies, profiles }),
     ...createDepartmentService(dependencies),
     ...createLocationService(dependencies),
     ...createTermsService({ ...dependencies, termsParts }),
-    ...createTermsPublishService({ ...dependencies, termsParts }),
+    ...createTermsPublishService({ ...dependencies, termsParts, profiles }),
     ...createWorkingPatternService(dependencies),
     ...createEmployeeWorkingPatternService(dependencies),
     ...createEmployeeTermsService(dependencies),
@@ -144,23 +161,29 @@ export function employeesModule({
   return {
     name: "employees",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
-    resolvers: createResolvers(
-      services,
-      invites,
-      employeeLoaders(services, invites, actingAs, customFields, recordTypes),
-      permissionCheck,
+    resolvers: withBankAccountResolvers(
+      createResolvers(
+        services,
+        invites,
+        employeeLoaders(services, invites, actingAs, customFields, recordTypes),
+        permissionCheck,
+      ),
+      bankAccounts,
     ),
     recordTypes: {
       employee: employeeRecordType(dependencies.orm),
+      location: locationRecordType(dependencies.orm),
       terms: { ...termsRecordType(dependencies.orm), clone: services.cloneTerms },
     },
-    jobs: invites.jobs,
+    recordExports: { "employees.csv": employeesCsvExport(services, customFields) },
+    jobs: { ...invites.jobs, ...bankAccounts.jobs },
     authPlugin: invitePlugin(invites, dependencies),
     router: (resolveSecurity) =>
       express
         .Router()
         .use(inviteRateLimit(mode, dependencies.logger))
         .use(avatarRouter(services, resolveSecurity)),
+    fileOperations: () => avatarFileOperations(services),
   };
 }
 export { prepareEmployeeSandboxImport, readEmployeeSandboxSeed } from "./db";

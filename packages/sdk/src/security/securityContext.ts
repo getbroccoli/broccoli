@@ -43,6 +43,14 @@ export interface SecurityContext {
   /** The visitor of one public process, who reads no records and holds no operation; null for anyone else. */
   readonly publicVisitor: Readonly<PublicVisitor> | null;
 
+  /**
+   * The same caller with every record check reading the reporting line through `directory`, such
+   * as one bound to the transaction holding a record lock; `Records.securityForWrite` builds it.
+   * While acting as someone, each of its record checks first refuses unless the actor may still act
+   * as that employee on this line. Rights stay the acted-as employee's.
+   */
+  withDirectory?(directory: EmployeeDirectory): SecurityContext;
+
   /** Whether the caller holds the operation; system always does. */
   can(operation: Operation): boolean;
 
@@ -77,6 +85,13 @@ export interface SecurityContext {
   recordScope(object: PermissionObject, action: RecordAction): Promise<RecordScope>;
 
   /**
+   * Whether the caller holds any grant on the object for the action, including a grant narrowed by
+   * `onlyRecords`; a malformed stored narrowing holds none, and neither does a narrowed `self` grant
+   * while someone acts as its holder. Never refuses.
+   */
+  hasGrant(object: PermissionObject, action: RecordAction): boolean;
+
+  /**
    * The records whose sensitive custom field the caller's grants naming it reach for the action,
    * read once per context like `recordScope`; "*" never reaches one, nor a `self` grant while
    * someone acts as the caller.
@@ -85,6 +100,7 @@ export interface SecurityContext {
     object: PermissionObject,
     action: RecordAction,
     fieldId: string,
+    record?: RecordValue,
   ): Promise<RecordScope>;
 
   /**
@@ -97,8 +113,17 @@ export interface SecurityContext {
     record: RecordValue,
   ): Promise<RecordScope>;
 
-  /** Refuses with FORBIDDEN unless the record of this subject is in scope for the action. */
-  requireInScope(object: PermissionObject, action: RecordAction, subject: Subject): Promise<void>;
+  /**
+   * Refuses with FORBIDDEN unless the record of this subject is in scope for the action. Pass the
+   * stored `RecordValue` for a type with a property, including an unnamed value for NULL or
+   * unregistered data. Omit `record` for a type without a property.
+   */
+  requireInScope(
+    object: PermissionObject,
+    action: RecordAction,
+    subject: Subject,
+    record?: RecordValue,
+  ): Promise<void>;
 
   /**
    * Refuses with FORBIDDEN an update of these subjects' records when one is out of scope, or one
@@ -109,21 +134,29 @@ export interface SecurityContext {
    * so pass every sensitive field the record type has. A `directory` reads the reporting line
    * afresh, such as inside a transaction after a lock: while acting, the actor must still be able
    * to act as the employee on it, and the context's later reads resolve the reporting line again.
+   * For a type with a property, pass its stored `RecordValue`, including an unnamed value for NULL
+   * or unregistered data. Omit `record` for a type without a property.
    */
   requireWrite(
     object: PermissionObject,
     subjects: readonly Subject[],
     fields: readonly string[],
-    options?: { sensitiveFields?: readonly string[]; directory?: EmployeeDirectory },
+    options?: {
+      sensitiveFields?: readonly string[];
+      directory?: EmployeeDirectory;
+      record?: RecordValue;
+    },
   ): Promise<void>;
 
   /**
    * What the caller may do to the record of each subject, fixed rules applied, by subject; one
-   * reporting-line read for them all.
+   * reporting-line read for them all. Pass its stored `RecordValue` for a type with a property;
+   * use an unnamed value for NULL or unregistered data.
    */
   recordAccess(
     object: PermissionObject,
     subjects: readonly Subject[],
+    record?: RecordValue,
   ): Promise<Map<Subject, RecordAccess>>;
 }
 
@@ -143,6 +176,8 @@ export interface RecordValue {
   value: string;
   /** Whether the record is sensitive, which only a grant naming its value reaches. */
   sensitive: boolean;
+  /** True when no registered value names it, such as a gone record or an unknown stored value; no grant reaches it. */
+  unregistered?: boolean;
 }
 
 /**

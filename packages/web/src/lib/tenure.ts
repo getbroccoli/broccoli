@@ -2,8 +2,15 @@ import { calendarDayParts } from "@getbroccoli/web-sdk/format";
 
 import { t } from "@/i18n";
 
-/** How long someone has worked here, from two `YYYY-MM-DD` days: "1 yr 9 mo", or when they start. */
-export function tenureOf(startDate: string | null, today: string): string | null {
+/**
+ * How long someone has worked here, from `YYYY-MM-DD` days: "1 yr 9 mo", or when they start. It
+ * stops counting on `endDate`.
+ */
+export function tenureOf(
+  startDate: string | null,
+  today: string,
+  endDate: string | null = null,
+): string | null {
   if (!startDate) return null;
   const start = calendarDayParts(startDate);
   const now = calendarDayParts(today);
@@ -14,7 +21,8 @@ export function tenureOf(startDate: string | null, today: string): string | null
       count: String(days),
     });
   }
-  const months = (now[0] - start[0]) * 12 + (now[1] - start[1]) - (now[2] < start[2] ? 1 : 0);
+  const until = endDate && endDate < today ? calendarDayParts(endDate) : now;
+  const months = (until[0] - start[0]) * 12 + (until[1] - start[1]) - (until[2] < start[2] ? 1 : 0);
   if (months === 0) return t("people.panel.tenure.underAMonth");
   const years = Math.floor(months / 12);
   const rest = months % 12;

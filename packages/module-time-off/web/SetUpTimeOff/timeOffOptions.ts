@@ -1,19 +1,8 @@
-import type {
-  BankHolidayCalendar,
-  StandardLeavePolicyKey,
-  TimeOffStepQuery,
-} from "../__generated__/graphql";
+import type { StandardLeavePolicyKey, TimeOffStepQuery } from "../__generated__/graphql";
 import type { StandardWorkingWeek } from "../__generated__/schema";
 
-/** England and Wales first: people without a location start on its terms when there are locations. */
-export const NATIONS = [
-  "ENGLAND_AND_WALES",
-  "SCOTLAND",
-  "NORTHERN_IRELAND",
-] as const satisfies readonly BankHolidayCalendar[];
-
-/** What "Use these defaults" and a fresh company start from: the home nation. */
-export const DEFAULT_NATION = NATIONS[0];
+/** What "Use these defaults" and a fresh company start from: England and Wales. */
+export const DEFAULT_CALENDAR = "GB-ENG";
 
 /** Each standard week with how many days, from Monday, it works. */
 export const WEEKS = [

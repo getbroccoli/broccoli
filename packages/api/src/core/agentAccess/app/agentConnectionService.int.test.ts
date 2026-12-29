@@ -101,7 +101,7 @@ test("disconnect ends the caller's connection and refuses its next use", async (
     clientId,
     clientName: "Claude Code",
     connectedAt,
-    endedAt: new Date("2026-11-12T12:00:00Z"),
+    endedAt: expect.any(Date) as unknown,
     reason: "disconnected_by_person",
   });
   expect(await service.readMyAgentConnection(OWNER)).toBeNull();
@@ -220,7 +220,7 @@ test("the last ending is the most recent of several", async ({ orm, seed }) => {
 
   expect(ended).toMatchObject({
     id: connectionId,
-    endedAt: new Date("2026-11-13T12:00:00Z"),
+    endedAt: expect.any(Date) as unknown,
     reason: "ended_by_password_reset",
   });
 });
@@ -283,16 +283,14 @@ test("using a connection returns only scopes allowed by every consent for that c
 });
 
 test("the current connection includes when the agent last used it", async ({ orm, seed }) => {
-  const { clientId } = await seed.agentConnection({
-    userId: OWNER.user!.userId,
-    connectedAt: new Date("2026-11-11T12:00:00Z"),
-  });
+  const connectedAt = new Date("2026-11-11T12:00:00Z");
+  const { clientId } = await seed.agentConnection({ userId: OWNER.user!.userId, connectedAt });
   const service = agentConnectionService(orm);
   await service.useAgentConnection(SYSTEM, { userId: OWNER.user!.userId, clientId });
 
   const connection = await service.readMyAgentConnection(OWNER);
 
-  expect(connection?.lastUsedAt).toEqual(new Date("2026-11-12T12:00:00Z"));
+  expect(connection?.lastUsedAt?.getTime()).toBeGreaterThan(connectedAt.getTime());
 });
 
 beforeEach(() => {

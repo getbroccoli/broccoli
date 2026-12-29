@@ -1,3 +1,4 @@
+// @module-tag slow
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
@@ -23,7 +24,10 @@ test("the ready run records the journal counts from its child's release step", a
   };
   expect(journals.length).toBeGreaterThan(0);
   const [run] = await orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, prepared.runId));
-  expect(run?.migrations).toEqual({ releaseStep: "APPLIED", journals });
+  expect(run?.migrations).toEqual({
+    releaseStep: "APPLIED",
+    journals,
+  });
 });
 
 test.for([

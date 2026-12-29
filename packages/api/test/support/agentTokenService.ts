@@ -7,9 +7,10 @@ import { testTransactor } from "./testTransactor";
 const AREAS = [
   { id: "acme.example", name: "Example" },
   { id: "employees", name: "People" },
+  { id: "sandboxes", name: "Sandboxes" },
 ];
 
-/** People's agent tokens on `orm`, offering the example area and People, with a silent logger. */
+/** People's agent tokens on `orm`, offering the example, People and Sandboxes areas, with a silent logger. */
 export const agentTokenService = (
   orm: Orm,
   { transact = testTransactor(orm) }: { transact?: Transact } = {},

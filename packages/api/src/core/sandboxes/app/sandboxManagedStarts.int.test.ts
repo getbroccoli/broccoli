@@ -32,6 +32,16 @@ test("refuses a new agent run when the assigned live origin equals its fixed ori
   expect(await orm.select({ id: sandboxRuns.id }).from(sandboxRuns)).toEqual([]);
 });
 
+test.for([
+  ["on live's fixed origin", sites.AGENT.fixedOrigin],
+  ["before live has its origin", null],
+] as const)("refuses an upload %s, as a start would be", async ([, origin], { live }) => {
+  const service = managedService(live, () => Promise.resolve(origin));
+  const refusal = await service.start(live.agent, demoSandbox).catch((error: unknown) => error);
+
+  await expect(service.requireUploadsAdmitted()).rejects.toEqual(refusal);
+});
+
 test("refuses to restart a stored agent sandbox after its fixed origin becomes live", async ({
   live,
   orm,

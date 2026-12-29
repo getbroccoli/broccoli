@@ -42,13 +42,18 @@ export interface ProcessRunStep {
   assigneeNote: RunStep["assigneeNote"];
   skipReason: RunStep["skipReason"];
   finishedAt: Date | null;
-  result: TaskResult | null;
-  task: {
-    id: string;
-    assigneeEmployeeId: string;
-    dueDate: CalendarDate | null;
-    status: TaskStatus;
-  } | null;
+  result: ProcessRunStepResult | null;
+  task: ProcessRunTask | null;
+}
+
+/** What a step's task was given, with the words of the button pressed. */
+export type ProcessRunStepResult = TaskResult & { label: string };
+
+export interface ProcessRunTask {
+  id: string;
+  assigneeEmployeeId: string;
+  dueDate: CalendarDate | null;
+  status: TaskStatus;
 }
 
 /** A run and its steps, in the order its version lists them. */
@@ -79,6 +84,14 @@ export interface RunCause {
   processName: string;
   outcome: RunOutcome | null;
 }
+
+/** A task's approval subject key and the task id used to load its item rows. */
+export type TaskApprovalView = {
+  subject: TaskApprovalSubjectKey;
+  taskId: string;
+  /** Whether the task decides each item, so its approval has item rows to read. */
+  decidesItems: boolean;
+};
 
 /** A run's outcome as its outcome step's readers see it: the result, labelled as an outcome. */
 export interface RunOutcome {

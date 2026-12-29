@@ -10,7 +10,8 @@ import {
   CommandList,
 } from "../../command";
 import { Popover, PopoverContent, PopoverTrigger } from "../../popover";
-import { type FilterChip, type FilterField, newChip } from "../filterChips";
+import type { FilterField } from "../filterChips";
+import { FILTER_MENU_EDGE } from "./filterMenuEdge";
 import { FilterPillButton } from "./FilterPillButton";
 import type { FilterBarSearch, FilterBarText, FilterBarViews } from "./FilterBar";
 
@@ -19,13 +20,22 @@ type Props = {
   text: FilterBarText;
   /** Whether field filters can be added; search and views stay offered. */
   canAdd: boolean;
-  onAdd: (chip: FilterChip) => void;
+  onAddField: (field: FilterField) => void;
+  onAddValue: (field: FilterField, value: string) => void;
   search?: FilterBarSearch;
   views?: FilterBarViews;
 };
 
 /** The pill "Filter…" field: finds typed text, adds field filters and opens saved views. */
-export function FilterCommand({ fields, text, canAdd, onAdd, search: find, views }: Props) {
+export function FilterCommand({
+  fields,
+  text,
+  canAdd,
+  onAddField,
+  onAddValue,
+  search: find,
+  views,
+}: Props) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const term = search.trim().toLocaleLowerCase();
@@ -34,11 +44,15 @@ export function FilterCommand({ fields, text, canAdd, onAdd, search: find, views
     setOpen(false);
     setSearch("");
   };
-  const select = (chip: FilterChip) => {
-    onAdd(chip);
-    close();
-  };
   const offered = canAdd ? fields : [];
+  const shownFields = offered.filter(({ label }) => matches(label));
+  const shownValues = term
+    ? offered.flatMap((field) =>
+        (field.kind === "choice" || field.kind === "labels" ? (field.options ?? []) : [])
+          .filter(({ label }) => matches(label))
+          .map((option) => ({ field, option })),
+      )
+    : [];
   const shownViews = views?.views.filter(({ name }) => matches(name)) ?? [];
   return (
     <Popover
@@ -51,59 +65,82 @@ export function FilterCommand({ fields, text, canAdd, onAdd, search: find, views
       <PopoverTrigger
         render={<FilterPillButton label={text.filter} disabled={!canAdd && !find && !views} />}
       />
-      <PopoverContent align="start" className="w-80 max-w-[90vw] p-0">
+      <PopoverContent
+        align="start"
+        collisionPadding={FILTER_MENU_EDGE}
+        className="w-[calc(100vw-3.25rem)] max-w-none p-0 sm:w-80 sm:max-w-[90vw]"
+      >
         <Command shouldFilter={false}>
           <CommandInput
             value={search}
             onValueChange={setSearch}
-            placeholder={text.search}
-            aria-label={text.search}
+            placeholder={find?.placeholder ?? text.search}
+            aria-label={find?.placeholder ?? text.search}
           />
-          <CommandList>
+          <CommandList className="wrap-anywhere">
             <CommandEmpty>{text.noMatches}</CommandEmpty>
             {find && term && (
-              <CommandGroup heading={text.search}>
+              <CommandGroup>
                 <CommandItem
                   value="find"
                   onSelect={() => {
-                    find.onFind(search.trim());
+                    const text = search.trim();
+                    if (find.accepts && !find.accepts(text)) return;
+                    find.onFind(text);
                     close();
                   }}
                 >
                   <MagnifyingGlass aria-hidden />
-                  {find.label(search.trim())}
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate">{find.label(search.trim())}</span>
+                    {find.description && (
+                      <span className="truncate text-xs text-muted-foreground">
+                        {find.description}
+                      </span>
+                    )}
+                  </span>
+                  {find.description && (
+                    <kbd
+                      aria-hidden
+                      className="ml-auto shrink-0 rounded border border-border bg-muted/40 px-1 text-[11px] text-muted-foreground"
+                    >
+                      ↵
+                    </kbd>
+                  )}
                 </CommandItem>
               </CommandGroup>
             )}
-            <CommandGroup heading={text.properties}>
-              {offered
-                .filter(({ label }) => matches(label))
-                .map((field) => (
+            {shownFields.length > 0 && (
+              <CommandGroup heading={text.properties}>
+                {shownFields.map((field) => (
                   <CommandItem
                     key={field.name}
                     value={`field:${field.name}`}
-                    onSelect={() => select(newChip(field))}
+                    onSelect={() => {
+                      onAddField(field);
+                      close();
+                    }}
                   >
                     {field.label}
                   </CommandItem>
                 ))}
-            </CommandGroup>
-            {term && (
+              </CommandGroup>
+            )}
+            {shownValues.length > 0 && (
               <CommandGroup heading={text.values}>
-                {offered.flatMap((field) =>
-                  (field.kind === "choice" || field.kind === "labels" ? (field.options ?? []) : [])
-                    .filter(({ label }) => matches(label))
-                    .map((option) => (
-                      <CommandItem
-                        key={`${field.name}:${option.id}`}
-                        value={`value:${field.name}:${option.id}`}
-                        onSelect={() => select({ ...newChip(field), value: [option.id] })}
-                      >
-                        <span className="text-muted-foreground">{field.label}</span>
-                        <span className={option.className}>{option.label}</span>
-                      </CommandItem>
-                    )),
-                )}
+                {shownValues.map(({ field, option }) => (
+                  <CommandItem
+                    key={`${field.name}:${option.id}`}
+                    value={`value:${field.name}:${option.id}`}
+                    onSelect={() => {
+                      onAddValue(field, option.id);
+                      close();
+                    }}
+                  >
+                    <span className="max-w-40 shrink-0 text-muted-foreground">{field.label}</span>
+                    <span className={option.className}>{option.label}</span>
+                  </CommandItem>
+                ))}
               </CommandGroup>
             )}
             {shownViews.length > 0 && (

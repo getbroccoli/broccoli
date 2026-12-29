@@ -1,3 +1,4 @@
+import { onTestFinished, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { addDays, todayInUtc } from "@getbroccoli/sdk/dates";
 import { ormOf } from "@getbroccoli/sdk/db";
@@ -8,6 +9,7 @@ import {
   expectBlockedBy,
   OWNER,
   recordChangedEvents,
+  seedEmploymentEnd,
   test,
   type EmployeeServices,
 } from "#test/support";
@@ -292,6 +294,69 @@ test("a start date edit waiting for a manager change lets it finish", async ({
   );
   expect(await managerOf(employees, employee.id)).toEqual(manager);
 });
+
+test("refuses Sam as a new manager the day after he leaves", async ({ orm, seed }) => {
+  firstOfJuly();
+  const sam = await seed.employee({ firstName: "Sam" });
+  const ana = await seed.employee({ firstName: "Ana" });
+  await seedEmploymentEnd(orm, sam.id, "2027-06-30");
+
+  await expect(
+    employeeServices(orm).updateEmployee(OWNER, { id: ana.id, managerId: sam.id }),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "managerId", code: "left", message: "Sam left on 30 Jun 2027." }],
+  });
+});
+
+test("accepts Sam as a new manager through his last day", async ({ orm, seed }) => {
+  firstOfJuly();
+  const sam = await seed.employee({ firstName: "Sam" });
+  const ana = await seed.employee({ firstName: "Ana" });
+  await seedEmploymentEnd(orm, sam.id, "2027-07-01");
+  const employees = employeeServices(orm);
+
+  await employees.updateEmployee(OWNER, { id: ana.id, managerId: sam.id });
+
+  expect(await managerOf(employees, ana.id)).toEqual(sam);
+});
+
+test("changes Sam's manager after Sam leaves", async ({ orm, seed }) => {
+  firstOfJuly();
+  const sam = await seed.employee({ firstName: "Sam" });
+  const priya = await seed.employee({ firstName: "Priya" });
+  await seedEmploymentEnd(orm, sam.id, "2027-06-30");
+  const employees = employeeServices(orm);
+
+  await employees.updateEmployee(OWNER, { id: sam.id, managerId: priya.id });
+
+  expect(await managerOf(employees, sam.id)).toEqual(priya);
+});
+
+test("accepts an unchanged manager who has left when editing Ana's job title", async ({
+  orm,
+  seed,
+}) => {
+  firstOfJuly();
+  const sam = await seed.employee({ firstName: "Sam" });
+  const ana = await seed.employee({ firstName: "Ana" });
+  await seed.manager(ana.id, sam.id);
+  await seedEmploymentEnd(orm, sam.id, "2027-06-30");
+  const employees = employeeServices(orm);
+
+  const { historyLine } = await employees.updateEmployee(OWNER, {
+    id: ana.id,
+    managerId: sam.id,
+    jobTitle: "Lead",
+  });
+
+  expect(historyLine?.changes).toMatchObject([{ field: "jobTitle", newValue: "Lead" }]);
+});
+
+function firstOfJuly() {
+  vi.setSystemTime(new Date("2027-07-01T12:00:00Z"));
+  onTestFinished(() => void vi.useRealTimers());
+}
 
 async function managerOf(employees: EmployeeServices, id: string) {
   return (await employees.readManagers(OWNER, [id])).get(id) ?? null;

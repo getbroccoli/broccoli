@@ -1,3 +1,4 @@
+// @module-tag slow
 import { join } from "node:path";
 import { selfHostedSlots } from "@getbroccoli/api";
 import {

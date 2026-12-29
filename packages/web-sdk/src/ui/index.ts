@@ -16,8 +16,10 @@ export { cn } from "./class-names";
 export { Command, CommandInput, CommandItem, CommandList } from "./command";
 export {
   BulkBar,
+  type BulkSelectAll,
   DataTable,
   type DataTableColumn,
+  type DataTableGroup,
   type DataTablePager,
   type DataTableSort,
   splitViews,
@@ -26,17 +28,21 @@ export {
   TableSkeleton,
   TableState,
   FilterBar,
+  filterBarText,
   type FilterBarSearch,
   type FilterBarText,
   type FilterLinkPickerProps,
   type FilterBarViews,
+  GroupMenu,
   SortMenu,
   TableToolbar,
   TableToolbarButton,
   TableViews,
   type FilterPersonPickerProps,
   fieldFilterOf,
+  filterChipValueText,
   filterChipSchema,
+  filterOptionLabelOf,
   isAvailable,
   isOffered,
   newChip,
@@ -45,8 +51,10 @@ export {
   type FieldFilter,
   type FilterChip,
   type FilterField,
+  type FilterFieldOption,
   type FilterKind,
   type FilterOperator,
+  type FilterValueText,
 } from "./dataTable";
 export { CalendarDayPicker, DatePicker } from "./date-picker";
 export {
@@ -58,6 +66,8 @@ export {
   DialogHeader,
   DialogTitle,
 } from "./dialog";
+export { DiscardDialog, DiscardPrompt } from "./DiscardPrompt";
+export { Drawer, DrawerForm, DrawerHeader, DrawerPlaceholder } from "./Drawer";
 export {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -68,11 +78,15 @@ export {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "./dropdown-menu";
 export { FieldError, OptionCard, SecretField } from "./form";
 export { Input } from "./input";
 export { Label } from "./label";
+export { Notice } from "./Notice";
 export {
   Popover,
   PopoverContent,

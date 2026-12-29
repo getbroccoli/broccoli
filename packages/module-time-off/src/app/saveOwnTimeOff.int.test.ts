@@ -28,15 +28,13 @@ test("an employee's agent asks their manager for Annual leave and records who as
     status: "pending_approval",
   });
   expect((await tasks.listMyTasks(manager)).needsYou).toMatchObject([
-    { title: "Approve Amira's Annual leave, 7–9 Dec" },
+    { title: "Amira's Annual leave, 7–9 Dec" },
   ]);
   const history = await requests.readHistory(requester, saved.id, {});
-  expect(history.edges.map(({ node }) => node)).toContainEqual(
-    expect.objectContaining({
-      operation: "CREATED",
-      author: { kind: "CONNECTED_AGENT", id: requester.user!.userId },
-    }),
-  );
+  const created = history.edges
+    .map(({ node }) => node)
+    .find(({ operation }) => operation === "CREATED");
+  expect(created?.author).toMatchObject({ kind: "CONNECTED_AGENT", id: requester.user!.userId });
 });
 
 test("an admin books their own leave straight away and spends the days without an approval task", async ({

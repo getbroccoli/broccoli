@@ -38,6 +38,7 @@ const OBJECTS = [
       { name: "jobTitle", label: null, sensitive: false },
       { name: SALARY_BAND, label: "Salary band", sensitive: true },
     ],
+    property: null,
   },
 ];
 
@@ -46,6 +47,7 @@ const PROFILE = {
   peopleCount: 0,
   operations: [],
   updatedAt: "2026-12-07T00:00:00.000Z",
+  coreGrants: [],
   codeGrants: [],
   codeOperations: [],
 };
@@ -84,7 +86,10 @@ const FORMER_HR = {
       actions: ["read"],
       scope: "all",
       fields: null,
+      fieldsWildcard: false,
       sensitiveFields: [SALARY_BAND],
+      onlyRecords: null,
+      hasOnlyRecords: false,
     },
   ],
 };
@@ -103,7 +108,10 @@ const FORMER_PAYROLL = {
       actions: ["read"],
       scope: "all",
       fields: null,
+      fieldsWildcard: false,
       sensitiveFields: [],
+      onlyRecords: null,
+      hasOnlyRecords: false,
     },
   ],
 };

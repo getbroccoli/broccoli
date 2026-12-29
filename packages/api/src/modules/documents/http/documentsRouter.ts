@@ -17,7 +17,11 @@ import {
 } from "../../../core/files";
 import { asBrowserUser, type SecurityResolver } from "../../../core/security";
 import type { DocumentService } from "../app";
-import type { Document } from "../domain";
+import {
+  type Document,
+  type EmployeeDocumentVisibility,
+  isEmployeeDocumentVisibility,
+} from "../domain";
 
 /** How a refused upload or download answers: its status and its sentence. */
 const REFUSALS = {
@@ -30,6 +34,8 @@ const REFUSALS = {
   empty_file: [400, "This file is empty."],
   invalid_name: [400, "Choose a file with a name."],
   unknown_category: [400, "Choose a category."],
+  invalid_folder: [400, "Choose a folder in this category."],
+  invalid_visibility: [400, "Choose who can see this file."],
   name_required: [400, "Enter a name."],
   name_too_long: [400, "Use 255 characters or fewer."],
 } as const satisfies Record<string, readonly [number, string]>;
@@ -47,6 +53,10 @@ interface UploadQuery {
   category: string;
   fileName: string;
   name?: string;
+  /** A folder of the category; absent at its top level. */
+  folderId?: string;
+  /** Who sees an employee's file; absent, it starts with what its category says. */
+  visibility?: EmployeeDocumentVisibility;
 }
 
 interface UploadLocals {
@@ -87,7 +97,7 @@ export function documentsRouter(
     );
 }
 
-/** The employee, category and file name from the query, refused as a whole when one is missing. */
+/** The employee, category, file name and folder from the query, refused as a whole when one is missing. */
 const parseUploadQuery: express.RequestHandler = (request, response, next) => {
   const employeeId = queryTextOf(request.query.employeeId);
   const category = queryTextOf(request.query.category);
@@ -96,21 +106,28 @@ const parseUploadQuery: express.RequestHandler = (request, response, next) => {
     throw invalidInput([{ field: "query", code: "invalid_query" }]);
   }
   const name = queryTextOf(request.query.name);
+  const folderId = queryTextOf(request.query.folderId);
+  const visibility = queryTextOf(request.query.visibility);
+  if (visibility !== undefined && !isEmployeeDocumentVisibility(visibility)) {
+    throw invalidInput([{ field: "visibility", code: "invalid_visibility" }]);
+  }
   const upload: UploadQuery = {
     employeeId: employeeId ?? null,
     category,
     fileName,
     ...(name !== undefined && { name }),
+    ...(folderId !== undefined && { folderId }),
+    ...(visibility !== undefined && { visibility }),
   };
   Object.assign(response.locals as UploadLocals, { upload });
   next();
 };
 
-/** The employee, category and caller's create right there, before the first body byte. */
+/** The employee, category, folder and caller's create right there, before the first body byte. */
 function authorizeUpload(documents: DocumentService): express.RequestHandler {
   return async (_request, response, next) => {
     const { ctx, upload } = response.locals as UploadLocals;
-    await documents.authorizeAdd(ctx, upload.employeeId, upload.category);
+    await documents.authorizeAdd(ctx, upload);
     next();
   };
 }
@@ -121,7 +138,7 @@ function storeUpload(documents: DocumentService): express.RequestHandler {
     const { ctx, upload } = response.locals as UploadLocals;
     const bytes = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
     const document = await documents.add(ctx, { ...upload, bytes });
-    response.status(201).json({ document: answerOf(document) });
+    response.status(201).json({ document: documentAnswerOf(document) });
   };
 }
 
@@ -163,6 +180,7 @@ function unexpectedDocumentError(logger: Logger): express.ErrorRequestHandler {
 }
 
 /** The upload answer: the fields the panel shows, its `addedAt` as JSON's ISO string. */
-function answerOf({ id, employeeId, category, name, sizeBytes, mimeType, addedAt }: Document) {
-  return { id, employeeId, category, name, sizeBytes, mimeType, addedAt };
+export function documentAnswerOf(document: Document) {
+  const { id, employeeId, category, folderId, name, sizeBytes, mimeType, addedAt } = document;
+  return { id, employeeId, category, folderId, name, sizeBytes, mimeType, addedAt };
 }

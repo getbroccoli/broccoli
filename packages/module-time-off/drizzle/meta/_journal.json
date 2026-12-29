@@ -29,6 +29,13 @@
       "when": 1795766311236,
       "tag": "0003_allowance_adjustment_reversal",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798235175064,
+      "tag": "0004_carry_over",
+      "breakpoints": true
     }
   ]
 }

@@ -41,6 +41,9 @@ export const allowanceLedgerLines = pgTable(
         "time_off_booked",
         "manual_adjustment",
         "rounding_up_to_half_day",
+        "carried_over",
+        "carry_over_expired",
+        "opening_balance",
       ],
     }).notNull(),
     /** Why the line exists, such as `working_pattern_changed`, and the id or date it points at. */
@@ -74,6 +77,11 @@ export const allowanceLedgerLines = pgTable(
       "allowance_ledger_lines_manual_adjustment_reason",
       // A reversal's reason is optional.
       sql`${table.kind} <> 'manual_adjustment' or ${table.reason} is not null or ${table.causeKind} = 'allowance_adjustment_reversed'`,
+    ),
+    check(
+      "allowance_ledger_lines_set_by_admin_reason",
+      sql`${table.causeKind} not in ('carried_over_days_set', 'opening_balance_set')
+        or ${table.kind} not in ('carried_over', 'opening_balance') or ${table.reason} is not null`,
     ),
   ],
 );

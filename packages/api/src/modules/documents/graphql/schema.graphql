@@ -3,6 +3,36 @@ extend type Query {
   documentList: DocumentList
   "The company's documents the caller may read, for the Documents page's Company tab; null when their grants reach no company category."
   companyDocuments: CompanyDocuments
+  "Whether the company chose how it keeps documents; until then nobody can add one."
+  documentSetup: DocumentSetup!
+}
+
+type DocumentSetup {
+  "Whether there is a document category yet."
+  isSetUp: Boolean!
+  "Whether the caller may set documents up."
+  canSetUp: Boolean!
+  "The categories to choose from, company ones first; empty for a caller who may not set documents up."
+  suggestions: [SuggestedDocumentCategory!]!
+}
+
+"A category a company may start with."
+type SuggestedDocumentCategory {
+  key: ID!
+  name: String!
+  kind: DocumentCategoryKind!
+  sensitive: Boolean!
+  visibility: DocumentVisibility!
+}
+
+"Who sees a file. HR is whoever may read the category for everyone; the manager is the employee's direct one."
+enum DocumentVisibility {
+  "Only for a company category."
+  VISIBLE_TO_EVERYONE
+  VISIBLE_TO_HR_ONLY
+  VISIBLE_TO_HR_AND_EMPLOYEE
+  VISIBLE_TO_HR_AND_MANAGER
+  VISIBLE_TO_HR_EMPLOYEE_AND_MANAGER
 }
 
 extend type Employee {
@@ -21,6 +51,34 @@ type DocumentList {
     after: String
     filter: DocumentFilter
   ): DocumentConnection!
+  "The people other than the caller whose documents the caller reads, by first then last name; those without documents too."
+  people(
+    "Page size, 1 to 10000."
+    first: Int = 50
+    after: String
+    "Matches the first or last name containing it, ignoring case; at most 100 characters."
+    search: String
+  ): DocumentPersonConnection!
+}
+
+"A person whose documents the caller reads."
+type DocumentPerson {
+  "Null when the caller may read their documents but not them."
+  employee: Employee
+  "The documents of theirs the caller reads."
+  documentCount: Int!
+  "When the newest of those was added; null when there are none."
+  lastAddedAt: DateTime
+}
+
+type DocumentPersonEdge {
+  cursor: String!
+  node: DocumentPerson!
+}
+
+type DocumentPersonConnection {
+  edges: [DocumentPersonEdge!]!
+  pageInfo: PageInfo!
 }
 
 "Which of the documents the caller may read to list."
@@ -29,8 +87,18 @@ input DocumentFilter {
   employeeId: ID
   "Only this category's documents; a key the caller does not reach lists none."
   category: ID
+  "Only documents in one of these categories; an empty list matches none."
+  categories: [ID!]
+  "Only documents in none of these categories."
+  excludedCategories: [ID!]
   "Matches the document name containing it, ignoring case; at most 100 characters."
   search: String
+  "Only documents with any of these labels; an empty list matches none."
+  labelIds: [ID!]
+  "Only documents without any of these labels."
+  excludedLabelIds: [ID!]
+  "True: only documents without labels. False: only documents with one."
+  unlabelled: Boolean
 }
 
 "One page of documents, newest first."
@@ -55,7 +123,14 @@ type EmployeeDocuments {
 "One employee document category and the documents in it."
 type EmployeeDocumentCategory {
   category: DocumentCategory!
+  "Every document in the category, its folders' too."
   documents: [Document!]!
+  "The folders the caller sees in the category, nested ones too, by name."
+  folders: [DocumentFolder!]!
+  "Whether the caller may add a document or a folder here."
+  canAdd: Boolean!
+  "Whether the caller may choose who sees each document here."
+  canChooseVisibility: Boolean!
 }
 
 "The company's documents by category, and whether the caller may add one."
@@ -69,13 +144,35 @@ type CompanyDocuments {
 "One company document category and the documents in it."
 type CompanyDocumentCategory {
   category: DocumentCategory!
+  "Every document in the category, its folders' too."
   documents: [Document!]!
+  "The folders the caller sees in the category, nested ones too, by name."
+  folders: [DocumentFolder!]!
+  "Whether the caller may add a document or a folder here."
+  canAdd: Boolean!
 }
 
 "A place a document belongs, such as Contract."
 type DocumentCategory {
   key: ID!
   name: String!
+  "Reached only by grants naming it, and by the owner."
+  sensitive: Boolean!
+  "Who sees a company category's files, or a new employee file to begin with; null leaves it to the permission profiles."
+  visibility: DocumentVisibility
+  "The only category of its kind, in a company that keeps folders and labels only; the app does not show it. False once there are others, even ones the caller does not read."
+  general: Boolean!
+}
+
+"A folder inside a category, for one employee's documents or the company's; it takes its category's access."
+type DocumentFolder {
+  id: ID!
+  name: String!
+  "Null at the category's top level."
+  parentId: ID
+  createdAt: DateTime!
+  "What the signed-in user may do to this folder: rename and move it (name, parentId), delete it."
+  access: RecordAccess!
 }
 
 "A file kept about an employee or the company."
@@ -83,6 +180,8 @@ type Document implements AnyRecord {
   id: ID!
   name: String!
   category: DocumentCategory!
+  "The folder it is in; null at its category's top level."
+  folderId: ID
   sizeBytes: Int!
   mimeType: String!
   "True for PDF, PNG and JPEG, which the preview shows inline; the rest download."
@@ -94,6 +193,12 @@ type Document implements AnyRecord {
   "Who added it; null once that employee is deleted."
   addedBy: Employee
   addedAt: DateTime!
+  "Who sees this employee document; null for a company one, which follows its category, and for one the permission profiles decide."
+  visibility: DocumentVisibility
+  "Whether the caller may change who sees it."
+  canChangeVisibility: Boolean!
+  "Its labels, archived ones too."
+  labels: [Label!]!
   "Changes to this document, newest first."
   history("Page size, 1 to 10000." first: Int = 50, after: String): RecordChangeConnection!
   "What the signed-in user may do to this document."
@@ -104,11 +209,48 @@ type DocumentsMutation {
   renameDocument(input: RenameDocumentInput!): RenameDocumentPayload!
   moveDocument(input: MoveDocumentInput!): MoveDocumentPayload!
   deleteDocument(input: DeleteDocumentInput!): DeleteDocumentPayload!
+  "Changes who sees an employee document."
+  setDocumentVisibility(input: SetDocumentVisibilityInput!): SetDocumentVisibilityPayload!
+  "Sets documents up with folders and labels only; ConflictError when they are set up already."
+  setUpWithoutCategories: DocumentSetupPayload!
+  "Sets documents up with the chosen categories, at least one; ConflictError when they are set up already, or when a sensitive own category's losing profiles are not all confirmed."
+  setUpWithCategories(input: SetUpDocumentCategoriesInput!): DocumentSetupPayload!
+  createDocumentFolder(input: CreateDocumentFolderInput!): DocumentFolderPayload!
+  renameDocumentFolder(input: RenameDocumentFolderInput!): DocumentFolderPayload!
+  moveDocumentFolder(input: MoveDocumentFolderInput!): DocumentFolderPayload!
+  "Deletes an empty folder; a folder holding documents or folders answers ConflictError."
+  deleteDocumentFolder(input: DeleteDocumentFolderInput!): DeleteDocumentFolderPayload!
 }
 
 extend type Mutation {
   documents: DocumentsMutation!
 }
+
+input SetDocumentVisibilityInput {
+  id: ID!
+  visibility: DocumentVisibility!
+}
+
+"The document after a change, or why it was refused."
+type SetDocumentVisibilityPayload {
+  document: Document
+  error: DocumentError
+}
+
+input SetUpDocumentCategoriesInput {
+  "Keys of the suggestions chosen; any other key is ignored."
+  suggestionKeys: [ID!]!
+  "The company's own, after the suggested ones."
+  ownCategories: [CreateDocumentCategoryInput!]!
+}
+
+"The setup after it was chosen, or why it was refused."
+type DocumentSetupPayload {
+  documentSetup: DocumentSetup
+  error: DocumentSetupError
+}
+
+union DocumentSetupError = InvalidInputError | ConflictError
 
 input RenameDocumentInput {
   id: ID!
@@ -118,7 +260,48 @@ input RenameDocumentInput {
 input MoveDocumentInput {
   id: ID!
   category: ID!
+  "A folder of that category for the same person; null or absent is the category's top level."
+  folderId: ID
 }
+
+input CreateDocumentFolderInput {
+  "Null for a company folder."
+  employeeId: ID
+  category: ID!
+  "A folder of the same category and person; null at the category's top level."
+  parentId: ID
+  "1 to 100 characters, unique among the folders beside it ignoring case."
+  name: String!
+}
+
+input RenameDocumentFolderInput {
+  id: ID!
+  name: String!
+}
+
+input MoveDocumentFolderInput {
+  id: ID!
+  "A folder of the same category and person, not inside this one; null for the top level."
+  parentId: ID
+}
+
+input DeleteDocumentFolderInput {
+  id: ID!
+}
+
+"The folder after a change, or why it was refused."
+type DocumentFolderPayload {
+  folder: DocumentFolder
+  error: DocumentFolderError
+}
+
+"The deleted folder's id, or why it was refused."
+type DeleteDocumentFolderPayload {
+  deletedFolderId: ID
+  error: DocumentFolderError
+}
+
+union DocumentFolderError = InvalidInputError | NotFoundError | ConflictError
 
 input DeleteDocumentInput {
   id: ID!
@@ -147,6 +330,8 @@ union DocumentError = InvalidInputError | NotFoundError
 extend type Query {
   "Every document category, by kind and position, as Settings → Documents shows it; FORBIDDEN without documents.MANAGE_CATEGORIES or while acting."
   documentCategorySettings: [DocumentCategorySetting!]!
+  "The profiles that would see a new document category, but not if it starts sensitive: tell the person who they are before creating one. FORBIDDEN without documents.MANAGE_CATEGORIES or while acting."
+  profilesLosingNewSensitiveCategory: [DocumentCategoryReach!]!
 }
 
 "A document category with what managing it needs."
@@ -156,8 +341,12 @@ type DocumentCategorySetting {
   key: ID!
   name: String!
   kind: DocumentCategoryKind!
+  "The category a setup without categories starts with; stays true once others are added."
+  general: Boolean!
   "Reached only by grants naming it, and by the owner."
   sensitive: Boolean!
+  "Who sees a company category's files, or a new employee file to begin with; null leaves it to the permission profiles."
+  visibility: DocumentVisibility
   approval: DocumentApproval!
   "Documents in it, in every status, whoever may read them."
   documentCount: Int!
@@ -165,6 +354,8 @@ type DocumentCategorySetting {
   reachedBy: [DocumentCategoryReach!]!
   "The profiles that would reach it, or reach more of it, if it turned ordinary; empty while it is ordinary."
   gainsIfOrdinary: [DocumentCategoryReach!]!
+  "The profiles that would lose it, each with the scopes it would lose, if it turned sensitive; empty while it is sensitive."
+  losesIfSensitive: [DocumentCategoryReach!]!
 }
 
 "A profile and whose documents in a category its read grants reach."
@@ -190,13 +381,29 @@ extend type DocumentsMutation {
   createCategory(input: CreateDocumentCategoryInput!): DocumentCategoryCreatePayload!
   renameCategory(input: RenameDocumentCategoryInput!): DocumentCategoryRenamePayload!
   reorderCategories(input: ReorderDocumentCategoriesInput!): DocumentCategoryReorderPayload!
+  "Makes a category sensitive, so only the owner and grants naming it reach its documents, or ordinary again. Files shared with the employee, their manager or everyone stay shared. Read documentCategorySettings first for who gains or loses access."
   setCategorySensitive(input: SetDocumentCategorySensitiveInput!): DocumentCategorySensitivePayload!
+  "Changes who sees a company category's files, or new files of an employee one; existing employee files keep theirs."
+  setCategoryVisibility(
+    input: SetDocumentCategoryVisibilityInput!
+  ): DocumentCategoryVisibilityPayload!
   deleteCategory(input: DeleteDocumentCategoryInput!): DocumentCategoryDeletePayload!
 }
 
 input CreateDocumentCategoryInput {
   name: String!
   kind: DocumentCategoryKind!
+  "Ordinary when absent. A sensitive category is seen only by the owner and profiles naming it, so Admin does not see a new one."
+  sensitive: Boolean
+  "When sensitive: the profile keys from profilesLosingNewSensitiveCategory, once the person agreed that these lose access; an agent asks them first. ConflictError until all are here."
+  confirmedLosingProfileKeys: [ID!]
+  "Left to the permission profiles when absent."
+  visibility: DocumentVisibility
+}
+
+input SetDocumentCategoryVisibilityInput {
+  key: ID!
+  visibility: DocumentVisibility!
 }
 
 input RenameDocumentCategoryInput {
@@ -213,8 +420,10 @@ input ReorderDocumentCategoriesInput {
 input SetDocumentCategorySensitiveInput {
   key: ID!
   sensitive: Boolean!
-  "When turning it ordinary: the profile keys the caller saw in gainsIfOrdinary."
+  "When turning it ordinary: the profile keys from gainsIfOrdinary, once the person agreed that these gain access; an agent asks them first."
   confirmedGainingProfileKeys: [ID!]
+  "When turning it sensitive: the profile keys from losesIfSensitive, once the person agreed that these lose access; an agent asks them first. ConflictError until all are here."
+  confirmedLosingProfileKeys: [ID!]
 }
 
 input DeleteDocumentCategoryInput {
@@ -241,13 +450,19 @@ type DocumentCategorySensitivePayload {
   error: DocumentCategorySensitiveError
 }
 
+type DocumentCategoryVisibilityPayload {
+  documentCategorySetting: DocumentCategorySetting
+  error: DocumentCategoryVisibilityError
+}
+
 type DocumentCategoryDeletePayload {
   deletedDocumentCategoryKey: ID
   error: DocumentCategoryDeleteError
 }
 
-union DocumentCategoryCreateError = InvalidInputError
+union DocumentCategoryCreateError = InvalidInputError | ConflictError
 union DocumentCategoryRenameError = InvalidInputError | NotFoundError
 union DocumentCategoryReorderError = ConflictError
 union DocumentCategorySensitiveError = ConflictError | NotFoundError
+union DocumentCategoryVisibilityError = InvalidInputError | NotFoundError
 union DocumentCategoryDeleteError = ConflictError | NotFoundError

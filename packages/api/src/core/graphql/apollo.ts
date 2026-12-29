@@ -7,12 +7,19 @@ import { ApolloServerPluginLandingPageDisabled } from "@apollo/server/plugin/dis
 import { ApolloServerPluginDrainHttpServer } from "@apollo/server/plugin/drainHttpServer";
 import { makeExecutableSchema } from "@graphql-tools/schema";
 import express from "express";
-import { GraphQLError } from "graphql";
+import {
+  type DocumentNode,
+  GraphQLError,
+  type GraphQLFormattedError,
+  type GraphQLSchema,
+} from "graphql";
 import type { Logger } from "@getbroccoli/sdk";
 import { GraphqlContext, readSdl, type Resolvers } from "@getbroccoli/sdk/graphql";
 
-import { fromTab, TAB_HEADER, tabOf } from "../events";
+import { fromRequestTab } from "../events";
+import { type StopRequest, stopOf, stopOnceAfter } from "../liveStop";
 import type { SecurityResolver } from "../security";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 import { depthLimit } from "./depthLimit";
 import { errorLoggingPlugin } from "./errorLogging";
 import { formatError } from "./errors";
@@ -24,6 +31,8 @@ import { singleMutationField } from "./singleMutationField";
 export const MAX_DEPTH = 10;
 /** Largest document the parser accepts; also bounds wide queries such as alias floods. */
 export const MAX_TOKENS = 2000;
+/** Room for the ids of the 10,000 records an export preview may pick, and as many it leaves out. */
+const MAX_BODY_BYTES = 1024 * 1024;
 
 /** The origin browsers reach this instance at, for the request they sent. */
 export type PublicOrigin = (request: express.Request) => Promise<string>;
@@ -35,44 +44,66 @@ const CORE_RESOLVERS = { Date: DateScalar, DateTime: DateTimeScalar, JSON: JsonS
 export interface GraphqlApi {
   /** Serves `POST /api/graphql`. */
   router: express.Router;
+  /** Runs one document outside `POST /api/graphql`, with the same limits, checks and logging. */
+  execute: ExecuteGraphql;
   /** Drains in-flight requests and closes the HTTP server. */
   stop(): Promise<void>;
 }
 
-type ReleaseStopRequest = { buildId: string; releaseId: string };
+/** Runs a document as the person `security` carries, answering what GraphQL answers a browser. */
+export type ExecuteGraphql = (operation: {
+  document: DocumentNode;
+  variables: Record<string, unknown>;
+  security: SecurityContext;
+  publicOrigin: string;
+  /** The response a stop the operation asks for waits for. */
+  response: ServerResponse;
+}) => Promise<GraphqlAnswer>;
 
-const releaseStop = Symbol("releaseStop");
-type HttpGraphqlContext = GraphqlContext & {
-  [releaseStop]?: (request: ReleaseStopRequest) => void;
-};
-
-/** Requests graceful stop after the HTTP response for a newly committed release. */
-export function stopAfterReleaseResponse(context: GraphqlContext, request: ReleaseStopRequest) {
-  (context as HttpGraphqlContext)[releaseStop]?.(request);
+export interface GraphqlAnswer {
+  data?: Record<string, unknown> | null;
+  errors?: readonly GraphQLFormattedError[];
 }
 
-/** Builds the schema from the modules' SDL and resolvers and starts Apollo Server. */
-export async function startGraphqlApi(
+const stopRequest = Symbol("stopRequest");
+type HttpGraphqlContext = GraphqlContext & {
+  [stopRequest]?: (request: StopRequest) => void;
+};
+
+/** Requests graceful stop after the HTTP response for a newly committed release or module switch. */
+export function stopAfterResponse(context: GraphqlContext, request: StopRequest) {
+  (context as HttpGraphqlContext)[stopRequest]?.(request);
+}
+
+/** Builds the schema from the modules' SDL and resolvers. */
+export function createSchema(
   manifests: readonly { name: string; typeDefs?: string; resolvers?: Resolvers }[],
+): GraphQLSchema {
+  return requireSessionOutsidePublicFields(
+    makeExecutableSchema({
+      typeDefs: [CORE_TYPE_DEFS, ...manifests.flatMap((manifest) => manifest.typeDefs ?? [])],
+      resolvers: [
+        CORE_RESOLVERS,
+        { Query: { enabledModules: () => manifests.map(({ name }) => ({ id: name })) } },
+        ...manifests.flatMap<Resolvers>((manifest) => manifest.resolvers ?? []),
+      ],
+    }),
+  );
+}
+
+/** Starts Apollo Server on `schema`. */
+export async function startGraphqlApi(
+  schema: GraphQLSchema,
   httpServer: Server,
   logger: Logger,
   resolveSecurity: SecurityResolver,
   publicOrigin: PublicOrigin,
-  requestReleaseStop?: (request: ReleaseStopRequest) => void | Promise<void>,
+  requestStop?: (request: StopRequest) => void | Promise<void>,
   trustedPublicOrigin?: PublicOrigin,
 ): Promise<GraphqlApi> {
-  const stop = requestReleaseStop && releaseStopOf(requestReleaseStop, logger);
+  const stop = requestStop && stopOf(requestStop, logger);
   const apollo = new ApolloServer<GraphqlContext>({
-    schema: requireSessionOutsidePublicFields(
-      makeExecutableSchema({
-        typeDefs: [CORE_TYPE_DEFS, ...manifests.flatMap((manifest) => manifest.typeDefs ?? [])],
-        resolvers: [
-          CORE_RESOLVERS,
-          { Query: { enabledModules: () => manifests.map(({ name }) => ({ id: name })) } },
-          ...manifests.flatMap<Resolvers>((manifest) => manifest.resolvers ?? []),
-        ],
-      }),
-    ),
+    schema,
     parseOptions: { maxTokens: MAX_TOKENS },
     validationRules: [depthLimit(MAX_DEPTH), singleMutationField],
     introspection: false,
@@ -91,12 +122,24 @@ export async function startGraphqlApi(
   return {
     router: express.Router().use(
       "/api/graphql",
-      express.json(),
+      express.json({ limit: MAX_BODY_BYTES }),
       fromRequestTab,
       expressMiddleware(apollo, {
         context: createContext(resolveSecurity, publicOrigin, stop, trustedPublicOrigin),
       }),
     ),
+    execute: async ({ document, variables, security, publicOrigin: origin, response }) => {
+      const context: HttpGraphqlContext = new GraphqlContext(security, () =>
+        Promise.resolve(origin),
+      );
+      if (stop) context[stopRequest] = stopOnceAfter(response, stop);
+      const { body } = await apollo.executeOperation(
+        { query: document, variables },
+        { contextValue: context },
+      );
+      if (body.kind !== "single") throw new Error("GraphQL answered in parts.");
+      return body.singleResult;
+    },
     stop: () => apollo.stop(),
   };
 }
@@ -105,7 +148,7 @@ export async function startGraphqlApi(
 export function createContext(
   resolveSecurity: SecurityResolver,
   publicOrigin: PublicOrigin,
-  requestReleaseStop?: (request: ReleaseStopRequest) => void,
+  requestStop?: (request: StopRequest) => void,
   trustedPublicOrigin?: PublicOrigin,
 ) {
   return async ({
@@ -138,14 +181,7 @@ export function createContext(
           trustedLiveOrigin: () => trustedPublicOrigin?.(req) ?? Promise.resolve(null),
         },
       );
-      if (requestReleaseStop) {
-        let scheduled = false;
-        context[releaseStop] = (request) => {
-          if (scheduled) return;
-          scheduled = true;
-          afterResponse(res, () => requestReleaseStop(request));
-        };
-      }
+      if (requestStop) context[stopRequest] = stopOnceAfter(res, requestStop);
       return context;
     } catch (error) {
       // Apollo reports context failures without a path, which formatError would pass
@@ -156,20 +192,6 @@ export function createContext(
       });
     }
   };
-}
-
-function afterResponse(response: ServerResponse, complete: () => void) {
-  if (response.writableFinished || response.destroyed) {
-    complete();
-    return;
-  }
-  const done = () => {
-    response.off("finish", done);
-    response.off("close", done);
-    complete();
-  };
-  response.once("finish", done);
-  response.once("close", done);
 }
 
 export function graphqlBrowserSession(context: GraphqlContext) {
@@ -188,19 +210,3 @@ class BrowserGraphqlContext extends GraphqlContext {
     super(security, publicOrigin);
   }
 }
-
-/** Asks for the release stop without the request waiting for it; a failure is logged. */
-function releaseStopOf(
-  requestReleaseStop: (request: ReleaseStopRequest) => void | Promise<void>,
-  logger: Logger,
-) {
-  return (request: ReleaseStopRequest) => {
-    void Promise.resolve()
-      .then(() => requestReleaseStop(request))
-      .catch(() => logger.error(request, "Live could not stop after a release request"));
-  };
-}
-
-/** Runs the rest of the request for the tab it names; after the body is read, whose stream would lose it. */
-const fromRequestTab: express.RequestHandler = (request, _response, next) =>
-  fromTab(tabOf(request.get(TAB_HEADER)), next);

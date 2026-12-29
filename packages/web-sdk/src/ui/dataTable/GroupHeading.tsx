@@ -10,13 +10,18 @@ type Props = {
   onToggle: () => void;
 };
 
-/** The heading row that opens a group of rows; a button that hides or shows them. */
+/** The heading row that opens a group of rows; a button that hides or shows them, held under the header while they scroll. */
 export function GroupHeading({ label, rowCount, columnCount, isCollapsed, onToggle }: Props) {
   const Caret = isCollapsed ? CaretRight : CaretDown;
   return (
     // Its toggle's aria-expanded would otherwise give it the darker shade of a row with an open menu.
     <TableRow className="bg-muted/30 hover:bg-muted/30 has-aria-expanded:bg-muted/30">
-      <TableHead scope="colgroup" colSpan={columnCount} className="h-8 px-3">
+      {/* Opaque, so the rows scrolling under it do not show through. */}
+      <TableHead
+        scope="colgroup"
+        colSpan={columnCount}
+        className="sticky top-10 z-[15] h-8 bg-[color-mix(in_oklab,var(--color-muted)_30%,var(--color-card))] px-3"
+      >
         <button
           type="button"
           aria-expanded={!isCollapsed}

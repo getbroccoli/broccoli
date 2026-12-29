@@ -114,8 +114,10 @@ type RecordChangeConnection {
 
 "One record's attachments, and whether the caller may change them."
 type RecordAttachments {
-  "True when the caller may add and delete attachments on the record."
+  "True when the caller may add attachments to the record, and delete them while `keptReason` is null."
   canChange: Boolean!
+  "Why nobody may delete the record's attachments now, as a sentence to show; null when whoever may change them may delete them."
+  keptReason: String
   "The record's attachments, oldest first."
   attachments("Page size, 1 to 10000." first: Int = 50, after: String): RecordAttachmentConnection!
   "Attachments belonging to this record among up to 1000 requested ids. Missing ids are omitted."
@@ -129,6 +131,8 @@ type RecordAttachment {
   name: String!
   sizeBytes: Int!
   mimeType: String!
+  "The SHA-256 of the file's bytes, lowercase hex, so a client can find exact duplicates."
+  sha256: String!
   "True for PDF, PNG and JPEG, which the preview shows inline; the rest download."
   opensInline: Boolean!
   "The relative, same-origin path that downloads the file."
@@ -172,13 +176,16 @@ type Query {
   ): RecordAttachments!
   "The record types that offer a record port and whose records the caller has any read grant on, even when none is readable now."
   recordTypes: [RecordTypeDescription!]!
-  "One page of a type's records the caller may read that meet every filter, by the order's field with empty (null) values last in both directions, then title and id ascending. At most 20 per request. Refused when the type offers no record port or the caller has no read grant on it, and as invalid input, naming the field, a filter on a field not marked filterable or an order on one not marked sortable."
+  "One page of a type's records the caller may read that meet every filter and search word, by the order's field with empty (null) values last in both directions, then title and id ascending. At most 20, with recordGroups, per request. Refused when the type offers no record port or the caller has no read grant on it, and as invalid input, naming the field, a filter on a field not marked filterable, an order on one not marked sortable or a search over 10 words, 1000 characters or invalid text."
   records(
+    "One that recordTypes names, in its exact case, such as acme.fleet.Job."
     recordType: ID!
     "Conditions every record meets, at most 20."
     filter: [RecordFieldFilter!]
     "Only records whose title contains this text literally, ignoring case; at most 1000 characters."
     titleContains: String
+    "Whitespace-separated words; every word must appear, ignoring case as a literal substring, in the title or a field marked searchable. `%`, `_` and `\\` are literal, custom fields are never searched, and at most 10 words and 1000 characters are accepted."
+    search: String
     "A sortable field to sort by first; title then id when absent."
     order: RecordOrder
     "Only these fields in valuesJson; all of them when absent."
@@ -187,13 +194,160 @@ type Query {
     first: Int = 100
     after: String
   ): RecordRowConnection!
+  "How many of a type's records the caller may read that meet every filter and search word hold each value of a groupable field: a choice's groups in its options' order, true before false, people by name, the records without a value last. Refused as records is, and as invalid input, naming field, a field not marked groupable (not_groupable) or one with more than 50 values (too_many_groups)."
+  recordGroups(
+    "One that recordTypes names, in its exact case, such as acme.fleet.Job."
+    recordType: ID!
+    "A field marked groupable."
+    field: String!
+    "Conditions every counted record meets, as records takes them."
+    filter: [RecordFieldFilter!]
+    "Only records whose title contains this text literally, ignoring case."
+    titleContains: String
+    "Whitespace-separated words, as records takes them; every word must appear, ignoring case as a literal substring, in the title or a field marked searchable."
+    search: String
+  ): [RecordGroup!]!
   "The records among these ids the caller may read, each once, in the order first asked; malformed, missing and unreadable ids left out. Refused when the type offers no record port or the caller has no read grant on it."
   recordsByIds(
+    "One that recordTypes names, in its exact case, such as acme.fleet.Job."
     recordType: ID!
     ids: [ID!]!
     "Only these fields in valuesJson; all of them when absent."
     fields: [String!]
   ): [RecordRow!]!
+  "The export formats a type's records go out in and the caller may use, such as the file an accounting app imports; empty when there is none. recordExportPreview shows what a file would hold."
+  recordExportFormats(
+    "A record type without a dot in capitals, such as EMPLOYEE or TIME_OFF; a namespaced one in its exact case, such as acme.fleet.Job."
+    recordType: String!
+  ): [RecordExportFormat!]!
+  "What an export in one format would hold, and what is wrong with it, without making a file or remembering its records. Refused when the caller may not use the format, when a picked record is gone or unreadable, over 10000 records or rows, and as invalid input, naming the format's input, for a missing or malformed answer."
+  recordExportPreview(selection: RecordExportSelection!): RecordExportPreview!
+  "Exports of a type's records in formats the caller may use, newest first, whoever made them. Files are not kept: downloading one again makes it from today's records."
+  pastRecordExports(
+    "A record type without a dot in capitals, such as EMPLOYEE or TIME_OFF; a namespaced one in its exact case, such as acme.fleet.Job."
+    recordType: String!
+    "Page size, 1 to 10000."
+    first: Int = 50
+    after: String
+  ): PastRecordExportConnection!
+}
+
+"A file format one type's records can be exported in."
+type RecordExportFormat {
+  "Its registered name, such as acme.fleet.csv."
+  name: ID!
+  "The name people pick it by, such as Fleet insurer CSV."
+  label: String!
+  "What one row holds, shown after the count of records."
+  summary: String!
+  "What it asks before it can make a file, in the order to ask."
+  inputs: [RecordExportInput!]!
+  "A sentence to show before the download; null for none."
+  note: String
+  "True for a plain list, whose exported records are not remembered."
+  plain: Boolean!
+}
+
+"One question an export format asks."
+type RecordExportInput {
+  "Its key in inputsJson."
+  name: String!
+  label: String!
+  kind: RecordExportInputKind!
+}
+
+enum RecordExportInputKind {
+  "A day, as YYYY-MM-DD."
+  DATE
+}
+
+"The records an export holds and the answers its format needs."
+input RecordExportSelection {
+  "One that recordExportFormats names, in its exact case."
+  format: ID!
+  "An answer to each of the format's inputs by name, such as `{ \"paymentDate\": \"2027-01-29\" }`."
+  inputsJson: JSON
+  "The records to export, at most 10000, in this order; the conditions below pick them when absent."
+  recordIds: [ID!]
+  "Conditions every record meets, as records takes them."
+  filter: [RecordFieldFilter!]
+  "Whitespace-separated words, as records takes them."
+  search: String
+  order: RecordOrder
+  "True to export again the records an earlier export in this format held; they are left out when absent."
+  includeExported: Boolean
+  "Records to leave out, such as those a problem names."
+  leaveOutRecordIds: [ID!]
+}
+
+"What an export would hold."
+type RecordExportPreview {
+  "The records it holds, in the file's order; a download of these recordIds holds nothing else."
+  recordIds: [ID!]!
+  "How many records it holds."
+  recordCount: Int!
+  "How many of the picked records an earlier export in this format held."
+  exportedCount: Int!
+  headers: [String!]!
+  "The first 50 rows, a cell for each header; null is a missing value and empty text one the format leaves empty."
+  rows: [[String]!]!
+  "How many rows the whole file holds."
+  rowCount: Int!
+  "The columns with missing values, and on how many rows."
+  emptyColumns: [RecordExportEmptyColumn!]!
+  problems: [RecordExportProblem!]!
+  "What else the format says about the file, such as the account it pays from."
+  facts: [RecordExportFact!]!
+}
+
+type RecordExportEmptyColumn {
+  header: String!
+  rowCount: Int!
+}
+
+"Something wrong with an export."
+type RecordExportProblem {
+  "A sentence to show."
+  message: String!
+  "The records to leave out to be rid of it; empty when it is about the whole file."
+  recordIds: [ID!]!
+  "True when the file cannot be downloaded until it is solved."
+  blocks: Boolean!
+}
+
+"One thing a format says about the file, with a link to where it is set."
+type RecordExportFact {
+  label: String!
+  text: String!
+  link: RecordExportLink
+}
+
+type RecordExportLink {
+  label: String!
+  "A path in the app."
+  to: String!
+}
+
+"An export someone downloaded."
+type PastRecordExport {
+  id: ID!
+  "The format's registered name."
+  format: ID!
+  "The format's name as people pick it."
+  label: String!
+  recordCount: Int!
+  exportedBy: RecordChangeAuthor!
+  exportedAt: DateTime!
+}
+
+type PastRecordExportEdge {
+  cursor: String!
+  node: PastRecordExport!
+}
+
+type PastRecordExportConnection {
+  edges: [PastRecordExportEdge!]!
+  pageInfo: PageInfo!
 }
 
 type Mutation {
@@ -202,6 +356,12 @@ type Mutation {
 
 "Operations on records of any type that supports them."
 type RecordsMutations {
+  """
+  Creates one record of a type whose module lets Broccoli create its records, from the fields that
+  type takes. Every refused field is named at once; a blank choice starts with its default. Writes
+  the record and one CREATED history line in one transaction, so a refusal leaves nothing behind.
+  """
+  create(input: RecordCreateInput!): RecordCreatePayload!
   """
   Saves one plain field of a module record: it checks the type's editable fields and the caller's
   right to change the record, validates the value by the field's kind, and leaves an unchanged value
@@ -224,7 +384,8 @@ type RecordsMutations {
   clone(input: RecordCloneInput!): RecordClonePayload!
   """
   Deletes one attachment the caller may change the record for; its history keeps the name.
-  An unknown or hidden attachment answers NotFoundError.
+  An unknown or hidden attachment answers NotFoundError; one its record keeps for now answers
+  ConflictError with the reason.
   """
   deleteAttachment(input: RecordAttachmentDeleteInput!): RecordAttachmentDeletePayload!
 }
@@ -242,7 +403,23 @@ type RecordAttachmentDeletePayload {
   error: RecordAttachmentDeleteError
 }
 
-union RecordAttachmentDeleteError = NotFoundError
+union RecordAttachmentDeleteError = NotFoundError | ConflictError
+
+input RecordCreateInput {
+  "A namespaced record type in its exact case, such as acme.fleet.Job."
+  recordType: String!
+  "The new record's values by field name (a money value is MoneyJson, such as `{\"minor\":\"18640\",\"currency\":\"GBP\"}`); a field left out or null is blank."
+  valuesJson: JSON!
+}
+
+type RecordCreatePayload {
+  "The new record; null on failure, and for a person who may add records of the type but not read this one."
+  record: RecordRow
+  "The refusal; null when the record was created."
+  error: RecordCreateError
+}
+
+union RecordCreateError = NotFoundError | ConflictError | InvalidInputError
 
 input RecordSaveFieldInput {
   "A record type without a dot in capitals, such as EMPLOYEE or TIME_OFF; a namespaced one in its exact case, such as acme.fleet.Job."
@@ -250,7 +427,7 @@ input RecordSaveFieldInput {
   recordId: ID!
   "The field's name, one of the type's editable fields."
   field: String!
-  "The new value, as it arrives from a page; null clears a field that is not required."
+  "The new value, as it arrives from a page (a money value is MoneyJson, such as `{\"minor\":\"18640\",\"currency\":\"GBP\"}`); null clears a field that is not required."
   valueJson: JSON
 }
 
@@ -274,7 +451,7 @@ input RecordSaveFieldOfManyInput {
 
 input RecordFieldValueInput {
   recordId: ID!
-  "The new value, as it arrives from a page; null clears a field that is not required."
+  "The new value, as it arrives from a page (a money value is MoneyJson, such as `{\"minor\":\"18640\",\"currency\":\"GBP\"}`); null clears a field that is not required."
   valueJson: JSON
 }
 
@@ -322,6 +499,8 @@ type RecordTypeDescription {
   fields: [FieldDescriptionInfo!]!
   "Whether the caller's grants let them create its records."
   canCreate: Boolean!
+  "Whether the caller may create its records by importing a spreadsheet."
+  canImport: Boolean!
 }
 
 "A field of a record type as screens see it."
@@ -335,12 +514,55 @@ type FieldDescriptionInfo {
   required: Boolean!
   "The option id a blank form starts a choice field with; null when none."
   default: String
-  "The ISO 4217 currency a number field's value is money in; null when it is not money."
+  "The most characters a text or Markdown field takes; null when it has no limit."
+  maxLength: Int
+  "The least a number or money field takes, a money one in whole units of its currency; null when it has no limit."
+  min: Float
+  "The most a number or money field takes, a money one in whole units of its currency; null when it has no limit."
+  max: Float
+  "Whether a number field takes whole numbers only."
+  integer: Boolean!
+  "The ISO 4217 currency a number field's value is in, or the currency a new money value starts in: the fixed ISO code, the current company currency for one that follows it, or null when no default is configured."
   currency: String
+  "Whether a money value accepts any supported currency. True with the company default or no default, false for fixed money and number fields."
+  anyCurrency: Boolean!
   "The record type a link field points at; null for other kinds."
   to: ID
   filterable: Boolean!
   sortable: Boolean!
+  "Whether a record list's word search reads this field beside the title."
+  searchable: Boolean!
+  "Whether a list may group its records by this field's values."
+  groupable: Boolean!
+  "The path a read-only formula field reads, a link field, a dot, then the linked record's field; null for a stored field."
+  formula: String
+  "Shows the field only while another field of the record holds one of these values; null shows it always."
+  shownWhen: FieldShownWhen
+  "How a date before today reads; null for other fields and for a date that stays plain."
+  pastTone: FieldPastTone
+}
+
+"A field shows only while the named field of the same record holds one of these values; hidden values are kept."
+type FieldShownWhen {
+  "The choice or link field that decides, such as `custom.rightToWork`."
+  field: ID!
+  "Option ids for a choice, record ids for a link."
+  values: [ID!]!
+}
+
+"One value of a field among the records that meet a list's filters, and how many hold it."
+type RecordGroup {
+  "The value the group's records hold, as a filter's equalsJson takes it; null for the records without one."
+  valueJson: JSON
+  count: Int!
+  "A person group's full name; null for other kinds and for the records without one."
+  label: String
+}
+
+"How a date before today reads. Today and later stay plain."
+enum FieldPastTone {
+  "Red."
+  NEGATIVE
 }
 
 "How a choice option reads in colour."
@@ -351,11 +573,13 @@ enum FieldOptionTone {
   NEUTRAL
 }
 
-"How a field's value is stored: a person holds an employee id, people hold several, a link a record id, and Markdown is text screens show formatted."
+"How a field's value travels over GraphQL: a person holds an employee id, people hold several, a link a record id, money holds a MoneyJson object (signed 64-bit minor units as decimal text and the currency's ISO 4217 code), Markdown is text screens show formatted, and a date-time is an ISO 8601 instant string in UTC on the wire, shown in the browser's time zone as its local date in lists and as the local date and time to the minute on hover, in details and in history."
 enum FieldKind {
   TEXT
   NUMBER
+  MONEY
   DATE
+  DATETIME
   BOOLEAN
   CHOICE
   PERSON
@@ -370,6 +594,10 @@ type FieldOption {
   label: String!
   "How the option reads in colour; null when it shows as plain text."
   tone: FieldOptionTone
+  "A Phosphor icon name shown before the label; null when the option has none."
+  icon: String
+  "False for an option records may still hold but nobody can pick any more."
+  active: Boolean!
 }
 
 "A record as screens see it."
@@ -377,8 +605,10 @@ type RecordRow implements AnyRecord {
   id: ID!
   recordType: ID!
   title: String!
-  "The values of the fields asked for, by field name, each in its kind's stored form; null when empty."
+  "The values of the fields asked for, by field name, each in its kind's wire form (a money value is MoneyJson, such as `{\"minor\":\"18640\",\"currency\":\"GBP\"}`); null when empty."
   valuesJson: JSON!
+  "The fields among `valuesJson` that are null because the caller may not read them, not because they are empty: a form must neither show nor save them."
+  hiddenFields: [String!]!
   "Changes to this record, newest first."
   history("Page size, 1 to 10000." first: Int = 50, after: String): RecordChangeConnection!
   access: RecordAccess!
@@ -394,12 +624,14 @@ type RecordRowEdge {
 type RecordRowConnection {
   edges: [RecordRowEdge!]!
   pageInfo: PageInfo!
+  "How many records the caller may read that meet the list's conditions, not just this page; null when the record type's port has no count."
+  totalCount: Int
 }
 
 """
 A condition on one field marked filterable, holding exactly one non-null operator, or one or both
-range bounds. Values are in the stored form of the field's kind; to match a field without a value,
-use isEmpty.
+range bounds. Values use the field kind's wire form. Use isEmpty to match a field without a value.
+Money equality and membership compare currency and minor units, and each membership list uses one currency.
 """
 input RecordFieldFilter {
   field: String!
@@ -407,11 +639,13 @@ input RecordFieldFilter {
   equalsJson: JSON
   "Equal to one of these values, at most 100."
   inJson: [JSON!]
+  "Not equal to any of these values, at most 100; a null field matches and an empty list adds no restriction. For labels, a record carrying any listed label is excluded, and unlabelled records match."
+  notInJson: [JSON!]
   "Without a value (null) when true, with one when false."
   isEmpty: Boolean
-  "A number or date at least this; with toJson, a range including both ends."
+  "A number, date or MoneyJson value at least this; with toJson, a range including both ends; money bounds share one currency."
   fromJson: JSON
-  "A number or date at most this."
+  "A number, date or MoneyJson value at most this."
   toJson: JSON
   "Text containing this literally, ignoring case; at most 1000 characters."
   contains: String

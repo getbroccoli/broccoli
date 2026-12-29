@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { fleet, garage } from "#test/support";
 
+import { appMenuOf } from "./appMenu";
 import { type AppPageModule, checkAppPages } from "./checkAppPages";
 
 const jobs = {
@@ -68,6 +69,9 @@ const job = {
 } satisfies AppPageDeclaration;
 
 const renameJob = { params: z.object({}), run: () => Promise.resolve() };
+const permissions = {
+  profiles: [{ key: "acme.fleet.HR", label: "HR", description: "Sees the HR page.", grants: [] }],
+};
 
 function fleetPages(
   appPages: readonly AppPageDeclaration[] = [jobs, job],
@@ -148,6 +152,64 @@ it("refuses a menu entry on a page with params", () => {
   );
 });
 
+it("keeps a menu entry whose requiresProfile the module declares", () => {
+  const menu = { ...jobs.menu, requiresProfile: "HR" };
+  const gated = { ...jobs, menu };
+
+  const pages = checkAppPages([fleetPages([gated, job], { permissions })]);
+
+  expect(appMenuOf(pages)).toEqual([
+    { ...menu, path: "/jobs", moduleId: "acme.fleet", tabPages: [] },
+  ]);
+});
+
+it("keeps a menu entry that still names the retired management section, without the section", () => {
+  const menu = { ...jobs.menu, requiresProfile: "HR" };
+  const gated = { ...jobs, menu: { ...menu, section: "MANAGEMENT" as const } };
+
+  const pages = checkAppPages([fleetPages([gated, job], { permissions })]);
+
+  expect(appMenuOf(pages)).toEqual([
+    { ...menu, path: "/jobs", moduleId: "acme.fleet", tabPages: [] },
+  ]);
+});
+
+it("refuses an array for a management menu entry's requiresProfile", () => {
+  const menu = {
+    ...jobs.menu,
+    section: "MANAGEMENT" as const,
+    requiresProfile: ["HR"] as unknown as string,
+  };
+
+  expect(() => checkAppPages([fleetPages([{ ...jobs, menu }, job], { permissions })])).toThrow(
+    "has a menu entry with a non-string requiresProfile",
+  );
+});
+
+it("refuses a management menu entry without requiresProfile", () => {
+  const managed = { ...jobs, menu: { ...jobs.menu, section: "MANAGEMENT" as const } };
+
+  expect(refusal(fleetPages([managed, job]))).toBe(
+    "Module acme.fleet: page /jobs has a menu entry in section MANAGEMENT without requiresProfile.",
+  );
+});
+
+it("refuses a menu entry in an unknown section", () => {
+  const menu = { ...jobs.menu, section: "SIDEBAR" as "MAIN" };
+
+  expect(refusal(fleetPages([{ ...jobs, menu }, job]))).toBe(
+    "Module acme.fleet: page /jobs has a menu entry whose section is not MAIN or MANAGEMENT.",
+  );
+});
+
+it("refuses a management menu entry requiring a profile the module does not declare", () => {
+  const menu = { ...jobs.menu, section: "MANAGEMENT" as const, requiresProfile: "Manager" };
+
+  expect(refusal(fleetPages([{ ...jobs, menu }, job], { permissions }))).toBe(
+    "Module acme.fleet: page /jobs has a menu entry whose requiresProfile does not name a profile declared by the module.",
+  );
+});
+
 it("reports every refused page", () => {
   const framed = { ...jobs, frame: "full" as "app" };
   const listed = { ...job, menu: { label: "Job", position: 1 } };
@@ -161,6 +223,19 @@ it("reports every refused page", () => {
 it("refuses a blank menu label", () => {
   expect(refusal(fleetPages([{ ...jobs, menu: { label: " ", position: 1 } }, job]))).toBe(
     "Module acme.fleet: page /jobs has a blank menu label.",
+  );
+});
+
+it("refuses a menu entry with a non-string label", () => {
+  const menu = {
+    ...jobs.menu,
+    label: 42 as unknown as string,
+    section: "MANAGEMENT" as const,
+    requiresProfile: "HR",
+  };
+
+  expect(refusal(fleetPages([{ ...jobs, menu }, job], { permissions }))).toBe(
+    "Module acme.fleet: page /jobs has a menu entry with a non-string label.",
   );
 });
 

@@ -10,8 +10,8 @@ import {
 } from "./tableColumns";
 
 /**
- * A table's column choice, kept in the browser per person and table. Without a table id or a
- * known person nothing is saved; a browser that refuses storage just forgets the choice.
+ * A table's column choice, kept in the browser per person and table. Without a table id
+ * or a known person nothing is saved; a browser that refuses storage just forgets the change.
  */
 export function useSavedColumns(tableId: string | undefined, ids: string[]) {
   const userId = useOptionalViewer()?.id;

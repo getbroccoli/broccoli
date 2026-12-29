@@ -4,3 +4,13 @@ query PeopleDepartments {
     name
   }
 }
+
+query PeopleDepartmentGroups($filter: EmployeeFilter) {
+  employeeDepartmentGroups(filter: $filter) {
+    department {
+      id
+      name
+    }
+    count
+  }
+}

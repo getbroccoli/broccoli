@@ -10,21 +10,36 @@ import {
   employmentTermsParts,
   personCacheParts,
   personHistoryParts,
+  personRemovalParts,
   personTabs,
 } from "@/features/employees";
 import { agentParts } from "@/features/mcpAgents";
 import { historyCauses } from "@/features/records";
 import { termsSettingsParts } from "@/features/settings";
 import { setupParts } from "@/features/setup";
+import { approvalPreviews } from "@/features/tasks";
 import { todayCards } from "@/features/today";
 import { appMenuItems, settingsMenuItems } from "@/shell";
 
 /**
- * Adds each definition's parts to the app's extension points, in the definitions' order; two
- * definitions with one id, a person tab the panel already has, or one built for another web SDK,
- * are refused before any part is added.
+ * Adds each definition's parts to the app's extension points, in the definitions' order, once
+ * `checkWebModules` passes them all.
  */
 export function addWebModules(definitions: readonly WebModuleDefinition[]): void {
+  checkWebModules(definitions);
+  for (const { id, parts } of definitions) {
+    for (const key of Object.keys(EXTENSION_POINTS) as (keyof Parts)[]) {
+      const part = parts[key];
+      if (part !== undefined) addPart(key, id, part);
+    }
+  }
+}
+
+/**
+ * Refuses two definitions with one id, a person tab the panel already has, or one built for
+ * another web SDK.
+ */
+export function checkWebModules(definitions: readonly WebModuleDefinition[]): void {
   const ids = definitions.map(({ id }) => id);
   const duplicate = ids.find((id, index) => ids.indexOf(id) !== index);
   if (duplicate !== undefined) {
@@ -40,12 +55,6 @@ export function addWebModules(definitions: readonly WebModuleDefinition[]): void
   }
   checkNoLegacyPersonOverview(definitions);
   checkPersonTabIds(definitions);
-  for (const { id, parts } of definitions) {
-    for (const key of Object.keys(EXTENSION_POINTS) as (keyof Parts)[]) {
-      const part = parts[key];
-      if (part !== undefined) addPart(key, id, part);
-    }
-  }
 }
 
 /**
@@ -85,6 +94,7 @@ const EXTENSION_POINTS: {
   appMenu: appMenuItems,
   settingsMenu: settingsMenuItems,
   personTabs,
+  personRemoval: personRemovalParts,
   personCache: personCacheParts,
   personHistory: personHistoryParts,
   employmentTerms: employmentTermsParts,
@@ -93,6 +103,7 @@ const EXTENSION_POINTS: {
   today: todayCards,
   setup: setupParts,
   agent: agentParts,
+  approvalPreviews,
 };
 
 function addPart<Key extends keyof Parts>(key: Key, moduleId: string, part: Parts[Key]): void {

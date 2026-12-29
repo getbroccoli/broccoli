@@ -7,12 +7,7 @@ import { type Auth, type AuthSource } from "../../auth";
 import { type Permissions, resolveUserSecurity } from "../../instance";
 import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 import type { AgentConnectionService, AgentTokenService } from "../app";
-import {
-  AGENT_TOKEN_CLIENT_ID,
-  agentResourceOf,
-  isAgentTokenSecret,
-  scopesOfAccess,
-} from "../domain";
+import { AGENT_TOKEN_CLIENT_ID, agentResourceOf, isAgentTokenSecret, scopesOf } from "../domain";
 
 /** Who an agent's call acts as, which agent it is, what it was allowed and the areas it reaches. */
 export type AgentSecurity =
@@ -156,7 +151,7 @@ async function asToken(
   if (!used) {
     return { refusal: "INVALID_TOKEN" };
   }
-  const scopes = new Set(scopesOfAccess(used.access));
+  const scopes = new Set(scopesOf(used));
   const security = await resolveUserSecurity(orm, permissions, {
     id: used.userId,
     email: used.email,

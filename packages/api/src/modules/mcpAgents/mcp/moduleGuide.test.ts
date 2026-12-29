@@ -32,3 +32,9 @@ it("gives the address of the whole module guide", () => {
 
   expect(start).toContain("https://acme.example.com/api/module-guide");
 });
+
+it("names the scaffold command with this build's versions", () => {
+  expect(MODULE_GUIDE).toContain("npm create @getbroccoli/module@latest");
+  expect(MODULE_GUIDE).toContain(`--sdk ${SDK_VERSION}`);
+  expect(MODULE_GUIDE).toContain(`--web-sdk ${webSdkPackage.version}`);
+});

@@ -9,6 +9,7 @@ import {
   LABEL_TEST_RECORD_TYPE as recordType,
   recordHistory,
   recordsHandle,
+  securityForWrite,
   signedIn,
   test,
   type TestSeed,
@@ -37,7 +38,13 @@ test("lets the record's editor assign labels when the type has no editable field
     },
   };
   const records = recordsHandle(orm, recordTypes);
-  const labels = createLabelService({ orm, recordTypes, logger: createLogger("silent"), transact });
+  const labels = createLabelService({
+    orm,
+    recordTypes,
+    logger: createLogger("silent"),
+    transact,
+    securityForWrite,
+  });
   const bug = await labels.create(await seed.owner(), { name: "Bug" });
 
   await records.setLabels(editor, recordType, recordId, [bug.id]);

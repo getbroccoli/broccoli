@@ -1,0 +1,1 @@
+CREATE INDEX "list_views_user_list_created_idx" ON "list_views" USING btree ("user_id","list_id","created_at","id");

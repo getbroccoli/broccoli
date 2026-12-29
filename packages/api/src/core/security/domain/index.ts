@@ -1,5 +1,14 @@
 export { assembleProfiles, type GrantableField } from "./assembleProfiles";
-export { declaredOperations, type DeclaredOperation } from "./declaredOperations";
+export {
+  isModuleCoreGrant,
+  MODULE_GRANTABLE_CORE_OBJECTS,
+  withoutRemovedCoreGrants,
+} from "./moduleCoreGrants";
+export {
+  declaredOperations,
+  type DeclaredOperation,
+  type GrantingModule,
+} from "./declaredOperations";
 export {
   builtInChanges,
   effectiveGrants,
@@ -14,4 +23,7 @@ export {
   type StoredGrant,
 } from "./customGrants";
 export { parseGiveableProfiles, type GiveableProfiles } from "./giveableProfiles";
+export { mayUseProfilesOf } from "./mayUseProfilesOf";
+export { canonicalOnlyRecords, onlyRecordsKey } from "./onlyRecords";
+export type { PermissionObjectProperty } from "./permissionObjectProperty";
 export { customProfileKey, isCustomProfileKey } from "./profileKeys";

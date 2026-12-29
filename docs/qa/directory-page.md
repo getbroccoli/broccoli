@@ -7,16 +7,31 @@ A manual check of the People page against a development stack.
 1. Start the stack and create the owner as in [QA setup](setup.md).
 2. Setup always leaves people behind. For the empty state "No people yet", delete them with `docker compose exec postgres psql -U broccoli -c 'DELETE FROM employees'`.
 3. Add about 60 employees, including Ana, Ben and Carl, leaving some without a job title or start date.
-4. Add two departments in Settings › Departments, give a few people one on their panels, and give one of them a manager.
+4. Add two departments in Settings › People › Departments, give a few people one on their panels, and give one of them a manager.
 5. Add a custom profile HR in Settings › Permissions with Everyone › View on People. Invite Ana and Ben and copy their links, join as Ana in a private window, leave Ben pending and Carl without an invite.
 
 ## List and paging
 
-- [ ] `/people` shows 50 people in name order, each with an avatar (initials when there is none), email link, job title, department, manager and start date as DD/MM/YYYY ("04/03/2024" regardless of browser language; "—" when missing).
+- [ ] `/people` shows 50 people in name order, each with an avatar (initials when there is none), email link, job title, department, manager and start date such as "4 Mar 2024" (regardless of browser language; "—" when missing).
 - [ ] The Department column shows the department's name as a chip in that department's colour; "—" without one. The Manager column shows the manager's full name; "—" without one.
 - [ ] "Next page" shows the rest; it is disabled on the last page, and "First page" is disabled on the first.
 - [ ] Reload keeps the page; the browser Back button returns to the previous page.
 - [ ] With 50 people or fewer the footer is hidden.
+
+## Add person
+
+- [ ] As the owner, "Add person" is right of the title, also when nobody is listed. Someone whose profiles don't let them add people, and the owner while acting as someone, don't see it.
+- [ ] It asks for first name, last name, work email, job title and start date (picked from a calendar; both optional), and an optional location when Settings › People › Locations has any. Adding opens the new person's panel, and the list shows them.
+- [ ] Adding someone at a location with its own employment terms puts them on those terms from their start; without a location they get the default terms.
+- [ ] An email another person has says "Another person has this email." under Work email and keeps what was typed, with that field focused; nobody is added or invited.
+- [ ] With email set up, "Invite them to sign in" is on, Permissions lists the same choices as the invite dialog, and the button reads "Add and send invite". It adds the person, toasts "Invite sent" and opens their panel, which shows Pending; ticked permissions apply once they join.
+- [ ] With "No email" in Settings, the button reads "Add and create link". It shows "Invite link for <name>" with Copy link, reached by keyboard straight away; Done or Close opens their panel.
+- [ ] Switching the invite off hides Permissions and the button reads "Add person"; the panel shows Not invited and Send invite.
+- [ ] When the invite request fails after the person was added, a toast says so (and to choose the permissions again, when any were ticked), their panel opens and Send invite there works; adding them is not repeated.
+- [ ] Adding someone whose email already has an account says no invite was created, and that the permissions weren't given when any were ticked.
+- [ ] When adding fails, "Couldn’t add this person. Try again." shows above the buttons without scrolling, also at 390px, and keeps what was typed, with the button focused to try again. While it saves, nothing in the form can change.
+- [ ] In the sample company, and for someone who may add people but not manage the workspace, there is no invite switch and the button reads "Add person".
+- [ ] At 390px wide the names stack and the whole form can be reached.
 
 ## Sort and search
 
@@ -32,8 +47,8 @@ A manual check of the People page against a development stack.
 - [ ] Type in a new Job title chip, immediately switch to “is empty”, then switch back to “contains”. The discarded text stays empty.
 - [ ] The toolbar is one row in the table's card: the "Filter…" pill on the left; Diagram, Sort, Columns and "…" on the right. Column headers are uppercase.
 - [ ] Typing in Filter… offers "Find “…” in people" first; picking it filters by first name, last name, full name or email, ignoring case, adds a “…” chip, puts `q` in the URL and goes back to the first page. The chip's remove button and Clear both drop it.
-- [ ] Sort shows "Sort · 1" while a column sorts; picking a column and Descending matches the header caret and the URL.
-- [ ] "…" has Reset columns, which restores hidden and moved columns.
+- [ ] Sort shows the sorted column and its direction, such as "Sort · Name ↑"; picking a column and Descending matches the header caret and the URL.
+- [ ] "…" has Export CSV and Reset columns. Export CSV downloads everyone the filter, search and order match, with their built-in fields and the custom fields you may read. Reset columns restores hidden and moved columns.
 - [ ] A search without matches shows "No people match “…”"; "Clear search" empties the search and the URL.
 
 ## Diagram
@@ -57,15 +72,15 @@ As an admin holding `MANAGE_PERMISSIONS`, with Ana joined, Ben invited and Carl 
 - [ ] Ticking Ana and Ben shows "Give permissions" beside "Set manager"; it opens "Permissions" with Admin, then HR, each with its description, and "Apply" is disabled until a profile is ticked.
 - [ ] Ticking HR and Apply toasts "Permissions given to 2 people.", clears the selection, lists HR on Ana's Permissions with "changed permissions Employee → Employee, HR" in her History, and writes the same change to Ben's open invite.
 - [ ] Ben opens the invite link he already had and joins: his Permissions reads Employee, HR, and HR's Who has it lists him with "Given by you on <today>".
-- [ ] Giving HR to Ana and Ben again toasts "Permissions given to nobody. 2 people already had them." and changes nothing.
-- [ ] Ticking the workspace owner and Carl and giving HR toasts "Permissions given to nobody. The owner keeps their own: <owner>. Not invited yet: Carl." and changes neither.
+- [ ] Giving HR to Ana and Ben again toasts "No permissions changed. 2 people already had them." and changes nothing.
+- [ ] Ticking the workspace owner and Carl and giving HR toasts "No permissions changed. The owner keeps their own: <owner>. Not invited yet: Carl." and changes neither.
 - [ ] Signed in as Ana, People has no checkboxes and so no Give permissions; the same holds while the admin acts as Ana.
 - [ ] Checking a row swaps the toolbar for the bulk bar in the same place: the count, its actions, then Clear at the right.
 - [ ] At phone width the bulk bar wraps with Give permissions reachable, and its popover fits the screen.
 
 ## Change terms
 
-As an admin, with terms "Scotland" added in Settings › Employment terms (the demo works too; it shows no "Invite"):
+As an admin, with terms "Scotland" added in Settings › People › Employment terms (the demo works too; it shows no "Invite"):
 
 - [ ] Ticking three people shows "Change terms" beside "Set manager"; it opens "Change terms for 3 people" with Terms, Applies from (today; nothing before 1 January this year) and "Earlier days stay on their terms."
 - [ ] Picking Scotland reads "Saving moves 3 people to Scotland from <today>." with Cancel and "Change terms".
@@ -83,7 +98,7 @@ As an admin, with terms "Scotland" added in Settings › Employment terms (the d
 
 ## Reset setup
 
-1. On a finished setup, as the owner, open Settings, then "Workspace" under System, and choose "Reset setup" in "Danger zone", then "Cancel": nothing changes.
+1. On a finished setup, as the owner, open Settings, then "Workspace", and choose "Reset setup" in "Danger zone", then "Cancel": nothing changes.
 2. Choose "Reset setup" again and confirm.
 
 - [ ] The dialog reads "Reset setup?" and says everyone in the directory is deleted and setup starts again.

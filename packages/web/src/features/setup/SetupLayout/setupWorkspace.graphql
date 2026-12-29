@@ -2,6 +2,7 @@ query SetupWorkspace {
   company {
     id
     name
+    suggestedName
     logoUrl
   }
 }

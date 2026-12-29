@@ -1,14 +1,19 @@
 import { ApplicationError, invalidInput, parseUuid } from "@getbroccoli/sdk";
 import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import {
+  type Connection,
+  type ListArgs,
+  type Orm,
+  type PageArgs,
+  paginate,
+} from "@getbroccoli/sdk/db";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
-import type { Connection, PageArgs } from "@getbroccoli/sdk/db";
 import type { Employee } from "@getbroccoli/sdk/employees";
-import type { HistoryLine } from "@getbroccoli/sdk/records";
+import type { HistoryLine, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import type { CustomField, CustomFields } from "../../../core/customFields";
 import { createFileStorageService, type StoredFile } from "../../../core/files";
-import { type ListArgs, paginate } from "@getbroccoli/sdk/db";
 import { parseSearch } from "../../../core/pagination";
 import {
   assertRecordFilterCount,
@@ -16,14 +21,17 @@ import {
   type RecordFieldFilterInput,
 } from "../../../core/records";
 import {
+  type DepartmentCount,
+  type EmployeeFilterQuery,
   employeeRepository,
   findEmployeeNamesByUserIds,
   employeeSortValues,
   employmentRepository,
 } from "../db";
-import type { EmployeeOrder, EmployeeOrderField } from "../domain";
+import { type EmployeeOrder, type EmployeeOrderField, employmentDatesOf } from "../domain";
 import { isBuiltInEmployeeFilter, parseEmployeeConditions } from "./parseEmployeeConditions";
 import { employeeRecordType } from "./employeeRecordType";
+import { withReadableEndDate } from "./withReadableEndDate";
 import { requireEmployeeRead } from "./requireEmployeeRead";
 
 const fileStorage = createFileStorageService();
@@ -48,6 +56,8 @@ export interface EmployeeReadService {
   readEmployee: (ctx: SecurityContext, id: string) => Promise<Employee | null>;
   /** The signed-in user's own employee; null for a user without one, such as the owner. */
   readMyEmployee: (ctx: SecurityContext) => Promise<Employee | null>;
+  /** Whether the caller may add people, as `createEmployee` checks. */
+  canCreateEmployee: (ctx: SecurityContext) => Promise<boolean>;
   /** The employees the caller may read, sorted by name unless ordered otherwise and filtered, one page at a time. */
   listEmployees: (ctx: SecurityContext, args: EmployeeListArgs) => Promise<Connection<Employee>>;
   /** Each employee among these ids, by id; left out when there is none or the caller may not read them. */
@@ -55,6 +65,14 @@ export interface EmployeeReadService {
     ctx: SecurityContext,
     employeeIds: readonly string[],
   ) => Promise<Map<string, Employee>>;
+  /**
+   * How many of the employees `listEmployees` would list with this filter are in each department,
+   * by department name ignoring case, with the employees in none last.
+   */
+  countByDepartment: (
+    ctx: SecurityContext,
+    filter: EmployeeListArgs["filter"],
+  ) => Promise<DepartmentCount[]>;
   /** How many people the instance has, for counts shown beside assignments; needs a read of every employee. */
   countPeople: (ctx: SecurityContext) => Promise<number>;
   /**
@@ -70,6 +88,16 @@ export interface EmployeeReadService {
     ctx: SecurityContext,
     employeeIds: readonly string[],
   ) => Promise<Map<string, CalendarDate | null>>;
+  /** Each employee's leaving day, the end of their latest employment, by the id asked for; see `Employees.readLeavingDates`. */
+  readLeavingDates: (
+    ctx: SecurityContext,
+    employeeIds: readonly string[],
+  ) => Promise<Map<string, CalendarDate>>;
+  /** `readLeavingDates`, only for the people whose end date `withReadableEndDate` lets the caller see. */
+  readEndDates: (
+    ctx: SecurityContext,
+    employeeIds: readonly string[],
+  ) => Promise<Map<string, CalendarDate>>;
   /** An employee's history, newest first, also after the employee is deleted; read as `recordHistory` reads it. */
   readEmployeeHistory: (
     ctx: SecurityContext,
@@ -83,13 +111,55 @@ export interface EmployeeReadService {
 export function createEmployeeReadService({
   orm,
   customFields,
+  recordTypes = () => ({ employee: employeeRecordType(orm) }),
 }: Pick<ModuleDependencies, "orm"> & {
   /** The custom fields the list filters and sorts by; without them, it refuses every one. */
   customFields?: CustomFields;
+  /** Every record type a history line may name; without them, no history tells of a document. */
+  recordTypes?: () => RecordTypeRegistry;
 }): EmployeeReadService {
   const employees = employeeRepository(orm);
-  const history = createRecordHistoryReaderService(orm, { employee: employeeRecordType(orm) });
+
+  /** The list's filters as the repository takes them, and the custom fields they and a sort need. */
+  async function filterQuery(
+    ctx: SecurityContext,
+    filter: EmployeeListArgs["filter"],
+    sortsByCustomField: boolean,
+  ): Promise<{ filters: EmployeeFilterQuery; fields: readonly CustomField[] }> {
+    const scope = await requireEmployeeRead(ctx);
+    const askedPermissionProfile = filter?.permissionProfile;
+    if (askedPermissionProfile != null) {
+      ctx.requireOwnIdentity();
+      ctx.require("MANAGE_PERMISSIONS");
+    }
+    const fieldFilters = filter?.fields ?? [];
+    assertRecordFilterCount(fieldFilters);
+    const fields =
+      sortsByCustomField || fieldFilters.some(({ field }) => !isBuiltInEmployeeFilter(field))
+        ? ((await customFields?.readableCustomFields(ctx, "employee", scope)) ?? [])
+        : [];
+    const conditions = await parseEmployeeConditions(
+      orm,
+      fieldFilters,
+      fields,
+      ctx.user?.employeeId ?? null,
+    );
+    return {
+      filters: {
+        search: parseSearch(filter?.search),
+        scope,
+        permissionProfile: askedPermissionProfile ?? undefined,
+        conditions,
+      },
+      fields,
+    };
+  }
+
   return {
+    async canCreateEmployee(ctx) {
+      return (await ctx.recordScope("employee", "create")) === "all";
+    },
+
     async readEmployee(ctx, id) {
       const employeeId = parseUuid(id);
       if (!employeeId) {
@@ -109,43 +179,20 @@ export function createEmployeeReadService({
       return employeeId ? employees.findById(employeeId) : null;
     },
     async listEmployees(ctx, { filter, ...listArgs }) {
-      const scope = await requireEmployeeRead(ctx);
-      const search = parseSearch(filter?.search);
-      const askedPermissionProfile = filter?.permissionProfile;
-      if (askedPermissionProfile != null) {
-        ctx.requireOwnIdentity();
-        ctx.require("MANAGE_PERMISSIONS");
-      }
-      const permissionProfile = askedPermissionProfile ?? undefined;
-      const filters = filter?.fields ?? [];
-      assertRecordFilterCount(filters);
       const sortsByCustomField = listArgs.orderBy?.field === "CUSTOM_FIELD";
-      const fields =
-        sortsByCustomField || filters.some(({ field }) => !isBuiltInEmployeeFilter(field))
-          ? ((await customFields?.readableCustomFields(ctx, "employee", scope)) ?? [])
-          : [];
-      const conditions = await parseEmployeeConditions(
-        orm,
-        filters,
-        fields,
-        ctx.user?.employeeId ?? null,
-      );
+      const { fields, filters } = await filterQuery(ctx, filter, sortsByCustomField);
       const sortField = sortsByCustomField
         ? parseOrderField(fields, listArgs.orderBy?.customFieldId)
         : null;
       return paginate(listArgs, {
         order: DEFAULT_ORDER,
         keysetValues: employeeSortValues(sortField),
-        fetch: (query) =>
-          employees.findPage({
-            ...query,
-            search,
-            scope,
-            permissionProfile,
-            conditions,
-            sortField,
-          }),
+        fetch: (query) => employees.findPage({ ...query, ...filters, sortField }),
       });
+    },
+    async countByDepartment(ctx, filter) {
+      const { filters } = await filterQuery(ctx, filter, false);
+      return employees.countByDepartment(filters);
     },
     async readEmployees(ctx, employeeIds) {
       const scope = await ctx.recordScope("employee", "read");
@@ -173,8 +220,18 @@ export function createEmployeeReadService({
         ),
       );
     },
+    readLeavingDates: (ctx, employeeIds) => readLeavingDates(ctx, orm, employeeIds),
+    async readEndDates(ctx, employeeIds) {
+      const readable = await withReadableEndDate(ctx, orm, employeeIds);
+      return readLeavingDates(ctx, orm, [...readable]);
+    },
     readEmployeeHistory: (ctx, employeeId, args) =>
-      history.readHistory(ctx, "employee", employeeId, args),
+      createRecordHistoryReaderService(orm, recordTypes()).readHistory(
+        ctx,
+        "employee",
+        employeeId,
+        args,
+      ),
     async readAvatar(ctx, fileId) {
       const id = parseUuid(fileId);
       const employeeIds = id ? await employees.findIdsByAvatar(id) : [];
@@ -190,6 +247,25 @@ export function createEmployeeReadService({
       return fileStorage.readFile(orm, id);
     },
   };
+}
+
+async function readLeavingDates(
+  ctx: SecurityContext,
+  orm: Orm,
+  employeeIds: readonly string[],
+): Promise<Map<string, CalendarDate>> {
+  const scope = await ctx.recordScope("employee", "read");
+  const asked = employeeIds.flatMap((askedId) => {
+    const id = parseUuid(askedId);
+    return id && isInRecordScope(scope, id) ? [{ askedId, id }] : [];
+  });
+  const periods = await employmentRepository(orm).findPeriods(asked.map(({ id }) => id));
+  return new Map(
+    asked.flatMap(({ askedId, id }) => {
+      const { endDate } = employmentDatesOf(periods.get(id) ?? []);
+      return endDate ? [[askedId, endDate] as const] : [];
+    }),
+  );
 }
 
 const DEFAULT_ORDER: EmployeeOrder = { field: "NAME", direction: "ASC" };

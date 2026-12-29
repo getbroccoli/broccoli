@@ -7,7 +7,7 @@ import { parseLocationName } from "@getbroccoli/sdk/employees";
 
 import { createRecordHistoryService } from "../../../core/records";
 import { locationRepository, termsRepository } from "../db";
-import { type Location, LocationNameTakenError } from "../domain";
+import { type Location } from "../domain";
 import { requireEmployeeRead } from "./requireEmployeeRead";
 
 /** A location with how many people are in it now, and the terms its new people start on. */
@@ -64,22 +64,20 @@ export function createLocationService({
     async createLocation(ctx, input) {
       ctx.require("MANAGE_WORKSPACE");
       const name = parseLocationName(input.name);
-      const { location, termsId } = await refuseTakenName(() =>
-        transact(async (tx) => {
-          const termsId = await requireTerms(tx, input.termsId ?? null);
-          const location = await locationRepository(tx).insert(name, termsId);
-          await recordHistory.appendEdits(ctx, tx, "location", "CREATED", [
-            {
-              recordId: location.id,
-              changes: [
-                { field: "name", oldValue: null, newValue: name },
-                { field: "termsId", oldValue: null, newValue: termsId },
-              ],
-            },
-          ]);
-          return { location, termsId };
-        }),
-      );
+      const { location, termsId } = await transact(async (tx) => {
+        const termsId = await requireTerms(tx, input.termsId ?? null);
+        const location = await locationRepository(tx).insert(name, termsId);
+        await recordHistory.appendEdits(ctx, tx, "location", "CREATED", [
+          {
+            recordId: location.id,
+            changes: [
+              { field: "name", oldValue: null, newValue: name },
+              { field: "termsId", oldValue: null, newValue: termsId },
+            ],
+          },
+        ]);
+        return { location, termsId };
+      });
       logger.info({ locationId: location.id, termsId }, "Added a location");
       return location;
     },
@@ -88,32 +86,30 @@ export function createLocationService({
       const id = parseLocationId(input.id);
       // A location always has a name, so null is refused as a blank one.
       const name = input.name === undefined ? undefined : parseLocationName(input.name ?? "");
-      const { before, changes } = await refuseTakenName(() =>
-        transact(async (tx) => {
-          const before = await locationRepository(tx).lockWithPeopleCount(id);
-          if (!before) {
-            throw locationNotFound();
-          }
-          const termsId =
-            input.termsId === undefined ? undefined : await requireTerms(tx, input.termsId);
-          const changes = {
-            ...(name !== undefined && name !== before.name && { name }),
-            ...(termsId !== undefined && termsId !== before.termsId && { termsId }),
-          };
-          if (Object.keys(changes).length > 0) {
-            await locationRepository(tx).update(id, changes);
-            const edits = Object.entries(changes).map(([field, newValue]) => ({
-              field,
-              oldValue: before[field as keyof typeof changes],
-              newValue,
-            }));
-            await recordHistory.appendEdits(ctx, tx, "location", "UPDATED", [
-              { recordId: id, changes: edits },
-            ]);
-          }
-          return { before, changes };
-        }),
-      );
+      const { before, changes } = await transact(async (tx) => {
+        const before = await locationRepository(tx).lockWithPeopleCount(id);
+        if (!before) {
+          throw locationNotFound();
+        }
+        const termsId =
+          input.termsId === undefined ? undefined : await requireTerms(tx, input.termsId);
+        const changes = {
+          ...(name !== undefined && name !== before.name && { name }),
+          ...(termsId !== undefined && termsId !== before.termsId && { termsId }),
+        };
+        if (Object.keys(changes).length > 0) {
+          await locationRepository(tx).update(id, changes);
+          const edits = Object.entries(changes).map(([field, newValue]) => ({
+            field,
+            oldValue: before[field as keyof typeof changes],
+            newValue,
+          }));
+          await recordHistory.appendEdits(ctx, tx, "location", "UPDATED", [
+            { recordId: id, changes: edits },
+          ]);
+        }
+        return { before, changes };
+      });
       if (changes.name !== undefined) {
         logger.info({ locationId: id }, "Renamed a location");
       }
@@ -170,17 +166,6 @@ function parseLocationId(id: string): string {
     throw locationNotFound();
   }
   return parsed;
-}
-
-async function refuseTakenName<T>(write: () => Promise<T>): Promise<T> {
-  try {
-    return await write();
-  } catch (error) {
-    if (error instanceof LocationNameTakenError) {
-      throw invalidInput([{ field: "name", code: "taken" }]);
-    }
-    throw error;
-  }
 }
 
 function locationNotFound(): ApplicationError {

@@ -1,5 +1,12 @@
 export type { EnsuredAllowances } from "./allowanceEngine";
 export { type AllowanceService, createAllowanceService } from "./allowanceService";
+export {
+  type CarriedOverDaysInput,
+  type CarryOverService,
+  createCarryOverService,
+  type LeaveYearChange,
+  type OpeningBalanceInput,
+} from "./carryOverService";
 export type { EmployeeTimeOffType } from "./readTimeOffTypes";
 export type { PersonTimeOff } from "./readPersonTimeOff";
 export type { TimeOffWithPolicies } from "./readTermsTimeOff";
@@ -14,6 +21,7 @@ export {
   planPolicyPublish,
   readPolicyPublishSuggestions,
 } from "./termsPolicyPublish";
+export type { LeaveYearBalance } from "./readLeaveYears";
 export {
   createOwnTimeOffRulesService,
   type OwnTimeOffRulesService,

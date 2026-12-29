@@ -1,7 +1,7 @@
 import DataLoader from "dataloader";
 import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import { type GraphqlContext, mutationPayload } from "@getbroccoli/sdk/graphql";
-import type { Connection, Transact } from "@getbroccoli/sdk/db";
+import type { Connection } from "@getbroccoli/sdk/db";
 import {
   type HistoryAuthor,
   type HistoryLine,
@@ -9,16 +9,25 @@ import {
   publicRecordType,
   type RecordType,
   type RecordTypeRegistry,
-  type Records,
 } from "@getbroccoli/sdk/records";
 
 import { opensInline } from "../../files";
 import { perRequest, type Resolvers, type ResolversTypes } from "../../graphql";
-import { authorResolvers, type ReadEmployeeNamesByUser } from "./authorResolvers";
+import { authorResolvers } from "./authorResolvers";
+import { fieldDescriptionResolvers } from "./fieldDescriptionResolvers";
+import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 import { keyOf, perTypeLoader, type RecordKey } from "./perTypeLoader";
-import { saveFieldOfManyResolver, saveFieldResolver } from "./saveFieldResolver";
+import { readableType } from "./readableType";
+import {
+  type CreateRecord,
+  createRecordResolver,
+  saveFieldOfManyResolver,
+  saveFieldResolver,
+} from "./recordWriteResolvers";
 import type {
+  CommitFieldSave,
   LoadedRecord,
+  ReadEmployeesByUser,
   RecordAttachmentService,
   RecordCloneService,
   RecordFieldSaveOfManyService,
@@ -32,6 +41,7 @@ export type RecordAttachmentsView = {
   recordType: RecordType;
   recordId: string;
   canChange: boolean;
+  keptReason?: string | null;
 };
 
 // eslint-disable-next-line broccoli/max-lines-per-function -- a table of the records resolvers.
@@ -42,19 +52,21 @@ export function createResolvers(
     cloner,
     port,
     attachments,
-    readEmployeeNamesByUser,
-    saveField,
-    transact,
+    readEmployeesByUser,
+    createRecord,
+    commitFieldSave,
     fieldSavesOfMany,
+    companyCurrency,
   }: {
     reader: RecordHistoryReaderService;
     cloner: RecordCloneService;
     port: RecordPortService;
     attachments: RecordAttachmentService;
-    readEmployeeNamesByUser: ReadEmployeeNamesByUser;
-    saveField: Records["saveField"];
-    transact: Transact;
+    readEmployeesByUser: ReadEmployeesByUser;
+    createRecord: CreateRecord;
+    commitFieldSave: CommitFieldSave;
     fieldSavesOfMany: RecordFieldSaveOfManyService;
+    companyCurrency: CompanyCurrency;
   },
 ): Resolvers {
   const records = perRequest(
@@ -73,7 +85,7 @@ export function createResolvers(
       ),
   );
   const recordPages = perRequest(() => ({ left: RECORD_PAGES_MAX }));
-  // Refuses a `records` selection beyond the request's allowance, before its filters or module.
+  // Refuses a `records` or `recordGroups` selection beyond the request's allowance, before its filters or module.
   const spendRecordPage = (context: GraphqlContext) => {
     const allowance = recordPages(context);
     if (allowance.left === 0) throw invalidInput([{ field: "records", code: "too_many" }]);
@@ -82,8 +94,10 @@ export function createResolvers(
   const access = perTypeLoader(reader.readAccess, NO_ACCESS);
   const histories = historyLoader(reader);
   const creators = perTypeLoader<HistoryAuthor | null>(reader.readCreators, null);
+  const hiddenFields = perTypeLoader<ReadonlySet<string>>(reader.readHiddenFields, new Set());
   return {
-    ...authorResolvers(reader, readEmployeeNamesByUser),
+    ...authorResolvers(reader, readEmployeesByUser),
+    ...fieldDescriptionResolvers(companyCurrency),
     ...accessResolvers(registry, access),
     Query: {
       recordHistory: (_parent, { recordType, recordId, first, after, ...filter }, context) =>
@@ -101,19 +115,24 @@ export function createResolvers(
           first: first ?? undefined,
         });
       },
+      recordGroups: (_parent, { recordType, ...args }, context) => {
+        spendRecordPage(context);
+        return port.groupRecords(context.getActor(), readableType(recordType), args);
+      },
       recordsByIds: (_parent, { recordType, ids, fields }, context) =>
         port.readRecordsByIds(context.getActor(), readableType(recordType), ids, fields),
       recordAttachments: async (_parent, { recordType, recordId }, context) => {
         const type = readableType(recordType);
-        const canChange = await attachments.canChange(context.getActor(), type, recordId);
-        return { recordType: type, recordId, canChange };
+        const rights = await attachments.changeRights(context.getActor(), type, recordId);
+        return { recordType: type, recordId, ...rights };
       },
     },
     Mutation: {
       records: () => ({}),
     },
     RecordsMutations: {
-      saveField: saveFieldResolver({ saveField, transact, port }),
+      create: createRecordResolver({ createRecord, port }),
+      saveField: saveFieldResolver({ commitFieldSave, port }),
       saveFieldOfMany: saveFieldOfManyResolver(fieldSavesOfMany),
       clone: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["RecordClonePayload"]>(async () => {
@@ -127,7 +146,7 @@ export function createResolvers(
           async () => ({
             historyLine: await attachments.delete(context.getActor(), input.id),
           }),
-          ["NOT_FOUND"],
+          ["NOT_FOUND", "CONFLICT"],
         ),
     },
     RecordAttachments: {
@@ -155,19 +174,17 @@ export function createResolvers(
     RecordTypeDescription: {
       recordType: ({ recordType }) => publicRecordType(recordType),
     },
-    FieldDescriptionInfo: {
-      kind: ({ kind }) => FIELD_KINDS[kind],
-      options: ({ options }) => [...(options ?? [])],
-      required: ({ required }) => required ?? false,
-      default: (field) => field.default ?? null,
-      currency: (field) => field.currency ?? null,
-      to: ({ to }) => to ?? null,
-      filterable: ({ filterable }) => filterable ?? false,
-      sortable: ({ sortable }) => sortable ?? false,
+    RecordGroup: {
+      valueJson: ({ value }) => value,
     },
     RecordRow: {
       recordType: ({ recordType }) => publicRecordType(recordType),
       valuesJson: ({ values }) => values,
+      // A field hidden in history alone, such as who held an asset before, still shows its value.
+      hiddenFields: async ({ recordType, id, values }, _args, context) => {
+        const hidden = await hiddenFields(context).load({ recordType, recordId: id });
+        return Object.keys(values).filter((name) => values[name] === null && hidden.has(name));
+      },
       history: (row, { first, after }, context) =>
         // The field's default page size when a client sends null.
         histories(context).load({
@@ -181,6 +198,7 @@ export function createResolvers(
       createdBy: (row, _args, context) =>
         creators(context).load({ recordType: row.recordType, recordId: row.id }),
     },
+    RecordRowConnection: { totalCount: (page) => page.totalCount() },
     AnyRecord: {
       // A module names its GraphQL type in its registration; core cannot list them statically.
       __resolveType: (record) => record.__typename as AnyRecordTypeName,
@@ -306,29 +324,6 @@ type RecordAccessView = { canUpdate: boolean; canDelete: boolean; editableFields
 
 /** What a caller may do to a record the access read leaves out: nothing. */
 const NO_ACCESS: RecordAccessView = { canUpdate: false, canDelete: false, editableFields: [] };
-
-/**
- * The stored record type a client names; one no type could have reads as a type nobody registered,
- * which every read refuses.
- */
-function readableType(publicId: string): RecordType {
-  const recordType = parseRecordType(publicId);
-  if (!recordType) throw new ApplicationError("FORBIDDEN", "You cannot read these records.");
-  return recordType;
-}
-
-const FIELD_KINDS = {
-  text: "TEXT",
-  number: "NUMBER",
-  date: "DATE",
-  boolean: "BOOLEAN",
-  choice: "CHOICE",
-  person: "PERSON",
-  people: "PEOPLE",
-  link: "LINK",
-  markdown: "MARKDOWN",
-  labels: "LABELS",
-} as const;
 
 /** The GraphQL types that implement `AnyRecord`, as the generated resolver types list them. */
 type AnyRecordTypeName = Extract<

@@ -1,6 +1,5 @@
 import { DotsThree, X } from "@phosphor-icons/react";
 import { useRouteContext } from "@tanstack/react-router";
-import { Avatar } from "@getbroccoli/web-sdk/people";
 import {
   Button,
   DropdownMenu,
@@ -15,6 +14,8 @@ import type { EmployeePanel_EmployeeFragment } from "@/__generated__/graphql";
 import { ActAsMenuItem } from "@/features/actingAs";
 import { type CopiedLink, InviteMenuItems } from "@/features/invites";
 import { t } from "@/i18n";
+
+import { EmployeePhoto } from "./EmployeePhoto";
 
 type Props = {
   employee: EmployeePanel_EmployeeFragment;
@@ -31,16 +32,11 @@ type Props = {
 export function EmployeeHeader({ employee, onInvite, onLinkCreated, onRemove }: Props) {
   const { me } = useRouteContext({ from: "/_authenticated" });
   const fullName = `${employee.firstName} ${employee.lastName}`;
-  const canInvite = !me.actingAs && !!employee.signInStatus;
+  const canInvite = !me.actingAs && employee.signInStatus?.canBeInvited === true;
   const canRemove = !me.actingAs && employee.access.canDelete;
   return (
     <header className="flex items-center gap-4 border-b border-border px-6 py-5">
-      <Avatar
-        url={employee.avatarUrl ?? null}
-        firstName={employee.firstName}
-        lastName={employee.lastName}
-        className="size-14 text-lg"
-      />
+      <EmployeePhoto employee={employee} />
       <div className="min-w-0 flex-1">
         <SheetTitle className="truncate">{fullName}</SheetTitle>
         {employee.jobTitle && (

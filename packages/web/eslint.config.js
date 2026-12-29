@@ -1,14 +1,9 @@
 import {
-  apolloHooksConfig,
-  cacheWritesConfig,
-  fetchPolicyConfig,
   eslintConfig,
-  maxLinesPerFunctionConfig,
   optionalModuleConfig,
   restrictedSyntax,
-  webDocumentsConfig,
+  webCodeConfig,
 } from "@getbroccoli/config/eslint";
-import reactHooks from "eslint-plugin-react-hooks";
 import { reactRefresh } from "eslint-plugin-react-refresh";
 import { defineConfig, globalIgnores } from "eslint/config";
 
@@ -25,32 +20,17 @@ const MODULE_SERVER_ENTRY = {
 export default defineConfig(
   eslintConfig(import.meta.dirname),
   globalIgnores(["src/__generated__/"]),
-  // A component's markup is one level of abstraction, so it may run longer (RULE73).
-  maxLinesPerFunctionConfig(50, 170),
-  // A build may leave time off out: only the module list names it.
+  // A build may leave time off, expenses or inventory out: only the module list names them.
   optionalModuleConfig({
-    id: "timeOff",
+    ids: ["timeOff", "expenses", "inventory"],
     schema: "../{api,module-*}/src/**/*.graphql",
-    moduleSdl: "../module-time-off/**",
+    moduleSdl: "../module-{time-off,expenses}/**",
     entryPoints: ["src/modules.ts"],
   }),
   {
     files: ["**/*.{js,ts,tsx}"],
-    extends: [
-      reactHooks.configs.flat.recommended,
-      // Route files export `Route` next to their components, as TanStack Router expects.
-      reactRefresh.configs.vite({ allowExportNames: ["Route"] }),
-    ],
-  },
-  {
-    // Route guards throw TanStack Router's redirect, which narrows the route context.
-    files: ["src/routes/**", "src/features/setup/SetupLayout/setupSteps.ts"],
-    rules: {
-      "@typescript-eslint/only-throw-error": [
-        "error",
-        { allow: [{ from: "package", package: "@tanstack/router-core", name: "Redirect" }] },
-      ],
-    },
+    // Route files export `Route` next to their components, as TanStack Router expects.
+    extends: [reactRefresh.configs.vite({ allowExportNames: ["Route"] })],
   },
   {
     // Named by their tool: route file names are URLs.
@@ -64,8 +44,10 @@ export default defineConfig(
     files: ["src/modules.ts"],
     rules: { "no-restricted-syntax": restrictedSyntax(MODULE_SERVER_ENTRY) },
   },
-  apolloHooksConfig({ folder: "src" }),
-  cacheWritesConfig({ folder: "src", ignores: ["src/apollo/**"] }),
-  fetchPolicyConfig({ folder: "src" }),
-  webDocumentsConfig({ folder: "src", schema: CORE_SCHEMA }),
+  webCodeConfig({
+    folder: "src",
+    schema: CORE_SCHEMA,
+    apolloHooks: ["src/apollo/clientHooks.ts"],
+    cacheWriters: ["src/apollo/**"],
+  }),
 );

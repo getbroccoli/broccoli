@@ -17,7 +17,7 @@ import {
 import type { AgentConnectionService } from "../../agentAccess";
 import { managedTicketRepository } from "../../auth";
 import type { FileStorageService } from "../../files";
-import { parseUploadedFileName } from "../../files";
+import { parseUploadedFileName, uploadCommand } from "../../files";
 import {
   readAttachmentTicket,
   RECORD_ATTACHMENT_LINK_PATH,
@@ -126,7 +126,7 @@ export function createRecordAttachmentLinkService({
       return {
         uploadUrl,
         expiresAt: expiresAt.toISOString(),
-        command: uploadCommand(ticket, uploadUrl, name),
+        command: uploadCommand({ ticket, url: uploadUrl, path: name }),
       };
     },
 
@@ -217,17 +217,4 @@ function parsedName(name: string, logger: Logger) {
     logger.warn({ reason: "INVALID_INPUT", field: "file" }, "Record attachment refused");
     throw error;
   }
-}
-
-/** The shell command that uploads `fileName` with the ticket; the ticket stays out of `curl`'s arguments. */
-function uploadCommand(ticket: string, uploadUrl: string, fileName: string): string {
-  return [
-    `printf 'Authorization: Bearer %s\\n' '${ticket}'`,
-    `curl -sS --fail-with-body -H @- --data-binary @${shellQuote(fileName)} ${shellQuote(uploadUrl)}`,
-  ].join(" | ");
-}
-
-/** Quotes one argument for a POSIX shell, so a name with spaces or quotes stays one name. */
-function shellQuote(value: string): string {
-  return `'${value.replaceAll("'", `'\\''`)}'`;
 }

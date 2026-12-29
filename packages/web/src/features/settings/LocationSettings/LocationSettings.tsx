@@ -7,7 +7,7 @@ import { t } from "@/i18n";
 
 import { DefaultPill } from "../TermsSettings";
 
-/** Settings › Locations: where people work, the terms each starts new people on, and who is there. */
+/** Settings › People › Locations: where people work, the terms each starts new people on, and who is there. */
 export function LocationSettings() {
   // Counts are the server's and change from people's panels in this tab, which sends it no nudge, so
   // they reload whenever shown.

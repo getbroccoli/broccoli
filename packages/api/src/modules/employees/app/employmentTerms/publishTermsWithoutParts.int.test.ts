@@ -5,6 +5,7 @@ import {
   calendarDate,
   expect,
   OWNER,
+  registeredProfiles,
   seedOwnWeek,
   seedTermsWeek,
   test,
@@ -22,7 +23,7 @@ test("publishing terms with no parts publishes their working week", async ({
   const draft = await workingPatternService(orm).saveWorkingPattern(OWNER, {
     termsId,
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
   const publisher = publisherWithoutParts(orm, transact);
 
@@ -40,7 +41,7 @@ test("publishing terms with no parts publishes their working week", async ({
         version: {
           id: draft.id,
           minutes: draft.minutes,
-          bankHolidayCalendar: "scotland",
+          bankHolidayCalendar: "GB-SCT",
           status: "published",
         },
       },
@@ -66,7 +67,7 @@ test("publish suggestions with no parts name the owners the working week reaches
   const draft = await workingPatternService(orm).saveWorkingPattern(OWNER, {
     termsId,
     minutes: [420, 420, 420, 420, 0, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
 
   const suggestions = await publisherWithoutParts(orm, transact).readPublishSuggestions(ADMIN, {
@@ -90,6 +91,7 @@ function publisherWithoutParts(orm: Orm, transact: Transact) {
     orm,
     transact,
     termsParts: [],
+    profiles: registeredProfiles(),
     logger: createLogger("silent"),
     today: () => calendarDate("2026-06-01"),
   });

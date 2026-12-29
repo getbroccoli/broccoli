@@ -1,28 +1,36 @@
-import { ApplicationError, invalidInput, parseUuid, type Logger } from "@getbroccoli/sdk";
-import { isForeignKeyViolation, type Orm, type Transact, type Tx } from "@getbroccoli/sdk/db";
-import { createRecordHistoryService } from "../../../core/records";
-import type { FieldChange } from "@getbroccoli/sdk/records";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import { opensInline } from "../../../core/files";
-import type { FileStorageService, StoredFile, UploadedFile } from "../../../core/files";
+import type { FileStorageService, StoredFile } from "../../../core/files";
+import type { Records } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
-  checkDocumentType,
   COMPANY_DOCUMENT_SUBJECT,
   documentNameOf,
   downloadNameOf,
   type Document,
   type DocumentCategory,
+  type EmployeeDocumentVisibility,
+  isEmployeeDocumentVisibility,
 } from "../domain";
 import {
-  DOCUMENTS_CATEGORY_FOREIGN_KEY,
-  DOCUMENTS_EMPLOYEE_FOREIGN_KEY,
+  documentFolderRepository,
+  documentCategoryRepository,
   documentRepository,
   type DocumentRow,
-  type NewDocument,
+  type StoredDocumentCategory,
 } from "../db";
-import { documentAdded, documentDeleted, documentMoved, documentRenamed } from "./documentHistory";
+import {
+  appendDocumentChange,
+  categoryName,
+  documentAdded,
+  documentDeleted,
+  documentMoved,
+  documentRenamed,
+  folderLabel,
+} from "./documentHistory";
 import { createDocumentAccess } from "./documentAccess";
 import {
   companyCategories,
@@ -32,14 +40,34 @@ import {
   type DocumentListing,
   type DocumentSections,
 } from "./documentList";
-import { documentOf } from "./documentOf";
-import { DOCUMENT_NOT_FOUND, logDocumentRefusal, refuseDocument } from "./documentRefusal";
+import { categoryFor } from "./documentCategoryOf";
+import { requireDocumentFolder } from "./documentFolderService";
+import { documentCategoriesOf, documentOf } from "./documentOf";
+import {
+  insertDocument,
+  refuseVisibilityOfCompanyDocument,
+  requireEmployee,
+  withoutVanishedPlace,
+} from "./documentWrites";
+import { DOCUMENT_RECORD_TYPE, documentProperty } from "./documentRecordType";
+import {
+  checkedDocument,
+  DOCUMENT_NOT_FOUND,
+  logDocumentRefusal,
+  refuseDocument,
+} from "./documentRefusal";
 
 /** An employee's documents by category, and whether the caller may add one. */
 export type EmployeeDocuments = DocumentSections;
 
 /** The company's documents by category, and whether the caller may add one. */
 export type CompanyDocuments = DocumentSections;
+
+/** Where a new document goes, and who sees it when the caller chose that. */
+export type DocumentPlaceInput = Pick<
+  AddDocumentInput,
+  "employeeId" | "category" | "folderId" | "visibility"
+>;
 
 export interface AddDocumentInput {
   /** Null for a company document. */
@@ -48,6 +76,10 @@ export interface AddDocumentInput {
   fileName: string;
   /** Defaults to the file's own name. */
   name?: string;
+  /** A folder of the category for the same person; null or absent puts it at the top level. */
+  folderId?: string | null;
+  /** Who sees this file; absent, it starts with what its category says. Only for an employee's. */
+  visibility?: EmployeeDocumentVisibility;
   bytes: Buffer;
 }
 
@@ -59,6 +91,8 @@ export interface RenameDocumentInput {
 export interface MoveDocumentInput {
   id: string;
   category: string;
+  /** A folder of that category for the same person; null or absent is its top level. */
+  folderId?: string | null;
 }
 
 /** Reading and changing an employee's or the company's documents, each checked against its category. */
@@ -66,9 +100,9 @@ export interface DocumentService extends DocumentListing {
   /**
    * The checks an add must pass before its body is read: the create grant there, the employee's
    * existence when it is about one, and a category of the right kind. FORBIDDEN, NOT_FOUND or
-   * INVALID_INPUT.
+   * INVALID_INPUT. Choosing who sees the file takes the right to change every one in the category.
    */
-  authorizeAdd(ctx: SecurityContext, employeeId: string | null, category: string): Promise<void>;
+  authorizeAdd(ctx: SecurityContext, place: DocumentPlaceInput): Promise<void>;
   /** Adds a checked file in one transaction with its row and its history line. */
   add(ctx: SecurityContext, input: AddDocumentInput): Promise<Document>;
   /** Every document category of both kinds in display order, empty ones included, the same for every caller. */
@@ -92,48 +126,58 @@ export interface DocumentServiceDependencies {
   /** The employees handle: an add is checked against an employee the caller may read. */
   employees: Employees;
   files: Pick<FileStorageService, "storeFile" | "deleteFiles" | "readFile">;
+  /** The records handle: a document's labels go with it. */
+  records: Pick<Records, "trusted">;
   clock?: () => Date;
 }
 
-const EMPLOYEE_NOT_FOUND = "Employee not found.";
-
-const history = createRecordHistoryService();
-
 export function createDocumentService(dependencies: DocumentServiceDependencies): DocumentService {
-  const { orm, transact, logger, employees, files, clock = () => new Date() } = dependencies;
+  const { orm, transact, logger, employees, files, records } = dependencies;
+  const { clock = () => new Date() } = dependencies;
   const access = createDocumentAccess({ orm, logger });
-  const listing = createDocumentListing({ orm, access, logger });
+  const listing = createDocumentListing({ orm, logger });
+  const property = documentProperty(orm);
+  const sections = (
+    ctx: SecurityContext,
+    categories: DocumentCategory[],
+    subject: string,
+    employeeId: string | null,
+    find: (keys: string[]) => Promise<DocumentRow[]>,
+  ) =>
+    listDocumentSections(ctx, property, categories, subject, find, (keys) =>
+      documentFolderRepository(orm).findBySubject(employeeId, keys),
+    );
 
   async function authorizeAdd(
     ctx: SecurityContext,
-    employeeId: string | null,
-    category: string,
+    { employeeId, category, folderId, visibility }: DocumentPlaceInput,
   ): Promise<void> {
     await access.requireCreate(ctx, employeeId, category);
-    if (employeeId !== null) {
-      const employee = parseUuid(employeeId);
-      if (!employee || (await employees.read(ctx, [employee])).size === 0) {
-        throw refuseDocument(logger, "NOT_FOUND", EMPLOYEE_NOT_FOUND, { employeeId });
-      }
-    }
+    await requireEmployee(ctx, employees, employeeId, logger);
     await categoryFor(orm, category, employeeId, logger);
+    if (folderId)
+      await requireDocumentFolder(ctx, access, folderId, { category, employeeId }, logger);
+    if (!visibility) return;
+    if (employeeId === null) throw refuseVisibilityOfCompanyDocument(logger, { category });
+    await access.requireVisibilityChoice(ctx, category, { employeeId, category });
   }
 
   const listAllCategories = async () =>
-    (await documentRepository(orm).findCategories()).map(({ key, name }) => ({ key, name }));
+    documentCategoriesOf(await documentCategoryRepository(orm).findCategories());
 
   return {
     ...listing,
     authorizeAdd,
     listAllCategories,
 
-    add: async (ctx, { employeeId, category, fileName, name, bytes }) => {
-      await authorizeAdd(ctx, employeeId, category);
+    add: async (ctx, { fileName, name, bytes, ...place }) => {
+      const { employeeId, category, folderId = null } = place;
+      await authorizeAdd(ctx, place);
       // Reading a body takes time, so the right is checked again before the transaction opens; the
       // file's type and contents are checked before it too.
       const uploaded = checkedDocument(fileName, bytes, logger);
       const documentName = documentNameOf(name ?? uploaded.name);
-      const { name: categoryName } = await categoryFor(orm, category, employeeId, logger);
+      const stored = await categoryFor(orm, category, employeeId, logger);
       await access.requireCreate(ctx, employeeId, category);
       const now = clock();
       const added = await transact(async (tx) => {
@@ -143,6 +187,8 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
           {
             employeeId,
             category,
+            visibility: place.visibility ?? startingVisibility(stored),
+            folderId,
             name: documentName,
             fileId,
             sizeBytes: bytes.length,
@@ -154,7 +200,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
           logger,
         );
         const addedDocument = documentOf(row);
-        await appendDocumentChange(ctx, tx, row, documentAdded(addedDocument, categoryName));
+        await appendDocumentChange(ctx, tx, row, documentAdded(addedDocument, stored.name));
         return addedDocument;
       });
       logger.info(
@@ -162,6 +208,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
           documentId: added.id,
           employeeId,
           category,
+          folderId,
           sizeBytes: added.sizeBytes,
           mimeType: added.mimeType,
         },
@@ -171,17 +218,13 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
     },
 
     listFor: async (ctx, employeeId) =>
-      listDocumentSections(ctx, access, await employeeCategories(orm), employeeId, (categories) =>
+      sections(ctx, await employeeCategories(orm), employeeId, employeeId, (categories) =>
         documentRepository(orm).findByEmployee(employeeId, categories),
       ),
 
     listCompanyDocuments: async (ctx) =>
-      listDocumentSections(
-        ctx,
-        access,
-        await companyCategories(orm),
-        COMPANY_DOCUMENT_SUBJECT,
-        () => documentRepository(orm).findCompanyDocuments(),
+      sections(ctx, await companyCategories(orm), COMPANY_DOCUMENT_SUBJECT, null, () =>
+        documentRepository(orm).findCompanyDocuments(),
       ),
 
     rename: async (ctx, { id, name }) => {
@@ -203,16 +246,37 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
       return renamed;
     },
 
-    move: async (ctx, { id, category }) => {
+    move: async (ctx, { id, category, folderId = null }) => {
       const row = await access.readable(ctx, id);
       const oldCategoryName = await categoryName(orm, row.category);
-      const { name: newCategoryName } = await categoryFor(orm, category, row.employeeId, logger);
+      const newCategory = await categoryFor(orm, category, row.employeeId, logger);
       await access.requireChange(ctx, "update", row, category);
-      const changes = documentMoved(row, oldCategoryName, newCategoryName);
+      const place = { category, employeeId: row.employeeId };
+      const folder = folderId
+        ? await requireDocumentFolder(ctx, access, folderId, place, logger)
+        : null;
+      const sameCategory = category === row.category;
+      // A place is its folder's path, or its category's at the top level; the old folder's path
+      // stays out after a category change, as the document's new readers may not see it, and a
+      // move to another category's top level is the category change alone.
+      const oldFolder = sameCategory ? await folderLabel(orm, row.folderId, newCategory) : null;
+      const newFolder = await folderLabel(orm, folder?.id ?? null, newCategory);
+      const folderChanged = sameCategory ? (folder?.id ?? null) !== row.folderId : folder !== null;
+      const changes = documentMoved(
+        row,
+        sameCategory ? null : { from: oldCategoryName, to: newCategory.name },
+        folderChanged
+          ? { from: oldFolder ?? oldCategoryName, to: newFolder ?? newCategory.name }
+          : null,
+      );
       const updatedAt = clock();
       const moved = await transact(async (tx) => {
-        const updated = await withoutVanishedCategory(logger, () =>
-          documentRepository(tx).update(row.id, { category, updatedAt }),
+        const updated = await withoutVanishedPlace(logger, () =>
+          documentRepository(tx).update(row.id, {
+            category,
+            folderId: folder?.id ?? null,
+            updatedAt,
+          }),
         );
         if (!updated)
           throw refuseDocument(logger, "NOT_FOUND", DOCUMENT_NOT_FOUND, { documentId: row.id });
@@ -225,6 +289,8 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
           employeeId: moved.employeeId,
           fromCategory: row.category,
           toCategory: category,
+          fromFolderId: row.folderId,
+          toFolderId: moved.folderId,
         },
         "Document moved",
       );
@@ -240,6 +306,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
         if (!deleted)
           throw refuseDocument(logger, "NOT_FOUND", DOCUMENT_NOT_FOUND, { documentId: row.id });
         await files.deleteFiles(tx, [deleted.fileId]);
+        await records.trusted(tx).deleteLabels(DOCUMENT_RECORD_TYPE, [row.id]);
         await appendDocumentChange(ctx, tx, row, documentDeleted(row, categoryNameOfRow));
       });
       logger.info(
@@ -271,89 +338,11 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
   };
 }
 
-/**
- * Inserts the checked document; an employee deleted between the checks and the insert answers the
- * not found refusal, which rolls the stored file back with the transaction.
- */
-async function insertDocument(
-  tx: Tx,
-  newDocument: NewDocument,
-  logger: Logger,
-): Promise<DocumentRow> {
-  try {
-    return await withoutVanishedCategory(logger, () => documentRepository(tx).insert(newDocument));
-  } catch (error) {
-    if (!isForeignKeyViolation(error, DOCUMENTS_EMPLOYEE_FOREIGN_KEY)) throw error;
-    throw refuseDocument(logger, "NOT_FOUND", EMPLOYEE_NOT_FOUND, {
-      employeeId: newDocument.employeeId,
-    });
-  }
-}
-
-/**
- * Runs the write; a category deleted between the checks and the write answers the refusal the check
- * would.
- */
-async function withoutVanishedCategory<T>(logger: Logger, write: () => Promise<T>): Promise<T> {
-  try {
-    return await write();
-  } catch (error) {
-    if (!isForeignKeyViolation(error, DOCUMENTS_CATEGORY_FOREIGN_KEY)) throw error;
-    throw unknownCategory(logger);
-  }
-}
-
-/** Appends the change to its history: a company document's lines sit on its own record. */
-async function appendDocumentChange(
-  ctx: SecurityContext,
-  tx: Tx,
-  document: Pick<Document, "id" | "employeeId">,
-  changes: FieldChange[],
-): Promise<void> {
-  const line = { operation: "UPDATED" as const, cause: { kind: "EDITED_DIRECTLY" as const } };
-  await history.append(
-    ctx,
-    tx,
-    document.employeeId !== null
-      ? { ...line, recordType: "employee", records: [{ recordId: document.employeeId, changes }] }
-      : { ...line, recordType: "document", records: [{ recordId: document.id, changes }] },
-  );
-}
-
-/** The category with this key and the kind its subject needs, or INVALID_INPUT on the `category` field. */
-async function categoryFor(orm: Orm, key: string, employeeId: string | null, logger: Logger) {
-  const category = await documentRepository(orm).findCategory(key);
-  const kind = employeeId === null ? "COMPANY_DOCUMENTS" : "EMPLOYEE_DOCUMENTS";
-  if (!category || category.kind !== kind) {
-    // Only a stored key is logged; any other text is the caller's, not a category (RULE31).
-    throw unknownCategory(logger, { ...(category && { category: category.key }), employeeId });
-  }
-  return category;
-}
-
-/** The refusal of a category that no longer exists, logged with its field (RULE31). */
-function unknownCategory(
-  logger: Logger,
-  ids: { category?: string; employeeId?: string | null } = {},
-): ApplicationError {
-  logDocumentRefusal(logger, "INVALID_INPUT", { field: "category", ...ids });
-  return invalidInput([{ field: "category", code: "unknown_category" }]);
-}
-
-async function categoryName(orm: Orm, key: string): Promise<string> {
-  return (await documentRepository(orm).findCategory(key))?.name ?? key;
-}
-
-/** A checked upload, or its refusal: an invalid file logs its field, never its name (RULE31). */
-function checkedDocument(fileName: unknown, bytes: Buffer, logger: Logger): UploadedFile {
-  try {
-    return checkDocumentType(fileName, bytes);
-  } catch (error) {
-    if (error instanceof ApplicationError && error.fieldErrors.length > 0) {
-      logDocumentRefusal(logger, "INVALID_INPUT", { field: error.fieldErrors[0]!.field });
-    }
-    throw error;
-  }
+/** What the category's new employee files start with; none for a company one, which follows it. */
+function startingVisibility({ kind, visibility }: StoredDocumentCategory) {
+  return kind === "EMPLOYEE_DOCUMENTS" && isEmployeeDocumentVisibility(visibility)
+    ? visibility
+    : null;
 }
 
 /** Who added the document: the signed-in user's employee, also when they act as someone else. */

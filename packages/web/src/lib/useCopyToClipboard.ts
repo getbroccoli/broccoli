@@ -20,9 +20,11 @@ export function useCopyToClipboard() {
       await navigator.clipboard.writeText(text);
       setCopyFailed(false);
       setCopied(true);
+      return true;
     } catch {
       setCopied(false);
       setCopyFailed(true);
+      return false;
     }
   }
 

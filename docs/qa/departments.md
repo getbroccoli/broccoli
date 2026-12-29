@@ -21,7 +21,7 @@ update employees set department_id = null where email = 'priya.shah@example.com'
 
 ## The table
 
-- [ ] The Settings menu lists Departments under Areas, after Locations, not under System.
+- [ ] In Settings, "People" has the Departments tab, after Locations.
 - [ ] The description reads "The parts of the company people belong to. Each person is in one department at most."
 - [ ] With no departments, it reads "No departments yet. Add one with New department."
 - [ ] After adding Engineering with "New department", the table lists it with columns Department and People, and a colour dot before its name.

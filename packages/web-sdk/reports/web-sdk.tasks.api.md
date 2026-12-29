@@ -4,9 +4,29 @@
 
 ```ts
 
+import { ComponentType } from 'react';
 import { Context } from 'react';
 import { DocumentNode } from '@apollo/client';
 import { JSX } from 'react';
+import { ReactNode } from 'react';
+
+// @public
+export interface ApprovalPreviewPart {
+    component: ComponentType<ApprovalPreviewProps>;
+    recordType: string;
+}
+
+// @public (undocumented)
+export interface ApprovalPreviewProps {
+    // (undocumented)
+    recordId: string;
+}
+
+// @public (undocumented)
+export function clearTaskDecisionDraft(key: string | null | undefined): void;
+
+// @public
+export function clearTaskDecisionDrafts(): void;
 
 // @public (undocumented)
 type InputMaybe<T> = Maybe<T>;
@@ -28,11 +48,18 @@ type Props = {
     };
     refetch: RefetchQuery[];
     onSettled: (outcome: Exclude<MarkDoneOutcome, "FAILED">) => void;
+    commentForName?: string | null;
+    draftKey?: string | null;
+    forAssignee?: string | null;
+    inTaskPanel?: boolean;
+    onCancel?: () => void;
+    itemPreview?: (item: TaskDecisionItem) => ReactNode;
+    about?: ReactNode;
 };
 
 // @public (undocumented)
 type Props_2 = {
-    options: TaskDecisionForm["options"];
+    options: TaskDecisionOption[];
     chosenCode: string | null;
     isPending: boolean;
     onChoose: (option: Props_2["options"][number]) => void;
@@ -45,10 +72,18 @@ type Props_3 = {
     onChoose: (code: string) => void;
     isPending: boolean;
     onSend: (result: TaskResultInput) => void;
+    initialComment?: string;
+    onCommentChange?: (comment: string) => void;
 };
 
 // @public
+export function readTaskDecisionDraft(key: string | null | undefined): TaskDecisionDraft | null;
+
+// @public
 type RefetchQuery = DocumentNode | string;
+
+// @public (undocumented)
+export function saveTaskDecisionDraft(key: string | null | undefined, input: TaskDecisionDraft): void;
 
 // @public
 type Scalars = {
@@ -96,12 +131,63 @@ export const TaskActionsProvider: Context<UseTaskActions | null>;
 export function TaskDecision(input: Props): JSX.Element;
 
 // @public
+export interface TaskDecisionDraft {
+    // (undocumented)
+    choices: Record<number, "approved" | "rejected">;
+    // (undocumented)
+    comment: string;
+    // (undocumented)
+    reasons: Record<number, string>;
+}
+
+// @public
+export function taskDecisionDraftKey(input: {
+    userId: string;
+    taskId: string;
+}): string;
+
+// @public
 export interface TaskDecisionForm {
     // (undocumented)
-    display: TaskResultDisplay;
+    display?: TaskResultDisplay | null;
     // (undocumented)
-    options: Pick<TaskResultOption, "code" | "label" | "commentRequired">[];
+    items?: TaskDecisionItem[];
+    kind?: TaskResultKind;
+    // (undocumented)
+    options?: TaskDecisionOption[];
+    // (undocumented)
+    requireRejectReason?: boolean;
 }
+
+// @public
+export interface TaskDecisionItem {
+    // (undocumented)
+    descriptionMarkdown?: string | null;
+    notes?: readonly string[];
+    // (undocumented)
+    openPage: {
+        label: string;
+        path: string;
+    } | null;
+    // (undocumented)
+    position: number;
+    readable?: boolean;
+    // (undocumented)
+    recordId?: string | null;
+    recordType?: string | null;
+    // (undocumented)
+    title: string | null;
+}
+
+// @public
+export type TaskDecisionOption = Pick<TaskResultOption, "code" | "label" | "commentRequired">;
+
+// @public (undocumented)
+type TaskItemResultInput = {
+    code: Scalars['String']['input'];
+    comment?: InputMaybe<Scalars['String']['input']>;
+    position: Scalars['Int']['input'];
+};
 
 // @public
 export function TaskResultButtons(input: Props_2): JSX.Element;
@@ -114,13 +200,21 @@ type TaskResultDisplay =
 'CHOICES';
 
 // @public
-export function TaskResultForm(input: Props_3): JSX.Element;
+export function TaskResultForm(input: Props_3): JSX.Element | null;
 
 // @public (undocumented)
 type TaskResultInput = {
-    code: Scalars['String']['input'];
+    code?: InputMaybe<Scalars['String']['input']>;
     comment?: InputMaybe<Scalars['String']['input']>;
+    items?: InputMaybe<Array<TaskItemResultInput>>;
 };
+
+// @public (undocumented)
+type TaskResultKind =
+/** One of the form's options, with a comment when the option requires one. */
+'CHOICE' |
+/** Each item of the request is approved or rejected on its own. */
+'ITEMS';
 
 // @public
 type TaskResultOption = {
@@ -135,7 +229,10 @@ export type UseTaskActions = (options: {
     refetch: RefetchQuery[];
 }) => {
     isPending: boolean;
-    markDone: (id: string, result: TaskResultInput) => Promise<MarkDoneOutcome>;
+    markDone: (id: string, result: TaskResultInput, options?: {
+        forAssignee?: boolean;
+        fromDialog?: boolean;
+    }) => Promise<MarkDoneOutcome>;
 };
 
 // (No @packageDocumentation comment for this package)

@@ -39,6 +39,7 @@ export function createResolvers(customFields: CustomFields): Resolvers {
               inList: input.inList ?? undefined,
               sensitive: input.sensitive ?? false,
               options: input.options?.map(({ label }) => ({ label })),
+              shownWhen: input.shownWhen ?? undefined,
             }),
           }),
           EXPECTED_ERRORS,
@@ -53,6 +54,7 @@ export function createResolvers(customFields: CustomFields): Resolvers {
               inList: input.inList ?? undefined,
               sensitive: input.sensitive ?? undefined,
               active: input.active ?? undefined,
+              shownWhen: input.shownWhen,
               options: input.options?.map(({ id, label, active }) => ({
                 id: id ?? undefined,
                 label,

@@ -1,0 +1,2 @@
+ALTER TABLE "agent_activity" ADD COLUMN "connection_id" text;--> statement-breakpoint
+CREATE INDEX "agent_activity_connection_id_called_at_idx" ON "agent_activity" USING btree ("connection_id","called_at");

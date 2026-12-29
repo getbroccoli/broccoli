@@ -1,3 +1,4 @@
+// @module-tag slow
 import { EXAMPLE_JOB, expect, test as baseTest } from "#test/support";
 
 import { createLogger } from "../logger";

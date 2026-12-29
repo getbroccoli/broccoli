@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
 
+import type { Mode } from "@/__generated__/graphql";
+
 import { flow } from "./setupFlowFixture";
 import { previousPage, type SetupFlow, stepViews } from "./setupSteps";
 
@@ -22,22 +24,27 @@ it.each([
   [
     "company",
     "MANAGED",
-    ["current", "later", "later", "later", "later", "later"],
+    ["current", "later", "later", "later", "later", "later", "later"],
     ["later", "later"],
   ],
   [
     "import",
     "MANAGED",
-    ["done", "done", "current", "later", "later", "later"],
+    ["done", "done", "done", "current", "later", "later", "later"],
     ["current", "later"],
   ],
   [
     "review",
     "MANAGED",
-    ["done", "done", "current", "later", "later", "later"],
+    ["done", "done", "done", "current", "later", "later", "later"],
     ["done", "current"],
   ],
-  ["ready", "MANAGED", ["done", "done", "done", "done", "done", "current"], ["done", "done"]],
+  [
+    "ready",
+    "MANAGED",
+    ["done", "done", "done", "done", "done", "done", "current"],
+    ["done", "done"],
+  ],
   [
     "review",
     "SELF_HOSTED",
@@ -68,9 +75,7 @@ it.each([
     const steps = stepViews(page, flow(mode, mode === "MANAGED"));
 
     expect(steps.map(({ id }) => id)).toEqual(
-      mode === "SELF_HOSTED"
-        ? ["company", "start", "ai", "people", "extra", "who", "owner"]
-        : ["company", "start", "people", "extra", "who", "ready"],
+      ["company", "start", "ai", "people", "extra", "who"].concat(lastStep(mode)),
     );
     expect(steps.map(({ state }) => state)).toEqual(states);
     const people = steps.find(({ id }) => id === "people")!;
@@ -84,9 +89,7 @@ it.each(["SELF_HOSTED", "MANAGED"] as const)(
   (mode) => {
     const views = stepViews("extra", flow(mode, mode === "MANAGED"));
     expect(views.map(({ id }) => id)).toEqual(
-      mode === "SELF_HOSTED"
-        ? ["company", "start", "ai", "people", "extra", "who", "owner"]
-        : ["company", "start", "people", "extra", "who", "ready"],
+      ["company", "start", "ai", "people", "extra", "who"].concat(lastStep(mode)),
     );
     expect(views.find(({ id }) => id === "people")).toMatchObject({ state: "done" });
     expect(views.find(({ id }) => id === "extra")).toMatchObject({
@@ -140,9 +143,14 @@ it.each([
     false,
     ["company", "start", "ai", "import", "review", "extra", "who", "owner"],
   ],
-  ["MANAGED", "import", true, ["company", "start", "import", "review", "extra", "who", "ready"]],
-  ["SELF_HOSTED", "fresh", false, ["company", "start", "owner"]],
-  ["MANAGED", "fresh", true, ["company", "start", "ready"]],
+  [
+    "MANAGED",
+    "import",
+    true,
+    ["company", "start", "ai", "import", "review", "extra", "who", "ready"],
+  ],
+  ["SELF_HOSTED", "fresh", false, ["company", "start", "ai", "owner"]],
+  ["MANAGED", "fresh", true, ["company", "start", "ai", "ready"]],
 ] as const)("lists the %s %s setup pages in order", (mode, path, hasOwner, pages) => {
   expect(pageIds(flow(mode, hasOwner, path === "fresh"))).toEqual(pages);
 });
@@ -152,4 +160,9 @@ function pageIds(setupFlow: SetupFlow): string[] {
   return stepViews("company", setupFlow).flatMap((step) =>
     step.pages.length ? step.pages.map((page) => page.id) : [step.id],
   );
+}
+
+/** The step that ends setup: a new owner's account, or the finish of one who has it already. */
+function lastStep(mode: Mode): "owner" | "ready" {
+  return mode === "SELF_HOSTED" ? "owner" : "ready";
 }

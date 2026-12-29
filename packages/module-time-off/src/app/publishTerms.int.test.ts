@@ -179,7 +179,7 @@ test("a working-week-only publish recalculates every type's allowance", async ({
   const draft = await workingPatternService(orm).saveWorkingPattern(OWNER, {
     termsId,
     minutes: [450, 450, 450, 450, 0, 0, 0],
-    bankHolidayCalendar: "england_and_wales",
+    bankHolidayCalendar: "GB-ENG",
   });
 
   await termsPublishService(orm).publishTerms(OWNER, {

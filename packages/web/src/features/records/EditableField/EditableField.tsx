@@ -22,7 +22,7 @@ export function EditableField(props: Props) {
         error && "border-l-destructive",
       )}
     >
-      <span className="text-muted-foreground">{field.label}</span>
+      <span className="min-w-0 wrap-anywhere text-muted-foreground">{field.label}</span>
       <FieldValue {...props} />
     </div>
   );

@@ -30,8 +30,14 @@ export function mainListProblem(elements: Record<string, PageElement>): string |
 }
 
 /** Whether a condition's value is read from the page state, which a saved view cannot hold. */
-function readsState({ equals, in: values = [], from, to }: RecordListFilter): boolean {
-  return [equals, from, to, ...values].some(
+function readsState({
+  equals,
+  in: values = [],
+  notIn: notInValues = [],
+  from,
+  to,
+}: RecordListFilter): boolean {
+  return [equals, from, to, ...values, ...notInValues].some(
     (value) => typeof value === "object" && value !== null && "$state" in value,
   );
 }

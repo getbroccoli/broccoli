@@ -6,8 +6,8 @@ import type {
 } from "@getbroccoli/sdk/processes";
 import { type InputKind, pageInputsOf, type PageSpec } from "@getbroccoli/web-sdk/pages";
 
-import type { PortOf } from "./checkPageSpec";
-import { stepsOnCycle } from "./processDefinition";
+import type { PortOf } from "./pageRecordChecks";
+import { stepsOnCycle } from "./stepCycles";
 
 /** A step of a manual process as startup checked it: a page step or an action step. */
 export type CheckedStep = CheckedPageStep | CheckedActionStep;

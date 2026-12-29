@@ -3,7 +3,7 @@ import type { Orm } from "@getbroccoli/sdk/db";
 import type { CustomFields } from "../core/customFields";
 import { withLabels } from "../core/labels";
 import type { BuiltInModuleManifest } from "../core/moduleManifest";
-import { withPortReferences } from "../core/records";
+import { withFormulaFields, withPortReferences } from "../core/records";
 import { collectRegistrations } from "../utils";
 
 /** Every record type the modules register, for history, cloning and the records handle. */
@@ -14,10 +14,12 @@ export function allRecordTypesOf(
 ) {
   return customFields.addTo(
     withLabels(
-      withPortReferences(
-        collectRegistrations(
-          "record type",
-          manifests.flatMap(({ recordTypes }) => (recordTypes ? [recordTypes] : [])),
+      withFormulaFields(
+        withPortReferences(
+          collectRegistrations(
+            "record type",
+            manifests.flatMap(({ recordTypes }) => (recordTypes ? [recordTypes] : [])),
+          ),
         ),
       ),
       orm,

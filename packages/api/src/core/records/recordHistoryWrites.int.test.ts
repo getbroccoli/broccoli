@@ -68,6 +68,32 @@ test("appends one line per record and reads a record's lines newest first", asyn
   ).toEqual([created[1]]);
 });
 
+test("tells listeners which fields changed: one stored without values counts, a name kept for the reader does not", async ({
+  orm,
+}) => {
+  const { transact, events } = recordChangedEvents(orm);
+  const kept = { oldValue: "1", newValue: "1", oldLabel: "Contract.pdf", newLabel: "Contract.pdf" };
+
+  await transact((tx) =>
+    recordHistory.append(OWNER, tx, {
+      recordType: "example",
+      operation: "UPDATED",
+      cause: { kind: "EDITED_DIRECTLY" },
+      records: [
+        {
+          recordId: EXAMPLE_RECORD.recordId,
+          changes: [
+            { field: "document", ...kept },
+            { field: "bankDetails", oldValue: null, newValue: null },
+          ],
+        },
+      ],
+    }),
+  );
+
+  expect(events.map(({ fields }) => fields)).toEqual([["bankDetails"]]);
+});
+
 test.for([
   { ctx: OWNER, author: { kind: "SIGNED_IN_USER", id: OWNER.user!.userId } },
   { ctx: SYSTEM, author: { kind: "BROCCOLI_ITSELF", id: null } },

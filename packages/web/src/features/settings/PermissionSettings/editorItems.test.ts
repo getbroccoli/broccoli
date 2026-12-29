@@ -10,13 +10,13 @@
 //   export function groupsOf(
 //     objects: readonly { object: string }[],
 //     operations: readonly { key: string; module: string | null; label: string | null }[],
-//     draft: { ticks: Record<string, Ticks>; operations: readonly string[] },
+//     draft: { ticks: Record<string, Ticks>; operations: readonly string[]; extraGrants?: readonly ProfileGrant[] },
 //     hideNoAccess: boolean,
 //   ): EditorGroup[];
 import { expect, it } from "vitest";
 
 import { type EditorGroup, groupsOf } from "./editorItems";
-import type { Ticks } from "./profileGrid";
+import type { ProfileGrant, Ticks } from "./profileGrid";
 
 it("groups the items as Workspace, People and Time off, in that order", () => {
   const groups = groupsOf(OBJECTS, OPERATIONS, NOTHING_TICKED, false);
@@ -39,7 +39,7 @@ it("labels an object by its object label and an operation by its catalog label",
     (group) => group.items,
   );
 
-  expect(items.find((item) => item.key === "employee")?.label).toBe("Profiles");
+  expect(items.find((item) => item.key === "employee")?.label).toBe("People");
   expect(items.find((item) => item.key === "timeOff.MANAGE_SETTINGS")?.label).toBe(
     "Time off settings",
   );
@@ -91,6 +91,55 @@ it("puts an object of no known module under Workspace", () => {
   ]);
 });
 
+it("puts a module's object and its operations in one group named after the module", () => {
+  const operation = { key: "acme.fleet.MANAGE_SETTINGS", module: "acme.fleet", label: "Settings" };
+
+  const groups = groupsOf([{ object: "acme.fleet.job" }], [operation], NOTHING_TICKED, false);
+
+  expect(groups.map((group) => [group.label, group.items.map((item) => item.label)])).toEqual([
+    ["Fleet", ["Job", "Settings"]],
+  ]);
+});
+
+it("names the document object and its group Documents", () => {
+  const groups = groupsOf([{ object: "document" }], [], NOTHING_TICKED, false);
+
+  expect(groups.map((group) => group.label)).toEqual(["Documents"]);
+  expect(itemOf(groups, "document")?.label).toBe("Documents");
+});
+
+it("gives a restricted document grant All reports access and keeps its group", () => {
+  const extraGrants: readonly ProfileGrant[] = [
+    {
+      object: "document",
+      actions: ["read"],
+      scope: "all_reports",
+      onlyRecords: { category: ["certificates"] },
+    },
+  ];
+  const draft = { ticks: {}, operations: [], extraGrants };
+
+  const groups = groupsOf([{ object: "document" }], [], draft, true);
+  const item = itemOf(groups, "document");
+
+  expect(groups.map((group) => group.label)).toEqual(["Documents"]);
+  expect(item?.summary).toBe("All reports");
+  expect(item?.hasAccess).toBe(true);
+});
+
+it("gives a time_off create grant at self Self access", () => {
+  const extraGrants: readonly ProfileGrant[] = [
+    { object: "time_off", actions: ["create"], scope: "self" },
+  ];
+  const draft = { ticks: {}, operations: [], extraGrants };
+
+  const groups = groupsOf([{ object: "time_off" }], [], draft, false);
+  const item = itemOf(groups, "time_off");
+
+  expect(item?.summary).toBe("Self");
+  expect(item?.hasAccess).toBe(true);
+});
+
 function keysOf(groups: readonly EditorGroup[]): string[][] {
   return groups.map((group) => group.items.map((item) => item.key));
 }
@@ -113,6 +162,5 @@ const OPERATIONS = [
   { key: "MANAGE_WORKSPACE", module: null, label: null },
   { key: "MANAGE_PERMISSIONS", module: null, label: null },
   { key: "employees.MANAGE_TERMS", module: "employees", label: "Terms and working weeks" },
-  // eslint-disable-next-line broccoli-modules/module-id -- the test names a module id to group its operation.
   { key: "timeOff.MANAGE_SETTINGS", module: "timeOff", label: "Time off settings" },
 ];

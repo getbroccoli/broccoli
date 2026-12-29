@@ -40,12 +40,12 @@ export function RiskyChangeDialog({
 }: Props) {
   return (
     <AlertDialog open={open} onOpenChange={(nextOpen) => !nextOpen && onCancel()}>
-      <AlertDialogContent className="flex flex-col">
+      <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           {intro && <AlertDialogDescription>{intro}</AlertDialogDescription>}
         </AlertDialogHeader>
-        <ul className="subtle-scrollbar min-h-0 flex-1 list-disc overflow-y-auto pl-5 text-sm">
+        <ul className="list-disc pl-5 text-sm">
           {lines.map((line) => (
             <li key={line.name}>
               <strong className="font-medium">{line.name}</strong>
@@ -54,7 +54,7 @@ export function RiskyChangeDialog({
           ))}
         </ul>
         {note && <p className="text-sm text-muted-foreground">{note}</p>}
-        <AlertDialogFooter className="shrink-0">
+        <AlertDialogFooter>
           <AlertDialogCancel>{t("settings.permissions.cancel")}</AlertDialogCancel>
           <AlertDialogAction onClick={onConfirm}>{confirmLabel}</AlertDialogAction>
         </AlertDialogFooter>

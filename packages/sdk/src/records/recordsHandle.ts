@@ -1,6 +1,13 @@
 import type { Connection, PageArgs, Tx } from "../db";
-import type { PermissionObject, RecordAction, SecurityContext, Subject } from "../security";
+import type {
+  PermissionObject,
+  RecordAction,
+  RecordValue,
+  SecurityContext,
+  Subject,
+} from "../security";
 import type { Label } from "./label";
+import type { CreatedRecord, PortRecord } from "./recordTypeRegistration";
 import type { HistoryAppend, HistoryLine, RecordType } from "./recordHistory";
 import type {
   RecordAttachment,
@@ -21,6 +28,12 @@ export interface RecordFieldSave {
 export interface RecordFieldsSave {
   recordType: RecordType;
   recordId: string;
+  values: Readonly<Record<string, unknown>>;
+}
+
+/** One module record to create, with its values by field name. */
+export interface RecordCreation {
+  recordType: RecordType;
   values: Readonly<Record<string, unknown>>;
 }
 
@@ -46,6 +59,16 @@ export interface Records {
     args: PageArgs,
   ): Promise<Connection<HistoryLine>>;
   /**
+   * The records among these ids the caller may read, keyed as each id was given, through the type's
+   * registered port, so with its formula fields filled. Malformed ids are left out; more than 1,000
+   * ids are refused. A type nobody registered with a port reads as empty.
+   */
+  read(
+    ctx: SecurityContext,
+    recordType: RecordType,
+    ids: readonly string[],
+  ): Promise<Map<string, PortRecord>>;
+  /**
    * Markdown describing each record among these ids the caller may read, by canonical id, at most
    * 2,000 characters; a type without a port or read grant, and a record it does not find, read as
    * empty. A type's own `describe` answers first; core describes the rest from its fields.
@@ -59,27 +82,39 @@ export interface Records {
    * The write mode of each subject's record for the caller, by subject; one reporting-line read for
    * them all. Out of the caller's scope for the action is refused; in scope, someone else's record
    * is written straight away and your own one is asked for, unless your grants reach everyone.
+   * For a type with a property, pass its stored `RecordValue`, or its server-selected initial
+   * value for creation. Use an unnamed value for NULL or unregistered data.
    */
   writeModes(
     ctx: SecurityContext,
     object: PermissionObject,
     action: RecordAction,
     subjects: readonly Subject[],
+    record?: RecordValue,
   ): Promise<Map<Subject, WriteMode>>;
   /**
    * Refuses with FORBIDDEN creating a record of the subject when it is refused, else says whether
-   * it is created straight away or asked for.
+   * it is created straight away or asked for. Pass the server-selected initial `RecordValue` for
+   * a type with a property.
    */
   requireCreate(
     ctx: SecurityContext,
     object: PermissionObject,
     subject: Subject,
+    record?: RecordValue,
   ): Promise<Exclude<WriteMode, "refused">>;
+  /**
+   * Creates one record of a type with `create` inside `tx`, checked: the caller's create grant must
+   * reach the stored record. Refuses with INVALID_INPUT, naming each field, a value its kind or
+   * limits refuse, a blank required field and a value another record has. Writes the row and one
+   * CREATED history line, then calls the type's `created`. A refusal leaves no record behind.
+   */
+  create(ctx: SecurityContext, tx: Tx, record: RecordCreation): Promise<CreatedRecord>;
   /**
    * Saves one of a module record's plain fields inside `tx`, checked against the type's
    * `editableFields` and `editableIds` or its grants. Refuses with INVALID_INPUT a field it does not
-   * belong to, a value its kind refuses, and a record the caller may not change; an unchanged value
-   * writes nothing. Writes the column, one UPDATED history line with EDITED_DIRECTLY, and calls the
+   * belong to, a value its kind or limits refuse, a record the caller may not change, and a field the type
+   * hides from them; an unchanged value writes nothing. Writes the column, one UPDATED history line with EDITED_DIRECTLY, and calls the
    * type's `fieldSaved` in the same transaction.
    */
   saveField(ctx: SecurityContext, tx: Tx, change: RecordFieldSave): Promise<void>;
@@ -97,6 +132,13 @@ export interface Records {
    */
   delete(ctx: SecurityContext, tx: Tx, target: RecordDelete): Promise<void>;
   /**
+   * The caller's context with every record check reading the reporting line through `tx`, for
+   * checks after locking a record in that transaction: read, delete, write and the SQL reach a
+   * list builds. While acting as someone, each check also refuses an actor who may no longer act
+   * as that employee. A context that cannot be bound comes back unchanged.
+   */
+  securityForWrite(ctx: SecurityContext, tx: Tx): SecurityContext;
+  /**
    * Stores custom field values on one record inside `tx`, checked: the caller's update grant must
    * reach the record and, through `requireWrite`, each field. Refuses a field the record type does
    * not serve as INVALID_INPUT and appends the history line of each change.
@@ -109,6 +151,16 @@ export interface Records {
     values: Readonly<Record<string, unknown>>,
   ): Promise<void>;
   /**
+   * The custom fields the caller may read on each of these records, by record id, then field id,
+   * such as `{ "expenses.supplierCode": "BEN01" }`. An empty field is null; a field the caller may
+   * not read, and a record they may not, is left out.
+   */
+  readCustomFields(
+    ctx: SecurityContext,
+    recordType: RecordType,
+    recordIds: readonly string[],
+  ): Promise<Map<string, Readonly<Record<string, unknown>>>>;
+  /**
    * Each of these records' attachments the caller may read, by canonical id; inaccessible records
    * are left out. One read for all of them.
    */
@@ -117,6 +169,15 @@ export interface Records {
     recordType: RecordType,
     recordIds: readonly string[],
   ): Promise<Map<string, RecordAttachment[]>>;
+  /**
+   * By canonical id, the other records of this type with a file byte-identical to one of this
+   * record's. The caller has to be able to see both files; a record without a match is left out.
+   */
+  findSameFiles(
+    ctx: SecurityContext,
+    recordType: RecordType,
+    recordIds: readonly string[],
+  ): Promise<Map<string, string[]>>;
   /**
    * A one-time link the calling agent's shell uploads one file to one record with, for ten minutes,
    * when its person may change the record. Refuses a caller that is no connected agent.

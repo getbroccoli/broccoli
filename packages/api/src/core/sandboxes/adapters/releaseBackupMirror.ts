@@ -4,19 +4,19 @@ import { join } from "node:path";
 import { decryptBackupFile, encryptBackupFile } from "./backupEncryption";
 import type { ObjectStorage } from "./s3ObjectStorage";
 
-/** The two backups of one release: the one taken before it, and the copy of live saved before a revert. */
+/** The two backups of one attempt: the one taken before it, and the copy of live saved before a revert. */
 const SETS = ["", "undo-"] as const;
-const PREFIX = { release: "", undo: "undo-" } as const;
+const PREFIX = { release: "", update: "", undo: "undo-" } as const;
 
 export interface ReleaseBackupMirror {
   /**
    * Stores one local backup of a release, dump before record. The backup taken before a release
    * never changes once stored; the copy of live is saved again by each revert request, so it replaces the stored one.
    */
-  upload(releaseId: string, backup: keyof typeof PREFIX, signal?: AbortSignal): Promise<void>;
+  upload(attemptId: string, backup: keyof typeof PREFIX, signal?: AbortSignal): Promise<void>;
   /** Puts back the stored backups the local folder lacks; nothing stored is left half-written. */
-  hydrate(releaseId: string, signal?: AbortSignal): Promise<void>;
-  remove(releaseId: string, signal?: AbortSignal): Promise<void>;
+  hydrate(attemptId: string, signal?: AbortSignal): Promise<void>;
+  remove(attemptId: string, signal?: AbortSignal): Promise<void>;
 }
 
 /** Keeps encrypted copies of the folder's backups on object storage; the folder itself is scratch. */
@@ -30,14 +30,14 @@ export function createReleaseBackupMirror({
   key: Buffer;
 }): ReleaseBackupMirror {
   return {
-    async upload(releaseId, backup, signal) {
-      const dump = `${PREFIX[backup]}${releaseId}.dump`;
-      const record = `${PREFIX[backup]}${releaseId}.json`;
+    async upload(attemptId, backup, signal) {
+      const dump = `${PREFIX[backup]}${attemptId}.dump`;
+      const record = `${PREFIX[backup]}${attemptId}.json`;
       if (!(await exists(join(folder, record)))) return;
-      if (backup === "release" && (await storage.has(record, signal))) return;
+      if (backup !== "undo" && (await storage.has(record, signal))) return;
       // A replaced copy loses its record first, so its new dump never pairs with the old record.
       if (backup === "undo") await storage.delete(record, signal);
-      const staging = await mkdtemp(join(folder, `.${releaseId}-`));
+      const staging = await mkdtemp(join(folder, `.${attemptId}-`));
       try {
         for (const name of [dump, record]) {
           const sealed = join(staging, name);
@@ -49,14 +49,14 @@ export function createReleaseBackupMirror({
       }
     },
 
-    async hydrate(releaseId, signal) {
+    async hydrate(attemptId, signal) {
       // A replaced pod starts without the folder.
       await mkdir(folder, { mode: 0o700, recursive: true });
       for (const set of SETS) {
-        const dump = `${set}${releaseId}.dump`;
-        const record = `${set}${releaseId}.json`;
+        const dump = `${set}${attemptId}.dump`;
+        const record = `${set}${attemptId}.json`;
         if (await exists(join(folder, record))) continue;
-        const staging = await mkdtemp(join(folder, `.${releaseId}-`));
+        const staging = await mkdtemp(join(folder, `.${attemptId}-`));
         try {
           const sealed = join(staging, "sealed");
           // The record is the commit point: without it there is nothing to bring back.
@@ -74,11 +74,11 @@ export function createReleaseBackupMirror({
       }
     },
 
-    async remove(releaseId, signal) {
+    async remove(attemptId, signal) {
       for (const set of SETS) {
         // The record goes first, so a half-removed backup never looks complete.
-        await storage.delete(`${set}${releaseId}.json`, signal);
-        await storage.delete(`${set}${releaseId}.dump`, signal);
+        await storage.delete(`${set}${attemptId}.json`, signal);
+        await storage.delete(`${set}${attemptId}.dump`, signal);
       }
     },
   };

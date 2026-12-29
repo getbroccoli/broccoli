@@ -227,6 +227,7 @@ export const DEMO_PEOPLE: readonly DemoPersonEntry[] = [
     manager: "James Whitfield",
     jobTitle: "Operations Manager",
     startedDaysAgo: 1700,
+    isAdmin: true,
   },
   {
     firstName: "Nadia",
@@ -234,7 +235,7 @@ export const DEMO_PEOPLE: readonly DemoPersonEntry[] = [
     manager: "James Whitfield",
     jobTitle: "People Partner",
     startedDaysAgo: 870,
-    isAdmin: true,
+    isPeoplePartner: true,
   },
   {
     firstName: "Mark",
@@ -282,6 +283,8 @@ export interface DemoPersonEntry {
   isOwner?: true;
   /** The person who holds Admin in a sandbox, where demo people have accounts; never the owner. */
   isAdmin?: true;
+  /** The person who holds the demo People Partner profile in a sandbox, where demo people have accounts. */
+  isPeoplePartner?: true;
 }
 
 /** A demo person's display name. */

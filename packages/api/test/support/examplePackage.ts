@@ -1,9 +1,16 @@
 import { randomUUID } from "node:crypto";
 import type { Orm } from "@getbroccoli/sdk/db";
+import { SDK_VERSION } from "@getbroccoli/sdk/module";
 
 import { fileStorage } from "./statelessServices";
 import { modulePackages } from "../../src/modules/modulePackages";
 import type { SandboxLive } from "./sandboxes";
+
+// The API depends on no module, so Example's packager comes by path and only here.
+// eslint-disable-next-line broccoliImports/import-rules
+export { buildExamplePackage } from "../../../module-example/test/support/buildExamplePackage";
+// eslint-disable-next-line broccoliImports/import-rules
+export { buildExampleVersion } from "../../../module-example/test/support/buildExampleVersion";
 
 /** Stores a built package as an agent's upload and returns the row's fields. */
 export async function storeExamplePackage(
@@ -38,7 +45,7 @@ export async function storeExamplePackage(
     id: packageId,
     submittedBy: userId,
     fileId,
-    manifest: { sdk: "^0.1.0", webSdk: "^0.1.4", dependsOn: [] },
+    manifest: { sdk: SDK_VERSION, webSdk: "^0.1.4", dependsOn: [] },
   });
   return { ...fields, packageId, submittedBy: { userId, displayName: "User" } };
 }

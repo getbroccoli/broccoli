@@ -3,7 +3,8 @@ import { ApplicationError } from "@getbroccoli/sdk";
 import type { PageArgs } from "@getbroccoli/sdk/db";
 import { type GraphqlContext, mutationPayload } from "@getbroccoli/sdk/graphql";
 
-import { perRequest, type ResolversTypes, stopAfterReleaseResponse } from "../../../core/graphql";
+import { perRequest, type ResolversTypes, stopAfterResponse } from "../../../core/graphql";
+import { moduleNameOf } from "../../../core/moduleOff";
 import {
   type BuildApprovals,
   failedMigration,
@@ -67,6 +68,7 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
         Promise.all(packages.map((digest) => request(context).packages.load(digest))),
     },
     SandboxBuildReleaseAttempt: {
+      moduleName: ({ module }: Pick<ReleaseAttemptParent, "module">) => moduleNameOf(module),
       requestedBy: (
         { requestedBy }: Pick<ReleaseAttemptParent, "requestedBy">,
         _args: unknown,
@@ -97,7 +99,7 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
             const attempt = releaseAttemptOf(result.attempt);
             if (!attempt) throw new Error("Publish request has no persisted attempt");
             if (result.created) {
-              stopAfterReleaseResponse(context, {
+              stopAfterResponse(context, {
                 buildId: attempt.buildId,
                 releaseId: attempt.id,
               });
@@ -121,7 +123,7 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
           const attempt = releaseAttemptOf(result.release);
           if (!attempt) throw new Error("Revert request has no persisted release attempt");
           if (result.created) {
-            stopAfterReleaseResponse(context, {
+            stopAfterResponse(context, {
               buildId: attempt.buildId,
               releaseId: attempt.id,
             });

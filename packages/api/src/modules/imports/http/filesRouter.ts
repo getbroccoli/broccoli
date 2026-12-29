@@ -8,9 +8,9 @@ import type { ImportServices } from "../app";
 import { parseStaffFileName } from "../domain";
 
 /** Large enough for a staff list of thousands of people. */
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
+export const MAX_STAFF_FILE_BYTES = 5 * 1024 * 1024;
 /** Far more than an owner adding files by hand needs. */
-const UPLOADS_PER_MINUTE = 30;
+export const STAFF_FILES_PER_MINUTE = 30;
 
 /**
  * `POST /api/imports/files?name=<file name>` takes a CSV or Excel staff file as the raw body and
@@ -33,11 +33,11 @@ export function filesRouter(
     },
     rateLimit({
       windowMs: 60_000,
-      limit: UPLOADS_PER_MINUTE,
+      limit: STAFF_FILES_PER_MINUTE,
       keyGenerator: (_request, response) => signedInContext(response).user?.userId ?? "system",
     }),
     // The content decides how the file is read, so any Content-Type is read; larger bodies get 413.
-    express.raw({ type: () => true, limit: MAX_FILE_BYTES }),
+    express.raw({ type: () => true, limit: MAX_STAFF_FILE_BYTES }),
     async (request, response) => {
       try {
         const ctx = signedInContext(response);

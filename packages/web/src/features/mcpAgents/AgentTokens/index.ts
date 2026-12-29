@@ -1,1 +1,1 @@
-export { AgentTokensSection } from "./AgentTokensSection";
+export { AgentTokensPage } from "./AgentTokensPage";

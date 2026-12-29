@@ -54,7 +54,7 @@ export const graphqlRelayReply = z.strictObject({
 export type GraphqlRelayReply = z.infer<typeof graphqlRelayReply>;
 
 /** Why a valid ticket's sample name reached nobody: nobody has it, or more than one person does. */
-export const SANDBOX_PERSON_REFUSALS = ["UNKNOWN_PERSON", "AMBIGUOUS_PERSON"] as const;
+const SANDBOX_PERSON_REFUSALS = ["UNKNOWN_PERSON", "AMBIGUOUS_PERSON"] as const;
 export type SandboxPersonRefusal = (typeof SANDBOX_PERSON_REFUSALS)[number];
 
 /** The one sample person a name reaches, or why it reaches none. */

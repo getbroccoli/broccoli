@@ -31,7 +31,7 @@ test("refuses sending an invite while acting as another admin", async ({ orm, se
 });
 
 for (const profile of ["ADMIN", "OWNER"] as const) {
-  test.for(["send", "cancel", "readStatuses", "delivery"] as const)(
+  test.for(["send", "cancel", "readStatuses", "delivery", "linkOrigin"] as const)(
     `${profile} may call %s`,
     async (operation, { orm, seed }) => {
       const owner = await seed.owner();
@@ -52,7 +52,7 @@ for (const profile of ["ADMIN", "OWNER"] as const) {
   );
 }
 
-test.for(["send", "cancel", "readStatuses", "delivery"] as const)(
+test.for(["send", "cancel", "readStatuses", "delivery", "linkOrigin"] as const)(
   "EMPLOYEE is refused %s",
   async (operation, { orm, seed }) => {
     const owner = await seed.owner();
@@ -71,6 +71,7 @@ const operations = {
   cancel: (service, ctx, id) => service.cancel(ctx, { employeeId: id }),
   readStatuses: (service, ctx, id) => service.readStatuses(ctx, [id]),
   delivery: (service, ctx) => service.delivery(ctx),
+  linkOrigin: (service, ctx) => service.linkOrigin(ctx, "https://copy.example.com"),
 } satisfies Record<
   string,
   (service: EmployeeInviteService, ctx: SecurityContext, id: string) => Promise<unknown>

@@ -1,4 +1,5 @@
 import type { Deployment } from "../core/env";
+import type { CatalogueModule } from "../core/moduleOff";
 import type { ReleaseCapability, SandboxReadoutService, SandboxService } from "../core/sandboxes";
 import type { OptionalModule } from "./optionalModule";
 import type { SlackUrls } from "./slack";
@@ -17,6 +18,8 @@ export interface ModuleSettings {
   resendApiUrl: string;
   /** The modules this build runs, of those it may leave out. */
   modules: readonly OptionalModule[];
+  /** Every optional module this instance could run, those left out too; `modules` when absent. */
+  catalogue?: readonly CatalogueModule[];
   /** Live's sandboxes, where it serves a slot: Settings needs them, agent tools and upload the agent slot. */
   sandboxes?: SandboxService;
   sandboxReadouts?: SandboxReadoutService;

@@ -1,6 +1,7 @@
 {
   "refusedPackages": ["@getbroccoli/module-*", "@getbroccoli/module-*/**"],
   "elements": {
+    "public/favicon.svg": [],
     "src/main": [
       "src/apollo",
       "src/features/tasks",
@@ -10,8 +11,8 @@
       "src/styles.css"
     ],
     "src/parseAppSearch": [],
-    "src/modulePackages": [],
-    "src/modules": ["src/addWebModules", "src/mountModulePages"],
+    "src/modulePackages": ["src/lib/modules"],
+    "src/modules": ["src/addWebModules", "src/lib/modules", "src/mountModulePages"],
     "src/mountModulePages": [
       "src/features/sandbox",
       "src/features/setup",
@@ -25,12 +26,14 @@
       "src/features/records",
       "src/features/settings",
       "src/features/setup",
+      "src/features/tasks",
       "src/features/today",
       "src/shell"
     ],
     "src/routeTree.gen": ["src/routes"],
     "src/routes": [
       "src/__generated__",
+      "src/features/actingAs",
       "src/features/ai",
       "src/features/appPages",
       "src/features/auth",
@@ -46,12 +49,14 @@
       "src/features/tasks",
       "src/features/today",
       "src/i18n",
-      "src/shell"
+      "src/lib/useIdentityChange",
+      "src/shell",
+      "src/features/holidays"
     ],
     "src/shell": [
+      "src/lib/onNewDay",
       "src/__generated__",
       "src/apollo",
-      "src/features/actingAs",
       "src/features/auth",
       "src/features/demo",
       "src/features/employees",
@@ -59,6 +64,7 @@
       "src/features/tasks",
       "src/i18n",
       "src/lib/modules",
+      "src/lib/useFavicon",
       "src/lib/useIdentityChange",
       "src/lib/useSessionChange"
     ],
@@ -77,6 +83,7 @@
       "src/i18n",
       "src/lib/postJson",
       "src/lib/useFragmentToken",
+      "src/lib/useIdentityChange",
       "src/lib/useSessionChange"
     ],
     "src/features/ai": [
@@ -86,14 +93,17 @@
       "src/features/setup",
       "src/i18n"
     ],
-    "src/features/company": [],
+    "src/features/company": ["src/__generated__", "src/i18n"],
+    "src/features/holidays": ["src/__generated__", "src/i18n", "src/shell"],
     "src/features/tasks": [
+      "src/lib/useToday",
       "src/__generated__",
       "src/apollo",
       "src/features/employees",
       "src/features/records",
       "src/features/termsDisplay",
-      "src/i18n"
+      "src/i18n",
+      "src/lib/modules"
     ],
     "src/features/demo": [
       "src/__generated__",
@@ -102,7 +112,16 @@
       "src/lib/postJson",
       "src/lib/useSessionChange"
     ],
-    "src/features/documents": ["src/__generated__", "src/i18n", "src/lib/listPage"],
+    "src/features/documents": [
+      "src/__generated__",
+      "src/apollo",
+      "src/features/labels",
+      "src/features/setup",
+      "src/i18n",
+      "src/lib/listPage",
+      "src/lib/scrollIntoView",
+      "src/lib/useFileDrop"
+    ],
     "src/features/employees": [
       "src/__generated__",
       "src/apollo",
@@ -117,8 +136,14 @@
       "src/lib/tenure",
       "src/lib/useDebouncedValue"
     ],
-    "src/features/externalAgents": ["src/__generated__", "src/apollo", "src/i18n"],
+    "src/features/externalAgents": [
+      "src/__generated__",
+      "src/apollo",
+      "src/i18n",
+      "src/lib/selfHosting"
+    ],
     "src/features/today": [
+      "src/lib/useToday",
       "src/__generated__",
       "src/features/employees",
       "src/features/tasks",
@@ -128,12 +153,15 @@
       "src/shell"
     ],
     "src/features/mcpAgents": [
+      "public/favicon.svg",
       "src/__generated__",
       "src/apollo",
       "src/features/auth",
+      "src/features/externalAgents",
       "src/i18n",
       "src/lib/modules",
       "src/lib/postJson",
+      "src/lib/selfHosting",
       "src/lib/useCopyToClipboard",
       "src/shell"
     ],
@@ -155,6 +183,7 @@
       "src/features/setup",
       "src/i18n",
       "src/lib/postJson",
+      "src/lib/selfHosting",
       "src/lib/useCopyToClipboard",
       "src/lib/useFragmentToken",
       "src/lib/useSessionChange"
@@ -163,14 +192,22 @@
       "src/__generated__",
       "src/i18n",
       "src/lib/modules",
+      "src/lib/scrollIntoView",
       "src/lib/sentenceCase"
     ],
-    "src/features/labels": ["src/__generated__", "src/i18n"],
+    "src/features/labels": [
+      "src/__generated__",
+      "src/apollo",
+      "src/i18n",
+      "src/lib/ChipFieldTrigger"
+    ],
     "src/features/settings": [
       "src/__generated__",
       "src/apollo",
       "src/features/actingAs",
+      "src/features/company",
       "src/features/demo",
+      "src/features/documents",
       "src/features/employees",
       "src/features/mcpAgents",
       "src/features/records",
@@ -180,6 +217,7 @@
       "src/lib/listPage",
       "src/lib/modules",
       "src/lib/useCopyToClipboard",
+      "src/lib/useDebouncedValue",
       "src/lib/useSessionChange",
       "src/shell"
     ],
@@ -193,34 +231,53 @@
       "src/lib/modules",
       "src/lib/postJson",
       "src/lib/useCopyToClipboard",
+      "src/lib/useFavicon",
       "src/lib/useSessionChange"
     ],
+    "src/lib/ChipFieldTrigger": [],
     "src/lib/listPage": ["src/apollo"],
     "src/lib/postJson": [],
     "src/lib/sameOriginPath": [],
+    "src/lib/selfHosting": [],
     "src/lib/useCopyToClipboard": [],
     "src/lib/useDebouncedValue": [],
+    "src/lib/useFileDrop": [],
     "src/apollo": ["src/__generated__"],
     "src/i18n": [],
     "src/__generated__": [],
     "src/styles.css": [],
     "src/lib/useSessionChange": [],
+    "src/lib/scrollIntoView": [],
     "src/lib/sentenceCase": [],
+    "src/lib/onNewDay": [],
+    "src/lib/useToday": ["src/lib/onNewDay"],
+    "src/lib/useFavicon": [],
     "src/lib/tenure": ["src/i18n"],
     "src/lib/useFragmentToken": [],
     "src/lib/modules": [],
     "src/features/appPages": [
       "src/__generated__",
       "src/apollo",
-      "src/features/processes",
+      "src/features/pageView",
       "src/i18n"
     ],
-    "src/features/processes": [
+    "src/features/pageView": [
+      "src/lib/ChipFieldTrigger",
       "src/lib/listPage",
       "src/__generated__",
+      "src/apollo",
       "src/features/employees",
       "src/features/records",
       "src/features/labels",
+      "src/i18n",
+      "src/lib/postJson",
+      "src/lib/useFileDrop",
+      "src/shell"
+    ],
+    "src/features/processes": [
+      "src/__generated__",
+      "src/features/employees",
+      "src/features/pageView",
       "src/i18n",
       "src/lib/postJson",
       "src/shell"
@@ -228,9 +285,13 @@
   },
   "deepImports": ["src/__generated__", "src/routes"],
   "testsMayImport": {
+    "src/modules": ["src/shell"],
     "src/mountModulePages": ["src/addWebModules", "src/__generated__"]
   },
   "allowedPackages": {
     "src/modules": ["@getbroccoli/module-*", "@getbroccoli/web-sdk"]
+  },
+  "allowedTestPackages": {
+    "src/modules": ["@tanstack/react-router", "vitest"]
   }
 }

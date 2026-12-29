@@ -1,18 +1,20 @@
 import { once } from "node:events";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { setImmediate } from "node:timers/promises";
 import express from "express";
+import { parse } from "graphql";
 import { expect, it, onTestFinished } from "vitest";
 import type { GraphqlContext } from "@getbroccoli/sdk/graphql";
 
 import { createLogger, OWNER } from "#test/support";
-import { startGraphqlApi, stopAfterReleaseResponse } from "./apollo";
+import { createSchema, type GraphqlApi, startGraphqlApi, stopAfterResponse } from "./apollo";
 
 const release = { buildId: "approved-build", releaseId: "release-attempt" };
 
 it("hands off the committed release once after sending the GraphQL response", async () => {
   const http = await postMutation((context) => {
-    stopAfterReleaseResponse(context, release);
+    stopAfterResponse(context, release);
     return true;
   });
 
@@ -24,11 +26,13 @@ it("hands off the committed release once after sending the GraphQL response", as
 it("completes the release response when the stop callback throws synchronously", async () => {
   const http = await postMutation(
     (context) => {
-      stopAfterReleaseResponse(context, release);
+      stopAfterResponse(context, release);
       return true;
     },
-    () => {
-      throw new Error("Stop failed");
+    {
+      onStop: () => {
+        throw new Error("Stop failed");
+      },
     },
   );
 
@@ -48,9 +52,9 @@ it.each(["before", "after"] as const)(
     const http = await postMutation(async (context) => {
       entered.resolve();
       try {
-        if (timing === "after") stopAfterReleaseResponse(context, release);
+        if (timing === "after") stopAfterResponse(context, release);
         await resume.promise;
-        if (timing === "before") stopAfterReleaseResponse(context, release);
+        if (timing === "before") stopAfterResponse(context, release);
         return true;
       } finally {
         resolved.resolve();
@@ -73,14 +77,28 @@ it.each(["before", "after"] as const)(
   },
 );
 
+it("hands off after the response of the agent call that ran the mutation", async () => {
+  const http = await postMutation(
+    (context) => {
+      stopAfterResponse(context, release);
+      return true;
+    },
+    { through: "agent" },
+  );
+
+  expect(await (await http.response).json()).toMatchObject({ data: { handoff: true } });
+  await http.closed;
+  expect(http.stops).toEqual([{ request: release, completed: true }]);
+});
+
 async function postMutation(
   handoff: (context: GraphqlContext) => boolean | Promise<boolean>,
-  onStop?: () => void,
+  { onStop, through = "web app" }: { onStop?: () => void; through?: "web app" | "agent" } = {},
 ) {
   const app = express();
   const server = createServer(app);
   const closed = Promise.withResolvers<void>();
-  const stops: { request: typeof release; completed: boolean }[] = [];
+  const stops: { request: unknown; completed: boolean }[] = [];
   let completed = false;
   app.use((_req, res, next) => {
     res.once("finish", () => {
@@ -93,7 +111,7 @@ async function postMutation(
     next();
   });
   const api = await startGraphqlApi(
-    [
+    createSchema([
       {
         name: "fixture",
         typeDefs: "type Query { fixture: Boolean } type Mutation { handoff: Boolean! }",
@@ -103,18 +121,18 @@ async function postMutation(
           },
         },
       },
-    ],
+    ]),
     server,
     createLogger("silent"),
     () => Promise.resolve({ security: OWNER, renewedCookies: [] }),
     () => Promise.resolve("http://localhost"),
-    (request: typeof release) => {
+    (request: unknown) => {
       stops.push({ request, completed });
       onStop?.();
     },
   );
   onTestFinished(() => api.stop());
-  app.use(api.router);
+  app.use(through === "agent" ? agentCall(api) : api.router);
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const controller = new AbortController();
@@ -125,4 +143,20 @@ async function postMutation(
     signal: controller.signal,
   });
   return { response, closed: closed.promise, stops, abort: () => controller.abort() };
+}
+
+/** Answers with what the mutation returned, the way the agents' endpoint does. */
+function agentCall({ execute }: GraphqlApi): express.RequestHandler {
+  return async (_request, response) => {
+    const answer = await execute({
+      document: parse("mutation { handoff }"),
+      variables: {},
+      security: OWNER,
+      publicOrigin: "http://localhost",
+      response,
+    });
+    // Time for a stop that didn't wait for the response to show.
+    await setImmediate();
+    response.json(answer);
+  };
 }

@@ -1,3 +1,4 @@
+import { ApplicationError } from "@getbroccoli/sdk";
 import { type CalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
@@ -11,6 +12,7 @@ import {
   createEmployeeManagerService,
   createEmployeeReadService,
   type EmployeeReadService,
+  securityForWrite,
 } from "../../employees";
 import {
   type AgentModuleOptions,
@@ -65,13 +67,13 @@ export function createMcpAgentToolService({
   today = todayInLondon,
   ...dependencies
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
-  tasks: Pick<TaskService, "listMyTasks" | "issueDecisionToken" | "markDone">;
+  tasks: Pick<TaskService, "listMyTasks" | "readTask" | "issueDecisionToken" | "markDone">;
   moduleOptions: Pick<ModuleOptionsService, "list" | "update">;
   today?: () => CalendarDate;
 }): McpAgentToolService {
   const employees = createEmployeeReadService(dependencies);
   const managers = createEmployeeManagerService(dependencies);
-  const labels = createLabelService({ ...dependencies, recordTypes: {} });
+  const labels = createLabelService({ ...dependencies, recordTypes: {}, securityForWrite });
   return {
     async whoAmI(ctx) {
       const user = ctx.user!;
@@ -137,15 +139,21 @@ export function createMcpAgentToolService({
       return {
         card: approvalCardOf(task, { names, origin }),
         token,
-        expiresAt: expiresAt.toISOString(),
+        expiresAt: expiresAt?.toISOString() ?? null,
       };
     },
     async decideApproval(ctx, { taskId, cardToken, resultCode, comment }) {
-      const { task } = await tasks.markDone(ctx, taskId, {
+      const task = await tasks.readTask(ctx, taskId);
+      // Closed or not theirs: markDone refuses it as for any task.
+      if (task.resultForm?.kind === "items" && task.isDecidableBy(ctx.user?.employeeId ?? "")) {
+        throw new ApplicationError("CONFLICT", "Open the task to decide each item.");
+      }
+      const { task: decided } = await tasks.markDone(ctx, taskId, {
         result: { code: resultCode, comment: comment ?? null },
         decisionToken: cardToken,
+        path: "card",
       });
-      return decidedTaskOf(task);
+      return decidedTaskOf(decided);
     },
   };
 }

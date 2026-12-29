@@ -38,12 +38,19 @@ export function conditionWithToday(
     ...("from" in condition && { from: fill(condition.from) }),
     ...("to" in condition && { to: fill(condition.to) }),
     ...(condition.in && { in: condition.in.map(fill) }),
+    ...(condition.notIn && { notIn: condition.notIn.map(fill) }),
   };
 }
 
 /** Whether the list condition names `$today` among its values. */
-export function usesToday({ equals, from, to, in: inValues }: RecordListFilter): boolean {
-  return [equals, from, to, ...(inValues ?? [])].includes(TODAY);
+export function usesToday({
+  equals,
+  from,
+  to,
+  in: inValues,
+  notIn: notInValues,
+}: RecordListFilter): boolean {
+  return [equals, from, to, ...(inValues ?? []), ...(notInValues ?? [])].includes(TODAY);
 }
 
 /** The token a page's list condition holds for the day it opens, filled in by the server. */

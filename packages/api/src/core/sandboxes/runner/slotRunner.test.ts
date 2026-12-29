@@ -1,5 +1,3 @@
-/* eslint-disable max-lines -- Keep the runner cases on the shared claim fixture. */
-
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -9,7 +7,7 @@ import { PassThrough, Readable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createLogger, startSimpleHttpServer, type ClaimedRun } from "#test/support";
-// eslint-disable-next-line boundaries/dependencies -- Exercise the warnings that application startup gives the runner.
+// eslint-disable-next-line broccoliImports/import-rules -- Exercise the warnings that application startup gives the runner.
 import { appMenuWarnings } from "../../appPages";
 import { unixSocketReadoutTransport } from "../adapters";
 import {
@@ -258,14 +256,18 @@ it("reports combined app menu warnings on a ready run", async () => {
   const warnings = appMenuWarnings([
     {
       label: " Issues  board ",
-      position: 1,
       moduleId: "acme.issues",
       path: "/issues",
       icon: "receipt",
     },
-    { label: "issues board", position: 2, moduleId: "acme.fleet", path: "/fleet", icon: "receipt" },
-    { label: "Notes", position: 3, moduleId: "acme.notes", path: "/notes" },
-    { label: "Notes", position: 4, moduleId: "acme/expenses", path: "/expenses" },
+    {
+      label: "issues board",
+      moduleId: "acme.fleet",
+      path: "/fleet",
+      icon: "receipt",
+    },
+    { label: "Notes", moduleId: "acme.notes", path: "/notes" },
+    { label: "Notes", moduleId: "acme/expenses", path: "/expenses" },
   ]);
   const readyFile = Promise.withResolvers<void>();
   const child = await startSimpleHttpServer((_req, res) => {

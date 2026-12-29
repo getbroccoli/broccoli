@@ -1,14 +1,6 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
-import { X } from "@phosphor-icons/react";
 import { useEffect, useRef } from "react";
-import {
-  Button,
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetTitle,
-  Skeleton,
-} from "@getbroccoli/web-sdk/ui";
+import { Drawer, DrawerPlaceholder } from "@getbroccoli/web-sdk/ui";
 
 import { TimeOffSettingsDocument } from "../__generated__/graphql";
 import { t } from "../i18n";
@@ -36,49 +28,23 @@ export function TimeOffTypeStack({ timeOffTypeId, onClose }: Props) {
   )?.timeOffType;
 
   return (
-    <Sheet open onOpenChange={(open) => !open && onClose()}>
-      {/* Full screen on a phone, as the person's panel is inset everywhere. */}
-      <SheetContent
-        aria-describedby={undefined}
-        className="max-md:inset-0 max-md:w-full max-md:rounded-none max-md:border-0"
-      >
-        {type ? (
-          // A saved change starts the form again from the saved values.
-          <TimeOffTypeRecord
-            key={JSON.stringify(type)}
-            type={type}
-            onDeleted={() => {
-              if (mounted.current) onClose();
-            }}
-          />
-        ) : (
-          <div className="flex flex-col gap-4 p-6">
-            <div className="flex items-center justify-between">
-              <SheetTitle className="text-base">
-                {loading ? <Skeleton className="h-6 w-48" /> : null}
-                {!loading && t(error ? "settings.timeOff.loadFailed" : "settings.timeOff.notFound")}
-              </SheetTitle>
-              <SheetClose
-                render={
-                  <Button variant="ghost" size="icon" aria-label={t("settings.timeOff.close")} />
-                }
-              >
-                <X />
-              </SheetClose>
-            </div>
-            {!loading && error && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="self-start"
-                onClick={() => void refetch()}
-              >
-                {t("settings.email.retry")}
-              </Button>
-            )}
-          </div>
-        )}
-      </SheetContent>
-    </Sheet>
+    <Drawer onClose={onClose}>
+      {type ? (
+        // A saved change starts the form again from the saved values.
+        <TimeOffTypeRecord
+          key={JSON.stringify(type)}
+          type={type}
+          onDeleted={() => {
+            if (mounted.current) onClose();
+          }}
+        />
+      ) : (
+        <DrawerPlaceholder
+          loading={loading}
+          message={t(error ? "settings.timeOff.loadFailed" : "settings.timeOff.notFound")}
+          onRetry={error && (() => void refetch())}
+        />
+      )}
+    </Drawer>
   );
 }

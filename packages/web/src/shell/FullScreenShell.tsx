@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 import { WorkspaceMenuDocument } from "@getbroccoli/web-sdk/graphql";
 import { buttonVariants } from "@getbroccoli/web-sdk/ui";
 
-import { ActingAsBanner } from "@/features/actingAs";
 import { t } from "@/i18n";
 
 import { FullScreenFrame } from "./FullScreenFrame";
@@ -18,7 +17,6 @@ export function FullScreenShell({ children }: Props) {
   return (
     <FullScreenFrame
       company={company}
-      banner={<ActingAsBanner />}
       backLink={
         <Link to="/" className={buttonVariants({ variant: "ghost", size: "sm" })}>
           <CaretLeft weight="bold" aria-hidden />

@@ -72,6 +72,8 @@ export interface EmployeeInviteService {
   ) => Promise<Map<string, SignInStatus>>;
   /** How invites reach people now. */
   delivery: (ctx: SecurityContext) => Promise<InviteDelivery>;
+  /** Where invite links open now: the mail choice's saved address, or `currentOrigin` without mail. */
+  linkOrigin: (ctx: SecurityContext, currentOrigin: string) => Promise<string>;
   /** What the invite page shows for a token; null for one that does not open an invite. */
   lookUp: (token: string) => Promise<InviteDetails | null>;
   /**
@@ -256,6 +258,11 @@ export function createEmployeeInviteService({
       // The setup holder previews setup's invites before the owner exists.
       ctx.requireSetupAccess("MANAGE_WORKSPACE");
       return (await readMailer()) ? "sent_by_email" : "copied_by_owner";
+    },
+
+    linkOrigin: async (ctx, currentOrigin) => {
+      ctx.requireSetupAccess("MANAGE_WORKSPACE");
+      return (await readMailer())?.linkOrigin ?? currentOrigin;
     },
 
     lookUp: async (token) => {

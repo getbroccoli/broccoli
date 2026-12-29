@@ -1,5 +1,6 @@
 import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
-import { sql, type Orm } from "@getbroccoli/sdk/db";
+import { type Connection, sql, type Orm } from "@getbroccoli/sdk/db";
+import type { HistoryLine } from "@getbroccoli/sdk/records";
 
 import {
   addDocuments,
@@ -10,6 +11,8 @@ import {
   documentReaders,
   documentRecordTypeFor,
   documentService,
+  documentSetupService,
+  documentVisibilityService,
   employeeHistoryOf,
   employeeRecordType,
   expect,
@@ -22,7 +25,6 @@ import {
   VISA_CATEGORY_ID,
   VISA_CATEGORY_KEY,
 } from "#test/support";
-import { createDocumentSetupService } from "./documentSetupService";
 
 /** Admin's grant on every ordinary document category, without the sensitive one. */
 const MANAGE_ALL_ONLY = PERMISSION_PROFILES.ADMIN.grants.filter(
@@ -53,6 +55,13 @@ test("rename and move write one history line each and change updated_at", async 
   });
   const [moveLine, renameLine] = await employeeHistoryOf(orm, ana);
   expect(moveLine!.changes).toEqual([
+    {
+      field: "document",
+      oldValue: added.id,
+      newValue: added.id,
+      oldLabel: "Signed contract",
+      newLabel: "Signed contract",
+    },
     {
       field: "documentCategory",
       oldValue: added.id,
@@ -202,6 +211,13 @@ test("a company document's added, renamed, moved and deleted lines sit on the do
     ],
     [
       {
+        field: "document",
+        oldValue: id,
+        newValue: id,
+        oldLabel: "Handbook 2027",
+        newLabel: "Handbook 2027",
+      },
+      {
         field: "documentCategory",
         oldValue: id,
         newValue: id,
@@ -247,7 +263,7 @@ test("a workspace reset purges a company document's history", async ({ orm, seed
   const { id } = await documents.add(admin, handbookDocument());
   await documents.rename(admin, { id, name: "Handbook 2027" });
 
-  await transact((tx) => createDocumentSetupService().deleteAll(OWNER, tx));
+  await transact((tx) => documentSetupService(orm).deleteAll(OWNER, tx));
 
   expect((await recordHistory.read(orm, "document", id, {})).edges).toEqual([]);
 });
@@ -262,7 +278,11 @@ test("a deleted document from a deleted sensitive category stays hidden from Adm
   const categories = documentCategoryService(orm, () => VISA_CATEGORY_ID);
   await categories.create(hr, { name: "Visa letters", kind: "EMPLOYEE_DOCUMENTS" });
   const ids = await addDocuments(orm, admin, ana, [VISA_CATEGORY_KEY]);
-  await categories.setSensitive(hr, { key: VISA_CATEGORY_KEY, sensitive: true });
+  await categories.setSensitive(hr, {
+    key: VISA_CATEGORY_KEY,
+    sensitive: true,
+    confirmedLosingProfileKeys: ["ADMIN"],
+  });
   await documentService(orm).delete(owner, ids[VISA_CATEGORY_KEY]!);
   await categories.delete(hr, VISA_CATEGORY_KEY);
   const lines = await employeeHistoryOf(orm, ana);
@@ -278,6 +298,78 @@ test("a deleted document from a deleted sensitive category stays hidden from Adm
   ]);
 });
 
+test("Ben's history pages leave out Ana's fit note without coming up short", async ({
+  orm,
+  seed,
+}) => {
+  const { ana, asBen, admin } = await documentReaders(orm, seed);
+  const ids = await addDocuments(orm, admin, ana, [
+    "performance_review",
+    "fit_notes",
+    "certificates",
+    "disciplinary",
+  ]);
+  const reader = historyReader(orm);
+
+  const first = await reader.readHistory(asBen, "employee", ana, { first: 1 });
+  const second = await reader.readHistory(asBen, "employee", ana, {
+    first: 1,
+    after: first.pageInfo.endCursor,
+  });
+
+  expect(documentsIn(first)).toEqual([ids.certificates]);
+  expect(first.pageInfo.hasNextPage).toBe(true);
+  expect(documentsIn(second)).toEqual([ids.performance_review]);
+  expect(second.pageInfo.hasNextPage).toBe(false);
+});
+
+test("Ana's history says nothing of a document made visible to HR only, and other changes stay", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { ana, asAna, admin } = await documentReaders(orm, seed);
+  const { contract } = await addDocuments(orm, admin, ana, ["contract"]);
+  await transact((tx) =>
+    recordHistory.append(OWNER, tx, {
+      recordType: "employee",
+      operation: "UPDATED",
+      cause: { kind: "EDITED_DIRECTLY" },
+      records: [
+        { recordId: ana, changes: [{ field: "jobTitle", oldValue: null, newValue: "Designer" }] },
+      ],
+    }),
+  );
+  const reader = historyReader(orm);
+  const before = await reader.readHistory(asAna, "employee", ana, {});
+
+  await documentVisibilityService(orm).setVisibility(admin, {
+    id: contract!,
+    visibility: "VISIBLE_TO_HR_ONLY",
+  });
+  const after = await reader.readHistory(asAna, "employee", ana, {});
+
+  expect(fieldsIn(before)).toEqual([["jobTitle"], ["document", "documentCategory"]]);
+  expect(fieldsIn(after)).toEqual([["jobTitle"]]);
+});
+
+test("a deleted document's lines stay on the owner's page and leave Ben's", async ({
+  orm,
+  seed,
+}) => {
+  const { ana, asBen, admin } = await documentReaders(orm, seed);
+  const owner = signedIn(orm, { employeeId: null, profiles: ["EMPLOYEE", "OWNER"] });
+  const ids = await addDocuments(orm, admin, ana, ["performance_review"]);
+  await documentService(orm).delete(admin, ids.performance_review!);
+  const reader = historyReader(orm);
+
+  const bens = await reader.readHistories(asBen, "employee", [ana], {});
+  const owners = await reader.readHistories(owner, "employee", [ana], {});
+
+  expect(bens.get(ana)!.edges).toEqual([]);
+  expect(owners.get(ana)!.edges).toHaveLength(2);
+});
+
 const ADDED_AND_HIDDEN = [
   hiddenChange("document", { oldHidden: false, newHidden: true }),
   hiddenChange("documentCategory", { oldHidden: false, newHidden: true }),
@@ -291,6 +383,14 @@ const DELETED_AND_HIDDEN = [
 /** A hidden history change: both sides null, with the side that held an id marked hidden. */
 function hiddenChange(field: string, hidden: { oldHidden: boolean; newHidden: boolean }) {
   return { field, oldValue: null, newValue: null, oldLabel: null, newLabel: null, ...hidden };
+}
+
+function documentsIn({ edges }: Connection<HistoryLine>) {
+  return edges.map(({ node }) => node.changes.find(({ field }) => field === "document")?.newValue);
+}
+
+function fieldsIn({ edges }: Connection<HistoryLine>) {
+  return edges.map(({ node }) => node.changes.map(({ field }) => field));
 }
 
 function historyReader(orm: Orm) {

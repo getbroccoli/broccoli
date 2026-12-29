@@ -1,6 +1,7 @@
 import { invalidInput } from "@getbroccoli/sdk";
 import { addDays, type CalendarDate, type CalendarDateRange } from "@getbroccoli/sdk/dates";
 
+import { type CarryOverRule, NO_CARRY_OVER } from "./carryOver";
 import type { NewPolicyVersion } from "./standardLeavePolicies";
 import type { PolicyVersion } from "./timeOffPolicy";
 
@@ -11,13 +12,23 @@ export interface TimeOffRules {
   entitlementDays: number | null;
   /** Null unless the balance is from an allowance. */
   bankHolidays: PolicyVersion["bankHolidays"];
+  /** Null when the balance is not from an allowance, or when a change leaves it as it was. */
+  carryOver: CarryOverRule | null;
 }
+
+/** The rules a type suggests to a policy that starts to offer it; carrying over is the policy's own. */
+export type DefaultRules = Omit<TimeOffRules, "carryOver">;
 
 /** What the rules may come in as. */
 export interface TimeOffRulesInput {
   balance: string;
   entitlementDays?: number | null;
   bankHolidays?: string | null;
+  /** Left out, the rules it changes keep theirs; new rules carry nothing over. */
+  carryOver?: {
+    maxDays?: number | null;
+    useBy?: { month: number; day: number } | null;
+  } | null;
 }
 
 /**
@@ -33,10 +44,10 @@ export function parseRules(
   }
   const balance = input.balance as TimeOffRules["balance"];
   if (balance !== "balance_from_allowance") {
-    return { balance, entitlementDays: null, bankHolidays: null };
+    return { balance, entitlementDays: null, bankHolidays: null, carryOver: null };
   }
   const days = input.entitlementDays;
-  if (days == null || days < 0 || days > MAX_DAYS || !Number.isInteger(days * 2)) {
+  if (days == null || !isDaysAYear(days)) {
     throw invalidInput([{ field: `${field}.entitlementDays`, code: "out_of_range" }]);
   }
   if (!BANK_HOLIDAYS.includes(input.bankHolidays as never)) {
@@ -46,6 +57,7 @@ export function parseRules(
     balance,
     entitlementDays: days,
     bankHolidays: input.bankHolidays as TimeOffRules["bankHolidays"],
+    carryOver: input.carryOver ? parseCarryOver(input.carryOver, field) : null,
   };
 }
 
@@ -97,11 +109,17 @@ export function versionFromRules(
   before: NewPolicyVersion | null,
 ): NewPolicyVersion {
   if (rules.balance === "no_balance") {
-    return { ...rules, leaveYear: null, rules: [] };
+    return { ...rules, leaveYear: null, carryOver: null, rules: [] };
   }
   const leaveYear = before?.leaveYear ?? FROM_1_JANUARY;
   if (rules.balance === "unlimited_balance") {
-    return { balance: rules.balance, bankHolidays: null, leaveYear, rules: [] };
+    return {
+      balance: rules.balance,
+      bankHolidays: null,
+      leaveYear,
+      carryOver: null,
+      rules: [],
+    };
   }
   const yearly = before?.rules.find((rule) => rule.kind === "yearly_entitlement");
   const entitlementDays = rules.entitlementDays!;
@@ -116,6 +134,7 @@ export function versionFromRules(
     balance: rules.balance,
     bankHolidays: rules.bankHolidays,
     leaveYear,
+    carryOver: rules.carryOver ?? before?.carryOver ?? NO_CARRY_OVER,
     rules: [
       {
         kind: "yearly_entitlement",
@@ -128,8 +147,8 @@ export function versionFromRules(
   };
 }
 
-/** The rules a version holds, as the Settings form shows them. */
-export function rulesOfVersion(version: NewPolicyVersion): TimeOffRules {
+/** The rules a version holds that a type can suggest. */
+export function rulesOfVersion(version: NewPolicyVersion): DefaultRules {
   const yearly = version.rules.find((rule) => rule.kind === "yearly_entitlement");
   return {
     balance: version.balance,
@@ -140,7 +159,7 @@ export function rulesOfVersion(version: NewPolicyVersion): TimeOffRules {
 
 /** A version's rules as history keeps them: a JSON object with its start date. */
 export function rulesValue(
-  version: Pick<PolicyVersion, "balance" | "bankHolidays"> & {
+  version: Pick<PolicyVersion, "balance" | "bankHolidays" | "carryOver"> & {
     startDate: CalendarDate | null;
     rules: NewPolicyVersion["rules"];
   },
@@ -151,6 +170,7 @@ export function rulesValue(
     balance: version.balance,
     entitlementDays: yearly?.entitlementDays ?? null,
     bankHolidays: version.bankHolidays,
+    carryOver: version.carryOver,
   });
 }
 
@@ -170,6 +190,33 @@ export function isPlannedStop(
 /** A stop as history keeps it: a JSON object with its date. */
 export function stopValue(stopDate: string): string {
   return JSON.stringify({ stopDate });
+}
+
+/** The carry-over rule as stored; types do not keep one among their default rules. */
+function parseCarryOver(
+  { maxDays = null, useBy = null }: NonNullable<TimeOffRulesInput["carryOver"]>,
+  field: "rules" | "defaultRules",
+): CarryOverRule {
+  if (field === "defaultRules") {
+    throw invalidInput([{ field: `${field}.carryOver`, code: "invalid" }]);
+  }
+  if (maxDays !== null && !isDaysAYear(maxDays)) {
+    throw invalidInput([{ field: `${field}.carryOver.maxDays`, code: "out_of_range" }]);
+  }
+  if (useBy !== null && !isDayOfEveryYear(useBy)) {
+    throw invalidInput([{ field: `${field}.carryOver.useBy`, code: "invalid" }]);
+  }
+  return maxDays === 0 ? NO_CARRY_OVER : { maxDays, useBy };
+}
+
+function isDaysAYear(days: number): boolean {
+  return days >= 0 && days <= MAX_DAYS && Number.isInteger(days * 2);
+}
+
+/** Never 29 February, which most years do not have. */
+function isDayOfEveryYear({ month, day }: NonNullable<CarryOverRule["useBy"]>): boolean {
+  const date = new Date(Date.UTC(2001, month - 1, day));
+  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 const BALANCES: readonly TimeOffRules["balance"][] = [

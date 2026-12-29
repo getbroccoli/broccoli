@@ -15,13 +15,26 @@ export interface RunSubject {
 export interface PeoplePort {
   /** The people among these ids that exist, by id. */
   readPeople(tx: Tx, employeeIds: readonly string[]): Promise<Map<string, RunSubject>>;
-  /** Each person's direct manager on this day; people without one are left out. */
+  /**
+   * Each person's manager on this day: the nearest one above them who has not left; people without
+   * one are left out.
+   */
   readManagersOn(
     tx: Tx,
     input: { employeeIds: readonly string[]; date: CalendarDate },
   ): Promise<Map<string, string>>;
   /** The owner's employee, or null. */
   readOwner(tx: Tx): Promise<string | null>;
+  /**
+   * The employees whose users hold the ADMIN profile and who have not left by this day, earliest
+   * created first, without `excluding`.
+   */
+  readOtherAdmins(
+    tx: Tx,
+    input: { excluding: string | null; date: CalendarDate },
+  ): Promise<string[]>;
+  /** The people among these ids who have a login. */
+  readPeopleWhoCanSignIn(tx: Tx, employeeIds: readonly string[]): Promise<Set<string>>;
 }
 
 /** People's working days, for steps due in business days; the employees module fills it. */
@@ -37,9 +50,9 @@ export interface WorkingCalendarsPort {
 }
 
 export {
+  type ReadApprovalItemIds,
   type ReadTaskApprovalRecords,
   type TaskApprovalRecord,
-  type TaskApprovalSubject,
+  type TaskApprovalRecordView,
   type TaskApprovalSubjectKey,
-  UNREADABLE_TASK_APPROVAL,
 } from "./taskApproval";

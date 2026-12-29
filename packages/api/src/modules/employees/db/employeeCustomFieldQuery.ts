@@ -23,7 +23,7 @@ const personTable = sql`${employees} as ${sql.identifier(PERSON)}`;
 export function customFieldCondition(kind: FieldKind, condition: RecordCondition): SQL | undefined {
   const text = textOf(condition.field);
   if (kind === "person") {
-    if ("isEmpty" in condition) {
+    if ("isEmpty" in condition || "notIn" in condition) {
       const existing = sql`(select ${person.id} from ${personTable} where ${person.id} = ${text}::uuid)`;
       return recordConditionSql(existing, kind, condition);
     }

@@ -12,7 +12,11 @@ import {
   type NotificationService,
 } from "../core/notifications";
 import { readableAmong, registrationOf } from "../core/records";
-import { type ReadOutcomeLabels, taskEmailTemplates } from "../core/tasks";
+import {
+  type ReadOutcomeLabels,
+  type ReadTaskDecisionItems,
+  taskEmailTemplates,
+} from "../core/tasks";
 import { collectRegistrations } from "../utils";
 import { createNotificationPeopleAdapter } from "./employees";
 
@@ -28,6 +32,8 @@ export interface ModuleNotificationsDependencies {
   readCompanyName: () => Promise<string>;
   /** What a task's result codes read as its run's outcome, as the asker's email says them. */
   readOutcomeLabels: ReadOutcomeLabels;
+  /** The live item rows of a task, read with the recipient's rights. */
+  readTaskDecisionItems: ReadTaskDecisionItems;
 }
 
 /**
@@ -43,6 +49,7 @@ export function createModuleNotifications({
   readMailer,
   readCompanyName,
   readOutcomeLabels,
+  readTaskDecisionItems,
 }: ModuleNotificationsDependencies): {
   notifications: NotificationService;
   emailTemplates: NotificationEmailTemplateRegistrations;
@@ -55,6 +62,8 @@ export function createModuleNotifications({
         orm: core.orm,
         readEmployeeNames: (ids) => people.readEmployeeNames(ids),
         readOutcomeLabels,
+        readRecipientSecurity: (employeeId) => people.readRecipientSecurity(employeeId),
+        readTaskDecisionItems,
       }),
       moduleEmailTemplates(modules, {
         readRecipientSecurity: (employeeId) => people.readRecipientSecurity(employeeId),

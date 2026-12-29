@@ -17,6 +17,8 @@ type Props = {
   disabled?: boolean;
   /** The earliest `YYYY-MM-DD` date that can be picked. */
   fromDate?: string;
+  /** The latest `YYYY-MM-DD` date that can be picked. */
+  toDate?: string;
   /** How the chosen date reads on the button; the shared short format unless the app shows its own. */
   format?: (value: string) => string | null;
   /** Names the Clear button under the calendar, which empties the value; no button without it. */
@@ -38,6 +40,7 @@ export function DatePicker({
   autoFocus,
   disabled,
   fromDate,
+  toDate,
   format = formatCalendarDate,
   clearLabel,
   "aria-label": label,
@@ -45,7 +48,7 @@ export function DatePicker({
   "aria-invalid": invalid,
 }: Props) {
   const [open, setOpen] = useState(false);
-  const selected = toDate(value);
+  const selected = localDate(value);
   const shown = selected ? (format(value) ?? placeholder) : placeholder;
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -79,6 +82,7 @@ export function DatePicker({
             setOpen(false);
           }}
           fromDate={fromDate}
+          toDate={toDate}
           autoFocus
         />
         {clearLabel && selected && (
@@ -109,18 +113,29 @@ type CalendarDayPickerProps = {
   onPick: (value: string) => void;
   /** The earliest `YYYY-MM-DD` date that can be picked. */
   fromDate?: string;
+  /** The latest `YYYY-MM-DD` date that can be picked. */
+  toDate?: string;
   autoFocus?: boolean;
 };
 
 /** The calendar of a `YYYY-MM-DD` value, picking one day; another part of a page may open it without a field button. */
-export function CalendarDayPicker({ value, onPick, fromDate, autoFocus }: CalendarDayPickerProps) {
-  const selected = toDate(value);
+export function CalendarDayPicker({
+  value,
+  onPick,
+  fromDate,
+  toDate,
+  autoFocus,
+}: CalendarDayPickerProps) {
+  const selected = localDate(value);
   return (
     <Calendar
       mode="single"
       selected={selected}
       defaultMonth={selected}
-      disabled={fromDate ? { before: toDate(fromDate)! } : undefined}
+      disabled={[
+        ...(fromDate ? [{ before: localDate(fromDate)! }] : []),
+        ...(toDate ? [{ after: localDate(toDate)! }] : []),
+      ]}
       onSelect={(date) => onPick(date ? toCalendarDate(date) : "")}
       autoFocus={autoFocus}
     />
@@ -128,7 +143,7 @@ export function CalendarDayPicker({ value, onPick, fromDate, autoFocus }: Calend
 }
 
 // The calendar works in local dates, so the day never shifts with the time zone.
-function toDate(value: string): Date | undefined {
+function localDate(value: string): Date | undefined {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : undefined;
 }

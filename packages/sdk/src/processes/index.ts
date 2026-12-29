@@ -12,6 +12,7 @@ export type {
   PageStepAfter,
   PageStepDeclaration,
   ProcessDeclaration,
+  TriggeringEventField,
   TriggeringEventRegistration,
 } from "./manualProcess";
 export type {

@@ -8,6 +8,8 @@ type Employee implements AnyRecord {
   jobTitle: String
   "First working day."
   startDate: Date
+  "Last day the person is employed, including garden leave. Null without one, and for a caller who is neither the person, a manager above them nor someone who may change it."
+  endDate: Date
   "Every active custom field on employees the signed-in user may read, empty ones included, in position order."
   fields: [CustomFieldValue!]!
   "The id of the person's direct manager today; null without one."
@@ -39,6 +41,26 @@ type Employee implements AnyRecord {
   signInStatus: SignInStatus
   "The person's terms, earlier, today and planned, and their working week from today on; null for callers who may not read their working week. Admins, the person and their managers may."
   employmentTerms: EmployeeEmploymentTerms
+  "This person's bank details; null when the caller may not read them. The person, admins and module profiles granted them may."
+  bankDetails: BankDetails
+}
+
+"A person's UK bank details, as far as the caller may see and change them."
+type BankDetails {
+  "Null when none are saved."
+  account: BankAccount
+  "Whether the caller may save or remove them."
+  canChange: Boolean!
+}
+
+type BankAccount {
+  accountName: String!
+  "Six digits, such as 201575."
+  sortCode: String!
+  "Eight digits."
+  accountNumber: String!
+  rollNumber: String
+  changedAt: DateTime!
 }
 
 "What a person can do, for Settings → Permissions → Test permissions. Null without Manage permissions or while acting as someone."
@@ -93,7 +115,7 @@ enum PermissionCheckReason {
   REFUSED_OWNER_NEVER_DELETED
   "Nobody can act as themselves."
   REFUSED_NEVER_ACTS_AS_THEMSELVES
-  "Acting as someone needs every profile they hold."
+  "Anyone but the owner needs every profile someone holds to act as them."
   REFUSED_ACT_AS_NEEDS_THEIR_PROFILES
   "A built-in grant that would have allowed it is switched off in this workspace."
   REFUSED_BUILT_IN_GRANT_REMOVED
@@ -141,6 +163,8 @@ enum InviteDelivery {
 type Setup {
   "How invites reach people now: SENT_BY_EMAIL while mail is chosen, else COPIED_BY_OWNER. Null for callers who may not manage invites; the setup holder sees it for setup's invites."
   inviteDelivery: InviteDelivery
+  "The address invite links open at now, such as https://hr.example.com. Null as inviteDelivery is."
+  inviteOrigin: String
 }
 
 # Adds the employee's causes to the shared list; the server merges them.
@@ -202,6 +226,8 @@ input EmployeeCreateInput {
   email: String!
   jobTitle: String
   startDate: Date
+  "They start on this location's default terms, if it has any."
+  locationId: ID
 }
 
 "The fields to change; a field left out stays as it is, and null clears a field that may be empty."
@@ -213,7 +239,9 @@ input EmployeeUpdateInput {
   email: String
   jobTitle: String
   startDate: Date
-  "The person's direct manager from today; null for none. Not the person themselves, nor someone who reports to them."
+  "Last day the person is employed, not before their start date; null for none."
+  endDate: Date
+  "The person's direct manager from today; null for none. Not the person themselves, someone who reports to them, nor someone who has left."
   managerId: ID
   "Where the person works; null for no location. Admins only."
   locationId: ID
@@ -233,6 +261,10 @@ input EmployeeSetPermissionProfilesInput {
   changeReason: String
 }
 
+input EmployeeRemoveAvatarInput {
+  id: ID!
+}
+
 input EmployeeDeleteInput {
   id: ID!
   "Why the employee is removed, kept on the history line as its reason; at most 500 characters."
@@ -244,10 +276,14 @@ type EmployeesMutations {
   create(input: EmployeeCreateInput!): EmployeeCreatePayload!
   "Changes an employee's fields and records the change in their history. Refused, naming each field, for a field the caller may not change; see `access`."
   update(input: EmployeeUpdateInput!): EmployeeUpdatePayload!
+  "Removes an employee's avatar and records the change in their history; changes nothing without one. Refused for whoever may not change the avatar; see `access`."
+  removeAvatar(input: EmployeeRemoveAvatarInput!): EmployeeUpdatePayload!
   "Removes an employee and their avatar; their history stays. Admins only; never the owner."
   delete(input: EmployeeDeleteInput!): EmployeeDeletePayload!
   "Sets the permission profiles of the user who signs in as this person, and records the change in their history. Admins only."
   setPermissionProfiles(input: EmployeeSetPermissionProfilesInput!): EmployeeUpdatePayload!
+  "Saves or removes a person's bank details, records the change in their history and emails them. Refused while acting as someone else."
+  setBankAccount(input: EmployeeSetBankAccountInput!): EmployeeSetBankAccountPayload!
   "Makes one employee the manager of these employees from today, or no one with a null managerId, with a history line each; skips the manager among them. Refused as a whole when it would make a loop, and for a person whose manager the caller may not change."
   setManagers(input: EmployeeSetManagersInput!): EmployeeSetManagersPayload!
   "Adds and removes permission profiles for many people at once, with one history line per changed person: joined people change now, unjoined people with an open invite to their current email get it with their invite, and the owner and people not invited yet are skipped. Admins only."
@@ -312,7 +348,8 @@ input EmployeeOwnWorkingWeekSetInput {
   fridayMinutes: Int!
   saturdayMinutes: Int!
   sundayMinutes: Int!
-  bankHolidayCalendar: BankHolidayCalendar!
+  "Whose public holidays apply, by the code of a `HolidayCalendar`, such as `GB-ENG`."
+  bankHolidayCalendar: String!
 }
 
 input EmployeeTermsWorkingWeekUseInput {
@@ -415,7 +452,8 @@ input WorkingPatternSaveInput {
   fridayMinutes: Int!
   saturdayMinutes: Int!
   sundayMinutes: Int!
-  bankHolidayCalendar: BankHolidayCalendar!
+  "Whose public holidays apply, by the code of a `HolidayCalendar`, such as `GB-ENG`."
+  bankHolidayCalendar: String!
 }
 
 input WorkingPatternDiscardInput {
@@ -513,6 +551,33 @@ type EmployeeUpdatePayload {
 
 union EmployeeUpdateError = InvalidInputError | NotFoundError
 
+input BankAccountInput {
+  "1 to 140 characters."
+  accountName: String!
+  "Six digits; dashes and spaces are ignored."
+  sortCode: String!
+  "Eight digits; spaces are ignored."
+  accountNumber: String!
+  "At most 18 characters; empty means none."
+  rollNumber: String
+}
+
+input EmployeeSetBankAccountInput {
+  id: ID!
+  "Null removes them."
+  account: BankAccountInput
+}
+
+"The person after `setBankAccount`, if the caller may read them, or why it was refused."
+type EmployeeSetBankAccountPayload {
+  employee: Employee
+  "The history line the change added; null when it changed nothing."
+  historyLine: RecordChange
+  error: EmployeeSetBankAccountError
+}
+
+union EmployeeSetBankAccountError = InvalidInputError | NotFoundError
+
 input EmployeeSetManagersInput {
   "1 to 1,000 employees."
   employeeIds: [ID!]!
@@ -580,6 +645,8 @@ type User {
   employee: Employee
   "The employee the signed-in user acts as, whose rights, records and tasks apply meanwhile; null when not acting."
   actingAs: Employee
+  "Whether the signed-in user, or the employee they act as, may add people."
+  canAddPeople: Boolean!
 }
 
 # Each module declares its own root fields; the server merges them into one type.
@@ -604,10 +671,14 @@ type Query {
     orderBy: EmployeeOrder = { field: NAME, direction: ASC }
     filter: EmployeeFilter
   ): EmployeeConnection!
+  "How many of the employees employees would list with this filter are in each department, by department name ignoring case, with the employees in none last."
+  employeeDepartmentGroups(filter: EmployeeFilter): [EmployeeDepartmentGroup!]!
   "Every set of terms, the default first, then by name. Admins only."
   allTerms: [Terms!]!
   "One set of terms; null when none has this id. Admins only."
   terms(id: ID!): Terms
+  "The code of the `HolidayCalendar` the signed-in person has today; the default terms' when they have no working week."
+  myHolidayCalendar: String!
   "What changeTerms would do with this input, writing nothing. Admins only."
   termsChangePreview(input: EmployeeTermsChangeInput!): EmployeeTermsChangePreview!
 }
@@ -662,7 +733,8 @@ enum TermsDeleteBlocker {
 input TermsCreateInput {
   "1 to 100 characters; unique, ignoring case and surrounding spaces."
   name: String!
-  bankHolidayCalendar: BankHolidayCalendar!
+  "Whose public holidays apply, by the code of a `HolidayCalendar`, such as `GB-ENG`."
+  bankHolidayCalendar: String!
 }
 
 "The fields to change; a field left out stays as it is, and null clears a field that may be empty."
@@ -714,7 +786,10 @@ type WorkingWeekVersion {
   fridayMinutes: Int!
   saturdayMinutes: Int!
   sundayMinutes: Int!
-  bankHolidayCalendar: BankHolidayCalendar!
+  "Whose public holidays apply, by the code of a `HolidayCalendar`, such as `GB-ENG`."
+  bankHolidayCalendar: String!
+  "The calendar's name, such as `England and Wales` or `Germany – Bavaria`."
+  bankHolidayCalendarName: String!
 }
 
 "A working week saved on terms and not published yet."
@@ -729,7 +804,10 @@ type UnpublishedWorkingWeek {
   fridayMinutes: Int!
   saturdayMinutes: Int!
   sundayMinutes: Int!
-  bankHolidayCalendar: BankHolidayCalendar!
+  "Whose public holidays apply, by the code of a `HolidayCalendar`, such as `GB-ENG`."
+  bankHolidayCalendar: String!
+  "The calendar's name, such as `England and Wales` or `Germany – Bavaria`."
+  bankHolidayCalendarName: String!
 }
 
 type Mutation {
@@ -790,6 +868,13 @@ type LocationDeletePayload {
 }
 
 union LocationDeleteError = NotFoundError | ConflictError
+
+"How many filtered employees are in one department."
+type EmployeeDepartmentGroup {
+  "Null for the employees in no department."
+  department: Department
+  count: Int!
+}
 
 "A named part of the company each person may belong to, one at a time."
 type Department {
@@ -882,6 +967,19 @@ extend type ProcessRunOutcome {
   decidedBy: Employee
 }
 
+extend type ProcessRun {
+  "Who the run is about, when it is about someone."
+  subject: Employee
+}
+
+extend type ProcessRunTask {
+  assignee: Employee
+}
+
+extend type ProcessRunDeadlineChange {
+  assignee: Employee
+}
+
 extend type Task {
   "Who holds it: the one person who can do it."
   assignee: Employee!
@@ -891,13 +989,6 @@ extend type Task {
   subject: Employee
   "Null once that person is removed."
   doneBy: Employee
-}
-
-"Whose bank holidays apply: one nation's, as GOV.UK publishes them."
-enum BankHolidayCalendar {
-  ENGLAND_AND_WALES
-  SCOTLAND
-  NORTHERN_IRELAND
 }
 
 "What publishing a set of terms from a date would do."

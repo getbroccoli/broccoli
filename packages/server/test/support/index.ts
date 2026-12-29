@@ -58,6 +58,7 @@ export {
   exchangeAgentCode,
   exchangeExternalAgentCode,
   expect,
+  expectUnsupportedArguments,
   expectBlockedBy,
   type FakeDecisions,
   fetchReadiness,
@@ -105,6 +106,7 @@ export {
   startFakeBrandServer,
   startFakeDecisions,
   startFakeMailRelay,
+  startFakeReceiptService,
   startMailTestEnv,
   startManagedEnv,
   startManagedSignIn,
@@ -121,6 +123,7 @@ export {
   TestEnv,
   type TestEnvOptions,
   testTransactor,
+  toolResultOf,
   transactor,
   transactWithApprovals,
   user,
@@ -129,6 +132,8 @@ export {
   workingPatternRepository,
   workingPatternService,
   seedEmploymentEnd,
+  defaultOperationDocuments,
+  type McpToolResult,
 } from "@getbroccoli/api/testing";
 export {
   demoFillService,
@@ -137,6 +142,7 @@ export {
   finishSelfHostedSetup,
   giveTermsPolicies,
   importServices,
+  leaveRequestSetup,
   pendingRequest,
   readAllowances,
   readTermsPolicies,
@@ -155,6 +161,8 @@ export {
   transactWithTimeOffEvents,
   recordCloneService,
 } from "@getbroccoli/module-time-off/testing";
+export { startLiveAgent } from "./liveAgent";
+export { startModulesServer } from "./startModulesServer";
 export { seedCurrentAnnualLeaveCard } from "./seedCurrentAnnualLeaveCard";
 export { seedBookedTermsDay, seedNoTermsMove } from "./seedNoTermsMove";
 export {
@@ -203,7 +211,7 @@ export {
   renewalTrigger,
 } from "./exampleFieldProcesses";
 export { adminWith, readSelf, salary, salaryRead, salaryServices } from "./salaryServices";
-export { exampleItems, exampleTest } from "./example";
+export { approvalExample, EXAMPLE_MODULES, exampleItems, exampleTest } from "./example";
 export {
   expectEmptyUpload,
   uploadLink,
@@ -215,7 +223,20 @@ export {
   streamUpload,
   WEB_SDK_VERSION,
 } from "./modulePackageFiles";
-export { buildTemplatePackage } from "./moduleTemplate";
+export { buildTemplatePackage, generateWithPackedCodegen } from "./moduleTemplate";
+export { createRecord } from "./createRecord";
+export {
+  callCheck,
+  callParking,
+  expectCheckDenied,
+  saveSpaceField,
+  seedSpace,
+  signInDescriptionEditor,
+  signInFixturePerson,
+  spaceValues,
+  startParking,
+  type ParkingRulesCheck,
+} from "./packedParking";
 export {
   claimedDatabase,
   prepare as prepareSandbox,
@@ -224,7 +245,6 @@ export {
   sandboxHost,
   sandboxSettingsTest,
   sandboxSignIn,
-  sandboxRunUrl,
   sandboxGraphql,
   tempSandboxFolder,
 } from "./sandboxHost";
@@ -249,5 +269,13 @@ export {
 } from "./assignedItemReview";
 export { seedLiveSettings } from "./liveSettingsFixture";
 export { ITEM_TYPE, itemForSam, uploadPath } from "./recordAttachments";
+export {
+  connectedToolAgent,
+  connectReadAndWriteAgent,
+  downloadByLink,
+  fileLinkTicket,
+  uploadByLink,
+} from "./agentFiles";
+export { setUpHandbookDocument, useFileLink } from "./agentFiles";
 export { ADMIN, OWNER } from "./securityContexts";
 export { listenForEcho } from "./echoSocket";

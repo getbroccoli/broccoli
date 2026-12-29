@@ -17,16 +17,26 @@ export {
 } from "./sandboxValues";
 export { packagedReleaseIdentity, RELEASE_IDENTITY } from "./releaseIdentity";
 export {
+  backupAttemptIdentity,
+  backupAttemptId,
   backupIdentity,
   completedBackup,
   completedUndo,
+  completedUpdateBackup,
   sameBackupIdentity,
+  sameUpdateBackupIdentity,
+  UPDATE_STATUSES,
+  updateBackupIdentity,
   type ReleaseBackupRow,
   releaseBackupRetention,
+  type UpdateBackupRow,
+  updateBackupRetention,
+  type BackupAttemptIdentity,
   type BackupIdentity,
   type CompletedBackup,
   type CompletedUndo,
-  type VerifiedReleaseBackup,
+  type CompletedUpdateBackup,
+  type UpdateBackupIdentity,
 } from "./releaseBackup";
 export {
   failedMigration,
@@ -46,11 +56,9 @@ export {
   OWNER_RESTART_REFUSAL,
   requireSandboxAction,
   requireSandboxCaller,
-  SANDBOX_ACTIONS,
   SANDBOX_NOT_FOUND,
-  sandboxesShownTo,
 } from "./sandboxAuthority";
-export { requireBuildOwner } from "./buildOwner";
+export { requireBuildOwner, requireVersionPublisher } from "./buildOwner";
 export { PreviewChangedError } from "./previewChanged";
 export { previewStateOf, type PreviewState } from "./previewState";
 export { PUBLISH_OUTCOMES, publishOutcomeOf, type PublishOutcome } from "./publishOutcome";
@@ -117,7 +125,6 @@ export {
   sandboxApiUnavailable,
   sandboxPersonRefused,
   SANDBOX_PERSON_REFUSED_STATUS,
-  SANDBOX_PERSON_REFUSALS,
 } from "./sandboxGraphql";
 export type {
   GraphqlDeadline,
@@ -141,20 +148,12 @@ export { budgetedSandboxRoom } from "./sandboxVolume";
 // The slots and their run sites, shared with the environment.
 export {
   PUBLIC_SUFFIX_SITES,
-  readRunUrl,
   runHostOrigin,
   runSiteAllowed,
-  runUrlsOverlap,
   SANDBOX_SLOTS,
   SLOT_PORTS,
 } from "../../sandboxSites";
-export {
-  MAX_SANDBOX_TICKET_LENGTH,
-  readSandboxTicket,
-  sandboxPersonName,
-  SANDBOX_TICKET_LIFETIME_MS,
-  signSandboxTicket,
-} from "./sandboxTicket";
+export { readSandboxTicket, sandboxPersonName, signSandboxTicket } from "./sandboxTicket";
 
 // Public types.
 export type {
@@ -176,7 +175,7 @@ export type {
   MailQuery,
 } from "./sandboxReadout";
 export type { SandboxTicket } from "./sandboxTicket";
-export type { AdmissionDecision, BrowserAdmission, BrowserRequest } from "./browserAdmission";
+export type { BrowserAdmission, BrowserRequest } from "./browserAdmission";
 export type { RunSites, SandboxSlot, SitePolicy } from "../../sandboxSites";
 export type { SandboxAction } from "./sandboxAuthority";
 export type { PackageBudgetRefusal, ReportedMigrations, RunMigrations } from "./runMigrations";
@@ -189,7 +188,6 @@ export {
 export type { MigrationClaim, MigrationReceipt, MigrationWitness } from "./migrationWitness";
 export {
   MAX_REVIEW_BODY_BYTES,
-  MAX_REVIEW_MENU_PATHS,
   MAX_REVIEW_RETURN_PATH_LENGTH,
   MAX_REVIEW_SIGN_IN_BODY_BYTES,
   parseReviewPeopleParams,
@@ -198,7 +196,6 @@ export {
   REVIEW_BOOTSTRAP_PATH,
   REVIEW_CALL_TIMEOUT_MS,
   REVIEW_DEADLINE_MS,
-  REVIEW_MENU_TEXT_MAX_LENGTH,
   REVIEW_PEOPLE_LIMIT,
   REVIEW_PEOPLE_PATH,
   REVIEW_PERSON_JOB_TITLE_MAX_LENGTH,
@@ -211,7 +208,6 @@ export {
   reviewExchangeSchema,
   reviewHandle,
   reviewLandingPath,
-  reviewMenuEntry,
   reviewMenuLabel,
   reviewPeoplePage,
   reviewPeopleParams,
@@ -221,7 +217,6 @@ export {
   type ReviewAppMenuPage,
   type ReviewChoice,
   type ReviewExchangeReply,
-  type ReviewMenuEntry,
   type ReviewPeoplePage,
   type ReviewPeopleQuery,
 } from "./sandboxReview";

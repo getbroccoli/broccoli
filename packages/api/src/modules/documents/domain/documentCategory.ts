@@ -1,7 +1,7 @@
 import { invalidInput } from "@getbroccoli/sdk";
 import { reachesRecordValue, type ProfileDefinitions, type Scope } from "@getbroccoli/sdk/security";
 
-import { definedLabel } from "../../permissions/domain";
+import { definedLabel } from "../../permissions";
 
 /** A profile and whose documents in a category its read grants reach. */
 export interface DocumentCategoryReach {
@@ -17,6 +17,21 @@ export interface DocumentCategoryValue {
   sensitive: boolean;
 }
 
+/** The one category of each kind a setup without categories creates; the app shows no category there. */
+export const GENERAL_CATEGORY_KEYS = {
+  EMPLOYEE_DOCUMENTS: "general_employee",
+  COMPANY_DOCUMENTS: "general_company",
+} as const;
+
+export function isGeneralCategory(key: string): boolean {
+  return Object.values<string>(GENERAL_CATEGORY_KEYS).includes(key);
+}
+
+/** Whether one kind's files are kept in categories; without them they all share one access. */
+export function keepsCategories(categories: readonly { key: string }[]): boolean {
+  return categories.some(({ key }) => !isGeneralCategory(key));
+}
+
 /** A category name another category has, ignoring case and outer spaces. */
 export class DocumentCategoryNameTakenError extends Error {}
 
@@ -25,8 +40,8 @@ const MAX_NAME_LENGTH = 100;
 
 const CONTROL_CHARACTER = /\p{Cc}/u;
 
-/** A name as stored: NFC, trimmed, 1 to 100 characters and no control characters; INVALID_INPUT otherwise. */
-export function parseDocumentCategoryName(raw: string): string {
+/** A category or folder name as stored: NFC, trimmed, 1 to 100 characters and no control characters; INVALID_INPUT otherwise. */
+export function parseFolderName(raw: string): string {
   const name = raw.normalize("NFC").trim();
   if (name.length === 0) throw invalidInput([{ field: "name", code: "required" }]);
   if (name.length > MAX_NAME_LENGTH) throw invalidInput([{ field: "name", code: "too_long" }]);
@@ -53,6 +68,22 @@ export function gainsIfOrdinary(
   if (!category.sensitive) return [];
   const ordinary = profilesReaching(definitions, category.key, false);
   return withMissingScopes(ordinary, profilesReaching(definitions, category.key, true));
+}
+
+/**
+ * The profiles that would reach the category, or some of it, no longer if it were sensitive, each
+ * with the scopes it would lose; empty while the category is sensitive.
+ */
+export function losesIfSensitive(
+  definitions: ProfileDefinitions,
+  category: DocumentCategoryValue,
+): DocumentCategoryReach[] {
+  if (category.sensitive) return [];
+  const kept = scopesByProfile(profilesReaching(definitions, category.key, true));
+  return profilesReaching(definitions, category.key, false).flatMap((reach) => {
+    const scopes = reach.scopes.filter((scope) => !kept.get(reach.profileKey)?.includes(scope));
+    return scopes.length === 0 ? [] : [{ ...reach, scopes }];
+  });
 }
 
 /** The profiles whose document read grants reach this record value, a profile reaching none left out. */
@@ -82,8 +113,12 @@ function withMissingScopes(
   ordinary: readonly DocumentCategoryReach[],
   current: readonly DocumentCategoryReach[],
 ): DocumentCategoryReach[] {
-  const now = new Map(current.map(({ profileKey, scopes }) => [profileKey, scopes]));
+  const now = scopesByProfile(current);
   return ordinary.filter(({ profileKey, scopes }) =>
     scopes.some((scope) => !now.get(profileKey)?.includes(scope)),
   );
+}
+
+function scopesByProfile(reach: readonly DocumentCategoryReach[]): Map<string, Scope[]> {
+  return new Map(reach.map(({ profileKey, scopes }) => [profileKey, scopes]));
 }

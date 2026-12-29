@@ -2,11 +2,11 @@ import { ApplicationError } from "@getbroccoli/sdk";
 import { parseUuid } from "@getbroccoli/sdk";
 import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
 
-import type { Task, TaskService } from "../../tasks";
+import { resultLabel, type Task, type TaskService } from "../../tasks";
 import { processRepository, type StoredProcess } from "../db";
 import type { ProcessRunFields as StoredRun, RunStep } from "../domain";
 import type { ProcessRun, ProcessRunDetails, ProcessRunStep } from "./processViews";
-import type { StepStarter } from "./stepStarter";
+import type { StepStarter, StepWording } from "./stepStarter";
 
 /** Finds processes and runs for the other process services, and reads runs as callers see them. */
 export interface RunReader {
@@ -52,13 +52,13 @@ export function createRunReader({
         const { steps } = current;
         const taskIds = steps.flatMap(({ taskId }) => (taskId ? [taskId] : []));
         const runTasks = await tasks.readTasksInTransaction(tx, taskIds);
-        const titles = await stepStarter.stepTitles(tx, current);
+        const wordings = await stepStarter.stepWordings(tx, current);
         return {
           run: runView(current, process!),
-          steps: [...titles].flatMap(([key, title]) =>
+          steps: [...wordings].flatMap(([key, wording]) =>
             steps
               .filter(({ stepKey }) => stepKey === key)
-              .map((step) => stepView(step, title, runTasks)),
+              .map((step) => stepView(step, wording, runTasks)),
           ),
         };
       }),
@@ -88,17 +88,21 @@ function runView(run: StoredRun, process: StoredProcess): ProcessRun {
   };
 }
 
-/** A step with its task's title, or the version's title for a step without a task. */
-function stepView(step: RunStep, title: string, runTasks: readonly Task[]): ProcessRunStep {
+/** A step worded as its task is, or as the version words it for a step without a task. */
+function stepView(step: RunStep, wording: StepWording, runTasks: readonly Task[]): ProcessRunStep {
   const task = runTasks.find(({ id }) => id === step.taskId);
+  const resultForm = task?.resultForm ?? wording.resultForm;
   return {
     key: step.stepKey,
-    title: task?.title ?? title,
+    title: task?.title ?? wording.title,
     status: step.status,
     assigneeNote: step.assigneeNote,
     skipReason: step.skipReason,
     finishedAt: step.finishedAt,
-    result: step.result,
+    result:
+      step.result && resultForm
+        ? { ...step.result, label: resultLabel(resultForm, step.result.code) }
+        : null,
     task: task
       ? {
           id: task.id,

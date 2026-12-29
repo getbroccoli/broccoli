@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import {
   employeeFieldErrors,
   parseAskedEmployeeIds,
+  parseEmployeeUpdate,
   parseNewEmployee,
   tryParseNewEmployee,
 } from "./employee";
@@ -103,5 +104,22 @@ it("refuses more than 1000 asked employee ids, even when they repeat one id", ()
 
   expect(() => parseAskedEmployeeIds(ids)).toThrow(
     expect.objectContaining({ fieldErrors: [{ field: "ids", code: "too_many" }] }),
+  );
+});
+
+it("parses an end date in an employee update", () => {
+  expect(parseEmployeeUpdate({ endDate: "2027-06-30" }).changes).toEqual({ endDate: "2027-06-30" });
+});
+
+it("keeps an explicit null to clear the end date", () => {
+  expect(parseEmployeeUpdate({ endDate: null }).changes).toEqual({ endDate: null });
+});
+
+it("rejects an impossible end date under the end date field", () => {
+  expect(() => parseEmployeeUpdate({ endDate: "2027-06-31" })).toThrowError(
+    expect.objectContaining({
+      code: "INVALID_INPUT",
+      fieldErrors: [{ field: "endDate", code: "invalid" }],
+    }),
   );
 });

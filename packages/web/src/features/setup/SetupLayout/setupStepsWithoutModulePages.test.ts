@@ -60,11 +60,21 @@ it.each([
   ["ready", "MANAGED", false],
   ["ready", "MANAGED", true],
 ] as const)(
-  "reopens the review and lands on How to start going back from %s on the fresh path in %s",
+  "goes back from %s to Setup AI on the fresh path in %s, keeping the review closed",
   (page, mode, withModulePage) => {
     const setupFlow = flow(mode, mode === "MANAGED", true, false, withModulePage);
 
-    expect(backReopensReview(page, setupFlow)).toBe(true);
-    expect(previousPage(page, setupFlow)).toBe("/setup/start");
+    expect(backReopensReview(page, setupFlow)).toBe(false);
+    expect(previousPage(page, setupFlow)).toBe("/setup/ai");
+  },
+);
+
+it.each(["SELF_HOSTED", "MANAGED"] as const)(
+  "reopens the review going back from Setup AI to How to start on the fresh path in %s",
+  (mode) => {
+    const setupFlow = flow(mode, mode === "MANAGED", true);
+
+    expect(backReopensReview("ai", setupFlow)).toBe(true);
+    expect(previousPage("ai", setupFlow)).toBe("/setup/start");
   },
 );

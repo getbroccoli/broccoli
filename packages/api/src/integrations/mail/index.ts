@@ -2,6 +2,7 @@
 export { createCaptureMailer } from "./captureMailer";
 export { createMailer } from "./mailer";
 export { MailRefusedError } from "./mailRefusedError";
+export { paragraphBlocks } from "./paragraphBlocks";
 export { createRelayMailer } from "./relayMailer";
 export { renderEmail } from "./renderEmail";
 export { senderName } from "./senderName";

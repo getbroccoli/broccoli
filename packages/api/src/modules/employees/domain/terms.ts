@@ -14,14 +14,6 @@ export interface Terms extends TermsBase {
 export type TermsDeleteBlocker =
   "default_terms" | "terms_had_people" | "location_starts_people_on_terms";
 
-/** Other terms already have this name, ignoring case and surrounding spaces. */
-export class TermsNameTakenError extends Error {
-  constructor() {
-    super("Other terms already have this name");
-    this.name = "TermsNameTakenError";
-  }
-}
-
 /** A trimmed terms name; throws `INVALID_INPUT` on the `name` field when blank or too long. */
 export function parseTermsName(name: string): string {
   const result = termsSchema.safeParse({ name });
@@ -54,8 +46,8 @@ export function deleteRefusal(
       return "Terms people were on stay, so their history stays true.";
     case "location_starts_people_on_terms":
       return locationNames.length === 1
-        ? `${locationNames[0]} starts new people here. Choose other terms for it in Settings › Locations first.`
-        : `${listed(locationNames)} start new people here. Choose other terms for them in Settings › Locations first.`;
+        ? `${locationNames[0]} starts new people here. Choose other terms for it in Settings › People › Locations first.`
+        : `${listed(locationNames)} start new people here. Choose other terms for them in Settings › People › Locations first.`;
   }
 }
 

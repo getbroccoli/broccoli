@@ -6,7 +6,11 @@ import {
   createSandboxService,
 } from "@getbroccoli/api";
 import { modulePackages, type SandboxLive } from "@getbroccoli/api/testing";
-import { buildExamplePackage, buildExampleVersion } from "@getbroccoli/module-example/testing";
+import {
+  buildExamplePackage,
+  buildExampleVersion,
+  exampleModule,
+} from "@getbroccoli/module-example/testing";
 
 type ExampleVersion = "0.1.0" | "0.1.1";
 const archives = new Map<ExampleVersion, { bytes: Buffer<ArrayBuffer>; digest: string }>();
@@ -14,7 +18,8 @@ const archives = new Map<ExampleVersion, { bytes: Buffer<ArrayBuffer>; digest: s
 export function sandboxExampleArchive(version: ExampleVersion = "0.1.0") {
   let archive = archives.get(version);
   if (!archive) {
-    using built = version === "0.1.0" ? buildExamplePackage() : buildExampleVersion({ version });
+    using built =
+      version === exampleModule.version ? buildExamplePackage() : buildExampleVersion({ version });
     archive = { bytes: Buffer.from(readFileSync(built.path)), digest: built.digest };
     archives.set(version, archive);
   }
@@ -40,7 +45,7 @@ export async function storeSandboxExample(live: SandboxLive, version: ExampleVer
     submittedBy: live.owner.user!.userId,
     viaAgentConnection: live.agent.agentConnection!.id,
     submittedAt: new Date(),
-    manifest: { sdk: "^0.1.0", webSdk: "^0.1.4", dependsOn: [] },
+    manifest: { sdk: exampleModule.sdkRange, webSdk: "^0.1.4", dependsOn: [] },
   });
   return { entry, bytes, fileId, packageId };
 }

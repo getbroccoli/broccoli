@@ -1,0 +1,720 @@
+{
+  "id": "0636f993-b9bb-4420-8870-0de2a9269ec8",
+  "prevId": "322792f8-6c0f-41b6-a3e5-d721fc4a1e20",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.expense_categories": {
+      "name": "expense_categories",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ledger_code": {
+          "name": "ledger_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {
+        "expense_categories_name_unique": {
+          "name": "expense_categories_name_unique",
+          "columns": [
+            {
+              "expression": "lower(btrim(\"name\"))",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.expense_claims": {
+      "name": "expense_claims",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "submitted_total_minor": {
+          "name": "submitted_total_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "total_minor": {
+          "name": "total_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "total_currency": {
+          "name": "total_currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "submitted_at": {
+          "name": "submitted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "paid_on": {
+          "name": "paid_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payment_method": {
+          "name": "payment_method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payment_reference": {
+          "name": "payment_reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paid_to": {
+          "name": "paid_to",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payment_batch_id": {
+          "name": "payment_batch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "expense_claims_employee_idx": {
+          "name": "expense_claims_employee_idx",
+          "columns": [
+            {
+              "expression": "employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "expense_claims_batch_idx": {
+          "name": "expense_claims_batch_idx",
+          "columns": [
+            {
+              "expression": "payment_batch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "expense_claims_status_known": {
+          "name": "expense_claims_status_known",
+          "value": "\"expense_claims\".\"status\" in ('submitted', 'withdrawn', 'to_pay', 'closed', 'paid')"
+        },
+        "expense_claims_payment": {
+          "name": "expense_claims_payment",
+          "value": "(\"expense_claims\".\"status\" = 'paid') = (\"expense_claims\".\"paid_on\" is not null and \"expense_claims\".\"payment_method\" is not null) and (\"expense_claims\".\"status\" = 'paid' or (\"expense_claims\".\"payment_reference\" is null and \"expense_claims\".\"paid_to\" is null and \"expense_claims\".\"payment_batch_id\" is null)) and (\"expense_claims\".\"payment_method\" is distinct from 'bank_transfer' or \"expense_claims\".\"paid_to\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.expense_lines": {
+      "name": "expense_lines",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "expense_id": {
+          "name": "expense_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category_id": {
+          "name": "category_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount_minor": {
+          "name": "amount_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vat_rate": {
+          "name": "vat_rate",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vat_minor": {
+          "name": "vat_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "miles": {
+          "name": "miles",
+          "type": "numeric(7, 1)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rate_pence": {
+          "name": "rate_pence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "taxable_minor": {
+          "name": "taxable_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "0"
+        }
+      },
+      "indexes": {
+        "expense_lines_category_idx": {
+          "name": "expense_lines_category_idx",
+          "columns": [
+            {
+              "expression": "category_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "expense_lines_expense_id_expenses_id_fk": {
+          "name": "expense_lines_expense_id_expenses_id_fk",
+          "tableFrom": "expense_lines",
+          "tableTo": "expenses",
+          "columnsFrom": ["expense_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "expense_lines_category_id_expense_categories_id_fk": {
+          "name": "expense_lines_category_id_expense_categories_id_fk",
+          "tableFrom": "expense_lines",
+          "tableTo": "expense_categories",
+          "columnsFrom": ["category_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "expense_lines_position_unique": {
+          "name": "expense_lines_position_unique",
+          "nullsNotDistinct": false,
+          "columns": ["expense_id", "position"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "expense_lines_vat_rate_known": {
+          "name": "expense_lines_vat_rate_known",
+          "value": "\"expense_lines\".\"vat_rate\" in ('standard_20', 'reduced_5', 'zero_rated', 'no_vat')"
+        },
+        "expense_lines_amount_positive": {
+          "name": "expense_lines_amount_positive",
+          "value": "\"expense_lines\".\"amount_minor\" > 0"
+        },
+        "expense_lines_one_shape": {
+          "name": "expense_lines_one_shape",
+          "value": "(\"expense_lines\".\"category_id\" is not null and \"expense_lines\".\"miles\" is null and \"expense_lines\".\"rate_pence\" is null) or (\"expense_lines\".\"category_id\" is null and \"expense_lines\".\"miles\" is not null and \"expense_lines\".\"rate_pence\" is not null)"
+        },
+        "expense_lines_mileage_vat": {
+          "name": "expense_lines_mileage_vat",
+          "value": "\"expense_lines\".\"miles\" is null or (\"expense_lines\".\"vat_rate\" = 'no_vat' and \"expense_lines\".\"vat_minor\" = 0)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.expense_mileage_rates": {
+      "name": "expense_mileage_rates",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "vehicle": {
+          "name": "vehicle",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "effective_from": {
+          "name": "effective_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hmrc_first": {
+          "name": "hmrc_first",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hmrc_above": {
+          "name": "hmrc_above",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "company_first": {
+          "name": "company_first",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "company_above": {
+          "name": "company_above",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "expense_mileage_rates_vehicle_from": {
+          "name": "expense_mileage_rates_vehicle_from",
+          "nullsNotDistinct": false,
+          "columns": ["vehicle", "effective_from"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "expense_mileage_rates_vehicle_known": {
+          "name": "expense_mileage_rates_vehicle_known",
+          "value": "\"expense_mileage_rates\".\"vehicle\" in ('car_or_van', 'motorcycle', 'bicycle', 'passenger')"
+        },
+        "expense_mileage_rates_hmrc_first": {
+          "name": "expense_mileage_rates_hmrc_first",
+          "value": "\"expense_mileage_rates\".\"hmrc_first\" between 0 and 999"
+        },
+        "expense_mileage_rates_hmrc_above": {
+          "name": "expense_mileage_rates_hmrc_above",
+          "value": "\"expense_mileage_rates\".\"hmrc_above\" between 0 and 999"
+        },
+        "expense_mileage_rates_company_first": {
+          "name": "expense_mileage_rates_company_first",
+          "value": "\"expense_mileage_rates\".\"company_first\" between 0 and 999"
+        },
+        "expense_mileage_rates_company_above": {
+          "name": "expense_mileage_rates_company_above",
+          "value": "\"expense_mileage_rates\".\"company_above\" between 0 and 999"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.expense_mileage": {
+      "name": "expense_mileage",
+      "schema": "",
+      "columns": {
+        "expense_id": {
+          "name": "expense_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "origin": {
+          "name": "origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination": {
+          "name": "destination",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "return_journey": {
+          "name": "return_journey",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "miles": {
+          "name": "miles",
+          "type": "numeric(7, 1)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vehicle": {
+          "name": "vehicle",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "passengers": {
+          "name": "passengers",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "purpose": {
+          "name": "purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "expense_mileage_expense_id_expenses_id_fk": {
+          "name": "expense_mileage_expense_id_expenses_id_fk",
+          "tableFrom": "expense_mileage",
+          "tableTo": "expenses",
+          "columnsFrom": ["expense_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "expense_mileage_vehicle_known": {
+          "name": "expense_mileage_vehicle_known",
+          "value": "\"expense_mileage\".\"vehicle\" in ('car_or_van', 'motorcycle', 'bicycle')"
+        },
+        "expense_mileage_miles_range": {
+          "name": "expense_mileage_miles_range",
+          "value": "\"expense_mileage\".\"miles\" > 0 and \"expense_mileage\".\"miles\" <= 99999.9"
+        },
+        "expense_mileage_passengers_range": {
+          "name": "expense_mileage_passengers_range",
+          "value": "\"expense_mileage\".\"passengers\" between 0 and 8"
+        },
+        "expense_mileage_passengers_on_car": {
+          "name": "expense_mileage_passengers_on_car",
+          "value": "\"expense_mileage\".\"vehicle\" = 'car_or_van' or \"expense_mileage\".\"passengers\" = 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.expenses": {
+      "name": "expenses",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "claim_id": {
+          "name": "claim_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'receipt'"
+        },
+        "spend_date": {
+          "name": "spend_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "merchant": {
+          "name": "merchant",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "total_minor": {
+          "name": "total_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "total_currency": {
+          "name": "total_currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "shared": {
+          "name": "shared",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'false'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_by_employee_id": {
+          "name": "decided_by_employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decision_comment": {
+          "name": "decision_comment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rejected_from_claim_id": {
+          "name": "rejected_from_claim_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "expenses_employee_idx": {
+          "name": "expenses_employee_idx",
+          "columns": [
+            {
+              "expression": "employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "expenses_claim_idx": {
+          "name": "expenses_claim_idx",
+          "columns": [
+            {
+              "expression": "claim_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "expenses_rejected_from_claim_idx": {
+          "name": "expenses_rejected_from_claim_idx",
+          "columns": [
+            {
+              "expression": "rejected_from_claim_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "expenses_claim_id_expense_claims_id_fk": {
+          "name": "expenses_claim_id_expense_claims_id_fk",
+          "tableFrom": "expenses",
+          "tableTo": "expense_claims",
+          "columnsFrom": ["claim_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "expenses_rejected_from_claim_id_expense_claims_id_fk": {
+          "name": "expenses_rejected_from_claim_id_expense_claims_id_fk",
+          "tableFrom": "expenses",
+          "tableTo": "expense_claims",
+          "columnsFrom": ["rejected_from_claim_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "expenses_status_known": {
+          "name": "expenses_status_known",
+          "value": "\"expenses\".\"status\" in ('not_claimed', 'submitted', 'approved', 'rejected')"
+        },
+        "expenses_kind_known": {
+          "name": "expenses_kind_known",
+          "value": "\"expenses\".\"kind\" in ('receipt', 'mileage')"
+        },
+        "expenses_receipt_has_merchant": {
+          "name": "expenses_receipt_has_merchant",
+          "value": "(\"expenses\".\"kind\" = 'receipt') = (\"expenses\".\"merchant\" is not null)"
+        },
+        "expenses_shared_known": {
+          "name": "expenses_shared_known",
+          "value": "\"expenses\".\"shared\" in ('false', 'true')"
+        },
+        "expenses_claim_with_status": {
+          "name": "expenses_claim_with_status",
+          "value": "(\"expenses\".\"status\" in ('submitted', 'approved')) = (\"expenses\".\"claim_id\" is not null)"
+        },
+        "expenses_rejected_from_claim": {
+          "name": "expenses_rejected_from_claim",
+          "value": "(\"expenses\".\"status\" = 'rejected') = (\"expenses\".\"rejected_from_claim_id\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

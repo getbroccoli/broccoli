@@ -1,9 +1,29 @@
 import { hasMessage, t } from "@/i18n";
 
-/** What the editor calls an object: its own label when the copy has one, else its id in sentence case. */
+import { moduleOfId, wordsOfId } from "./idWords";
+import { moduleSectionLabel } from "./moduleSectionLabel";
+
+/** What an object is called under its module's caption: its own label when the copy has one, else its id in words. */
 export function objectLabel(object: string): string {
   const key = `settings.permissions.object.${object}`;
-  if (hasMessage(key)) return t(key);
-  const words = object.replaceAll("_", " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  return hasMessage(key) ? t(key) : wordsOfId(object);
+}
+
+/** What an object is called where no caption names its module: "Inventory · Category", or a core object's own label. */
+export function fullObjectLabel(object: string): string {
+  const module = moduleOfId(object);
+  const label = objectLabel(object);
+  return module === null ? label : `${moduleSectionLabel(module)} · ${label}`;
+}
+
+/** What an object is called inside a sentence: "Category in Inventory", or a core object's own label. */
+export function objectInWords(object: string): string {
+  const module = moduleOfId(object);
+  const label = objectLabel(object);
+  return module === null
+    ? label
+    : t("settings.permissions.objectInModule", {
+        object: label,
+        module: moduleSectionLabel(module),
+      });
 }

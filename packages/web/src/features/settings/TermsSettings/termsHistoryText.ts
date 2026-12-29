@@ -8,9 +8,8 @@ import {
   weekSummary,
 } from "@getbroccoli/web-sdk/terms";
 
-import type { BankHolidayCalendar } from "@/__generated__/graphql";
 import { t } from "@/i18n";
-import { calendarName } from "@/features/termsDisplay";
+import { changedHolidays } from "@/features/termsDisplay";
 
 import { termsSettingsParts } from "./termsSettingsParts";
 
@@ -39,7 +38,7 @@ export function termsChangeSentence(
     if (!week) {
       return before && t("terms.history.weekCancelled", { date: dateOf(before) });
     }
-    return datedChange(weekChange(week, before), week.startDate, madeOn);
+    return datedChange(weekChange(week, before, newLabel), week.startDate, madeOn);
   }
   return (
     termsSettingsParts
@@ -51,14 +50,19 @@ export function termsChangeSentence(
   );
 }
 
-/** "changed Thu and Fri to 8 hours", "changed bank holidays to Scotland", or the whole new week. */
-function weekChange(week: WeekValue, before: WeekValue | null): string {
+/** "changed Thu and Fri to 8 hours", "changed to Scotland bank holidays", or the whole new week. */
+function weekChange(
+  week: WeekValue,
+  before: WeekValue | null,
+  calendarName: string | null | undefined,
+): string {
+  const holidays = changedHolidays(week.bankHolidayCalendar, calendarName);
   const calendarChanged = before?.bankHolidayCalendar !== week.bankHolidayCalendar;
   const days = before
     ? week.minutes.flatMap((minutes, day) => (minutes === before.minutes[day] ? [] : [day]))
     : [];
   if (before && days.length === 0 && calendarChanged) {
-    return t("terms.history.bankHolidaysChanged", { calendar: calendarOf(week) });
+    return t("terms.history.holidaysChanged", { holidays });
   }
   const sameHours = new Set(days.map((day) => week.minutes[day])).size === 1;
   if (!calendarChanged && sameHours) {
@@ -69,9 +73,7 @@ function weekChange(week: WeekValue, before: WeekValue | null): string {
   }
   const summary = weekSummary(weekMinutesOf(week));
   return t("terms.history.weekChanged", {
-    week: calendarChanged
-      ? `${summary}, ${t("terms.bankHolidays", { calendar: calendarOf(week) })}`
-      : summary,
+    week: calendarChanged ? `${summary}, ${holidays}` : summary,
   });
 }
 
@@ -98,10 +100,6 @@ function weekMinutesOf({ minutes }: WeekValue): WeekMinutes {
   return Object.fromEntries(
     DAY_FIELDS.map((field, index) => [field, minutes[index] ?? 0]),
   ) as WeekMinutes;
-}
-
-function calendarOf({ bankHolidayCalendar }: WeekValue): string {
-  return calendarName(bankHolidayCalendar.toUpperCase() as BankHolidayCalendar);
 }
 
 function dateOf({ startDate }: { startDate: string | null }): string {

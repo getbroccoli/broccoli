@@ -2,11 +2,14 @@
 
 import type { CalendarDate } from "@getbroccoli/sdk/dates";
 
+import type { EmailBankDetailsChangedJob } from "./bankAccounts/emailBankDetailsChangedJob";
 import type { SendInviteJob } from "./invites/sendInviteJob";
 
 declare module "@getbroccoli/sdk/jobs" {
   interface Jobs {
     "employees.sendInvite": SendInviteJob;
+    /** Tells a person their bank details changed; it holds no details. */
+    "employees.emailBankDetailsChanged": EmailBankDetailsChangedJob;
   }
 }
 
@@ -20,6 +23,12 @@ declare module "@getbroccoli/sdk/events" {
       startDate: CalendarDate | null;
       previousStartDate: CalendarDate | null;
     };
+    /** The person's latest employment now ends on this date, its last day, or has no end. */
+    "employees.end_date_changed": {
+      employeeId: string;
+      endDate: CalendarDate | null;
+      previousEndDate: CalendarDate | null;
+    };
     /**
      * The working weeks of these employees may have changed from `from` on, null from the
      * beginning; a reader recalculates what depends on them from that date.
@@ -30,6 +39,11 @@ declare module "@getbroccoli/sdk/events" {
      * may have changed from then on.
      */
     "employees.terms_changed": { employeeIds: string[]; from: CalendarDate };
+    /**
+     * This manager no longer manages these people, who have another one or none; not published for
+     * a person's first manager. A deleted manager is gone when it arrives.
+     */
+    "employees.manager_changed": { employeeIds: string[]; previousManagerId: string };
   }
 }
 

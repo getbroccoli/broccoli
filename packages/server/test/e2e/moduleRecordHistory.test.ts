@@ -70,6 +70,54 @@ test("returns the item and hides its asset through both item history queries", a
   });
 });
 
+test("keeps the name a deleted location had in an item's history", async ({ env }) => {
+  const { orm, sam, own } = await exampleItems(env);
+  const deletedLocation = "01a28b53-fa17-7aa6-bc1c-f9aaf4964310";
+  await testTransactor(orm)((tx) =>
+    recordsHandle(orm)
+      .trusted(tx)
+      .appendHistory(SYSTEM, {
+        recordType: "acme.example.Item",
+        operation: "UPDATED",
+        cause: { kind: "EDITED_DIRECTLY" },
+        records: [
+          {
+            recordId: own,
+            changes: [
+              {
+                field: "location",
+                oldValue: null,
+                newValue: deletedLocation,
+                newLabel: "London office",
+              },
+            ],
+          },
+        ],
+      }),
+  );
+
+  const response = await sam.browser.graphql(
+    `query History($id: ID!) {
+      recordHistory(recordType: "acme.example.Item", recordId: $id) {
+        edges { node { changes { field newLabel newHidden } } }
+      }
+    }`,
+    { id: own },
+  );
+
+  expect(await response.json()).toEqual({
+    data: {
+      recordHistory: {
+        edges: [
+          {
+            node: { changes: [{ field: "location", newLabel: "London office", newHidden: false }] },
+          },
+        ],
+      },
+    },
+  });
+});
+
 test("labels each member line of an item's history", async ({ env }) => {
   const { orm, sam, own } = await exampleItems(env);
   await testTransactor(orm)((tx) =>

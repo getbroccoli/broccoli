@@ -25,6 +25,8 @@ declare module "@getbroccoli/sdk/events" {
     /** A task's status changed; `byEmployeeId` is the person who changed it, null for Broccoli. */
     "tasks.task_status_changed": {
       taskId: string;
+      /** `manual_to_do`, or the type of the feature that created it. */
+      type: string;
       from: TaskStatus;
       to: TaskStatus;
       byEmployeeId: string | null;

@@ -35,7 +35,7 @@ export function PermissionProfilePicker({
   const held = new Set(value.split(","));
   const deactivated = useDeactivatedProfiles();
   // A deactivated profile is offered only to whoever holds it, so they can remove it.
-  const assignable = [{ id: "ADMIN", description: null }, ...useModuleProfiles()].filter(
+  const assignable = [{ id: "ADMIN", description: null }, ...(useModuleProfiles() ?? [])].filter(
     ({ id }) => !deactivated.has(id) || held.has(id),
   );
 

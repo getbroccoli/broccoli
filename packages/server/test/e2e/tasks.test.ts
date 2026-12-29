@@ -56,6 +56,22 @@ test("shows a manager's task as done to the person who asked after completion", 
   });
 });
 
+test("keeps a sandbox task in the assignee's Needs you list", async ({ env }) => {
+  await env.signInAsOwner();
+  const credentials = { email: "assignee@example.com", password: TEST_OWNER.password };
+  const user = await env.seed.user(credentials);
+  const assignee = await env.seed.employee({ userId: user.id });
+  const task = await env.seed.task({
+    assigneeEmployeeId: assignee.id,
+    record: { recordType: "sandbox", recordId: "sandbox-1" },
+  });
+  const { browser } = await env.signIn(credentials);
+
+  const listed = await browser.graphql("query { myTasks { needsYou { id } } }");
+
+  expect(await listed.json()).toEqual({ data: { myTasks: { needsYou: [{ id: task.id }] } } });
+});
+
 test("returns a completion history line and restricts shared task history to its readers", async ({
   env,
 }) => {

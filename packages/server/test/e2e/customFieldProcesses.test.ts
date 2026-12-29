@@ -1,3 +1,4 @@
+// @module-tag slow
 import { onTestFinished } from "vitest";
 import { seedProcess } from "@getbroccoli/api/testing";
 import { addDays, todayInLondon } from "@getbroccoli/sdk/dates";

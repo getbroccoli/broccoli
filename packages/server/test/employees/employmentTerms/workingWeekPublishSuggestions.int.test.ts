@@ -40,7 +40,7 @@ test("publish reach includes later joiners, excludes leavers and personal weeks,
   const draft = await workingPatternService(orm).saveWorkingPattern(OWNER, {
     termsId,
     minutes: [480, 480, 480, 480, 0, 0, 0],
-    bankHolidayCalendar: "scotland",
+    bankHolidayCalendar: "GB-SCT",
   });
 
   const suggestions = await termsPublishService(orm).readPublishSuggestions(ADMIN, {

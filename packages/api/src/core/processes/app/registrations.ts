@@ -55,7 +55,20 @@ declare module "@getbroccoli/sdk/events" {
       recordType: string;
       recordId: string;
       status: "finished" | "cancelled";
-      outcome: { code: string; comment: string | null; byEmployeeId: string | null } | null;
+      outcome: {
+        code: string;
+        comment: string | null;
+        byEmployeeId: string | null;
+        onBehalfOfEmployeeId: string | null;
+      } | null;
+      /** The outcome step's item results in position order; empty without items or an outcome. */
+      items: {
+        recordType: string;
+        recordId: string;
+        code: "approved" | "rejected";
+        comment?: string;
+      }[];
+      cancelCause: string | null;
     };
     "processes.steps_completed": {
       runId: string;

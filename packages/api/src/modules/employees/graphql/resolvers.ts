@@ -1,9 +1,9 @@
 import { type GraphqlContext, mutationPayload, toEnum } from "@getbroccoli/sdk/graphql";
-import type { BankHolidayCalendar } from "@getbroccoli/sdk/bankHolidays";
 
 import type { Resolvers, ResolversTypes } from "../../../core/graphql";
 import type {
   DepartmentService,
+  EmployeeAvatarService,
   EmployeeInviteService,
   EmployeeManagerService,
   EmployeePermissionService,
@@ -18,26 +18,31 @@ import type {
   TermsService,
   WorkingPatternService,
 } from "../app";
-import { employeeResolvers } from "./employeeResolvers";
+import { departmentGroupResolvers, employeeResolvers } from "./employeeResolvers";
+import { processPeopleResolvers } from "./processPeopleResolvers";
 import { employmentTermsResolvers } from "./employmentTermsResolvers";
 import { WEEK_FIELDS } from "./weekFields";
 import { ALL_DEPARTMENTS, DEFAULT_TERMS, type EmployeeLoaders } from "./loaders";
 import { termsPublishResolvers } from "./termsPublishResolvers";
 import { parseAskedEmployeeIds } from "../domain";
 
+/** Every use case the employees schema calls. */
+type EmployeesServices = EmployeeService &
+  EmployeeAvatarService &
+  DepartmentService &
+  EmployeeReadService &
+  EmployeeManagerService &
+  EmployeePermissionService &
+  LocationService &
+  TermsService &
+  WorkingPatternService &
+  EmployeeWorkingPatternService &
+  EmployeeTermsService &
+  OwnWorkingWeekService &
+  TermsPublishService;
+
 export function createResolvers(
-  services: EmployeeService &
-    DepartmentService &
-    EmployeeReadService &
-    EmployeeManagerService &
-    EmployeePermissionService &
-    LocationService &
-    TermsService &
-    WorkingPatternService &
-    EmployeeWorkingPatternService &
-    EmployeeTermsService &
-    OwnWorkingWeekService &
-    TermsPublishService,
+  services: EmployeesServices,
   invites: EmployeeInviteService,
   /** The request's loaders, from `employeeLoaders`. */
   loaders: (context: GraphqlContext) => EmployeeLoaders,
@@ -58,17 +63,18 @@ export function createResolvers(
         const found = await Promise.all(parseAskedEmployeeIds(ids).map((id) => employee.load(id)));
         return found.filter((person) => person !== null);
       },
-      employees: (_parent, { first, after, orderBy, filter }, context) =>
-        services.listEmployees(context.getActor(), {
-          first: first ?? undefined,
-          after,
-          orderBy,
-          filter,
-        }),
+      employees: (_parent, { first, ...args }, context) =>
+        services.listEmployees(context.getActor(), { ...args, first: first ?? undefined }),
+      employeeDepartmentGroups: (_parent, { filter }, context) =>
+        services.countByDepartment(context.getActor(), filter),
       allTerms: (_parent, _args, context) => services.listTerms(context.getActor()),
       terms: (_parent, { id }, context) => services.readTerms(context.getActor(), id),
+      myHolidayCalendar: (_parent, _args, context) =>
+        services.readMyHolidayCalendar(context.getActor()),
       ...terms.Query,
     },
+    EmployeeDepartmentGroup: departmentGroupResolvers(loaders),
+    ...processPeopleResolvers(loaders),
     Task: {
       // The assignee's deletion deletes the task, so the assignee is always there.
       assignee: async ({ assigneeEmployeeId }, _args, context) =>
@@ -134,6 +140,11 @@ export function createResolvers(
         mutationPayload<ResolversTypes["EmployeeUpdatePayload"]>(
           () => services.updateEmployee(context.getActor(), input),
           ["INVALID_INPUT", "NOT_FOUND"],
+        ),
+      removeAvatar: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["EmployeeUpdatePayload"]>(
+          () => services.removeAvatar(context.getActor(), input),
+          ["NOT_FOUND"],
         ),
       delete: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["EmployeeDeletePayload"]>(
@@ -221,10 +232,7 @@ export function createResolvers(
       createTerms: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["TermsCreatePayload"]>(
           async () => ({
-            terms: await services.createTerms(context.getActor(), {
-              name: input.name,
-              bankHolidayCalendar: input.bankHolidayCalendar.toLowerCase() as BankHolidayCalendar,
-            }),
+            terms: await services.createTerms(context.getActor(), input),
           }),
           ["INVALID_INPUT"],
         ),
@@ -252,7 +260,7 @@ export function createResolvers(
                 input.saturdayMinutes,
                 input.sundayMinutes,
               ],
-              bankHolidayCalendar: input.bankHolidayCalendar.toLowerCase(),
+              bankHolidayCalendar: input.bankHolidayCalendar,
             }),
           }),
           ["INVALID_INPUT"],
@@ -274,6 +282,10 @@ export function createResolvers(
         security?.isSetupHolder || security?.can("MANAGE_WORKSPACE")
           ? DELIVERIES[await invites.delivery(security)]
           : null,
+      inviteOrigin: async (_setup, _args, { security, publicOrigin }) =>
+        security?.isSetupHolder || security?.can("MANAGE_WORKSPACE")
+          ? invites.linkOrigin(security, await publicOrigin())
+          : null,
     },
     User: {
       employee: (_user, _args, context) => services.readMyEmployee(context.getActor()),
@@ -281,6 +293,7 @@ export function createResolvers(
         const actor = context.getActor();
         return actor.actor ? services.readMyEmployee(actor) : null;
       },
+      canAddPeople: (_user, _args, context) => services.canCreateEmployee(context.getActor()),
     },
     Employee: employeeResolvers(services, loaders),
   };

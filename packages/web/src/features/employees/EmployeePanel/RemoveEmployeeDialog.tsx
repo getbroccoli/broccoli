@@ -1,6 +1,8 @@
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- A removal reads the open queries again, not just the cache.
+import { useApolloClient } from "@apollo/client/react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,6 +19,7 @@ import { DeleteEmployeeDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { addEmployeeHistoryLines, forgetEmployee } from "../cache";
+import { personRemovalParts } from "./moduleParts";
 
 type Props = {
   open: boolean;
@@ -26,7 +29,7 @@ type Props = {
   onRemoved: () => void;
 };
 
-/** Confirms removing an employee, with an optional reason; their history stays. No undo. */
+/** Confirms removing an employee, with modules' warnings and an optional reason. No undo. */
 export function RemoveEmployeeDialog({ open, onOpenChange, employee, onRemoved }: Props) {
   const [reason, setReason] = useState("");
   const [deleteEmployee, { loading, error, payloadError, reset }] = usePayloadMutation(
@@ -36,8 +39,9 @@ export function RemoveEmployeeDialog({ open, onOpenChange, employee, onRemoved }
         addEmployeeHistoryLines(cache, data?.employees.delete.reportHistoryLines ?? []),
     },
   );
+  const removalParts = personRemovalParts.useParts();
   const failed = Boolean(error || payloadError);
-  const cache = useCache();
+  const client = useApolloClient();
   // The panel may close while a removal is pending, such as on browser Back.
   const mounted = useRef(false);
   const fullName = `${employee.firstName} ${employee.lastName}`;
@@ -60,7 +64,7 @@ export function RemoveEmployeeDialog({ open, onOpenChange, employee, onRemoved }
     }
     toast(t("people.panel.remove.done", { name: fullName }));
     if (mounted.current) onRemoved();
-    forgetEmployee(cache, employee.id);
+    void forgetEmployee(client, employee.id);
   };
 
   return (
@@ -78,8 +82,14 @@ export function RemoveEmployeeDialog({ open, onOpenChange, employee, onRemoved }
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t("people.panel.remove.title", { name: fullName })}</AlertDialogTitle>
-          <AlertDialogDescription>{t("people.panel.remove.detail")}</AlertDialogDescription>
+          <AlertDialogDescription>
+            {t("people.panel.remove.detail", { firstName: employee.firstName })}
+          </AlertDialogDescription>
         </AlertDialogHeader>
+        {removalParts.map((Warning, index) => (
+          // The parts are fixed for the page's life, so an index names one.
+          <Warning key={index} employee={{ id: employee.id, firstName: employee.firstName }} />
+        ))}
         <Input
           value={reason}
           maxLength={500}

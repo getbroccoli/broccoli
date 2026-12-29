@@ -29,9 +29,9 @@
     "codegen": "graphql-codegen",
     "codegen:web": "graphql-codegen --config codegen.web.ts",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p web",
-    "test": "vitest run --maxWorkers=2 --passWithNoTests",
-    "test:integration": "vitest run --maxWorkers=2 -c vitest.integration.config.ts",
+    "typecheck": "tsc7 --noEmit && tsc7 --noEmit -p web",
+    "test": "vitest run --maxWorkers=${VITEST_MAX_WORKERS:-2} --passWithNoTests",
+    "test:integration": "vitest run --maxWorkers=${VITEST_MAX_WORKERS:-2} -c vitest.integration.config.ts",
     "test:pbt": "vitest run -c vitest.pbt.config.ts",
     "test:load": "vitest run -c vitest.load.config.ts",
     "eval": "vitest run -c vitest.eval.config.ts",
@@ -54,7 +54,6 @@
     "@types/react-dom": "19.3.0",
     "drizzle-kit": "0.31.11",
     "eslint": "10.12.0",
-    "eslint-plugin-react-hooks": "7.1.1",
     "fast-check": "4.3.0",
     "graphql": "16.14.2",
     "react": "19.3.0",
@@ -66,7 +65,7 @@
     "vitest": "5.0.3"
   },
   "peerDependencies": {
-    "@getbroccoli/sdk": "^0.1.0"
+    "@getbroccoli/sdk": "^0.2.12"
   },
   "peerDependenciesMeta": {
     "@getbroccoli/sdk": {
@@ -74,7 +73,7 @@
     }
   },
   "broccoli": {
-    "webSdk": "^0.1.28"
+    "webSdk": "^0.1.73"
   },
   "dependencies": {
     "@getbroccoli/sdk": "workspace:*",
