@@ -15,20 +15,23 @@ type Props = {
 
 /** The wizard's second step: the company and employee categories to start with, side by side. */
 export function ChooseCategories({ choices, onChange }: Props) {
-  const [adding, setAdding] = useState<DocumentCategoryKind | null>(null);
+  const [dialog, setDialog] = useState<{
+    kind: DocumentCategoryKind;
+    editing?: CategoryChoice;
+  } | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
 
-  const add = (draft: CategoryDraft) => {
-    const refusal = ownNameRefusal(draft.name, choices);
+  const save = (draft: CategoryDraft) => {
+    const refusal = ownNameRefusal(draft.name, choices, dialog?.editing);
     if (refusal) {
       setNameError(categoryNameMessage(refusal));
       return;
     }
-    onChange(withOwnChoice(draft, choices));
+    onChange(withOwnChoice(draft, choices, dialog?.editing));
     close();
   };
   const close = () => {
-    setAdding(null);
+    setDialog(null);
     setNameError(null);
   };
   const toggle = (toggled: CategoryChoice) =>
@@ -46,18 +49,19 @@ export function ChooseCategories({ choices, onChange }: Props) {
           hint={t("documents.setup.companyHint")}
           choices={choices.filter(({ kind }) => kind === "COMPANY_DOCUMENTS")}
           onToggle={toggle}
-          onAddOwn={() => setAdding("COMPANY_DOCUMENTS")}
+          onAddOwn={() => setDialog({ kind: "COMPANY_DOCUMENTS" })}
+          onEdit={(editing) => setDialog({ kind: editing.kind, editing })}
         />
         <CategoryChecklist
           title={t("settings.documents.employeeDocuments")}
           hint={t("documents.setup.employeeHint")}
           choices={choices.filter(({ kind }) => kind === "EMPLOYEE_DOCUMENTS")}
           onToggle={toggle}
-          onAddOwn={() => setAdding("EMPLOYEE_DOCUMENTS")}
+          onAddOwn={() => setDialog({ kind: "EMPLOYEE_DOCUMENTS" })}
         />
       </div>
-      {adding && (
-        <NewCategoryDialog kind={adding} nameError={nameError} onAdd={add} onClose={close} />
+      {dialog && (
+        <NewCategoryDialog {...dialog} nameError={nameError} onAdd={save} onClose={close} />
       )}
     </>
   );

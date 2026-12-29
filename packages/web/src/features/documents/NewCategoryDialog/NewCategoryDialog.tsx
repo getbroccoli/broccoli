@@ -25,6 +25,7 @@ import { VisibilityFields } from "./VisibilityFields";
 
 type Props = {
   kind: DocumentCategoryKind;
+  editing?: CategoryDraft;
   saving?: boolean;
   /** Why the last Add refused the name. */
   nameError: string | null;
@@ -37,15 +38,16 @@ type Props = {
 /** Asks for a new category's name, who can see its files, and whether it is sensitive. */
 export function NewCategoryDialog({
   kind,
+  editing,
   saving = false,
   nameError,
   failure,
   onAdd,
   onClose,
 }: Props) {
-  const [name, setName] = useState("");
-  const [visibility, setVisibility] = useState(HR_ONLY);
-  const [sensitive, setSensitive] = useState(false);
+  const [name, setName] = useState(editing?.name ?? "");
+  const [visibility, setVisibility] = useState(editing?.visibility ?? HR_ONLY);
+  const [sensitive, setSensitive] = useState(editing?.sensitive ?? false);
   const forEveryone = visibility === "VISIBLE_TO_EVERYONE";
   const losing = useQuery(ProfilesLosingNewSensitiveCategoryDocument, {
     // Computed on the server from the profiles, which no nudge names.
@@ -78,9 +80,11 @@ export function NewCategoryDialog({
           <DialogHeader>
             <DialogTitle>
               {t(
-                kind === "COMPANY_DOCUMENTS"
-                  ? "documents.newCategory.companyTitle"
-                  : "documents.newCategory.employeeTitle",
+                editing
+                  ? "documents.setup.editTitle"
+                  : kind === "COMPANY_DOCUMENTS"
+                    ? "documents.newCategory.companyTitle"
+                    : "documents.newCategory.employeeTitle",
               )}
             </DialogTitle>
           </DialogHeader>
@@ -102,23 +106,28 @@ export function NewCategoryDialog({
             sensitive={startsSensitive}
             onChange={setVisibility}
           />
-          {!forEveryone && (
+          {(editing || !forEveryone) && (
             <div className="border-t border-border pt-5">
               <CheckboxField
                 label={t("documents.folders.sensitive")}
-                hint={t("documents.newCategory.sensitiveHint")}
-                checked={sensitive}
+                disabled={forEveryone}
+                hint={t(
+                  forEveryone
+                    ? "documents.setup.restrictFirst"
+                    : "documents.newCategory.sensitiveHint",
+                )}
+                checked={startsSensitive}
                 onChange={setSensitive}
               />
               <div role="status" className="pl-6.5 text-sm">
-                {sensitive && losingProfiles && losingProfiles.length > 0 && (
+                {startsSensitive && losingProfiles && losingProfiles.length > 0 && (
                   <p className="pt-2">
                     {t("documents.newCategory.sensitiveLoses", {
                       profiles: losingProfiles.map(({ profileLabel }) => profileLabel).join(", "),
                     })}
                   </p>
                 )}
-                {sensitive && !losingProfiles && losing.error && (
+                {startsSensitive && !losingProfiles && losing.error && (
                   <p className="pt-2 text-destructive">
                     {t("documents.newCategory.sensitiveLosesFailed")}{" "}
                     <Button
@@ -144,7 +153,7 @@ export function NewCategoryDialog({
               {t("documents.add.cancel")}
             </DialogClose>
             <Button type="submit" disabled={saving || (startsSensitive && !losingProfiles)}>
-              {t("documents.add.submit")}
+              {t(editing ? "documents.visibility.save" : "documents.add.submit")}
             </Button>
           </DialogFooter>
         </form>

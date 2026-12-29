@@ -128,7 +128,7 @@ export function DocumentFolders(props: Props) {
           mode === "folder" &&
           section?.canAdd && (
             <Button variant="outline" size="sm" onClick={() => setAdding([])}>
-              {t("documents.section.add")}
+              {t(employee ? "documents.section.add" : "documents.add.titleSeveral")}
             </Button>
           )
         }
@@ -187,7 +187,7 @@ export function DocumentFolders(props: Props) {
               )}
               {canAdd && (
                 <Button size="xs" onClick={() => setAdding([])}>
-                  {t("documents.section.add")}
+                  {t(employee ? "documents.section.add" : "documents.add.titleSeveral")}
                 </Button>
               )}
               {mode !== "root" && (

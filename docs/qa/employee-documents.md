@@ -77,8 +77,9 @@ printf 'PK\003\004' > notes.docx
 A new workspace has no document category. The Simple check needs a workspace of its own.
 
 - [ ] As Ana, `/documents` says "Documents aren’t set up yet" and "An admin needs to set them up first."; nothing offers the setup.
-- [ ] As Priya, Documents opens "Set up documents" with Simple chosen and With categories beside it. Set up later returns to the app, and Documents opens the setup again.
+- [ ] As Priya, Documents stays selected in the app navigation. Setup opens in the main area with Simple chosen and With categories beside it. Set up later returns to the app, and Documents opens the setup again.
 - [ ] With categories, Continue: company and employee categories side by side, none ticked, Set up documents disabled until one is.
+- [ ] Edit Policies with the pencil. Untick Everyone in the company, tick Sensitive and check the warning about Admin. Save, go Back and Continue. Policies appears once, ticked and Sensitive. Untick it to omit it, or edit it again and restore Everyone for the checks below.
 - [ ] Add your own under employee categories: "Other", HR and the employee; it lists ticked. The same name again says "Another category already has this name.".
 - [ ] Add your own "Visas" with Sensitive ticked: "These profiles won’t see it: Admin." shows before Add. Untick it in the list and add "Visas" again: it is listed once. Untick it.
 - [ ] Tick every category but Visas and Set up documents: toast "Documents are ready", and Documents opens on the Company tab, which lists the company ones.
@@ -202,15 +203,15 @@ Run this on Ana's panel after the section above.
 
 ## As Priya, the Company tab
 
-- [ ] Documents shows **Company** first, with the Policies and Handbook folders, both 0, and Add document.
-- [ ] Add document: drop `Employee handbook.pdf`; Name fills with "Employee handbook.pdf"; choose Handbook under Folder; Add. Toast "Document added"; Handbook shows 1 document and lists it with size and date.
+- [ ] Documents shows **Company** first, with the Policies and Handbook folders, both 0, and Add documents.
+- [ ] Add documents: drop `Employee handbook.pdf`; Name fills with "Employee handbook.pdf"; choose Handbook under Folder; Add. Toast "Document added"; Handbook shows 1 document and lists it with size and date.
 - [ ] Previewing it shows the PDF inline, with "Handbook", "Added by Priya Shah on <today>" and "Who can see it: Everyone".
 - [ ] DevTools Network: the file's response has `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and `Content-Disposition: inline; …`.
 
 ## As Ana, the Company tab
 
 - [ ] `/documents` shows **Company** first, then My documents. The Handbook folder holds "Employee handbook.pdf"; Policies says "No documents in Policies yet.".
-- [ ] There is no Add document, and a row's ⋯ menu offers only Open and Download, because she may only read it.
+- [ ] There is no Add documents, and a row's ⋯ menu offers only Open and Download, because she may only read it.
 - [ ] Clicking the row opens the preview; the PDF shows inline. Download saves "Employee handbook.pdf".
 - [ ] Her own panel's Documents tab has no handbook.
 

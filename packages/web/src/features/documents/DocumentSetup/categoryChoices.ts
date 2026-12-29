@@ -30,23 +30,34 @@ export function suggestedChoices(
   }));
 }
 
-/** The list with an own category at its end, in place of an unticked own one with its name. */
+/** An edited suggestion becomes a custom category so setup saves its access instead of the preset. */
 export function withOwnChoice(
   draft: CategoryDraft,
   choices: readonly CategoryChoice[],
+  editing?: CategoryChoice,
 ): CategoryChoice[] {
-  return [
-    ...choices.filter(({ name }) => !isSameName(name, draft.name)),
-    { ...draft, suggestionKey: null, chosen: true },
-  ];
+  const saved = { ...draft, suggestionKey: null, chosen: true };
+  const remaining = choices.filter(
+    (choice) => choice === editing || !isSameName(choice.name, draft.name),
+  );
+  return editing
+    ? remaining.map((choice) => (choice === editing ? saved : choice))
+    : [...remaining, saved];
 }
 
 /** Why a name cannot join the list, by the server's code; null when it can. */
-export function ownNameRefusal(name: string, choices: readonly CategoryChoice[]): string | null {
+export function ownNameRefusal(
+  name: string,
+  choices: readonly CategoryChoice[],
+  editing?: CategoryChoice,
+): string | null {
   if (name === "") return "required";
   if (name.length > NAME_MAX_LENGTH) return "too_long";
   const taken = choices.some(
-    (choice) => isSameName(choice.name, name) && (choice.chosen || choice.suggestionKey !== null),
+    (choice) =>
+      choice !== editing &&
+      isSameName(choice.name, name) &&
+      (choice.chosen || choice.suggestionKey !== null),
   );
   return taken ? "taken" : null;
 }

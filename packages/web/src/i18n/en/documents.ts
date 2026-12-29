@@ -166,7 +166,6 @@ export const documentsEn = {
   "documents.error.uploadFailed": "The document could not be added.",
   "documents.notSetUp.title": "Documents aren’t set up yet",
   "documents.notSetUp.hint": "An admin needs to set them up first.",
-  "documents.setup.title": "Set up documents",
   "documents.setup.progress": "Setup steps",
   "documents.setup.stepOf": "Step {step} of {count}",
   "documents.setup.step.setup": "Choose a setup",
@@ -198,6 +197,11 @@ export const documentsEn = {
   "documents.setup.employeeHint":
     "New files start with this access. It can be changed on each file.",
   "documents.setup.addOwn": "Add your own",
+  "documents.setup.restrictFirst":
+    "Untick “Everyone in the company” to make this category sensitive.",
+  "documents.setup.edit": "Edit {name}",
+  "documents.setup.editTitle": "Edit company category",
+  "documents.setup.sensitiveReaders": "Owner and profiles with explicit access",
   "documents.setup.chosenOne": "1 category chosen",
   "documents.setup.chosen": "{count} categories chosen",
   "documents.newCategory.employeeTitle": "New employee category",

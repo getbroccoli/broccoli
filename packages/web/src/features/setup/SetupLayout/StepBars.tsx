@@ -4,12 +4,12 @@ import { t } from "@/i18n";
 
 import type { StepView } from "./setupSteps";
 
-/** The current step's title over one bar per step, on narrow screens. */
+/** The current step's title over one bar per step, for setup. */
 export function StepBars({ steps }: { steps: StepView[] }) {
   const step = steps.find(({ state }) => state === "current");
   const current = step?.pages.find(({ state }) => state === "current") ?? step;
   return (
-    <div className="md:hidden">
+    <div>
       <p aria-hidden className="text-sm font-semibold">
         {current?.title}
       </p>

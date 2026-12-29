@@ -66,3 +66,27 @@ test.each([
 ])("the name %j is refused as %j", (name, refusal) => {
   expect(ownNameRefusal(name, [contract])).toBe(refusal);
 });
+
+test("editing Policies replaces the suggestion with the confirmed sensitive category", () => {
+  const policies: CategoryChoice = {
+    ...contract,
+    name: "Policies",
+    kind: "COMPANY_DOCUMENTS",
+    suggestionKey: "policies",
+    visibility: "VISIBLE_TO_EVERYONE",
+    chosen: false,
+  };
+  const draft = {
+    name: policies.name,
+    kind: policies.kind,
+    sensitive: true,
+    visibility: "VISIBLE_TO_HR_ONLY" as const,
+    confirmedLosingProfileKeys: ["ADMIN"],
+  };
+  const choices = [policies, contract];
+
+  expect(ownNameRefusal(draft.name, choices, policies)).toBeNull();
+  const edited = withOwnChoice(draft, choices, policies);
+  expect(edited).toEqual([{ ...draft, suggestionKey: null, chosen: true }, contract]);
+  expect(setUpInputOf(edited)).toEqual({ suggestionKeys: ["contract"], ownCategories: [draft] });
+});
