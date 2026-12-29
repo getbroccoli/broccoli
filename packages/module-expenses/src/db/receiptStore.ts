@@ -8,6 +8,7 @@ import { expenses } from "./expensesTable";
 /** Columns a receipt reading or a removed file may change. Absent keys stay as stored. */
 export type ReceiptColumnPatch = Partial<{
   merchant: string | null;
+  description: string | null;
   spendDate: string | null;
   totalMinor: bigint | null;
   filledFromReceipt: string[];
@@ -27,10 +28,14 @@ export interface ReceiptStore {
   insertDraft(employeeId: string, currency: string): Promise<StoredExpense>;
   /** The marks an edit kept. Does not touch the lines or the receipt total. */
   setMarks(id: string, marks: readonly string[]): Promise<void>;
-  /** Writes the columns a reading filled, and its one line when it has one. */
-  writeFilled(id: string, patch: ReceiptColumnPatch, line: ExpenseLineWrite | null): Promise<void>;
+  /** Writes the columns a reading filled, and any lines. */
+  writeFilled(
+    id: string,
+    patch: ReceiptColumnPatch,
+    lines: readonly ExpenseLineWrite[],
+  ): Promise<void>;
   /** Blanks marked fields after the scanned file is removed. */
-  clearFilled(id: string, patch: ReceiptColumnPatch, deleteLine: boolean): Promise<void>;
+  clearFilled(id: string, patch: ReceiptColumnPatch, deleteLines: boolean): Promise<void>;
 }
 
 export function receiptStore(db: Orm | Tx): ReceiptStore {
@@ -48,16 +53,16 @@ export function receiptStore(db: Orm | Tx): ReceiptStore {
     async setMarks(id, marks) {
       await update(id, { filledFromReceipt: [...marks] });
     },
-    async writeFilled(id, patch, line) {
+    async writeFilled(id, patch, lines) {
       if (Object.keys(patch).length > 0) await update(id, patch);
-      if (!line) return;
+      if (lines.length === 0) return;
       await orm()
         .insert(expenseLines)
-        .values({ ...line, expenseId: id });
+        .values(lines.map((line) => ({ ...line, expenseId: id })));
     },
-    async clearFilled(id, patch, deleteLine) {
+    async clearFilled(id, patch, deleteLines) {
       await update(id, patch);
-      if (deleteLine) await orm().delete(expenseLines).where(eq(expenseLines.expenseId, id));
+      if (deleteLines) await orm().delete(expenseLines).where(eq(expenseLines.expenseId, id));
     },
   };
 }

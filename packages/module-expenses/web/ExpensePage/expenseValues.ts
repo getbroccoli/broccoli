@@ -35,6 +35,8 @@ export type ExpenseValues = {
   /** How many people it covers, as typed. */
   people: string;
   split: boolean;
+  /** VAT as saved, including any receipt rounding, until prices change. */
+  savedVat?: Money | null;
   lines: LineValues[];
   /** Null while the receipt is in the company currency. */
   foreign: ForeignDraft | null;
@@ -54,6 +56,7 @@ type SavedExpense = {
   description?: string | null;
   people: number;
   total?: Money | null;
+  vat?: Money | null;
   foreign?: {
     currency: string;
     rate: string;
@@ -70,14 +73,24 @@ type SavedExpense = {
   receiptTotal?: Money | null;
 };
 
-/** Whether a saved expense still has nothing a receipt could tell. */
+/** A typed description can stay while a replacement receipt fills the rest. */
 export function hasNoDetails({
   merchant,
+  filledFromReceipt,
   spendDate,
   total,
   lines,
-}: Pick<ExpensePartsFragment, "merchant" | "spendDate" | "total" | "lines">): boolean {
-  return merchant === null && spendDate === null && total === null && lines.length === 0;
+}: Pick<
+  ExpensePartsFragment,
+  "merchant" | "filledFromReceipt" | "spendDate" | "total" | "lines"
+>): boolean {
+  return (
+    merchant === null &&
+    !filledFromReceipt.includes("DESCRIPTION") &&
+    spendDate === null &&
+    total === null &&
+    lines.length === 0
+  );
 }
 
 /** A new expense spent today. */
@@ -124,6 +137,7 @@ export function valuesOf(expense: SavedExpense, today = "", companyCurrency = ""
     description: expense.description ?? "",
     people: String(expense.people),
     split: expense.lines.length > 1,
+    savedVat: expense.vat ?? null,
     foreign: expense.foreign
       ? {
           currency: expense.foreign.currency,

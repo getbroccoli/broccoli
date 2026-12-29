@@ -221,7 +221,7 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
             {expense?.readingReceipt && !failed && <ReadingNote />}
             {expense && <ReceiptReadNotice expense={expense} />}
           </div>
-          <div className="flex min-w-0 flex-col gap-3">
+          <div className="flex min-w-0 flex-col gap-3 md:sticky md:top-14 md:self-start">
             <ReceiptPreview
               expenseId={expenseId}
               highlights={expense?.receiptHighlights ?? []}

@@ -5,6 +5,7 @@ import type { Money } from "@getbroccoli/sdk/money";
 
 import type { ExpenseFields } from "../db";
 import {
+  MAX_TEXT_LENGTH,
   MAX_PER_DIEM_DAYS,
   PER_DIEM_MEALS,
   type PerDiemMeal,
@@ -12,7 +13,7 @@ import {
   type PerDiemRule,
   sum,
 } from "../domain";
-import { MAX_TEXT_LENGTH, spendDateRefusals } from "./expenseInput";
+import { spendDateRefusals } from "./expenseInput";
 import { type PerDiemConversion, pricePeriods, type Trip } from "./perDiemPricing";
 
 /** The meals and place of one 24-hour period. A null place is the UK. */

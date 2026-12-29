@@ -20,6 +20,65 @@ import {
   UNREAD_FIELDS,
 } from "#test/support";
 
+test("removing a receipt clears all its untouched items and order number", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { services } = servicesWith(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const ids = await filledReceipt(services, employee, transact, itemisedMeal());
+  const saved = await expenseOf(services, employee.ctx, ids.expenseId);
+  expect(saved).toMatchObject({
+    description: "A123",
+    lines: [
+      { description: "Lunch", amount: { minor: 999n } },
+      { description: "Tea", amount: { minor: 141n } },
+    ],
+  });
+
+  const removed = await services.expenses.syncReceipt(employee.ctx, { ...ids, removed: true });
+
+  expect(removed).toMatchObject({ description: null, lines: [], total: null });
+});
+
+test("removing a receipt keeps edited descriptions and the reconciled VAT", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { services } = servicesWith(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const ids = await filledReceipt(services, employee, transact, itemisedMeal());
+  const meals = await categoryId(services, "Meals");
+  const changed = {
+    expenseId: ids.expenseId,
+    spendDate: "2026-12-08",
+    merchant: "Pret",
+    description: "Team meal",
+    lines: [
+      { categoryId: meals, description: "Sandwich", amount: "9.99", vatRate: "standard_20" },
+      { categoryId: meals, description: "Tea", amount: "1.41", vatRate: "standard_20" },
+    ],
+  } as const;
+  await services.expenses.changeExpense(employee.ctx, changed);
+
+  const removed = await services.expenses.syncReceipt(employee.ctx, { ...ids, removed: true });
+
+  expect(removed).toMatchObject({
+    description: "Team meal",
+    lines: [{ description: "Sandwich" }, { description: "Tea" }],
+    vat: { minor: 190n },
+  });
+
+  const resaved = await services.expenses.changeExpense(employee.ctx, {
+    ...changed,
+    merchant: "Cafe",
+  });
+
+  expect(resaved.vat?.minor).toBe(190n);
+});
+
 test("clears the fields a removed scanned attachment filled", async ({ orm, seed, transact }) => {
   const { services } = servicesWith(orm);
   const employee = await expensesEmployee(orm, seed);
@@ -58,7 +117,7 @@ test("clears them when the ids are written in capitals", async ({ orm, seed, tra
   expect(removed).toMatchObject({ merchant: null, total: null, filledFromReceipt: [] });
 });
 
-test("queues the replacement attachment after a scanned attachment is removed", async ({
+test("reads a replacement receipt and keeps the description the person typed", async ({
   orm,
   seed,
   transact,
@@ -66,6 +125,7 @@ test("queues the replacement attachment after a scanned attachment is removed", 
   const { services, reads } = servicesWith(orm);
   const employee = await expensesEmployee(orm, seed);
   const { expenseId, attachmentId } = await filledReceipt(services, employee, transact);
+  await changePret(services, employee.ctx, expenseId, { description: "Client lunch" });
   await services.expenses.syncReceipt(employee.ctx, { expenseId, attachmentId, removed: true });
   const replacement = await attach(services, transact, employee.ctx, expenseId);
 
@@ -78,6 +138,14 @@ test("queues the replacement attachment after a scanned attachment is removed", 
   expect(reads).toHaveLength(2);
   expect(reads[1]?.attachmentId).toBe(replacement.id);
   expect(synced.readingReceipt).toBe(true);
+  await deliver(services, transact, replacement.id, {
+    status: "read",
+    reading: pretReading({ receiptNumber: field("A123") }),
+  });
+  expect(await expenseOf(services, employee.ctx, expenseId)).toMatchObject({
+    description: "Client lunch",
+    merchant: "Pret",
+  });
 });
 
 test("keeps a merchant the person changed when their receipt is removed", async ({
@@ -166,14 +234,14 @@ function changePret(
   services: Services,
   ctx: SecurityContext,
   expenseId: string,
-  overrides: { merchant?: string },
+  overrides: { merchant?: string; description?: string },
 ) {
   return categoryId(services, "Meals").then((meals) =>
     services.expenses.changeExpense(ctx, {
       expenseId,
       spendDate: "2026-12-08",
       merchant: overrides.merchant ?? "Pret",
-      description: null,
+      description: overrides.description ?? null,
       lines: [{ categoryId: meals, description: null, amount: "11.40", vatRate: "standard_20" }],
     }),
   );
@@ -199,4 +267,18 @@ async function approveClaim(services: Services, managerCtx: SecurityContext) {
   await services.tasks.markDone(managerCtx, task!.id, {
     result: { items: decideAll(1, "approved"), comment: null },
   });
+}
+
+function itemisedMeal() {
+  return {
+    receiptNumber: field("A123"),
+    vatAmount: field("1.90"),
+    items: {
+      confidence: 1,
+      value: [
+        { description: "Lunch", amount: "9.99" },
+        { description: "Tea", amount: "1.41" },
+      ],
+    },
+  };
 }

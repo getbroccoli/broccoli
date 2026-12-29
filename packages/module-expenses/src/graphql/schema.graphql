@@ -340,6 +340,7 @@ type MileageRate {
 
 "A field a receipt reading wrote. The client never sends these."
 enum ExpenseReceiptField {
+  DESCRIPTION
   MERCHANT
   SPEND_DATE
   TOTAL

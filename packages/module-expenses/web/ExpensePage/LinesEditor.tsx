@@ -3,7 +3,7 @@ import { Button } from "@getbroccoli/web-sdk/ui";
 import { Plus, X } from "@phosphor-icons/react";
 
 import type { ExpenseCategoryPartsFragment } from "../__generated__/graphql";
-import { linesSum } from "../expenseText";
+import type { linesSum } from "../expenseText";
 import { t } from "../i18n";
 
 import { type LineValues, NEW_LINE } from "./expenseValues";
@@ -16,30 +16,21 @@ type Props = {
   lines: LineValues[];
   onChange: (lines: LineValues[]) => void;
   categories: readonly ExpenseCategoryPartsFragment[];
-  currency: string;
   disabled: boolean;
   /** Off when the company is not VAT registered. */
   showVat?: boolean;
+  sum: ReturnType<typeof linesSum>;
 };
 
 /** An expense's lines, one row each, and what they add up to with their VAT. */
-export function LinesEditor({
-  lines,
-  onChange,
-  categories,
-  currency,
-  disabled,
-  showVat = true,
-}: Props) {
-  const sum = linesSum(lines, currency);
-
+export function LinesEditor({ lines, onChange, categories, disabled, showVat = true, sum }: Props) {
   return (
-    <div className="overflow-hidden rounded-xl border border-border">
+    <div className="@container overflow-hidden rounded-xl border border-border">
       <div
         className={
           showVat
-            ? "hidden grid-cols-[1.5fr_1.3fr_1fr_0.9fr_2rem] gap-2 border-b border-border px-3 py-2 text-[11px] tracking-wide text-muted-foreground uppercase sm:grid"
-            : "hidden grid-cols-[1.5fr_1.3fr_1fr_2rem] gap-2 border-b border-border px-3 py-2 text-[11px] tracking-wide text-muted-foreground uppercase sm:grid"
+            ? "hidden grid-cols-[1.5fr_1.3fr_1fr_0.9fr_2rem] gap-2 border-b border-border px-3 py-2 text-[11px] tracking-wide text-muted-foreground uppercase @2xl:grid"
+            : "hidden grid-cols-[1.5fr_1.3fr_1fr_2rem] gap-2 border-b border-border px-3 py-2 text-[11px] tracking-wide text-muted-foreground uppercase @2xl:grid"
         }
       >
         <span>{t("expense.category")}</span>
@@ -53,8 +44,8 @@ export function LinesEditor({
             key={index}
             className={
               showVat
-                ? "grid grid-cols-2 gap-2 border-b border-border px-3 py-2 sm:grid-cols-[1.5fr_1.3fr_1fr_0.9fr_2rem]"
-                : "grid grid-cols-2 gap-2 border-b border-border px-3 py-2 sm:grid-cols-[1.5fr_1.3fr_1fr_2rem]"
+                ? "grid grid-cols-[1fr_1fr_2rem] gap-2 border-b border-border px-3 py-2 @2xl:grid-cols-[1.5fr_1.3fr_1fr_0.9fr_2rem]"
+                : "grid grid-cols-[1fr_1fr_2rem] gap-2 border-b border-border px-3 py-2 @2xl:grid-cols-[1.5fr_1.3fr_1fr_2rem]"
             }
           >
             <LineFields
@@ -74,7 +65,7 @@ export function LinesEditor({
               aria-label={t("expense.line.remove", { position: String(index + 1) })}
               disabled={disabled || lines.length === 1}
               onClick={() => onChange(lines.filter((_, at) => at !== index))}
-              className="self-center"
+              className="self-center @max-2xl:col-start-3 @max-2xl:row-start-1 @max-2xl:row-end-3 @max-sm:row-end-4"
             >
               <X aria-hidden />
             </Button>

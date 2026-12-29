@@ -26,6 +26,7 @@ const VAT_PERCENT: Record<ExpenseVatRate, bigint> = {
 export function linesSum(
   lines: readonly { amount: string; vatRate: ExpenseVatRate }[],
   currency: string,
+  vatRounding: "line" | "receipt" = "line",
 ): { total: Money; vat: Money } | null {
   const minors = lines.map(({ amount }) => {
     const money = parseMoneyAmount(amount.trim(), currency);
@@ -40,6 +41,11 @@ export function linesSum(
     total += gross;
     vat += divideHalfAway(gross * percent, 100n + percent);
   });
+  const first = lines[0];
+  if (vatRounding === "receipt" && first && lines.every((line) => line.vatRate === first.vatRate)) {
+    const percent = VAT_PERCENT[first.vatRate];
+    vat = divideHalfAway(total * percent, 100n + percent);
+  }
   return { total: { minor: `${total}`, currency }, vat: { minor: `${vat}`, currency } };
 }
 

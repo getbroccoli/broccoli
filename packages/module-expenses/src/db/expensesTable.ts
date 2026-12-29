@@ -99,7 +99,7 @@ export const expenses = pgTable(
     ),
     check(
       "expenses_filled_from_receipt",
-      sql`${table.filledFromReceipt} <@ ARRAY['merchant', 'spend_date', 'total', 'vat', 'category', 'currency']::text[]`,
+      sql`${table.filledFromReceipt} <@ ARRAY['merchant', 'spend_date', 'total', 'vat', 'category', 'currency', 'description']::text[]`,
     ),
     check(
       "expenses_receipt_total_pair",

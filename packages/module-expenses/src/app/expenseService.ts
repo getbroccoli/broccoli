@@ -42,7 +42,7 @@ import {
   requireNotClaimed,
 } from "./expenseRecordType";
 import { type ExpenseView, expenseViews } from "./expenseView";
-import { keptMarks } from "./receiptMarks";
+import { keepReceiptFields } from "./receiptMarks";
 import { receiptOperations, type SyncReceiptInput } from "./receiptOperations";
 
 /** An employee's own expenses: recorded, changed and deleted until claimed. */
@@ -167,10 +167,10 @@ export function createExpenseService(dependencies: ExpensesDependencies): Expens
           expenseRecordValue(expense.shared),
         );
         const kept = { people: expense.people, ...input };
-        const fields = await expenseFields(tx, kept, expense.totalCurrency, exchangeRates);
+        const priced = await expenseFields(tx, kept, expense.totalCurrency, exchangeRates);
         const repository = expenseRepository(tx);
         const before = await repository.linesOf([expense.id]);
-        const marks = keptMarks(expense, fields, before);
+        const { fields, marks } = keepReceiptFields(expense, priced, before);
         await repository.replace(expense.id, fields);
         await receiptStore(tx).setMarks(expense.id, marks);
         // An unshared expense is its employee's draft: only its creation and deletion are history.
