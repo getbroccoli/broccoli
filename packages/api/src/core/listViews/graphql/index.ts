@@ -1,11 +1,24 @@
 import { mutationPayload } from "@getbroccoli/sdk/graphql";
 
-import type { Resolvers, ResolversTypes } from "../../graphql";
-import type { ListViewService } from "../app";
+import { spendRecordPage, type Resolvers, type ResolversTypes } from "../../graphql";
+import { pageListViews, type PageListViewDependencies } from "../app";
 
-export function createResolvers(listViews: ListViewService): Resolvers {
+export function createResolvers(dependencies: PageListViewDependencies): Resolvers {
+  const { listViews } = dependencies;
+  const views = pageListViews(dependencies);
   return {
     Query: {
+      pageListViews: (_parent, { path }, context) => {
+        spendRecordPage(context);
+        return views.names(context.getActor(), path);
+      },
+      recordsInView: (_parent, { path, name, first, ...args }, context) => {
+        spendRecordPage(context);
+        return views.recordsInView(context.getActor(), path, name, {
+          ...args,
+          first: first ?? undefined,
+        });
+      },
       listViews: (_parent, { listId }, context) => listViews.list(context.getActor(), listId),
     },
     Mutation: {

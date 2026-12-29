@@ -1,5 +1,5 @@
 import { type MessageKey, t } from "../../../copy";
-import type { FilterField, FilterOperator } from "../filterChips";
+import type { FilterField, FilterOperator } from "../../../filters";
 import type { FilterBarText } from "./FilterBar";
 
 /** The filter bar's own phrases. Dates say "on or after" rather than "at least". */

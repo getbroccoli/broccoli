@@ -6,6 +6,7 @@
     "src/agents": [],
     "src/copy": [],
     "src/data": [],
+    "src/filters": ["src/format"],
     "src/format": ["src/copy"],
     "src/graphql": ["src/__generated__"],
     "src/i18n": ["src/copy"],
@@ -19,7 +20,7 @@
       "src/terms",
       "src/today"
     ],
-    "src/pages": [],
+    "src/pages": ["src/filters"],
     "src/people": ["src/graphql", "src/session", "src/ui"],
     "src/records": [
       "src/__generated__",
@@ -51,7 +52,7 @@
       "src/data"
     ],
     "src/today": ["src/copy", "src/format", "src/ui"],
-    "src/ui": ["src/copy", "src/format", "src/session"]
+    "src/ui": ["src/copy", "src/filters", "src/format", "src/session"]
   },
   "allowedPackages": { "src/format": ["@getbroccoli/sdk"] },
   "allowedTestPackages": { "src/format": ["vitest"] },

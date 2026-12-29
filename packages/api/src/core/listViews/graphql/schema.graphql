@@ -93,6 +93,18 @@ type ListViewReorderPayload {
 union ListViewReorderError = InvalidInputError
 
 extend type Query {
+  "Visible saved list views on an app page, including personal and renamed built-in views. Give the page path (such as /inventory) and use a returned name with recordsInView."
+  pageListViews(path: String!): [String!]!
+  "List or count readable records in a saved list view by app page path and visible name. Discover names with pageListViews. Names ignore case and surrounding spaces and must match exactly one visible view. Select totalCount for the count."
+  recordsInView(
+    path: String!
+    name: String!
+    "Only these fields in valuesJson, all when absent."
+    fields: [String!]
+    "Page size, 1 to 100."
+    first: Int = 100
+    after: String
+  ): RecordRowConnection!
   "The signed-in person's personal views and module-view overrides for one list, including hidden overrides but not untouched module defaults, in saved order."
   listViews(listId: String!): [ListView!]!
 }

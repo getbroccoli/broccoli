@@ -19,6 +19,19 @@ A manual check of connecting a person's own agent over MCP against a development
 - [ ] "Not you?" signs out and shows sign-in; signing in as the other person asks them to allow the agent.
 - [ ] Before any agent connects, Settings › Studio shows the same client tabs, steps and connection status as Your agent.
 
+## Saved list views
+
+Use a page with view tabs. For example, on a synthetic Issues page at `/issues`, rename a built-in view to **Active** and save two exclusions, Done and Cancelled under Status and one person under Assignee. Include an unassigned open issue and one assigned to someone else.
+
+1. Call `find_operations` with `{"query":"saved list views"}`. For the full signatures use `{"query":"pageListViews, recordsInView"}`.
+2. Call `run_read` with `{"operation":"pageListViews","values":{"path":"/issues"}}`. Check the visible names include Active and omit the old name.
+3. Call `run_read` with `{"operation":"recordsInView","values":{"path":"/issues","name":"Active"},"fields":"totalCount edges { node { id title } } pageInfo { hasNextPage endCursor }"}`. Compare the rows with the saved tab after clearing any unsaved changes. Both open issues should remain.
+4. For a count alone, use `"fields":"totalCount"`. A list without a count returns null. To continue a list, pass the previous `endCursor` as `after` in `values`.
+5. Save a personal view on Inventory. Repeat with `/inventory` and its visible name. Use the actual path for pages that include a record in the address.
+
+- [ ] A hidden, missing or different person's view cannot be opened. Two visible names that match after trimming spaces and ignoring case give an ambiguity error.
+- [ ] The rows and count include only records the signed-in person may read.
+
 ## Leave and tasks
 
 As the Employee, with time off turned on, a manager set and Annual leave left:

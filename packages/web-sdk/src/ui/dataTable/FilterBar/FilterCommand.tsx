@@ -10,7 +10,7 @@ import {
   CommandList,
 } from "../../command";
 import { Popover, PopoverContent, PopoverTrigger } from "../../popover";
-import type { FilterField } from "../filterChips";
+import type { FilterField } from "../../../filters";
 import { FILTER_MENU_EDGE } from "./filterMenuEdge";
 import { FilterPillButton } from "./FilterPillButton";
 import type { FilterBarSearch, FilterBarText, FilterBarViews } from "./FilterBar";

@@ -1,4 +1,4 @@
-import { searchWordsOf } from "./searchQueryOf";
+import { searchWordsOf } from "@getbroccoli/web-sdk/pages";
 
 /** The most matched runs a title renders, so dense searches keep a bounded number of marks. */
 export const MAX_TITLE_HIGHLIGHTS = 12;

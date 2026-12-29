@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.97
+
+### Added
+
+- Page helpers resolve visible list views and their record queries for the web app and API.
+
+### Changed
+
+- The filter bar and page helpers share the same chip validation and field operators.
+
+### What to change in your module
+
+- Nothing. Existing page declarations and saved views work unchanged.
+
 ## 0.1.96
 
 ### Added
