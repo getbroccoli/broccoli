@@ -80,7 +80,6 @@ export function AdjustAllowanceDialog({
         </label>
         <Input
           id={daysId}
-          disabled={loading}
           inputMode="decimal"
           value={daysText}
           aria-describedby={`${daysId}-hint`}

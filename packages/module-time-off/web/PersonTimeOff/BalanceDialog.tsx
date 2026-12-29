@@ -60,28 +60,29 @@ export function BalanceDialog({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
-        {children}
-        <div className="flex flex-col gap-2">
-          <label htmlFor={commentId} className="text-[13px] font-medium text-muted-foreground">
-            {t("people.panel.timeOff.adjust.comment")}
-          </label>
-          <textarea
-            id={commentId}
-            disabled={saving}
-            value={comment}
-            maxLength={MAX_COMMENT_LENGTH}
-            rows={3}
-            required
-            aria-describedby={`${commentId}-hint`}
-            onChange={(event) => onCommentChange(event.target.value)}
-            className="min-h-20 resize-none rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-          />
-          <p id={`${commentId}-hint`} className="text-xs text-muted-foreground">
-            {person.isReader
-              ? t("people.panel.timeOff.adjust.commentHintSelf")
-              : t("people.panel.timeOff.adjust.commentHint", { name: person.firstName })}
-          </p>
-        </div>
+        <fieldset className="contents" disabled={saving}>
+          {children}
+          <div className="flex flex-col gap-2">
+            <label htmlFor={commentId} className="text-[13px] font-medium text-muted-foreground">
+              {t("people.panel.timeOff.adjust.comment")}
+            </label>
+            <textarea
+              id={commentId}
+              value={comment}
+              maxLength={MAX_COMMENT_LENGTH}
+              rows={3}
+              required
+              aria-describedby={`${commentId}-hint`}
+              onChange={(event) => onCommentChange(event.target.value)}
+              className="min-h-20 resize-none rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+            />
+            <p id={`${commentId}-hint`} className="text-xs text-muted-foreground">
+              {person.isReader
+                ? t("people.panel.timeOff.adjust.commentHintSelf")
+                : t("people.panel.timeOff.adjust.commentHint", { name: person.firstName })}
+            </p>
+          </div>
+        </fieldset>
         {refusal && (
           <p role="alert" className="text-sm text-destructive">
             {refusalMessage(refusal)}
