@@ -1,5 +1,5 @@
-/** The page catalog the inventory pages were written for: a list's `menu` slot came in 0.1.95. */
-export const CATALOG = "^0.1.95";
+/** The page catalog the inventory pages were written for: a list's `menu` slot came in 0.1.96. */
+export const CATALOG = "^0.1.96";
 
 /** A Button that opens the dialog whose `open` state is `statePath`, for whoever may add `recordType`. */
 export function openDialogButton(label: string, recordType: string, statePath: string) {
