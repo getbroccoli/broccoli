@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 
 import type { DocumentCategorySection, DocumentSubject } from "../cache";
 import { useVisibilityText } from "../useVisibilityText";
-import type { VisibilityText } from "../visibility";
+import { categoryVisibilityText, type VisibilityText } from "../visibility";
 import { VisibilityChoice } from "../VisibilityChoice";
 
 type Props = {
@@ -40,7 +40,9 @@ export function DocumentChoices({ employee, section, several, disabled, ...choic
           <div className="flex flex-col gap-1">
             <p className="text-sm font-medium">{t("documents.visibility.label")}</p>
             <p className="text-sm text-muted-foreground">
-              {visibilityText(section.category.visibility)}
+              {employee
+                ? visibilityText(section.category.visibility)
+                : categoryVisibilityText(section.category)}
             </p>
           </div>
         )

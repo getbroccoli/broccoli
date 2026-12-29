@@ -26,23 +26,25 @@ import { VisibilityFields } from "./VisibilityFields";
 type Props = {
   kind: DocumentCategoryKind;
   editing?: CategoryDraft;
+  opener?: HTMLElement;
   saving?: boolean;
-  /** Why the last Add refused the name. */
+  /** Why the last save refused the name. */
   nameError: string | null;
-  /** Why the last Add failed otherwise. */
+  /** Why the last save failed otherwise. */
   failure?: string | null;
-  onAdd: (draft: CategoryDraft) => void;
+  onSave: (draft: CategoryDraft) => void;
   onClose: () => void;
 };
 
 /** Asks for a new category's name, who can see its files, and whether it is sensitive. */
-export function NewCategoryDialog({
+export function CategoryDraftDialog({
   kind,
   editing,
+  opener,
   saving = false,
   nameError,
   failure,
-  onAdd,
+  onSave,
   onClose,
 }: Props) {
   const [name, setName] = useState(editing?.name ?? "");
@@ -58,7 +60,10 @@ export function NewCategoryDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
-      <DialogContent closeLabel={t("documents.dialog.close")}>
+      <DialogContent
+        finalFocus={opener ? () => opener : undefined}
+        closeLabel={t("documents.dialog.close")}
+      >
         <form
           noValidate
           className="flex flex-col gap-5"
@@ -66,7 +71,7 @@ export function NewCategoryDialog({
             event.preventDefault();
             // React passes a dialog's submit on to the form it opened from, here the setup's.
             event.stopPropagation();
-            onAdd({
+            onSave({
               name: name.trim(),
               kind,
               visibility,

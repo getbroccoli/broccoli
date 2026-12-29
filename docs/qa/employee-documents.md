@@ -129,7 +129,7 @@ Add one document to each of Ana's Contract, Payslips, Fit notes, Performance rev
 
 Run this in Documents → Company › Policies, with "New folder" named "Several" open. Make the files with `for i in $(seq -w 1 12); do cp plan.pdf "policy $i.pdf"; done` in a folder of their own, and delete the folder's documents between checks.
 
-- [ ] Add document, Choose files: the system picker takes several files at once. Pick the 12 policies: the title reads "Add documents", each file is a card with its size, the list scrolls, there is no Name, Folder reads "Several" and the button reads "Add 12 documents".
+- [ ] Add documents, Choose files: the system picker takes several files at once. Pick the 12 policies: the title reads "Add documents", each file is a card with its size, the list scrolls, there is no Name, Folder reads "Several" and the button reads "Add 12 documents".
 - [ ] On Ana's panel, add three files to Contract with "Only HR" and the label Signed: the note ends "You changed it for these files.", and all three show "Only HR" and Signed.
 - [ ] Add more files appends to the list, and so does a drop on the dialog, also when one file is chosen. × takes a file off, and the button's count follows.
 - [ ] Slow the network down in DevTools, then Add: the cards read Added, Adding… and Waiting, the button counts "Adding 2 of 12…", and Folder is disabled. The dialog closes with the toast "12 documents added", the folder lists all 12, and the Network tab shows the list read once after the last upload.
@@ -229,7 +229,7 @@ Run this on Ana's panel after the section above.
 - [ ] The dialog's file picker opens the system picker and takes several files; the list, its progress and both buttons fit; Category and Name fit; field errors wrap.
 - [ ] The preview sheet fills the width; the PDF shows (iOS Safari may show the first page only: note it) and Download is reachable.
 - [ ] Repeat the Company tab's add, open and delete at 390 px: the tabs fit or scroll, Added on and Size hide, and a line under each name shows them instead.
-- [ ] On the Company tab at 390 px, Add document and the row menu stay reachable, and the preview opens full width.
+- [ ] On the Company tab at 390 px, Add documents and the row menu stay reachable, and the preview opens full width.
 
 ## Priya's connected agent
 

@@ -7,7 +7,7 @@ import {
   ProfilesLosingNewSensitiveCategoryDocument,
 } from "@/__generated__/graphql";
 import { useRefetchQueries } from "@/apollo";
-import { type CategoryDraft, categoryNameMessage, NewCategoryDialog } from "@/features/documents";
+import { type CategoryDraft, categoryNameMessage, CategoryDraftDialog } from "@/features/documents";
 import { t } from "@/i18n";
 
 import { rememberCategory } from "./cache";
@@ -39,7 +39,7 @@ export function NewDocumentCategory({ kind, onClose }: Props) {
   };
 
   return (
-    <NewCategoryDialog
+    <CategoryDraftDialog
       kind={kind}
       saving={creation.loading}
       nameError={code ? categoryNameMessage(code) : null}
@@ -48,7 +48,7 @@ export function NewDocumentCategory({ kind, onClose }: Props) {
           ? null
           : (refusal?.message ?? (creation.error ? t("documents.error.changeFailed") : null))
       }
-      onAdd={(draft) => void add(draft)}
+      onSave={(draft) => void add(draft)}
       onClose={onClose}
     />
   );

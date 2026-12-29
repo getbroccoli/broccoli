@@ -62,14 +62,18 @@ export function DocumentSetupFrame(props: Props) {
         {props.description}
       </p>
       <div className="mt-6 sm:mt-8">{props.children}</div>
-      <footer className="mt-6 border-t border-border pt-4">
+      <footer className="sticky bottom-0 z-10 mt-6 border-t border-border bg-card py-3">
         {failure && (
           <p role="alert" className="mb-3 text-sm text-destructive sm:text-right">
             {failure}
           </p>
         )}
-        <div className="flex flex-col gap-2 sm:flex-row-reverse sm:items-center sm:gap-3.5">
-          {note && <p className="text-center text-sm text-muted-foreground sm:order-1">{note}</p>}
+        <div className="flex flex-row-reverse flex-wrap items-center gap-2 sm:gap-3.5">
+          {note && (
+            <p className="w-full text-center text-sm text-muted-foreground sm:order-1 sm:w-auto">
+              {note}
+            </p>
+          )}
           <Button type="submit" size="lg" disabled={props.submitDisabled}>
             {props.submitLabel}
           </Button>
@@ -78,7 +82,7 @@ export function DocumentSetupFrame(props: Props) {
               type="button"
               size="lg"
               variant="ghost"
-              className="sm:order-2 sm:mr-auto sm:-ml-2.5"
+              className="order-2 mr-auto -ml-2.5"
               onClick={onBack}
             >
               {t("documents.setup.back")}
@@ -89,7 +93,7 @@ export function DocumentSetupFrame(props: Props) {
             className={buttonVariants({
               variant: "ghost",
               size: "lg",
-              className: onBack ? "hidden sm:inline-flex sm:order-1" : "sm:mr-auto sm:-ml-2.5",
+              className: onBack ? "hidden sm:inline-flex sm:order-1" : "mr-auto -ml-2.5",
             })}
           >
             {t("documents.setup.later")}

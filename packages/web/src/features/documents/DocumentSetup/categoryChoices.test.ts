@@ -8,6 +8,7 @@ import {
 } from "./categoryChoices";
 
 const contract: CategoryChoice = {
+  rowId: 0,
   suggestionKey: "contract",
   name: "Contract",
   kind: "EMPLOYEE_DOCUMENTS",
@@ -18,6 +19,7 @@ const contract: CategoryChoice = {
 };
 const visaLetters: CategoryChoice = {
   ...contract,
+  rowId: 1,
   suggestionKey: null,
   name: "Visa letters",
   sensitive: true,
@@ -70,6 +72,7 @@ test.each([
 test("editing Policies replaces the suggestion with the confirmed sensitive category", () => {
   const policies: CategoryChoice = {
     ...contract,
+    rowId: 1,
     name: "Policies",
     kind: "COMPANY_DOCUMENTS",
     suggestionKey: "policies",
@@ -87,6 +90,9 @@ test("editing Policies replaces the suggestion with the confirmed sensitive cate
 
   expect(ownNameRefusal(draft.name, choices, policies)).toBeNull();
   const edited = withOwnChoice(draft, choices, policies);
-  expect(edited).toEqual([{ ...draft, suggestionKey: null, chosen: true }, contract]);
+  expect(edited).toEqual([
+    { ...draft, rowId: policies.rowId, suggestionKey: null, chosen: true },
+    contract,
+  ]);
   expect(setUpInputOf(edited)).toEqual({ suggestionKeys: ["contract"], ownCategories: [draft] });
 });

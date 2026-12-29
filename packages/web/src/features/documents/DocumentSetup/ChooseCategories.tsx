@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { DocumentCategoryKind } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { categoryNameMessage, NewCategoryDialog } from "../NewCategoryDialog";
+import { categoryNameMessage, CategoryDraftDialog } from "../CategoryDraftDialog";
 import type { CategoryDraft } from "../visibility";
 import { type CategoryChoice, ownNameRefusal, withOwnChoice } from "./categoryChoices";
 import { CategoryChecklist } from "./CategoryChecklist";
@@ -18,6 +18,7 @@ export function ChooseCategories({ choices, onChange }: Props) {
   const [dialog, setDialog] = useState<{
     kind: DocumentCategoryKind;
     editing?: CategoryChoice;
+    opener?: HTMLElement;
   } | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
 
@@ -50,7 +51,7 @@ export function ChooseCategories({ choices, onChange }: Props) {
           choices={choices.filter(({ kind }) => kind === "COMPANY_DOCUMENTS")}
           onToggle={toggle}
           onAddOwn={() => setDialog({ kind: "COMPANY_DOCUMENTS" })}
-          onEdit={(editing) => setDialog({ kind: editing.kind, editing })}
+          onEdit={(editing, opener) => setDialog({ kind: editing.kind, editing, opener })}
         />
         <CategoryChecklist
           title={t("settings.documents.employeeDocuments")}
@@ -61,7 +62,7 @@ export function ChooseCategories({ choices, onChange }: Props) {
         />
       </div>
       {dialog && (
-        <NewCategoryDialog {...dialog} nameError={nameError} onAdd={save} onClose={close} />
+        <CategoryDraftDialog {...dialog} nameError={nameError} onSave={save} onClose={close} />
       )}
     </>
   );

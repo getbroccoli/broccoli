@@ -10,6 +10,8 @@ const NAME_MAX_LENGTH = 100;
 
 /** A category the wizard lists: a suggested one, or one the company added. */
 export type CategoryChoice = CategoryDraft & {
+  /** Keeps focus on the same row when its name or suggestion key changes. */
+  rowId: number;
   /** A suggestion's key; null for the company's own. */
   suggestionKey: string | null;
   chosen: boolean;
@@ -19,7 +21,8 @@ export type CategoryChoice = CategoryDraft & {
 export function suggestedChoices(
   suggestions: DocumentSetupStateFragment["suggestions"],
 ): CategoryChoice[] {
-  return suggestions.map(({ key, name, kind, sensitive, visibility }) => ({
+  return suggestions.map(({ key, name, kind, sensitive, visibility }, rowId) => ({
+    rowId,
     suggestionKey: key,
     name,
     kind,
@@ -36,10 +39,11 @@ export function withOwnChoice(
   choices: readonly CategoryChoice[],
   editing?: CategoryChoice,
 ): CategoryChoice[] {
-  const saved = { ...draft, suggestionKey: null, chosen: true };
   const remaining = choices.filter(
     (choice) => choice === editing || !isSameName(choice.name, draft.name),
   );
+  const rowId = editing?.rowId ?? (remaining.at(-1)?.rowId ?? -1) + 1;
+  const saved = { ...draft, rowId, suggestionKey: null, chosen: true };
   return editing
     ? remaining.map((choice) => (choice === editing ? saved : choice))
     : [...remaining, saved];

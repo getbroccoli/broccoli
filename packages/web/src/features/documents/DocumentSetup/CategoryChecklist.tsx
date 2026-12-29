@@ -4,7 +4,7 @@ import { Button, Checkbox } from "@getbroccoli/web-sdk/ui";
 import { t } from "@/i18n";
 
 import { SensitiveTag } from "../SensitiveTag";
-import { visibilityText } from "../visibility";
+import { categoryVisibilityText } from "../visibility";
 import type { CategoryChoice } from "./categoryChoices";
 
 type Props = {
@@ -12,7 +12,7 @@ type Props = {
   hint: string;
   choices: CategoryChoice[];
   onToggle: (choice: CategoryChoice) => void;
-  onEdit?: (choice: CategoryChoice) => void;
+  onEdit?: (choice: CategoryChoice, opener: HTMLElement) => void;
   onAddOwn: () => void;
 };
 
@@ -40,10 +40,7 @@ export function CategoryChecklist({ title, hint, choices, onToggle, onEdit, onAd
       </div>
       <ul>
         {choices.map((choice) => (
-          <li
-            key={choice.suggestionKey ?? choice.name}
-            className="flex items-center border-b border-border"
-          >
+          <li key={choice.rowId} className="flex items-center border-b border-border">
             <label
               className={`${ROW} min-w-0 flex-1 min-h-11 cursor-pointer py-2 text-[13px] hover:bg-row-hover`}
             >
@@ -57,19 +54,17 @@ export function CategoryChecklist({ title, hint, choices, onToggle, onEdit, onAd
                 {choice.sensitive && <SensitiveTag />}
               </span>
               <span className="col-start-2 text-muted-foreground md:col-start-3">
-                {onEdit && choice.sensitive
-                  ? t("documents.setup.sensitiveReaders")
-                  : visibilityText(choice.visibility)}
+                {categoryVisibilityText(choice)}
               </span>
             </label>
             {onEdit && (
               <Button
                 type="button"
-                className="mr-2"
-                size="icon-sm"
+                className="mr-1.5 size-10 md:size-9"
+                size="icon-lg"
                 variant="ghost"
                 aria-label={t("documents.setup.edit", { name: choice.name })}
-                onClick={() => onEdit(choice)}
+                onClick={(event) => onEdit(choice, event.currentTarget)}
               >
                 <PencilSimple aria-hidden />
               </Button>

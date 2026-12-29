@@ -13,7 +13,6 @@ export {
   SetupLayout,
   setupStepPage,
   StepBars,
-  StepList,
   type StepView,
 } from "./SetupLayout";
 export { StartStep } from "./StartStep";
