@@ -1,4 +1,4 @@
-# One catalog for the app menu and the layout of the process being opened, so either fills the cache for the other.
+# A direct process URL can reuse the manual processes cached by ModuleMenu.
 query ManualProcesses {
   manualProcesses {
     id

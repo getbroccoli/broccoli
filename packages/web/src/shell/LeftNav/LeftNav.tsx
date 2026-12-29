@@ -15,9 +15,8 @@ import { useViewer } from "@getbroccoli/web-sdk/people";
 import { cn } from "@getbroccoli/web-sdk/ui";
 
 import {
-  AppMenuDocument,
+  ModuleMenuDocument,
   LeftNavAgentConnectionDocument,
-  ManualProcessesDocument,
   RequestsDocument,
 } from "@/__generated__/graphql";
 
@@ -66,8 +65,7 @@ export function LeftNav() {
     { to: "/documents", label: t("nav.documents"), icon: FileText },
     ...useRequestsItem(),
     ...moduleItems.map(moduleNavItem),
-    ...useManualProcessItems(),
-    ...useAppPageItems(),
+    ...useModuleMenuItems(),
     {
       to: "/agent",
       label: t("nav.yourAgent"),
@@ -161,20 +159,6 @@ function moduleNavItem(item: MenuItem): NavItem {
   return { id: item.to, to: item.to, label: item.label, icon: item.icon ?? AppWindow };
 }
 
-/** One entry per app page with a menu entry, of the modules that run, in menu order. */
-function useAppPageItems(): NavItem[] {
-  const entries = useQuery(AppMenuDocument, { fetchPolicy: "cache-first" }).data?.appMenu ?? [];
-  return entries.map(({ id, path, label, icon, tabPages }) => ({
-    id,
-    to: "/$",
-    params: { _splat: path.slice(1) },
-    path,
-    tabPages,
-    label,
-    icon: menuIconOf(icon),
-  }));
-}
-
 /** The Requests page, once there is a form the person may send. */
 function useRequestsItem(): NavItem[] {
   const forms = useQuery(RequestsDocument, { fetchPolicy: "cache-first" }).data?.processStartForms;
@@ -183,22 +167,32 @@ function useRequestsItem(): NavItem[] {
     : [];
 }
 
-/** The menu entries of the manual processes the build's modules declare, by position. */
-function useManualProcessItems(): NavItem[] {
-  const processes = useQuery(ManualProcessesDocument, { fetchPolicy: "cache-first" }).data
-    ?.manualProcesses;
-  return (processes ?? []).flatMap(({ id, moduleId, key, menu }) =>
-    menu
-      ? [
-          {
-            id,
-            to: "/apps/$moduleId/$processKey/{-$recordId}",
-            params: { moduleId, processKey: key },
-            path: `/apps/${moduleId}/${key}`,
-            label: menu.label,
-            icon: menuIconOf(menu.icon),
-          },
-        ]
-      : [],
+/** Manual processes and app pages share the same menu read as Studio. */
+function useModuleMenuItems(): NavItem[] {
+  const { data } = useQuery(ModuleMenuDocument, { fetchPolicy: "cache-first" });
+  const processes: NavItem[] = (data?.manualProcesses ?? []).flatMap(
+    ({ id, moduleId, key, menu }) =>
+      menu
+        ? [
+            {
+              id,
+              to: "/apps/$moduleId/$processKey/{-$recordId}",
+              params: { moduleId, processKey: key },
+              path: `/apps/${moduleId}/${key}`,
+              label: menu.label,
+              icon: menuIconOf(menu.icon),
+            },
+          ]
+        : [],
   );
+  const pages: NavItem[] = (data?.appMenu ?? []).map(({ id, path, label, icon, tabPages }) => ({
+    id,
+    to: "/$",
+    params: { _splat: path.slice(1) },
+    path,
+    tabPages,
+    label,
+    icon: menuIconOf(icon),
+  }));
+  return [...processes, ...pages];
 }

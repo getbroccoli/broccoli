@@ -1,12 +1,7 @@
 import { useQuery } from "@apollo/client/react";
 import { useEffect, useRef, useState } from "react";
 
-import {
-  AppMenuDocument,
-  ManualProcessesDocument,
-  StudioDocument,
-  type StudioQuery,
-} from "@/__generated__/graphql";
+import { ModuleMenuDocument, StudioDocument, type StudioQuery } from "@/__generated__/graphql";
 import { useRefetchQueries } from "@/apollo";
 
 import { type LiveRelease, liveReleaseChanged } from "./liveRelease";
@@ -86,8 +81,13 @@ function useMenuWhenLiveChanges(overview: NonNullable<StudioQuery["sandboxes"]> 
     if (!liveReleaseChanged(startedWith, live)) return;
     rememberStartedWith(live);
     void refetchQueries({
-      include: [AppMenuDocument, ManualProcessesDocument],
+      include: [ModuleMenuDocument],
       onQueryUpdated: (query) => query.options.fetchPolicy !== "standby",
+    }).catch((error: unknown) => {
+      console.error(
+        "ModuleMenu failed to refresh after a live release changed",
+        error instanceof Error ? error.name : typeof error,
+      );
     });
   }, [overview, refetchQueries]);
 }

@@ -1,0 +1,23 @@
+# Studio and the sidebar share this read of app pages and manual processes.
+query ModuleMenu {
+  appMenu {
+    id
+    label
+    icon
+    position
+    path
+    tabPages
+    moduleId
+  }
+  manualProcesses {
+    id
+    moduleId
+    key
+    layout
+    menu {
+      label
+      icon
+      position
+    }
+  }
+}

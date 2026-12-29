@@ -9,18 +9,6 @@ query AppPage($path: String!) {
   }
 }
 
-query AppMenu {
-  appMenu {
-    id
-    label
-    icon
-    position
-    path
-    moduleId
-    tabPages
-  }
-}
-
 mutation CallPageAction($input: AppPageCallInput!) {
   appPages {
     call(input: $input) {
