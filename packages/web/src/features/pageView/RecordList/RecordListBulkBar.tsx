@@ -20,12 +20,15 @@ export function RecordListPageCheck({
   const checked = ids.every((id) => bulk.selectedIds.has(id));
   return (
     <Label className="min-h-11 gap-3 border-b border-border/60 px-3">
-      <Checkbox
-        checked={checked}
-        indeterminate={!checked && ids.some((id) => bulk.selectedIds.has(id))}
-        disabled={bulk.disabled}
-        onCheckedChange={(next) => bulk.toggle(ids, next)}
-      />
+      {/* As wide as a row's touch target, so the checkboxes line up. */}
+      <span className="flex min-w-11 justify-center">
+        <Checkbox
+          checked={checked}
+          indeterminate={!checked && ids.some((id) => bulk.selectedIds.has(id))}
+          disabled={bulk.disabled}
+          onCheckedChange={(next) => bulk.toggle(ids, next)}
+        />
+      </span>
       {t("processes.list.selectPage")}
     </Label>
   );

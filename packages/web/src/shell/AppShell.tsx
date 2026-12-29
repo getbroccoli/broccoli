@@ -31,6 +31,7 @@ export function AppShell({ children }: Props) {
         <LeftNav />
         <main ref={main} className="flex min-h-0 min-w-0 flex-1 p-2 pt-0 md:p-3">
           <div
+            data-page-scroll
             className={cn(
               "w-full scroll-pt-[var(--page-header-height,0px)] [@media(max-height:500px)]:scroll-pt-0 overflow-y-auto rounded-2xl border border-border bg-card transition-shadow duration-500 motion-reduce:transition-none",
               // In Settings the card lifts off the darker backdrop.

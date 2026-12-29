@@ -35,7 +35,7 @@ import { listViewWidthsId } from "./listViewLayout";
 
 /** The bulk bar's box above the rows, where it is not in the table's card. */
 const BULK_BAR_BOX =
-  "flex min-h-[53px] flex-wrap items-center gap-3 rounded-xl bg-row-selected px-3 py-2.5";
+  "under-page-header flex min-h-[53px] flex-wrap items-center gap-3 rounded-xl bg-row-selected px-3 py-2.5";
 const NO_SORT = { key: "", direction: "asc" } as const;
 
 /**

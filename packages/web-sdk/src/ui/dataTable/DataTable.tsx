@@ -12,6 +12,7 @@ import { RowCheckbox } from "./RowCheckbox";
 import { TablePager, type DataTablePager } from "./TablePager";
 import { TableSkeleton } from "./TableStates";
 import { useColumnResize } from "./useColumnResize";
+import { usePageFit } from "./usePageFit";
 import { useSavedColumns } from "./useSavedColumns";
 import { useSavedWidths } from "./useSavedWidths";
 import { DataTableBar } from "./DataTableBar";
@@ -21,7 +22,7 @@ const ROWS_FADE = "transition-opacity duration-200 motion-reduce:transition-none
 
 /** The footer under the rows; its padding, set by density, starts it where the cells' text does. */
 const FOOTER =
-  "flex min-h-11 items-center gap-3 border-t border-border/60 py-1.5 text-[13px] text-muted-foreground tabular-nums";
+  "flex min-h-11 shrink-0 items-center gap-3 border-t border-border/60 py-1.5 text-[13px] text-muted-foreground tabular-nums";
 
 /** Compact lists such as the directory, or comfortable ones with fewer, taller rows. */
 type DataTableDensity = "compact" | "comfortable";
@@ -114,8 +115,9 @@ interface DataTableProps<Row, SortKey extends string> {
 }
 
 /**
- * The shared table for content lists: a framed card with a toolbar, a header row that stays pinned
- * while the rows scroll, optional cursor loading, columns that move by dragging and resize from their right edge.
+ * The shared table for content lists: a framed card with a toolbar, a height that fits its page, a
+ * header row that stays pinned while its rows scroll, optional cursor loading, columns that move by
+ * dragging and resize from their right edge.
  */
 export function DataTable<Row, SortKey extends string>({
   columns: allColumns,
@@ -152,6 +154,7 @@ export function DataTable<Row, SortKey extends string>({
   const { widths, controlsOf } = useColumnResize(saved.widths, saved.save);
   const { columns, chosen } = arrangedColumns(allColumns, arranged, tableId);
   const viewport = useRef<HTMLDivElement>(null);
+  const table = usePageFit(viewport);
   useLayoutEffect(() => {
     if (viewport.current) viewport.current.scrollTop = 0;
   }, [scrollKey]);
@@ -214,8 +217,10 @@ export function DataTable<Row, SortKey extends string>({
 
   return (
     <section
+      ref={table}
       tabIndex={-1}
-      className="overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+      // Clip, not hidden, so the bulk bar sticks to the page where the page scrolls.
+      className="flex min-h-0 min-w-0 flex-col overflow-clip rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
     >
       <DataTableBar
         bulkBar={selecting && bulkBar}
@@ -228,7 +233,7 @@ export function DataTable<Row, SortKey extends string>({
       />
       <div
         ref={viewport}
-        className="subtle-scrollbar max-h-[70vh] overflow-auto"
+        className="subtle-scrollbar more-below min-h-0 overflow-auto"
         onScroll={(event) => setScrolled(event.currentTarget.scrollLeft > 0)}
       >
         <table aria-busy={isLoading} className={tableClassName(fixed, comfortable)}>

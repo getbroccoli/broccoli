@@ -55,6 +55,19 @@ A manual check of the left menu, the workspace menu, Settings and the profile me
 - [ ] In a window low enough for a dialog to scroll, such as Create token under Agent tokens, scrolling to its end keeps the title, the × and the buttons in place.
 - [ ] Opening a record that has its own address, such as New department, keeps focus inside its drawer: Tab moves through the drawer. Following a menu link still focuses the new page's heading.
 
+## Long tables
+
+Use at least 60 people and 60 assets, at 1280 × 650 and at 1600 × 1000.
+
+- [ ] On People, Inventory › Assets and Expenses only the table's rows scroll. The page title, tabs, filters, count and column names stay in view, and the last row can be scrolled fully into view. A shade at the table's bottom edge shows while rows follow, and is gone at the last one.
+- [ ] Making the window taller or shorter, switching tabs and back, and leaving the demo resize the table at once, without a second scrollbar or flicker.
+- [ ] A record page with a table above other content, such as an asset's Holders, shows the whole table and the page scrolls. With more than 50 rows, Load more adds the next ones only when pressed. Pressed from the keyboard, the focus stays in view on the row above the new ones.
+- [ ] Group Inventory › Assets by Status and scroll: the group's heading stays right under the column names, with no row text between them. Tab to "Show 20 more" and wait: nothing loads until Enter, and the button stays in view.
+- [ ] At 1280 × 430, scroll People down and make the window taller: the page returns to the top and only the rows scroll.
+- [ ] A record page whose side column is taller than the window has one scrollbar, the page's.
+- [ ] With filters that wrap the toolbar to several lines, at least three rows stay in view; when they cannot, the page scrolls.
+- [ ] At 1280 × 430 and at 390 px the page scrolls and the table has no scroll of its own from top to bottom. Select a row far down: the bar with its actions stays in view under the page title, or at the top of the page in the short window.
+
 ## Narrow screens
 
 - [ ] At 390 px wide, the menu sits above the page in one row with the profile button as an avatar only; Settings swaps the row to "Back to app", "People", "Fields & labels", "Documents", "Workspace", "Permissions" and the module entries, which scrolls sideways when it does not fit.

@@ -174,7 +174,8 @@
       "src/features/invites",
       "src/features/setup",
       "src/i18n",
-      "src/lib/listPage"
+      "src/lib/listPage",
+      "src/lib/scrollIntoView"
     ],
     "src/features/invites": [
       "src/__generated__",

@@ -66,7 +66,10 @@ export function DataTableHead<Row, SortKey extends string>({
     onReorder?.(movedColumns(labelledIds, String(active.id), String(over.id)));
   };
   return (
-    <TableHeader className="sticky top-0 z-20 bg-card [&_tr]:border-border/60">
+    <TableHeader
+      // Its cells draw the line under it, as a row's border does not stick with it.
+      className="sticky top-0 z-20 bg-card [&_th]:after:absolute [&_th]:after:inset-x-0 [&_th]:after:bottom-0 [&_th]:after:h-px [&_th]:after:bg-border/60 [&_tr]:border-0"
+    >
       <TableRow className="hover:bg-transparent">
         {/* Its screen-reader notes go to the body: inside the row they would add a column. */}
         <DndContext
@@ -111,7 +114,7 @@ export function DataTableHead<Row, SortKey extends string>({
                       )
                 }
                 className={cn(
-                  index === 0 && PINNED_COLUMN,
+                  index === 0 && `${PINNED_COLUMN} bg-card`,
                   index === 0 && !comfortable && scrolled && PINNED_EDGE,
                   column.className,
                 )}
