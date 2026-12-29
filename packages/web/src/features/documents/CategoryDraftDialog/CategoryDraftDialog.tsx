@@ -50,6 +50,15 @@ export function CategoryDraftDialog({
   const [name, setName] = useState(editing?.name ?? "");
   const [visibility, setVisibility] = useState(editing?.visibility ?? HR_ONLY);
   const [sensitive, setSensitive] = useState(editing?.sensitive ?? false);
+  const titles = editing
+    ? ({
+        COMPANY_DOCUMENTS: "documents.setup.editCompanyTitle",
+        EMPLOYEE_DOCUMENTS: "documents.setup.editEmployeeTitle",
+      } as const)
+    : ({
+        COMPANY_DOCUMENTS: "documents.newCategory.companyTitle",
+        EMPLOYEE_DOCUMENTS: "documents.newCategory.employeeTitle",
+      } as const);
   const forEveryone = visibility === "VISIBLE_TO_EVERYONE";
   const losing = useQuery(ProfilesLosingNewSensitiveCategoryDocument, {
     // Computed on the server from the profiles, which no nudge names.
@@ -83,15 +92,7 @@ export function CategoryDraftDialog({
           }}
         >
           <DialogHeader>
-            <DialogTitle>
-              {t(
-                editing
-                  ? "documents.setup.editTitle"
-                  : kind === "COMPANY_DOCUMENTS"
-                    ? "documents.newCategory.companyTitle"
-                    : "documents.newCategory.employeeTitle",
-              )}
-            </DialogTitle>
+            <DialogTitle>{t(titles[kind])}</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-2">
             <Label htmlFor="new-category-name">{t("settings.documents.name")}</Label>

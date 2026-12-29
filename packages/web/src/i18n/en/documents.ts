@@ -200,7 +200,8 @@ export const documentsEn = {
   "documents.setup.restrictFirst":
     "Untick “Everyone in the company” to make this category sensitive.",
   "documents.setup.edit": "Edit {name}",
-  "documents.setup.editTitle": "Edit company category",
+  "documents.setup.editCompanyTitle": "Edit company category",
+  "documents.setup.editEmployeeTitle": "Edit employee category",
   "documents.visibility.sensitiveReaders": "Owner and profiles with explicit access",
   "documents.setup.chosenOne": "1 category chosen",
   "documents.setup.chosen": "{count} categories chosen",

@@ -79,6 +79,7 @@ A new workspace has no document category. The Simple check needs a workspace of 
 - [ ] As Ana, `/documents` says "Documents aren’t set up yet" and "An admin needs to set them up first."; nothing offers the setup.
 - [ ] As Priya, Documents stays selected in the app navigation. Setup opens in the main area with Simple chosen and With categories beside it. Set up later returns to the app, and Documents opens the setup again.
 - [ ] With categories, Continue: company and employee categories side by side, none ticked, Set up documents disabled until one is.
+- [ ] Edit Contract with the pencil. Check that The employee starts ticked. Tick Their manager and Sensitive, then Save. Contract appears once, ticked, with both readers and the Sensitive label. Reopen it and restore the original settings for the checks below.
 - [ ] Edit Policies with the pencil. Untick Everyone in the company, tick Sensitive and check the warning about Admin. Save, go Back and Continue. Policies appears once, ticked and Sensitive. Untick it to omit it, or edit it again and restore Everyone for the checks below.
 - [ ] Add your own under employee categories: "Other", HR and the employee; it lists ticked. The same name again says "Another category already has this name.".
 - [ ] Add your own "Visas" with Sensitive ticked: "These profiles won’t see it: Admin." shows before Add. Untick it in the list and add "Visas" again: it is listed once. Untick it.

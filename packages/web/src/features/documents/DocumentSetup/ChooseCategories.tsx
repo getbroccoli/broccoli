@@ -35,6 +35,8 @@ export function ChooseCategories({ choices, onChange }: Props) {
     setDialog(null);
     setNameError(null);
   };
+  const edit = (editing: CategoryChoice, opener: HTMLElement) =>
+    setDialog({ kind: editing.kind, editing, opener });
   const toggle = (toggled: CategoryChoice) =>
     onChange(
       choices.map((choice) =>
@@ -50,14 +52,15 @@ export function ChooseCategories({ choices, onChange }: Props) {
           hint={t("documents.setup.companyHint")}
           choices={choices.filter(({ kind }) => kind === "COMPANY_DOCUMENTS")}
           onToggle={toggle}
+          onEdit={edit}
           onAddOwn={() => setDialog({ kind: "COMPANY_DOCUMENTS" })}
-          onEdit={(editing, opener) => setDialog({ kind: editing.kind, editing, opener })}
         />
         <CategoryChecklist
           title={t("settings.documents.employeeDocuments")}
           hint={t("documents.setup.employeeHint")}
           choices={choices.filter(({ kind }) => kind === "EMPLOYEE_DOCUMENTS")}
           onToggle={toggle}
+          onEdit={edit}
           onAddOwn={() => setDialog({ kind: "EMPLOYEE_DOCUMENTS" })}
         />
       </div>

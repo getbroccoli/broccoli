@@ -12,7 +12,7 @@ type Props = {
   hint: string;
   choices: CategoryChoice[];
   onToggle: (choice: CategoryChoice) => void;
-  onEdit?: (choice: CategoryChoice, opener: HTMLElement) => void;
+  onEdit: (choice: CategoryChoice, opener: HTMLElement) => void;
   onAddOwn: () => void;
 };
 
@@ -32,7 +32,7 @@ export function CategoryChecklist({ title, hint, choices, onToggle, onEdit, onAd
       </header>
       <div
         aria-hidden
-        className={`${ROW} ${onEdit ? "pr-14" : ""} hidden h-9 border-b border-border text-[11px] tracking-wide text-muted-foreground uppercase md:grid`}
+        className={`${ROW} hidden h-9 border-b border-border text-[11px] tracking-wide text-muted-foreground pr-14 uppercase md:grid`}
       >
         <span className="w-4" />
         <span>{t("documents.list.category")}</span>
@@ -57,18 +57,16 @@ export function CategoryChecklist({ title, hint, choices, onToggle, onEdit, onAd
                 {categoryVisibilityText(choice)}
               </span>
             </label>
-            {onEdit && (
-              <Button
-                type="button"
-                className="mr-1.5 size-10 md:size-9"
-                size="icon-lg"
-                variant="ghost"
-                aria-label={t("documents.setup.edit", { name: choice.name })}
-                onClick={(event) => onEdit(choice, event.currentTarget)}
-              >
-                <PencilSimple aria-hidden />
-              </Button>
-            )}
+            <Button
+              type="button"
+              className="mr-1.5 size-10 md:size-9"
+              size="icon-lg"
+              variant="ghost"
+              aria-label={t("documents.setup.edit", { name: choice.name })}
+              onClick={(event) => onEdit(choice, event.currentTarget)}
+            >
+              <PencilSimple aria-hidden />
+            </Button>
           </li>
         ))}
       </ul>
