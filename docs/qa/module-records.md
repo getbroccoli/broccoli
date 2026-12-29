@@ -49,7 +49,7 @@ A manual check that screens' generic record queries list and read a module's rec
 - [ ] `{ recordsByIds(recordType: "acme.example.Asset", ids: ["<asset id>"]) { title access { canUpdate canDelete editableFields } } }` returns Asset 1 with `canUpdate: false` and `canDelete: true`: the owner holds every action on the example module's objects, though nothing offers a delete.
 - [ ] `recordHistory(recordType: "acme.example.Item", recordId: "<I-1>")` returns an empty page; `"acme.example.item"` and `"CONSTRUCTOR"` are refused as forbidden.
 - [ ] `recordHistory(recordType: "EMPLOYEE", recordId: "<Samuel>")` still returns Samuel's history, and a person's History tab in the app still shows it.
-- [ ] The owner's connected agent, as in [connect your agent](connect-your-agent.md#files), imports a CSV into Items with `recordImports.readFile`, `recordImports.review` and `recordImports.create`, and `recordExports.download` saves the same rows as Export in the app. With `createdBy` among the exported fields, the CSV names the imported items' creator "<owner's name> through their agent", as their History does for anyone but the owner.
+- [ ] The owner's connected agent, as in [connect your agent](connect-your-agent.md#files), imports a CSV into Items with `recordImports.readFile`, `recordImports.review` and `recordImports.create`, and `recordExports.download` saves the same rows as Export in the app.
 
 ## As Samuel
 
@@ -70,6 +70,7 @@ As the owner, create Ana as a new employee, then invite her and accept the invit
 - [ ] `{ moduleProfiles { id label description } }` returns `acme.example.COORDINATOR`, Coordinator, "Coordinates all items.", then `acme.example.ASSET_MANAGER`, Asset manager, "Adds and renames assets."
 - [ ] Ana's Permissions in her panel offers Admin, then Coordinator and Asset manager with their descriptions; ticking Coordinator and saving shows "Employee, Coordinator" and adds a history line from "Employee" to "Employee, Coordinator".
 - [ ] Signed in as Ana in a private window, `records(recordType: "acme.example.Item")` returns I-1 to I-5, and `records(recordType: "acme.example.Asset")` returns Asset 1; her own profile still changes her name and photo.
+- [ ] The owner then shares the Item their agent imported: `mutation { appPages { call(input: { action: "acme.example.shareItem", valuesJson: { itemId: "<id>" } }) { error { __typename } } } }` returns `error: null`, and Ana, as Coordinator, can open the Item. The agent's `recordExports.download` with `fields: ["reference", "createdBy"]` names its creator "<owner's name> through their agent", as its History does for Ana; the owner's own History says "You, through your agent".
 - [ ] Inviting a person who hasn't joined with Coordinator ticked in the invite dialog's Permissions, copying the link and joining through it in a private window gives them `EMPLOYEE` and `acme.example.COORDINATOR` in `me { permissionProfiles }`.
 - [ ] A manager without Coordinator is not offered Act as on a direct report holding it; the owner is.
 
