@@ -11,7 +11,7 @@ For agents and people working in a Broccoli checkout. An agent that builds a mod
 
 ## The SDKs, the template and the module guide
 
-- `.github/workflows/npm.yml` publishes `@getbroccoli/sdk`, `@getbroccoli/web-sdk` and `@getbroccoli/create-module` to npm after CI passes on `main`. A version already on npm is skipped, so bump a package's `version` to publish it.
+- `.github/workflows/npm.yml` publishes `@getbroccoli/sdk`, `@getbroccoli/web-sdk` and `@getbroccoli/create-module` to npm after CI passes on `main`. A version already on npm is skipped, so bump a package's `version` to publish it. When another pull request merges with your version first, `pnpm sdk:renumber` merges `main` and gives yours the next one; it needs your work committed and `main` not merged yet.
 - A change to an SDK's public API needs its API report: `pnpm --filter @getbroccoli/sdk api:update`, or the same for `@getbroccoli/web-sdk`. CI runs `api:check`.
 - `packages/create-module/template` is the module that `npm create @getbroccoli/module` scaffolds. Keep its `package.json` ranges and manifest ranges on the SDK versions of this checkout. `packages/server/test/e2e/moduleTemplate.test.ts` packs the SDKs, scaffolds the template, builds its package and runs it.
 - The module guide is written for an agent with npm and the MCP tools only: no paths in this repository and no `pnpm dev`. Point to the SDKs' exported types and the template's files. Broccoli fills `{{sdkVersion}}` and `{{webSdkVersion}}` when it serves the guide.

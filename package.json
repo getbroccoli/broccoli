@@ -17,6 +17,7 @@
   "scripts": {
     "dev": "sh packages/scripts/dev.sh",
     "dev:prune": "node packages/scripts/prune.mjs",
+    "sdk:renumber": "node packages/config/renumberSdks.js",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
