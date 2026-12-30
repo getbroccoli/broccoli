@@ -30,7 +30,7 @@ test("warns about more startup code than a module may add", () => {
   const { warnings } = measureStartupCode(files({ "web/index.js": large() }), "web/index.js");
 
   expect(warnings).toEqual([
-    'This module adds 40 kB of code to the first page everyone loads; keep it under 35 kB. Load pages, tabs and forms with lazy(); see "The web entry" in the guide.',
+    'This module adds 36 kB of code to the first page everyone loads; keep it under 35 kB. Load pages, tabs and forms with lazy(); see "The web entry" in the guide.',
   ]);
 });
 
@@ -49,6 +49,19 @@ test("warns about a heavy shared library in startup code, but not in code loaded
   ]);
 });
 
+test("finds a heavy shared library behind very many imports", () => {
+  const { warnings } = measureStartupCode(
+    files({
+      "web/index.js": `${'import("./x");'.repeat(40_000)} import "@getbroccoli/web-sdk/ui";`,
+    }),
+    "web/index.js",
+  );
+
+  expect(warnings).toEqual([
+    expect.stringContaining("Every page now loads @getbroccoli/web-sdk/ui"),
+  ]);
+});
+
 test("counts a file it cannot read as JavaScript instead of refusing it", () => {
   const broken = "import {";
 
@@ -58,9 +71,9 @@ test("counts a file it cannot read as JavaScript instead of refusing it", () => 
   });
 });
 
-/** Code that stays about 40 kB when compressed. */
+/** Code just over the limit when compressed: about 35.1 kB. */
 function large() {
-  return `// ${randomBytes(40_000).toString("base64")}`;
+  return `// ${randomBytes(34_900).toString("base64")}`;
 }
 
 function files(contents: Record<string, string>) {

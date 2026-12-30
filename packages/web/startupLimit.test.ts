@@ -1,8 +1,10 @@
+import { fileURLToPath } from "node:url";
+
 import { expect, it } from "vitest";
 
 import { startupProblems, startupSizes } from "./startupLimit";
 
-const PACKAGES = new URL("..", import.meta.url).pathname;
+const PACKAGES = fileURLToPath(new URL("..", import.meta.url));
 
 it("counts the files the page loads at once, not those it loads later", () => {
   const sizes = startupSizes("index.js", [

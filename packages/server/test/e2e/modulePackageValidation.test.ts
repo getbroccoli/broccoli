@@ -90,6 +90,8 @@ test("stores the exact archive, its manifest requirements and its uploader", asy
     module: manifest.id,
     version: manifest.version,
     digest,
+    startupBytes: expect.any(Number) as number,
+    warnings: [],
   });
   const rows = await orm.select().from(modulePackages);
   const ids = await storedFileIds(orm);

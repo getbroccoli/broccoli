@@ -93,7 +93,7 @@ export function TermsRows({
         return (
           <ModulePart
             key={index}
-            name="employment terms rows"
+            name={`employment terms rows ${employmentTermsParts.moduleOf(part)}`}
             loading={
               <li className="px-3 py-2.5">
                 <Skeleton className="h-10" />

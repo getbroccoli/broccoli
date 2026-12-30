@@ -1,6 +1,6 @@
 import { posix } from "node:path";
 import { gzipSync } from "node:zlib";
-import { parse } from "es-module-lexer/js";
+import { initSync, parse } from "es-module-lexer";
 
 import type { TarEntry } from "./tarArchive";
 
@@ -16,12 +16,14 @@ export function measureStartupCode(entries: readonly TarEntry[], webEntry: strin
   const paths = new Set([webEntry]);
   const libraries = new Set<string>();
   let startupBytes = 0;
+  let readBytes = 0;
   // The set grows while it is walked, which reaches every file the read ones import.
   for (const path of paths) {
     const content = files.get(path);
     if (!content) continue;
     startupBytes += gzipSync(content).length;
-    if (content.length > MAX_READ_BYTES) continue;
+    readBytes += content.length;
+    if (readBytes > MAX_READ_BYTES) continue;
     for (const name of importsNeededAtOnce(content.toString("utf8"))) {
       if (name.startsWith(".")) paths.add(posix.join(posix.dirname(path), name));
       else libraries.add(name);
@@ -31,6 +33,7 @@ export function measureStartupCode(entries: readonly TarEntry[], webEntry: strin
 }
 
 function importsNeededAtOnce(code: string): string[] {
+  initSync();
   try {
     const [imports] = parse(code);
     return imports.flatMap(({ n: name, d: dynamicAt }) =>
@@ -47,7 +50,7 @@ function warningsAbout(startupBytes: number, libraries: ReadonlySet<string>): st
   return [
     ...(startupBytes > MAX_STARTUP_KB * 1000
       ? [
-          `This module adds ${Math.round(startupBytes / 1000)} kB of code to the first page everyone loads; keep it under ${MAX_STARTUP_KB} kB. Load pages, tabs and forms with lazy(); ${GUIDE}`,
+          `This module adds ${Math.ceil(startupBytes / 1000)} kB of code to the first page everyone loads; keep it under ${MAX_STARTUP_KB} kB. Load pages, tabs and forms with lazy(); ${GUIDE}`,
         ]
       : []),
     ...(heavy.length > 0
@@ -61,8 +64,8 @@ function warningsAbout(startupBytes: number, libraries: ReadonlySet<string>): st
 const GUIDE = 'see "The web entry" in the guide.';
 /** As much as the web build lets each built-in module add; `packages/web/startupLimit.ts`. */
 const MAX_STARTUP_KB = 35;
-/** Reading the imports of a larger file can take more memory than the upload's worker has. */
-const MAX_READ_BYTES = 4 * 1024 * 1024;
+/** Reading the imports of more code can take more memory than the upload's worker has; its size alone gets a warning. */
+const MAX_READ_BYTES = 1024 * 1024;
 /**
  * The app's shared libraries that its own first page does not load whole; each adds 20 to 180 kB.
  * shortcut: written by hand from one build, measure them in the web build when the list goes stale.

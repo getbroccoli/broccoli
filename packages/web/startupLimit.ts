@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
 import type { Plugin } from "vite";
@@ -95,5 +96,5 @@ function kB(bytes: number): string {
   return `${(bytes / 1000).toFixed(1)} kB`;
 }
 
-const PACKAGES = new URL("..", import.meta.url).pathname;
+const PACKAGES = fileURLToPath(new URL("..", import.meta.url));
 const MODULE_PREFIX = "packages/module-";

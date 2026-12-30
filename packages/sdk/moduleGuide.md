@@ -704,7 +704,7 @@ const JobsPage = lazyRouteComponent(() => import("./JobsPage"), "JobsPage");
 ```
 
 - Pages use `lazyRouteComponent`.
-- These parts use React's `lazy` (SDK `^0.2.33`): a person tab's `Component`, the `Rows` and `Note` of `employmentTerms`, the `Section` of `termsSettings`, an approval preview's `component`, and Today's cards. The app shows a placeholder while one loads, and "This part didn't load" in its place if it fails.
+- These parts use React's `lazy` (SDK `^0.2.33`): a person tab's `Component`, the `Rows` and `Note` of `employmentTerms`, the `Section` of `termsSettings`, an approval preview's `component`, and Today's cards. While one loads, the app shows a placeholder, or nothing for a `Note` or a Today card. If it fails, the app shows "This part didn't load", or the record's first file for an approval preview.
 - `personRemoval` stays in the entry, as its warning must not come late.
 - Menus, labels and hooks such as `useShown` and `useEdit` stay in the entry too. Put each hook in its own file: importing it from its component's file brings the component along.
 - Code in the entry doesn't import `@getbroccoli/web-sdk/` `markdown`, `records`, `ui`, `tasks`, `terms` or `pages`: each makes everyone load the whole library first, up to 180 kB. Code loaded later may import any of them; a type import costs nothing.

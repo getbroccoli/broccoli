@@ -160,10 +160,14 @@ export function TermsCard({
           move={change?.move ?? null}
         />
         {parts.map(
-          ({ Note }, index) =>
-            Note && (
-              <ModulePart key={index} name="employment terms note" loading={null}>
-                <Note employeeId={employeeId} />
+          (part, index) =>
+            part.Note && (
+              <ModulePart
+                key={index}
+                name={`employment terms note ${employmentTermsParts.moduleOf(part)}`}
+                loading={null}
+              >
+                <part.Note employeeId={employeeId} />
               </ModulePart>
             ),
         )}

@@ -24,7 +24,7 @@ import { useDiscardChanges } from "./useDiscardChanges";
 import { usePlannedChanges } from "./usePlannedChanges";
 import { usePublishTerms } from "./usePublishTerms";
 import { useTermsEditing } from "./useTermsEditing";
-import { useModulePublish, useTermsParts } from "./termsSettingsParts";
+import { termsSettingsParts, useModulePublish, useTermsParts } from "./termsSettingsParts";
 import { WorkingWeekSection } from "./WorkingWeekSection";
 
 type Props = {
@@ -108,13 +108,13 @@ export function TermsRecord({ terms }: Props) {
                 discarding.discardWeek(terms.unpublishedWorkingWeek.id)
               }
             />
-            {parts.map(({ part: { Section }, edit }, index) => (
+            {parts.map(({ part, edit }, index) => (
               <ModulePart
                 key={index}
-                name="employment terms settings"
+                name={`employment terms settings ${termsSettingsParts.moduleOf(part)}`}
                 loading={<Skeleton className="h-40 rounded-xl" />}
               >
-                <Section terms={terms} edit={edit} requestOpen={editing.requestOpen} />
+                <part.Section terms={terms} edit={edit} requestOpen={editing.requestOpen} />
               </ModulePart>
             ))}
           </fieldset>

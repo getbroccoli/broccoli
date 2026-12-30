@@ -1,9 +1,9 @@
 import { Component, type ReactNode, Suspense } from "react";
 
-import { t } from "@/i18n";
+import { ModulePartFailed } from "./ModulePartFailed";
 
 type Props = {
-  /** Which part this is, for the log when it fails: its place, and its record or tab. */
+  /** Which part this is, for the log when it fails: its place, and its module, record or tab. */
   name: string;
   loading: ReactNode;
   failed?: ReactNode;
@@ -27,13 +27,4 @@ export class ModulePart extends Component<Props, { failed: boolean }> {
     const { loading, failed = <ModulePartFailed />, children } = this.props;
     return this.state.failed ? failed : <Suspense fallback={loading}>{children}</Suspense>;
   }
-}
-
-/** The line in place of a part that broke: the browser keeps a file that did not arrive until a reload. */
-export function ModulePartFailed() {
-  return (
-    <p role="alert" className="text-sm text-muted-foreground">
-      {t("app.modulePart.failed")}
-    </p>
-  );
 }

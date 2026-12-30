@@ -42,20 +42,28 @@ export function TodayPage() {
         <div className="flex flex-col gap-4">
           <TasksNeedingYouCard today={today} />
           {cards.map(
-            ({ Main }, i) =>
-              Main && (
-                <ModulePart key={i} name="Today main card" loading={null}>
-                  <Main viewerId={viewerId} today={today} />
+            (card, i) =>
+              card.Main && (
+                <ModulePart
+                  key={i}
+                  name={`Today main card ${todayCards.moduleOf(card)}`}
+                  loading={null}
+                >
+                  <card.Main viewerId={viewerId} today={today} />
                 </ModulePart>
               ),
           )}
         </div>
         <div className="flex flex-col gap-4">
           {cards.map(
-            ({ Side }, i) =>
-              Side && (
-                <ModulePart key={i} name="Today side card" loading={null}>
-                  <Side viewerId={viewerId} today={today} />
+            (card, i) =>
+              card.Side && (
+                <ModulePart
+                  key={i}
+                  name={`Today side card ${todayCards.moduleOf(card)}`}
+                  loading={null}
+                >
+                  <card.Side viewerId={viewerId} today={today} />
                 </ModulePart>
               ),
           )}

@@ -19,6 +19,9 @@ export function extensionPoint<Part>(name: string) {
     useParts: (): Part[] => partsOf(useRouteContext({ from: "__root__" }).enabledModules),
     /** Every module's part, run or not: what a module wrote stays readable. */
     allParts: (): Part[] => added.map(({ part }) => part),
+    /** The module that added the part, for the log. */
+    moduleOf: (part: Part): string | undefined =>
+      added.find((each) => each.part === part)?.moduleId,
   };
 }
 
