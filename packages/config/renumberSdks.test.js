@@ -7,6 +7,13 @@ import { expect, test } from "vitest";
 
 const command = fileURLToPath(new URL("./renumberSdks.js", import.meta.url));
 
+// A git hook sets these, and they would point the git below at the real repository.
+for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"]) delete process.env[name];
+
+const FORK = sdk("0.2.32", "## 0.2.32\n");
+const OURS = sdk("0.2.33", "## 0.2.33\n\n- Ours.\n\n## 0.2.32\n");
+const THEIRS = sdk("0.2.33", "## 0.2.33\n\n- Theirs.\n\n## 0.2.32\n");
+
 test("puts the branch's entry above main's, under the next number, and commits the merge", () => {
   using repository = repositoryWith({
     fork: sdk("0.2.32", "## 0.2.32\n\n- Old.\n"),
@@ -17,7 +24,7 @@ test("puts the branch's entry above main's, under the next number, and commits t
   const result = repository.renumber();
 
   expect(result.stdout).toBe(
-    "Merged origin/main.\nsdk            0.2.33 → 0.2.34\nweb-sdk        unchanged\ncreate-module  unchanged\n",
+    "sdk            0.2.33 → 0.2.34\nweb-sdk        unchanged\ncreate-module  unchanged\nMerged origin/main.\n",
   );
   expect(repository.sdkVersion()).toBe("0.2.34");
   expect(repository.read("packages/sdk/CHANGELOG.md")).toBe(
@@ -36,9 +43,9 @@ test.each([
   { step: "major", branch: "1.0.0", main: "1.0.0", expected: "2.0.0" },
 ])("moves a $step from $branch to $expected when main is at $main", (versions) => {
   using repository = repositoryWith({
-    fork: sdk("0.2.32", "## 0.2.32\n"),
-    branch: sdk(versions.branch, `## ${versions.branch}\n\n## 0.2.32\n`),
-    main: sdk(versions.main, `## ${versions.main}\n\n## 0.2.32\n`),
+    fork: FORK,
+    branch: sdk(versions.branch, `## ${versions.branch}\n\n- Ours.\n\n## 0.2.32\n`),
+    main: sdk(versions.main, `## ${versions.main}\n\n- Theirs.\n\n## 0.2.32\n`),
   });
 
   const result = repository.renumber();
@@ -74,26 +81,77 @@ test("keeps what both sides changed elsewhere in package.json and in older entri
   );
 });
 
-test("lists the lines only this branch has that still name its old number", () => {
+test("lists the lines this branch wrote that still name its old number", () => {
   using repository = repositoryWith({
-    fork: { ...sdk("0.2.32", "## 0.2.32\n"), "lock.yaml": "a\n" },
+    fork: { ...FORK, "lock.yaml": "a\n" },
     branch: {
-      ...sdk("0.2.33", "## 0.2.33\n\n## 0.2.32\n"),
+      ...OURS,
       "guide.md": "Since 0.2.32\nNeeds v0.2.33.\nNot 0.2.331\n",
     },
-    main: { ...sdk("0.2.33", "## 0.2.33\n\n## 0.2.32\n"), "lock.yaml": "b@0.2.33\n" },
+    main: { ...THEIRS, "lock.yaml": "b@0.2.33\n" },
   });
 
   const result = repository.renumber();
 
-  expect(result.stdout).toContain("\nStill says 0.2.33: guide.md:2\n");
-  expect(result.stdout.match(/Still says/g)).toHaveLength(1);
+  expect(placesListedIn(result)).toEqual(["guide.md:2"]);
+});
+
+test("lists a line both sides wrote, such as the template's SDK range", () => {
+  const template = { "template.json": '"^0.2.33"\n' };
+  using repository = repositoryWith({
+    fork: { ...FORK, "template.json": '"^0.2.32"\n' },
+    branch: { ...OURS, ...template },
+    main: { ...THEIRS, ...template },
+  });
+
+  const result = repository.renumber();
+
+  expect(placesListedIn(result)).toEqual(["template.json:1"]);
+});
+
+test("lists the lines when git is set to always colour its output", () => {
+  using repository = overtakenRepository({ "guide.md": "Needs 0.2.33.\n" });
+  repository.git("config", "color.ui", "always");
+
+  const result = repository.renumber();
+
+  expect(placesListedIn(result)).toEqual(["guide.md:1"]);
+});
+
+test("adds only its own entry when main already has the one of the branch it was built on", () => {
+  const parent = "## 0.2.33\n\n- Parent.\n\n## 0.2.32\n";
+  using repository = repositoryWith({
+    fork: FORK,
+    branch: sdk("0.2.34", `## 0.2.34\n\n- Ours.\n\n${parent}`),
+    main: sdk("0.2.33", parent),
+  });
+
+  const result = repository.renumber();
+
+  expect(result.status).toBe(0);
+  expect(repository.sdkVersion()).toBe("0.2.34");
+  expect(repository.read("packages/sdk/CHANGELOG.md")).toBe(
+    `# Changelog\n\n## 0.2.34\n\n- Ours.\n\n${parent}`,
+  );
+});
+
+test("takes no new number when main already has the branch's entry", () => {
+  const parent = sdk("0.2.33", "## 0.2.33\n\n- Parent.\n\n## 0.2.32\n");
+  using repository = repositoryWith({
+    fork: FORK,
+    branch: { ...parent, "guide.md": "Child.\n" },
+    main: parent,
+  });
+
+  const result = repository.renumber();
+
+  expect(result.stdout).toBe("main took none of this branch's versions.\n");
 });
 
 test("changes nothing when main took none of the branch's versions", () => {
   using repository = repositoryWith({
-    fork: sdk("0.2.32", "## 0.2.32\n"),
-    branch: sdk("0.2.33", "## 0.2.33\n\n## 0.2.32\n"),
+    fork: FORK,
+    branch: OURS,
     main: { "readme.md": "New.\n" },
   });
   const before = repository.git("rev-parse", "HEAD");
@@ -109,9 +167,9 @@ test("changes nothing when main took none of the branch's versions", () => {
 
 test("settles the version and leaves another file's conflict to the author", () => {
   using repository = repositoryWith({
-    fork: { ...sdk("0.2.32", "## 0.2.32\n"), "guide.md": "Old.\n" },
-    branch: { ...sdk("0.2.33", "## 0.2.33\n\n## 0.2.32\n"), "guide.md": "Ours.\n" },
-    main: { ...sdk("0.2.33", "## 0.2.33\n\n## 0.2.32\n"), "guide.md": "Theirs.\n" },
+    fork: { ...FORK, "guide.md": "Old.\n" },
+    branch: { ...OURS, "guide.md": "Ours.\n" },
+    main: { ...THEIRS, "guide.md": "Theirs.\n" },
   });
 
   const result = repository.renumber();
@@ -122,6 +180,39 @@ test("settles the version and leaves another file's conflict to the author", () 
   expect(repository.git("diff", "--name-only", "--diff-filter=U")).toBe("guide.md\n");
 });
 
+test("asks about a changelog conflict that git remembers the answer to", () => {
+  using repository = repositoryWith({
+    fork: sdk("0.2.32", "## 0.2.32\n\n- Old.\n"),
+    branch: sdk("0.2.33", "## 0.2.33\n\n- New.\n\n## 0.2.32\n\n- Ours.\n"),
+    main: sdk("0.2.33", "## 0.2.33\n\n- Newer.\n\n## 0.2.32\n\n- Theirs.\n"),
+  });
+  repository.git("config", "rerere.enabled", "true");
+  repository.git("config", "rerere.autoupdate", "true");
+  expect(() => repository.git("merge", "main")).toThrow();
+  repository.write(sdk("0.2.33", "## 0.2.33\n\n- Both.\n\n## 0.2.32\n\n- Both.\n"));
+  repository.git("commit", "--all", "--message", "By hand");
+  repository.git("reset", "--hard", "HEAD~");
+
+  const result = repository.renumber();
+
+  expect(result.stderr).toBe(
+    "Resolve these conflicts, then commit the merge:\n  packages/sdk/CHANGELOG.md\n",
+  );
+});
+
+test("says what it changed even when the commit fails", () => {
+  using repository = overtakenRepository();
+  repository.git("config", "commit.gpgsign", "true");
+  repository.git("config", "gpg.format", "openpgp");
+  repository.git("config", "gpg.program", "false");
+
+  const result = repository.renumber();
+
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("git commit failed");
+  expect(result.stdout).toContain("0.2.33 → 0.2.34");
+});
+
 test.each([
   {
     refused: "a raised version without its entry",
@@ -130,15 +221,15 @@ test.each([
   },
   {
     refused: "two new entries",
-    changelog: "## 0.2.33\n\n## 0.2.33-beta\n\n## 0.2.32\n",
+    changelog: "## 0.2.33\n\n- Ours.\n\n## 0.2.33-beta\n\n- Ours too.\n\n## 0.2.32\n",
     message:
       "packages/sdk/CHANGELOG.md adds 2 entries. One pull request publishes one version, so make them one.\n",
   },
 ])("refuses $refused, changing nothing", ({ changelog, message }) => {
   using repository = repositoryWith({
-    fork: sdk("0.2.32", "## 0.2.32\n"),
+    fork: FORK,
     branch: sdk("0.2.33", changelog),
-    main: sdk("0.2.33", "## 0.2.33\n\n## 0.2.32\n"),
+    main: THEIRS,
   });
   const before = repository.git("rev-parse", "HEAD");
 
@@ -168,11 +259,15 @@ test("refuses while a merge is in progress", () => {
   expect(result).toMatchObject({ status: 1, stderr: "Finish or abort the current merge first.\n" });
 });
 
-function overtakenRepository() {
+function placesListedIn({ stdout }) {
+  return [...stdout.matchAll(/^Still says 0\.2\.33: (.+)$/gm)].map(([, place]) => place);
+}
+
+function overtakenRepository(branchFiles) {
   return repositoryWith({
-    fork: sdk("0.2.32", "## 0.2.32\n"),
-    branch: sdk("0.2.33", "## 0.2.33\n\n## 0.2.32\n"),
-    main: sdk("0.2.33", "## 0.2.33\n\n## 0.2.32\n"),
+    fork: FORK,
+    branch: { ...OURS, ...branchFiles },
+    main: THEIRS,
   });
 }
 

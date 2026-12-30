@@ -20,7 +20,8 @@ function renumberSdks() {
   git("fetch", "--quiet", "origin", "main");
   // Pinned: a fetch in another worktree moves `origin/main` while this runs.
   const main = git("rev-parse", "origin/main").trim();
-  const sides = { branch: "HEAD", fork: git("merge-base", "HEAD", main).trim(), main };
+  const branch = git("rev-parse", "HEAD").trim();
+  const sides = { branch, fork: git("merge-base", branch, main).trim(), main };
 
   const releases = PACKAGES.map((name) => readRelease(name, sides));
   const overtaken = releases.filter(({ next }) => next);
@@ -39,8 +40,9 @@ function renumberSdks() {
     writeFileSync(path, text);
     if (!hasConflict) git("add", path);
   }
+  // Before the commit, which a signing key or a hook can stop.
+  report(releases, sides);
   finishMerge();
-  report(releases, main);
 }
 
 function refuseUnfinishedWork() {
@@ -53,13 +55,23 @@ function refuseUnfinishedWork() {
 }
 
 /** A package's version on this branch, and its `next` one when both this branch and `main` raised it. */
-function readRelease(name, { branch, fork, main }) {
+function readRelease(name, sides) {
   const versionAt = (commit) => JSON.parse(readAt(commit, `packages/${name}/package.json`)).version;
-  const version = versionAt(branch);
-  const forkVersion = versionAt(fork);
-  const mainVersion = versionAt(main);
-  const isOvertaken = isNewer(version, forkVersion) && isNewer(mainVersion, forkVersion);
+  const version = versionAt(sides.branch);
+  const forkVersion = versionAt(sides.fork);
+  const mainVersion = versionAt(sides.main);
+  const isOvertaken =
+    isNewer(version, forkVersion) &&
+    isNewer(mainVersion, forkVersion) &&
+    !isPublished(name, version, sides);
   return { name, version, next: isOvertaken && nextVersion(version, forkVersion, mainVersion) };
+}
+
+/** Whether `main` has this version's entry, because the branch this one was built on merged. */
+function isPublished(name, version, { branch, main }) {
+  const path = `packages/${name}/CHANGELOG.md`;
+  const entry = sectionsOf(readAt(branch, path)).find((own) => headingOf(own) === `## ${version}`);
+  return entry && bodiesOf(readAt(main, path)).includes(bodyOf(entry));
 }
 
 /** The same step the author took from `forkVersion`, counted from `mainVersion`. */
@@ -89,19 +101,22 @@ function settleChangelog({ name, version, next }, sides) {
   const path = `packages/${name}/CHANGELOG.md`;
   const branch = readAt(sides.branch, path);
   const fork = readAt(sides.fork, path);
-  const entry = findOwnEntry(path, version, branch, fork);
-  const older = mergeTexts(branch.replace(entry, ""), fork, readAt(sides.main, path));
+  const main = readAt(sides.main, path);
+  const entry = findOwnEntry(path, version, { branch, fork, main });
+  const older = mergeTexts(branch.replace(entry, ""), fork, main);
   const renumbered = `${entry.replace(`## ${version}`, `## ${next}`).trimEnd()}\n\n`;
   // A conflict in the newest older entry starts with its marker, not its heading.
   const text = older.text.replace(/^(?=## |<<<<<<< )/m, () => renumbered);
   return { path, text, hasConflict: older.hasConflict };
 }
 
-function findOwnEntry(path, version, branch, fork) {
-  const sectionsOf = (changelog) => changelog.split(/^(?=## )/m);
-  const headingOf = (section) => section.split("\n", 1)[0];
+function findOwnEntry(path, version, { branch, fork, main }) {
   const forkHeadings = sectionsOf(fork).map(headingOf);
-  const added = sectionsOf(branch).filter((section) => !forkHeadings.includes(headingOf(section)));
+  const mainBodies = bodiesOf(main);
+  const added = sectionsOf(branch).filter(
+    (section) =>
+      !forkHeadings.includes(headingOf(section)) && !mainBodies.includes(bodyOf(section)),
+  );
   if (added.length > 1) {
     throw new Error(
       `${path} adds ${added.length} entries. One pull request publishes one version, so make them one.`,
@@ -111,6 +126,23 @@ function findOwnEntry(path, version, branch, fork) {
     throw new Error(`${path} has no "## ${version}" entry.`);
   }
   return added[0];
+}
+
+function sectionsOf(changelog) {
+  return changelog.split(/^(?=## )/m);
+}
+
+function headingOf(section) {
+  return section.split("\n", 1)[0];
+}
+
+/** An entry without its number, which differs when the branch it came from was renumbered. */
+function bodyOf(section) {
+  return section.slice(headingOf(section).length).trim();
+}
+
+function bodiesOf(changelog) {
+  return sectionsOf(changelog).map(bodyOf);
 }
 
 function mergeTexts(branch, fork, main) {
@@ -128,7 +160,9 @@ function mergeTexts(branch, fork, main) {
 }
 
 function startMerge(main) {
-  const merge = runGit("merge", "--no-commit", "--no-ff", "-m", "Merge origin/main", main);
+  // A conflict git solves from memory would be missing from the list of conflicts.
+  const options = ["--no-commit", "--no-ff", "--no-rerere-autoupdate", "-m", "Merge origin/main"];
+  const merge = runGit("merge", ...options, main);
   // A conflict also fails, but leaves the merge open.
   if (runGit("rev-parse", "--verify", "--quiet", "MERGE_HEAD").status !== 0) {
     throw new Error(merge.stderr || merge.stdout);
@@ -147,31 +181,38 @@ function finishMerge() {
   process.exitCode = 1;
 }
 
-function report(releases, main) {
+function report(releases, sides) {
+  const renumbered = releases.filter(({ version, next }) => next && next !== version);
   const width = Math.max(...PACKAGES.map((name) => name.length));
-  for (const { name, version, next } of releases) {
-    const isRenumbered = next && next !== version;
-    console.log(name.padEnd(width), isRenumbered ? ` ${version} → ${next}` : " unchanged");
+  for (const release of releases) {
+    const { name, version, next } = release;
+    const change = renumbered.includes(release) ? `${version} → ${next}` : "unchanged";
+    console.log(`${name.padEnd(width)}  ${change}`);
   }
-  for (const { version, next } of releases) {
-    if (!next || next === version) continue;
-    for (const place of findOwnLinesNaming(version, main)) {
+  for (const { version } of renumbered) {
+    for (const place of findOwnLinesNaming(version, sides)) {
       console.log(`Still says ${version}: ${place}`);
     }
   }
 }
 
-/** Where the working tree names `version` on a line that `main` does not have in that file. */
-function findOwnLinesNaming(version, main) {
-  const mainLines = findLinesNaming(version, main).map(({ file, text }) => `${file}:${text}`);
+/** Where the working tree names `version` on a line this branch wrote. */
+function findOwnLinesNaming(version, { branch, fork }) {
+  const keyOf = ({ file, text }) => `${file}:${text}`;
+  const forkLines = findLinesNaming(version, fork).map(keyOf);
+  const ownLines = findLinesNaming(version, branch)
+    // That heading now belongs to the entry of `main`.
+    .filter(({ text }) => text !== `## ${version}`)
+    .map(keyOf)
+    .filter((key) => !forkLines.includes(key));
   return findLinesNaming(version)
-    .filter(({ file, text }) => !mainLines.includes(`${file}:${text}`))
+    .filter((found) => ownLines.includes(keyOf(found)))
     .map(({ file, line }) => `${file}:${line}`);
 }
 
 function findLinesNaming(version, ...commit) {
   const pattern = `(^|[^0-9.])${version.replaceAll(".", "\\.")}([^0-9]|$)`;
-  const { stdout } = runGit("grep", "-nIE", "-e", pattern, ...commit);
+  const { stdout } = runGit("grep", "--no-color", "-nIE", "-e", pattern, ...commit);
   const found = stdout.matchAll(/^(?:[0-9a-f]{40}:)?(.+?):(\d+):(.*)$/gm);
   return [...found].map(([, file, line, text]) => ({ file, line, text }));
 }
@@ -180,7 +221,7 @@ function readAt(commit, path) {
   return git("show", `${commit}:${path}`);
 }
 
-/** Runs git and returns what it printed. */
+/** Runs git and throws when it fails. */
 function git(...args) {
   const { status, stdout, stderr } = runGit(...args);
   if (status !== 0) throw new Error(`git ${args[0]} failed: ${stderr || stdout}`);
