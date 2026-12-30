@@ -1,13 +1,13 @@
 import type { Orm, Transact } from "@getbroccoli/sdk/db";
 
-import { createAgentTokenService } from "../../src/core/agentAccess";
+import { type AgentTokenArea, createAgentTokenService } from "../../src/core/agentAccess";
 import { createLogger } from "../../src/core/logger";
 import { testTransactor } from "./testTransactor";
 
-const AREAS = [
-  { id: "acme.example", name: "Example" },
-  { id: "employees", name: "People" },
-  { id: "sandboxes", name: "Sandboxes" },
+const AREAS: AgentTokenArea[] = [
+  { id: "acme.example", name: "Example", accessChoices: ["READ_ONLY", "READ_AND_WRITE"] },
+  { id: "employees", name: "People", accessChoices: ["READ_ONLY"] },
+  { id: "sandboxes", name: "Sandboxes", accessChoices: ["READ_AND_WRITE"] },
 ];
 
 /** People's agent tokens on `orm`, offering the example, People and Sandboxes areas, with a silent logger. */

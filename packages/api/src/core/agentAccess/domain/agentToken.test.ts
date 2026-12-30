@@ -1,44 +1,69 @@
 import { expect, it } from "vitest";
 
 import {
+  type AgentTokenArea,
   isAgentTokenSecret,
   newAgentTokenSecret,
+  type NewAgentTokenInput,
   parseNewAgentToken,
-  scopesOf,
+  scopesIn,
 } from "./agentToken";
 
-const AREAS = ["acme.example", "employees"];
-const input = { name: "Factory", modules: ["acme.example"], access: "READ_AND_WRITE" as const };
+const AREAS: AgentTokenArea[] = [
+  { id: "acme.example", name: "Example", accessChoices: ["READ_ONLY", "READ_AND_WRITE"] },
+  { id: "employees", name: "People", accessChoices: ["READ_ONLY"] },
+];
+const input: NewAgentTokenInput = {
+  name: "Factory",
+  areas: [{ id: "acme.example", access: "READ_AND_WRITE" }],
+};
 
-it("grants the publish scope to a read and write token with PUBLISH", () => {
-  expect(scopesOf({ access: "READ_AND_WRITE", permissions: ["PUBLISH"] })).toEqual([
-    "broccoli:read",
-    "broccoli:write",
-    "broccoli:publish",
-  ]);
+it.each([
+  ["an area it writes in", "acme.example", ["broccoli:read", "broccoli:write"]],
+  ["an area it only reads in", "employees", ["broccoli:read"]],
+  ["the sandboxes", "sandboxes", ["broccoli:read", "broccoli:write", "broccoli:publish"]],
+])("gives a call to %s its own scopes", (_case, area, scopes) => {
+  const token = {
+    writeModules: ["acme.example", "sandboxes"],
+    permissions: ["PUBLISH" as const],
+  };
+
+  expect(scopesIn(area, token)).toEqual(scopes);
 });
 
-it("refuses PUBLISH without the sandboxes area", () => {
+it("lets a tools list see a permission the token holds", () => {
+  const token = { writeModules: ["sandboxes"], permissions: ["PUBLISH" as const] };
+
+  expect(scopesIn(undefined, token)).toContain("broccoli:publish");
+});
+
+it("keeps which areas the token writes in", () => {
+  const areas: NewAgentTokenInput["areas"] = [
+    { id: "acme.example", access: "READ_AND_WRITE" },
+    { id: "employees", access: "READ_ONLY" },
+  ];
+
+  expect(parseNewAgentToken({ ...input, areas }, AREAS)).toMatchObject({
+    modules: ["acme.example", "employees"],
+    writeModules: ["acme.example"],
+  });
+});
+
+it.each<[string, NewAgentTokenInput["areas"]]>([
+  ["without the sandboxes area", input.areas],
+  ["when it only reads the sandboxes", [{ id: "sandboxes", access: "READ_ONLY" }]],
+])("refuses PUBLISH %s", (_case, areas) => {
+  const offered: AgentTokenArea[] = [
+    ...AREAS,
+    { id: "sandboxes", name: "Sandboxes", accessChoices: ["READ_ONLY", "READ_AND_WRITE"] },
+  ];
+
   expect(() =>
-    parseNewAgentToken({ ...input, permissions: ["PUBLISH"] }, [...AREAS, "sandboxes"]),
+    parseNewAgentToken({ ...input, areas, permissions: ["PUBLISH"] }, offered),
   ).toThrowError(
     expect.objectContaining({
       code: "INVALID_INPUT",
       fieldErrors: [{ field: "permissions", code: "needs_sandboxes" }],
-    }),
-  );
-});
-
-it("refuses PUBLISH on a read-only token", () => {
-  expect(() =>
-    parseNewAgentToken(
-      { ...input, modules: ["sandboxes"], access: "READ_ONLY", permissions: ["PUBLISH"] },
-      ["sandboxes"],
-    ),
-  ).toThrowError(
-    expect.objectContaining({
-      code: "INVALID_INPUT",
-      fieldErrors: [{ field: "permissions", code: "needs_write" }],
     }),
   );
 });
@@ -78,22 +103,25 @@ it.each([0, 366, 1.5])("refuses a lifetime of %s days", (expiresInDays) => {
 });
 
 it("refuses a token without areas as required", () => {
-  expect(() => parseNewAgentToken({ ...input, modules: [] }, AREAS)).toThrowError(
-    expect.objectContaining({ fieldErrors: [{ field: "modules", code: "required" }] }),
+  expect(() => parseNewAgentToken({ ...input, areas: [] }, AREAS)).toThrowError(
+    expect.objectContaining({ fieldErrors: [{ field: "areas", code: "required" }] }),
   );
 });
 
-it("refuses an area the server does not offer", () => {
-  expect(() =>
-    parseNewAgentToken({ ...input, modules: ["acme.example", "payroll"] }, AREAS),
-  ).toThrowError(expect.objectContaining({ fieldErrors: [{ field: "modules", code: "invalid" }] }));
-});
-
-it("collapses an area named twice", () => {
-  expect(
-    parseNewAgentToken({ ...input, modules: ["acme.example", "employees", "acme.example"] }, AREAS)
-      .modules,
-  ).toEqual(["acme.example", "employees"]);
+it.each<[string, NewAgentTokenInput["areas"]]>([
+  ["the server does not offer", [{ id: "payroll", access: "READ_ONLY" }]],
+  ["with an access it does not offer", [{ id: "employees", access: "READ_AND_WRITE" }]],
+  [
+    "named twice",
+    [
+      { id: "acme.example", access: "READ_ONLY" },
+      { id: "acme.example", access: "READ_AND_WRITE" },
+    ],
+  ],
+])("refuses an area %s", (_case, areas) => {
+  expect(() => parseNewAgentToken({ ...input, areas }, AREAS)).toThrowError(
+    expect.objectContaining({ fieldErrors: [{ field: "areas", code: "invalid" }] }),
+  );
 });
 
 it("knows a new secret as a token by its prefix", () => {

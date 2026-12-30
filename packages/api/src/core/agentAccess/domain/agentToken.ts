@@ -19,42 +19,42 @@ export const AGENT_TOKEN_MAX_DAYS = 365;
 /** The longest name a person may give a token. */
 const AGENT_TOKEN_NAME_MAX_LENGTH = 60;
 
-/** What a token allows: reading, or reading and changing things. */
-export const AGENT_TOKEN_ACCESS = ["READ_ONLY", "READ_AND_WRITE"] as const;
-
 /** Powers a token may hold beyond its access: PUBLISH releases its preview to live. */
 export const AGENT_TOKEN_PERMISSIONS = ["PUBLISH"] as const;
 
 /** Lets an agent publish its preview to live; only an owner's token holds it, never an OAuth grant. */
 export const AGENT_PUBLISH_SCOPE = "broccoli:publish";
 
-/** The area of the sandbox tools, which publishing needs. */
+/** The area of the sandbox tools, which publishing is part of. */
 export const SANDBOXES_AREA = "sandboxes";
 
-export type AgentTokenAccess = (typeof AGENT_TOKEN_ACCESS)[number];
+/** What a token allows in one area: reading, or reading and changing things. */
+export type AgentTokenAccess = "READ_ONLY" | "READ_AND_WRITE";
 export type AgentTokenPermission = (typeof AGENT_TOKEN_PERMISSIONS)[number];
 
 /** An area a token may reach, named like the module or core part that offers it. */
 export interface AgentTokenArea {
   id: string;
   name: string;
+  /** What a token may be given here, following whether the area's tools read, write or both. */
+  accessChoices: readonly AgentTokenAccess[];
 }
 
 /** What a person asks a new token for, as the boundary receives it. */
 export interface NewAgentTokenInput {
   name: string;
-  modules: readonly string[];
-  access: AgentTokenAccess;
+  areas: readonly { id: string; access: AgentTokenAccess }[];
   /** None when left out. */
   permissions?: readonly AgentTokenPermission[] | null;
   expiresInDays?: number | null;
 }
 
-/** A new token's checked name, areas, access, permissions and lifetime. */
+/** A new token's checked name, areas, permissions and lifetime. */
 export interface ParsedNewAgentToken {
   name: string;
   modules: string[];
-  access: AgentTokenAccess;
+  /** The `modules` it may also change things in. */
+  writeModules: string[];
   permissions: AgentTokenPermission[];
   expiresInDays: number;
 }
@@ -87,22 +87,37 @@ export function grantablePermissions(ctx: SecurityContext): AgentTokenPermission
   return ctx.user?.isOwner === true ? ["PUBLISH"] : [];
 }
 
-/** What a call with the token may do, as the security context and MCP checks read it. */
-export function scopesOf(token: {
-  access: AgentTokenAccess;
-  permissions: readonly AgentTokenPermission[];
-}): string[] {
-  const scopes = token.access === "READ_ONLY" ? [AGENT_SCOPES[0]] : [...AGENT_SCOPES];
-  return token.permissions.includes("PUBLISH") ? [...scopes, AGENT_PUBLISH_SCOPE] : scopes;
+/**
+ * What the token's call to a tool of `area` may do. A call to no tool, such as a tools list, runs
+ * nothing, so it sees all the token's scopes.
+ */
+export function scopesIn(area: string | undefined, token: TokenPowers): string[] {
+  if (area === undefined) return scopesOf(token);
+  return scopesOf({
+    writeModules: token.writeModules.filter((id) => id === area),
+    permissions: area === SANDBOXES_AREA ? token.permissions : [],
+  });
 }
 
-/** Checks a new token's name, areas and lifetime against the areas the server offers. */
+/**
+ * What the token may do in at least one of its areas. Enough for a link one of its calls handed
+ * out: that call was checked in its own area, and a token's access never changes.
+ */
+export function scopesOf({ writeModules, permissions }: TokenPowers): string[] {
+  const scopes = writeModules.length === 0 ? [AGENT_SCOPES[0]] : [...AGENT_SCOPES];
+  return permissions.includes("PUBLISH") ? [...scopes, AGENT_PUBLISH_SCOPE] : scopes;
+}
+
+/** Checks a new token's name, areas and lifetime against the `offered` areas of the server. */
 export function parseNewAgentToken(
   input: NewAgentTokenInput,
-  areaIds: readonly string[],
+  offered: readonly AgentTokenArea[],
 ): ParsedNewAgentToken {
   const name = input.name.trim();
-  const modules = [...new Set(input.modules)];
+  const modules = input.areas.map(({ id }) => id);
+  const writeModules = input.areas
+    .filter(({ access }) => access === "READ_AND_WRITE")
+    .map(({ id }) => id);
   const permissions = [...new Set(input.permissions ?? [])];
   const expiresInDays = input.expiresInDays ?? AGENT_TOKEN_DEFAULT_DAYS;
   const fieldErrors: FieldError[] = [];
@@ -112,9 +127,9 @@ export function parseNewAgentToken(
     fieldErrors.push({ field: "name", code: "too_long" });
   }
   if (modules.length === 0) {
-    fieldErrors.push({ field: "modules", code: "required" });
-  } else if (modules.some((id) => !areaIds.includes(id))) {
-    fieldErrors.push({ field: "modules", code: "invalid" });
+    fieldErrors.push({ field: "areas", code: "required" });
+  } else if (!areOffered(input.areas, offered)) {
+    fieldErrors.push({ field: "areas", code: "invalid" });
   }
   if (
     !Number.isInteger(expiresInDays) ||
@@ -123,19 +138,28 @@ export function parseNewAgentToken(
   ) {
     fieldErrors.push({ field: "expiresInDays", code: "invalid" });
   }
-  if (permissions.includes("PUBLISH")) fieldErrors.push(...publishRefusals(input.access, modules));
+  // Publishing changes live with the sandbox tools, so the token must be able to use them.
+  if (permissions.includes("PUBLISH") && !writeModules.includes(SANDBOXES_AREA)) {
+    fieldErrors.push({ field: "permissions", code: "needs_sandboxes" });
+  }
   if (fieldErrors.length > 0) {
     throw invalidInput(fieldErrors);
   }
-  return { name, modules, access: input.access, permissions, expiresInDays };
+  return { name, modules, writeModules, permissions, expiresInDays };
 }
 
-/** PUBLISH changes live, so it needs write access and the sandbox tools it publishes with. */
-function publishRefusals(access: AgentTokenAccess, modules: readonly string[]): FieldError[] {
-  const refusals: FieldError[] = [];
-  if (access !== "READ_AND_WRITE") refusals.push({ field: "permissions", code: "needs_write" });
-  if (!modules.includes(SANDBOXES_AREA)) {
-    refusals.push({ field: "permissions", code: "needs_sandboxes" });
-  }
-  return refusals;
+/** The parts of a token its scopes come from. */
+type TokenPowers = Pick<ParsedNewAgentToken, "writeModules" | "permissions">;
+
+/** Whether each asked area is offered with the asked access, and none is asked twice. */
+function areOffered(
+  asked: NewAgentTokenInput["areas"],
+  offered: readonly AgentTokenArea[],
+): boolean {
+  return (
+    new Set(asked.map(({ id }) => id)).size === asked.length &&
+    asked.every(({ id, access }) =>
+      offered.some((area) => area.id === id && area.accessChoices.includes(access)),
+    )
+  );
 }

@@ -5,20 +5,17 @@ import type { AgentTokensQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { agentTokenExpiry } from "./agentTokenExpiry";
-import { AGENT_TOKEN_ACCESS_LABELS } from "./agentTokenText";
+import { agentTokenAreas } from "./agentTokenText";
 import { lastUsedTime } from "../YourAgentPage/agentActivityTime";
 
-type Token = AgentTokensQuery["myAgentTokens"]["edges"][number]["node"];
-type Area = AgentTokensQuery["agentTokenOptions"]["areas"][number];
-
 type Props = {
-  token: Token;
-  /** Every area a token may reach, by its name; an area a token keeps after its module is off shows its id. */
-  areas: readonly Area[];
+  token: AgentTokensQuery["myAgentTokens"]["edges"][number]["node"];
+  /** Every area a token may reach, by its name. */
+  areas: AgentTokensQuery["agentTokenOptions"]["areas"];
   onRevoke: () => void;
 };
 
-/** One token: what it reaches, its access and expiry, when it last called, and Revoke. */
+/** One token: what it reaches with which access, its expiry, when it last called, and Revoke. */
 export function AgentTokenRow({ token, areas, onRevoke }: Props) {
   const now = new Date();
   const expired = Date.parse(token.expiresAt) <= now.getTime();
@@ -29,12 +26,7 @@ export function AgentTokenRow({ token, areas, onRevoke }: Props) {
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium [overflow-wrap:anywhere]">{token.name}</p>
-        <p className="text-[12.5px] text-muted-foreground">
-          {areaNames(token.modules, areas).join(", ")}
-          {" · "}
-          {t(AGENT_TOKEN_ACCESS_LABELS[token.access])}
-          {token.permissions.includes("PUBLISH") && ` · ${t("mcpAgents.tokens.canPublish")}`}
-        </p>
+        <p className="text-[12.5px] text-muted-foreground">{agentTokenAreas(token, areas)}</p>
         <p className="text-[12.5px] text-muted-foreground">
           <span className={expired ? "text-destructive" : undefined}>
             {agentTokenExpiry(token.expiresAt, now)}
@@ -56,8 +48,4 @@ export function AgentTokenRow({ token, areas, onRevoke }: Props) {
       </Button>
     </li>
   );
-}
-
-function areaNames(modules: readonly string[], areas: readonly Area[]): string[] {
-  return modules.map((id) => areas.find((area) => area.id === id)?.name ?? id);
 }

@@ -24,7 +24,7 @@ test("a read-only token acts as its creator with read scope and its areas", asyn
   const { id, secret } = await seed.agentToken({
     userId: sam.id,
     modules: ["acme.example"],
-    access: "READ_ONLY",
+    writeModules: [],
   });
 
   const checked = await resolverOf(orm).ofToken(bearer(secret), ORIGIN);
@@ -37,13 +37,19 @@ test("a read-only token acts as its creator with read scope and its areas", asyn
   });
 });
 
-test("a read-and-write token has read and write scopes", async ({ orm, seed }) => {
+test("one token writes in one area and only reads in another", async ({ orm, seed }) => {
   const sam = await seed.user({ email: "sam@example.com" });
-  const { secret } = await seed.agentToken({ userId: sam.id, access: "READ_AND_WRITE" });
+  const { secret } = await seed.agentToken({
+    userId: sam.id,
+    modules: ["acme.example", "employees"],
+    writeModules: ["acme.example"],
+  });
 
-  const checked = await resolverOf(orm).ofToken(bearer(secret), ORIGIN);
+  const inExample = await resolverOf(orm).ofToken(bearer(secret), ORIGIN, "acme.example");
+  const inPeople = await resolverOf(orm).ofToken(bearer(secret), ORIGIN, "employees");
 
-  expect(checked).toMatchObject({ scopes: new Set(["broccoli:read", "broccoli:write"]) });
+  expect(inExample).toMatchObject({ scopes: new Set(["broccoli:read", "broccoli:write"]) });
+  expect(inPeople).toMatchObject({ scopes: new Set(["broccoli:read"]) });
 });
 
 test("a revoked token is refused as invalid", async ({ orm, seed }) => {

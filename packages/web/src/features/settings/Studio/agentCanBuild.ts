@@ -9,8 +9,7 @@ export function agentCanBuild(
     myAgentConnection !== null ||
     myAgentTokens.edges.some(
       ({ node }) =>
-        node.access === "READ_AND_WRITE" &&
-        node.modules.includes("sandboxes") &&
+        node.areas.some(({ id, access }) => id === "sandboxes" && access === "READ_AND_WRITE") &&
         Date.parse(node.expiresAt) > now.getTime(),
     )
   );

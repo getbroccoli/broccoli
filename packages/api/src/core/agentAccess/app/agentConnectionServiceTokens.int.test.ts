@@ -13,7 +13,7 @@ import { AGENT_TOKEN_CLIENT_ID } from "../domain";
 
 test("using a token returns its scopes with the token as the connection", async ({ orm, seed }) => {
   const userId = OWNER.user!.userId;
-  const { id } = await seed.agentToken({ userId, access: "READ_ONLY" });
+  const { id } = await seed.agentToken({ userId, writeModules: [] });
 
   const connection = await agentConnectionService(orm).useAgentConnection(SYSTEM, {
     userId,
@@ -26,7 +26,7 @@ test("using a token returns its scopes with the token as the connection", async 
 
 test("holding a live token returns its scopes", async ({ orm, seed }) => {
   const userId = OWNER.user!.userId;
-  const { id } = await seed.agentToken({ userId, access: "READ_AND_WRITE" });
+  const { id } = await seed.agentToken({ userId });
 
   const held = await testTransactor(orm)((tx) =>
     agentConnectionService(orm).holdConnection(SYSTEM, tx, {

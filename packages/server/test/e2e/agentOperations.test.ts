@@ -366,7 +366,7 @@ async function createAgentToken(browser: Browser): Promise<string> {
     `mutation Create($input: CreateAgentTokenInput!) {
       mcpAgents { createAgentToken(input: $input) { secret } }
     }`,
-    { input: { name: "Factory", modules: ["timeOff"], access: "READ_AND_WRITE" } },
+    { input: { name: "Factory", areas: [{ id: "timeOff", access: "READ_AND_WRITE" }] } },
   );
   const { data } = (await response.json()) as {
     data: { mcpAgents: { createAgentToken: { secret: string } } };

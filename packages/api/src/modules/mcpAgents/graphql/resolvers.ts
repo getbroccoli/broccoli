@@ -43,7 +43,7 @@ export function createResolvers(
         };
       },
       agentTokenOptions: (_parent, _args, context) => ({
-        areas: [...tokens.areas],
+        areas: tokens.areas.map((area) => ({ ...area, accessChoices: [...area.accessChoices] })),
         permissions: tokens.grantablePermissions(context.getActor()),
         defaultDays: AGENT_TOKEN_DEFAULT_DAYS,
         maxDays: AGENT_TOKEN_MAX_DAYS,
@@ -82,9 +82,16 @@ const ACTIVITY_CALLERS = {
   AGENT_TOKEN: "agent_token",
 } as const;
 
-/** A stored token as the API shows it, with whether its expiry has passed. */
-function agentTokenOf(token: StoredAgentToken) {
-  return { ...token, expired: token.expiresAt <= new Date() };
+/** A stored token as the API shows it: each area with its access, and whether its expiry has passed. */
+function agentTokenOf({ modules, writeModules, ...token }: StoredAgentToken) {
+  return {
+    ...token,
+    areas: modules.map((id) => ({
+      id,
+      access: writeModules.includes(id) ? ("READ_AND_WRITE" as const) : ("READ_ONLY" as const),
+    })),
+    expired: token.expiresAt <= new Date(),
+  };
 }
 
 function toGraphql(ended: StoredEndedAgentConnection | null) {

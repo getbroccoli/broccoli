@@ -215,9 +215,9 @@ const refuseBatches: express.RequestHandler = (request, response, next) => {
 };
 
 /**
- * Lets the call through as the person its token acts for, when the token holds the tool's scope;
- * otherwise answers with the challenge that tells the agent how to get a better one, and records
- * the refused call.
+ * Lets the call through as the person its token acts for, when the token reaches the tool's area
+ * and holds its scope there; otherwise answers with the challenge that tells the agent how to get
+ * a better one, and records the refused call.
  */
 function asAgent(
   publicOrigin: (request: express.Request) => Promise<string>,
@@ -237,14 +237,14 @@ function asAgent(
   return async (request, response, next) => {
     const origin = await publicOrigin(request);
     const metadata = `resource_metadata="${agentResourceMetadataOf(origin)}"`;
-    const agent = await resolveAgentSecurity.ofToken(request.headers, origin);
+    const tool = toolCalledBy(request.body, offered, catalogue);
+    const agent = await resolveAgentSecurity.ofToken(request.headers, origin, tool?.area);
     if ("refusal" in agent) {
       logger.warn({ reason: agent.refusal }, "MCP call refused");
       const error = agent.refusal === "NO_TOKEN" ? "" : 'error="invalid_token", ';
       refuseAgentCall(response, 401, `Bearer ${error}${metadata}`);
       return;
     }
-    const tool = toolCalledBy(request.body, offered, catalogue);
     const { security: ctx, clientId } = agent;
     const refusal = {
       ctx,
@@ -254,12 +254,12 @@ function asAgent(
       logger,
       response,
     };
-    if (tool && !agent.scopes.has(tool.scope)) {
-      await refuseForScope({ tool, ...refusal });
-      return;
-    }
     if (tool && unreached(agent.reach, tool)) {
       await refuseOutsideArea({ tool, ...refusal });
+      return;
+    }
+    if (tool && !agent.scopes.has(tool.scope)) {
+      await refuseForScope({ tool, ...refusal });
       return;
     }
     (response.locals as AgentLocals).agent = { ctx, clientId, reach: agent.reach, origin };

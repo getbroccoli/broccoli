@@ -568,6 +568,13 @@
       "when": 1798618447019,
       "tag": "0081_mail_source_broccoli_relay",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798621491292,
+      "tag": "0082_agent_token_area_access",
+      "breakpoints": true
     }
   ]
 }

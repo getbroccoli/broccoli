@@ -1,18 +1,14 @@
 import type { Orm } from "@getbroccoli/sdk/db";
 
 import { agentTokens } from "../../src/core/agentAccess/db";
-import {
-  type AgentTokenAccess,
-  hashAgentTokenSecret,
-  newAgentTokenSecret,
-} from "../../src/core/agentAccess/domain";
+import { hashAgentTokenSecret, newAgentTokenSecret } from "../../src/core/agentAccess/domain";
 import { user } from "../../src/core/auth";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * A person's agent token as create leaves it: only the secret's hash is stored, with the user row
- * added when the test's security context has none.
+ * A person's agent token as create leaves it, writing in all its areas unless told otherwise: only
+ * the secret's hash is stored, with the user row added when the test's security context has none.
  */
 export async function seedAgentToken(
   orm: Orm,
@@ -20,14 +16,14 @@ export async function seedAgentToken(
     userId,
     name = "Factory",
     modules = ["acme.example"],
-    access = "READ_AND_WRITE",
+    writeModules = modules,
     expiresAt = new Date(Date.now() + 90 * DAY_MS),
     revokedAt = null,
   }: {
     userId: string;
     name?: string;
     modules?: string[];
-    access?: AgentTokenAccess;
+    writeModules?: string[];
     expiresAt?: Date;
     revokedAt?: Date | null;
   },
@@ -44,7 +40,7 @@ export async function seedAgentToken(
       name,
       secretHash: hashAgentTokenSecret(secret),
       modules,
-      access,
+      writeModules,
       expiresAt,
       revokedAt,
     })

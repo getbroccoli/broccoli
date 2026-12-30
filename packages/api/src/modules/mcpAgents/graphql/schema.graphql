@@ -40,10 +40,8 @@ enum AgentConnectionEndReason {
 type AgentToken {
   id: ID!
   name: String!
-  "The areas it reaches, by module id."
-  modules: [String!]!
-  "Whether it may only read, or also change things."
-  access: AgentTokenAccess!
+  "The areas it reaches, each with its own access."
+  areas: [AgentTokenAreaAccess!]!
   permissions: [AgentTokenPermission!]!
   createdAt: DateTime!
   "When it stops working; every token has one."
@@ -54,16 +52,24 @@ type AgentToken {
   expired: Boolean!
 }
 
+"An area a token reaches, and what the token may do there."
+type AgentTokenAreaAccess {
+  "The id of an AgentTokenArea; the area of a module that is off is no longer offered."
+  id: String!
+  access: AgentTokenAccess!
+}
+
+"What a token may do in one area."
 enum AgentTokenAccess {
-  "The token may only read."
+  "The token may only read there."
   READ_ONLY
-  "The token may read and change things."
+  "The token may read and change things there."
   READ_AND_WRITE
 }
 
 "A power a token may hold beyond its access."
 enum AgentTokenPermission {
-  "The token may publish a build its person marked ready in their own preview. Only the owner, the user who set up the instance, may give it; it needs access READ_AND_WRITE and the sandboxes area."
+  "The token may publish a build its person marked ready in their own preview. Only the owner, the user who set up the instance, may give it; it needs the sandboxes area."
   PUBLISH
 }
 
@@ -81,6 +87,8 @@ type AgentTokenConnection {
 type AgentTokenArea {
   id: String!
   name: String!
+  "The access a token may be given here; an area whose tools all read, or all write, has one."
+  accessChoices: [AgentTokenAccess!]!
 }
 
 "The areas, lifetimes and permissions a person may choose for a token."
@@ -158,12 +166,17 @@ type Query {
   agentTokenOptions: AgentTokenOptions!
 }
 
+"An area the new token reaches, and what it may do there."
+input AgentTokenAreaAccessInput {
+  id: String!
+  access: AgentTokenAccess!
+}
+
 input CreateAgentTokenInput {
   "1 to 60 characters, unique among the caller's live tokens."
   name: String!
-  "At least one area from agentTokenOptions."
-  modules: [String!]!
-  access: AgentTokenAccess!
+  "At least one area from agentTokenOptions, each once and with one of its accessChoices."
+  areas: [AgentTokenAreaAccessInput!]!
   "From agentTokenOptions; none when left out."
   permissions: [AgentTokenPermission!]
   "1 to maxDays days; defaultDays when left out."

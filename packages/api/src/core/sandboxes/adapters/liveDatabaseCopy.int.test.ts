@@ -73,7 +73,7 @@ test("a live copy removes authentication, integration, invite, task-link and san
       sql`insert into oauth_client_resource (id, client_id, resource_id) values ('client-resource', ${client}, 'https://hr.example.com')`,
     );
     await tx.execute(
-      sql`insert into agent_tokens (user_id, name, secret_hash, modules, access, expires_at) values (${user}, 'Develop', 'sample-agent', '{}', 'READ_AND_WRITE', ${expires})`,
+      sql`insert into agent_tokens (user_id, name, secret_hash, modules, write_modules, expires_at) values (${user}, 'Develop', 'sample-agent', '{}', '{}', ${expires})`,
     );
     await tx.execute(
       sql`insert into external_agent_codes (secret_hash, expires_at) values ('sample-code', ${expires})`,

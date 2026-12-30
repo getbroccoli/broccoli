@@ -2,7 +2,6 @@ import { type FormEvent, useState } from "react";
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   Button,
-  Checkbox,
   Dialog,
   DialogClose,
   DialogContent,
@@ -12,7 +11,6 @@ import {
   DialogTitle,
   Input,
   Label,
-  OptionCard,
 } from "@getbroccoli/web-sdk/ui";
 
 import {
@@ -21,10 +19,11 @@ import {
   type AgentTokensQuery,
   CreateAgentTokenDocument,
 } from "@/__generated__/graphql";
-import { t, type MessageKey } from "@/i18n";
+import { t } from "@/i18n";
 
+import { AgentTokenAreas } from "./AgentTokenAreas";
 import { AgentTokenSecretPanel } from "./AgentTokenSecretPanel";
-import { AGENT_TOKEN_ACCESS_LABELS, createAgentTokenError } from "./agentTokenText";
+import { createAgentTokenError } from "./agentTokenText";
 
 type Props = {
   open: boolean;
@@ -35,34 +34,22 @@ type Props = {
 type CreatedToken = { name: string; secret: string };
 
 const EXPIRY_CHOICES = [30, 90, 180, 365];
-const ACCESS_CHOICES: AgentTokenAccess[] = ["READ_ONLY", "READ_AND_WRITE"];
-const ACCESS_HINTS: Record<AgentTokenAccess, MessageKey> = {
-  READ_ONLY: "mcpAgents.tokens.accessReadOnlyHint",
-  READ_AND_WRITE: "mcpAgents.tokens.accessReadAndWriteHint",
-};
-/** The area publishing needs: the server refuses PUBLISH without it. */
-const SANDBOXES_AREA = "sandboxes";
-const DEFAULT_ACCESS: AgentTokenAccess = "READ_ONLY";
 const NAME_MAX_LENGTH = 60;
 
-/** Asks for a token's name, areas, access, permissions and lifetime, then shows its secret once. */
+/** Asks for a token's name, areas with their access, and lifetime, then shows its secret once. */
 export function CreateAgentTokenDialog({ open, onOpenChange, options }: Props) {
   const [created, setCreated] = useState<CreatedToken | null>(null);
   const [name, setName] = useState("");
-  const [modules, setModules] = useState<ReadonlySet<string>>(new Set());
-  const [access, setAccess] = useState<AgentTokenAccess>(DEFAULT_ACCESS);
+  const [chosen, setChosen] = useState<ReadonlyMap<string, AgentTokenAccess>>(new Map());
   const [publish, setPublish] = useState(false);
   const [days, setDays] = useState(options.defaultDays);
   const expiryChoices = EXPIRY_CHOICES.filter((choice) => choice <= options.maxDays);
-  const offersPublish = options.permissions.includes("PUBLISH");
-  // Publishing needs write access and Sandboxes; taking either away unticks the box, so giving it back asks again.
-  const publishAllowed = access === "READ_AND_WRITE" && modules.has(SANDBOXES_AREA);
   const [createToken, creation] = usePayloadMutation(CreateAgentTokenDocument, {
     // The new token's secret never enters the cache.
     fetchPolicy: "no-cache",
     refetch: [AgentTokensDocument],
   });
-  const canCreate = name.trim() !== "" && modules.size > 0 && !creation.loading;
+  const canCreate = name.trim() !== "" && chosen.size > 0 && !creation.loading;
   const errorMessage = creation.payloadError
     ? createAgentTokenError(creation.payloadError)
     : creation.error
@@ -80,8 +67,7 @@ export function CreateAgentTokenDialog({ open, onOpenChange, options }: Props) {
       variables: {
         input: {
           name,
-          modules: [...modules],
-          access,
+          areas: [...chosen].map(([id, access]) => ({ id, access })),
           permissions: publish ? ["PUBLISH"] : [],
           expiresInDays: days,
         },
@@ -115,62 +101,14 @@ export function CreateAgentTokenDialog({ open, onOpenChange, options }: Props) {
                 />
                 <p className="text-sm text-muted-foreground">{t("mcpAgents.tokens.nameHint")}</p>
               </div>
-              <fieldset className="flex flex-col gap-2">
-                <legend className="pb-1.5 text-sm font-medium">
-                  {t("mcpAgents.tokens.modules")}
-                </legend>
-                <p className="text-sm text-muted-foreground">{t("mcpAgents.tokens.modulesHint")}</p>
-                {options.areas.map((area) => (
-                  <label key={area.id} className="flex items-center gap-3 text-sm">
-                    <Checkbox
-                      aria-label={area.name}
-                      checked={modules.has(area.id)}
-                      onCheckedChange={(checked) => {
-                        setModules(toggled(modules, area.id, checked));
-                        if (area.id === SANDBOXES_AREA && !checked) setPublish(false);
-                      }}
-                    />
-                    {area.name}
-                  </label>
-                ))}
-              </fieldset>
-              <fieldset className="flex flex-col gap-2">
-                <legend className="pb-1.5 text-sm font-medium">
-                  {t("mcpAgents.tokens.access")}
-                </legend>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {ACCESS_CHOICES.map((value) => (
-                    <OptionCard
-                      key={value}
-                      name="agent-token-access"
-                      value={value}
-                      selected={access}
-                      onSelect={(chosen) => {
-                        setAccess(chosen);
-                        if (chosen !== "READ_AND_WRITE") setPublish(false);
-                      }}
-                      title={t(AGENT_TOKEN_ACCESS_LABELS[value])}
-                      hint={t(ACCESS_HINTS[value])}
-                    />
-                  ))}
-                </div>
-                {offersPublish && (
-                  <label className="flex items-start gap-3 pt-1 text-sm">
-                    <Checkbox
-                      aria-label={t("mcpAgents.tokens.canPublish")}
-                      checked={publish}
-                      disabled={!publishAllowed}
-                      onCheckedChange={setPublish}
-                    />
-                    <span className="flex flex-col gap-0.5">
-                      {t("mcpAgents.tokens.canPublish")}
-                      <span className="text-muted-foreground">
-                        {t("mcpAgents.tokens.canPublishHint")}
-                      </span>
-                    </span>
-                  </label>
-                )}
-              </fieldset>
+              <AgentTokenAreas
+                areas={options.areas}
+                chosen={chosen}
+                onChoose={setChosen}
+                offersPublish={options.permissions.includes("PUBLISH")}
+                publish={publish}
+                onPublish={setPublish}
+              />
               <div className="flex flex-col gap-2">
                 <Label htmlFor="agent-token-expiry">{t("mcpAgents.tokens.expiry")}</Label>
                 <select
@@ -205,11 +143,4 @@ export function CreateAgentTokenDialog({ open, onOpenChange, options }: Props) {
       </DialogContent>
     </Dialog>
   );
-}
-
-function toggled(ids: ReadonlySet<string>, id: string, on: boolean): ReadonlySet<string> {
-  const next = new Set(ids);
-  if (on) next.add(id);
-  else next.delete(id);
-  return next;
 }

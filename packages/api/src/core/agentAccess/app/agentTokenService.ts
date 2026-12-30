@@ -11,7 +11,6 @@ import {
   type StoredAgentToken,
 } from "../db";
 import {
-  type AgentTokenAccess,
   type AgentTokenArea,
   type AgentTokenPermission,
   AgentTokenNameTakenError,
@@ -52,7 +51,8 @@ export interface AgentTokenUse {
   email: string;
   tokenId: string;
   modules: string[];
-  access: AgentTokenAccess;
+  /** The `modules` it may also change things in. */
+  writeModules: string[];
   permissions: AgentTokenPermission[];
 }
 
@@ -75,10 +75,7 @@ export function createAgentTokenService({
       if (input.permissions?.some((permission) => !grantable.includes(permission))) {
         throw invalidInput([{ field: "permissions", code: "not_allowed" }]);
       }
-      const parsed = parseNewAgentToken(
-        input,
-        areas.map(({ id }) => id),
-      );
+      const parsed = parseNewAgentToken(input, areas);
       const createdAt = new Date();
       const expiresAt = new Date(createdAt.getTime() + parsed.expiresInDays * DAY_MS);
       const secret = newAgentTokenSecret();
@@ -89,7 +86,7 @@ export function createAgentTokenService({
             name: parsed.name,
             secretHash: hashAgentTokenSecret(secret),
             modules: parsed.modules,
-            access: parsed.access,
+            writeModules: parsed.writeModules,
             permissions: parsed.permissions,
             createdAt,
             expiresAt,
@@ -153,7 +150,7 @@ export function createAgentTokenService({
         email: token.email,
         tokenId: token.id,
         modules: token.modules,
-        access: token.access,
+        writeModules: token.writeModules,
         permissions: token.permissions,
       };
     },

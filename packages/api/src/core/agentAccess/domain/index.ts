@@ -12,7 +12,6 @@ export {
 } from "./agentResource";
 export {
   AGENT_PUBLISH_SCOPE,
-  AGENT_TOKEN_ACCESS,
   AGENT_TOKEN_CLIENT_ID,
   AGENT_TOKEN_PERMISSIONS,
   AGENT_TOKEN_DEFAULT_DAYS,
@@ -25,6 +24,7 @@ export {
   parseNewAgentToken,
   SANDBOXES_AREA,
   grantablePermissions,
+  scopesIn,
   scopesOf,
 } from "./agentToken";
 export type {
