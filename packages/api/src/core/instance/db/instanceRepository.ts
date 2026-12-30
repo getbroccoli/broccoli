@@ -5,7 +5,6 @@ import { user } from "../../auth";
 import {
   type AiSource,
   Instance,
-  type MailConfig,
   type MailSource,
   type ManagedAssignment,
   type OwnerSignInMethod,
@@ -50,22 +49,20 @@ export interface InstanceRepository {
   readAiSource(): Promise<{ source: AiSource | null; encryptedOpenRouterKey: string | null }>;
   /** Saves the source; a given key replaces the saved one, else it stays. */
   storeAiSource(source: AiSource, encryptedOpenRouterKey?: string): Promise<void>;
-  /** The mail choice, no email until the owner chooses, and the origin its links use. */
-  readMailSettings(): Promise<MailConfig & { linkOrigin: string | null }>;
+  /** The mail choice; its source is null until the owner chooses. */
+  readMailSettings(): Promise<Pick<MailSender, "source" | "from"> & { hasSecret: boolean }>;
   /** The mail choice with its encrypted SMTP URL or Resend key, read together so they match. */
-  readMailSender(): Promise<{
-    source: MailSource;
-    from: string | null;
-    encryptedSecret: string | null;
-    linkOrigin: string | null;
-  }>;
+  readMailSender(): Promise<MailSender>;
   /** Replaces the whole mail choice. */
-  storeMailSettings(settings: {
-    source: MailSource;
-    from: string | null;
-    encryptedSecret: string | null;
-    linkOrigin: string | null;
-  }): Promise<void>;
+  storeMailSettings(settings: MailSender & { source: MailSource }): Promise<void>;
+}
+
+/** The stored mail choice; its source is null until the owner chooses. */
+export interface MailSender {
+  source: MailSource | null;
+  from: string | null;
+  encryptedSecret: string | null;
+  linkOrigin: string | null;
 }
 
 export function instanceRepository(db: Orm | Tx): InstanceRepository {
@@ -203,15 +200,9 @@ export function instanceRepository(db: Orm | Tx): InstanceRepository {
           source: instance.mailSource,
           from: instance.mailFrom,
           hasSecret: sql<boolean>`${instance.encryptedMailSecret} is not null`,
-          linkOrigin: instance.mailLinkOrigin,
         })
         .from(instance);
-      return {
-        source: row?.source ?? "no_email",
-        from: row?.from ?? null,
-        hasSecret: row?.hasSecret ?? false,
-        linkOrigin: row?.linkOrigin ?? null,
-      };
+      return row ?? { source: null, from: null, hasSecret: false };
     },
 
     readMailSender: async () => {
@@ -223,12 +214,7 @@ export function instanceRepository(db: Orm | Tx): InstanceRepository {
           linkOrigin: instance.mailLinkOrigin,
         })
         .from(instance);
-      return {
-        source: row?.source ?? "no_email",
-        from: row?.from ?? null,
-        encryptedSecret: row?.encryptedSecret ?? null,
-        linkOrigin: row?.linkOrigin ?? null,
-      };
+      return row ?? { source: null, from: null, encryptedSecret: null, linkOrigin: null };
     },
 
     storeMailSettings: async ({ source, from, encryptedSecret, linkOrigin }) => {

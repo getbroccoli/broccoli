@@ -36,6 +36,7 @@ mutation SetReceiptReading($input: AiReceiptReadingInput!) {
 query EmailSettings {
   setup {
     id
+    mode
     mail {
       id
       source

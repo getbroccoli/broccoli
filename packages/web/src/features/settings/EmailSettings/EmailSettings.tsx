@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 
 import { EmailForm } from "./EmailForm";
 
-/** The Settings page's Email section: how a self-hosted instance sends email. */
+/** The Settings page's Email section: how the instance sends email. */
 export function EmailSettings() {
   const { data, error, refetch } = useQuery(EmailSettingsDocument);
 
@@ -17,9 +17,9 @@ export function EmailSettings() {
       </div>
       {data ? (
         data.setup.mail ? (
-          <EmailForm mail={data.setup.mail} />
+          <EmailForm mail={data.setup.mail} managed={data.setup.mode === "MANAGED"} />
         ) : (
-          <p className="text-sm">{t("settings.email.managed")}</p>
+          <p className="text-sm">{t("settings.email.sandbox")}</p>
         )
       ) : error ? (
         <div role="alert" className="flex flex-col items-start gap-3">

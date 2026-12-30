@@ -44,11 +44,13 @@ const SETUP_INVITE_AUDIENCE_INPUTS = {
 } as const;
 const KEY_ORIGINS = { environment: "ENVIRONMENT", saved: "SAVED" } as const;
 const MAIL_SOURCES = {
+  broccoli_mail_relay: "BROCCOLI_MAIL_RELAY",
   smtp_server: "SMTP_SERVER",
   resend_api: "RESEND_API",
   no_email: "NO_EMAIL",
 } as const;
 const MAIL_SOURCE_INPUTS = {
+  BROCCOLI_MAIL_RELAY: "broccoli_mail_relay",
   SMTP_SERVER: "smtp_server",
   RESEND_API: "resend_api",
   NO_EMAIL: "no_email",
@@ -236,7 +238,7 @@ export async function readSetupView(
     // Only the owner learns when their demo ends, also while acting as someone else.
     demoExpiresAt: (security?.actor ?? security?.user)?.isOwner ? demoExpiresAt : null,
     ownerSignInMethod: ownerSignInMethod && OWNER_SIGN_IN_METHODS[ownerSignInMethod],
-    // A managed instance emails through Broccoli's relay once assigned; it stores no mail choice.
+    // A managed instance always has email once assigned: its own provider, else Broccoli's relay.
     passwordResetByEmail:
       mode === "managed" ? assignment !== null : mailSource !== null && mailSource !== "no_email",
   };

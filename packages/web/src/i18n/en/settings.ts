@@ -115,7 +115,10 @@ export const settingsEn = {
   "settings.email.description":
     "How Broccoli sends email, such as password reset links. People need email to reset a forgotten password.",
   "settings.email.options": "How Broccoli sends email",
-  "settings.email.managed": "Broccoli sends your workspace's email for you.",
+  "settings.email.sandbox": "A sandbox sends no email.",
+  "settings.email.broccoli": "Broccoli",
+  "settings.email.broccoliHint":
+    "Broccoli sends your workspace's email for you. Nothing to set up.",
   "settings.email.smtp": "Your mail server (SMTP)",
   "settings.email.smtpHint": "Send through your own mail server or email provider.",
   "settings.email.resend": "Resend",
@@ -124,6 +127,7 @@ export const settingsEn = {
   "settings.email.noEmailHint": "Broccoli sends no email, and Forgot password is off.",
   "settings.email.smtpUrl": "SMTP URL",
   "settings.email.smtpUrlHint": "Such as smtps://user:password@smtp.acme-corp.example:465",
+  "settings.email.smtpUrlHintManaged": "Such as smtp://user:password@smtp.acme-corp.example:587",
   "settings.email.resendKey": "API key",
   "settings.email.from": "From address",
   "settings.email.fromHint":
@@ -139,6 +143,8 @@ export const settingsEn = {
   "settings.email.fromInvalid": "Enter an email address, such as people@acme-corp.example.",
   "settings.email.smtpUrlRequired": "Enter your SMTP URL.",
   "settings.email.smtpUrlInvalid": "Enter a URL that starts with smtp:// or smtps://.",
+  "settings.email.smtpPortNotAllowed":
+    "Use port 587, such as smtp://user:password@smtp.acme-corp.example:587.",
   "settings.email.smtpRejected":
     "Your mail server refused to sign in. Check the user and password in the URL.",
   "settings.email.resendKeyRequired": "Enter your Resend API key.",

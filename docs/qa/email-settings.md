@@ -1,6 +1,6 @@
 # QA: Email settings and password reset
 
-A manual check of how a self-hosted instance sends email, and of resetting a forgotten password, against a development stack.
+A manual check of how an instance sends email, and of resetting a forgotten password, against a development stack. The managed section needs a managed workspace.
 
 ## Setup
 
@@ -22,6 +22,16 @@ A manual check of how a self-hosted instance sends email, and of resetting a for
 - [ ] With Resend and a made-up key, "Send me a test email" shows "The test email was not sent:" with Resend's reason.
 - [ ] Saving "No email" hides "Send me a test email".
 - [ ] Restarting `pnpm dev` keeps a saved "No email", Resend or custom SMTP choice. With Mailpit chosen, links in new emails use the new development port.
+
+## Settings page on a managed workspace
+
+- [ ] The Email tab opens with "Broccoli" selected, then "Your mail server (SMTP)" and "Resend"; there is no "No email" and no "Send me a test email".
+- [ ] The SMTP URL hint shows `smtp://user:password@smtp.acme-corp.example:587`.
+- [ ] `smtps://user:password@smtp.example.com:465` and `smtp://smtp.example.com:25` show "Use port 587, such as smtp://user:password@smtp.acme-corp.example:587." The earlier choice stays.
+- [ ] A server on port 587 without TLS is refused and nothing is saved.
+- [ ] With a working Resend key or SMTP server saved, "Send me a test email" appears and the email arrives from the saved From address, without "via Broccoli". An invite and a password reset arrive the same way, with links on the workspace's own address.
+- [ ] Choosing "Broccoli" and saving hides "Send me a test email". Choosing the provider again shows an empty secret and From.
+- [ ] In a sandbox, the tab shows "A sandbox sends no email."
 
 ## Forgot password
 

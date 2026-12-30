@@ -4,9 +4,11 @@ export { Instance, type InstanceState } from "./instance";
 export { AI_SOURCES, aiConfig, type SavedAiSource, type AiSource, type AiConfig } from "./aiSource";
 export {
   decideMailSettings,
+  DEFAULT_MAIL_SOURCE,
   MAIL_SOURCES,
   type MailChoice,
   type MailConfig,
+  type MailHosting,
   type MailSettingsChange,
   type MailSource,
 } from "./mailSource";

@@ -48,7 +48,7 @@ test("saves an SMTP server once it accepts the sign-in without returning its URL
     ORIGIN,
   );
 
-  expect(mail.verifiedUrls).toEqual([SMTP_URL]);
+  expect(mail.verifiedServers).toEqual([{ url: SMTP_URL, requiresTls: false }]);
   expect(mail.messages).toEqual([]);
   expect(saved).toEqual({ source: "smtp_server", from: "broccoli@example.com", hasSecret: true });
   expect(await mailSettings(orm).read(OWNER)).toEqual(saved);
@@ -113,7 +113,7 @@ test.for([
     code: "INVALID_INPUT",
     fieldErrors: [{ field: "secret", code: "invalid" }],
   });
-  expect(mail.verifiedUrls).toEqual([]);
+  expect(mail.verifiedServers).toEqual([]);
 });
 
 test("refuses a From that is no email address", async ({ orm }) => {
@@ -149,7 +149,7 @@ test("saves a Resend key without checking it", async ({ orm }) => {
 
   expect(saved).toEqual({ source: "resend_api", from: "broccoli@example.com", hasSecret: true });
   expect(await settings.read(OWNER)).toEqual(saved);
-  expect(mail.verifiedUrls).toEqual([]);
+  expect(mail.verifiedServers).toEqual([]);
   expect(mail.messages).toEqual([]);
 });
 
@@ -219,13 +219,18 @@ test("no email forgets the secret and keeps From", async ({ orm, seed }) => {
   });
 });
 
-test("refuses mail settings on a managed instance", async ({ orm }) => {
-  const settings = mailSettings(orm, { mode: "managed" });
-
-  await expect(settings.save(OWNER, { source: "no_email" }, ORIGIN)).rejects.toMatchObject({
-    code: "CONFLICT",
+test.for([
+  { mode: "managed", source: "no_email" },
+  { mode: "self_hosted", source: "broccoli_mail_relay" },
+] as const)("refuses $source on a $mode instance", async ({ mode, source }, { orm }) => {
+  await expect(mailSettings(orm, { mode }).save(OWNER, { source }, ORIGIN)).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "source", code: "not_allowed" }],
   });
-  expect(await settings.read(OWNER)).toBeNull();
+});
+
+test("a managed instance sends through Broccoli until the owner chooses", async ({ orm }) => {
+  expect(await mailSettings(orm, { mode: "managed" }).read(OWNER)).toEqual(SENT_BY_BROCCOLI);
 });
 
 test("a managed instance has no mailer before init", async ({ orm, seed }) => {
@@ -261,6 +266,101 @@ test("a managed instance mails through Broccoli's relay with its own origin", as
   expect(mail.transports).toEqual([]);
 });
 
+test("a managed instance mails with the owner's Resend key and its own origin", async ({
+  orm,
+  seed,
+}) => {
+  await seed.assignment({ instanceCredential: MANAGED_INSTANCE_CREDENTIAL });
+  const mail = fakeMail();
+  const settings = mailSettings(orm, { mode: "managed", mail });
+
+  const saved = await settings.save(
+    OWNER,
+    { source: "resend_api", from: "people@example.com", secret: "resend-key" },
+    ORIGIN,
+  );
+
+  expect(saved).toEqual({ source: "resend_api", from: "people@example.com", hasSecret: true });
+  expect(await settings.readMailer(OWNER)).toMatchObject({
+    linkOrigin: "https://broccoli.example.com",
+    sendsThroughBroccoli: false,
+  });
+  expect(mail.transports).toEqual([
+    {
+      kind: "resend_api",
+      apiUrl: "http://127.0.0.1:9",
+      key: "resend-key",
+      from: "people@example.com",
+    },
+  ]);
+  expect(mail.relayTransports).toEqual([]);
+});
+
+test.for(["smtp://owner:password@smtp.example.com", "smtp://owner:password@smtp.example.com:587"])(
+  "a managed instance checks and mails through %s only with encryption",
+  async (url, { orm, seed }) => {
+    await seed.assignment({ instanceCredential: MANAGED_INSTANCE_CREDENTIAL });
+    const mail = fakeMail();
+    const settings = mailSettings(orm, { mode: "managed", mail });
+
+    await settings.save(
+      OWNER,
+      { source: "smtp_server", from: "people@example.com", secret: url },
+      ORIGIN,
+    );
+    await settings.sendTestEmail(OWNER);
+
+    expect(mail.verifiedServers).toEqual([{ url, requiresTls: true }]);
+    expect(mail.transports).toEqual([
+      { kind: "smtp_server", url, from: "people@example.com", requiresTls: true },
+    ]);
+  },
+);
+
+test.for([
+  "smtp://smtp.example.com:25",
+  "smtp://smtp.example.com:443",
+  "smtps://smtp.example.com",
+  "smtps://smtp.example.com:465",
+])("a managed instance refuses an SMTP URL off port 587: %s", async (secret, { orm }) => {
+  const mail = fakeMail();
+
+  await expect(
+    mailSettings(orm, { mode: "managed", mail }).save(
+      OWNER,
+      { source: "smtp_server", from: "people@example.com", secret },
+      ORIGIN,
+    ),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "secret", code: "port_not_allowed" }],
+  });
+  expect(mail.verifiedServers).toEqual([]);
+});
+
+test("going back to Broccoli forgets the secret and From", async ({ orm, seed }) => {
+  await seed.assignment({ instanceCredential: MANAGED_INSTANCE_CREDENTIAL });
+  await seed.mailSettings();
+  const mail = fakeMail();
+  const settings = mailSettings(orm, { mode: "managed", mail });
+
+  await settings.save(OWNER, { source: "broccoli_mail_relay" }, ORIGIN);
+
+  expect(await settings.read(OWNER)).toEqual(SENT_BY_BROCCOLI);
+  expect(await settings.readMailer(OWNER)).toMatchObject({ sendsThroughBroccoli: true });
+  expect(mail.transports).toEqual([]);
+});
+
+test("sends no test email while Broccoli sends the email", async ({ orm, seed }) => {
+  await seed.assignment({ instanceCredential: MANAGED_INSTANCE_CREDENTIAL });
+  const mail = fakeMail();
+
+  await expect(
+    mailSettings(orm, { mode: "managed", mail }).sendTestEmail(OWNER),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  expect(mail.messages).toEqual([]);
+});
+
 test.for([EMPLOYEE, SETUP_HOLDER])(
   "refuses mail settings to anyone but the owner",
   async (ctx, { orm, seed }) => {
@@ -284,7 +384,7 @@ test("sends the test email to the owner through the saved SMTP server", async ({
   await mailSettings(orm, { mail }).sendTestEmail(OWNER);
 
   expect(mail.transports).toEqual([
-    { kind: "smtp_server", url: SMTP_URL, from: "broccoli@example.com" },
+    { kind: "smtp_server", url: SMTP_URL, from: "broccoli@example.com", requiresTls: false },
   ]);
   expect(mail.messages).toMatchObject([
     {
@@ -327,3 +427,4 @@ test.for([
 
 const SMTP_URL = "smtps://owner:password@smtp.example.com:465";
 const ORIGIN = "https://saved.example.com";
+const SENT_BY_BROCCOLI = { source: "broccoli_mail_relay", from: null, hasSecret: false };

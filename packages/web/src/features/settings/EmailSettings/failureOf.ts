@@ -38,5 +38,8 @@ function secretMessage(code: string, source: MailSource): MessageKey {
   if (code === "rejected") {
     return "settings.email.smtpRejected";
   }
+  if (code === "port_not_allowed") {
+    return "settings.email.smtpPortNotAllowed";
+  }
   return code === "required" ? "settings.email.smtpUrlRequired" : "settings.email.smtpUrlInvalid";
 }
