@@ -29,7 +29,7 @@ export interface SystemDependencies
   aiSettings: AiSettingsService;
   /** Its job reads queued receipts. */
   receiptReads: Pick<ReceiptReadService, "jobs">;
-  /** Its job stores the European Central Bank's daily rates. */
+  /** Its jobs store the European Central Bank's daily rates. */
   exchangeRates: Pick<ExchangeRatesService, "jobs">;
   mailSettings: MailSettingsService;
   drivingDistances: DrivingDistanceService;

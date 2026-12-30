@@ -143,6 +143,7 @@ async function startPublishing(
         broccoliAiUrl: null,
         resendApiUrl: "https://example.com",
         googleRoutesUrl: "https://example.com",
+        ecbHistoryUrl: null,
         openRouter: { url: "https://example.com", key: null },
         releaseCapability: {
           transact: core.transact,

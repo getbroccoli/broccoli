@@ -88,6 +88,7 @@ async function composedModule(databaseUrl: string, orm: Orm) {
       openRouter: { url: "https://example.com", key: null },
       resendApiUrl: "https://example.com",
       googleRoutesUrl: "https://example.com",
+      ecbHistoryUrl: null,
     },
   );
   return { ...given!, transact };

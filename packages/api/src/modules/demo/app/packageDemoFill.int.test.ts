@@ -287,6 +287,7 @@ async function sampleProfileBuild(databaseUrl: string, orm: Orm, returned: unkno
       openRouter: { url: "https://example.com", key: null },
       resendApiUrl: "https://example.com",
       googleRoutesUrl: "https://example.com",
+      ecbHistoryUrl: null,
     },
   );
   await database.migrate(build.migrations);

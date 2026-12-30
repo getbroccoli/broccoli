@@ -48,6 +48,8 @@ export interface TestBroccoliServerOptions {
   managed?: { instanceId: string; accountsUrl: string; mailRelayUrl?: string };
   /** Stands in for Google's Routes API. */
   googleRoutesUrl?: string;
+  /** Stands in for the European Central Bank's rate history; without it no job fetches rates. */
+  ecbHistoryUrl?: string | null;
   sandbox?: {
     slot?: "AGENT";
     sandboxId: string;
@@ -95,6 +97,7 @@ export async function startTestBroccoliServer(
     broccoliAiUrl = "http://127.0.0.1:9",
     resendApiUrl = "http://127.0.0.1:9",
     googleRoutesUrl = "http://127.0.0.1:9",
+    ecbHistoryUrl = null,
     slack = { relayUrl: "http://127.0.0.1:9", apiUrl: "http://127.0.0.1:9" },
   }: TestBroccoliServerOptions = {},
 ): Promise<RunningServer> {
@@ -148,6 +151,7 @@ export async function startTestBroccoliServer(
         broccoliAiUrl: sandbox ? null : broccoliAiUrl,
         resendApiUrl,
         googleRoutesUrl,
+        ecbHistoryUrl,
         slack: sandbox ? null : slack,
         openRouter: {
           url: decisionsUrl,

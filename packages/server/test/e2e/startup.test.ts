@@ -148,6 +148,20 @@ test("opens HTTP only after supervised jobs gain admission", async ({ databaseUr
   }
 });
 
+test("is ready with both exchange rate jobs scheduled while the ECB is unreachable", async ({
+  databaseUrl,
+  orm,
+}) => {
+  const startup = startTestBroccoliServer(databaseUrl, { ecbHistoryUrl: "http://127.0.0.1:9" });
+  stopAfterTest(startup);
+
+  expect(await waitForStartup(await startup)).toEqual(READY);
+  const { rows } = await orm.execute(
+    sql`select name from pgboss.schedule where name like 'exchangeRates.%' order by name`,
+  );
+  expect(rows).toEqual([{ name: "exchangeRates.fetchDaily" }, { name: "exchangeRates.fillEmpty" }]);
+});
+
 it("starts listening once the database comes up", async () => {
   const database = await emptyDatabase();
   const firstConnection = Promise.withResolvers<void>();
@@ -207,6 +221,7 @@ it("rejects startup and releases the pool and lock when Example migrations fail"
         broccoliAiUrl: unusedUrl,
         resendApiUrl: unusedUrl,
         googleRoutesUrl: unusedUrl,
+        ecbHistoryUrl: null,
         openRouter: { url: unusedUrl, key: null },
         slack: { apiUrl: unusedUrl, relayUrl: unusedUrl },
       });

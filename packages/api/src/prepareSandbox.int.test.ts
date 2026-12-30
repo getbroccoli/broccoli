@@ -74,6 +74,7 @@ test("a live copy fills only the package whose journal is new to the copy", asyn
       openRouter: { url: "https://example.com", key: null },
       resendApiUrl: "https://example.com",
       googleRoutesUrl: "https://example.com",
+      ecbHistoryUrl: null,
     },
   );
   await database.migrate(build.migrations);

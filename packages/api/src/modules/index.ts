@@ -147,7 +147,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
   const { orm, readIn } = createApprovalReadOrm(dependencies.orm);
   const core = { ...dependencies, orm };
   const { deployment, brandLookupUrl, slack, openRouter, broccoliAiUrl } = settings;
-  const { resendApiUrl, googleRoutesUrl } = settings;
+  const { resendApiUrl, googleRoutesUrl, ecbHistoryUrl } = settings;
   // Built once: the Slack module serves it and the import reads Slack through it.
   const slackConnection = createSlack({ ...core, mode: deployment.mode, slack });
   const aiSettings = createAiSettingsService({ ...core, deployment, openRouter, broccoliAiUrl });
@@ -219,6 +219,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
   const exchangeRateService = createExchangeRatesService({
     orm: core.orm,
     logger: core.logger,
+    ecbHistoryUrl,
     fetchDailyRates: (url) => fetchBytes(url, { timeoutMs: 20_000, maxBytes: ECB_HISTORY_BYTES }),
   });
   const drivingDistances = createDrivingDistanceService({ ...core, deployment, googleRoutesUrl });

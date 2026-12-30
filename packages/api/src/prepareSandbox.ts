@@ -210,6 +210,7 @@ function sandboxSettings(release: string, modules: readonly OptionalModule[]): M
     broccoliAiUrl: null,
     resendApiUrl: UNREACHED,
     googleRoutesUrl: UNREACHED,
+    ecbHistoryUrl: null,
     modules: [...modules],
     release,
   };

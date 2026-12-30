@@ -29,6 +29,7 @@ export async function startModulesServer(databaseUrl: string, dataDir: string) {
         broccoliAiUrl: null,
         resendApiUrl: "https://example.com",
         googleRoutesUrl: "https://example.com",
+        ecbHistoryUrl: null,
         openRouter: { url: "https://example.com", key: null },
       });
     },

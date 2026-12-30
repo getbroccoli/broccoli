@@ -39,6 +39,7 @@ try {
       broccoliAiUrl: env.broccoliAiUrl,
       resendApiUrl: "https://api.resend.com",
       googleRoutesUrl: "https://routes.googleapis.com",
+      ecbHistoryUrl: null,
       release: "qa",
       modules: [{ definition: timeOffModule, migrations: timeOffMigrations }, ...loaded.modules],
     });

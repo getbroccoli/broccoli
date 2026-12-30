@@ -124,8 +124,7 @@ export async function startApplication(entryUrl: string) {
           : { relayUrl: env.slackRelayUrl, apiUrl: "https://slack.com/api" },
       openRouter: { url: "https://openrouter.ai/api", key: env.openRouterKey },
       broccoliAiUrl: env.broccoliAiUrl,
-      resendApiUrl: "https://api.resend.com",
-      googleRoutesUrl: "https://routes.googleapis.com",
+      ...outsideServiceUrls(deployment.mode),
       modules: loaded.modules,
       catalogue: loaded.catalogue,
       sandboxes: sandboxSlots?.sandboxes(core),
@@ -189,6 +188,17 @@ export async function startApplication(entryUrl: string) {
       logger.warn("Live module package staging could not be removed");
     }
   }
+}
+
+function outsideServiceUrls(mode: ReturnType<typeof loadEnv>["deployment"]["mode"]) {
+  return {
+    resendApiUrl: "https://api.resend.com",
+    googleRoutesUrl: "https://routes.googleapis.com",
+    ecbHistoryUrl:
+      mode === "sandbox"
+        ? null
+        : "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml",
+  };
 }
 
 async function stopOnFailedSandboxStart(

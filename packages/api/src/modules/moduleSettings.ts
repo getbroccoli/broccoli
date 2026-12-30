@@ -18,6 +18,8 @@ export interface ModuleSettings {
   resendApiUrl: string;
   /** Google's Routes API, for driving distances with an admin's own key. */
   googleRoutesUrl: string;
+  /** The European Central Bank's 90-day rate history. Null in a sandbox, which reaches no integration. */
+  ecbHistoryUrl: string | null;
   /** The modules this build runs, of those it may leave out. */
   modules: readonly OptionalModule[];
   /** Every optional module this instance could run, those left out too; `modules` when absent. */

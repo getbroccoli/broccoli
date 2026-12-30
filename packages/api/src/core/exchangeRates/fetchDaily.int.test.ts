@@ -1,5 +1,6 @@
 import type { Orm } from "@getbroccoli/sdk/db";
 import { sql } from "drizzle-orm";
+import { vi } from "vitest";
 
 import { createLogger, EMPLOYEE, expect, test } from "#test/support";
 
@@ -46,6 +47,20 @@ test("schedules the daily ECB fetch for weekday evenings in London", ({ orm }) =
   });
 });
 
+test("schedules the check for an empty history every five minutes", ({ orm }) => {
+  const service = exchangeRatesService(orm);
+
+  expect(service.jobs["exchangeRates.fillEmpty"]?.schedule).toMatchObject({
+    cron: "*/5 * * * *",
+  });
+});
+
+test("has no exchange rate jobs without an ECB address", ({ orm }) => {
+  const service = exchangeRatesService(orm, { ecbHistoryUrl: null });
+
+  expect(service.jobs).toEqual({});
+});
+
 test("says exchange rates are unavailable while the table is empty", async ({ orm }) => {
   const service = exchangeRatesService(orm);
 
@@ -56,9 +71,11 @@ test("stores only valid USD, GBP and JPY rows for both days from the ECB history
   orm,
 }) => {
   const fetched: string[] = [];
-  const service = exchangeRatesService(orm, (url) => {
-    fetched.push(url.toString());
-    return Promise.resolve(Buffer.from(FIXTURE_XML));
+  const service = exchangeRatesService(orm, {
+    fetchDailyRates: (url) => {
+      fetched.push(url.toString());
+      return Promise.resolve(Buffer.from(FIXTURE_XML));
+    },
   });
 
   await service.jobs["exchangeRates.fetchDaily"]!.run({});
@@ -94,7 +111,9 @@ test("leaves the table alone and rejects when the fetch throws", async ({ orm })
   await orm.execute(
     sql`insert into exchange_rates (currency, date, per_eur) values ('GBP', '2026-12-08', '0.5000000000')`,
   );
-  const service = exchangeRatesService(orm, () => Promise.reject(new Error("offline")));
+  const service = exchangeRatesService(orm, {
+    fetchDailyRates: () => Promise.reject(new Error("offline")),
+  });
 
   await expect(service.jobs["exchangeRates.fetchDaily"]!.run({})).rejects.toThrow();
   expect(await readRates(orm)).toEqual([
@@ -136,17 +155,78 @@ test("keeps an existing day's rate when the fetched history disagrees", async ({
   ]);
 });
 
+test("fills an empty history from the ECB address it is given", async ({ orm }) => {
+  const ecbHistoryUrl = "https://ecb.example.com/history.xml";
+  const fetchDailyRates = vi.fn(answerWith(FIXTURE_XML));
+  const service = exchangeRatesService(orm, { ecbHistoryUrl, fetchDailyRates });
+
+  await service.jobs["exchangeRates.fillEmpty"]!.run({});
+
+  expect(await readRates(orm)).toEqual(EXPECTED_ROWS);
+  expect(fetchDailyRates.mock.calls).toEqual([[new URL(ecbHistoryUrl)]]);
+});
+
+test("asks the ECB for nothing while the history has a rate", async ({ orm }) => {
+  await orm.execute(
+    sql`insert into exchange_rates (currency, date, per_eur) values ('USD', '2026-12-08', '1.0500000000')`,
+  );
+  const fetchDailyRates = vi.fn(answerWith(FIXTURE_XML));
+  const service = exchangeRatesService(orm, { fetchDailyRates });
+
+  await service.jobs["exchangeRates.fillEmpty"]!.run({});
+
+  expect(fetchDailyRates).not.toHaveBeenCalled();
+});
+
+test.for<[string, FetchDailyRates]>([
+  ["failed", () => Promise.reject(new Error("offline"))],
+  ["missing", () => Promise.resolve(null)],
+  ["cut-off", answerWith(FIXTURE_XML.slice(0, FIXTURE_XML.indexOf("</gesmes:Envelope>")))],
+])("fills an empty history on the run after a %s answer", async ([, fetchDailyRates], { orm }) => {
+  const duringOutage = exchangeRatesService(orm, { fetchDailyRates });
+  await expect(duringOutage.jobs["exchangeRates.fillEmpty"]!.run({})).rejects.toThrow();
+  expect(await readRates(orm)).toEqual([]);
+
+  await exchangeRatesService(orm).jobs["exchangeRates.fillEmpty"]!.run({});
+
+  expect(await readRates(orm)).toEqual(EXPECTED_ROWS);
+});
+
+test("the daily fetch adds only newer days to a filled history", async ({ orm }) => {
+  await exchangeRatesService(orm).jobs["exchangeRates.fillEmpty"]!.run({});
+  const nextDay = exchangeRatesService(orm, {
+    fetchDailyRates: answerWith(`<Envelope><Cube>
+      <Cube time="2026-12-10"><Cube currency="GBP" rate="0.8800000000"/></Cube>
+      <Cube time="2026-12-09"><Cube currency="GBP" rate="0.5000000000"/></Cube>
+    </Cube></Envelope>`),
+  });
+
+  await nextDay.jobs["exchangeRates.fetchDaily"]!.run({});
+
+  expect((await readRates(orm)).filter(({ currency }) => currency === "GBP")).toEqual([
+    { currency: "GBP", date: "2026-12-08", per_eur: "0.8624000000" },
+    { currency: "GBP", date: "2026-12-09", per_eur: "0.8700000000" },
+    { currency: "GBP", date: "2026-12-10", per_eur: "0.8800000000" },
+  ]);
+});
+
 type FetchDailyRates = (url: URL) => Promise<Buffer | null>;
 
 function exchangeRatesService(
   orm: Orm,
-  fetchDailyRates: FetchDailyRates = () => Promise.resolve(Buffer.from(FIXTURE_XML)),
+  options: { ecbHistoryUrl?: string | null; fetchDailyRates?: FetchDailyRates } = {},
 ) {
   return createExchangeRatesService({
     orm,
     logger: createLogger("silent"),
-    fetchDailyRates,
+    ecbHistoryUrl: ECB_URL,
+    fetchDailyRates: answerWith(FIXTURE_XML),
+    ...options,
   });
+}
+
+function answerWith(xml: string): FetchDailyRates {
+  return () => Promise.resolve(Buffer.from(xml));
 }
 
 async function readRates(orm: Orm) {

@@ -110,6 +110,7 @@ export function expensesServices(
     exchangeRates: createExchangeRatesService({
       orm,
       logger: createLogger("silent"),
+      ecbHistoryUrl: null,
       fetchDailyRates: () => Promise.resolve(null),
     }),
   };

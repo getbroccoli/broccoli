@@ -1,7 +1,7 @@
 import type { Logger } from "@getbroccoli/sdk";
 import { type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 import type { ExchangeRate, ExchangeRates } from "@getbroccoli/sdk/exchangeRates";
-import type { JobHandlers } from "@getbroccoli/sdk/jobs";
+import type { JobHandlers, JobName } from "@getbroccoli/sdk/jobs";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 import { sql } from "drizzle-orm";
 
@@ -11,10 +11,7 @@ import { parseEcbHistory, type ParsedEuroRate, rateFor as rateFromRows } from ".
 /** What `exchangeRates.fetchDaily` carries. The schedule sends an empty payload. */
 export type FetchDailyRatesJob = Record<never, never>;
 
-const JOB = "exchangeRates.fetchDaily" as const;
-const ECB_HISTORY = new URL("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml");
-
-/** The exchange-rate handle and the job that fills it. */
+/** The exchange-rate handle and the jobs that fill it. */
 export interface ExchangeRatesService extends ExchangeRates {
   jobs: JobHandlers;
 }
@@ -23,43 +20,58 @@ export interface ExchangeRatesService extends ExchangeRates {
 export interface ExchangeRatesDependencies {
   orm: Orm;
   logger: Logger;
+  /** Null where the ECB is out of reach, as in a sandbox: no job fetches then. */
+  ecbHistoryUrl: string | null;
   fetchDailyRates: (url: URL) => Promise<Buffer | null>;
 }
 
 /** Reads stored euro rates and stores new days from the European Central Bank. Never updates a stored day. */
-export function createExchangeRatesService({
-  orm,
-  logger,
-  fetchDailyRates,
-}: ExchangeRatesDependencies): ExchangeRatesService {
+export function createExchangeRatesService(
+  dependencies: ExchangeRatesDependencies,
+): ExchangeRatesService {
+  const { orm, ecbHistoryUrl } = dependencies;
   return {
     rateFor: (tx, input) => readRate(tx, input),
     available: async (ctx) => {
       requireSignedIn(ctx);
       return tableHasRates(orm);
     },
-    jobs: {
-      [JOB]: {
-        run: () => fetchAndStore({ orm, logger, fetchDailyRates }),
-        onFailed: () => {
-          logFetch(logger, "failed", 0);
-          return Promise.resolve();
-        },
-        schedule: { cron: "0 17 * * 1-5", timeZone: "Europe/London", payload: {} },
+    jobs: ecbHistoryUrl === null ? {} : fetchJobs(dependencies, new URL(ecbHistoryUrl)),
+  };
+}
+
+const FETCH_DAILY = "exchangeRates.fetchDaily" as const;
+const FILL_EMPTY = "exchangeRates.fillEmpty" as const;
+
+function fetchJobs(dependencies: ExchangeRatesDependencies, ecbHistory: URL): JobHandlers {
+  const { orm, logger } = dependencies;
+  return {
+    [FETCH_DAILY]: {
+      run: () => fetchAndStore(dependencies, ecbHistory, FETCH_DAILY),
+      onFailed: () => logFailedFetch(logger, FETCH_DAILY),
+      schedule: { cron: "0 17 * * 1-5", timeZone: "Europe/London", payload: {} },
+    },
+    // A new schedule does not run at start, so a fresh install would wait for the next weekday evening.
+    [FILL_EMPTY]: {
+      run: async () => {
+        if (await tableHasRates(orm)) return;
+        await fetchAndStore(dependencies, ecbHistory, FILL_EMPTY);
       },
+      onFailed: () => logFailedFetch(logger, FILL_EMPTY),
+      schedule: { cron: "*/5 * * * *", timeZone: "Europe/London", payload: {} },
     },
   };
 }
 
-async function fetchAndStore({
-  orm,
-  logger,
-  fetchDailyRates,
-}: ExchangeRatesDependencies): Promise<void> {
-  const body = await fetchDailyRates(ECB_HISTORY);
+async function fetchAndStore(
+  { orm, logger, fetchDailyRates }: ExchangeRatesDependencies,
+  ecbHistory: URL,
+  jobName: JobName,
+): Promise<void> {
+  const body = await fetchDailyRates(ecbHistory);
   if (!body) throw new Error("ECB history is missing");
   const dayCount = await storeNewDays(orm, parseEcbHistory(body.toString("utf8")));
-  logFetch(logger, dayCount === 0 ? "unchanged" : "stored", dayCount);
+  logFetch(logger, jobName, dayCount === 0 ? "unchanged" : "stored", dayCount);
 }
 
 async function storeNewDays(orm: Orm, parsed: readonly ParsedEuroRate[]): Promise<number> {
@@ -103,10 +115,16 @@ function requireSignedIn(ctx: SecurityContext): void {
   if (!ctx.user && !ctx.isSystem) ctx.requireSystem();
 }
 
+function logFailedFetch(logger: Logger, jobName: JobName): Promise<void> {
+  logFetch(logger, jobName, "failed", 0);
+  return Promise.resolve();
+}
+
 function logFetch(
   logger: Logger,
+  jobName: JobName,
   outcome: "stored" | "unchanged" | "failed",
   dayCount: number,
 ): void {
-  logger.info({ jobName: JOB, outcome, dayCount }, "Fetched exchange rates");
+  logger.info({ jobName, outcome, dayCount }, "Fetched exchange rates");
 }
