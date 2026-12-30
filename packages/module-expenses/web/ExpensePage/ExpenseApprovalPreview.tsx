@@ -33,6 +33,7 @@ export function ExpenseApprovalPreview({ recordId }: ApprovalPreviewProps) {
   }
   return (
     <figure className="flex min-w-0 flex-col gap-3">
+      {mileage && <ApprovedJourney mileage={mileage} />}
       <ReceiptPreview
         expenseId={recordId}
         highlights={data?.expense?.receiptHighlights ?? []}

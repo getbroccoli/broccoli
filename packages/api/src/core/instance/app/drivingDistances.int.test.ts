@@ -88,6 +88,30 @@ test("saves no key while Google gives no answer", async ({ orm }) => {
   expect(await service.readGoogleMaps(OWNER)).toEqual({ hasKey: false });
 });
 
+test("saves no key when the sample route has no distance", async ({ orm }) => {
+  const google = await startFakeGoogleMaps();
+  const service = drivingDistances(orm, { url: google.url });
+  google.answer = { status: 200, body: { geocodingResults: { origin: {}, destination: {} } } };
+
+  await expect(service.saveGoogleMapsKey(OWNER, KEY)).rejects.toMatchObject({
+    code: "UNAVAILABLE",
+  });
+  expect(await service.readGoogleMaps(OWNER)).toEqual({ hasKey: false });
+});
+
+test("asks Google at most 200 times a day for one person", async ({ orm }) => {
+  const google = await startFakeGoogleMaps();
+  const service = drivingDistances(orm, { url: google.url });
+  await service.saveGoogleMapsKey(OWNER, KEY);
+  google.requests.length = 0;
+
+  await Promise.all(Array.from({ length: 200 }, () => service.between(EMPLOYEE, ROUTE)));
+
+  expect(await service.between(EMPLOYEE, ROUTE)).toEqual({ status: "unavailable" });
+  expect(google.requests).toHaveLength(200);
+  expect(await service.between(OWNER, ROUTE)).toMatchObject({ status: "found" });
+});
+
 test.for([
   ["", "required"],
   ["key with spaces", "rejected"],

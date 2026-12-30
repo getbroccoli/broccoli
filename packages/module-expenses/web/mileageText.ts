@@ -65,7 +65,8 @@ export function claimedMilesText(
 ): string | null {
   if (status !== "DISTANCE_FOUND" || miles === null) return null;
   const found = journeyMiles(miles, claimed.returnJourney);
-  if (Math.abs(Number(found) - Number(claimed.miles)) < 1) return null;
+  // In whole tenths, as 32.8 - 31.8 is just under 1.
+  if (Math.abs(tenths(found) - tenths(claimed.miles)) < 10) return null;
   return t("mileage.distance.claimed", {
     miles: milesLabel(found),
     claimed: milesLabel(claimed.miles),
@@ -84,6 +85,10 @@ export function mapsUrl({ origin, destination, vehicle }: Journey): string {
 /** One-way miles with one decimal, doubled for a return journey. */
 function journeyMiles(oneWay: string, returnJourney: boolean): string {
   return returnJourney ? (Number(oneWay) * 2).toFixed(1) : oneWay;
+}
+
+function tenths(miles: string): number {
+  return Math.round(Number(miles) * 10);
 }
 
 /** How full the higher-rate bar is, from the miles this journey would reach. */

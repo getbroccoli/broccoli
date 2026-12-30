@@ -21,6 +21,7 @@ export function MileageFields({ values, onChange, disabled }: Props) {
   const set = (change: Partial<MileageValues>) => onChange({ ...values, ...change });
   const eachWay = values.returnJourney ? eachWayMiles(values.miles) : null;
   const { sendsAddresses, loading, distance, lookUp } = useDrivingDistance(values);
+  const hasBothAddresses = values.origin.trim() !== "" && values.destination.trim() !== "";
   const passengersLocked = disabled || values.vehicle !== "CAR_OR_VAN";
 
   return (
@@ -48,6 +49,7 @@ export function MileageFields({ values, onChange, disabled }: Props) {
         />
       </Field>
       {sendsAddresses && !disabled && <AddressesSent />}
+      {hasBothAddresses && <MapsLink journey={values} />}
       <div className="flex items-center gap-3">
         <Switch
           id="mileage-return"
@@ -80,15 +82,14 @@ export function MileageFields({ values, onChange, disabled }: Props) {
             {t("mileage.eachWay", { miles: eachWay })}
           </p>
         )}
-        {/* One row, so the status showing up on blur moves nothing from under the click that caused it. */}
-        <div className="flex items-start justify-between gap-3">
-          <p role="status" className="min-w-0 text-sm">
+        {/* Keeps its line before it speaks, so an answer on blur moves nothing from under the click that caused it. */}
+        {sendsAddresses && hasBothAddresses && (
+          <p role="status" className="min-h-5 text-sm">
             {loading
               ? t("mileage.distance.loading")
               : distance && drivingDistanceText(distance, values.returnJourney)}
           </p>
-          {values.origin.trim() && values.destination.trim() && <MapsLink journey={values} />}
-        </div>
+        )}
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="mileage-vehicle" label={t("mileage.vehicle")}>

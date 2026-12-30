@@ -10,7 +10,7 @@ export function MapsLink({ journey }: { journey: Journey }) {
       href={mapsUrl(journey)}
       target="_blank"
       rel="noreferrer"
-      className="flex w-fit shrink-0 items-center gap-1 text-sm underline underline-offset-2"
+      className="flex w-fit items-center gap-1 text-sm underline underline-offset-2"
     >
       {t("mileage.checkOnMaps")}
       <ArrowSquareOut aria-hidden className="size-4" />

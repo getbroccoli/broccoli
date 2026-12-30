@@ -161,7 +161,7 @@ export const settingsEn = {
   "settings.email.loadFailed": "The email settings could not be loaded.",
   "settings.googleMaps.title": "Google Maps",
   "settings.googleMaps.description":
-    "Work out mileage from the addresses. Google charges your Google Cloud account for lookups above its free monthly amount.",
+    "Show Google’s driving distance on mileage expenses. The From and To addresses are sent to Google, which charges your Google Cloud account for lookups above its free monthly amount.",
   "settings.googleMaps.stepRoutesApi": "In Google Cloud, turn on the Routes API and billing.",
   "settings.googleMaps.stepKey": "Create an API key limited to the Routes API.",
   "settings.googleMaps.stepQuota": "Set a daily quota there to limit what Google can charge.",
@@ -171,6 +171,9 @@ export const settingsEn = {
   "settings.googleMaps.keySaved": "Key saved",
   "settings.googleMaps.replace": "Replace",
   "settings.googleMaps.remove": "Remove key",
+  "settings.googleMaps.removeTitle": "Remove the Google Maps key?",
+  "settings.googleMaps.removeDetail":
+    "Mileage expenses stop showing Google’s distance. Broccoli can’t show the key again.",
   "settings.googleMaps.cancel": "Cancel",
   "settings.googleMaps.checkAndSave": "Check and save",
   "settings.googleMaps.checking": "Checking…",

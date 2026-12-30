@@ -11,10 +11,13 @@ import {
 import { useClearCacheForAccess } from "@/apollo";
 import { type MessageKey, t } from "@/i18n";
 
+import { RemoveKeyDialog } from "./RemoveKeyDialog";
+
 /** The key field; saving first asks Google for a sample route with the key. */
 export function GoogleMapsForm({ hasKey }: { hasKey: boolean }) {
   // What is typed; null keeps the saved key, and Replace starts typing.
   const [newKey, setNewKey] = useState<string | null>(null);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
   const clearCacheForAccess = useClearCacheForAccess();
   const [save, saved] = usePayloadMutation(SaveGoogleMapsKeyDocument);
   const [remove, removed] = usePayloadMutation(RemoveGoogleMapsKeyDocument);
@@ -30,6 +33,7 @@ export function GoogleMapsForm({ hasKey }: { hasKey: boolean }) {
     try {
       await change();
       setNewKey(null);
+      setConfirmingRemove(false);
       toast.success(t(message));
       // Mileage forms keep whether distances were available under the old key.
       await clearCacheForAccess();
@@ -62,18 +66,16 @@ export function GoogleMapsForm({ hasKey }: { hasKey: boolean }) {
           error={saveFailure ? t(saveFailure) : undefined}
         />
       </fieldset>
-      {(removed.payloadError || removed.error) && (
-        <p role="alert" className="text-sm text-destructive">
-          {t("settings.googleMaps.removeFailed")}
-        </p>
-      )}
       <div className="flex flex-wrap items-start gap-3">
         {keepsKey ? (
           <Button
             type="button"
             variant="outline"
             disabled={busy}
-            onClick={() => void finish(() => remove(), "settings.googleMaps.removed")}
+            onClick={() => {
+              removed.reset();
+              setConfirmingRemove(true);
+            }}
           >
             {t("settings.googleMaps.remove")}
           </Button>
@@ -100,6 +102,13 @@ export function GoogleMapsForm({ hasKey }: { hasKey: boolean }) {
           </>
         )}
       </div>
+      <RemoveKeyDialog
+        open={confirmingRemove}
+        loading={removed.loading}
+        failed={Boolean(removed.payloadError || removed.error)}
+        onOpenChange={setConfirmingRemove}
+        onRemove={() => void finish(() => remove(), "settings.googleMaps.removed")}
+      />
     </form>
   );
 }

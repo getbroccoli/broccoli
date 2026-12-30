@@ -55,8 +55,15 @@ it("shows the approver Google's miles when the claimed ones differ by a mile or 
   const claimed = (miles: string) => claimedMilesText(FOUND, { miles, returnJourney: true });
 
   expect(claimed("120.0")).toBe("Google Maps says 84.6 miles, claimed 120.");
-  expect(claimed("83.6")).toBe("Google Maps says 84.6 miles, claimed 83.6.");
   expect(claimed("85.5")).toBeNull();
+});
+
+it("counts a gap of exactly one mile", () => {
+  const found: DrivingDistance = { ...FOUND, miles: "32.8" };
+
+  expect(claimedMilesText(found, { miles: "31.8", returnJourney: false })).toBe(
+    "Google Maps says 32.8 miles, claimed 31.8.",
+  );
 });
 
 it.each([UNSURE, NO_ROUTE])("does not compare the claimed miles with $status", (distance) => {

@@ -15,6 +15,6 @@ A manual check of the Google Maps key a self-hosted workspace uses for driving d
 - [ ] Without internet access the page says "Couldn’t reach Google. Try again." and saves nothing.
 - [ ] A working key shows "Checking…", then "Google Maps key saved"; the field reads "Key saved" with Replace, and "Remove key" shows below. A reload never shows the key.
 - [ ] Replace opens an empty field; "Cancel" goes back to "Key saved". A refused new key leaves the old one working.
-- [ ] "Remove key" shows "Google Maps key removed", and mileage stops looking distances up.
+- [ ] "Remove key" asks first; "Cancel" keeps the key. Confirming shows "Google Maps key removed", and mileage stops looking distances up.
 - [ ] A managed workspace and a sandbox show no Google Maps tab. Opening the address there says the workspace doesn't need its own key.
 - [ ] An owner acting as someone else can't save or remove the key.

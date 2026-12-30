@@ -8,6 +8,7 @@ import type {
 } from "@getbroccoli/sdk/drivingDistances";
 import type { SecretBox } from "@getbroccoli/sdk/module";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
+import { MemoryStore } from "express-rate-limit";
 
 import type { Deployment } from "../../env";
 import {
@@ -31,6 +32,9 @@ export interface DrivingDistanceService extends DrivingDistances {
   removeGoogleMapsKey(ctx: SecurityContext): Promise<void>;
 }
 
+/** Keeps one person from using up the company's lookups, or running up the owner's Google bill. */
+const LOOKUPS_PER_PERSON_PER_DAY = 200;
+
 type Lookup = (route: DrivingRoute) => Promise<DrivingDistance>;
 
 export function createDrivingDistanceService({
@@ -47,6 +51,9 @@ export function createDrivingDistanceService({
   /** Google's Routes API, `https://routes.googleapis.com` in production. */
   googleRoutesUrl: string;
 }): DrivingDistanceService {
+  const lookups = new MemoryStore();
+  lookups.init({ windowMs: 24 * 60 * 60_000 } as Parameters<MemoryStore["init"]>[0]);
+
   const askGoogle = (key: string, route: DrivingRoute) =>
     lookUpWithGoogle({ url: googleRoutesUrl, key }, route);
 
@@ -87,14 +94,27 @@ export function createDrivingDistanceService({
       requireSignedIn(ctx);
       const lookup = await readLookup();
       if (!lookup) return { status: "unavailable" };
+      const userId = ctx.user?.userId;
+      if (userId && (await lookups.increment(userId)).totalHits > LOOKUPS_PER_PERSON_PER_DAY) {
+        logger.warn({ userId }, "Driving distance lookups limited");
+        return { status: "unavailable" };
+      }
+      const startedAt = Date.now();
       try {
         const distance = await lookup(route);
-        logger.info({ outcome: distance.status }, "Driving distance looked up");
+        logger.info(
+          { outcome: distance.status, durationMs: Date.now() - startedAt },
+          "Driving distance looked up",
+        );
         return distance;
       } catch (error) {
         if (!(error instanceof DrivingDistanceError)) throw error;
         logger.warn(
-          { httpStatus: error.status, keyRefusal: error.keyRefusal },
+          {
+            httpStatus: error.status,
+            keyRefusal: error.keyRefusal,
+            durationMs: Date.now() - startedAt,
+          },
           "Driving distance lookup failed",
         );
         return { status: "unavailable" };
@@ -115,7 +135,8 @@ export function createDrivingDistanceService({
       // Sent as a header, which takes no other characters.
       if (!/^[\x21-\x7e]+$/.test(key)) throw invalidInput([{ field: "key", code: "rejected" }]);
       try {
-        await askGoogle(key, SAMPLE_ROUTE);
+        const { status } = await askGoogle(key, SAMPLE_ROUTE);
+        if (status !== "found") throw new DrivingDistanceError(200);
       } catch (error) {
         if (!(error instanceof DrivingDistanceError)) throw error;
         const { status, keyRefusal } = error;

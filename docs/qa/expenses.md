@@ -40,14 +40,14 @@ A manual check of recording, claiming, approving and paying expenses against a d
 Needs a Google Maps key saved as in [Google Maps settings](google-maps-settings.md).
 
 - [ ] In New expense › Mileage, a line under the addresses says they are sent to Google Maps, with links to Google's terms and privacy policy. Without a key the line is absent.
-- [ ] Fill in From and To, then leave the field: "Working out the miles…", then "Google Maps says 84.6 miles." under Distance. The Distance field stays as you left it.
+- [ ] Fill in From and To, then leave the field: "Working out the miles…", then "Google Maps says 42.3 miles." under Distance. The Distance field stays as you left it.
 - [ ] "Return journey" doubles the number and adds "there and back" at once. Changing an address removes the number until you leave the field.
 - [ ] Type in To, then click "Return journey" straight from the field: the switch turns on with that first click.
 - [ ] An address Google can't find says which one and "Type the miles." With Google unreachable it says "Google Maps didn’t answer. Type the miles." Both times the expense saves and can be claimed.
 - [ ] A bicycle journey looks nothing up.
 - [ ] Opening a saved journey looks nothing up until an address changes.
 - [ ] "Check on Google Maps" shows once both addresses are filled, with or without a key, and opens the route in a new tab.
-- [ ] Claim more miles than Google gives: the manager's task reads "Google Maps says 84.6 miles, claimed 120." with "Check on Google Maps". Less than a mile apart, or without a key, only the link shows.
+- [ ] Claim 120 miles for the return journey: the manager's task reads "Google Maps says 84.6 miles, claimed 120." with "Check on Google Maps". Less than a mile apart, or without a key, only the link shows.
 
 ## Claim and approve
 
