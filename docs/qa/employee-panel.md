@@ -26,7 +26,7 @@ A manual check of opening a person from People, their tabs, editing them in plac
 - [ ] An End date before the Start date says "End date can’t be before the start date." under the field, and a Start date after the End date says "Start date can’t be after the end date."
 - [ ] A colleague of that person sees neither the End date row nor its history line; the person, the managers above them and whoever may edit it see both.
 - [ ] Choosing someone whose End date has passed as a manager says "<name> left on <date>." under Manager, and in the list's Set manager; someone still working their notice can be chosen.
-- [ ] The work email is edited in the Work email card at the top, which keeps its sign-in status and Invite button; an employee viewing their own panel sees it without a pencil.
+- [ ] The work email is edited in the Work email card at the top, which keeps its sign-in status and Invite button; an employee viewing their own panel sees it without a pencil. Clearing it saves for someone who does not sign in, and says "Enter a value." for someone who does.
 - [ ] Editing two fields marks each with a green bar; the bar at the bottom says "2 unsaved changes · <fields in panel order> · saved as one history entry".
 - [ ] Changing a field back to its saved value removes its mark; Escape inside a field reverts only that field; Cancel reverts everything and hides the bar.
 - [ ] "Add reason" turns into one optional field; Save with a reason adds one history line "updated 2 fields: …" with the reason and no cause label; expanding it shows each old → new value.

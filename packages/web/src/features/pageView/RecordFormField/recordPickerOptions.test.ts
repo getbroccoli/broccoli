@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { NO_RECORD_OPTION, recordOptionValueOf } from "../recordOptionValue";
+import { ADD_RECORD_OPTION, NO_RECORD_OPTION, recordOptionValueOf } from "../recordOptionValue";
 import { recordPickerOptions } from "./recordPickerOptions";
 
 it("keeps a closed link selected when the open records omit it", () => {
@@ -60,6 +60,12 @@ it("offers only search matches while typing", () => {
 
   expect(records).toEqual([other]);
   expect(active).toBe(recordOptionValueOf(other.id));
+});
+
+it("selects the row that adds a record when nothing matches the search", () => {
+  const { active } = recordPickerOptions([], { ...current, typing: true, adds: true });
+
+  expect(active).toBe(ADD_RECORD_OPTION);
 });
 
 const linked = { id: "linked", title: "Linked" };

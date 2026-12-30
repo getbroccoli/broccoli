@@ -2,7 +2,7 @@ import { invalidInput } from "@getbroccoli/sdk";
 import type { Transact } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { parseEmployeeField } from "../../employees";
+import { parseImportedField } from "../../employees";
 import {
   hasOpenFieldConflict,
   IMPORT_EMPLOYEE_FIELDS,
@@ -245,7 +245,7 @@ function typedValue(field: ImportEmployeeField, value: string): ValueChoice {
   if (field === "manager") {
     throw invalidInput([{ field: "value", code: "invalid" }]);
   }
-  const parsed = parseEmployeeField(field, value);
+  const parsed = parseImportedField(field, value);
   if ("code" in parsed) {
     throw invalidInput([{ field: "value", code: parsed.code }]);
   }

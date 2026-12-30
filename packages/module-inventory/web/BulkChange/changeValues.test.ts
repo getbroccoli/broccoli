@@ -7,10 +7,9 @@ const HOLDER = { id: "sam", firstName: "Sam", lastName: "Lee" };
 
 describe("missingFields", () => {
   it.each([
-    ["handOut", {}, ["holder", "conditionOut"]],
-    ["handOut", { holder: HOLDER, condition: "GOOD" }, []],
-    ["takeBack", {}, ["conditionIn"]],
-    ["takeBack", { condition: "WORN" }, []],
+    ["handOut", {}, ["holder"]],
+    ["handOut", { holder: HOLDER }, []],
+    ["takeBack", {}, []],
     ["setLocation", {}, ["location"]],
     ["setLocation", { location: "leeds" }, []],
   ] as const)("%s with %j still needs %j", (change, values, missing) => {

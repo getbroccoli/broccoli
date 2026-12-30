@@ -1,7 +1,7 @@
 import { useDeferredValue, useState } from "react";
 import { CaretDown } from "@phosphor-icons/react";
 import { useQuery } from "@getbroccoli/web-sdk/data";
-import { PersonLine, useViewer } from "@getbroccoli/web-sdk/people";
+import { PersonLine } from "@getbroccoli/web-sdk/people";
 import {
   Button,
   cn,
@@ -27,19 +27,17 @@ type Props = {
   onPick: (holder: NonNullable<ChangeValues["holder"]>) => void;
 };
 
-/** Picks who gets the assets, by name; never the viewer, who can't hand to themselves. */
+/** Picks who gets the assets, by name. */
 export function HolderPicker({ holder, onPick, ...field }: Props) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [highlighted, setHighlighted] = useState("");
   const search = useDeferredValue(text.trim());
-  const viewer = useViewer();
   const { data, previousData, loading } = useQuery(BulkChangePeopleDocument, {
     variables: { search: search || null },
     skip: !open,
   });
-  const found = (data ?? previousData)?.employees.edges.map(({ node }) => node) ?? [];
-  const people = found.filter((person) => person.id !== viewer.employee?.id);
+  const people = (data ?? previousData)?.employees.edges.map(({ node }) => node) ?? [];
   // The first match, unless another was highlighted, so Enter picks it once a search has answered.
   const active = people.some(({ id: personId }) => personId === highlighted)
     ? highlighted

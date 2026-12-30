@@ -6,6 +6,7 @@ import { DemoBanner } from "@/features/demo";
 import { LeftNav } from "./LeftNav";
 import { useFocusHeadingOnNavigation } from "./useFocusHeadingOnNavigation";
 import { useInSettings } from "./useInSettings";
+import { useScrollReturn } from "./useScrollReturn";
 
 type Props = {
   children: ReactNode;
@@ -17,8 +18,10 @@ type Props = {
  */
 export function AppShell({ children }: Props) {
   const main = useRef<HTMLElement>(null);
+  const page = useRef<HTMLDivElement>(null);
   const inSettings = useInSettings();
   useFocusHeadingOnNavigation(main);
+  useScrollReturn(page);
 
   return (
     <div className="flex h-full flex-col">
@@ -31,6 +34,7 @@ export function AppShell({ children }: Props) {
         <LeftNav />
         <main ref={main} className="flex min-h-0 min-w-0 flex-1 p-2 pt-0 md:p-3">
           <div
+            ref={page}
             data-page-scroll
             className={cn(
               "w-full scroll-pt-[var(--page-header-height,0px)] [@media(max-height:500px)]:scroll-pt-0 overflow-y-auto rounded-2xl border border-border bg-card transition-shadow duration-500 motion-reduce:transition-none",

@@ -208,7 +208,7 @@ function checkedPersonOf(
 function testedUserOf(person: CheckedPerson) {
   return {
     userId: person.employee.userId ?? "",
-    email: person.employee.email,
+    email: person.employee.email ?? "",
     isOwner: person.isOwner,
     permissionProfiles: person.profiles,
     employeeId: person.employee.id,

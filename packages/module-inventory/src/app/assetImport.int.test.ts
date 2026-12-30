@@ -24,7 +24,7 @@ test("imports 40 assets, 6 models and 12 holders in one go, and emails nobody", 
   for (const name of ["MacBook Pro 14", "iPhone 16", "Dell UltraSharp", "Office chair"]) {
     await create(manager, "inventory.Model", { name, category: CATEGORY.OTHER });
   }
-  const sheet = catalogueSheet(holders.map(({ email }) => email));
+  const sheet = catalogueSheet(holders.map(({ email }) => email!));
 
   const file = await imports.readFile(manager, ASSET_TYPE, bytes(sheet));
   const reviewed = await imports.review(manager, ASSET_TYPE, file);

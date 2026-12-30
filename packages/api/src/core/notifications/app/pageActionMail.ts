@@ -149,7 +149,7 @@ async function requireJoinedRecipients(
     if (!parseUuid(employeeId)) throw new ApplicationError("NOT_FOUND", "There is no such person.");
     const person = await people.readRecipient(employeeId);
     if (!person) throw new ApplicationError("NOT_FOUND", "There is no such person.");
-    if (!person.joined) throw new ApplicationError("CONFLICT", "This person has not joined.");
+    if (!person.email) throw new ApplicationError("CONFLICT", "This person has not joined.");
   }
 }
 

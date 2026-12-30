@@ -25,12 +25,12 @@ export interface HoldingActionDependencies {
   logger?: Logger;
 }
 
-/** Whom assets go to, since when, until when for a loan, and in what condition. */
+/** Whom assets go to, since when, until when for a loan, and in what condition when known. */
 export type HandOver = {
   holder: string;
   from?: string | null;
   returnBy?: string | null;
-  conditionOut: AssetCondition;
+  conditionOut?: AssetCondition | null;
 };
 
 export async function handOut(
@@ -62,7 +62,7 @@ export async function handOutAssets(
     assets.map(({ locationId }) => locationId),
   );
   if (!names.has(holder)) throw new ApplicationError("NOT_FOUND", "There is no such person.");
-  requireHandOut(ctx, { holder, from, returnBy });
+  requireHandOut({ from, returnBy });
   const since = from ?? todayInLondon();
   await requireAfterLastHolder(tx, assets, since);
   const holdings = await assign(records, ctx, tx, assets, names, {
@@ -89,7 +89,12 @@ export async function assign(
     since,
     returnBy,
     conditionOut,
-  }: { holder: string; since: string; returnBy: string | null; conditionOut: AssetCondition },
+  }: {
+    holder: string;
+    since: string;
+    returnBy: string | null;
+    conditionOut?: AssetCondition | null;
+  },
 ): Promise<Holding[]> {
   const holdings = await openingHoldings(() =>
     holdingRepository(tx).insert(
@@ -114,7 +119,7 @@ export async function assign(
       returnBy,
       reservedForId: null,
       reservedFrom: null,
-      condition: conditionOut,
+      ...(conditionOut && { condition: conditionOut }),
       locationId: null,
     },
   });

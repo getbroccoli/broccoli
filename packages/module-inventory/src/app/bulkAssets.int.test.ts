@@ -108,19 +108,13 @@ test("takes back what several people hold and sends each one email", async ({ or
   expect(mail).toHaveLength(2);
 });
 
-test("leaves out what the manager holds from taking back", async ({ orm, seed }) => {
+test("takes back what the manager holds themselves, without a condition", async ({ orm, seed }) => {
   const { call, as, held, mia } = await fourAssets(orm, seed);
   const miaManager = await as("inventory.MANAGER", mia.id);
 
-  const result = await call(miaManager, "inventory.takeBackAssets", {
-    assetIds: [held.id],
-    conditionIn: "GOOD",
-  });
+  const result = await call(miaManager, "inventory.takeBackAssets", { assetIds: [held.id] });
 
-  expect(result).toMatchObject({
-    changed: 0,
-    message: "Nothing was taken back. 1 left out: 1 held by you.",
-  });
+  expect(result).toMatchObject({ changed: 1 });
 });
 
 test("moves the assets nobody holds, with a history line each", async ({ orm, seed }) => {

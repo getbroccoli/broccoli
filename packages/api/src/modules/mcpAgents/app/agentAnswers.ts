@@ -17,7 +17,7 @@ export interface Person {
   id: string;
   firstName: string;
   lastName: string;
-  email: string;
+  email: string | null;
   jobTitle: string | null;
 }
 

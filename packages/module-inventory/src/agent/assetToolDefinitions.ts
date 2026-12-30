@@ -9,7 +9,7 @@ const ASSET = z.object({
   model: NAMED,
   category: NAMED,
   status: z.string(),
-  condition: z.string(),
+  condition: z.string().nullable(),
   serialNumber: z.string().nullable(),
   holder: NAMED.nullable(),
   holderSince: z.string().nullable(),

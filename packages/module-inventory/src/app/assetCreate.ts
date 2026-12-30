@@ -59,7 +59,7 @@ interface AssetDraft {
   model?: string;
   tag?: string;
   serialNumber?: string;
-  condition: AssetCondition;
+  condition?: AssetCondition;
   holder?: string;
   holderSince?: string;
   returnBy?: string;
@@ -87,7 +87,7 @@ async function rowRefusals(
   const seenTags = new Set<string>();
   const seenDevices = new Set<string>();
   return rows.map((row) => {
-    const refusal = holderRefusal(ctx, row, handsOut);
+    const refusal = holderRefusal(row, handsOut);
     if (refusal) return refusal;
     const { tag, serialNumber } = row;
     const tagKey = tag?.toLowerCase();
@@ -114,7 +114,6 @@ async function rowRefusals(
 }
 
 function holderRefusal(
-  ctx: SecurityContext,
   { holder, holderSince, returnBy, location }: AssetDraft,
   handsOut: boolean,
 ): ApplicationError | null {
@@ -133,7 +132,7 @@ function holderRefusal(
   if (holderSince && holderSince > todayInLondon()) {
     return fieldRefusal("holderSince", "Since can't be after today.");
   }
-  const refusal = handOutRefusal(ctx, { holder, from: holderSince, returnBy });
+  const refusal = handOutRefusal({ from: holderSince, returnBy });
   if (refusal) return refusal;
   return handsOut
     ? null

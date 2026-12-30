@@ -9,13 +9,13 @@ import { lockedAsset } from "./assetActions";
 import { conditionWord } from "./assetFields";
 import type { HoldingActionDependencies } from "./handOut";
 import { notifyHolder, TAKEN_BACK_EMAIL } from "./holdingEmails";
-import { fieldRefusal, isCaller, requireNotLater, shortDay } from "./holdingRules";
+import { fieldRefusal, requireNotLater, shortDay } from "./holdingRules";
 import { namesOf } from "./namesOf";
 import { changeAssets, keptAtKnownLocation } from "./changeAssets";
 
-/** How a holding ends: back in stock in a condition, perhaps at a location, or lost. */
+/** How a holding ends: back in stock, perhaps in a known condition and at a location, or lost. */
 export type Ending = { until?: string | null } & (
-  | { outcome: "RETURNED"; conditionIn: AssetCondition; location?: string | null }
+  | { outcome: "RETURNED"; conditionIn?: AssetCondition | null; location?: string | null }
   | { outcome: "LOST" }
 );
 
@@ -29,15 +29,12 @@ export async function takeBack(
   if (asset.status !== "ASSIGNED") {
     throw new ApplicationError("CONFLICT", "This asset isn't handed out.");
   }
-  if (asset.holderId && isCaller(ctx, asset.holderId)) {
-    throw new ApplicationError("CONFLICT", "You can't take an asset back from yourself.");
-  }
   await takeBackAssets(dependencies, ctx, tx, [asset], ending);
 }
 
 /**
- * Takes back these locked assigned assets, which the caller may manage and doesn't hold; each
- * person who held some gets one email.
+ * Takes back these locked assigned assets, which the caller may manage; each person who held
+ * some gets one email.
  */
 export async function takeBackAssets(
   { records, employees, notifications, logger }: HoldingActionDependencies,
@@ -75,7 +72,7 @@ export async function takeBackAssets(
           holderId: null,
           holderSince: null,
           returnBy: null,
-          ...(returned && { condition: returned.conditionIn }),
+          ...(returned?.conditionIn && { condition: returned.conditionIn }),
           locationId: location,
         },
       });
@@ -106,10 +103,11 @@ function takeBackReason(
 ): string {
   const holderName = holder ? (names.get(holder) ?? "someone") : "a removed person";
   if (!returned) return `Marked lost while with ${holderName}`;
+  const condition = returned.conditionIn ? `, ${conditionWord(returned.conditionIn)}` : "";
   const keptAt = returned.location
     ? `, kept at ${names.get(returned.location) ?? "a location"}`
     : "";
-  return `Taken back from ${holderName}, ${conditionWord(returned.conditionIn)}${keptAt}`;
+  return `Taken back from ${holderName}${condition}${keptAt}`;
 }
 
 /** Refuses an Until before one of these holdings began, naming its asset among several. */

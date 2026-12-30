@@ -35,7 +35,7 @@ export const inventoryHoldings = pgTable(
     from: date("from", { mode: "string" }).notNull(),
     until: date("until", { mode: "string" }),
     returnBy: date("return_by", { mode: "string" }),
-    conditionOut: text("condition_out").notNull(),
+    conditionOut: text("condition_out"),
     conditionIn: text("condition_in"),
     /** How the holding ended; empty while it is open. */
     outcome: text("outcome"),

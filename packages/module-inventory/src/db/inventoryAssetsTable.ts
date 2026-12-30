@@ -37,7 +37,7 @@ export const inventoryAssets = pgTable(
       .references(() => inventoryModels.id),
     serialNumber: text("serial_number"),
     status: text("status", { enum: ASSET_STATUSES }).notNull().default("IN_STOCK"),
-    condition: text("condition", { enum: ASSET_CONDITIONS }).notNull().default("GOOD"),
+    condition: text("condition", { enum: ASSET_CONDITIONS }),
     holderId: uuid("holder_id"),
     holderSince: date("holder_since", { mode: "string" }),
     returnBy: date("return_by", { mode: "string" }),

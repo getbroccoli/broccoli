@@ -182,7 +182,7 @@ export async function setNewEmployeeManagers(
   const byEmail = new Map(employees.map((employee) => [employee.email, employee]));
   const managers = new Map<string, Employee>();
   for (const employee of employees) {
-    const manager = byEmail.get(managerEmails.get(employee.email) ?? "");
+    const manager = byEmail.get(managerEmails.get(employee.email ?? "") ?? "");
     if (manager && manager !== employee) {
       managers.set(employee.id, manager);
     }

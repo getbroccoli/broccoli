@@ -17,7 +17,7 @@ test("an invitee changes their password with their current one and a wrong curre
     ).status,
   ).toBe(200);
   const { browser: other } = await env.signIn({
-    email: employee.email,
+    email: employee.email!,
     password: TEST_OWNER.password,
   });
   const newPassword = "a new correct horse battery staple";

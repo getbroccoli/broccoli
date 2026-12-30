@@ -1,5 +1,21 @@
 # @getbroccoli/web-sdk
 
+## 0.1.102
+
+### Added
+
+- A `RecordList` on an app page takes `importButton: true`: Import a spreadsheet then shows as a button beside the list's own actions, in the empty list too, instead of in its “…” menu.
+- A `RecordForm` takes `createsMissing`, the link fields whose picker offers to add a record named as typed when none has that name.
+
+### Changed
+
+- A page under another one shows the link back to it at every width, not only on phones. It returns to the list as the person left it when they came from there.
+- `Employee.email` in the core GraphQL schema may be null, for a person added without one.
+
+### What to change in your module
+
+- Handle a null `email` where a page queries employees. To use the new properties, set the page's `catalog` to `^0.1.102`.
+
 ## 0.1.101
 
 ### Added

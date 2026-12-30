@@ -1,9 +1,10 @@
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
-import { Link } from "@tanstack/react-router";
 import { cn } from "@getbroccoli/web-sdk/ui";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { t } from "@/i18n";
+
+import { CrumbLink } from "./CrumbLink";
 
 export type Crumb = { label: string; to: string };
 
@@ -86,18 +87,17 @@ export function PageHeader({
       >
         <title>{[openTab, title, t("app.name")].filter(Boolean).join(" · ")}</title>
         {parent && (
-          <nav
-            aria-label={t("shell.breadcrumb")}
-            className={cn("text-[13px] text-muted-foreground", trail.length === 1 && "md:hidden")}
-          >
-            <Link
-              to={parent.to}
-              activeOptions={{ exact: true }}
-              className="inline-flex items-center gap-1 hover:text-foreground md:hidden"
+          <nav aria-label={t("shell.breadcrumb")} className="text-[13px] text-muted-foreground">
+            <CrumbLink
+              crumb={parent}
+              className={cn(
+                "inline-flex items-center gap-1 hover:text-foreground",
+                trail.length > 1 && "md:hidden",
+              )}
             >
               <CaretLeft aria-hidden size={12} weight="bold" />
               {parent.label}
-            </Link>
+            </CrumbLink>
             {trail.length > 1 && (
               <ol className="hidden flex-wrap items-center gap-1.5 md:flex">
                 {trail.map((crumb, index) => (
@@ -105,13 +105,9 @@ export function PageHeader({
                     {index > 0 && (
                       <CaretRight aria-hidden size={12} weight="bold" className="opacity-60" />
                     )}
-                    <Link
-                      to={crumb.to}
-                      activeOptions={{ exact: true }}
-                      className="hover:text-foreground"
-                    >
+                    <CrumbLink crumb={crumb} className="hover:text-foreground">
                       {crumb.label}
-                    </Link>
+                    </CrumbLink>
                   </li>
                 ))}
               </ol>

@@ -78,17 +78,19 @@ export function inviteExpiry(now: Date): Date {
   return new Date(now.getTime() + INVITE_DAYS * 24 * 60 * 60 * 1000);
 }
 
-/** Whether a person can get an invite: not joined, not demo data, and no account has their email. */
-export function canBeInvited({
-  employee,
-  isDemo,
-  emailHasAccount,
-}: {
-  employee: { userId: string | null };
+/** A person as invites see them. */
+interface Invitee {
+  employee: { userId: string | null; email: string | null };
   isDemo: boolean;
   emailHasAccount: boolean;
-}): boolean {
-  return !employee.userId && !isDemo && !emailHasAccount;
+}
+
+/** Whether a person can get an invite: not joined, not demo data, and with an email no account has. */
+export function canBeInvited<Person extends Invitee>(
+  person: Person,
+): person is Person & { employee: { email: string } } {
+  const { employee, isDemo, emailHasAccount } = person;
+  return !employee.userId && !!employee.email && !isDemo && !emailHasAccount;
 }
 
 /** Not accepted, cancelled or replaced; an expired invite stays open. */
@@ -97,22 +99,18 @@ export function isOpen(invite: Invite): boolean {
 }
 
 /** Whether the invite went to this address, which is the one the person would sign in with. */
-export function inviteReaches(invite: { email: string } | undefined, email: string): boolean {
-  return invite !== undefined && email.toLowerCase() === invite.email;
+export function inviteReaches(
+  invite: { email: string } | undefined,
+  email: string | null,
+): boolean {
+  return invite !== undefined && email?.toLowerCase() === invite.email;
 }
 
 /**
  * Whether the person can join with this open invite: it has not expired, they can still be
  * invited, and their email is still the one it was sent to, which their account gets.
  */
-export function canAccept(
-  invite: Invite,
-  invitee: {
-    employee: { userId: string | null; email: string };
-    isDemo: boolean;
-    emailHasAccount: boolean;
-  },
-): boolean {
+export function canAccept(invite: Invite, invitee: Invitee): boolean {
   return (
     !isExpired(invite) && canBeInvited(invitee) && inviteReaches(invite, invitee.employee.email)
   );
@@ -125,11 +123,7 @@ export function isExpired(invite: Invite): boolean {
 
 /** A person's sign-in state from whether they joined and their open invite. */
 export function signInStatus(
-  invitee: {
-    employee: { userId: string | null; email: string };
-    isDemo: boolean;
-    emailHasAccount: boolean;
-  },
+  invitee: Invitee,
   open: Invite | undefined,
   owner: { userId: string; email: string } | null,
 ): SignInStatus {
@@ -138,7 +132,7 @@ export function signInStatus(
     !!owner &&
     (invitee.employee.userId
       ? invitee.employee.userId === owner.userId
-      : !invitee.isDemo && invitee.employee.email.toLowerCase() === owner.email);
+      : !invitee.isDemo && invitee.employee.email?.toLowerCase() === owner.email);
   const known = { emailHasAccount, isWorkspaceOwner, canBeInvited: canBeInvited(invitee) };
   if (invitee.employee.userId) {
     return { state: "joined", expiresAt: null, notSent: false, ...known };

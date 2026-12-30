@@ -57,7 +57,7 @@ export function ChangeFields({ change, values, errors, locations, onChange }: Pr
   }
   return (
     <>
-      <Field label={t("bulk.holder")} hint={t("bulk.holder.hint")} error={errors.holder}>
+      <Field label={t("bulk.holder")} error={errors.holder}>
         {(ids) => (
           <HolderPicker {...ids} holder={values.holder} onPick={(holder) => onChange({ holder })} />
         )}
@@ -167,19 +167,19 @@ function ConditionField({
   label: string;
   error?: string;
   value?: string;
-  onChange: (condition: AssetCondition) => void;
+  onChange: (condition: AssetCondition | undefined) => void;
 }) {
   return (
-    <Field label={label} error={error}>
+    <Field label={label} hint={t("bulk.condition.hint")} error={error}>
       {(ids) => (
         <Select
           {...ids}
           value={value}
-          onChange={(event) => onChange(event.target.value as AssetCondition)}
+          onChange={(event) =>
+            onChange((event.target.value || undefined) as AssetCondition | undefined)
+          }
         >
-          <option value="" disabled>
-            {t("bulk.choose")}
-          </option>
+          <option value="">{t("bulk.condition.none")}</option>
           {ASSET_CONDITIONS.map((condition) => (
             <option key={condition} value={condition}>
               {t(`bulk.condition.${condition}`)}

@@ -54,7 +54,7 @@ export function emailBankDetailsChangedJob({
           readCompanyName(),
         ]);
         if (!person) return dropped("employee_gone");
-        if (!person.userId) return dropped("not_joined");
+        if (!person.userId || !person.email) return dropped("not_joined");
         const link = `${saved.linkOrigin}/people/${employeeId}`;
         try {
           const { messageId } = await saved.mailer.send({

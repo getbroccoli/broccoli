@@ -35,6 +35,30 @@ test("creates an employee and returns it normalised", async ({ orm }) => {
   expect(employee.createdAt).toBeInstanceOf(Date);
 });
 
+test("creates people without an email, each with their own start date", async ({ orm }) => {
+  const { createEmployee, readStartDates } = employeeServices(orm);
+
+  const sam = await createEmployee(OWNER, {
+    firstName: "Sam",
+    lastName: "Patel",
+    startDate: "2026-02-28",
+  });
+  const mia = await createEmployee(OWNER, {
+    firstName: "Mia",
+    lastName: "Jones",
+    startDate: "2026-03-02",
+  });
+
+  assert(sam && mia);
+  expect([sam.email, mia.email]).toEqual([null, null]);
+  expect(await readStartDates(OWNER, [sam.id, mia.id])).toEqual(
+    new Map([
+      [sam.id, "2026-02-28"],
+      [mia.id, "2026-03-02"],
+    ]),
+  );
+});
+
 test("refuses an email that differs only in case", async ({ orm, seed }) => {
   const { createEmployee } = employeeServices(orm);
   await seed.employee({ email: "employee.one@example.com" });
