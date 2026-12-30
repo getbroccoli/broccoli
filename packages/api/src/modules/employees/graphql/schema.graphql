@@ -193,6 +193,24 @@ type EmployeeConnection {
   pageInfo: PageInfo!
 }
 
+"A person's first day, or the day some years after it; a 29 February start comes round on 28 February in other years."
+type WorkAnniversary {
+  employee: Employee!
+  date: Date!
+  "Full years since the first day; 0 on the first day itself."
+  years: Int!
+}
+
+type WorkAnniversaryEdge {
+  cursor: String!
+  node: WorkAnniversary!
+}
+
+type WorkAnniversaryConnection {
+  edges: [WorkAnniversaryEdge!]!
+  pageInfo: PageInfo!
+}
+
 enum EmployeeOrderField {
   "First name, then last name, ignoring case."
   NAME
@@ -673,6 +691,14 @@ type Query {
   ): EmployeeConnection!
   "How many of the employees employees would list with this filter are in each department, by department name ignoring case, with the employees in none last."
   employeeDepartmentGroups(filter: EmployeeFilter): [EmployeeDepartmentGroup!]!
+  "The first days and work anniversaries from one date to another, both included and at most 62 days, by date, then name."
+  workAnniversaries(
+    from: Date!
+    until: Date!
+    "Page size, 1 to 10000."
+    first: Int = 100
+    after: String
+  ): WorkAnniversaryConnection!
   "Every set of terms, the default first, then by name. Admins only."
   allTerms: [Terms!]!
   "One set of terms; null when none has this id. Admins only."

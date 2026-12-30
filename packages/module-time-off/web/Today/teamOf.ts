@@ -1,8 +1,8 @@
 export type TeamMember = { id: string; managerId: string | null };
 
-/** The viewer's team: their manager, everyone sharing that manager, and their direct reports; never the viewer. */
-export function teamOf(people: readonly TeamMember[], viewerId: string): Set<string> {
-  const managerId = people.find(({ id }) => id === viewerId)?.managerId ?? null;
+/** The people on the viewer's team: their manager, everyone sharing that manager, and their direct reports; never the viewer. */
+export function teamOf(people: readonly TeamMember[], viewer: TeamMember): Set<string> {
+  const { id: viewerId, managerId } = viewer;
   const team = people
     .filter(
       (person) =>

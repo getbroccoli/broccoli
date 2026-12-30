@@ -1,5 +1,5 @@
 import { ApplicationError, invalidInput, parseUuid } from "@getbroccoli/sdk";
-import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import { type CalendarDate, daysBetween } from "@getbroccoli/sdk/dates";
 import {
   type Connection,
   type ListArgs,
@@ -9,7 +9,7 @@ import {
 } from "@getbroccoli/sdk/db";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
-import type { Employee } from "@getbroccoli/sdk/employees";
+import { type Employee, parseDateField } from "@getbroccoli/sdk/employees";
 import type { HistoryLine, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import type { CustomField, CustomFields } from "../../../core/customFields";
@@ -25,10 +25,18 @@ import {
   type EmployeeFilterQuery,
   employeeRepository,
   findEmployeeNamesByUserIds,
+  findWorkAnniversaries,
   employeeSortValues,
   employmentRepository,
+  WORK_ANNIVERSARY_SORT_VALUES,
+  type WorkAnniversary,
 } from "../db";
-import { type EmployeeOrder, type EmployeeOrderField, employmentDatesOf } from "../domain";
+import {
+  type EmployeeOrder,
+  type EmployeeOrderField,
+  employmentDatesOf,
+  startDaysMarked,
+} from "../domain";
 import { isBuiltInEmployeeFilter, parseEmployeeConditions } from "./parseEmployeeConditions";
 import { employeeRecordType } from "./employeeRecordType";
 import { withReadableEndDate } from "./withReadableEndDate";
@@ -73,6 +81,14 @@ export interface EmployeeReadService {
     ctx: SecurityContext,
     filter: EmployeeListArgs["filter"],
   ) => Promise<DepartmentCount[]>;
+  /**
+   * The first days and work anniversaries from `from` to `until`, both included and at most
+   * 62 days, of the people the caller may read, by date, then name.
+   */
+  listWorkAnniversaries: (
+    ctx: SecurityContext,
+    args: PageArgs & { from: string; until: string },
+  ) => Promise<Connection<WorkAnniversary>>;
   /** How many people the instance has, for counts shown beside assignments; needs a read of every employee. */
   countPeople: (ctx: SecurityContext) => Promise<number>;
   /**
@@ -203,6 +219,15 @@ export function createEmployeeReadService({
       const found = await employees.findByIds(ids);
       return new Map(found.map((employee) => [employee.id, employee]));
     },
+    async listWorkAnniversaries(ctx, { from, until, ...page }) {
+      const scope = await requireEmployeeRead(ctx);
+      const marked = startDaysMarked(...parseAnniversaryRange(from, until));
+      return paginate(page, {
+        order: { field: "DATE", direction: "ASC" },
+        keysetValues: WORK_ANNIVERSARY_SORT_VALUES,
+        fetch: (query) => findWorkAnniversaries(orm, { ...query, marked, scope }),
+      });
+    },
     async countPeople(ctx) {
       ctx.requireEveryRecord("employee", "read");
       return employees.count();
@@ -266,6 +291,20 @@ async function readLeavingDates(
       return endDate ? [[askedId, endDate] as const] : [];
     }),
   );
+}
+
+/** As far as who's out reads. */
+const MAX_ANNIVERSARY_DAYS = 62;
+
+function parseAnniversaryRange(from: string, until: string): [CalendarDate, CalendarDate] {
+  const range: [CalendarDate, CalendarDate] = [
+    parseDateField("from", from),
+    parseDateField("until", until),
+  ];
+  const days = daysBetween(...range) + 1;
+  if (days < 1) throw invalidInput([{ field: "until", code: "before_from" }]);
+  if (days > MAX_ANNIVERSARY_DAYS) throw invalidInput([{ field: "until", code: "too_long" }]);
+  return range;
 }
 
 const DEFAULT_ORDER: EmployeeOrder = { field: "NAME", direction: "ASC" };

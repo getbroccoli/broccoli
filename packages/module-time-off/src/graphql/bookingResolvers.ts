@@ -27,6 +27,7 @@ export function bookingResolvers(
   }));
   return {
     Query: {
+      peopleOut: (_parent, range, context) => whosOut.listPeopleOut(context.getActor(), range),
       timeOffBookingPreview: async (_parent, { input }, context) =>
         toGraphqlPreview(await booking.previewBooking(context.getActor(), toBookingInput(input))),
     },

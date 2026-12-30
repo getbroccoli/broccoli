@@ -57,6 +57,8 @@ export interface TimeOffRepository {
     until: CalendarDate;
     requestedOf: (employeeId: string) => boolean;
   }): Promise<Booking[]>;
+  /** The ids of everyone with an approved day from `from` to `until`. */
+  findPeopleOut(range: { from: CalendarDate; until: CalendarDate }): Promise<string[]>;
   /**
    * Time off with its days, approved or requested; returns its id and when it was saved. Requested
    * time off records when it was asked for.
@@ -147,6 +149,20 @@ export function timeOffRepository(tx: Orm | Tx): TimeOffRepository {
       return groupDays(rows).filter(
         ({ status, employeeId }) => status === "approved" || requestedOf(employeeId),
       );
+    },
+    async findPeopleOut({ from, until }) {
+      const rows = await ormOf(tx)
+        .selectDistinct({ employeeId: timeOff.employeeId })
+        .from(timeOffDays)
+        .innerJoin(timeOff, eq(timeOff.id, timeOffDays.timeOffId))
+        .where(
+          and(
+            eq(timeOff.status, "approved"),
+            isNull(timeOffDays.cancelledAt),
+            between(timeOffDays.date, from, until),
+          ),
+        );
+      return rows.map(({ employeeId }) => employeeId);
     },
     async insertTimeOff({ days, status, ...input }) {
       const [saved] = await ormOf(tx)

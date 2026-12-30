@@ -67,6 +67,8 @@ export function createResolvers(
         services.listEmployees(context.getActor(), { ...args, first: first ?? undefined }),
       employeeDepartmentGroups: (_parent, { filter }, context) =>
         services.countByDepartment(context.getActor(), filter),
+      workAnniversaries: (_parent, { first, ...args }, context) =>
+        services.listWorkAnniversaries(context.getActor(), { ...args, first: first ?? undefined }),
       allTerms: (_parent, _args, context) => services.listTerms(context.getActor()),
       terms: (_parent, { id }, context) => services.readTerms(context.getActor(), id),
       myHolidayCalendar: (_parent, _args, context) =>

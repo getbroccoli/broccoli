@@ -55,7 +55,10 @@ test("the owner previews, books, reads and cancels leave over New Year", async (
   const timeOffId = booked.data.timeOff.bookTimeOff.timeOff.id;
   const calendar = await browser.graphql(WHOS_OUT, { employeeId });
   expect(await calendar.json()).toEqual({
-    data: { employee: { whosOut: { timeOff: [{ cost: 2, days }] } } },
+    data: {
+      employee: { whosOut: { timeOff: [{ cost: 2, days }] } },
+      peopleOut: [{ id: employeeId }],
+    },
   });
   const cancelled = await browser.graphql(
     `mutation Cancel($input: TimeOffCancelInput!) {
@@ -70,7 +73,9 @@ test("the owner previews, books, reads and cancels leave over New Year", async (
     data: { timeOff: { cancelTimeOff: { cancelledTimeOffId: timeOffId, error: null } } },
   });
   const after = await browser.graphql(WHOS_OUT, { employeeId });
-  expect(await after.json()).toEqual({ data: { employee: { whosOut: { timeOff: [] } } } });
+  expect(await after.json()).toEqual({
+    data: { employee: { whosOut: { timeOff: [] } }, peopleOut: [] },
+  });
 });
 
 test("returns a weekend-only booking refusal as an InvalidInputError payload", async ({ env }) => {
@@ -243,4 +248,5 @@ const WHOS_OUT = `query Calendar($employeeId: ID!) {
   employee(id: $employeeId) {
     whosOut(from: "2026-12-31", until: "2027-01-04") { timeOff { cost days { date dayPart } } }
   }
+  peopleOut(from: "2026-12-31", until: "2027-01-04") { id }
 }`;
