@@ -548,6 +548,10 @@ type Query {
   expense(id: ID!): Expense
   "A claim the caller may read; null otherwise."
   expenseClaim(id: ID!): ExpenseClaim
+  "The expenses among these ids the caller may read, in the order asked, each once; at most 200 ids."
+  expensesByIds(ids: [ID!]!): [Expense!]!
+  "The claims among these ids the caller may read, in the order asked, each once; at most 200 ids."
+  expenseClaimsByIds(ids: [ID!]!): [ExpenseClaim!]!
   "What the caller's own expenses would pay as one claim, now. Expenses they cannot read are left out."
   expenseClaimQuote(expenseIds: [ID!]!): ExpenseClaimQuote!
   "What a mileage journey would pay now. The caller's own miles are the ones already counted."

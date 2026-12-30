@@ -16,7 +16,7 @@ import type {
   SettingsService,
 } from "../app";
 import { selectionOf } from "./claimArgs";
-import { expenseLoaders } from "./expenseLoaders";
+import { expenseLoaders, readableByIds } from "./expenseLoaders";
 import { travelResolvers } from "./travelResolvers";
 import type { Resolvers, ResolversTypes } from "./resolvers.gen";
 import {
@@ -81,6 +81,9 @@ export function createResolvers(services: ExpensesResolverServices): Resolvers {
       myExpenseTotals: (_parent, _args, context) => totals.readOwnTotals(context.getActor()),
       expense: (_parent, { id }, context) => loaders(context).expenses.load(id.toLowerCase()),
       expenseClaim: (_parent, { id }, context) => loaders(context).claims.load(id.toLowerCase()),
+      expensesByIds: (_parent, { ids }, context) => readableByIds(loaders(context).expenses, ids),
+      expenseClaimsByIds: (_parent, { ids }, context) =>
+        readableByIds(loaders(context).claims, ids),
       expenseClaimQuote: (_parent, { expenseIds }, context) =>
         checks.quoteClaim(context.getActor(), expenseIds),
       expenseClaims: (_parent, args, context) =>

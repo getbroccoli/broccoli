@@ -1,11 +1,13 @@
 export {
   actingAs,
+  createGraphqlContext,
   createLogger,
   createRecordPortService,
   EMPLOYEE,
   employeeServices,
   expect,
   OWNER,
+  perRequest,
   recordExportDependencies,
   registeredProfiles,
   signedIn,
