@@ -27,12 +27,14 @@ import { NumberedStep } from "@/lib/NumberedStep";
 import { writeSlackConnection } from "./cache";
 
 type Props = {
+  /** The control to focus after closing, or true for the one that opened the dialog. */
+  finalFocus: () => HTMLElement | true;
   onConnected: () => void;
   onClose: () => void;
 };
 
 /** How to make a Slack app of the company's own, and the field that connects its bot token. */
-export function OwnSlackAppDialog({ onConnected, onClose }: Props) {
+export function OwnSlackAppDialog({ finalFocus, onConnected, onClose }: Props) {
   const [botToken, setBotToken] = useState("");
   const [connect, { loading: connecting, error, payloadError }] = usePayloadMutation(
     ConnectSlackWithBotTokenDocument,
@@ -53,7 +55,11 @@ export function OwnSlackAppDialog({ onConnected, onClose }: Props) {
 
   return (
     <Dialog open onOpenChange={(open) => !open && !connecting && onClose()}>
-      <DialogContent size="m" closeLabel={connecting ? undefined : t("imports.ownSlackApp.close")}>
+      <DialogContent
+        size="m"
+        finalFocus={finalFocus}
+        closeLabel={connecting ? undefined : t("imports.ownSlackApp.close")}
+      >
         <form noValidate className="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
           <DialogHeader>
             <DialogTitle>{t("imports.ownSlackApp.open")}</DialogTitle>
@@ -120,7 +126,12 @@ export function OwnSlackAppDialog({ onConnected, onClose }: Props) {
             <DialogClose render={<Button type="button" variant="ghost" disabled={connecting} />}>
               {t("imports.ownSlackApp.cancel")}
             </DialogClose>
-            <Button type="submit" disabled={!botToken.trim() || connecting} focusableWhenDisabled>
+            <Button
+              type="submit"
+              className="aria-disabled:opacity-50"
+              disabled={!botToken.trim() || connecting}
+              focusableWhenDisabled
+            >
               {t(connecting ? "imports.ownSlackApp.connecting" : "imports.ownSlackApp.connect")}
             </Button>
           </DialogFooter>

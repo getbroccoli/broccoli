@@ -49,6 +49,7 @@ export function SlackSourceRow({
   const [readFailed, setReadFailed] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [usingOwnApp, setUsingOwnApp] = useState(false);
+  const optionsButton = useRef<HTMLButtonElement>(null);
 
   const read = async () => {
     setReadFailed(false);
@@ -137,6 +138,7 @@ export function SlackSourceRow({
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger
+                ref={optionsButton}
                 render={
                   <Button
                     type="button"
@@ -190,7 +192,11 @@ export function SlackSourceRow({
         onClose={() => setRemoving(false)}
       />
       {usingOwnApp && (
-        <OwnSlackAppDialog onConnected={importFromOwnApp} onClose={() => setUsingOwnApp(false)} />
+        <OwnSlackAppDialog
+          finalFocus={() => optionsButton.current ?? true}
+          onConnected={importFromOwnApp}
+          onClose={() => setUsingOwnApp(false)}
+        />
       )}
       {readFailed && (
         <p role="alert" className="border-t border-border px-5 py-3 text-sm text-destructive">
