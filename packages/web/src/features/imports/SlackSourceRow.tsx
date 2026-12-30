@@ -45,6 +45,8 @@ export function SlackSourceRow({
   onReadingChange,
 }: SlackSourceRowProps) {
   const navigate = useNavigate();
+  // After connecting another workspace, the source still holds the earlier one's people.
+  const imported = source?.name === connection?.workspaceName ? source : undefined;
   const [readSlack, { loading: reading }] = usePayloadMutation(ReadSlackDocument);
   const [readFailed, setReadFailed] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -65,7 +67,7 @@ export function SlackSourceRow({
 
   // Once per visit: a failure leaves the button for the owner to try again.
   const autoImported = useRef(false);
-  const needsImport = connection !== null && source === undefined;
+  const needsImport = connection !== null && imported === undefined;
   useEffect(() => {
     if (needsImport && !autoImported.current) {
       autoImported.current = true;
@@ -111,7 +113,9 @@ export function SlackSourceRow({
         <div className="min-w-32 flex-1">
           <p className="text-[15px] font-semibold">{t("imports.slack.name")}</p>
           <p className="text-sm leading-[1.5] text-muted-foreground">
-            {connection ? workspaceLine(connection.workspaceName, source) : t("imports.slack.hint")}
+            {connection
+              ? workspaceLine(connection.workspaceName, imported)
+              : t("imports.slack.hint")}
           </p>
           {!connection && ownAppAllowed && (
             <Button
@@ -129,12 +133,12 @@ export function SlackSourceRow({
             <Button
               type="button"
               size="sm"
-              variant={source ? "outline" : "default"}
+              variant={imported ? "outline" : "default"}
               className="h-7 rounded-full px-3 text-[13px]"
               disabled={reading}
               onClick={() => void read()}
             >
-              {t(readLabel(reading, source !== undefined))}
+              {t(readLabel(reading, imported !== undefined))}
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -156,7 +160,7 @@ export function SlackSourceRow({
                   {t("imports.slack.connectAnother")}
                 </DropdownMenuItem>
                 {ownAppAllowed && (
-                  <DropdownMenuItem className="h-9 px-2.5" onClick={openOwnApp}>
+                  <DropdownMenuItem className="h-9 px-2.5" disabled={reading} onClick={openOwnApp}>
                     {t("imports.ownSlackApp.open")}
                   </DropdownMenuItem>
                 )}
