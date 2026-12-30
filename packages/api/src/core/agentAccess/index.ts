@@ -27,4 +27,4 @@ export type {
 } from "./app";
 export type { AgentSecurityResolver } from "./betterAuth";
 export type { StoredEndedAgentConnection } from "./db";
-export type { AgentActivityOutcome } from "./domain";
+export type { AgentActivityOutcome, AgentTokenAccess, AgentTokenArea } from "./domain";

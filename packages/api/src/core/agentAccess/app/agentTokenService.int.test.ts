@@ -17,13 +17,16 @@ import {
 } from "#test/support";
 import { user } from "../../auth";
 import { agentTokens } from "../db";
-import { AGENT_TOKEN_CLIENT_ID, hashAgentTokenSecret, scopesOf } from "../domain";
+import { AGENT_TOKEN_CLIENT_ID, hashAgentTokenSecret, scopesIn } from "../domain";
 
-const FACTORY = { name: "Factory", modules: ["acme.example"], access: "READ_AND_WRITE" as const };
+const FACTORY = {
+  name: "Factory",
+  areas: [{ id: "acme.example", access: "READ_AND_WRITE" as const }],
+};
 
 const PUBLISH_TOKEN = {
   ...FACTORY,
-  modules: ["sandboxes"],
+  areas: [{ id: "sandboxes", access: "READ_AND_WRITE" as const }],
   permissions: ["PUBLISH"] as const,
 };
 
@@ -32,7 +35,7 @@ test("refuses a non-owner's publish permission before its areas, storing nothing
   seed,
 }) => {
   await seed.user({ id: ADMIN.user!.userId, email: "admin@example.com" });
-  const input = { ...PUBLISH_TOKEN, modules: ["acme.example"] };
+  const input = { ...PUBLISH_TOKEN, areas: FACTORY.areas };
 
   await expect(agentTokenService(orm).createToken(ADMIN, input)).rejects.toMatchObject({
     code: "INVALID_INPUT",
@@ -49,8 +52,8 @@ test("uses the owner's token with the publish permission", async ({ orm, seed })
   const used = await service.useToken(SYSTEM, { secret });
   const listed = await service.listMyTokens(owner, {});
 
-  expect(used).toMatchObject({ userId: owner.user!.userId, access: "READ_AND_WRITE" });
-  expect(scopesOf(used!)).toContain("broccoli:publish");
+  expect(used).toMatchObject({ userId: owner.user!.userId, writeModules: ["sandboxes"] });
+  expect(scopesIn("sandboxes", used!)).toContain("broccoli:publish");
   expect(listed.edges.map(({ node }) => node.permissions)).toEqual([["PUBLISH"]]);
 });
 
@@ -73,7 +76,7 @@ test("a new token lives 90 days unless another lifetime is picked", async ({ orm
     id: expect.any(String) as unknown,
     name: "Factory",
     modules: ["acme.example"],
-    access: "READ_AND_WRITE",
+    writeModules: ["acme.example"],
     permissions: [],
     createdAt: new Date("2026-12-08T10:00:00Z"),
     expiresAt: new Date("2027-03-08T10:00:00Z"),
@@ -85,10 +88,13 @@ test("refuses an area the server does not offer", async ({ orm, seed }) => {
   await seed.user({ id: OWNER.user!.userId, email: "owner@example.com" });
 
   await expect(
-    agentTokenService(orm).createToken(OWNER, { ...FACTORY, modules: ["payroll"] }),
+    agentTokenService(orm).createToken(OWNER, {
+      ...FACTORY,
+      areas: [{ id: "payroll", access: "READ_ONLY" }],
+    }),
   ).rejects.toMatchObject({
     code: "INVALID_INPUT",
-    fieldErrors: [{ field: "modules", code: "invalid" }],
+    fieldErrors: [{ field: "areas", code: "invalid" }],
   });
 });
 
@@ -249,7 +255,7 @@ test("using a token returns its creator, areas and access and notes the use", as
   const { id, secret } = await seed.agentToken({
     userId: owner.id,
     modules: ["acme.example", "employees"],
-    access: "READ_ONLY",
+    writeModules: ["acme.example"],
   });
   const service = agentTokenService(orm);
 
@@ -260,7 +266,7 @@ test("using a token returns its creator, areas and access and notes the use", as
     email: "sam@example.com",
     tokenId: id,
     modules: ["acme.example", "employees"],
-    access: "READ_ONLY",
+    writeModules: ["acme.example"],
     permissions: [],
   });
   const [row] = await orm.select().from(agentTokens).where(eq(agentTokens.id, id));

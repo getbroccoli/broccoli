@@ -212,7 +212,7 @@ test("lets an HR profile create a category over GraphQL and refuses an employee,
 
 async function agentToken(browser: Browser): Promise<{ secret: string }> {
   const response = await browser.graphql(CREATE_AGENT_TOKEN, {
-    input: { name: "Factory", access: "READ_AND_WRITE", modules: ["timeOff"] },
+    input: { name: "Factory", areas: [{ id: "timeOff", access: "READ_AND_WRITE" }] },
   });
   const { data } = (await response.json()) as {
     data: { mcpAgents: { createAgentToken: { secret: string } } };

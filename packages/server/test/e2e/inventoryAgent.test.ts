@@ -93,7 +93,7 @@ test("setting and clearing Sam's end date adds and removes his assets in Holder 
 
 test("a token whose areas omit Inventory is refused the asset list", async ({ env }) => {
   const sam = await signInSam(env);
-  const { secret } = await createToken(sam.browser, ["timeOff"]);
+  const { secret } = await createToken(sam.browser);
 
   const response = await callMcpTool(env, secret, "inventory_list_my_assets");
 
@@ -104,15 +104,21 @@ test("a token whose areas omit Inventory is refused the asset list", async ({ en
   });
 });
 
-test("the areas name Inventory for people", async ({ env }) => {
+test("the areas name Inventory for people, for reading only", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
 
-  const response = await browser.graphql(`{ agentTokenOptions { areas { id name } } }`);
+  const response = await browser.graphql(
+    `{ agentTokenOptions { areas { id name accessChoices } } }`,
+  );
 
   const { data } = (await response.json()) as {
-    data: { agentTokenOptions: { areas: { id: string; name: string }[] } };
+    data: { agentTokenOptions: { areas: unknown[] } };
   };
-  expect(data.agentTokenOptions.areas).toContainEqual({ id: "inventory", name: "Inventory" });
+  expect(data.agentTokenOptions.areas).toContainEqual({
+    id: "inventory",
+    name: "Inventory",
+    accessChoices: ["READ_ONLY"],
+  });
 });
 
 /** An inventory manager hands Sam Carter one laptop. */
@@ -166,9 +172,10 @@ async function signInSam(env: TestEnv) {
   return { browser };
 }
 
-async function createToken(browser: Browser, modules: string[]) {
+/** A token that reaches Time off only. */
+async function createToken(browser: Browser) {
   const response = await browser.graphql(CREATE_AGENT_TOKEN, {
-    input: { name: "Factory", modules, access: "READ_AND_WRITE" },
+    input: { name: "Factory", areas: [{ id: "timeOff", access: "READ_AND_WRITE" }] },
   });
   const { data } = (await response.json()) as {
     data: { mcpAgents: { createAgentToken: { secret: string; error: null } } };

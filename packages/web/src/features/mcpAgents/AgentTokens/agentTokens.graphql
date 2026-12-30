@@ -4,8 +4,10 @@ query AgentTokens {
       node {
         id
         name
-        modules
-        access
+        areas {
+          id
+          access
+        }
         permissions
         createdAt
         expiresAt
@@ -17,6 +19,7 @@ query AgentTokens {
     areas {
       id
       name
+      accessChoices
     }
     defaultDays
     maxDays
@@ -30,8 +33,10 @@ mutation CreateAgentToken($input: CreateAgentTokenInput!) {
       agentToken {
         id
         name
-        modules
-        access
+        areas {
+          id
+          access
+        }
         createdAt
         expiresAt
         lastUsedAt

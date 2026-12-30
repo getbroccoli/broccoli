@@ -7,7 +7,7 @@ import { type Auth, type AuthSource } from "../../auth";
 import { type Permissions, resolveUserSecurity } from "../../instance";
 import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 import type { AgentConnectionService, AgentTokenService } from "../app";
-import { AGENT_TOKEN_CLIENT_ID, agentResourceOf, isAgentTokenSecret, scopesOf } from "../domain";
+import { AGENT_TOKEN_CLIENT_ID, agentResourceOf, isAgentTokenSecret, scopesIn } from "../domain";
 
 /** Who an agent's call acts as, which agent it is, what it was allowed and the areas it reaches. */
 export type AgentSecurity =
@@ -31,8 +31,11 @@ export type AgentRefusal =
 
 /** Who an agent acts as, resolved afresh on every call. */
 export interface AgentSecurityResolver {
-  /** Checks the bearer token of an agent's call to the MCP server at `origin`. */
-  ofToken(headers: IncomingHttpHeaders, origin: string): Promise<AgentSecurity>;
+  /**
+   * Checks the bearer token of an agent's call to the MCP server at `origin`. An agent token holds
+   * the scopes of the called tool's `area` only.
+   */
+  ofToken(headers: IncomingHttpHeaders, origin: string, area?: string): Promise<AgentSecurity>;
   /**
    * The person behind one connection of theirs, with the scopes they allow it now, such as for a
    * link a tool handed out; refused once it is no longer their connection of that client.
@@ -59,14 +62,14 @@ export function agentSecurityResolver(
 ): AgentSecurityResolver {
   const resolver = { orm, permissions, ...agents };
   return {
-    async ofToken(headers, origin) {
+    async ofToken(headers, origin, area) {
       const token = bearerTokenOf(headers);
       if (!token) {
         return { refusal: "NO_TOKEN" };
       }
       // A token is checked here, before any OAuth lookup, so it works with no provider at all.
       if (isAgentTokenSecret(token)) {
-        return asToken(resolver, token);
+        return asToken(resolver, token, area);
       }
       const auth = await authSource.current();
       if (!auth) {
@@ -134,7 +137,7 @@ async function asPerson(
   return { security, clientId: connection.clientId, scopes, reach: null };
 }
 
-/** The person a live token acts for, checked afresh: its scopes and the areas it reaches. */
+/** The person a live token acts for, checked afresh: its scopes in `area` and the areas it reaches. */
 async function asToken(
   {
     orm,
@@ -146,12 +149,13 @@ async function asToken(
     tokens: Pick<AgentTokenService, "useToken">;
   },
   secret: string,
+  area: string | undefined,
 ): Promise<AgentSecurity> {
   const used = await tokens.useToken(PrincipalSecurityContext.system(), { secret });
   if (!used) {
     return { refusal: "INVALID_TOKEN" };
   }
-  const scopes = new Set(scopesOf(used));
+  const scopes = new Set(scopesIn(area, used));
   const security = await resolveUserSecurity(orm, permissions, {
     id: used.userId,
     email: used.email,

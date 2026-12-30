@@ -138,7 +138,7 @@ test("an agent acts with Employee's saved grants", async ({ env }) => {
     EMPLOYEE_GRID.filter((grant) => !(grant.object === "employee" && grant.scope === "all")),
   );
   const created = await ana.browser.graphql(CREATE_AGENT_TOKEN, {
-    input: { name: "Factory", access: "READ_ONLY", modules: ["employees"] },
+    input: { name: "Factory", areas: [{ id: "employees", access: "READ_ONLY" }] },
   });
   const { data } = (await created.json()) as {
     data: { mcpAgents: { createAgentToken: { secret: string } } };

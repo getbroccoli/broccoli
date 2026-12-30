@@ -1,6 +1,6 @@
 # QA: agent tokens
 
-A manual check that a person without admin rights creates a scoped token in Settings › Personal tokens for an agent that runs unattended, that the agent uses it without a browser, that it reaches only the token's areas and access, that revoking it stops it at once, and that activity names it. Check at 1440 px and repeat the Personal tokens steps at 390 px. Never keep a token in evidence.
+A manual check that a person without admin rights creates a scoped token in Settings › Personal tokens for an agent that runs unattended, that the agent uses it without a browser, that it reaches only the token's areas with the access given in each, that revoking it stops it at once, and that activity names it. Check at 1440 px and repeat the Personal tokens steps at 390 px. Never keep a token in evidence.
 
 ## Setup
 
@@ -26,11 +26,15 @@ call '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"who_am_i",
 ## Create a token
 
 - [ ] The person without admin rights opens Settings from the workspace menu: it holds only Personal › Personal tokens. The page shows **Create token** beside its title and "No tokens yet", whose "connect your agent" opens Your agent.
-- [ ] Create token shows Name, Areas, Access and Expires after; Areas lists Time off, People, Tasks, Module options and Sandboxes; Read only is chosen, Expires after is 90 days, and Create token stays disabled until there is a name and an area.
+- [ ] Create token shows Name, Areas and Expires after; Areas lists Time off, People, Tasks, Module options and Sandboxes, none ticked; Expires after is 90 days, and Create token stays disabled until there is a name and an area.
+- [ ] Above the fields it says the token acts as you with your rights at that moment, limited to the areas and access chosen, and stops on Revoke, on expiry and on a password reset. It suggests no chat prompts.
+- [ ] Ticking an area shows its access on the same row, and no row moves: Time off and Module options offer Read only and Read and write, with Read only chosen; People and Tasks say "Read only"; Sandboxes says "Read and write". Unticking hides it.
+- [ ] "Set all" is greyed until Time off or Module options is ticked. **Read and write** then changes only those two; People, Tasks, Sandboxes and unticked areas stay as they are. **Read only** changes them back.
+- [ ] With the keyboard alone: Space ticks an area, Tab reaches its access, and the arrow keys change it.
 - [ ] Name "Factory", tick Time off, choose Read and write, keep 90 days, Create token: "Copy Factory" shows the token once, its **Copy** button, named Copy token, copies it, and the example MCP config holds this address plus `/api/mcp` with `Authorization: Bearer <token>`, above "You will not see it again." and **Done**.
 - [ ] Done: the list shows Factory with "Time off · Read and write", "Expires in 90 days" and "Never used"; the secret is gone, also after a reload.
 - [ ] With no token calls yet, the page has no "Recent activity".
-- [ ] As the owner, under Access a "Can publish" box shows, greyed out and unticked until Read and write and Sandboxes are both chosen; choosing Read only or unticking Sandboxes greys it again and the token is made without it. A token made with it lists "Read and write · Can publish". A person who is not the owner sees no such box.
+- [ ] As the owner, ticking Sandboxes shows a "Can publish" box under it, unticked; unticking Sandboxes takes it away and the token is made without it. A token made with it lists "Sandboxes · Read and write · Can publish". A person who is not the owner sees no such box.
 
 ## The token's calls
 
@@ -49,9 +53,18 @@ call '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"who_am_i",
 - [ ] **Revoke** asks "Revoke Factory?" with "Factory is refused from its next call. Agents using it stop working."; **Cancel** keeps it.
 - [ ] **Revoke**, then **Revoke** in the dialog: Factory leaves the list, and the next call with its secret answers 401.
 
+## Different access per area
+
+- [ ] As the owner, create "Mixed" with Time off on Read and write, Module options on Read only and People: the list shows "Time off · Read and write, Module options · Read only, People · Read only".
+- [ ] With `TOKEN` set to Mixed's secret, `list_module_options` and `find_people` answer, `request_leave` is not refused for its access, and `update_module_options` answers 403 with `insufficient_scope`.
+
+## Creator's rights
+
+- [ ] As an admin who is not the owner, create "Admin" with Module options on Read and write: `list_module_options` answers. As the owner, take their admin profile away: the next `list_module_options` call says they may not, without a new token, and the token's row stays as it was. `find_people` with a token that omits People stays refused.
+
 ## Read only
 
-- [ ] Create "Reporting", tick Time off, choose Read only, keep 90 days: the list shows it with "Time off · Read only" and "Never used".
+- [ ] Create "Reporting", tick Time off, leave Read only, keep 90 days: the list shows it with "Time off · Read only" and "Never used".
 - [ ] `my_leave_balance` answers with `TOKEN` set to Reporting's secret, while `request_leave` answers 403 with `insufficient_scope` in `WWW-Authenticate`; Reload shows the refused call as its own row marked "Not allowed", and its Details panel names the tool and the result word "Not allowed".
 - [ ] Reload: every row names its token, "Reporting" or "Factory"; no call is credited to another token.
 
@@ -81,9 +94,9 @@ await fetch("/api/graphql", {
 
 ## At 390 px
 
-- [ ] **Create token** is full width below the description, without sideways scroll, and the dialog's fields scroll inside it with Create token reachable.
+- [ ] **Create token** is full width below the description, without sideways scroll, and the dialog's fields scroll inside it with Create token reachable. A ticked area's choice takes its own line under the area's name, at full width; "Read only" of People stays on its line, at the right.
 - [ ] The secret wraps or scrolls inside its box, and Copy and Done stay reachable.
-- [ ] A token row wraps its name, areas, access, expiry and last use without overflow, and Revoke stays reachable.
+- [ ] A token row wraps its name, areas with their access, expiry and last use without overflow, and Revoke stays reachable.
 - [ ] "Recent activity" fits without sideways scroll; titles wrap to at most two lines, the time is in the meta line, and Details buttons are at least 44 px tall.
 
 ## Afterwards

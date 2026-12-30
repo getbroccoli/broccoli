@@ -1,4 +1,4 @@
-import type { AgentToolPart } from "@getbroccoli/sdk/agents";
+import type { AgentScope, AgentToolPart } from "@getbroccoli/sdk/agents";
 import type { ModuleContribution, ModuleDependencies } from "@getbroccoli/sdk/module";
 
 import {
@@ -6,16 +6,25 @@ import {
   createAgentTokenService,
   SANDBOXES_AREA,
 } from "../core/agentAccess";
-import type { AgentConnectionService, AgentTokenService } from "../core/agentAccess";
+import type {
+  AgentConnectionService,
+  AgentTokenAccess,
+  AgentTokenArea,
+  AgentTokenService,
+} from "../core/agentAccess";
 import { moduleAreaName } from "./moduleAreaName";
 import type { OptionalModule } from "./optionalModule";
 
 /** Broccoli's own agent areas, beside the modules that contribute agent tools. */
-const CORE_AREAS = [
-  { id: "employees", name: "People" },
-  { id: "tasks", name: "Tasks" },
-  { id: "moduleOptions", name: "Module options" },
-  { id: SANDBOXES_AREA, name: "Sandboxes" },
+const CORE_AREAS: readonly AgentTokenArea[] = [
+  { id: "employees", name: "People", accessChoices: ["READ_ONLY"] },
+  { id: "tasks", name: "Tasks", accessChoices: ["READ_ONLY"] },
+  {
+    id: "moduleOptions",
+    name: "Module options",
+    accessChoices: ["READ_ONLY", "READ_AND_WRITE"],
+  },
+  { id: SANDBOXES_AREA, name: "Sandboxes", accessChoices: ["READ_AND_WRITE"] },
 ];
 
 /** The services that resolve a person's agent call, and the agent tools the build's modules offer. */
@@ -40,12 +49,13 @@ export function createAgentAccess(
     return part ? [{ module: id, part }] : [];
   });
   const areas = [
-    ...toolParts.map(({ module }) => ({
+    ...toolParts.map(({ module, part }) => ({
       id: module,
       name: moduleAreaName(
         module,
         created.get(module)?.options?.label ?? created.get(module)?.name,
       ),
+      accessChoices: accessChoicesOf(part),
     })),
     ...CORE_AREAS,
   ];
@@ -59,4 +69,11 @@ export function createAgentAccess(
     }),
     toolParts,
   };
+}
+
+/** An area whose tools all read, or all write, offers that one access. */
+function accessChoicesOf({ scopes }: AgentToolPart): AgentTokenAccess[] {
+  const has = (scope: AgentScope) => Object.values(scopes).some((tool) => tool.scope === scope);
+  if (!has("broccoli:write")) return ["READ_ONLY"];
+  return has("broccoli:read") ? ["READ_ONLY", "READ_AND_WRITE"] : ["READ_AND_WRITE"];
 }

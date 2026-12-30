@@ -18,7 +18,7 @@ type Props = {
   onRevoke: () => void;
 };
 
-/** One token: what it reaches, its access and expiry, when it last called, and Revoke. */
+/** One token: what it reaches with which access, its expiry, when it last called, and Revoke. */
 export function AgentTokenRow({ token, areas, onRevoke }: Props) {
   const now = new Date();
   const expired = Date.parse(token.expiresAt) <= now.getTime();
@@ -30,9 +30,7 @@ export function AgentTokenRow({ token, areas, onRevoke }: Props) {
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium [overflow-wrap:anywhere]">{token.name}</p>
         <p className="text-[12.5px] text-muted-foreground">
-          {areaNames(token.modules, areas).join(", ")}
-          {" · "}
-          {t(AGENT_TOKEN_ACCESS_LABELS[token.access])}
+          {token.areas.map((area) => areaText(area, areas)).join(", ")}
           {token.permissions.includes("PUBLISH") && ` · ${t("mcpAgents.tokens.canPublish")}`}
         </p>
         <p className="text-[12.5px] text-muted-foreground">
@@ -58,6 +56,7 @@ export function AgentTokenRow({ token, areas, onRevoke }: Props) {
   );
 }
 
-function areaNames(modules: readonly string[], areas: readonly Area[]): string[] {
-  return modules.map((id) => areas.find((area) => area.id === id)?.name ?? id);
+function areaText({ id, access }: Token["areas"][number], areas: readonly Area[]): string {
+  const name = areas.find((area) => area.id === id)?.name ?? id;
+  return `${name} · ${t(AGENT_TOKEN_ACCESS_LABELS[access])}`;
 }

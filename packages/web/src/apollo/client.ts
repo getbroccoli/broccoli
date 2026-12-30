@@ -50,6 +50,8 @@ export function createApolloClient({
         CustomFieldOption: { keyFields: false },
         // A record field's option id too: two choice fields may each have a `done`.
         FieldOption: { keyFields: false },
+        // The access to an area differs from token to token.
+        AgentTokenAreaAccess: { keyFields: false },
         // A screen run's page has no id: each visit's page replaces the last one's fields.
         ScreenRunPage: { merge: true },
         // The Tasks list reads only the form summary and whether it is an approval.

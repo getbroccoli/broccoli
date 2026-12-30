@@ -4,16 +4,18 @@ import {
   expect,
   RESEND_CHOICE,
   SAVE_MAIL_SETTINGS,
+  setUpRequests,
   startMailTestEnv,
   test,
   TEST_OWNER,
   type TestEnv,
+  toolResultOf,
 } from "#test/support";
 
 const CREATE_AGENT_TOKEN = `mutation Create($input: CreateAgentTokenInput!) {
   mcpAgents {
     createAgentToken(input: $input) {
-      agentToken { id name modules access expired }
+      agentToken { id name areas { id access } expired }
       secret
       error { __typename ... on InvalidInputError { fields { field code } } }
     }
@@ -26,17 +28,18 @@ const REVOKE_AGENT_TOKEN = `mutation Revoke($id: ID!) {
   }
 }`;
 
+const TIME_OFF = [{ id: "timeOff", access: "READ_AND_WRITE" as const }];
+
 test("a person creates a token and their agent calls Broccoli with it", async ({ env }) => {
   const sam = await signInSam(env);
 
-  const { agentToken, secret } = await createToken(sam.browser, { modules: ["timeOff"] });
+  const { agentToken, secret } = await createToken(sam.browser);
   const balance = await callMcpTool(env, secret, "my_leave_balance");
 
   expect(agentToken).toEqual({
     id: expect.any(String) as unknown,
     name: "Factory",
-    modules: ["timeOff"],
-    access: "READ_AND_WRITE",
+    areas: TIME_OFF,
     expired: false,
   });
   expect(balance.status).toBe(200);
@@ -47,7 +50,7 @@ test("a person creates a token and their agent calls Broccoli with it", async ({
 
 test("a token is refused a tool outside its areas", async ({ env }) => {
   const sam = await signInSam(env);
-  const { secret } = await createToken(sam.browser, { modules: ["timeOff"] });
+  const { secret } = await createToken(sam.browser);
 
   const response = await callMcpTool(env, secret, "find_people", { search: "Sam" });
 
@@ -58,22 +61,33 @@ test("a token is refused a tool outside its areas", async ({ env }) => {
   });
 });
 
-test("a read-only token is refused a write tool", async ({ env }) => {
-  const sam = await signInSam(env);
-  const { secret } = await createToken(sam.browser, {
-    modules: ["timeOff"],
-    access: "READ_ONLY",
+test("one token writes in one area and is refused a write in its read-only area", async ({
+  env,
+}) => {
+  const { amira, input } = await setUpRequests(env);
+  const { secret } = await createToken(amira.browser, [
+    { id: "timeOff", access: "READ_AND_WRITE" },
+    { id: "moduleOptions", access: "READ_ONLY" },
+  ]);
+
+  const leave = await callMcpTool(env, secret, "request_leave", {
+    timeOffTypeId: input.timeOffTypeId,
+    startDate: input.startDate,
+    endDate: input.endDate,
+    halfDays: input.halfDays,
+    expectedDays: 2.5,
   });
+  const options = await callMcpTool(env, secret, "update_module_options");
 
-  const response = await callMcpTool(env, secret, "request_leave");
-
-  expect(response.status).toBe(403);
-  expect(response.headers.get("www-authenticate")).toContain('error="insufficient_scope"');
+  expect(leave.status).toBe(200);
+  expect(await toolResultOf(leave)).not.toHaveProperty("isError");
+  expect(options.status).toBe(403);
+  expect(options.headers.get("www-authenticate")).toContain('error="insufficient_scope"');
 });
 
 test("a token revoked between two calls is refused on the second", async ({ env }) => {
   const sam = await signInSam(env);
-  const { agentToken, secret } = await createToken(sam.browser, { modules: ["timeOff"] });
+  const { agentToken, secret } = await createToken(sam.browser);
   expect((await callMcpTool(env, secret, "who_am_i")).status).toBe(200);
 
   const revoked = await sam.browser.graphql(REVOKE_AGENT_TOKEN, { id: agentToken.id });
@@ -86,7 +100,7 @@ test("a token revoked between two calls is refused on the second", async ({ env 
 
 test("a deleted person's token is refused", async ({ env }) => {
   const sam = await signInSam(env);
-  const { secret } = await createToken(sam.browser, { modules: ["timeOff"] });
+  const { secret } = await createToken(sam.browser);
 
   const removed = await sam.owner.graphql(
     `mutation Delete($input: EmployeeDeleteInput!) {
@@ -104,7 +118,7 @@ test("a deleted person's token is refused", async ({ env }) => {
 test("a password reset revokes the person's tokens", async () => {
   const { env, owner, resend } = await startMailTestEnv();
   await owner.graphql(SAVE_MAIL_SETTINGS, { input: RESEND_CHOICE });
-  const { secret } = await createToken(owner, { modules: ["timeOff"] });
+  const { secret } = await createToken(owner);
   const reset = env.browser();
   await reset.post("/api/auth/request-password-reset", { email: TEST_OWNER.email });
   await expect.poll(() => resend.emails.length, { timeout: 15_000 }).toBe(1);
@@ -121,14 +135,14 @@ test("a password reset revokes the person's tokens", async () => {
 
 test("a token cannot create another token through GraphQL", async ({ env }) => {
   const sam = await signInSam(env);
-  const { secret } = await createToken(sam.browser, { modules: ["timeOff"] });
+  const { secret } = await createToken(sam.browser);
 
   const response = await fetch(`${env.url}/api/graphql`, {
     method: "POST",
     headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
     body: JSON.stringify({
       query: CREATE_AGENT_TOKEN,
-      variables: { input: { name: "Escalated", modules: ["timeOff"], access: "READ_AND_WRITE" } },
+      variables: { input: { name: "Escalated", areas: TIME_OFF } },
     }),
   });
 
@@ -139,7 +153,7 @@ test("a token cannot create another token through GraphQL", async ({ env }) => {
 
 test("a token is refused by the sign-in routes", async ({ env }) => {
   const sam = await signInSam(env);
-  const { secret } = await createToken(sam.browser, { modules: ["timeOff"] });
+  const { secret } = await createToken(sam.browser);
 
   const response = await fetch(`${env.url}/api/auth/get-session`, {
     headers: { authorization: `Bearer ${secret}` },
@@ -148,15 +162,21 @@ test("a token is refused by the sign-in routes", async ({ env }) => {
   expect(response.status).toBe(401);
 });
 
-test("the areas name the time off module for people", async ({ env }) => {
+test("the areas name the time off module for people, with a choice of access", async ({ env }) => {
   const sam = await signInSam(env);
 
-  const response = await sam.browser.graphql(`{ agentTokenOptions { areas { id name } } }`);
+  const response = await sam.browser.graphql(
+    `{ agentTokenOptions { areas { id name accessChoices } } }`,
+  );
 
   const { data } = (await response.json()) as {
-    data: { agentTokenOptions: { areas: { id: string; name: string }[] } };
+    data: { agentTokenOptions: { areas: unknown[] } };
   };
-  expect(data.agentTokenOptions.areas).toContainEqual({ id: "timeOff", name: "Time off" });
+  expect(data.agentTokenOptions.areas).toContainEqual({
+    id: "timeOff",
+    name: "Time off",
+    accessChoices: ["READ_ONLY", "READ_AND_WRITE"],
+  });
 });
 
 /** Sam, an employee who signed in with a password, and the owner's browser. */
@@ -171,10 +191,10 @@ async function signInSam(env: TestEnv) {
 
 async function createToken(
   browser: Browser,
-  input: { modules: string[]; access?: "READ_ONLY" | "READ_AND_WRITE" },
+  areas: { id: string; access: "READ_ONLY" | "READ_AND_WRITE" }[] = TIME_OFF,
 ): Promise<{ agentToken: { id: string }; secret: string }> {
   const response = await browser.graphql(CREATE_AGENT_TOKEN, {
-    input: { name: "Factory", access: "READ_AND_WRITE", ...input },
+    input: { name: "Factory", areas },
   });
   const { data } = (await response.json()) as {
     data: {
