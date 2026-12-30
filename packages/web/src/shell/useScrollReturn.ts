@@ -22,9 +22,11 @@ export function useScrollReturn(page: RefObject<HTMLElement | null>): void {
     const left = new Map<string, Offsets>();
     const matchIds = () => router.state.matches.map(({ id }) => id);
     let shown = matchIds();
+    let panelWasOpen = false;
     let waiting: AbortController | undefined;
     const unsubscribes = [
       router.subscribe("onBeforeLoad", ({ fromLocation, pathChanged }) => {
+        panelWasOpen = isOverlayOpen();
         const key = fromLocation?.state.__TSR_key;
         if (key && pathChanged && page.current) left.set(key, offsetsOf(page.current));
       }),
@@ -32,7 +34,8 @@ export function useScrollReturn(page: RefObject<HTMLElement | null>): void {
         const before = shown;
         shown = matchIds();
         if (!fromLocation || !pathChanged || !page.current) return;
-        if (pageStaysOpen(before, shown, isOverlayOpen())) return;
+        // A page can also open with a dialog of its own.
+        if (pageStaysOpen(before, shown, panelWasOpen && isOverlayOpen())) return;
         waiting?.abort();
         const offsets = left.get(toLocation.state.__TSR_key ?? "");
         if (!offsets && toLocation.hash) return;

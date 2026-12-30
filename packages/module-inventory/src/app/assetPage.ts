@@ -52,7 +52,7 @@ export const assetPage: AppPageDeclaration = {
         holder: "",
         from: "Empty: today. A later day reserves it.",
         returnBy: "For a loan. Empty: as reserved, or theirs until taken back.",
-        conditionOut: "Leave empty if you didn't check it.",
+        conditionOut: "Leave empty if you didn’t check it.",
       }),
       handOutNote: note(
         "If you hand it to someone else who has joined Broccoli, they get an email when it becomes theirs.",
@@ -71,7 +71,7 @@ export const assetPage: AppPageDeclaration = {
       ),
       takeBackForm: holdingForm("takeBack", {
         until: "Empty: today.",
-        conditionIn: "Leave empty if you didn't check it.",
+        conditionIn: "Leave empty if you didn’t check it.",
         location: "Empty: no location. An admin adds locations in Settings.",
       }),
       takeBackNote: note("Mark lost if it never came back."),
