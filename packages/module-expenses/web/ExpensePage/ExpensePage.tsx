@@ -15,6 +15,7 @@ import {
   SyncReceiptDocument,
   UpdateExpenseDocument,
 } from "../__generated__/graphql";
+import { BackLink } from "../BackLink";
 import { RECEIPT_POLL_MS } from "../expenseText";
 import { failureText } from "../failureText";
 import { t } from "../i18n";
@@ -106,6 +107,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
 
   return (
     <ExpenseLayout
+      back={<BackLink kind="expenses" employeeId={expense.employeeId} />}
       title={title}
       subtitle={<ExpenseClaimState expense={expense} />}
       actions={

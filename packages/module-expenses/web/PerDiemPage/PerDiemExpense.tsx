@@ -9,6 +9,7 @@ import {
   MyExpensesDocument,
   UpdatePerDiemDocument,
 } from "../__generated__/graphql";
+import { BackLink } from "../BackLink";
 import { ExpenseActions } from "../ExpensePage/ExpenseActions";
 import { ExpenseClaimState } from "../ExpensePage/ExpenseClaimState";
 import { ExpenseLayoutHeader } from "../ExpensePage/ExpenseLayout";
@@ -41,6 +42,7 @@ export function PerDiemExpense({ expense }: Props) {
     <>
       <DiscardPrompt unsaved={dirty} saving={loading} />
       <ExpenseLayoutHeader
+        back={<BackLink kind="expenses" employeeId={expense.employeeId} />}
         title={expense.description ?? t("perDiem.new")}
         subtitle={<ExpenseClaimState expense={expense} />}
         actions={claimable && <ExpenseActions expense={expense} claimBlocked={dirty} />}

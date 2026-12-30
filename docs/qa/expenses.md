@@ -64,6 +64,8 @@ Needs a Google Maps key saved as in [Google Maps settings](google-maps-settings.
 - [ ] When the employee's manager changes while a claim waits, the claim leaves the old manager's tasks, and the new manager gets the task and its email. An approved claim keeps its approver.
 - [ ] Two people claim the same receipt file: Finance sees "Same receipt as" with the other person's name on both claims, on each expense and under "To pay", and it opens the other claim. Neither claimant sees anything; the claims can still be approved and paid.
 - [ ] The manager and Finance see whose claim or expense they opened; another employee's address says it can't be found and links back to Expenses.
+- [ ] The link above the title of an expense and a claim names the list it was opened from, at every width, and a click returns to that list as you left it. An expense opened from its claim links back to that claim. With Ctrl or Cmd held, the link opens in a new tab.
+- [ ] Open an expense and a claim by their address: the link goes to "My expenses" or "My claims", and for Finance reading somebody else's, to "Everyone’s expenses" or "Everyone’s claims".
 
 ## Pay
 

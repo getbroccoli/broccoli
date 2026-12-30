@@ -9,6 +9,7 @@ import {
   MyExpensesDocument,
   UpdateMileageDocument,
 } from "../__generated__/graphql";
+import { BackLink } from "../BackLink";
 import { ExpenseActions } from "../ExpensePage/ExpenseActions";
 import { ExpenseClaimState } from "../ExpensePage/ExpenseClaimState";
 import { isClaimable, lockedReason } from "../ExpensePage/lockedReason";
@@ -45,6 +46,7 @@ export function MileageExpense({ expense }: Props) {
         expenseId={expense.id}
         claimed={!claimable}
         lockedReason={lockedReason(expense, viewer.employee?.id)}
+        back={<BackLink kind="expenses" employeeId={expense.employeeId} />}
         state={<ExpenseClaimState expense={expense} />}
         stored={expense.lines}
         storedTotal={expense.total}

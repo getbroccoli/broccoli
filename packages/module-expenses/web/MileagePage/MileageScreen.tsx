@@ -2,6 +2,7 @@ import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { Button } from "@getbroccoli/web-sdk/ui";
 import { type FormEvent, type ReactNode, useState } from "react";
 
+import { ExpenseLayoutHeader } from "../ExpensePage/ExpenseLayout";
 import type { Money } from "../expenseText";
 import { t } from "../i18n";
 
@@ -36,29 +37,18 @@ type FormProps = {
 };
 
 type Props = FormProps & {
+  back: ReactNode;
   /** Where the journey stands, under its title. */
   state: ReactNode;
   actions?: ReactNode;
 };
 
 /** A mileage journey: its places on the left, the priced bands on the right, no receipt. */
-export function MileageScreen({ state, actions, ...form }: Props) {
+export function MileageScreen({ back, state, actions, ...form }: Props) {
   const [title, setTitle] = useState(() => mileageTitle(form.initial));
   return (
     <>
-      <header className="flex flex-wrap items-start justify-between gap-3 pb-6">
-        <title>{`${title} · ${t("app.name")}`}</title>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h1
-            tabIndex={-1}
-            className="text-[26px] leading-tight font-semibold tracking-tight [overflow-wrap:anywhere] outline-none"
-          >
-            {title}
-          </h1>
-          <p className="text-sm text-muted-foreground">{state}</p>
-        </div>
-        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
-      </header>
+      <ExpenseLayoutHeader back={back} title={title} subtitle={state} actions={actions} />
       <MileageForm {...form} onValues={(values) => setTitle(mileageTitle(values))} />
     </>
   );
