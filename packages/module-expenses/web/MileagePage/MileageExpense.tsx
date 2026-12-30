@@ -1,16 +1,10 @@
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { useViewer } from "@getbroccoli/web-sdk/people";
-import { DiscardPrompt } from "@getbroccoli/web-sdk/ui";
 
 import { type ExpensePartsFragment, UpdateMileageDocument } from "../__generated__/graphql";
-import { BackLink } from "../BackLink";
-import { ExpenseActions } from "../ExpensePage/ExpenseActions";
-import { ExpenseClaimState } from "../ExpensePage/ExpenseClaimState";
-import { ExpenseLayoutHeader } from "../ExpensePage/ExpenseLayout";
+import { AutosavedExpense } from "../ExpensePage/AutosavedExpense";
 import { isClaimable, lockedReason } from "../ExpensePage/lockedReason";
-import { FieldProblems } from "../fieldProblem";
 import { t } from "../i18n";
-import { SaveNote } from "../SaveNote";
 import { useAutosave } from "../useAutosave";
 
 import { mileageAutosave } from "./mileageAutosave";
@@ -26,7 +20,6 @@ type Props = {
 /** A saved mileage journey: its changes save by themselves until it is claimed; then deleted or claimed. */
 export function MileageExpense({ expense }: Props) {
   const [update] = usePayloadMutation(UpdateMileageDocument);
-  const claimable = isClaimable(expense);
   const locked = lockedReason(expense, useViewer().employee?.id);
   const autosave = useAutosave({
     stored: storedJourney(expense),
@@ -39,32 +32,25 @@ export function MileageExpense({ expense }: Props) {
   });
 
   return (
-    <>
-      <DiscardPrompt unsaved={autosave.unsaved} saving={autosave.keepsOnLeaving} />
-      <ExpenseLayoutHeader
-        back={<BackLink kind="expenses" employeeId={expense.employeeId} />}
-        title={mileageTitle(autosave.values)}
-        subtitle={<ExpenseClaimState expense={expense} />}
-        note={!locked && <SaveNote save={autosave} />}
-        actions={claimable && <ExpenseActions expense={expense} claimBlocked={autosave.unsaved} />}
-      />
-      <div {...autosave.fieldEvents}>
-        <FieldProblems value={autosave.problems}>
-          <MileageScreen
-            values={autosave.values}
-            onChange={autosave.change}
-            disabled={!!locked}
-            expenseId={expense.id}
-            claimed={!claimable}
-            stored={expense.lines}
-            storedTotal={expense.total}
-            warnings={expense.warnings}
-          >
-            {locked && <p className="text-sm text-muted-foreground">{locked}</p>}
-          </MileageScreen>
-        </FieldProblems>
-      </div>
-    </>
+    <AutosavedExpense
+      expense={expense}
+      title={mileageTitle(autosave.values)}
+      locked={locked}
+      autosave={autosave}
+    >
+      <MileageScreen
+        values={autosave.values}
+        onChange={autosave.change}
+        disabled={!!locked}
+        expenseId={expense.id}
+        claimed={!isClaimable(expense)}
+        stored={expense.lines}
+        storedTotal={expense.total}
+        warnings={expense.warnings}
+      >
+        {locked && <p className="text-sm text-muted-foreground">{locked}</p>}
+      </MileageScreen>
+    </AutosavedExpense>
   );
 }
 
