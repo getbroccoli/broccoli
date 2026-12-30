@@ -16,7 +16,7 @@ export type DeclaredListView = NonNullable<RecordListProps["views"]>[number];
 // @public (undocumented)
 type Field = {
     name: string;
-    kind: string;
+    kind?: string;
     sortable: boolean;
     groupable?: boolean;
 };
@@ -49,7 +49,7 @@ export function fieldFilterOf(input: FilterChip): FieldFilter | null;
 // @public
 export function fieldsLeftOpen<F extends {
     name: string;
-    kind: string;
+    kind?: string;
 }>(fields: readonly F[], filter?: readonly RecordListFilter[]): F[];
 
 // @public

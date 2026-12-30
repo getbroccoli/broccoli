@@ -10,7 +10,7 @@
 
 ### Changed
 
-- `RecordList` lines money up on the right, under a heading on the right.
+- `RecordList` lines money up on the right, under a heading on the right, unless it is the first column.
 - Group leaves out a field that the list's own `filter` holds to one value, such as the employee on a list of one person's records.
 
 ### What to change in your module

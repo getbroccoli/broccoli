@@ -38,7 +38,7 @@ export function viewChipsOf(
  * The fields a viewer may still filter by: not one the list's own filter holds to a single value. A
  * record can carry several labels, so requiring one leaves the field open.
  */
-export function fieldsLeftOpen<F extends { name: string; kind: string }>(
+export function fieldsLeftOpen<F extends { name: string; kind?: string }>(
   fields: readonly F[],
   filter: readonly RecordListFilter[] = [],
 ): F[] {

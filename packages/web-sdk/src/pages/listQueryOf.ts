@@ -18,7 +18,7 @@ type List = Pick<
   RecordListProps,
   "columns" | "filter" | "order" | "optionalColumns" | "toolbar" | "views" | "filterBar"
 >;
-type Field = { name: string; kind: string; sortable: boolean; groupable?: boolean };
+type Field = { name: string; kind?: string; sortable: boolean; groupable?: boolean };
 type View = {
   slug: string;
   name: string;
