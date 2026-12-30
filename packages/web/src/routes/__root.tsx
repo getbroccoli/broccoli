@@ -7,7 +7,13 @@ import { ActingAsBanner } from "@/features/actingAs";
 import { SandboxBanner } from "@/features/sandbox";
 import { readSession, setupParts, setupStepPage } from "@/features/setup";
 import { SIGN_OUT_CHANNEL, useReloadOnIdentityChange } from "@/lib/useIdentityChange";
-import { AppShell, NotFoundPage, UnreachablePage, useLiveNudges } from "@/shell";
+import {
+  AppShell,
+  NavigationProgress,
+  NotFoundPage,
+  UnreachablePage,
+  useLiveNudges,
+} from "@/shell";
 
 export interface RouterContext {
   apolloClient: ApolloClient;
@@ -15,7 +21,10 @@ export interface RouterContext {
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   // Who is signed in and how far setup is, for the gates of every route below.
-  beforeLoad: async ({ context, location }) => {
+  beforeLoad: async ({ context, location, preload }) => {
+    // Resting the pointer on a link must not read the session: a changed one clears the cache under
+    // the open page, and an unfinished setup would start. Opening the link reads it.
+    if (preload && last) return last.context;
     // A public link reads no session: its visitor may have none, and nothing sends them elsewhere.
     const isPublic =
       location.pathname.startsWith(PUBLIC_LINKS) ||
@@ -53,6 +62,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     const withAppShell = !!me && (!!app || layout === "WITH_NAVIGATION");
     return (
       <ViewerProvider value={me}>
+        <NavigationProgress />
         {/* The banners and the page share the window, so a shell's full height leaves room for them. */}
         <div className="flex h-dvh flex-col">
           {me && <ActingAsBanner />}

@@ -9,6 +9,8 @@ import { FullScreenFrame, NotFoundPage } from "@/shell";
  * once per open, outside React, which may mount a page twice.
  */
 export const Route = createFileRoute("/f/$moduleId/$processKey")({
+  // Its load opens a run, so resting the pointer on a link to it must not.
+  preload: false,
   loader: async ({ params }) => {
     // A start that never reached Broccoli fails the load: the app's unreachable page offers Retry.
     const start = await startPublicScreenRun(params.moduleId, params.processKey);

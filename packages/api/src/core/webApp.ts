@@ -50,6 +50,11 @@ export function webAppRouter(
   }
   // API paths never get the web app, so an unknown one answers 404.
   router.use("/api", (_request, _response, next) => next("router"));
+  // A page left open across an update asks for the old build's files: only a 404, not the shell,
+  // tells every browser that they are gone, and the router then loads the page afresh.
+  router.get(BUILT_FILE, (_request, response) => {
+    response.sendStatus(404);
+  });
   return router.get("/{*path}", (_request, response) => {
     response.type("html").send(shell);
   });
@@ -79,5 +84,7 @@ function namesShell(path: string): boolean {
 // The sandbox's page policy allows no eval, which zod would otherwise probe for while the app loads.
 const SANDBOX_HEAD_END =
   '<meta name="broccoli-sandbox"><script src="/zod-config.js"></script></head>';
+/** A file of the build, by its extension: a module may have pages under `/assets/` too. */
+const BUILT_FILE = /^\/assets\/[^/]+\.(?:js|css|woff2)$/;
 const SHELL_PATHS = new Set(["/", "/index.html"]);
 const READ_METHODS = new Set(["GET", "HEAD"]);

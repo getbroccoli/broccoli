@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.101
+
+### Added
+
+- A `PersonTabPart`’s `useShown` may answer undefined while it still reads whether the person has the tab. The panel then shows its tabs together once every answer is in, so none moves.
+
+### Changed
+
+- Ticking a row in a long `DataTable` or `RecordList` is about twice as fast: only the checkboxes that change are drawn again.
+
+### What to change in your module
+
+- Nothing. If your `useShown` waits for a query, return undefined instead of false until it answers.
+
 ## 0.1.100
 
 ### Added

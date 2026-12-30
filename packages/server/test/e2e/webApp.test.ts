@@ -82,7 +82,7 @@ describe("with a web app folder", () => {
     expect(await response.text()).toBe(LARGE_ASSET);
   });
 
-  it.each(["/", "/index.html", "/app.js", "/assets/laptop-1"])(
+  it.each(["/", "/index.html", "/app.js", "/assets/laptop-1", "/assets/dell-latitude.5"])(
     "keeps no copy of %s, whose contents change under the same address",
     async (path) => {
       const response = await fetch(server.url + path);
@@ -91,6 +91,13 @@ describe("with a web app folder", () => {
       expect(response.headers.get("cache-control") ?? "").not.toContain("immutable");
     },
   );
+
+  // A page left open across an update asks for the old build's files; a 404 makes it load afresh.
+  it("returns 404 for a built file that is gone", async () => {
+    const response = await fetch(`${server.url}/assets/index-gone0000.js`);
+
+    expect(response.status).toBe(404);
+  });
 
   it("returns 404 instead of the web app for an unknown API path", async () => {
     const response = await fetch(`${server.url}/api/unknown`);

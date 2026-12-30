@@ -19,8 +19,9 @@ export interface PersonTabPart {
   /**
    * Whether the panel shows the tab, read on each render. Read only what decides visibility, such as
    * whether the viewer may see any of it: `Component` reads what it shows when the tab mounts.
+   * Undefined while that is still being read, so the tabs appear together instead of moving.
    */
-  useShown: (person: PersonTabPerson) => boolean;
+  useShown: (person: PersonTabPerson) => boolean | undefined;
   Component: ComponentType<{ employee: PersonTabPerson }>;
 }
 

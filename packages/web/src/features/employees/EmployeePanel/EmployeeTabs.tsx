@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Skeleton, Tabs, TabsList, TabsTab } from "@getbroccoli/web-sdk/ui";
+import { cn, Skeleton, Tabs, TabsList, TabsTab } from "@getbroccoli/web-sdk/ui";
 
 import type { EmployeePanel_EmployeeFragment } from "@/__generated__/graphql";
 import { EmployeeDocuments } from "@/features/documents";
@@ -54,10 +54,13 @@ export function EmployeeTabs({
   const { tab } = useSearch({ from: "/_authenticated/people/$employeeId" });
   const navigate = useNavigate({ from: "/people/$employeeId" });
   const person = { id: employee.id, firstName: employee.firstName };
-  const moduleTabs = personTabs
+  const tabParts = personTabs
     .useParts()
     .flat()
-    .filter((part) => part.useShown(person));
+    .map((part) => ({ ...part, isShown: part.useShown(person) }));
+  const moduleTabs = tabParts.filter(({ isShown }) => isShown !== false);
+  // A tab that joined later would move the ones beside it, so the strip waits until all are known.
+  const isUndecided = tabParts.some(({ isShown }) => isShown === undefined);
   // In panel order: the core's tabs around the modules' own, each only when this person has it.
   const shownTabs = [
     "overview",
@@ -82,7 +85,7 @@ export function EmployeeTabs({
     >
       <TabsList
         aria-label={t("people.panel.tabs", { name: `${employee.firstName} ${employee.lastName}` })}
-        className="subtle-scrollbar overflow-x-auto px-6 pt-1"
+        className={cn("subtle-scrollbar overflow-x-auto px-6 pt-1", isUndecided && "*:invisible")}
       >
         <TabsTab value="overview" className="pt-2 whitespace-nowrap">
           {t("people.panel.tab.overview")}
