@@ -250,13 +250,16 @@ export function createEmployeePermissionService({
       if (ctx.actor !== null || !ctx.can("MANAGE_PERMISSIONS")) return new Map();
       const ids = await readableEmployeeIds(ctx, employeeIds);
       if (ids.length === 0) return new Map();
-      const employees = await employeeRepository(orm).findByIds(ids);
+      const { people: employees, given } = await readGivenProfiles(
+        orm,
+        ids,
+        invitedProfilesReader(orm),
+        (readable) => employeeRepository(orm).findByIds(readable),
+      );
       if (employees.length === 0) return new Map();
-      const users = new Map(employees.map(({ id, userId }) => [id, userId]));
-      const given = await readGivenProfiles(orm, users, invitedProfilesReader(orm));
       const ownerUserId = (await owners.readOwner(orm))?.userId ?? null;
       const listed = await readListedProfileDefinitions(orm, definitions);
-      const profilesOfEmployees = liveProfilesOf(users, given, ownerUserId, listed);
+      const profilesOfEmployees = liveProfilesOf(employees, given, ownerUserId, listed);
       const directory = employeeDirectory(orm);
       const [managers, people, reports] = await Promise.all([
         directory.managersAbove(ids),

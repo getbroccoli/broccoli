@@ -149,11 +149,12 @@ async function readProfilesOfEmployees(
   { orm, directory, readInvitedProfiles, profiles }: ProfileReading,
   employeeIds: readonly string[],
 ): Promise<Map<string, PermissionProfile[]>> {
-  const users = await directory.usersOfEmployees(employeeIds);
-  const [given, owner, definitions] = await Promise.all([
-    readGivenProfiles(orm, users, readInvitedProfiles),
+  const [{ people, given }, owner, definitions] = await Promise.all([
+    readGivenProfiles(orm, employeeIds, readInvitedProfiles, async (ids) =>
+      [...(await directory.usersOfEmployees(ids))].map(([id, userId]) => ({ id, userId })),
+    ),
     instanceRepository(orm).readOwner(),
     readProfileDefinitions(orm, profiles),
   ]);
-  return liveProfilesOf(users, given, owner?.userId ?? null, definitions);
+  return liveProfilesOf(people, given, owner?.userId ?? null, definitions);
 }

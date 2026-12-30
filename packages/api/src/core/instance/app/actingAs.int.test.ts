@@ -4,7 +4,7 @@ import {
   type ProfileDefinitions,
   type SecurityContext,
 } from "@getbroccoli/sdk/security";
-import { type Orm, ormOf } from "@getbroccoli/sdk/db";
+import { type Orm, ormOf, sql, type Tx } from "@getbroccoli/sdk/db";
 
 import {
   ADMIN,
@@ -16,6 +16,7 @@ import {
   expireInvite,
   INVITE_ENDINGS,
   invitedProfilesReader,
+  lockWait,
   permissionCheckService,
   recordHistory,
   signedIn,
@@ -325,6 +326,36 @@ test.for([
   },
 );
 
+test.for([
+  { caller: "an admin", profiles: ["ADMIN"], isManager: false },
+  { caller: "their manager", profiles: [], isManager: true },
+])(
+  "$caller who lacks an invited person's profile may not start acting as them while they join",
+  async ({ profiles, isManager }, { orm, seed, transact }) => {
+    const owner = await seed.owner();
+    const account = await seed.user({ email: "casey@example.com", permissionProfiles: profiles });
+    const caller = await seed.employee({ userId: account.id });
+    const invited = await seed.employee();
+    if (isManager) await seed.manager(invited.id, caller.id);
+    const [sent] = await invite(orm, owner, invited.id, ["example.DISPATCHER"]);
+    const ctx = signedIn(orm, { employeeId: caller.id, profiles: ["EMPLOYEE", ...profiles] });
+    const sessionId = await seedSession(orm, account.id);
+    const wait = lockWait(orm);
+    const joining = wait.beforeCommit(transact)(async (tx) => {
+      await acceptInvite(orm, tx, sent!.link!);
+      // Whoever reads invites now waits for the commit, so the start overlaps the acceptance.
+      await ormOf(tx).execute(sql`lock table employee_invites`);
+    });
+
+    const [joined, started] = await wait.during(joining, () =>
+      actingAs(orm, EXAMPLE_PROFILES).startActing(ctx, { sessionId, employeeId: invited.id }),
+    );
+
+    expect(joined).toMatchObject({ status: "fulfilled" });
+    expect(started).toMatchObject({ status: "rejected", reason: { code: "FORBIDDEN" } });
+  },
+);
+
 test.for(INVITE_ENDINGS)(
   "acting as an invited person drops to Employee once their invite $ending",
   async ({ end }, { orm, seed }) => {
@@ -360,19 +391,7 @@ test("acting as an invited person follows changes to their invite and lasts once
   expect(await profiles()).toEqual(["EMPLOYEE"]);
 
   await people.changePermissionProfiles(owner, { ...change, give: ["example.DISPATCHER"] });
-  await transact((tx) =>
-    employeeInviteService(orm, { profiles: EXAMPLE_PROFILES }).accept(
-      tx,
-      new URL(sent!.link!).hash.slice(1),
-      async (account) => {
-        const [joined] = await ormOf(tx)
-          .insert(user)
-          .values({ ...account, id: "invited-user" })
-          .returning({ id: user.id });
-        return { user: joined! };
-      },
-    ),
-  );
+  await transact((tx) => acceptInvite(orm, tx, sent!.link!));
   expect(await profiles()).toEqual(["EMPLOYEE", "example.DISPATCHER"]);
 });
 
@@ -448,6 +467,21 @@ function invite(orm: Orm, owner: SecurityContext, employeeId: string, profiles: 
     owner,
     { employeeIds: [employeeId], profiles },
     "https://copy.example.com",
+  );
+}
+
+/** Joins the invited person with a new user, as the invite page does. */
+function acceptInvite(orm: Orm, tx: Tx, link: string) {
+  return employeeInviteService(orm, { profiles: EXAMPLE_PROFILES }).accept(
+    tx,
+    new URL(link).hash.slice(1),
+    async (account) => {
+      const [joined] = await ormOf(tx)
+        .insert(user)
+        .values({ ...account, id: "invited-user" })
+        .returning({ id: user.id });
+      return { user: joined! };
+    },
   );
 }
 

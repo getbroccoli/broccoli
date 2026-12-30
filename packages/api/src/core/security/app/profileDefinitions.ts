@@ -98,42 +98,48 @@ export async function readListedProfileDefinitions(
   });
 }
 
+/** An employee and the user they sign in as, null for one who has not joined. */
+interface EmployeeUser {
+  id: string;
+  userId: string | null;
+}
+
 /**
- * The profiles each employee was given, by employee: their user's stored ones for one who joined,
- * their invite's for one who has not. `users` holds the user each employee signs in as.
+ * Reads people and the profiles each was given, by employee: their user's stored ones for one who
+ * joined, their invite's for one who has not. It reads the invites before the people, and stored
+ * profiles last, so someone who joins meanwhile has one or the other, never neither.
  */
-export async function readGivenProfiles(
+export async function readGivenProfiles<Person extends EmployeeUser>(
   orm: Orm | Tx,
-  users: ReadonlyMap<string, string | null>,
+  employeeIds: readonly string[],
   readInvitedProfiles: ReadInvitedProfiles,
-): Promise<Map<string, PermissionProfile[]>> {
-  const joined = [...users].flatMap(([id, userId]) => (userId === null ? [] : [{ id, userId }]));
-  const unjoined = [...users].flatMap(([id, userId]) => (userId === null ? [id] : []));
-  const [stored, invited] = await Promise.all([
-    permissionProfileRepository(orm).findProfiles(joined.map(({ userId }) => userId)),
-    readInvitedProfiles(unjoined),
-  ]);
-  return new Map([
-    ...invited,
-    ...joined.map(({ id, userId }) => [id, stored.get(userId) ?? []] as const),
-  ]);
+  readPeople: (employeeIds: readonly string[]) => Promise<Person[]>,
+): Promise<{ people: Person[]; given: Map<string, PermissionProfile[]> }> {
+  const invited = await readInvitedProfiles(employeeIds);
+  const people = await readPeople(employeeIds);
+  const stored = await permissionProfileRepository(orm).findProfiles(
+    people.flatMap(({ userId }) => userId ?? []),
+  );
+  const given = new Map(
+    people.map(({ id, userId }) => [
+      id,
+      (userId === null ? invited.get(id) : stored.get(userId)) ?? [],
+    ]),
+  );
+  return { people, given };
 }
 
 /** Each employee's live profiles, by employee: the given ones `definitions` has, and `OWNER` for the owner. */
 export function liveProfilesOf(
-  users: ReadonlyMap<string, string | null>,
+  people: readonly EmployeeUser[],
   given: ReadonlyMap<string, readonly PermissionProfile[]>,
   ownerUserId: string | null,
   definitions: ProfileDefinitions,
 ): Map<string, PermissionProfile[]> {
   return new Map(
-    [...users].map(([employeeId, userId]) => [
-      employeeId,
-      profilesOf(
-        given.get(employeeId) ?? [],
-        userId !== null && userId === ownerUserId,
-        definitions,
-      ),
+    people.map(({ id, userId }) => [
+      id,
+      profilesOf(given.get(id) ?? [], userId !== null && userId === ownerUserId, definitions),
     ]),
   );
 }

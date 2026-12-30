@@ -137,15 +137,18 @@ async function readCheckPeople(
     return null;
   }
   const ids = [...new Set([question.personId, question.subjectId])];
-  const employees = await employeeRepository(orm).findByIds(ids);
+  const { people: employees, given } = await readGivenProfiles(
+    orm,
+    ids,
+    invitedProfilesReader(orm),
+    (readable) => employeeRepository(orm).findByIds(readable),
+  );
   const byId = new Map(employees.map((employee) => [employee.id, employee]));
   const person = byId.get(question.personId);
   const subject = byId.get(question.subjectId);
   if (!person || !subject) return null;
-  const users = new Map(employees.map(({ id, userId }) => [id, userId]));
-  const given = await readGivenProfiles(orm, users, invitedProfilesReader(orm));
-  const held = liveProfilesOf(users, given, ownerUserId, definitions.listed);
-  const live = liveProfilesOf(users, given, ownerUserId, definitions.active);
+  const held = liveProfilesOf(employees, given, ownerUserId, definitions.listed);
+  const live = liveProfilesOf(employees, given, ownerUserId, definitions.active);
   return {
     person: checkedPersonOf(person, held.get(person.id)!, ownerUserId),
     subject: checkedPersonOf(subject, live.get(subject.id)!, ownerUserId),
