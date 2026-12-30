@@ -60,9 +60,9 @@ test("reads a report's claim for their manager and not for a colleague", async (
   expect(forColleague).toEqual([]);
 });
 
-test("refuses more than 200 ids", async ({ orm, seed }) => {
+test("refuses more than 1000 ids", async ({ orm, seed }) => {
   const { ctx } = await expensesEmployee(orm, seed);
-  const ids = Array.from({ length: 201 }, () => crypto.randomUUID());
+  const ids = Array.from({ length: 1001 }, () => crypto.randomUUID());
 
   await expect(
     readableByIds(loadersFor(expensesServices(orm), ctx).expenses, ids),

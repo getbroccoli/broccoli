@@ -67,8 +67,8 @@ export function expenseLoaders({
   });
 }
 
-/** The most records one by-ids query reads: two of the largest list pages. */
-const MAX_IDS = 200;
+/** The most records one by-ids query reads, as many as core reads by id: a list asks for every row it shows. */
+const MAX_IDS = 1_000;
 
 /** The records among these ids the caller may read, in the order asked, each once. */
 export async function readableByIds<Value>(
