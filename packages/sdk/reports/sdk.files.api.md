@@ -40,6 +40,16 @@ export interface ReceiptItem {
 }
 
 // @public
+export interface ReceiptItemHighlight {
+    // (undocumented)
+    box: [number, number, number, number];
+    // (undocumented)
+    item: number;
+    // (undocumented)
+    page: number;
+}
+
+// @public
 export type ReceiptItems = {
     value: ReceiptItem[];
     confidence: number;
@@ -63,6 +73,7 @@ export interface ReceiptReading {
     // (undocumented)
     discount: ReceiptField;
     highlights?: ReceiptHighlight[];
+    itemHighlights?: ReceiptItemHighlight[];
     // (undocumented)
     items: ReceiptItems;
     // (undocumented)

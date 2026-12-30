@@ -50,13 +50,8 @@ export {
 export { moveClaimsToNewManager } from "./claimApproval";
 export { finishClaimApprovals } from "./finishClaimApproval";
 export { expensesRecordTypes } from "./expensesRecordTypes";
-export type {
-  ExpenseView,
-  LineView,
-  MileageJourneyView,
-  PerDiemTripView,
-  ReceiptHighlightView,
-} from "./expenseView";
+export type { ExpenseView, LineView, MileageJourneyView, PerDiemTripView } from "./expenseView";
+export type { ReceiptHighlightView } from "./receiptHighlightViews";
 export type {
   PerDiemDayInput,
   PerDiemInput,

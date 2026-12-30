@@ -57,7 +57,7 @@ export {
   type StoredMileageRate,
 } from "./mileageRepository";
 export { EXPENSE_KINDS, type ExpenseKind, expenses } from "./expensesTable";
-export { expenseReceiptScans } from "./expenseReceiptScansTable";
+export { expenseReceiptScans, type StoredHighlight } from "./expenseReceiptScansTable";
 export {
   type ReceiptScanRepository,
   receiptScanRepository,

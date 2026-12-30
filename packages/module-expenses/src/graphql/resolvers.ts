@@ -263,6 +263,7 @@ export function createResolvers(services: ExpensesResolverServices): Resolvers {
     ...travel.types,
     ExpenseReceiptHighlight: {
       field: ({ field }) => toEnum(field),
+      line: (highlight) => ("line" in highlight ? highlight.line : null),
     },
     ExpenseClaim: {
       status: ({ status }) => toEnum(status),

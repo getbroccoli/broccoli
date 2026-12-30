@@ -31,6 +31,7 @@ export {
   type ReceiptRate,
   type StoredReceipt,
 } from "./receiptFill";
+export { type ItemBox, itemBoxesOf, type LineBox, lineBoxesOf } from "./itemBoxes";
 export {
   canUndoFromList,
   MAX_PAID_CLAIMS,

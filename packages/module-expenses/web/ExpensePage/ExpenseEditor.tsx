@@ -6,12 +6,12 @@ import {
   ExpenseFormDocument,
   type ExpensePartsFragment,
   type ExpenseReceiptField,
-  type ExpenseReceiptHighlightField,
 } from "../__generated__/graphql";
 import type { Money } from "../expenseText";
 import { t } from "../i18n";
 
 import { ExpenseFields, limitCutText } from "./ExpenseFields";
+import type { ReceiptBoxName } from "./receiptBoxes";
 import { receiptBoxFieldsHeld } from "./receiptMarks";
 import {
   type ExpenseValues,
@@ -34,7 +34,7 @@ type Props = {
   /** Told whether the fields differ from `initial`, such as to hold Claim back. */
   onDirtyChange?: (dirty: boolean) => void;
   /** Told which receipt boxes still fit the fields, so a corrected value loses its box. */
-  onBoxFieldsChange?: (fields: readonly ExpenseReceiptHighlightField[]) => void;
+  onBoxFieldsChange?: (fields: readonly ReceiptBoxName[]) => void;
   /** Fields the last reading wrote. Empty on a hand entry. */
   marks?: readonly ExpenseReceiptField[];
   /** The receipt's own total, when a reading stored one. */
@@ -83,9 +83,7 @@ export function ExpenseEditor({
   }, [dirty, onDirtyChange]);
   const boxFields = receiptBoxFieldsHeld(initial, values, marks).join();
   useEffect(() => {
-    onBoxFieldsChange?.(
-      boxFields === "" ? [] : (boxFields.split(",") as ExpenseReceiptHighlightField[]),
-    );
+    onBoxFieldsChange?.(boxFields === "" ? [] : (boxFields.split(",") as ReceiptBoxName[]));
   }, [boxFields, onBoxFieldsChange]);
 
   if (!data) return <Skeleton className="h-[320px] rounded-xl" />;

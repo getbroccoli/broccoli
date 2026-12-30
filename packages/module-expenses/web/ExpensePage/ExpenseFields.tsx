@@ -16,6 +16,7 @@ import { LimitNotice } from "../LimitNotice";
 import { CategorySelect } from "./CategorySelect";
 import { type ExpenseValues, type LineValues, NEW_LINE, withoutSplit } from "./expenseValues";
 import { Mark, Note } from "./ReceiptMark";
+import { lineBoxNames } from "./receiptBoxes";
 import { receiptNotes } from "./receiptMarks";
 import { ForeignButton } from "./ForeignButton";
 import { ForeignSpend } from "./ForeignSpend";
@@ -196,6 +197,7 @@ export function ExpenseFields({
           <div data-receipt-field="TOTAL">
             <LinesEditor
               lines={values.lines}
+              boxNames={lineBoxNames(baseline, values)}
               onChange={(lines) => set({ lines })}
               categories={categories}
               disabled={disabled}

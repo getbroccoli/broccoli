@@ -124,6 +124,7 @@ fragment ExpenseParts on Expense {
   receiptHighlights {
     attachmentId
     field
+    line
     page
     box
   }
@@ -276,6 +277,7 @@ query ExpenseReceiptHighlights($id: ID!) {
     }
     receiptHighlights {
       field
+      line
       attachmentId
       page
       box

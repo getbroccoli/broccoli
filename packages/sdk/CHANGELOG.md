@@ -5,6 +5,7 @@
 ### Added
 
 - A record list source's `title` can be an SQL formula, for a record whose name is not in one column. `listRecords` hands its value to `toRecord` as the second argument, pages by it, and searches it.
+- `ReceiptReading` has an optional `itemHighlights`: where each of the receipt's items is printed, by the item's index in `items`. `highlights` still holds the merchant, date, total, VAT and currency only.
 
 ### Changed
 

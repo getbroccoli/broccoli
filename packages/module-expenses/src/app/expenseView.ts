@@ -13,8 +13,6 @@ import {
   type StoredMileage,
   type StoredPerDiem,
 } from "../db";
-import type { ReceiptHighlight } from "@getbroccoli/sdk/files";
-
 import {
   type MileageVehicle,
   milesText,
@@ -27,6 +25,8 @@ import {
   tenthsOf,
   type VatRate,
 } from "../domain";
+
+import { type ReceiptHighlightView, receiptHighlightViews } from "./receiptHighlightViews";
 
 /** An expense line as screens show it. A receipt line may have no category yet. A mileage line has miles instead. */
 export interface LineView {
@@ -67,9 +67,6 @@ export interface PerDiemTripView {
   placeId: string | null;
   meals: PerDiemMeal[];
 }
-
-/** Where one field was read on one receipt, as fractions of its page. */
-export type ReceiptHighlightView = ReceiptHighlight & { attachmentId: string };
 
 /** The foreign amount an expense was paid in. Null when it was paid in the company currency. */
 export interface ForeignView {
@@ -192,7 +189,7 @@ export function expenseView(
     lines: lineViews(lines, currency),
     mileage: journey ? journeyView(journey) : null,
     perDiem: trip ? tripView(trip) : null,
-    receiptHighlights: highlightViews(highlights),
+    receiptHighlights: receiptHighlightViews(highlights, lines, currency),
   };
 }
 
@@ -212,14 +209,6 @@ export function hasNoReceiptDetails(
 
 function tripView({ leaveAt, returnAt, placeId, meals }: StoredPerDiem): PerDiemTripView {
   return { leaveAt, returnAt, placeId, meals };
-}
-
-function highlightViews(stored: StoredHighlights | null): ReceiptHighlightView[] {
-  if (!stored) return [];
-  return stored.highlights.map((highlight) => ({
-    ...highlight,
-    attachmentId: stored.attachmentId,
-  }));
 }
 
 function paysOf(lines: readonly StoredLine[], currency: string): Money | null {

@@ -31,6 +31,9 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] Upload an itemised receipt with delivery and an order number. Check its description, editable lines, categories, total and VAT at desktop and phone widths. Change a category, wait for "Saved" and reopen. The total and VAT stay the same.
 - [ ] Remove a scanned receipt. Untouched items and the order number clear. Repeat after editing a line and the description. Both edits stay.
 - [ ] A receipt whose items miss the printed total by a penny opens with one line for the total.
+- [ ] When the reading returns item places, an itemised image receipt has a box round each line's row on the photo. Click into a line: its box stands out and the preview scrolls to it. Change the line's category or VAT rate and the box stays; change its description or amount, or remove the line, and only that box goes. Repeat in New expense.
+- [ ] Two equal lines have a box each. A receipt in another currency keeps its line boxes after its rate changes. The manager's task shows the same boxes.
+- [ ] When the reading returns no item places, no line has a box and clicking into a line makes the total's box stand out.
 - [ ] Type a journey in New expense › Mileage, then press the browser's Back: the same question; "Keep editing" keeps what was typed.
 
 ## Changes save by themselves

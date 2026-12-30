@@ -8,12 +8,15 @@ import { t } from "../i18n";
 
 import { type LineValues, NEW_LINE } from "./expenseValues";
 import { LineFields } from "./LineFields";
+import type { ReceiptBoxName } from "./receiptBoxes";
 
 // The server takes at most 50 lines.
 const MAX_LINES = 50;
 
 type Props = {
   lines: LineValues[];
+  /** Each line's box on the receipt, which stands out while the line is edited. */
+  boxNames: readonly (ReceiptBoxName | null)[];
   onChange: (lines: LineValues[]) => void;
   categories: readonly ExpenseCategoryPartsFragment[];
   disabled: boolean;
@@ -23,7 +26,15 @@ type Props = {
 };
 
 /** An expense's lines, one row each, and what they add up to with their VAT. */
-export function LinesEditor({ lines, onChange, categories, disabled, showVat = true, sum }: Props) {
+export function LinesEditor({
+  lines,
+  boxNames,
+  onChange,
+  categories,
+  disabled,
+  showVat = true,
+  sum,
+}: Props) {
   return (
     <div className="@container overflow-hidden rounded-xl border border-border">
       <div
@@ -42,6 +53,7 @@ export function LinesEditor({ lines, onChange, categories, disabled, showVat = t
         {lines.map((line, index) => (
           <li
             key={index}
+            data-receipt-field={boxNames[index] ?? undefined}
             className={
               showVat
                 ? "grid grid-cols-[1fr_1fr_2rem] gap-2 border-b border-border px-3 py-2 @2xl:grid-cols-[1.5fr_1.3fr_1fr_0.9fr_2rem]"
