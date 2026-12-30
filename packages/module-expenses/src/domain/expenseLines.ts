@@ -51,6 +51,19 @@ export function vatInside(grossMinor: bigint, rate: VatRate): bigint {
 }
 
 /**
+ * The VAT inside each line of a receipt with one rate. The running total is rounded, so the lines
+ * share the receipt's rounding pennies.
+ */
+export function receiptVat(grossMinors: readonly bigint[], rate: VatRate): bigint[] {
+  let gross = 0n;
+  return grossMinors.map((minor) => {
+    const before = vatInside(gross, rate);
+    gross += minor;
+    return vatInside(gross, rate) - before;
+  });
+}
+
+/**
  * Numbers the lines and adds their VAT and totals; refuses no lines, too many, or one not above
  * zero. A company that is not VAT registered is never shown a rate, so its lines hold no VAT.
  */

@@ -21,7 +21,7 @@ import {
 } from "../domain";
 
 import type { ExpensesDependencies } from "./dependencies";
-import { isClaimable } from "./expenseRecordType";
+import { isClaimable, mayWaitForRate } from "./expenseRecordType";
 import { logScan } from "./receiptLog";
 
 type ApplyDeps = Pick<ExpensesDependencies, "logger" | "exchangeRates">;
@@ -109,6 +109,7 @@ async function filledFrom(
       lineCount: lines.length + waiting.length,
     },
     rate,
+    mayWait: mayWaitForRate(expense),
   });
 }
 

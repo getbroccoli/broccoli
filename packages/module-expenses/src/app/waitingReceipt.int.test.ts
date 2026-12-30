@@ -34,6 +34,28 @@ test("keeps every receipt mark when a receipt without a rate is saved unchanged"
   });
 });
 
+test.for<{ changed: string; change: StayChange; marks: string[] }>([
+  {
+    changed: "the currency",
+    change: { foreign: { currency: "USD", source: "ecb_daily" } },
+    marks: ["merchant", "spend_date", "description"],
+  },
+  {
+    changed: "an amount",
+    change: { amounts: withMinibar("12.00") },
+    marks: ["merchant", "spend_date", "currency", "description"],
+  },
+])(
+  "marks only what still comes from the receipt after $changed changes without a rate",
+  async ({ change, marks }, { orm, seed, transact }) => {
+    const { services, ctx, expenseId } = await receiptWithoutRate(orm, seed, transact);
+
+    await saveStay(services, ctx, expenseId, change);
+
+    expect((await expenseOf(services, ctx, expenseId)).filledFromReceipt).toEqual(marks);
+  },
+);
+
 test.for([
   { printed: "a past date", spendDate: "2026-12-08" },
   { printed: "a date after today", spendDate: AFTER_TODAY },

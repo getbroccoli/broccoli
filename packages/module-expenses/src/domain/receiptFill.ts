@@ -3,7 +3,7 @@ import { convertMinor } from "@getbroccoli/sdk/exchangeRates";
 import type { ReceiptField, ReceiptReadResult, ReceiptReading } from "@getbroccoli/sdk/files";
 import { parseCurrencyCode, parseMoneyAmount } from "@getbroccoli/sdk/money";
 
-import { MAX_LINES, MAX_TEXT_LENGTH, type VatRate, vatInside } from "./expenseLines";
+import { MAX_LINES, MAX_TEXT_LENGTH, receiptVat, type VatRate, vatInside } from "./expenseLines";
 import { sum } from "./sum";
 
 /** A field a receipt reading may write. The client never sends these. */
@@ -48,6 +48,8 @@ export interface ReceiptFillInput {
   categories: readonly ReceiptCategory[];
   stored: StoredReceipt;
   rate: ReceiptRate | null;
+  /** Whether foreign lines may be kept without a rate. If not, only the receipt's total is. */
+  mayWait: boolean;
 }
 
 /** One receipt line a reading would store. */
@@ -132,6 +134,7 @@ function moneyOf(input: ReceiptFillInput, reading: ReceiptReading): ReceiptMoney
   if (!code || !amount || amount.minor <= 0n) return noMoney();
   const receiptTotal = { minor: amount.minor, currency: code };
   const foreign = code !== input.companyCurrency;
+  if (foreign && !input.rate && !input.mayWait) return { ...noMoney(), receiptTotal };
 
   const items = itemsOf(reading.items, receiptTotal);
   const totalLine = [{ description: null, minor: amount.minor }];
@@ -191,28 +194,24 @@ function priceItems(
   const category = confident(reading.categoryName)?.trim().toLowerCase();
   const defaultId =
     categoryIds.get(category ?? "") ?? (items.length > 1 ? categoryIds.get("other") : null);
-  const lines: ReceiptFillLine[] = [];
-  let gross = 0n;
-  for (const { description, minor } of items) {
-    // Without a rate a foreign line waits with its original amount only.
-    const amountMinor = foreign
-      ? rate && convertMinor(minor, rate.rate, total.currency, companyCurrency)
-      : minor;
-    if (amountMinor !== null && amountMinor <= 0n) return [];
-    // Round the running VAT once so the lines share the receipt's rounding pennies.
-    const before = vatInside(gross, vatRate);
-    gross += amountMinor ?? 0n;
-    lines.push({
-      categoryId: categoryIds.get(description?.toLowerCase() ?? "") ?? defaultId ?? null,
-      description,
-      amountMinor,
-      vatRate,
-      vatMinor: vatInside(gross, vatRate) - before,
-      originalMinor: foreign ? minor : null,
-      originalCurrency: foreign ? total.currency : null,
-    });
-  }
-  return lines;
+  // Without a rate a foreign line waits with its original amount only.
+  const amounts = items.map(({ minor }) =>
+    foreign ? rate && convertMinor(minor, rate.rate, total.currency, companyCurrency) : minor,
+  );
+  if (amounts.some((amount) => amount !== null && amount <= 0n)) return [];
+  const vat = receiptVat(
+    amounts.map((amount) => amount ?? 0n),
+    vatRate,
+  );
+  return items.map(({ description, minor }, index) => ({
+    categoryId: categoryIds.get(description?.toLowerCase() ?? "") ?? defaultId ?? null,
+    description,
+    amountMinor: amounts[index]!,
+    vatRate,
+    vatMinor: vat[index]!,
+    originalMinor: foreign ? minor : null,
+    originalCurrency: foreign ? total.currency : null,
+  }));
 }
 
 function shortText(value: string | null): string | null {

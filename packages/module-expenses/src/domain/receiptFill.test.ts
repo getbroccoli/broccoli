@@ -604,6 +604,7 @@ function baseInput(overrides: Partial<ReceiptFillInput> = {}): ReceiptFillInput 
     categories: [{ id: MEALS, name: "Meals" }],
     stored: { merchant: null, description: null, spendDate: null, totalMinor: null, lineCount: 0 },
     rate: null,
+    mayWait: true,
     ...overrides,
   };
 }

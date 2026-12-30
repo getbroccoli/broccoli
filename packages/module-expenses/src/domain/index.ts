@@ -65,6 +65,7 @@ export {
   MAX_TEXT_LENGTH,
   type PricedLine,
   priceLines,
+  receiptVat,
   VAT_RATES,
   type VatRate,
   vatInside,

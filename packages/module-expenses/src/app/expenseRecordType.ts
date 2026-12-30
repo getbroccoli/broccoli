@@ -96,6 +96,14 @@ export function isClaimable({ status }: StoredExpense): boolean {
   return status === "not_claimed" || status === "rejected";
 }
 
+/**
+ * Whether a foreign receipt may be kept without an exchange rate: while it has no total yet and no
+ * claim has shown it to anyone else.
+ */
+export function mayWaitForRate({ kind, totalMinor, shared }: StoredExpense): boolean {
+  return kind === "receipt" && totalMinor === null && shared === "false";
+}
+
 /** Refuses to change an expense in a claim. */
 export function requireNotClaimed(expense: StoredExpense): void {
   if (!isClaimable(expense)) {

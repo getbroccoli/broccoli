@@ -429,7 +429,7 @@ type Expense implements AnyRecord {
   perDiem: PerDiemTrip
   "Where the last reading found each field on the receipt. Empty when it found none."
   receiptHighlights: [ExpenseReceiptHighlight!]!
-  "Set when the receipt was paid in another currency. The paid total stays `total`."
+  "Set when the receipt was paid in another currency and has a total; the paid total stays `total`. Null while it waits for an exchange rate: `unconverted` then has its currency, total and lines."
   foreign: ExpenseForeign
   "What a foreign receipt holds while it waits for an exchange rate. Null once it has a total, and on every other expense."
   unconverted: UnconvertedReceipt

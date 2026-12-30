@@ -95,7 +95,7 @@ const PAGE = {
 export const LIST_MY_EXPENSES = {
   title: "List my expenses",
   description:
-    "The person's own expenses, newest spend first. not_claimed and rejected can be claimed; submitted and approved are already in a claim.",
+    "The person's own expenses, newest spend first. Only not_claimed and rejected can be claimed, and only once complete: a claim needs a total and a date, among other details. submitted and approved are already in a claim.",
   inputSchema: {
     ...PAGE,
     statuses: z

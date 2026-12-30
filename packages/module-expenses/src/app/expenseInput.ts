@@ -7,6 +7,7 @@ import type { ExchangeRates } from "@getbroccoli/sdk/exchangeRates";
 import { categoryRepository, type ExpenseFields, type StoredExpense } from "../db";
 import { MAX_TEXT_LENGTH, type VatRate } from "../domain";
 
+import { mayWaitForRate } from "./expenseRecordType";
 import { pricedReceipt } from "./foreignSpend";
 
 /** Most people one expense may cover. */
@@ -60,7 +61,7 @@ export async function expenseFields(
       : [{ field: "people", code: "invalid" }]),
   ];
   if (refused.length > 0) throw invalidInput(refused);
-  const mayWait = stored?.totalMinor === null && stored.shared === "false";
+  const mayWait = stored !== undefined && mayWaitForRate(stored);
   const priced = await pricedReceipt(tx, input, currency, exchangeRates, mayWait);
   await requireActiveCategories(tx, priced.lines);
   return {

@@ -77,8 +77,9 @@ export async function claimNeeds(
 ): Promise<string[]> {
   const scans = await receiptScanRepository(db).statusesOf(expenses.map(({ id }) => id));
   const linesOf = Map.groupBy(lines, (line) => line.expenseId);
+  const withoutTotal = expenses.filter(({ totalMinor }) => totalMinor === null);
   const waitingOf = Map.groupBy(
-    await expenseRepository(db).waitingLinesOf(expenses.map(({ id }) => id)),
+    await expenseRepository(db).waitingLinesOf(withoutTotal.map(({ id }) => id)),
     (line) => line.expenseId,
   );
   return expenses.flatMap((expense) => {
