@@ -25,8 +25,10 @@ test.for([
   "emails the assignee once through $mode mail",
   async ({ mode, fromName }, { orm, seed }) => {
     const { sam, mia, samCtx, input } = await peopleAndTask(orm, seed);
-    if (mode === "managed")
+    if (mode === "managed") {
       await seed.assignment({ instanceCredential: MANAGED_INSTANCE_CREDENTIAL });
+      await seed.mailSettings({ source: "broccoli_mail_relay", from: null, secret: null });
+    }
     const flow = notificationFlow(orm, { today, mailSettings: { mode } });
     await flow.processes.turnOn(ADMIN, "notifications.task_created");
 
