@@ -31,6 +31,8 @@ type Props = {
   error?: string;
   /** A line under the field's label saying what to put in it. */
   hint?: string;
+  /** Whether a link field's picker can add a missing record by its name. */
+  createsMissing?: boolean;
   /** A person's name by id, or how their name reads while unknown. */
   shown: (id: string) => string;
   /** A person's photo and names by id, when the page knows them. */
@@ -97,7 +99,7 @@ const CONTROL_OF: Record<ListField["kind"], (props: Props) => ReactNode> = {
       onPersonPicked={onPersonPicked}
     />
   ),
-  LINK: ({ id, field, value, savedValue, error, hint, disabled, onChange }) =>
+  LINK: ({ id, field, value, savedValue, error, hint, createsMissing, disabled, onChange }) =>
     Boolean(field.to) && (
       <RecordPicker
         id={id}
@@ -107,6 +109,7 @@ const CONTROL_OF: Record<ListField["kind"], (props: Props) => ReactNode> = {
         savedValue={typeof savedValue === "string" ? savedValue : null}
         error={error}
         hint={hint}
+        createsMissing={createsMissing}
         disabled={disabled}
         onChange={onChange}
       />

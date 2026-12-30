@@ -160,6 +160,103 @@ test("marks a held asset lost: Lost, nowhere, and the holding closed as lost", a
   );
 });
 
+test("an inventory manager hands an asset to themselves and takes it back", async ({
+  orm,
+  seed,
+}) => {
+  const { as, call, sam, laptop, readAsset, holdings, delivered } = await laptopForSam(orm, seed);
+  const samManager = await as("inventory.MANAGER", sam.id);
+
+  await call(samManager, "inventory.handOut", { assetId: laptop.id, holder: sam.id });
+  expect(await readAsset()).toMatchObject({ status: "ASSIGNED", holder: sam.id });
+  await call(samManager, "inventory.takeBack", { assetId: laptop.id, outcome: "RETURNED" });
+
+  expect(await readAsset()).toMatchObject({ status: "IN_STOCK", holder: null });
+  expect(await holdings()).toEqual([
+    expect.objectContaining({ holder: sam.id, until: TODAY, outcome: "RETURNED" }),
+  ]);
+  expect(await delivered()).toEqual([]);
+});
+
+test("the history names who handed the asset to themselves", async ({ orm, seed }) => {
+  const { as, call, sam, laptop, history } = await laptopForSam(orm, seed);
+  const samManager = await as("inventory.MANAGER", sam.id);
+
+  await call(samManager, "inventory.handOut", { assetId: laptop.id, holder: sam.id });
+
+  expect((await history())[0]).toMatchObject({
+    author: { kind: "SIGNED_IN_USER", id: samManager.user?.userId },
+    reason: "Handed out to Sam Carter",
+  });
+});
+
+test("keeps the condition on record when a hand out and a take back leave it out", async ({
+  orm,
+  seed,
+}) => {
+  const { call, manager, sam, laptop, readAsset, holdings, history } = await laptopForSam(
+    orm,
+    seed,
+  );
+
+  await call(manager, "inventory.handOut", { assetId: laptop.id, holder: sam.id });
+  await call(manager, "inventory.takeBack", {
+    assetId: laptop.id,
+    outcome: "RETURNED",
+    conditionIn: null,
+  });
+
+  expect(await readAsset()).toMatchObject({ status: "IN_STOCK", condition: "GOOD" });
+  expect(await holdings()).toEqual([
+    expect.objectContaining({ conditionOut: null, conditionIn: null, conditionChange: null }),
+  ]);
+  const [takenBack, handedOut] = await history();
+  expect(takenBack!.reason).toBe("Taken back from Sam Carter");
+  expect([...takenBack!.changes, ...handedOut!.changes].map(({ field }) => field)).not.toContain(
+    "condition",
+  );
+});
+
+test("an asset whose condition nobody knows stays unknown until someone records it", async ({
+  orm,
+  seed,
+}) => {
+  const { addAsset, call, manager, sam, ports } = await laptopForSam(orm, seed);
+  const monitor = await addAsset(manager, { name: "Monitor" });
+  const condition = async () =>
+    (await ports.readRecordsByIds(manager, "inventory.Asset", [monitor.id]))[0]!.values.condition;
+
+  expect(await condition()).toBeNull();
+  await call(manager, "inventory.handOut", { assetId: monitor.id, holder: sam.id });
+  expect(await condition()).toBeNull();
+  await call(manager, "inventory.takeBack", {
+    assetId: monitor.id,
+    outcome: "RETURNED",
+    conditionIn: "WORN",
+  });
+
+  expect(await condition()).toBe("WORN");
+});
+
+test.for([
+  [{ conditionOut: "GOOD" }, {}, "Good → Not recorded"],
+  [{}, { conditionIn: "WORN" }, "Not recorded → Worn"],
+] as const)(
+  "Holders says which end nobody recorded: %j, %j",
+  async ([out, back, shown], { orm, seed }) => {
+    const { call, manager, sam, laptop, holdings } = await laptopForSam(orm, seed);
+
+    await call(manager, "inventory.handOut", { assetId: laptop.id, holder: sam.id, ...out });
+    await call(manager, "inventory.takeBack", {
+      assetId: laptop.id,
+      outcome: "RETURNED",
+      ...back,
+    });
+
+    expect(await holdings()).toEqual([expect.objectContaining({ conditionChange: shown })]);
+  },
+);
+
 test("writes one history line on the asset for each hand out and take back", async ({
   orm,
   seed,
@@ -316,4 +413,17 @@ test("a holding and its email name the year of a day in another year", async ({ 
     text: `Return it by 5 Jan ${nextYear}.`,
   });
   expect(await holdings()).toMatchObject([{ heldUntil: "12 Mar 2024" }]);
+});
+
+test("someone without a work email can hold a laptop, and no email is sent", async ({
+  orm,
+  seed,
+}) => {
+  const { call, manager, laptop, readAsset, delivered } = await laptopForSam(orm, seed);
+  const driver = await seed.employee({ firstName: "Dana", lastName: "Reed", email: null });
+
+  await call(manager, "inventory.handOut", { assetId: laptop.id, holder: driver.id });
+
+  expect(await readAsset()).toMatchObject({ status: "ASSIGNED", holder: driver.id });
+  expect(await delivered()).toEqual([]);
 });

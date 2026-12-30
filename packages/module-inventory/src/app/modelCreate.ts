@@ -25,7 +25,9 @@ async function rowRefusals(
   const inactive = await inactiveCategories(db);
   const seen = new Set<string>();
   return rows.map(({ category }, index) => {
-    if (inactive.has((category as string | undefined) ?? CATEGORY.OTHER)) return inactiveCategory();
+    if (inactive.has((category as string | undefined) ?? CATEGORY.OTHER)) {
+      return category ? inactiveCategory() : needsCategory();
+    }
     const name = names[index];
     if (name === undefined) return null;
     const key = name.toLowerCase();
@@ -39,6 +41,12 @@ async function rowRefusals(
     seen.add(key);
     return null;
   });
+}
+
+/** A blank category would be filed under Other, which is switched off. */
+function needsCategory(): ApplicationError {
+  const message = "This model needs a category. Choose one in Models.";
+  return invalidInput([{ field: "category", code: "required", message }]);
 }
 
 function nameRefusal(code: string, message: string): ApplicationError {

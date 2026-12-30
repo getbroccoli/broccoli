@@ -78,7 +78,7 @@ export function AddPersonDialog({ returnFocusRef, onClose }: Props) {
         input: {
           firstName: textOf("firstName"),
           lastName: textOf("lastName"),
-          email: textOf("email"),
+          email: textOf("email") || null,
           jobTitle: textOf("jobTitle") || null,
           startDate: startDate || null,
           locationId: textOf("locationId") || null,
@@ -133,10 +133,10 @@ export function AddPersonDialog({ returnFocusRef, onClose }: Props) {
           </div>
           <AddPersonField
             name="email"
-            label={t("people.panel.field.email")}
+            label={invite.wanted ? t("people.panel.field.email") : t("people.add.emailOptional")}
             error={errorOf("email")}
           >
-            {(control) => <Input {...control} type="email" required />}
+            {(control) => <Input {...control} type="email" required={invite.wanted} />}
           </AddPersonField>
           <AddPersonField
             name="jobTitle"

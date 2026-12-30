@@ -68,6 +68,7 @@ export const inventoryPage: AppPageDeclaration = {
             },
           ],
           empty: "No assets yet.",
+          importButton: true,
           toolbar: true,
           filterBar: true,
           selection: { $bindState: "/selected/asset" },
@@ -103,7 +104,7 @@ export const inventoryPage: AppPageDeclaration = {
         on: { press: { action: "navigate", params: { page: SETUP_PATH } } },
         children: [],
       },
-      newAsset: openDialogButton("New asset", ASSET_RECORD_TYPE, "/dialog/asset"),
+      newAsset: openDialogButton("New asset", ASSET_RECORD_TYPE, "/dialog/asset", "secondary"),
       ...newRecordDialog(NEW_ASSET),
       models: {
         type: "RecordList",

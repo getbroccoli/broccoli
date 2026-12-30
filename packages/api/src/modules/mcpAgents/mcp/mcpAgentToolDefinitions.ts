@@ -72,7 +72,7 @@ const PERSON = z.object({
   id: z.string(),
   firstName: z.string(),
   lastName: z.string(),
-  email: z.string(),
+  email: z.string().nullable(),
   jobTitle: z.string().nullable(),
 });
 

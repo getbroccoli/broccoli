@@ -15,6 +15,7 @@ export const invitesEn = {
   "invites.dialog.newLink": "gets a new link; the old one stops working",
   "invites.dialog.skipped": "Skipped",
   "invites.dialog.joined": "already joined",
+  "invites.dialog.noEmail": "no work email",
   "invites.dialog.hasAccount": "email already has an account",
   "invites.dialog.sampleData": "sample data",
   "invites.dialog.permissions": "Permissions",

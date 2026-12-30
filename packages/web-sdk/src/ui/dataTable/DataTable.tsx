@@ -233,6 +233,7 @@ export function DataTable<Row, SortKey extends string>({
       />
       <div
         ref={viewport}
+        data-rows-scroll
         className="subtle-scrollbar more-below min-h-0 overflow-auto"
         onScroll={(event) => setScrolled(event.currentTarget.scrollLeft > 0)}
       >

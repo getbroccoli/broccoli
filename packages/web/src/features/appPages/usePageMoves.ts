@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 
 import { addressOf, tooManyListedReason, withResult } from "@/features/pageView";
@@ -8,7 +8,7 @@ import { savedToastOf } from "./savedToastOf";
 
 /** Moves to the page params address, or to the one a call's `then` addresses with its result. */
 export function usePageMoves(cache: Parameters<typeof forgetRecordReads>[0]) {
-  const navigate = useNavigate();
+  const router = useRouter();
   /** Opens the page the params address; false when they address none. */
   const moveTo = (params: Record<string, unknown>, beforeMoving?: () => void) => {
     const address = addressOf(String(params.page), params.params as Record<string, unknown>);
@@ -16,7 +16,8 @@ export function usePageMoves(cache: Parameters<typeof forgetRecordReads>[0]) {
     if (tooMany) toast.error(tooMany);
     if (address) {
       beforeMoving?.();
-      void navigate({ href: address });
+      const openedFrom = router.state.location.pathname;
+      void router.navigate({ href: address, state: { openedFrom } });
     }
     return address !== null;
   };

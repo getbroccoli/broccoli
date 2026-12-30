@@ -153,7 +153,7 @@ test("accepting one link twice at once creates exactly one user", async ({ env }
   expect(await responses.find(({ status }) => status === 400)!.json()).toMatchObject({
     code: "INVITE_LINK_INVALID",
   });
-  expect(await env.userIdsForEmail(employee.email)).toHaveLength(1);
+  expect(await env.userIdsForEmail(employee.email!)).toHaveLength(1);
 });
 
 test("used, cancelled, replaced and unknown tokens have the same lookup and accept error", async ({

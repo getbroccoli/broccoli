@@ -24,6 +24,7 @@ it.each(["NOT_INVITED", "JOINED"] as const)(
 it("skips joined people with the joined reason even when their email has an account", () => {
   const person = {
     id: "employee-1",
+    email: "ada@example.com",
     signInStatus: {
       ...pending,
       state: "JOINED" as const,
@@ -37,9 +38,22 @@ it("skips joined people with the joined reason even when their email has an acco
   expect(grouped).toEqual({ invited: [], skipped: [{ person, reason: "joined" }] });
 });
 
+it("skips people without a work email with the noEmail reason", () => {
+  const person = {
+    id: "employee-1",
+    email: null,
+    signInStatus: { ...pending, state: "NOT_INVITED" as const, canBeInvited: false },
+  };
+
+  const grouped = groupInvitees([person]);
+
+  expect(grouped).toEqual({ invited: [], skipped: [{ person, reason: "noEmail" }] });
+});
+
 it("skips people whose email has an account with the hasAccount reason", () => {
   const person = {
     id: "employee-1",
+    email: "ada@example.com",
     signInStatus: { ...pending, emailHasAccount: true, canBeInvited: false },
   };
 
@@ -51,6 +65,7 @@ it("skips people whose email has an account with the hasAccount reason", () => {
 it("skips sample data that the server says cannot be invited", () => {
   const person = {
     id: "employee-1",
+    email: "ada@example.com",
     signInStatus: {
       ...pending,
       state: "NOT_INVITED" as const,

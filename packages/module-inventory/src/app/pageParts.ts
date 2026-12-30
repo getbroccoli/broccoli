@@ -1,11 +1,16 @@
-/** The page catalog the inventory pages were written for: a list's `menu` slot came in 0.1.98. */
-export const CATALOG = "^0.1.98";
+/** The page catalog the inventory pages were written for: a list's `importButton` came in 0.1.102. */
+export const CATALOG = "^0.1.102";
 
 /** A Button that opens the dialog whose `open` state is `statePath`, for whoever may add `recordType`. */
-export function openDialogButton(label: string, recordType: string, statePath: string) {
+export function openDialogButton(
+  label: string,
+  recordType: string,
+  statePath: string,
+  variant: "primary" | "secondary" = "primary",
+) {
   return {
     type: "Button",
-    props: { label, icon: "Plus", requires: { recordType, access: "create" } },
+    props: { label, icon: "Plus", variant, requires: { recordType, access: "create" } },
     on: { press: { action: "setState", params: { statePath, value: true } } },
     children: [],
   };
@@ -93,6 +98,7 @@ export function newRecordForm(options: NewRecordFormOptions) {
         fields: options.fields,
         state: { $bindState: form },
         ...(options.hints ? { hints: options.hints } : {}),
+        ...(options.createsMissing ? { createsMissing: options.createsMissing } : {}),
       },
       children: [],
     },
@@ -106,6 +112,8 @@ export interface NewRecordFormOptions {
   recordType: string;
   fields: string[];
   hints?: Record<string, string>;
+  /** The link fields whose picker adds a missing record by its name. */
+  createsMissing?: string[];
   page: string;
   param: string;
 }

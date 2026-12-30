@@ -54,6 +54,37 @@ test("does not identify demo data as the workspace owner by email", async ({ orm
   expect(statuses.get(employee.id)).toMatchObject({ isWorkspaceOwner: false, canBeInvited: false });
 });
 
+test("cannot invite a person without an email until they get one", async ({ orm, seed }) => {
+  const owner = await seed.owner();
+  const { id } = await seed.employee({ email: null });
+  const invites = employeeInviteService(orm);
+  const statusOf = async () => (await invites.readStatuses(owner, [id])).get(id);
+
+  expect(await statusOf()).toMatchObject({ state: "not_invited", canBeInvited: false });
+  expect(await invites.send(owner, { employeeIds: [id] }, "https://copy.example.com")).toEqual([]);
+
+  await employeeServices(orm).updateEmployee(owner, { id, email: "sam@example.com" });
+
+  expect(await statusOf()).toMatchObject({ canBeInvited: true });
+  expect(
+    await invites.send(owner, { employeeIds: [id] }, "https://copy.example.com"),
+  ).toMatchObject([{ employee: { id } }]);
+});
+
+test("reports not invited once an invited person's email is cleared", async ({ orm, seed }) => {
+  const owner = await seed.owner();
+  const { id } = await seed.employee({ email: "sam@example.com" });
+  const invites = employeeInviteService(orm);
+  await invites.send(owner, { employeeIds: [id] }, "https://copy.example.com");
+
+  await employeeServices(orm).updateEmployee(owner, { id, email: null });
+
+  expect((await invites.readStatuses(owner, [id])).get(id)).toMatchObject({
+    state: "not_invited",
+    expiresAt: null,
+  });
+});
+
 test("reports not invited before a person has an invite", async ({ orm, seed }) => {
   const owner = await seed.owner();
   const employee = await seed.employee();

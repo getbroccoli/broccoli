@@ -172,7 +172,7 @@ Editing in the table:
 - Bind event `change` to `saveField`, and people edit choice, person, people, labels, date and checkbox cells in place. If rows can be picked, the first column stays read-only.
 - The record type must have a storage and list these fields in `editableFields`. Custom fields don't need listing.
 
-Slot `actions` holds buttons and menus above the list. Slot `menu` holds buttons shown as items of the list's own "…" menu, after Import.
+Slot `actions` holds buttons and menus above the list. With `importButton: true` (`^0.1.102`), people who may import the records also get a primary "Import a spreadsheet" button there, in place of Import in the "…" menu; make the buttons beside it `secondary`. Slot `menu` holds buttons shown as items of the list's own "…" menu, after Import.
 
 ### TaskList
 
@@ -216,6 +216,7 @@ Props:
 - `recordId`: the record to edit. Leave it out for a blank form.
 - `state`: the state path it writes to. Each field goes to `<state>/<field>`.
 - `hints`: a line of help per field, up to 120 characters each. `custom.*` takes none.
+- `createsMissing` (`^0.1.102`): link fields whose picker offers **Add “typed name”** when no record has that name, to a viewer who may create the linked type. The record is created at once with its title alone, so the type must need nothing else.
 - `images`: `false` keeps images out of a Markdown field. An image joins the record's attachments, which everyone who reads the record sees, so set it for a field some of them may not read. From web SDK 0.1.63.
 - `save`: `"as_you_go"` or `"on_button"`.
 

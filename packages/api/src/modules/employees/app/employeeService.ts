@@ -199,7 +199,10 @@ async function appendUpdate(
   return line!;
 }
 
-/** The employee before and after saving `changes`; refuses an unknown employee or a taken email. */
+/**
+ * The employee before and after saving `changes`; refuses an unknown employee, a taken email, and
+ * clearing the email of someone who signs in.
+ */
 async function saveChanges(
   employees: EmployeeRepository,
   employeeId: string,
@@ -219,6 +222,9 @@ async function saveChanges(
     const saved = await employees.update(employeeId, changes);
     if (!saved) {
       throw employeeNotFound();
+    }
+    if (saved.after.userId && !saved.after.email) {
+      throw invalidInput([{ field: "email", code: "required" }]);
     }
     return saved;
   } catch (error) {

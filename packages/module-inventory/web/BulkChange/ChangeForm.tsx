@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { useViewer } from "@getbroccoli/web-sdk/people";
 import { Button } from "@getbroccoli/web-sdk/ui";
 
 import type { BulkChange } from "../../src/domain";
@@ -29,11 +28,11 @@ export function ChangeForm({ change, assets, locations, onDone }: Props) {
     form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [errors]);
   const back = useBack();
-  const viewer = useViewer();
-  const { changing, leftOut } = previewOf(change, assets, {
-    employeeId: viewer.employee?.id,
-    location: values.location === NO_LOCATION ? null : values.location,
-  });
+  const { changing, leftOut } = previewOf(
+    change,
+    assets,
+    values.location === NO_LOCATION ? null : values.location,
+  );
   // Another location may still move some; no field changes who holds an asset.
   if (change !== "setLocation" && changing.length === 0) {
     return <NothingToChange change={change} leftOut={leftOut} onBack={back} />;

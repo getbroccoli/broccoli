@@ -30,7 +30,7 @@ import {
   termsRepository,
   workingPatternRepository,
 } from "../db";
-import { type NewEmployeeInput, parseNewEmployee, tryParseNewEmployee } from "../domain";
+import { type NewEmployeeInput, parseNewEmployee, parseImportedEmployee } from "../domain";
 import { giveDemoProfiles as giveDemoProfilesToPeople } from "./giveDemoProfiles";
 import { setNewEmployeeManagers } from "./employeeManagerService";
 import { changeWeek, giveWeek, resetDefaultPattern } from "./termsWeekSetup";
@@ -104,7 +104,7 @@ export interface EmployeeSetupService {
     ctx: SecurityContext,
     tx: Tx,
     emailOf: (userId: string) => string,
-  ) => Promise<{ id: string; email: string }[]>;
+  ) => Promise<{ id: string; email: string | null }[]>;
   /**
    * Gives the named profiles to the demo people among these grants who have a user, skipping every
    * other grant, and records each change in the person's history in `tx`.
@@ -149,7 +149,7 @@ export function createEmployeeSetupService(): EmployeeSetupService {
       const managerEmails = new Map<string, string>();
       const parsed = inputs.flatMap(
         ({ avatarFileId, managerEmail, locationName, userId, ...input }) => {
-          const employee = tryParseNewEmployee(input);
+          const employee = parseImportedEmployee(input);
           if (employee && managerEmail) {
             managerEmails.set(employee.email, managerEmail);
           }
@@ -175,7 +175,7 @@ export function createEmployeeSetupService(): EmployeeSetupService {
         created: created.length,
         incomplete: inputs.length - newEmployees.length,
         emailTaken: newEmployees.length - created.length,
-        idsByEmail: new Map(created.map(({ id, email }) => [email, id])),
+        idsByEmail: idsByEmailOf(created),
       };
     },
     async createDemoEmployees(ctx, tx, demoEmployees, cause) {
@@ -197,12 +197,12 @@ export function createEmployeeSetupService(): EmployeeSetupService {
       );
       const managerEmails = new Map(
         demoEmployees.flatMap(({ employee, managerEmail }) =>
-          managerEmail ? [[employee.email, managerEmail] as const] : [],
+          employee.email && managerEmail ? [[employee.email, managerEmail] as const] : [],
         ),
       );
       const managers = await setNewEmployeeManagers(tx, employees, managerEmails);
       await recordCreatedEmployees(ctx, tx, employees, cause, managers);
-      const idsByEmail = new Map(employees.map(({ id, email }) => [email, id]));
+      const idsByEmail = idsByEmailOf(employees);
       await linkOwnerToDemoPerson(tx, demoEmployees, idsByEmail);
       return idsByEmail;
     },
@@ -292,6 +292,10 @@ export function createEmployeeSetupService(): EmployeeSetupService {
   };
 }
 
+function idsByEmailOf(people: readonly Employee[]): ReadonlyMap<string, string> {
+  return new Map(people.flatMap(({ id, email }) => (email ? [[email, id] as const] : [])));
+}
+
 /** Links the workspace's owner, if there is one yet, to the demo person marked as them. */
 async function linkOwnerToDemoPerson(
   tx: Tx,
@@ -301,8 +305,8 @@ async function linkOwnerToDemoPerson(
   const ownerPerson = demoEmployees.find(({ isOwner }) => isOwner);
   const owner = ownerPerson && (await owners.readOwner(tx));
   if (!ownerPerson || !owner) return;
-  const email = parseNewEmployee(ownerPerson.employee).email;
-  await employeeRepository(tx).linkUser(idsByEmail.get(email)!, owner.userId);
+  const { email } = parseNewEmployee(ownerPerson.employee);
+  await employeeRepository(tx).linkUser(idsByEmail.get(email!)!, owner.userId);
 }
 
 /**

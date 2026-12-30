@@ -60,7 +60,7 @@ async function readSignedInPeople(tx: Tx, profiles: ProfileDefinitions): Promise
     const isOwner = userId === owner?.userId;
     const user = {
       userId,
-      email: employee.email,
+      email: employee.email ?? "",
       isOwner,
       permissionProfiles: profilesOf(stored.get(userId) ?? [], isOwner, definitions),
       employeeId: employee.id,

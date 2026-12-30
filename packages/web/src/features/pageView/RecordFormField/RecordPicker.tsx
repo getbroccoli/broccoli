@@ -22,7 +22,10 @@ import { FieldLabel } from "../FieldLabel";
 import { NO_RECORD_OPTION, recordOptionValueOf } from "../recordOptionValue";
 import { RecordSearchNote } from "../RecordSearchNote";
 import { useRecordSearch } from "../useRecordSearch";
+import { AddRecordItem } from "./AddRecordItem";
+import { newRecordTitle } from "./newRecordTitle";
 import { recordPickerOptions } from "./recordPickerOptions";
+import { useAddRecord } from "./useAddRecord";
 
 type Props = {
   id: string;
@@ -36,12 +39,14 @@ type Props = {
   error?: string;
   /** A line under the field's label saying what to put in it. */
   hint?: string;
+  /** Whether a viewer who may create the linked type can add a missing record by its name. */
+  createsMissing?: boolean;
   /** A viewer without the record's update right keeps its link and cannot change it. */
   disabled: boolean;
   onChange: (value: string | null) => void;
 };
 
-/** A record link: the picked record's title, picked from a search of the linked record type. */
+/** A record link: the picked record's title, picked from a search of the linked record type or added there. */
 export function RecordPicker({
   id,
   label,
@@ -49,7 +54,8 @@ export function RecordPicker({
   value,
   savedValue,
   error,
-  hint,
+  hint: ownHint,
+  createsMissing = false,
   disabled,
   onChange,
 }: Props) {
@@ -61,6 +67,9 @@ export function RecordPicker({
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const [searchKey, setSearchKey] = useState(0);
   const typing = search !== "";
+  const missing = useAddRecord(recordType, createsMissing && !disabled);
+  const hint = ownHint ?? (missing.canAdd ? t("processes.form.addRecordHint") : undefined);
+  const newTitle = missing.canAdd && settled ? newRecordTitle(search, found.records) : null;
   const ids = savedValue ? [savedValue] : [];
   if (value && value !== savedValue) ids.push(value);
   const linked = useQuery(RecordListLinkedTitlesDocument, {
@@ -76,6 +85,7 @@ export function RecordPicker({
     saved: linkedRecord(savedValue),
     typing,
     highlighted,
+    adds: newTitle !== null,
   });
   const shown = title ?? (value ? "" : t("processes.form.none"));
   const changeSearch = (input: string) => {
@@ -84,11 +94,13 @@ export function RecordPicker({
     if (value && typing && !next) setSearchKey((key) => key + 1);
     setSearch(next);
     setHighlighted(null);
+    missing.reset();
   };
   const changeOpen = (next: boolean) => {
     setOpen(next);
     if (next) setHighlighted(null);
     else setSearch("");
+    missing.reset();
   };
   const pick = (record: { id: string; title: string } | null) => {
     if (!open || (record && !settled && record.id !== savedValue)) return;
@@ -96,6 +108,13 @@ export function RecordPicker({
     if (record?.id === value) return;
     setPicked(record);
     onChange(record?.id ?? null);
+  };
+  const addMissing = async (title: string) => {
+    const record = await missing.add(title);
+    if (!record) return;
+    changeOpen(false);
+    setPicked(record);
+    onChange(record.id);
   };
   return (
     <div className="grid gap-1.5">
@@ -150,7 +169,17 @@ export function RecordPicker({
                   )}
                 </CommandItem>
               ))}
-              {(found.failed || records.length === 0) && <RecordSearchNote {...found} />}
+              {(found.failed || (records.length === 0 && newTitle === null)) && (
+                <RecordSearchNote {...found} />
+              )}
+              {newTitle !== null && (
+                <AddRecordItem
+                  title={newTitle}
+                  adding={missing.adding}
+                  refusal={missing.refusal}
+                  onAdd={() => void addMissing(newTitle)}
+                />
+              )}
             </CommandList>
           </Command>
         </PopoverContent>

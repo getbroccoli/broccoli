@@ -20,7 +20,7 @@ export function employeeSortValues(
 ): Record<EmployeeOrderField, z.ZodType<unknown[]>> {
   return {
     NAME: z.tuple([keysetText, keysetText, z.uuid()]),
-    EMAIL: z.tuple([keysetText, z.uuid()]),
+    EMAIL: z.tuple([z.boolean(), keysetText, z.uuid()]),
     START_DATE: z.tuple([z.boolean(), keysetText, z.uuid()]),
     CUSTOM_FIELD: sortField
       ? z.tuple([
@@ -64,7 +64,7 @@ export function keysetColumns(
         descending,
       );
     case "EMAIL":
-      return keysetOrder([by(sql`${employees.email}`)], id, descending);
+      return keysetOrder(nullsLast(sql`${employees.email}`, descending), id, descending);
     case "START_DATE":
       // As ISO text, whatever the DateStyle: it sorts like the date, and node-postgres
       // would turn a date into a JS Date.

@@ -3,7 +3,7 @@ import { inventoryModels } from "../db";
 import { CATEGORY } from "../domain";
 
 const ASSET_TYPE = "inventory.Asset";
-const INACTIVE = "This category is inactive: choose another.";
+const NEEDS_CATEGORY = "This model needs a category. Choose one in Models.";
 
 test("an import names an inactive category as missing and refuses Other when it is inactive", async ({
   orm,
@@ -39,7 +39,7 @@ test("an import names an inactive category as missing and refuses Other when it 
   const blankReview = await imports.review(manager, ASSET_TYPE, blankFile);
   const blankResult = await imports.create(manager, ASSET_TYPE, blankFile);
 
-  const refused = [{ field: "model", code: "LINKED_RECORD_REFUSED", text: INACTIVE }];
+  const refused = [{ field: "model", code: "LINKED_RECORD_REFUSED", text: NEEDS_CATEGORY }];
   expect(blankReview.newRecords).toEqual([]);
   expect(blankReview.rows.map(({ problems }) => problems)).toEqual([refused]);
   expect(blankResult.created).toBe(0);

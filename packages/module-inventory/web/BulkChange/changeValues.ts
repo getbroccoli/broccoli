@@ -34,11 +34,7 @@ export type FieldErrors = Partial<Record<FieldName, string>>;
 /** The fields the change can't be made without that nobody filled in. */
 export function missingFields(change: BulkChange, values: ChangeValues): FieldName[] {
   if (change === "setLocation") return values.location ? [] : ["location"];
-  if (change === "takeBack") return values.condition ? [] : ["conditionIn"];
-  return [
-    ...(values.holder ? [] : (["holder"] as const)),
-    ...(values.condition ? [] : (["conditionOut"] as const)),
-  ];
+  return change === "handOut" && !values.holder ? ["holder"] : [];
 }
 
 /** What the action refused, by field; empty when the refusal names no field of the form. */
@@ -59,11 +55,12 @@ export function paramsOf(change: BulkChange, values: ChangeValues) {
   const { holder, from, returnBy, until, condition } = values;
   const location = values.location === NO_LOCATION ? null : (values.location ?? null);
   if (change === "setLocation") return { location };
-  if (change === "takeBack") return { until: until || null, conditionIn: condition, location };
+  if (change === "takeBack")
+    return { until: until || null, conditionIn: condition ?? null, location };
   return {
     holder: holder?.id,
     from: from || null,
     returnBy: returnBy || null,
-    conditionOut: condition,
+    conditionOut: condition ?? null,
   };
 }

@@ -87,8 +87,6 @@ export const ASSET_FIELDS: FieldDescription[] = [
     label: "Condition",
     kind: "choice",
     options: CONDITION_OPTIONS,
-    required: true,
-    default: "GOOD",
     filterable: true,
     groupable: true,
   },

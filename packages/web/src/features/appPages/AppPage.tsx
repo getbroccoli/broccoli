@@ -94,8 +94,10 @@ export function AppPage({ page }: Props) {
     const { pathname, searchStr, hash } = router.state.location;
     const renamed =
       options.change && renamedAddress(pathname, options.change.from, options.change.to);
-    if (renamed)
-      await navigate({ href: `${renamed}${searchStr}${hash ? `#${hash}` : ""}`, replace: true });
+    if (renamed) {
+      const href = `${renamed}${searchStr}${hash ? `#${hash}` : ""}`;
+      await navigate({ href, replace: true, state: true });
+    }
     await readAgain(renamed ? undefined : trail.at(-1)?.to);
     if (options.toast) toastSaved(resultJson);
   };

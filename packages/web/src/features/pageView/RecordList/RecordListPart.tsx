@@ -1,4 +1,4 @@
-import { LockSimple, Tray, WarningCircle } from "@phosphor-icons/react";
+import { LockSimple, Tray, UploadSimple, WarningCircle } from "@phosphor-icons/react";
 import { type ComponentRenderProps } from "@json-render/react";
 import { type RecordListProps } from "@getbroccoli/web-sdk/pages";
 import { Button, cn, type DataTableSort, TableState, TableToolbar } from "@getbroccoli/web-sdk/ui";
@@ -53,7 +53,7 @@ export function RecordListPart({
   on,
   slots,
 }: ComponentRenderProps<RecordListProps>) {
-  const { fold, checkField, empty } = element.props;
+  const { fold, checkField, empty, importButton } = element.props;
   const changeEvent = on("change");
   const pick = useRowPick(element, bindings?.selection, on("select"));
   const [open, setOpen] = useState(false);
@@ -77,6 +77,7 @@ export function RecordListPart({
   const loaded = query.group ? groupCount : connection?.edges.length;
   useTabRowCount(loaded, more, viewerNarrowedList(query, viewer), total, resetPending);
   const imports = useImportSheet(type);
+  const pageActions = actionsWithImport(slots?.actions, importButton ? imports.open : undefined);
   const exports = useRecordListExports(element.props.recordType, type, listState);
   const fields = columnsFieldsOf(columns, type);
   const labels = useLinkedLabels(fields, rows);
@@ -136,14 +137,14 @@ export function RecordListPart({
   const emptyList = (
     <EmptyRecordList
       title={empty ?? t("processes.list.empty")}
-      actions={!selecting && !fold && slots?.actions}
+      actions={!selecting && !fold && pageActions}
     />
   );
   // The toolbar sits in the rows' card, and on a wide screen the bulk bar does too.
   // A folded list hides its rows while they reload, so its toolbar stays above them and keeps focus.
   const inCard = Boolean(!fold && showResults && !emptyLine);
   const shownList = reopeningList(listState, foldedEmpty ? () => setOpen(true) : undefined);
-  const listActions = !fold && !emptyLine && slots?.actions;
+  const listActions = !fold && !emptyLine && pageActions;
   const toolbar =
     !selecting && showControls
       ? recordListToolbar({
@@ -154,7 +155,7 @@ export function RecordListPart({
           searchHint: searchHintOf(type?.fields ?? [], type?.titleField),
           searchPlaceholder: filterBar ? searchPlaceholderOf(type) : undefined,
           ...exports.toolbar,
-          onImport: imports.open,
+          onImport: importButton ? undefined : imports.open,
           menuItems: slots?.menu,
           // A list whose only control is the "…" menu keeps its buttons beside it.
           actions: !ownControls && listActions,
@@ -210,7 +211,7 @@ export function RecordListPart({
           }
           open={open}
           toggle={() => setOpen(!open)}
-          actions={!selecting && slots?.actions}
+          actions={!selecting && pageActions}
         />
       )}
       {showsControls && (
@@ -252,6 +253,20 @@ function widthsOfListView(listId: string, personal: boolean, view: string | null
   return personal && view
     ? { columnWidthsId: listViewWidthsId(listId, view), columnWidthsFallbackId: listId }
     : { columnWidthsId: listId, columnWidthsFallbackId: undefined };
+}
+
+/** The list's own actions, with a button for the import beside them when `openImport` is given. */
+function actionsWithImport(actions: ReactNode, openImport: (() => void) | undefined) {
+  if (!openImport) return actions;
+  return (
+    <>
+      {actions}
+      <Button size="lg" className="w-fit sm:px-4" onClick={openImport}>
+        <UploadSimple aria-hidden />
+        {t("records.import.button")}
+      </Button>
+    </>
+  );
 }
 
 function EmptyRecordList({ title, actions }: { title: string; actions: ReactNode }) {

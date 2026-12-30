@@ -1,4 +1,4 @@
-import { employeeFieldErrors, type NewEmployeeInput, parseEmployeeField } from "../../employees";
+import { importedEmployeeErrors, type NewEmployeeInput, parseImportedField } from "../../employees";
 import type { ImportEmployee } from "./importEmployee";
 
 /** Why Approve would leave an import employee out; the first failing field wins. */
@@ -18,10 +18,10 @@ export function isReady(employee: ImportEmployee, takenEmails: ReadonlySet<strin
 
 /** Why the import employee is incomplete, or null when it is ready. */
 export function incompleteReason(employee: ImportEmployee): IncompleteReason | null {
-  const fields = employeeFieldErrors(toNewEmployeeInput(employee)).map(({ field }) => field);
+  const fields = importedEmployeeErrors(toNewEmployeeInput(employee)).map(({ field }) => field);
   const location = employee.values.location.value;
   // A missing location is fine; one the location rules refuse, such as a too long name, is not.
-  if (location && "code" in parseEmployeeField("location", location)) {
+  if (location && "code" in parseImportedField("location", location)) {
     fields.push("location");
   }
   if (fields.length === 0) {

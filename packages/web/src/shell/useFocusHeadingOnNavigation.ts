@@ -1,7 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, type RefObject } from "react";
 
-const OPEN_OVERLAY = '[role="dialog"][data-open], [role="alertdialog"][data-open]';
+import { isOverlayOpen } from "./isOverlayOpen";
 
 /**
  * After a client-side navigation, moves focus to the new page's `h1`, so screen readers
@@ -25,7 +25,7 @@ export function useFocusHeadingOnNavigation(container: RefObject<HTMLElement | n
       }
       const focusHeading = () => {
         // A record opened over the page keeps focus inside it.
-        if (document.querySelector(OPEN_OVERLAY)) return true;
+        if (isOverlayOpen()) return true;
         const heading = main.querySelector("h1");
         heading?.focus({ preventScroll: true });
         return heading !== null;

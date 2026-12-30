@@ -246,7 +246,7 @@ async function addOwnerAsEmployee(
     [{ ...owner, userId: finish.ownerUserId }],
     { kind: "ADDED_AS_OWNER_AT_SETUP" },
   );
-  const ownerEmployeeId = idsByEmail.get(owner.email) ?? null;
+  const ownerEmployeeId = idsByEmail.get(owner.email ?? "") ?? null;
   if (!ownerEmployeeId && finish.ownerAccount === "new")
     throw invalidInput([{ field: "email", code: "taken" }]);
   // An owner who signed up without a name gets the employee's.

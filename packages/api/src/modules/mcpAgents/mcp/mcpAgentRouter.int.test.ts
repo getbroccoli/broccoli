@@ -164,6 +164,17 @@ test("a person's 121st call within a minute refuses an offered tool with the wai
   });
 });
 
+test("find_people answers a person without an email", async ({ orm, seed }) => {
+  await seed.employee({ firstName: "Dana", email: null });
+  const { api, secret } = await ownerAgent(orm, seed, ["employees"], PING_PARTS);
+
+  const found = await callMcpTool(api, secret, "find_people", { search: "Dana" });
+
+  expect(await toolResultOf(found)).toMatchObject({
+    structuredContent: { people: [{ firstName: "Dana", email: null }] },
+  });
+});
+
 test("find_people rejects an unsupported filter and still answers a valid search", async ({
   orm,
   seed,

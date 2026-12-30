@@ -161,7 +161,7 @@ async function startSandboxDemo(
 async function giveDemoSandboxProfiles(
   system: SecurityContext,
   tx: Tx,
-  linked: readonly { id: string; email: string }[],
+  linked: readonly { id: string; email: string | null }[],
   profiles: ProfileDefinitions,
 ) {
   const people = demoPeople(todayInUtc());

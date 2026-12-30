@@ -15,7 +15,8 @@ export const employees = pgTable(
       .default(sql`uuidv7()`),
     firstName: text("first_name").notNull(),
     lastName: text("last_name").notNull(),
-    email: text("email").notNull().unique("employees_email_unique"),
+    /** Null for someone who does not sign in. */
+    email: text("email").unique("employees_email_unique"),
     jobTitle: text("job_title"),
     /** Where they work now; a location someone is in cannot be deleted. */
     locationId: uuid("location_id").references(() => locations.id),

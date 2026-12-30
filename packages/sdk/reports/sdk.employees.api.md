@@ -75,7 +75,7 @@ export interface Employee {
     // (undocumented)
     createdAt: Date;
     departmentId: string | null;
-    email: string;
+    email: string | null;
     // (undocumented)
     firstName: string;
     // (undocumented)

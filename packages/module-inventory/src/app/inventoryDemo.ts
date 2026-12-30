@@ -80,10 +80,8 @@ async function stockPlaces(
   ctx: SecurityContext,
   people: readonly Employee[],
 ): Promise<Record<"London" | "Manchester", string>> {
-  const oliver = people.find(
-    (person) => person.email.toLowerCase() === "oliver.bennett@example.com",
-  );
-  const priya = people.find((person) => person.email.toLowerCase() === "priya.shah@example.com");
+  const oliver = people.find((person) => person.email === "oliver.bennett@example.com");
+  const priya = people.find((person) => person.email === "priya.shah@example.com");
   if (!oliver?.locationId || !priya?.locationId) {
     throw new ApplicationError("NOT_FOUND", "Demo company has no London or Manchester.");
   }
@@ -105,7 +103,7 @@ async function writeAssets(
   modelIds: ReadonlyMap<string, string>,
   places: Record<"London" | "Manchester", string>,
 ): Promise<{ id: string; operatingSystem: string | null }[]> {
-  const byEmail = new Map(people.map((person) => [person.email.toLowerCase(), person]));
+  const byEmail = new Map(people.map((person) => [person.email ?? "", person]));
   const written = [];
   let serial = 0;
   for (const asset of HANDED_ASSETS) {
@@ -166,6 +164,7 @@ async function writeStock(
     values: {
       model: modelIds.get(model.key),
       serialNumber: demoSerial(serial),
+      condition: "GOOD",
       location: places[asset.place],
       ...priced(model, today),
     },

@@ -87,6 +87,30 @@ test("sorts by email", async ({ orm, seed }) => {
   expect(page.edges.map((edge) => edge.node.id)).toEqual([ada.id, ben.id, zoe.id]);
 });
 
+test.for(["ASC", "DESC"] as const)(
+  "pages through an email order with people without one last (%s)",
+  async (direction, { orm, seed }) => {
+    const { listEmployees } = employeeServices(orm);
+    const withoutEmail = [
+      await seed.employee({ email: null }),
+      await seed.employee({ email: null }),
+    ];
+    const ada = await seed.employee({ email: "ada@example.com" });
+    const orderBy = { field: "EMAIL", direction } as const;
+
+    const first = await listEmployees(OWNER, { first: 2, orderBy });
+    const second = await listEmployees(OWNER, {
+      first: 2,
+      after: first.pageInfo.endCursor,
+      orderBy,
+    });
+
+    const listed = [...first.edges, ...second.edges].map(({ node }) => node.id);
+    expect(listed[0]).toBe(ada.id);
+    expect(listed.slice(1).sort()).toEqual(withoutEmail.map(({ id }) => id).sort());
+  },
+);
+
 test("sorts by start date with employees without one last", async ({ orm, seed }) => {
   const { listEmployees } = employeeServices(orm);
   const undated = await seed.employee({ startDate: null });
