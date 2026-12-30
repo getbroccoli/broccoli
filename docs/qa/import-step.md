@@ -26,7 +26,7 @@ On a self-hosted instance; a managed one shows neither the button nor the menu i
 - [ ] "Use your own Slack app", under the Slack hint, opens a dialog with three steps: "Create the app", "Install it" and "Paste the token". "Connect" stays disabled until a token is typed.
 - [ ] "Create app in Slack" opens Slack in a new tab with a manifest that names the app Broccoli and asks only for `users:read` and `users:read.email`. The labels in step 2 and 3 match Slack's pages.
 - [ ] Pasting the Bot User OAuth Token, hidden while typed, and "Connect" shows "Connecting…", closes the dialog and imports the members by itself. No request goes to `SLACK_RELAY_URL`.
-- [ ] A made-up or revoked token shows "Slack didn’t accept this token. Copy the Bot User OAuth Token again. It starts with xoxb-." at the field; the dialog keeps the token.
+- [ ] A made-up or revoked token shows "Slack didn’t accept this token. Copy the Bot User OAuth Token again. It starts with xoxb-." at the field; the dialog keeps the token, and pasting another one replaces it.
 - [ ] A token of an app without `users:read.email` shows "This app can’t read members and their emails. Create it again with the link in step 1."
 - [ ] With Slack out of reach, "Couldn’t reach Slack. Try again." shows above the buttons.
 - [ ] The same item in the connected row's "⋯" menu connects another workspace, whose members replace the imported ones.

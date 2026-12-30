@@ -24,7 +24,7 @@ export const importsEn = {
   "imports.ownSlackApp.open": "Use your own Slack app",
   "imports.ownSlackApp.close": "Close",
   "imports.ownSlackApp.description":
-    "Import people without Broccoli’s Slack app. Broccoli can only read your member list.",
+    "Import people without Broccoli’s Slack app. Broccoli can only read your members’ profiles and emails.",
   "imports.ownSlackApp.create": "Create the app",
   "imports.ownSlackApp.createDetail":
     "The link fills in the name and permissions. Pick your workspace, then choose Create.",

@@ -23,6 +23,7 @@ import {
 } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 import { NumberedStep } from "@/lib/NumberedStep";
+import { scrollIntoView } from "@/lib/scrollIntoView";
 
 import { writeSlackConnection } from "./cache";
 
@@ -94,7 +95,7 @@ export function OwnSlackAppDialog({ finalFocus, onConnected, onClose }: Props) {
               title={t("imports.ownSlackApp.paste")}
               description={t("imports.ownSlackApp.pasteDetail")}
             >
-              <div className="flex flex-col gap-2">
+              <div ref={tokenError ? scrollIntoView : undefined} className="flex flex-col gap-2">
                 <Label htmlFor="slack-bot-token">{t("imports.ownSlackApp.token")}</Label>
                 <Input
                   id="slack-bot-token"
@@ -106,6 +107,8 @@ export function OwnSlackAppDialog({ finalFocus, onConnected, onClose }: Props) {
                   readOnly={connecting}
                   value={botToken}
                   onChange={(event) => setBotToken(event.target.value)}
+                  // The dots would hide a new token joined to the refused one.
+                  onPaste={(event) => event.currentTarget.select()}
                   aria-invalid={tokenError !== undefined}
                   aria-describedby={tokenError ? "slack-bot-token-error" : undefined}
                 />
@@ -114,7 +117,7 @@ export function OwnSlackAppDialog({ finalFocus, onConnected, onClose }: Props) {
             </NumberedStep>
           </ol>
           {(error || payloadError) && !tokenError && (
-            <p role="alert" className="text-sm text-destructive">
+            <p ref={scrollIntoView} role="alert" className="text-sm text-destructive">
               {t(
                 payloadError?.__typename === "UnavailableError"
                   ? "imports.ownSlackApp.unreached"
