@@ -69,7 +69,9 @@ export const TAB_ID = Array.from(crypto.getRandomValues(new Uint8Array(12)), (by
  * the type reads again when shown, as the page cannot tell where its values show. A message whose
  * rows only show through the fields that hold them, such as an agent's own activity, passes
  * `everyOpenQuery: false`, so only the queries those fields belong to read again. A query the
- * caller reads again itself (`readElsewhere`) is left alone, so its data refreshes once.
+ * caller reads again itself (`readElsewhere`) is left alone, so its data refreshes once. A query
+ * whose answer can gain a record it does not hold yet names the types that may add one, with
+ * `context: { readAgainOn: ["time_off"] }`, and reads again when any record of them changes.
  */
 export async function markRecordsStale(
   client: ApolloClient,
@@ -141,8 +143,8 @@ export async function markRecordsStale(
   // so read those queries again here when this change touches what they are reading.
   for (const query of client.getObservableQueries("active")) {
     const pending = pendingReads.get(query);
-    if (!pending || !recordsOverlap(pending.changes, recordChanges)) continue;
-    requestRead(query);
+    const unfinished = pending !== undefined && recordsOverlap(pending.changes, recordChanges);
+    if (unfinished || readsAgainOn(query, recordChanges)) requestRead(query);
   }
   await Promise.all([refreshed, ...currencyReads, ...freshReads]);
 }
@@ -181,6 +183,12 @@ function recordsOverlap(
         (before.id === undefined || after.id === undefined || before.id === after.id),
     ),
   );
+}
+
+/** Whether the query names a changed type as one that can add a record to its answer. */
+function readsAgainOn(query: ObservableQuery, changes: readonly ChangedRecord[]): boolean {
+  const types = query.options.context?.readAgainOn as readonly string[] | undefined;
+  return types !== undefined && changes.some(({ type }) => types.includes(type));
 }
 
 /** Whether the record is one of the app's own record objects, whose cache id this page knows. */

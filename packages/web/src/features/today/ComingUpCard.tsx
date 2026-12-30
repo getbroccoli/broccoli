@@ -11,8 +11,9 @@ import { t } from "@/i18n";
 export function ComingUpCard({ today }: { today: string }) {
   const { data, error, refetch } = useQuery(TodayComingUpDocument, {
     variables: fortnightFrom(today),
-    // A nudge names the person whose start date moved, not a cached list they were not on.
+    // A start date saved in this tab changes it without a nudge.
     fetchPolicy: "cache-and-network",
+    context: { readAgainOn: ["employee"] },
   });
   if (!data) {
     return (

@@ -19,8 +19,9 @@ type Scope = "team" | "everyone";
 export function WhosOutCard({ viewerId, today }: TodayCardProps) {
   const { data, error, refetch } = useQuery(TodayWhosOutDocument, {
     variables: fortnightFrom(today),
-    // The cached list names people, not time off, so a nudge about new time off does not drop it.
+    // While hidden, a nudge about someone's time off does not drop the cached list of people.
     fetchPolicy: "cache-and-network",
+    context: { readAgainOn: ["time_off", "employee"] },
   });
   if (!data) {
     return (

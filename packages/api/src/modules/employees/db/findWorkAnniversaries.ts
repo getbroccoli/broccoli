@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { CalendarDate } from "@getbroccoli/sdk/dates";
@@ -45,7 +45,7 @@ export async function findWorkAnniversaries(
     limit,
   }: KeysetQuery<"DATE", SortValues> & { marked: readonly StartDayMarked[]; scope: RecordScope },
 ): Promise<KeysetRow<WorkAnniversary, SortValues>[]> {
-  const start = firstDaysOf(orm, scope);
+  const firstDay = sql`(${firstEmploymentOf(employees.id, employments.startDate)})`;
   // The date stays ISO text, which sorts like the date; node-postgres would make it a JS Date.
   const date = sql<CalendarDate>`marked.date`;
   const firstName = sql<string>`lower(${employees.firstName})`;
@@ -60,39 +60,24 @@ export async function findWorkAnniversaries(
     .select({
       employee: EMPLOYEE_COLUMNS,
       date,
-      years: sql<number>`(left(marked.date, 4)::int - extract(year from ${start.startDate})::int)`,
+      years: sql<number>`(left(marked.date, 4)::int - extract(year from ${firstDay})::int)`,
       firstName,
       lastName,
     })
-    .from(start)
-    .innerJoin(employees, eq(employees.id, start.employeeId))
+    .from(employees)
     .innerJoin(
       sql`unnest(
         ${sql.param(marked.map((day) => day.date))}::text[],
         ${sql.param(marked.map((day) => day.monthDay))}::text[]
       ) as marked (date, month_day)`,
-      sql`marked.month_day = to_char(${start.startDate}, 'MM-DD')
-        and ${start.startDate} <= marked.date::date`,
+      sql`marked.month_day = to_char(${firstDay}, 'MM-DD')
+        and ${firstDay} <= marked.date::date`,
     )
-    .where(after ? afterKeyset(columns, after) : undefined)
+    .where(and(inRecordScope(scope, employees.id), after ? afterKeyset(columns, after) : undefined))
     .orderBy(...orderByKeyset(columns))
     .limit(limit);
   return rows.map(({ firstName, lastName, ...anniversary }) => ({
     node: anniversary,
     values: [anniversary.date, firstName, lastName, anniversary.employee.id],
   }));
-}
-
-/** The first day of everyone in `scope`. */
-function firstDaysOf(orm: Orm, scope: RecordScope) {
-  return orm
-    .select({
-      employeeId: sql<string>`${employees.id}`.as("starter_id"),
-      startDate: sql<CalendarDate>`${firstEmploymentOf(employees.id, employments.startDate)}`.as(
-        "first_start",
-      ),
-    })
-    .from(employees)
-    .where(inRecordScope(scope, employees.id))
-    .as("start");
 }

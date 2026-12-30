@@ -42,6 +42,21 @@ it("reads a query on screen again when a record it shows changed, showing the ol
   locations.unsubscribe();
 });
 
+it("reads an open query again when a type it names changes, even a record it does not hold", async () => {
+  const { api, client } = clientAnswering();
+  const open = client
+    .watchQuery({ query: LOCATIONS, context: { readAgainOn: ["time_off"] } })
+    .subscribe(() => undefined);
+  await vi.waitFor(() => expect(api.sent).toEqual(["Locations"]));
+
+  await markRecordsStale(client, [{ type: "task", id: "task-1", operation: "UPDATED" }]);
+  expect(api.sent).toEqual(["Locations"]);
+  await markRecordsStale(client, [{ type: "time_off", id: "sick-day", operation: "UPDATED" }]);
+
+  expect(api.sent).toEqual(["Locations", "Locations"]);
+  open.unsubscribe();
+});
+
 it("counts a new revision of the record lists, so grouped lists read their groups again", async () => {
   const { client } = clientAnswering();
   const before = recordListsRevision();
