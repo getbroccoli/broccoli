@@ -1,4 +1,4 @@
-import { asc, desc, eq, type Orm, ormOf, sql, type Tx } from "@getbroccoli/sdk/db";
+import { asc, desc, eq, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 
 import { claimWhere, type ClaimFilter } from "./claimFilter";
 import { expenseCategories } from "./expenseCategoriesTable";
@@ -39,17 +39,6 @@ export interface AccountLineRow {
   /** The expense's cross rate into the company currency, repeated on each of its lines. */
   rate: string | null;
   source: ForeignRateSource | null;
-}
-
-/** How many lines the filter's claims still hold. Rejected expenses are already off the claim. */
-export async function countAccountLines(db: Orm | Tx, filter: ClaimFilter): Promise<number> {
-  const [row] = await ormOf(db)
-    .select({ count: sql<number>`count(*)::int` })
-    .from(expenseClaims)
-    .innerJoin(expenses, eq(expenses.claimId, expenseClaims.id))
-    .innerJoin(expenseLines, eq(expenseLines.expenseId, expenses.id))
-    .where(claimWhere(filter));
-  return row?.count ?? 0;
 }
 
 /** What each exported line reads. */

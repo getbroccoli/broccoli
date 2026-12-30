@@ -1,7 +1,7 @@
 import { parseMoneyAmount } from "@getbroccoli/sdk/money";
 import { describe, expect, it } from "vitest";
 
-import { accountsLineCells, expenseLinesChange, priceLines, vatInside } from "./expenseLines";
+import { expenseLinesChange, priceLines, vatInside } from "./expenseLines";
 
 const MEALS = "019b0000-0000-7000-8000-000000000001";
 const TRAVEL = "019b0000-0000-7000-8000-000000000002";
@@ -128,103 +128,5 @@ describe("expenseLinesChange", () => {
       oldValue: "Mileage £66.00",
       newValue: "Mileage £73.75",
     });
-  });
-});
-
-describe("accountsLineCells", () => {
-  it("shows a mileage line's net, VAT, gross, miles, rate and taxable excess", () => {
-    const cells = accountsLineCells({
-      categoryName: "Mileage",
-      amountMinor: 6_600n,
-      vatMinor: 0n,
-      vatRate: "no_vat",
-      currency: "GBP",
-      miles: "120.0",
-      ratePence: 55,
-      taxableMinor: 0n,
-      originalCurrency: null,
-      originalMinor: null,
-      rate: null,
-      source: null,
-    });
-
-    expect(cells).toEqual([
-      "Mileage",
-      "66.00",
-      "0.00",
-      "66.00",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "120.0",
-      "55",
-      "0.00",
-    ]);
-  });
-
-  it("shows a receipt line's net, VAT, gross and VAT percentage without miles", () => {
-    const cells = accountsLineCells({
-      categoryName: "Meals",
-      amountMinor: 1_200n,
-      vatMinor: 200n,
-      vatRate: "standard_20",
-      currency: "GBP",
-      miles: null,
-      ratePence: null,
-      taxableMinor: 0n,
-      originalCurrency: null,
-      originalMinor: null,
-      rate: null,
-      source: null,
-    });
-
-    expect(cells).toEqual([
-      "Meals",
-      "10.00",
-      "2.00",
-      "12.00",
-      "20",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "0.00",
-    ]);
-  });
-
-  it("shows a foreign dinner's original currency, amount, rate and source", () => {
-    const cells = accountsLineCells({
-      categoryName: "Meals",
-      amountMinor: 4_312n,
-      vatMinor: 719n,
-      vatRate: "standard_20",
-      currency: "GBP",
-      miles: null,
-      ratePence: null,
-      taxableMinor: 0n,
-      originalCurrency: "EUR",
-      originalMinor: 5_000n,
-      rate: "0.8624000000",
-      source: "ECB_DAILY",
-    });
-
-    expect(cells).toEqual([
-      "Meals",
-      "35.93",
-      "7.19",
-      "43.12",
-      "20",
-      "EUR",
-      "50.00",
-      "0.8624000000",
-      "ECB_DAILY",
-      "",
-      "",
-      "0.00",
-    ]);
   });
 });

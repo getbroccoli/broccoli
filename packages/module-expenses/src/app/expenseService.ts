@@ -70,11 +70,6 @@ export interface ExpenseService extends PerDiemOperations, MileageDistanceOperat
     ctx: SecurityContext,
     args: ListArgs<"SPEND_DATE"> & { statuses?: readonly ExpenseStatus[] | null },
   ): Promise<Connection<ExpenseView>>;
-  /** The expenses the caller may read, newest spend first, of these statuses when given. */
-  listExpenses(
-    ctx: SecurityContext,
-    args: ListArgs<"SPEND_DATE"> & { statuses?: readonly ExpenseStatus[] | null },
-  ): Promise<Connection<ExpenseView>>;
   /** An expense's history, newest first, for who may read the expense. */
   readHistory(
     ctx: SecurityContext,
@@ -225,12 +220,6 @@ export function createExpenseService(dependencies: ExpensesDependencies): Expens
       return Map.groupBy(
         await withLines(rows),
         ({ claimId, rejectedFromClaimId }) => (claimId ?? rejectedFromClaimId)!,
-      );
-    },
-    async listExpenses(ctx, { statuses = null, ...page }) {
-      const readable = await readableExpenses(ctx, property);
-      return expensesPage(transact, page, withLines, ({ after, limit }) =>
-        expenseRepository(orm).findReadablePage({ statuses, readable }, { after, limit }),
       );
     },
     async listOwnExpenses(ctx, { statuses = null, ...page }) {

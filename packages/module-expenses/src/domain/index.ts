@@ -1,4 +1,4 @@
-export { shareCharged, tenPlaces } from "./foreignAmount";
+export { type ForeignRateSource, shareCharged, tenPlaces } from "./foreignAmount";
 export {
   type CategoryLimit,
   type CheckLine,
@@ -46,18 +46,9 @@ export {
   PAYMENT_METHODS,
   type PaymentMethod,
 } from "./payment";
+export { claimDisplayTitle } from "./claimDisplayTitle";
+export { claimLineRow, type ClaimLineRecord } from "./exports/claimLineRow";
 export {
-  CLAIM_EXPORT_MAX_ROWS,
-  CLAIM_EXPORT_TOO_MANY_ROWS,
-  type ClaimLineField,
-  type ClaimLineFile,
-  type ClaimLineRecord,
-  type ForeignRateSource,
-  claimDisplayTitle,
-  claimLinesFile,
-} from "./claimLineFile";
-export {
-  accountsLineCells,
   expenseLinesChange,
   kindName,
   type LineInput,

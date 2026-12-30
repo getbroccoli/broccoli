@@ -14,8 +14,6 @@ export {
 } from "./settingsService";
 export { createExportSettingsService, type ExportSettingsService } from "./exportSettingsService";
 export { type ClaimService, type ClaimView, createClaimService } from "./claimService";
-export { createClaimLineExport, type ClaimLineExportService } from "./claimLineExport";
-export { type ClaimSelection } from "./claimSelection";
 export { claimPaidEmail } from "./claimPaid.email";
 export { FINANCE_PROFILE } from "./financeProfile";
 export { expenseApprovalDetails } from "./expenseApprovalDetails";

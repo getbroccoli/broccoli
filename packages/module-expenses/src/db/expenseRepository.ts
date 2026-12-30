@@ -112,11 +112,6 @@ export interface ExpenseRepository {
    * this expense is not rejected.
    */
   findSentBackWith(expenseId: string): Promise<StoredExpense[]>;
-  /** One page of the expenses `readable` lets through, newest spend first. */
-  findReadablePage(
-    filter: { statuses: readonly ExpenseStatus[] | null; readable: Condition },
-    page: { after: ExpenseSortValues | null; limit: number },
-  ): Promise<KeysetRow<StoredExpense, ExpenseSortValues>[]>;
   /** One page of an employee's expenses that `readable` lets through, newest spend first. */
   findPage(
     employeeId: string,
@@ -127,18 +122,6 @@ export interface ExpenseRepository {
 
 export function expenseRepository(db: Orm | Tx): ExpenseRepository {
   const orm = () => ormOf(db);
-  const spendPage = async (
-    where: ReturnType<typeof and>,
-    { after, limit }: { after: ExpenseSortValues | null; limit: number },
-  ): Promise<KeysetRow<StoredExpense, ExpenseSortValues>[]> => {
-    const rows = await orm()
-      .select({ expense: expenses, spendDay: LIST_SPEND_DAY })
-      .from(expenses)
-      .where(and(where, after ? afterKeyset(NEWEST_SPEND_FIRST, after) : undefined))
-      .orderBy(...orderByKeyset(NEWEST_SPEND_FIRST))
-      .limit(limit);
-    return rows.map(({ expense, spendDay }) => ({ node: expense, values: [spendDay, expense.id] }));
-  };
   const insertLines = async (expenseId: string, lines: readonly ExpenseLineWrite[]) => {
     await orm()
       .insert(expenseLines)
@@ -291,12 +274,6 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
         )
         .orderBy(asc(expenses.id));
     },
-    findReadablePage({ statuses, readable }, page) {
-      return spendPage(
-        and(statuses ? inArray(expenses.status, [...statuses]) : undefined, readable),
-        page,
-      );
-    },
     async releaseClaim(claimId) {
       const rows = await orm()
         .update(expenses)
@@ -326,15 +303,24 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
             eq(expenses.status, "not_claimed"),
           ),
         ),
-    findPage(employeeId, { statuses, readable }, page) {
-      return spendPage(
-        and(
-          eq(expenses.employeeId, employeeId),
-          statuses ? inArray(expenses.status, [...statuses]) : undefined,
-          readable,
-        ),
-        page,
-      );
+    async findPage(employeeId, { statuses, readable }, { after, limit }) {
+      const rows = await orm()
+        .select({ expense: expenses, spendDay: LIST_SPEND_DAY })
+        .from(expenses)
+        .where(
+          and(
+            eq(expenses.employeeId, employeeId),
+            statuses ? inArray(expenses.status, [...statuses]) : undefined,
+            readable,
+            after ? afterKeyset(NEWEST_SPEND_FIRST, after) : undefined,
+          ),
+        )
+        .orderBy(...orderByKeyset(NEWEST_SPEND_FIRST))
+        .limit(limit);
+      return rows.map(({ expense, spendDay }) => ({
+        node: expense,
+        values: [spendDay, expense.id],
+      }));
     },
   };
 }

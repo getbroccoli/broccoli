@@ -493,16 +493,6 @@ type MyExpenseTotals {
   paid: ExpenseTotal!
 }
 
-type ExpenseEdge {
-  node: Expense!
-  cursor: String!
-}
-
-type ExpenseConnection {
-  edges: [ExpenseEdge!]!
-  pageInfo: PageInfo!
-}
-
 type ExpenseClaimEdge {
   node: ExpenseClaim!
   cursor: String!
@@ -511,16 +501,6 @@ type ExpenseClaimEdge {
 type ExpenseClaimConnection {
   edges: [ExpenseClaimEdge!]!
   pageInfo: PageInfo!
-}
-
-"The accounts file for the claims a filter shows: one row per expense line."
-type ExpenseClaimLinesExport {
-  "The download name, `claim-lines.csv`."
-  name: String!
-  "UTF-8 CSV text, with a byte order mark and CRLF row endings."
-  text: String!
-  "How many lines the file holds. The header is not counted."
-  rowCount: Int!
 }
 
 input SyncReceiptInput {
@@ -541,8 +521,6 @@ type Query {
   expenseReceiptReading: Boolean!
   "Every category by name, retired ones too."
   expenseCategories: [ExpenseCategory!]!
-  "The caller's own expenses, newest spend first, of these statuses when given."
-  myExpenses(statuses: [ExpenseStatus!], first: Int, after: String): ExpenseConnection!
   "The caller's own claims, newest first."
   myExpenseClaims(first: Int, after: String): ExpenseClaimConnection!
   "The signed-in person's own totals: to claim, on its way and paid this year."
@@ -575,40 +553,14 @@ type Query {
   perDiemSettings: PerDiemSettings!
   "What export formats write about the company. Needs expenses settings."
   expenseExportSettings: ExpenseExportSettings!
-  "The claims the caller may read, newest first. Statuses, people, submitted days and labels narrow it."
+  "The claims the caller may read, newest first, narrowed by status and person."
   expenseClaims(
     statuses: [ExpenseClaimStatus!]
     "Matches a claim whose employee is one of these. Empty matches nothing."
     employeeIds: [ID!]
-    excludedEmployeeIds: [ID!]
-    "A London calendar day. The claim's submitted day is on or after it."
-    submittedFrom: Date
-    "A London calendar day. The claim's submitted day is on or before it."
-    submittedTo: Date
-    "Matches a claim carrying any of these labels. Empty matches nothing."
-    labelIds: [ID!]
-    excludedLabelIds: [ID!]
-    "Only claims with no label."
-    unlabelled: Boolean
-    "Only claims with at least one label."
-    labelled: Boolean
     first: Int
     after: String
   ): ExpenseClaimConnection!
-  "One row per line of the claims this filter shows. Only a caller who reads every claim."
-  expenseClaimLinesExport(
-    statuses: [ExpenseClaimStatus!]
-    employeeIds: [ID!]
-    excludedEmployeeIds: [ID!]
-    submittedFrom: Date
-    submittedTo: Date
-    labelIds: [ID!]
-    excludedLabelIds: [ID!]
-    unlabelled: Boolean
-    labelled: Boolean
-  ): ExpenseClaimLinesExport!
-  "The expenses the caller may read, newest spend first, of these statuses when given."
-  expenses(statuses: [ExpenseStatus!], first: Int, after: String): ExpenseConnection!
   "The ECB rate from `currency` on `on`, or null. Any signed-in person."
   expenseExchangeRate(
     currency: String!
