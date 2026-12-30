@@ -1,4 +1,9 @@
-query SetupInvitees($audience: SetupInviteAudience!, $me: ID, $ownerEmail: String) {
+query SetupInvitees(
+  $audience: SetupInviteAudience!
+  $me: ID
+  $ownerEmail: String
+  $managed: Boolean!
+) {
   company {
     id
     name
@@ -7,6 +12,11 @@ query SetupInvitees($audience: SetupInviteAudience!, $me: ID, $ownerEmail: Strin
     id
     inviteDelivery
     inviteOrigin
+    # Self-hosted setup can run before the owner exists, and nobody else may read this.
+    mail @include(if: $managed) {
+      id
+      from
+    }
   }
   import {
     id

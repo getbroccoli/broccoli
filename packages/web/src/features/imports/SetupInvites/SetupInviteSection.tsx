@@ -1,5 +1,3 @@
-import { useRouteContext } from "@tanstack/react-router";
-
 import { LocalAddressNote } from "@/features/invites";
 import { t } from "@/i18n";
 
@@ -18,8 +16,7 @@ type Props = {
  * like, the note for emailed invites, and how they go out.
  */
 export function SetupInviteSection({ invites, noteHasLink }: Props) {
-  const { mode } = useRouteContext({ from: "__root__" });
-  const { invitees, byEmail, company, origin, note, setNote } = invites;
+  const { invitees, byEmail, byBroccoli, company, origin, note, setNote } = invites;
   if (invites.failed) {
     return (
       <p role="alert" className="text-sm text-destructive">
@@ -82,7 +79,7 @@ export function SetupInviteSection({ invites, noteHasLink }: Props) {
         <p id="setup-invite-note-hint" className="text-sm text-muted-foreground">
           {!byEmail
             ? t("setup.invites.byLink")
-            : mode === "MANAGED"
+            : byBroccoli
               ? t("invites.dialog.emailedByBroccoli")
               : t("setup.invites.byEmail")}
         </p>
