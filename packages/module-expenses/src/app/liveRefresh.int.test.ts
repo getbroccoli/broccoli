@@ -2,12 +2,15 @@ import { todayInLondon } from "@getbroccoli/sdk/dates";
 
 import {
   decideAll,
+  employeeServices,
   expect,
+  expensesEmployee,
   expensesServices,
   expensesTeam,
   financeEmployee,
   heardDuring,
   mealInput,
+  OWNER,
   preparedScan,
   recordMeal,
   recordMileage,
@@ -197,6 +200,21 @@ test("a paid claim, and its payment undone, refresh the employee's claims", asyn
   );
 
   expect([paid, undone]).toEqual([[CLAIM_UPDATED], [CLAIM_UPDATED]]);
+});
+
+test("a claim that moves to a new manager refreshes who it waits for", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const { employee } = await expensesTeam(orm, seed);
+  const newManager = await expensesEmployee(orm, seed);
+  const { id } = await recordMeal(services, employee.ctx);
+  await services.claims.claimExpenses(employee.ctx, { expenseIds: [id], title: null });
+  const people = employeeServices(orm, { transact: services.transact });
+
+  const heard = await heardDuring(orm, services, employee.ctx, () =>
+    people.setManagers(OWNER, { employeeIds: [employee.id], managerId: newManager.id }),
+  );
+
+  expect(heard).toContain(CLAIM_UPDATED);
 });
 
 test("a finished receipt reading refreshes its employee's lists", async ({
