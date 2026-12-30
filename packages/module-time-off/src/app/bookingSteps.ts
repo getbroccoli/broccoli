@@ -12,6 +12,7 @@ import { timeOffPolicyRepository, timeOffRepository, type TimeOffStatus } from "
 import { bookingWindow, type CostedDay, totalCost } from "../domain";
 import { type Person, readPeople } from "./readPeople";
 import { checkDays } from "./checkDays";
+import { announceChangedFigures } from "./currentCard";
 import type { ParsedBooking } from "./parseBooking";
 import type { TimeOffService } from "./timeOffService";
 
@@ -112,7 +113,7 @@ export async function saveTimeOff(
     createdByEmployeeId: ctx.user?.employeeId ?? null,
     days: booked.map(({ date, dayPart }) => ({ date, dayPart })),
   });
-  await records.trusted(tx).appendHistory(ctx, {
+  const [line] = await records.trusted(tx).appendHistory(ctx, {
     recordType: "time_off",
     operation: "CREATED",
     cause: { kind: "EDITED_DIRECTLY" },
@@ -129,16 +130,21 @@ export async function saveTimeOff(
       },
     ],
   });
+  if (status === "approved") announceChangedFigures(tx, booking.employeeId, line!.id);
   return { ...saved, booked };
 }
 
-/** Appends the line of a time off's new status, with the decision's fields when there are any. */
+/**
+ * Appends the line of a time off's new status, with the decision's fields when there are any. Only
+ * approved time off tells everyone who reads the person: a request stays between those it concerns.
+ */
 export async function appendStatusChange(
   records: Records,
   ctx: SecurityContext,
   tx: Tx,
   input: {
     id: string;
+    employeeId: string;
     from: TimeOffStatus;
     to: TimeOffStatus;
     cause: { kind: "EDITED_DIRECTLY" } | { kind: "PROCESS_RUN"; ref: string };
@@ -148,7 +154,7 @@ export async function appendStatusChange(
   },
 ): Promise<void> {
   const { decision, cancelledByEmployeeId } = input;
-  await records.trusted(tx).appendHistory(ctx, {
+  const [line] = await records.trusted(tx).appendHistory(ctx, {
     recordType: "time_off",
     operation: "UPDATED",
     cause: input.cause,
@@ -170,6 +176,9 @@ export async function appendStatusChange(
       },
     ],
   });
+  if (input.from === "approved" || input.to === "approved") {
+    announceChangedFigures(tx, input.employeeId, line!.id);
+  }
 }
 
 function change(field: string, oldValue: string | null, newValue: string | null): FieldChange {

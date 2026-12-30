@@ -37,6 +37,7 @@ export async function finishApproval(
   await repository.decide(stored.id, { status, ...decision });
   await appendStatusChange(dependencies.records, SYSTEM, tx, {
     id: stored.id,
+    employeeId: stored.employeeId,
     from: "pending_approval",
     to: status,
     cause: { kind: "PROCESS_RUN", ref: finished.runId },

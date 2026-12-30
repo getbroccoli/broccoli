@@ -37,6 +37,7 @@ export async function cancelTimeOff(
     await timeOffRepository(tx).cancel(read.id, ctx.user?.employeeId ?? null);
     await appendStatusChange(dependencies.records, ctx, tx, {
       id: read.id,
+      employeeId: read.employeeId,
       from: read.status,
       to: "cancelled",
       cause: { kind: "EDITED_DIRECTLY" },

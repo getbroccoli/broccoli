@@ -140,7 +140,8 @@ export async function markRecordsStale(
     },
   });
   // Fields an earlier read failed to refresh or is still refreshing no longer change in the cache,
-  // so read those queries again here when this change touches what they are reading.
+  // so read those queries again here when this change touches what they are reading. A query that
+  // names the changed type itself is read again too.
   for (const query of client.getObservableQueries("active")) {
     const pending = pendingReads.get(query);
     const unfinished = pending !== undefined && recordsOverlap(pending.changes, recordChanges);

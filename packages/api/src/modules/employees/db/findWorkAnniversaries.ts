@@ -45,7 +45,7 @@ export async function findWorkAnniversaries(
     limit,
   }: KeysetQuery<"DATE", SortValues> & { marked: readonly StartDayMarked[]; scope: RecordScope },
 ): Promise<KeysetRow<WorkAnniversary, SortValues>[]> {
-  const firstDay = sql`(${firstEmploymentOf(employees.id, employments.startDate)})`;
+  const firstDay = firstEmploymentOf(employees.id, employments.startDate);
   // The date stays ISO text, which sorts like the date; node-postgres would make it a JS Date.
   const date = sql<CalendarDate>`marked.date`;
   const firstName = sql<string>`lower(${employees.firstName})`;

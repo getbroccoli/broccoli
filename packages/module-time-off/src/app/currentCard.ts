@@ -54,7 +54,8 @@ export async function changeCurrentCard<Result>(
 
 /**
  * Tells every open tab that reads the person that their time off figures changed, as a record
- * change of theirs would: a balance change is no record's history, so it publishes its own.
+ * change of theirs would: a balance change is no record's history, and a time off's own change
+ * reaches only who may read the person's time off.
  */
 export function announceChangedFigures(tx: Tx, employeeId: string, lineId: string): void {
   tx.publish("records.changed", {

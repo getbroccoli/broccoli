@@ -1,5 +1,6 @@
 import { onTestFinished, vi } from "vitest";
 import type { Orm, Transact } from "@getbroccoli/sdk/db";
+import type { PublishedEvent } from "@getbroccoli/sdk/events";
 import type { ApprovalProcessKey } from "@getbroccoli/sdk/approvals";
 
 import {
@@ -41,9 +42,11 @@ export async function leaveRequestSetup(
     vi.useRealTimers();
   });
   const recordTypes = { time_off: timeOffRecordType(orm) };
-  const transact: Transact = transactWithApprovals(orm, { today, recordTypes }, (tx, events) =>
-    requests.finishApprovals(tx, events),
-  );
+  const published: PublishedEvent[] = [];
+  const transact: Transact = transactWithApprovals(orm, { today, recordTypes }, (tx, events) => {
+    published.push(...events);
+    return requests.finishApprovals(tx, events);
+  });
   const approvals = approvalService(orm, { today, transact, recordTypes });
   const timeOff = timeOffService(orm, { today: today() });
   const processes = processService(orm, { today, transact, recordTypes });
@@ -109,6 +112,7 @@ export async function leaveRequestSetup(
       agentConnection: { id: "amira-agent", scopes: ["broccoli:read", "broccoli:write"] },
     }),
     processes,
+    published,
   };
 }
 
