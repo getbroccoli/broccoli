@@ -154,8 +154,11 @@ export function EmailForm({ mail, managed }: Props) {
         <Button type="submit" disabled={saving}>
           {t(saveLabel(source, saving))}
         </Button>
-        {source === mail.source && (source === "SMTP_SERVER" || source === "RESEND_API") && (
-          <TestEmailButton disabled={saving} />
+        {(mail.source === "SMTP_SERVER" || mail.source === "RESEND_API") && (
+          // Hidden, not removed, so a refusal that arrives meanwhile still shows on the way back.
+          <div hidden={source !== mail.source}>
+            <TestEmailButton disabled={saving} />
+          </div>
         )}
       </div>
     </form>

@@ -141,9 +141,10 @@ export const settingsEn = {
   "settings.email.fromRequired": "Enter the address emails come from.",
   "settings.email.fromInvalid": "Enter an email address, such as people@acme-corp.example.",
   "settings.email.smtpUrlRequired": "Enter your SMTP URL.",
-  "settings.email.smtpUrlInvalid": "Enter a URL that starts with smtp:// or smtps://.",
+  "settings.email.smtpUrlInvalid":
+    "Enter a URL that starts with smtp:// or smtps://. In the password, write / as %2F, # as %23 and ? as %3F.",
   "settings.email.smtpUrlInvalidManaged":
-    "Use smtp:// and port 587, such as smtp://user:password@smtp.acme-corp.example:587.",
+    "Use smtp:// and port 587, such as smtp://user:password@smtp.acme-corp.example:587. In the password, write / as %2F, # as %23 and ? as %3F.",
   "settings.email.smtpRejected":
     "Your mail server refused to sign in. Check the user and password in the URL.",
   "settings.email.resendKeyRequired": "Enter your Resend API key.",
