@@ -68,6 +68,8 @@ export interface ManagedDeployment extends managedBackups.ManagedBackupsDeployme
   accountsOrigin: string;
   /** Broccoli's mail relay, which sends the instance's email unless its owner chose a provider. */
   mailRelayUrl: string;
+  /** Broccoli's relay to Google Maps, for driving distances; unset makes no lookup. */
+  distanceRelayUrl?: string;
   sandboxes?: ManagedSandboxEnv;
   sandboxSlotRequests?: true;
 }
@@ -186,6 +188,10 @@ const variablesSchema = z.object({
   MANAGED_INSTANCE_ID: z.preprocess(blankAsUnset, z.string().optional()),
   MANAGED_ACCOUNTS_URL: z.preprocess(blankAsUnset, z.string().optional()),
   MANAGED_MAIL_RELAY_URL: z.preprocess(blankAsUnset, z.url({ protocol: /^https?$/ }).optional()),
+  MANAGED_DISTANCE_RELAY_URL: z.preprocess(
+    blankAsUnset,
+    z.url({ protocol: /^https?$/ }).optional(),
+  ),
   ...managedSandboxVariables,
   ...managedBackups.managedBackupVariables,
   OPENROUTER_API_KEY: z.preprocess(blankAsUnset, z.string().optional()),
@@ -273,6 +279,7 @@ function deploymentOf(variables: EnvVariables): Deployment {
         instanceId: variables.MANAGED_INSTANCE_ID!,
         accountsOrigin: accountsOrigin(variables.MANAGED_ACCOUNTS_URL)!,
         mailRelayUrl: variables.MANAGED_MAIL_RELAY_URL ?? DEFAULT_MAIL_RELAY_URL,
+        distanceRelayUrl: variables.MANAGED_DISTANCE_RELAY_URL,
         sandboxes: managedSandboxEnv(variables),
         ...managedBackups.managedBackupEnv(variables),
         ...(variables.MANAGED_SANDBOX_SLOT_REQUESTS && { sandboxSlotRequests: true as const }),

@@ -2,6 +2,7 @@ import type { Decisions } from "../ai";
 import type { Approvals } from "../approvals";
 import type { BankAccounts } from "../bankAccounts";
 import type { BankHolidays } from "../bankHolidays";
+import type { DrivingDistances } from "../drivingDistances";
 import type { Employees } from "../employees";
 import type { ExchangeRates } from "../exchangeRates";
 import type { Files } from "../files";
@@ -28,6 +29,7 @@ export interface ModuleCreateDependencies extends ModuleDependencies {
   notifications: Notifications;
   files: Files;
   exchangeRates: ExchangeRates;
+  drivingDistances: DrivingDistances;
   decisions: Decisions;
   perRequest: PerRequest;
   /** Its own options, which admins change in Settings. */

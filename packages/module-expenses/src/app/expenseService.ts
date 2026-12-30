@@ -25,6 +25,7 @@ import type { ExpensesDependencies } from "./dependencies";
 import { appendExpenseChanges } from "./expenseChanges";
 import { type ExpenseInput, expenseFields } from "./expenseInput";
 import type { MileageInput, MileageQuoteRequest, MileageQuoteView } from "./mileage";
+import { mileageDistanceOperations, type MileageDistanceOperations } from "./mileageDistance";
 import { mileageOperations } from "./mileageOperations";
 import { perDiemOperations, type PerDiemOperations } from "./perDiemOperations";
 import type { AppendChanges } from "./pricedExpenseWrites";
@@ -46,7 +47,7 @@ import { keepReceiptFields } from "./receiptMarks";
 import { receiptOperations, type SyncReceiptInput } from "./receiptOperations";
 
 /** An employee's own expenses: recorded, changed and deleted until claimed. */
-export interface ExpenseService extends PerDiemOperations {
+export interface ExpenseService extends PerDiemOperations, MileageDistanceOperations {
   /** Records an unshared, not-claimed expense of the caller in the company currency. */
   createExpense(ctx: SecurityContext, input: ExpenseInput): Promise<ExpenseView>;
   /** Replaces a not-claimed expense's fields and lines; CONFLICT once it waits in a claim. */
@@ -257,6 +258,7 @@ export function createExpenseService(dependencies: ExpensesDependencies): Expens
       await expenseSettingsRepository(orm).update(foreignRateTolerancePercent);
     },
     ratesAvailable: (ctx) => exchangeRates.available(ctx),
+    ...mileageDistanceOperations(dependencies.drivingDistances),
     async readExchangeRate(ctx, { currency, on, into }) {
       if (!ctx.user && !ctx.isSystem) ctx.requireSystem();
       const to = into ?? (await companyCurrency.read(ctx));

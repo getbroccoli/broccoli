@@ -150,6 +150,7 @@ it.each([
   ["MANAGED_INSTANCE_ID", "slot-1"],
   ["MANAGED_ACCOUNTS_URL", "https://accounts.example.com"],
   ["MANAGED_MAIL_RELAY_URL", "https://relay.example.com/mail"],
+  ["MANAGED_DISTANCE_RELAY_URL", "https://relay.example.com/distance"],
   ...Object.entries({ ...managedSlotUrls, MANAGED_SANDBOX_VOLUME_SIZE: "4Gi" }),
 ])("refuses %s when self-hosted", (variable, value) => {
   expect(() => loadEnv({ ...DATABASE, [variable]: value })).toThrow(variable);
@@ -177,6 +178,16 @@ it("defaults the accounts origin and the mail relay when managed", () => {
 it("reads the mail relay URL when managed", () => {
   const env = loadEnv({ ...MANAGED, MANAGED_MAIL_RELAY_URL: "https://relay.example.com/mail" });
   expect(env.deployment).toMatchObject({ mailRelayUrl: "https://relay.example.com/mail" });
+});
+
+it("reads the distance relay URL when managed", () => {
+  const env = loadEnv({
+    ...MANAGED,
+    MANAGED_DISTANCE_RELAY_URL: "https://relay.example.com/distance",
+  });
+  expect(env.deployment).toMatchObject({
+    distanceRelayUrl: "https://relay.example.com/distance",
+  });
 });
 
 it("refuses the self-hosted public URL when managed", () => {

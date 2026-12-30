@@ -1,0 +1,1 @@
+ALTER TABLE "instance" ADD COLUMN "encrypted_google_maps_key" text;

@@ -46,6 +46,8 @@ export interface TestBroccoliServerOptions {
   dataDir?: string;
   /** Starts a managed instance; unset is self-hosted. */
   managed?: { instanceId: string; accountsUrl: string; mailRelayUrl?: string };
+  /** Stands in for Google's Routes API. */
+  googleRoutesUrl?: string;
   sandbox?: {
     slot?: "AGENT";
     sandboxId: string;
@@ -92,6 +94,7 @@ export async function startTestBroccoliServer(
     openRouterKey,
     broccoliAiUrl = "http://127.0.0.1:9",
     resendApiUrl = "http://127.0.0.1:9",
+    googleRoutesUrl = "http://127.0.0.1:9",
     slack = { relayUrl: "http://127.0.0.1:9", apiUrl: "http://127.0.0.1:9" },
   }: TestBroccoliServerOptions = {},
 ): Promise<RunningServer> {
@@ -144,6 +147,7 @@ export async function startTestBroccoliServer(
         brandLookupUrl,
         broccoliAiUrl: sandbox ? null : broccoliAiUrl,
         resendApiUrl,
+        googleRoutesUrl,
         slack: sandbox ? null : slack,
         openRouter: {
           url: decisionsUrl,

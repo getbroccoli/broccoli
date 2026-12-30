@@ -162,7 +162,7 @@ Run this after Deactivating, where Ana holds Employee and HR. Signed in as the o
 ## Access
 
 - [ ] Signed in as Ana, who holds Time off coordinator and does not hold `MANAGE_PERMISSIONS`: Settings has no Permissions entry, and no person's panel offers to edit Permissions.
-- [ ] Open `/settings/permissions`, `/settings/permissions/new`, `/settings/permissions/custom.<id>`, `/settings/email`, `/settings/terms` and `/settings/locations` by URL: each redirects to Time off.
+- [ ] Open `/settings/permissions`, `/settings/permissions/new`, `/settings/permissions/custom.<id>`, `/settings/email`, `/settings/google-maps`, `/settings/terms` and `/settings/locations` by URL: each redirects to Time off.
 - [ ] The workspace menu has no Demo section, and Settings › Workspace › General, where Reset setup sits, is not reachable.
 - [ ] At desktop and phone width the same holds.
 

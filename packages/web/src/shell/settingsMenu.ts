@@ -37,7 +37,7 @@ export function settingsMenuOf(
   moduleOptions: readonly { id: string; label: string }[],
 ): SettingsMenu {
   return {
-    company: companyEntriesOf(viewer),
+    company: companyEntriesOf(viewer, mode),
     modules: [
       ...moduleSettingsOf(viewer, moduleParts, moduleOptions),
       ...(mode === "SANDBOX" ? [] : moduleManagementOf(viewer)),
@@ -72,13 +72,15 @@ export function settingsPathsOf({ company, modules, personal }: SettingsMenu): s
   );
 }
 
-function companyEntriesOf({ operations, actingAs }: SettingsViewer): SettingsEntry[] {
+function companyEntriesOf({ operations, actingAs }: SettingsViewer, mode: Mode): SettingsEntry[] {
   const holds = (operation: string) => operations.includes(operation);
   const managesWorkspace = holds("MANAGE_WORKSPACE");
   const managesTerms = managesWorkspace || holds("employees.MANAGE_TERMS");
   const managesDocuments = holds("documents.MANAGE_CATEGORIES") && !actingAs;
   const managesProcesses = managesWorkspace && !actingAs;
   const managesPermissions = holds("MANAGE_PERMISSIONS") && !actingAs;
+  // A managed workspace looks distances up with Broccoli's key.
+  const bringsGoogleKey = managesWorkspace && mode === "SELF_HOSTED";
   return [
     ...entryOf(t("settings.group.people"), [
       ...pageIf(managesTerms, "/settings/terms", t("terms.title")),
@@ -99,6 +101,7 @@ function companyEntriesOf({ operations, actingAs }: SettingsViewer): SettingsEnt
       ...pageIf(managesWorkspace, "/settings/workspace", t("settings.workspace.title")),
       ...pageIf(managesWorkspace, "/settings/ai", t("settings.ai.title")),
       ...pageIf(managesWorkspace, "/settings/email", t("settings.email.title")),
+      ...pageIf(bringsGoogleKey, "/settings/google-maps", t("settings.googleMaps.title")),
     ]),
     ...pageIf(managesPermissions, "/settings/permissions", t("settings.permissions.nav")).map(
       entryOfPage,

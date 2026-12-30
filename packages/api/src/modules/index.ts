@@ -13,7 +13,11 @@ import {
 } from "@getbroccoli/sdk/security";
 import type { RecordType, RecordTypeRegistration } from "@getbroccoli/sdk/records";
 
-import { createAiSettingsService, createOwnerService } from "../core/instance";
+import {
+  createAiSettingsService,
+  createDrivingDistanceService,
+  createOwnerService,
+} from "../core/instance";
 import { customFieldsManifest } from "../core/customFields";
 import { SANDBOX_JOURNAL } from "../core/db";
 import { findPendingJobValues } from "../core/jobs";
@@ -142,7 +146,8 @@ const employeeSetup = createEmployeeSetupService();
 export function createModules(dependencies: ModuleDependencies, settings: ModuleSettings): Modules {
   const { orm, readIn } = createApprovalReadOrm(dependencies.orm);
   const core = { ...dependencies, orm };
-  const { deployment, brandLookupUrl, slack, openRouter, broccoliAiUrl, resendApiUrl } = settings;
+  const { deployment, brandLookupUrl, slack, openRouter, broccoliAiUrl } = settings;
+  const { resendApiUrl, googleRoutesUrl } = settings;
   // Built once: the Slack module serves it and the import reads Slack through it.
   const slackConnection = createSlack({ ...core, mode: deployment.mode, slack });
   const aiSettings = createAiSettingsService({ ...core, deployment, openRouter, broccoliAiUrl });
@@ -216,6 +221,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     logger: core.logger,
     fetchDailyRates: (url) => fetchBytes(url, { timeoutMs: 20_000, maxBytes: ECB_HISTORY_BYTES }),
   });
+  const drivingDistances = createDrivingDistanceService({ ...core, deployment, googleRoutesUrl });
   // What every optional module gets, beside the built-in modules it may depend on by id.
   const shared: Omit<ModuleCreateDependencies, "options"> = {
     ...core,
@@ -225,6 +231,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     notifications: moduleNotifications.handle,
     files: receiptReads,
     exchangeRates: exchangeRateService,
+    drivingDistances,
     decisions: aiSettings.decisions,
     perRequest,
     readSdl: (moduleUrl, path) => readSdl(moduleUrl, path, readFileSync),
@@ -402,6 +409,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
       receiptReads,
       exchangeRates: exchangeRateService,
       mailSettings: mail.mailSettings,
+      drivingDistances,
       passwordResetEmail: mail.passwordResetEmail,
       addApprovedPeople: importServices.addApprovedPeople,
       clearWorkspace,

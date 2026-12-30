@@ -16,6 +16,8 @@ export interface ModuleSettings {
   broccoliAiUrl: string | null;
   /** Resend's API, for an owner who chose to send email with their Resend key. */
   resendApiUrl: string;
+  /** Google's Routes API, for driving distances with an admin's own key. */
+  googleRoutesUrl: string;
   /** The modules this build runs, of those it may leave out. */
   modules: readonly OptionalModule[];
   /** Every optional module this instance could run, those left out too; `modules` when absent. */

@@ -1,4 +1,4 @@
-import type { MileageBand, MileageVehicle } from "./__generated__/graphql";
+import type { MileageBand, MileageDistanceStatus, MileageVehicle } from "./__generated__/graphql";
 import { t } from "./i18n";
 
 /** Full width of the higher-rate bar. Only the server's bands decide what a mile pays. */
@@ -34,6 +34,61 @@ export function eachWayMiles(miles: string): string | null {
   if (tenths === null || tenths % 2 !== 0) return null;
   const half = tenths / 2;
   return milesLabel(`${Math.trunc(half / 10)}.${half % 10}`);
+}
+
+/** Google's one-way driving distance between two addresses, or why there is none. */
+export type DrivingDistance = { status: MileageDistanceStatus; miles: string | null };
+
+/** The parts of a journey its route depends on. */
+export type Journey = { origin: string; destination: string; vehicle: MileageVehicle };
+
+/** What the form says about Google's distance, for the whole journey as the miles field counts it. */
+export function drivingDistanceText(
+  { status, miles }: DrivingDistance,
+  returnJourney: boolean,
+): string {
+  if (miles === null) return t(`mileage.distance.${status}`);
+  const shown = milesLabel(journeyMiles(miles, returnJourney));
+  const distance = returnJourney
+    ? t("mileage.distance.thereAndBack", { miles: shown })
+    : t("mileage.line.plain", { miles: shown });
+  return t(`mileage.distance.${status}`, { distance });
+}
+
+/**
+ * Google's miles beside the claimed ones, when they are a mile or more apart. Null when they are
+ * closer, or Google gave no sure distance.
+ */
+export function claimedMilesText(
+  { status, miles }: DrivingDistance,
+  claimed: { miles: string; returnJourney: boolean },
+): string | null {
+  if (status !== "DISTANCE_FOUND" || miles === null) return null;
+  const found = journeyMiles(miles, claimed.returnJourney);
+  // In whole tenths, as 32.8 - 31.8 is just under 1.
+  if (Math.abs(tenths(found) - tenths(claimed.miles)) < 10) return null;
+  return t("mileage.distance.claimed", {
+    miles: milesLabel(found),
+    claimed: milesLabel(claimed.miles),
+  });
+}
+
+/** The journey's route on Google Maps, which opens without a key. */
+export function mapsUrl({ origin, destination, vehicle }: Journey): string {
+  const url = new URL("https://www.google.com/maps/dir/?api=1");
+  url.searchParams.set("origin", origin.trim());
+  url.searchParams.set("destination", destination.trim());
+  url.searchParams.set("travelmode", vehicle === "BICYCLE" ? "bicycling" : "driving");
+  return url.href;
+}
+
+/** One-way miles with one decimal, doubled for a return journey. */
+function journeyMiles(oneWay: string, returnJourney: boolean): string {
+  return returnJourney ? (Number(oneWay) * 2).toFixed(1) : oneWay;
+}
+
+function tenths(miles: string): number {
+  return Math.round(Number(miles) * 10);
 }
 
 /** How full the higher-rate bar is, from the miles this journey would reach. */

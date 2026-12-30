@@ -142,6 +142,7 @@ async function startPublishing(
         slack: null,
         broccoliAiUrl: null,
         resendApiUrl: "https://example.com",
+        googleRoutesUrl: "https://example.com",
         openRouter: { url: "https://example.com", key: null },
         releaseCapability: {
           transact: core.transact,

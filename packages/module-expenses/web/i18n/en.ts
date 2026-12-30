@@ -1,6 +1,7 @@
 import { agentEn } from "./agentCopy";
 import { categoryLimitCopy } from "./categoryLimitCopy";
 import { exportsCopy } from "./exportsCopy";
+import { mileageDistanceCopy } from "./mileageDistanceCopy";
 import { newExpenseCopy } from "./newExpenseCopy";
 import { optionsCopy } from "./optionsCopy";
 import { ownMoneyCopy } from "./ownMoneyCopy";
@@ -14,6 +15,7 @@ export const expensesEn = {
   ...categoryLimitCopy,
   ...ownMoneyCopy,
   ...ratesSettingsCopy,
+  ...mileageDistanceCopy,
   ...newExpenseCopy,
   "nav.expenses": "Expenses",
   "expenses.title": "Expenses",

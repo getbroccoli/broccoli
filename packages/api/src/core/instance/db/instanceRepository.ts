@@ -49,6 +49,9 @@ export interface InstanceRepository {
   readAiSource(): Promise<{ source: AiSource | null; encryptedOpenRouterKey: string | null }>;
   /** Saves the source; a given key replaces the saved one, else it stays. */
   storeAiSource(source: AiSource, encryptedOpenRouterKey?: string): Promise<void>;
+  /** The encrypted Google Maps key; null without one. */
+  readGoogleMapsKey(): Promise<string | null>;
+  saveGoogleMapsKey(encryptedKey: string | null): Promise<void>;
   /** The mail choice; its source is null until the owner chooses. */
   readMailSettings(): Promise<Pick<MailSender, "source" | "from"> & { hasSecret: boolean }>;
   /** The mail choice with its encrypted SMTP URL or Resend key, read together so they match. */
@@ -192,6 +195,17 @@ export function instanceRepository(db: Orm | Tx): InstanceRepository {
 
     storeAiSource: async (source: AiSource, encryptedOpenRouterKey?: string): Promise<void> => {
       await orm().update(instance).set({ aiSource: source, encryptedOpenRouterKey });
+    },
+
+    readGoogleMapsKey: async () => {
+      const [row] = await orm()
+        .select({ encryptedKey: instance.encryptedGoogleMapsKey })
+        .from(instance);
+      return row?.encryptedKey ?? null;
+    },
+
+    saveGoogleMapsKey: async (encryptedKey) => {
+      await orm().update(instance).set({ encryptedGoogleMapsKey: encryptedKey });
     },
 
     readMailSettings: async () => {

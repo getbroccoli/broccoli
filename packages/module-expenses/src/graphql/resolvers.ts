@@ -52,12 +52,13 @@ export function createResolvers(services: ExpensesResolverServices): Resolvers {
     getActor: () => Parameters<SettingsService["read"]>[0];
   }): Promise<ExpenseSettingsModel> => {
     const actor = context.getActor();
-    const [claimSettings, foreign, ratesAvailable] = await Promise.all([
+    const [claimSettings, foreign, ratesAvailable, drivingDistanceAvailable] = await Promise.all([
       settings.read(actor),
       expenses.readExpenseSettings(actor),
       expenses.ratesAvailable(actor),
+      expenses.drivingDistanceAvailable(actor),
     ]);
-    return { ...claimSettings, ...foreign, ratesAvailable };
+    return { ...claimSettings, ...foreign, ratesAvailable, drivingDistanceAvailable };
   };
   return {
     Query: {

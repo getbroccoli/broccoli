@@ -17,6 +17,7 @@ export interface ExpenseSettingsView {
 export interface ExpenseSettingsModel extends ExpenseSettingsView {
   foreignRateTolerancePercent: number;
   ratesAvailable: boolean;
+  drivingDistanceAvailable: boolean;
 }
 
 /** What an admin sends to replace the options. Amounts are major-unit text, such as "10.00". */

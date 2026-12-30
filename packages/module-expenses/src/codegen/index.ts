@@ -9,6 +9,7 @@ export const codegenMappers = {
   ExpenseSettings: "../app#ExpenseSettingsModel",
   ExpenseMoney: "@getbroccoli/sdk/money#Money as ExpenseMoneyModel",
   MileageJourney: "../app#MileageJourneyView as MileageJourneyModel",
+  MileageDistance: "../app#MileageDistanceView as MileageDistanceModel",
   MileageQuote: "../app#MileageQuoteView as MileageQuoteModel",
   MileageQuoteLine: "../app#MileageQuoteLineView as MileageQuoteLineModel",
   MileageRate: "../app#MileageRateView as MileageRateModel",

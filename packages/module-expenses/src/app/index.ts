@@ -31,6 +31,7 @@ export type {
   MileageQuoteRequest,
   MileageQuoteView,
 } from "./mileage";
+export type { MileageDistanceView } from "./mileageDistance";
 export type { MileageRateInput, MileageRateView } from "./mileageRates";
 export {
   EXPENSE,

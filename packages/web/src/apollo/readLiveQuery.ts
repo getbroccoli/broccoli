@@ -15,6 +15,8 @@ export function createLiveQueryReader(client: ApolloClient) {
         throw error;
       });
     }
+    // Its screen doesn't watch the cache, so it would never see the answer.
+    if (query.options.fetchPolicy === "no-cache") return Promise.resolve();
     const key = canonicalStringify([print(query.query), query.variables]);
     const read = reads.get(key) ?? readLiveQuery(client, query);
     reads.set(key, read);

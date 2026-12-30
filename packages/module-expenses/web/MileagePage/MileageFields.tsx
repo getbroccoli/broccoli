@@ -3,10 +3,12 @@ import { DatePicker, Input, Label, Switch } from "@getbroccoli/web-sdk/ui";
 import type { ReactNode } from "react";
 
 import { t } from "../i18n";
-import { eachWayMiles } from "../mileageText";
+import { drivingDistanceText, eachWayMiles } from "../mileageText";
 import { SELECT_CLASS } from "../ExpensePage/fieldStyles";
 
+import { MapsLink } from "./MapsLink";
 import { JOURNEY_VEHICLES, type MileageValues } from "./mileageValues";
+import { useDrivingDistance } from "./useDrivingDistance";
 
 type Props = {
   values: MileageValues;
@@ -18,6 +20,8 @@ type Props = {
 export function MileageFields({ values, onChange, disabled }: Props) {
   const set = (change: Partial<MileageValues>) => onChange({ ...values, ...change });
   const eachWay = values.returnJourney ? eachWayMiles(values.miles) : null;
+  const { sendsAddresses, loading, distance, lookUp } = useDrivingDistance(values);
+  const hasBothAddresses = values.origin.trim() !== "" && values.destination.trim() !== "";
   const passengersLocked = disabled || values.vehicle !== "CAR_OR_VAN";
 
   return (
@@ -30,6 +34,7 @@ export function MileageFields({ values, onChange, disabled }: Props) {
           value={values.origin}
           disabled={disabled}
           onChange={(event) => set({ origin: event.target.value })}
+          onBlur={lookUp}
         />
       </Field>
       <Field id="mileage-to" label={t("mileage.to")}>
@@ -40,8 +45,11 @@ export function MileageFields({ values, onChange, disabled }: Props) {
           value={values.destination}
           disabled={disabled}
           onChange={(event) => set({ destination: event.target.value })}
+          onBlur={lookUp}
         />
       </Field>
+      {sendsAddresses && !disabled && <AddressesSent />}
+      {hasBothAddresses && <MapsLink journey={values} />}
       <div className="flex items-center gap-3">
         <Switch
           id="mileage-return"
@@ -72,6 +80,14 @@ export function MileageFields({ values, onChange, disabled }: Props) {
         {eachWay && (
           <p className="text-xs text-muted-foreground">
             {t("mileage.eachWay", { miles: eachWay })}
+          </p>
+        )}
+        {/* Keeps its line before it speaks, so an answer on blur moves nothing from under the click that caused it. */}
+        {sendsAddresses && hasBothAddresses && (
+          <p role="status" className="min-h-5 text-sm">
+            {loading
+              ? t("mileage.distance.loading")
+              : distance && drivingDistanceText(distance, values.returnJourney)}
           </p>
         )}
       </Field>
@@ -129,6 +145,30 @@ export function MileageFields({ values, onChange, disabled }: Props) {
         />
       </Field>
     </div>
+  );
+}
+
+/** Tells people where their addresses go, before they type them. */
+function AddressesSent() {
+  return (
+    <p className="text-xs text-muted-foreground">
+      {t("mileage.addressesSent")}{" "}
+      <GoogleLink href="https://maps.google.com/help/terms_maps/">
+        {t("mileage.googleTerms")}
+      </GoogleLink>
+      {" · "}
+      <GoogleLink href="https://policies.google.com/privacy">
+        {t("mileage.googlePrivacy")}
+      </GoogleLink>
+    </p>
+  );
+}
+
+function GoogleLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+      {children}
+    </a>
   );
 }
 

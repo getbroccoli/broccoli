@@ -36,6 +36,7 @@
       "src/bankAccounts",
       "src/bankHolidays",
       "src/exchangeRates",
+      "src/drivingDistances",
       "src/files",
       "src/money",
       "src/tasks"
@@ -73,6 +74,7 @@
     "src/customFields": [],
     "src/receiptReading": [],
     "src/files": ["src/db", "src/security", "src/receiptReading"],
-    "src/exchangeRates": ["src/db", "src/money", "src/security"]
+    "src/exchangeRates": ["src/db", "src/money", "src/security"],
+    "src/drivingDistances": ["src/security"]
   }
 }

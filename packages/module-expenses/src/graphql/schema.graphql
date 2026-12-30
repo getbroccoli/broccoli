@@ -328,6 +328,25 @@ type MileageQuote {
   milesAfter: String!
 }
 
+"Whether Google knew the drive between two addresses."
+enum MileageDistanceStatus {
+  DISTANCE_FOUND
+  "Google matched only part of an address, so the distance may be of another place."
+  DISTANCE_FOUND_FOR_LOOSE_ADDRESS_MATCH
+  ORIGIN_NOT_FOUND
+  DESTINATION_NOT_FOUND
+  NO_DRIVING_ROUTE
+  "No key, no answer from Google, or over a limit."
+  DISTANCE_UNAVAILABLE
+}
+
+"Google's driving distance between two addresses, or why there is none."
+type MileageDistance {
+  status: MileageDistanceStatus!
+  "One way, one decimal, such as 42.3. Null without a distance."
+  miles: String
+}
+
 "HMRC and company pence per mile in force for one vehicle."
 type MileageRate {
   vehicle: MileageRateVehicle!
@@ -533,6 +552,8 @@ type Query {
   expenseClaimQuote(expenseIds: [ID!]!): ExpenseClaimQuote!
   "What a mileage journey would pay now. The caller's own miles are the ones already counted."
   mileageQuote(input: MileageQuoteInput!): MileageQuote!
+  "Google's driving distance between two addresses, one way, to show beside the claimed miles. Never stored: Google's terms don't allow it. Any signed-in person."
+  mileageDistance(origin: String!, destination: String!): MileageDistance!
   "The mileage rates in force today, HMRC and company pence. Any signed-in person."
   mileageRates: [MileageRate!]!
   "What a per diem trip would pay now."
@@ -660,6 +681,8 @@ type ExpenseSettings {
   foreignRateTolerancePercent: Int!
   "False until a daily rate has been stored."
   ratesAvailable: Boolean!
+  "Whether this workspace can work out driving distances for mileage."
+  drivingDistanceAvailable: Boolean!
   "Off hides the VAT fields."
   vatRegistered: Boolean!
   "A receipt expense above this needs a receipt. Zero means every one does."

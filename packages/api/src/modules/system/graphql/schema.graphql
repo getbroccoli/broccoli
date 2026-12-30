@@ -77,6 +77,8 @@ type Setup {
   ai: Ai
   "How this instance sends email. Owner only, though the rest of `Setup` is public; null in a sandbox, which sends none."
   mail: MailSettings
+  "The Google Maps key that works out driving distances. Needs MANAGE_WORKSPACE, though the rest of `Setup` is public; null unless self-hosted."
+  googleMaps: GoogleMapsSettings
   "Whether \"Forgot password?\" can email a link: true while the instance sends email."
   passwordResetByEmail: Boolean!
   "The sandbox this instance is; null outside sandbox mode."
@@ -119,6 +121,14 @@ input MailSettingsInput {
   from: String
   "The SMTP URL or Resend key; blank keeps the saved one of the same source."
   secret: String
+}
+
+"The workspace's own Google Maps key, which works out driving distances for mileage."
+type GoogleMapsSettings {
+  "Always `googleMaps`: one per instance."
+  id: ID!
+  "Whether a key is saved; never the key itself."
+  hasKey: Boolean!
 }
 
 "How an instance uses AI."
@@ -179,6 +189,10 @@ type SystemMutations {
   saveMailSettings(input: MailSettingsInput!): SetupSaveMailSettingsPayload!
   "Sends the caller a test email through the saved SMTP server or Resend key; refused with a ConflictError without one, and an UnavailableError carries the provider's reason. Admins only."
   sendTestEmail: SetupSendTestEmailPayload!
+  "Checks the Google Maps key with a sample route, then saves it encrypted. Self-hosted only; needs MANAGE_WORKSPACE. A refused key is `key` / `rejected`, `routes_api_off`, `billing_off` or `restricted`; a missing one `key` / `required`; an UnavailableError means Google gave no answer and nothing was saved."
+  saveGoogleMapsKey(key: String!): SetupSaveGoogleMapsKeyPayload!
+  "Removes the Google Maps key; people then type their miles themselves. Self-hosted only; needs MANAGE_WORKSPACE."
+  removeGoogleMapsKey: SetupRemoveGoogleMapsKeyPayload!
   "Turns reading receipts with AI on or off. Needs MANAGE_WORKSPACE or the setup holder, and never while acting as another employee; while receipt reading is unavailable on this workspace an UnavailableError says so and nothing is stored."
   setReceiptReading(input: AiReceiptReadingInput!): AiSetReceiptReadingPayload!
   "Completes setup from the ready step: adds the people the owner approved, links the owner to the person they are and invites the people they chose. Refused with a ConflictError at any other step, such as after another tab went back to the review, and with an InvalidInputError for a note that is too long (`note` / `too_long`) or holds a link Broccoli would email (`note` / `has_link`). Admins only."
@@ -260,6 +274,22 @@ type SetupSaveMailSettingsPayload {
 }
 
 union SetupSaveMailSettingsError = InvalidInputError | UnavailableError | ConflictError
+
+"Setup after saving a Google Maps key."
+type SetupSaveGoogleMapsKeyPayload {
+  setup: Setup
+  error: SetupSaveGoogleMapsKeyError
+}
+
+union SetupSaveGoogleMapsKeyError = InvalidInputError | UnavailableError | ConflictError
+
+"Setup after removing the Google Maps key."
+type SetupRemoveGoogleMapsKeyPayload {
+  setup: Setup
+  error: SetupRemoveGoogleMapsKeyError
+}
+
+union SetupRemoveGoogleMapsKeyError = ConflictError
 
 "Setup after sending the owner a test email."
 type SetupSendTestEmailPayload {
