@@ -108,7 +108,43 @@ export function newValues(today: string): ExpenseValues {
 
 /** A field the person has edited, which a refetch must not overwrite. */
 export type TouchedField =
-  "merchant" | "spendDate" | "description" | "people" | "lines" | "foreign";
+  | "merchant"
+  | "spendDate"
+  | "description"
+  | "people"
+  | "lines"
+  | "foreign"
+  | "category"
+  | "vatRate";
+
+/** An initial category or VAT choice applies to every item, even if the receipt is replaced. */
+export function touchedFields(prev: ExpenseValues, next: ExpenseValues): TouchedField[] {
+  const fields: TouchedField[] = [];
+  if (prev.merchant !== next.merchant) fields.push("merchant");
+  if (prev.spendDate !== next.spendDate) fields.push("spendDate");
+  if (prev.description !== next.description) fields.push("description");
+  if (prev.people !== next.people) fields.push("people");
+  const before = prev.lines[0];
+  const after = next.lines[0];
+  if (
+    !prev.split &&
+    !next.split &&
+    before &&
+    after &&
+    before.amount === after.amount &&
+    before.description === after.description
+  ) {
+    if (before.categoryId !== after.categoryId) fields.push("category");
+    if (before.vatRate !== after.vatRate) fields.push("vatRate");
+  } else if (
+    prev.split !== next.split ||
+    JSON.stringify(prev.lines) !== JSON.stringify(next.lines)
+  ) {
+    fields.push("lines");
+  }
+  if (JSON.stringify(prev.foreign) !== JSON.stringify(next.foreign)) fields.push("foreign");
+  return fields;
+}
 
 /** Keeps what the person typed and takes the server for the rest, in the server's key order, so a matching form compares equal. */
 export function valuesAfterRefetch(
@@ -116,16 +152,33 @@ export function valuesAfterRefetch(
   touched: ReadonlySet<TouchedField>,
   server: ExpenseValues,
 ): ExpenseValues {
+  // An amount and its currency must come from the same edit.
+  const keepLines =
+    touched.has("lines") ||
+    (touched.has("foreign") && local.foreign?.currency !== server.foreign?.currency);
   return {
     ...server,
     merchant: touched.has("merchant") ? local.merchant : server.merchant,
     spendDate: touched.has("spendDate") ? local.spendDate : server.spendDate,
     description: touched.has("description") ? local.description : server.description,
     people: touched.has("people") ? local.people : server.people,
-    split: touched.has("lines") ? local.split : server.split,
-    lines: touched.has("lines") ? local.lines : server.lines,
-    foreign: touched.has("foreign") ? local.foreign : server.foreign,
+    split: keepLines ? local.split : server.split,
+    lines: keepLines ? local.lines : applyChoices(server.lines, local.lines[0], touched),
+    foreign: keepLines || touched.has("foreign") ? local.foreign : server.foreign,
   };
+}
+
+function applyChoices(
+  lines: LineValues[],
+  choice: LineValues | undefined,
+  touched: ReadonlySet<TouchedField>,
+): LineValues[] {
+  if (!choice || (!touched.has("category") && !touched.has("vatRate"))) return lines;
+  return lines.map((line) => ({
+    ...line,
+    categoryId: touched.has("category") ? choice.categoryId : line.categoryId,
+    vatRate: touched.has("vatRate") ? choice.vatRate : line.vatRate,
+  }));
 }
 
 /** A saved expense as the form edits it. An empty receipt starts as one blank line dated today. */
@@ -170,6 +223,10 @@ export function valuesOnServer(
 ): { values: ExpenseValues; touched: ReadonlySet<TouchedField>; dirty: boolean } {
   if ((pendingSave !== null && sameValues(pendingSave, local)) || sameValues(local, baseline)) {
     return { values: server, touched: new Set(), dirty: false };
+  }
+  // Undoing a split or a typed amount must not block a pending receipt.
+  if (touched.has("lines") && !baseline.split && !local.split) {
+    touched = new Set(touchedFields(baseline, local));
   }
   const values = valuesAfterRefetch(local, touched, server);
   return { values, touched, dirty: !sameValues(values, server) };

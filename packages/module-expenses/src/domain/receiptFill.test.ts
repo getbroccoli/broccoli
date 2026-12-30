@@ -77,6 +77,24 @@ describe("fillFromReceipt", () => {
     expect(filled.lines).toMatchObject([{ description: null, amountMinor: 1140n }]);
   });
 
+  it("keeps the paid items when the receipt lists free delivery", () => {
+    const items = {
+      confidence: 1,
+      value: [
+        { description: "Food", amount: "10.00" },
+        { description: "Tea", amount: "1.40" },
+        { description: "Delivery", amount: "0.00" },
+      ],
+    };
+
+    const filled = fillFromReceipt(baseInput({ result: pret({ items }) }));
+
+    expect(filled.lines).toMatchObject([
+      { description: "Food", amountMinor: 1000n },
+      { description: "Tea", amountMinor: 140n },
+    ]);
+  });
+
   it("keeps one total when the receipt has more lines than the editor accepts", () => {
     const items = {
       confidence: 1,
