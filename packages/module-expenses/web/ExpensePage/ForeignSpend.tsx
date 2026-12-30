@@ -40,8 +40,9 @@ export function ForeignSpend({ values, onChange, companyCurrency, disabled }: Pr
       on: values.spendDate,
       into: companyCurrency,
     },
-    skip: foreign === null,
-    fetchPolicy: "cache-first",
+    skip: foreign === null || !values.spendDate,
+    // A rate can arrive after the first look, so reopening the page asks again.
+    fetchPolicy: "cache-and-network",
   });
   const { data: settings } = useQuery(ExpenseSettingsDocument, { fetchPolicy: "cache-first" });
   if (!foreign) return null;

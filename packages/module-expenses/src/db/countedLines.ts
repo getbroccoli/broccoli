@@ -40,9 +40,9 @@ export async function countedCategoryLines(
         isNotNull(expenses.spendDate),
       ),
     );
-  return rows.flatMap(({ claimStatus, categoryId, spendDate, ...row }) =>
-    categoryId === null || spendDate === null
+  return rows.flatMap(({ claimStatus, categoryId, spendDate, amountMinor, ...row }) =>
+    categoryId === null || spendDate === null || amountMinor === null
       ? []
-      : [{ ...row, categoryId, spendDate, claimPaid: claimStatus === "paid" }],
+      : [{ ...row, categoryId, spendDate, amountMinor, claimPaid: claimStatus === "paid" }],
   );
 }

@@ -4,6 +4,8 @@ export const codegenMappers = {
   ExpensesMutations: "Record<PropertyKey, never>",
   Expense: "../app#ExpenseView as ExpenseModel",
   ExpenseLine: "../app#LineView as ExpenseLineModel",
+  UnconvertedReceipt: "../app#UnconvertedView as UnconvertedReceiptModel",
+  UnconvertedReceiptLine: "../app#UnconvertedLineView as UnconvertedReceiptLineModel",
   ExpenseClaim: "../app#ClaimView as ExpenseClaimModel",
   ExpenseCategory: "../app#ExpenseCategory as ExpenseCategoryModel",
   ExpenseSettings: "../app#ExpenseSettingsModel",

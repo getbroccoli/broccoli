@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 
 import {
+  hasNoDetails,
   inputOf,
   NEW_LINE,
   newValues,
@@ -29,6 +30,36 @@ const PREMIER_INN = {
     },
   ],
 } as const;
+
+/** A read receipt that waits for an exchange rate, so it has no lines in pounds. */
+const WAITING_RECEIPT = {
+  merchant: "Hotel Exemple",
+  spendDate: "2026-12-08",
+  description: "FOLIO-1001",
+  people: 1,
+  total: null,
+  foreign: null,
+  lines: [],
+  receiptTotal: { minor: "22500", currency: "EUR" },
+  unconverted: {
+    currency: "EUR",
+    total: { minor: "22500", currency: "EUR" },
+    lines: [
+      {
+        category: { id: "accommodation" },
+        description: "Room",
+        original: { minor: "18900", currency: "EUR" },
+        vatRate: "NO_VAT" as const,
+      },
+      {
+        category: null,
+        description: "Breakfast",
+        original: { minor: "3600", currency: "EUR" },
+        vatRate: "NO_VAT" as const,
+      },
+    ],
+  },
+};
 
 it("edits a saved expense and saves it back unchanged", () => {
   const values = valuesOf(PREMIER_INN);
@@ -76,6 +107,61 @@ it("opens a foreign receipt with no rate as a foreign draft", () => {
   ]);
   expect(values.merchant).toBe("Hotel");
   expect(values.spendDate).toBe("2026-12-08");
+});
+
+it("opens a receipt without a rate on its euro lines and saves them back unchanged", () => {
+  const values = valuesOf(WAITING_RECEIPT, "2026-12-10", "GBP");
+
+  expect(values.split).toBe(true);
+  expect(inputOf(values)).toEqual({
+    merchant: "Hotel Exemple",
+    spendDate: "2026-12-08",
+    description: "FOLIO-1001",
+    people: 1,
+    foreign: { currency: "EUR", source: "ECB_DAILY" },
+    lines: [
+      {
+        categoryId: "accommodation",
+        description: "Room",
+        original: "189.00",
+        vatRate: "NO_VAT",
+      },
+      { categoryId: "", description: "Breakfast", original: "36.00", vatRate: "NO_VAT" },
+    ],
+  });
+});
+
+it("counts euro lines without a rate as details", () => {
+  const onlyLines = {
+    ...WAITING_RECEIPT,
+    merchant: null,
+    spendDate: null,
+    filledFromReceipt: [],
+  };
+
+  expect(hasNoDetails(onlyLines)).toBe(false);
+});
+
+it.each([
+  {
+    opens: "on a printed date after today",
+    receipt: { spendDate: "2026-12-17", filledFromReceipt: ["SPEND_DATE" as const] },
+    date: "2026-12-17",
+  },
+  {
+    opens: "without a date when none was found",
+    receipt: { spendDate: null, filledFromReceipt: ["MERCHANT" as const] },
+    date: "",
+  },
+  {
+    opens: "on today when the receipt was never read",
+    receipt: { spendDate: null, filledFromReceipt: [] },
+    date: "2026-12-10",
+  },
+])("opens a receipt $opens", ({ receipt, date }) => {
+  const expense = { ...receipt, merchant: "Hotel Exemple", people: 1, lines: [] };
+
+  expect(valuesOf(expense, "2026-12-10", "GBP").spendDate).toBe(date);
 });
 
 it("keeps a receipt total in the company currency domestic", () => {

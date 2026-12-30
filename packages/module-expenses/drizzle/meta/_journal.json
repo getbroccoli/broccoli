@@ -92,6 +92,13 @@
       "when": 1798538153013,
       "tag": "0012_receipt_description",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798640373300,
+      "tag": "0013_waiting_lines",
+      "breakpoints": true
     }
   ]
 }

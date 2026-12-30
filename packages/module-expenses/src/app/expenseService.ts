@@ -43,6 +43,7 @@ import {
   requireNotClaimed,
 } from "./expenseRecordType";
 import { type ExpenseView, expenseViews } from "./expenseView";
+import { logReceipt } from "./receiptLog";
 import { keepReceiptFields } from "./receiptMarks";
 import { receiptOperations, type SyncReceiptInput } from "./receiptOperations";
 
@@ -151,12 +152,12 @@ export function createExpenseService(dependencies: ExpensesDependencies): Expens
         });
         return expense;
       });
-      logReceipt(logger, created.id, input, "Recorded an expense");
+      logReceipt(logger, created, input, "Recorded an expense");
       return readOne(created.id);
     },
     async changeExpense(caller, { expenseId, ...input }) {
       requireAgentWriteScope(caller);
-      const id = await transact(async (tx) => {
+      const changed = await transact(async (tx) => {
         const ctx = records.securityForWrite(caller, tx);
         const expense = await lockReadableExpense(ctx, tx, expenseId);
         requireNotClaimed(expense);
@@ -168,20 +169,21 @@ export function createExpenseService(dependencies: ExpensesDependencies): Expens
           expenseRecordValue(expense.shared),
         );
         const kept = { people: expense.people, ...input };
-        const priced = await expenseFields(tx, kept, expense.totalCurrency, exchangeRates);
+        const priced = await expenseFields(tx, kept, expense.totalCurrency, exchangeRates, expense);
         const repository = expenseRepository(tx);
         const before = await repository.linesOf([expense.id]);
-        const { fields, marks } = keepReceiptFields(expense, priced, before);
-        await repository.replace(expense.id, fields);
+        const waiting = await repository.waitingLinesOf([expense.id]);
+        const { fields, marks } = keepReceiptFields(expense, priced, [...before, ...waiting]);
+        const stored = await repository.replace(expense.id, fields);
         await receiptStore(tx).setMarks(expense.id, marks);
         // An unshared expense is its employee's draft: only its creation and deletion are history.
         if (expense.shared === "true") {
           await appendExpenseChanges(records, tx, ctx, expense, fields, before);
         }
-        return expense.id;
+        return stored;
       });
-      logReceipt(logger, id, input, "Changed an expense");
-      return readOne(id);
+      logReceipt(logger, changed, input, "Changed an expense");
+      return readOne(changed.id);
     },
     async deleteExpense(caller, expenseId) {
       requireAgentWriteScope(caller);
@@ -268,24 +270,6 @@ export function createExpenseService(dependencies: ExpensesDependencies): Expens
     ...mileageOperations(pricedWrites),
     ...perDiemOperations(pricedWrites),
   };
-}
-
-function logReceipt(
-  logger: ExpensesDependencies["logger"],
-  expenseId: string,
-  input: ExpenseInput,
-  message: string,
-): void {
-  logger.info(
-    {
-      expenseId,
-      lineCount: input.lines.length,
-      kind: "receipt",
-      foreign: input.foreign !== undefined,
-      ...(input.foreign ? { source: input.foreign.source } : {}),
-    },
-    message,
-  );
 }
 
 /** Not-claimed mileage is priced again before it is shown. */

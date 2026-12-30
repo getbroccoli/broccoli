@@ -45,8 +45,8 @@ export {
   type ExpenseRepository,
   expenseRepository,
   type StoredExpense,
-  type StoredLine,
 } from "./expenseRepository";
+export { isPriced, type StoredLine, type StoredWaitingLine } from "./storedLines";
 export type { ExpenseFields, ExpenseLineWrite } from "./expenseFields";
 export {
   mileageRepository,

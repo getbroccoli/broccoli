@@ -4,6 +4,7 @@ import type {
   ExpenseCreateInput,
   ExpenseForeignSource,
   ExpensePartsFragment,
+  ExpenseReceiptField,
   ExpenseVatRate,
 } from "../__generated__/graphql";
 import { linesSum, type Money } from "../expenseText";
@@ -69,6 +70,17 @@ type SavedExpense = {
     original?: Money | null;
     vatRate: ExpenseVatRate;
   }[];
+  /** What a foreign receipt holds while it waits for an exchange rate; `lines` is then empty. */
+  unconverted?: {
+    currency: string;
+    lines: readonly {
+      category: { id: string } | null;
+      description?: string | null;
+      original: Money;
+      vatRate: ExpenseVatRate;
+    }[];
+  } | null;
+  filledFromReceipt?: readonly ExpenseReceiptField[];
   /** The total printed on the receipt, when a reading stored one and no rate was found. */
   receiptTotal?: Money | null;
 };
@@ -80,16 +92,16 @@ export function hasNoDetails({
   spendDate,
   total,
   lines,
-}: Pick<
-  ExpensePartsFragment,
-  "merchant" | "filledFromReceipt" | "spendDate" | "total" | "lines"
->): boolean {
+  unconverted,
+}: Pick<ExpensePartsFragment, "merchant" | "filledFromReceipt" | "spendDate" | "total" | "lines"> &
+  Pick<SavedExpense, "unconverted">): boolean {
   return (
     merchant === null &&
     !filledFromReceipt.includes("DESCRIPTION") &&
     spendDate === null &&
     total === null &&
-    lines.length === 0
+    lines.length === 0 &&
+    !unconverted
   );
 }
 
@@ -181,15 +193,19 @@ function applyChoices(
   }));
 }
 
-/** A saved expense as the form edits it. An empty receipt starts as one blank line dated today. */
+/**
+ * A saved expense as the form edits it. An empty receipt starts as one blank line dated today; one
+ * whose reading found no date leaves it to the person.
+ */
 export function valuesOf(expense: SavedExpense, today = "", companyCurrency = ""): ExpenseValues {
-  const unreadForeign = foreignFromReceipt(expense, companyCurrency);
+  const foreignWithoutRate = foreignDraftOf(expense, companyCurrency);
+  const lines = linesOf(expense, foreignWithoutRate);
   return {
     merchant: expense.merchant ?? "",
-    spendDate: expense.spendDate ?? today,
+    spendDate: expense.spendDate ?? (expense.filledFromReceipt?.length ? "" : today),
     description: expense.description ?? "",
     people: String(expense.people),
-    split: expense.lines.length > 1,
+    split: lines.length > 1,
     savedVat: expense.vat ?? null,
     foreign: expense.foreign
       ? {
@@ -198,19 +214,24 @@ export function valuesOf(expense: SavedExpense, today = "", companyCurrency = ""
           rate: shownRate(expense.foreign.rate),
           charged: expense.total ? moneyAmountText(expense.total) : "",
         }
-      : unreadForeign,
-    lines: linesOf(expense, unreadForeign),
+      : foreignWithoutRate,
+    lines,
   };
 }
 
-/** A still-empty receipt in another currency, with no stored rate, opens the foreign fields on that total. */
-function foreignFromReceipt(expense: SavedExpense, companyCurrency: string): ForeignDraft | null {
+/** A receipt in another currency, with no stored rate, opens the foreign fields on its lines or its total. */
+function foreignDraftOf(expense: SavedExpense, companyCurrency: string): ForeignDraft | null {
+  if (expense.unconverted) return ecbDraft(expense.unconverted.currency);
   const receipt = expense.receiptTotal;
   if (!receipt || !companyCurrency || receipt.currency === companyCurrency || expense.foreign) {
     return null;
   }
   if (expense.lines.length > 0 || expense.total) return null;
-  return { currency: receipt.currency, source: "ECB_DAILY", rate: "", charged: "" };
+  return ecbDraft(receipt.currency);
+}
+
+function ecbDraft(currency: string): ForeignDraft {
+  return { currency, source: "ECB_DAILY", rate: "", charged: "" };
 }
 
 /** What a refetch keeps. A save that just landed, or an untouched form, takes the server and is clean. */
@@ -245,15 +266,18 @@ function sameValues(left: ExpenseValues, right: ExpenseValues): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
-function linesOf(expense: SavedExpense, unreadForeign: ForeignDraft | null): LineValues[] {
-  if (expense.lines.length === 0) {
-    const receipt = unreadForeign ? expense.receiptTotal : null;
+function linesOf(expense: SavedExpense, foreignWithoutRate: ForeignDraft | null): LineValues[] {
+  const lines =
+    expense.unconverted?.lines ??
+    expense.lines.map((line) => ({ ...line, original: line.original ?? line.amount }));
+  if (lines.length === 0) {
+    const receipt = foreignWithoutRate ? expense.receiptTotal : null;
     return [receipt ? { ...NEW_LINE, amount: moneyAmountText(receipt) } : NEW_LINE];
   }
-  return expense.lines.map((line) => ({
+  return lines.map((line) => ({
     categoryId: line.category?.id ?? "",
     description: line.description ?? "",
-    amount: moneyAmountText(line.original ?? line.amount),
+    amount: moneyAmountText(line.original),
     vatRate: line.vatRate,
   }));
 }

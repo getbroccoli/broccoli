@@ -41,11 +41,13 @@ type Props = {
   receiptTotal?: Money | null;
   /** The saved expense's warnings: a limit's cut shows here until something changes. */
   warnings?: ExpensePartsFragment["warnings"];
+  /** Whether the saved expense waits for an exchange rate: Save then shows unchanged too, to take one. */
+  waiting?: boolean;
   /** Names the form for buttons outside it, such as a dialog's footer; its own Save then hides. */
   formId?: string;
 };
 
-/** An expense's fields with Save, which shows once something changed. A refetch keeps what was typed. */
+/** An expense's fields with Save, which shows once there is something to save. A refetch keeps what was typed. */
 export function ExpenseEditor({
   initial,
   currency,
@@ -58,6 +60,7 @@ export function ExpenseEditor({
   marks = [],
   receiptTotal = null,
   warnings = [],
+  waiting = false,
   formId,
 }: Props) {
   const { data } = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
@@ -123,20 +126,22 @@ export function ExpenseEditor({
           {t("expense.saveFailed", { message: failure })}
         </p>
       )}
-      {!lockedReason && dirty && !formId && (
+      {!lockedReason && (dirty || waiting) && !formId && (
         <div className="flex justify-end gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={saving}
-            onClick={() => {
-              setTouched(new Set());
-              setValues(initial);
-              onDirtyChange?.(false);
-            }}
-          >
-            {t("settings.expenses.cancel")}
-          </Button>
+          {dirty && (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={saving}
+              onClick={() => {
+                setTouched(new Set());
+                setValues(initial);
+                onDirtyChange?.(false);
+              }}
+            >
+              {t("settings.expenses.cancel")}
+            </Button>
+          )}
           <Button type="submit" disabled={saving}>
             {t("expense.save")}
           </Button>

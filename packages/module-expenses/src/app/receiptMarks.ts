@@ -1,11 +1,11 @@
-import type { ExpenseFields, StoredExpense, StoredLine } from "../db";
+import type { ExpenseFields, StoredExpense, StoredLine, StoredWaitingLine } from "../db";
 import { RECEIPT_MARKS, type ReceiptMark } from "../domain";
 
 /** Drop marks for edited fields and keep the saved VAT until prices change. */
 export function keepReceiptFields(
   expense: StoredExpense,
   fields: ExpenseFields,
-  before: readonly StoredLine[],
+  before: readonly (StoredLine | StoredWaitingLine)[],
 ): { fields: ExpenseFields; marks: ReceiptMark[] } {
   const marks = new Set(expense.filledFromReceipt);
   if (fields.merchant !== expense.merchant) marks.delete("merchant");
@@ -55,10 +55,14 @@ function foreignChanged(expense: StoredExpense, fields: ExpenseFields): boolean 
   return domesticAfterForeignReceipt(expense, fields);
 }
 
-/** A no-rate fill leaves the currency mark while the foreign columns stay empty. A domestic save drops it. */
+/**
+ * A no-rate fill leaves the currency mark while the foreign columns stay empty. A domestic save
+ * drops it; a save that still waits for a rate has no total yet and keeps it.
+ */
 function domesticAfterForeignReceipt(expense: StoredExpense, fields: ExpenseFields): boolean {
   return (
     fields.foreignCurrency === null &&
+    fields.totalMinor !== null &&
     expense.filledFromReceipt.includes("currency") &&
     expense.receiptTotalCurrency !== null &&
     expense.receiptTotalCurrency !== expense.totalCurrency

@@ -32,8 +32,8 @@ export const expenseLines = pgTable(
     /** Set on a receipt line once a category is chosen. Empty until then. A mileage line carries miles instead. */
     categoryId: uuid("category_id").references(() => expenseCategories.id),
     description: text("description"),
-    /** Gross, in the expense's currency. */
-    amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
+    /** Gross, in the expense's currency. Null only on a foreign receipt line that waits for a rate. */
+    amountMinor: bigint("amount_minor", { mode: "bigint" }),
     /** What the claim pays when the category's limit cut this line. Null pays the full amount. */
     paysMinor: bigint("pays_minor", { mode: "bigint" }),
     vatRate: text("vat_rate", { enum: VAT_RATES }).notNull(),
@@ -83,6 +83,11 @@ export const expenseLines = pgTable(
     check(
       "expense_lines_original_pair",
       sql`(${table.originalMinor} is null) = (${table.originalCurrency} is null)`,
+    ),
+    // Every part is true or false, never null: a check that gives null lets the row in.
+    check(
+      "expense_lines_amount_or_original",
+      sql`${table.amountMinor} is not null or (${table.originalMinor} is not null and ${table.originalMinor} > 0 and ${table.originalCurrency} is not null and ${table.paysMinor} is null and ${table.miles} is null and ${table.meals} is null and ${table.vatMinor} = 0 and ${table.taxableMinor} = 0)`,
     ),
   ],
 );

@@ -4,7 +4,7 @@ import type { Tx } from "@getbroccoli/sdk/db";
 
 import type { ExchangeRates } from "@getbroccoli/sdk/exchangeRates";
 
-import { categoryRepository, type ExpenseFields } from "../db";
+import { categoryRepository, type ExpenseFields, type StoredExpense } from "../db";
 import { MAX_TEXT_LENGTH, type VatRate } from "../domain";
 
 import { pricedReceipt } from "./foreignSpend";
@@ -37,25 +37,31 @@ export interface ExpenseInput {
   foreign?: ForeignInput;
 }
 
-/** The expense's fields with its lines priced; refuses a future spend date or a retired or unknown category. */
+/**
+ * The expense's fields with its lines priced; refuses a future spend date or a retired or unknown
+ * category. `stored` is the receipt being changed: a future date read from it may stay, and its
+ * foreign lines may wait for a rate while it is a draft that never had a total.
+ */
 export async function expenseFields(
   tx: Tx,
   input: ExpenseInput,
   currency: string,
   exchangeRates: ExchangeRates,
+  stored?: StoredExpense,
 ): Promise<ExpenseFields> {
   const merchant = input.merchant.trim();
   const people = input.people ?? 1;
   const refused = [
     ...(merchant === "" ? [{ field: "merchant", code: "required" }] : []),
     ...(merchant.length > MAX_TEXT_LENGTH ? [{ field: "merchant", code: "too_long" }] : []),
-    ...spendDateRefusals(input.spendDate),
+    ...(input.spendDate === stored?.spendDate ? [] : spendDateRefusals(input.spendDate)),
     ...(Number.isInteger(people) && people >= 1 && people <= MAX_PEOPLE
       ? []
       : [{ field: "people", code: "invalid" }]),
   ];
   if (refused.length > 0) throw invalidInput(refused);
-  const priced = await pricedReceipt(tx, input, currency, exchangeRates);
+  const mayWait = stored?.totalMinor === null && stored.shared === "false";
+  const priced = await pricedReceipt(tx, input, currency, exchangeRates, mayWait);
   await requireActiveCategories(tx, priced.lines);
   return {
     spendDate: input.spendDate,

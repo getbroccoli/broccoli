@@ -31,6 +31,12 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] Upload an itemised receipt with delivery and an order number. Check its description, editable lines, categories, total and VAT at desktop and phone widths. Change a category, save and reopen. The total and VAT stay the same.
 - [ ] Remove a scanned receipt. Untouched items and the order number clear. Repeat after saving an edited line and description. Both edits stay.
 - [ ] A receipt whose items miss the printed total by a penny opens with one line for the total.
+- [ ] Upload an itemised EUR receipt four times: its date today or earlier, or after today, each with an ECB rate stored and without one. For "without", keep `exchange_rates` free of EUR and pound rows but not empty. Every draft opens with the merchant, the printed date, all items and their euro amounts, at 390 px too.
+- [ ] With a rate, the pounds are filled in. Without one, "In pounds" is empty, the form says "No European Central Bank rate for this date. Type the rate, or the amount your card charged.", the list shows no amount and Claim is off.
+- [ ] With the date after today, "This date is after today. Check it against the receipt before you claim." shows under Date. Changing only a category saves. Claiming is refused for the date until it is corrected; another date after today can't be picked.
+- [ ] While it waits for a rate, change an amount, a description and a category, save and reopen: the euro amounts and texts are kept, and the untouched "From receipt" notes stay.
+- [ ] Store a rate for that date and reopen the draft: the form shows the pounds and offers Save with nothing else changed. After Save it can be claimed. On two more waiting drafts, a typed rate and "what my card charged" work too, and the claim pays exactly the card amount.
+- [ ] A receipt read without a date opens with "Pick a date", not today. Save says "An expense needs a date." and saves nothing; × in New expense asks before it closes.
 - [ ] Change the merchant, then follow a menu link: "Discard your changes?" keeps you on the page with "Keep editing" and leaves with "Discard".
 - [ ] Type a journey in New expense › Mileage, then press the browser's Back: the same question; "Keep editing" keeps what was typed.
 - [ ] Save a change offline and leave at once: a message says the expense couldn’t be saved.

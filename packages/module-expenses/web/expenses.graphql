@@ -78,6 +78,22 @@ fragment ExpenseRowParts on Expense {
     text
     claimId
   }
+  # A list can be first to hear that a receipt is read, and the open form shares its cached expense.
+  # So the waiting lines come with every row, or the form would open on one line and save that.
+  unconverted {
+    currency
+    lines {
+      id
+      category {
+        ...ExpenseCategoryParts @unmask
+      }
+      description
+      original {
+        ...ExpenseMoneyParts @unmask
+      }
+      vatRate
+    }
+  }
 }
 
 fragment ExpenseParts on Expense {

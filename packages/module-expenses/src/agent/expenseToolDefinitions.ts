@@ -44,6 +44,28 @@ const EXPENSE_SUMMARY = z.object({
   link: z.string(),
 });
 
+const EXPENSE_DETAIL = EXPENSE_SUMMARY.extend({
+  unconverted: z
+    .object({
+      currency: z.string(),
+      total: z.string(),
+      lines: z.array(
+        z.object({
+          categoryId: z.string().nullable(),
+          categoryName: z.string().nullable(),
+          description: z.string().nullable(),
+          original: z.string(),
+          vatRate: z.string(),
+        }),
+      ),
+    })
+    .nullable()
+    .describe(
+      "The receipt's own currency and amounts while it waits for an exchange rate. It then has no total in the company currency.",
+    ),
+  lines: z.array(EXPENSE_LINE),
+});
+
 const CLAIM_SUMMARY = z.object({
   claimId: z.string(),
   status: z.string(),
@@ -134,8 +156,7 @@ export const READ_CLAIM = {
     paymentReference: z.string().nullable(),
     paidTo: z.string().nullable(),
     expenses: z.array(
-      EXPENSE_SUMMARY.extend({
-        lines: z.array(EXPENSE_LINE),
+      EXPENSE_DETAIL.extend({
         receipts: z.array(
           z.object({
             attachmentId: z.string(),
@@ -167,7 +188,7 @@ export const ADD_EXPENSE = {
       ),
     lines: z.array(LINE).describe("At least one line. The amounts are gross."),
   },
-  outputSchema: EXPENSE_SUMMARY.extend({ lines: z.array(EXPENSE_LINE) }).shape,
+  outputSchema: EXPENSE_DETAIL.shape,
 };
 
 export const ADD_MILEAGE = {

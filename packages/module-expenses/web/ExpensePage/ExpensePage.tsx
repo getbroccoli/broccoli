@@ -150,6 +150,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
           marks={expense.filledFromReceipt}
           receiptTotal={expense.receiptTotal}
           warnings={expense.warnings}
+          waiting={expense.unconverted !== null}
           lockedReason={lockedReason(expense, viewer.employee?.id)}
           saving={loading}
           failure={failureText({ payloadError, error })}

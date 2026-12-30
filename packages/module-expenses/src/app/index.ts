@@ -56,6 +56,8 @@ export type {
   MileageJourneyView,
   PerDiemTripView,
   ReceiptHighlightView,
+  UnconvertedLineView,
+  UnconvertedView,
 } from "./expenseView";
 export type {
   PerDiemDayInput,

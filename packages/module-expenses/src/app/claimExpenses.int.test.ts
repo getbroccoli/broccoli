@@ -1,4 +1,17 @@
-import { ADMIN, expect, expensesEmployee, expensesServices, recordMeal, test } from "#test/support";
+import {
+  ADMIN,
+  deliver,
+  expect,
+  expenseOf,
+  expensesEmployee,
+  expensesServices,
+  field,
+  preparedScan,
+  recordMeal,
+  servicesWith,
+  test,
+  UNREAD_FIELDS,
+} from "#test/support";
 
 import { EXPENSE_RECORD_TYPE } from "./expenseRecordType";
 
@@ -116,6 +129,39 @@ test("refuses a colleague's expense as not found", async ({ orm, seed }) => {
   await expect(
     services.claims.claimExpenses(colleague.ctx, { expenseIds: [lunch.id], title: null }),
   ).rejects.toMatchObject({ code: "NOT_FOUND" });
+});
+
+test("claims nothing while one receipt still needs an exchange rate", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { services } = servicesWith(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const lunch = await recordMeal(services, employee.ctx);
+  const { expenseId, attachmentId } = await preparedScan(services, employee.ctx, transact);
+  await deliver(services, transact, attachmentId, {
+    status: "read",
+    reading: {
+      ...UNREAD_FIELDS,
+      merchant: field("Hotel Exemple"),
+      date: field("2026-12-08"),
+      total: field("433.90"),
+      currency: field("EUR"),
+      categoryName: field("Accommodation"),
+    },
+  });
+
+  await expect(
+    services.claims.claimExpenses(employee.ctx, {
+      expenseIds: [lunch.id, expenseId],
+      title: null,
+    }),
+  ).rejects.toMatchObject({ message: "Hotel Exemple needs an exchange rate." });
+  expect(await expenseOf(services, employee.ctx, lunch.id)).toMatchObject({
+    status: "not_claimed",
+    claimId: null,
+  });
 });
 
 test("refuses a claim of no expenses", async ({ orm, seed }) => {

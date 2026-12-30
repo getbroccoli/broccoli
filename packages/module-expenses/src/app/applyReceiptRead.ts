@@ -1,7 +1,6 @@
 import type { BeforeCommitHandler, Tx } from "@getbroccoli/sdk/db";
 import type { ReceiptField, ReceiptReadResult } from "@getbroccoli/sdk/files";
 import { parseCurrencyCode } from "@getbroccoli/sdk/money";
-import { todayInLondon } from "@getbroccoli/sdk/dates";
 
 import {
   categoryRepository,
@@ -76,7 +75,14 @@ export async function applyReceiptRead(
     event.attachmentId,
     event.status === "read" ? (event.reading.highlights ?? []) : [],
   );
-  logScan(dependencies.logger, expense.id, event.attachmentId, filled.outcome, filled.fieldCount);
+  logScan(
+    dependencies.logger,
+    expense.id,
+    event.attachmentId,
+    filled.outcome,
+    filled.fieldCount,
+    filled.lines.length > 0 ? filled.totalMinor !== null : undefined,
+  );
 }
 
 async function filledFrom(
@@ -86,12 +92,12 @@ async function filledFrom(
   event: ReceiptEvent,
 ): Promise<ReceiptFill> {
   const lines = await expenseRepository(tx).linesOf([expense.id]);
+  const waiting = await expenseRepository(tx).waitingLinesOf([expense.id]);
   const categories = (await categoryRepository(tx).list()).filter((category) => category.active);
   const { vatRegistered } = await settingsRepository(tx).read();
   const rate = await rateForReading(dependencies, tx, event, expense);
   return fillFromReceipt({
     result: resultOf(event),
-    today: todayInLondon(),
     companyCurrency: expense.totalCurrency,
     vatRegistered,
     categories: categories.map(({ id, name }) => ({ id, name })),
@@ -100,7 +106,7 @@ async function filledFrom(
       description: expense.description,
       spendDate: expense.spendDate,
       totalMinor: expense.totalMinor,
-      lineCount: lines.length,
+      lineCount: lines.length + waiting.length,
     },
     rate,
   });
@@ -114,7 +120,7 @@ async function rateForReading(
 ): Promise<ReceiptRate | null> {
   if (event.status !== "read") return null;
   const code = currencyCode(event.reading.currency);
-  const on = receiptDate(event.reading.date, todayInLondon()) ?? expense.spendDate;
+  const on = receiptDate(event.reading.date) ?? expense.spendDate;
   if (!code || code === expense.totalCurrency || !on) return null;
   return exchangeRates.rateFor(tx, { from: code, to: expense.totalCurrency, on });
 }

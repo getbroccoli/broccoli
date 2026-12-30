@@ -1,6 +1,5 @@
 import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
-import { companyToday } from "@getbroccoli/web-sdk/terms";
-import { Button, DatePicker, Input } from "@getbroccoli/web-sdk/ui";
+import { Button, Input } from "@getbroccoli/web-sdk/ui";
 import { CheckCircle } from "@phosphor-icons/react";
 
 import type { ExpenseCategoryPartsFragment, ExpenseReceiptField } from "../__generated__/graphql";
@@ -9,6 +8,7 @@ import { t } from "../i18n";
 import { LimitNotice } from "../LimitNotice";
 
 import { CategorySelect } from "./CategorySelect";
+import { DateRow } from "./DateRow";
 import { type ExpenseValues, type LineValues, NEW_LINE, withoutSplit } from "./expenseValues";
 import { Mark, Note } from "./ReceiptMark";
 import { receiptNotes } from "./receiptMarks";
@@ -69,21 +69,12 @@ export function ExpenseFields({
         />
         <Mark text={notes.merchant} />
       </Row>
-      <Row id="expense-date" label={t("expense.date")} field="DATE">
-        {/* A row, so the picker's flex-1 widens it instead of squashing its height. */}
-        <div className="flex">
-          <DatePicker
-            id="expense-date"
-            aria-label={t("expense.date")}
-            value={values.spendDate}
-            placeholder={t("expense.pickDate")}
-            toDate={companyToday()}
-            onChange={(spendDate) => set({ spendDate })}
-            disabled={disabled}
-          />
-        </div>
-        <Mark text={notes.date} />
-      </Row>
+      <DateRow
+        value={values.spendDate}
+        fromReceipt={notes.date}
+        disabled={disabled}
+        onChange={(spendDate) => set({ spendDate })}
+      />
       {!values.split && (
         <>
           <Row id="expense-category" label={t("expense.category")}>

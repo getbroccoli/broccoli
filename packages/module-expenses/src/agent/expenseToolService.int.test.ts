@@ -4,14 +4,19 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   categoryId,
+  deliver,
   EMPLOYEE,
   expect,
   expenseAgentTools,
   expensesAgent,
   expensesEmployee,
   expensesServices,
+  field,
   mealInput,
+  preparedScan,
+  servicesWith,
   test,
+  UNREAD_FIELDS,
 } from "#test/support";
 
 const ORIGIN = "https://broccoli.example.com";
@@ -27,6 +32,38 @@ test("lists the person's expenses and leaves out a colleague's", async ({ orm, s
 
   expect(listed).toMatchObject({ reason: null, hasMore: false });
   expect(listed.expenses.map(({ merchant }) => merchant)).toEqual(["Pret"]);
+});
+
+test("counts the lines of a receipt that has no exchange rate yet", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { tools } = await expenseAgentTools(orm);
+  const { services } = servicesWith(orm);
+  const { agent, person } = await expensesAgent(orm, seed);
+  const { attachmentId } = await preparedScan(services, person, transact);
+  await deliver(services, transact, attachmentId, {
+    status: "read",
+    reading: {
+      ...UNREAD_FIELDS,
+      merchant: field("Hotel Exemple"),
+      date: field("2026-12-08"),
+      total: field("225.00"),
+      currency: field("EUR"),
+      items: {
+        confidence: 0.99,
+        value: [
+          { description: "Room", amount: "189.00" },
+          { description: "Breakfast", amount: "36.00" },
+        ],
+      },
+    },
+  });
+
+  const { expenses } = await tools.listMyExpenses(agent, ORIGIN);
+
+  expect(expenses).toMatchObject([{ merchant: "Hotel Exemple", total: null, lineCount: 2 }]);
 });
 
 test("adds a receipt expense with its lines", async ({ orm, seed }) => {

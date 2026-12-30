@@ -1,3 +1,4 @@
+import { addDays, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Transact } from "@getbroccoli/sdk/db";
 import type { ReceiptReading } from "@getbroccoli/sdk/files";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
@@ -18,6 +19,8 @@ import {
   UNREAD,
   UNREAD_FIELDS,
 } from "#test/support";
+
+const AFTER_TODAY = addDays(todayInLondon(), 7);
 
 test("refuses to claim a receipt with no merchant, date or total", async ({ orm, seed }) => {
   const { services } = servicesWith(orm);
@@ -52,6 +55,16 @@ test.for([
     missing: "a total",
     reading: pretReading({ total: UNREAD, currency: UNREAD }),
     refusal: "Pret needs a total.",
+  },
+  {
+    missing: "an exchange rate",
+    reading: pretReading({ currency: field("EUR") }),
+    refusal: "Pret needs an exchange rate.",
+  },
+  {
+    missing: "an exchange rate and a category",
+    reading: pretReading({ currency: field("EUR"), categoryName: UNREAD }),
+    refusal: "Pret needs an exchange rate and a category.",
   },
 ])(
   "refuses to claim a receipt missing $missing",
@@ -167,6 +180,63 @@ test("claims a filled receipt with no pending scan", async ({ orm, seed, transac
   });
 });
 
+test("refuses to claim a receipt printed with a date after today until the date is corrected", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { services } = servicesWith(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const { expenseId } = await filledReceipt(services, employee, transact, {
+    date: field(AFTER_TODAY),
+  });
+
+  await expectRefused(services, employee.ctx, [expenseId], "Pret's spend date is in the future.");
+
+  await changePret(services, employee.ctx, expenseId, { spendDate: "2026-12-08" });
+  expect(
+    await services.claims.claimExpenses(employee.ctx, { expenseIds: [expenseId], title: null }),
+  ).toMatchObject({ status: "submitted", total: { minor: 1_140n, currency: "GBP" } });
+});
+
+test("saves another field of a receipt printed with a date after today", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { services } = servicesWith(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const { expenseId } = await filledReceipt(services, employee, transact, {
+    date: field(AFTER_TODAY),
+  });
+
+  const changed = await changePret(services, employee.ctx, expenseId, {
+    spendDate: AFTER_TODAY,
+    category: "Travel",
+  });
+
+  expect(changed).toMatchObject({
+    spendDate: AFTER_TODAY,
+    lines: [{ categoryId: await categoryId(services, "Travel") }],
+    filledFromReceipt: ["merchant", "spend_date", "vat"],
+  });
+});
+
+test("refuses to move a receipt to another date after today", async ({ orm, seed, transact }) => {
+  const { services } = servicesWith(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const { expenseId } = await filledReceipt(services, employee, transact, {
+    date: field(AFTER_TODAY),
+  });
+
+  await expect(
+    changePret(services, employee.ctx, expenseId, { spendDate: addDays(AFTER_TODAY, 1) }),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "spendDate", code: "in_future" }],
+  });
+});
+
 test("keeps every mark when an edit saves the same values", async ({ orm, seed, transact }) => {
   const { services } = servicesWith(orm);
   const employee = await expensesEmployee(orm, seed);
@@ -263,15 +333,15 @@ function changePret(
   services: Services,
   ctx: SecurityContext,
   expenseId: string,
-  overrides: { merchant?: string },
+  overrides: { merchant?: string; spendDate?: string; category?: string },
 ) {
-  return categoryId(services, "Meals").then((meals) =>
+  return categoryId(services, overrides.category ?? "Meals").then((category) =>
     services.expenses.changeExpense(ctx, {
       expenseId,
-      spendDate: "2026-12-08",
+      spendDate: overrides.spendDate ?? "2026-12-08",
       merchant: overrides.merchant ?? "Pret",
       description: null,
-      lines: [{ categoryId: meals, description: null, amount: "11.40", vatRate: "standard_20" }],
+      lines: [{ categoryId: category, description: null, amount: "11.40", vatRate: "standard_20" }],
     }),
   );
 }

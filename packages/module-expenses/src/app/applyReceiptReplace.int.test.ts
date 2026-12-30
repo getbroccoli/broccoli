@@ -5,6 +5,7 @@ import {
   expect,
   expensesEmployee,
   test,
+  attach,
   deliver,
   expenseOf,
   field,
@@ -95,6 +96,37 @@ test("does not look up an exchange rate for an impossible reading date", async (
     total: null,
     foreign: null,
     receiptTotal: { minor: 18_000n, currency: "EUR" },
+  });
+});
+
+test("fills only the replacement's lines after a foreign receipt without a rate is removed", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { services } = servicesWith(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const { expenseId, attachmentId } = await preparedScan(services, employee.ctx, transact);
+  await deliver(services, transact, attachmentId, { status: "read", reading: eurReading() });
+  await services.expenses.syncReceipt(employee.ctx, { expenseId, attachmentId, removed: true });
+  const next = await attach(services, transact, employee.ctx, expenseId, "next receipt");
+  await services.expenses.syncReceipt(employee.ctx, {
+    expenseId,
+    attachmentId: next.id,
+    removed: false,
+  });
+
+  await deliver(services, transact, next.id, {
+    status: "read",
+    reading: eurReading({ total: field("95.00") }),
+  });
+
+  expect(await expenseOf(services, employee.ctx, expenseId)).toMatchObject({
+    receiptTotal: { minor: 9_500n, currency: "EUR" },
+    unconverted: {
+      total: { minor: 9_500n, currency: "EUR" },
+      lines: [{ original: { minor: 9_500n, currency: "EUR" } }],
+    },
   });
 });
 

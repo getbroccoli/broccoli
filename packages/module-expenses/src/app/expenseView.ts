@@ -12,6 +12,7 @@ import {
   type StoredLine,
   type StoredMileage,
   type StoredPerDiem,
+  type StoredWaitingLine,
 } from "../db";
 import type { ReceiptHighlight } from "@getbroccoli/sdk/files";
 
@@ -81,6 +82,24 @@ export interface ForeignView {
   flag: "differs_from_reference" | null;
 }
 
+/** One line of a foreign receipt that waits for an exchange rate. */
+export interface UnconvertedLineView {
+  id: string;
+  position: number;
+  categoryId: string | null;
+  description: string | null;
+  /** The amount on the receipt, in its currency. */
+  original: Money;
+  vatRate: VatRate;
+}
+
+/** What a foreign receipt holds while it waits for an exchange rate. */
+export interface UnconvertedView {
+  currency: string;
+  total: Money;
+  lines: UnconvertedLineView[];
+}
+
 /** An expense with its lines, the VAT they hold, and its journey when it is mileage. */
 export interface ExpenseView extends Omit<
   StoredExpense,
@@ -109,6 +128,8 @@ export interface ExpenseView extends Omit<
   /** True when the last receipt reading ended and the expense still has none of its details. */
   receiptReadFoundNothing: boolean;
   foreign: ForeignView | null;
+  /** Set only while a foreign receipt has no exchange rate. Its total is then null and `lines` empty. */
+  unconverted: UnconvertedView | null;
   lines: LineView[];
   mileage: MileageJourneyView | null;
   perDiem: PerDiemTripView | null;
@@ -123,6 +144,11 @@ export async function expenseViews(
 ): Promise<ExpenseView[]> {
   const ids = rows.map(({ id }) => id);
   const lines = Map.groupBy(await expenseRepository(db).linesOf(ids), ({ expenseId }) => expenseId);
+  const withoutTotal = rows.filter(({ totalMinor }) => totalMinor === null).map(({ id }) => id);
+  const waiting = Map.groupBy(
+    await expenseRepository(db).waitingLinesOf(withoutTotal),
+    ({ expenseId }) => expenseId,
+  );
   const journeys = new Map(
     (await mileageRepository(db).findByExpenseIds(ids)).map((row) => [row.expenseId, row]),
   );
@@ -134,6 +160,7 @@ export async function expenseViews(
   const highlights = new Map((await scans.highlightsOf(ids)).map((row) => [row.expenseId, row]));
   return rows.map((row) =>
     expenseView(row, lines.get(row.id) ?? [], {
+      waiting: waiting.get(row.id) ?? [],
       journey: journeys.get(row.id) ?? null,
       trip: trips.get(row.id) ?? null,
       highlights: highlights.get(row.id) ?? null,
@@ -144,6 +171,7 @@ export async function expenseViews(
 
 /** What an expense view adds from the rows around the expense. */
 export interface ExpenseExtras {
+  waiting: readonly StoredWaitingLine[];
   journey: StoredMileage | null;
   trip: StoredPerDiem | null;
   highlights: StoredHighlights | null;
@@ -154,7 +182,7 @@ export interface ExpenseExtras {
 export function expenseView(
   expense: StoredExpense,
   lines: readonly StoredLine[],
-  { journey, trip, highlights, scanStatus }: ExpenseExtras,
+  { waiting, journey, trip, highlights, scanStatus }: ExpenseExtras,
 ): ExpenseView {
   const {
     totalMinor,
@@ -179,7 +207,9 @@ export function expenseView(
     receiptTotal: moneyOrNull(receiptTotalMinor, receiptTotalCurrency),
     readingReceipt: scanStatus === "pending",
     receiptReadFoundNothing:
-      scanStatus !== null && scanStatus !== "pending" && hasNoReceiptDetails(expense, lines),
+      scanStatus !== null &&
+      scanStatus !== "pending" &&
+      hasNoReceiptDetails(expense, [...lines, ...waiting]),
     filledFromReceipt: storedMarks(filledFromReceipt),
     foreign: foreignView({
       foreignCurrency,
@@ -189,6 +219,7 @@ export function expenseView(
       foreignRateDate,
       foreignFlag,
     }),
+    unconverted: unconvertedView(waiting),
     lines: lineViews(lines, currency),
     mileage: journey ? journeyView(journey) : null,
     perDiem: trip ? tripView(trip) : null,
@@ -199,7 +230,7 @@ export function expenseView(
 /** A typed description can stay while a replacement receipt fills the rest. */
 export function hasNoReceiptDetails(
   { merchant, filledFromReceipt, spendDate, totalMinor }: StoredExpense,
-  lines: readonly StoredLine[],
+  lines: readonly (StoredLine | StoredWaitingLine)[],
 ): boolean {
   return (
     merchant === null &&
@@ -255,6 +286,23 @@ function lineViews(lines: readonly StoredLine[], currency: string): LineView[] {
       original: moneyOrNull(originalMinor, originalCurrency),
     }),
   );
+}
+
+function unconvertedView(lines: readonly StoredWaitingLine[]): UnconvertedView | null {
+  const currency = lines[0]?.originalCurrency;
+  if (currency === undefined) return null;
+  return {
+    currency,
+    total: { minor: sum(lines.map(({ originalMinor }) => originalMinor)), currency },
+    lines: lines.map(({ id, position, categoryId, description, originalMinor, vatRate }) => ({
+      id,
+      position,
+      categoryId,
+      description,
+      original: { minor: originalMinor, currency },
+      vatRate,
+    })),
+  };
 }
 
 function foreignView(expense: {

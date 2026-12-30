@@ -118,6 +118,36 @@ test("refuses an ECB daily expense when the rate is missing", async ({ orm, seed
   });
 });
 
+test("keeps the converted total when the new date has no rate", async ({ orm, seed }) => {
+  const { services, employee } = await setUp(orm, seed, [["GBP", "0.8624000000"]]);
+  const expense = await recordForeign(services, employee, {
+    foreign: { currency: "EUR", source: "ecb_daily" },
+  });
+
+  await expect(
+    services.expenses.changeExpense(employee.ctx, {
+      expenseId: expense.id,
+      spendDate: "2026-11-20",
+      merchant: "Dinner",
+      description: null,
+      foreign: { currency: "EUR", source: "ecb_daily" },
+      lines: [
+        {
+          categoryId: await categoryId(services, "Meals"),
+          description: null,
+          original: "50.00",
+          vatRate: "standard_20",
+        },
+      ],
+    }),
+  ).rejects.toMatchObject({ fieldErrors: [{ field: "rate", code: "unavailable" }] });
+  const stored = (await services.expenses.readExpenses(employee.ctx, [expense.id])).get(expense.id);
+  expect(stored).toMatchObject({
+    spendDate: "2026-12-08",
+    total: { minor: 4312n, currency: "GBP" },
+  });
+});
+
 test("does not flag a card charge within the default 5% tolerance and claims it", async ({
   orm,
   seed,

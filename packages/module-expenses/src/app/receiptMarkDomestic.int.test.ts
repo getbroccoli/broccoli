@@ -26,7 +26,7 @@ test("drops the currency mark when a no-rate receipt is saved domestically", asy
   expect(await expenseOf(services, employee.ctx, expenseId)).toMatchObject({
     foreign: null,
     receiptTotal: { minor: 18_000n, currency: "EUR" },
-    filledFromReceipt: ["merchant", "spend_date", "currency"],
+    filledFromReceipt: ["merchant", "spend_date", "total", "currency"],
     total: null,
     lines: [],
   });
@@ -49,7 +49,11 @@ test("drops the currency mark when a no-rate receipt is saved domestically", asy
   expect(changed.filledFromReceipt).not.toContain("currency");
   expect(changed.filledFromReceipt).toContain("merchant");
   expect(changed.filledFromReceipt).toContain("spend_date");
-  expect(changed.foreign).toBeNull();
+  expect(changed).toMatchObject({
+    total: { minor: 15_300n, currency: "GBP" },
+    foreign: null,
+    unconverted: null,
+  });
 });
 
 type ReceiptReadingPatch = Partial<ReceiptReading>;

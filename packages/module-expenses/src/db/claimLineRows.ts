@@ -106,7 +106,9 @@ export async function findAccountLines(
       asc(expenseLines.position),
     );
   return rows.map((row) => {
-    if (row.spendDate === null) throw new Error("A claimed expense has no spend date.");
-    return { ...row, spendDate: row.spendDate };
+    const { spendDate, amountMinor } = row;
+    if (spendDate === null) throw new Error("A claimed expense has no spend date.");
+    if (amountMinor === null) throw new Error("A claimed line has no amount.");
+    return { ...row, spendDate, amountMinor };
   });
 }

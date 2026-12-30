@@ -22,12 +22,13 @@ import { expenses } from "./expensesTable";
 import { mileageRepository, type MileageWrite } from "./mileageRepository";
 import { perDiemRepository, type PerDiemWrite } from "./perDiemRepository";
 import type { ExpenseStatus } from "./statuses";
+import type { LineRow, StoredLine, StoredWaitingLine } from "./storedLines";
+import { isPriced, isWaiting } from "./storedLines";
 
 /** A SQL condition, such as the readable condition of a records list. */
 type Condition = ReturnType<typeof sql>;
 
 export type StoredExpense = typeof expenses.$inferSelect;
-export type StoredLine = typeof expenseLines.$inferSelect;
 
 /** How a claim's approver decided one of its expenses. */
 export interface ExpenseDecision {
@@ -69,8 +70,10 @@ export interface ExpenseRepository {
   findByClaimIds(claimIds: readonly string[], readable?: Condition): Promise<StoredExpense[]>;
   /** These expenses, locked for update, in id order. */
   lockByIds(ids: readonly string[]): Promise<StoredExpense[]>;
-  /** The lines of these expenses, by position. */
+  /** The priced lines of these expenses, by position. Lines waiting for a rate are left out. */
   linesOf(expenseIds: readonly string[]): Promise<StoredLine[]>;
+  /** The lines of these expenses that wait for a rate, by position. A priced expense has none. */
+  waitingLinesOf(expenseIds: readonly string[]): Promise<StoredWaitingLine[]>;
   /** Every expense of this employee that `readable` lets through. */
   findByEmployee(employeeId: string, readable: Condition): Promise<StoredExpense[]>;
   /**
@@ -139,6 +142,14 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
       .limit(limit);
     return rows.map(({ expense, spendDay }) => ({ node: expense, values: [spendDay, expense.id] }));
   };
+  const lineRows = async (expenseIds: readonly string[]): Promise<LineRow[]> =>
+    expenseIds.length === 0
+      ? []
+      : orm()
+          .select()
+          .from(expenseLines)
+          .where(inArray(expenseLines.expenseId, [...expenseIds]))
+          .orderBy(asc(expenseLines.expenseId), asc(expenseLines.position));
   const insertLines = async (expenseId: string, lines: readonly ExpenseLineWrite[]) => {
     await orm()
       .insert(expenseLines)
@@ -208,14 +219,8 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
             .where(inArray(expenses.id, [...ids]))
             .orderBy(asc(expenses.id))
             .for("update"),
-    linesOf: async (expenseIds) =>
-      expenseIds.length === 0
-        ? []
-        : orm()
-            .select()
-            .from(expenseLines)
-            .where(inArray(expenseLines.expenseId, [...expenseIds]))
-            .orderBy(asc(expenseLines.expenseId), asc(expenseLines.position)),
+    linesOf: async (expenseIds) => (await lineRows(expenseIds)).filter(isPriced),
+    waitingLinesOf: async (expenseIds) => (await lineRows(expenseIds)).filter(isWaiting),
     async replace(id, { lines, mileage, perDiem, ...fields }) {
       const [row] = await orm().update(expenses).set(fields).where(eq(expenses.id, id)).returning();
       await orm().delete(expenseLines).where(eq(expenseLines.expenseId, id));
@@ -261,8 +266,8 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
       }
       await clearPays(decisions.filter(({ status }) => status === "rejected").map(({ id }) => id));
     },
-    approvedLines(claimId) {
-      return orm()
+    async approvedLines(claimId) {
+      const lines = await orm()
         .select({
           id: expenseLines.id,
           amountMinor: expenseLines.amountMinor,
@@ -271,6 +276,7 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
         .from(expenseLines)
         .innerJoin(expenses, eq(expenseLines.expenseId, expenses.id))
         .where(and(eq(expenses.claimId, claimId), eq(expenses.status, "approved")));
+      return lines.filter(isPriced);
     },
     async findSentBackWith(expenseId) {
       const [expense] = await orm().select().from(expenses).where(eq(expenses.id, expenseId));

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import { addDays, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { ReceiptReadResult, ReceiptReading } from "@getbroccoli/sdk/files";
 
 import { fillFromReceipt, type ReceiptFillInput } from "./receiptFill";
 
 const MEALS = "019b0000-0000-7000-8000-000000000001";
+const AFTER_TODAY = addDays(todayInLondon(), 7);
 const UNREAD = { unread: "missing" } as const;
 
 const UNREAD_FIELDS: ReceiptReading = {
@@ -230,8 +232,91 @@ describe("fillFromReceipt", () => {
     });
   });
 
-  it("skips a spend date after today", () => {
-    const filled = fillFromReceipt(baseInput({ result: pret({ date: field("2026-12-19") }) }));
+  it.each([
+    ["a past date", "2026-12-08"],
+    ["a date after today", AFTER_TODAY],
+  ])("converts every item of a receipt printed with %s", (_case, date) => {
+    const filled = fillFromReceipt(
+      baseInput({
+        result: hotelStay({ date: field(date) }),
+        rate: { rate: "0.8624000000", rateDate: "2026-12-08" },
+      }),
+    );
+
+    expect(filled).toMatchObject({
+      spendDate: date,
+      totalMinor: 37_419n,
+      foreign: { totalMinor: 43_390n, rateDate: "2026-12-08" },
+      marks: ["merchant", "spend_date", "total", "currency", "description"],
+    });
+    expect(filled.lines.map((line) => [line.description, line.amountMinor])).toEqual([
+      ["Room", 16_299n],
+      ["Room", 16_299n],
+      ["Breakfast", 3_105n],
+      ["Minibar", 819n],
+      ["City tax", 897n],
+    ]);
+  });
+
+  it.each([
+    ["a past date", "2026-12-08"],
+    ["a date after today", AFTER_TODAY],
+  ])("keeps %s and every item in euros when no rate is stored", (_case, date) => {
+    const filled = fillFromReceipt(
+      baseInput({ result: hotelStay({ date: field(date) }), rate: null }),
+    );
+
+    expect(filled).toMatchObject({
+      spendDate: date,
+      receiptTotal: { minor: 43_390n, currency: "EUR" },
+      totalMinor: null,
+      foreign: null,
+      marks: ["merchant", "spend_date", "total", "currency", "description"],
+    });
+    expect(filled.lines).toEqual([
+      waitingLine("Room", 18_900n),
+      waitingLine("Room", 18_900n),
+      waitingLine("Breakfast", 3_600n),
+      waitingLine("Minibar", 950n),
+      waitingLine("City tax", 1_040n),
+    ]);
+  });
+
+  it.each([
+    ["were not read", UNREAD],
+    [
+      "do not add up to the total",
+      {
+        confidence: 0.99,
+        value: [
+          { description: "Room", amount: "189.00" },
+          { description: "Breakfast", amount: "36.00" },
+        ],
+      },
+    ],
+  ])("keeps one line in euros without a rate when the items %s", (_case, items) => {
+    const filled = fillFromReceipt(
+      baseInput({ result: hotelStay({ date: field("2026-12-08"), items }), rate: null }),
+    );
+
+    expect(filled.lines).toEqual([waitingLine(null, 43_390n)]);
+  });
+
+  it("works out no VAT in pounds for a foreign receipt without a rate", () => {
+    const filled = fillFromReceipt(
+      baseInput({ result: hotelStay({ vatRate: field("20") }), rate: null }),
+    );
+
+    expect(filled.lines.map((line) => [line.amountMinor, line.vatMinor])).toEqual(
+      Array.from({ length: 5 }, () => [null, 0n]),
+    );
+  });
+
+  it.each([
+    ["the calendar does not have", field("2026-02-31", 0.99)],
+    ["after today that was read below the confidence threshold", field(AFTER_TODAY, 0.79)],
+  ])("skips a spend date %s", (_case, date) => {
+    const filled = fillFromReceipt(baseInput({ result: pret({ date }) }));
 
     expect(filled).toMatchObject({
       spendDate: null,
@@ -425,20 +510,20 @@ describe("fillFromReceipt", () => {
     });
   });
 
-  it("keeps the receipt total and marks only the currency when no rate is stored", () => {
+  it("keeps a receipt without items as one line in euros when no rate is stored", () => {
     const filled = fillFromReceipt(baseInput({ result: eur(), rate: null }));
 
     expect(filled).toEqual({
       outcome: "filled",
-      fieldCount: 3,
+      fieldCount: 4,
       merchant: "Hotel",
       description: null,
       spendDate: "2026-12-08",
-      lines: [],
+      lines: [waitingLine(null, 18_000n)],
       totalMinor: null,
       receiptTotal: { minor: 18_000n, currency: "EUR" },
       foreign: null,
-      marks: ["merchant", "spend_date", "currency"],
+      marks: ["merchant", "spend_date", "total", "currency"],
     });
   });
 });
@@ -478,10 +563,42 @@ function eur(overrides: Partial<ReceiptReading> = {}): ReceiptReadResult {
   });
 }
 
+function hotelStay(overrides: Partial<ReceiptReading> = {}): ReceiptReadResult {
+  return read({
+    merchant: field("Hotel Exemple"),
+    receiptNumber: field("FOLIO-1001"),
+    total: field("433.90"),
+    currency: field("EUR"),
+    items: {
+      confidence: 0.99,
+      value: [
+        { description: "Room", amount: "189.00" },
+        { description: "Room", amount: "189.00" },
+        { description: "Breakfast", amount: "36.00" },
+        { description: "Minibar", amount: "9.50" },
+        { description: "City tax", amount: "10.40" },
+      ],
+    },
+    ...overrides,
+  });
+}
+
+/** A euro line with no pound amount yet. */
+function waitingLine(description: string | null, originalMinor: bigint) {
+  return {
+    categoryId: null,
+    description,
+    amountMinor: null,
+    vatRate: "no_vat",
+    vatMinor: 0n,
+    originalMinor,
+    originalCurrency: "EUR",
+  };
+}
+
 function baseInput(overrides: Partial<ReceiptFillInput> = {}): ReceiptFillInput {
   return {
     result: pret(),
-    today: "2026-12-18",
     companyCurrency: "GBP",
     vatRegistered: true,
     categories: [{ id: MEALS, name: "Meals" }],

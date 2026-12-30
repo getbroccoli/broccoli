@@ -1,0 +1,2 @@
+ALTER TABLE "expense_lines" ALTER COLUMN "amount_minor" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "expense_lines" ADD CONSTRAINT "expense_lines_amount_or_original" CHECK ("expense_lines"."amount_minor" is not null or ("expense_lines"."original_minor" is not null and "expense_lines"."original_minor" > 0 and "expense_lines"."original_currency" is not null and "expense_lines"."pays_minor" is null and "expense_lines"."miles" is null and "expense_lines"."meals" is null and "expense_lines"."vat_minor" = 0 and "expense_lines"."taxable_minor" = 0));

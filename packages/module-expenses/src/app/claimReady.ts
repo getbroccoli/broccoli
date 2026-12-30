@@ -8,6 +8,7 @@ import {
   receiptScanRepository,
   type StoredExpense,
   type StoredLine,
+  type StoredWaitingLine,
 } from "../db";
 import { claimCurrency, paysTotal } from "../domain";
 import { isClaimable, mayDo } from "./expenseRecordType";
@@ -76,23 +77,37 @@ export async function claimNeeds(
 ): Promise<string[]> {
   const scans = await receiptScanRepository(db).statusesOf(expenses.map(({ id }) => id));
   const linesOf = Map.groupBy(lines, (line) => line.expenseId);
+  const waitingOf = Map.groupBy(
+    await expenseRepository(db).waitingLinesOf(expenses.map(({ id }) => id)),
+    (line) => line.expenseId,
+  );
   return expenses.flatMap((expense) => {
     const name = names.get(expense.id)!;
     if (scans.get(expense.id) === "pending")
       return `${name} has a receipt that is still being read.`;
-    const missing = missingDetails(expense, linesOf.get(expense.id) ?? []);
+    const missing = missingDetails(
+      expense,
+      linesOf.get(expense.id) ?? [],
+      waitingOf.get(expense.id) ?? [],
+    );
     return missing.length > 0 ? `${name} needs ${LIST.format(missing)}.` : [];
   });
 }
 
 const LIST = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
-function missingDetails(expense: StoredExpense, lines: readonly StoredLine[]): string[] {
+function missingDetails(
+  expense: StoredExpense,
+  lines: readonly StoredLine[],
+  waiting: readonly StoredWaitingLine[],
+): string[] {
   const isReceipt = expense.kind === "receipt";
+  const noCategory = [...lines, ...waiting].some(({ categoryId }) => categoryId === null);
   return [
     ...(expense.spendDate === null ? ["a date"] : []),
-    ...(expense.totalMinor === null ? ["a total"] : []),
+    // The person sees a total in the receipt's currency, so only the rate is missing.
+    ...(expense.totalMinor === null ? [waiting.length > 0 ? "an exchange rate" : "a total"] : []),
     ...(isReceipt && expense.merchant === null ? ["a merchant"] : []),
-    ...(isReceipt && lines.some(({ categoryId }) => categoryId === null) ? ["a category"] : []),
+    ...(isReceipt && noCategory ? ["a category"] : []),
   ];
 }

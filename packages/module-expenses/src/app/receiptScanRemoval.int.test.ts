@@ -103,6 +103,35 @@ test("clears the fields a removed scanned attachment filled", async ({ orm, seed
   });
 });
 
+test("removing a foreign receipt without a rate clears its lines, so another file is read", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { services, reads } = servicesWith(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const ids = await filledReceipt(services, employee, transact, { currency: field("EUR") });
+  expect(await expenseOf(services, employee.ctx, ids.expenseId)).toMatchObject({
+    unconverted: { total: { minor: 1_140n, currency: "EUR" } },
+  });
+
+  const removed = await services.expenses.syncReceipt(employee.ctx, { ...ids, removed: true });
+
+  expect(removed).toMatchObject({
+    spendDate: null,
+    receiptTotal: null,
+    unconverted: null,
+    filledFromReceipt: [],
+  });
+  const next = await attach(services, transact, employee.ctx, ids.expenseId, "next receipt");
+  await services.expenses.syncReceipt(employee.ctx, {
+    expenseId: ids.expenseId,
+    attachmentId: next.id,
+    removed: false,
+  });
+  expect(reads.map(({ attachmentId }) => attachmentId)).toEqual([ids.attachmentId, next.id]);
+});
+
 test("clears them when the ids are written in capitals", async ({ orm, seed, transact }) => {
   const { services } = servicesWith(orm);
   const employee = await expensesEmployee(orm, seed);

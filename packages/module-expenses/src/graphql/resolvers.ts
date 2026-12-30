@@ -257,6 +257,11 @@ export function createResolvers(services: ExpensesResolverServices): Resolvers {
       vatRate: ({ vatRate }) => toEnum(vatRate),
       meals: ({ meals }) => meals?.map((meal) => toEnum(meal)) ?? null,
     },
+    UnconvertedReceiptLine: {
+      category: ({ categoryId }, _args, context) =>
+        categoryId ? loaders(context).categories.load(categoryId) : null,
+      vatRate: ({ vatRate }) => toEnum(vatRate),
+    },
     ...travel.types,
     ExpenseReceiptHighlight: {
       field: ({ field }) => toEnum(field),

@@ -1,7 +1,13 @@
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { categoryRepository, type ExpenseFields, type StoredExpense, type StoredLine } from "../db";
+import {
+  categoryRepository,
+  type ExpenseFields,
+  isPriced,
+  type StoredExpense,
+  type StoredLine,
+} from "../db";
 import { expenseLinesChange } from "../domain";
 
 import type { ExpensesDependencies } from "./dependencies";
@@ -34,7 +40,13 @@ export async function appendExpenseChanges(
       ? []
       : [{ field: "people", oldValue: `${expense.people}`, newValue: `${fields.people}` }]),
     ...[
-      expenseLinesChange(before, fields.lines, expense.totalCurrency, names, expense.kind),
+      expenseLinesChange(
+        before,
+        fields.lines.filter(isPriced),
+        expense.totalCurrency,
+        names,
+        expense.kind,
+      ),
     ].filter((change) => change !== null),
   ];
   if (changes.length === 0) return;

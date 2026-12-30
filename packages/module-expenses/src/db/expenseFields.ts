@@ -8,7 +8,8 @@ export interface ExpenseLineWrite {
   position: number;
   categoryId: string | null;
   description: string | null;
-  amountMinor: bigint;
+  /** Null on a foreign receipt line that waits for a rate; its original amount is then set. */
+  amountMinor: bigint | null;
   vatRate: VatRate;
   vatMinor: bigint;
   miles: string | null;
@@ -27,7 +28,8 @@ export interface ExpenseFields {
   merchant: string | null;
   description: string | null;
   people: number;
-  totalMinor: bigint;
+  /** Null while its lines wait for a rate. */
+  totalMinor: bigint | null;
   totalCurrency: string;
   kind: ExpenseKind;
   lines: readonly ExpenseLineWrite[];

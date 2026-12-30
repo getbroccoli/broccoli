@@ -146,7 +146,8 @@ async function queueScan(
 async function canQueue(tx: Tx, expense: StoredExpense, available: boolean): Promise<boolean> {
   if (!available || expense.kind !== "receipt") return false;
   const lines = await expenseRepository(tx).linesOf([expense.id]);
-  if (!hasNoReceiptDetails(expense, lines)) return false;
+  const waiting = await expenseRepository(tx).waitingLinesOf([expense.id]);
+  if (!hasNoReceiptDetails(expense, [...lines, ...waiting])) return false;
   const scan = await receiptScanRepository(tx).findByExpense(expense.id);
   return scan?.status !== "pending";
 }

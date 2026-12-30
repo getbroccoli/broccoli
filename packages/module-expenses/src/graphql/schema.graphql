@@ -134,6 +134,26 @@ type ExpenseLine {
   perDiemPlaceId: ID
 }
 
+"A foreign receipt without an exchange rate: its amounts in its own currency, and none in the company's."
+type UnconvertedReceipt {
+  currency: String!
+  "The sum of its lines."
+  total: ExpenseMoney!
+  lines: [UnconvertedReceiptLine!]!
+}
+
+"One part of a receipt that waits for an exchange rate."
+type UnconvertedReceiptLine {
+  id: ID!
+  "From 1, in the order they were read or entered."
+  position: Int!
+  category: ExpenseCategory
+  description: String
+  "Gross, in the receipt's currency."
+  original: ExpenseMoney!
+  vatRate: ExpenseVatRate!
+}
+
 "Whether an expense is a receipt, a mileage journey or a per diem trip."
 enum ExpenseKind {
   RECEIPT
@@ -387,11 +407,11 @@ type Expense implements AnyRecord {
   people: Int!
   "The currency its amounts are in. It keeps this one when the company changes its own."
   currency: String!
-  "The sum of its lines. Null until a receipt has a total."
+  "The sum of its lines. Null until a receipt has a total, and while a foreign one waits for an exchange rate."
   total: ExpenseMoney
   "What its claim pays when a category limit cuts it. Null when the total is paid."
   pays: ExpenseMoney
-  "The VAT its lines hold. Null when it has no lines."
+  "The VAT its lines hold. Null when it has no lines, and while a foreign receipt waits for an exchange rate."
   vat: ExpenseMoney
   "Fields the last receipt reading wrote. Empty once the person changes that field."
   filledFromReceipt: [ExpenseReceiptField!]!
@@ -401,6 +421,7 @@ type Expense implements AnyRecord {
   receiptReadFoundNothing: Boolean!
   "The total printed on the receipt, when a reading stored one."
   receiptTotal: ExpenseMoney
+  "Its lines with company amounts. Empty while a foreign receipt waits for an exchange rate; `unconverted` then has them."
   lines: [ExpenseLine!]!
   "The journey, when this expense is mileage."
   mileage: MileageJourney
@@ -410,6 +431,8 @@ type Expense implements AnyRecord {
   receiptHighlights: [ExpenseReceiptHighlight!]!
   "Set when the receipt was paid in another currency. The paid total stays `total`."
   foreign: ExpenseForeign
+  "What a foreign receipt holds while it waits for an exchange rate. Null once it has a total, and on every other expense."
+  unconverted: UnconvertedReceipt
   "The claim it waits in or was approved in; null while not claimed or once rejected."
   claim: ExpenseClaim
   "The claim it was last rejected from; null unless rejected."

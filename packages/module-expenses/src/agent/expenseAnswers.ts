@@ -1,6 +1,6 @@
 import { moneyAmountText } from "@getbroccoli/sdk/money";
 
-import type { ClaimView, ExpenseView, LineView } from "../app";
+import type { ClaimView, ExpenseView, LineView, UnconvertedView } from "../app";
 
 /** One line as an agent reads it. Amounts are decimal text, such as "12.50". */
 export interface AgentExpenseLine {
@@ -15,6 +15,22 @@ export interface AgentExpenseLine {
   ratePence: number | null;
 }
 
+/** One line of a foreign receipt that waits for an exchange rate. `original` is in the receipt's currency. */
+export interface AgentUnconvertedLine {
+  categoryId: string | null;
+  categoryName: string | null;
+  description: string | null;
+  original: string;
+  vatRate: string;
+}
+
+/** What a foreign receipt holds before it has an amount in the company currency. */
+export interface AgentUnconverted {
+  currency: string;
+  total: string;
+  lines: AgentUnconvertedLine[];
+}
+
 /** An expense on a list: enough to choose one, without its lines. */
 export interface AgentExpenseSummary {
   expenseId: string;
@@ -25,9 +41,9 @@ export interface AgentExpenseSummary {
   merchant: string | null;
   description: string | null;
   people: number;
-  /** Null while an empty receipt has no total yet. */
+  /** Null while an empty receipt has no total yet, or a foreign one waits for an exchange rate. */
   total: string | null;
-  /** Null while an empty receipt has no total yet. */
+  /** The currency of `total`, and null with it. */
   currency: string | null;
   claimId: string | null;
   rejectedFromClaimId: string | null;
@@ -39,6 +55,8 @@ export interface AgentExpenseSummary {
 
 /** An expense with the lines the person entered, or the bands a journey priced. */
 export interface AgentExpenseDetail extends AgentExpenseSummary {
+  /** Set only while a foreign receipt waits for an exchange rate. `lines` is then empty. */
+  unconverted: AgentUnconverted | null;
   lines: AgentExpenseLine[];
 }
 
@@ -122,7 +140,7 @@ export function expenseSummary(expense: ExpenseView, origin: string): AgentExpen
     rejectedFromClaimId: expense.rejectedFromClaimId,
     decisionComment: expense.decisionComment,
     miles: expense.mileage?.miles ?? null,
-    lineCount: expense.lines.length,
+    lineCount: expense.lines.length + (expense.unconverted?.lines.length ?? 0),
     link: appLink(origin, `/expenses/${expense.id}`),
   };
 }
@@ -135,6 +153,7 @@ export function expenseDetail(
 ): AgentExpenseDetail {
   return {
     ...expenseSummary(expense, origin),
+    unconverted: expense.unconverted && unconvertedOf(expense.unconverted, categoryNames),
     lines: expense.lines.map((line) => lineOf(line, categoryNames)),
   };
 }
@@ -175,10 +194,31 @@ export function appLink(origin: string, path: string): string {
   return `${origin}${path}`;
 }
 
+function unconvertedOf(
+  { currency, total, lines }: UnconvertedView,
+  categoryNames: ReadonlyMap<string, string>,
+): AgentUnconverted {
+  return {
+    currency,
+    total: moneyAmountText(total),
+    lines: lines.map(({ categoryId, description, original, vatRate }) => ({
+      categoryId,
+      categoryName: nameOf(categoryId, categoryNames),
+      description,
+      original: moneyAmountText(original),
+      vatRate,
+    })),
+  };
+}
+
+function nameOf(categoryId: string | null, names: ReadonlyMap<string, string>): string | null {
+  return categoryId ? (names.get(categoryId) ?? null) : null;
+}
+
 function lineOf(line: LineView, categoryNames: ReadonlyMap<string, string>): AgentExpenseLine {
   return {
     categoryId: line.categoryId,
-    categoryName: line.categoryId ? (categoryNames.get(line.categoryId) ?? null) : null,
+    categoryName: nameOf(line.categoryId, categoryNames),
     description: line.description,
     amount: moneyAmountText(line.amount),
     vatRate: line.vatRate,

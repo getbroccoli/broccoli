@@ -43,7 +43,6 @@ export interface ReceiptRate {
 /** Everything a reading needs, with no I/O of its own. */
 export interface ReceiptFillInput {
   result: ReceiptReadResult;
-  today: string;
   companyCurrency: string;
   vatRegistered: boolean;
   categories: readonly ReceiptCategory[];
@@ -55,7 +54,8 @@ export interface ReceiptFillInput {
 export interface ReceiptFillLine {
   categoryId: string | null;
   description: string | null;
-  amountMinor: bigint;
+  /** Null on a foreign line while no exchange rate is stored for it. */
+  amountMinor: bigint | null;
   vatRate: VatRate;
   vatMinor: bigint;
   originalMinor: bigint | null;
@@ -100,12 +100,12 @@ export function fillFromReceipt(input: ReceiptFillInput): ReceiptFill {
   const merchant = stored.merchant === null ? shortText(confident(reading.merchant)) : null;
   const description =
     stored.description === null ? shortText(confident(reading.receiptNumber)) : null;
-  const spendDate = stored.spendDate === null ? receiptDate(reading.date, input.today) : null;
+  const spendDate = stored.spendDate === null ? receiptDate(reading.date) : null;
   const money = moneyOf(input, reading);
   const marks: ReceiptMark[] = [];
   if (merchant !== null) marks.push("merchant");
   if (spendDate !== null) marks.push("spend_date");
-  if (money.totalMinor !== null) marks.push("total");
+  if (money.lines.length > 0) marks.push("total");
   if (money.lines.some((line) => line.vatRate !== "no_vat")) marks.push("vat");
   if (money.lines.some((line) => line.categoryId !== null)) marks.push("category");
   if (money.receiptTotal && money.receiptTotal.currency !== input.companyCurrency)
@@ -132,7 +132,6 @@ function moneyOf(input: ReceiptFillInput, reading: ReceiptReading): ReceiptMoney
   if (!code || !amount || amount.minor <= 0n) return noMoney();
   const receiptTotal = { minor: amount.minor, currency: code };
   const foreign = code !== input.companyCurrency;
-  if (foreign && !input.rate) return { ...noMoney(), receiptTotal };
 
   const items = itemsOf(reading.items, receiptTotal);
   const totalLine = [{ description: null, minor: amount.minor }];
@@ -141,7 +140,8 @@ function moneyOf(input: ReceiptFillInput, reading: ReceiptReading): ReceiptMoney
   if (lines.length === 0) return { ...noMoney(), receiptTotal };
   return {
     lines,
-    totalMinor: sum(lines.map((line) => line.amountMinor)),
+    totalMinor:
+      foreign && !input.rate ? null : sum(lines.flatMap(({ amountMinor }) => amountMinor ?? [])),
     receiptTotal,
     foreign:
       foreign && input.rate
@@ -184,8 +184,8 @@ function priceItems(
   items: Item[],
   total: Total,
 ): ReceiptFillLine[] {
-  const { categories, companyCurrency } = input;
-  const rate = total.currency === companyCurrency ? null : input.rate;
+  const { categories, companyCurrency, rate } = input;
+  const foreign = total.currency !== companyCurrency;
   const vatRate = vatOf(reading, total, input.vatRegistered);
   const categoryIds = new Map(categories.map(({ name, id }) => [name.toLowerCase(), id]));
   const category = confident(reading.categoryName)?.trim().toLowerCase();
@@ -194,21 +194,22 @@ function priceItems(
   const lines: ReceiptFillLine[] = [];
   let gross = 0n;
   for (const { description, minor } of items) {
-    const amountMinor = rate
-      ? convertMinor(minor, rate.rate, total.currency, companyCurrency)
+    // Without a rate a foreign line waits with its original amount only.
+    const amountMinor = foreign
+      ? rate && convertMinor(minor, rate.rate, total.currency, companyCurrency)
       : minor;
-    if (amountMinor <= 0n) return [];
+    if (amountMinor !== null && amountMinor <= 0n) return [];
     // Round the running VAT once so the lines share the receipt's rounding pennies.
-    const vatMinor = vatInside(gross + amountMinor, vatRate) - vatInside(gross, vatRate);
-    gross += amountMinor;
+    const before = vatInside(gross, vatRate);
+    gross += amountMinor ?? 0n;
     lines.push({
       categoryId: categoryIds.get(description?.toLowerCase() ?? "") ?? defaultId ?? null,
       description,
       amountMinor,
       vatRate,
-      vatMinor,
-      originalMinor: rate ? minor : null,
-      originalCurrency: rate ? total.currency : null,
+      vatMinor: vatInside(gross, vatRate) - before,
+      originalMinor: foreign ? minor : null,
+      originalCurrency: foreign ? total.currency : null,
     });
   }
   return lines;
@@ -219,11 +220,10 @@ function shortText(value: string | null): string | null {
   return text && text.length <= MAX_TEXT_LENGTH && !text.includes("\0") ? text : null;
 }
 
-/** A confident real calendar day on or before `today`. An impossible day such as 31 February is refused. */
-export function receiptDate(field: ReceiptField, today: string): string | null {
+/** A confident real calendar day, even a future one, for the person to check. Refuses 31 February. */
+export function receiptDate(field: ReceiptField): string | null {
   if ("unread" in field || field.confidence < CONFIDENCE) return null;
-  if (!parseCalendarDate(field.value) || field.value > today) return null;
-  return field.value;
+  return parseCalendarDate(field.value) ?? null;
 }
 
 function vatOf(reading: ReceiptReading, total: Total, registered: boolean): VatRate {

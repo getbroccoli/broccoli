@@ -41,16 +41,20 @@ const NO_FOREIGN = {
   foreignFlag: null,
 } as const;
 
-/** Prices a receipt in the company currency, converting a foreign one line by line. */
+/**
+ * Prices a receipt in the company currency, converting a foreign one line by line. With `mayWait`,
+ * a foreign one without an ECB rate keeps its original amounts only.
+ */
 export async function pricedReceipt(
   tx: Tx,
   input: ExpenseInput,
   currency: string,
   exchangeRates: ExchangeRates,
+  mayWait: boolean,
 ): Promise<ReceiptMoney> {
   const { vatRegistered } = await settingsRepository(tx).read();
   if (!input.foreign) return domesticReceipt(input, currency, vatRegistered);
-  return foreignReceipt(tx, input, currency, exchangeRates, vatRegistered);
+  return foreignReceipt(tx, input, currency, exchangeRates, vatRegistered, mayWait);
 }
 
 function domesticReceipt(
@@ -73,6 +77,7 @@ async function foreignReceipt(
   currency: string,
   exchangeRates: ExchangeRates,
   vatRegistered: boolean,
+  mayWait: boolean,
 ): Promise<ReceiptMoney> {
   const foreign = input.foreign!;
   const code = parseCurrencyCode(foreign.currency);
@@ -84,6 +89,8 @@ async function foreignReceipt(
     to: currency,
     on: input.spendDate,
   });
+  if (mayWait && !reference && foreign.source === "ecb_daily")
+    return waitingReceipt(originals, code, currency, vatRegistered);
   const settled = settle(foreign, foreignTotal, currency, code, input.spendDate, reference);
   const originalMinors = originals.map((line) => line.originalMinor);
   const amounts =
@@ -107,6 +114,26 @@ async function foreignReceipt(
     foreignSource: foreign.source,
     foreignRateDate: settled.rateDate,
     foreignFlag: flagFor(foreign.source, settled.rate, reference, foreignRateTolerancePercent),
+  };
+}
+
+/** The receipt's own amounts, under the same line rules, with no company amount until a rate comes. */
+function waitingReceipt(
+  originals: ReturnType<typeof originalLines>,
+  code: string,
+  currency: string,
+  vatRegistered: boolean,
+): ReceiptMoney {
+  const { lines } = priceLines(originals, vatRegistered);
+  return {
+    totalMinor: null,
+    totalCurrency: currency,
+    lines: lines.map((line) => ({
+      ...receiptLine(line, { minor: line.amountMinor, currency: code }),
+      amountMinor: null,
+      vatMinor: 0n,
+    })),
+    ...NO_FOREIGN,
   };
 }
 

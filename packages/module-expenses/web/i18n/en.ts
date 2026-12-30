@@ -93,6 +93,9 @@ export const expensesEn = {
   "expense.date": "Date",
   "expense.pickDate": "Pick a date",
   "expense.dateInFuture": "The date can’t be after today.",
+  "expense.dateAfterToday":
+    "This date is after today. Check it against the receipt before you claim.",
+  "expense.dateRequired": "An expense needs a date.",
   "expense.category": "Category",
   "expense.chooseCategory": "Choose a category",
   "expense.total": "Total",
