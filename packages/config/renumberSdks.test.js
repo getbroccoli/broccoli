@@ -10,16 +10,12 @@ const command = fileURLToPath(new URL("./renumberSdks.js", import.meta.url));
 // A git hook sets these, and they would point the git below at the real repository.
 for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"]) delete process.env[name];
 
-const FORK = sdk("0.2.32", "## 0.2.32\n");
-const OURS = sdk("0.2.33", "## 0.2.33\n\n- Ours.\n\n## 0.2.32\n");
-const THEIRS = sdk("0.2.33", "## 0.2.33\n\n- Theirs.\n\n## 0.2.32\n");
+const FORK = release();
+const OURS = release("0.2.33 Ours");
+const THEIRS = release("0.2.33 Theirs");
 
 test("puts the branch's entry above main's, under the next number, and commits the merge", () => {
-  using repository = repositoryWith({
-    fork: sdk("0.2.32", "## 0.2.32\n\n- Old.\n"),
-    branch: sdk("0.2.33", "## 0.2.33\n\n- Ours.\n\n## 0.2.32\n\n- Old.\n"),
-    main: sdk("0.2.33", "## 0.2.33\n\n- Theirs.\n\n## 0.2.32\n\n- Old.\n"),
-  });
+  using repository = repositoryWith({ fork: FORK, branch: OURS, main: THEIRS });
 
   const result = repository.renumber();
 
@@ -44,8 +40,8 @@ test.each([
 ])("moves a $step from $branch to $expected when main is at $main", (versions) => {
   using repository = repositoryWith({
     fork: FORK,
-    branch: sdk(versions.branch, `## ${versions.branch}\n\n- Ours.\n\n## 0.2.32\n`),
-    main: sdk(versions.main, `## ${versions.main}\n\n- Theirs.\n\n## 0.2.32\n`),
+    branch: release(`${versions.branch} Ours`),
+    main: release(`${versions.main} Theirs`),
   });
 
   const result = repository.renumber();
@@ -83,12 +79,9 @@ test("keeps what both sides changed elsewhere in package.json and in older entri
 
 test("lists the lines this branch wrote that still name its old number", () => {
   using repository = repositoryWith({
-    fork: { ...FORK, "lock.yaml": "a\n" },
-    branch: {
-      ...OURS,
-      "guide.md": "Since 0.2.32\nNeeds v0.2.33.\nNot 0.2.331\n",
-    },
-    main: { ...THEIRS, "lock.yaml": "b@0.2.33\n" },
+    fork: { ...FORK, "lock.yaml": "a@0.2.33\n" },
+    branch: { ...OURS, "guide.md": "Since 0.2.32\nNeeds v0.2.33.\nNot 0.2.331\n" },
+    main: { ...THEIRS, "lock.yaml": "a@0.2.33\nb@0.2.33\n" },
   });
 
   const result = repository.renumber();
@@ -109,6 +102,23 @@ test("lists a line both sides wrote, such as the template's SDK range", () => {
   expect(placesListedIn(result)).toEqual(["template.json:1"]);
 });
 
+test("lists a line in a file that main renamed", () => {
+  const guide = "One.\nTwo.\nThree.\n";
+  using repository = repositoryWith({
+    fork: { ...FORK, "guide.md": guide },
+    branch: { ...OURS, "guide.md": `${guide}Needs 0.2.33.\n` },
+    main: THEIRS,
+  });
+  repository.git("switch", "--quiet", "main");
+  repository.git("mv", "guide.md", "moved.md");
+  repository.git("commit", "--quiet", "--message", "Rename");
+  repository.git("switch", "--quiet", "change");
+
+  const result = repository.renumber();
+
+  expect(placesListedIn(result)).toEqual(["moved.md:4"]);
+});
+
 test("lists the lines when git is set to always colour its output", () => {
   using repository = overtakenRepository({ "guide.md": "Needs 0.2.33.\n" });
   repository.git("config", "color.ui", "always");
@@ -118,34 +128,56 @@ test("lists the lines when git is set to always colour its output", () => {
   expect(placesListedIn(result)).toEqual(["guide.md:1"]);
 });
 
-test("adds only its own entry when main already has the one of the branch it was built on", () => {
-  const parent = "## 0.2.33\n\n- Parent.\n\n## 0.2.32\n";
+test.each([
+  {
+    parent: "kept its number",
+    branch: ["0.2.34 Ours", "0.2.33 Parent"],
+    main: ["0.2.33 Parent"],
+    expected: ["0.2.34 Ours", "0.2.33 Parent"],
+  },
+  {
+    parent: "was renumbered",
+    branch: ["0.2.34 Ours", "0.2.33 Parent"],
+    main: ["0.2.34 Parent", "0.2.33 Theirs"],
+    expected: ["0.2.35 Ours", "0.2.34 Parent", "0.2.33 Theirs"],
+  },
+  {
+    parent: "was a minor and another patch followed",
+    branch: ["0.3.1 Ours", "0.3.0 Parent"],
+    main: ["0.3.1 Theirs", "0.3.0 Parent"],
+    expected: ["0.3.2 Ours", "0.3.1 Theirs", "0.3.0 Parent"],
+  },
+  {
+    parent: "was renumbered and holds the only entry",
+    branch: ["0.2.33 Parent"],
+    main: ["0.2.34 Parent", "0.2.33 Theirs"],
+    expected: ["0.2.34 Parent", "0.2.33 Theirs"],
+  },
+])("releases nothing twice when the merged branch below $parent", ({ branch, main, expected }) => {
   using repository = repositoryWith({
     fork: FORK,
-    branch: sdk("0.2.34", `## 0.2.34\n\n- Ours.\n\n${parent}`),
-    main: sdk("0.2.33", parent),
+    branch: release(...branch),
+    main: release(...main),
   });
 
   const result = repository.renumber();
 
   expect(result.status).toBe(0);
-  expect(repository.sdkVersion()).toBe("0.2.34");
-  expect(repository.read("packages/sdk/CHANGELOG.md")).toBe(
-    `# Changelog\n\n## 0.2.34\n\n- Ours.\n\n${parent}`,
-  );
+  const files = release(...expected);
+  expect(Object.keys(files).map(repository.read)).toEqual(Object.values(files));
 });
 
-test("takes no new number when main already has the branch's entry", () => {
-  const parent = sdk("0.2.33", "## 0.2.33\n\n- Parent.\n\n## 0.2.32\n");
+test("moves an entry that repeats the text of an older one", () => {
+  const older = "## 0.2.32\n\n- Fixes types.\n";
   using repository = repositoryWith({
-    fork: FORK,
-    branch: { ...parent, "guide.md": "Child.\n" },
-    main: parent,
+    fork: sdk("0.2.32", older),
+    branch: sdk("0.2.33", `## 0.2.33\n\n- Fixes types.\n\n${older}`),
+    main: sdk("0.2.33", `## 0.2.33\n\n- Theirs.\n\n${older}`),
   });
 
-  const result = repository.renumber();
+  repository.renumber();
 
-  expect(result.stdout).toBe("main took none of this branch's versions.\n");
+  expect(repository.sdkVersion()).toBe("0.2.34");
 });
 
 test("changes nothing when main took none of the branch's versions", () => {
@@ -315,6 +347,15 @@ function repositoryWith({ fork, branch, main }) {
     renumber: () => spawnSync(process.execPath, [command], { cwd: folder.path, encoding: "utf8" }),
     [Symbol.dispose]: () => folder.remove(),
   };
+}
+
+/** The SDK with these changelog entries, such as "0.2.33 Ours", above the one of 0.2.32. */
+function release(...entries) {
+  const sections = [...entries, "0.2.32 Old"].map((entry) => {
+    const [version, text] = entry.split(" ");
+    return { version, text: `## ${version}\n\n- ${text}.\n` };
+  });
+  return sdk(sections[0].version, sections.map(({ text }) => text).join("\n"));
 }
 
 function sdk(version, changelog, fields) {

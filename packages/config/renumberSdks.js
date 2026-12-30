@@ -54,78 +54,50 @@ function refuseUnfinishedWork() {
   }
 }
 
-/** A package's version on this branch, and its `next` one when both this branch and `main` raised it. */
+/** A package's version on this branch and, when `main` raised it too, how to settle the two. */
 function readRelease(name, sides) {
   const versionAt = (commit) => JSON.parse(readAt(commit, `packages/${name}/package.json`)).version;
   const version = versionAt(sides.branch);
   const forkVersion = versionAt(sides.fork);
   const mainVersion = versionAt(sides.main);
-  const isOvertaken =
-    isNewer(version, forkVersion) &&
-    isNewer(mainVersion, forkVersion) &&
-    !isPublished(name, version, sides);
-  return { name, version, next: isOvertaken && nextVersion(version, forkVersion, mainVersion) };
+  if (!isNewer(version, forkVersion) || !isNewer(mainVersion, forkVersion)) {
+    return { name, version };
+  }
+  const { entry, mergedVersion, older } = readChangelog(name, version, sides);
+  const next = entry
+    ? nextVersion(version, mergedVersion ?? forkVersion, mainVersion)
+    : mainVersion;
+  return { name, version, next, entry, older };
 }
 
-/** Whether `main` has this version's entry, because the branch this one was built on merged. */
-function isPublished(name, version, { branch, main }) {
+/**
+ * This branch's changelog as its own new `entry` and the `older` text. New entries that `main` has
+ * too came from the branch this one was built on: `mergedVersion` is the newest of them.
+ */
+function readChangelog(name, version, { branch, fork, main }) {
   const path = `packages/${name}/CHANGELOG.md`;
-  const entry = sectionsOf(readAt(branch, path)).find((own) => headingOf(own) === `## ${version}`);
-  return entry && bodiesOf(readAt(main, path)).includes(bodyOf(entry));
-}
+  const forkHeadings = sectionsOf(readAt(fork, path)).map(headingOf);
+  const isNew = (section) => !forkHeadings.includes(headingOf(section));
+  const mainBodies = sectionsOf(readAt(main, path)).filter(isNew).map(bodyOf);
+  const isMerged = (section) => mainBodies.includes(bodyOf(section));
 
-/** The same step the author took from `forkVersion`, counted from `mainVersion`. */
-function nextVersion(version, forkVersion, mainVersion) {
-  if (isNewer(version, mainVersion)) return version;
-  const [forkMajor, forkMinor] = forkVersion.split(".");
-  const [major, minor] = version.split(".");
-  const [mainMajor, mainMinor, mainPatch] = mainVersion.split(".").map(Number);
-  if (major !== forkMajor) return `${mainMajor + 1}.0.0`;
-  if (minor !== forkMinor) return `${mainMajor}.${mainMinor + 1}.0`;
-  return `${mainMajor}.${mainMinor}.${mainPatch + 1}`;
-}
-
-function isNewer(version, other) {
-  return version.localeCompare(other, "en", { numeric: true }) > 0;
-}
-
-/** Merges the file with the new version on every side, so that line cannot conflict. */
-function settlePackageJson({ name, next }, sides) {
-  const path = `packages/${name}/package.json`;
-  const textAt = (commit) => readAt(commit, path).replace(/(?<=^ {2}"version": ")[^"]+/m, next);
-  return { path, ...mergeTexts(textAt(sides.branch), textAt(sides.fork), textAt(sides.main)) };
-}
-
-/** Merges the older entries without the branch's own, then puts that one on top. */
-function settleChangelog({ name, version, next }, sides) {
-  const path = `packages/${name}/CHANGELOG.md`;
-  const branch = readAt(sides.branch, path);
-  const fork = readAt(sides.fork, path);
-  const main = readAt(sides.main, path);
-  const entry = findOwnEntry(path, version, { branch, fork, main });
-  const older = mergeTexts(branch.replace(entry, ""), fork, main);
-  const renumbered = `${entry.replace(`## ${version}`, `## ${next}`).trimEnd()}\n\n`;
-  // A conflict in the newest older entry starts with its marker, not its heading.
-  const text = older.text.replace(/^(?=## |<<<<<<< )/m, () => renumbered);
-  return { path, text, hasConflict: older.hasConflict };
-}
-
-function findOwnEntry(path, version, { branch, fork, main }) {
-  const forkHeadings = sectionsOf(fork).map(headingOf);
-  const mainBodies = bodiesOf(main);
-  const added = sectionsOf(branch).filter(
-    (section) =>
-      !forkHeadings.includes(headingOf(section)) && !mainBodies.includes(bodyOf(section)),
-  );
-  if (added.length > 1) {
+  const sections = sectionsOf(readAt(branch, path));
+  const added = sections.filter(isNew);
+  const own = added.filter((section) => !isMerged(section));
+  if (own.length > 1) {
     throw new Error(
-      `${path} adds ${added.length} entries. One pull request publishes one version, so make them one.`,
+      `${path} adds ${own.length} entries. One pull request publishes one version, so make them one.`,
     );
   }
-  if (added.length === 0 || headingOf(added[0]) !== `## ${version}`) {
+  const merged = added.find(isMerged);
+  if (headingOf(own[0] ?? merged ?? "") !== `## ${version}`) {
     throw new Error(`${path} has no "## ${version}" entry.`);
   }
-  return added[0];
+  return {
+    entry: own[0],
+    mergedVersion: merged && headingOf(merged).replace("## ", ""),
+    older: sections.filter((section) => !isNew(section)).join(""),
+  };
 }
 
 function sectionsOf(changelog) {
@@ -141,8 +113,37 @@ function bodyOf(section) {
   return section.slice(headingOf(section).length).trim();
 }
 
-function bodiesOf(changelog) {
-  return sectionsOf(changelog).map(bodyOf);
+/** The same step the author took from `previousVersion`, counted from `mainVersion`. */
+function nextVersion(version, previousVersion, mainVersion) {
+  if (isNewer(version, mainVersion)) return version;
+  const [previousMajor, previousMinor] = previousVersion.split(".");
+  const [major, minor] = version.split(".");
+  const [mainMajor, mainMinor, mainPatch] = mainVersion.split(".").map(Number);
+  if (major !== previousMajor) return `${mainMajor + 1}.0.0`;
+  if (minor !== previousMinor) return `${mainMajor}.${mainMinor + 1}.0`;
+  return `${mainMajor}.${mainMinor}.${mainPatch + 1}`;
+}
+
+function isNewer(version, other) {
+  return version.localeCompare(other, "en", { numeric: true }) > 0;
+}
+
+/** Merges the file with the new version on every side, so that line cannot conflict. */
+function settlePackageJson({ name, next }, sides) {
+  const path = `packages/${name}/package.json`;
+  const textAt = (commit) => readAt(commit, path).replace(/(?<=^ {2}"version": ")[^"]+/m, next);
+  return { path, ...mergeTexts(textAt(sides.branch), textAt(sides.fork), textAt(sides.main)) };
+}
+
+/** Merges the older entries, then puts the branch's own on top. */
+function settleChangelog({ name, version, next, entry, older }, sides) {
+  const path = `packages/${name}/CHANGELOG.md`;
+  const merged = mergeTexts(older, readAt(sides.fork, path), readAt(sides.main, path));
+  if (!entry) return { path, ...merged };
+  const renumbered = `${entry.replace(`## ${version}`, `## ${next}`).trimEnd()}\n\n`;
+  // A conflict in the newest older entry starts with its marker, not its heading.
+  const text = merged.text.replace(/^(?=## |<<<<<<< )/m, () => renumbered);
+  return { path, text, hasConflict: merged.hasConflict };
 }
 
 function mergeTexts(branch, fork, main) {
@@ -196,17 +197,14 @@ function report(releases, sides) {
   }
 }
 
-/** Where the working tree names `version` on a line this branch wrote. */
+/** Where the working tree names `version` on a line this branch wrote, also after `main` moved it. */
 function findOwnLinesNaming(version, { branch, fork }) {
-  const keyOf = ({ file, text }) => `${file}:${text}`;
-  const forkLines = findLinesNaming(version, fork).map(keyOf);
-  const ownLines = findLinesNaming(version, branch)
-    // That heading now belongs to the entry of `main`.
-    .filter(({ text }) => text !== `## ${version}`)
-    .map(keyOf)
-    .filter((key) => !forkLines.includes(key));
+  const textsAt = (commit) => findLinesNaming(version, commit).map(({ text }) => text);
+  // That heading now belongs to the entry of `main`.
+  const notOwn = [`## ${version}`, ...textsAt(fork)];
+  const ownTexts = textsAt(branch).filter((text) => !notOwn.includes(text));
   return findLinesNaming(version)
-    .filter((found) => ownLines.includes(keyOf(found)))
+    .filter(({ text }) => ownTexts.includes(text))
     .map(({ file, line }) => `${file}:${line}`);
 }
 
