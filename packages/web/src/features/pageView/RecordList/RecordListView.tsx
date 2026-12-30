@@ -1,9 +1,8 @@
-import { LockSimple, Tray, UploadSimple, WarningCircle } from "@phosphor-icons/react";
+import { LockSimple, Tray, WarningCircle } from "@phosphor-icons/react";
 import { type RecordListProps } from "@getbroccoli/web-sdk/pages";
 import { Button, cn, type DataTableSort, TableState, TableToolbar } from "@getbroccoli/web-sdk/ui";
 import { type ReactNode, useContext, useState } from "react";
 
-import { useImportSheet } from "@/features/recordImport";
 import { t } from "@/i18n";
 import { ListCount } from "@/lib/listPage";
 
@@ -30,6 +29,7 @@ import { useRecordList } from "./useRecordList";
 import { shownRowsOf } from "./recordListGroups";
 import { type RowSelection, useRecordListBulk } from "./useRecordListBulk";
 import { useRecordListExports } from "./useRecordListExports";
+import { useRecordListImport } from "./useRecordListImport";
 import { useRecordListId } from "./useSavedRecordListView";
 import { listViewWidthsId } from "./listViewLayout";
 import { viewEmptyTextOf } from "./viewEmptyText";
@@ -96,8 +96,7 @@ export function RecordListView({
   // The first list of a tab counts it; it reports after each load.
   const loaded = query.group ? groupCount : connection?.edges.length;
   useTabRowCount(loaded, more, viewerNarrowedList(query, viewer), total, resetPending);
-  const imports = useImportSheet(type);
-  const pageActions = actionsWithImport(slots?.actions, importButton ? imports.open : undefined);
+  const imports = useRecordListImport(type, importButton, slots?.actions);
   const exports = useRecordListExports(recordType, type, listState);
   const fields = columns.flatMap((name) => query.allowedFields.find((f) => f.name === name) ?? []);
   useRowsShown(rows, onRowsShown);
@@ -155,14 +154,14 @@ export function RecordListView({
   const emptyList = (
     <EmptyRecordList
       title={viewEmpty ?? empty ?? t("processes.list.empty")}
-      actions={!selecting && !fold && pageActions}
+      actions={!selecting && !fold && imports.actions}
     />
   );
   // The toolbar sits in the rows' card, and on a wide screen the bulk bar does too.
   // A folded list hides its rows while they reload, so its toolbar stays above them and keeps focus.
   const inCard = Boolean(!fold && showResults && !emptyLine);
   const shownList = reopeningList(listState, foldedEmpty ? () => setOpen(true) : undefined);
-  const listActions = !fold && !emptyLine && pageActions;
+  const listActions = !fold && !emptyLine && imports.actions;
   const toolbar =
     !selecting && showControls
       ? recordListToolbar({
@@ -174,7 +173,7 @@ export function RecordListView({
           searchPlaceholder: filterBar ? searchPlaceholderOf(type) : undefined,
           ...exports.toolbar,
           exportFields: exportFieldsOf(fields, ownColumns, query.group?.name),
-          onImport: importButton ? undefined : imports.open,
+          onImport: imports.onImport,
           menuItems: slots?.menu,
           // A list whose only control is the "…" menu keeps its buttons beside it.
           actions: !ownControls && listActions,
@@ -231,7 +230,7 @@ export function RecordListView({
           }
           open={open}
           toggle={() => setOpen(!open)}
-          actions={!selecting && pageActions}
+          actions={!selecting && imports.actions}
         />
       )}
       {showsControls && (
@@ -274,20 +273,6 @@ function widthsOfListView(listId: string, personal: boolean, view: string | null
   return personal && view
     ? { columnWidthsId: listViewWidthsId(listId, view), columnWidthsFallbackId: listId }
     : { columnWidthsId: listId, columnWidthsFallbackId: undefined };
-}
-
-/** The list's own actions, with a button for the import beside them when `openImport` is given. */
-function actionsWithImport(actions: ReactNode, openImport: (() => void) | undefined) {
-  if (!openImport) return actions;
-  return (
-    <>
-      {actions}
-      <Button size="lg" className="w-fit sm:px-4" onClick={openImport}>
-        <UploadSimple aria-hidden />
-        {t("records.import.button")}
-      </Button>
-    </>
-  );
 }
 
 function EmptyRecordList({ title, actions }: { title: string; actions: ReactNode }) {
