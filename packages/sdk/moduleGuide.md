@@ -83,7 +83,7 @@ Server code, under `src/`, imports only `@getbroccoli/sdk`, `@getbroccoli/sdk/<s
 
 When your Broccoli has an agent slot, its sandbox tools run the package in a preview without touching live's data. Packages run only where the owner gave each run its own host; without it, the tools refuse them. While the sandbox is being prepared, `sandbox_start` and `sandbox_submit_candidate` answer `state: "PREPARING"` with `retryAfterSeconds`: call the tool again with the same arguments after that delay. Any other refusal names its reason: tell the person.
 
-1. `sandbox_submit_candidate` gives a one-time upload link for ten minutes and the shell command that uses it. Run the command from the module's folder; it answers with the package's `packageId`, or refuses a package that breaks a rule; see "Debugging". Never put the package's bytes in a tool call.
+1. `sandbox_submit_candidate` gives a one-time upload link for ten minutes and the shell command that uses it. Run the command from the module's folder; it answers with the package's `packageId`, or refuses a package that breaks a rule; see "Debugging". It also answers `startupBytes`, what the module adds to the first page everyone loads, and `warnings`; fix those and upload again, as "What loads first" under "The web entry" says. Never put the package's bytes in a tool call.
 2. `sandbox_start` with a `name` starts your preview: with `packageIds` it runs those packages, and without them live's build, as the workflow's first start does. You have one preview: the first start makes it, and a later start reuses it, replacing its running run. Without `startingData`, the owner's agent starts on a copy of live data where the installation can copy it, and everyone else on demo data; `sandbox_status` shows `startingData` `FULL_SNAPSHOT` and a `warning` on a copy. Pass `startingData: "DEMO_DATA"` to test with demo people, as "Test by eye" does. On demo data, each package's demo part runs after its migrations, so its screens open with the rows it wrote. A copy holds real people. Don't copy anything from it into files, messages or code, and keep test changes in the preview. The packages may change one module of live's build; a build that changes more is refused with "Put all changes in one module." If the slot is busy, the refusal names the running run; pass it as `replaceRunId` to replace exactly that run.
 3. `sandbox_status` shows the build, its ready mark, the run's state, its `runId` and the migrations the sandbox applied, with what to do next. Wait until the run is ready. On an installation's first sandbox, `sandbox_start` may answer that it is preparing, with no `runId`.
 4. `sandbox_update` restarts the running sandbox with new packages and keeps its test data, so the person keeps what they entered: only migrations the data hasn't applied run, and only a module new to it, or whose demo part failed, fills its demo data. Never edit a migration that already ran; add a new one. If you do, or if live changed meanwhile, the preview starts again on fresh starting data and `sandbox_status` says why in the run's `startingDatabase` and `guidance`. `sandbox_reset` starts on fresh data on purpose. The one-module rule of `sandbox_start` applies.
@@ -670,6 +670,8 @@ A process step of kind `action` emails the people of the process run's record by
 
 ## The web entry
 
+Write one only for what an app page can't show: an app page is data the server sends, so it adds no code to the browser (see "Pages in the main layout").
+
 `defineWebModule` from `@getbroccoli/web-sdk/module` takes:
 
 - `id`: the manifest's `id`.
@@ -686,6 +688,28 @@ The web entry and its chunks import only these by name, which the app shares wit
 - `@apollo/client` and `@apollo/client/react`;
 - `@tanstack/react-router`;
 - `@getbroccoli/web-sdk/…`, any of its subpaths but `codegen`, `package.json` and `styles.css`, which are for builds.
+
+### What loads first
+
+Everyone waits for every module's web entry before the first page shows, even the sign-in page. Keep in it only what the app needs at once, and load the rest when it is shown:
+
+```ts
+import { lazyRouteComponent } from "@getbroccoli/web-sdk/router";
+import { lazy } from "react";
+
+import { useJobsShown } from "./useJobsShown";
+
+const PersonJobs = lazy(async () => ({ default: (await import("./PersonJobs")).PersonJobs }));
+const JobsPage = lazyRouteComponent(() => import("./JobsPage"), "JobsPage");
+```
+
+- Pages use `lazyRouteComponent`.
+- These parts use React's `lazy` (SDK `^0.2.33`): a person tab's `Component`, the `Rows` and `Note` of `employmentTerms`, the `Section` of `termsSettings`, an approval preview's `component`, and Today's cards. The app shows a placeholder while one loads, and "This part didn't load" in its place if it fails.
+- `personRemoval` stays in the entry, as its warning must not come late.
+- Menus, labels and hooks such as `useShown` and `useEdit` stay in the entry too. Put each hook in its own file: importing it from its component's file brings the component along.
+- Code in the entry doesn't import `@getbroccoli/web-sdk/` `markdown`, `records`, `ui`, `tasks`, `terms` or `pages`: each makes everyone load the whole library first, up to 180 kB. Code loaded later may import any of them; a type import costs nothing.
+
+The upload adds up the web entry and every file it imports without `import()`, compressed. It warns when they pass 35 kB, or when one imports a library from that list. A warning refuses nothing.
 
 For React pages, `@getbroccoli/web-sdk/markdown` has `<Markdown text attachments />`, which shows Markdown formatted, and `<MarkdownField />`, its WYSIWYG editor. Pass the record's own attachments (`MarkdownAttachment`, `{ id, mimeType, url }`) as `attachments`; an image names one as `![alt](attachment:<attachmentId>)`, and no other image loads. Text too complex to format, such as quotes nested very deep or a long run of emphasis delimiters, shows escaped as plain text, and the field shows it without an editor so it cannot be saved over. The module stores the Markdown exactly as given and never renders Markdown or HTML itself.
 

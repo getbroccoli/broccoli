@@ -5,9 +5,11 @@ import {
   type TermsMove,
   type TermsTabEdit,
 } from "@getbroccoli/web-sdk/terms";
+import { Skeleton } from "@getbroccoli/web-sdk/ui";
 
 import type { EmploymentTermsTab_TermsFragment } from "@/__generated__/graphql";
 import { t } from "@/i18n";
+import { ModulePart, ModulePartFailed } from "@/lib/modules";
 import { describeWeek } from "./employmentTermsView";
 import type { OwnWeekEdit } from "./useOwnWeekEdit";
 import { isOpen } from "./useTermsTabEdits";
@@ -89,23 +91,37 @@ export function TermsRows({
       {parts.map((part, index) => {
         const { Rows } = part;
         return (
-          <Rows
+          <ModulePart
             key={index}
-            employeeId={employeeId}
-            firstName={firstName}
-            viewerIsPerson={viewerIsPerson}
-            edit={partEdits?.get(part) ?? null}
-            // Locked while the week or another module's edit is open.
-            locked={
-              locked ||
-              Boolean(weekEdit?.mode) ||
-              [...(partEdits ?? [])].some(([other, edit]) => other !== part && isOpen(edit))
+            name="employment terms rows"
+            loading={
+              <li className="px-3 py-2.5">
+                <Skeleton className="h-10" />
+              </li>
             }
-            earliest={earliest}
-            termsOn={termsOn}
-            currentTermsName={currentTermsName}
-            move={move}
-          />
+            failed={
+              <li className="px-3 py-2.5">
+                <ModulePartFailed />
+              </li>
+            }
+          >
+            <Rows
+              employeeId={employeeId}
+              firstName={firstName}
+              viewerIsPerson={viewerIsPerson}
+              edit={partEdits?.get(part) ?? null}
+              // Locked while the week or another module's edit is open.
+              locked={
+                locked ||
+                Boolean(weekEdit?.mode) ||
+                [...(partEdits ?? [])].some(([other, edit]) => other !== part && isOpen(edit))
+              }
+              earliest={earliest}
+              termsOn={termsOn}
+              currentTermsName={currentTermsName}
+              move={move}
+            />
+          </ModulePart>
         );
       })}
     </ul>

@@ -7,6 +7,7 @@ import { Card } from "@getbroccoli/web-sdk/ui";
 import { Today_EmployeeFragmentDoc, TodayPeopleDocument } from "@/__generated__/graphql";
 import { DecidedForYouCard, TasksNeedingYouCard } from "@/features/tasks";
 import { t } from "@/i18n";
+import { ModulePart } from "@/lib/modules";
 import { useToday } from "@/lib/useToday";
 import { PageHeader } from "@/shell";
 
@@ -40,10 +41,24 @@ export function TodayPage() {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="flex flex-col gap-4">
           <TasksNeedingYouCard today={today} />
-          {cards.map(({ Main }, i) => Main && <Main key={i} viewerId={viewerId} today={today} />)}
+          {cards.map(
+            ({ Main }, i) =>
+              Main && (
+                <ModulePart key={i} name="Today main card" loading={null}>
+                  <Main viewerId={viewerId} today={today} />
+                </ModulePart>
+              ),
+          )}
         </div>
         <div className="flex flex-col gap-4">
-          {cards.map(({ Side }, i) => Side && <Side key={i} viewerId={viewerId} today={today} />)}
+          {cards.map(
+            ({ Side }, i) =>
+              Side && (
+                <ModulePart key={i} name="Today side card" loading={null}>
+                  <Side viewerId={viewerId} today={today} />
+                </ModulePart>
+              ),
+          )}
           <DecidedForYouCard />
           {people ? (
             <ComingUpCard people={people} today={today} />

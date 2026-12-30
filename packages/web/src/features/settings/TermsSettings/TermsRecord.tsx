@@ -7,12 +7,14 @@ import {
   DiscardPrompt,
   SheetClose,
   SheetTitle,
+  Skeleton,
 } from "@getbroccoli/web-sdk/ui";
 
 import type { EmploymentTermsStackQuery } from "@/__generated__/graphql";
 import { RecordHistory } from "@/features/records";
 import { WeekEditor } from "@/features/termsDisplay";
 import { t } from "@/i18n";
+import { ModulePart } from "@/lib/modules";
 
 import { DefaultPill } from "./DefaultPill";
 import { PublishDialog } from "./PublishDialog";
@@ -107,7 +109,13 @@ export function TermsRecord({ terms }: Props) {
               }
             />
             {parts.map(({ part: { Section }, edit }, index) => (
-              <Section key={index} terms={terms} edit={edit} requestOpen={editing.requestOpen} />
+              <ModulePart
+                key={index}
+                name="employment terms settings"
+                loading={<Skeleton className="h-40 rounded-xl" />}
+              >
+                <Section terms={terms} edit={edit} requestOpen={editing.requestOpen} />
+              </ModulePart>
             ))}
           </fieldset>
           <RecordHistory recordType="TERMS" recordId={terms.id} description={TERMS_DESCRIPTION} />

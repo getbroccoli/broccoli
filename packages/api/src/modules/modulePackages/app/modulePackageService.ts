@@ -22,6 +22,7 @@ import {
   readUploadTicket,
   refusalPhraseOf,
   signUploadTicket,
+  type StartupCode,
   type UploadTicket,
 } from "../domain";
 import { readPackageManifest } from "./packageManifestReader";
@@ -39,8 +40,8 @@ export interface UploadLink {
   command: string;
 }
 
-/** A stored package as its uploader sees it. */
-export interface UploadedPackage {
+/** A stored package as its uploader sees it; its warnings refuse nothing. */
+export interface UploadedPackage extends StartupCode {
   packageId: string;
   module: string;
   version: string;
@@ -137,7 +138,7 @@ export function createModulePackageService({
       if (agent.userId !== ticket.userId || agent.connectionId !== ticket.connectionId) {
         throw new UploadLinkRefused();
       }
-      const manifest = await readCheckedManifest(bytes);
+      const { manifest, startup } = await readCheckedPackage(bytes);
       const digest = digestOf(bytes);
       const stored = await transact(async (tx) => {
         // Again in the transaction, so an end of the connection during the upload stores nothing.
@@ -178,7 +179,7 @@ export function createModulePackageService({
         await packages.insert(row);
         return { row, created: true };
       });
-      const uploaded = uploadedOf(stored.row);
+      const uploaded = { ...storedPackage(stored.row), ...startup };
       if (stored.created) {
         logger.info({ packageId: uploaded.packageId, digest }, "Module package stored");
       }
@@ -198,8 +199,8 @@ function requireUploadingAgent(ctx: SecurityContext): { userId: string; connecti
   return { userId: ctx.user.userId, connectionId: ctx.agentConnection.id };
 }
 
-/** The package's manifest once its archive reads within bounds and this Broccoli runs its SDKs. */
-async function readCheckedManifest(bytes: Buffer) {
+/** The package's manifest and startup code once its archive reads within bounds and this Broccoli runs its SDKs. */
+async function readCheckedPackage(bytes: Buffer) {
   if (bytes.length > MAX_PACKAGE_BYTES) {
     throw new ApplicationError("INVALID_INPUT", PACKAGE_TOO_LARGE);
   }
@@ -210,7 +211,7 @@ async function readCheckedManifest(bytes: Buffer) {
       `This package isn't a valid module package: ${refusalPhraseOf(reading.refusal)}.`,
     );
   }
-  const { manifest } = reading;
+  const { manifest, startup } = reading;
   if (!satisfies(SDK_VERSION, manifest.sdk)) {
     throw new ApplicationError(
       "INVALID_INPUT",
@@ -223,9 +224,9 @@ async function readCheckedManifest(bytes: Buffer) {
       `This package needs web SDK ${manifest.webSdk}, but Broccoli runs ${WEB_SDK_VERSION}.`,
     );
   }
-  return manifest;
+  return { manifest, startup };
 }
 
-function uploadedOf(row: StoredModulePackage): UploadedPackage {
+function storedPackage(row: StoredModulePackage) {
   return { packageId: row.id, module: row.module, version: row.version, digest: row.digest };
 }

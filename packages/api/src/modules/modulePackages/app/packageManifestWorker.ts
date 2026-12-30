@@ -5,6 +5,7 @@ import {
   digestOf,
   MAX_UNPACKED_BYTES,
   measureMigrationPackage,
+  measureStartupCode,
   parseManifest,
   readTarArchive,
 } from "../domain";
@@ -29,9 +30,9 @@ function readArchive({
     return { refusal: "ARCHIVE_INVALID" };
   }
   try {
-    return expectedDigest === undefined
-      ? { manifest: parseManifest(entries) }
-      : { ...measureMigrationPackage(entries), unpackedBytes };
+    if (expectedDigest !== undefined) return { ...measureMigrationPackage(entries), unpackedBytes };
+    const manifest = parseManifest(entries);
+    return { manifest, startup: measureStartupCode(entries, manifest.web) };
   } catch {
     return { refusal: "MANIFEST_INVALID" };
   }

@@ -69,7 +69,7 @@ const CHANGES_THINGS = { readOnlyHint: false, destructiveHint: false, idempotent
 export const SANDBOX_SUBMIT_CANDIDATE = {
   title: "Upload a module package",
   description:
-    "A one-time link to upload your built module package (dist/broccoli-module.tgz) for ten minutes. Run the returned command in your shell from the module's folder; it answers with the packageId to pass to sandbox_start. While your sandbox is being prepared it answers state PREPARING with no link instead: call again after retryAfterSeconds. Never put the package's bytes in a tool call.",
+    "A one-time link to upload your built module package (dist/broccoli-module.tgz) for ten minutes. Run the returned command in your shell from the module's folder; it answers with the packageId to pass to sandbox_start, and with warnings when the module slows down the first page everyone loads: fix those and upload again. While your sandbox is being prepared it answers state PREPARING with no link instead: call again after retryAfterSeconds. Never put the package's bytes in a tool call.",
   outputSchema: {
     // Before the installation has an agent slot there is no link: state is PREPARING, and the
     // agent calls again after retryAfterSeconds.

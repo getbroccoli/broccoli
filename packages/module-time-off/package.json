@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "description": "Time off: leave types, policies, allowances, booking and requests, built on @getbroccoli/sdk, and its screens, built on @getbroccoli/web-sdk.",
   "imports": {
     "#test/support": "./test/support/index.ts"

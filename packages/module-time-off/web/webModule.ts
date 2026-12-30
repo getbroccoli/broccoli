@@ -10,6 +10,7 @@ import {
   type SetupInviteSearch,
 } from "@getbroccoli/web-sdk/setup";
 import { CalendarBlank } from "@phosphor-icons/react";
+import { lazy } from "react";
 
 import { broccoli } from "../package.json";
 import introspection from "./__generated__/possible-types";
@@ -17,19 +18,16 @@ import { connectionTypes, typePolicies } from "./__generated__/type-policies";
 
 import { forgetEmployeeTimeOff } from "./cache";
 import { t } from "./i18n";
-import { LeaveYearNote } from "./PersonTerms/LeaveYearNote";
 import { ownRulesChangeSentence } from "./PersonTerms/ownRulesHistoryText";
 import { allowanceNote } from "./PersonTerms/ownRulesText";
 import { defaultTimeOffChoice } from "./SetUpTimeOff/defaultTimeOffChoice";
 import { clearTimeOffSetup, readTimeOffSetup } from "./SetUpTimeOff/timeOffChoice";
 import { timeOffSearch } from "./timeOffSearch";
 import { MANAGE_SETTINGS } from "./timeOffSettingsLinks";
-import { TimeOffTermsRows } from "./PersonTerms/TimeOffTermsRows";
 import { useOwnRulesEdit } from "./PersonTerms/useOwnRulesEdit";
 import { useTimeOffMoveFacts } from "./PersonTerms/useTimeOffMoveFacts";
-import { PersonTimeOff, usePersonTimeOffShown } from "./PersonTimeOff/PersonTimeOff";
+import { usePersonTimeOffShown } from "./PersonTimeOff/usePersonTimeOffShown";
 import { termsRulesChangeSentence } from "./TermsSettings/termsRulesHistoryText";
-import { TermsTimeOffSection } from "./TermsSettings/TermsTimeOffSection";
 import { useAnnualLeaveColumn } from "./TermsSettings/useAnnualLeaveColumn";
 import { useTermsRulesEdit } from "./TermsSettings/useTermsRulesEdit";
 import { useTermsTimeOffPublish } from "./TermsSettings/useTermsTimeOffPublish";
@@ -78,7 +76,10 @@ const timeOffPages = [
 
 const TIME_OFF = "timeOff";
 
-/** Time off's pages, menus, setup, a person's panel, terms settings, Today cards and agent texts. */
+/**
+ * Time off's pages, menus, setup, a person's panel, terms settings, Today cards and agent texts.
+ * What a panel or settings page shows loads with it; the hooks and Today's cards load with the app.
+ */
 export const timeOffWebModule: WebModuleDefinition<typeof timeOffPages> = defineWebModule({
   id: TIME_OFF,
   webSdkRange: broccoli.webSdk,
@@ -92,22 +93,30 @@ export const timeOffWebModule: WebModuleDefinition<typeof timeOffPages> = define
         id: "timeOff",
         label: t("people.panel.tab.timeOff"),
         useShown: usePersonTimeOffShown,
-        Component: PersonTimeOff,
+        Component: lazy(async () => ({
+          default: (await import("./PersonTimeOff/PersonTimeOff")).PersonTimeOff,
+        })),
       },
     ],
     personCache: forgetEmployeeTimeOff,
     personHistory: { fields: ["timeOff.*"], changedAs: ownRulesChangeSentence },
     employmentTerms: {
       useEdit: useOwnRulesEdit,
-      Rows: TimeOffTermsRows,
-      Note: LeaveYearNote,
+      Rows: lazy(async () => ({
+        default: (await import("./PersonTerms/TimeOffTermsRows")).TimeOffTermsRows,
+      })),
+      Note: lazy(async () => ({
+        default: (await import("./PersonTerms/LeaveYearNote")).LeaveYearNote,
+      })),
       useMoveFacts: useTimeOffMoveFacts,
       saveNote: allowanceNote,
     },
     termsSettings: {
       operation: MANAGE_SETTINGS,
       useEdit: useTermsRulesEdit,
-      Section: TermsTimeOffSection,
+      Section: lazy(async () => ({
+        default: (await import("./TermsSettings/TermsTimeOffSection")).TermsTimeOffSection,
+      })),
       listColumn: { header: t("terms.column.annualLeave"), useValues: useAnnualLeaveColumn },
       usePublish: useTermsTimeOffPublish,
       historyChangedAs: termsRulesChangeSentence,

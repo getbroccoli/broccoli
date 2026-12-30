@@ -5,7 +5,9 @@ import { expect, it } from "vitest";
 import { AppPageDocument, PageRecordDocument } from "@/__generated__/graphql";
 import { markRecordsStale } from "@/apollo";
 
-import { forgetRecordReads } from "./cache";
+import { forgetAppPagesOnRecordChange, forgetRecordReads } from "./cache";
+
+forgetAppPagesOnRecordChange();
 
 const PAGE = {
   __typename: "AppPage",

@@ -1,5 +1,6 @@
 import {
   eslintConfig,
+  IMPORT_FOR_EFFECT,
   optionalModuleConfig,
   restrictedSyntax,
   webCodeConfig,
@@ -40,14 +41,14 @@ export default defineConfig(
       "check-file/folder-naming-convention": "off",
     },
   },
-  {
-    files: ["src/modules.ts"],
-    rules: { "no-restricted-syntax": restrictedSyntax(MODULE_SERVER_ENTRY) },
-  },
   webCodeConfig({
     folder: "src",
     schema: CORE_SCHEMA,
     apolloHooks: ["src/apollo/clientHooks.ts"],
     cacheWriters: ["src/apollo/**"],
   }),
+  {
+    files: ["src/modules.ts"],
+    rules: { "no-restricted-syntax": restrictedSyntax(IMPORT_FOR_EFFECT, MODULE_SERVER_ENTRY) },
+  },
 );

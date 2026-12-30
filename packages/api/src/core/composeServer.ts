@@ -1,5 +1,6 @@
 import type { Server } from "node:http";
 
+import compression from "compression";
 import express from "express";
 import type { Logger } from "@getbroccoli/sdk";
 import type { BeforeCommitHandler, Orm } from "@getbroccoli/sdk/db";
@@ -159,6 +160,8 @@ function mountServedRoutes(
   router.use(graphql.router);
   // Before the web app, so a public link gets its frame policy with the page.
   router.use(modules.publicProcesses);
+  // Only what follows: API answers can hold secrets, and the live stream must not wait in a buffer.
+  router.use(compression());
   // Before the web app, so a missing module file is a 404, never the app's page.
   router.use(packageWeb);
   for (const { moduleId, web } of modules.packageWeb) {
