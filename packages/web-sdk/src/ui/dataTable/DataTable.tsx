@@ -200,7 +200,18 @@ export function DataTable<Row, SortKey extends string>({
       widths={widths}
       fixed={fixed}
       onRowClick={onRowClick}
-      leading={picking && rowCheckbox(row, getRowId(row), picking, toggle)}
+      leading={
+        picking && (
+          <RowCheckbox
+            id={getRowId(row)}
+            name={picking.rowLabel(row)}
+            checked={picking.selectedIds.has(getRowId(row))}
+            canSelect={picking.canSelect?.(row) ?? true}
+            disabled={picking.disabled}
+            onToggle={toggle}
+          />
+        )
+      }
     />
   );
 
@@ -323,25 +334,6 @@ function useToggle<Row>(selection: DataTableSelection<Row> | undefined) {
     }
     onChange(next);
   }, []);
-}
-
-/** A row's checkbox, or its empty place, which keeps a row nobody can pick in line. */
-function rowCheckbox<Row>(
-  row: Row,
-  id: string,
-  { selectedIds, canSelect, rowLabel, disabled }: DataTableSelection<Row>,
-  onToggle: (ids: string[], checked: boolean) => void,
-) {
-  if (canSelect && !canSelect(row)) return <span className="size-4 shrink-0" />;
-  return (
-    <RowCheckbox
-      id={id}
-      name={rowLabel(row)}
-      checked={selectedIds.has(id)}
-      disabled={disabled}
-      onToggle={onToggle}
-    />
-  );
 }
 
 /** An open group's place while its rows load. */

@@ -82,7 +82,7 @@ describe("with a web app folder", () => {
     expect(await response.text()).toBe(LARGE_ASSET);
   });
 
-  it.each(["/", "/index.html", "/app.js", "/assets/laptop-1", "/assets/laptop-1.5"])(
+  it.each(["/", "/index.html", "/app.js", "/assets/laptop-1", "/assets/dell-latitude.5"])(
     "keeps no copy of %s, whose contents change under the same address",
     async (path) => {
       const response = await fetch(server.url + path);

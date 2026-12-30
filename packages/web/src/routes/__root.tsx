@@ -21,7 +21,10 @@ export interface RouterContext {
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   // Who is signed in and how far setup is, for the gates of every route below.
-  beforeLoad: async ({ context, location }) => {
+  beforeLoad: async ({ context, location, preload }) => {
+    // Resting the pointer on a link must not read the session: a changed one clears the cache under
+    // the open page, and an unfinished setup would start. Opening the link reads it.
+    if (preload && last) return last.context;
     // A public link reads no session: its visitor may have none, and nothing sends them elsewhere.
     const isPublic =
       location.pathname.startsWith(PUBLIC_LINKS) ||

@@ -84,7 +84,7 @@ function namesShell(path: string): boolean {
 // The sandbox's page policy allows no eval, which zod would otherwise probe for while the app loads.
 const SANDBOX_HEAD_END =
   '<meta name="broccoli-sandbox"><script src="/zod-config.js"></script></head>';
-/** A file of the build, by the hash in its name: a module may have pages under `/assets/` too. */
-const BUILT_FILE = /^\/assets\/[^/]+-[\w-]{8}\.\w+$/;
+/** A file of the build, by its extension: a module may have pages under `/assets/` too. */
+const BUILT_FILE = /^\/assets\/[^/]+\.(?:js|css|woff2)$/;
 const SHELL_PATHS = new Set(["/", "/index.html"]);
 const READ_METHODS = new Set(["GET", "HEAD"]);
