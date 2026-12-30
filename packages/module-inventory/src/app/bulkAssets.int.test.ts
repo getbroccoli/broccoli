@@ -58,6 +58,28 @@ test("hands out the assets in stock and says why it leaves out the others", asyn
   expect((await history())[0]).toMatchObject({ reason: "Handed out to Sam Carter" });
 });
 
+test("a manager hands assets to themselves without a condition, and the history names them", async ({
+  orm,
+  seed,
+}) => {
+  const { call, as, sam, laptop, phone, readAssets, history } = await fourAssets(orm, seed);
+  const samManager = await as("inventory.MANAGER", sam.id);
+
+  await call(samManager, "inventory.handOutAssets", {
+    assetIds: [laptop.id, phone.id],
+    holder: sam.id,
+  });
+
+  expect((await readAssets()).slice(0, 2)).toMatchObject([
+    { holder: sam.id, condition: "GOOD" },
+    { holder: sam.id, condition: null },
+  ]);
+  expect((await history())[0]).toMatchObject({
+    author: { kind: "SIGNED_IN_USER", id: samManager.user?.userId },
+    reason: "Handed out to Sam Carter",
+  });
+});
+
 test("sends one email about everything handed to a person at once", async ({ orm, seed }) => {
   const { call, manager, sam, laptop, phone, delivered } = await fourAssets(orm, seed);
 
