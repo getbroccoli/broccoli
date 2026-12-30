@@ -254,11 +254,7 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
               <ExpenseEditor
                 formId={formId}
                 initial={valuesOf(expense, companyToday(), expense.currency)}
-                currency={expense.currency}
-                marks={expense.filledFromReceipt}
-                receiptTotal={expense.receiptTotal}
-                warnings={expense.warnings}
-                waiting={expense.unconverted !== null}
+                saved={expense}
                 lockedReason={lockedReason(expense, viewer.employee?.id)}
                 saving={loading}
                 failure={failureText({ payloadError, error })}

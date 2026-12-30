@@ -5,10 +5,8 @@ import { type FormEvent, useEffect, useState } from "react";
 import {
   ExpenseFormDocument,
   type ExpensePartsFragment,
-  type ExpenseReceiptField,
   type ExpenseReceiptHighlightField,
 } from "../__generated__/graphql";
-import type { Money } from "../expenseText";
 import { t } from "../i18n";
 
 import { ExpenseFields } from "./ExpenseFields";
@@ -23,10 +21,15 @@ import {
 import { claimBlockText, smallItemText } from "./priceText";
 import { useForeignPrice } from "./useForeignPrice";
 
+type SavedFacts = Pick<
+  ExpensePartsFragment,
+  "currency" | "filledFromReceipt" | "receiptTotal" | "warnings" | "unconverted"
+>;
+
 type Props = {
   initial: ExpenseValues;
-  /** The saved expense's own currency; without one its amounts are in the company's. */
-  currency?: string;
+  /** What the server holds about the saved expense; without one amounts are in the company's currency. */
+  saved?: SavedFacts;
   /** Why the fields can't change, such as while the expense waits in a claim; without one they can. */
   lockedReason?: string;
   saving: boolean;
@@ -39,14 +42,6 @@ type Props = {
   onClaimChange?: (priced: boolean, blockText: string | null) => void;
   /** Told which receipt boxes still fit the fields, so a corrected value loses its box. */
   onBoxFieldsChange?: (fields: readonly ExpenseReceiptHighlightField[]) => void;
-  /** Fields the last reading wrote. Empty on a hand entry. */
-  marks?: readonly ExpenseReceiptField[];
-  /** The receipt's own total, when a reading stored one. */
-  receiptTotal?: Money | null;
-  /** The saved expense's warnings: a limit's cut shows here until something changes. */
-  warnings?: ExpensePartsFragment["warnings"];
-  /** Whether the saved expense waits for an exchange rate: Save then shows unchanged too, to take one. */
-  waiting?: boolean;
   /** Names the form for buttons outside it, such as a dialog's footer; its own Save then hides. */
   formId?: string;
 };
@@ -54,7 +49,7 @@ type Props = {
 /** An expense's fields with Save, which shows once there is something to save. A refetch keeps what was typed. */
 export function ExpenseEditor({
   initial,
-  currency,
+  saved,
   lockedReason,
   saving,
   failure,
@@ -62,12 +57,11 @@ export function ExpenseEditor({
   onDirtyChange,
   onClaimChange,
   onBoxFieldsChange,
-  marks = [],
-  receiptTotal = null,
-  warnings = [],
-  waiting = false,
   formId,
 }: Props) {
+  const marks = saved?.filledFromReceipt ?? [];
+  // Save then shows unchanged too, to take the exchange rate the expense waits for.
+  const waiting = !!saved?.unconverted;
   const { data } = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
   const [values, setValues] = useState(initial);
   const [touched, setTouched] = useState<ReadonlySet<TouchedField>>(new Set());
@@ -90,7 +84,7 @@ export function ExpenseEditor({
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
-  const companyCurrency = currency ?? data?.expenseCurrency ?? "";
+  const companyCurrency = saved?.currency ?? data?.expenseCurrency ?? "";
   const price = useForeignPrice(values, initial, companyCurrency);
   const blockText = claimBlockText(values, price, companyCurrency, waiting);
   useEffect(() => {
@@ -130,8 +124,8 @@ export function ExpenseEditor({
         values={values}
         baseline={initial}
         marks={marks}
-        receiptTotal={receiptTotal}
-        limitCut={dirty ? null : limitCutText(warnings)}
+        receiptTotal={saved?.receiptTotal ?? null}
+        limitCut={dirty ? null : limitCutText(saved?.warnings ?? [])}
         onChange={change}
         price={price}
         categories={data.expenseCategories}

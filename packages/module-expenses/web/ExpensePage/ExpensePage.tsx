@@ -146,11 +146,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
       <div onFocusCapture={onFocusCapture}>
         <ExpenseEditor
           initial={initial}
-          currency={expense.currency}
-          marks={expense.filledFromReceipt}
-          receiptTotal={expense.receiptTotal}
-          warnings={expense.warnings}
-          waiting={expense.unconverted !== null}
+          saved={expense}
           lockedReason={lockedReason(expense, viewer.employee?.id)}
           saving={loading}
           failure={failureText({ payloadError, error })}
