@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.2.35
+
+### Added
+
+- A record list source's `title` can be an SQL formula, for a record whose name is not in one column. `listRecords` hands its value to `toRecord` as the second argument, pages by it, and searches it.
+
+### Changed
+
+- None.
+
+### What to change in your module
+
+- None. For a formula title, name `titleField` too, and set `"sdk": "^0.2.35"`.
+
 ## 0.2.34
 
 ### Added

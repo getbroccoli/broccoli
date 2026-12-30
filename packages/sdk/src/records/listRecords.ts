@@ -76,7 +76,11 @@ export function listRecords<Table extends PgTable>(
         // Drizzle cannot select from a generic table type, only from a table.
         const anyTable: PgTable = table;
         const rows = await db
-          .select({ row: getTableColumns(anyTable), sortValue: sortValueSql(sortField) })
+          .select({
+            row: getTableColumns(anyTable),
+            title: sql<string>`${title}`,
+            sortValue: sortValueSql(sortField),
+          })
           .from(anyTable)
           .where(
             and(
@@ -86,8 +90,8 @@ export function listRecords<Table extends PgTable>(
           )
           .orderBy(...orderByKeyset(order))
           .limit(limit);
-        return rows.map(({ row, sortValue }) => {
-          const record = toRecord(row);
+        return rows.map(({ row, title: rowTitle, sortValue }) => {
+          const record = toRecord(row, rowTitle);
           const sortValues = sortField ? cursorValues(sortField, record, sortValue) : [];
           return { node: record, values: [...sortValues, record.title, record.id] };
         });
@@ -175,11 +179,14 @@ export type RecordListSource<Table extends PgTable> = RecordListDetails<Table> &
 /** What a list source says besides where its rows live. */
 interface RecordListDetails<Table extends PgTable> {
   db: Orm;
-  /** The title field's column, never null; `toRecord` returns its value as the title, which cursors hold. */
-  title: AnyPgColumn;
+  /**
+   * The title field's column, or a formula of its text; never null. `toRecord` returns its value as
+   * the title, which cursors hold.
+   */
+  title: AnyPgColumn | SQL;
   /**
    * The port's title field name, so its searchable descriptor needs no column mapping; defaults to
-   * the title column's SQL name.
+   * the title column's SQL name, which a formula does not have.
    */
   titleField?: string;
   /** The object whose read scope applies, and the column of each record's subject; none when every record is about nobody. */
@@ -190,7 +197,8 @@ interface RecordListDetails<Table extends PgTable> {
   fields: readonly FieldDescription[];
   /** The JSONB column holding each custom field's value by field id, for the fields `args.customFields` names. */
   customFields?: AnyPgColumn;
-  toRecord: (row: Table["$inferSelect"]) => PortRecord;
+  /** A row as its record; `title` is the title's value, for a title that is a formula. */
+  toRecord: (row: Table["$inferSelect"], title: string) => PortRecord;
 }
 
 function conditionSql<Table extends PgTable>(
