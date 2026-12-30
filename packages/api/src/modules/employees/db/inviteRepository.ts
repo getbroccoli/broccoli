@@ -28,6 +28,8 @@ export interface InviteRepository {
   findOpenByTokenHash(tokenHash: string): Promise<Invite | null>;
   /** Like `findOpenByTokenHash`, holding the row until the caller commits, so one link joins once. */
   lockOpenByTokenHash(tokenHash: string): Promise<Invite | null>;
+  /** Waits until whoever holds one of these invites with `lockOpenByTokenHash` commits or rolls back. */
+  waitForAcceptance(ids: readonly string[]): Promise<void>;
   findById(id: string): Promise<Invite | null>;
   /** Closes the employee's open invite as cancelled; null when none was open. */
   cancelOpen(employeeId: string, now: Date): Promise<Invite | null>;
@@ -96,6 +98,15 @@ export function inviteRepository(db: Orm | Tx): InviteRepository {
         .where(and(eq(invites.tokenHash, tokenHash), open))
         .for("update");
       return invite ?? null;
+    },
+
+    waitForAcceptance: async (ids) => {
+      // The weakest row lock: it waits for an acceptance or a delete, never for a send, an edit or a cancel.
+      await orm()
+        .select({ id: invites.id })
+        .from(invites)
+        .where(inArray(invites.id, [...ids]))
+        .for("key share");
     },
 
     findById: async (id) => {

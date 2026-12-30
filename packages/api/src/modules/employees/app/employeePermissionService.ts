@@ -38,7 +38,10 @@ const recordHistory = createRecordHistoryService();
 
 /** What a person's profiles let them reach, for Settings → Permissions → Test permissions. */
 export interface PermissionTest {
-  /** Their loaded profiles, `EMPLOYEE` first, `OWNER` for the owner's; on joining, an unjoined person's. */
+  /**
+   * Their loaded profiles, `EMPLOYEE` first, `OWNER` for the owner's; for one who hasn't joined, what
+   * joining with their invite now would give.
+   */
   profiles: PermissionProfile[];
   /** False when nobody signs in as them yet. */
   joined: boolean;

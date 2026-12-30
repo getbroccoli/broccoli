@@ -67,7 +67,9 @@ export function createActingAsService({
   logger: Logger;
 }): ActingAsService {
   const actableProfiles = (ctx: SecurityContext, employeeIds: readonly string[]) =>
-    readActableProfiles({ orm, directory, readInvitedProfiles, profiles }, ctx, employeeIds);
+    readActableProfiles(ctx, employeeIds, (reached) =>
+      readProfilesOfEmployees({ orm, directory, readInvitedProfiles, profiles }, reached),
+    );
   return {
     actableEmployees: async (ctx, employeeIds) =>
       new Set((await actableProfiles(ctx, employeeIds)).keys()),
@@ -126,11 +128,15 @@ interface ProfileReading {
   profiles: ProfileDefinitions;
 }
 
-/** The live, loaded profiles of each employee among `employeeIds` the caller may act as, by employee. */
-async function readActableProfiles(
-  reading: ProfileReading,
+/**
+ * The employees among `employeeIds` the caller may act as, with the live, loaded profiles
+ * `readProfiles` gives for the ones their grant reaches. The rule behind `ActingAsService`, for a
+ * caller that explains the answer from the same profiles.
+ */
+export async function readActableProfiles(
   ctx: SecurityContext,
   employeeIds: readonly string[],
+  readProfiles: (employeeIds: readonly string[]) => Promise<Map<string, PermissionProfile[]>>,
 ): Promise<Map<string, PermissionProfile[]>> {
   const caller = ctx.user;
   if (!caller || ctx.actor || ctx.agentConnection) return new Map();
@@ -139,7 +145,7 @@ async function readActableProfiles(
     (id) => id !== caller.employeeId && isInRecordScope(scope, id),
   );
   if (reached.length === 0) return new Map();
-  const profiles = await readProfilesOfEmployees(reading, reached);
+  const profiles = await readProfiles(reached);
   const holder = { isOwner: caller.isOwner, profiles: caller.permissionProfiles };
   return new Map([...profiles].filter(([, theirs]) => mayUseProfilesOf(holder, theirs)));
 }

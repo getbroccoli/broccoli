@@ -12,6 +12,7 @@ export {
   createPasswordResetEmailService,
   createSetupSessionService,
   createSetupStepService,
+  readActableProfiles,
   readInstanceCredential,
 } from "./app";
 export {

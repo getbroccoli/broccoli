@@ -1,3 +1,5 @@
+import { ormOf } from "@getbroccoli/sdk/db";
+
 import {
   actingAs,
   ADMIN,
@@ -5,8 +7,10 @@ import {
   employeeServices,
   EXAMPLE_PROFILES,
   expect,
+  permissionProfileService,
   signedIn,
   test,
+  user,
 } from "#test/support";
 
 const ORIGIN = "https://copy.example.com";
@@ -99,6 +103,45 @@ test("drops a profile on the invite that is not loaded", async ({ orm, seed }) =
   const tests = await employeeServices(orm).readPermissionTest(ADMIN, [ben.id]);
 
   expect(tests.get(ben.id)?.profiles).toEqual(["EMPLOYEE"]);
+});
+
+test("reads the profiles joining gives, without a custom one deactivated since the invite", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const owner = await seed.owner();
+  const { key, updatedAt } = await seed.permissionProfile({ label: "HR" });
+  const ben = await seed.employee({ firstName: "Ben" });
+  const invites = employeeInviteService(orm);
+  const invite = { employeeIds: [ben.id], profiles: ["ADMIN", key] };
+  const [sent] = await invites.send(owner, invite, ORIGIN);
+  await permissionProfileService(orm).setProfileActive(ADMIN, { key, active: false, updatedAt });
+  await seed.builtInProfile({ key: "ADMIN", active: false });
+
+  const tests = await employeeServices(orm).readPermissionTest(ADMIN, [ben.id]);
+  const joined = await transact((tx) =>
+    invites.accept(tx, new URL(sent!.link!).hash.slice(1), async (account) => {
+      const [created] = await ormOf(tx)
+        .insert(user)
+        .values({ ...account, id: "invited-ben" })
+        .returning({ id: user.id });
+      return { user: created! };
+    }),
+  );
+
+  expect(joined?.profiles).toEqual(["ADMIN"]);
+  expect(tests.get(ben.id)?.profiles).toEqual(["EMPLOYEE", "ADMIN"]);
+});
+
+test("reads a deactivated custom profile of someone who joined with it", async ({ orm, seed }) => {
+  const { key } = await seed.permissionProfile({ label: "HR", active: false });
+  const anaUser = await seed.user({ email: "ana@example.com", permissionProfiles: [key] });
+  const ana = await seed.employee({ firstName: "Ana", userId: anaUser.id });
+
+  const tests = await employeeServices(orm).readPermissionTest(ADMIN, [ana.id]);
+
+  expect(tests.get(ana.id)).toMatchObject({ profiles: ["EMPLOYEE", key], joined: true });
 });
 
 test.for([

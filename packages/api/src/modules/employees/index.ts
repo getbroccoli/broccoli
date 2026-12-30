@@ -159,7 +159,6 @@ export function employeesModule({
     logger: dependencies.logger,
     profiles,
     recordTypes,
-    actingAs,
   });
   return {
     name: "employees",

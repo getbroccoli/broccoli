@@ -20,7 +20,6 @@ import {
 } from "@getbroccoli/sdk/security";
 import type { HistoryLine } from "@getbroccoli/sdk/records";
 import {
-  isCustomProfileKey,
   permissionProfileRepository,
   readGiveableProfiles,
   readProfileDefinitions,
@@ -33,6 +32,7 @@ import {
   type InviteDelivery,
   parseInviteInput,
   parseInviteNote,
+  profilesOnJoining,
   type SignInStatus,
 } from "../../domain";
 import { employeeDirectory } from "../employeeDirectory";
@@ -307,15 +307,12 @@ export function createEmployeeInviteService({
       });
       const userId = joined.user.id;
       const definitions = await readProfileDefinitions(tx, profiles);
-      // An invite is prospective: a custom profile deleted since it was sent is dropped, while an
-      // off module's stays stored beside the ones that still exist.
-      const invited = invite.profiles.filter(
-        (profile) => !isCustomProfileKey(profile) || Object.hasOwn(definitions, profile),
-      );
+      const loaded = Object.keys(definitions);
+      const invited = profilesOnJoining(invite, new Set(loaded));
       const { missing } = await permissionProfileRepository(tx).replaceProfiles(
         userId,
         invited,
-        Object.keys(definitions),
+        loaded,
       );
       const persisted = invited.filter((profile) => !missing.includes(profile));
       await employeeRepository(tx).linkUser(employee.id, userId);

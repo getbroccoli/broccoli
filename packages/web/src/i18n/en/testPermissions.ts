@@ -6,7 +6,8 @@ export const testPermissionsEn = {
   "settings.permissions.test.pickPerson": "Pick a person",
   "settings.permissions.test.pick": "Who to test",
   "settings.permissions.test.hint": "Pick a person to see what their profiles let them see and do.",
-  "settings.permissions.test.joining": "Not joined yet. This is what they get on joining.",
+  "settings.permissions.test.joining":
+    "Not joined yet. This is what their invite gives, or only Employee without one that still works.",
   "settings.permissions.test.link": "Test {name}'s permissions",
   "settings.permissions.test.actAs": "Act as {name}",
   "settings.permissions.test.actAsSelf": "You can’t act as yourself.",

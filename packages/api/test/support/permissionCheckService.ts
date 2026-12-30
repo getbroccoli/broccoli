@@ -4,13 +4,10 @@ import { PERMISSION_PROFILES, type ProfileDefinitions } from "@getbroccoli/sdk/s
 import type { Orm } from "@getbroccoli/sdk/db";
 
 import type { CustomFields } from "../../src/core/customFields";
-import { createActingAsService } from "../../src/core/instance";
 import { createLogger } from "../../src/core/logger";
 import {
   createPermissionCheckService,
-  employeeDirectory,
   employeeRecordType,
-  invitedProfilesReader,
   type PermissionCheckService,
 } from "../../src/modules/employees";
 import { customFieldsService } from "./customFieldsService";
@@ -30,18 +27,10 @@ export function permissionCheckService(
     recordTypes?: () => RecordTypeRegistry;
   } = {},
 ): PermissionCheckService {
-  const actingAs = createActingAsService({
-    orm,
-    directory: employeeDirectory(orm),
-    readInvitedProfiles: invitedProfilesReader(orm),
-    profiles,
-    logger,
-  });
   return createPermissionCheckService({
     orm,
     logger,
     profiles,
     recordTypes,
-    actingAs,
   });
 }

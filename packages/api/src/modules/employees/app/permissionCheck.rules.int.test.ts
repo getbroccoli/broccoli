@@ -1,7 +1,8 @@
-import type { Orm } from "@getbroccoli/sdk/db";
+import { type Orm, ormOf, sql } from "@getbroccoli/sdk/db";
 
 import {
   ADMIN,
+  answeredOrWaitingFor,
   EMPLOYEE_GRID,
   employeeInviteService,
   employeeServices,
@@ -274,6 +275,35 @@ test.for(INVITE_ENDINGS)(
   },
 );
 
+test("explains acting as someone by the same profiles that decided it while their invite gains one", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const owner = await seed.owner();
+  const anaUser = await seed.user({ email: "ana@example.com", permissionProfiles: ["ADMIN"] });
+  const ana = await seed.employee({ firstName: "Ana", userId: anaUser.id });
+  const { key } = await seed.permissionProfile({ label: "HR" });
+  const ben = await seed.employee({ firstName: "Ben" });
+  await employeeInviteService(orm).send(owner, { employeeIds: [ben.id], profiles: [] }, ORIGIN);
+
+  const { explaining } = await transact(async (tx) => {
+    const people = employeeServices(orm, { transact: (work) => work(tx) });
+    const change = { employeeIds: [ben.id], give: [key], remove: [] };
+    await people.changePermissionProfiles(ADMIN, change);
+    // A check that reads who manages whom now waits for the commit, so it overlaps the change.
+    await ormOf(tx).execute(sql`lock table employments`);
+    const explaining = actAsAnswer(orm, ana.id, ben.id);
+    await answeredOrWaitingFor(orm, tx, explaining);
+    return { explaining };
+  });
+
+  const before = { allowed: true, reason: "ALLOWED_BY_GRANT" };
+  const after = { allowed: false, reason: "REFUSED_ACT_AS_NEEDS_THEIR_PROFILES" };
+  expect([before, after]).toContainEqual(await explaining);
+  expect(await actAsAnswer(orm, ana.id, ben.id)).toEqual(after);
+});
+
 test.for(["constructor", "__proto__", "toString"])(
   "refuses the object %s as not allowed",
   async (object, { orm, seed }) => {
@@ -325,11 +355,16 @@ test.for([
 
 /** Why the permission check lets one person act as another, or refuses it. */
 async function actAsReason(orm: Orm, personId: string, subjectId: string) {
+  return (await actAsAnswer(orm, personId, subjectId)).reason;
+}
+
+/** Whether the permission check lets one person act as another, and why. */
+async function actAsAnswer(orm: Orm, personId: string, subjectId: string) {
   const check = await permissionCheckService(orm).checkPermission(ADMIN, {
     personId,
     action: "act_as",
     object: "employee",
     subjectId,
   });
-  return check?.reason;
+  return { allowed: check?.allowed, reason: check?.reason };
 }

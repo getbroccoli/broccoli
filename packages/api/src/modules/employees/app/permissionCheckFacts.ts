@@ -15,7 +15,7 @@ import {
   type SecurityContext,
 } from "@getbroccoli/sdk/security";
 
-import { createOwnerService, type ActingAsService } from "../../../core/instance";
+import { createOwnerService, readActableProfiles } from "../../../core/instance";
 import { createWriteModeService } from "../../../core/records";
 import {
   liveProfilesOf,
@@ -62,7 +62,6 @@ export async function readPermissionCheckFacts(
   orm: Orm,
   profiles: ProfileDefinitions,
   question: ParsedPermissionCheck,
-  actingAs: ActingAsService,
 ): Promise<PermissionQuestion | null> {
   const [definitions, listed, owner] = await Promise.all([
     readProfileDefinitions(orm, profiles),
@@ -86,7 +85,7 @@ export async function readPermissionCheckFacts(
     reachingScopesOf(directory, question.personId, question.subjectId),
     readRemovedBuiltInGrants(orm, profiles),
   ]);
-  const verdict = await verdictOf(testedContext, question, question.subjectId, actingAs);
+  const verdict = await verdictOf(testedContext, question, people.subject);
   return {
     allowed: verdict.allowed,
     writeMode: verdict.writeMode,
@@ -178,8 +177,7 @@ function testedUserOf(person: CheckedPerson) {
 async function verdictOf(
   testedContext: SecurityContext,
   question: ParsedPermissionCheck,
-  subjectId: string,
-  actingAs: ActingAsService,
+  { employee: { id: subjectId }, profiles }: CheckedPerson,
 ): Promise<{ allowed: boolean; writeMode: WriteMode | null }> {
   switch (question.action) {
     case "read": {
@@ -203,11 +201,13 @@ async function verdictOf(
       )!;
       return { allowed: access.canDelete, writeMode: null };
     }
-    case "act_as":
-      return {
-        allowed: (await actingAs.actableEmployees(testedContext, [subjectId])).has(subjectId),
-        writeMode: null,
-      };
+    case "act_as": {
+      // From the profiles the fixed rule reads, so a change meanwhile cannot part verdict and reason.
+      const actable = await readActableProfiles(testedContext, [subjectId], () =>
+        Promise.resolve(new Map([[subjectId, profiles]])),
+      );
+      return { allowed: actable.has(subjectId), writeMode: null };
+    }
   }
 }
 

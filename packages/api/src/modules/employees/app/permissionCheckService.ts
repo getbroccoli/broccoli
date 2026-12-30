@@ -9,7 +9,6 @@ import type {
   SecurityContext,
 } from "@getbroccoli/sdk/security";
 
-import type { ActingAsService } from "../../../core/instance";
 import { type PermissionCatalog, permissionCatalog } from "../../../core/security";
 import {
   explainPermission,
@@ -63,13 +62,11 @@ export function createPermissionCheckService({
   logger,
   profiles,
   recordTypes,
-  actingAs,
 }: {
   orm: Orm;
   logger: Logger;
   profiles: ProfileDefinitions;
   recordTypes: () => RecordTypeRegistry;
-  actingAs: ActingAsService;
 }): PermissionCheckService {
   return {
     async checkPermission(ctx, input) {
@@ -77,7 +74,7 @@ export function createPermissionCheckService({
         return null;
       }
       const question = parseQuestion(input, permissionCatalog(profiles, recordTypes()));
-      const asking = await readPermissionCheckFacts(ctx, orm, profiles, question, actingAs);
+      const asking = await readPermissionCheckFacts(ctx, orm, profiles, question);
       if (!asking) return null;
       const explanation = explainPermission(asking);
       logDisagreement(logger, ctx, question, asking, explanation);

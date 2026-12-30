@@ -5,9 +5,11 @@ import {
   type SecurityContext,
 } from "@getbroccoli/sdk/security";
 import { type Orm, ormOf, sql, type Tx } from "@getbroccoli/sdk/db";
+import { onTestFinished, vi } from "vitest";
 
 import {
   ADMIN,
+  answeredOrWaitingFor,
   employeeDirectory,
   employeeInviteService,
   employeeServices,
@@ -353,6 +355,49 @@ test.for([
 
     expect(joined).toMatchObject({ status: "fulfilled" });
     expect(started).toMatchObject({ status: "rejected", reason: { code: "FORBIDDEN" } });
+  },
+);
+
+test.for([
+  { joining: "succeeds", failure: null, started: "FORBIDDEN", profiles: undefined },
+  {
+    joining: "fails",
+    failure: new Error("Joining failed"),
+    started: "STARTED",
+    profiles: ["EMPLOYEE"],
+  },
+])(
+  "an admin starting to act as someone whose invite expires while they join gets $started when joining $joining",
+  async ({ failure, started, profiles }, { orm, seed, transact }) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => void vi.useRealTimers());
+    const owner = await seed.owner();
+    const { id: userId } = await seed.user({ email: "casey@example.com" });
+    const { id: employeeId } = await seed.employee();
+    const [sent] = await invite(orm, owner, employeeId, ["example.DISPATCHER"]);
+    const admin = signedIn(orm, { employeeId: null, profiles: ["EMPLOYEE", "ADMIN"] });
+    const sessionId = await seedSession(orm, userId);
+    let starting: Promise<string> | undefined;
+
+    const failed = await transact(async (tx) => {
+      await acceptInvite(orm, tx, sent!.link!);
+      vi.setSystemTime(sent!.expiresAt.getTime() + 1);
+      starting = actingAs(orm, EXAMPLE_PROFILES)
+        .startActing(admin, { sessionId, employeeId })
+        .then(
+          () => "STARTED",
+          ({ code }: ApplicationError) => code,
+        );
+      await answeredOrWaitingFor(orm, tx, starting);
+      if (failure) throw failure;
+    }).then(
+      () => null,
+      (error: unknown) => error,
+    );
+
+    expect(failed).toBe(failure);
+    expect(await starting).toBe(started);
+    expect(await actingProfiles(orm, admin, employeeId)).toEqual(profiles);
   },
 );
 

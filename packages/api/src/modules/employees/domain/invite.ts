@@ -2,7 +2,11 @@ import { createHash, randomBytes } from "node:crypto";
 import { invalidInput } from "@getbroccoli/sdk";
 import type { PermissionProfile } from "@getbroccoli/sdk/security";
 
-import { type GiveableProfiles, parseGiveableProfiles } from "../../../core/security";
+import {
+  type GiveableProfiles,
+  isCustomProfileKey,
+  parseGiveableProfiles,
+} from "../../../core/security";
 import { parseEmployeeIds } from "./employee";
 
 /** How long an invite link works. */
@@ -102,8 +106,8 @@ export function inviteReaches(invite: { email: string } | undefined, email: stri
 }
 
 /**
- * Whether the person can join with this open invite: it has not expired, they can still be
- * invited, and their email is still the one it was sent to, which their account gets.
+ * Whether the person can join with this open invite at `now`: it has not expired, they can still
+ * be invited, and their email is still the one it was sent to, which their account gets.
  */
 export function canAccept(
   invite: Invite,
@@ -112,15 +116,31 @@ export function canAccept(
     isDemo: boolean;
     emailHasAccount: boolean;
   },
+  now = new Date(),
 ): boolean {
   return (
-    !isExpired(invite) && canBeInvited(invitee) && inviteReaches(invite, invitee.employee.email)
+    !isExpired(invite, now) &&
+    canBeInvited(invitee) &&
+    inviteReaches(invite, invitee.employee.email)
   );
 }
 
-/** Whether the invite's link stopped working with time. */
-export function isExpired(invite: Invite): boolean {
-  return invite.expiresAt.getTime() <= Date.now();
+/** Whether the invite's link had stopped working with time at `now`. */
+export function isExpired(invite: Invite, now: Date): boolean {
+  return invite.expiresAt <= now;
+}
+
+/**
+ * The profiles joining with this invite gives: a custom profile deleted or deactivated since it
+ * was sent is dropped, while an off module's stays beside the ones that still exist.
+ */
+export function profilesOnJoining(
+  invite: Pick<Invite, "profiles">,
+  activeProfiles: ReadonlySet<string>,
+): PermissionProfile[] {
+  return invite.profiles.filter(
+    (profile) => !isCustomProfileKey(profile) || activeProfiles.has(profile),
+  );
 }
 
 /** A person's sign-in state from whether they joined and their open invite. */

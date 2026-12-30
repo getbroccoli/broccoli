@@ -52,6 +52,7 @@ export {
   noteHasLink,
   parseInviteInput,
   parseInviteNote,
+  profilesOnJoining,
   type Invite,
   type InviteDelivery,
   type SignInState,
