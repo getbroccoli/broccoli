@@ -75,7 +75,9 @@ Needs a Google Maps key saved as in [Google Maps settings](google-maps-settings.
 - [ ] Approve one, reject one with a reason and submit. The employee sees the reason in the list and on the expense, which offers Delete and Claim, and the old claim says it is "Not claimed again" until it is.
 - [ ] A submitted, approved or paid expense offers no Delete on its receipt and says why; "Add file" still works and says only "File added". After the claim is withdrawn, Delete is back.
 - [ ] Withdraw a submitted claim: its expenses go back to not claimed.
-- [ ] With more than 200 rows, My expenses keeps "Next page" and "First page" for page-specific selection. My claims appends the remaining claims on scroll. Totals count every row.
+- [ ] My expenses and My claims have the shared list's Filter, Group, Sort, Columns and "⋯", as in [personal list views](personal-list-views.md). A filter you add is still there after a reload, and the three totals above don't change with it.
+- [ ] My expenses opens on "Not claimed", with sent-back expenses in it, and "All" has the claimed ones too. Ticked rows stay ticked while more rows load, and one that is claimed, deleted or no longer yours leaves the count and the total in the bar.
+- [ ] With an expense or claim list open in a second tab, add an expense, claim it, approve it and pay it: the row changes there without a reload.
 - [ ] Two expenses with the same receipt file say "Same receipt as" and name the other one.
 - [ ] When the employee's manager changes while a claim waits, the claim leaves the old manager's tasks, and the new manager gets the task and its email. An approved claim keeps its approver.
 - [ ] Two people claim the same receipt file: Finance sees "Same receipt as" with the other person's name on both claims, on each expense and under "To pay", and it opens the other claim. Neither claimant sees anything; the claims can still be approved and paid.
@@ -85,26 +87,26 @@ Needs a Google Maps key saved as in [Google Maps settings](google-maps-settings.
 
 ## Pay
 
-- [ ] Expenses is one menu entry. Its tabs are "My expenses" and "My claims"; Finance, an Admin and the Owner also see "Everyone’s claims", open on "To pay" with its count, and "Everyone’s expenses". The totals show on the two "My" tabs only.
-- [ ] A filter on "Everyone’s claims" survives a visit to "Everyone’s expenses" and back; the "My" tabs drop it.
+- [ ] Expenses is one menu entry. Its tabs are "My expenses" and "My claims"; Finance, an Admin and the Owner also see "Everyone’s claims", open on "To pay" with one group per employee, and "Everyone’s expenses". The totals show on the two "My" tabs only.
+- [ ] Both "Everyone’s" tabs have the same Filter, Group, Sort, Columns and "⋯" as My expenses. A filter on "Everyone’s claims" survives a visit to "Everyone’s expenses" and back, and never shows on "My claims".
 - [ ] On a phone the tabs stay on one line, the row scrolls, and an address with `?tab=everyones-expenses` opens with that tab in sight. It stays in sight when the phone turns, and End on the keyboard shows the last tab whole.
 - [ ] On a phone, scroll down Everyone’s expenses, open one and go back: the list is where you left it, not back up at the tabs.
-- [ ] As the employee, `/expenses?tab=everyones-claims` shows My expenses on "Not claimed" even with a `view` or `after` in the address, and `/management/expenses` says the page can't be found.
+- [ ] As the employee, `/expenses?tab=everyones-claims` shows My expenses on "Not claimed" even with a `view` in the address, and `/management/expenses` says the page can't be found.
 - [ ] As Finance, the old address `/management/expenses?view=paid` opens "Everyone’s claims" on "Paid", `/management/expenses?tab=expenses` opens "Everyone’s expenses", and Back doesn't return to the old address.
 - [ ] "Mark paid" by bank transfer is refused for someone without bank details and says what to do; Payroll with a reference goes through.
 - [ ] With the bank details grant removed from the Finance profile, "Paid to" says "You can’t see this" and "Mark paid" by bank transfer says they can't see the person's bank details; Payroll goes through.
 - [ ] The person's own claim under "To pay" says they have no bank details and links to their profile; once added, the notice is gone. Nobody else sees it.
 - [ ] The paid claim shows "Paid" for its total, the date, method and reference; the employee's "Paid" total grows.
-- [ ] Both CSV files under "Export" hold the reference. Offline, the export says there was no answer. A merchant or claim name that starts with "=" shows as text in a spreadsheet.
+- [ ] "Export CSV" (one row per claim) and "One row per line" both hold the payment reference. Offline, the export says there was no answer. A merchant or claim name that starts with "=" shows as text in a spreadsheet.
 - [ ] Every expense, claim and payment day shows its year, such as "16 Dec 2026".
 - [ ] With more than 50 claims picked, "Mark paid" says beside its buttons that 50 is the most at a time, on a phone too.
 - [ ] The "paid" email ends "by bank transfer" or "through payroll"; for another method it gives only the day.
 - [ ] Removing someone from People says how many of their claims aren't paid yet; with none, it says nothing.
 - [ ] With two people who may pay, "Mark paid" on your own claim is off and names who can pay it; picked with others, the payment is refused and names your claim. With nobody else who may pay, you can pay it.
 - [ ] Undo paid puts the claim back under "To pay".
-- [ ] With more than 200 rows, To pay keeps "Next page" and "First page" for page-specific selection. All, Paid and "Everyone’s expenses" append rows on scroll. Changing a filter starts again at the first page.
-- [ ] Paying every claim of a later page shows the first page. Pressing Back while the payment runs leaves you where you went.
-- [ ] On a phone, All, Paid and "Everyone’s expenses" show the employee's name under each row.
+- [ ] Every list appends rows on scroll, To pay with claims ticked too. Changing a filter starts again at the top.
+- [ ] Paying ticked claims takes them out of To pay and empties the bar. Pressing Back while the payment runs leaves you where you went.
+- [ ] On a phone, the views are one menu, the tools are icons, and every row of "Everyone’s claims" and "Everyone’s expenses" names the employee, by its group heading under To pay.
 
 ## Settings
 
@@ -119,7 +121,7 @@ Needs a Google Maps key saved as in [Google Maps settings](google-maps-settings.
 
 Give two people bank details and leave one without. Submit and approve a claim for each.
 
-- [ ] "Export" offers "One row per claim", "One row per line", "Export in another format…" and "Past exports". An employee without the Finance profile has no such menu.
+- [ ] "⋯" on "Everyone’s claims" offers Export CSV, "Export in another format…" and "Past exports"; the formats include "One row per line". On "My claims" an employee without the Finance profile has only Export CSV.
 - [ ] With claims ticked, "Export…" beside "Mark paid" exports only those.
 - [ ] Sage 50 with no codes set shows "Empty" cells and says which people, categories and VAT rates have no code and where to add each. "Download" still works.
 - [ ] A supplier code added on a person's page, a ledger code in Categories and a tax code in Settings › Expenses › Exports fill their cells in the next preview.
