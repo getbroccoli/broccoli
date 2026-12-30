@@ -37,10 +37,14 @@ export type AppRecordListProps = Pick<
   onRowsShown?: (ids: string[]) => void;
 };
 
+/** The app's record list and how to have every one on screen read again. */
+export type AppRecordLists = {
+  draw: (props: AppRecordListProps) => ReactNode;
+  readAgain: () => void;
+};
+
 /** Provides the app's record list, so a module's own screen shows the same one as an app page. */
-export const AppRecordListProvider = createContext<
-  ((props: AppRecordListProps) => ReactNode) | null
->(null);
+export const AppRecordListProvider = createContext<AppRecordLists | null>(null);
 
 /**
  * The record list of app pages, for a module's own screen: its saved views, filters, groups, sort,
@@ -48,7 +52,19 @@ export const AppRecordListProvider = createContext<
  * `view`, `chips`, `q`, `sort`, `columns`, `group` and `folded` through.
  */
 export function AppRecordList(props: AppRecordListProps) {
-  const drawList = use(AppRecordListProvider);
-  if (!drawList) throw new Error("A record list shows inside the app's record list provider");
-  return drawList(props);
+  return useAppRecordLists().draw(props);
+}
+
+/**
+ * Has the record lists on screen read their rows again. Call it after your own save made over a
+ * list, such as from a dialog: other tabs hear of the save, the tab that made it does not.
+ */
+export function useReadRecordListsAgain(): () => void {
+  return useAppRecordLists().readAgain;
+}
+
+function useAppRecordLists(): AppRecordLists {
+  const lists = use(AppRecordListProvider);
+  if (!lists) throw new Error("A record list shows inside the app's record list provider");
+  return lists;
 }

@@ -38,7 +38,13 @@ export type AppRecordListProps = Pick<RecordListProps, "recordType" | "columns" 
 };
 
 // @public
-export const AppRecordListProvider: Context<((props: AppRecordListProps) => ReactNode) | null>;
+export const AppRecordListProvider: Context<AppRecordLists | null>;
+
+// @public
+export type AppRecordLists = {
+    draw: (props: AppRecordListProps) => ReactNode;
+    readAgain: () => void;
+};
 
 // @public
 export function downloadExport(path: string, body?: object | Promise<object | null>): Promise<number | null>;
@@ -654,6 +660,9 @@ type StoredAttachment = {
     url: string;
     mimeType: string;
 };
+
+// @public
+export function useReadRecordListsAgain(): () => void;
 
 // @public
 export function useRecordAttachments(recordType: string, recordId: string, attachmentIds?: readonly string[]): {

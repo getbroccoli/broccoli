@@ -71,7 +71,7 @@ export function usePersonalListViews({
       const linked = search.group !== undefined || (!picked && search.chips !== undefined);
       const saves = !linked && (picked || state.openTab?.row);
       const change = saves ? navigation.changeSearch : navigation.showSearch;
-      change({ group: state.enabled ? "" : undefined, folded: undefined });
+      change({ group: state.enabled ? "" : state.query.noGroup, folded: undefined });
     },
     ...navigation,
     duplicateView,

@@ -9,7 +9,7 @@ import { createRoot } from "react-dom/client";
 
 import { createApolloClient, forgetSession, LiveTables } from "./apollo";
 import { forgetAppPagesOnRecordChange } from "./features/appPages";
-import { drawAppRecordList } from "./features/pageView";
+import { appRecordLists } from "./features/pageView";
 import { useRecordImportSheet } from "./features/recordImport";
 import { useTaskActions } from "./features/tasks";
 import { loadPackagedWebModules, removeLeftOutStylesheets } from "./modulePackages";
@@ -81,7 +81,7 @@ createRoot(rootElement).render(
       {/* A module's task decision runs the app's own mark-done, one run per decision shown. */}
       <TaskActionsProvider value={useTaskActions}>
         <RecordImportSheetProvider value={useRecordImportSheet}>
-          <AppRecordListProvider value={drawAppRecordList}>
+          <AppRecordListProvider value={appRecordLists}>
             <LiveTables>
               <RouterProvider router={router} />
             </LiveTables>
