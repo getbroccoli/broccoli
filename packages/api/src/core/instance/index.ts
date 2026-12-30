@@ -2,6 +2,7 @@
 export {
   createActingAsService,
   createAiSettingsService,
+  createDrivingDistanceService,
   createExternalAgentChoiceService,
   createInstanceService,
   createMailSettingsService,
@@ -33,6 +34,7 @@ export type {
   DemoStart,
   SetupDemo,
   AiSettingsService,
+  DrivingDistanceService,
   OriginalFileReader,
   ReceiptReadingSettings,
   InstanceMailer,

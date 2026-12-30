@@ -81,6 +81,7 @@ export {
   type MileageQuote,
   type MileageQuoteInput,
   type MileageVehicle,
+  milesFromMetres,
   milesText,
   parseMilesTenths,
   type QuotedMileageLine,

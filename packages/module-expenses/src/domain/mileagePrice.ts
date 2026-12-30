@@ -181,6 +181,13 @@ export function milesText(tenths: number): string {
   return `${whole}.${fraction}`;
 }
 
+const METRES_PER_MILE = 1609.344;
+
+/** Metres as miles with one decimal, such as 68076 → "42.3". */
+export function milesFromMetres(metres: number): string {
+  return milesText(Math.round((metres / METRES_PER_MILE) * 10));
+}
+
 /** A numeric miles value as tenths. "9880.0" is 98800. */
 export function tenthsOf(value: string): number {
   const [whole = "0", fraction = ""] = value.split(".");

@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.2.34
+
+### Added
+
+- The `@getbroccoli/sdk/drivingDistances` subpath with the `DrivingDistances` handle. `between(ctx, { from, to })` asks Google Maps for the driving distance between two addresses in metres, or answers which address it couldn't find, that no route exists, or that it is unavailable. `available(ctx)` says whether the workspace can look distances up.
+
+### Changed
+
+- None.
+
+### What to change in your module
+
+- Nothing, unless the module shows driving distances. Then take `drivingDistances` from `create` and set `"sdk": "^0.2.34"`. Google's terms don't allow keeping an answer: show it, and never store or cache it.
+
 ## 0.2.33
 
 ### Added

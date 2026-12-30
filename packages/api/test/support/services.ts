@@ -32,6 +32,7 @@ import { createImportServices } from "../../src/modules/imports";
 import { createExternalAgentServices } from "../../src/modules/externalAgents";
 import { createSlackConnectionService } from "../../src/modules/slack";
 import { fakeMail } from "./fakeMail";
+import { testDeployment } from "./testDeployment";
 import { TEST_SECRET_BOX } from "./testSecretBox";
 import type { ModuleTestParts } from "./moduleTestParts";
 import { demoFillService } from "./demoFillService";
@@ -76,25 +77,7 @@ export function aiSettings(
     transact: testTransactor(orm),
     secretBox,
     dataDir,
-    deployment:
-      mode === "managed"
-        ? {
-            mode,
-            instanceId: "test-instance",
-            accountsOrigin: "https://accounts.example.com",
-            mailRelayUrl: "http://127.0.0.1:9",
-          }
-        : mode === "sandbox"
-          ? {
-              mode,
-              sandboxId: "test-sandbox",
-              runId: "test-run",
-              readoutToken: "test-readout",
-              name: "Test sandbox",
-              release: "1.0",
-              slot: "AGENT",
-            }
-          : { mode },
+    deployment: testDeployment(mode),
     broccoliAiUrl: mode === "sandbox" ? null : url,
     openRouter: { url, key: environmentKey },
   });

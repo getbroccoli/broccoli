@@ -102,6 +102,8 @@ export interface ModuleCreateDependencies extends ModuleDependencies {
     // (undocumented)
     decisions: Decisions;
     // (undocumented)
+    drivingDistances: DrivingDistances;
+    // (undocumented)
     employees: Employees;
     // (undocumented)
     exchangeRates: ExchangeRates;

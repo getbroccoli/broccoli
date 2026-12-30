@@ -267,6 +267,13 @@ query ExpenseReceiptHighlights($id: ID!) {
   expense(id: $id) {
     id
     kind
+    mileage {
+      origin
+      destination
+      returnJourney
+      miles
+      vehicle
+    }
     receiptHighlights {
       field
       attachmentId
@@ -523,6 +530,7 @@ query ExpenseSettings {
     }
     foreignRateTolerancePercent
     ratesAvailable
+    drivingDistanceAvailable
   }
 }
 
@@ -638,6 +646,13 @@ query MileageQuote($input: MileageQuoteInput!) {
         ...ExpenseMoneyParts @unmask
       }
     }
+  }
+}
+
+query MileageDistance($origin: String!, $destination: String!) {
+  mileageDistance(origin: $origin, destination: $destination) {
+    status
+    miles
   }
 }
 

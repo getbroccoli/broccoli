@@ -143,6 +143,7 @@ export {
 export { bankAccountService } from "./bankAccountService";
 export { permissionCheckService, permissionProfileService } from "./permissionProfileService";
 export { permissionsModule } from "../../src/modules/permissions";
+export { drivingDistances } from "./drivingDistanceService";
 export { listViewService, type EmployeeServices } from "./services";
 export type { ModuleTestParts } from "./moduleTestParts";
 export { systemService } from "./systemService";
@@ -220,6 +221,7 @@ export { workingPatternService } from "./workingPatternService";
 export { notificationFlow } from "./notifications";
 export { moduleEmailTemplates } from "../../src/core/notifications";
 export { fakeMail } from "./fakeMail";
+export { GOOGLE_FOUND, googleRefusal, startFakeGoogleMaps } from "./fakeGoogleMaps";
 export { startFakeResend } from "./fakeResend";
 export { startFakeMailRelay } from "./fakeMailRelay";
 

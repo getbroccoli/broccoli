@@ -87,6 +87,7 @@ async function composedModule(databaseUrl: string, orm: Orm) {
       broccoliAiUrl: null,
       openRouter: { url: "https://example.com", key: null },
       resendApiUrl: "https://example.com",
+      googleRoutesUrl: "https://example.com",
     },
   );
   return { ...given!, transact };

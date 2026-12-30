@@ -16,7 +16,7 @@ it("groups an owner's settings, with the modules from A to Z before Manage modul
       "Fields & labels": ["Custom fields", "Labels"],
       Documents: ["Documents"],
       Processes: ["Processes"],
-      Workspace: ["General", "AI", "Email"],
+      Workspace: ["General", "AI", "Email", "Google Maps"],
       Permissions: ["Permissions"],
     },
     modules: {
@@ -79,6 +79,12 @@ it("hides Manage modules and Studio in a sandbox", () => {
 
   expect(paths).not.toContain("/settings/modules");
   expect(paths).not.toContain("/settings/studio");
+});
+
+it("hides the Google Maps key on a managed workspace", () => {
+  expect(settingsPathsOf(settingsMenuOf(OWNER, "MANAGED", [], []))).not.toContain(
+    "/settings/google-maps",
+  );
 });
 
 it("opens an entry on each of its tabs and on the items under them", () => {

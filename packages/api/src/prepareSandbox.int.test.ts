@@ -73,6 +73,7 @@ test("a live copy fills only the package whose journal is new to the copy", asyn
       broccoliAiUrl: null,
       openRouter: { url: "https://example.com", key: null },
       resendApiUrl: "https://example.com",
+      googleRoutesUrl: "https://example.com",
     },
   );
   await database.migrate(build.migrations);

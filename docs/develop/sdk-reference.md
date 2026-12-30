@@ -31,6 +31,7 @@ The reports follow the newest Broccoli. For the exact types of the version you i
 - [`@getbroccoli/sdk/dates`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.dates.api.md): calendar dates and working days.
 - [`@getbroccoli/sdk/money`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.money.api.md): amounts and currencies, without rounding surprises.
 - [`@getbroccoli/sdk/exchangeRates`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.exchangeRates.api.md): the European Central Bank's daily exchange rates, and exact conversion with a rate.
+- [`@getbroccoli/sdk/drivingDistances`](https://github.com/getbroccoli/broccoli/blob/main/packages/sdk/reports/sdk.drivingDistances.api.md): Google Maps driving distances between two addresses, to show and never to store.
 
 ### People and permissions
 

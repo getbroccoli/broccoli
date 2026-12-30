@@ -5,6 +5,10 @@ export {
   type OriginalFileReader,
   type ReceiptReadingSettings,
 } from "./aiSettingsService";
+export {
+  createDrivingDistanceService,
+  type DrivingDistanceService,
+} from "./drivingDistanceService";
 export { createExternalAgentChoiceService } from "./externalAgentChoiceService";
 export { readInstanceCredential } from "./instanceCredential";
 export { createInstanceService } from "./instanceService";

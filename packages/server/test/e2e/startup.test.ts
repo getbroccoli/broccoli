@@ -206,6 +206,7 @@ it("rejects startup and releases the pool and lock when Example migrations fail"
         brandLookupUrl: null,
         broccoliAiUrl: unusedUrl,
         resendApiUrl: unusedUrl,
+        googleRoutesUrl: unusedUrl,
         openRouter: { url: unusedUrl, key: null },
         slack: { apiUrl: unusedUrl, relayUrl: unusedUrl },
       });

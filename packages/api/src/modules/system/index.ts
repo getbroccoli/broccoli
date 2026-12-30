@@ -6,6 +6,7 @@ import type { ProfileDefinitions } from "@getbroccoli/sdk/security";
 import type { Mode } from "../../core/env";
 import type {
   AiSettingsService,
+  DrivingDistanceService,
   MailSettingsService,
   PasswordResetEmailService,
 } from "../../core/instance";
@@ -31,13 +32,14 @@ export interface SystemDependencies
   /** Its job stores the European Central Bank's daily rates. */
   exchangeRates: Pick<ExchangeRatesService, "jobs">;
   mailSettings: MailSettingsService;
+  drivingDistances: DrivingDistanceService;
   /** The build's profiles, whose Owner operations hold every core and module one. */
   profiles: ProfileDefinitions;
   /** Its job sends the email of a password reset. */
   passwordResetEmail: Pick<PasswordResetEmailService, "jobs">;
 }
 
-/** Platform-level API fields that belong to no business module: setup, the user, AI and mail. */
+/** Platform-level API fields that belong to no business module: setup, the user, AI, mail and Google Maps. */
 export function systemModule(dependencies: SystemDependencies): BuiltInModuleManifest {
   return {
     name: "system",

@@ -133,7 +133,8 @@ test("a live copy keeps the instance but clears its credentials", async ({
     update instance set setup_token_hash = 'sample-setup', setup_expires_at = ${expires},
       encrypted_instance_credential = 'sample-instance',
       encrypted_broccoli_ai_token = 'sample-broccoli-ai',
-      encrypted_openrouter_key = 'sample-openrouter', encrypted_mail_secret = 'sample-mail'
+      encrypted_openrouter_key = 'sample-openrouter', encrypted_mail_secret = 'sample-mail',
+      encrypted_google_maps_key = 'sample-google-maps'
   `);
 
   await liveDatabaseCopy(databaseUrl)!({ targetUrl, signal: new AbortController().signal });
@@ -143,7 +144,7 @@ test("a live copy keeps the instance but clears its credentials", async ({
       targetUrl,
       `
     select setup_token_hash, encrypted_instance_credential, encrypted_broccoli_ai_token,
-           encrypted_openrouter_key, encrypted_mail_secret
+           encrypted_openrouter_key, encrypted_mail_secret, encrypted_google_maps_key
     from instance
   `,
     ),
@@ -154,6 +155,7 @@ test("a live copy keeps the instance but clears its credentials", async ({
       encrypted_broccoli_ai_token: null,
       encrypted_openrouter_key: null,
       encrypted_mail_secret: null,
+      encrypted_google_maps_key: null,
     },
   ]);
 });

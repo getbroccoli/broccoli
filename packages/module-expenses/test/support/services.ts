@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { BankAccounts } from "@getbroccoli/sdk/bankAccounts";
 import type { BeforeCommitHandler, Orm } from "@getbroccoli/sdk/db";
 import { parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import type { DrivingDistances } from "@getbroccoli/sdk/drivingDistances";
 import type { Files } from "@getbroccoli/sdk/files";
 import type { Notice, Notifications } from "@getbroccoli/sdk/notifications";
 import {
@@ -45,6 +46,11 @@ import {
 } from "../../src/app";
 
 const noBankAccounts: BankAccounts = { read: () => Promise.resolve(new Map()) };
+
+const noDrivingDistances: DrivingDistances = {
+  available: () => Promise.resolve(false),
+  between: () => Promise.resolve({ status: "unavailable" }),
+};
 
 const noReceiptReading: Files = {
   readReceipt: () => Promise.resolve(false),
@@ -100,6 +106,7 @@ export function expensesServices(
     bankAccounts,
     notifications,
     files,
+    drivingDistances: noDrivingDistances,
     exchangeRates: createExchangeRatesService({
       orm,
       logger: createLogger("silent"),

@@ -43,6 +43,7 @@ export const LIVE_COPY_SECRETS = {
     "instance.encrypted_broccoli_ai_token",
     "instance.encrypted_openrouter_key",
     "instance.encrypted_mail_secret",
+    "instance.encrypted_google_maps_key",
   ],
   /** Columns that match the pattern but hold no secret, each with its reason. */
   allowed: {} as Record<string, string>,

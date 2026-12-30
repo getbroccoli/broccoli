@@ -22,6 +22,7 @@ export function travelResolvers(expenses: ExpenseService): {
   ExpensesMutations: ExpensesMutationsResolvers;
   types: Pick<
     Resolvers,
+    | "MileageDistance"
     | "MileageJourney"
     | "MileageQuoteLine"
     | "MileageRate"
@@ -36,6 +37,8 @@ export function travelResolvers(expenses: ExpenseService): {
     Query: {
       mileageQuote: (_parent, { input }, context) =>
         expenses.mileageQuote(context.getActor(), quoteInput(input)),
+      mileageDistance: (_parent, input, context) =>
+        expenses.mileageDistance(context.getActor(), input),
       mileageRates: (_parent, _args, context) => expenses.listMileageRates(context.getActor()),
       perDiemQuote: (_parent, { input, expenseId }, context) =>
         expenses.perDiemQuote(context.getActor(), { ...perDiemInput(input), expenseId }),
@@ -107,6 +110,9 @@ export function travelResolvers(expenses: ExpenseService): {
         ),
     },
     types: {
+      MileageDistance: {
+        status: ({ status }) => toEnum(status),
+      },
       MileageJourney: {
         vehicle: ({ vehicle }) => toEnum(vehicle),
       },

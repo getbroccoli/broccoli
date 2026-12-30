@@ -11,6 +11,7 @@ import {
   createInstanceService,
   type AiConfig,
   type AiSettingsService,
+  type DrivingDistanceService,
   type MailConfig,
   type MailSettingsService,
 } from "../../../core/instance";
@@ -99,6 +100,7 @@ export function createResolvers(
     sandbox,
     aiSettings,
     mailSettings,
+    drivingDistances,
     profiles,
   }: {
     orm: Orm;
@@ -110,6 +112,10 @@ export function createResolvers(
       "read" | "save" | "readReceiptReading" | "suggestsReceiptReading" | "setReceiptReading"
     >;
     mailSettings: Pick<MailSettingsService, "read" | "save" | "sendTestEmail">;
+    drivingDistances: Pick<
+      DrivingDistanceService,
+      "readGoogleMaps" | "saveGoogleMapsKey" | "removeGoogleMapsKey"
+    >;
     /** The build's profiles; Owner's operations hold every core and module one. */
     profiles: ProfileDefinitions;
   },
@@ -148,6 +154,10 @@ export function createResolvers(
         toGraphql(await aiSettings.read(context.getActor()), mode),
       mail: async (_parent, _args, context) =>
         toMailGraphql(await mailSettings.read(context.getActor())),
+      googleMaps: async (_parent, _args, context) => {
+        const googleMaps = await drivingDistances.readGoogleMaps(context.getActor());
+        return googleMaps && { id: "googleMaps", ...googleMaps };
+      },
     },
     User: {
       hasPassword: (user, _args, context) => {
@@ -209,6 +219,18 @@ export function createResolvers(
           await mailSettings.sendTestEmail(actor);
           return { setup: await readSetup(actor) };
         }, ["UNAVAILABLE", "CONFLICT"]),
+      saveGoogleMapsKey: (_parent, { key }, context) =>
+        mutationPayload<ResolversTypes["SetupSaveGoogleMapsKeyPayload"]>(async () => {
+          const actor = context.getActor();
+          await drivingDistances.saveGoogleMapsKey(actor, key);
+          return { setup: await readSetup(actor) };
+        }, ["INVALID_INPUT", "UNAVAILABLE", "CONFLICT"]),
+      removeGoogleMapsKey: (_parent, _args, context) =>
+        mutationPayload<ResolversTypes["SetupRemoveGoogleMapsKeyPayload"]>(async () => {
+          const actor = context.getActor();
+          await drivingDistances.removeGoogleMapsKey(actor);
+          return { setup: await readSetup(actor) };
+        }, ["CONFLICT"]),
       setReceiptReading: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["AiSetReceiptReadingPayload"]>(async () => {
           const actor = context.getActor();

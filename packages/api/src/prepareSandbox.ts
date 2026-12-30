@@ -209,6 +209,7 @@ function sandboxSettings(release: string, modules: readonly OptionalModule[]): M
     openRouter: { url: UNREACHED, key: null },
     broccoliAiUrl: null,
     resendApiUrl: UNREACHED,
+    googleRoutesUrl: UNREACHED,
     modules: [...modules],
     release,
   };

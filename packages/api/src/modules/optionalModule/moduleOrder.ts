@@ -25,6 +25,7 @@ const otherHandles = {
   jobs: true,
   files: true,
   exchangeRates: true,
+  drivingDistances: true,
   decisions: true,
   companyCurrency: true,
   bankAccounts: true,

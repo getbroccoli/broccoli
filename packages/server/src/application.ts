@@ -125,6 +125,7 @@ export async function startApplication(entryUrl: string) {
       openRouter: { url: "https://openrouter.ai/api", key: env.openRouterKey },
       broccoliAiUrl: env.broccoliAiUrl,
       resendApiUrl: "https://api.resend.com",
+      googleRoutesUrl: "https://routes.googleapis.com",
       modules: loaded.modules,
       catalogue: loaded.catalogue,
       sandboxes: sandboxSlots?.sandboxes(core),
