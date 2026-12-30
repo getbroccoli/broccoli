@@ -112,7 +112,8 @@ export function ExpenseEditor({
         onChange={change}
         categories={data.expenseCategories}
         currency={currency ?? data.expenseCurrency}
-        disabled={!!lockedReason || saving}
+        locked={!!lockedReason}
+        saving={saving}
         showVat={data.expenseSettings.vatRegistered}
       />
       {lockedReason && <p className="text-sm text-muted-foreground">{lockedReason}</p>}

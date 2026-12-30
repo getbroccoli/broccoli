@@ -1,3 +1,4 @@
+import { cn } from "@getbroccoli/web-sdk/ui";
 import type { ReactNode } from "react";
 
 import { t } from "../i18n";
@@ -7,7 +8,7 @@ type Props = {
   back: ReactNode;
   title: string;
   subtitle?: ReactNode;
-  /** What is said under the subtitle, such as whether changes are saved. */
+  /** What is said under the header, such as whether changes are saved. */
   note?: ReactNode;
   /** The buttons at the header's right, such as Delete and Claim. */
   actions?: ReactNode;
@@ -39,7 +40,7 @@ export function ExpenseLayoutHeader({
   return (
     <>
       {back}
-      <header className="flex flex-wrap items-start justify-between gap-3 pb-6">
+      <header className={cn("flex flex-wrap items-start justify-between gap-3", !note && "pb-6")}>
         <title>{`${title} · ${t("app.name")}`}</title>
         <div className="flex min-w-0 flex-col gap-1">
           <h1
@@ -49,10 +50,10 @@ export function ExpenseLayoutHeader({
             {title}
           </h1>
           {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
-          {note}
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </header>
+      {note}
     </>
   );
 }

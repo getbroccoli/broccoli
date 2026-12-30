@@ -6,6 +6,7 @@ import {
   autosaveOf,
   type AutosaveRules,
   autosaveStatus,
+  changedFields,
   keepsOnLeaving,
   mergeFields,
   nextAutosave,
@@ -200,10 +201,18 @@ describe("autosaveStatus", () => {
     expect(autosaveStatus(state, rules)).toBe("idle");
   });
 
-  it("is idle while text is being typed", () => {
+  it("is unsaved while text is being typed", () => {
     const state = after({ type: "changed", values: { ...STORED, place: "" } });
 
-    expect(autosaveStatus(state, rules)).toBe("idle");
+    expect(autosaveStatus(state, rules)).toBe("unsaved");
+  });
+});
+
+describe("changedFields", () => {
+  it("names only the fields that differ, lists compared by what they hold", () => {
+    const stored = { place: "Leeds", note: "", people: ["Maya"] };
+
+    expect(changedFields({ place: "York", note: "", people: ["Maya"] }, stored)).toEqual(["place"]);
   });
 });
 

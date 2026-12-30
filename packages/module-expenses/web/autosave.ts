@@ -38,7 +38,7 @@ export type AutosaveEvent<V> =
   /** The record was read again, such as after its receipt was read. */
   | { type: "refetched"; stored: V };
 
-export type AutosaveStatus = "idle" | "saving" | "saved" | "refused" | "incomplete";
+export type AutosaveStatus = "idle" | "unsaved" | "saving" | "saved" | "refused" | "incomplete";
 
 export function autosaveOf<V>(stored: V): Autosave<V> {
   return {
@@ -92,7 +92,8 @@ export function autosaveStatus<V>(state: Autosave<V>, rules: AutosaveRules<V>): 
   if (state.sending) return "saving";
   if (state.refused) return isExplained(state.refused, rules) ? "incomplete" : "refused";
   if (state.waiting && isHeldBack(state, rules)) return "incomplete";
-  return state.everSaved && !hasUnsaved(state) ? "saved" : "idle";
+  if (hasUnsaved(state)) return "unsaved";
+  return state.everSaved ? "saved" : "idle";
 }
 
 /** What to say under each field: what holds a save back or, once one was refused, all that is wrong. */
@@ -117,10 +118,13 @@ export function keepsOnLeaving<V>(state: Autosave<V>, rules: AutosaveRules<V>): 
 
 /** The server's values, except each field that `local` changed since `base`. */
 export function mergeFields<V extends object>(local: V, base: V, server: V): V {
-  const changed = (Object.keys(local) as (keyof V)[]).filter(
-    (field) => !same(local[field], base[field]),
-  );
+  const changed = changedFields(local, base);
   return { ...server, ...Object.fromEntries(changed.map((field) => [field, local[field]])) };
+}
+
+/** The fields of `values` that differ from `base`. */
+export function changedFields<V extends object>(values: V, base: V): (keyof V)[] {
+  return (Object.keys(values) as (keyof V)[]).filter((field) => !same(values[field], base[field]));
 }
 
 function sendWaiting<V>(state: Autosave<V>, rules: AutosaveRules<V>): Autosave<V> {

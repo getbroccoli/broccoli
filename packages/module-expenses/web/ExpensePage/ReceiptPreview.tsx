@@ -4,7 +4,7 @@ import { type FocusEvent, useEffect, useRef, useState } from "react";
 import type { ExpensePartsFragment } from "../__generated__/graphql";
 import { t } from "../i18n";
 
-import { boxNameOf, type ReceiptBoxName, strongBox } from "./receiptBoxes";
+import { boxNameOf, type ReceiptBoxName } from "./receiptBoxes";
 
 type Highlight = ExpensePartsFragment["receiptHighlights"][number];
 
@@ -28,19 +28,15 @@ export function ReceiptPreview({ expenseId, highlights, focused, boxFields }: Pr
   const held = highlights
     .map((highlight) => ({ ...highlight, name: boxNameOf(highlight) }))
     .filter(({ name }) => boxFields?.includes(name) ?? true);
-  const strong = strongBox(
-    focused,
-    held.map(({ name }) => name),
-  );
   useEffect(() => {
     const pane = scroller.current;
-    const box = pane?.querySelector(`[data-box="${strong}"]`);
+    const box = pane?.querySelector(`[data-box="${focused}"]`);
     if (!pane || !box) return;
     // Scroll only the preview: scrollIntoView would also scroll the dialog or page off the field.
     const [inner, outer] = [box.getBoundingClientRect(), pane.getBoundingClientRect()];
     if (inner.top < outer.top) pane.scrollTop += inner.top - outer.top;
     else if (inner.bottom > outer.bottom) pane.scrollTop += inner.bottom - outer.bottom;
-  }, [strong]);
+  }, [focused]);
   const shown = attachments.filter(previewable);
   const file =
     shown.find(({ id }) => highlights.some(({ attachmentId }) => attachmentId === id)) ??
@@ -86,7 +82,7 @@ export function ReceiptPreview({ expenseId, highlights, focused, boxFields }: Pr
               height={height}
               vectorEffect="non-scaling-stroke"
               className={
-                name === strong
+                name === focused
                   ? "fill-primary/25 stroke-primary stroke-2"
                   : "fill-primary/10 stroke-primary/60 stroke-1"
               }

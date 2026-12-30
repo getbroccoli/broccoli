@@ -3,7 +3,7 @@ import { useViewer } from "@getbroccoli/web-sdk/people";
 import { RecordAttachments, useRecordAttachments } from "@getbroccoli/web-sdk/records";
 import { useParams } from "@getbroccoli/web-sdk/router";
 import { companyToday } from "@getbroccoli/web-sdk/terms";
-import { DiscardPrompt, Skeleton } from "@getbroccoli/web-sdk/ui";
+import { Skeleton } from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -25,6 +25,7 @@ import { NotFound } from "../NotFound";
 import { loadFailedNotice } from "../tableNotes";
 import { SameReceiptChips } from "../SameReceiptChips";
 import { SaveNote } from "../SaveNote";
+import { UnsavedPrompt } from "../UnsavedPrompt";
 import { useAutosave } from "../useAutosave";
 import { WarningChips } from "../WarningChips";
 
@@ -91,6 +92,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
   const locked = lockedReason(expense, useViewer().employee?.id);
   const autosave = useAutosave({
     stored: valuesOf(expense, "", expense.currency),
+    expense,
     rules: receiptAutosave(expense.currency, companyToday()),
     save: async (values) => {
       const input = { id: expense.id, ...inputOf(values) };
@@ -151,7 +153,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
         </div>
       }
     >
-      <DiscardPrompt unsaved={autosave.unsaved} saving={autosave.keepsOnLeaving} />
+      <UnsavedPrompt save={autosave} />
       <ReceiptReadNotice expense={expense} className="mb-6" />
       {(chips.length > 0 || expense.sameReceipts.length > 0) && (
         <div className="mb-6">
@@ -160,7 +162,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
         </div>
       )}
       {form.data ? (
-        <div onFocusCapture={onFocusCapture} {...autosave.fieldEvents}>
+        <div onFocusCapture={onFocusCapture} className="**:scroll-mt-12" {...autosave.fieldEvents}>
           <FieldProblems value={autosave.problems}>
             <ExpenseFields
               values={autosave.values}
@@ -171,7 +173,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
               onChange={autosave.change}
               categories={form.data.expenseCategories}
               currency={expense.currency}
-              disabled={!!locked}
+              locked={!!locked}
               showVat={form.data.expenseSettings.vatRegistered}
             />
           </FieldProblems>

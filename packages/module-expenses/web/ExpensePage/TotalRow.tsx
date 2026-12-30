@@ -1,4 +1,5 @@
 import { Input } from "@getbroccoli/web-sdk/ui";
+import type { ReactNode } from "react";
 
 import type { ExpenseCategoryPartsFragment } from "../__generated__/graphql";
 import { useFieldProblem } from "../fieldProblem";
@@ -19,7 +20,8 @@ type Props = {
   currency: string;
   disabled: boolean;
   fromReceipt: string | null;
-  mismatch: string | null;
+  /** The warning that the receipt has another total. */
+  mismatch: ReactNode;
 };
 
 /** What an unsplit expense in the company's currency cost, with the ways to split or convert it. */
@@ -50,7 +52,7 @@ export function TotalRow({
       {problem.note}
       <Mark text={fromReceipt} />
       <Note text={paysUpToLimit(line, categories) ? t("expense.totalHint") : null} />
-      <Note text={mismatch} />
+      {mismatch}
       {!disabled && (
         <div className="flex flex-wrap gap-2">
           <SplitButton

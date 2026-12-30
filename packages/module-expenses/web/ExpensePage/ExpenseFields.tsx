@@ -1,6 +1,6 @@
 import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { companyToday } from "@getbroccoli/web-sdk/terms";
-import { Button, DatePicker, Input } from "@getbroccoli/web-sdk/ui";
+import { Button, DatePicker, Input, Notice } from "@getbroccoli/web-sdk/ui";
 import { CheckCircle } from "@phosphor-icons/react";
 
 import type {
@@ -15,9 +15,9 @@ import { LimitNotice } from "../LimitNotice";
 
 import { CategorySelect } from "./CategorySelect";
 import { type ExpenseValues, type LineValues, NEW_LINE, withoutSplit } from "./expenseValues";
-import { Mark, Note } from "./ReceiptMark";
+import { Mark } from "./ReceiptMark";
 import { lineBoxNames } from "./receiptBoxes";
-import { receiptNotes } from "./receiptMarks";
+import { NO_MARKS, receiptNotes } from "./receiptMarks";
 import { ForeignButton } from "./ForeignButton";
 import { ForeignSpend } from "./ForeignSpend";
 import { LinesEditor } from "./LinesEditor";
@@ -36,7 +36,9 @@ type Props = {
   onChange: (values: ExpenseValues) => void;
   categories: readonly ExpenseCategoryPartsFragment[];
   currency: string;
-  disabled: boolean;
+  /** Whether the expense can't change any more, so nothing asks for a change. */
+  locked: boolean;
+  saving?: boolean;
   /** Off when the company is not VAT registered. */
   showVat?: boolean;
   /** What a category limit leaves of the saved expense. */
@@ -52,15 +54,32 @@ export function ExpenseFields({
   onChange,
   categories,
   currency,
-  disabled,
+  locked,
+  saving = false,
   showVat = true,
   limitCut = null,
 }: Props) {
+  const disabled = locked || saving;
   const line = values.lines[0] ?? NEW_LINE;
   const moneyCurrency = values.foreign?.currency ?? currency;
   const set = (change: Partial<ExpenseValues>) => onChange({ ...values, ...change });
   const setLine = (change: Partial<LineValues>) => set({ lines: [{ ...line, ...change }] });
-  const notes = receiptNotes(values, baseline, marks, receiptTotal, moneyCurrency);
+  const notes = {
+    ...receiptNotes(values, baseline, marks, receiptTotal, moneyCurrency),
+    ...(locked && NO_MARKS),
+  };
+  const mismatch = notes.mismatch && <MismatchNotice text={notes.mismatch} locked={locked} />;
+  const foreign = values.foreign && (
+    <>
+      <ForeignSpend
+        values={values}
+        onChange={onChange}
+        companyCurrency={currency}
+        disabled={disabled}
+      />
+      <Mark text={notes.currency} />
+    </>
+  );
   const problemOf = useFieldProblem();
   const [merchant, spendDate] = [problemOf("merchant"), problemOf("spendDate")];
   const category = problemOf("lines.0.category");
@@ -112,17 +131,11 @@ export function ExpenseFields({
             {category.note}
             <Mark text={notes.category} />
           </Row>
-          {values.foreign ? (
+          {foreign ? (
             <>
-              <ForeignSpend
-                values={values}
-                onChange={onChange}
-                companyCurrency={currency}
-                disabled={disabled}
-              />
-              <Mark text={notes.currency} />
+              {foreign}
               <Mark text={notes.total} />
-              <Note text={notes.mismatch} />
+              {mismatch}
               {!disabled && (
                 <SplitButton onClick={() => set({ split: true, lines: [line, NEW_LINE] })} />
               )}
@@ -136,7 +149,7 @@ export function ExpenseFields({
               currency={currency}
               disabled={disabled}
               fromReceipt={notes.total}
-              mismatch={notes.mismatch}
+              mismatch={mismatch}
             />
           )}
           {showVat && (
@@ -166,16 +179,8 @@ export function ExpenseFields({
       </Row>
       {values.split && (
         <section aria-labelledby="expense-lines" className="flex flex-col gap-2">
-          {values.foreign && (
-            <ForeignSpend
-              values={values}
-              onChange={onChange}
-              companyCurrency={currency}
-              disabled={disabled}
-            />
-          )}
-          {values.foreign && <Mark text={notes.currency} />}
-          <Note text={notes.mismatch} />
+          {foreign}
+          {mismatch}
           <div className="flex items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <h2 id="expense-lines" className="text-[15px] font-semibold">
@@ -194,17 +199,15 @@ export function ExpenseFields({
               </Button>
             )}
           </div>
-          <div data-receipt-field="TOTAL">
-            <LinesEditor
-              lines={values.lines}
-              boxNames={lineBoxNames(baseline, values)}
-              onChange={(lines) => set({ lines })}
-              categories={categories}
-              disabled={disabled}
-              sum={notes.sum}
-              showVat={showVat}
-            />
-          </div>
+          <LinesEditor
+            lines={values.lines}
+            boxNames={lineBoxNames(baseline, values)}
+            onChange={(lines) => set({ lines })}
+            categories={categories}
+            disabled={disabled}
+            sum={notes.sum}
+            showVat={showVat}
+          />
           {!disabled && !values.foreign && (
             <ForeignButton values={values} currency={currency} onChange={onChange} />
           )}
@@ -238,6 +241,15 @@ function VatRow({
       <Mark text={fromReceipt ? t("expense.fromReceiptVat") : null} />
       {vat && <p className="text-xs text-muted-foreground tabular-nums">{formatMoneyValue(vat)}</p>}
     </Row>
+  );
+}
+
+/** The warning that the receipt has another total, with what to do about it while the expense can change. */
+function MismatchNotice({ text, locked }: { text: string; locked: boolean }) {
+  return (
+    <Notice>
+      {text} {!locked && t("expense.receiptMismatchHint")}
+    </Notice>
   );
 }
 

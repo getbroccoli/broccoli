@@ -63,6 +63,18 @@ export function receiptBoxFieldsHeld(
   ];
 }
 
+/** No "From receipt" notes, for an expense nobody can correct any more. */
+export const NO_MARKS = {
+  description: null,
+  merchant: null,
+  date: null,
+  total: null,
+  category: null,
+  vat: false,
+  currency: null,
+  any: false,
+};
+
 /** The "From receipt" notes of the fields a reading filled and nobody changed since. */
 export function receiptNotes(
   values: ExpenseValues,

@@ -271,9 +271,7 @@ it("gives a per diem the category Per diem", () => {
 it("warns when the receipt total differs from the expense total", () => {
   expect(
     receiptMismatchText({ minor: "18000", currency: "GBP" }, { minor: "15000", currency: "GBP" }),
-  ).toBe(
-    "The receipt says £180.00, the total is £150.00. Split it if part is personal, or check the total.",
-  );
+  ).toBe("The receipt says £180.00, the total is £150.00.");
 });
 
 it.each([

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import { type LineValues, NEW_LINE, newValues } from "./expenseValues";
-import { boxNameOf, lineBoxNames, strongBox } from "./receiptBoxes";
+import { boxNameOf, lineBoxNames } from "./receiptBoxes";
 
 const TEA = line("Tea", "3.00");
 const CAKE = line("Cake", "4.50");
@@ -41,12 +41,6 @@ it("gives no line a box in another currency", () => {
   };
 
   expect(lineBoxNames(valuesWith(TEA), inEuros)).toEqual([null]);
-});
-
-it("makes the focused line's box stand out, or the total's when the line has none", () => {
-  const drawn = ["TOTAL", "ITEM:1"] as const;
-
-  expect([strongBox("ITEM:1", drawn), strongBox("ITEM:2", drawn)]).toEqual(["ITEM:1", "TOTAL"]);
 });
 
 function line(description: string, amount: string): LineValues {

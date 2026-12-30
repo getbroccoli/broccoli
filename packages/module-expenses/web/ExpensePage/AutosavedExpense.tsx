@@ -1,10 +1,10 @@
-import { DiscardPrompt } from "@getbroccoli/web-sdk/ui";
 import type { ReactNode } from "react";
 
 import type { ExpensePartsFragment } from "../__generated__/graphql";
 import { BackLink } from "../BackLink";
 import { FieldProblems } from "../fieldProblem";
 import { SaveNote } from "../SaveNote";
+import { UnsavedPrompt } from "../UnsavedPrompt";
 import type { useAutosave } from "../useAutosave";
 
 import { ExpenseActions } from "./ExpenseActions";
@@ -25,7 +25,7 @@ type Props = {
 export function AutosavedExpense({ expense, title, locked, autosave, children }: Props) {
   return (
     <>
-      <DiscardPrompt unsaved={autosave.unsaved} saving={autosave.keepsOnLeaving} />
+      <UnsavedPrompt save={autosave} />
       <ExpenseLayoutHeader
         back={<BackLink kind="expenses" employeeId={expense.employeeId} />}
         title={title}
@@ -37,7 +37,7 @@ export function AutosavedExpense({ expense, title, locked, autosave, children }:
           )
         }
       />
-      <div {...autosave.fieldEvents}>
+      <div className="**:scroll-mt-12" {...autosave.fieldEvents}>
         <FieldProblems value={autosave.problems}>{children}</FieldProblems>
       </div>
     </>

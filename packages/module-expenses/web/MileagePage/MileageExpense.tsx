@@ -22,6 +22,7 @@ export function MileageExpense({ expense }: Props) {
   const [update] = usePayloadMutation(UpdateMileageDocument);
   const locked = lockedReason(expense, useViewer().employee?.id);
   const autosave = useAutosave({
+    expense,
     stored: storedJourney(expense),
     rules: mileageAutosave,
     save: async (values) => {

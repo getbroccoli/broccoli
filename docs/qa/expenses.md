@@ -33,22 +33,23 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] A receipt whose items miss the printed total by a penny opens with one line for the total.
 - [ ] When the reading returns item places, an itemised image receipt has a box round each line's row on the photo. Click into a line: its box stands out and the preview scrolls to it. Change the line's category or VAT rate and the box stays; change its description or amount, or remove the line, and only that box goes. Repeat in New expense.
 - [ ] Two equal lines have a box each. A receipt in another currency keeps its line boxes after its rate changes. The manager's task shows the same boxes.
-- [ ] When the reading returns no item places, no line has a box and clicking into a line makes the total's box stand out.
+- [ ] When the reading returns no item places, no line has a box, and clicking into a line makes nothing stand out.
 - [ ] Type a journey in New expense › Mileage, then press the browser's Back: the same question; "Keep editing" keeps what was typed.
 
 ## Changes save by themselves
 
 Open an expense that isn't claimed. Repeat the first three checks on a receipt, a mileage and a per diem expense.
 
-- [ ] There is no Save button. Picking a category, a date or a switch says "Saving…", then "Saved" under the title. Typing saves nothing until you leave the field or press Enter. A reload shows the change.
+- [ ] There is no Save button. Picking a category, a date or a switch says "Saving…", then "Saved" under the title. Typing says "Not saved yet." until you leave the field or press Enter. The words stay in sight while the page scrolls, on a phone too. A reload shows the change.
 - [ ] Type in one field, press Tab and type on in the next on a slow connection: no field is disabled, nothing typed is replaced, and one save at a time carries the newest values.
 - [ ] Claim is disabled while something is unsaved or saving, and works right after "Saved".
 - [ ] Clear the merchant and leave the field: "Not saved yet. Check the marked fields." with the reason under the field; a reload brings the old name back. Typing a name saves everything changed since.
 - [ ] "Split into lines" adds an empty line and saves nothing until its amount and category are filled in.
 - [ ] Offline, change the merchant: "Couldn’t save." with the reason, "Try again" and "Undo". "Undo" brings the saved name back; online, "Try again" saves.
-- [ ] Change the merchant and follow a menu link without leaving the field first: the page opens at once and the change is saved. Offline, a message says the expense couldn’t be saved.
-- [ ] With an empty merchant, follow a menu link: "Discard your changes?" keeps you on the page with "Keep editing" and leaves with "Discard". Closing the browser tab asks too.
+- [ ] Change the merchant and follow a menu link without leaving the field first: the page opens at once and the change is saved. Offline, a message names the expense, says the change wasn’t saved and why, and "Open" goes back to it.
+- [ ] With an empty merchant, follow a menu link: "Discard 1 unsaved change?" names Merchant, keeps you on the page with "Keep editing" and leaves with "Discard". With a second field changed it asks "Discard your changes?". Closing the browser tab asks too.
 - [ ] Type a description while "Reading your receipt…" shows: the reading fills in the other fields and keeps the description. "From receipt" stays on what the reading wrote and leaves a field you changed.
+- [ ] A receipt whose total isn’t the expense’s says so in an amber box by the total, with what to do about it. Once the expense is claimed, the box gives only the two totals, and "From receipt" shows nowhere.
 - [ ] Open a draft whose receipt has a date after today and change a line's category: the category stays on screen, the date is marked "The date can’t be after today.", and nothing else changes. Correcting the date saves both.
 
 ## Mileage distance
@@ -76,6 +77,9 @@ Needs a Google Maps key saved as in [Google Maps settings](google-maps-settings.
 - [ ] A submitted, approved or paid expense offers no Delete on its receipt and says why; "Add file" still works and says only "File added". After the claim is withdrawn, Delete is back.
 - [ ] Withdraw a submitted claim: its expenses go back to not claimed.
 - [ ] My expenses and My claims have the shared list's Filter, Group, Sort, Columns and "⋯", as in [personal list views](personal-list-views.md). A filter you add is still there after a reload, and the three totals above don't change with it.
+- [ ] A new employee’s My expenses and My claims say nothing is recorded yet rather than that nothing matches. A filter you add that finds nothing says nothing matches.
+- [ ] My expenses starts with the latest spend date, with undated expenses on top, and My claims with the claim sent last.
+- [ ] "Expenses" and "Waiting for" on My claims, "Paid" on Everyone’s claims and "Paid to" under "To pay" are in the Columns menu. Hide one and move one: both hold after a reload. Group offers "Employee" on the "Everyone’s" lists only.
 - [ ] My expenses opens on "Not claimed", with sent-back expenses in it, and "All" has the claimed ones too. Ticked rows stay ticked while more rows load, and one that is claimed, deleted or no longer yours leaves the count and the total in the bar.
 - [ ] With an expense or claim list open in a second tab, add an expense, claim it, approve it and pay it: the row changes there without a reload.
 - [ ] Two expenses with the same receipt file say "Same receipt as" and name the other one.
@@ -96,8 +100,8 @@ Needs a Google Maps key saved as in [Google Maps settings](google-maps-settings.
 - [ ] "Mark paid" by bank transfer is refused for someone without bank details and says what to do; Payroll with a reference goes through.
 - [ ] With the bank details grant removed from the Finance profile, "Paid to" says "You can’t see this" and "Mark paid" by bank transfer says they can't see the person's bank details; Payroll goes through.
 - [ ] The person's own claim under "To pay" says they have no bank details and links to their profile; once added, the notice is gone. Nobody else sees it.
-- [ ] The paid claim shows "Paid" for its total, the date, method and reference; the employee's "Paid" total grows.
-- [ ] "Export CSV" (one row per claim) and "One row per line" both hold the payment reference. Offline, the export says there was no answer. A merchant or claim name that starts with "=" shows as text in a spreadsheet.
+- [ ] The paid claim shows "Paid" for its total, the date, method and reference; My claims says "Paid" and the date under "Waiting for", and the employee's "Paid" total grows.
+- [ ] "Export CSV" (one row per claim) from "All" and "Paid" holds the paid date, method and reference; "One row per line" holds the reference. Offline, the export says there was no answer. A merchant or claim name that starts with "=" shows as text in a spreadsheet.
 - [ ] Every expense, claim and payment day shows its year, such as "16 Dec 2026".
 - [ ] With more than 50 claims picked, "Mark paid" says beside its buttons that 50 is the most at a time, on a phone too.
 - [ ] The "paid" email ends "by bank transfer" or "through payroll"; for another method it gives only the day.

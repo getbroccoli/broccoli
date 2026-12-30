@@ -21,6 +21,7 @@ export function PerDiemExpense({ expense }: Props) {
   const [update] = usePayloadMutation(UpdatePerDiemDocument);
   const locked = lockedReason(expense, useViewer().employee?.id);
   const autosave = useAutosave({
+    expense,
     stored: perDiemValuesOf(expense),
     rules: perDiemAutosave,
     save: async (values) => {

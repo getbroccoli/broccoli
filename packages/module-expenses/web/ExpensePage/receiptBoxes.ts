@@ -29,11 +29,3 @@ export function lineBoxNames(
     return `ITEM:${at + 1}`;
   });
 }
-
-/** The box to make stand out. A line without its own is found in the total. */
-export function strongBox(
-  focused: ReceiptBoxName | null,
-  drawn: readonly ReceiptBoxName[],
-): ReceiptBoxName | null {
-  return focused?.startsWith("ITEM:") && !drawn.includes(focused) ? "TOTAL" : focused;
-}

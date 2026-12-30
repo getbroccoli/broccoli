@@ -7,11 +7,13 @@ import {
   useState,
 } from "react";
 
+import type { ExpensePartsFragment } from "./__generated__/graphql";
 import {
   type AutosaveEvent,
   autosaveOf,
   type AutosaveRules,
   autosaveStatus,
+  changedFields,
   hasUnsaved,
   keepsOnLeaving,
   nextAutosave,
@@ -21,6 +23,8 @@ import { caughtFailureText, caughtFieldTexts } from "./failureText";
 import { useClosedPageFailure } from "./useClosedPageFailure";
 
 type Options<V> = {
+  /** The expense the form is of, for a save that fails once its page is closed. */
+  expense: ExpensePartsFragment;
   /** The record's values as last read. */
   stored: V;
   rules: AutosaveRules<V>;
@@ -29,11 +33,11 @@ type Options<V> = {
 };
 
 /** Saves a form by itself as `rules` say. Leaving the page sends what can still be saved. */
-export function useAutosave<V>({ stored, rules, save }: Options<V>) {
+export function useAutosave<V extends object>({ expense, stored, rules, save }: Options<V>) {
   const [state, setState] = useState(() => autosaveOf(stored));
   // An answer can come after the page closed, when no render brings the newest state.
   const latest = useRef(state);
-  const reportIfClosed = useClosedPageFailure();
+  const reportIfClosed = useClosedPageFailure(expense);
 
   const dispatch = (event: AutosaveEvent<V>) => {
     const before = latest.current;
@@ -62,6 +66,7 @@ export function useAutosave<V>({ stored, rules, save }: Options<V>) {
   const finish = useEffectEvent(() => dispatch({ type: "finished" }));
   useEffect(() => () => finish(), []);
 
+  const unsavedFields: readonly PropertyKey[] = changedFields(state.values, state.stored);
   return {
     values: state.values,
     stored: state.stored,
@@ -70,6 +75,7 @@ export function useAutosave<V>({ stored, rules, save }: Options<V>) {
     reason: state.refused?.reason,
     problems: shownProblems(state, rules),
     unsaved: hasUnsaved(state),
+    unsavedFields,
     keepsOnLeaving: keepsOnLeaving(state, rules),
     change: (values: V) => dispatch({ type: "changed", values }),
     retry: () => dispatch({ type: "retried" }),
