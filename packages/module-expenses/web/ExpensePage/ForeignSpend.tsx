@@ -13,42 +13,42 @@ import type { ReactNode } from "react";
 
 import {
   type ExpenseReceiptHighlightField,
-  ExpenseExchangeRateDocument,
   ExpenseSettingsDocument,
 } from "../__generated__/graphql";
 import { linesSum } from "../expenseText";
 import { differencePercentText, shownRate } from "../foreignText";
 import { t } from "../i18n";
 
-import type { ExpenseValues, ForeignDraft } from "./expenseValues";
+import { ecbDraft, type ExpenseValues, type ForeignDraft } from "./expenseValues";
 import { SELECT_CLASS } from "./fieldStyles";
-import { chargedDraft, companyText, rateDraft, rateText } from "./foreignDraft";
+import { chargedDraft, companyText, rateDraft } from "./foreignDraft";
+import { smallItemText } from "./priceText";
+import type { ForeignPrice } from "./useForeignPrice";
 
 type Props = {
   values: ExpenseValues;
   onChange: (values: ExpenseValues) => void;
+  price: ForeignPrice;
   companyCurrency: string;
+  /** Whether the saved expense waits for a rate, so it can be saved without one again. */
+  waiting: boolean;
   disabled: boolean;
 };
 
 /** Currency, the foreign total and what it comes to in the company currency. */
-export function ForeignSpend({ values, onChange, companyCurrency, disabled }: Props) {
+export function ForeignSpend({
+  values,
+  onChange,
+  price,
+  companyCurrency,
+  waiting,
+  disabled,
+}: Props) {
   const foreign = values.foreign;
-  const { data: quote } = useQuery(ExpenseExchangeRateDocument, {
-    variables: {
-      currency: foreign?.currency ?? "",
-      on: values.spendDate,
-      into: companyCurrency,
-    },
-    skip: foreign === null || !values.spendDate,
-    // A rate can arrive after the first look, so reopening the page asks again.
-    fetchPolicy: "cache-and-network",
-  });
   const { data: settings } = useQuery(ExpenseSettingsDocument, { fetchPolicy: "cache-first" });
   if (!foreign) return null;
 
-  const reference = quote?.expenseExchangeRate ?? null;
-  const rateShown = rateText(values, foreign, companyCurrency, reference?.rate);
+  const { reference, rateShown } = price;
   const pounds =
     foreign.source === "CARD_STATEMENT"
       ? foreign.charged
@@ -89,9 +89,7 @@ export function ForeignSpend({ values, onChange, companyCurrency, disabled }: Pr
             id="expense-foreign-currency"
             value={foreign.currency}
             disabled={disabled}
-            onChange={(event) =>
-              apply({ currency: event.target.value, source: "ECB_DAILY", rate: "", charged: "" })
-            }
+            onChange={(event) => apply(ecbDraft(event.target.value))}
             className={SELECT_CLASS}
           >
             {currencyCodes(companyCurrency).map((code) => (
@@ -128,16 +126,18 @@ export function ForeignSpend({ values, onChange, companyCurrency, disabled }: Pr
       <RateCopy
         values={values}
         foreign={foreign}
-        reference={reference}
-        loaded={quote !== undefined}
-        rateShown={rateShown}
+        price={price}
         rateLabel={t("expense.foreign.rate", {
           company: domesticName(companyCurrency),
           foreign: foreign.currency,
         })}
         disabled={disabled}
         onRate={(rate) => apply(rateDraft(foreign, reference?.rate ?? "", rate))}
+        onWithoutRate={waiting ? () => apply(ecbDraft(foreign.currency)) : undefined}
       />
+      {price.gap === "SMALL_ITEM" && !disabled && (
+        <Notice>{smallItemText(values, rateShown, companyCurrency)}</Notice>
+      )}
       {warn && reference && tolerance !== undefined && (
         <Notice>
           {t("expense.foreign.differs", {
@@ -155,40 +155,37 @@ export function ForeignSpend({ values, onChange, companyCurrency, disabled }: Pr
 export function startForeign(values: ExpenseValues, companyCurrency: string): ExpenseValues {
   return {
     ...values,
-    foreign: {
-      currency: companyCurrency === "EUR" ? "USD" : "EUR",
-      source: "ECB_DAILY",
-      rate: "",
-      charged: "",
-    },
+    foreign: ecbDraft(companyCurrency === "EUR" ? "USD" : "EUR"),
   };
 }
 
 function RateCopy({
   values,
   foreign,
-  reference,
-  loaded,
-  rateShown,
+  price: { reference, lookup, rateShown },
   rateLabel,
   disabled,
   onRate,
+  onWithoutRate,
 }: {
   values: ExpenseValues;
   foreign: ForeignDraft;
-  reference: { rate: string; rateDate: string } | null;
-  loaded: boolean;
-  rateShown: string;
+  price: ForeignPrice;
   /** Says which way the rate goes, such as "How many pounds for 1 EUR". */
   rateLabel: string;
   disabled: boolean;
   onRate: (rate: string) => void;
+  /** Drops a typed rate or card charge, so the expense waits for the bank's rate again. */
+  onWithoutRate?: () => void;
 }) {
   if (!reference) {
-    if (!loaded) return null;
+    const banks = foreign.source === "ECB_DAILY";
+    // A typed rate stays in reach while the bank's is looked up.
+    if (lookup === "PENDING" && foreign.source !== "ENTERED_RATE") return null;
+    const note = noQuoteText(lookup, banks && rateShown !== "", disabled);
     return (
       <div className="flex flex-col gap-3">
-        <p className="text-xs text-muted-foreground">{t("expense.foreign.noRate")}</p>
+        {note && <p className="text-xs text-muted-foreground">{note}</p>}
         <Field label={rateLabel} id="expense-foreign-rate">
           <Input
             id="expense-foreign-rate"
@@ -198,6 +195,21 @@ function RateCopy({
             onChange={(event) => onRate(event.target.value)}
           />
         </Field>
+        {onWithoutRate && !banks && !disabled && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="w-fit"
+            onClick={() => {
+              onWithoutRate();
+              // The button goes away, so the keyboard would lose its place.
+              document.getElementById("expense-foreign-rate")?.focus();
+            }}
+          >
+            {t("expense.foreign.withoutRate")}
+          </Button>
+        )}
       </div>
     );
   }
@@ -275,4 +287,17 @@ function companyLabel(currency: string): string {
 
 function domesticName(currency: string): string {
   return currency === "GBP" ? "pounds" : currency;
+}
+
+/** Why the bank's rate is missing and, on a form that can change, what to do; "" while it loads. */
+function noQuoteText(
+  lookup: ForeignPrice["lookup"],
+  showsSavedRate: boolean,
+  disabled: boolean,
+): string {
+  const saved = showsSavedRate ? t("expense.foreign.savedRate") : "";
+  if (lookup === "NONE" && !saved) return t("expense.foreign.noRate");
+  if (lookup === "PENDING" || disabled) return saved;
+  const why = lookup === "FAILED" ? "expense.foreign.rateFailed" : "expense.foreign.savedRateGone";
+  return `${saved} ${t(why)}`.trim();
 }

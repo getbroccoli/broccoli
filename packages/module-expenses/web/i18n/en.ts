@@ -1,6 +1,7 @@
 import { agentEn } from "./agentCopy";
 import { categoryLimitCopy } from "./categoryLimitCopy";
 import { exportsCopy } from "./exportsCopy";
+import { foreignCopy } from "./foreignCopy";
 import { mileageDistanceCopy } from "./mileageDistanceCopy";
 import { newExpenseCopy } from "./newExpenseCopy";
 import { optionsCopy } from "./optionsCopy";
@@ -15,6 +16,7 @@ export const expensesEn = {
   ...categoryLimitCopy,
   ...ownMoneyCopy,
   ...ratesSettingsCopy,
+  ...foreignCopy,
   ...mileageDistanceCopy,
   ...newExpenseCopy,
   "nav.expenses": "Expenses",
@@ -94,7 +96,7 @@ export const expensesEn = {
   "expense.pickDate": "Pick a date",
   "expense.dateInFuture": "The date can’t be after today.",
   "expense.dateAfterToday":
-    "This date is after today. Check it against the receipt before you claim.",
+    "This date is after today, so the expense can’t be claimed. Check it against the receipt.",
   "expense.dateRequired": "An expense needs a date.",
   "expense.category": "Category",
   "expense.chooseCategory": "Choose a category",
@@ -113,28 +115,7 @@ export const expensesEn = {
   "expense.linesVat": "VAT {vat}",
   "expense.linesInvalid":
     "Each amount is a number above 0, without commas or extra decimals, such as 12.50.",
-  "expense.foreign.section": "Paid in another currency",
-  "expense.foreign.start": "Paid in another currency",
-  "expense.foreign.domestic": "Pay in {currency}",
-  "expense.foreign.currency": "Currency",
-  "expense.foreign.total": "Total",
-  "expense.foreign.inPounds": "In pounds",
-  "expense.foreign.inCurrency": "In {currency}",
-  "expense.foreign.rate": "How many {company} for 1 {foreign}",
-  "expense.foreign.ecbBefore": "{foreign} at",
-  "expense.foreign.ecbAfter":
-    ", the ECB rate for {rateDay}. Change it if your card charged a different rate.",
-  "expense.foreign.ownAfter": ", your rate. The ECB rate for {rateDay} is {rate}.",
-  "expense.foreign.noRate":
-    "No European Central Bank rate for this date. Type the rate, or the amount your card charged.",
-  "expense.foreign.rateInvalid": "Check the exchange rate: it is a number above 0, such as 0.85.",
-  "expense.foreign.originalInvalid":
-    "Check the amount in the other currency: a number above 0, without commas or extra decimals.",
   "expense.merchantRequired": "An expense needs a merchant.",
-  "expense.foreign.chargedInvalid":
-    "Check what your card charged: a number above 0, without commas or extra decimals.",
-  "expense.foreign.differs":
-    "Your rate {rate} differs from the ECB rate by {percent}%. The allowed difference is {tolerance}%. Add the card statement as a second file.",
   "expense.vatRate.STANDARD_20": "20%",
   "expense.vatRate.REDUCED_5": "5%",
   "expense.vatRate.ZERO_RATED": "0%",

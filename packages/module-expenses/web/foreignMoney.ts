@@ -34,12 +34,13 @@ export function companyMinor(
   return converted.every((minor) => minor > 0n) ? sum(converted) : null;
 }
 
-function positiveMinors(amounts: readonly string[], currency: string): bigint[] | null {
+/** `amounts` in minor units, or null while one is missing, zero or no amount. */
+export function positiveMinors(amounts: readonly string[], currency: string): bigint[] | null {
   const minors = amounts.flatMap((amount) => positiveMinor(amount, currency) ?? []);
   return minors.length > 0 && minors.length === amounts.length ? minors : null;
 }
 
-function positiveMinor(amount: string, currency: string): bigint | null {
+export function positiveMinor(amount: string, currency: string): bigint | null {
   const parsed = parseMoneyAmount(amount.trim(), currency);
   return parsed && BigInt(parsed.minor) > 0n ? BigInt(parsed.minor) : null;
 }

@@ -20,6 +20,8 @@ import {
   valuesAfterSettledSave,
   valuesOnServer,
 } from "./expenseValues";
+import { claimBlockText, smallItemText } from "./priceText";
+import { useForeignPrice } from "./useForeignPrice";
 
 type Props = {
   initial: ExpenseValues;
@@ -33,6 +35,8 @@ type Props = {
   onSave: (values: ExpenseValues) => Promise<void>;
   /** Told whether the fields differ from `initial`, such as to hold Claim back. */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Told whether the fields come to a total to claim, and what stops a claim when something does. */
+  onClaimChange?: (priced: boolean, blockText: string | null) => void;
   /** Told which receipt boxes still fit the fields, so a corrected value loses its box. */
   onBoxFieldsChange?: (fields: readonly ExpenseReceiptHighlightField[]) => void;
   /** Fields the last reading wrote. Empty on a hand entry. */
@@ -56,6 +60,7 @@ export function ExpenseEditor({
   failure,
   onSave,
   onDirtyChange,
+  onClaimChange,
   onBoxFieldsChange,
   marks = [],
   receiptTotal = null,
@@ -69,6 +74,7 @@ export function ExpenseEditor({
   const [baseline, setBaseline] = useState(initial);
   const [pendingSave, setPendingSave] = useState<ExpenseValues | null>(null);
   const [settledSave, setSettledSave] = useState(false);
+  const [smallItemSent, setSmallItemSent] = useState<string | null>(null);
   const initialKey = JSON.stringify(initial);
   if (settledSave || initialKey !== JSON.stringify(baseline)) {
     const next = settledSave
@@ -84,6 +90,12 @@ export function ExpenseEditor({
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
+  const companyCurrency = currency ?? data?.expenseCurrency ?? "";
+  const price = useForeignPrice(values, initial, companyCurrency);
+  const blockText = claimBlockText(values, price, companyCurrency, waiting);
+  useEffect(() => {
+    onClaimChange?.(price.priced, blockText);
+  }, [price.priced, blockText, onClaimChange]);
   const boxFields = receiptBoxFieldsHeld(initial, values, marks).join();
   useEffect(() => {
     onBoxFieldsChange?.(
@@ -100,11 +112,17 @@ export function ExpenseEditor({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setPendingSave(values);
+    setSmallItemSent(
+      price.gap === "SMALL_ITEM" ? smallItemText(values, price.rateShown, companyCurrency) : null,
+    );
     void onSave(values).then(
       () => setSettledSave(true),
       () => setPendingSave(null),
     );
   };
+
+  // The API refuses an item that rounds to nothing as it does an amount that isn't above 0.
+  const failureShown = failure === t("expense.linesInvalid") ? (smallItemSent ?? failure) : failure;
 
   return (
     <form id={formId} onSubmit={submit} className="flex flex-col gap-4">
@@ -115,15 +133,17 @@ export function ExpenseEditor({
         receiptTotal={receiptTotal}
         limitCut={dirty ? null : limitCutText(warnings)}
         onChange={change}
+        price={price}
         categories={data.expenseCategories}
-        currency={currency ?? data.expenseCurrency}
+        currency={companyCurrency}
         disabled={!!lockedReason || saving}
         showVat={data.expenseSettings.vatRegistered}
+        waiting={waiting}
       />
       {lockedReason && <p className="text-sm text-muted-foreground">{lockedReason}</p>}
-      {failure && (
+      {failureShown && (
         <p role="alert" className="text-sm text-destructive">
-          {t("expense.saveFailed", { message: failure })}
+          {t("expense.saveFailed", { message: failureShown })}
         </p>
       )}
       {!lockedReason && (dirty || waiting) && !formId && (

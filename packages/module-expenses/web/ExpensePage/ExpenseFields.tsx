@@ -18,6 +18,7 @@ import { LinesEditor } from "./LinesEditor";
 import { PeopleRow } from "./PeopleRow";
 import { Row } from "./Row";
 import { SplitButton } from "./SplitButton";
+import type { ForeignPrice } from "./useForeignPrice";
 import { VatRateSelect } from "./VatRateSelect";
 
 type Props = {
@@ -27,11 +28,14 @@ type Props = {
   marks: readonly ExpenseReceiptField[];
   receiptTotal: Money | null;
   onChange: (values: ExpenseValues) => void;
+  price: ForeignPrice;
   categories: readonly ExpenseCategoryPartsFragment[];
   currency: string;
   disabled: boolean;
   /** Off when the company is not VAT registered. */
   showVat?: boolean;
+  /** Whether the saved expense waits for an exchange rate. */
+  waiting?: boolean;
   /** What a category limit leaves of the saved expense. */
   limitCut?: string | null;
 };
@@ -43,10 +47,12 @@ export function ExpenseFields({
   marks,
   receiptTotal,
   onChange,
+  price,
   categories,
   currency,
   disabled,
   showVat = true,
+  waiting = false,
   limitCut = null,
 }: Props) {
   const line = values.lines[0] ?? NEW_LINE;
@@ -92,7 +98,9 @@ export function ExpenseFields({
               <ForeignSpend
                 values={values}
                 onChange={onChange}
+                price={price}
                 companyCurrency={currency}
+                waiting={waiting}
                 disabled={disabled}
               />
               <Mark text={notes.currency} />
@@ -151,7 +159,9 @@ export function ExpenseFields({
             <ForeignSpend
               values={values}
               onChange={onChange}
+              price={price}
               companyCurrency={currency}
+              waiting={waiting}
               disabled={disabled}
             />
           )}

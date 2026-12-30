@@ -12,7 +12,7 @@ import {
 import { useViewer } from "@getbroccoli/web-sdk/people";
 import { useRecordAttachments } from "@getbroccoli/web-sdk/records";
 import { File as FileIcon } from "@phosphor-icons/react";
-import { type DragEvent, useRef, useState } from "react";
+import { type DragEvent, useCallback, useRef, useState } from "react";
 
 import {
   CreateExpenseDocument,
@@ -136,9 +136,23 @@ function DropZone({ busy, onFiles }: { busy: boolean; onFiles: (files: File[]) =
   );
 }
 
+/** What the fields tell the footer about Claim now. */
+function useClaimState() {
+  const [state, setState] = useState<{ priced: boolean; blockText: string | null }>({
+    priced: true,
+    blockText: null,
+  });
+  const onClaimChange = useCallback(
+    (priced: boolean, blockText: string | null) => setState({ priced, blockText }),
+    [],
+  );
+  return { ...state, onClaimChange };
+}
+
 /** An expense typed in without a receipt; nothing is stored until it is saved or closed. */
 function HandEntry({ onBack, onClose }: { onBack: () => void; onClose: () => void }) {
   const [changed, setChanged] = useState(false);
+  const { priced, blockText, onClaimChange } = useClaimState();
   const [initial] = useState(() => newValues(companyToday()));
   const [create, { loading, error, payloadError }] = usePayloadMutation(CreateExpenseDocument, {
     refetch: [MyExpensesDocument],
@@ -151,6 +165,8 @@ function HandEntry({ onBack, onClose }: { onBack: () => void; onClose: () => voi
       changed={changed}
       note={changed ? t("newExpense.closeKeeps") : t("newExpense.nothingSaved")}
       saving={loading}
+      claimBlocked={!priced}
+      claimBlockText={blockText}
       onBack={onBack}
       onClose={onClose}
     >
@@ -161,6 +177,7 @@ function HandEntry({ onBack, onClose }: { onBack: () => void; onClose: () => voi
           saving={loading}
           failure={failureText({ payloadError, error })}
           onDirtyChange={setChanged}
+          onClaimChange={onClaimChange}
           onSave={(values) =>
             save(async () => (await create({ variables: { input: inputOf(values) } })).expense)
           }
@@ -189,6 +206,7 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
   const polling = reading && !failed;
   if (polling !== poll) setPoll(polling);
   const [changed, setChanged] = useState(false);
+  const { priced, blockText, onClaimChange } = useClaimState();
   const { focused, onFocusCapture, boxFields, setBoxFields } = useFocusedReceiptField();
   const [update, { loading, error, payloadError }] = usePayloadMutation(UpdateExpenseDocument, {
     refetch: [MyExpensesDocument],
@@ -205,7 +223,8 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
       changed={changed && !gone}
       note={t("newExpense.draftNote")}
       saving={loading || removing.loading}
-      claimBlocked={reading || !expense}
+      claimBlocked={reading || !expense || !priced}
+      claimBlockText={reading ? null : blockText}
       onDiscard={
         gone
           ? undefined
@@ -239,10 +258,12 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
                 marks={expense.filledFromReceipt}
                 receiptTotal={expense.receiptTotal}
                 warnings={expense.warnings}
+                waiting={expense.unconverted !== null}
                 lockedReason={lockedReason(expense, viewer.employee?.id)}
                 saving={loading}
                 failure={failureText({ payloadError, error })}
                 onDirtyChange={setChanged}
+                onClaimChange={onClaimChange}
                 onBoxFieldsChange={setBoxFields}
                 onSave={(values) =>
                   save(async () => {

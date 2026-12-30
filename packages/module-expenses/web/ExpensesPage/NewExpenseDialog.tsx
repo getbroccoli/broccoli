@@ -39,6 +39,8 @@ type Props = {
   saving: boolean;
   /** Holds Claim now back, such as while a receipt is read. */
   claimBlocked?: boolean;
+  /** What stops a claim of the fields as they stand; the footer says it instead of what Claim now does. */
+  claimBlockText?: string | null;
   onBack?: () => void;
   /** Deletes the draft, when there is one, before the dialog closes. */
   onDiscard?: () => Promise<void>;
@@ -69,12 +71,14 @@ export function NewExpenseDialog({
   note,
   saving: writing,
   claimBlocked = false,
+  claimBlockText = null,
   onBack,
   onDiscard,
   onClose,
   children,
 }: Props) {
   const formId = useId();
+  const noteId = useId();
   const navigate = useNavigate();
   const { claim, loading: claiming } = useClaimExpenses();
   const saving = writing || claiming;
@@ -190,12 +194,13 @@ export function NewExpenseDialog({
         </div>
         <DialogFooter className="items-center sm:justify-between">
           <p
+            id={noteId}
             role={showInvalid ? "alert" : undefined}
             className={showInvalid ? "text-sm text-destructive" : "text-sm text-muted-foreground"}
           >
             {showInvalid
               ? t(drafted ? "newExpense.fixToSave" : "newExpense.fixToKeep")
-              : `${note} ${t("newExpense.claimNowNote")}`}
+              : `${note} ${claimBlockText ?? t("newExpense.claimNowNote")}`}
           </p>
           <div className="ml-auto flex shrink-0 gap-2">
             {(drafted || failedClose || showInvalid) && (
@@ -211,6 +216,7 @@ export function NewExpenseDialog({
             <Button
               type="button"
               variant="outline"
+              aria-describedby={noteId}
               disabled={saving || claimBlocked}
               onClick={submitToClaim}
             >
