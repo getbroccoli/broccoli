@@ -1,7 +1,7 @@
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { useState } from "react";
 
-import { CreatePerDiemDocument, MyExpensesDocument } from "../__generated__/graphql";
+import { CreatePerDiemDocument } from "../__generated__/graphql";
 import { invalidPerDiemTimes } from "../expenseText";
 import { failureText } from "../failureText";
 import { t } from "../i18n";
@@ -9,15 +9,14 @@ import { PerDiemForm } from "../PerDiemPage/PerDiemForm";
 import { NEW_PER_DIEM, perDiemInput } from "../PerDiemPage/perDiemValues";
 
 import { NewExpenseDialog } from "./NewExpenseDialog";
+import { useListRefresh } from "./useListRefresh";
 
 /** New per diem trip; closing with valid times keeps it as a draft. */
 export function PerDiemDialog({ onClose }: { onClose: () => void }) {
   const [changed, setChanged] = useState(false);
   const [create, { loading, error, payloadError, reset }] = usePayloadMutation(
     CreatePerDiemDocument,
-    {
-      refetch: [MyExpensesDocument],
-    },
+    useListRefresh(),
   );
   const invalidTimes = invalidPerDiemTimes(payloadError);
   const failure = failureText({ payloadError, error });

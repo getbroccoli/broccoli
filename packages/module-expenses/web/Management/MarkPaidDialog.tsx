@@ -1,5 +1,6 @@
 import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { calendarDayOf } from "@getbroccoli/web-sdk/format";
+import { useReadRecordListsAgain } from "@getbroccoli/web-sdk/records";
 import { DatePicker, Input, Label } from "@getbroccoli/web-sdk/ui";
 import { Info } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
@@ -41,6 +42,7 @@ export function MarkPaidDialog({
   const [method, setMethod] = useState<(typeof METHODS)[number]>("BANK_TRANSFER");
   const [reference, setReference] = useState("");
   const cache = useCache();
+  const readListsAgain = useReadRecordListsAgain();
   const [mark, { loading, error, payloadError, reset }] =
     usePayloadMutation(MarkClaimsPaidDocument);
   const missing = method === "BANK_TRANSFER" ? claims.find((claim) => !claim.hasBank) : undefined;
@@ -64,6 +66,7 @@ export function MarkPaidDialog({
         },
       });
       forgetExpenseLists(cache);
+      readListsAgain();
       toast(
         count === 1
           ? t("management.markedPaidOne")

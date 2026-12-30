@@ -19,7 +19,6 @@ import {
   DeleteExpenseDocument,
   ExpenseDocument,
   ExpenseFormDocument,
-  MyExpensesDocument,
   UpdateExpenseDocument,
 } from "../__generated__/graphql";
 import { ExpenseEditor } from "../ExpensePage/ExpenseEditor";
@@ -34,6 +33,7 @@ import { RECEIPT_TYPES } from "../receiptUpload";
 
 import { NewExpenseDialog, PHONE_SHEET } from "./NewExpenseDialog";
 import { ReadingNote } from "./ReadingNote";
+import { useListRefresh } from "./useListRefresh";
 
 type Props = {
   /** Turns dropped files into drafts, one per file, and gives the draft ids. */
@@ -140,9 +140,10 @@ function DropZone({ busy, onFiles }: { busy: boolean; onFiles: (files: File[]) =
 function HandEntry({ onBack, onClose }: { onBack: () => void; onClose: () => void }) {
   const [changed, setChanged] = useState(false);
   const [initial] = useState(() => newValues(companyToday()));
-  const [create, { loading, error, payloadError }] = usePayloadMutation(CreateExpenseDocument, {
-    refetch: [MyExpensesDocument],
-  });
+  const [create, { loading, error, payloadError }] = usePayloadMutation(
+    CreateExpenseDocument,
+    useListRefresh(),
+  );
   return (
     <NewExpenseDialog
       title={t("newExpense.title")}
@@ -190,12 +191,12 @@ function ReceiptDetails({ expenseId, onClose }: { expenseId: string; onClose: ()
   if (polling !== poll) setPoll(polling);
   const [changed, setChanged] = useState(false);
   const { focused, onFocusCapture, boxFields, setBoxFields } = useFocusedReceiptField();
-  const [update, { loading, error, payloadError }] = usePayloadMutation(UpdateExpenseDocument, {
-    refetch: [MyExpensesDocument],
-  });
-  const [remove, removing] = usePayloadMutation(DeleteExpenseDocument, {
-    refetch: [MyExpensesDocument],
-  });
+  const listRefresh = useListRefresh();
+  const [update, { loading, error, payloadError }] = usePayloadMutation(
+    UpdateExpenseDocument,
+    listRefresh,
+  );
+  const [remove, removing] = usePayloadMutation(DeleteExpenseDocument, listRefresh);
 
   return (
     <NewExpenseDialog

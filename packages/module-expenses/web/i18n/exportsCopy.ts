@@ -1,11 +1,5 @@
 /** Copy for exporting claims, and for the Exports tab in Settings. */
 export const exportsCopy = {
-  "management.export": "Export",
-  "management.export.claims": "One row per claim",
-  "management.export.claimsHint": "CSV",
-  "management.export.lines": "One row per line",
-  "management.export.linesHint": "CSV for your accounts",
-  "management.export.failed": "Couldn’t export this list. Try again.",
   "management.export.picked": "Export…",
   "management.export.claim": "claim",
   "management.export.claimsWord": "claims",

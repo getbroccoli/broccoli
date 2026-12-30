@@ -77,15 +77,3 @@ export function payerNames(
 ): string[] {
   return ids.map((id) => personName(people.get(id))).filter(Boolean);
 }
-
-/**
- * The employee heading of a To pay group once names have loaded.
- * Nothing while they are loading, and nothing when this person was not returned.
- */
-export function toPayGroupLabel(
-  person: PayPerson | undefined,
-  namesReady: boolean,
-): string | undefined {
-  if (!namesReady) return undefined;
-  return personName(person) || undefined;
-}

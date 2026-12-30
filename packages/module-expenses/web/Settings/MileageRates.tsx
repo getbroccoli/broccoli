@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import {
   MileageRatesDocument,
   type MileageRateVehicle,
-  MyExpensesDocument,
   UpdateMileageRatesDocument,
 } from "../__generated__/graphql";
 import { failureText } from "../failureText";
@@ -49,7 +48,7 @@ function RatesTable({ rates }: { rates: readonly Rate[] }) {
     UpdateMileageRatesDocument,
     {
       // A rate has no id, so the list query cannot be updated from the payload.
-      refetch: [MileageRatesDocument, MyExpensesDocument],
+      refetch: [MileageRatesDocument],
     },
   );
   const failure = failureText({ payloadError, error });

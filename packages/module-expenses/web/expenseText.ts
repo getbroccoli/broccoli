@@ -155,23 +155,6 @@ function londonDay(instant: string): string {
   return calendarDayOf(new Date(instant), "Europe/London");
 }
 
-/**
- * An empty expenses list's text; "every expense is claimed" only to someone who has expenses, and
- * neither to someone acting as the person, who can't see or add unclaimed ones.
- */
-export function emptyExpensesText({
-  showAll,
-  hasExpenses,
-  canRecord,
-}: {
-  showAll: boolean;
-  hasExpenses: boolean;
-  canRecord: boolean;
-}): string {
-  if (!canRecord) return t("expenses.emptyToShow");
-  return !showAll && hasExpenses ? t("expenses.emptyNotClaimed") : t("expenses.empty");
-}
-
 type SaveFailure = { message: string; fields?: readonly { field: string; code: string }[] };
 
 /** Only an invalid date pair calls for marking the empty trip dates. */

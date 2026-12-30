@@ -4,11 +4,10 @@ import type { ApolloCache } from "@getbroccoli/web-sdk/data";
 // Evicting the fields also refreshes closed lists when they next open.
 const EXPENSE_READS = [
   "expenseClaims",
-  "expenses",
   "expenseClaim",
   "expense",
-  "myExpenses",
-  "myExpenseClaims",
+  "expensesByIds",
+  "expenseClaimsByIds",
   "myExpenseTotals",
   "expenseClaimQuote",
 ] as const;
