@@ -1,7 +1,9 @@
 import type { SlackApi, SlackMember } from "../../src/integrations/slack";
 import { PNG } from "./images";
 
-export function fakeSlackApi(members: SlackMember[] = [SLACK_MEMBER_WITH_PHOTO]): SlackApi {
+export function fakeSlackApi(
+  members: SlackMember[] = [SLACK_MEMBER_WITH_PHOTO],
+): Pick<SlackApi, "listMembers" | "readPhoto"> {
   return {
     listMembers: () => Promise.resolve(members),
     readPhoto: () => Promise.resolve(PNG),

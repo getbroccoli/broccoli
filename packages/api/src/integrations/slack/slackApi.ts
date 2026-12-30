@@ -1,20 +1,55 @@
 import { z } from "zod";
 
-import { fetchBytes, fetchJson, urlUnder } from "../../utils";
+import { fetchBytes, fetchJson, parseJson, readText, urlUnder } from "../../utils";
+import type { SlackGrant } from "./slackRelay";
 
 /** A member of a Slack workspace, as `users.list` returns it. */
 export type SlackMember = z.infer<typeof member>;
 
 /** Slack's Web API, called with a workspace's bot token. */
 export interface SlackApi {
+  /**
+   * The workspace and scopes a bot token gives access to; rejects with `SlackRefusedError`
+   * when Slack refuses, and with another error when it does not answer.
+   */
+  readGrant(accessToken: string): Promise<SlackGrant>;
   /** Every member of the workspace, page by page; rejects when Slack refuses. */
   listMembers(accessToken: string): Promise<SlackMember[]>;
   /** The bytes at a member's photo link, which needs no token; rejects when the download fails. */
   readPhoto(url: URL): Promise<Buffer>;
 }
 
+/** Slack answered with a refusal; `code` is its own reason, such as `token_revoked`. */
+export class SlackRefusedError extends Error {
+  /** Whether the token itself is wrong, so asking again cannot help. */
+  readonly tokenRefused: boolean;
+
+  constructor(readonly code: string) {
+    super(`Slack refused: ${code}`);
+    this.tokenRefused = TOKEN_ERRORS.has(code);
+  }
+}
+
 export function createSlackApi(apiUrl: string): SlackApi {
   return {
+    readGrant: async (accessToken) => {
+      // `fetchJson` drops the headers, and Slack names the token's scopes only there.
+      const response = await fetch(urlUnder(apiUrl, "auth.test"), {
+        method: "POST",
+        headers: { authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      const answer = authTestAnswer.parse(parseJson(await readText(response, MAX_GRANT_BYTES)));
+      if (!answer.ok) {
+        throw new SlackRefusedError(answer.error);
+      }
+      return {
+        accessToken,
+        scopes: (response.headers.get("x-oauth-scopes") ?? "").split(/,\s*/),
+        team: { id: answer.team_id, name: answer.team },
+      };
+    },
+
     listMembers: async (accessToken) => {
       const members: SlackMember[] = [];
       let cursor = "";
@@ -54,6 +89,14 @@ export function createSlackApi(apiUrl: string): SlackApi {
 }
 
 const TIMEOUT_MS = 15_000;
+const MAX_GRANT_BYTES = 16 * 1024;
+const TOKEN_ERRORS = new Set([
+  "account_inactive",
+  "invalid_auth",
+  "not_authed",
+  "token_expired",
+  "token_revoked",
+]);
 const PAGE_SIZE = 200;
 const MAX_PAGES = 50;
 /** A page of 200 full Slack profiles stays well below this. */
@@ -61,6 +104,11 @@ const MAX_PAGE_BYTES = 8 * 1024 * 1024;
 const PHOTO_TIMEOUT_MS = 10_000;
 /** Far above a 192-pixel profile photo. */
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+
+const authTestAnswer = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), team: z.string(), team_id: z.string() }),
+  z.object({ ok: z.literal(false), error: z.string() }),
+]);
 
 const member = z.object({
   id: z.string(),

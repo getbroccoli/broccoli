@@ -5,7 +5,23 @@ type SlackConnection {
   workspaceName: String!
 }
 
+type SlackMutations {
+  "Connects Slack with the bot token of the company's own Slack app. Self-hosted only."
+  connectWithBotToken(botToken: String!): SlackConnectWithBotTokenPayload!
+}
+
+union SlackConnectWithBotTokenError = InvalidInputError | UnavailableError | ConflictError
+
+type SlackConnectWithBotTokenPayload {
+  slackConnection: SlackConnection
+  error: SlackConnectWithBotTokenError
+}
+
 type Query {
   "The connected Slack workspace; null until Slack is connected. Admins only."
   slackConnection: SlackConnection
+}
+
+type Mutation {
+  slack: SlackMutations!
 }

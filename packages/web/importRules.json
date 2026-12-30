@@ -160,6 +160,7 @@
       "src/features/auth",
       "src/features/externalAgents",
       "src/i18n",
+      "src/lib/NumberedStep",
       "src/lib/modules",
       "src/lib/postJson",
       "src/lib/selfHosting",
@@ -175,6 +176,7 @@
       "src/features/invites",
       "src/features/setup",
       "src/i18n",
+      "src/lib/NumberedStep",
       "src/lib/listPage",
       "src/lib/scrollIntoView"
     ],
@@ -238,6 +240,7 @@
       "src/lib/useSessionChange"
     ],
     "src/lib/ChipFieldTrigger": [],
+    "src/lib/NumberedStep": [],
     "src/lib/listPage": ["src/apollo", "src/i18n"],
     "src/lib/postJson": [],
     "src/lib/sameOriginPath": [],

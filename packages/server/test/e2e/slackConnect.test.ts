@@ -73,3 +73,54 @@ test("connecting on a managed instance uses its assigned public origin for the r
     `${MANAGED_ASSIGNMENT.publicOrigin}/api/integrations/slack/callback`,
   );
 });
+
+test("connecting with a bot token imports the members without the relay", async ({
+  env,
+  slack,
+}) => {
+  slack.pages[0] = [
+    { id: "U1", profile: { real_name: "Avery Stone", email: "avery@example.com" } },
+  ];
+  const { browser } = await env.signInAsOwner();
+
+  const connected = await browser.graphql(
+    `mutation {
+      slack {
+        connectWithBotToken(botToken: "xoxb-1-test") {
+          slackConnection { id workspaceName }
+          error { __typename ... on Error { message } }
+        }
+      }
+    }`,
+  );
+  const imported = await browser.graphql(
+    `mutation {
+      imports { readSlack { import { sources { name employeeCount } } error { __typename ... on Error { message } } } }
+    }`,
+  );
+
+  expect(await connected.json()).toEqual({
+    data: {
+      slack: {
+        connectWithBotToken: {
+          slackConnection: { id: "slack", workspaceName: "Acme Workspace" },
+          error: null,
+        },
+      },
+    },
+  });
+  expect(await imported.json()).toEqual({
+    data: {
+      imports: {
+        readSlack: {
+          import: { sources: [{ name: "Acme Workspace", employeeCount: 1 }] },
+          error: null,
+        },
+      },
+    },
+  });
+  expect(slack.requests.map(({ path }) => path.split("?")[0])).toEqual([
+    "/auth.test",
+    "/users.list",
+  ]);
+});

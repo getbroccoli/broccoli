@@ -1,6 +1,7 @@
 query ImportStep {
   setup {
     id
+    mode
     ai {
       id
       source
@@ -28,6 +29,29 @@ query ImportStep {
       pickedUpByExternalAgent
       employeeCount
       ...FileSourceCard_source
+    }
+  }
+}
+
+mutation ConnectSlackWithBotToken($botToken: String!) {
+  slack {
+    connectWithBotToken(botToken: $botToken) {
+      slackConnection {
+        id
+        workspaceName
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
     }
   }
 }

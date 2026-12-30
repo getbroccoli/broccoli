@@ -8,6 +8,7 @@ type SlackUseCases = ReturnType<typeof slackServices>;
 const calls = {
   beginSlackConnection: (slack, ctx) =>
     slack.beginSlackConnection(ctx, "https://example.com/callback"),
+  connectWithBotToken: (slack, ctx) => slack.connectWithBotToken(ctx, "xoxb-1-test"),
   disconnectSlack: (slack, ctx, transact) => transact((tx) => slack.disconnectSlack(ctx, tx)),
   getSlackConnection: (slack, ctx) => slack.getSlackConnection(ctx),
   readSlackMembers: (slack, ctx) => slack.readSlackMembers(ctx, { knownPhotos: new Map() }),

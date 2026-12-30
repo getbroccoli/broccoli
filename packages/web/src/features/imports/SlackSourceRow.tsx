@@ -1,4 +1,5 @@
 import { DotsThree, LockSimple } from "@phosphor-icons/react";
+import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
@@ -15,6 +16,7 @@ import {
 import { ReadSlackDocument, type ImportStepQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
+import { OwnSlackAppDialog } from "./OwnSlackAppDialog";
 import { RemoveSourceDialog } from "./RemoveSourceDialog";
 import { SlackMark } from "./SlackMark";
 
@@ -26,6 +28,8 @@ interface SlackSourceRowProps {
   connection: ImportStepQuery["slackConnection"];
   /** The Slack source, or undefined until its members are imported. */
   source: ImportStepQuery["import"]["sources"][number] | undefined;
+  /** Offers the company's own Slack app beside Broccoli's; self-hosted only. */
+  ownAppAllowed: boolean;
   /** Told when a read of Slack starts and ends, so the page can refresh when it ends. */
   onReadingChange: (reading: boolean) => void;
 }
@@ -34,10 +38,20 @@ interface SlackSourceRowProps {
  * Slack as a source of people: connect it, read it again, and remove it. A connected workspace
  * without imported members is imported as soon as the row shows it.
  */
-export function SlackSourceRow({ connection, source, onReadingChange }: SlackSourceRowProps) {
+export function SlackSourceRow({
+  connection,
+  source,
+  ownAppAllowed,
+  onReadingChange,
+}: SlackSourceRowProps) {
+  const navigate = useNavigate();
+  // After connecting another workspace, the source still holds the earlier one's people.
+  const imported = source?.name === connection?.workspaceName ? source : undefined;
   const [readSlack, { loading: reading }] = usePayloadMutation(ReadSlackDocument);
   const [readFailed, setReadFailed] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [usingOwnApp, setUsingOwnApp] = useState(false);
+  const optionsButton = useRef<HTMLButtonElement>(null);
 
   const read = async () => {
     setReadFailed(false);
@@ -53,13 +67,25 @@ export function SlackSourceRow({ connection, source, onReadingChange }: SlackSou
 
   // Once per visit: a failure leaves the button for the owner to try again.
   const autoImported = useRef(false);
-  const needsImport = connection !== null && source === undefined;
+  const needsImport = connection !== null && imported === undefined;
   useEffect(() => {
     if (needsImport && !autoImported.current) {
       autoImported.current = true;
       void read();
     }
   });
+
+  const openOwnApp = () => {
+    // The dialog imports by itself, also when a new workspace replaces the imported one.
+    autoImported.current = true;
+    setUsingOwnApp(true);
+  };
+  const importFromOwnApp = () => {
+    setUsingOwnApp(false);
+    // Drops why an earlier connection through Broccoli's app failed.
+    void navigate({ to: "/setup/import", replace: true });
+    void read();
+  };
 
   return (
     <section
@@ -87,23 +113,36 @@ export function SlackSourceRow({ connection, source, onReadingChange }: SlackSou
         <div className="min-w-32 flex-1">
           <p className="text-[15px] font-semibold">{t("imports.slack.name")}</p>
           <p className="text-sm leading-[1.5] text-muted-foreground">
-            {connection ? workspaceLine(connection.workspaceName, source) : t("imports.slack.hint")}
+            {connection
+              ? workspaceLine(connection.workspaceName, imported)
+              : t("imports.slack.hint")}
           </p>
+          {!connection && ownAppAllowed && (
+            <Button
+              type="button"
+              variant="link"
+              className="h-auto px-0 py-1 text-foreground underline max-sm:min-h-11"
+              onClick={openOwnApp}
+            >
+              {t("imports.ownSlackApp.open")}
+            </Button>
+          )}
         </div>
         {connection ? (
           <span className="ml-auto flex shrink-0 items-center gap-1.5">
             <Button
               type="button"
               size="sm"
-              variant={source ? "outline" : "default"}
+              variant={imported ? "outline" : "default"}
               className="h-7 rounded-full px-3 text-[13px]"
               disabled={reading}
               onClick={() => void read()}
             >
-              {t(readLabel(reading, source !== undefined))}
+              {t(readLabel(reading, imported !== undefined))}
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger
+                ref={optionsButton}
                 render={
                   <Button
                     type="button"
@@ -120,12 +159,18 @@ export function SlackSourceRow({ connection, source, onReadingChange }: SlackSou
                 <DropdownMenuItem className="h-9 px-2.5" render={<a href={CONNECT_SLACK_URL} />}>
                   {t("imports.slack.connectAnother")}
                 </DropdownMenuItem>
+                {ownAppAllowed && (
+                  <DropdownMenuItem className="h-9 px-2.5" disabled={reading} onClick={openOwnApp}>
+                    {t("imports.ownSlackApp.open")}
+                  </DropdownMenuItem>
+                )}
                 {source && (
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       className="h-9 px-2.5"
                       variant="destructive"
+                      disabled={reading}
                       onClick={() => setRemoving(true)}
                     >
                       {t("imports.removeSource.open")}
@@ -151,7 +196,14 @@ export function SlackSourceRow({ connection, source, onReadingChange }: SlackSou
         source={removing && source ? source : null}
         onClose={() => setRemoving(false)}
       />
-      {readFailed && (
+      {usingOwnApp && (
+        <OwnSlackAppDialog
+          finalFocus={() => optionsButton.current ?? true}
+          onConnected={importFromOwnApp}
+          onClose={() => setUsingOwnApp(false)}
+        />
+      )}
+      {connection && readFailed && (
         <p role="alert" className="border-t border-border px-5 py-3 text-sm text-destructive">
           {t("imports.slack.readFailed")}
         </p>

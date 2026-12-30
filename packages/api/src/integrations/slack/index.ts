@@ -1,5 +1,5 @@
 // Public values.
-export { createSlackApi } from "./slackApi";
+export { createSlackApi, SlackRefusedError } from "./slackApi";
 export { createSlackRelay } from "./slackRelay";
 
 // Public types.

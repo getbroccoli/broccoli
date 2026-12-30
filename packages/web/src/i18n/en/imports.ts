@@ -21,6 +21,30 @@ export const importsEn = {
   "imports.slack.cancelled": "Slack wasn’t connected: the request was cancelled.",
   "imports.slack.state": "Connecting Slack took too long or started in another browser. Try again.",
   "imports.slack.failed": "Couldn’t connect Slack. Try again.",
+  "imports.ownSlackApp.open": "Use your own Slack app",
+  "imports.ownSlackApp.close": "Close",
+  "imports.ownSlackApp.description":
+    "Import people without Broccoli’s Slack app. Broccoli can only read your members’ profiles and emails.",
+  "imports.ownSlackApp.create": "Create the app",
+  "imports.ownSlackApp.createDetail":
+    "The link fills in the name and permissions. Pick your workspace, choose Next, then Create and Install.",
+  "imports.ownSlackApp.createLink": "Create app in Slack",
+  "imports.ownSlackApp.install": "Allow access",
+  "imports.ownSlackApp.installDetail":
+    "When Slack asks for access, choose Allow. A Slack admin may need to approve it.",
+  "imports.ownSlackApp.paste": "Paste the token",
+  "imports.ownSlackApp.pasteDetail":
+    "Open “Your app credentials” in Slack and copy the bot token. It’s also in the app’s settings, under OAuth & Permissions.",
+  "imports.ownSlackApp.token": "Bot token",
+  "imports.ownSlackApp.tokenPlaceholder": "xoxb-...",
+  "imports.ownSlackApp.cancel": "Cancel",
+  "imports.ownSlackApp.connect": "Connect",
+  "imports.ownSlackApp.connecting": "Connecting…",
+  "imports.ownSlackApp.refused":
+    "Slack didn’t accept this token. Copy the bot token again. It starts with xoxb-.",
+  "imports.ownSlackApp.missingScopes":
+    "This app can’t read members and their emails. Create it again with the link in step 1.",
+  "imports.ownSlackApp.unreached": "Couldn’t reach Slack. Try again.",
   "imports.files.title": "Add your files",
   "imports.files.line":
     "Staff lists and exports fill in what your tools don’t know, like start dates and job titles.",

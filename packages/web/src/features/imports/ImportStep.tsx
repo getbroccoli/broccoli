@@ -114,6 +114,7 @@ export function ImportStep() {
           <SlackSourceRow
             connection={data.slackConnection}
             source={slackSource}
+            ownAppAllowed={data.setup.mode === "SELF_HOSTED"}
             onReadingChange={(reading) => {
               // A lost response may hide people the read saved: ask the API what it holds.
               if (!reading) void refetch();

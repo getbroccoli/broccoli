@@ -1,9 +1,9 @@
 import type { AgentPluginClient } from "@/__generated__/graphql";
 import { t } from "@/i18n";
+import { NumberedStep } from "@/lib/NumberedStep";
 
 import { AGENT_APPS } from "./agentApps";
 import { CopyAndOpen } from "./CopyAndOpen";
-import { SetupStep } from "./SetupStep";
 
 type Props = { client: AgentPluginClient; address: string };
 
@@ -13,15 +13,15 @@ export function AgentAppSteps({ client, address }: Props) {
   const { name, connectUrl } = AGENT_APPS[client];
   return (
     <ol className="flex flex-col gap-6">
-      <SetupStep number={1} title={t("mcpAgents.connect.copyAddress")}>
+      <NumberedStep number={1} title={t("mcpAgents.connect.copyAddress")}>
         <CopyAndOpen text={address} client={client} url={connectUrl} />
-      </SetupStep>
-      <SetupStep
+      </NumberedStep>
+      <NumberedStep
         number={2}
         title={t("mcpAgents.connect.add", { client: name })}
         description={t(chatGPT ? "mcpAgents.connect.addChatGPT" : "mcpAgents.connect.addClaude")}
       />
-      <SetupStep
+      <NumberedStep
         number={3}
         title={t(chatGPT ? "mcpAgents.connect.signInChatGPT" : "mcpAgents.connect.signInClaude")}
         description={t(
