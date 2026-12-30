@@ -66,7 +66,7 @@ export interface ManagedDeployment extends managedBackups.ManagedBackupsDeployme
   instanceId: string;
   /** Issuer of init tokens and sign-in tickets; its keys are at `/.well-known/jwks.json`. */
   accountsOrigin: string;
-  /** Broccoli's mail relay, which sends the instance's email. */
+  /** Broccoli's mail relay, which sends the instance's email unless its owner chose a provider. */
   mailRelayUrl: string;
   sandboxes?: ManagedSandboxEnv;
   sandboxSlotRequests?: true;

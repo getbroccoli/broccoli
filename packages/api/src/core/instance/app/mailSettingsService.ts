@@ -14,29 +14,33 @@ import {
   MailRefusedError,
   type Mailer,
   type MailTransport,
+  type SmtpServer,
   verifySmtpServer,
 } from "../../../integrations/mail";
-import { instanceRepository } from "../db";
-import { decideMailSettings, type MailChoice, type MailConfig } from "../domain";
+import { instanceRepository, type InstanceRepository, type MailSender } from "../db";
+import {
+  decideMailSettings,
+  DEFAULT_MAIL_SOURCE,
+  type MailChoice,
+  type MailConfig,
+  type MailHosting,
+} from "../domain";
 import { TEST_EMAIL_TEMPLATE } from "./mailTest.email";
 
 /**
- * How a self-hosted instance sends email: the owner's SMTP server, their Resend key, or no email.
- * A managed instance never sees or saves the choice.
+ * How an instance sends email: the owner's SMTP server or Resend key, else Broccoli's relay on a
+ * managed instance and no email on a self-hosted one.
  */
 export interface MailSettingsService {
-  /** The saved choice; null on a managed instance. */
+  /** The saved choice; null in a sandbox. */
   read: (ctx: SecurityContext) => Promise<MailConfig | null>;
-  /** Checks the choice, then saves it with the origin its links use; a managed instance refuses. */
+  /** Checks the choice, then saves it with the origin its links use; a sandbox refuses. */
   save: (ctx: SecurityContext, choice: MailChoice, linkOrigin: string) => Promise<MailConfig>;
   /** Development startup chooses Mailpit once and keeps its links on the current dev port. */
   configureDevelopmentMail: (ctx: SecurityContext, linkOrigin: string) => Promise<void>;
-  /** Sends the caller a test email with the saved choice. */
+  /** Sends the caller a test email through the owner's own provider. */
   sendTestEmail: (ctx: SecurityContext) => Promise<void>;
-  /**
-   * How this instance sends email now: the saved choice on self-hosted, Broccoli's mail relay on
-   * an initialized managed instance; null without email. Joins `db` when it is a transaction.
-   */
+  /** How this instance sends email now; null without email. Joins `db` when it is a transaction. */
   readMailer: (ctx: SecurityContext, db?: Orm | Tx) => Promise<InstanceMailer | null>;
 }
 
@@ -52,7 +56,7 @@ export interface InstanceMailer {
 export interface MailIntegration {
   createMailer: (transport: MailTransport, origin: string) => Mailer;
   createRelayMailer: (relay: { url: string; credential: string }) => Mailer;
-  verifySmtpServer: (url: string) => Promise<void>;
+  verifySmtpServer: (server: SmtpServer) => Promise<void>;
 }
 
 export function createMailSettingsService({
@@ -81,35 +85,30 @@ export function createMailSettingsService({
     deployment.mode === "self_hosted" && deployment.publicUrl
       ? new URL(deployment.publicUrl).origin
       : null;
-  const readMailer = (db: Orm | Tx = orm) =>
-    readSavedMailer(db, { secretBox, mail, resendApiUrl, publicOrigin });
+  const requiresTls = deployment.mode === "managed";
 
   return {
     read: async (ctx) => {
       ctx.require("MANAGE_WORKSPACE");
-      return deployment.mode !== "self_hosted"
-        ? null
-        : withoutOrigin(await instanceRepository(orm).readMailSettings());
+      return deployment.mode === "sandbox" ? null : readConfig(orm, deployment.mode);
     },
 
     save: async (ctx, choice, linkOrigin) => {
       ctx.requireOwnIdentity();
       ctx.require("MANAGE_WORKSPACE");
-      if (deployment.mode === "managed") {
-        throw new ApplicationError("CONFLICT", "A managed instance sends email through Broccoli.");
-      }
       if (deployment.mode === "sandbox") {
         throw new ApplicationError("CONFLICT", "A sandbox sends no email.");
       }
-      const change = decideMailSettings(choice, await instanceRepository(orm).readMailSettings());
+      const hosting = deployment.mode;
+      const change = decideMailSettings(choice, await readConfig(orm, hosting), hosting);
       if (change.source === "smtp_server" && typeof change.secret === "string") {
-        await checkSmtpServer(mail, change.secret, logger);
+        await checkSmtpServer(mail, { url: change.secret, requiresTls }, logger);
       }
       await transact(async (tx) => {
         const repository = instanceRepository(tx);
         await repository.lockInstance();
         // Another save may have changed the source since the check; a kept secret must still be its own.
-        const locked = decideMailSettings(choice, await repository.readMailSettings());
+        const locked = decideMailSettings(choice, await readConfig(tx, hosting), hosting);
         await repository.storeMailSettings({
           source: locked.source,
           from: locked.from,
@@ -123,14 +122,14 @@ export function createMailSettingsService({
         });
       });
       logger.info({ mailSource: change.source }, "Mail choice saved");
-      return withoutOrigin(await instanceRepository(orm).readMailSettings());
+      return readConfig(orm, hosting);
     },
 
     configureDevelopmentMail: async (ctx, linkOrigin) => {
       ctx.requireSystem();
       if (deployment.mode !== "self_hosted") return;
       if ((await instanceRepository(orm).readInstance()).mailSource === null) {
-        await checkSmtpServer(mail, MAILPIT_URL, logger);
+        await checkSmtpServer(mail, { url: MAILPIT_URL, requiresTls }, logger);
       }
       await transact(async (tx) => {
         const repository = instanceRepository(tx);
@@ -145,7 +144,7 @@ export function createMailSettingsService({
         } else if (instance.mailSource === "smtp_server") {
           const saved = await repository.readMailSender();
           if (saved.encryptedSecret && secretBox.decrypt(saved.encryptedSecret) === MAILPIT_URL) {
-            await repository.storeMailSettings({ ...saved, linkOrigin });
+            await repository.storeMailSettings({ ...saved, source: "smtp_server", linkOrigin });
           }
         }
       });
@@ -154,10 +153,9 @@ export function createMailSettingsService({
     sendTestEmail: async (ctx) => {
       ctx.require("MANAGE_WORKSPACE");
       const caller = ctx.user;
-      const saved =
-        deployment.mode !== "self_hosted" || caller === null ? null : await readMailer();
-      if (caller === null || saved === null) {
-        throw new ApplicationError("CONFLICT", "Choose how Broccoli sends email first.");
+      const saved = deployment.mode === "sandbox" || caller === null ? null : await readMailer(ctx);
+      if (caller === null || saved === null || saved.sendsThroughBroccoli) {
+        throw new ApplicationError("CONFLICT", "Set up an SMTP server or Resend first.");
       }
       try {
         const { messageId } = await saved.mailer.send({
@@ -173,96 +171,100 @@ export function createMailSettingsService({
       }
     },
 
-    readMailer: async (ctx, db = orm) => {
-      ctx.require("MANAGE_WORKSPACE");
-      switch (deployment.mode) {
-        case "managed":
-          return readRelayMailer(db, { secretBox, mail, url: deployment.mailRelayUrl });
-        case "sandbox":
-          return readCaptureMailer(captureMail);
-        case "self_hosted":
-          return readMailer(db);
-      }
-    },
+    readMailer,
   };
+
+  async function readMailer(ctx: SecurityContext, db: Orm | Tx = orm) {
+    ctx.require("MANAGE_WORKSPACE");
+    if (deployment.mode === "sandbox") return captureMailer(captureMail);
+    const parts = { secretBox, mail, resendApiUrl, requiresTls };
+    const repository = instanceRepository(db);
+    const sender = await repository.readMailSender();
+    if (deployment.mode === "managed") {
+      return managedMailer(repository, sender, { ...parts, relayUrl: deployment.mailRelayUrl });
+    }
+    // A choice is always saved with an origin; the fallback only satisfies the type.
+    return providerMailer(sender, publicOrigin ?? sender.linkOrigin ?? "", parts);
+  }
+}
+
+/** The saved choice, else the default of who runs the instance. */
+async function readConfig(db: Orm | Tx, hosting: MailHosting): Promise<MailConfig> {
+  const saved = await instanceRepository(db).readMailSettings();
+  return { ...saved, source: saved.source ?? DEFAULT_MAIL_SOURCE[hosting] };
 }
 
 const MAILPIT_URL = "smtp://mailpit:1025";
 
 /** A sandbox keeps every email it sends in its own database; links stay root-relative. */
-function readCaptureMailer(captureMail: MailCapture | undefined): Promise<InstanceMailer> {
+function captureMailer(captureMail: MailCapture | undefined): InstanceMailer {
   if (!captureMail) throw new Error("A sandbox captures its mail but has no capture store.");
-  return Promise.resolve({
+  return {
     mailer: createCaptureMailer(captureMail),
     linkOrigin: "",
-    sendsThroughBroccoli: false,
-  });
-}
-
-/** The saved choice's mailer and link origin, from one read so the secret matches its source. */
-async function readSavedMailer(
-  db: Orm | Tx,
-  {
-    secretBox,
-    mail,
-    resendApiUrl,
-    publicOrigin,
-  }: {
-    secretBox: SecretBox;
-    mail: MailIntegration;
-    resendApiUrl: string;
-    publicOrigin: string | null;
-  },
-): Promise<InstanceMailer | null> {
-  const { source, from, encryptedSecret, linkOrigin } =
-    await instanceRepository(db).readMailSender();
-  if (source === "no_email" || from === null || encryptedSecret === null) {
-    return null;
-  }
-  const secret = secretBox.decrypt(encryptedSecret);
-  const transport: MailTransport =
-    source === "smtp_server"
-      ? { kind: source, url: secret, from }
-      : { kind: source, apiUrl: resendApiUrl, key: secret, from };
-  // A choice is always saved with an origin; the fallback only satisfies the type.
-  const origin = publicOrigin ?? linkOrigin ?? "";
-  return {
-    mailer: mail.createMailer(transport, origin),
-    linkOrigin: origin,
     sendsThroughBroccoli: false,
   };
 }
 
-/** The relay's mailer with the instance's credential and origin; null before its init. */
-async function readRelayMailer(
-  db: Orm | Tx,
-  { secretBox, mail, url }: { secretBox: SecretBox; mail: MailIntegration; url: string },
+/** What builds an instance's mailers. */
+interface MailerParts {
+  secretBox: SecretBox;
+  mail: MailIntegration;
+  resendApiUrl: string;
+  requiresTls: boolean;
+}
+
+/** The owner's own provider, else Broccoli's relay; links always use the assigned address. */
+async function managedMailer(
+  repository: InstanceRepository,
+  sender: MailSender,
+  { relayUrl, ...parts }: MailerParts & { relayUrl: string },
 ): Promise<InstanceMailer | null> {
-  const repository = instanceRepository(db);
-  const [{ assignment }, encryptedCredential] = await Promise.all([
-    repository.readInstance(),
-    repository.readInstanceCredential(),
-  ]);
-  if (!assignment || encryptedCredential === null) {
-    return null;
+  const { assignment } = await repository.readInstance();
+  if (!assignment) return null;
+  const linkOrigin = assignment.publicOrigin;
+  if (sender.source !== null && sender.source !== DEFAULT_MAIL_SOURCE.managed) {
+    return providerMailer(sender, linkOrigin, parts);
   }
+  const encryptedCredential = await repository.readInstanceCredential();
+  if (encryptedCredential === null) return null;
+  const credential = parts.secretBox.decrypt(encryptedCredential);
   return {
-    mailer: mail.createRelayMailer({ url, credential: secretBox.decrypt(encryptedCredential) }),
-    linkOrigin: assignment.publicOrigin,
+    mailer: parts.mail.createRelayMailer({ url: relayUrl, credential }),
+    linkOrigin,
     sendsThroughBroccoli: true,
+  };
+}
+
+/** The owner's own provider; null for No email. */
+function providerMailer(
+  { source, from, encryptedSecret }: MailSender,
+  linkOrigin: string,
+  { secretBox, mail, resendApiUrl, requiresTls }: MailerParts,
+): InstanceMailer | null {
+  if (from === null || encryptedSecret === null) return null;
+  const secret = secretBox.decrypt(encryptedSecret);
+  const transport: MailTransport =
+    source === "smtp_server"
+      ? { kind: source, url: secret, from, requiresTls }
+      : { kind: "resend_api", apiUrl: resendApiUrl, key: secret, from };
+  return {
+    mailer: mail.createMailer(transport, linkOrigin),
+    linkOrigin,
+    sendsThroughBroccoli: false,
   };
 }
 
 /** Longest provider reason shown to the owner. */
 const MAX_REASON_LENGTH = 300;
 
-function withoutOrigin({ source, from, hasSecret }: MailConfig): MailConfig {
-  return { source, from, hasSecret };
-}
-
-async function checkSmtpServer(mail: MailIntegration, url: string, logger: Logger): Promise<void> {
+async function checkSmtpServer(
+  mail: MailIntegration,
+  server: SmtpServer,
+  logger: Logger,
+): Promise<void> {
   try {
-    await mail.verifySmtpServer(url);
+    await mail.verifySmtpServer(server);
   } catch (error) {
     if (!(error instanceof MailRefusedError)) {
       throw error;

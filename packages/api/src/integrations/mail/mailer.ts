@@ -1,6 +1,6 @@
 import { type EmailContent, renderEmail } from "./renderEmail";
 import { createResendMailer } from "./resendMailer";
-import { createSmtpMailer } from "./smtpMailer";
+import { createSmtpMailer, type SmtpServer } from "./smtpMailer";
 
 /** Sends one of Broccoli's emails, rendered from its template. */
 export interface Mailer {
@@ -27,9 +27,9 @@ export interface EmailTemplate<Values> {
   render(values: Values): EmailContent;
 }
 
-/** Where a self-hosted instance sends its email: the owner's SMTP server or their Resend key. */
+/** The owner's own way to send the instance's email: their SMTP server or their Resend key. */
 export type MailTransport =
-  | { kind: "smtp_server"; url: string; from: string }
+  | ({ kind: "smtp_server"; from: string } & SmtpServer)
   | { kind: "resend_api"; apiUrl: string; key: string; from: string };
 
 /**

@@ -5,9 +5,15 @@ import { createTransport } from "nodemailer";
 import { MailRefusedError } from "./mailRefusedError";
 import type { OutgoingMail } from "./mailer";
 
-/** Connects and signs in to the SMTP server at `url` without sending anything. */
-export async function verifySmtpServer(url: string): Promise<void> {
-  const transport = smtpTransport(url);
+/** An SMTP server; `requiresTls` refuses one that would take the password or email unencrypted. */
+export interface SmtpServer {
+  url: string;
+  requiresTls: boolean;
+}
+
+/** Connects and signs in to `server` without sending anything. */
+export async function verifySmtpServer(server: SmtpServer): Promise<void> {
+  const transport = smtpTransport(server);
   try {
     if (!(await transport.verify())) {
       throw new MailRefusedError("The SMTP server could not be checked", false);
@@ -19,10 +25,10 @@ export async function verifySmtpServer(url: string): Promise<void> {
   }
 }
 
-/** Sends through the SMTP server at `url`, one connection per email. */
-export function createSmtpMailer({ url }: { url: string }) {
+/** Sends through `server`, one connection per email. */
+export function createSmtpMailer(server: SmtpServer) {
   return async (mail: OutgoingMail): Promise<{ messageId: string | null }> => {
-    const transport = smtpTransport(url);
+    const transport = smtpTransport(server);
     try {
       const info = await transport.sendMail({
         from: { name: mail.fromName, address: mail.from },
@@ -47,7 +53,7 @@ const SOCKET_TIMEOUT_MS = 30_000;
 /** Failures a later try may get past: the network, timeouts, and the server's 4xx replies. */
 const RETRYABLE_CODES = new Set(["ECONNECTION", "ETIMEDOUT", "ESOCKET", "EDNS", "ETLS"]);
 
-function smtpTransport(url: string) {
+function smtpTransport({ url, requiresTls }: SmtpServer) {
   // Only the connection is taken from the URL: nodemailer would read other options from its
   // query, such as one that runs a local program instead.
   const { protocol, hostname, port, username, password } = new URL(url);
@@ -55,6 +61,7 @@ function smtpTransport(url: string) {
     host: hostOf(hostname),
     port: port === "" ? undefined : Number(port),
     secure: protocol === "smtps:",
+    requireTLS: requiresTls,
     auth: username
       ? { user: decodeLeniently(username), pass: decodeLeniently(password) }
       : undefined,

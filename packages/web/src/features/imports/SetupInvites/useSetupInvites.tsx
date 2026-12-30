@@ -28,6 +28,8 @@ export interface SetupInvites {
   invitees: SetupPersonFragment[];
   company: string;
   byEmail: boolean;
+  /** Whether Broccoli sends the emails, not the workspace's own provider. */
+  byBroccoli: boolean;
   /** Where the invites open; null until known. */
   origin: string | null;
   /** Whether the invitees are known, or nobody is invited. */
@@ -57,9 +59,11 @@ export function useSetupInvites(
   /** The email the owner is signing up with, before their account exists; else theirs. */
   ownerEmail: string | null = null,
 ): SetupInvites {
+  const { mode, setupFlow } = useRouteContext({ from: "__root__" });
+  const managed = mode === "MANAGED";
   const inviting = search.audience !== "ONLY_ADMINS";
   const { data, error, loading } = useQuery(SetupInviteesDocument, {
-    variables: { audience: search.audience, me: search.me ?? null, ownerEmail },
+    variables: { audience: search.audience, me: search.me ?? null, ownerEmail, managed },
     skip: !inviting,
     // Setup data keeps no history, and the person's agent may change it meanwhile.
     fetchPolicy: "network-only",
@@ -68,7 +72,6 @@ export function useSetupInvites(
   const [links, setLinks] = useState<Links | null>(null);
   const byEmail = data?.setup.inviteDelivery === "SENT_BY_EMAIL";
   const parts = setupParts.useParts();
-  const { setupFlow } = useRouteContext({ from: "__root__" });
 
   const finish = async (invites: readonly SentSetupInvite[]) => {
     for (const part of parts) part.forget();
@@ -87,6 +90,7 @@ export function useSetupInvites(
     invitees: data?.import.setupInvitees ?? [],
     company: data?.company.name ?? "",
     byEmail,
+    byBroccoli: managed && !data?.setup.mail?.from,
     origin: data?.setup.inviteOrigin ?? null,
     loaded: !inviting || (data !== undefined && !loading),
     failed: error !== undefined,

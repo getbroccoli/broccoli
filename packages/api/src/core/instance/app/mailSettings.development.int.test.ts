@@ -29,6 +29,7 @@ test("configures a fresh development instance to email invites through Mailpit",
     kind: "smtp_server",
     url: "smtp://mailpit:1025",
     from: "people@example.com",
+    requiresTls: false,
   });
   expect(mail.messages).toHaveLength(1);
   expect(await settings.readMailer(OWNER)).toMatchObject({ linkOrigin: ORIGIN });

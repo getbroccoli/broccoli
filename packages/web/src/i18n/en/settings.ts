@@ -115,7 +115,10 @@ export const settingsEn = {
   "settings.email.description":
     "How Broccoli sends email, such as password reset links. People need email to reset a forgotten password.",
   "settings.email.options": "How Broccoli sends email",
-  "settings.email.managed": "Broccoli sends your workspace's email for you.",
+  "settings.email.sandbox": "A sandbox sends no email.",
+  "settings.email.broccoli": "Broccoli",
+  "settings.email.broccoliHint":
+    "Broccoli sends your workspace’s email for you. Nothing to set up.",
   "settings.email.smtp": "Your mail server (SMTP)",
   "settings.email.smtpHint": "Send through your own mail server or email provider.",
   "settings.email.resend": "Resend",
@@ -124,10 +127,10 @@ export const settingsEn = {
   "settings.email.noEmailHint": "Broccoli sends no email, and Forgot password is off.",
   "settings.email.smtpUrl": "SMTP URL",
   "settings.email.smtpUrlHint": "Such as smtps://user:password@smtp.acme-corp.example:465",
+  "settings.email.smtpUrlHintManaged": "Such as smtp://user:password@smtp.acme-corp.example:587",
   "settings.email.resendKey": "API key",
   "settings.email.from": "From address",
-  "settings.email.fromHint":
-    "Emails come from this address. Your mail server or Resend must allow it.",
+  "settings.email.fromHint": "Emails come from this address. Your provider must allow it.",
   "settings.email.secretSaved": "Saved",
   "settings.email.replace": "Replace",
   "settings.email.checkAndSave": "Check and save",
@@ -138,12 +141,17 @@ export const settingsEn = {
   "settings.email.fromRequired": "Enter the address emails come from.",
   "settings.email.fromInvalid": "Enter an email address, such as people@acme-corp.example.",
   "settings.email.smtpUrlRequired": "Enter your SMTP URL.",
-  "settings.email.smtpUrlInvalid": "Enter a URL that starts with smtp:// or smtps://.",
+  "settings.email.smtpUrlInvalid":
+    "Enter a URL that starts with smtp:// or smtps://. In the password, write / as %2F, # as %23 and ? as %3F.",
+  "settings.email.smtpUrlInvalidManaged":
+    "Use smtp:// and port 587, such as smtp://user:password@smtp.acme-corp.example:587. In the password, write / as %2F, # as %23 and ? as %3F.",
   "settings.email.smtpRejected":
     "Your mail server refused to sign in. Check the user and password in the URL.",
   "settings.email.resendKeyRequired": "Enter your Resend API key.",
   "settings.email.unavailable":
     "Your mail server could not be reached. Check the address and try again.",
+  "settings.email.unavailableManaged":
+    "Your mail server could not be reached securely. Check the address, and that the server offers TLS on port 587.",
   "settings.email.failed": "The settings could not be saved. Try again.",
   "settings.email.sendTest": "Send me a test email",
   "settings.email.sendingTest": "Sending…",

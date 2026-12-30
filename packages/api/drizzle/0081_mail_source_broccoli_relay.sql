@@ -1,0 +1,2 @@
+ALTER TABLE "instance" DROP CONSTRAINT "instance_mail_source";--> statement-breakpoint
+ALTER TABLE "instance" ADD CONSTRAINT "instance_mail_source" CHECK ("instance"."mail_source" in ('broccoli_mail_relay', 'smtp_server', 'resend_api', 'no_email'));

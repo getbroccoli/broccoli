@@ -1,6 +1,6 @@
 # QA: Email settings and password reset
 
-A manual check of how a self-hosted instance sends email, and of resetting a forgotten password, against a development stack.
+A manual check of how an instance sends email, and of resetting a forgotten password, against a development stack. The managed section needs a managed workspace.
 
 ## Setup
 
@@ -14,14 +14,24 @@ A manual check of how a self-hosted instance sends email, and of resetting a for
 - [ ] Under `pnpm dev`, a fresh instance opens with SMTP selected, `people@example.com`, and its URL shown as "Saved" with Replace. "Send me a test email" is available immediately, without saving first.
 - [ ] After Replace, entering `smtp://mailpit:1025` and choosing "Check and save" shows "Checking…", then "Email settings saved"; the URL field becomes "Saved" with Replace.
 - [ ] A reload keeps the choice and From, and never shows the URL.
-- [ ] `smtp://nowhere.invalid:25` shows "Your mail server could not be reached…"; `https://smtp.example.com` shows "Enter a URL that starts with smtp:// or smtps://."; a From without `@` shows "Enter an email address…". Each time the earlier choice stays.
+- [ ] `smtp://nowhere.invalid:25` shows "Your mail server could not be reached…"; `https://smtp.example.com` shows "Enter a URL that starts with smtp:// or smtps://. In the password, write / as %2F…"; a From without `@` shows "Enter an email address…". Each time the earlier choice stays.
 - [ ] Switching from a saved SMTP server to Resend asks for the API key: saving without one shows "Enter your Resend API key."
 - [ ] After Replace, typing an SMTP URL and then choosing Resend shows an empty API key field; choosing SMTP again shows "Saved".
-- [ ] An SMTP URL with a query, such as `smtp://mailpit:1025?pool=true`, shows "Enter a URL that starts with smtp:// or smtps://."
+- [ ] An SMTP URL with a query, such as `smtp://mailpit:1025?pool=true`, shows "Enter a URL that starts with smtp:// or smtps://…"
 - [ ] "Send me a test email" shows "Test email sent to owner@example.com", and Mailpit receives "Broccoli can send email" from "Broccoli" <people@example.com>.
 - [ ] With Resend and a made-up key, "Send me a test email" shows "The test email was not sent:" with Resend's reason.
-- [ ] Saving "No email" hides "Send me a test email".
+- [ ] "Send me a test email" shows only while the saved choice is selected. Saving "No email" hides it.
 - [ ] Restarting `pnpm dev` keeps a saved "No email", Resend or custom SMTP choice. With Mailpit chosen, links in new emails use the new development port.
+
+## Settings page on a managed workspace
+
+- [ ] The Email tab opens with "Broccoli" selected, then "Your mail server (SMTP)" and "Resend"; there is no "No email" and no "Send me a test email".
+- [ ] The SMTP URL hint shows `smtp://user:password@smtp.acme-corp.example:587`.
+- [ ] `smtps://user:password@smtp.example.com:465`, the same URL on port 587, `smtp://smtp.example.com:25` and `https://smtp.example.com` show "Use smtp:// and port 587, such as smtp://user:password@smtp.acme-corp.example:587. In the password, write / as %2F, # as %23 and ? as %3F." So does `smtp://user:pass/word@smtp.example.com:587`, and with `%2F` for the `/` it gets past that message. The earlier choice stays.
+- [ ] A server on port 587 without TLS shows "Your mail server could not be reached securely…" and nothing is saved.
+- [ ] With a working Resend key or SMTP server saved, "Send me a test email" appears and the email arrives from the saved From address, without "via Broccoli". An invite and a password reset arrive the same way, with links on the workspace's own address.
+- [ ] Choosing "Broccoli" and saving hides "Send me a test email". Choosing the provider again shows an empty secret and From.
+- [ ] In a sandbox, the tab shows "A sandbox sends no email."
 
 ## Forgot password
 

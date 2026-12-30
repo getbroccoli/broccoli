@@ -3,18 +3,19 @@ import type {
   MailMessage,
   MailRefusedError,
   MailTransport,
+  SmtpServer,
 } from "../../src/integrations/mail";
 
 export interface FakeMail {
   transports: MailTransport[];
   relayTransports: { url: string; credential: string }[];
   messages: MailMessage<unknown>[];
-  verifiedUrls: string[];
+  verifiedServers: SmtpServer[];
   verificationError: MailRefusedError | null;
   sendError: MailRefusedError | null;
   createMailer(transport: MailTransport): Mailer;
   createRelayMailer(transport: { url: string; credential: string }): Mailer;
-  verifySmtpServer(url: string): Promise<void>;
+  verifySmtpServer(server: SmtpServer): Promise<void>;
 }
 
 export function fakeMail(): FakeMail {
@@ -22,7 +23,7 @@ export function fakeMail(): FakeMail {
     transports: [],
     relayTransports: [],
     messages: [],
-    verifiedUrls: [],
+    verifiedServers: [],
     verificationError: null,
     sendError: null,
     createMailer(transport) {
@@ -33,8 +34,8 @@ export function fakeMail(): FakeMail {
       fake.relayTransports.push(transport);
       return recordingMailer(fake);
     },
-    verifySmtpServer(url) {
-      fake.verifiedUrls.push(url);
+    verifySmtpServer(server) {
+      fake.verifiedServers.push(server);
       return fake.verificationError ? Promise.reject(fake.verificationError) : Promise.resolve();
     },
   };

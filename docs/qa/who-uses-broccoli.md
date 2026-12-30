@@ -24,7 +24,7 @@ A manual check of the "Who uses Broccoli" setup page and the invites setup's las
 - [ ] Back returns to "Who uses Broccoli" with the same answers.
 - [ ] On self-hosted, the email field is pre-filled with the chosen person's work email.
 - [ ] On self-hosted, with invites and the network list in devtools open, changing the email sends `SetupInvitees` only on leaving both the email and its button. `qa_owner@gmail.com`, then a click on "Use a work email", sends nothing. `qa_owner@googlemail.com`, then Tab to "Use a work email", sends nothing; Tab to "Generate" sends one, with that address; Tab to "Password" sends nothing.
-- [ ] By email: the note field shows; a note typed there shows in the preview. On managed, a note with `https://…` is refused with "Links can't go in the note…", and nothing is added: the page stays, and pressing again without the link finishes.
+- [ ] By email: the note field shows; a note typed there shows in the preview. On managed, the line below the note says "Emailed by Broccoli.", or "Emailed with your mail settings." when Settings > Email had the workspace's own provider before a "Reset setup". When Broccoli sends the emails, a note with `https://…` is refused with "Links can't go in the note…", and nothing is added: the page stays, and pressing again without the link finishes.
 - [ ] Finishing by email lands on People with "Invite sent" and Mailpit receives the invite, signed by the owner.
 - [ ] Without email, the button says "create N invite links"; finishing shows the links dialog (Copy link, "Copy all as a list", Done) and Done lands on People.
 

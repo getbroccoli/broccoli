@@ -15,10 +15,12 @@ import { TestEmailButton } from "./TestEmailButton";
 
 type Props = {
   mail: NonNullable<EmailSettingsQuery["setup"]["mail"]>;
+  /** A managed instance offers Broccoli's own email where a self-hosted one offers none. */
+  managed: boolean;
 };
 
 /** The three ways to send email; saving an SMTP server first checks that it accepts the sign-in. */
-export function EmailForm({ mail }: Props) {
+export function EmailForm({ mail, managed }: Props) {
   const [source, setSource] = useState<MailSource>(mail.source);
   const [from, setFrom] = useState(mail.from ?? "");
   // What is typed for the secret; null keeps the saved one, and Replace starts typing.
@@ -33,7 +35,7 @@ export function EmailForm({ mail }: Props) {
   };
   const keepsSecret = newSecret === null && source === mail.source && mail.hasSecret;
   const failure = payloadError
-    ? failureOf(payloadError, source)
+    ? failureOf(payloadError, source, managed)
     : error
       ? { message: "settings.email.failed" as const, field: null }
       : null;
@@ -48,18 +50,20 @@ export function EmailForm({ mail }: Props) {
         },
       });
       setNewSecret(null);
+      if (source === "BROCCOLI_MAIL_RELAY") setFrom("");
       toast.success(t("settings.email.saved"));
     } catch {
       // `usePayloadMutation` keeps the failure for display.
     }
   };
 
+  const smtpUrlHint = managed ? "settings.email.smtpUrlHintManaged" : "settings.email.smtpUrlHint";
   const fields = (
     <div className="flex max-w-md flex-col gap-4">
       <SecretField
         id="mail-secret"
         label={t(source === "SMTP_SERVER" ? "settings.email.smtpUrl" : "settings.email.resendKey")}
-        hint={source === "SMTP_SERVER" ? t("settings.email.smtpUrlHint") : undefined}
+        hint={source === "SMTP_SERVER" ? t(smtpUrlHint) : undefined}
         masked={source === "RESEND_API"}
         savedLabel={t("settings.email.secretSaved")}
         replaceLabel={t("settings.email.replace")}
@@ -100,6 +104,16 @@ export function EmailForm({ mail }: Props) {
     >
       <fieldset className="flex flex-col gap-3" disabled={saving}>
         <legend className="sr-only">{t("settings.email.options")}</legend>
+        {managed && (
+          <OptionCard
+            name="mail-source"
+            value="BROCCOLI_MAIL_RELAY"
+            selected={source}
+            onSelect={selectSource}
+            title={t("settings.email.broccoli")}
+            hint={t("settings.email.broccoliHint")}
+          />
+        )}
         <OptionCard
           name="mail-source"
           value="SMTP_SERVER"
@@ -120,14 +134,16 @@ export function EmailForm({ mail }: Props) {
         >
           {fields}
         </OptionCard>
-        <OptionCard
-          name="mail-source"
-          value="NO_EMAIL"
-          selected={source}
-          onSelect={selectSource}
-          title={t("settings.email.noEmail")}
-          hint={t("settings.email.noEmailHint")}
-        />
+        {!managed && (
+          <OptionCard
+            name="mail-source"
+            value="NO_EMAIL"
+            selected={source}
+            onSelect={selectSource}
+            title={t("settings.email.noEmail")}
+            hint={t("settings.email.noEmailHint")}
+          />
+        )}
       </fieldset>
       {failure && failure.field === null && (
         <p role="alert" className="text-sm text-destructive">
@@ -138,7 +154,12 @@ export function EmailForm({ mail }: Props) {
         <Button type="submit" disabled={saving}>
           {t(saveLabel(source, saving))}
         </Button>
-        {mail.source !== "NO_EMAIL" && <TestEmailButton disabled={saving} />}
+        {(mail.source === "SMTP_SERVER" || mail.source === "RESEND_API") && (
+          // Hidden, not removed, so a refusal that arrives meanwhile still shows on the way back.
+          <div hidden={source !== mail.source}>
+            <TestEmailButton disabled={saving} />
+          </div>
+        )}
       </div>
     </form>
   );

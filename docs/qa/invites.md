@@ -72,7 +72,7 @@ A manual check of inviting people from People, by email and by copied link, and 
 
 ## Managed: email through Broccoli
 
-On a managed workspace created through the website, inviting a real mailbox you can read:
+On a managed workspace created through the website, with "Broccoli" chosen in [Email settings](email-settings.md), inviting a real mailbox you can read:
 
 - [ ] The modal shows the note and "Emailed by Broccoli." under it; no mail settings are needed.
 - [ ] A note with a link (`https://…` or `www.…`) shows "Links can't go in the note. Share them once the person has joined." and nobody is invited.

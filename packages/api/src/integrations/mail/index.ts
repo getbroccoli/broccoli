@@ -12,3 +12,4 @@ export { verifySmtpServer } from "./smtpMailer";
 export type { CapturedMailInput, MailCapture } from "./captureMailer";
 export type { EmailTemplate, Mailer, MailMessage, MailTransport } from "./mailer";
 export type { EmailBlock, EmailContent } from "./renderEmail";
+export type { SmtpServer } from "./smtpMailer";

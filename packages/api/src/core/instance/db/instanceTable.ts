@@ -32,7 +32,7 @@ export const instance = pgTable(
     encryptedOpenRouterKey: text("encrypted_openrouter_key"),
     /** When the owner turned receipt reading on; null until then and after turning it off. */
     aiReceiptReadingAllowedAt: timestamp("ai_receipt_reading_allowed_at", { withTimezone: true }),
-    /** Self-hosted only: how the owner chose to send email; null until they choose. */
+    /** How the owner chose to send email; null until they choose. */
     mailSource: text("mail_source", { enum: MAIL_SOURCES }),
     mailFrom: text("mail_from"),
     /** The SMTP URL or Resend key of `mail_source`, encrypted. */
@@ -56,7 +56,7 @@ export const instance = pgTable(
     ),
     check(
       "instance_mail_source",
-      sql`${table.mailSource} in ('smtp_server', 'resend_api', 'no_email')`,
+      sql`${table.mailSource} in ('broccoli_mail_relay', 'smtp_server', 'resend_api', 'no_email')`,
     ),
     check(
       "instance_owner_sign_in_method",
