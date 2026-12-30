@@ -1,4 +1,4 @@
-import { ormOf, sql, type Orm } from "@getbroccoli/sdk/db";
+import { ormOf, sql } from "@getbroccoli/sdk/db";
 
 import {
   ADMIN,
@@ -7,6 +7,7 @@ import {
   createRecordHistoryService,
   EMPLOYEE,
   expect,
+  expectLockWaiters,
   OWNER,
   SYSTEM,
   test,
@@ -139,16 +140,3 @@ test("returns the currency each caller wrote even when a later change commits fi
   expect(usdResponse.currency).toBe("USD");
   expect(await usdCaller.readCurrency(ADMIN)).toBe("USD");
 });
-
-/** Waits until `count` connections wait for a lock, whichever backend holds it. */
-async function expectLockWaiters(orm: Orm, count: number) {
-  await expect
-    .poll(async () => {
-      const { rows } = await orm.execute<{ waiters: number }>(sql`
-        select count(*)::int as waiters from pg_stat_activity
-         where datname = current_database() and wait_event_type = 'Lock'
-      `);
-      return rows[0]!.waiters;
-    })
-    .toBe(count);
-}

@@ -27,5 +27,18 @@ export async function expectBlockedBy(
     .toBe(true);
 }
 
+/** Waits until `count` connections to this test's database wait for a lock, whichever backend holds it. */
+export async function expectLockWaiters(orm: Orm, count: number) {
+  await expect
+    .poll(async () => {
+      const { rows } = await orm.execute<{ waiters: number }>(sql`
+        select count(*)::int as waiters from pg_stat_activity
+         where datname = current_database() and wait_event_type = 'Lock'
+      `);
+      return rows[0]!.waiters;
+    })
+    .toBe(count);
+}
+
 /** The waiter may do slow work first, such as unpacking an upload, on a loaded CI host. */
 const LOCK_WAIT_TIMEOUT_MS = 10_000;

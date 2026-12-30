@@ -1,7 +1,7 @@
 import { ormOf, sql, type Orm, type Tx, type Transact } from "@getbroccoli/sdk/db";
-import { expectBlockedBy } from "./expectBlockedBy";
+import { expectBlockedBy, expectLockWaiters } from "./expectBlockedBy";
 
-export { expectBlockedBy };
+export { expectBlockedBy, expectLockWaiters };
 
 /**
  * Waits until `answer` settles or waits for `tx` to end, so `tx` can then end either way. The

@@ -8,7 +8,11 @@ import { sql } from "drizzle-orm";
 import pg from "pg";
 import { expect, inject, it, onTestFinished, vi } from "vitest";
 import { createModules, MigrationFailed } from "@getbroccoli/api";
-import { agentConnectionService, agentTokenService } from "@getbroccoli/api/testing";
+import {
+  agentConnectionService,
+  agentTokenService,
+  startSimpleHttpServer,
+} from "@getbroccoli/api/testing";
 import { exampleMigrations, exampleModule } from "@getbroccoli/module-example";
 import type { Orm } from "@getbroccoli/sdk/db";
 import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
@@ -160,6 +164,25 @@ test("is ready with both exchange rate jobs scheduled while the ECB is unreachab
     sql`select name from pgboss.schedule where name like 'exchangeRates.%' order by name`,
   );
   expect(rows).toEqual([{ name: "exchangeRates.fetchDaily" }, { name: "exchangeRates.fillEmpty" }]);
+});
+
+test.for([
+  ["an ordinary", {}],
+  ["a supervised", { supervisedJobs: {} }],
+] as const)("%s start is ready before the ECB answers", async ([, options], { databaseUrl }) => {
+  const fetchEnded = Promise.withResolvers<string>();
+  const ecb = await startSimpleHttpServer((_request, response) => {
+    response.on("close", () => fetchEnded.resolve("the fetch gave up first"));
+  });
+  const startup = startTestBroccoliServer(databaseUrl, { ...options, ecbHistoryUrl: ecb.url });
+  stopAfterTest(startup);
+  // Runs before the server stops, so a fetch in progress cannot hold it up.
+  onTestFinished(() => ecb.stop());
+
+  // A start that waits for the fetch is ready only once the fetch has given up.
+  const first = await Promise.race([startup.then(waitForStartup), fetchEnded.promise]);
+
+  expect(first).toEqual(READY);
 });
 
 it("starts listening once the database comes up", async () => {

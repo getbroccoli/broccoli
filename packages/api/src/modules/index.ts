@@ -221,7 +221,12 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     orm: core.orm,
     logger: core.logger,
     ecbHistoryUrl,
-    fetchDailyRates: (url) => fetchBytes(url, { timeoutMs: 20_000, maxBytes: ECB_HISTORY_BYTES }),
+    fetchDailyRates: (url) =>
+      fetchBytes(url, {
+        timeoutMs: 20_000,
+        maxBytes: ECB_HISTORY_BYTES,
+        init: { redirect: "error" },
+      }),
   });
   const drivingDistances = createDrivingDistanceService({ ...core, deployment, googleRoutesUrl });
   // What every optional module gets, beside the built-in modules it may depend on by id.

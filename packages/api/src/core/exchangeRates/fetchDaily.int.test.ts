@@ -1,8 +1,8 @@
-import type { Orm } from "@getbroccoli/sdk/db";
+import { type Orm, ormOf } from "@getbroccoli/sdk/db";
 import { sql } from "drizzle-orm";
 import { vi } from "vitest";
 
-import { createLogger, EMPLOYEE, expect, test } from "#test/support";
+import { createLogger, EMPLOYEE, expect, expectLockWaiters, test } from "#test/support";
 
 import { createExchangeRatesService } from "./app";
 
@@ -210,6 +210,31 @@ test("the daily fetch adds only newer days to a filled history", async ({ orm })
   ]);
 });
 
+test("a first fill and a daily fetch at the same time store one answer, never a mix", async ({
+  orm,
+  transact,
+}) => {
+  const fill = exchangeRatesService(orm, { fetchDailyRates: answerWith(oneRate("USD", "1.08")) });
+  const daily = exchangeRatesService(orm, { fetchDailyRates: answerWith(oneRate("GBP", "0.87")) });
+
+  const runs = await transact(async (tx) => {
+    // Both jobs can read the empty history, and their writes wait.
+    await ormOf(tx).execute(sql`lock table exchange_rates in share row exclusive mode`);
+    const started = [
+      fill.jobs["exchangeRates.fillEmpty"]!.run({}),
+      daily.jobs["exchangeRates.fetchDaily"]!.run({}),
+    ];
+    await expectLockWaiters(orm, started.length);
+    return started;
+  });
+  await Promise.all(runs);
+
+  expect([
+    [{ currency: "USD", date: "2026-12-09", per_eur: "1.0800000000" }],
+    [{ currency: "GBP", date: "2026-12-09", per_eur: "0.8700000000" }],
+  ]).toContainEqual(await readRates(orm));
+});
+
 type FetchDailyRates = (url: URL) => Promise<Buffer | null>;
 
 function exchangeRatesService(
@@ -227,6 +252,10 @@ function exchangeRatesService(
 
 function answerWith(xml: string): FetchDailyRates {
   return () => Promise.resolve(Buffer.from(xml));
+}
+
+function oneRate(currency: string, rate: string): string {
+  return `<Envelope><Cube><Cube time="2026-12-09"><Cube currency="${currency}" rate="${rate}"/></Cube></Cube></Envelope>`;
 }
 
 async function readRates(orm: Orm) {

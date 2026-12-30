@@ -211,7 +211,7 @@ export { employeeHistoryOf, expectHistoryReplaysTo } from "./employeeHistory";
 export { noEmployeeHandOff } from "./returnedScreenRun";
 export { selectionTask } from "./selectionTask";
 export { eventPageProcess } from "./eventPageProcess";
-export { answeredOrWaitingFor, expectBlockedBy, lockWait } from "./lockWait";
+export { answeredOrWaitingFor, expectBlockedBy, expectLockWaiters, lockWait } from "./lockWait";
 export { expectUnsupportedArguments, type McpToolResult, toolResultOf } from "./agentClient";
 export { recordChangedEvents } from "./recordChangedEvents";
 export { actingAs, developerAgent, publishingAgent, sandboxClient, signedIn } from "./signedIn";

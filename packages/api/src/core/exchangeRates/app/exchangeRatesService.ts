@@ -74,15 +74,21 @@ async function fetchAndStore(
   logFetch(logger, jobName, dayCount === 0 ? "unchanged" : "stored", dayCount);
 }
 
-async function storeNewDays(orm: Orm, parsed: readonly ParsedEuroRate[]): Promise<number> {
-  const newest = await newestDate(orm);
-  const fresh = newest === null ? parsed : parsed.filter((row) => row.date > newest);
-  if (fresh.length === 0) return 0;
-  await orm
-    .insert(exchangeRates)
-    .values(fresh.map((row) => ({ currency: row.currency, date: row.date, perEur: row.perEur })))
-    .onConflictDoNothing();
-  return new Set(fresh.map((row) => row.date)).size;
+/** Stores the days after the newest stored one, and returns how many. */
+function storeNewDays(orm: Orm, parsed: readonly ParsedEuroRate[]): Promise<number> {
+  return orm.transaction(async (tx) => {
+    // Two jobs that both read "no days yet" would mix their answers in one day, and no day is ever corrected.
+    await tx.execute(sql`lock table ${exchangeRates} in share row exclusive mode`);
+    const newest = await newestDate(tx);
+    const fresh = newest === null ? parsed : parsed.filter((row) => row.date > newest);
+    if (fresh.length === 0) return 0;
+    const stored = await tx
+      .insert(exchangeRates)
+      .values(fresh.map((row) => ({ currency: row.currency, date: row.date, perEur: row.perEur })))
+      .onConflictDoNothing()
+      .returning({ date: exchangeRates.date });
+    return new Set(stored.map((row) => row.date)).size;
+  });
 }
 
 async function readRate(
@@ -120,11 +126,17 @@ function logFailedFetch(logger: Logger, jobName: JobName): Promise<void> {
   return Promise.resolve();
 }
 
+const FETCH_MESSAGES = {
+  stored: "Stored new exchange rates",
+  unchanged: "No new exchange rates to store",
+  failed: "Exchange rates not fetched: every attempt failed",
+};
+
 function logFetch(
   logger: Logger,
   jobName: JobName,
-  outcome: "stored" | "unchanged" | "failed",
+  outcome: keyof typeof FETCH_MESSAGES,
   dayCount: number,
 ): void {
-  logger.info({ jobName, outcome, dayCount }, "Fetched exchange rates");
+  logger.info({ jobName, outcome, dayCount }, FETCH_MESSAGES[outcome]);
 }
