@@ -5,6 +5,7 @@ export {
   EMPLOYEE,
   employeeServices,
   expect,
+  lockWait,
   OWNER,
   recordExportDependencies,
   registeredProfiles,

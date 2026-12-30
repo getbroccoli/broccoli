@@ -78,3 +78,4 @@ export {
   type StoredPerDiemRate,
 } from "./perDiemRepository";
 export { ownTotals, type TotalRow } from "./ownTotals";
+export { inSnapshot } from "./snapshot";

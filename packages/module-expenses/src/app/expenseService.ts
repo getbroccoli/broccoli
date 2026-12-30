@@ -3,6 +3,7 @@ import {
   type Connection,
   type KeysetRow,
   type ListArgs,
+  type Orm,
   type PageArgs,
   paginate,
   type Tx,
@@ -17,6 +18,7 @@ import {
   expenseSettingsRepository,
   type ExpenseSortValues,
   type ExpenseStatus,
+  inSnapshot,
   receiptStore,
   type StoredExpense,
 } from "../db";
@@ -125,9 +127,10 @@ export interface ExpenseService extends PerDiemOperations, MileageDistanceOperat
 export function createExpenseService(dependencies: ExpensesDependencies): ExpenseService {
   const { orm, transact, logger, records, companyCurrency, exchangeRates } = dependencies;
   const property = expenseProperty(orm);
-  const withLines = (rows: readonly StoredExpense[]) => expenseViews(orm, rows);
+  const readViews = (read: (db: Orm) => Promise<StoredExpense[]>) =>
+    inSnapshot(orm, async (db) => expenseViews(db, await read(db)));
   const readOne = async (id: string) =>
-    (await withLines(await expenseRepository(orm).findByIds([id])))[0]!;
+    (await readViews((db) => expenseRepository(db).findByIds([id])))[0]!;
   const pricedWrites = {
     ...dependencies,
     readOne,
@@ -212,36 +215,29 @@ export function createExpenseService(dependencies: ExpensesDependencies): Expens
     },
     async readExpenses(ctx, ids) {
       const valid = ids.flatMap((id) => parseUuid(id) ?? []);
-      const rows = await expenseRepository(orm).findByIds(
-        valid,
-        await readableExpenses(ctx, property),
-      );
-      return new Map(
-        (await presentMileage(transact, withLines, rows)).map((view) => [view.id, view]),
-      );
+      const readable = await readableExpenses(ctx, property);
+      const views = await readViews((db) => expenseRepository(db).findByIds(valid, readable));
+      return new Map((await withMileageNow(transact, views)).map((view) => [view.id, view]));
     },
     async readClaimExpenses(ctx, claimIds) {
-      const rows = await expenseRepository(orm).findByClaimIds(
-        claimIds,
-        await readableExpenses(ctx, property),
-      );
+      const readable = await readableExpenses(ctx, property);
       return Map.groupBy(
-        await withLines(rows),
+        await readViews((db) => expenseRepository(db).findByClaimIds(claimIds, readable)),
         ({ claimId, rejectedFromClaimId }) => (claimId ?? rejectedFromClaimId)!,
       );
     },
     async listExpenses(ctx, { statuses = null, ...page }) {
       const readable = await readableExpenses(ctx, property);
-      return expensesPage(transact, page, withLines, ({ after, limit }) =>
-        expenseRepository(orm).findReadablePage({ statuses, readable }, { after, limit }),
+      return expensesPage(dependencies, page, (db, { after, limit }) =>
+        expenseRepository(db).findReadablePage({ statuses, readable }, { after, limit }),
       );
     },
     async listOwnExpenses(ctx, { statuses = null, ...page }) {
       const employeeId = ctx.user?.employeeId;
       if (!employeeId) return paginate(page, emptyList);
       const readable = await readableExpenses(ctx, property);
-      return expensesPage(transact, page, withLines, ({ after, limit }) =>
-        expenseRepository(orm).findPage(employeeId, { statuses, readable }, { after, limit }),
+      return expensesPage(dependencies, page, (db, { after, limit }) =>
+        expenseRepository(db).findPage(employeeId, { statuses, readable }, { after, limit }),
       );
     },
     async readExpenseSettings(ctx) {
@@ -272,43 +268,44 @@ export function createExpenseService(dependencies: ExpensesDependencies): Expens
   };
 }
 
-/** Not-claimed mileage is priced again before it is shown. */
-async function presentMileage(
+/** Not-claimed mileage is priced again before it is shown, and read while its rows are locked. */
+async function withMileageNow(
   transact: ExpensesDependencies["transact"],
-  withLines: (rows: readonly StoredExpense[]) => Promise<ExpenseView[]>,
-  rows: readonly StoredExpense[],
+  views: ExpenseView[],
 ): Promise<ExpenseView[]> {
-  const open = rows.some((row) => row.kind === "mileage" && row.status === "not_claimed");
-  if (!open) return withLines(rows);
-  const updates = await transact((tx) => refreshOpenMileage(tx, rows));
-  return withLines(rows.map((row) => updates.get(row.id) ?? row));
+  const open = views.some((view) => view.kind === "mileage" && view.status === "not_claimed");
+  if (!open) return views;
+  const priced = await transact(async (tx) => {
+    const updates = await refreshOpenMileage(tx, views);
+    return expenseViews(tx, [...updates.values()]);
+  });
+  const byId = new Map(priced.map((view) => [view.id, view]));
+  return views.map((view) => byId.get(view.id) ?? view);
 }
 
-/** One page of expenses, with not-claimed mileage priced again before it is shown. */
-function expensesPage(
-  transact: ExpensesDependencies["transact"],
+/** One page of expenses with their lines. */
+async function expensesPage(
+  { orm, transact }: Pick<ExpensesDependencies, "orm" | "transact">,
   page: ListArgs<"SPEND_DATE">,
-  withLines: (rows: readonly StoredExpense[]) => Promise<ExpenseView[]>,
-  fetch: (query: {
-    after: ExpenseSortValues | null;
-    limit: number;
-  }) => Promise<KeysetRow<StoredExpense, ExpenseSortValues>[]>,
+  fetch: (
+    db: Orm,
+    query: { after: ExpenseSortValues | null; limit: number },
+  ) => Promise<KeysetRow<StoredExpense, ExpenseSortValues>[]>,
 ) {
-  return paginate(page, {
-    order: { field: "SPEND_DATE", direction: "DESC" },
-    keysetValues: { SPEND_DATE: EXPENSE_SORT_VALUES },
-    fetch,
-  }).then(async (connection) => {
-    const nodes = await presentMileage(
-      transact,
-      withLines,
-      connection.edges.map(({ node }) => node),
-    );
-    return {
-      ...connection,
-      edges: connection.edges.map((edge, index) => ({ ...edge, node: nodes[index]! })),
-    };
+  const { connection, views } = await inSnapshot(orm, async (db) => {
+    const connection = await paginate(page, {
+      order: { field: "SPEND_DATE", direction: "DESC" },
+      keysetValues: { SPEND_DATE: EXPENSE_SORT_VALUES },
+      fetch: (query) => fetch(db, query),
+    });
+    const rows = connection.edges.map(({ node }) => node);
+    return { connection, views: await expenseViews(db, rows) };
   });
+  const nodes = await withMileageNow(transact, views);
+  return {
+    ...connection,
+    edges: connection.edges.map((edge, index) => ({ ...edge, node: nodes[index]! })),
+  };
 }
 
 const emptyList = {

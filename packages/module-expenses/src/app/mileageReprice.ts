@@ -38,7 +38,7 @@ export async function repriceForClaim(
  */
 export async function refreshOpenMileage(
   tx: Tx,
-  rows: readonly StoredExpense[],
+  rows: readonly Pick<StoredExpense, "id" | "kind" | "status">[],
 ): Promise<ReadonlyMap<string, StoredExpense>> {
   const openIds = rows
     .filter((row) => row.kind === "mileage" && row.status === "not_claimed")

@@ -37,7 +37,22 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] While it waits for a rate, change an amount, a description and a category, save and reopen: the euro amounts and texts are kept, and the untouched "From receipt" notes stay.
 - [ ] Store a rate for that date and reopen the draft: the form shows the pounds and offers Save with nothing else changed. After Save it can be claimed. On two more waiting drafts, a typed rate and "what my card charged" work too, and the claim pays exactly the card amount.
 - [ ] A receipt read without a date opens with "Pick a date", not today. Save says "An expense needs a date." and saves nothing. In New expense, × closes at once while nothing was changed and the draft stays as it was; after a change it asks "Discard your changes?", and "Keep editing" keeps the change.
-- [ ] With no rate stored, open Expenses, then New expense › Receipt, and upload a five-item EUR receipt. The list behind the dialog refreshes too and may get the finished reading first, so repeat it five times. Every time the dialog fills in all five lines with their euro amounts, and each can be edited. Save without changing anything and reopen the draft: the same five lines.
+- [ ] With no rate stored, open Expenses and run this in the devtools console. It holds the dialog's own answer for 15 seconds, so the list behind the dialog is first to hear that the receipt is read:
+
+  ```js
+  const send = window.fetch;
+  window.fetch = async (url, options) => {
+    const response = await send(url, options);
+    if (!String(options?.body).includes('"operationName":"Expense"')) return response;
+    const { data } = await response.clone().json();
+    if (data.expense?.readingReceipt === false)
+      await new Promise((done) => setTimeout(done, 15_000));
+    return response;
+  };
+  ```
+
+  Then New expense › Receipt, and upload a five-item EUR receipt. The dialog fills in all five lines with their euro amounts before the held answer arrives, and each can be edited. Save without changing anything, reload and reopen the draft: the same five lines.
+
 - [ ] Change the merchant, then follow a menu link: "Discard your changes?" keeps you on the page with "Keep editing" and leaves with "Discard".
 - [ ] Type a journey in New expense › Mileage, then press the browser's Back: the same question; "Keep editing" keeps what was typed.
 - [ ] Save a change offline and leave at once: a message says the expense couldn’t be saved.

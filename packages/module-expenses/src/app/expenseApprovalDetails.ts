@@ -4,7 +4,7 @@ import { moneyText } from "@getbroccoli/sdk/money";
 import type { ApprovalDetail } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { categoryRepository, type ExpenseCategory, expenseRepository } from "../db";
+import { categoryRepository, type ExpenseCategory, expenseRepository, inSnapshot } from "../db";
 import { expenseProperty, readableExpenses } from "./expenseRecordType";
 import { type ExpenseView, expenseViews } from "./expenseView";
 
@@ -15,8 +15,9 @@ export function expenseApprovalDetails(orm: Orm) {
     ids: readonly string[],
   ): Promise<Map<string, readonly ApprovalDetail[]>> => {
     const readable = await readableExpenses(ctx, expenseProperty(orm));
-    const rows = await expenseRepository(orm).findByIds(ids, readable);
-    const views = await expenseViews(orm, rows);
+    const views = await inSnapshot(orm, async (db) =>
+      expenseViews(db, await expenseRepository(db).findByIds(ids, readable)),
+    );
     const categoryIds = new Set(
       views.flatMap(({ lines }) => lines.flatMap(({ categoryId }) => categoryId ?? [])),
     );
