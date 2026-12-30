@@ -170,6 +170,7 @@ export function SlackSourceRow({
                     <DropdownMenuItem
                       className="h-9 px-2.5"
                       variant="destructive"
+                      disabled={reading}
                       onClick={() => setRemoving(true)}
                     >
                       {t("imports.removeSource.open")}

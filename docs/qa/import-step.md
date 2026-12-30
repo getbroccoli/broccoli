@@ -36,7 +36,7 @@ On a self-hosted instance; a managed one shows neither the button nor the menu i
 
 - [ ] After adding or deactivating a member in Slack, "Refresh" updates the count.
 - [ ] "Connect another workspace", in the Slack row's "⋯" menu, goes through Slack again; the row then shows the other workspace and its members.
-- [ ] "Remove" in the Slack row's "⋯" menu asks "Remove <workspace>?"; Cancel keeps everything. "Remove" takes the members out of the import and the row back to "Connect Slack", also after a reload.
+- [ ] "Remove" in the Slack row's "⋯" menu asks "Remove <workspace>?"; Cancel keeps everything. It is disabled while members are read. "Remove" takes the members out of the import and the row back to "Connect Slack", also after a reload.
 
 ## Failures
 
