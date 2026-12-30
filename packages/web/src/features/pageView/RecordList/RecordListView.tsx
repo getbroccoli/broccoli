@@ -19,7 +19,7 @@ import { recordListSearchActions } from "./recordListSearchActions";
 import { recordListSearchNoticeOf } from "./recordListSearchNoticeOf";
 import { plainListMenuShows } from "./plainListMenu";
 import { recordListToolbar, reopeningList } from "./recordListToolbar";
-import { type OwnColumn, type RowCells, useRowsShown, withOwnColumns } from "./ownCells";
+import { exportFieldsOf, type OwnColumn, type RowCells, useRowsShown } from "./ownCells";
 import { rowCheckOf, type RowPick } from "./rowControls";
 import { type CellEdit, recordListColumns } from "./recordListColumns";
 import { searchHintOf } from "./searchHintOf";
@@ -32,6 +32,7 @@ import { type RowSelection, useRecordListBulk } from "./useRecordListBulk";
 import { useRecordListExports } from "./useRecordListExports";
 import { useRecordListId } from "./useSavedRecordListView";
 import { listViewWidthsId } from "./listViewLayout";
+import { viewEmptyTextOf } from "./viewEmptyText";
 
 /** The bulk bar's box above the rows, where it is not in the table's card. */
 const BULK_BAR_BOX =
@@ -78,6 +79,7 @@ export function RecordListView({
   const listState = useRecordList(
     settings,
     Boolean(onCheck) || Boolean(cellEdit) || Boolean(settings.bulkSetFields),
+    ownColumns,
   );
   const { types, type, query, changeSearch, viewer, resetPending, personal } = listState;
   const { listRead, connection, groupCount, more, total, tableGroups, rows, matching, loadMore } =
@@ -96,13 +98,10 @@ export function RecordListView({
   useTabRowCount(loaded, more, viewerNarrowedList(query, viewer), total, resetPending);
   const imports = useImportSheet(type);
   const exports = useRecordListExports(recordType, type, listState);
-  const fields = withOwnColumns(columnsFieldsOf(columns, type), ownColumns);
+  const fields = columns.flatMap((name) => query.allowedFields.find((f) => f.name === name) ?? []);
   useRowsShown(rows, onRowsShown);
   const labels = useLinkedLabels(fields, rows);
-  const failed =
-    (types.error && !types.data) ||
-    (listRead.error && !listRead.data) ||
-    Boolean(personal.viewsFailed);
+  const failed = Boolean(personal.viewsFailed) || hasFailed(types) || hasFailed(listRead);
   const check = rowCheckOf(
     checkField,
     type?.fields.find(({ name }) => name === checkField)?.label ?? "",
@@ -151,9 +150,10 @@ export function RecordListView({
   const foldedEmpty = Boolean(fold && !notice && (tableGroups ? groupCount === 0 : !rows?.length));
   const showEmptyFold = foldedEmpty && (query.views.length > 0 || filtered || viewer.canFilter);
   const showResults = !fold || (foldedEmpty ? showEmptyFold && noRows : open);
+  const viewEmpty = viewEmptyTextOf(personal.openTab?.declared, query, viewer.chipFields);
   const emptyList = (
     <EmptyRecordList
-      title={empty ?? t("processes.list.empty")}
+      title={viewEmpty ?? empty ?? t("processes.list.empty")}
       actions={!selecting && !fold && slots?.actions}
     />
   );
@@ -172,6 +172,7 @@ export function RecordListView({
           searchHint: searchHintOf(type?.fields ?? [], type?.titleField),
           searchPlaceholder: filterBar ? searchPlaceholderOf(type) : undefined,
           ...exports.toolbar,
+          exportFields: exportFieldsOf(fields, ownColumns, query.group?.name),
           onImport: imports.open,
           menuItems: slots?.menu,
           // A list whose only control is the "…" menu keeps its buttons beside it.
@@ -187,7 +188,7 @@ export function RecordListView({
       actions={slots?.bulkActions}
     />
   );
-  const rowsNotice = recordListSearchNoticeOf(notice, noRows, listState, actions);
+  const rowsNotice = recordListSearchNoticeOf(notice, noRows, listState, actions, viewEmpty);
   const list = (
     <RecordListData
       tableColumns={tableColumns}
@@ -249,6 +250,11 @@ export function RecordListView({
   );
 }
 
+/** Whether a read failed with nothing kept from before to show. */
+function hasFailed({ data, error }: { data?: unknown; error?: unknown }): boolean {
+  return Boolean(error) && !data;
+}
+
 /** A filter bar's search placeholder, naming the records it searches. */
 function searchPlaceholderOf(type: ListRecordType | undefined) {
   return type && t("filters.searchRecords", { records: type.labelPlural.toLowerCase() });
@@ -261,10 +267,6 @@ function bulkSetOf(
 ) {
   const fields = bulkSetFields.flatMap((name) => fieldsOf(type).find((f) => f.name === name) ?? []);
   return { recordType, fields };
-}
-
-function columnsFieldsOf(columns: readonly string[], type: ListRecordType | undefined) {
-  return columns.flatMap((name) => fieldsOf(type).find((field) => field.name === name) ?? []);
 }
 
 function widthsOfListView(listId: string, personal: boolean, view: string | null) {

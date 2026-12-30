@@ -104,6 +104,20 @@ test("groups and the count leave out the claims a caller can't read", async ({ o
   expect(await groups(ports, employee.ctx, "employee")).toEqual({ [employee.id]: 1 });
 });
 
+test("the claim sent last comes first, also among the claims of one day", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  await claim(services, employee.ctx, "Hull");
+  await claim(services, employee.ctx, "Leeds");
+  await claim(services, employee.ctx, "Derby");
+
+  expect(await titlesPageByPage(recordPorts(orm), employee.ctx, CLAIM_RECORD_TYPE)).toEqual([
+    "Derby",
+    "Leeds",
+    "Hull",
+  ]);
+});
+
 test.for(["title", "submitted", "status", "paidOn", "total"])(
   "pages by %s reach every claim once, the untitled and the unpaid one too",
   async (field, { orm, seed }) => {

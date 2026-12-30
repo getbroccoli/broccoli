@@ -6,11 +6,12 @@
 
 - `AppRecordList` from `@getbroccoli/web-sdk/records` shows the app's record list on your own screen: saved views, Filter, Group, Sort, Columns and the exports. You can draw cells yourself and add columns no field fills.
 - `useReadRecordListsAgain` from `@getbroccoli/web-sdk/records` has the record lists on screen read their rows again. Call it after your own save made over a list, such as from a dialog.
-- A view of a `RecordList` can set `group`, the field its rows are grouped by until the viewer picks another.
+- A view of a `RecordList` can set `group`, the field its rows are grouped by until the viewer picks another, and `empty`, what it says when it has no rows.
 
 ### Changed
 
-- Nothing.
+- `RecordList` lines money up on the right, under a heading on the right.
+- Group leaves out a field that the list's own `filter` holds to one value, such as the employee on a list of one person's records.
 
 ### What to change in your module
 

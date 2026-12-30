@@ -12,13 +12,13 @@ import {
 import { openTabOf } from "./openTabOf";
 import type { ResolvedListView } from "./resolveListViewTabs";
 import { searchQueryOf } from "./searchQueryOf";
-import { viewChipsOf } from "./viewChipsOf";
+import { fieldsLeftOpen, viewChipsOf } from "./viewChipsOf";
 
 type List = Pick<
   RecordListProps,
   "columns" | "filter" | "order" | "optionalColumns" | "toolbar" | "views" | "filterBar"
 >;
-type Field = { name: string; sortable: boolean; groupable?: boolean };
+type Field = { name: string; kind: string; sortable: boolean; groupable?: boolean };
 type View = {
   slug: string;
   name: string;
@@ -192,7 +192,7 @@ function toolbarQueryOf<F extends Field>(
     columns: toolbarColumnsOf(search, hasToolbar, hasColumnMenu, allowedFields, defaultColumns),
     sort,
     order,
-    ...groupQueryOf(search, fields, hasToolbar, selected?.group),
+    ...groupQueryOf(search, fieldsLeftOpen(fields, list.filter), hasToolbar, selected?.group),
   };
 }
 
@@ -252,7 +252,8 @@ function movedColumnsOf(asked: unknown, defaultColumns: string[]): string[] {
 
 /**
  * The fields a toolbar may group by, the groupable field the address or else the view names (one no
- * longer groupable is dropped, as a sort is) and the groups the viewer folded.
+ * longer groupable is dropped, as a sort is) and the groups the viewer folded. A field the list's own
+ * filter holds to one value would make one group, so it is not among `fields`.
  */
 function groupQueryOf<F extends Field>(
   search: RawSearch,

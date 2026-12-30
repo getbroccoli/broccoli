@@ -25,6 +25,6 @@ export const receiptCopy = {
   "receiptRead.tryAgain": "Read again",
   "expense.fromReceipt": "From receipt",
   "expense.fromReceiptVat": "From receipt · reclaimable",
-  "expense.receiptMismatch":
-    "The receipt says {receipt}, the total is {total}. Split it if part is personal, or check the total.",
+  "expense.receiptMismatch": "The receipt says {receipt}, the total is {total}.",
+  "expense.receiptMismatchHint": "Split it if part is personal, or check the total.",
 };

@@ -33,12 +33,13 @@ export function claimPort(orm: Orm): RecordPort {
     title: claimTitleSql(),
     titleField: "title",
     scope: { object: CLAIM, subject: expenseClaims.employeeId },
-    fields: CLAIM_FIELDS,
+    fields: [...CLAIM_FIELDS, SUBMITTED_AT],
     columns: {
       employee: expenseClaims.employeeId,
       status: expenseClaims.status,
       paidOn: expenseClaims.paidOn,
       paymentMethod: expenseClaims.paymentMethod,
+      [SUBMITTED_AT.name]: expenseClaims.submittedAt,
     },
     money: { total: { minor: expenseClaims.totalMinor, currency: expenseClaims.totalCurrency } },
     expressions: {
@@ -88,7 +89,15 @@ export function claimPort(orm: Orm): RecordPort {
   };
 }
 
-const NEWEST_FIRST = { field: "submitted", direction: "DESC" } as const;
+/** Only for the order: `submitted` holds a day, so the claims of one day would sort by title. */
+const SUBMITTED_AT: FieldDescription = {
+  name: "submittedAt",
+  label: "Submitted at",
+  kind: "datetime",
+  sortable: true,
+};
+
+const NEWEST_FIRST = { field: SUBMITTED_AT.name, direction: "DESC" } as const;
 
 /** A row as its record, without who approved it, which its expenses hold. */
 function claimRecord(claim: StoredClaim, title: string): PortRecord {

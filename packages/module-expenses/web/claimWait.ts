@@ -3,7 +3,7 @@ import { dayMonthYear } from "@getbroccoli/web-sdk/format";
 import { submittedDay } from "./expenseText";
 import { t } from "./i18n";
 
-/** Who a claim waits for and since when, such as "Finance" and "since 16 Dec 2026"; null when over. */
+/** Who a claim waits for and since when, such as "Finance" and "since 16 Dec 2026", or when it was paid; null when over. */
 export function claimWait(
   claim: {
     status: string;
@@ -28,10 +28,7 @@ export function claimWait(
     };
   }
   if (status === "PAID" && paidOn) {
-    return {
-      who: t("claim.wait.nobody"),
-      when: t("claim.wait.paid", { date: dayMonthYear(paidOn) }),
-    };
+    return { who: t("claim.wait.paid", { date: dayMonthYear(paidOn) }), when: "" };
   }
   return null;
 }

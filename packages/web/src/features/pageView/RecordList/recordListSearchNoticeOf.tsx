@@ -9,6 +9,7 @@ export function recordListSearchNoticeOf(
   noRows: boolean,
   { type, query, viewer }: Pick<ReturnType<typeof useRecordList>, "type" | "query" | "viewer">,
   actions: { showAll: () => void; clear: () => void },
+  viewEmpty: string | undefined,
 ): ReactNode {
   if (notice) return notice;
   if (!noRows) return undefined;
@@ -22,6 +23,7 @@ export function recordListSearchNoticeOf(
       onSearchAll={actions.showAll}
       onClearSearch={actions.clear}
       canSearchAll={query.searchCanBroaden}
+      viewEmpty={viewEmpty}
     />
   );
 }

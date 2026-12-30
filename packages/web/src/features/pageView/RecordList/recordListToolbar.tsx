@@ -17,6 +17,8 @@ export type RecordListToolbarProps = {
   searchPlaceholder: string | undefined;
   /** The record type an export downloads, when the viewer may read its list. */
   recordType?: string;
+  /** The fields that download holds. */
+  exportFields: readonly string[];
   /** The "…" menu's items for the record type's other export formats. */
   exportItems?: ReactNode;
   /** Opens the spreadsheet import, when the viewer may import the list's records. */
@@ -37,7 +39,7 @@ export type RecordListToolbarList = Pick<
  * Sort and Columns on the right, the table's own actions in the "…" menu.
  */
 export function recordListToolbar(props: RecordListToolbarProps) {
-  const { list, recordType, exportItems, onImport, menuItems, actions } = props;
+  const { list, recordType, exportFields, exportItems, onImport, menuItems, actions } = props;
   const { hasToolbar, views, hasColumnMenu, allowedFields, groupFields } = list.query;
   const { canRestore } = list.personal;
   // Every field the list may sort by, so hiding the sorted column never hides its sort.
@@ -66,6 +68,7 @@ export function recordListToolbar(props: RecordListToolbarProps) {
       <RecordListToolbarMenu
         list={list}
         recordType={recordType}
+        exportFields={exportFields}
         exportItems={exportItems}
         onImport={onImport}
         menuItems={menuItems}

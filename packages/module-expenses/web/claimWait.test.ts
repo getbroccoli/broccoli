@@ -38,10 +38,10 @@ it("waits for Finance from the day an approved claim was approved", () => {
   });
 });
 
-it("waits for nobody once paid", () => {
+it("says when it was paid", () => {
   const claim = { ...CLAIM, status: "PAID", approvalHolder: null, paidOn: "2026-12-19" };
 
-  expect(claimWait(claim, "")).toEqual({ who: "Nobody", when: "paid 19 Dec 2026" });
+  expect(claimWait(claim, "")).toEqual({ who: "Paid 19 Dec 2026", when: "" });
 });
 
 it.each(["WITHDRAWN", "CLOSED"])("says nothing for a %s claim", (status) => {

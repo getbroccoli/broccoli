@@ -1,6 +1,7 @@
 /** Copy for what the pages of an expense and a claim share. */
 export const expensePageCopy = {
   "expensePage.breadcrumb": "Breadcrumb",
+  "expensePage.unsaved": "Not saved yet.",
   "expensePage.saving": "Saving…",
   "expensePage.saved": "Saved",
   "expensePage.incomplete": "Not saved yet. Check the marked fields.",

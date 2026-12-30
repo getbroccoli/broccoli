@@ -15,6 +15,8 @@ type Props = {
   onSearchAll: () => void;
   onClearSearch: () => void;
   canSearchAll?: boolean;
+  /** The open view's own words for no rows. */
+  viewEmpty?: string;
 };
 
 /** The table's no-rows notice: a searched empty state with its way out, or the plain line. */
@@ -27,10 +29,11 @@ export function RecordListSearchNotice({
   onSearchAll,
   onClearSearch,
   canSearchAll,
+  viewEmpty,
 }: Props) {
   const personLabel = useFilterPeopleNames(fields, filters);
   if (!search || !labelPlural) {
-    return <TableState icon={Tray} title={t("processes.list.noMatches")} />;
+    return <TableState icon={Tray} title={viewEmpty ?? t("processes.list.noMatches")} />;
   }
   const empty = searchEmptyStateOf({
     labelPlural,

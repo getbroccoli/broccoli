@@ -17,6 +17,7 @@ import {
   expenseNameSql,
   expenseRepository,
   expenses,
+  expenseSpentAtSql,
   findExpenseTexts,
   type StoredExpense,
 } from "../db";
@@ -36,7 +37,7 @@ export function expensePort(orm: Orm, property: RecordProperty): RecordPort {
     titleField: "expense",
     scope: { object: EXPENSE, subject: expenses.employeeId },
     property,
-    fields: EXPENSE_FIELDS,
+    fields: [...EXPENSE_FIELDS, SPENT_AT],
     columns: {
       employee: expenses.employeeId,
       date: expenses.spendDate,
@@ -49,6 +50,7 @@ export function expensePort(orm: Orm, property: RecordProperty): RecordPort {
       expense: expenseNameSql(),
       category: expenseCategorySql(),
       claim: sql`coalesce(${expenses.claimId}, ${expenses.rejectedFromClaimId})`,
+      [SPENT_AT.name]: expenseSpentAtSql(),
     },
     toRecord: (expense, name) => expenseRecord(expense, { name, category: null }),
   };
@@ -93,7 +95,15 @@ export function expensePort(orm: Orm, property: RecordProperty): RecordPort {
   };
 }
 
-const NEWEST_FIRST = { field: "created", direction: "DESC" } as const;
+/** Only for the order, which places an expense without a date yet by when it was added. */
+const SPENT_AT: FieldDescription = {
+  name: "spentAt",
+  label: "Spent at",
+  kind: "datetime",
+  sortable: true,
+};
+
+const NEWEST_FIRST = { field: SPENT_AT.name, direction: "DESC" } as const;
 
 /** A row as its record; a list fills the category after its page is read. */
 function expenseRecord(

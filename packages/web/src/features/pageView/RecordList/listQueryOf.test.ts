@@ -195,6 +195,14 @@ it.each([
   },
 );
 
+it("offers no group for a field the list's own filter holds to one value", () => {
+  const open = { ...list, filter: [{ field: "status", equals: "open" }] };
+  const query = listQueryOf({ group: "status" }, open, fields, chipFields);
+
+  expect(query.groupFields).toEqual([]);
+  expect(query.group).toBeUndefined();
+});
+
 it("does not group a list without a toolbar", () => {
   const plain = { ...list, toolbar: false };
   expect(listQueryOf({ group: "status" }, plain, fields, chipFields).group).toBeUndefined();

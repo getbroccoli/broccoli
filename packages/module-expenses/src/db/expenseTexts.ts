@@ -56,6 +56,11 @@ export function expenseCategorySql() {
       where ${eq(expenseLines.expenseId, expenses.id)}) end`;
 }
 
+/** The London midnight an expense was spent on; when it was added while it has no date. */
+export function expenseSpentAtSql() {
+  return sql`coalesce(${expenses.spendDate}::timestamp at time zone 'Europe/London', ${expenses.createdAt})`;
+}
+
 function kindText(kind: Parameters<typeof kindName>[0]) {
   return sql`${kindName(kind)}::text`;
 }

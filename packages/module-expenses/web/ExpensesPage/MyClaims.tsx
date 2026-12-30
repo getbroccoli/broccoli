@@ -21,7 +21,7 @@ export function MyClaims() {
         list={{ moduleId: "expenses", path: "/expenses" }}
         recordType="expenses.Claim"
         filter={[{ field: "employee", isMe: true }]}
-        columns={["title", "submitted", "status", "total"]}
+        columns={["title", "expenses", "submitted", "status", "waitingFor", "total"]}
         optionalColumns={["approver", "paidOn", "paymentMethod", "paymentReference"]}
         toolbar
         empty={t("expenses.claimsEmpty")}
@@ -35,8 +35,8 @@ export function MyClaims() {
         }
         onRowsShown={onRowsShown}
         ownColumns={[
-          { name: "expenses", label: t("expenses.column.expenses"), before: "submitted" },
-          { name: "waitingFor", label: t("claim.waitingFor"), before: "total" },
+          { name: "expenses", label: t("expenses.column.expenses") },
+          { name: "waitingFor", label: t("claim.waitingFor") },
         ]}
         cells={{
           expenses: (id) => <span className="tabular-nums">{rows.get(id)?.expenses.length}</span>,

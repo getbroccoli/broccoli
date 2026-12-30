@@ -188,7 +188,8 @@ export async function titlesPageByPage(
   ports: ReturnType<typeof recordPorts>,
   ctx: SecurityContext,
   recordType: typeof EXPENSE_RECORD_TYPE | typeof CLAIM_RECORD_TYPE,
-  field: string,
+  /** The field to sort by, the last value first; without one, the type's own order. */
+  field?: string,
 ) {
   const titles: string[] = [];
   let after: string | null = null;
@@ -196,7 +197,7 @@ export async function titlesPageByPage(
     const page = await ports.listRecords(ctx, recordType, {
       first: 1,
       after,
-      order: { field, direction: "DESC" },
+      order: field ? { field, direction: "DESC" } : undefined,
     });
     titles.push(...page.edges.map(({ node }) => node.title));
     after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;

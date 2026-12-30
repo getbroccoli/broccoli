@@ -160,20 +160,31 @@ test("a search finds mileage by its destination", async ({ orm, seed }) => {
   expect(found).toEqual(["Mileage · 10 miles to York"]);
 });
 
-test("the newest recorded expense comes first unless the list asks for another order", async ({
+test("the latest spend comes first, and a receipt without a date yet above it", async ({
   orm,
   seed,
 }) => {
   const services = expensesServices(orm);
   const employee = await expensesEmployee(orm, seed);
+  await services.expenses.prepareReceipt(employee.ctx);
   await recordMeal(services, employee.ctx, { merchant: "Pret", spendDate: "2026-12-05" });
   await recordMeal(services, employee.ctx, { merchant: "LNER", spendDate: "2026-12-04" });
-  const ports = recordPorts(orm);
 
-  expect(await titles(ports, employee.ctx)).toEqual(["LNER", "Pret"]);
-  expect(
-    await titles(ports, employee.ctx, { order: { field: "date", direction: "DESC" } }),
-  ).toEqual(["Pret", "LNER"]);
+  expect(await titles(recordPorts(orm), employee.ctx)).toEqual(["Expense", "Pret", "LNER"]);
+});
+
+test("the default order pages through every expense once", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  await recordMeal(services, employee.ctx, { merchant: "Pret", spendDate: "2026-12-05" });
+  await recordMeal(services, employee.ctx, { merchant: "LNER", spendDate: "2026-12-04" });
+  await services.expenses.prepareReceipt(employee.ctx);
+
+  expect(await titlesPageByPage(recordPorts(orm), employee.ctx, EXPENSE_RECORD_TYPE)).toEqual([
+    "Expense",
+    "Pret",
+    "LNER",
+  ]);
 });
 
 test.for(["expense", "date", "kind", "status", "total", "created"])(

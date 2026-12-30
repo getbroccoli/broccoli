@@ -21,7 +21,7 @@ type Row = ExpenseClaimPartsFragment;
 const CLAIM_RECORD_TYPE = "expenses.Claim";
 
 /** Everyone's claims, open on the ones to pay, so Finance can pay several at once. */
-export function EveryonesClaims({ view }: { view: unknown }) {
+export function EveryonesClaims() {
   const navigate = useNavigate();
   const [ticked, setTicked] = useState<string[]>([]);
   const [paying, setPaying] = useState(false);
@@ -36,7 +36,6 @@ export function EveryonesClaims({ view }: { view: unknown }) {
     readRecords: () => ({ filter: [] }),
   });
   const picked = ticked.flatMap((id) => rows.get(id) ?? []);
-  const isToPay = view === undefined || view === "to-pay";
 
   return (
     <>
@@ -44,11 +43,11 @@ export function EveryonesClaims({ view }: { view: unknown }) {
       <AppRecordList
         list={{ moduleId: "expenses", path: "/expenses/everyones" }}
         recordType={CLAIM_RECORD_TYPE}
-        columns={["title", "employee", "submitted", "status", "total"]}
+        columns={["title", "employee", "submitted", "status", "paid", "total"]}
         optionalColumns={["approver", "paidOn", "paymentMethod", "paymentReference"]}
         toolbar
         views={VIEWS}
-        empty={t(isToPay ? "management.emptyToPay" : "management.emptyClaims")}
+        empty={t("management.emptyClaims")}
         hrefOf={(id) => `/expenses/claims/${id}`}
         onOpen={(claimId) =>
           void navigate({
@@ -58,11 +57,7 @@ export function EveryonesClaims({ view }: { view: unknown }) {
           })
         }
         onRowsShown={onRowsShown}
-        ownColumns={[
-          isToPay
-            ? { name: "paidTo", label: t("management.column.paidTo"), before: "total" }
-            : { name: "paid", label: t("management.column.paid"), before: "total" },
-        ]}
+        ownColumns={OWN_COLUMNS}
         cells={{
           title: (id) => titleCell(rows.get(id), people),
           paidTo: (id) => paidToCell(people.get(rows.get(id)?.employeeId ?? "")),
@@ -122,12 +117,26 @@ export function EveryonesClaims({ view }: { view: unknown }) {
 const VIEWS = [
   {
     name: t("management.view.toPay"),
-    columns: ["title", "approver", "submitted", "total"],
+    columns: ["title", "approver", "submitted", "paidTo", "total"],
     filter: [{ field: "status", equals: "to_pay" }],
     group: "employee",
+    empty: t("management.emptyToPay"),
   },
   { name: t("management.view.all") },
-  { name: t("management.view.paid"), filter: [{ field: "status", equals: "paid" }] },
+  {
+    name: t("management.view.paid"),
+    filter: [{ field: "status", equals: "paid" }],
+    empty: t("management.emptyClaims"),
+  },
+];
+
+const OWN_COLUMNS = [
+  { name: "paidTo", label: t("management.column.paidTo") },
+  {
+    name: "paid",
+    label: t("management.column.paid"),
+    fields: ["paidOn", "paymentMethod", "paymentReference"],
+  },
 ];
 
 /** Whether the viewer can pay a claim; their own is a colleague's to pay. */
@@ -174,6 +183,7 @@ function paidCell(row: Row | undefined, undo: (row: Row) => void) {
       {row.canUndoFromList && (
         <Button
           variant="link"
+          size="sm"
           className="h-auto p-0"
           onClick={(event) => {
             event.stopPropagation();

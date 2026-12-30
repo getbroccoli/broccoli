@@ -19,13 +19,12 @@ import { NewExpenseMenu } from "./NewExpenseMenu";
 const CLAIMABLE: ExpenseStatus[] = ["NOT_CLAIMED", "REJECTED"];
 
 type Props = {
-  /** The view the address names; none opens Not claimed. */
-  view: unknown;
+  /** False for someone acting for the person, who can't add an expense or see one never claimed. */
   canRecord: boolean;
 };
 
 /** The person's expenses, the ones still to claim first; picking some offers to claim them together. */
-export function MyExpenses({ view, canRecord }: Props) {
+export function MyExpenses({ canRecord }: Props) {
   const navigate = useNavigate();
   const [ticked, setTicked] = useState<string[]>([]);
   const [claiming, setClaiming] = useState(false);
@@ -47,10 +46,11 @@ export function MyExpenses({ view, canRecord }: Props) {
           {
             name: t("expenses.view.notClaimed"),
             filter: [{ field: "status", in: CLAIMABLE.map((status) => status.toLowerCase()) }],
+            empty: t(canRecord ? "expenses.emptyNotClaimed" : "expenses.emptyToShow"),
           },
           { name: t("expenses.view.all") },
         ]}
-        empty={emptyText(view, canRecord)}
+        empty={t(canRecord ? "expenses.empty" : "expenses.emptyToShow")}
         hrefOf={(id) => `/expenses/${id}`}
         onOpen={(expenseId) =>
           void navigate({
@@ -77,7 +77,7 @@ export function MyExpenses({ view, canRecord }: Props) {
         }}
         bulkActions={
           <>
-            <span className="text-[12.5px] text-muted-foreground tabular-nums">{total}</span>
+            <span className="text-sm font-medium tabular-nums">{total}</span>
             <Button size="sm" onClick={() => setClaiming(true)}>
               {t("expenses.claim")}
             </Button>
@@ -118,10 +118,4 @@ function statusCell(row: ExpenseRowPartsFragment | undefined) {
 /** Whether a row can go in a claim: a receipt still being read, or without a total, can't. */
 function canClaim(row: ExpenseRowPartsFragment | undefined): boolean {
   return !!row && CLAIMABLE.includes(row.status) && !row.readingReceipt && row.total !== null;
-}
-
-/** Someone acting for the person can't add an expense, or see one that was never claimed. */
-function emptyText(view: unknown, canRecord: boolean): string {
-  if (!canRecord) return t("expenses.emptyToShow");
-  return t(view === "all" ? "expenses.empty" : "expenses.emptyNotClaimed");
 }

@@ -12,6 +12,8 @@ import type { RecordListToolbarList } from "./recordListToolbar";
 type Props = {
   list: RecordListToolbarList;
   recordType?: string;
+  /** The fields Export CSV writes. */
+  exportFields: readonly string[];
   /** The items after Export CSV, for the other formats of the record type. */
   exportItems?: ReactNode;
   onImport?: () => void;
@@ -23,6 +25,7 @@ type Props = {
 export function RecordListToolbarMenu({
   list,
   recordType,
+  exportFields,
   exportItems,
   onImport,
   menuItems,
@@ -34,7 +37,12 @@ export function RecordListToolbarMenu({
       {recordType && (
         <ExportCsvItem
           readRequest={() =>
-            recordExportRequestOf({ ...query, recordType, chips: viewer.chipFilters })
+            recordExportRequestOf({
+              ...query,
+              recordType,
+              chips: viewer.chipFilters,
+              columns: exportFields,
+            })
           }
         />
       )}

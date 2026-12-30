@@ -62,7 +62,7 @@ export function NewExpenseMenu() {
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button size="sm" />}>
+        <DropdownMenuTrigger render={<Button size="sm" className="min-h-11 md:min-h-0" />}>
           <Plus aria-hidden />
           {t("expenses.new")}
         </DropdownMenuTrigger>

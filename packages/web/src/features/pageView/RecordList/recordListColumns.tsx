@@ -45,6 +45,7 @@ export function recordListColumns({
     id: field.name,
     header: field.label,
     sortKey: main && field.sortable ? field.name : undefined,
+    className: field.kind === "MONEY" ? "text-right tabular-nums" : undefined,
     cell: (row) => {
       // The first cell of a list that picks rows stays the keyboard's way to pick one.
       const pickable = !(index === 0 && pick);

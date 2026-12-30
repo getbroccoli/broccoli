@@ -31,8 +31,13 @@ export type AppRecordListProps = Pick<
   bulkActions?: ReactNode;
   /** Draws a row's cell yourself, by its field or own column; a cell that draws nothing shows the field's value. */
   cells?: Readonly<Record<string, (id: string) => ReactNode>>;
-  /** Columns no field of the record type fills, each before the field it names; they never sort or filter. */
-  ownColumns?: readonly { name: string; label: string; before?: string }[];
+  /** Columns no field of the record type fills, named in `columns` as fields are; they never sort or filter. */
+  ownColumns?: readonly {
+    name: string;
+    label: string;
+    /** The fields "Export CSV" writes for it; none without it. */
+    fields?: readonly string[];
+  }[];
   /** Hears the ids of the rows on screen each time they change, to read what your own cells need. */
   onRowsShown?: (ids: string[]) => void;
 };

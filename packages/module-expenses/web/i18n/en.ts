@@ -86,6 +86,8 @@ export const expensesEn = {
   "expense.deleteHint": "It goes with its receipts. You can’t undo this.",
   "expense.deleteCancel": "Cancel",
   "expense.saveFailed": "The expense couldn’t be saved. {message}",
+  "expense.changeLost": "Your last change to {name} wasn’t saved. {message}",
+  "expense.openAgain": "Open",
   "expense.merchant": "Merchant",
   "expense.date": "Date",
   "expense.pickDate": "Pick a date",

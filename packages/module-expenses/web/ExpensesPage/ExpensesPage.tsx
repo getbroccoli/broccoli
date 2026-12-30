@@ -82,12 +82,10 @@ export function ExpensesPage() {
         </div>
       </Tabs>
       {!isEveryones && <OwnTotals />}
-      {tab === "everyones-claims" && <EveryonesClaims view={search.view} />}
+      {tab === "everyones-claims" && <EveryonesClaims />}
       {tab === "everyones-expenses" && <ClaimedExpenses />}
       {tab === "claims" && <MyClaims />}
-      {tab === "expenses" && (
-        <MyExpenses view={search.view} canRecord={form?.canRecordExpenses !== false} />
-      )}
+      {tab === "expenses" && <MyExpenses canRecord={form?.canRecordExpenses !== false} />}
     </>
   );
 }
