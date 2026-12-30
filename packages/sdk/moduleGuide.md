@@ -865,16 +865,18 @@ await records.trusted(tx).addAttachment(ctx, {
 From web SDK `^0.1.102`, `AppRecordList` from `@getbroccoli/web-sdk/records` shows the same list as an app page's `RecordList`, for a screen that needs more than a page can hold. It takes `recordType`, `columns`, `views`, `filterBar` and the rest as a `RecordList` does:
 
 ```tsx
+const ITEMS = { moduleId: "acme.example", path: "/items" };
+
 <AppRecordList
   recordType="acme.example.Item"
-  list={{ moduleId: "acme.example", path: "/items" }}
+  list={ITEMS}
   columns={["name", "status", "price"]}
   views={[{ name: "Open", filter: [{ field: "status", in: ["open"] }] }, { name: "All" }]}
   toolbar
   filterBar
   hrefOf={(id) => `/items/${id}`}
   onOpen={(id) => void navigate({ to: "/items/$id", params: { id } })}
-/>
+/>;
 ```
 
 - `list` names the list: each person's views and columns are kept under it, so give every list its own `path`.
