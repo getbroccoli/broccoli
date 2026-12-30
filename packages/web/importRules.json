@@ -218,6 +218,7 @@
       "src/i18n",
       "src/lib/listPage",
       "src/lib/modules",
+      "src/lib/sentenceCase",
       "src/lib/useCopyToClipboard",
       "src/lib/useDebouncedValue",
       "src/lib/useSessionChange",

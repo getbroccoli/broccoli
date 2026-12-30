@@ -96,7 +96,7 @@ export function TermsRows({
             name={`employment terms rows ${employmentTermsParts.moduleOf(part)}`}
             loading={Array.from({ length: 4 }, (_, row) => (
               <li key={row} className="border-b border-border/60 px-3 py-2.5 last:border-b-0">
-                <Skeleton className="h-8" />
+                <Skeleton className="h-8 max-sm:h-23" />
               </li>
             ))}
             failed={

@@ -22,8 +22,8 @@ export function measureStartupCode(entries: readonly TarEntry[], webEntry: strin
     const content = files.get(path);
     if (!content) continue;
     startupBytes += gzipSync(content).length;
+    if (readBytes + content.length > MAX_READ_BYTES) continue;
     readBytes += content.length;
-    if (readBytes > MAX_READ_BYTES) continue;
     for (const name of importsNeededAtOnce(content.toString("utf8"))) {
       if (name.startsWith(".")) paths.add(posix.join(posix.dirname(path), name));
       else libraries.add(name);
@@ -64,7 +64,7 @@ function warningsAbout(startupBytes: number, libraries: ReadonlySet<string>): st
 const GUIDE = 'see "The web entry" in the guide.';
 /** As much as the web build lets each built-in module add; `packages/web/startupLimit.ts`. */
 const MAX_STARTUP_KB = 35;
-/** Reading the imports of more code can take more memory than the upload's worker has; its size alone gets a warning. */
+/** Reading the imports of more code can take more memory than the upload's worker has; the rest only counts its size. */
 const MAX_READ_BYTES = 1024 * 1024;
 /**
  * The app's shared libraries that its own first page does not load whole; each adds 20 to 180 kB.

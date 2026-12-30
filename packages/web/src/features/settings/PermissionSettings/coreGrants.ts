@@ -1,7 +1,7 @@
 import { t } from "@/i18n";
+import { wordsOfId } from "@/lib/sentenceCase";
 
 import { actionLabel, LIST, scopeLabel } from "./grantWords";
-import { wordsOfId } from "./idWords";
 import { moduleNameOfProfile } from "./moduleName";
 import { objectLabel } from "./objectLabel";
 

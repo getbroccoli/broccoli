@@ -62,6 +62,21 @@ test("finds a heavy shared library behind very many imports", () => {
   ]);
 });
 
+test("checks the files after one too long to read", () => {
+  const { warnings } = measureStartupCode(
+    files({
+      "web/index.js": 'import "./data.js"; import "./cards.js";',
+      "web/data.js": " ".repeat(1024 * 1024),
+      "web/cards.js": 'import "@getbroccoli/web-sdk/ui";',
+    }),
+    "web/index.js",
+  );
+
+  expect(warnings).toEqual([
+    expect.stringContaining("Every page now loads @getbroccoli/web-sdk/ui"),
+  ]);
+});
+
 test("counts a file it cannot read as JavaScript instead of refusing it", () => {
   const broken = "import {";
 

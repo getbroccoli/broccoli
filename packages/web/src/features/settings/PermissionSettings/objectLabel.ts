@@ -1,6 +1,7 @@
 import { hasMessage, t } from "@/i18n";
+import { wordsOfId } from "@/lib/sentenceCase";
 
-import { moduleOfId, wordsOfId } from "./idWords";
+import { moduleOfId } from "./idWords";
 import { moduleSectionLabel } from "./moduleSectionLabel";
 
 /** What an object is called under its module's caption: its own label when the copy has one, else its id in words. */

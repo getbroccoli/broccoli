@@ -1,6 +1,6 @@
 import { notFound, useRouteContext } from "@tanstack/react-router";
 
-import { sentenceCase } from "@/lib/sentenceCase";
+import { wordsOfId } from "@/lib/sentenceCase";
 
 /** A place modules extend, declared by the feature that hosts it; `src/modules.ts` adds the parts at page load. */
 export function extensionPoint<Part>(name: string) {
@@ -25,7 +25,7 @@ export function extensionPoint<Part>(name: string) {
     /** The module that added the part, for the log. */
     moduleOf,
     /** The same module in words, without its scope: `acme.fleetVans` reads Fleet vans. */
-    moduleNameOf: (part: Part): string => sentenceCase(moduleOf(part).split(".").at(-1)!),
+    moduleNameOf: (part: Part): string => wordsOfId(moduleOf(part)),
   };
 }
 

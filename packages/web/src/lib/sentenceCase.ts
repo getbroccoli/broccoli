@@ -6,3 +6,8 @@ export function sentenceCase(name: string): string {
     .toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
+
+/** An id's last segment in sentence case: `acme.fleet.jobSheet` and `job_sheet` read Job sheet. */
+export function wordsOfId(id: string): string {
+  return sentenceCase(id.slice(id.lastIndexOf(".") + 1));
+}

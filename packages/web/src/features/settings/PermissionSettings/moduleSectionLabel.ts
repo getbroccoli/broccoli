@@ -1,6 +1,5 @@
 import { t } from "@/i18n";
-
-import { wordsOfId } from "./idWords";
+import { wordsOfId } from "@/lib/sentenceCase";
 
 /** What the editor calls a module's Allowed section: People for the built-in employees, else the id in words. */
 export function moduleSectionLabel(module: string): string {
