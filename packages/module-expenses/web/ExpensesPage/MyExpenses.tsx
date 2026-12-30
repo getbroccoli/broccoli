@@ -42,6 +42,7 @@ export function MyExpenses({ view, canRecord }: Props) {
         filter={[{ field: "employee", isMe: true }]}
         columns={["expense", "date", "category", "claim", "status", "total"]}
         optionalColumns={["kind", "created"]}
+        toolbar
         views={[
           {
             name: t("expenses.view.notClaimed"),

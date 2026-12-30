@@ -46,6 +46,7 @@ export function EveryonesClaims({ view }: { view: unknown }) {
         recordType={CLAIM_RECORD_TYPE}
         columns={["title", "employee", "submitted", "status", "total"]}
         optionalColumns={["approver", "paidOn", "paymentMethod", "paymentReference"]}
+        toolbar
         views={VIEWS}
         empty={t(isToPay ? "management.emptyToPay" : "management.emptyClaims")}
         hrefOf={(id) => `/expenses/claims/${id}`}
