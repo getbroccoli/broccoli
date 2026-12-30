@@ -49,12 +49,14 @@ export const assetPage: AppPageDeclaration = {
       ),
       handOutDialog: dialog("Hand out", "handOut", ["handOutForm", "handOutNote"], ["handOutSave"]),
       handOutForm: holdingForm("handOut", {
-        holder: "Anyone but you.",
+        holder: "",
         from: "Empty: today. A later day reserves it.",
         returnBy: "For a loan. Empty: as reserved, or theirs until taken back.",
-        conditionOut: "",
+        conditionOut: "Leave empty if you didn’t check it.",
       }),
-      handOutNote: note("They get an email when it becomes theirs, if they have joined Broccoli."),
+      handOutNote: note(
+        "If you hand it to someone else who has joined Broccoli, they get an email when it becomes theirs.",
+      ),
       handOutSave: callButton("Hand out", "primary", "inventory.handOut", {
         holder: { $state: "/form/handOut/holder" },
         from: { $state: "/form/handOut/from" },
@@ -69,7 +71,7 @@ export const assetPage: AppPageDeclaration = {
       ),
       takeBackForm: holdingForm("takeBack", {
         until: "Empty: today.",
-        conditionIn: "",
+        conditionIn: "Leave empty if you didn’t check it.",
         location: "Empty: no location. An admin adds locations in Settings.",
       }),
       takeBackNote: note("Mark lost if it never came back."),
@@ -206,10 +208,12 @@ export const assetPage: AppPageDeclaration = {
           columns: ["holder", "from", "heldUntil", "conditionChange", "returned"],
           filter: [{ field: "asset", equals: ASSET_ID }],
           order: HOLDERS_ORDER,
-          empty: "No holders to show.",
+          empty: "No holders yet.",
         },
         children: [],
+        slots: { actions: ["handOutFromHolders"] },
       },
+      handOutFromHolders: openWhen("Hand out", "handOut", ["IN_STOCK", "RESERVED"], "secondary"),
       files: { type: "Attachments", props: THIS_ASSET, children: [] },
       // An invoice would show the price their page hides.
       filesNote: {
@@ -227,9 +231,9 @@ function statusButton(label: string, status: AssetStatus, icon: string, from: As
   return buttonWhen({ label, icon }, from, callAction("inventory.setAssetStatus", { status }));
 }
 
-/** A primary Button opening the dialog `key`, shown while the asset's status is one of `statuses`, to a viewer who may update it. */
-function openWhen(label: string, key: string, statuses: AssetStatus[]) {
-  return buttonWhen({ label, variant: "primary" }, statuses, openDialog(key));
+/** A Button opening the dialog `key`, shown while the asset's status is one of `statuses`, to a viewer who may update it. */
+function openWhen(label: string, key: string, statuses: AssetStatus[], variant = "primary") {
+  return buttonWhen({ label, variant }, statuses, openDialog(key));
 }
 
 /** A Button shown while the asset's status is one of `statuses`, to a viewer who may update it. */

@@ -120,6 +120,8 @@ export const processesEn = {
   "processes.form.searchRecords": "Find a record…",
   "processes.form.pickDate": "Pick a date",
   "processes.form.noRecords": "No records found.",
+  "processes.form.addRecord": "Add “{title}”",
+  "processes.form.addRecordHint": "Not listed? Type its name to add it.",
   "processes.form.recordsFailed": "Couldn’t search records. Type again to retry.",
   "processes.form.error.fillIn": "Fill this in.",
   "processes.form.error.chooseOne": "Choose one.",

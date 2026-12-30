@@ -9,10 +9,8 @@ export const NEW_ASSET: NewRecordFormOptions = {
   title: "New asset",
   recordType: ASSET_RECORD_TYPE,
   fields: ["model", "tag", "serialNumber", "location", "purchaseDate", "purchasePrice"],
-  hints: {
-    model: "Not listed? Add it in Models first.",
-    tag: "Leave empty for the next number.",
-  },
+  hints: { tag: "Leave empty for the next number." },
+  createsMissing: ["model"],
   page: "/inventory/assets/:asset",
   param: "asset",
 };

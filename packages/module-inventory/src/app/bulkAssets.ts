@@ -6,7 +6,6 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 import { type Asset, assetRepository } from "../db";
 import { type BulkChange, CHANGED_FIELDS, leftOutReason, type LeftOutReason } from "../domain";
 import { holdersInReach } from "./access";
-import { isCaller } from "./holdingRules";
 import { ASSET } from "./names";
 
 /** The assets of one bulk change: as many as a page's address lists. */
@@ -17,7 +16,6 @@ export const ASSET_IDS = z
 
 const REASON_WORDS: Record<LeftOutReason, string> = {
   OUT_OF_REACH: "not yours to manage",
-  HELD_BY_YOU: "held by you",
   ALREADY_THERE: "already there",
   RESERVED: "reserved",
   ASSIGNED: "assigned",
@@ -54,7 +52,6 @@ export async function sortAssets(
     const reason = leftOutReason(change, {
       status: asset.status,
       manageable: inReach(asset.holderId),
-      heldByCaller: asset.holderId !== null && isCaller(ctx, asset.holderId),
       alreadyThere: asset.locationId === (location ?? null),
     });
     if (reason) leftOut.push(reason);

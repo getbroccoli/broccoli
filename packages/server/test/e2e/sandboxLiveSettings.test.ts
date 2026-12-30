@@ -149,7 +149,7 @@ sandboxTest(
     expect(people.map(({ email, manager }) => ({ email, manager })).sort(byEmail)).toEqual(
       demoPeople(calendarDate("2026-06-01"))
         .map(({ employee, managerEmail }) => ({
-          email: employee.email,
+          email: employee.email!,
           manager: managerEmail,
         }))
         .sort(byEmail),

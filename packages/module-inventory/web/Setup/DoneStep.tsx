@@ -1,4 +1,3 @@
-import { Plus } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { useNavigate } from "@getbroccoli/web-sdk/router";
 import { type SetupStepView, SetupWizardStep } from "@getbroccoli/web-sdk/setup";
@@ -14,38 +13,30 @@ type Props = {
   children?: ReactNode;
 };
 
-/** The end of setup: what was added, on to the first asset or Inventory, and the other way in. */
+/** The end of setup: what was added, on to Inventory, and the ways to add more. */
 export function DoneStep({ steps, title, text, canAddAssets, children }: Props) {
   const navigate = useNavigate();
-  const openInventory = () => void navigate({ href: "/inventory" });
   return (
     <SetupWizardStep
       steps={steps}
       title={title}
       description={text}
       widthClass="max-w-[720px]"
-      submitLabel={
-        canAddAssets ? (
-          <>
-            <Plus aria-hidden />
-            {t("inventorySetup.done.newAsset")}
-          </>
-        ) : (
-          t("inventorySetup.done.open")
-        )
-      }
+      submitLabel={t("inventorySetup.done.open")}
       leave={
         canAddAssets
           ? (className) => (
-              <button type="button" className={className} onClick={openInventory}>
-                {t("inventorySetup.done.open")}
+              <button
+                type="button"
+                className={className}
+                onClick={() => void navigate({ href: "/inventory/new-asset" })}
+              >
+                {t("inventorySetup.done.newAsset")}
               </button>
             )
           : undefined
       }
-      onSubmit={
-        canAddAssets ? () => void navigate({ href: "/inventory/new-asset" }) : openInventory
-      }
+      onSubmit={() => void navigate({ href: "/inventory" })}
     >
       {children}
     </SetupWizardStep>

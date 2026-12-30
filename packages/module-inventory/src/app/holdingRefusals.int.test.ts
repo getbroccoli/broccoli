@@ -41,60 +41,16 @@ test("refuses both to someone who reads assets but can't change them", async ({ 
   expect(await holdings()).toHaveLength(1);
 });
 
-test("refuses handing an asset to yourself or taking it back from yourself", async ({
-  orm,
-  seed,
-}) => {
-  const { call, as, addAsset, manager, laptop } = await laptopForSam(orm, seed);
-  const managerId = manager.user!.employeeId!;
+test("refuses an employee who hands an asset to themselves", async ({ orm, seed }) => {
+  const { as, call, laptop, sam, readAsset, holdings } = await laptopForSam(orm, seed);
+  const employee = await as("EMPLOYEE", sam.id);
 
   await expect(
-    call(manager, "inventory.handOut", {
-      assetId: laptop.id,
-      holder: managerId,
-      conditionOut: "GOOD",
-    }),
-  ).rejects.toMatchObject(refused("holder", "You can't hand an asset to yourself."));
+    call(employee, "inventory.handOut", { assetId: laptop.id, holder: sam.id }),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
 
-  const other = await as("inventory.MANAGER");
-  const phone = await addAsset(other, { name: "Phone" });
-  await call(other, "inventory.handOut", {
-    assetId: phone.id,
-    holder: managerId,
-    conditionOut: "GOOD",
-  });
-  await expect(
-    call(manager, "inventory.takeBack", { assetId: phone.id, outcome: "LOST" }),
-  ).rejects.toMatchObject({
-    code: "CONFLICT",
-    message: "You can't take an asset back from yourself.",
-  });
-});
-
-test("refuses both for your own asset while acting as an inventory manager", async ({
-  orm,
-  seed,
-}) => {
-  const { call, asAdmin, actingAsManager, manager, laptop } = await laptopForSam(orm, seed);
-  const admin = await asAdmin();
-  const acting = await actingAsManager(admin);
-  const handToAdmin = {
-    assetId: laptop.id,
-    holder: admin.user!.employeeId!,
-    conditionOut: "GOOD",
-  };
-
-  await expect(call(acting, "inventory.handOut", handToAdmin)).rejects.toMatchObject(
-    refused("holder", "You can't hand an asset to yourself."),
-  );
-
-  await call(manager, "inventory.handOut", handToAdmin);
-  await expect(
-    call(acting, "inventory.takeBack", { assetId: laptop.id, outcome: "LOST" }),
-  ).rejects.toMatchObject({
-    code: "CONFLICT",
-    message: "You can't take an asset back from yourself.",
-  });
+  expect(await readAsset()).toMatchObject({ status: "IN_STOCK", holder: null });
+  expect(await holdings()).toEqual([]);
 });
 
 test("hands out only an asset in stock, and takes back only an assigned one", async ({
@@ -237,36 +193,37 @@ test("hands out again from the day the last holder gave it back, never before", 
   });
 });
 
-test("asks for the condition when handing out and when taking back, and for a known place", async ({
+test("refuses taking back to a place that doesn't exist and changes nothing", async ({
   orm,
   seed,
 }) => {
   const { call, manager, sam, laptop, readAsset } = await laptopForSam(orm, seed);
-  await expect(
-    call(manager, "inventory.handOut", { assetId: laptop.id, holder: sam.id }),
-  ).rejects.toMatchObject({ code: "INVALID_INPUT", fieldErrors: [{ field: "conditionOut" }] });
-  await call(manager, "inventory.handOut", {
-    assetId: laptop.id,
-    holder: sam.id,
-    conditionOut: "GOOD",
-  });
+  await handOut(orm, laptop.id, sam.id);
 
-  await expect(
-    call(manager, "inventory.takeBack", { assetId: laptop.id, outcome: "RETURNED" }),
-  ).rejects.toMatchObject({
-    code: "INVALID_INPUT",
-    fieldErrors: [{ field: "conditionIn" }],
-  });
-  expect(await readAsset()).toMatchObject({ status: "ASSIGNED" });
   await expect(
     call(manager, "inventory.takeBack", {
       assetId: laptop.id,
       outcome: "RETURNED",
-      conditionIn: "GOOD",
+      conditionIn: "WORN",
       location: crypto.randomUUID(),
     }),
   ).rejects.toMatchObject(refused("location", "Choose a location from the list."));
-  expect(await readAsset()).toMatchObject({ status: "ASSIGNED" });
+
+  expect(await readAsset()).toMatchObject({ status: "ASSIGNED", condition: "GOOD" });
+});
+
+test("refuses a condition that isn't one of ours", async ({ orm, seed }) => {
+  const { call, manager, sam, laptop, readAsset } = await laptopForSam(orm, seed);
+
+  await expect(
+    call(manager, "inventory.handOut", {
+      assetId: laptop.id,
+      holder: sam.id,
+      conditionOut: "SHINY",
+    }),
+  ).rejects.toMatchObject({ code: "INVALID_INPUT", fieldErrors: [{ field: "conditionOut" }] });
+
+  expect(await readAsset()).toMatchObject({ status: "IN_STOCK" });
 });
 
 test("refuses a holder who doesn't exist and writes nothing", async ({ orm, seed }) => {

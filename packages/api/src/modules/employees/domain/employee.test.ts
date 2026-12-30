@@ -1,38 +1,38 @@
 import { expect, it } from "vitest";
 
 import {
-  employeeFieldErrors,
+  importedEmployeeErrors,
   parseAskedEmployeeIds,
   parseEmployeeUpdate,
   parseNewEmployee,
-  tryParseNewEmployee,
+  parseImportedEmployee,
 } from "./employee";
 
 const input = { firstName: "Employee", lastName: "One", email: "employee1@example.com" };
 
 it("returns no field errors for a complete employee", () => {
-  expect(employeeFieldErrors(input)).toEqual([]);
+  expect(importedEmployeeErrors(input)).toEqual([]);
 });
 
 it("reports an empty last name as required", () => {
-  expect(employeeFieldErrors({ ...input, lastName: "" })).toEqual([
+  expect(importedEmployeeErrors({ ...input, lastName: "" })).toEqual([
     { field: "lastName", code: "required" },
   ]);
 });
 
 it("returns one error per failing field in field order", () => {
-  expect(employeeFieldErrors({ ...input, firstName: "", email: "avery@" })).toEqual([
+  expect(importedEmployeeErrors({ ...input, firstName: "", email: "avery@" })).toEqual([
     { field: "firstName", code: "required" },
     { field: "email", code: "invalid" },
   ]);
 });
 
 it("returns null when a new employee has no last name", () => {
-  expect(tryParseNewEmployee({ ...input, lastName: "" })).toBeNull();
+  expect(parseImportedEmployee({ ...input, lastName: "" })).toBeNull();
 });
 
 it("returns the normalised employee when the input is complete", () => {
-  const employee = tryParseNewEmployee({
+  const employee = parseImportedEmployee({
     firstName: "  Employee  ",
     lastName: "  One  ",
     email: "  Employee1@EXAMPLE.COM  ",
@@ -49,6 +49,18 @@ it("trims names and lowercases the email", () => {
   });
 
   expect(employee).toEqual({ ...input, jobTitle: null, startDate: null });
+});
+
+it.each([undefined, null, "  "])("takes a new employee without an email (%j)", (email) => {
+  expect(parseNewEmployee({ firstName: "Sam", lastName: "Patel", email })).toMatchObject({
+    email: null,
+  });
+});
+
+it("needs an email for an imported employee", () => {
+  expect(importedEmployeeErrors({ ...input, email: null })).toEqual([
+    { field: "email", code: "invalid" },
+  ]);
 });
 
 it("turns a blank job title into null", () => {

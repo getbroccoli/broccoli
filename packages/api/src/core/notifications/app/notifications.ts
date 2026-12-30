@@ -228,7 +228,7 @@ function sendJob({
         emailTemplates[emailTemplateKey];
       if (!registration) throw new Error(`No email template ${emailTemplateKey}`);
       const person = await people.readRecipient(recipient.employeeId);
-      if (!person?.joined) {
+      if (!person?.email) {
         logger.info(
           { ...log, why: person ? "not_joined" : "recipient_gone" },
           "Notification dropped",

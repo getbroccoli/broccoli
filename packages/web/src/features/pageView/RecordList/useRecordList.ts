@@ -226,6 +226,8 @@ function useChangeSearch() {
       to: ".",
       search: (previous: Record<string, unknown>) => ({ ...previous, ...patch }),
       replace: true,
+      // Keeps where the page was opened from, for its link back.
+      state: true,
     });
 }
 

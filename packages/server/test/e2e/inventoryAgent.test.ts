@@ -24,7 +24,9 @@ const CREATE_AGENT_TOKEN = `mutation Create($input: CreateAgentTokenInput!) {
   }
 }`;
 
-test("Sam's connected agent lists the laptop he holds", async ({ env }) => {
+test("Sam's connected agent lists the laptop he holds, whose condition nobody recorded", async ({
+  env,
+}) => {
   const sam = await giveSamALaptop(env);
   const clientId = await registerAgentClient(env, "Sam's agent");
   const agent = await connectAgent(env, sam.browser, {
@@ -47,6 +49,7 @@ test("Sam's connected agent lists the laptop he holds", async ({ env }) => {
         status: "ASSIGNED",
         holder: { id: sam.id, name: "Sam Carter" },
         model: { name: "MacBook Pro 14" },
+        condition: null,
       },
     ],
   });
@@ -147,7 +150,7 @@ async function handOutDevice(browser: Browser, holder: string, name: string) {
     category: ELECTRONIC_DEVICE,
   });
   const assetId = await createRecord(browser, "inventory.Asset", { model });
-  await callPage(browser, "inventory.handOut", { assetId, holder, conditionOut: "GOOD" });
+  await callPage(browser, "inventory.handOut", { assetId, holder });
   return assetId;
 }
 

@@ -21,12 +21,12 @@ A manual check of the People page against a development stack.
 ## Add person
 
 - [ ] As the owner, "Add person" is right of the title, also when nobody is listed. Someone whose profiles don't let them add people, and the owner while acting as someone, don't see it.
-- [ ] It asks for first name, last name, work email, job title and start date (picked from a calendar; both optional), and an optional location when Settings › People › Locations has any. Adding opens the new person's panel, and the list shows them.
+- [ ] It asks for first name, last name, work email, job title and start date (picked from a calendar; the last two optional), and an optional location when Settings › People › Locations has any. Adding opens the new person's panel, and the list shows them.
 - [ ] Adding someone at a location with its own employment terms puts them on those terms from their start; without a location they get the default terms.
 - [ ] An email another person has says "Another person has this email." under Work email and keeps what was typed, with that field focused; nobody is added or invited.
 - [ ] With email set up, "Invite them to sign in" is on, Permissions lists the same choices as the invite dialog, and the button reads "Add and send invite". It adds the person, toasts "Invite sent" and opens their panel, which shows Pending; ticked permissions apply once they join.
 - [ ] With "No email" in Settings, the button reads "Add and create link". It shows "Invite link for <name>" with Copy link, reached by keyboard straight away; Done or Close opens their panel.
-- [ ] Switching the invite off hides Permissions and the button reads "Add person"; the panel shows Not invited and Send invite.
+- [ ] Switching the invite off hides Permissions, makes the work email optional and turns the button into "Add person"; the panel shows Not invited and Send invite. Without a work email the list and the panel show "—" and there is no Send invite until one is saved.
 - [ ] When the invite request fails after the person was added, a toast says so (and to choose the permissions again, when any were ticked), their panel opens and Send invite there works; adding them is not repeated.
 - [ ] Adding someone whose email already has an account says no invite was created, and that the permissions weren't given when any were ticked.
 - [ ] When adding fails, "Couldn’t add this person. Try again." shows above the buttons without scrolling, also at 390px, and keeps what was typed, with the button focused to try again. While it saves, nothing in the form can change.

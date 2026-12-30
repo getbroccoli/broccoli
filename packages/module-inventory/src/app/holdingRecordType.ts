@@ -26,20 +26,8 @@ const HOLDING_FIELDS: FieldDescription[] = [
   { name: "until", label: "Until", kind: "date", sortable: true },
   { name: "handedOutAt", label: "Handed out", kind: "datetime", sortable: true },
   { name: "returnBy", label: "Return by", kind: "date", pastTone: "NEGATIVE" },
-  {
-    name: "conditionOut",
-    label: "Condition",
-    kind: "choice",
-    options: CONDITION_OPTIONS,
-    required: true,
-  },
-  {
-    name: "conditionIn",
-    label: "Condition back",
-    kind: "choice",
-    options: CONDITION_OPTIONS,
-    required: true,
-  },
+  { name: "conditionOut", label: "Condition", kind: "choice", options: CONDITION_OPTIONS },
+  { name: "conditionIn", label: "Condition back", kind: "choice", options: CONDITION_OPTIONS },
   { name: "outcome", label: "Outcome", kind: "choice", options: OUTCOME_OPTIONS },
   { name: "location", label: "Kept at", kind: "link", to: "location" },
   { name: "notes", label: "Notes", kind: "text" },
@@ -97,14 +85,22 @@ function shownHolding(record: PortRecord): PortRecord {
     values: {
       ...record.values,
       heldUntil: typeof until === "string" && until ? shortDay(until) : "Now",
-      conditionChange: [conditionOut, conditionIn]
-        .flatMap((condition) =>
-          typeof condition === "string" && condition ? [conditionLabel(condition)] : [],
-        )
-        .join(" → "),
+      conditionChange: conditionChange(
+        [conditionOut, conditionIn].slice(0, outcome === "RETURNED" ? 2 : 1),
+      ),
       returned: outcome ?? null,
     },
   };
+}
+
+/** The conditions a holding began and ended with, such as "Good → Worn"; null when nobody recorded any. */
+function conditionChange(conditions: readonly unknown[]): string | null {
+  if (!conditions.some(Boolean)) return null;
+  return conditions
+    .map((condition) =>
+      typeof condition === "string" ? conditionLabel(condition) : "Not recorded",
+    )
+    .join(" → ");
 }
 
 function withoutNotes(record: PortRecord): PortRecord {

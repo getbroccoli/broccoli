@@ -323,7 +323,33 @@ test("refuses a reason longer than 500 characters", async ({ orm, seed }) => {
   expect((await employees.readEmployeeHistory(OWNER, employee.id, {})).edges).toEqual([]);
 });
 
-test.for(["firstName", "lastName", "email"] as const)(
+test("clears the email of someone who does not sign in, and gives it back", async ({
+  orm,
+  seed,
+}) => {
+  const { id } = await seed.employee({ email: "sam@example.com" });
+  const { updateEmployee } = employeeServices(orm);
+
+  expect((await updateEmployee(OWNER, { id, email: null })).employee?.email).toBeNull();
+  expect((await updateEmployee(OWNER, { id, email: "sam@example.com" })).employee?.email).toBe(
+    "sam@example.com",
+  );
+});
+
+test("keeps the email of someone who signs in", async ({ orm, seed }) => {
+  const user = await seed.user({ email: "sam@example.com" });
+  const { id } = await seed.employee({ email: user.email, userId: user.id });
+  const employees = employeeServices(orm);
+
+  await expect(employees.updateEmployee(OWNER, { id, email: null })).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "email", code: "required" }],
+  });
+
+  expect(await employees.readEmployee(OWNER, id)).toMatchObject({ email: "sam@example.com" });
+});
+
+test.for(["firstName", "lastName"] as const)(
   "refuses null for required field %s",
   async (field, { orm, seed }) => {
     const employee = await seed.employee();

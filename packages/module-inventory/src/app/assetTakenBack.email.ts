@@ -12,7 +12,8 @@ import { readHoldings } from "./readHolding";
 interface TakenBackValues {
   /** The assets taken back together. */
   titles: string[];
-  /** The condition they came back in, or null when marked lost. */
+  lost: boolean;
+  /** The condition they came back in, when someone recorded it. */
   conditionIn: string | null;
 }
 
@@ -25,7 +26,11 @@ export function assetTakenBackEmail(orm: Orm): NotificationEmailTemplate<TakenBa
       const [first] = holdings;
       if (!first?.outcome) return null;
       return {
-        values: { titles: holdings.map(({ title }) => title), conditionIn: first.conditionIn },
+        values: {
+          titles: holdings.map(({ title }) => title),
+          lost: first.outcome === "LOST",
+          conditionIn: first.conditionIn,
+        },
         senderName: null,
       };
     },
@@ -33,14 +38,17 @@ export function assetTakenBackEmail(orm: Orm): NotificationEmailTemplate<TakenBa
   };
 }
 
-function renderTakenBack({ titles, conditionIn }: TakenBackValues): NotificationEmailContent {
+function renderTakenBack({ titles, lost, conditionIn }: TakenBackValues): NotificationEmailContent {
   const one = titles.length === 1;
   const what = one ? `${titles[0]} was` : `${titles.length} assets were`;
-  const [done, text] = conditionIn
-    ? ["taken back", `${one ? "It" : "They"} came back ${conditionWord(conditionIn)}.`]
-    : ["marked lost", "It is no longer in your name. If you find it, hand it in."];
+  const released = `${one ? "It is" : "They are"} no longer in your name.`;
+  const text = lost
+    ? `${released} If you find it, hand it in.`
+    : conditionIn
+      ? `${one ? "It" : "They"} came back ${conditionWord(conditionIn)}.`
+      : released;
   return {
-    subject: `${what} ${done}`,
+    subject: `${what} ${lost ? "marked lost" : "taken back"}`,
     blocks: [...(one ? [] : titles), text].map((line) => ({ type: "paragraph", text: line })),
     action: null,
     reason: one ? "you held this asset" : "you held these assets",

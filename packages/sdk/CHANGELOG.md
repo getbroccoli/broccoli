@@ -1,6 +1,6 @@
 # @getbroccoli/sdk
 
-## 0.2.35
+## 0.2.36
 
 ### Added
 
@@ -14,7 +14,21 @@
 
 ### What to change in your module
 
-- None. For a formula title, name `titleField` too, and set `"sdk": "^0.2.35"`.
+- None. For a formula title, name `titleField` too, and set `"sdk": "^0.2.36"`.
+
+## 0.2.35
+
+### Added
+
+- None.
+
+### Changed
+
+- `Employee.email` may be null: a workspace can add people who don't sign in without a work email. Everyone who signs in has one.
+
+### What to change in your module
+
+- Handle an employee without an email wherever the module reads `email`: leave the cell empty, and tell people apart by `id`. A notification to someone who doesn't sign in is still accepted, and sends no email.
 
 ## 0.2.34
 

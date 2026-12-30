@@ -74,7 +74,7 @@ export {
   createRecordPersonNames,
   createWorkingCalendarsAdapter,
 } from "./adapters";
-export { employeeFieldErrors, parseEmployeeField, parseNewEmployee } from "./domain";
+export { importedEmployeeErrors, parseImportedField, parseNewEmployee } from "./domain";
 
 // Public types.
 export type {

@@ -34,7 +34,7 @@ import { keysetColumns } from "./employeeOrder";
 const fileStorage = createFileStorageService();
 
 /** The demo people, by the id of each one's employee and the address demo data names them by. */
-type LinkedDemoPeople = { id: string; email: string }[];
+type LinkedDemoPeople = { id: string; email: string | null }[];
 
 /** Employees stored in Postgres, through the pool or inside a transaction, which inserts need. */
 export interface EmployeeRepository {
@@ -43,7 +43,9 @@ export interface EmployeeRepository {
   /** Inserts demo employees with their avatars in one statement; throws `EmailTakenError` like `insert`. */
   insertDemo(demoEmployees: readonly NewDemoEmployee[]): Promise<Employee[]>;
   /** Inserts employees, skipping emails another employee has; returns the inserted ones. */
-  insertSkippingTakenEmails(newEmployees: readonly EmployeeRow[]): Promise<Employee[]>;
+  insertSkippingTakenEmails(
+    newEmployees: readonly (EmployeeRow & { email: string })[],
+  ): Promise<Employee[]>;
   /**
    * Changes an employee's fields under the row's lock and returns the employee before and after;
    * null when no employee has the id. Throws `EmailTakenError` like `insert`.
@@ -146,7 +148,7 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
       }
     },
 
-    insertSkippingTakenEmails: async (newEmployees: readonly EmployeeRow[]) => {
+    insertSkippingTakenEmails: async (newEmployees) => {
       await employmentRepository(db).lockForWrites();
       const inserted: Employee[] = [];
       for (let start = 0; start < newEmployees.length; start += INSERT_BATCH_SIZE) {
@@ -289,7 +291,7 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
         .from(employees)
         // One array parameter: `inArray` binds one per email, and Postgres takes at most 65,535.
         .where(sql`${employees.email} = any(${sql.param([...emails])}::text[])`);
-      return rows.map(({ email }) => email);
+      return rows.flatMap(({ email }) => email ?? []);
     },
 
     findWithAvatars: () =>

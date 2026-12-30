@@ -56,14 +56,17 @@ function builtInColumns(
       header: t("people.column.email"),
       sortKey: "email",
       className: "min-w-48 max-w-[280px]",
-      cell: ({ email }) => (
-        <a
-          href={`mailto:${email}`}
-          className="block truncate text-muted-foreground hover:text-foreground hover:underline"
-        >
-          {email}
-        </a>
-      ),
+      cell: ({ email }) =>
+        email ? (
+          <a
+            href={`mailto:${email}`}
+            className="block truncate text-muted-foreground hover:text-foreground hover:underline"
+          >
+            {email}
+          </a>
+        ) : (
+          EMPTY_VALUE
+        ),
     },
     {
       id: "jobTitle",

@@ -66,6 +66,7 @@ export const recordsEn = {
   "records.history.error": "Couldn’t load the history.",
   "records.history.retry": "Try again",
   "records.import.menu": "Import…",
+  "records.import.button": "Import a spreadsheet",
   "records.import.title": "Import {labelPlural}",
   "records.import.fileLine": "{name} · {count} rows",
   "records.import.fileLine.one": "{name} · 1 row",

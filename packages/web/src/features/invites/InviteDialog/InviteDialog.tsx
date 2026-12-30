@@ -33,6 +33,7 @@ export interface Invitee {
   id: string;
   firstName: string;
   lastName: string;
+  email?: string | null;
   signInStatus?: SignInStatusFragment | null;
 }
 
@@ -46,6 +47,7 @@ type Props = {
 
 const SKIP_REASONS: Record<SkipReason, MessageKey> = {
   joined: "invites.dialog.joined",
+  noEmail: "invites.dialog.noEmail",
   hasAccount: "invites.dialog.hasAccount",
   sampleData: "invites.dialog.sampleData",
 };

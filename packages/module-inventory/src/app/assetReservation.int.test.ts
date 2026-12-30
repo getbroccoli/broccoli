@@ -47,6 +47,14 @@ test("a hand out from next week reserves the laptop for Sam, who gets nothing ye
   });
 });
 
+test("a reservation without a condition keeps the one on record", async ({ orm, seed }) => {
+  const { reserve, readAsset } = await reservableLaptop(orm, seed);
+
+  await reserve({ conditionOut: null });
+
+  expect(await readAsset()).toMatchObject({ status: "RESERVED", condition: "GOOD" });
+});
+
 test("a reserved laptop can't be given to anyone else", async ({ orm, seed }) => {
   const { call, reserve, readAsset, manager, sam, laptop } = await reservableLaptop(orm, seed);
   const joe = await seed.employee();

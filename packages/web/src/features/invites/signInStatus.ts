@@ -51,7 +51,9 @@ export function signInTone(
 }
 
 /** Who an invite reaches and who it skips, for the invite dialog. */
-export function groupInvitees<Person extends { signInStatus?: SignInStatusFragment | null }>(
+export function groupInvitees<
+  Person extends { email?: string | null; signInStatus?: SignInStatusFragment | null },
+>(
   people: readonly Person[],
 ): {
   invited: { person: Person; replacesLink: boolean }[];
@@ -62,13 +64,13 @@ export function groupInvitees<Person extends { signInStatus?: SignInStatusFragme
   for (const person of people) {
     const status = person.signInStatus;
     if (status?.canBeInvited) invited.push({ person, replacesLink: status.state === "PENDING" });
-    else skipped.push({ person, reason: skipReason(status) });
+    else skipped.push({ person, reason: skipReason(person) });
   }
   return { invited, skipped };
 }
 
 /** Why a person gets no invite. */
-export type SkipReason = "joined" | "hasAccount" | "sampleData";
+export type SkipReason = "joined" | "noEmail" | "hasAccount" | "sampleData";
 
 /** "2 November": the day an invite stops working. */
 export function formatExpiryDay(expiresAt: string): string {
@@ -89,7 +91,11 @@ function isStale({ state, expiresAt, notSent }: SignInStatusFragment, now: Date)
   return notSent || (!!expiresAt && new Date(expiresAt).getTime() <= now.getTime());
 }
 
-function skipReason(status: SignInStatusFragment | null | undefined): SkipReason {
-  if (status?.state === "JOINED") return "joined";
-  return status?.emailHasAccount ? "hasAccount" : "sampleData";
+function skipReason(person: {
+  email?: string | null;
+  signInStatus?: SignInStatusFragment | null;
+}): SkipReason {
+  if (person.signInStatus?.state === "JOINED") return "joined";
+  if (!person.email) return "noEmail";
+  return person.signInStatus?.emailHasAccount ? "hasAccount" : "sampleData";
 }

@@ -68,6 +68,10 @@ declare module "@tanstack/react-router" {
   interface Register {
     router: typeof router;
   }
+  interface HistoryState {
+    /** The path of the page this one was opened from, for the breadcrumb that leads back to it. */
+    openedFrom?: string;
+  }
 }
 
 const rootElement = document.getElementById("root");

@@ -12,9 +12,10 @@ import { termsRepository } from "./termsRepository";
 export async function openEmployments(
   db: Orm | Tx,
   inserted: Employee[],
-  rows: readonly { email: string; startDate: CalendarDate | null }[],
+  rows: readonly { email: string | null; startDate: CalendarDate | null }[],
 ): Promise<Employee[]> {
-  const startDates = new Map<string, CalendarDate | null>();
+  // Only a row inserted alone may have no email, so an email still names one row.
+  const startDates = new Map<string | null, CalendarDate | null>();
   for (const { email, startDate } of rows) {
     // The first row with an email is the one inserted; a later one was skipped.
     if (!startDates.has(email)) {

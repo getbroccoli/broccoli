@@ -22,10 +22,7 @@ test("reports a holder email that matches nobody, in review", async ({ orm, seed
   ]);
 });
 
-test("refuses a row that hands an asset to the importer and writes nothing for it", async ({
-  orm,
-  seed,
-}) => {
+test("imports a row that hands an asset to the importer", async ({ orm, seed }) => {
   const { create, imports, as } = await inventory(orm, seed);
   const ina = await seed.employee({
     firstName: "Ina",
@@ -47,24 +44,10 @@ test("refuses a row that hands an asset to the importer and writes nothing for i
     await imports.readFile(manager, ASSET_TYPE, bytes(sheet)),
   );
 
-  expect(result).toMatchObject({
-    created: 1,
-    problems: [
-      {
-        row: 2,
-        problems: [
-          {
-            field: "holder",
-            code: "RECORD_REFUSED",
-            text: "You can't hand an asset to yourself.",
-          },
-        ],
-      },
-    ],
-  });
+  expect(result).toMatchObject({ created: 2, problems: [] });
   const assets = await orm.select().from(inventoryAssets);
-  expect(assets).toEqual([expect.objectContaining({ holderId: sam.id, status: "ASSIGNED" })]);
-  expect(await orm.select().from(inventoryHoldings)).toHaveLength(1);
+  expect(assets.map(({ holderId }) => holderId).sort()).toEqual([ina.id, sam.id].sort());
+  expect(await orm.select().from(inventoryHoldings)).toHaveLength(2);
 });
 
 test("refuses a row that names a holder and a location", async ({ orm, seed }) => {
@@ -242,13 +225,11 @@ test("adds an overdue loan whose Since is empty", async ({ orm, seed }) => {
 
 test("the review shows what handing out would refuse", async ({ orm, seed }) => {
   const { imports, as } = await inventory(orm, seed);
-  const ina = await seed.employee({ email: "ina@example.com" });
   await seed.employee({ email: "sam@example.com" });
   await seed.location("London office");
-  const manager = await as("inventory.MANAGER", ina.id);
+  const manager = await as("inventory.MANAGER");
   const sheet = [
     "Model,Holder,Since,Return by,Location",
-    "Laptop,ina@example.com,,,",
     "Laptop,sam@example.com,2999-01-01,,",
     "Laptop,sam@example.com,2026-02-01,2026-01-01,",
     "Laptop,sam@example.com,,,London office",
@@ -263,7 +244,6 @@ test("the review shows what handing out would refuse", async ({ orm, seed }) => 
   );
 
   expect(reviewed.rows.map(({ problems }) => problems.map(({ field }) => field))).toEqual([
-    ["holder"],
     ["holderSince"],
     ["returnBy"],
     ["location"],

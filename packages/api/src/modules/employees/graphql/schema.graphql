@@ -3,8 +3,8 @@ type Employee implements AnyRecord {
   id: ID!
   firstName: String!
   lastName: String!
-  "Work email, lowercased; unique."
-  email: String!
+  "Work email, lowercased and unique, or null; everyone who signs in has one."
+  email: String
   jobTitle: String
   "First working day."
   startDate: Date
@@ -240,8 +240,8 @@ input EmployeeFilter {
 input EmployeeCreateInput {
   firstName: String!
   lastName: String!
-  "Unique, compared without case."
-  email: String!
+  "Unique, compared without case; null for someone who does not sign in."
+  email: String
   jobTitle: String
   startDate: Date
   "They start on this location's default terms, if it has any."
@@ -253,7 +253,7 @@ input EmployeeUpdateInput {
   id: ID!
   firstName: String
   lastName: String
-  "Unique, compared without case."
+  "Unique, compared without case; null only for someone who does not sign in."
   email: String
   jobTitle: String
   startDate: Date

@@ -27,7 +27,7 @@ export async function reserve(
   const name = names.get(holder);
   if (!name) throw new ApplicationError("NOT_FOUND", "There is no such person.");
   const returnBy = given.returnBy ?? reservedReturnBy(asset, holder);
-  requireHandOut(ctx, { holder, from, returnBy });
+  requireHandOut({ from, returnBy });
   await changeAssets(records, ctx, tx, [asset], names, {
     cause: "inventory.reserved",
     // A later holder may read a line that keeps the person, so only one that changes them names them.
@@ -40,7 +40,7 @@ export async function reserve(
       reservedForId: holder,
       reservedFrom: from,
       returnBy,
-      condition: conditionOut,
+      ...(conditionOut && { condition: conditionOut }),
     },
   });
   logger?.info({ assetId, from }, "Asset reserved");

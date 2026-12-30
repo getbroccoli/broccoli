@@ -39,7 +39,7 @@ export interface AssetAgentAsset {
   model: { id: string; name: string };
   category: { id: string; name: string };
   status: string;
-  condition: string;
+  condition: string | null;
   serialNumber: string | null;
   holder: { id: string; name: string } | null;
   holderSince: string | null;
@@ -200,7 +200,7 @@ function toAsset(row: PortRecord, names: CatalogueNames): AssetAgentAsset {
     model: requiredLink(text(values.model), names.models),
     category: requiredLink(text(values.category), names.categories),
     status: text(values.status) ?? "",
-    condition: text(values.condition) ?? "",
+    condition: text(values.condition),
     serialNumber: text(values.serialNumber),
     holder: optionalLink(text(values.holder), names.people),
     holderSince: text(values.holderSince),

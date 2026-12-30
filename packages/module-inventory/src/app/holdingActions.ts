@@ -11,7 +11,10 @@ import { takeBack } from "./takeBack";
 const DAY = z.iso.date();
 /** Stored ids are lowercase, so a history label is found by the id as given. */
 const ID = z.uuid().toLowerCase();
-const CONDITION = z.enum(ASSET_CONDITIONS);
+const CONDITION = z
+  .enum(ASSET_CONDITIONS)
+  .nullish()
+  .describe("Empty when nobody checked: the asset keeps the condition on record.");
 
 /** What a hand out states besides the assets. */
 export const HAND_OVER = {

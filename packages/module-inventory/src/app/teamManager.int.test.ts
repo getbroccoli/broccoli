@@ -42,7 +42,7 @@ async function teamOfMia(orm: Orm, seed: TestSeed) {
     return (await reader.readAccess(teamManager, ASSET, [kit.laptop.id])).get(kit.laptop.id)!
       .canUpdate;
   };
-  return { ...kit, teamManager, stranger, mayUpdate };
+  return { ...kit, teamManager, mia, stranger, mayUpdate };
 }
 
 test("a team's manager takes back an asset a report holds", async ({ orm, seed }) => {
@@ -107,6 +107,17 @@ test("refuses a team's manager an asset in stock, even for a report", async ({ o
   ).rejects.toMatchObject(FORBIDDEN);
 
   expect(await readAsset()).toMatchObject({ status: "IN_STOCK", holder: null });
+});
+
+test("refuses a team's manager the asset they hold themselves", async ({ orm, seed }) => {
+  const { call, teamManager, mia, laptop, readAsset } = await teamOfMia(orm, seed);
+  await handOut(orm, laptop.id, mia.id);
+
+  await expect(
+    call(teamManager, "inventory.takeBack", { assetId: laptop.id, ...RETURNED }),
+  ).rejects.toMatchObject(FORBIDDEN);
+
+  expect(await readAsset()).toMatchObject({ status: "ASSIGNED", holder: mia.id });
 });
 
 test("refuses a team's manager a report's tag", async ({ orm, seed }) => {

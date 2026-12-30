@@ -5,8 +5,8 @@ export interface Employee {
   id: string;
   firstName: string;
   lastName: string;
-  /** Work email, lowercased; unique. */
-  email: string;
+  /** Work email, lowercased and unique, or null; everyone who signs in has one. */
+  email: string | null;
   jobTitle: string | null;
   /** Where they work now, or null. */
   locationId: string | null;

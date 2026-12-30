@@ -22,7 +22,8 @@ export type EmployeeOrder = ListOrder<EmployeeOrderField>;
 export interface NewEmployeeInput {
   firstName: string;
   lastName: string;
-  email: string;
+  /** None for someone who does not sign in. */
+  email?: string | null;
   jobTitle?: string | null;
   startDate?: string | null;
 }
@@ -34,6 +35,9 @@ export type NewEmployee = Omit<
   /** First working day: the start of their first employment. */
   startDate: CalendarDate | null;
 };
+
+/** An employee an import adds, whom it tells apart by their email. */
+export type ImportedEmployee = NewEmployee & { email: string };
 
 /** The fields an update sends; an absent field stays as it is, and null clears a nullable one. */
 export interface EmployeeUpdateInput {
@@ -102,10 +106,16 @@ const optionalDate = z
   .nullish()
   .transform((date) => date ?? null);
 
+const email = z.string().trim().toLowerCase().max(EMAIL_MAX_LENGTH).pipe(z.email());
+
 const newEmployeeSchema = z.object({
   firstName: name,
   lastName: name,
-  email: z.string().trim().toLowerCase().max(EMAIL_MAX_LENGTH).pipe(z.email()),
+  email: z
+    .string()
+    .nullish()
+    .transform((value) => value?.trim() || null)
+    .pipe(email.nullable()),
   jobTitle: z
     .string()
     .trim()
@@ -114,6 +124,8 @@ const newEmployeeSchema = z.object({
     .transform((title) => title || null),
   startDate: optionalDate,
 });
+
+const importedEmployeeSchema = newEmployeeSchema.extend({ email });
 
 // An absent field stays absent: `partial` skips its normalisation, so it does not become null.
 const employeeUpdateSchema = newEmployeeSchema.partial().extend({
@@ -137,7 +149,7 @@ export function parseNewEmployee(input: NewEmployeeInput): NewEmployee {
 export function parseEmployeeUpdate(input: EmployeeUpdateInput): EmployeeUpdate {
   const result = employeeUpdateSchema.safeParse(input);
   if (!result.success) {
-    // A required field sent as null is a cleared one, refused like a blank one.
+    // A name sent as null is a cleared one, refused like a blank one.
     const cleared = (field: string) => input[field as keyof EmployeeUpdateInput] === null;
     throw invalidInput(
       fieldErrorsOf(result.error).map((error) =>
@@ -181,24 +193,24 @@ export function employeeChanges(
   });
 }
 
-/** Like `parseNewEmployee`, but null for input that does not make an employee. */
-export function tryParseNewEmployee(input: NewEmployeeInput): NewEmployee | null {
-  const result = newEmployeeSchema.safeParse(input);
+/** An employee to import, normalised, or null for input that does not make one, such as one without an email. */
+export function parseImportedEmployee(input: NewEmployeeInput): ImportedEmployee | null {
+  const result = importedEmployeeSchema.safeParse(input);
   return result.success ? result.data : null;
 }
 
-/** The employee rules' field errors for `input`; empty when it makes an employee. */
-export function employeeFieldErrors(input: NewEmployeeInput): FieldError[] {
-  const result = newEmployeeSchema.safeParse(input);
+/** Why `input` cannot be imported, by field; empty when it can. */
+export function importedEmployeeErrors(input: NewEmployeeInput): FieldError[] {
+  const result = importedEmployeeSchema.safeParse(input);
   return result.success ? [] : fieldErrorsOf(result.error);
 }
 
-/** One field of a new employee, or their location's name, as the rules normalise it, or why they refuse it. */
-export function parseEmployeeField(
+/** One field of an employee to import, or their location's name, as the rules normalise it, or why they refuse it. */
+export function parseImportedField(
   field: keyof NewEmployeeInput | "location",
   value: string,
 ): { value: string | null } | { code: string } {
-  const schema = field === "location" ? locationNameSchema : newEmployeeSchema.shape[field];
+  const schema = field === "location" ? locationNameSchema : importedEmployeeSchema.shape[field];
   const result = schema.safeParse(value);
   return result.success
     ? { value: result.data ?? null }

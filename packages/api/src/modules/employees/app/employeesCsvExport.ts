@@ -75,7 +75,7 @@ async function builtInCells(
       const cells = [
         employee.firstName,
         employee.lastName,
-        employee.email,
+        employee.email ?? "",
         employee.jobTitle ?? "",
         manager ? `${manager.firstName} ${manager.lastName}` : "",
         departmentNames.get(employee.departmentId ?? "") ?? "",

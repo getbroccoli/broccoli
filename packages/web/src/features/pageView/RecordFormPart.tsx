@@ -1,5 +1,6 @@
 import { type ComponentRenderProps, useBoundProp, useStateStore } from "@json-render/react";
 import { isFieldShown } from "@getbroccoli/sdk/customFields";
+import { type RecordFormProps } from "@getbroccoli/web-sdk/pages";
 import { cn, DiscardPrompt } from "@getbroccoli/web-sdk/ui";
 import { use, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -32,15 +33,7 @@ import { type PageRecord, usePageRecord } from "./usePageRecord";
 /** Each field's value, as the form writes it into its state. */
 type FormValues = Record<string, FormValue>;
 
-type Props = {
-  recordType: string;
-  recordId?: unknown;
-  fields: string[];
-  state?: FormValues;
-  save?: "as_you_go" | "on_button";
-  hints?: Record<string, string>;
-  images?: boolean;
-};
+type Props = Omit<RecordFormProps, "state"> & { state?: FormValues };
 
 /**
  * Inputs for a record's fields, showing its values: the first change writes every field to
@@ -178,10 +171,8 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
           />,
           pageTitle.host,
         )}
-      {record.fields
-        // A form never shows a formula field; a field shows by the values as edited.
-        .filter((field) => field !== titleField && !field.formula)
-        .filter((field) => isFieldShown(field, { ...record.values, ...values }))
+      {formFieldsOf(record, values)
+        .filter((field) => field !== titleField)
         // An empty field its viewer may not change is left out, as in a detail.
         .filter((field) => !isReadOnly(field) || hasValue(record.values[field.name]))
         .map((field) => (
@@ -201,6 +192,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
               savedValue={blankWithoutId ? null : start[field.name]}
               error={errorTextOf(field)}
               hint={hints?.[field.name]}
+              createsMissing={element.props.createsMissing?.includes(field.name)}
               shown={(id) => formPersonName(personOf(id), record.labels.peopleLoading)}
               personOf={personOf}
               disabled={isReadOnly(field) || buttonSave.saving}
@@ -345,4 +337,13 @@ function attachmentRecordOf(
   canUpdate: boolean,
 ) {
   return recordId ? { recordType, recordId, canUpload: images && canUpdate } : undefined;
+}
+
+/** The fields a form can show by the values as edited; never a formula field. */
+function formFieldsOf(
+  record: Extract<PageRecord, { status: "ready" }>,
+  edited: FormValues,
+): readonly ListField[] {
+  const values = { ...record.values, ...edited };
+  return record.fields.filter((field) => !field.formula && isFieldShown(field, values));
 }

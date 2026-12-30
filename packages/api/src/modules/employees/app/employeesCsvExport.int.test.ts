@@ -79,6 +79,17 @@ test("writes a row per person with the custom fields the caller may read", async
   ]);
 });
 
+test("leaves the email of a person without one empty", async ({ orm, seed }) => {
+  const customFields = customFieldsService(orm, []);
+  await customFields.load();
+  const amara = await seed.employee({ firstName: "Amara", email: null });
+  const format = employeesCsvExport(employeeServices(orm, { customFields }), customFields);
+
+  const { rows } = await format.write(ADMIN, [amara.id], {});
+
+  expect(Object.values(rows[0]!).slice(0, 3)).toEqual(["Amara", amara.lastName, ""]);
+});
+
 const FIELDS: CustomFieldDeclaration[] = [
   {
     id: "example.shift",

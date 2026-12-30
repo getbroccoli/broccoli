@@ -17,8 +17,18 @@ export function InviteChoice({ invite }: Props) {
   return (
     <div className="flex flex-col gap-4 border-t border-border pt-5">
       <div className="flex items-center justify-between gap-3">
-        <Label htmlFor="add-person-invite">{t("people.add.invite")}</Label>
-        <Switch id="add-person-invite" checked={invite.wanted} onCheckedChange={invite.setWanted} />
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="add-person-invite">{t("people.add.invite")}</Label>
+          <p id="add-person-invite-hint" className="text-xs text-muted-foreground">
+            {t("people.add.inviteHint")}
+          </p>
+        </div>
+        <Switch
+          id="add-person-invite"
+          aria-describedby="add-person-invite-hint"
+          checked={invite.wanted}
+          onCheckedChange={invite.setWanted}
+        />
       </div>
       {invite.wanted && <LocalAddressNote url={invite.inviteOrigin} />}
       {invite.wanted && canGivePermissions && (

@@ -5,7 +5,7 @@ import { createRecordHistoryReaderService, SYSTEM, type TestSeed } from "@getbro
 import { HOLDERS_ORDER, OVERDUE } from "../../src/app";
 import { inventory } from "./inventory";
 
-/** Inventory with a manager, a joined Sam Carter, a London office and an in-stock laptop. */
+/** Inventory with a manager, a joined Sam Carter, a London office and a good laptop in stock. */
 export async function laptopForSam(orm: Orm, seed: TestSeed) {
   const today = todayInLondon();
   await seed.mailSettings();
@@ -13,7 +13,7 @@ export async function laptopForSam(orm: Orm, seed: TestSeed) {
   const manager = await kit.as("inventory.MANAGER");
   const sam = await joinedEmployee(seed, "Sam", "Carter");
   const london = await seed.location("London office");
-  const laptop = await kit.addAsset(manager);
+  const laptop = await kit.addAsset(manager, { condition: "GOOD" });
   const readAsset = async () =>
     (await kit.ports.readRecordsByIds(manager, "inventory.Asset", [laptop.id]))[0]!.values;
   /** The laptop's holdings in the order its page lists them. */
