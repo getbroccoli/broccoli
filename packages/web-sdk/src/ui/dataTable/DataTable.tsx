@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import { TableMore, type TableMoreProps } from "./TableMore";
 import { TableBody, TableCell, TableRow } from "../table";
@@ -188,14 +188,7 @@ export function DataTable<Row, SortKey extends string>({
     if (onColumnsReorder) onColumnsReorder(order);
     else save(reorderedColumns(order, arranged));
   };
-  const toggle = (ids: string[], checked: boolean) => {
-    const next = new Set(selection!.selectedIds);
-    for (const id of ids) {
-      if (checked) next.add(id);
-      else next.delete(id);
-    }
-    selection!.onChange(next);
-  };
+  const toggle = useToggle(selection);
 
   const bodyRow = (row: Row, key: string) => (
     <BodyRow
@@ -207,11 +200,7 @@ export function DataTable<Row, SortKey extends string>({
       widths={widths}
       fixed={fixed}
       onRowClick={onRowClick}
-      leading={
-        picking && (
-          <RowCheckbox selection={picking} row={row} id={getRowId(row)} onToggle={toggle} />
-        )
-      }
+      leading={picking && rowCheckbox(row, getRowId(row), picking, toggle)}
     />
   );
 
@@ -317,6 +306,42 @@ function arrangedColumns<Row, SortKey extends string>(
       ? arranged.map(({ id, visible }) => ({ id, visible, header: byId.get(id)!.header }))
       : undefined;
   return { columns, chosen };
+}
+
+/** Ticks or clears rows in the caller's selection; one function for the table's life, so a tick draws one checkbox. */
+function useToggle<Row>(selection: DataTableSelection<Row> | undefined) {
+  const latest = useRef(selection);
+  useLayoutEffect(() => {
+    latest.current = selection;
+  });
+  return useCallback((ids: string[], checked: boolean) => {
+    const { selectedIds, onChange } = latest.current!;
+    const next = new Set(selectedIds);
+    for (const id of ids) {
+      if (checked) next.add(id);
+      else next.delete(id);
+    }
+    onChange(next);
+  }, []);
+}
+
+/** A row's checkbox, or its empty place, which keeps a row nobody can pick in line. */
+function rowCheckbox<Row>(
+  row: Row,
+  id: string,
+  { selectedIds, canSelect, rowLabel, disabled }: DataTableSelection<Row>,
+  onToggle: (ids: string[], checked: boolean) => void,
+) {
+  if (canSelect && !canSelect(row)) return <span className="size-4 shrink-0" />;
+  return (
+    <RowCheckbox
+      id={id}
+      name={rowLabel(row)}
+      checked={selectedIds.has(id)}
+      disabled={disabled}
+      onToggle={onToggle}
+    />
+  );
 }
 
 /** An open group's place while its rows load. */

@@ -54,7 +54,7 @@ export interface PersonTabPart {
     }>;
     id: string;
     label: string;
-    useShown: (person: PersonTabPerson) => boolean;
+    useShown: (person: PersonTabPerson) => boolean | undefined;
 }
 
 // @public

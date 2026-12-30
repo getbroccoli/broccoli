@@ -14,6 +14,7 @@ A manual check of opening a person from People, their tabs, editing them in plac
 - [ ] The panel shows the avatar, name and job title, then the tabs Overview, Time off, Documents, Employment terms (when the viewer may read it) and History; on Overview: Start date, Tenure ("2 yrs 1 mo", "Starts in 3 days" for a future start), Work email and Details in Job and Personal.
 - [ ] Choosing Time off, Documents or History adds `?tab=timeOff`, `?tab=documents` or `?tab=history` to the URL; reloading keeps it open; Overview removes it again. Closing the panel leaves no tab in the People URL.
 - [ ] A viewer who may read neither a person's time off nor any of their documents sees neither tab, and at phone width the tab strip scrolls sideways.
+- [ ] With the network slowed to 3G, opening a person shows all their tabs at the same moment: Time off never appears later and moves the tabs beside it.
 - [ ] Close (×), Escape and the browser Back button close the panel and return to the same list.
 - [ ] Reloading `/people/<id>` opens the panel again; an unknown id shows "This person doesn’t exist." with Back to People.
 - [ ] The Time off tab is checked in [Time off](time-off.md) and the Documents tab in [employee documents](employee-documents.md).

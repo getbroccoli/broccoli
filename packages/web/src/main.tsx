@@ -36,7 +36,15 @@ const apolloClient = createApolloClient({
   onUnauthenticated: () => void router.invalidate(),
   moduleCaches,
 });
-const router = createRouter({ routeTree, context: { apolloClient }, parseSearch: parseAppSearch });
+const router = createRouter({
+  routeTree,
+  context: { apolloClient },
+  parseSearch: parseAppSearch,
+  // A screen's code and its loader's reads start once the pointer rests on its link.
+  defaultPreload: "intent",
+  // Opening it asks the loader again, which Apollo answers unless a live change came in between.
+  defaultPreloadStaleTime: 0,
+});
 
 // A page restored from the back-forward cache skips loading, so check the session again:
 // Back after signing out must not show the signed-in page. A public link reads no session, and

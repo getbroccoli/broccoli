@@ -18,6 +18,9 @@ A manual check of the left menu, the workspace menu, Settings and the profile me
 - [ ] On a fresh load the workspace menu shows a placeholder bar in place of the company's name, never "Broccoli", and an employee's profile button shows one in place of their name, never an id, until their queries answer; the owner, who has no person record, still shows their initials and email.
 - [ ] Dropping the live connection and forming it again leaves the menu, the page and the profile in place: no flash of "Broccoli", an id, missing menu items or empty cards, and a change made while the connection was down shows once it is back.
 
+- [ ] Resting the pointer on a menu item loads its screen without opening it: the browser's network panel shows its files, and choosing the item then loads no more scripts.
+- [ ] With the network slowed to 3G, choosing a menu item keeps the page in place and usable, and a thin bar grows along the window's top until the next page shows. On a fast connection no bar shows. With the system's reduce motion setting on, the bar fades in at full width instead.
+
 ## Settings
 
 - [ ] "Settings" in the workspace menu opens `/settings/terms`: the left menu slides to the settings menu, the backdrop turns a shade darker and the page card takes a deeper shadow.

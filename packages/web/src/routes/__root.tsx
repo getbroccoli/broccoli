@@ -7,7 +7,13 @@ import { ActingAsBanner } from "@/features/actingAs";
 import { SandboxBanner } from "@/features/sandbox";
 import { readSession, setupParts, setupStepPage } from "@/features/setup";
 import { SIGN_OUT_CHANNEL, useReloadOnIdentityChange } from "@/lib/useIdentityChange";
-import { AppShell, NotFoundPage, UnreachablePage, useLiveNudges } from "@/shell";
+import {
+  AppShell,
+  NavigationProgress,
+  NotFoundPage,
+  UnreachablePage,
+  useLiveNudges,
+} from "@/shell";
 
 export interface RouterContext {
   apolloClient: ApolloClient;
@@ -53,6 +59,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     const withAppShell = !!me && (!!app || layout === "WITH_NAVIGATION");
     return (
       <ViewerProvider value={me}>
+        <NavigationProgress />
         {/* The banners and the page share the window, so a shell's full height leaves room for them. */}
         <div className="flex h-dvh flex-col">
           {me && <ActingAsBanner />}
