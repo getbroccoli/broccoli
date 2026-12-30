@@ -58,7 +58,6 @@ export {
 export {
   accountsLineCells,
   expenseLinesChange,
-  expenseName,
   kindName,
   type LineInput,
   MAX_LINES,

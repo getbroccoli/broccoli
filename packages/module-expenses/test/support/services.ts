@@ -10,17 +10,20 @@ import {
   approvalService,
   createExchangeRatesService,
   createLogger,
+  createRecordPortService,
   customFieldsService,
   employeeRecordType,
   employeesHandle,
   processService,
   recordCustomFields,
+  recordExportDependencies,
   recordsHandle,
   registeredProfiles,
   signedIn,
   taskService,
   transactWithApprovals,
   type TestSeed,
+  withLabels,
 } from "@getbroccoli/api/testing";
 
 import {
@@ -151,6 +154,12 @@ export function expensesServices(
     tasks,
     totals: createOwnTotalsService({ ...deps, today: () => parseCalendarDate("2026-12-18")! }),
   };
+}
+
+/** Core's record lists and exports over the module's record types, as the app's own list reads them. */
+export function recordPorts(orm: Orm) {
+  const recordTypes = withLabels(expensesRecordTypes(orm), orm);
+  return createRecordPortService(recordTypes, recordExportDependencies(orm, recordTypes));
 }
 
 /**

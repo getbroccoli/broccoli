@@ -48,6 +48,7 @@ export {
   type StoredLine,
 } from "./expenseRepository";
 export type { ExpenseFields, ExpenseLineWrite } from "./expenseFields";
+export { expenseCategorySql, expenseNameSql, findExpenseTexts } from "./expenseTexts";
 export {
   mileageRepository,
   type MileageRepository,

@@ -1,18 +1,15 @@
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
 
-import { mileageRepository, type StoredExpense } from "../db";
-import { expenseName } from "../domain";
+import { findExpenseTexts } from "../db";
 
 /** What each expense is called in tasks, emails and refusals, by expense id. */
 export async function expenseNames(
   db: Orm | Tx,
-  expenses: readonly StoredExpense[],
+  expenses: readonly { id: string }[],
 ): Promise<Map<string, string>> {
-  const mileageIds = expenses.filter(({ kind }) => kind === "mileage").map(({ id }) => id);
-  const journeys = new Map(
-    (await mileageRepository(db).findByExpenseIds(mileageIds)).map((row) => [row.expenseId, row]),
+  const texts = await findExpenseTexts(
+    db,
+    expenses.map(({ id }) => id),
   );
-  return new Map(
-    expenses.map((expense) => [expense.id, expenseName(expense, journeys.get(expense.id))]),
-  );
+  return new Map([...texts].map(([id, { name }]) => [id, name]));
 }

@@ -1,13 +1,7 @@
 import { parseMoneyAmount } from "@getbroccoli/sdk/money";
 import { describe, expect, it } from "vitest";
 
-import {
-  accountsLineCells,
-  expenseName,
-  expenseLinesChange,
-  priceLines,
-  vatInside,
-} from "./expenseLines";
+import { accountsLineCells, expenseLinesChange, priceLines, vatInside } from "./expenseLines";
 
 const MEALS = "019b0000-0000-7000-8000-000000000001";
 const TRAVEL = "019b0000-0000-7000-8000-000000000002";
@@ -232,27 +226,5 @@ describe("accountsLineCells", () => {
       "",
       "0.00",
     ]);
-  });
-});
-
-describe("expenseName", () => {
-  const receipt = { kind: "receipt" as const, merchant: "LNER", description: "Leeds visit" };
-  const mileage = { kind: "mileage" as const, merchant: null, description: null };
-  const perDiem = { kind: "per_diem" as const, merchant: null, description: "Client visit" };
-  const journey = { miles: "9880.0", destination: "York", returnJourney: false };
-
-  it("names a receipt by its merchant", () => {
-    expect(expenseName(receipt, undefined)).toBe("LNER");
-  });
-
-  it("names a journey by its miles and where it went, as the screens do", () => {
-    expect(expenseName(mileage, journey)).toBe("Mileage · 9,880 miles to York");
-    expect(expenseName(mileage, { ...journey, miles: "38.5", returnJourney: true })).toBe(
-      "Mileage · 38.5 miles to York and back",
-    );
-  });
-
-  it("names a per diem by its description", () => {
-    expect(expenseName(perDiem, undefined)).toBe("Per diem · Client visit");
   });
 });
