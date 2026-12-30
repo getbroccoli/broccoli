@@ -99,16 +99,16 @@ test("saves no key when the sample route has no distance", async ({ orm }) => {
   expect(await service.readGoogleMaps(OWNER)).toEqual({ hasKey: false });
 });
 
-test("asks Google at most 200 times a day for one person", async ({ orm }) => {
+test("asks Google at most 500 times a day for one person", async ({ orm }) => {
   const google = await startFakeGoogleMaps();
   const service = drivingDistances(orm, { url: google.url });
   await service.saveGoogleMapsKey(OWNER, KEY);
   google.requests.length = 0;
 
-  await Promise.all(Array.from({ length: 200 }, () => service.between(EMPLOYEE, ROUTE)));
+  await Promise.all(Array.from({ length: 500 }, () => service.between(EMPLOYEE, ROUTE)));
 
   expect(await service.between(EMPLOYEE, ROUTE)).toEqual({ status: "unavailable" });
-  expect(google.requests).toHaveLength(200);
+  expect(google.requests).toHaveLength(500);
   expect(await service.between(OWNER, ROUTE)).toMatchObject({ status: "found" });
 });
 

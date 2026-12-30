@@ -33,7 +33,7 @@ export interface DrivingDistanceService extends DrivingDistances {
 }
 
 /** Keeps one person from using up the company's lookups, or running up the owner's Google bill. */
-const LOOKUPS_PER_PERSON_PER_DAY = 200;
+const LOOKUPS_PER_PERSON_PER_DAY = 500;
 
 type Lookup = (route: DrivingRoute) => Promise<DrivingDistance>;
 

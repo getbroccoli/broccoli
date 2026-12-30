@@ -252,6 +252,22 @@ it("does not retry a failed refresh for another record type", async () => {
   panel.unsubscribe();
 });
 
+it("leaves an open query that skips the cache alone when a record is created", async () => {
+  const { api, client } = clientAnswering();
+  const shown: (string | undefined)[] = [];
+  const employees = client
+    .watchQuery({ query: EMPLOYEES_BY, fetchPolicy: "no-cache" })
+    .subscribe(({ data }) => shown.push(firstJobTitle(data)));
+  await vi.waitFor(() => expect(shown).toContain("Engineer"));
+  api.sent.length = 0;
+
+  await markRecordsStale(client, [{ type: "task", operation: "CREATED" }]);
+
+  expect(api.sent).toEqual([]);
+  expect(client.readQuery({ query: EMPLOYEES_BY })).toBeNull();
+  employees.unsubscribe();
+});
+
 /** A client whose API answers with Amira's current job title, and which counts what it sends. */
 function clientAnswering() {
   const api = {
