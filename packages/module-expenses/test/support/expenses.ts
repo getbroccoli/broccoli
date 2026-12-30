@@ -126,6 +126,26 @@ export async function recordLeedsVisit(services: Services, ctx: SecurityContext)
   return expenses.map(({ id }) => id);
 }
 
+/** The employee's one-expense claim, approved by their manager. */
+export async function toPay(
+  services: Services,
+  employee: { ctx: SecurityContext },
+  manager: { ctx: SecurityContext },
+  title: string,
+  amount: string,
+) {
+  const expense = await recordMeal(services, employee.ctx, { merchant: title, amount });
+  const claim = await services.claims.claimExpenses(employee.ctx, {
+    expenseIds: [expense.id],
+    title,
+  });
+  const [task] = (await services.tasks.listMyTasks(manager.ctx)).needsYou;
+  await services.tasks.markDone(manager.ctx, task!.id, {
+    result: { items: decideAll(1, "approved"), comment: null },
+  });
+  return { claimId: claim.id, expenseId: expense.id };
+}
+
 /** Approves every item but the last, which is rejected for this reason. */
 export function rejectLast(count: number, reason: string) {
   return decideEach(count, (position) =>

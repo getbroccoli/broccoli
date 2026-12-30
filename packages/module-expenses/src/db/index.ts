@@ -4,10 +4,9 @@ export {
   categoryRepository,
   type ExpenseCategory,
 } from "./categoryRepository";
-export { type ClaimFilter, claimConditionWhere, claimWhere } from "./claimFilter";
+export type { ClaimFilter } from "./claimFilter";
 export { countAccountLines, findAccountLines, type AccountLineRow } from "./claimLineRows";
 export {
-  CLAIM_SORT_TIME,
   CLAIM_SORT_VALUES,
   type ClaimRepository,
   type ClaimSortValues,
@@ -15,6 +14,7 @@ export {
   claimRepository,
   type StoredClaim,
 } from "./claimRepository";
+export { claimApproverSql, claimSubmittedDaySql, claimTitleSql } from "./claimTexts";
 export { expenseCategories } from "./expenseCategoriesTable";
 export {
   DEFAULT_MAX_SPEND_AGE_DAYS,

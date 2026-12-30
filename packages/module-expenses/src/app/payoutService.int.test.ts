@@ -6,7 +6,6 @@ import { expenseSentBackEmail } from "./expenseSentBack.email";
 import {
   actingAs,
   ADMIN,
-  decideAll,
   expect,
   expensesEmployee,
   expensesServices,
@@ -15,6 +14,7 @@ import {
   registeredProfiles,
   test,
   type TestSeed,
+  toPay,
 } from "#test/support";
 
 const TODAY = parseCalendarDate("2026-12-18")!;
@@ -348,25 +348,6 @@ function accountsOf(saved: Map<string, { sortCode: string; accountNumber: string
 }
 
 /** One approved expense, claimed and decided, so the claim is to pay. */
-async function toPay(
-  services: Services,
-  employee: Person,
-  manager: Person,
-  title: string,
-  amount: string,
-) {
-  const expense = await recordMeal(services, employee.ctx, { merchant: title, amount });
-  const claim = await services.claims.claimExpenses(employee.ctx, {
-    expenseIds: [expense.id],
-    title,
-  });
-  const [task] = (await services.tasks.listMyTasks(manager.ctx)).needsYou;
-  await services.tasks.markDone(manager.ctx, task!.id, {
-    result: { items: decideAll(1, "approved"), comment: null },
-  });
-  return { claimId: claim.id, expenseId: expense.id };
-}
-
 /** The finance holder's own claim, approved by their manager. */
 async function ownClaimToPay(services: Services, seed: TestSeed, finance: Person, manager: Person) {
   await seed.manager(finance.id, manager.id);

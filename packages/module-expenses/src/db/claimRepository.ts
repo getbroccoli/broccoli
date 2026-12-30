@@ -35,7 +35,7 @@ export interface ClaimPayment {
 }
 
 /** When a claim was submitted, to the millisecond a cursor carries; the column keeps microseconds. */
-export const CLAIM_SORT_TIME = sql`date_trunc('milliseconds', ${expenseClaims.submittedAt})`;
+const CLAIM_SORT_TIME = sql`date_trunc('milliseconds', ${expenseClaims.submittedAt})`;
 
 const NEWEST_FIRST = keysetOrder(
   [{ expression: CLAIM_SORT_TIME, descending: true }],

@@ -25,6 +25,7 @@ export {
   recordMileage,
   rejectLast,
   setMealsLimit,
+  toPay,
 } from "./expenses";
 export {
   attach,
@@ -45,4 +46,5 @@ export {
   expensesTeam,
   financeEmployee,
   recordPorts,
+  titlesPageByPage,
 } from "./services";

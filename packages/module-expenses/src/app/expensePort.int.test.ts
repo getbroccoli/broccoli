@@ -14,6 +14,7 @@ import {
   recordPorts,
   signedIn,
   test,
+  titlesPageByPage,
 } from "#test/support";
 
 import { EXPENSE, EXPENSE_RECORD_TYPE } from "./expenseRecordType";
@@ -183,19 +184,8 @@ test.for(["expense", "date", "kind", "status", "total", "created"])(
     await recordMeal(services, employee.ctx, { merchant: "Pret" });
     await recordMileage(services, employee.ctx);
     await services.expenses.prepareReceipt(employee.ctx);
-    const ports = recordPorts(orm);
 
-    const seen: string[] = [];
-    let after: string | null = null;
-    do {
-      const page = await ports.listRecords(employee.ctx, EXPENSE_RECORD_TYPE, {
-        first: 1,
-        after,
-        order: { field, direction: "DESC" },
-      });
-      seen.push(...page.edges.map(({ node }) => node.title));
-      after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
-    } while (after);
+    const seen = await titlesPageByPage(recordPorts(orm), employee.ctx, EXPENSE_RECORD_TYPE, field);
 
     expect(seen.sort()).toEqual(["Expense", "Mileage · 10 miles to York", "Pret"]);
   },

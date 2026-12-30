@@ -6,6 +6,7 @@ import { parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { DrivingDistances } from "@getbroccoli/sdk/drivingDistances";
 import type { Files } from "@getbroccoli/sdk/files";
 import type { Notice, Notifications } from "@getbroccoli/sdk/notifications";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 import {
   approvalService,
   createExchangeRatesService,
@@ -28,6 +29,7 @@ import {
 
 import {
   accountingExports,
+  CLAIM_RECORD_TYPE,
   createCategoryService,
   createClaimLineExport,
   createClaimService,
@@ -160,6 +162,27 @@ export function expensesServices(
 export function recordPorts(orm: Orm) {
   const recordTypes = withLabels(expensesRecordTypes(orm), orm);
   return createRecordPortService(recordTypes, recordExportDependencies(orm, recordTypes));
+}
+
+/** The titles a list ordered by `field` shows, read one record at a time. */
+export async function titlesPageByPage(
+  ports: ReturnType<typeof recordPorts>,
+  ctx: SecurityContext,
+  recordType: typeof EXPENSE_RECORD_TYPE | typeof CLAIM_RECORD_TYPE,
+  field: string,
+) {
+  const titles: string[] = [];
+  let after: string | null = null;
+  do {
+    const page = await ports.listRecords(ctx, recordType, {
+      first: 1,
+      after,
+      order: { field, direction: "DESC" },
+    });
+    titles.push(...page.edges.map(({ node }) => node.title));
+    after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+  } while (after);
+  return titles;
 }
 
 /**
