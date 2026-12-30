@@ -85,7 +85,7 @@ export function EmployeeTabs({
     >
       <TabsList
         aria-label={t("people.panel.tabs", { name: `${employee.firstName} ${employee.lastName}` })}
-        className={cn("subtle-scrollbar overflow-x-auto px-6 pt-1", isUndecided && "invisible")}
+        className={cn("subtle-scrollbar overflow-x-auto px-6 pt-1", isUndecided && "*:invisible")}
       >
         <TabsTab value="overview" className="pt-2 whitespace-nowrap">
           {t("people.panel.tab.overview")}

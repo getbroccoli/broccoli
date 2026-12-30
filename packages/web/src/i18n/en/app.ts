@@ -8,4 +8,5 @@ export const appEn = {
   "app.codegen.detail": "Run pnpm codegen in the repository root, then reload this page.",
   "app.codegen.reload": "Reload page",
   "shell.breadcrumb": "Breadcrumb",
+  "shell.pageLoading": "Loading…",
 } as const;
