@@ -13,24 +13,19 @@ export type RowPick = {
   addressOf: (row: ListRow) => string | null;
 };
 
-/** The read-only or editable checkbox of a list's `checkField` before each row, if it has one. */
-export function useRowCheck(
+/** The checkbox of a list's `checkField` before each row, if it has one; read-only without `onCheck`. */
+export function rowCheckOf(
   checkField: string | undefined,
   checkLabel: string,
-  checkState: string | undefined,
-  checkEvent: { emit: () => void },
+  onCheck: ((id: string, checked: boolean) => void) | undefined,
 ) {
-  const [, setCheck] = useBoundProp<{ id: string; value: boolean }>(undefined, checkState);
   if (checkField === undefined) return undefined;
   return (row: ListRow) => (
     <RowCheck
       checked={row.values[checkField] === true}
       label={t("processes.list.check", { field: checkLabel, title: row.title })}
-      disabled={!checkState || !row.canUpdate}
-      onChange={(value) => {
-        setCheck({ id: row.id, value });
-        checkEvent.emit();
-      }}
+      disabled={!onCheck || !row.canUpdate}
+      onChange={(checked) => onCheck?.(row.id, checked)}
     />
   );
 }

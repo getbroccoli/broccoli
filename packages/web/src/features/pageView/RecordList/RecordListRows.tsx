@@ -13,6 +13,7 @@ import type { LabelColour } from "@/__generated__/graphql";
 
 import { FieldValue } from "../FieldValue";
 import { hasValue, type ListField } from "../listField";
+import type { RowCells } from "./ownCells";
 import { PickButton } from "./PickButton";
 import type { RowPick } from "./rowControls";
 import type { LinkedLabels } from "../useLinkedLabels";
@@ -40,6 +41,7 @@ type Props = {
   /** The word search whose matches highlight in the title field. */
   highlight?: string;
   labels: LinkedLabels;
+  cells?: RowCells;
   /** The row's checkbox, before its values. */
   check?: (row: ListRow) => ReactNode;
   pageCheck?: ReactNode;
@@ -61,6 +63,7 @@ export function RecordListRows({
   titleField,
   highlight,
   labels,
+  cells,
   check,
   pageCheck,
   pick,
@@ -69,19 +72,24 @@ export function RecordListRows({
   className,
 }: Props) {
   const placeholder = notice;
-  const value = (field: ListField, row: ListRow) => (
-    <FieldValue
-      field={field}
-      value={row.values[field.name]}
-      labels={labels}
-      highlight={highlight}
-      titleField={titleField}
-      colour={row.colour}
-    />
-  );
+  const value = (field: ListField, row: ListRow) =>
+    cells?.[field.name]?.(row.id) ?? (
+      <FieldValue
+        field={field}
+        value={row.values[field.name]}
+        labels={labels}
+        highlight={highlight}
+        titleField={titleField}
+        colour={row.colour}
+      />
+    );
   // A card has no column to keep, so it leaves out the label of a field without a value.
   const shownRest = (row: ListRow) =>
-    rest.filter((field) => hasValue(row.values[field.name]) && isFieldShown(field, row.values));
+    rest.filter(
+      (field) =>
+        Boolean(cells?.[field.name]?.(row.id)) ||
+        (hasValue(row.values[field.name]) && isFieldShown(field, row.values)),
+    );
   const rowItem = (row: ListRow, key: string) => (
     <li key={key} className="relative flex min-h-11 items-start gap-3 px-3 py-2.5">
       {/* Above the row's pick, so a tap on the read-only check picks nothing. */}

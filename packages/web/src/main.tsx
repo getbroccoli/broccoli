@@ -1,7 +1,7 @@
 import "./styles.css";
 
 import { ApolloProvider } from "@apollo/client/react";
-import { RecordImportSheetProvider } from "@getbroccoli/web-sdk/records";
+import { AppRecordListProvider, RecordImportSheetProvider } from "@getbroccoli/web-sdk/records";
 import { TaskActionsProvider } from "@getbroccoli/web-sdk/tasks";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
@@ -9,6 +9,7 @@ import { createRoot } from "react-dom/client";
 
 import { createApolloClient, forgetSession, LiveTables } from "./apollo";
 import { forgetAppPagesOnRecordChange } from "./features/appPages";
+import { drawAppRecordList } from "./features/pageView";
 import { useRecordImportSheet } from "./features/recordImport";
 import { useTaskActions } from "./features/tasks";
 import { loadPackagedWebModules, removeLeftOutStylesheets } from "./modulePackages";
@@ -80,9 +81,11 @@ createRoot(rootElement).render(
       {/* A module's task decision runs the app's own mark-done, one run per decision shown. */}
       <TaskActionsProvider value={useTaskActions}>
         <RecordImportSheetProvider value={useRecordImportSheet}>
-          <LiveTables>
-            <RouterProvider router={router} />
-          </LiveTables>
+          <AppRecordListProvider value={drawAppRecordList}>
+            <LiveTables>
+              <RouterProvider router={router} />
+            </LiveTables>
+          </AppRecordListProvider>
         </RecordImportSheetProvider>
       </TaskActionsProvider>
     </ApolloProvider>

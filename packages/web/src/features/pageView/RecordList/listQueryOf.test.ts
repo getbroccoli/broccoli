@@ -183,6 +183,18 @@ it.each([
   expect(listQueryOf({ group }, list, fields, chipFields).group?.name).toBe(expected);
 });
 
+it.each([
+  [undefined, "status"],
+  ["", undefined],
+])(
+  "starts grouped as the view says unless the address says otherwise: ?group=%s",
+  (group, name) => {
+    const grouped = { ...list, views: [{ name: "By status", group: "status" }, { name: "All" }] };
+
+    expect(listQueryOf({ group }, grouped, fields, chipFields).group?.name).toBe(name);
+  },
+);
+
 it("does not group a list without a toolbar", () => {
   const plain = { ...list, toolbar: false };
   expect(listQueryOf({ group: "status" }, plain, fields, chipFields).group).toBeUndefined();

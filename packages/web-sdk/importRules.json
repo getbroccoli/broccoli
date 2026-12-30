@@ -28,6 +28,7 @@
       "src/data",
       "src/format",
       "src/markdown",
+      "src/pages",
       "src/router",
       "src/ui"
     ],

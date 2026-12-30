@@ -48,6 +48,7 @@ export type ResolvedListView = {
   row: ListViewRow | undefined;
   columns: string[] | undefined;
   order: RecordListProps["order"] | undefined;
+  group: string | undefined;
   hidden: RecordListFilter[];
   chips: FilterChip[];
   conditions: RecordListFilter[];
@@ -100,6 +101,7 @@ function moduleTabOf(
       row,
       columns: view.columns,
       order: view.order,
+      group: view.group,
       hidden: split.hidden,
       chips,
       conditions: filterBar
@@ -133,6 +135,7 @@ function ownTabOf(
       row,
       columns: undefined,
       order: undefined,
+      group: undefined,
       hidden,
       chips,
       conditions: filterBar ? [] : [...hidden, ...recordListFiltersOf(chips)],

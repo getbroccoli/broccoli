@@ -12,6 +12,7 @@ import { RecordListPageCheck } from "./RecordListBulkBar";
 import { RecordListRows, type ListRow } from "./RecordListRows";
 import type { ListField } from "../listField";
 import type { ListSearch } from "./listQueryOf";
+import type { RowCells } from "./ownCells";
 import type { recordListToolbar } from "./recordListToolbar";
 import type { RowPick } from "./rowControls";
 import type { LinkedLabels } from "../useLinkedLabels";
@@ -35,6 +36,7 @@ type Props = {
   groups: DataTableGroup<ListRow>[] | undefined;
   fields: ListField[];
   labels: LinkedLabels;
+  cells: RowCells | undefined;
   check: ((row: ListRow) => ReactNode) | undefined;
   pick: RowPick | undefined;
   bulk: Bulk | undefined;
@@ -61,6 +63,7 @@ export function RecordListData({
   groups,
   fields,
   labels,
+  cells,
   check,
   pick,
   bulk,
@@ -108,6 +111,7 @@ export function RecordListData({
         titleField={titleField}
         highlight={highlight}
         labels={labels}
+        cells={cells}
         check={bulk?.check ?? check}
         pageCheck={
           bulk && shownRows?.length ? <RecordListPageCheck bulk={bulk} rows={shownRows} /> : null

@@ -1,3 +1,4 @@
+export { AppRecordList, type AppRecordListProps, AppRecordListProvider } from "./AppRecordList";
 export { type HistoryCausesPart } from "./historyCausesPart";
 export { FilePreview } from "./FilePreview";
 export {
