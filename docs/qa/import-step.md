@@ -15,7 +15,7 @@ Instances connect through the relay at `SLACK_RELAY_URL`; the default needs no s
 - [ ] The Slack row reads "Import the members of your Slack workspace." with "Connect Slack".
 - [ ] "Connect Slack" opens Slack's consent screen for the workspace.
 - [ ] Allowing it returns to `/setup/import`, which imports the members by itself: the row shows "Importing…", then "<workspace> · N people" with "Refresh", where N counts the members with an email, without bots, apps, guests or deactivated accounts.
-- [ ] `query { import { sources { name employeeCount } employees { edges { node { firstName lastName email jobTitle } } } } }` lists them with names and titles as in Slack.
+- [ ] `query { import { sources { name employeeCount } employees { edges { node { firstName { value } lastName { value } email { value } jobTitle { value } } } } } }` lists them with names and titles as in Slack.
 
 - [ ] If that first import fails, the row shows the error and an "Import members" button that tries again.
 
@@ -23,10 +23,10 @@ Instances connect through the relay at `SLACK_RELAY_URL`; the default needs no s
 
 On a self-hosted instance; a managed one shows neither the button nor the menu item.
 
-- [ ] "Use your own Slack app", under the Slack hint, opens a dialog with three steps: "Create the app", "Install it" and "Paste the token". "Connect" stays disabled until a token is typed.
-- [ ] "Create app in Slack" opens Slack in a new tab with a manifest that names the app Broccoli and asks only for `users:read` and `users:read.email`. The labels in step 2 and 3 match Slack's pages.
-- [ ] Pasting the Bot User OAuth Token, hidden while typed, and "Connect" shows "Connecting…", closes the dialog and imports the members by itself. No request goes to `SLACK_RELAY_URL`.
-- [ ] A made-up or revoked token shows "Slack didn’t accept this token. Copy the Bot User OAuth Token again. It starts with xoxb-." at the field; the dialog keeps the token, and pasting another one replaces it.
+- [ ] "Use your own Slack app", under the Slack hint, opens a dialog with three steps: "Create the app", "Allow access" and "Paste the token". "Connect" stays disabled until a token is typed.
+- [ ] "Create app in Slack" opens Slack in a new tab with a manifest that names the app Broccoli and asks only for `users:read` and `users:read.email`. The labels in all three steps match Slack's pages.
+- [ ] Pasting the bot token, hidden while typed, and "Connect" shows "Connecting…", closes the dialog and imports the members by itself. No request goes to `SLACK_RELAY_URL`.
+- [ ] A made-up or revoked token shows "Slack didn’t accept this token. Copy the bot token again. It starts with xoxb-." at the field; the dialog keeps the token, and pasting another one replaces it.
 - [ ] A token of an app without `users:read.email` shows "This app can’t read members and their emails. Create it again with the link in step 1."
 - [ ] With Slack out of reach, "Couldn’t reach Slack. Try again." shows above the buttons.
 - [ ] The same item in the connected row's "⋯" menu connects another workspace, whose members replace the imported ones.
@@ -49,7 +49,7 @@ On a self-hosted instance; a managed one shows neither the button nor the menu i
 On any instance. A self-hosted one without `OPENROUTER_API_KEY` reads files through Broccoli AI; run the list once each way.
 
 - [ ] Under the Slack row, "Add your files" shows a dashed area "Drop your files here", the hint "CSV, Excel (.xlsx) or PDF, up to 5 MB per file." and the line saying the AI provider sees the first rows with personal details replaced by placeholders, unless you let it read a file, and keeps nothing.
-- [ ] Dropping a CSV with a title row above the table, semicolons and day-first start dates shows "Uploading staff.csv…", then a card "staff.csv · Reading columns…", then "N people"; `query { import { employees { edges { node { firstName lastName email jobTitle startDate } } } } }` lists them with the right names, emails, titles and dates.
+- [ ] Dropping a CSV with a title row above the table, semicolons and day-first start dates shows "Uploading staff.csv…", then a card "staff.csv · Reading columns…", then "N people"; `query { import { employees { edges { node { firstName { value } lastName { value } email { value } jobTitle { value } startDate { value } } } } } }` lists them with the right names, emails, titles and dates.
 - [ ] Choosing two files at once adds two cards; "Add more files" adds another.
 - [ ] An Excel workbook saved by Excel or LibreOffice, with start dates as date cells and the work email as a formula, shows an Excel icon and reads the same people, emails and dates as the same sheet saved as CSV.
 - [ ] A workbook with two sheets laid out differently, a hidden sheet of leavers and a sheet of departments lists the people of both visible sheets and none of the hidden one.

@@ -203,7 +203,7 @@ export function SlackSourceRow({
           onClose={() => setUsingOwnApp(false)}
         />
       )}
-      {readFailed && (
+      {connection && readFailed && (
         <p role="alert" className="border-t border-border px-5 py-3 text-sm text-destructive">
           {t("imports.slack.readFailed")}
         </p>
