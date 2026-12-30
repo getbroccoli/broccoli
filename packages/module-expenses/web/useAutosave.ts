@@ -28,12 +28,20 @@ type Options<V> = {
   /** The record's values as last read. */
   stored: V;
   rules: AutosaveRules<V>;
+  /** Whether the expense can't be changed now, such as once it is claimed in another tab. */
+  locked: boolean;
   /** Saves the whole form and answers with the values as stored. */
   save: (values: V) => Promise<V>;
 };
 
 /** Saves a form by itself as `rules` say. Leaving the page sends what can still be saved. */
-export function useAutosave<V extends object>({ expense, stored, rules, save }: Options<V>) {
+export function useAutosave<V extends object>({
+  expense,
+  stored,
+  rules,
+  locked,
+  save,
+}: Options<V>) {
   const [state, setState] = useState(() => autosaveOf(stored));
   // An answer can come after the page closed, when no render brings the newest state.
   const latest = useRef(state);
@@ -66,17 +74,19 @@ export function useAutosave<V extends object>({ expense, stored, rules, save }: 
   const finish = useEffectEvent(() => dispatch({ type: "finished" }));
   useEffect(() => () => finish(), []);
 
-  const unsavedFields: readonly PropertyKey[] = changedFields(state.values, state.stored);
+  // Input a claim overtook would look like what was claimed; it is back when the expense is.
+  const form = locked ? autosaveOf(state.stored) : state;
+  const unsavedFields: readonly PropertyKey[] = changedFields(form.values, form.stored);
   return {
-    values: state.values,
-    stored: state.stored,
-    status: autosaveStatus(state, rules),
+    values: form.values,
+    stored: form.stored,
+    status: autosaveStatus(form, rules),
     /** Why the last save was refused. */
-    reason: state.refused?.reason,
-    problems: shownProblems(state, rules),
-    unsaved: hasUnsaved(state),
+    reason: form.refused?.reason,
+    problems: shownProblems(form, rules),
+    unsaved: hasUnsaved(form),
     unsavedFields,
-    keepsOnLeaving: keepsOnLeaving(state, rules),
+    keepsOnLeaving: keepsOnLeaving(form, rules),
     change: (values: V) => dispatch({ type: "changed", values }),
     retry: () => dispatch({ type: "retried" }),
     undo: () => dispatch({ type: "undone" }),

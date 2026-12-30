@@ -24,6 +24,7 @@ export function PerDiemExpense({ expense }: Props) {
     expense,
     stored: perDiemValuesOf(expense),
     rules: perDiemAutosave,
+    locked: !!locked,
     save: async (values) => {
       const input = { id: expense.id, ...perDiemInput(values) };
       const { expense: saved } = await update({ variables: { input } });

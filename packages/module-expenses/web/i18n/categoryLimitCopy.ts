@@ -22,4 +22,5 @@ export const categoryLimitCopy = {
   "expense.people": "How many people?",
   "expense.peopleInvalid": "Enter how many people as a whole number from 1 to 1,000.",
   "claim.paidOf": "of {total}",
+  "management.pays": "pays {amount}",
 };

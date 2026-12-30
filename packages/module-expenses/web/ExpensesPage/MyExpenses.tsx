@@ -9,7 +9,7 @@ import { ExpenseStatusPill } from "../ExpenseStatusPill";
 import { expenseName, subtotalsText } from "../expenseText";
 import { t } from "../i18n";
 import { openedFrom } from "../listOrigin";
-import { useExpenseRows } from "../listRows";
+import { stillPicked, useExpenseRows } from "../listRows";
 import { WarningChips } from "../WarningChips";
 
 import { ClaimDialog } from "./ClaimDialog";
@@ -27,9 +27,11 @@ type Props = {
 export function MyExpenses({ canRecord }: Props) {
   const navigate = useNavigate();
   const [ticked, setTicked] = useState<string[]>([]);
-  const [claiming, setClaiming] = useState(false);
+  // As picked when the dialog opened: claiming them takes them out of the pick.
+  const [claiming, setClaiming] = useState<{ expenseIds: string[]; total: string } | null>(null);
   const { rows, onRowsShown, notice } = useExpenseRows(ticked);
-  const picked = ticked.flatMap((id) => rows.get(id) ?? []);
+  const picked = stillPicked(ticked, rows, canClaim);
+  const pickedIds = picked.map(({ id }) => id);
   const total = subtotalsText(picked.flatMap((row) => row.total ?? []));
 
   return (
@@ -71,24 +73,23 @@ export function MyExpenses({ canRecord }: Props) {
         }}
         actions={canRecord && <NewExpenseMenu />}
         selection={{
-          ids: ticked,
+          ids: pickedIds,
           onChange: setTicked,
           canSelect: (id) => canClaim(rows.get(id)),
         }}
         bulkActions={
           <>
             <span className="text-sm font-medium tabular-nums">{total}</span>
-            <Button size="sm" onClick={() => setClaiming(true)}>
+            <Button size="sm" onClick={() => setClaiming({ expenseIds: pickedIds, total })}>
               {t("expenses.claim")}
             </Button>
           </>
         }
       />
-      {claiming && total && (
+      {claiming && (
         <ClaimDialog
-          expenseIds={picked.map(({ id }) => id)}
-          total={total}
-          onClose={() => setClaiming(false)}
+          {...claiming}
+          onClose={() => setClaiming(null)}
           onClaimed={() => setTicked([])}
         />
       )}

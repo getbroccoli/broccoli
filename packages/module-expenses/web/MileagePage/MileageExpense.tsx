@@ -25,6 +25,7 @@ export function MileageExpense({ expense }: Props) {
     expense,
     stored: storedJourney(expense),
     rules: mileageAutosave,
+    locked: !!locked,
     save: async (values) => {
       const input = { id: expense.id, ...mileageInput(values) };
       const { expense: saved } = await update({ variables: { input } });

@@ -1,11 +1,12 @@
+import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { AppRecordList } from "@getbroccoli/web-sdk/records";
 import { useNavigate } from "@getbroccoli/web-sdk/router";
 
+import type { ExpenseRowPartsFragment } from "../__generated__/graphql";
 import { ExpenseStatusPill } from "../ExpenseStatusPill";
 import { t } from "../i18n";
 import { openedFrom } from "../listOrigin";
 import { useExpenseRows } from "../listRows";
-import { PaidAmount } from "../PaidAmount";
 
 /** Everyone's claimed expenses, newest first; one that was never claimed stays its owner's. */
 export function ClaimedExpenses() {
@@ -38,12 +39,24 @@ export function ClaimedExpenses() {
             const row = rows.get(id);
             return row && <ExpenseStatusPill {...row} inList />;
           },
-          total: (id) => {
-            const row = rows.get(id);
-            return row && <PaidAmount expense={row} />;
-          },
+          total: (id) => totalCell(rows.get(id)),
         }}
       />
     </>
+  );
+}
+
+/** The expense's own total, which the list sorts and exports, with what it pays under it when a limit cut it. */
+function totalCell(row: ExpenseRowPartsFragment | undefined) {
+  if (!row?.total) return null;
+  return (
+    <div>
+      {formatMoneyValue(row.total)}
+      {row.pays && (
+        <span className="block text-xs whitespace-nowrap text-muted-foreground">
+          {t("management.pays", { amount: formatMoneyValue(row.pays) })}
+        </span>
+      )}
+    </div>
   );
 }

@@ -7,7 +7,7 @@ import type { ExpenseClaimPartsFragment } from "../__generated__/graphql";
 import { claimTitle, subtotalsText } from "../expenseText";
 import { t } from "../i18n";
 import { openedFrom } from "../listOrigin";
-import { useClaimRows } from "../listRows";
+import { stillPicked, useClaimRows } from "../listRows";
 import { ownClaimNote } from "../ownClaimText";
 import { paidSummary } from "../payText";
 import { WarningChips } from "../WarningChips";
@@ -24,7 +24,8 @@ const CLAIM_RECORD_TYPE = "expenses.Claim";
 export function EveryonesClaims() {
   const navigate = useNavigate();
   const [ticked, setTicked] = useState<string[]>([]);
-  const [paying, setPaying] = useState(false);
+  // As picked when the dialog opened: paying them takes them out of the pick.
+  const [paying, setPaying] = useState<Row[] | null>(null);
   const [undoing, setUndoing] = useState<Row | null>(null);
   const { rows, onRowsShown, notice } = useClaimRows(ticked);
   const { people, namesNotice } = usePayPeople(
@@ -35,7 +36,8 @@ export function EveryonesClaims() {
     words: { one: t("management.export.claim"), other: t("management.export.claimsWord") },
     readRecords: () => ({ filter: [] }),
   });
-  const picked = ticked.flatMap((id) => rows.get(id) ?? []);
+  const picked = stillPicked(ticked, rows, canPay);
+  const pickedIds = picked.map(({ id }) => id);
 
   return (
     <>
@@ -64,7 +66,7 @@ export function EveryonesClaims() {
           paid: (id) => paidCell(rows.get(id), setUndoing),
         }}
         selection={{
-          ids: ticked,
+          ids: pickedIds,
           onChange: setTicked,
           canSelect: (id) => canPay(rows.get(id)),
         }}
@@ -73,14 +75,14 @@ export function EveryonesClaims() {
             <span className="text-sm font-medium tabular-nums">
               {subtotalsText(picked.map(({ total }) => total))}
             </span>
-            <Button size="sm" onClick={() => setPaying(true)}>
+            <Button size="sm" onClick={() => setPaying(picked)}>
               {t("management.markPaid")}
             </Button>
             {exportRecords && (
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => exportRecords({ recordIds: ticked })}
+                onClick={() => exportRecords({ recordIds: pickedIds })}
               >
                 {t("management.export.picked")}
               </Button>
@@ -91,7 +93,7 @@ export function EveryonesClaims() {
       {panel}
       {paying && (
         <MarkPaidDialog
-          claims={picked.map((row) => ({
+          claims={paying.map((row) => ({
             id: row.id,
             title: claimTitle(row),
             employeeName: personName(people.get(row.employeeId)),
@@ -99,7 +101,7 @@ export function EveryonesClaims() {
             hasBank: people.get(row.employeeId)?.bank !== null,
           }))}
           onPaid={() => setTicked([])}
-          onClose={() => setPaying(false)}
+          onClose={() => setPaying(null)}
         />
       )}
       {undoing && (

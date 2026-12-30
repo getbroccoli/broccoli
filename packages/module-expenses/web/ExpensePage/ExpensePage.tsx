@@ -94,6 +94,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
     stored: valuesOf(expense, "", expense.currency),
     expense,
     rules: receiptAutosave(expense.currency, companyToday()),
+    locked: !!locked,
     save: async (values) => {
       const input = { id: expense.id, ...inputOf(values) };
       const { expense: saved } = await update({ variables: { input } });

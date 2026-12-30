@@ -101,7 +101,9 @@ Needs a Google Maps key saved as in [Google Maps settings](google-maps-settings.
 - [ ] With the bank details grant removed from the Finance profile, "Paid to" says "You can’t see this" and "Mark paid" by bank transfer says they can't see the person's bank details; Payroll goes through.
 - [ ] The person's own claim under "To pay" says they have no bank details and links to their profile; once added, the notice is gone. Nobody else sees it.
 - [ ] The paid claim shows "Paid" for its total, the date, method and reference; My claims says "Paid" and the date under "Waiting for", and the employee's "Paid" total grows.
-- [ ] "Export CSV" (one row per claim) from "All" and "Paid" holds the paid date, method and reference; "One row per line" holds the reference. Offline, the export says there was no answer. A merchant or claim name that starts with "=" shows as text in a spreadsheet.
+- [ ] "Export CSV" (one row per claim) from "All" and "Paid" holds the paid date, method and reference; "One row per line" holds the reference. "Paid to" is not in it, as it is the person’s bank details; the bank payment formats hold those. Offline, the export says there was no answer. A merchant or claim name that starts with "=" shows as text in a spreadsheet.
+- [ ] In "Everyone’s expenses", Total is what the expense cost, as the list sorts and exports it. One cut by a limit says what it pays, such as "pays £100.00", under it.
+- [ ] Move Total to the first column: its heading and amounts both stand on the left. Anywhere else both stand on the right.
 - [ ] Every expense, claim and payment day shows its year, such as "16 Dec 2026".
 - [ ] With more than 50 claims picked, "Mark paid" says beside its buttons that 50 is the most at a time, on a phone too.
 - [ ] The "paid" email ends "by bank transfer" or "through payroll"; for another method it gives only the day.
