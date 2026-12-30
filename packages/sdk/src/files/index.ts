@@ -6,6 +6,7 @@ export type {
   ReceiptHighlightField,
   ReceiptItems,
   ReceiptItem,
+  ReceiptItemHighlight,
   ReceiptReadFailureReason,
   ReceiptReading,
   ReceiptReadInput,

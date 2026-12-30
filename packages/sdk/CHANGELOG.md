@@ -1,5 +1,21 @@
 # @getbroccoli/sdk
 
+## 0.2.36
+
+### Added
+
+- A record list source's `title` can be an SQL formula, for a record whose name is not in one column. `listRecords` hands its value to `toRecord` as the second argument, pages by it, and searches it.
+- `ReceiptReading` has an optional `itemHighlights`: where each of the receipt's items is printed, by the item's index in `items`. `highlights` still holds the merchant, date, total, VAT and currency only.
+- The module guide says how to show the record list on your own screen, and that a list view can set `group` and `empty`.
+
+### Changed
+
+- None.
+
+### What to change in your module
+
+- None. For a formula title, name `titleField` too, and set `"sdk": "^0.2.36"`.
+
 ## 0.2.35
 
 ### Added

@@ -223,7 +223,7 @@ test("resetting the demo workspace removes its items and assets", async ({ env }
 });
 
 baseTest(
-  "without the example module an admin sees locations, claims and inventory, and the example journal is absent",
+  "without the example module an admin sees locations, expenses, claims and inventory, and the example journal is absent",
   async ({ env }) => {
     await env.seed.owner();
     const admin = await signInEmployee(env, "Ben", ["ADMIN"]);
@@ -234,6 +234,7 @@ baseTest(
       data: {
         recordTypes: [
           { recordType: "LOCATION" },
+          { recordType: "expenses.Expense" },
           { recordType: "expenses.Claim" },
           { recordType: "inventory.Asset" },
           { recordType: "inventory.Model" },

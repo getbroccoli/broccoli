@@ -116,6 +116,11 @@ export function sameListViewSettings(a: ShownListView, b: ShownListView): boolea
   return settingsKey(a) === settingsKey(b);
 }
 
+/** Whether two sets of filters ask the same; one still being added filters nothing. */
+export function sameFilters(a: readonly FilterChip[], b: readonly FilterChip[]): boolean {
+  return filtersKey(a) === filtersKey(b);
+}
+
 /** The first free "… copy" name for a view, cut to the longest name allowed. */
 export function copiedListViewName(name: string, takenNames: readonly string[]): string {
   for (let copy = 1; ; copy += 1) {
@@ -140,7 +145,11 @@ function chipsOf(inputs: readonly unknown[]): FilterChip[] {
 
 function settingsKey(shown: ShownListView): string {
   const { chips, layout } = listViewSettingsOf(shown);
-  return JSON.stringify([chips.filter(hasValue).map(chipKey), layout]);
+  return JSON.stringify([filtersKey(chips), layout]);
+}
+
+function filtersKey(chips: readonly FilterChip[]): string {
+  return JSON.stringify(chips.filter(hasValue).map(chipKey));
 }
 
 function chipKey({ field, operator, value }: FilterChip): string {

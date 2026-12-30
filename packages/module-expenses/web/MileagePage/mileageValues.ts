@@ -102,9 +102,7 @@ export function quoteVariables(
     milesTenths(values.miles) !== null &&
     /^\d{4}-\d{2}-\d{2}$/.test(values.spendDate) &&
     values.spendDate <= today &&
-    Number.isInteger(passengers) &&
-    passengers >= 0 &&
-    passengers <= MAX_PASSENGERS &&
+    isPassengerCount(values.passengers) &&
     (values.vehicle === "CAR_OR_VAN" || passengers === 0);
   if (!ready) return null;
   return {
@@ -118,6 +116,12 @@ export function quoteVariables(
     passengers,
     purpose: purpose || null,
   };
+}
+
+/** Whether text is a number of passengers a car or van can carry. */
+export function isPassengerCount(text: string): boolean {
+  const passengers = Number(text);
+  return Number.isInteger(passengers) && passengers >= 0 && passengers <= MAX_PASSENGERS;
 }
 
 function passengerCount(values: MileageValues): number {

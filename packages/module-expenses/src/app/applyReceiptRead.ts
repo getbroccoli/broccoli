@@ -1,5 +1,5 @@
 import type { BeforeCommitHandler, Tx } from "@getbroccoli/sdk/db";
-import type { ReceiptField, ReceiptReadResult } from "@getbroccoli/sdk/files";
+import type { ReceiptField, ReceiptReading, ReceiptReadResult } from "@getbroccoli/sdk/files";
 import { parseCurrencyCode } from "@getbroccoli/sdk/money";
 import { todayInLondon } from "@getbroccoli/sdk/dates";
 
@@ -12,9 +12,11 @@ import {
   receiptStore,
   settingsRepository,
   type StoredExpense,
+  type StoredHighlight,
 } from "../db";
 import {
   fillFromReceipt,
+  itemBoxesOf,
   receiptDate,
   type ReceiptFill,
   type ReceiptFillLine,
@@ -74,7 +76,7 @@ export async function applyReceiptRead(
   }
   await scans.setRead(
     event.attachmentId,
-    event.status === "read" ? (event.reading.highlights ?? []) : [],
+    event.status === "read" ? highlightsOf(event.reading, filled.lines, expense.totalCurrency) : [],
   );
   logScan(dependencies.logger, expense.id, event.attachmentId, filled.outcome, filled.fieldCount);
 }
@@ -143,6 +145,14 @@ function patchOf(filled: ReceiptFill): ReceiptColumnPatch {
         }
       : {}),
   };
+}
+
+function highlightsOf(
+  { highlights = [], itemHighlights = [] }: ReceiptReading,
+  lines: readonly ReceiptFillLine[],
+  companyCurrency: string,
+): StoredHighlight[] {
+  return [...highlights, ...itemBoxesOf(itemHighlights, lines, companyCurrency)];
 }
 
 function lineOf(line: ReceiptFillLine, index: number): ExpenseLineWrite {

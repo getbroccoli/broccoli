@@ -12,14 +12,16 @@ test("describes only the record types the caller may read", async ({ env }) => {
   }`);
 
   const { data } = (await response.json()) as { data: { recordTypes: { module: string }[] } };
-  const isInventory = ({ module }: { module: string }) => module === "inventory";
-  expect(data.recordTypes.filter(isInventory)).toMatchObject([
+  const isShipped = ({ module }: { module: string }) => ["expenses", "inventory"].includes(module);
+  expect(data.recordTypes.filter(isShipped)).toMatchObject([
+    { recordType: "expenses.Expense" },
+    { recordType: "expenses.Claim" },
     { recordType: "inventory.Asset" },
     { recordType: "inventory.Model" },
     { recordType: "inventory.Category" },
     { recordType: "inventory.Holding" },
   ]);
-  expect({ data: { recordTypes: data.recordTypes.filter((type) => !isInventory(type)) } }).toEqual({
+  expect({ data: { recordTypes: data.recordTypes.filter((type) => !isShipped(type)) } }).toEqual({
     data: {
       recordTypes: [
         {
@@ -29,58 +31,6 @@ test("describes only the record types the caller may read", async ({ env }) => {
           labelPlural: "Locations",
           titleField: "name",
           fields: [{ ...fieldDefaults, name: "name", label: "Name", kind: "TEXT" }],
-        },
-        {
-          recordType: "expenses.Claim",
-          module: "expenses",
-          label: "Claim",
-          labelPlural: "Claims",
-          titleField: "title",
-          fields: [
-            { ...fieldDefaults, name: "title", label: "Claim", kind: "TEXT" },
-            { ...fieldDefaults, name: "employee", label: "Employee", kind: "PERSON" },
-            {
-              ...fieldDefaults,
-              name: "submitted",
-              label: "Submitted",
-              kind: "DATE",
-              sortable: true,
-            },
-            {
-              ...fieldDefaults,
-              name: "status",
-              label: "Status",
-              kind: "CHOICE",
-              options: [
-                { id: "submitted", label: "Submitted" },
-                { id: "withdrawn", label: "Withdrawn" },
-                { id: "to_pay", label: "To pay" },
-                { id: "closed", label: "Closed" },
-                { id: "paid", label: "Paid" },
-              ],
-            },
-            { ...fieldDefaults, name: "paidOn", label: "Paid date", kind: "DATE", sortable: true },
-            {
-              ...fieldDefaults,
-              name: "paymentMethod",
-              label: "Payment method",
-              kind: "CHOICE",
-              options: [
-                { id: "bank_transfer", label: "Bank transfer" },
-                { id: "payroll", label: "Payroll" },
-                { id: "other", label: "Other" },
-              ],
-            },
-            {
-              ...fieldDefaults,
-              name: "paymentReference",
-              label: "Payment reference",
-              kind: "TEXT",
-              filterable: false,
-            },
-            { ...fieldDefaults, name: "total", label: "Total", kind: "MONEY", filterable: false },
-            { ...fieldDefaults, name: "labels", label: "Labels", kind: "LABELS" },
-          ],
         },
         {
           recordType: "acme.example.Item",

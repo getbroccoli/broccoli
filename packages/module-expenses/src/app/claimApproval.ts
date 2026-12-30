@@ -4,6 +4,7 @@ import type { Employee } from "@getbroccoli/sdk/employees";
 import { moneyText } from "@getbroccoli/sdk/money";
 
 import { claimRepository, expenseRepository, type StoredClaim, type StoredExpense } from "../db";
+import { announceClaim } from "./announceChange";
 import { CLAIM_RECORD_TYPE } from "./claimRecordType";
 import type { ExpensesDependencies } from "./dependencies";
 import { EXPENSE_RECORD_TYPE } from "./expenseRecordType";
@@ -66,7 +67,9 @@ export function moveClaimsToNewManager({
             expenses: expensesOf.get(claim.id) ?? [],
           }),
         });
-        if (moved) logger.info({ claimId: claim.id }, "Moved a claim's approval to a new approver");
+        if (!moved) continue;
+        announceClaim(tx, claim.id, "UPDATED");
+        logger.info({ claimId: claim.id }, "Moved a claim's approval to a new approver");
       }
     }
   };

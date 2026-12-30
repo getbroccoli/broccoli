@@ -9,6 +9,7 @@ import {
 import { expenseCategories, expenseDay, expenseName } from "../expenseText";
 import { differencePercentText, shownRate } from "../foreignText";
 import { t } from "../i18n";
+import { openedFrom } from "../listOrigin";
 import { ExpenseStatusPill } from "../ExpenseStatusPill";
 import { PaidAmount } from "../PaidAmount";
 import { SameReceiptChips } from "../SameReceiptChips";
@@ -45,8 +46,13 @@ function ForeignWarning({
   );
 }
 
+type Props = {
+  claim: { id: string; title: string };
+  expenses: readonly ExpenseRowPartsFragment[];
+};
+
 /** A claim's expenses and where each stands, each opening its page. */
-export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowPartsFragment[] }) {
+export function ClaimExpenses({ claim, expenses }: Props) {
   return (
     <div className="@container overflow-x-auto rounded-xl border border-border">
       <table className="w-full text-sm">
@@ -76,6 +82,7 @@ export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowParts
                 <Link
                   to="/expenses/$expenseId"
                   params={{ expenseId: expense.id }}
+                  state={openedFrom({ expensesClaim: claim })}
                   className="wrap-anywhere hover:underline"
                 >
                   {expenseName(expense)}

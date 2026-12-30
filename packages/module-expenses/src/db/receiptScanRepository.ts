@@ -1,15 +1,13 @@
 import { and, eq, inArray, isNotNull, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 
-import type { ReceiptHighlight } from "@getbroccoli/sdk/files";
-
-import { expenseReceiptScans } from "./expenseReceiptScansTable";
+import { expenseReceiptScans, type StoredHighlight } from "./expenseReceiptScansTable";
 
 export type ScanStatus = "pending" | "read" | "failed";
 export type StoredScan = typeof expenseReceiptScans.$inferSelect;
 export interface StoredHighlights {
   expenseId: string;
   attachmentId: string;
-  highlights: ReceiptHighlight[];
+  highlights: StoredHighlight[];
 }
 
 /** The one receipt reading queued for an expense. */
@@ -22,8 +20,8 @@ export interface ReceiptScanRepository {
   insertPending(expenseId: string, attachmentId: string): Promise<void>;
   /** Marks this attachment's reading. Another attachment on the expense is left alone. */
   setStatus(attachmentId: string, status: ScanStatus): Promise<void>;
-  /** Marks this attachment read, keeping where each field sits on the receipt. */
-  setRead(attachmentId: string, highlights: readonly ReceiptHighlight[]): Promise<void>;
+  /** Marks this attachment read, keeping where each field and item sits on the receipt. */
+  setRead(attachmentId: string, highlights: readonly StoredHighlight[]): Promise<void>;
   /** The read highlights of these expenses' receipts. */
   highlightsOf(expenseIds: readonly string[]): Promise<StoredHighlights[]>;
   delete(expenseId: string): Promise<void>;

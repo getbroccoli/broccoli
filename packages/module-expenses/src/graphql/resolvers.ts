@@ -4,7 +4,6 @@ import type { Tasks } from "@getbroccoli/sdk/tasks";
 
 import type {
   CategoryService,
-  ClaimLineExportService,
   ClaimService,
   ExpenseCheckService,
   ExpenseService,
@@ -15,8 +14,7 @@ import type {
   SameReceiptService,
   SettingsService,
 } from "../app";
-import { selectionOf } from "./claimArgs";
-import { expenseLoaders } from "./expenseLoaders";
+import { expenseLoaders, readableByIds } from "./expenseLoaders";
 import { travelResolvers } from "./travelResolvers";
 import type { Resolvers, ResolversTypes } from "./resolvers.gen";
 import {
@@ -35,7 +33,6 @@ export interface ExpensesResolverServices {
   expenses: ExpenseService;
   claims: ClaimService;
   checks: ExpenseCheckService;
-  lines: ClaimLineExportService;
   payouts: PayoutService;
   sameReceipts: SameReceiptService;
   totals: OwnTotalsService;
@@ -45,7 +42,7 @@ export interface ExpensesResolverServices {
 }
 
 export function createResolvers(services: ExpensesResolverServices): Resolvers {
-  const { categories, settings, expenses, claims, checks, lines, payouts, totals } = services;
+  const { categories, settings, expenses, claims, checks, payouts, totals } = services;
   const loaders = expenseLoaders(services);
   const travel = travelResolvers(expenses);
   const readSettings = async (context: {
@@ -70,32 +67,22 @@ export function createResolvers(services: ExpensesResolverServices): Resolvers {
       expenseReceiptReading: (_parent, _args, context) =>
         expenses.receiptReadingAvailable(context.getActor()),
       expenseCategories: (_parent, _args, context) => categories.listCategories(context.getActor()),
-      myExpenses: (_parent, { statuses, first, after }, context) =>
-        expenses.listOwnExpenses(context.getActor(), {
-          first: first ?? undefined,
-          after,
-          statuses: statuses?.map((status) => status.toLowerCase() as Lowercase<typeof status>),
-        }),
       myExpenseClaims: (_parent, { first, after }, context) =>
         claims.listOwnClaims(context.getActor(), { first: first ?? undefined, after }),
       myExpenseTotals: (_parent, _args, context) => totals.readOwnTotals(context.getActor()),
       expense: (_parent, { id }, context) => loaders(context).expenses.load(id.toLowerCase()),
       expenseClaim: (_parent, { id }, context) => loaders(context).claims.load(id.toLowerCase()),
+      expensesByIds: (_parent, { ids }, context) => readableByIds(loaders(context).expenses, ids),
+      expenseClaimsByIds: (_parent, { ids }, context) =>
+        readableByIds(loaders(context).claims, ids),
       expenseClaimQuote: (_parent, { expenseIds }, context) =>
         checks.quoteClaim(context.getActor(), expenseIds),
       expenseClaims: (_parent, args, context) =>
         claims.listClaims(context.getActor(), {
           first: args.first ?? undefined,
           after: args.after,
-          ...selectionOf(args),
-        }),
-      expenseClaimLinesExport: (_parent, args, context) =>
-        lines.exportLines(context.getActor(), selectionOf(args)),
-      expenses: (_parent, { statuses, first, after }, context) =>
-        expenses.listExpenses(context.getActor(), {
-          first: first ?? undefined,
-          after,
-          statuses: lower(statuses),
+          statuses: lower(args.statuses),
+          employeeIds: args.employeeIds,
         }),
       expenseExchangeRate: (_parent, { currency, on, into }, context) =>
         expenses.readExchangeRate(context.getActor(), { currency, on, into }),
@@ -260,6 +247,7 @@ export function createResolvers(services: ExpensesResolverServices): Resolvers {
     ...travel.types,
     ExpenseReceiptHighlight: {
       field: ({ field }) => toEnum(field),
+      line: (highlight) => ("line" in highlight ? highlight.line : null),
     },
     ExpenseClaim: {
       status: ({ status }) => toEnum(status),

@@ -12,19 +12,20 @@ import {
 import { openTabOf } from "./openTabOf";
 import type { ResolvedListView } from "./resolveListViewTabs";
 import { searchQueryOf } from "./searchQueryOf";
-import { viewChipsOf } from "./viewChipsOf";
+import { fieldsLeftOpen, viewChipsOf } from "./viewChipsOf";
 
 type List = Pick<
   RecordListProps,
   "columns" | "filter" | "order" | "optionalColumns" | "toolbar" | "views" | "filterBar"
 >;
-type Field = { name: string; sortable: boolean; groupable?: boolean };
+type Field = { name: string; kind?: string; sortable: boolean; groupable?: boolean };
 type View = {
   slug: string;
   name: string;
   own?: boolean;
   columns?: string[];
   order?: RecordListProps["order"];
+  group?: string;
   filter?: RecordListFilter[];
   hidden?: RecordListFilter[];
   chips?: FilterChip[];
@@ -36,7 +37,7 @@ export type ListSearch = {
   sort?: string;
   columns?: string[];
   chips?: FilterChip[];
-  /** The groupable field the rows are grouped by. */
+  /** The groupable field the rows are grouped by; empty for none, over the view's own. */
   group?: string;
   /** The ids of the groups the viewer folded. */
   folded?: string[];
@@ -191,7 +192,7 @@ function toolbarQueryOf<F extends Field>(
     columns: toolbarColumnsOf(search, hasToolbar, hasColumnMenu, allowedFields, defaultColumns),
     sort,
     order,
-    ...groupQueryOf(search, fields, hasToolbar),
+    ...groupQueryOf(search, fieldsLeftOpen(fields, list.filter), hasToolbar, selected?.group),
   };
 }
 
@@ -250,18 +251,23 @@ function movedColumnsOf(asked: unknown, defaultColumns: string[]): string[] {
 }
 
 /**
- * The fields a toolbar may group by, the groupable field the address names (one no longer
- * groupable is dropped, as a sort is) and the groups the viewer folded.
+ * The fields a toolbar may group by, the groupable field the address or else the view names (one no
+ * longer groupable is dropped, as a sort is) and the groups the viewer folded. A field the list's own
+ * filter holds to one value would make one group, so it is not among `fields`.
  */
 function groupQueryOf<F extends Field>(
   search: RawSearch,
   fields: readonly F[],
   hasToolbar: boolean,
+  viewGroup: string | undefined,
 ) {
   const groupFields = hasToolbar ? fields.filter(({ groupable }) => groupable) : [];
+  const asked = typeof search.group === "string" ? search.group : viewGroup;
   return {
     groupFields,
-    group: groupFields.find(({ name }) => name === search.group),
+    group: groupFields.find(({ name }) => name === asked),
+    /** The address value for no group: empty when the view would otherwise group by its own. */
+    noGroup: viewGroup === undefined ? undefined : "",
     folded: Array.isArray(search.folded)
       ? search.folded.filter((id): id is string => typeof id === "string")
       : [],

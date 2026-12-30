@@ -1,4 +1,5 @@
 import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { useReadRecordListsAgain } from "@getbroccoli/web-sdk/records";
 import { Input, Label } from "@getbroccoli/web-sdk/ui";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
@@ -20,6 +21,7 @@ type Props = {
 export function UndoPaidDialog({ claimId, title, employeeName, onClose }: Props) {
   const [reason, setReason] = useState("");
   const cache = useCache();
+  const readListsAgain = useReadRecordListsAgain();
   const [undo, { loading, error, payloadError }] = usePayloadMutation(UndoClaimPaidDocument);
   const failure = failureText({ payloadError, error });
 
@@ -28,6 +30,7 @@ export function UndoPaidDialog({ claimId, title, employeeName, onClose }: Props)
     try {
       await undo({ variables: { input: { claimId, reason } } });
       forgetExpenseLists(cache);
+      readListsAgain();
       toast(t("management.undone"));
       onClose();
     } catch {

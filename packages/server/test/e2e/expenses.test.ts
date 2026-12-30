@@ -100,11 +100,17 @@ test("an expense and a claim are found by an id in capitals", async ({ env }) =>
   const found = await amira.browser.graphql(
     `query Find($expense: ID!, $claim: ID!) {
       expense(id: $expense) { id } expenseClaim(id: $claim) { id }
+      expensesByIds(ids: [$expense]) { id } expenseClaimsByIds(ids: [$claim]) { id }
     }`,
     { expense: lunch.id.toUpperCase(), claim: claim.id.toUpperCase() },
   );
   expect(await found.json()).toEqual({
-    data: { expense: { id: lunch.id }, expenseClaim: { id: claim.id } },
+    data: {
+      expense: { id: lunch.id },
+      expenseClaim: { id: claim.id },
+      expensesByIds: [{ id: lunch.id }],
+      expenseClaimsByIds: [{ id: claim.id }],
+    },
   });
 
   const deleted = await amira.browser.graphql(

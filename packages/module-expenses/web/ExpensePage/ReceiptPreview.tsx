@@ -1,18 +1,20 @@
 import { FilePreview, useRecordAttachments } from "@getbroccoli/web-sdk/records";
 import { type FocusEvent, useEffect, useRef, useState } from "react";
 
-import type { ExpenseReceiptHighlightField, ExpensePartsFragment } from "../__generated__/graphql";
+import type { ExpensePartsFragment } from "../__generated__/graphql";
 import { t } from "../i18n";
+
+import { boxNameOf, type ReceiptBoxName } from "./receiptBoxes";
 
 type Highlight = ExpensePartsFragment["receiptHighlights"][number];
 
 type Props = {
   expenseId: string;
   highlights: readonly Highlight[];
-  /** The field being edited: its box stands out. */
-  focused: ExpenseReceiptHighlightField | null;
-  /** Fields whose box still fits the editor's values; null draws every box. */
-  boxFields: readonly ExpenseReceiptHighlightField[] | null;
+  /** The field or line being edited: its box stands out. */
+  focused: ReceiptBoxName | null;
+  /** Boxes that still fit the editor's values; null draws every box. */
+  boxFields: readonly ReceiptBoxName[] | null;
 };
 
 /** Files a browser shows, a PDF too; HEIC and HEIF upload fine but stay blank. */
@@ -23,6 +25,9 @@ export const previewable = ({ mimeType }: { mimeType: string }) =>
 export function ReceiptPreview({ expenseId, highlights, focused, boxFields }: Props) {
   const { attachments } = useRecordAttachments("expenses.Expense", expenseId);
   const scroller = useRef<HTMLDivElement>(null);
+  const held = highlights
+    .map((highlight) => ({ ...highlight, name: boxNameOf(highlight) }))
+    .filter(({ name }) => boxFields?.includes(name) ?? true);
   useEffect(() => {
     const pane = scroller.current;
     const box = pane?.querySelector(`[data-box="${focused}"]`);
@@ -53,10 +58,7 @@ export function ReceiptPreview({ expenseId, highlights, focused, boxFields }: Pr
     );
   }
   // An image has one page, so only the first page's boxes fit it.
-  const boxes = highlights.filter(
-    ({ attachmentId, page, field }) =>
-      attachmentId === file.id && page === 0 && (boxFields?.includes(field) ?? true),
-  );
+  const boxes = held.filter(({ attachmentId, page }) => attachmentId === file.id && page === 0);
   return (
     <div
       ref={scroller}
@@ -70,17 +72,17 @@ export function ReceiptPreview({ expenseId, highlights, focused, boxFields }: Pr
           preserveAspectRatio="none"
           className="pointer-events-none absolute inset-0 size-full"
         >
-          {boxes.map(({ field, box: [x = 0, y = 0, width = 0, height = 0] }) => (
+          {boxes.map(({ name, box: [x = 0, y = 0, width = 0, height = 0] }) => (
             <rect
-              key={field}
-              data-box={field}
+              key={name}
+              data-box={name}
               x={x}
               y={y}
               width={width}
               height={height}
               vectorEffect="non-scaling-stroke"
               className={
-                field === focused
+                name === focused
                   ? "fill-primary/25 stroke-primary stroke-2"
                   : "fill-primary/10 stroke-primary/60 stroke-1"
               }
@@ -92,13 +94,13 @@ export function ReceiptPreview({ expenseId, highlights, focused, boxFields }: Pr
   );
 }
 
-/** The focused row's receipt field (its `data-receipt-field`) and the boxes still held, for `ReceiptPreview`. */
+/** The focused row's box (its `data-receipt-field`) and the boxes still held, for `ReceiptPreview`. */
 export function useFocusedReceiptField() {
-  const [focused, setFocused] = useState<ExpenseReceiptHighlightField | null>(null);
-  const [boxFields, setBoxFields] = useState<readonly ExpenseReceiptHighlightField[] | null>(null);
+  const [focused, setFocused] = useState<ReceiptBoxName | null>(null);
+  const [boxFields, setBoxFields] = useState<readonly ReceiptBoxName[] | null>(null);
   const onFocusCapture = (event: FocusEvent<HTMLElement>) => {
     const row = event.target.closest<HTMLElement>("[data-receipt-field]");
-    setFocused((row?.dataset.receiptField as ExpenseReceiptHighlightField | undefined) ?? null);
+    setFocused((row?.dataset.receiptField as ReceiptBoxName | undefined) ?? null);
   };
   return { focused, onFocusCapture, boxFields, setBoxFields };
 }

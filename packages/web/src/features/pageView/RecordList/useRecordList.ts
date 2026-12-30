@@ -26,6 +26,7 @@ import { COLOUR_CLASSES, useLabels } from "@/features/labels";
 
 import { CREATED_BY, fieldsOf, type ListField } from "../listField";
 import { hasFilterBar, listQueryOf, totalMembershipOf, type ListSearch } from "./listQueryOf";
+import { type OwnColumn, withOwnColumns } from "./ownCells";
 
 import { useTooManyGroups } from "@/lib/listPage";
 import { useRecordGroups } from "./useRecordGroups";
@@ -133,13 +134,13 @@ function useKeptRows<Data>(data: Data | undefined, page: string): Data | undefin
   return data ?? (kept.page === page ? kept.data : undefined);
 }
 
-function useRecordListResources(props: RecordListProps) {
+function useRecordListResources(props: RecordListProps, ownColumns?: readonly OwnColumn[]) {
   const { recordType } = props;
   const types = useQuery(RecordListTypeDocument, { fetchPolicy: "cache-first" });
   const type = types.data?.recordTypes.find((each) => each.recordType === recordType);
   const search: ListSearch = useSearch({ strict: false });
   const changeSearch = useChangeSearch();
-  const fields = fieldsOf(type);
+  const fields = withOwnColumns(fieldsOf(type), ownColumns);
   const hasViews = (props.views?.length ?? 0) > 0;
   const listId = useRecordListId(recordType);
   const filterBar = hasFilterBar(props);
@@ -162,10 +163,16 @@ function useRecordListResources(props: RecordListProps) {
 }
 
 /** Reads a record list, starting again when its query changes. */
-export function useRecordList(props: RecordListProps, withAccess: boolean) {
+export function useRecordList(
+  props: RecordListProps,
+  withAccess: boolean,
+  ownColumns?: readonly OwnColumn[],
+) {
   const { recordType, selectionField, checkField } = props;
-  const { types, type, fields, filterFields, labelOptions, personal } =
-    useRecordListResources(props);
+  const { types, type, fields, filterFields, labelOptions, personal } = useRecordListResources(
+    props,
+    ownColumns,
+  );
   const query = personal.query;
   const viewer = useRecordListChips({
     filterBar: hasFilterBar(props),
@@ -186,7 +193,7 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
       fields: rowFieldsOf(
         query.columns,
         [selectionField, checkField, ...controllingFieldsOf(query.columns, fields)],
-        createdBy,
+        [...(createdBy ? [CREATED_BY] : []), ...(ownColumns ?? [])],
       ),
       order: query.order,
       withAccess,
@@ -198,15 +205,7 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
     membership: totalMembershipOf(recordType, filter, query.search),
     queryKey,
   });
-  return {
-    types,
-    type,
-    query,
-    changeSearch: personal.changeSearch,
-    ...rows,
-    viewer,
-    personal,
-  };
+  return { types, type, query, changeSearch: personal.changeSearch, ...rows, viewer, personal };
 }
 
 /** The shared labels a labels chip picks from, read only for a filter bar that offers them. */
@@ -237,14 +236,14 @@ function controllingFieldsOf(columns: readonly string[], fields: readonly ListFi
   return columns.map((name) => fields.find((field) => field.name === name)?.shownWhen?.field);
 }
 
-/** The fields a list's rows read: its columns, the fields its selection and check use, not who created them. */
+/** The fields a list's rows read: its columns and the fields its selection and check use, but none of `elsewhere`. */
 function rowFieldsOf(
   columns: readonly string[],
   controlFields: readonly (string | null | undefined)[],
-  createdBy: boolean,
+  elsewhere: readonly { name: string }[],
 ) {
   const fields = [...new Set([...columns, ...controlFields.flatMap((name) => name ?? [])])];
-  return fields.filter((name) => !(name === CREATED_BY.name && createdBy));
+  return fields.filter((name) => !elsewhere.some((column) => column.name === name));
 }
 
 function recordListQueryKeyOf(

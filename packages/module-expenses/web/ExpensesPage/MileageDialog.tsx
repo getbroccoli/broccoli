@@ -1,21 +1,23 @@
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { useState } from "react";
 
-import { CreateMileageDocument, MyExpensesDocument } from "../__generated__/graphql";
+import { CreateMileageDocument } from "../__generated__/graphql";
 import { failureText } from "../failureText";
 import { t } from "../i18n";
 import { MileageForm } from "../MileagePage/MileageScreen";
 import { mileageInput, newMileageValues } from "../MileagePage/mileageValues";
 
 import { NewExpenseDialog } from "./NewExpenseDialog";
+import { useListRefresh } from "./useListRefresh";
 
 /** New mileage journey; closing with a valid journey keeps it as a draft. */
 export function MileageDialog({ onClose }: { onClose: () => void }) {
   const [changed, setChanged] = useState(false);
   const [initial] = useState(newMileageValues);
-  const [create, { loading, error, payloadError }] = usePayloadMutation(CreateMileageDocument, {
-    refetch: [MyExpensesDocument],
-  });
+  const [create, { loading, error, payloadError }] = usePayloadMutation(
+    CreateMileageDocument,
+    useListRefresh(),
+  );
   return (
     <NewExpenseDialog
       title={t("expenses.newMileage")}

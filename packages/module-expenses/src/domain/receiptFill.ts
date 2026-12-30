@@ -60,6 +60,8 @@ export interface ReceiptFillLine {
   vatMinor: bigint;
   originalMinor: bigint | null;
   originalCurrency: string | null;
+  /** The receipt's item the line came from, as its index in the reading. Left out for the whole total. */
+  item?: number;
 }
 
 /** The fields a reading writes. Null means leave the stored value alone. */
@@ -155,7 +157,7 @@ function moneyOf(input: ReceiptFillInput, reading: ReceiptReading): ReceiptMoney
   };
 }
 
-type Item = { description: string | null; minor: bigint };
+type Item = { description: string | null; minor: bigint; item?: number };
 type Total = { currency: string; minor: bigint };
 
 /** The reader tolerates small discrepancies. A draft must account for every penny. */
@@ -168,12 +170,12 @@ function itemsOf(items: ReceiptReading["items"], total: Total): Item[] | null {
   )
     return null;
   const lines: Item[] = [];
-  for (const item of items.value) {
+  for (const [index, item] of items.value.entries()) {
     const description = shortText(item.description);
     const amount = parseMoneyAmount(item.amount.trim(), total.currency);
     if (!description || !amount || amount.minor < 0n) return null;
     if (amount.minor === 0n) continue;
-    lines.push({ description, minor: amount.minor });
+    lines.push({ description, minor: amount.minor, item: index });
   }
   return lines.length >= 2 && sum(lines.map((line) => line.minor)) === total.minor ? lines : null;
 }
@@ -193,7 +195,7 @@ function priceItems(
     categoryIds.get(category ?? "") ?? (items.length > 1 ? categoryIds.get("other") : null);
   const lines: ReceiptFillLine[] = [];
   let gross = 0n;
-  for (const { description, minor } of items) {
+  for (const { description, minor, item } of items) {
     const amountMinor = rate
       ? convertMinor(minor, rate.rate, total.currency, companyCurrency)
       : minor;
@@ -209,6 +211,7 @@ function priceItems(
       vatMinor,
       originalMinor: rate ? minor : null,
       originalCurrency: rate ? total.currency : null,
+      item,
     });
   }
   return lines;

@@ -4,10 +4,14 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 import { categoryRepository, type ExpenseFields, type StoredExpense, type StoredLine } from "../db";
 import { expenseLinesChange } from "../domain";
 
+import { announceExpense } from "./announceChange";
 import type { ExpensesDependencies } from "./dependencies";
 import { EXPENSE_RECORD_TYPE } from "./expenseRecordType";
 
-/** History for a changed receipt: the fields that differ, and the lines when they differ. */
+/**
+ * History for a changed expense: the fields that differ, and the lines when they differ. An
+ * unshared one is its employee's draft, so its change is announced without history.
+ */
 export async function appendExpenseChanges(
   records: ExpensesDependencies["records"],
   tx: Tx,
@@ -16,6 +20,10 @@ export async function appendExpenseChanges(
   fields: ExpenseFields,
   before: readonly StoredLine[],
 ) {
+  if (expense.shared === "false") {
+    announceExpense(tx, expense.id);
+    return;
+  }
   const categoryIds = [
     ...new Set(
       [...before, ...fields.lines].flatMap(({ categoryId }) => (categoryId ? [categoryId] : [])),

@@ -3,7 +3,7 @@ import { useViewer } from "@getbroccoli/web-sdk/people";
 import { RecordAttachments, useRecordAttachments } from "@getbroccoli/web-sdk/records";
 import { useParams } from "@getbroccoli/web-sdk/router";
 import { companyToday } from "@getbroccoli/web-sdk/terms";
-import { DiscardPrompt, Skeleton } from "@getbroccoli/web-sdk/ui";
+import { Skeleton } from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -11,28 +11,32 @@ import {
   ExpenseDocument,
   ExpenseFormDocument,
   type ExpensePartsFragment,
-  MyExpensesDocument,
   SyncReceiptDocument,
   UpdateExpenseDocument,
 } from "../__generated__/graphql";
+import { BackLink } from "../BackLink";
 import { RECEIPT_POLL_MS } from "../expenseText";
-import { failureText } from "../failureText";
+import { FieldProblems } from "../fieldProblem";
 import { t } from "../i18n";
 import { MileageExpense } from "../MileagePage/MileageExpense";
 import { PerDiemExpense } from "../PerDiemPage/PerDiemExpense";
 
 import { NotFound } from "../NotFound";
 import { loadFailedNotice } from "../tableNotes";
-import { useClosedPageFailure } from "../useClosedPageFailure";
 import { SameReceiptChips } from "../SameReceiptChips";
+import { SaveNote } from "../SaveNote";
+import { UnsavedPrompt } from "../UnsavedPrompt";
+import { useAutosave } from "../useAutosave";
 import { WarningChips } from "../WarningChips";
 
 import { ExpenseActions } from "./ExpenseActions";
 import { ExpenseClaimState } from "./ExpenseClaimState";
-import { ExpenseEditor } from "./ExpenseEditor";
+import { ExpenseFields, limitCutText } from "./ExpenseFields";
 import { ExpenseLayout } from "./ExpenseLayout";
 import { isClaimable, lockedReason } from "./lockedReason";
+import { receiptAutosave } from "./receiptAutosave";
 import { ReceiptDrop } from "./ReceiptDrop";
+import { receiptBoxFieldsHeld } from "./receiptMarks";
 import { previewable, ReceiptPreview, useFocusedReceiptField } from "./ReceiptPreview";
 import { ReceiptReadNotice } from "./ReceiptReadNotice";
 import { hasNoDetails, inputOf, valuesOf } from "./expenseValues";
@@ -60,14 +64,14 @@ export function ExpensePage() {
   }
   if (expense.kind === "MILEAGE") {
     return expense.mileage ? (
-      <MileageExpense expense={{ ...expense, mileage: expense.mileage }} />
+      <MileageExpense key={expense.id} expense={{ ...expense, mileage: expense.mileage }} />
     ) : (
       <p className="text-sm text-muted-foreground">{t("expense.notFound")}</p>
     );
   }
   if (expense.kind === "PER_DIEM") {
     return expense.perDiem ? (
-      <PerDiemExpense expense={{ ...expense, perDiem: expense.perDiem }} />
+      <PerDiemExpense key={expense.id} expense={{ ...expense, perDiem: expense.perDiem }} />
     ) : (
       <p className="text-sm text-muted-foreground">{t("expense.notFound")}</p>
     );
@@ -77,20 +81,26 @@ export function ExpensePage() {
 
 function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
   const form = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
-  const [dirty, setDirty] = useState(false);
-  const reportIfClosed = useClosedPageFailure();
   const [byHand, setByHand] = useState(false);
-  const [update, { loading, error, payloadError }] = usePayloadMutation(UpdateExpenseDocument, {
-    refetch: [MyExpensesDocument],
-  });
+  const [update] = usePayloadMutation(UpdateExpenseDocument);
   const [sync, { loading: readingFile }] = usePayloadMutation(SyncReceiptDocument, {
-    refetch: [ExpenseDocument, MyExpensesDocument],
+    refetch: [ExpenseDocument],
   });
   const files = useRecordAttachments("expenses.Expense", expense.id);
-  const { focused, onFocusCapture, boxFields, setBoxFields } = useFocusedReceiptField();
+  const { focused, onFocusCapture } = useFocusedReceiptField();
   const claimable = isClaimable(expense);
-  const viewer = useViewer();
-  const initial = valuesOf(expense, companyToday(), expense.currency);
+  const locked = lockedReason(expense, useViewer().employee?.id);
+  const autosave = useAutosave({
+    stored: valuesOf(expense, "", expense.currency),
+    expense,
+    rules: receiptAutosave(expense.currency, companyToday()),
+    locked: !!locked,
+    save: async (values) => {
+      const input = { id: expense.id, ...inputOf(values) };
+      const { expense: saved } = await update({ variables: { input } });
+      return saved ? valuesOf(saved, "", saved.currency) : values;
+    },
+  });
   const scanning = form.data?.expenseReceiptReading === true;
   const showDrop =
     scanning && claimable && (expense.readingReceipt || (hasNoDetails(expense) && !byHand));
@@ -106,11 +116,16 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
 
   return (
     <ExpenseLayout
+      back={<BackLink kind="expenses" employeeId={expense.employeeId} />}
       title={title}
       subtitle={<ExpenseClaimState expense={expense} />}
+      note={!locked && <SaveNote save={autosave} />}
       actions={
         claimable && (
-          <ExpenseActions expense={expense} claimBlocked={dirty || expense.readingReceipt} />
+          <ExpenseActions
+            expense={expense}
+            claimBlocked={autosave.unsaved || expense.readingReceipt}
+          />
         )
       }
       attachments={
@@ -128,14 +143,18 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
               expenseId={expense.id}
               highlights={expense.receiptHighlights}
               focused={focused}
-              boxFields={boxFields}
+              boxFields={receiptBoxFieldsHeld(
+                autosave.stored,
+                autosave.values,
+                expense.filledFromReceipt,
+              )}
             />
           )}
           <RecordAttachments recordType="expenses.Expense" recordId={expense.id} />
         </div>
       }
     >
-      <DiscardPrompt unsaved={dirty} saving={loading} />
+      <UnsavedPrompt save={autosave} />
       <ReceiptReadNotice expense={expense} className="mb-6" />
       {(chips.length > 0 || expense.sameReceipts.length > 0) && (
         <div className="mb-6">
@@ -143,30 +162,27 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
           <SameReceiptChips sameReceipts={expense.sameReceipts} />
         </div>
       )}
-      <div onFocusCapture={onFocusCapture}>
-        <ExpenseEditor
-          initial={initial}
-          currency={expense.currency}
-          marks={expense.filledFromReceipt}
-          receiptTotal={expense.receiptTotal}
-          warnings={expense.warnings}
-          lockedReason={lockedReason(expense, viewer.employee?.id)}
-          saving={loading}
-          failure={failureText({ payloadError, error })}
-          onDirtyChange={setDirty}
-          onBoxFieldsChange={setBoxFields}
-          onSave={async (values) => {
-            try {
-              await update({ variables: { input: { id: expense.id, ...inputOf(values) } } });
-            } catch (failure) {
-              reportIfClosed(failure);
-              throw failure;
-            }
-            setDirty(false);
-            toast(t("expense.saved"));
-          }}
-        />
-      </div>
+      {form.data ? (
+        <div onFocusCapture={onFocusCapture} className="**:scroll-mt-12" {...autosave.fieldEvents}>
+          <FieldProblems value={autosave.problems}>
+            <ExpenseFields
+              values={autosave.values}
+              baseline={autosave.stored}
+              marks={expense.filledFromReceipt}
+              receiptTotal={expense.receiptTotal}
+              limitCut={autosave.unsaved ? null : limitCutText(expense.warnings)}
+              onChange={autosave.change}
+              categories={form.data.expenseCategories}
+              currency={expense.currency}
+              locked={!!locked}
+              showVat={form.data.expenseSettings.vatRegistered}
+            />
+          </FieldProblems>
+          {locked && <p className="mt-4 text-sm text-muted-foreground">{locked}</p>}
+        </div>
+      ) : (
+        <Skeleton className="h-[320px] rounded-xl" />
+      )}
     </ExpenseLayout>
   );
 }

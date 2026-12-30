@@ -10,6 +10,8 @@ type Props = {
   categories: readonly ExpenseCategoryPartsFragment[];
   disabled?: boolean;
   "aria-label"?: string;
+  "aria-invalid"?: true;
+  "aria-describedby"?: string;
 };
 
 /** Picks a category employees can pick; a retired one stays shown while a line holds it. */

@@ -14,7 +14,6 @@ import { toast } from "sonner";
 import {
   DeleteExpenseDocument,
   ExpenseFormDocument,
-  MyExpensesDocument,
   PrepareReceiptDocument,
   SyncReceiptDocument,
 } from "../__generated__/graphql";
@@ -24,13 +23,15 @@ import { receiptRefusal, toastRefusedReceipts } from "../receiptUpload";
 import { MileageDialog } from "./MileageDialog";
 import { PerDiemDialog } from "./PerDiemDialog";
 import { ReceiptDialog } from "./ReceiptDialog";
+import { useListRefresh } from "./useListRefresh";
 
 /** New expense: a receipt, a mileage journey or a per diem trip, each in its dialog. */
 export function NewExpenseMenu() {
   const [opened, setOpened] = useState<"receipt" | "mileage" | "per_diem" | null>(null);
-  const [prepare] = usePayloadMutation(PrepareReceiptDocument, { refetch: [MyExpensesDocument] });
-  const [sync] = usePayloadMutation(SyncReceiptDocument, { refetch: [MyExpensesDocument] });
-  const [remove] = usePayloadMutation(DeleteExpenseDocument, { refetch: [MyExpensesDocument] });
+  const listRefresh = useListRefresh();
+  const [prepare] = usePayloadMutation(PrepareReceiptDocument, listRefresh);
+  const [sync] = usePayloadMutation(SyncReceiptDocument, listRefresh);
+  const [remove] = usePayloadMutation(DeleteExpenseDocument, listRefresh);
   const close = () => setOpened(null);
 
   const { data: form } = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
@@ -61,7 +62,7 @@ export function NewExpenseMenu() {
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button size="sm" />}>
+        <DropdownMenuTrigger render={<Button size="sm" className="min-h-11 md:min-h-0" />}>
           <Plus aria-hidden />
           {t("expenses.new")}
         </DropdownMenuTrigger>

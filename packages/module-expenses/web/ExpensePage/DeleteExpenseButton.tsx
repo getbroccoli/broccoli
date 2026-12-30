@@ -14,7 +14,7 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { DeleteExpenseDocument, MyExpensesDocument } from "../__generated__/graphql";
+import { DeleteExpenseDocument } from "../__generated__/graphql";
 import { failureText } from "../failureText";
 import { t } from "../i18n";
 
@@ -22,9 +22,7 @@ import { t } from "../i18n";
 export function DeleteExpenseButton({ expenseId }: { expenseId: string }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const [remove, { loading, error, payloadError }] = usePayloadMutation(DeleteExpenseDocument, {
-    refetch: [MyExpensesDocument],
-  });
+  const [remove, { loading, error, payloadError }] = usePayloadMutation(DeleteExpenseDocument);
   const failure = failureText({ payloadError, error });
 
   const confirm = async () => {

@@ -124,6 +124,7 @@ fragment ExpenseParts on Expense {
   receiptHighlights {
     attachmentId
     field
+    line
     page
     box
   }
@@ -204,24 +205,6 @@ fragment MyExpenseTotalsParts on MyExpenseTotals {
   }
 }
 
-query MyExpenses($statuses: [ExpenseStatus!], $first: Int, $after: String) {
-  myExpenses(statuses: $statuses, first: $first, after: $after) {
-    edges {
-      node {
-        ...ExpenseRowParts @unmask
-      }
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
-  }
-  # A change made with this list on screen refreshes it, so the totals above it refresh too.
-  myExpenseTotals {
-    ...MyExpenseTotalsParts @unmask
-  }
-}
-
 query MyExpenseTotals {
   myExpenseTotals {
     ...MyExpenseTotalsParts @unmask
@@ -239,20 +222,6 @@ query ExpenseClaimQuote($expenseIds: [ID!]!) {
       text
     }
     refusal
-  }
-}
-
-query MyExpenseClaims($first: Int, $after: String) {
-  myExpenseClaims(first: $first, after: $after) {
-    edges {
-      node {
-        ...ExpenseClaimParts @unmask
-      }
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
   }
 }
 
@@ -276,6 +245,7 @@ query ExpenseReceiptHighlights($id: ID!) {
     }
     receiptHighlights {
       field
+      line
       attachmentId
       page
       box
@@ -824,44 +794,6 @@ mutation UpdateMileageRates($input: MileageRatesInput!) {
   }
 }
 
-query ExpenseClaims(
-  $statuses: [ExpenseClaimStatus!]
-  $employeeIds: [ID!]
-  $excludedEmployeeIds: [ID!]
-  $submittedFrom: Date
-  $submittedTo: Date
-  $labelIds: [ID!]
-  $excludedLabelIds: [ID!]
-  $unlabelled: Boolean
-  $labelled: Boolean
-  $first: Int
-  $after: String
-) {
-  expenseClaims(
-    statuses: $statuses
-    employeeIds: $employeeIds
-    excludedEmployeeIds: $excludedEmployeeIds
-    submittedFrom: $submittedFrom
-    submittedTo: $submittedTo
-    labelIds: $labelIds
-    excludedLabelIds: $excludedLabelIds
-    unlabelled: $unlabelled
-    labelled: $labelled
-    first: $first
-    after: $after
-  ) {
-    edges {
-      node {
-        ...ExpenseClaimParts @unmask
-      }
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
-  }
-}
-
 query UnpaidClaims($employeeId: ID!) {
   expenseClaims(statuses: [SUBMITTED, TO_PAY], employeeIds: [$employeeId], first: 200) {
     edges {
@@ -872,39 +804,6 @@ query UnpaidClaims($employeeId: ID!) {
     pageInfo {
       hasNextPage
     }
-  }
-}
-
-query ClaimedExpenses($statuses: [ExpenseStatus!], $first: Int, $after: String) {
-  expenses(statuses: $statuses, first: $first, after: $after) {
-    edges {
-      node {
-        ...ExpenseRowParts @unmask
-      }
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
-  }
-}
-
-query FilterEmployees($search: String) {
-  employees(filter: { search: $search }, first: 20) {
-    edges {
-      node {
-        id
-        firstName
-        lastName
-      }
-    }
-  }
-}
-
-query ExpenseLabels {
-  labels {
-    id
-    name
   }
 }
 
@@ -1090,5 +989,17 @@ mutation SavePerDiemSettings($input: PerDiemSettingsInput!) {
         }
       }
     }
+  }
+}
+
+query ExpensesByIds($ids: [ID!]!) {
+  expensesByIds(ids: $ids) {
+    ...ExpenseRowParts @unmask
+  }
+}
+
+query ExpenseClaimsByIds($ids: [ID!]!) {
+  expenseClaimsByIds(ids: $ids) {
+    ...ExpenseClaimParts @unmask
   }
 }

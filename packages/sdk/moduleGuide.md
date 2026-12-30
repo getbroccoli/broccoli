@@ -205,7 +205,7 @@ What `create` may return; each key is optional except `name`:
   ```
 
 - `options`: settings admins change in Settings, from `@getbroccoli/sdk/module`; see "Settings admins change".
-- `recordTypes`: its record types, from `@getbroccoli/sdk/records`. From SDK 0.1.64, a plain UUID record names its table once and passes it to `storedRecordType` with its permission object. Broccoli then lists those fields, reads them by id and says who each row is about. A title, text, choice or markdown field needs text, varchar or char, a boolean field a boolean column, a `date` field a string-mode date column, a `datetime` field a Date-mode timestamp, and a `number` field a column whose Drizzle dataType is `number`; anything else for those kinds needs a custom port. `count: true` adds the list total, and a `groupable` field adds groups. `complete` fills a value that is not a column, such as a count, after the page is read. Every `editableFields` name must be a custom field or a key of `storage.columns`, or the module does not start: "Module acme.example: Item's editable field description has no column in its storage." A port without `storage` saves nothing itself. A custom port still uses `listRecords`, `countRecords` and `countRecordGroups` on one `RecordListSource` and still gives that port `storage`. Name `titleField` when the title's logical name differs from the title column's SQL name.
+- `recordTypes`: its record types, from `@getbroccoli/sdk/records`. From SDK 0.1.64, a plain UUID record names its table once and passes it to `storedRecordType` with its permission object. Broccoli then lists those fields, reads them by id and says who each row is about. A title, text, choice or markdown field needs text, varchar or char, a boolean field a boolean column, a `date` field a string-mode date column, a `datetime` field a Date-mode timestamp, and a `number` field a column whose Drizzle dataType is `number`; anything else for those kinds needs a custom port. `count: true` adds the list total, and a `groupable` field adds groups. `complete` fills a value that is not a column, such as a count, after the page is read. Every `editableFields` name must be a custom field or a key of `storage.columns`, or the module does not start: "Module acme.example: Item's editable field description has no column in its storage." A port without `storage` saves nothing itself. A custom port still uses `listRecords`, `countRecords` and `countRecordGroups` on one `RecordListSource` and still gives that port `storage`. Name `titleField` when the title's logical name differs from the title column's SQL name. From SDK 0.2.36, a source's `title` can be an SQL formula: name `titleField`, and take the title from `toRecord`'s second argument.
 
   ```ts
   const ITEM_STORAGE = recordStorage({
@@ -333,6 +333,7 @@ An app page is a page spec with its own address, shown in the main layout, with 
 - From catalog `^0.1.22`, a list's `actions` slot puts Buttons above its rows or below its empty message. A folded list puts them beside its title.
 - From catalog `^0.1.98`, a list's `menu` slot puts Buttons among the items of the list's "…" menu, after Import: things people seldom need, such as opening a setup again. Without `toolbar`, `views` or `filterBar`, the menu shows only while the list can import or has rows.
 - Give one list per page `views`, `toolbar: true` or `filterBar: true`. Each of its two to six views can set its own columns and order, and add filters to the list's base filters. On that list, viewers can press a sortable column header to cycle through ascending, descending and the view's order. From catalog `^0.1.31` the list shows its views as tabs and the `actions` slot above the table, and one toolbar row in it: a "Filter…" pill, a Sort menu, Columns and a "…" menu with Reset columns. From catalog `^0.1.40`, on a list with `filterBar: true`, typing in the Filter pill offers `Search “…”` first, with a second line naming the title and fields marked `searchable` and "every word"; Enter or a click applies it as a search chip kept in the address as `?q=`, replacing the previous search and narrowing beside the filters, and matched words are highlighted in the title. A searched list with no rows keeps its toolbar and names the active filters from applied chips (incomplete or deleted-option chips are not applied and not named). It offers `Search all {records}` when that action can broaden the results by switching to a filter-free view or clearing applied chips while keeping the query, layout and the list's base filter; a view whose only filter is a hidden condition can offer Search all without a named chip summary. `Clear search` clears only `q`. Search runs on Enter or a click, not while typing; record pickers keep `titleContains`.
+- From catalog `^0.1.103`, a view can set `group`: the field its rows are grouped by until the viewer picks another. It can also set `empty`: what it says when it has no rows and the viewer changed neither its filters nor the search; without it, a view with filters says "No matches."
 - From web SDK `^0.1.36`, viewers drag a column header to move the column and drag its edge to change its width. A list without `views` keeps its open view, chips, sort, shown columns, their order and widths, and its grouping in the browser for the viewer. On a module page with an address parameter, such as `/items/:id`, every record's page shares one saved view. From web SDK `^0.1.39` on a supporting Broccoli server, a list with `views` gives each viewer personal saved views: module views can be renamed, edited, hidden and restored for that person, viewers add their own views with `+ New view`, and folded groups and widths stay in their browser per view. On a server with this SDK version, chips, sort, shown columns, their order and group save to their account by themselves shortly after a change, on module views too. A changed module view keeps what the viewer saved when the module changes its own, until they choose Reset to default in its "…" menu. The address still holds the open view and overrides; Restore built-in views discards saved built-in changes, and pages sharing a parameterized route share the set of views.
 - `toolbar: true` gives the filter bar and lets viewers choose which columns to show when `optionalColumns` is set. On the example asset's item list, the filterable `person` field Assignee accepts a person or **Me**. Members is an optional column. Filters combine with AND. The address holds the open view, sort, shown columns and chips. Opening a different view replaces the viewer's choices with that view's.
 
@@ -858,6 +859,30 @@ await records.trusted(tx).addAttachment(ctx, {
 ```
 
 `trusted` runs as the system in `tx`: never call it from a resolver, an MCP tool or an agent tool.
+
+## The record list on your own screen
+
+From web SDK `^0.1.103`, `AppRecordList` from `@getbroccoli/web-sdk/records` shows the same list as an app page's `RecordList`, for a screen that needs more than a page can hold. It takes `recordType`, `columns`, `views`, `filterBar` and the rest as a `RecordList` does:
+
+```tsx
+const ITEMS = { moduleId: "acme.example", path: "/items" };
+
+<AppRecordList
+  recordType="acme.example.Item"
+  list={ITEMS}
+  columns={["name", "status", "price"]}
+  views={[{ name: "Open", filter: [{ field: "status", in: ["open"] }] }, { name: "All" }]}
+  toolbar
+  filterBar
+  hrefOf={(id) => `/items/${id}`}
+  onOpen={(id) => void navigate({ to: "/items/$id", params: { id } })}
+/>;
+```
+
+- `list` names the list: each person's views and columns are kept under it, so give every list its own `path`.
+- The list keeps its state in the address. Let `view`, `chips`, `q`, `sort`, `columns`, `group` and `folded` through your page's `validateSearch`.
+- `cells` draws a cell yourself, by its field; one that draws nothing shows the field's value. `ownColumns` adds a column no field fills: name it in `columns`, `optionalColumns` or a view's `columns` as you name a field, and list in its `fields` what Export CSV writes for it. `onRowsShown` hears which rows are on screen, so you read what those cells need in one query.
+- `selection` with `bulkActions` lets viewers tick rows. `canSelect` leaves out the rows your action does not cover.
 
 ## The module stylesheet
 

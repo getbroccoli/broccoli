@@ -8,6 +8,43 @@ import { Context } from 'react';
 import { ErrorLike } from '@apollo/client';
 import { JSX } from 'react';
 import { ReactNode } from 'react';
+import { z } from 'zod';
+
+// @public
+export function AppRecordList(props: AppRecordListProps): ReactNode;
+
+// @public (undocumented)
+export type AppRecordListProps = Pick<RecordListProps, "recordType" | "columns" | "filter" | "order" | "views" | "toolbar" | "filterBar" | "optionalColumns" | "empty"> & {
+    list: {
+        moduleId: string;
+        path: string;
+    };
+    hrefOf: (id: string) => string;
+    onOpen: (id: string) => void;
+    actions?: ReactNode;
+    selection?: {
+        ids: readonly string[];
+        onChange: (ids: string[]) => void;
+        canSelect?: (id: string) => boolean;
+    };
+    bulkActions?: ReactNode;
+    cells?: Readonly<Record<string, (id: string) => ReactNode>>;
+    ownColumns?: readonly {
+        name: string;
+        label: string;
+        fields?: readonly string[];
+    }[];
+    onRowsShown?: (ids: string[]) => void;
+};
+
+// @public
+export const AppRecordListProvider: Context<AppRecordLists | null>;
+
+// @public
+export type AppRecordLists = {
+    draw: (props: AppRecordListProps) => ReactNode;
+    readAgain: () => void;
+};
 
 // @public
 export function downloadExport(path: string, body?: object | Promise<object | null>): Promise<number | null>;
@@ -30,6 +67,449 @@ export const MAX_ATTACHMENT_BYTES: number;
 
 // @public
 type OrderDirection = 'ASC' | 'DESC';
+
+// @public
+const PAGE_CATALOG: {
+    readonly Page: {
+        readonly props: z.ZodObject<{
+            title: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+            subtitle: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>>;
+            titleField: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>;
+        readonly takesChildren: true;
+        readonly slots: {
+            readonly actions: readonly ["Button", "Menu"];
+            readonly side: null;
+        };
+        readonly events: readonly [];
+        readonly description: "The page's frame: its title as the heading, an optional subtitle under it that adds information, then its children. Slot `actions` holds Buttons and Menus (`^0.1.24`) right of the title, wrapping below it on a phone. A nested app page links to shorter paths in the same module with matching leading segments, param names and record lookups. Each link uses the terminal record param's title when available, then the parent root Page's literal title. It is omitted if neither is available. Slot `side` holds a side column beside the children from wide screens up, and above them on narrow ones. With titleField, a text field, the RecordForm outside a Dialog that lists that field shows it as the title, edited in place and saved as that form saves; until it loads, and on a page without such a form, title shows.";
+    };
+    readonly Section: {
+        readonly props: z.ZodObject<{
+            title: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>;
+        readonly takesChildren: true;
+        readonly events: readonly [];
+        readonly description: "A group of children under an optional heading.";
+    };
+    readonly Tabs: {
+        readonly props: z.ZodObject<{}, z.core.$strict>;
+        readonly takesChildren: true;
+        readonly events: readonly [];
+        readonly description: "Tabs over parts of the page, one `Tab` child per tab. The open tab is in the page address as `?tab=` and its label in lowercase with dashes, so a link or a reload opens it; without one, or when that tab is hidden, the first shown tab opens. A page has at most one Tabs.";
+    };
+    readonly Tab: {
+        readonly props: z.ZodObject<{
+            label: z.ZodString;
+            count: z.ZodOptional<z.ZodBoolean>;
+            hideWhenEmpty: z.ZodOptional<z.ZodBoolean>;
+            page: z.ZodOptional<z.ZodString>;
+            requiresProfile: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>;
+        readonly takesChildren: true;
+        readonly events: readonly [];
+        readonly description: "One tab of a Tabs, with its plain `label`. With `count`, the label shows the first RecordList inside the tab's count: a grouped list sums its group counts; an ungrouped list uses the port's full total without a + when the record type counts its records (`^0.1.38`), otherwise the first page's rows with a + only when another page follows; with `hideWhenEmpty`, the tab is hidden while that list has no rows. With `page` (`^0.1.88`), the tab holds no parts and opens the tab with the same label on that page of the module, a path without params, so one row of tabs runs across pages; `requiresProfile` then names one of the module's own profiles, such as `\"HR\"` for `<module id>.HR`, so only its holders, Admins and Owners see the tab, while the page keeps its own checks. Only a Tabs holds a Tab.";
+    };
+    readonly Text: {
+        readonly props: z.ZodObject<{
+            text: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "A paragraph of plain text, or of a value the page's state holds.";
+    };
+    readonly RecordList: {
+        readonly props: z.ZodObject<{
+            views: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                columns: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                group: z.ZodOptional<z.ZodString>;
+                name: z.ZodString;
+                empty: z.ZodOptional<z.ZodString>;
+                filter: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    field: z.ZodString;
+                    equals: z.ZodOptional<z.ZodUnknown>;
+                    in: z.ZodOptional<z.ZodArray<z.ZodUnknown>>;
+                    notIn: z.ZodOptional<z.ZodArray<z.ZodUnknown>>;
+                    isEmpty: z.ZodOptional<z.ZodBoolean>;
+                    from: z.ZodOptional<z.ZodUnknown>;
+                    to: z.ZodOptional<z.ZodUnknown>;
+                    contains: z.ZodOptional<z.ZodString>;
+                    isMe: z.ZodOptional<z.ZodLiteral<true>>;
+                }, z.core.$strict>>>;
+                order: z.ZodOptional<z.ZodObject<{
+                    field: z.ZodString;
+                    direction: z.ZodEnum<{
+                        ASC: "ASC";
+                        DESC: "DESC";
+                    }>;
+                }, z.core.$strict>>;
+            }, z.core.$strict>>>;
+            toolbar: z.ZodOptional<z.ZodBoolean>;
+            filterBar: z.ZodOptional<z.ZodLiteral<true>>;
+            optionalColumns: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            fold: z.ZodOptional<z.ZodObject<{
+                title: z.ZodString;
+            }, z.core.$strict>>;
+            checkField: z.ZodOptional<z.ZodString>;
+            checkState: z.ZodOptional<z.ZodObject<{
+                $bindState: z.ZodString;
+            }, z.core.$strict>>;
+            bulkSelection: z.ZodOptional<z.ZodObject<{
+                $bindState: z.ZodString;
+            }, z.core.$strict>>;
+            bulkSetFields: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            selection: z.ZodOptional<z.ZodObject<{
+                $bindState: z.ZodString;
+            }, z.core.$strict>>;
+            selectionField: z.ZodOptional<z.ZodString>;
+            empty: z.ZodOptional<z.ZodString>;
+            importButton: z.ZodOptional<z.ZodLiteral<true>>;
+            columns: z.ZodArray<z.ZodString>;
+            filter: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                field: z.ZodString;
+                equals: z.ZodOptional<z.ZodUnknown>;
+                in: z.ZodOptional<z.ZodArray<z.ZodUnknown>>;
+                notIn: z.ZodOptional<z.ZodArray<z.ZodUnknown>>;
+                isEmpty: z.ZodOptional<z.ZodBoolean>;
+                from: z.ZodOptional<z.ZodUnknown>;
+                to: z.ZodOptional<z.ZodUnknown>;
+                contains: z.ZodOptional<z.ZodString>;
+                isMe: z.ZodOptional<z.ZodLiteral<true>>;
+            }, z.core.$strict>>>;
+            order: z.ZodOptional<z.ZodObject<{
+                field: z.ZodString;
+                direction: z.ZodEnum<{
+                    ASC: "ASC";
+                    DESC: "DESC";
+                }>;
+            }, z.core.$strict>>;
+            recordType: z.ZodString;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly slots: {
+            readonly actions: readonly ["Button", "Menu"];
+            readonly bulkActions: readonly ["Button", "Menu"];
+            readonly menu: readonly ["Button"];
+        };
+        readonly events: readonly ["select", "check", "change"];
+        readonly description: "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its loaded row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown before each row's columns: a read-only checkbox, or an editable one when the list has a `checkState` path, whose tick writes `{ id, value }` there and then runs `on.check`'s action when bound. On a narrow screen each row shows as a line of its values. With no rows it shows one line, `empty` or \"Nothing here yet.\", without column headers. Slot `actions` holds Buttons and Menus (`^0.1.24`) above the list, below its empty text when empty, or beside its fold title when folded. With `importButton: true` (`^0.1.102`), the list shows a primary \"Import a spreadsheet\" button after those actions, in place of the \"…\" menu's Import, to a viewer who may import the record type; make the actions beside it secondary. Slot `menu` (`^0.1.98`) holds Buttons shown as items of the list's own \"…\" menu, after Import. `bulkSelection` (`^0.1.24`) stores checked row ids as a string[] and gives the list checkboxes, including one to select the loaded rows. Give each list's bulkSelection and its ordinary row selection separate, non-overlapping state paths. It takes the place of `checkField`. While rows are selected, the `bulkActions` slot (`^0.1.24`) shows Buttons and Menus with the count and a Clear button in place of the toolbar. A successful call from a bulk action clears the checked ids in bulkSelection. `bulkSetFields` (`^0.1.30`) names choice, person, date, checkbox and link (`^0.1.38`) fields registered in the record type's `editableFields` that `saveField` could change in place; with it the bulk bar starts with a \"Set <field>\" menu for each, whose values open with it (`^0.1.34`), so one click changes that field on every checked row the viewer may update, and it says how many rows it could not change. A link field's menu searches readable records, excluding those the linked type marks closed with `closedWhen`. An optional link starts with \"No <field>\" to clear the link. It needs `bulkSelection` and a record type whose port holds a `storage`. Give one list per page `views` (2–6 named views with optional `filter`, `order` and `columns`) or `toolbar: true` to let the viewer sort by a sortable column. From `^0.1.103`, a view's `group` names the groupable field its rows start grouped by on a list with a toolbar; the viewer may pick another or none; its `empty` is what it says without rows until the viewer searches or changes its filters. Views switch as tabs in the list's toolbar row and keep the list's own filter as a base; from `^0.1.31` that row also holds a Filter pill, a Sort menu and a \"…\" menu to reset columns or the whole view. From `^0.1.40`, on a list with `filterBar: true`, the Filter pill's first entry searches the title and the fields whose record type marks `searchable` for every word, ignoring case as a literal substring, and shows the query as a search chip kept in the address as `?q=`; matched words are highlighted in the title, and a searched list with no rows names its active filters from applied chips, offering Search all when it can broaden the results while keeping the query and base filter, and Clear search. The toolbar adds a column menu when `optionalColumns` names extra fields and, from `^0.1.86`, includes everything `filterBar: true` gives. A view's filter holds fixed values, so a condition that reads the page's state belongs on the list's own `filter`. The open view, sort, filters, chips and shown columns live in the page address. From `^0.1.39`, a filter condition may also exclude values with `notIn`, which matches records without a value unless another condition narrows them and, on labels, records carrying none of the listed labels; with `filterBar: true`, exclusions show as editable \"is not any of\" chips only on choice, person, labels and link fields, while other filterable fields apply the exclusion without a chip. From `^0.1.39`, every list with `views` gives each person their own saved views: module views can be edited, renamed, hidden and restored per person, people add their own views with `+ New view` (up to three own views beside the module tabs, the rest under More), chips save to the account, and sort, shown columns, order, group, folded groups and widths stay in the browser per view. Reselecting a view clears the address's overrides but keeps its saved chips; Reset view clears browser layout; Restore built-in views discards saved built-in changes. A list without `views` keeps the browser-remembered view. Give one list per page `filterBar: true` (`^0.1.27`) for editable viewer filter chips on its filterable text, number, date, boolean, choice, person, labels and link fields, without the toolbar's column menu; from `^0.1.87` it leaves out a field the list's own `filter` holds to one value, except labels; a chip on `labels` picks from the shared labels and one on a `link` field picks the linked type's records (`^0.1.32`). A view's conditions on chip fields show as its chips, so the open view reads as a saved filter. Chips narrow the list and active view, with up to 20 conditions total; they live in the page address, come back on the next visit, and for a list without personal saved views the open view puts its own back when picked again. Bind `change` to `saveField` (`^0.1.23`) on an app page, with a record type whose port holds a `storage`, to let a viewer who may update a row change its choice, person, people, labels (`^0.1.34`), date and checkbox cells in place, each saving its own field through Broccoli; a labels cell follows the record's update right and needs no column in the storage; a refused save shows the reason and Undo on the cell. Text, number and Markdown cells and the title stay read-only, and so does the first column of a list whose rows can be picked: it picks the row, so put editable fields after it. Show `createdBy` (`^0.1.23`) as a column for who created the row. When the record type's port counts its records (`^0.1.38`), the list asks for a total on its first page and keeps it as rows load. The toolbar shows progress against that total for the current view and filters. A Tab's `count` shows the exact total. Without a port count, the list and tab show a + while more rows are available. Grouped lists and tabs sum the group counts, including collapsed groups.";
+    };
+    readonly Progress: {
+        readonly props: z.ZodObject<{
+            done: z.ZodString;
+            total: z.ZodString;
+            recordType: z.ZodString;
+            recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "One record's number field `done` as a share of its number field `total`: a bar under the label of `done`, with `done` of `total` as text. An empty or negative value counts as 0. It is hidden while its total is 0.";
+    };
+    readonly RecordDetail: {
+        readonly props: z.ZodObject<{
+            fields: z.ZodArray<z.ZodString>;
+            recordType: z.ZodString;
+            recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "One record's `fields`, each under its label, as the viewer may read them. `createdBy` (`^0.1.23`) shows who created the record, as its history names them; empty when the viewer may not read its history. `custom.*` (`^0.1.67`) stands for every field admins added to the record type in Settings, in their order.";
+    };
+    readonly Field: {
+        readonly props: z.ZodObject<{
+            field: z.ZodString;
+            recordType: z.ZodString;
+            recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "One field of one record under its label, as the viewer may read it. `createdBy` (`^0.1.23`) shows who created the record, as its history names them; empty when the viewer may not read its history.";
+    };
+    readonly Status: {
+        readonly props: z.ZodObject<{
+            field: z.ZodString;
+            recordType: z.ZodString;
+            recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "A record's choice field as a status badge.";
+    };
+    readonly Markdown: {
+        readonly props: z.ZodObject<{
+            field: z.ZodString;
+            recordType: z.ZodString;
+            recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "One record's Markdown `field` as formatted text, as the viewer may read it; nothing while it loads, when it is empty or when the viewer cannot read it. To paste, drop or pick an image in a Markdown form, enable attachments on the record type and edit an existing record.";
+    };
+    readonly RecordForm: {
+        readonly props: z.ZodObject<{
+            recordType: z.ZodString;
+            recordId: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>>;
+            fields: z.ZodArray<z.ZodString>;
+            state: z.ZodObject<{
+                $bindState: z.ZodString;
+            }, z.core.$strict>;
+            save: z.ZodOptional<z.ZodEnum<{
+                as_you_go: "as_you_go";
+                on_button: "on_button";
+            }>>;
+            hints: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+            createsMissing: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            images: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly ["change", "save"];
+        readonly description: "Inputs for a record type's `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; a process page's form shows a person or Markdown field, an app page's form every kind of field, a date too (`YYYY-MM-DD`, `null` once cleared), so a Dialog with a blank form and a Button running `createRecord` (`^0.1.90`) on the form's state creates a record with its title, pickers and dates; a blank form starts a choice field at its `default`; it saves nothing, a step's action does. Bind `change` to `saveField` (`^0.1.21`) on an app page, with the record's `recordId` and a record type whose port holds a `storage`: each change saves its own field through Broccoli, and the form may hold several fields; a choice, person or flag saves when it changes, text or a number on Enter or when it loses focus, Markdown when it loses focus, and a refused save shows the reason and Undo under the field. Bind `change` to `call` instead to save through a page action, such as a computed change; such a form holds exactly one field. With save \"on_button\", the form shows Save and Cancel; Save fills <state> with every field and runs on.save, usually a call that receives the whole values map. Inside a Dialog the Dialog's Buttons save, and the form adds none. In a Page's side slot it shows as label and value rows. `hints` maps a field to a line shown under its label. `createsMissing` (`^0.1.102`) names link fields whose picker offers to add a record named as typed when none has that name, to a viewer who may create its type; the type must need only its title. On an app page `custom.*` (`^0.1.67`) stands for every field admins added to the record type in Settings, in their order, so a form that saves with `saveField` or its Save button lets people fill them. Pasting, dropping or picking an image in a Markdown field needs an existing record of a type with attachments enabled; the image joins the record's attachments, which everyone who reads the record sees, so set `images` to false (`^0.1.63`) for a field some of them may not read.";
+    };
+    readonly InputForm: {
+        readonly props: z.ZodObject<{
+            inputs: z.ZodArray<z.ZodObject<{
+                name: z.ZodString;
+                label: z.ZodString;
+                kind: z.ZodEnum<{
+                    readonly text: "text";
+                    readonly email: "email";
+                    readonly long_text: "long_text";
+                    readonly date: "date";
+                    readonly month: "month";
+                }>;
+                hint: z.ZodOptional<z.ZodString>;
+                required: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strict>>;
+            state: z.ZodObject<{
+                $bindState: z.ZodString;
+            }, z.core.$strict>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "Text, email, long text and date `inputs` that read no record, each writing `<state>/<name>`; a date is `YYYY-MM-DD`. It saves nothing, a step's action does. An input's `hint` shows under its label.";
+    };
+    readonly TaskList: {
+        readonly props: z.ZodObject<{}, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "The viewer's own open tasks, soonest due first, each opening its page or the task; it reads nothing else.";
+    };
+    readonly Button: {
+        readonly props: z.ZodObject<{
+            label: z.ZodString;
+            icon: z.ZodOptional<z.ZodString>;
+            variant: z.ZodOptional<z.ZodEnum<{
+                primary: "primary";
+                secondary: "secondary";
+                destructive: "destructive";
+            }>>;
+            requires: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{
+                access: z.ZodLiteral<"update">;
+                recordType: z.ZodString;
+                recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                    $state: z.ZodString;
+                }, z.core.$strict>, z.ZodObject<{
+                    $item: z.ZodString;
+                }, z.core.$strict>, z.ZodObject<{
+                    $index: z.ZodLiteral<true>;
+                }, z.core.$strict>]>;
+            }, z.core.$strict>, z.ZodObject<{
+                access: z.ZodLiteral<"delete">;
+                recordType: z.ZodString;
+                recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                    $state: z.ZodString;
+                }, z.core.$strict>, z.ZodObject<{
+                    $item: z.ZodString;
+                }, z.core.$strict>, z.ZodObject<{
+                    $index: z.ZodLiteral<true>;
+                }, z.core.$strict>]>;
+            }, z.core.$strict>, z.ZodObject<{
+                recordType: z.ZodString;
+                access: z.ZodLiteral<"create">;
+            }, z.core.$strict>], "access">>;
+            shownWhen: z.ZodOptional<z.ZodObject<{
+                field: z.ZodString;
+                recordType: z.ZodString;
+                recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                    $state: z.ZodString;
+                }, z.core.$strict>, z.ZodObject<{
+                    $item: z.ZodString;
+                }, z.core.$strict>, z.ZodObject<{
+                    $index: z.ZodLiteral<true>;
+                }, z.core.$strict>]>;
+                values: z.ZodArray<z.ZodString>;
+            }, z.core.$strict>>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly ["press"];
+        readonly description: "A button that runs its `on.press` binding's action when pressed, such as `result` to give the step a result, or `call`, `createRecord` (`^0.1.90`) and `navigate` on a page with an address; without one it does nothing. `createRecord` creates a record of a type that declares `create`, from the state a form writes or a value per field. With `requires`, it shows only to a viewer who may update that record (`access: \"update\"` with `recordId`) or add a record of that type (`access: \"create\"`). Use `access: \"delete\"` with `recordId` for a viewer who may delete the record (`^0.1.24`). The `destructive` variant (`^0.1.24`) marks an action such as deletion. An optional `icon` (`^0.1.50`) is a Phosphor component name drawn before the label. While the call its press runs is under way, it shows a spinner. With `shownWhen` (`^0.1.49`), it shows only while the record's field `field` holds one of `values`, as the viewer reads it; give the page action it calls the same `shownWhen`, so the server refuses a call while the button is hidden.";
+    };
+    readonly Note: {
+        readonly props: z.ZodObject<{
+            text: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "An info line (`^0.1.50`): an information icon and the text, such as who is told when the page acts. It changes nothing. The text may be literal or read from the page's state.";
+    };
+    readonly Menu: {
+        readonly props: z.ZodObject<{
+            label: z.ZodOptional<z.ZodString>;
+            icon: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>;
+        readonly takesChildren: true;
+        readonly events: readonly [];
+        readonly description: "An overflow menu (`^0.1.24`) of Button children, of sub-menus one level deep (`^0.1.50`) or of a RecordColour (`^0.1.99`), in the Page actions or RecordList actions and bulkActions slots. Its screen-reader label defaults to \"More actions\". Each shown Button is a menu item with its own press action. A Menu child is a sub-menu: its label is the item, with a ›, and its Buttons open beside it. A sub-menu needs a label and holds only Buttons. Its `icon` (`^0.1.50`), a Phosphor component name, is drawn before that label.";
+    };
+    readonly Dialog: {
+        readonly props: z.ZodObject<{
+            title: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+            open: z.ZodObject<{
+                $bindState: z.ZodString;
+            }, z.core.$strict>;
+            form: z.ZodOptional<z.ZodObject<{
+                $bindState: z.ZodString;
+            }, z.core.$strict>>;
+        }, z.core.$strict>;
+        readonly takesChildren: true;
+        readonly slots: {
+            readonly actions: readonly ["Button"];
+        };
+        readonly events: readonly [];
+        readonly description: "A form over the page, on a page with an address: its children, then Cancel and the Buttons of slot `actions`; Enter in a one-line text field presses the first primary Button of `actions`. A Button opens it with `setState` true on `open`'s state path. Closing it puts `form`'s state back as it was when it opened, and a successful `call` or `createRecord` from it closes it. A RecordForm inside saves with these Buttons, not its own.";
+    };
+    readonly Attachments: {
+        readonly props: z.ZodObject<{
+            preview: z.ZodOptional<z.ZodEnum<{
+                sheet: "sheet";
+                side: "side";
+            }>>;
+            recordType: z.ZodString;
+            recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "A record's attachments as the viewer may see them: picking a file opens its preview over the page, with Add file and Delete shown only to a viewer who may update the record. `preview` (`^0.1.37`) sets where it opens: `sheet` (default) opens it over the page; `side` opens it over the page below viewport width 64rem, and at wider viewports shows an inline preview beside the list when the section is at least 42rem wide, stacking it below the list in narrower containers. Its record type turns attachments on.";
+    };
+    readonly History: {
+        readonly props: z.ZodObject<{
+            recordType: z.ZodString;
+            recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "One record's history, newest first: who changed what and when. Shows nothing to a viewer who may not read the record.";
+    };
+    readonly Labels: {
+        readonly props: z.ZodObject<{
+            recordType: z.ZodString;
+            recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "A record's labels, including archived ones. A viewer who may update the record can assign and remove labels, or create one from the search with a colour of its own (`^0.1.34`). Its record type turns labels on.";
+    };
+    readonly RecordColour: {
+        readonly props: z.ZodObject<{
+            icon: z.ZodOptional<z.ZodString>;
+            recordType: z.ZodString;
+            recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "The menu item \"Set colour\" (`^0.1.99`), only inside a Menu that is not a sub-menu: gives one record a colour or takes it away. Everyone sees the colour as a dot before the record's name in its list and wherever it is linked. Shows nothing to a viewer who may not update the record. `icon`, a Phosphor component name, is drawn before the label. Its record type turns `colour` on.";
+    };
+};
 
 // @public (undocumented)
 type Props = {
@@ -153,6 +633,9 @@ type RecordFieldFilter = {
 export const RecordImportSheetProvider: Context<UseRecordImportSheet | null>;
 
 // @public
+type RecordListProps = z.infer<(typeof PAGE_CATALOG)["RecordList"]["props"]>;
+
+// @public
 type RecordOrder = {
     direction: OrderDirection;
     field: string;
@@ -180,6 +663,9 @@ type StoredAttachment = {
     url: string;
     mimeType: string;
 };
+
+// @public
+export function useReadRecordListsAgain(): () => void;
 
 // @public
 export function useRecordAttachments(recordType: string, recordId: string, attachmentIds?: readonly string[]): {

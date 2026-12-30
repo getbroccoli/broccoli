@@ -217,24 +217,20 @@ const receiptItemsSchema = z.union([
 
 const fractionSchema = z.number().finite().min(0).max(1);
 
-const receiptHighlightSchema = z
-  .object({
-    field: z.enum(["merchant", "date", "total", "vat", "currency"]),
-    page: z.number().int().min(0),
-    box: z.tuple([fractionSchema, fractionSchema, fractionSchema, fractionSchema]),
-  })
+const placeSchema = z.object({
+  page: z.number().int().min(0),
+  box: z.tuple([fractionSchema, fractionSchema, fractionSchema, fractionSchema]),
+});
+
+const fieldHighlightSchema = placeSchema
+  .extend({ field: z.enum(["merchant", "date", "total", "vat", "currency"]) })
   .strict();
 
-/** A wrong box only loses that box: the reading itself stays usable. */
-const receiptHighlightsSchema = z
-  .array(z.unknown())
-  .optional()
-  .transform((entries) =>
-    entries?.flatMap((entry) => {
-      const parsed = receiptHighlightSchema.safeParse(entry);
-      return parsed.success ? [parsed.data] : [];
-    }),
-  );
+/** The service lists items among the fields: `{ field: "item", item: 0, page, box }`. */
+const itemHighlightSchema = placeSchema
+  .extend({ field: z.literal("item"), item: z.number().int().min(0) })
+  .strict()
+  .transform(({ item, page, box }) => ({ item, page, box }));
 
 const receiptReadingSchema = z
   .object({
@@ -251,6 +247,23 @@ const receiptReadingSchema = z
     country: receiptFieldSchema,
     categoryName: receiptFieldSchema,
     items: receiptItemsSchema,
-    highlights: receiptHighlightsSchema,
+    highlights: z.array(z.unknown()).optional(),
   })
-  .strict();
+  .strict()
+  .transform(({ highlights, ...reading }) => {
+    if (!highlights) return reading;
+    const itemHighlights = validOnly(itemHighlightSchema, highlights);
+    return {
+      ...reading,
+      highlights: validOnly(fieldHighlightSchema, highlights),
+      ...(itemHighlights.length > 0 ? { itemHighlights } : {}),
+    };
+  });
+
+/** A wrong box only loses that box: the reading itself stays usable. */
+function validOnly<T>(schema: z.ZodType<T>, entries: readonly unknown[]): T[] {
+  return entries.flatMap((entry) => {
+    const parsed = schema.safeParse(entry);
+    return parsed.success ? [parsed.data] : [];
+  });
+}

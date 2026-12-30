@@ -1,5 +1,5 @@
 import { invalidInput } from "@getbroccoli/sdk";
-import { divideHalfAway, moneyAmountText, moneyText } from "@getbroccoli/sdk/money";
+import { divideHalfAway, moneyText } from "@getbroccoli/sdk/money";
 import type { FieldChange } from "@getbroccoli/sdk/records";
 
 import { sum } from "./sum";
@@ -89,29 +89,9 @@ type HistoryLine = { categoryId: string | null; amountMinor: bigint };
 
 const KIND_NAMES = { receipt: "Expense", mileage: "Mileage", per_diem: "Per diem" } as const;
 
-/** What a line without a category is called: "Mileage" or "Per diem". */
+/** What a kind of expense is called, and a line of it without a category: "Mileage" or "Per diem". */
 export function kindName(kind: keyof typeof KIND_NAMES): string {
   return KIND_NAMES[kind];
-}
-
-/**
- * An expense in text, as the screens name it: its merchant, "Mileage · 38 miles to York and back"
- * or "Per diem · Client visit".
- */
-export function expenseName(
-  expense: {
-    kind: keyof typeof KIND_NAMES;
-    merchant: string | null;
-    description: string | null;
-  },
-  journey: { miles: string; destination: string; returnJourney: boolean } | undefined,
-): string {
-  const { kind, merchant, description } = expense;
-  if (kind === "per_diem" && description) return `${KIND_NAMES.per_diem} · ${description}`;
-  if (kind !== "mileage" || !journey) return merchant ?? KIND_NAMES[kind];
-  const miles = Number(journey.miles).toLocaleString("en-GB");
-  const back = journey.returnJourney ? " and back" : "";
-  return `${KIND_NAMES.mileage} · ${miles} miles to ${journey.destination}${back}`;
 }
 
 /**
@@ -136,47 +116,4 @@ export function expenseLinesChange(
   const oldValue = text(before);
   const newValue = text(after);
   return oldValue === newValue ? null : { field: "lines", oldValue, newValue };
-}
-
-const VAT_RATE_CELL: Record<VatRate, string> = {
-  standard_20: "20",
-  reduced_5: "5",
-  zero_rated: "0",
-  no_vat: "",
-};
-
-/** One accounts row: category, net, VAT, gross, VAT rate, original currency and amount, rate, source, miles, rate pence, taxable excess. */
-export function accountsLineCells(line: {
-  categoryName: string | null;
-  amountMinor: bigint;
-  vatMinor: bigint;
-  vatRate: VatRate;
-  currency: string;
-  miles: string | null;
-  ratePence: number | null;
-  taxableMinor: bigint;
-  originalCurrency: string | null;
-  originalMinor: bigint | null;
-  rate: string | null;
-  source: string | null;
-}): string[] {
-  const money = (minor: bigint) => moneyAmountText({ minor, currency: line.currency });
-  const original =
-    line.originalMinor === null || line.originalCurrency === null
-      ? ""
-      : moneyAmountText({ minor: line.originalMinor, currency: line.originalCurrency });
-  return [
-    line.categoryName ?? "",
-    money(line.amountMinor - line.vatMinor),
-    money(line.vatMinor),
-    money(line.amountMinor),
-    VAT_RATE_CELL[line.vatRate],
-    line.originalCurrency ?? "",
-    original,
-    line.rate ?? "",
-    line.source ?? "",
-    line.miles ?? "",
-    line.ratePence === null ? "" : String(line.ratePence),
-    money(line.taxableMinor),
-  ];
 }

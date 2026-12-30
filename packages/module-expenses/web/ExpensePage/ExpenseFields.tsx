@@ -1,23 +1,30 @@
 import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { companyToday } from "@getbroccoli/web-sdk/terms";
-import { Button, DatePicker, Input } from "@getbroccoli/web-sdk/ui";
+import { Button, DatePicker, Input, Notice } from "@getbroccoli/web-sdk/ui";
 import { CheckCircle } from "@phosphor-icons/react";
 
-import type { ExpenseCategoryPartsFragment, ExpenseReceiptField } from "../__generated__/graphql";
+import type {
+  ExpenseCategoryPartsFragment,
+  ExpensePartsFragment,
+  ExpenseReceiptField,
+} from "../__generated__/graphql";
 import type { Money } from "../expenseText";
+import { useFieldProblem } from "../fieldProblem";
 import { t } from "../i18n";
 import { LimitNotice } from "../LimitNotice";
 
 import { CategorySelect } from "./CategorySelect";
 import { type ExpenseValues, type LineValues, NEW_LINE, withoutSplit } from "./expenseValues";
-import { Mark, Note } from "./ReceiptMark";
-import { receiptNotes } from "./receiptMarks";
+import { Mark } from "./ReceiptMark";
+import { lineBoxNames } from "./receiptBoxes";
+import { NO_MARKS, receiptNotes } from "./receiptMarks";
 import { ForeignButton } from "./ForeignButton";
 import { ForeignSpend } from "./ForeignSpend";
 import { LinesEditor } from "./LinesEditor";
 import { PeopleRow } from "./PeopleRow";
 import { Row } from "./Row";
 import { SplitButton } from "./SplitButton";
+import { TotalRow } from "./TotalRow";
 import { VatRateSelect } from "./VatRateSelect";
 
 type Props = {
@@ -29,7 +36,9 @@ type Props = {
   onChange: (values: ExpenseValues) => void;
   categories: readonly ExpenseCategoryPartsFragment[];
   currency: string;
-  disabled: boolean;
+  /** Whether the expense can't change any more, so nothing asks for a change. */
+  locked: boolean;
+  saving?: boolean;
   /** Off when the company is not VAT registered. */
   showVat?: boolean;
   /** What a category limit leaves of the saved expense. */
@@ -45,15 +54,35 @@ export function ExpenseFields({
   onChange,
   categories,
   currency,
-  disabled,
+  locked,
+  saving = false,
   showVat = true,
   limitCut = null,
 }: Props) {
+  const disabled = locked || saving;
   const line = values.lines[0] ?? NEW_LINE;
   const moneyCurrency = values.foreign?.currency ?? currency;
   const set = (change: Partial<ExpenseValues>) => onChange({ ...values, ...change });
   const setLine = (change: Partial<LineValues>) => set({ lines: [{ ...line, ...change }] });
-  const notes = receiptNotes(values, baseline, marks, receiptTotal, moneyCurrency);
+  const notes = {
+    ...receiptNotes(values, baseline, marks, receiptTotal, moneyCurrency),
+    ...(locked && NO_MARKS),
+  };
+  const mismatch = notes.mismatch && <MismatchNotice text={notes.mismatch} locked={locked} />;
+  const foreign = values.foreign && (
+    <>
+      <ForeignSpend
+        values={values}
+        onChange={onChange}
+        companyCurrency={currency}
+        disabled={disabled}
+      />
+      <Mark text={notes.currency} />
+    </>
+  );
+  const problemOf = useFieldProblem();
+  const [merchant, spendDate] = [problemOf("merchant"), problemOf("spendDate")];
+  const category = problemOf("lines.0.category");
 
   return (
     <div className="flex flex-col gap-4">
@@ -66,7 +95,9 @@ export function ExpenseFields({
           value={values.merchant}
           onChange={(event) => set({ merchant: event.target.value })}
           disabled={disabled}
+          {...merchant.input}
         />
+        {merchant.note}
         <Mark text={notes.merchant} />
       </Row>
       <Row id="expense-date" label={t("expense.date")} field="DATE">
@@ -80,8 +111,10 @@ export function ExpenseFields({
             toDate={companyToday()}
             onChange={(spendDate) => set({ spendDate })}
             disabled={disabled}
+            {...spendDate.input}
           />
         </div>
+        {spendDate.note}
         <Mark text={notes.date} />
       </Row>
       {!values.split && (
@@ -93,41 +126,31 @@ export function ExpenseFields({
               onChange={(categoryId) => setLine({ categoryId })}
               categories={categories}
               disabled={disabled}
+              {...category.input}
             />
+            {category.note}
             <Mark text={notes.category} />
           </Row>
-          {values.foreign ? (
+          {foreign ? (
             <>
-              <ForeignSpend
-                values={values}
-                onChange={onChange}
-                companyCurrency={currency}
-                disabled={disabled}
-              />
-              <Mark text={notes.currency} />
+              {foreign}
               <Mark text={notes.total} />
-              <Note text={notes.mismatch} />
+              {mismatch}
               {!disabled && (
                 <SplitButton onClick={() => set({ split: true, lines: [line, NEW_LINE] })} />
               )}
             </>
           ) : (
-            <Row id="expense-total" label={t("expense.total")} field="TOTAL">
-              <Input
-                id="expense-total"
-                inputMode="decimal"
-                required
-                value={line.amount}
-                onChange={(event) => setLine({ amount: event.target.value })}
-                disabled={disabled}
-              />
-              <Mark text={notes.total} />
-              <Note text={paysUpToLimit(line, categories) ? t("expense.totalHint") : null} />
-              <Note text={notes.mismatch} />
-              {!disabled && (
-                <LineActions values={values} currency={currency} onChange={onChange} line={line} />
-              )}
-            </Row>
+            <TotalRow
+              values={values}
+              line={line}
+              onChange={onChange}
+              categories={categories}
+              currency={currency}
+              disabled={disabled}
+              fromReceipt={notes.total}
+              mismatch={mismatch}
+            />
           )}
           {showVat && (
             <VatRow
@@ -156,16 +179,8 @@ export function ExpenseFields({
       </Row>
       {values.split && (
         <section aria-labelledby="expense-lines" className="flex flex-col gap-2">
-          {values.foreign && (
-            <ForeignSpend
-              values={values}
-              onChange={onChange}
-              companyCurrency={currency}
-              disabled={disabled}
-            />
-          )}
-          {values.foreign && <Mark text={notes.currency} />}
-          <Note text={notes.mismatch} />
+          {foreign}
+          {mismatch}
           <div className="flex items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <h2 id="expense-lines" className="text-[15px] font-semibold">
@@ -184,16 +199,15 @@ export function ExpenseFields({
               </Button>
             )}
           </div>
-          <div data-receipt-field="TOTAL">
-            <LinesEditor
-              lines={values.lines}
-              onChange={(lines) => set({ lines })}
-              categories={categories}
-              disabled={disabled}
-              sum={notes.sum}
-              showVat={showVat}
-            />
-          </div>
+          <LinesEditor
+            lines={values.lines}
+            boxNames={lineBoxNames(baseline, values)}
+            onChange={(lines) => set({ lines })}
+            categories={categories}
+            disabled={disabled}
+            sum={notes.sum}
+            showVat={showVat}
+          />
           {!disabled && !values.foreign && (
             <ForeignButton values={values} currency={currency} onChange={onChange} />
           )}
@@ -203,12 +217,9 @@ export function ExpenseFields({
   );
 }
 
-function paysUpToLimit(
-  line: LineValues,
-  categories: readonly ExpenseCategoryPartsFragment[],
-): boolean {
-  const category = categories.find(({ id }) => id === line.categoryId);
-  return category?.limit?.action === "PAY_UP_TO_LIMIT";
+/** What a category limit leaves of a saved expense, from its warnings. */
+export function limitCutText(warnings: ExpensePartsFragment["warnings"]): string | null {
+  return warnings.find(({ code }) => code === "CUT_TO_LIMIT")?.text ?? null;
 }
 
 function VatRow({
@@ -233,22 +244,12 @@ function VatRow({
   );
 }
 
-function LineActions({
-  values,
-  currency,
-  onChange,
-  line,
-}: {
-  values: ExpenseValues;
-  currency: string;
-  onChange: (values: ExpenseValues) => void;
-  line: LineValues;
-}) {
+/** The warning that the receipt has another total, with what to do about it while the expense can change. */
+function MismatchNotice({ text, locked }: { text: string; locked: boolean }) {
   return (
-    <div className="flex flex-wrap gap-2">
-      <SplitButton onClick={() => onChange({ ...values, split: true, lines: [line, NEW_LINE] })} />
-      <ForeignButton values={values} currency={currency} onChange={onChange} />
-    </div>
+    <Notice>
+      {text} {!locked && t("expense.receiptMismatchHint")}
+    </Notice>
   );
 }
 

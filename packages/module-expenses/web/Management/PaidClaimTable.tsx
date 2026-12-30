@@ -2,7 +2,6 @@ import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 
 import { type Money, subtotalsText } from "../expenseText";
 import { t } from "../i18n";
-import { claimCountLabel } from "../tableNotes";
 
 type ClaimLine = {
   id: string;
@@ -37,7 +36,9 @@ export function PaidClaimTable({ claims }: Props) {
         <tfoot>
           <tr>
             <td className="px-3 py-2 font-medium" colSpan={2}>
-              {claimCountLabel(claims)}
+              {claims.length === 1
+                ? t("management.claimsCountOne")
+                : t("management.claimsCount", { count: String(claims.length) })}
             </td>
             <td className="px-3 py-2 text-right font-medium tabular-nums">
               {subtotalsText(claims.map(({ total }) => total))}

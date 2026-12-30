@@ -155,23 +155,6 @@ function londonDay(instant: string): string {
   return calendarDayOf(new Date(instant), "Europe/London");
 }
 
-/**
- * An empty expenses list's text; "every expense is claimed" only to someone who has expenses, and
- * neither to someone acting as the person, who can't see or add unclaimed ones.
- */
-export function emptyExpensesText({
-  showAll,
-  hasExpenses,
-  canRecord,
-}: {
-  showAll: boolean;
-  hasExpenses: boolean;
-  canRecord: boolean;
-}): string {
-  if (!canRecord) return t("expenses.emptyToShow");
-  return !showAll && hasExpenses ? t("expenses.emptyNotClaimed") : t("expenses.empty");
-}
-
 type SaveFailure = { message: string; fields?: readonly { field: string; code: string }[] };
 
 /** Only an invalid date pair calls for marking the empty trip dates. */
@@ -186,6 +169,16 @@ export function saveFailureText(error: SaveFailure | null | undefined): string |
     (error.fields ?? []).flatMap(({ field, code }) => fieldText(field, code)),
   );
   return explained.size > 0 ? [...explained].join(" ") : error.message;
+}
+
+/** What a refused save says of each field, under the field's name in the form. */
+export function fieldFailureTexts({ message, fields }: SaveFailure): Record<string, string> {
+  return Object.fromEntries(
+    (fields ?? []).map(({ field, code }) => [
+      field.replace(/\.original$/, ".amount"),
+      fieldText(field, code)[0] ?? message,
+    ]),
+  );
 }
 
 /** Why a mileage or per diem quote failed: the refused fields the API sends in `fieldErrors`, else the error's message. */

@@ -11,12 +11,13 @@ import {
 } from "../../domain";
 import type { ExpensesDependencies } from "../dependencies";
 import { CLAIM_EXPORT } from "./claimExport";
+import { claimLinesExport } from "./claimLinesExport";
 import { readSupplierCodes } from "./personFields";
 import { readExportClaims } from "./readExportClaims";
 
 type Deps = Pick<ExpensesDependencies, "orm" | "employees" | "records" | "companyCurrency">;
 
-/** Claims as bills for the accounting apps UK companies use, one row per line. */
+/** Claims for accounts, one row per line: as plain rows, and as bills for the apps UK companies use. */
 export function accountingExports(deps: Deps): Record<string, RecordExportRegistration> {
   const settings = settingsRepository(deps.orm);
   const supplierCodes = (ctx: SecurityContext, claims: readonly ExportClaim[]) =>
@@ -38,6 +39,7 @@ export function accountingExports(deps: Deps): Record<string, RecordExportRegist
     },
   });
   return {
+    "expenses.lines": claimLinesExport(deps),
     "expenses.sage_50": bills("Sage 50", async (ctx, claims) => {
       const codes = await settings.readExports();
       return sage50Bills(

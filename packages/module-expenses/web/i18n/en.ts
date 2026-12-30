@@ -1,5 +1,6 @@
 import { agentEn } from "./agentCopy";
 import { categoryLimitCopy } from "./categoryLimitCopy";
+import { expensePageCopy } from "./expensePageCopy";
 import { exportsCopy } from "./exportsCopy";
 import { mileageDistanceCopy } from "./mileageDistanceCopy";
 import { newExpenseCopy } from "./newExpenseCopy";
@@ -17,6 +18,7 @@ export const expensesEn = {
   ...ratesSettingsCopy,
   ...mileageDistanceCopy,
   ...newExpenseCopy,
+  ...expensePageCopy,
   "nav.expenses": "Expenses",
   "expenses.title": "Expenses",
   "expenses.subtitle": "What you spent, and the claims you sent to be paid back.",
@@ -24,7 +26,7 @@ export const expensesEn = {
   "expenses.tab.claims": "My claims",
   "expenses.tab.everyones-claims": "Everyone’s claims",
   "expenses.tab.everyones-expenses": "Everyone’s expenses",
-  "expenses.view.notClaimed": "Not claimed · {count}",
+  "expenses.view.notClaimed": "Not claimed",
   "expenses.view.all": "All",
   "expenses.unclaimedPrivate":
     "Expenses that were never in a claim are private. Only the person who spent the money can see or add them.",
@@ -39,14 +41,11 @@ export const expensesEn = {
   "expenses.column.status": "Status",
   "expenses.column.total": "Total",
   "expenses.column.expenses": "Expenses",
-  "expenses.column.submitted": "Submitted",
   "expenses.count": "{count} expenses",
   "expenses.countOne": "1 expense",
-  "expenses.claimCount": "{count} claims",
-  "expenses.claimCountOne": "1 claim",
   "expenses.empty": "No expenses yet. Add one with New expense.",
   "expenses.emptyToShow": "No expenses to show.",
-  "expenses.emptyNotClaimed": "Every expense is claimed.",
+  "expenses.emptyNotClaimed": "No expenses to claim. Add one with New expense.",
   "expenses.claimsEmpty": "No claims yet. Select expenses and choose Claim.",
   "expenses.loadFailed": "Expenses couldn’t load.",
   "expenses.namesFailed": "Names couldn’t load.",
@@ -86,9 +85,9 @@ export const expensesEn = {
   "expense.deleteTitle": "Delete this expense?",
   "expense.deleteHint": "It goes with its receipts. You can’t undo this.",
   "expense.deleteCancel": "Cancel",
-  "expense.save": "Save",
-  "expense.saved": "Expense saved",
   "expense.saveFailed": "The expense couldn’t be saved. {message}",
+  "expense.changeLost": "Your last change to {name} wasn’t saved. {message}",
+  "expense.openAgain": "Open",
   "expense.merchant": "Merchant",
   "expense.date": "Date",
   "expense.pickDate": "Pick a date",
@@ -227,10 +226,8 @@ export const expensesEn = {
   "expenses.claimStatus.PAID": "Paid",
   "management.subtitle": "Everyone’s claims and expenses: pay them and export them.",
   "management.view.toPay": "To pay",
-  "management.view.toPayCount": "To pay · {count}",
   "management.view.all": "All",
   "management.view.paid": "Paid",
-  "management.column.approvedBy": "Approved by",
   "management.column.paidTo": "Paid to",
   "management.column.employee": "Employee",
   "management.column.paid": "Paid",
@@ -256,7 +253,6 @@ export const expensesEn = {
   "management.markedPaidOne": "1 claim marked paid",
   "management.cancel": "Cancel",
   "management.close": "Close",
-  "management.clear": "Clear",
   "management.undo": "Undo paid",
   "management.undoTitle": "Undo paid for {claim}",
   "management.why": "Why",
@@ -271,15 +267,11 @@ export const expensesEn = {
   "management.sentBack": "Expenses sent back",
   "management.emptyToPay": "Nothing to pay.",
   "management.emptyClaims": "No claims.",
-  "management.emptyFiltered": "No claims match these filters.",
   "management.emptyExpenses": "No claimed expenses.",
   "management.claimsCount": "{count} claims",
   "management.claimsCountOne": "1 claim",
   "management.missingBank":
     "{name} has no bank details. Choose another method, or ask them to add an account.",
-  "management.filter.labels": "Label",
-  "management.filter.person": "Find a person",
-  "management.filter.removePerson": "Remove {name}",
   "removal.checking": "Checking whether {firstName} still waits for money…",
   "removal.unpaid.one":
     "{firstName} has 1 claim that isn’t paid yet. Settle it first, or it is deleted unpaid.",

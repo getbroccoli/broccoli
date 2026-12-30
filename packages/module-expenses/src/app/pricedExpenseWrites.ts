@@ -96,7 +96,7 @@ export function pricedExpenseWrites({
         const repository = expenseRepository(tx);
         const before = await repository.linesOf([expense.id]);
         await repository.replace(expense.id, fields);
-        if (expense.shared === "true") await appendChanges(tx, ctx, expense, fields, before);
+        await appendChanges(tx, ctx, expense, fields, before);
         return { id: expense.id, lineCount: fields.lines.length };
       });
       logger.info({ expenseId: saved.id, lineCount: saved.lineCount, kind }, "Changed an expense");

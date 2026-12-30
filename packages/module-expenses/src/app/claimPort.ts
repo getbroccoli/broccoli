@@ -1,194 +1,106 @@
 import { parseUuid } from "@getbroccoli/sdk";
-import {
-  afterKeyset,
-  and,
-  type Connection,
-  keysetOrder,
-  keysetText,
-  nullsLast,
-  type Orm,
-  orderByKeyset,
-  ormOf,
-  paginate,
-  sql,
-} from "@getbroccoli/sdk/db";
+import type { Orm } from "@getbroccoli/sdk/db";
 import { dateInLondon } from "@getbroccoli/sdk/dates";
 import { moneyJson } from "@getbroccoli/sdk/money";
-import type {
-  FieldDescription,
-  PortRecord,
-  RecordCondition,
-  RecordListArgs,
-  RecordPort,
+import {
+  countRecordGroups,
+  countRecords,
+  type FieldDescription,
+  listRecords,
+  type PortRecord,
+  type RecordListSource,
+  type RecordPort,
 } from "@getbroccoli/sdk/records";
-import { inRecordScope, isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
-import { z } from "zod";
+import { isInRecordScope } from "@getbroccoli/sdk/security";
 
 import {
-  CLAIM_SORT_TIME,
-  claimConditionWhere,
+  claimApproverSql,
   claimRepository,
-  claimWhere,
+  claimSubmittedDaySql,
+  claimTitleSql,
   expenseClaims,
-  type ClaimFilter,
   type StoredClaim,
 } from "../db";
 import { claimDisplayTitle } from "../domain";
 import { CLAIM } from "./claimRecordType";
 
-/** Claims as a record list, so core can export one row per claim. Grouping stays off. */
+/** Claims as a record list, which the claims screens draw and core exports one row per claim. */
 export function claimPort(orm: Orm): RecordPort {
+  const source: RecordListSource<typeof expenseClaims> = {
+    db: orm,
+    table: expenseClaims,
+    id: expenseClaims.id,
+    title: claimTitleSql(),
+    titleField: "title",
+    scope: { object: CLAIM, subject: expenseClaims.employeeId },
+    fields: [...CLAIM_FIELDS, SUBMITTED_AT],
+    columns: {
+      employee: expenseClaims.employeeId,
+      status: expenseClaims.status,
+      paidOn: expenseClaims.paidOn,
+      paymentMethod: expenseClaims.paymentMethod,
+      [SUBMITTED_AT.name]: expenseClaims.submittedAt,
+    },
+    money: { total: { minor: expenseClaims.totalMinor, currency: expenseClaims.totalCurrency } },
+    expressions: {
+      title: claimTitleSql(),
+      approver: claimApproverSql(),
+      submitted: claimSubmittedDaySql(),
+    },
+    toRecord: claimRecord,
+  };
   return {
     label: "Claim",
     labelPlural: "Claims",
     title: "title",
     fields: CLAIM_FIELDS,
-    list: (ctx, args) => listReadable(orm, ctx, args),
-    read: (ctx, ids) => readReadable(orm, ctx, ids),
+    list: async (ctx, { order = NEWEST_FIRST, ...args }) => {
+      const page = await listRecords(ctx, { ...args, order }, source);
+      const approvals = await claimRepository(orm).approvalsOf(
+        page.edges.map(({ node }) => node.id),
+      );
+      return {
+        ...page,
+        edges: page.edges.map(({ cursor, node }) => ({
+          cursor,
+          node: withApprover(node, approvals.get(node.id)?.employeeId),
+        })),
+      };
+    },
+    count: (ctx, args) => countRecords(ctx, args, source),
+    groups: (ctx, args) => countRecordGroups(ctx, args, source),
+    read: async (ctx, ids, tx) => {
+      const scope = await ctx.recordScope(CLAIM, "read");
+      if (scope === "none") return new Map();
+      const repository = claimRepository(tx ?? orm);
+      const found = await repository.findByIds(ids.flatMap((id) => parseUuid(id) ?? []));
+      const readable = found.filter(({ employeeId }) => isInRecordScope(scope, employeeId));
+      const approvals = await repository.approvalsOf(readable.map(({ id }) => id));
+      return new Map(
+        readable.map((claim) => [
+          claim.id,
+          withApprover(
+            claimRecord(claim, claimDisplayTitle(claim.title, claim.submittedAt)),
+            approvals.get(claim.id)?.employeeId,
+          ),
+        ]),
+      );
+    },
   };
 }
 
-const SUBMITTED = "submitted";
-const PAID_ON = "paidOn";
+/** Only for the order: `submitted` holds a day, so the claims of one day would sort by title. */
+const SUBMITTED_AT: FieldDescription = {
+  name: "submittedAt",
+  label: "Submitted at",
+  kind: "datetime",
+  sortable: true,
+};
 
-async function listReadable(
-  orm: Orm,
-  ctx: SecurityContext,
-  args: RecordListArgs,
-): Promise<Connection<PortRecord>> {
-  const scope = await ctx.recordScope(CLAIM, "read");
-  if (scope === "none") return { edges: [], pageInfo: { hasNextPage: false, endCursor: null } };
-  const filter = portFilterOf(args, inRecordScope(scope, expenseClaims.employeeId));
-  if (args.order?.field === PAID_ON) return listByPaidOn(orm, filter, args);
-  return listBySubmitted(orm, filter, args);
-}
+const NEWEST_FIRST = { field: SUBMITTED_AT.name, direction: "DESC" } as const;
 
-/** Submitted and paid-on cursors have different shapes, so each order pages on its own. */
-function listBySubmitted(orm: Orm, filter: ClaimFilter, args: RecordListArgs) {
-  return paginate(
-    {
-      first: args.first,
-      after: args.after,
-      orderBy: args.order && { field: SUBMITTED, direction: args.order.direction },
-    },
-    {
-      order: { field: SUBMITTED, direction: "DESC" },
-      keysetValues: { [SUBMITTED]: z.tuple([z.coerce.date(), z.uuid()]) },
-      fetch: ({ order, after, limit }) =>
-        fetchSubmitted(orm, filter, args.filter ?? [], order.direction, after, limit),
-    },
-  );
-}
-
-function listByPaidOn(orm: Orm, filter: ClaimFilter, args: RecordListArgs) {
-  return paginate(
-    {
-      first: args.first,
-      after: args.after,
-      orderBy: { field: PAID_ON, direction: args.order?.direction ?? "ASC" },
-    },
-    {
-      order: { field: PAID_ON, direction: "DESC" },
-      keysetValues: { [PAID_ON]: z.tuple([z.boolean(), keysetText, z.uuid()]) },
-      fetch: ({ order, after, limit }) =>
-        fetchPaid(orm, filter, args.filter ?? [], order.direction, after, limit),
-    },
-  );
-}
-
-async function readReadable(
-  orm: Orm,
-  ctx: SecurityContext,
-  ids: readonly string[],
-): Promise<Map<string, PortRecord>> {
-  const scope = await ctx.recordScope(CLAIM, "read");
-  if (scope === "none") return new Map();
-  const rows = await claimRepository(orm).findByIds(ids.flatMap((id) => parseUuid(id) ?? []));
-  return new Map(
-    rows
-      .filter((row) => isInRecordScope(scope, row.employeeId))
-      .map((row) => [row.id, portRecord(row)]),
-  );
-}
-
-async function fetchSubmitted(
-  orm: Orm,
-  filter: ClaimFilter,
-  conditions: readonly RecordCondition[],
-  direction: "ASC" | "DESC",
-  after: readonly unknown[] | null,
-  limit: number,
-) {
-  const rows = await readRows(
-    orm,
-    filter,
-    conditions,
-    keysetOrder(
-      [{ expression: CLAIM_SORT_TIME, descending: direction === "DESC" }],
-      sql`${expenseClaims.id}`,
-      false,
-    ),
-    after,
-    limit,
-  );
-  return rows.map((row) => ({ node: portRecord(row), values: submittedKey(row) }));
-}
-
-async function fetchPaid(
-  orm: Orm,
-  filter: ClaimFilter,
-  conditions: readonly RecordCondition[],
-  direction: "ASC" | "DESC",
-  after: readonly unknown[] | null,
-  limit: number,
-) {
-  const rows = await readRows(
-    orm,
-    filter,
-    conditions,
-    keysetOrder(
-      nullsLast(sql`${expenseClaims.paidOn}::text`, direction === "DESC"),
-      sql`${expenseClaims.id}`,
-      false,
-    ),
-    after,
-    limit,
-  );
-  return rows.map((row) => ({ node: portRecord(row), values: paidOnKey(row) }));
-}
-
-async function readRows(
-  orm: Orm,
-  filter: ClaimFilter,
-  conditions: readonly RecordCondition[],
-  keyset: ReturnType<typeof keysetOrder>,
-  after: readonly unknown[] | null,
-  limit: number,
-) {
-  return ormOf(orm)
-    .select()
-    .from(expenseClaims)
-    .where(
-      and(
-        claimWhere(filter),
-        claimConditionWhere(conditions),
-        after ? afterKeyset(keyset, after) : undefined,
-      ),
-    )
-    .orderBy(...orderByKeyset(keyset))
-    .limit(limit);
-}
-
-function submittedKey(row: StoredClaim): [Date, string] {
-  return [row.submittedAt, row.id];
-}
-
-function paidOnKey(row: StoredClaim): [boolean, string, string] {
-  return [row.paidOn === null, row.paidOn ?? "", row.id];
-}
-
-function portRecord(claim: StoredClaim): PortRecord {
-  const title = claimDisplayTitle(claim.title, claim.submittedAt);
+/** A row as its record, without who approved it, which its expenses hold. */
+function claimRecord(claim: StoredClaim, title: string): PortRecord {
   return {
     id: claim.id,
     title,
@@ -205,20 +117,21 @@ function portRecord(claim: StoredClaim): PortRecord {
   };
 }
 
-/** Scope, title search and labels. Field conditions are applied beside this filter. */
-function portFilterOf(args: RecordListArgs, readable: ClaimFilter["readable"]): ClaimFilter {
-  const filter: ClaimFilter = {
-    readable,
-    titleContains: args.titleContains ?? null,
-    searchWords: args.search?.split(/\s+/).filter(Boolean) ?? [],
-    labels: args.labels,
-  };
-  return filter;
+function withApprover(record: PortRecord, approver: string | null = null): PortRecord {
+  return { ...record, values: { ...record.values, approver } };
 }
 
 const CLAIM_FIELDS: FieldDescription[] = [
-  { name: "title", label: "Claim", kind: "text", filterable: true, searchable: true },
-  { name: "employee", label: "Employee", kind: "person", filterable: true },
+  {
+    name: "title",
+    label: "Claim",
+    kind: "text",
+    filterable: true,
+    searchable: true,
+    sortable: true,
+  },
+  { name: "employee", label: "Employee", kind: "person", filterable: true, groupable: true },
+  { name: "approver", label: "Approved by", kind: "person", filterable: true },
   { name: "submitted", label: "Submitted", kind: "date", filterable: true, sortable: true },
   {
     name: "status",
@@ -233,6 +146,8 @@ const CLAIM_FIELDS: FieldDescription[] = [
     ],
     required: true,
     filterable: true,
+    sortable: true,
+    groupable: true,
   },
   { name: "paidOn", label: "Paid date", kind: "date", filterable: true, sortable: true },
   {
@@ -245,7 +160,8 @@ const CLAIM_FIELDS: FieldDescription[] = [
       { id: "other", label: "Other" },
     ],
     filterable: true,
+    groupable: true,
   },
   { name: "paymentReference", label: "Payment reference", kind: "text" },
-  { name: "total", label: "Total", kind: "money", currency: "company" },
+  { name: "total", label: "Total", kind: "money", currency: "company", sortable: true },
 ];

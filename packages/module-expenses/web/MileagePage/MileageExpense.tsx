@@ -1,23 +1,15 @@
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { useViewer } from "@getbroccoli/web-sdk/people";
-import { DiscardPrompt } from "@getbroccoli/web-sdk/ui";
-import { useState } from "react";
-import { toast } from "sonner";
 
-import {
-  type ExpensePartsFragment,
-  MyExpensesDocument,
-  UpdateMileageDocument,
-} from "../__generated__/graphql";
-import { ExpenseActions } from "../ExpensePage/ExpenseActions";
-import { ExpenseClaimState } from "../ExpensePage/ExpenseClaimState";
+import { type ExpensePartsFragment, UpdateMileageDocument } from "../__generated__/graphql";
+import { AutosavedExpense } from "../ExpensePage/AutosavedExpense";
 import { isClaimable, lockedReason } from "../ExpensePage/lockedReason";
-import { failureText } from "../failureText";
 import { t } from "../i18n";
-import { useClosedPageFailure } from "../useClosedPageFailure";
+import { useAutosave } from "../useAutosave";
 
+import { mileageAutosave } from "./mileageAutosave";
 import { MileageScreen } from "./MileageScreen";
-import { mileageInput, mileageValuesOf } from "./mileageValues";
+import { mileageInput, type MileageValues, mileageValuesOf } from "./mileageValues";
 
 type Props = {
   expense: ExpensePartsFragment & {
@@ -25,45 +17,52 @@ type Props = {
   };
 };
 
-/** A saved mileage journey: changed while it is not claimed or rejected, then deleted or claimed. */
+/** A saved mileage journey: its changes save by themselves until it is claimed; then deleted or claimed. */
 export function MileageExpense({ expense }: Props) {
-  const [dirty, setDirty] = useState(false);
-  const reportIfClosed = useClosedPageFailure();
-  const [update, { loading, error, payloadError }] = usePayloadMutation(UpdateMileageDocument, {
-    refetch: [MyExpensesDocument],
+  const [update] = usePayloadMutation(UpdateMileageDocument);
+  const locked = lockedReason(expense, useViewer().employee?.id);
+  const autosave = useAutosave({
+    expense,
+    stored: storedJourney(expense),
+    rules: mileageAutosave,
+    locked: !!locked,
+    save: async (values) => {
+      const input = { id: expense.id, ...mileageInput(values) };
+      const { expense: saved } = await update({ variables: { input } });
+      return saved?.mileage ? storedJourney({ ...saved, mileage: saved.mileage }) : values;
+    },
   });
-  const claimable = isClaimable(expense);
-  const viewer = useViewer();
-  const initial = mileageValuesOf({ ...expense, spendDate: expense.spendDate ?? "" });
 
   return (
-    <>
-      <DiscardPrompt unsaved={dirty} saving={loading} />
+    <AutosavedExpense
+      expense={expense}
+      title={mileageTitle(autosave.values)}
+      locked={locked}
+      autosave={autosave}
+    >
       <MileageScreen
-        key={JSON.stringify(initial)}
-        initial={initial}
+        values={autosave.values}
+        onChange={autosave.change}
+        disabled={!!locked}
         expenseId={expense.id}
-        claimed={!claimable}
-        lockedReason={lockedReason(expense, viewer.employee?.id)}
-        state={<ExpenseClaimState expense={expense} />}
+        claimed={!isClaimable(expense)}
         stored={expense.lines}
         storedTotal={expense.total}
-        saving={loading}
         warnings={expense.warnings}
-        failure={failureText({ payloadError, error })}
-        onDirtyChange={setDirty}
-        onSave={async (values) => {
-          try {
-            await update({ variables: { input: { id: expense.id, ...mileageInput(values) } } });
-            setDirty(false);
-            toast(t("expense.saved"));
-          } catch (failure) {
-            // The form shows the failure while it is open.
-            reportIfClosed(failure);
-          }
-        }}
-        actions={claimable && <ExpenseActions expense={expense} claimBlocked={dirty} />}
-      />
-    </>
+      >
+        {locked && <p className="text-sm text-muted-foreground">{locked}</p>}
+      </MileageScreen>
+    </AutosavedExpense>
   );
+}
+
+function storedJourney(expense: Props["expense"]): MileageValues {
+  return mileageValuesOf({ ...expense, spendDate: expense.spendDate ?? "" });
+}
+
+function mileageTitle(values: MileageValues): string {
+  const origin = values.origin.trim();
+  const destination = values.destination.trim();
+  if (origin === "" || destination === "") return t("mileage.new");
+  return t("mileage.route", { origin, destination });
 }

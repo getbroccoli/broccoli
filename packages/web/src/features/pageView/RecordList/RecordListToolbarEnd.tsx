@@ -22,7 +22,7 @@ export function RecordListToolbarEnd({ list, sorts }: Props) {
               : undefined,
           }))}
           value={query.group?.name}
-          onChange={(group) => changeSearch({ group, folded: undefined })}
+          onChange={(group) => changeSearch({ group: group ?? query.noGroup, folded: undefined })}
         />
       )}
       {sorts && (

@@ -1,6 +1,6 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
 import { useViewer } from "@getbroccoli/web-sdk/people";
-import { Link, useNavigate, useSearch } from "@getbroccoli/web-sdk/router";
+import { Link, useSearch } from "@getbroccoli/web-sdk/router";
 import { Tabs, TabsList, TabsTab } from "@getbroccoli/web-sdk/ui";
 
 import { ExpenseFormDocument } from "../__generated__/graphql";
@@ -15,7 +15,6 @@ import { t } from "../i18n";
 import { keepTabInSight, showFocusedTab } from "../keepTabInSight";
 import { ClaimedExpenses } from "../Management/ClaimedExpenses";
 import { EveryonesClaims } from "../Management/EveryonesClaims";
-import { claimFiltersOf } from "../managementSearch";
 
 import { MyClaims } from "./MyClaims";
 import { MyExpenses } from "./MyExpenses";
@@ -30,20 +29,15 @@ export function ExpensesPage() {
   // Read again: the router keeps a value the route's own reading dropped.
   const asked = expensesSearch(useSearch({ from: "/_authenticated/expenses" }));
   const search = allowedSearch(asked, canPay);
-  const navigate = useNavigate({ from: "/expenses" });
   const { data: form } = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
   const tab = search.tab ?? "expenses";
   const isEveryones = isEveryonesTab(tab);
-  /** The address of a tab; the filters stay between everyone's two. */
-  const searchOf = (next: (typeof tabs)[number]): ExpensesSearch => ({
-    ...(next === "expenses" ? {} : { tab: next }),
-    ...(isEveryonesTab(next) ? claimFiltersOf(search) : {}),
-  });
-  const tabs = canPay ? [...OWN_TABS, ...EVERYONES_TABS] : OWN_TABS;
-  const page = {
-    after: search.after,
-    onAfter: (after: string | undefined) => void navigate({ search: { ...search, after } }),
+  /** The address of a tab: the open one keeps its list as it is, another opens afresh. */
+  const searchOf = (next: (typeof tabs)[number]): ExpensesSearch => {
+    if (next === tab) return search;
+    return next === "expenses" ? {} : { tab: next };
   };
+  const tabs = canPay ? [...OWN_TABS, ...EVERYONES_TABS] : OWN_TABS;
 
   return (
     <>
@@ -88,23 +82,10 @@ export function ExpensesPage() {
         </div>
       </Tabs>
       {!isEveryones && <OwnTotals />}
-      {tab === "everyones-claims" && (
-        <EveryonesClaims
-          search={search}
-          onSearch={(next) => void navigate({ search: { ...next, tab } })}
-        />
-      )}
-      {tab === "everyones-expenses" && <ClaimedExpenses {...page} />}
-      {tab === "claims" && <MyClaims {...page} />}
-      {tab === "expenses" && (
-        <MyExpenses
-          // Picked expenses belong to the page they were picked on.
-          key={search.after}
-          canRecord={form?.canRecordExpenses !== false}
-          showAll={search.view === "all"}
-          {...page}
-        />
-      )}
+      {tab === "everyones-claims" && <EveryonesClaims />}
+      {tab === "everyones-expenses" && <ClaimedExpenses />}
+      {tab === "claims" && <MyClaims />}
+      {tab === "expenses" && <MyExpenses canRecord={form?.canRecordExpenses !== false} />}
     </>
   );
 }

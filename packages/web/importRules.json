@@ -5,6 +5,7 @@
     "src/main": [
       "src/apollo",
       "src/features/appPages",
+      "src/features/pageView",
       "src/features/recordImport",
       "src/features/tasks",
       "src/modulePackages",

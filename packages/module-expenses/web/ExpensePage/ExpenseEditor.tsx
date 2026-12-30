@@ -1,17 +1,17 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
-import { Button, Skeleton } from "@getbroccoli/web-sdk/ui";
+import { Skeleton } from "@getbroccoli/web-sdk/ui";
 import { type FormEvent, useEffect, useState } from "react";
 
 import {
   ExpenseFormDocument,
   type ExpensePartsFragment,
   type ExpenseReceiptField,
-  type ExpenseReceiptHighlightField,
 } from "../__generated__/graphql";
 import type { Money } from "../expenseText";
 import { t } from "../i18n";
 
-import { ExpenseFields } from "./ExpenseFields";
+import { ExpenseFields, limitCutText } from "./ExpenseFields";
+import type { ReceiptBoxName } from "./receiptBoxes";
 import { receiptBoxFieldsHeld } from "./receiptMarks";
 import {
   type ExpenseValues,
@@ -34,18 +34,18 @@ type Props = {
   /** Told whether the fields differ from `initial`, such as to hold Claim back. */
   onDirtyChange?: (dirty: boolean) => void;
   /** Told which receipt boxes still fit the fields, so a corrected value loses its box. */
-  onBoxFieldsChange?: (fields: readonly ExpenseReceiptHighlightField[]) => void;
+  onBoxFieldsChange?: (fields: readonly ReceiptBoxName[]) => void;
   /** Fields the last reading wrote. Empty on a hand entry. */
   marks?: readonly ExpenseReceiptField[];
   /** The receipt's own total, when a reading stored one. */
   receiptTotal?: Money | null;
   /** The saved expense's warnings: a limit's cut shows here until something changes. */
   warnings?: ExpensePartsFragment["warnings"];
-  /** Names the form for buttons outside it, such as a dialog's footer; its own Save then hides. */
-  formId?: string;
+  /** Names the form for the button that saves it, in the dialog's footer. */
+  formId: string;
 };
 
-/** An expense's fields with Save, which shows once something changed. A refetch keeps what was typed. */
+/** An expense's fields in a dialog, saved by the dialog's button. A refetch keeps what was typed. */
 export function ExpenseEditor({
   initial,
   currency,
@@ -83,9 +83,7 @@ export function ExpenseEditor({
   }, [dirty, onDirtyChange]);
   const boxFields = receiptBoxFieldsHeld(initial, values, marks).join();
   useEffect(() => {
-    onBoxFieldsChange?.(
-      boxFields === "" ? [] : (boxFields.split(",") as ExpenseReceiptHighlightField[]),
-    );
+    onBoxFieldsChange?.(boxFields === "" ? [] : (boxFields.split(",") as ReceiptBoxName[]));
   }, [boxFields, onBoxFieldsChange]);
 
   if (!data) return <Skeleton className="h-[320px] rounded-xl" />;
@@ -114,7 +112,8 @@ export function ExpenseEditor({
         onChange={change}
         categories={data.expenseCategories}
         currency={currency ?? data.expenseCurrency}
-        disabled={!!lockedReason || saving}
+        locked={!!lockedReason}
+        saving={saving}
         showVat={data.expenseSettings.vatRegistered}
       />
       {lockedReason && <p className="text-sm text-muted-foreground">{lockedReason}</p>}
@@ -123,31 +122,8 @@ export function ExpenseEditor({
           {t("expense.saveFailed", { message: failure })}
         </p>
       )}
-      {!lockedReason && dirty && !formId && (
-        <div className="flex justify-end gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={saving}
-            onClick={() => {
-              setTouched(new Set());
-              setValues(initial);
-              onDirtyChange?.(false);
-            }}
-          >
-            {t("settings.expenses.cancel")}
-          </Button>
-          <Button type="submit" disabled={saving}>
-            {t("expense.save")}
-          </Button>
-        </div>
-      )}
     </form>
   );
-}
-
-function limitCutText(warnings: ExpensePartsFragment["warnings"]): string | null {
-  return warnings.find(({ code }) => code === "CUT_TO_LIMIT")?.text ?? null;
 }
 
 function addTouched(

@@ -24,6 +24,13 @@ export interface ReceiptHighlight {
   box: [number, number, number, number];
 }
 
+/** Where one of the receipt's items is printed. `item` is its index in `items`, from 0. */
+export interface ReceiptItemHighlight {
+  item: number;
+  page: number;
+  box: [number, number, number, number];
+}
+
 /** What Broccoli AI read from one receipt: every field is present, unread ones say why. */
 export interface ReceiptReading {
   merchant: ReceiptField;
@@ -41,6 +48,8 @@ export interface ReceiptReading {
   items: ReceiptItems;
   /** Where some values are printed, when the reading found them. */
   highlights?: ReceiptHighlight[];
+  /** Where some items are printed, when the reading found them. */
+  itemHighlights?: ReceiptItemHighlight[];
 }
 
 /** Why receipt reading produced no reading. */

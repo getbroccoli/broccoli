@@ -10,6 +10,7 @@ import {
   type StoredExpense,
 } from "../db";
 
+import { announceExpense } from "./announceChange";
 import type { ExpensesDependencies } from "./dependencies";
 import {
   EXPENSE,
@@ -97,6 +98,7 @@ async function syncLocked(
     expense.employeeId,
     expenseRecordValue(expense.shared),
   );
+  announceExpense(tx, expense.id);
   if (input.removed) {
     await removeScan(tx, expense, input.attachmentId);
     return false;

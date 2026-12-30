@@ -3,6 +3,9 @@ import { divideHalfAway } from "@getbroccoli/sdk/money";
 
 import { sum } from "./sum";
 
+/** Where a foreign amount's rate came from. Stored the same way as the expense. */
+export type ForeignRateSource = "ecb_daily" | "entered_rate" | "card_statement";
+
 /**
  * What a card charged, shared over a receipt's lines by their foreign amounts. Each line rounds
  * alone and gets at least a penny; pennies left over go to or come from the largest line, so the

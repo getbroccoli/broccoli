@@ -1,21 +1,21 @@
-import type { ComponentRenderProps } from "@json-render/react";
 import { isFieldShown } from "@getbroccoli/sdk/customFields";
-import type { RecordListProps } from "@getbroccoli/web-sdk/pages";
 import { cn, type DataTableColumn } from "@getbroccoli/web-sdk/ui";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { RecordLabelPicker } from "@/features/labels";
 
 import { EditableCell } from "./EditableCell";
 import { FieldValue } from "../FieldValue";
 import { CELL_EDIT_KINDS, type ListField } from "../listField";
+import type { RowCells } from "./ownCells";
 import { PickButton } from "./PickButton";
 import type { ListRow } from "./RecordListRows";
 import type { RowPick } from "./rowControls";
 import { RowLink } from "./RowLink";
 import type { LinkedLabels } from "../useLinkedLabels";
 
-type RenderProps = ComponentRenderProps<RecordListProps>;
+/** How a list saves the cells changed in place. */
+export type CellEdit = Pick<ComponentProps<typeof EditableCell>, "on" | "emit">;
 
 /** Columns for a record list, including any in-place editors and its separate check field. */
 export function recordListColumns({
@@ -23,26 +23,30 @@ export function recordListColumns({
   main,
   pick,
   check,
-  changeEvent,
+  cellEdit,
+  cells,
   titleField,
   highlight,
-  element,
+  recordType,
   labels,
 }: {
   fields: ListField[];
   main: boolean;
   pick?: RowPick;
   check?: (row: ListRow) => ReactNode;
-  changeEvent: ReturnType<RenderProps["on"]>;
+  cellEdit?: CellEdit;
+  cells?: RowCells;
   titleField?: string | null;
   highlight?: string;
-  element: RenderProps["element"];
+  recordType: string;
   labels: LinkedLabels;
 }): DataTableColumn<ListRow>[] {
   const fieldColumns: DataTableColumn<ListRow>[] = fields.map((field: ListField, index) => ({
     id: field.name,
     header: field.label,
     sortKey: main && field.sortable ? field.name : undefined,
+    // The first column starts every row, beside its checkbox, so money there stays on the left.
+    className: field.kind === "MONEY" && index > 0 ? "text-right tabular-nums" : undefined,
     cell: (row) => {
       // The first cell of a list that picks rows stays the keyboard's way to pick one.
       const pickable = !(index === 0 && pick);
@@ -51,29 +55,29 @@ export function recordListColumns({
       if (pickable && !shown) return null;
       // Labels change through their own save, which checks the record's update right rather than a
       // field's, so a list whose cells save at all shows them as the button that opens their picker.
-      if (field.kind === "LABELS" && pickable && changeEvent.bound && row.canUpdate) {
-        return labelsCellOf(row, field, element.props.recordType);
+      if (field.kind === "LABELS" && pickable && cellEdit && row.canUpdate) {
+        return labelsCellOf(row, field, recordType);
       }
       const editable =
         pickable &&
-        changeEvent.bound &&
         CELL_EDIT_KINDS.has(field.kind) &&
         field.name !== titleField &&
         row.editableFields?.includes(field.name);
-      if (editable) {
+      if (cellEdit && editable) {
         return (
           <EditableCell
             field={field}
-            recordType={element.props.recordType}
+            recordType={recordType}
             recordId={row.id}
             value={row.values[field.name]}
             labels={labels}
-            on={element.on}
-            emit={changeEvent.emit}
+            {...cellEdit}
           />
         );
       }
-      const value = shown ? fieldValueOf(field, row, labels, titleField, highlight) : null;
+      const value =
+        cells?.[field.name]?.(row.id) ??
+        (shown ? fieldValueOf(field, row, labels, titleField, highlight) : null);
       if (!pick) return value;
       if (index > 0) return field.name === titleField ? titleLinkOf(value, row, pick) : value;
       // Keyboard users pick a row through its first cell; a click anywhere in the row picks it too.

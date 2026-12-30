@@ -1,32 +1,38 @@
 import { randomUUID } from "node:crypto";
 
 import type { BankAccounts } from "@getbroccoli/sdk/bankAccounts";
-import type { BeforeCommitHandler, Orm } from "@getbroccoli/sdk/db";
+import type { Orm } from "@getbroccoli/sdk/db";
 import { parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { DrivingDistances } from "@getbroccoli/sdk/drivingDistances";
+import type { PublishedEvent } from "@getbroccoli/sdk/events";
 import type { Files } from "@getbroccoli/sdk/files";
 import type { Notice, Notifications } from "@getbroccoli/sdk/notifications";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 import {
   approvalService,
   createExchangeRatesService,
   createLogger,
+  createRecordPortService,
   customFieldsService,
   employeeRecordType,
   employeesHandle,
   processService,
+  readableChanges,
   recordCustomFields,
+  recordExportDependencies,
   recordsHandle,
   registeredProfiles,
   signedIn,
   taskService,
   transactWithApprovals,
   type TestSeed,
+  withLabels,
 } from "@getbroccoli/api/testing";
 
 import {
   accountingExports,
+  CLAIM_RECORD_TYPE,
   createCategoryService,
-  createClaimLineExport,
   createClaimService,
   createExpenseCheckService,
   createExpenseService,
@@ -39,8 +45,7 @@ import {
   EXPENSE_RECORD_TYPE,
   expensesRecordTypes,
   createSameReceiptService,
-  finishClaimApprovals,
-  moveClaimsToNewManager,
+  finishBeforeCommit,
   paymentExports,
   PERSON_FIELDS,
 } from "../../src/app";
@@ -68,6 +73,7 @@ export function expensesServices(
   { files = noReceiptReading, currency = "GBP" }: { files?: Files; currency?: string } = {},
 ) {
   const notices: Notice[] = [];
+  const published: PublishedEvent[] = [];
   const notifications: Notifications = {
     trusted: () => ({
       notify: (notice) => {
@@ -81,9 +87,10 @@ export function expensesServices(
   };
   const recordTypes = { ...expensesRecordTypes(orm), employee: employeeRecordType(orm) };
   const today = todayInLondon;
-  const transact = transactWithApprovals(orm, { today, recordTypes }, (tx, events) =>
-    followClaims(tx, events),
-  );
+  const transact = transactWithApprovals(orm, { today, recordTypes }, (tx, events) => {
+    published.push(...events);
+    return finishBeforeCommit(deps)(tx, events);
+  });
   const processes = processService(orm, { today, transact, recordTypes });
   const tasks = taskService(orm, {
     transact,
@@ -113,10 +120,6 @@ export function expensesServices(
       fetchDailyRates: () => Promise.resolve(null),
     }),
   };
-  const followClaims: BeforeCommitHandler = async (tx, events) => {
-    await finishClaimApprovals(deps)(tx, events);
-    await moveClaimsToNewManager(deps)(tx, events);
-  };
   const sameReceipts = createSameReceiptService(deps);
   const checks = createExpenseCheckService({
     ...deps,
@@ -142,15 +145,64 @@ export function expensesServices(
     categories: createCategoryService(deps),
     expenses: createExpenseService(deps),
     claims,
-    lines: createClaimLineExport(deps),
     recordExports: { ...accountingExports(deps), ...paymentExports(deps) },
     claimLines: createExpensesHandle(deps),
     customFields,
     payouts: createPayoutService(deps),
     notices,
+    published,
     tasks,
     totals: createOwnTotalsService({ ...deps, today: () => parseCalendarDate("2026-12-18")! }),
   };
+}
+
+/**
+ * What the caller's open lists are told to read again after `act`, as "CREATED expenses.Claim",
+ * each once however many events said so.
+ */
+export async function heardDuring(
+  orm: Orm,
+  { published }: ReturnType<typeof expensesServices>,
+  ctx: SecurityContext,
+  act: () => Promise<unknown>,
+) {
+  const before = published.length;
+  await act();
+  const changes = published
+    .slice(before)
+    .flatMap((event) => (event.type === "records.changed" ? [event.payload] : []));
+  const readable = await readableChanges(ctx, expensesRecordTypes(orm), changes);
+  return [
+    ...new Set(readable.map(({ operation, recordType }) => `${operation} ${recordType}`)),
+  ].sort();
+}
+
+/** Core's record lists and exports over the module's record types, as the app's own list reads them. */
+export function recordPorts(orm: Orm) {
+  const recordTypes = withLabels(expensesRecordTypes(orm), orm);
+  return createRecordPortService(recordTypes, recordExportDependencies(orm, recordTypes));
+}
+
+/** The titles a list ordered by `field` shows, read one record at a time. */
+export async function titlesPageByPage(
+  ports: ReturnType<typeof recordPorts>,
+  ctx: SecurityContext,
+  recordType: typeof EXPENSE_RECORD_TYPE | typeof CLAIM_RECORD_TYPE,
+  /** The field to sort by, the last value first; without one, the type's own order. */
+  field?: string,
+) {
+  const titles: string[] = [];
+  let after: string | null = null;
+  do {
+    const page = await ports.listRecords(ctx, recordType, {
+      first: 1,
+      after,
+      order: field ? { field, direction: "DESC" } : undefined,
+    });
+    titles.push(...page.edges.map(({ node }) => node.title));
+    after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+  } while (after);
+  return titles;
 }
 
 /**

@@ -4,10 +4,9 @@ export {
   categoryRepository,
   type ExpenseCategory,
 } from "./categoryRepository";
-export { type ClaimFilter, claimConditionWhere, claimWhere } from "./claimFilter";
-export { countAccountLines, findAccountLines, type AccountLineRow } from "./claimLineRows";
+export type { ClaimFilter } from "./claimFilter";
+export { findAccountLines, type AccountLineRow } from "./claimLineRows";
 export {
-  CLAIM_SORT_TIME,
   CLAIM_SORT_VALUES,
   type ClaimRepository,
   type ClaimSortValues,
@@ -15,6 +14,7 @@ export {
   claimRepository,
   type StoredClaim,
 } from "./claimRepository";
+export { claimApproverSql, claimSubmittedDaySql, claimTitleSql } from "./claimTexts";
 export { expenseCategories } from "./expenseCategoriesTable";
 export {
   DEFAULT_MAX_SPEND_AGE_DAYS,
@@ -49,6 +49,12 @@ export {
 } from "./expenseRepository";
 export type { ExpenseFields, ExpenseLineWrite } from "./expenseFields";
 export {
+  expenseCategorySql,
+  expenseNameSql,
+  expenseSpentAtSql,
+  findExpenseTexts,
+} from "./expenseTexts";
+export {
   mileageRepository,
   type MileageRepository,
   type MileageWrite,
@@ -56,7 +62,7 @@ export {
   type StoredMileageRate,
 } from "./mileageRepository";
 export { EXPENSE_KINDS, type ExpenseKind, expenses } from "./expensesTable";
-export { expenseReceiptScans } from "./expenseReceiptScansTable";
+export { expenseReceiptScans, type StoredHighlight } from "./expenseReceiptScansTable";
 export {
   type ReceiptScanRepository,
   receiptScanRepository,

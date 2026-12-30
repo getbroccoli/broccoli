@@ -6,7 +6,9 @@ import { Notice, Skeleton } from "@getbroccoli/web-sdk/ui";
 import type { ReactNode } from "react";
 
 import { ExpenseClaimDocument } from "../__generated__/graphql";
+import { BackLink } from "../BackLink";
 import { claimWait } from "../claimWait";
+import { ExpenseLayoutHeader } from "../ExpensePage/ExpenseLayout";
 import { claimMoney, claimTitle, submittedDay } from "../expenseText";
 import { payerNames, personName, usePayPeople } from "../Management/payPeople";
 import { ownClaimNote } from "../ownClaimText";
@@ -60,25 +62,22 @@ export function ClaimPage() {
 
   return (
     <>
-      <header className="flex flex-wrap items-start justify-between gap-3 pb-6">
-        <title>{`${title} · ${t("app.name")}`}</title>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h1
-            tabIndex={-1}
-            className="text-[26px] leading-tight font-semibold tracking-tight [overflow-wrap:anywhere] outline-none"
-          >
-            {title}
-          </h1>
-          <p className="text-sm text-muted-foreground">
+      <ExpenseLayoutHeader
+        back={<BackLink kind="claims" employeeId={claim.employeeId} />}
+        title={title}
+        subtitle={
+          <>
             <ExpenseOwner employeeId={claim.employeeId} />
             {t("claim.subtitle", { date: submitted })}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {claim.status === "SUBMITTED" && own && <WithdrawClaimButton claimId={claim.id} />}
-          <FinanceClaimActions claim={claim} />
-        </div>
-      </header>
+          </>
+        }
+        actions={
+          <>
+            {claim.status === "SUBMITTED" && own && <WithdrawClaimButton claimId={claim.id} />}
+            <FinanceClaimActions claim={claim} />
+          </>
+        }
+      />
       {ownToPayId && people.get(ownToPayId)?.bank === null && (
         <MissingBankNotice employeeId={ownToPayId} />
       )}
@@ -93,7 +92,7 @@ export function ClaimPage() {
             {t("claim.expenses")}
           </h2>
           {claim.expenses.length > 0 ? (
-            <ClaimExpenses expenses={claim.expenses} />
+            <ClaimExpenses claim={{ id: claim.id, title }} expenses={claim.expenses} />
           ) : (
             <p className="rounded-xl border border-border px-4 py-3 text-sm text-muted-foreground">
               {t("claim.noExpenses")}

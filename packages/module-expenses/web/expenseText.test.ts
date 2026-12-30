@@ -4,7 +4,6 @@ import {
   categoryText,
   claimMoney,
   claimTitle,
-  emptyExpensesText,
   expenseCategories,
   expenseName,
   invalidPerDiemTimes,
@@ -125,21 +124,6 @@ it("dates a claim by its London day, not its UTC one", () => {
   expect(submittedDay("2026-06-01T23:30:00Z")).toBe("2 Jun 2026");
   expect(claimTitle({ title: null, submittedAt: "2026-06-01T23:30:00Z" })).toBe(
     "Claim of 2 Jun 2026",
-  );
-});
-
-it("says every expense is claimed only to someone who has expenses", () => {
-  expect(emptyExpensesText({ showAll: false, hasExpenses: true, canRecord: true })).toBe(
-    "Every expense is claimed.",
-  );
-  expect(emptyExpensesText({ showAll: false, hasExpenses: false, canRecord: true })).toBe(
-    "No expenses yet. Add one with New expense.",
-  );
-  expect(emptyExpensesText({ showAll: true, hasExpenses: true, canRecord: true })).toBe(
-    "No expenses yet. Add one with New expense.",
-  );
-  expect(emptyExpensesText({ showAll: false, hasExpenses: true, canRecord: false })).toBe(
-    "No expenses to show.",
   );
 });
 
@@ -287,9 +271,7 @@ it("gives a per diem the category Per diem", () => {
 it("warns when the receipt total differs from the expense total", () => {
   expect(
     receiptMismatchText({ minor: "18000", currency: "GBP" }, { minor: "15000", currency: "GBP" }),
-  ).toBe(
-    "The receipt says £180.00, the total is £150.00. Split it if part is personal, or check the total.",
-  );
+  ).toBe("The receipt says £180.00, the total is £150.00.");
 });
 
 it.each([

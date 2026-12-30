@@ -20,6 +20,7 @@ import {
   receiptStore,
   type StoredExpense,
 } from "../db";
+import { announceDeletedExpense } from "./announceChange";
 import { MANAGE_SETTINGS } from "./categoryService";
 import type { ExpensesDependencies } from "./dependencies";
 import { appendExpenseChanges } from "./expenseChanges";
@@ -66,11 +67,6 @@ export interface ExpenseService extends PerDiemOperations, MileageDistanceOperat
   ): Promise<Map<string, ExpenseView[]>>;
   /** The caller's own expenses, newest spend first, of these statuses when given. */
   listOwnExpenses(
-    ctx: SecurityContext,
-    args: ListArgs<"SPEND_DATE"> & { statuses?: readonly ExpenseStatus[] | null },
-  ): Promise<Connection<ExpenseView>>;
-  /** The expenses the caller may read, newest spend first, of these statuses when given. */
-  listExpenses(
     ctx: SecurityContext,
     args: ListArgs<"SPEND_DATE"> & { statuses?: readonly ExpenseStatus[] | null },
   ): Promise<Connection<ExpenseView>>;
@@ -174,10 +170,7 @@ export function createExpenseService(dependencies: ExpensesDependencies): Expens
         const { fields, marks } = keepReceiptFields(expense, priced, before);
         await repository.replace(expense.id, fields);
         await receiptStore(tx).setMarks(expense.id, marks);
-        // An unshared expense is its employee's draft: only its creation and deletion are history.
-        if (expense.shared === "true") {
-          await appendExpenseChanges(records, tx, ctx, expense, fields, before);
-        }
+        await appendExpenseChanges(records, tx, ctx, expense, fields, before);
         return expense.id;
       });
       logReceipt(logger, id, input, "Changed an expense");
@@ -204,6 +197,7 @@ export function createExpenseService(dependencies: ExpensesDependencies): Expens
           cause: { kind: "EDITED_DIRECTLY" },
           records: [{ recordId: expense.id, changes: [] }],
         });
+        announceDeletedExpense(tx, expense);
         return expense.id;
       });
       logger.info({ expenseId: id }, "Deleted an expense");
@@ -226,12 +220,6 @@ export function createExpenseService(dependencies: ExpensesDependencies): Expens
       return Map.groupBy(
         await withLines(rows),
         ({ claimId, rejectedFromClaimId }) => (claimId ?? rejectedFromClaimId)!,
-      );
-    },
-    async listExpenses(ctx, { statuses = null, ...page }) {
-      const readable = await readableExpenses(ctx, property);
-      return expensesPage(transact, page, withLines, ({ after, limit }) =>
-        expenseRepository(orm).findReadablePage({ statuses, readable }, { after, limit }),
       );
     },
     async listOwnExpenses(ctx, { statuses = null, ...page }) {

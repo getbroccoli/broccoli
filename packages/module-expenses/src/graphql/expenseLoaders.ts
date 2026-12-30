@@ -1,3 +1,4 @@
+import { invalidInput } from "@getbroccoli/sdk";
 import DataLoader from "dataloader";
 import type { PerRequest } from "@getbroccoli/sdk/graphql";
 import type { OpenTaskHolder, Tasks } from "@getbroccoli/sdk/tasks";
@@ -64,6 +65,20 @@ export function expenseLoaders({
       claimExpenses: loaderOf<ExpenseView[]>((ids) => expenses.readClaimExpenses(ctx, ids), []),
     };
   });
+}
+
+/** The most records one by-ids query reads, as many as core reads by id: a list asks for every row it shows. */
+const MAX_IDS = 1_000;
+
+/** The records among these ids the caller may read, in the order asked, each once. */
+export async function readableByIds<Value>(
+  loader: DataLoader<string, Value | null>,
+  ids: readonly string[],
+): Promise<Value[]> {
+  if (ids.length > MAX_IDS) throw invalidInput([{ field: "ids", code: "too_many" }]);
+  const asked = [...new Set(ids.map((id) => id.toLowerCase()))];
+  const found = await Promise.all(asked.map((id) => loader.load(id)));
+  return found.filter((value) => value !== null);
 }
 
 /** One batched read by id; an id it does not answer loads as `missing`. */

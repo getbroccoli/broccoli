@@ -9,7 +9,7 @@ export type OperationCatalogue = ReadonlyMap<string, AgentOperation>;
 export type AgentOperation = GraphqlOperation | PageActionOperation | FileOperation;
 
 interface NamedOperation {
-  /** Such as `expenses.update`, `myExpenses` or `inventory.handOut`. */
+  /** Such as `expenses.update`, `myExpenseClaims` or `inventory.handOut`. */
   name: string;
   kind: "read" | "write";
   description: string;

@@ -16,7 +16,9 @@ export function RecordListPageCheck({
   bulk: NonNullable<ReturnType<typeof useRecordListBulk>>;
   rows: ListRow[];
 }) {
-  const ids = rows.map(({ id }) => id);
+  const { canSelect } = bulk;
+  const ids = (canSelect ? rows.filter(canSelect) : rows).map(({ id }) => id);
+  if (ids.length === 0) return null;
   const checked = ids.every((id) => bulk.selectedIds.has(id));
   return (
     <Label className="min-h-11 gap-3 border-b border-border/60 px-3">

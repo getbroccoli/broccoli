@@ -17,6 +17,7 @@ import {
 import { expenseRepository, expenses, type StoredExpense } from "../db";
 import type { ExpensesDependencies } from "./dependencies";
 import { expenseNames } from "./expenseNames";
+import { expensePort } from "./expensePort";
 
 /** Expenses' permission object; an expense's subject is its employee. */
 export const EXPENSE = "expenses.expense";
@@ -116,6 +117,7 @@ function withTitle(row: StoredExpense, name: string) {
 /** Expenses as records: their history, receipts and who may read them. */
 export function expenseRecordType(orm: Orm): RecordTypeRegistration {
   const repository = expenseRepository(orm);
+  const property = expenseProperty(orm);
   return {
     graphqlType: "Expense",
     canonicalId: parseUuid,
@@ -138,7 +140,8 @@ export function expenseRecordType(orm: Orm): RecordTypeRegistration {
       updateFieldsByAction: true,
     },
     references: { decidedByEmployeeId: "employee" },
-    property: expenseProperty(orm),
+    property,
+    port: expensePort(orm, property),
     attachments: true,
     keepAttachments: (record) =>
       isClaimable(record as StoredExpense)

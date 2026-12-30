@@ -1,17 +1,15 @@
 import { sql } from "@getbroccoli/sdk/db";
 
-import { CLAIM_RECORD_TYPE, expensesRecordTypes } from "../app";
+import { CLAIM_RECORD_TYPE } from "../app";
 import { claimDisplayTitle } from "../domain";
 import {
-  createRecordPortService,
   expect,
   expensesEmployee,
   expensesServices,
   financeEmployee,
-  recordExportDependencies,
   recordMeal,
+  recordPorts,
   test,
-  withLabels,
 } from "#test/support";
 
 test("exports one row per filtered claim, with the employee's name", async ({ orm, seed }) => {
@@ -21,7 +19,7 @@ test("exports one row per filtered claim, with the employee's name", async ({ or
   const sam = await expensesEmployee(orm, seed, { firstName: "Sam", lastName: "Carter" });
   await claim(services, aisha.ctx, "Leeds client visit");
   await claim(services, sam.ctx, "Sam's taxi");
-  const port = exportPort(orm);
+  const port = recordPorts(orm);
 
   const exported = await port.exportRecords(finance.ctx, CLAIM_RECORD_TYPE, {
     filter: [{ field: "employee", inJson: [aisha.id] }],
@@ -46,7 +44,7 @@ test("exports only the claims carrying the chosen label", async ({ orm, seed }) 
     values (${CLAIM_RECORD_TYPE}, ${kept.id}, ${labelId})
   `);
 
-  const exported = await exportPort(orm).exportRecords(finance.ctx, CLAIM_RECORD_TYPE, {
+  const exported = await recordPorts(orm).exportRecords(finance.ctx, CLAIM_RECORD_TYPE, {
     filter: [{ field: "labels", inJson: [labelId] }],
     fields: ["title"],
   });
@@ -60,7 +58,7 @@ test("an empty submitted day matches no claims", async ({ orm, seed }) => {
   const employee = await expensesEmployee(orm, seed);
   await claim(services, employee.ctx, "Lunch");
 
-  const exported = await exportPort(orm).exportRecords(finance.ctx, CLAIM_RECORD_TYPE, {
+  const exported = await recordPorts(orm).exportRecords(finance.ctx, CLAIM_RECORD_TYPE, {
     filter: [{ field: "submitted", isEmpty: true }],
     fields: ["title"],
   });
@@ -80,7 +78,7 @@ test("an empty paid date matches only unpaid claims", async ({ orm, seed }) => {
     where id = ${paid.id}
   `);
 
-  const exported = await exportPort(orm).exportRecords(finance.ctx, CLAIM_RECORD_TYPE, {
+  const exported = await recordPorts(orm).exportRecords(finance.ctx, CLAIM_RECORD_TYPE, {
     filter: [{ field: "paidOn", isEmpty: true }],
     fields: ["title"],
   });
@@ -100,7 +98,7 @@ test("exports the reference finance typed when it paid", async ({ orm, seed }) =
     where id = ${id}
   `);
 
-  const exported = await exportPort(orm).exportRecords(finance.ctx, CLAIM_RECORD_TYPE, {
+  const exported = await recordPorts(orm).exportRecords(finance.ctx, CLAIM_RECORD_TYPE, {
     fields: ["title", "paymentReference"],
   });
 
@@ -117,7 +115,7 @@ test("a submitted day keeps the claims from that London day", async ({ orm, seed
     update expense_claims set submitted_at = '2020-06-15T12:00:00Z' where id = ${old.id}
   `);
 
-  const exported = await exportPort(orm).exportRecords(finance.ctx, CLAIM_RECORD_TYPE, {
+  const exported = await recordPorts(orm).exportRecords(finance.ctx, CLAIM_RECORD_TYPE, {
     filter: [{ field: "submitted", fromJson: "2020-06-15", toJson: "2020-06-15" }],
     fields: ["title"],
   });
@@ -135,7 +133,7 @@ test("the title shown for an untitled claim finds that claim", async ({ orm, see
   `);
   const shown = claimDisplayTitle(null, new Date("2020-09-08T12:00:00Z"));
 
-  const exported = await exportPort(orm).exportRecords(finance.ctx, CLAIM_RECORD_TYPE, {
+  const exported = await recordPorts(orm).exportRecords(finance.ctx, CLAIM_RECORD_TYPE, {
     filter: [{ field: "title", contains: shown }],
     fields: ["title"],
   });
@@ -153,7 +151,7 @@ test("a search for the shown title finds an untitled claim", async ({ orm, seed 
   `);
   const shown = claimDisplayTitle(null, new Date("2020-09-08T12:00:00Z"));
 
-  const exported = await exportPort(orm).exportRecords(finance.ctx, CLAIM_RECORD_TYPE, {
+  const exported = await recordPorts(orm).exportRecords(finance.ctx, CLAIM_RECORD_TYPE, {
     search: shown,
     fields: ["title"],
   });
@@ -167,7 +165,7 @@ test("an empty employee list matches no claims", async ({ orm, seed }) => {
   const employee = await expensesEmployee(orm, seed);
   await claim(services, employee.ctx, "Lunch");
 
-  const exported = await exportPort(orm).exportRecords(finance.ctx, CLAIM_RECORD_TYPE, {
+  const exported = await recordPorts(orm).exportRecords(finance.ctx, CLAIM_RECORD_TYPE, {
     filter: [{ field: "employee", inJson: [] }],
     fields: ["title"],
   });
@@ -182,17 +180,12 @@ test("a colleague's export does not include someone else's claim", async ({ orm,
   await claim(services, aisha.ctx, "Aisha's lunch");
   await claim(services, sam.ctx, "Sam's taxi");
 
-  const exported = await exportPort(orm).exportRecords(sam.ctx, CLAIM_RECORD_TYPE, {
+  const exported = await recordPorts(orm).exportRecords(sam.ctx, CLAIM_RECORD_TYPE, {
     fields: ["title"],
   });
 
   expect(exported.text).toBe("\uFEFFClaim\r\nSam's taxi\r\n");
 });
-
-function exportPort(orm: Parameters<typeof expensesServices>[0]) {
-  const recordTypes = withLabels(expensesRecordTypes(orm), orm);
-  return createRecordPortService(recordTypes, recordExportDependencies(orm, recordTypes));
-}
 
 async function claim(
   services: ReturnType<typeof expensesServices>,

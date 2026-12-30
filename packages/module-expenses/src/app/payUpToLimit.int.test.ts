@@ -243,17 +243,16 @@ test("the accounts file books what is paid, with VAT cut by the same share", asy
   const employee = await expensesEmployee(orm, seed);
   await setMealsLimit(services, DAILY_20);
   const lunch = await recordMeal(services, employee.ctx, { amount: "31.50" });
-  await claimMeals(services, employee, [lunch.id]);
+  const claim = await claimMeals(services, employee, [lunch.id]);
 
-  const file = await services.lines.exportLines(finance.ctx, { employeeIds: [employee.id] });
+  const { rows } = await services.recordExports["expenses.lines"]!.write(
+    finance.ctx,
+    [claim.id],
+    {},
+  );
 
-  const [header, line] = file.text.split("\r\n").map((row) => row.split(","));
-  const cell = (name: string) => line![header!.indexOf(name)];
-  expect(["Net", "VAT", "Gross", "Receipt amount"].map(cell)).toEqual([
-    "16.67",
-    "3.33",
-    "20.00",
-    "31.50",
+  expect(rows).toMatchObject([
+    { Net: "16.67", VAT: "3.33", Gross: "20.00", "Receipt amount": "31.50" },
   ]);
 });
 
