@@ -25,6 +25,7 @@ import {
   type StoredExpense,
 } from "../db";
 import { claimCurrency } from "../domain";
+import { announceClaim } from "./announceChange";
 import { claimApprovalRequest } from "./claimApproval";
 import { claimedIds, claimTotal, notClaimable } from "./claimReady";
 import { CLAIM, CLAIM_RECORD_TYPE } from "./claimRecordType";
@@ -148,6 +149,7 @@ export function createClaimService({
           claimId: created.id,
           changes: new Map(expenses.map((expense) => [expense.id, claimedChanges(expense)])),
         });
+        announceClaim(tx, created.id, "CREATED");
         const employee = (await employees.trusted(tx).read([employeeId])).get(employeeId)!;
         await approvals
           .trusted(tx)
@@ -183,6 +185,7 @@ export function createClaimService({
           claimId: claim.id,
           changes: new Map(released.map((expenseId) => [expenseId, [change]])),
         });
+        announceClaim(tx, claim.id, "UPDATED");
         await refreshEmployeeMileage(tx, claim.employeeId);
         return claimRepository(tx).withdraw(claim.id);
       });

@@ -1,4 +1,3 @@
-import type { BeforeCommitHandler } from "@getbroccoli/sdk/db";
 import { defineModule } from "@getbroccoli/sdk/module";
 import type { ModulePermissions, SecurityContext } from "@getbroccoli/sdk/security";
 
@@ -26,13 +25,10 @@ import {
   expenseSentBackEmail,
   expensesDemo,
   expensesRecordTypes,
-  type ExpensesDependencies,
   type ExpensesHandle,
   FINANCE_PROFILE,
-  applyReceiptReads,
   createSameReceiptService,
-  finishClaimApprovals,
-  moveClaimsToNewManager,
+  finishBeforeCommit,
   MANAGE_SETTINGS,
   PAYROLL_NUMBER,
   paymentExports,
@@ -104,15 +100,6 @@ const historyCauses = {
   [`${EXPENSES}.payment_undone`]: "Payment undone",
   [`${EXPENSES}.sent_back`]: "Sent back",
 };
-
-/** A claim's expenses are decided, and a receipt reading applied, before that transaction commits. */
-function finishBeforeCommit(deps: ExpensesDependencies): BeforeCommitHandler {
-  return async (tx, events) => {
-    await finishClaimApprovals(deps)(tx, events);
-    await moveClaimsToNewManager(deps)(tx, events);
-    await applyReceiptReads(deps)(tx, events);
-  };
-}
 
 /**
  * Expenses: people record what they paid for, split into lines with VAT, and claim it back once

@@ -20,6 +20,7 @@ import {
   receiptStore,
   type StoredExpense,
 } from "../db";
+import { announceDeletedExpense } from "./announceChange";
 import { MANAGE_SETTINGS } from "./categoryService";
 import type { ExpensesDependencies } from "./dependencies";
 import { appendExpenseChanges } from "./expenseChanges";
@@ -174,10 +175,7 @@ export function createExpenseService(dependencies: ExpensesDependencies): Expens
         const { fields, marks } = keepReceiptFields(expense, priced, before);
         await repository.replace(expense.id, fields);
         await receiptStore(tx).setMarks(expense.id, marks);
-        // An unshared expense is its employee's draft: only its creation and deletion are history.
-        if (expense.shared === "true") {
-          await appendExpenseChanges(records, tx, ctx, expense, fields, before);
-        }
+        await appendExpenseChanges(records, tx, ctx, expense, fields, before);
         return expense.id;
       });
       logReceipt(logger, id, input, "Changed an expense");
@@ -204,6 +202,7 @@ export function createExpenseService(dependencies: ExpensesDependencies): Expens
           cause: { kind: "EDITED_DIRECTLY" },
           records: [{ recordId: expense.id, changes: [] }],
         });
+        announceDeletedExpense(tx, expense);
         return expense.id;
       });
       logger.info({ expenseId: id }, "Deleted an expense");

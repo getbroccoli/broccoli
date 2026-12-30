@@ -45,6 +45,7 @@ export {
   expensesServices,
   expensesTeam,
   financeEmployee,
+  heardDuring,
   recordPorts,
   titlesPageByPage,
 } from "./services";

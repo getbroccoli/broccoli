@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 
 import type { BankAccounts } from "@getbroccoli/sdk/bankAccounts";
-import type { BeforeCommitHandler, Orm } from "@getbroccoli/sdk/db";
+import type { Orm } from "@getbroccoli/sdk/db";
 import { parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { DrivingDistances } from "@getbroccoli/sdk/drivingDistances";
+import type { PublishedEvent } from "@getbroccoli/sdk/events";
 import type { Files } from "@getbroccoli/sdk/files";
 import type { Notice, Notifications } from "@getbroccoli/sdk/notifications";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
@@ -16,6 +17,7 @@ import {
   employeeRecordType,
   employeesHandle,
   processService,
+  readableChanges,
   recordCustomFields,
   recordExportDependencies,
   recordsHandle,
@@ -44,8 +46,7 @@ import {
   EXPENSE_RECORD_TYPE,
   expensesRecordTypes,
   createSameReceiptService,
-  finishClaimApprovals,
-  moveClaimsToNewManager,
+  finishBeforeCommit,
   paymentExports,
   PERSON_FIELDS,
 } from "../../src/app";
@@ -73,6 +74,7 @@ export function expensesServices(
   { files = noReceiptReading, currency = "GBP" }: { files?: Files; currency?: string } = {},
 ) {
   const notices: Notice[] = [];
+  const published: PublishedEvent[] = [];
   const notifications: Notifications = {
     trusted: () => ({
       notify: (notice) => {
@@ -86,9 +88,10 @@ export function expensesServices(
   };
   const recordTypes = { ...expensesRecordTypes(orm), employee: employeeRecordType(orm) };
   const today = todayInLondon;
-  const transact = transactWithApprovals(orm, { today, recordTypes }, (tx, events) =>
-    followClaims(tx, events),
-  );
+  const transact = transactWithApprovals(orm, { today, recordTypes }, (tx, events) => {
+    published.push(...events);
+    return finishBeforeCommit(deps)(tx, events);
+  });
   const processes = processService(orm, { today, transact, recordTypes });
   const tasks = taskService(orm, {
     transact,
@@ -117,10 +120,6 @@ export function expensesServices(
       logger: createLogger("silent"),
       fetchDailyRates: () => Promise.resolve(null),
     }),
-  };
-  const followClaims: BeforeCommitHandler = async (tx, events) => {
-    await finishClaimApprovals(deps)(tx, events);
-    await moveClaimsToNewManager(deps)(tx, events);
   };
   const sameReceipts = createSameReceiptService(deps);
   const checks = createExpenseCheckService({
@@ -153,9 +152,31 @@ export function expensesServices(
     customFields,
     payouts: createPayoutService(deps),
     notices,
+    published,
     tasks,
     totals: createOwnTotalsService({ ...deps, today: () => parseCalendarDate("2026-12-18")! }),
   };
+}
+
+/**
+ * What the caller's open lists are told to read again after `act`, as "CREATED expenses.Claim",
+ * each once however many events said so.
+ */
+export async function heardDuring(
+  orm: Orm,
+  { published }: ReturnType<typeof expensesServices>,
+  ctx: SecurityContext,
+  act: () => Promise<unknown>,
+) {
+  const before = published.length;
+  await act();
+  const changes = published
+    .slice(before)
+    .flatMap((event) => (event.type === "records.changed" ? [event.payload] : []));
+  const readable = await readableChanges(ctx, expensesRecordTypes(orm), changes);
+  return [
+    ...new Set(readable.map(({ operation, recordType }) => `${operation} ${recordType}`)),
+  ].sort();
 }
 
 /** Core's record lists and exports over the module's record types, as the app's own list reads them. */
