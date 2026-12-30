@@ -284,6 +284,23 @@ it("gives a per diem the category Per diem", () => {
   expect(expenseCategories({ kind: "PER_DIEM", lines: [{ category: null }] })).toBe("Per diem");
 });
 
+it("names the categories of a receipt that waits for an exchange rate", () => {
+  const waiting = {
+    kind: "RECEIPT",
+    lines: [],
+    unconverted: {
+      lines: [
+        { category: { name: "Accommodation" } },
+        { category: { name: "Meals" } },
+        { category: null },
+        { category: { name: "Accommodation" } },
+      ],
+    },
+  } as const;
+
+  expect(expenseCategories(waiting)).toBe("Accommodation, Meals");
+});
+
 it("warns when the receipt total differs from the expense total", () => {
   expect(
     receiptMismatchText({ minor: "18000", currency: "GBP" }, { minor: "15000", currency: "GBP" }),

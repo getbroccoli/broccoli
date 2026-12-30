@@ -78,14 +78,19 @@ fragment ExpenseRowParts on Expense {
     text
     claimId
   }
-  # A list can be first to hear that a receipt is read, and the open form shares its cached expense.
-  # So the waiting lines come with every row, or the form would open on one line and save that.
+}
+
+# The person's list can be first to hear that a receipt is read, and the open form shares its cached
+# expense. So both ask for the same waiting lines, or the form would open on one line and save that.
+fragment WaitingLinesParts on Expense {
+  id
   unconverted {
     currency
     lines {
       id
       category {
-        ...ExpenseCategoryParts @unmask
+        id
+        name
       }
       description
       original {
@@ -98,6 +103,7 @@ fragment ExpenseRowParts on Expense {
 
 fragment ExpenseParts on Expense {
   ...ExpenseRowParts @unmask
+  ...WaitingLinesParts @unmask
   access {
     canUpdate
     canDelete
@@ -225,6 +231,7 @@ query MyExpenses($statuses: [ExpenseStatus!], $first: Int, $after: String) {
     edges {
       node {
         ...ExpenseRowParts @unmask
+        ...WaitingLinesParts @unmask
       }
     }
     pageInfo {

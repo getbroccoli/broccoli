@@ -114,14 +114,20 @@ export function expenseName(row: {
   });
 }
 
+type CategoryLine = { category: { name: string } | null };
+
 /** Categories on a list row. Mileage and per diem have none; a receipt skips a line that has none yet. */
 export function expenseCategories(row: {
   kind: ExpenseKind;
-  lines: readonly { category: { name: string } | null }[];
+  lines: readonly CategoryLine[];
+  /** What a foreign receipt holds while it waits for an exchange rate; `lines` is then empty. */
+  unconverted?: { lines: readonly CategoryLine[] } | null;
 }): string {
   if (row.kind === "MILEAGE") return categoryText(row.lines);
   if (row.kind === "PER_DIEM") return t("perDiem.new");
-  const names = row.lines.flatMap(({ category }) => (category ? [category.name] : []));
+  const names = (row.unconverted?.lines ?? row.lines).flatMap(({ category }) =>
+    category ? [category.name] : [],
+  );
   return [...new Set(names)].join(", ");
 }
 

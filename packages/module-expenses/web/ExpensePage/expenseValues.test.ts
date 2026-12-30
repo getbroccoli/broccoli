@@ -154,6 +154,11 @@ it.each([
     date: "",
   },
   {
+    opens: "without a date when its reading found nothing",
+    receipt: { spendDate: null, filledFromReceipt: [], receiptReadFoundNothing: true },
+    date: "",
+  },
+  {
     opens: "on today when the receipt was never read",
     receipt: { spendDate: null, filledFromReceipt: [] },
     date: "2026-12-10",

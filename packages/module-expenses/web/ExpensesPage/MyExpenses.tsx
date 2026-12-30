@@ -15,6 +15,7 @@ import { useState } from "react";
 
 import {
   type ExpenseRowPartsFragment,
+  type WaitingLinesPartsFragment,
   type ExpenseStatus,
   type MyExpensesQuery,
   MyExpensesDocument,
@@ -38,7 +39,7 @@ import { WarningChips } from "../WarningChips";
 import { ClaimDialog } from "./ClaimDialog";
 import { NewExpenseMenu } from "./NewExpenseMenu";
 
-type Row = ExpenseRowPartsFragment;
+type Row = ExpenseRowPartsFragment & WaitingLinesPartsFragment;
 
 const PAGE = 200;
 

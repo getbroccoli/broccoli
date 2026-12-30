@@ -81,6 +81,7 @@ type SavedExpense = {
     }[];
   } | null;
   filledFromReceipt?: readonly ExpenseReceiptField[];
+  receiptReadFoundNothing?: boolean;
   /** The total printed on the receipt, when a reading stored one and no rate was found. */
   receiptTotal?: Money | null;
 };
@@ -200,9 +201,10 @@ function applyChoices(
 export function valuesOf(expense: SavedExpense, today = "", companyCurrency = ""): ExpenseValues {
   const foreignWithoutRate = foreignDraftOf(expense, companyCurrency);
   const lines = linesOf(expense, foreignWithoutRate);
+  const wasRead = !!expense.filledFromReceipt?.length || expense.receiptReadFoundNothing;
   return {
     merchant: expense.merchant ?? "",
-    spendDate: expense.spendDate ?? (expense.filledFromReceipt?.length ? "" : today),
+    spendDate: expense.spendDate ?? (wasRead ? "" : today),
     description: expense.description ?? "",
     people: String(expense.people),
     split: lines.length > 1,
@@ -230,7 +232,8 @@ function foreignDraftOf(expense: SavedExpense, companyCurrency: string): Foreign
   return ecbDraft(receipt.currency);
 }
 
-function ecbDraft(currency: string): ForeignDraft {
+/** A foreign amount at the bank's rate, with nothing typed over it. */
+export function ecbDraft(currency: string): ForeignDraft {
   return { currency, source: "ECB_DAILY", rate: "", charged: "" };
 }
 
