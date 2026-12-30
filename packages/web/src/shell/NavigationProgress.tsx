@@ -4,8 +4,8 @@ import { t } from "@/i18n";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 
 /**
- * A thin bar along the window's top while the next page loads, after a moment, so a page that opens
- * at once shows none. The page before it stays in place and usable until the next one is ready.
+ * A thin bar along the window's top while the next page loads. The page before it stays in place and
+ * usable until the next one is ready.
  */
 export function NavigationProgress() {
   const opening = useRouterState({
@@ -16,7 +16,8 @@ export function NavigationProgress() {
 
   return (
     <>
-      <p role="status" className="sr-only">
+      {/* An open panel hides from screen readers whatever has no `aria-live`. */}
+      <p role="status" aria-live="polite" className="sr-only">
         {shown && t("shell.pageLoading")}
       </p>
       {shown && (
@@ -30,4 +31,5 @@ export function NavigationProgress() {
   );
 }
 
+/** A page that opens sooner shows no bar, which would only flash. */
 const SHOWN_AFTER_MS = 300;

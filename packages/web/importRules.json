@@ -66,6 +66,7 @@
       "src/features/tasks",
       "src/i18n",
       "src/lib/modules",
+      "src/lib/useDebouncedValue",
       "src/lib/useFavicon",
       "src/lib/useIdentityChange",
       "src/lib/useSessionChange"
