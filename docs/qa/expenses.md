@@ -50,6 +50,7 @@ Open an expense that isn't claimed. Repeat the first three checks on a receipt, 
 - [ ] With an empty merchant, follow a menu link: "Discard 1 unsaved change?" names Merchant, keeps you on the page with "Keep editing" and leaves with "Discard". With a second field changed it asks "Discard your changes?". Closing the browser tab asks too.
 - [ ] Type a description while "Reading your receipt…" shows: the reading fills in the other fields and keeps the description. "From receipt" stays on what the reading wrote and leaves a field you changed.
 - [ ] A receipt whose total isn’t the expense’s says so in an amber box by the total, with what to do about it. Once the expense is claimed, the box gives only the two totals, and "From receipt" shows nowhere.
+- [ ] Type in an expense's merchant and, before leaving the field, claim that expense in another tab: the first tab shows what was claimed in fields that can’t be changed, and says to withdraw the claim to change it.
 - [ ] Open a draft whose receipt has a date after today and change a line's category: the category stays on screen, the date is marked "The date can’t be after today.", and nothing else changes. Correcting the date saves both.
 
 ## Mileage distance

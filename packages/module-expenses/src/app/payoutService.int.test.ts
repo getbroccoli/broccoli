@@ -347,7 +347,6 @@ function accountsOf(saved: Map<string, { sortCode: string; accountNumber: string
   };
 }
 
-/** One approved expense, claimed and decided, so the claim is to pay. */
 /** The finance holder's own claim, approved by their manager. */
 async function ownClaimToPay(services: Services, seed: TestSeed, finance: Person, manager: Person) {
   await seed.manager(finance.id, manager.id);
