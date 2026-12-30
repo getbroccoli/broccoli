@@ -7,8 +7,8 @@ export {
   createEmployeeSetupService,
   createNotificationPeopleAdapter,
   createPeopleAdapter,
-  employeeDirectory,
 } from "../../src/modules/employees";
+export { employeeDirectory, invitedProfilesReader } from "../../src/modules/employees";
 // Raw employee writes, for tests that order them against another module's locks.
 export {
   employeeRepository,
@@ -235,6 +235,7 @@ export { perRequest } from "../../src/core/graphql";
 export type { ApprovalService } from "../../src/core/approvals";
 
 export { copyInvite, INVITE_EMPLOYEES, CANCEL_INVITE } from "./invites";
+export { expireInvite, INVITE_ENDINGS } from "./inviteEndings";
 export { demoService } from "./demoService";
 export { testTransactor } from "./testTransactor";
 

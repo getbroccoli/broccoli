@@ -13,7 +13,8 @@ import type { Orm } from "@getbroccoli/sdk/db";
 import {
   liveProfilesOf,
   mayUseProfilesOf,
-  permissionProfileRepository,
+  readGivenProfiles,
+  type ReadInvitedProfiles,
   readProfileDefinitions,
 } from "../../security";
 import { actingSessionRepository, instanceRepository } from "../db";
@@ -53,17 +54,20 @@ export interface ActingAsService {
 export function createActingAsService({
   orm,
   directory,
+  readInvitedProfiles,
   profiles,
   logger,
 }: {
   orm: Orm;
   directory: EmployeeDirectory;
+  /** What acting as someone who has not joined applies, while their invite works. */
+  readInvitedProfiles: ReadInvitedProfiles;
   /** The build's permission profiles, which the employee's rights come from. */
   profiles: ProfileDefinitions;
   logger: Logger;
 }): ActingAsService {
   const actableProfiles = (ctx: SecurityContext, employeeIds: readonly string[]) =>
-    readActableProfiles({ orm, directory, profiles }, ctx, employeeIds);
+    readActableProfiles({ orm, directory, readInvitedProfiles, profiles }, ctx, employeeIds);
   return {
     actableEmployees: async (ctx, employeeIds) =>
       new Set((await actableProfiles(ctx, employeeIds)).keys()),
@@ -114,10 +118,11 @@ export function createActingAsService({
   };
 }
 
-/** What reading employees' live profiles needs: the database, the reporting line and the loaded profiles. */
+/** What reading employees' live profiles needs: the database, people, their invites and the loaded profiles. */
 interface ProfileReading {
   orm: Orm;
   directory: EmployeeDirectory;
+  readInvitedProfiles: ReadInvitedProfiles;
   profiles: ProfileDefinitions;
 }
 
@@ -141,15 +146,14 @@ async function readActableProfiles(
 
 /** Each existing employee's live, loaded profiles, by employee. */
 async function readProfilesOfEmployees(
-  { orm, directory, profiles }: ProfileReading,
+  { orm, directory, readInvitedProfiles, profiles }: ProfileReading,
   employeeIds: readonly string[],
 ): Promise<Map<string, PermissionProfile[]>> {
   const users = await directory.usersOfEmployees(employeeIds);
-  const userIds = [...users.values()].filter((userId) => userId !== null);
-  const [stored, owner, definitions] = await Promise.all([
-    permissionProfileRepository(orm).findProfiles(userIds),
+  const [given, owner, definitions] = await Promise.all([
+    readGivenProfiles(orm, users, readInvitedProfiles),
     instanceRepository(orm).readOwner(),
     readProfileDefinitions(orm, profiles),
   ]);
-  return liveProfilesOf(users, stored, owner?.userId ?? null, definitions);
+  return liveProfilesOf(users, given, owner?.userId ?? null, definitions);
 }

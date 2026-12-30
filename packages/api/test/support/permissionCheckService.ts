@@ -10,6 +10,7 @@ import {
   createPermissionCheckService,
   employeeDirectory,
   employeeRecordType,
+  invitedProfilesReader,
   type PermissionCheckService,
 } from "../../src/modules/employees";
 import { customFieldsService } from "./customFieldsService";
@@ -32,6 +33,7 @@ export function permissionCheckService(
   const actingAs = createActingAsService({
     orm,
     directory: employeeDirectory(orm),
+    readInvitedProfiles: invitedProfilesReader(orm),
     profiles,
     logger,
   });

@@ -1,8 +1,12 @@
+import type { Orm } from "@getbroccoli/sdk/db";
+
 import {
   ADMIN,
   EMPLOYEE_GRID,
   employeeInviteService,
+  employeeServices,
   expect,
+  INVITE_ENDINGS,
   permissionCheckService,
   permissionProfileService,
   test,
@@ -182,11 +186,19 @@ test("answers acting as a report holding a profile the person lacks with the fix
 });
 
 test.for([
-  "has not joined and holds an open invite with HR",
-  "holds a deactivated profile",
+  {
+    carlHolds: "has not joined and holds an open invite with HR",
+    reason: "REFUSED_ACT_AS_NEEDS_THEIR_PROFILES",
+    scopes: [],
+  },
+  {
+    carlHolds: "holds a deactivated profile",
+    reason: "REFUSED_OUT_OF_REACH",
+    scopes: ["direct_reports"],
+  },
 ] as const)(
-  "answers acting as someone two levels down who %s by the reach, not by their profiles",
-  async (carlHolds, { orm, seed }) => {
+  "answers acting as someone two levels down who $carlHolds with $reason",
+  async ({ carlHolds, reason, scopes }, { orm, seed }) => {
     const owner = await seed.owner();
     const { key } = await seed.permissionProfile({
       label: "HR",
@@ -221,10 +233,43 @@ test.for([
 
     expect(check).toEqual({
       allowed: false,
-      reason: "REFUSED_OUT_OF_REACH",
+      reason,
       profile: null,
-      scopes: ["direct_reports"],
+      scopes,
       removedGrant: null,
+    });
+  },
+);
+
+test.for(INVITE_ENDINGS)(
+  "an invite's profiles count for and against acting as only until it $ending",
+  async ({ end }, { orm, seed }) => {
+    const owner = await seed.owner();
+    const anaUser = await seed.user({ email: "ana@example.com" });
+    const ana = await seed.employee({ firstName: "Ana", userId: anaUser.id });
+    const ben = await seed.employee({ firstName: "Ben" });
+    const carl = await seed.employee({ firstName: "Carl" });
+    await seed.manager(ben.id, ana.id);
+    const invite = { employeeIds: [ben.id], profiles: ["ADMIN"] };
+    await employeeInviteService(orm).send(owner, invite, ORIGIN);
+    const preview = async () => ({
+      benHolds: (await employeeServices(orm).readPermissionTest(ADMIN, [ben.id])).get(ben.id)
+        ?.profiles,
+      benAsCarl: await actAsReason(orm, ben.id, carl.id),
+      anaAsBen: await actAsReason(orm, ana.id, ben.id),
+    });
+    expect(await preview()).toEqual({
+      benHolds: ["EMPLOYEE", "ADMIN"],
+      benAsCarl: "ALLOWED_BY_GRANT",
+      anaAsBen: "REFUSED_ACT_AS_NEEDS_THEIR_PROFILES",
+    });
+
+    await end({ orm, owner, employee: ben });
+
+    expect(await preview()).toEqual({
+      benHolds: ["EMPLOYEE"],
+      benAsCarl: "REFUSED_OUT_OF_REACH",
+      anaAsBen: "ALLOWED_BY_GRANT",
     });
   },
 );
@@ -277,3 +322,14 @@ test.for([
     }),
   ).rejects.toMatchObject({ code: "INVALID_INPUT", fieldErrors: [{ field }] });
 });
+
+/** Why the permission check lets one person act as another, or refuses it. */
+async function actAsReason(orm: Orm, personId: string, subjectId: string) {
+  const check = await permissionCheckService(orm).checkPermission(ADMIN, {
+    personId,
+    action: "act_as",
+    object: "employee",
+    subjectId,
+  });
+  return check?.reason;
+}

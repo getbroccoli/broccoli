@@ -17,17 +17,20 @@ import {
 } from "@getbroccoli/sdk/security";
 import type { HistoryLine } from "@getbroccoli/sdk/records";
 import {
+  liveProfilesOf,
   permissionProfileRepository,
   readGiveableProfiles,
+  readGivenProfiles,
   readListedProfileDefinitions,
 } from "../../../core/security";
-import { employeeRepository, inviteRepository } from "../db";
+import { employeeRepository } from "../db";
 import { parseEmployeeIds, permissionProfilesText } from "../domain";
 import {
   changePermissionProfiles as changeProfilesForPeople,
   type ChangedPermissionProfiles,
 } from "./changePermissionProfiles";
 import { employeeDirectory } from "./employeeDirectory";
+import { invitedProfilesReader } from "./invites/invitedProfilesReader";
 import { readableResult } from "./readableResult";
 
 const owners = createOwnerService();
@@ -94,7 +97,8 @@ export interface EmployeePermissionService {
   ) => Promise<Map<string, HistoryLine>>;
   /**
    * What each employee's profiles let them reach, by employee id: their loaded profiles, for an
-   * unjoined person those of their open invite, and how many people each scope reaches from them.
+   * unjoined person those of an invite they can still join with, and how many people each scope
+   * reaches from them.
    * Empty for a caller without `MANAGE_PERMISSIONS`, while acting as someone, or for people they may not read.
    */
   readPermissionTest: (
@@ -248,12 +252,11 @@ export function createEmployeePermissionService({
       if (ids.length === 0) return new Map();
       const employees = await employeeRepository(orm).findByIds(ids);
       if (employees.length === 0) return new Map();
-      const userIds = employees.flatMap(({ userId }) => (userId === null ? [] : [userId]));
-      const unjoined = employees.flatMap(({ id, userId }) => (userId === null ? [id] : []));
-      const stored = await permissionProfileRepository(orm).findProfiles(userIds);
-      const openInvites = await inviteRepository(orm).findOpen(unjoined);
-      const ownerUserId = (await owners.readOwner(orm))?.userId;
+      const users = new Map(employees.map(({ id, userId }) => [id, userId]));
+      const given = await readGivenProfiles(orm, users, invitedProfilesReader(orm));
+      const ownerUserId = (await owners.readOwner(orm))?.userId ?? null;
       const listed = await readListedProfileDefinitions(orm, definitions);
+      const profilesOfEmployees = liveProfilesOf(users, given, ownerUserId, listed);
       const directory = employeeDirectory(orm);
       const [managers, people, reports] = await Promise.all([
         directory.managersAbove(ids),
@@ -261,18 +264,11 @@ export function createEmployeePermissionService({
         Promise.all(ids.map((id) => directory.reportsBelow(id))),
       ]);
       const reportsOf = new Map(ids.map((id, index) => [id, reports[index]!]));
-      const inviteProfilesOf = new Map(
-        openInvites.map(({ employeeId, profiles }) => [employeeId, profiles]),
-      );
       return new Map(
         employees.map(({ id, userId }) => [
           id,
           {
-            profiles: profilesOf(
-              userId === null ? (inviteProfilesOf.get(id) ?? []) : (stored.get(userId) ?? []),
-              userId !== null && userId === ownerUserId,
-              listed,
-            ),
+            profiles: profilesOfEmployees.get(id)!,
             joined: userId !== null,
             reach: reachOf({
               reports: reportsOf.get(id) ?? [],

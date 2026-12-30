@@ -52,10 +52,11 @@ export async function composeServer(
   services: CompositionServices,
 ): Promise<Composition> {
   const { orm, logger, httpServer, deployment, coreRoutes, webShell, sandbox } = services;
+  const { readInvitedProfiles } = modules;
   const permissions = { directory: modules.employeeDirectory, profiles: modules.profiles };
   const people = {
     ...permissions,
-    actingAs: createActingAsService({ orm, ...permissions, logger }),
+    actingAs: createActingAsService({ orm, ...permissions, readInvitedProfiles, logger }),
   };
   const resolveSecurity: SecurityResolver = (headers, options) =>
     resolveSecurityContext(deployment.auth, orm, people, headers, options);

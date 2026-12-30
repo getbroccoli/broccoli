@@ -2,6 +2,7 @@ import { onTestFinished, vi } from "vitest";
 
 import {
   type Browser,
+  copyInvite,
   expect,
   signInAsManagedOwner,
   signInEmployee,
@@ -54,6 +55,43 @@ test("an admin sees they may act as a colleague and may not act as themselves", 
   expect(await response.json()).toEqual({
     data: { own: { canActAs: false }, colleague: { canActAs: true } },
   });
+});
+
+test("the owner acting as an invited person holds the profiles their invite gives", async ({
+  env,
+}) => {
+  const { browser } = await env.signInAsOwner();
+  const invited = await env.seed.employee();
+  await copyInvite(browser, invited.id, ["expenses.FINANCE"]);
+
+  await startActing(browser, invited.id);
+
+  const response = await browser.graphql("{ me { email actingAs { id } permissionProfiles } }");
+  expect(await response.json()).toEqual({
+    data: {
+      me: {
+        email: TEST_OWNER.email,
+        actingAs: { id: invited.id },
+        permissionProfiles: ["EMPLOYEE", "expenses.FINANCE"],
+      },
+    },
+  });
+});
+
+test("an admin without Finance may not act as someone invited with it", async ({ env }) => {
+  const { browser: owner } = await env.signInAsOwner();
+  const { browser: admin } = await signInEmployee(env, "Casey", ["ADMIN"]);
+  const invited = await env.seed.employee();
+  await copyInvite(owner, invited.id, ["expenses.FINANCE"]);
+
+  const refused = await admin.post("/api/auth/act-as", { employeeId: invited.id });
+
+  expect(refused.status).toBe(403);
+  expect(await refused.json()).toMatchObject({ code: "NOT_ALLOWED_TO_ACT_AS" });
+  const seen = await admin.graphql("query($id: ID!) { employee(id: $id) { canActAs } }", {
+    id: invited.id,
+  });
+  expect(await seen.json()).toEqual({ data: { employee: { canActAs: false } } });
 });
 
 test("stopping restores the admin's own employee and profiles", async ({ env }) => {

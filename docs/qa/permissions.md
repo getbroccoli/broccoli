@@ -201,7 +201,7 @@ Run this after Risky changes, where Ana and Priya hold HR. In HR's Who has it, r
 - [ ] Picking Ben after Ana keeps the question in the check; until Ben loads, Ana stays in it faded, and Act as is disabled. Clearing the picker, then picking Ben, shows nobody faded in between.
 - [ ] Below the grids the footnote reads "A grey tick is already covered by a wider scope. Point at a tick to see the profile that gives it."
 - [ ] Picking Ben, who holds Employee only, enables Act as Ben Okafor; it opens Today with the acting banner, and Stop acting as returns to the owner.
-- [ ] Inviting Carl with HR from his Work email card, then not accepting it, shows "Employee, HR" beside the picker and "Not joined yet. This is what they get on joining."
+- [ ] Inviting Carl with HR from his Work email card, then not accepting it, shows "Employee, HR" beside the picker and "Not joined yet. This is what they get on joining." Expire the invite as [Invites](invites.md) shows and reload: the profiles read "Employee".
 - [ ] HR's Who has it: Ana's row shows "Test permissions" beside Remove, and it opens `/settings/permissions?tab=test&person=<Ana's id>` with Ana picked.
 - [ ] Reloading `/settings/permissions?tab=test&person=<Ana's id>` shows the same view; a person id that names nobody shows no grid and no error.
 - [ ] As Ana, the left nav has no Permissions and `/settings/permissions?tab=test&person=<Ana's id>` opens Today. The same URL opens Today while the owner acts as Ben; Stop acting as returns to the owner.

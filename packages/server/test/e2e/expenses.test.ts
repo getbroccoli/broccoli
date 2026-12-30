@@ -1,6 +1,6 @@
 import pg from "pg";
 
-import { expect, signInEmployee, test, type Browser } from "#test/support";
+import { copyInvite, expect, signInEmployee, test, type Browser } from "#test/support";
 
 const CREATE = `mutation Create($input: ExpenseCreateInput!) { expenses { create(input: $input) { expense { id total { minor } vat { minor } access { canUpdate canDelete } } error { __typename } } } }`;
 
@@ -131,6 +131,60 @@ test("an employee marking a claim paid is told there is no such claim", async ({
   expect(await paid.json()).toEqual({
     data: {
       expenses: { markClaimsPaid: { claims: null, error: { __typename: "NotFoundError" } } },
+    },
+  });
+});
+
+test("the owner acting as an invited Finance person sees everyone's claims and no private draft", async ({
+  env,
+}) => {
+  const { browser: owner } = await env.signInAsOwner();
+  await allowClaimsWithoutAReceipt(owner);
+  const amira = await signInEmployee(env, "Amira");
+  const rachel = await signInEmployee(env, "Rachel");
+  await setManager(owner, amira.id, rachel.id);
+  const lines = [{ categoryId: await categoryId(amira.browser, "Meals"), amount: "9.60" }];
+  const submitClaim = async (title: string) => {
+    const { id } = await recordExpense(amira.browser, title, lines);
+    await amira.browser.graphql(CLAIM, { input: { expenseIds: [id], title } });
+  };
+  await submitClaim("Leeds trip");
+  await approveWaitingTasks(rachel.browser);
+  await submitClaim("York trip");
+  await submitClaim("Bath trip");
+  const draft = await recordExpense(amira.browser, "Private draft", lines);
+  const finance = await env.seed.employee();
+  await copyInvite(owner, finance.id, ["expenses.FINANCE"]);
+
+  expect((await owner.post("/api/auth/act-as", { employeeId: finance.id })).status).toBe(200);
+
+  const seen = await owner.graphql(
+    `query Finance($draft: ID!) {
+      all: expenseClaims { edges { node { title status } } }
+      toPay: expenseClaims(statuses: [TO_PAY]) { edges { node { title } } }
+      expenses { edges { node { merchant } } }
+      expense(id: $draft) { id }
+    }`,
+    { draft: draft.id },
+  );
+  expect(await seen.json()).toEqual({
+    data: {
+      all: {
+        edges: [
+          { node: { title: "Bath trip", status: "SUBMITTED" } },
+          { node: { title: "York trip", status: "SUBMITTED" } },
+          { node: { title: "Leeds trip", status: "TO_PAY" } },
+        ],
+      },
+      toPay: { edges: [{ node: { title: "Leeds trip" } }] },
+      expenses: {
+        edges: [
+          { node: { merchant: "Bath trip" } },
+          { node: { merchant: "York trip" } },
+          { node: { merchant: "Leeds trip" } },
+        ],
+      },
+      expense: null,
     },
   });
 });
@@ -338,6 +392,18 @@ async function recordMileage(
   const created = await browser.graphql(CREATE_MILEAGE, { input });
   const { expense } = ((await created.json()) as MileageResponse).data.expenses.createMileage;
   return expense;
+}
+
+/** Approves every task that waits for this person. */
+async function approveWaitingTasks(browser: Browser) {
+  const waiting = await browser.graphql("{ myTasks { needsYou { id } } }");
+  const { data } = (await waiting.json()) as { data: { myTasks: { needsYou: { id: string }[] } } };
+  const ids = data.myTasks.needsYou.map(({ id }) => id);
+  const approved = await browser.graphql(
+    "mutation($ids: [ID!]!) { tasks { approve(input: { ids: $ids }) { decidedIds } } }",
+    { ids },
+  );
+  expect(await approved.json()).toEqual({ data: { tasks: { approve: { decidedIds: ids } } } });
 }
 
 async function setManager(browser: Browser, employeeId: string, managerId: string) {

@@ -8,7 +8,11 @@ import {
   profilesOf,
 } from "@getbroccoli/sdk/security";
 
-import { permissionProfilesRepository, type StoredPermissionProfile } from "../db";
+import {
+  permissionProfileRepository,
+  permissionProfilesRepository,
+  type StoredPermissionProfile,
+} from "../db";
 import { effectiveGrants, type GiveableProfiles, withoutRemovedCoreGrants } from "../domain";
 
 /** The stored operation changes of a built-in profile row. */
@@ -16,6 +20,14 @@ export interface StoredOperationChanges {
   operationsAdded: string[];
   operationsRemoved: string[];
 }
+
+/**
+ * Reads the profiles that people who have not joined would get by accepting their invite now, by
+ * employee; someone whose invite no longer works is left out.
+ */
+export type ReadInvitedProfiles = (
+  employeeIds: readonly string[],
+) => Promise<Map<string, PermissionProfile[]>>;
 
 /** The catalog of operations a save may offer: what code Admin gives, which loaded modules add theirs to. */
 export function catalogOperations(base: ProfileDefinitions): readonly Operation[] {
@@ -87,12 +99,30 @@ export async function readListedProfileDefinitions(
 }
 
 /**
- * Each employee's live profiles, by employee: the stored ones for one who joined, `EMPLOYEE` alone
- * for one who has not, and `OWNER` for the owner.
+ * The profiles each employee was given, by employee: their user's stored ones for one who joined,
+ * their invite's for one who has not. `users` holds the user each employee signs in as.
  */
+export async function readGivenProfiles(
+  orm: Orm | Tx,
+  users: ReadonlyMap<string, string | null>,
+  readInvitedProfiles: ReadInvitedProfiles,
+): Promise<Map<string, PermissionProfile[]>> {
+  const joined = [...users].flatMap(([id, userId]) => (userId === null ? [] : [{ id, userId }]));
+  const unjoined = [...users].flatMap(([id, userId]) => (userId === null ? [id] : []));
+  const [stored, invited] = await Promise.all([
+    permissionProfileRepository(orm).findProfiles(joined.map(({ userId }) => userId)),
+    readInvitedProfiles(unjoined),
+  ]);
+  return new Map([
+    ...invited,
+    ...joined.map(({ id, userId }) => [id, stored.get(userId) ?? []] as const),
+  ]);
+}
+
+/** Each employee's live profiles, by employee: the given ones `definitions` has, and `OWNER` for the owner. */
 export function liveProfilesOf(
   users: ReadonlyMap<string, string | null>,
-  stored: ReadonlyMap<string, readonly PermissionProfile[]>,
+  given: ReadonlyMap<string, readonly PermissionProfile[]>,
   ownerUserId: string | null,
   definitions: ProfileDefinitions,
 ): Map<string, PermissionProfile[]> {
@@ -100,7 +130,7 @@ export function liveProfilesOf(
     [...users].map(([employeeId, userId]) => [
       employeeId,
       profilesOf(
-        userId === null ? [] : (stored.get(userId) ?? []),
+        given.get(employeeId) ?? [],
         userId !== null && userId === ownerUserId,
         definitions,
       ),

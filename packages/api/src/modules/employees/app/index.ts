@@ -77,6 +77,7 @@ export {
   type EmployeeInviteService,
   type InviteDetails,
 } from "./invites/employeeInviteService";
+export { invitedProfilesReader } from "./invites/invitedProfilesReader";
 export { createSandboxPeopleService } from "./sandboxPeopleService";
 export {
   type BankAccountService,

@@ -270,6 +270,7 @@ it("rejects startup and closes the database pool when a module router throws", a
           tokens: agentTokenService(orm),
         },
         employeeDirectory: employeeDirectory(orm),
+        readInvitedProfiles: () => Promise.resolve(new Map()),
         profiles: PERMISSION_PROFILES,
         appMenuWarnings: [],
         packageWeb: [],

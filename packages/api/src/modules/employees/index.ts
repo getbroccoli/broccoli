@@ -30,6 +30,7 @@ import {
   employeeDirectory,
   employeeRecordType,
   employeesCsvExport,
+  invitedProfilesReader,
   locationRecordType,
   termsRecordType,
 } from "./app";
@@ -63,6 +64,7 @@ export {
   EMPLOYEE_TRIGGERING_EVENTS,
   employeeDirectory,
   employeeRecordType,
+  invitedProfilesReader,
   locationRecordType,
   securityForWrite,
   termsRecordType,
@@ -149,6 +151,7 @@ export function employeesModule({
   const actingAs = createActingAsService({
     ...dependencies,
     directory: employeeDirectory(dependencies.orm),
+    readInvitedProfiles: invitedProfilesReader(dependencies.orm),
     profiles,
   });
   const permissionCheck = createPermissionCheckService({

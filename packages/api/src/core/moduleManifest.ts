@@ -25,7 +25,7 @@ import type {
   ReviewPeoplePage,
   ReviewPeopleQuery,
 } from "./sandboxes";
-import type { SecurityResolver } from "./security";
+import type { ReadInvitedProfiles, SecurityResolver } from "./security";
 
 /**
  * A module built into the API: what any module contributes, and what only the API's own modules
@@ -86,6 +86,8 @@ export interface Modules {
   };
   /** What permission checks read about people. */
   employeeDirectory: EmployeeDirectory;
+  /** What acting as someone who has not joined reads: the profiles their invite gives. */
+  readInvitedProfiles: ReadInvitedProfiles;
   /** The unique credentialless sample account with this display name in the sandbox database, or why there is none. */
   findSandboxSampleUserId?: (tx: Tx, name: string) => Promise<SamplePerson>;
   /** The built-in permission profiles with the grants the build's modules add. */

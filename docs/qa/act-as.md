@@ -26,6 +26,17 @@ A manual check of acting as someone from their panel, the banner, and stopping, 
 - [ ] Before acting, with an unsaved edit in someone's panel, "Act as" in its ⋯ menu first asks to discard it. "Keep editing" leaves you yourself, also after you open Today later; "Discard" starts acting.
 - [ ] With a second tab open, starting or stopping in one reloads the other. If that tab keeps an unsaved edit, it can neither read nor save anything until reloaded.
 
+## Someone invited who hasn't joined
+
+On the instance with an owner account and the Expenses module on. As the employee, submit two claims, have a third approved, and leave one expense out of any claim. Invite Dana with "Finance" and don't accept.
+
+- [ ] As the owner, act as Dana: Expenses shows "Everyone’s claims" and "Everyone’s expenses". "All" lists the three claims and "To pay" only the approved one. The unclaimed expense is in no list, and its address says it can't be found.
+- [ ] While acting as Dana, change her last name on her own panel, then stop: her History names you as the author.
+- [ ] As an admin without Finance, Dana's ⋯ menu has no "Act as", and in Settings › Permissions › Test permissions "Act as Dana" is disabled with "They hold a profile you don’t."
+- [ ] Keep acting as Dana and expire her invite as [Invites](invites.md) shows, then reload: the bar still names her, and Expenses shows only "My expenses" and "My claims". The admin without Finance can now act as her.
+- [ ] Resend her invite with Finance, act as her, cancel the invite in a second browser and reload: only the two "My" tabs are left.
+- [ ] Invite her again with Finance, act as her, and accept the invite in a second browser: after a reload "Everyone’s claims" is still there.
+
 ## Stop
 
 - [ ] "Stop acting as" opens your own Today, the bar is gone, and Tasks shows the approval of the request made as them, named after them.

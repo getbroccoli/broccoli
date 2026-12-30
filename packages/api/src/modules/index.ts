@@ -93,6 +93,7 @@ import {
   employeeDirectory,
   employeeRecordType,
   employeesModule,
+  invitedProfilesReader,
   locationRecordType,
   securityForWrite,
 } from "./employees";
@@ -571,6 +572,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     addApprovedPeople: importServices.addApprovedPeople,
     agentAccess: { connections: agentAccess.connections, tokens: agentAccess.tokens },
     employeeDirectory: employeeDirectory(core.orm),
+    readInvitedProfiles: invitedProfilesReader(core.orm),
     findSandboxSampleUserId: (tx, name) => employeeSetup.findSandboxSampleUserId(system, tx, name),
     profiles,
     passwordResetEmail: mail.passwordResetEmail,
