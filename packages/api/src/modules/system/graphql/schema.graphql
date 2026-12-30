@@ -175,7 +175,7 @@ input AiSourceInput {
 type SystemMutations {
   "Checks that the source works, then reads files with it from now on. Self-hosted only; admins or the setup holder. A refused key is `openRouterKey` / `rejected`; a used free period is `source` / `free_period_used`."
   saveAiSource(input: AiSourceInput!): SetupSaveAiSourcePayload!
-  "Checks the mail choice, then sends email with it from now on. Admins only. A source this kind of instance does not offer is `source` / `not_allowed`. A malformed or refused SMTP URL is `secret` / `invalid` or `rejected`, a port other than 587 on a managed instance `secret` / `port_not_allowed`, a missing one `secret` / `required`; a bad From `from` / `required` or `invalid`."
+  "Checks the mail choice, then sends email with it from now on. Admins only. A source this kind of instance does not offer is `source` / `not_allowed`. A malformed or refused SMTP URL is `secret` / `invalid` or `rejected`, anything but smtp:// on port 587 on a managed instance `secret` / `port_not_allowed`, a missing one `secret` / `required`; a bad From `from` / `required` or `invalid`."
   saveMailSettings(input: MailSettingsInput!): SetupSaveMailSettingsPayload!
   "Sends the caller a test email through the saved SMTP server or Resend key; refused with a ConflictError without one, and an UnavailableError carries the provider's reason. Admins only."
   sendTestEmail: SetupSendTestEmailPayload!

@@ -5,6 +5,7 @@ import type { MessageKey } from "@/i18n";
 export function failureOf(
   error: SaveMailSettingsError,
   source: MailSource,
+  managed: boolean,
 ): { message: MessageKey; field: "from" | "secret" | null } {
   if (error.__typename === "InvalidInputError") {
     const fromCode = error.fields.find(({ field }) => field === "from")?.code;
@@ -17,12 +18,16 @@ export function failureOf(
     }
     const secretCode = error.fields.find(({ field }) => field === "secret")?.code;
     if (secretCode) {
-      return { message: secretMessage(secretCode, source), field: "secret" };
+      return { message: secretMessage(secretCode, source, managed), field: "secret" };
     }
   }
-  // Only the SMTP server check is unavailable, so the message belongs under its URL.
+  // Only the SMTP server check is unavailable, so the message belongs under its URL. A managed
+  // instance also gives up on a server that offers no TLS.
   if (error.__typename === "UnavailableError") {
-    return { message: "settings.email.unavailable", field: "secret" };
+    return {
+      message: managed ? "settings.email.unavailableManaged" : "settings.email.unavailable",
+      field: "secret",
+    };
   }
   return { message: "settings.email.failed", field: null };
 }
@@ -31,15 +36,15 @@ type SaveMailSettingsError = NonNullable<
   SaveMailSettingsMutation["system"]["saveMailSettings"]["error"]
 >;
 
-function secretMessage(code: string, source: MailSource): MessageKey {
+function secretMessage(code: string, source: MailSource, managed: boolean): MessageKey {
   if (source === "RESEND_API") {
     return "settings.email.resendKeyRequired";
   }
   if (code === "rejected") {
     return "settings.email.smtpRejected";
   }
-  if (code === "port_not_allowed") {
-    return "settings.email.smtpPortNotAllowed";
+  if (code === "required") {
+    return "settings.email.smtpUrlRequired";
   }
-  return code === "required" ? "settings.email.smtpUrlRequired" : "settings.email.smtpUrlInvalid";
+  return managed ? "settings.email.smtpUrlInvalidManaged" : "settings.email.smtpUrlInvalid";
 }

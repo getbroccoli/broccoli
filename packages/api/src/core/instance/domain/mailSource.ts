@@ -72,7 +72,7 @@ export function decideMailSettings(
   } else if (secret !== undefined && choice.source === "smtp_server") {
     if (!isSmtpUrl(secret)) {
       fieldErrors.push({ field: "secret", code: "invalid" });
-    } else if (hosting === "managed" && smtpPort(secret) !== MANAGED_SMTP_PORT) {
+    } else if (hosting === "managed" && !isStartTlsUrl(secret)) {
       fieldErrors.push({ field: "secret", code: "port_not_allowed" });
     }
   }
@@ -82,12 +82,13 @@ export function decideMailSettings(
   return { source: choice.source, from, secret };
 }
 
-/** The only mail port a managed instance reaches; any other could probe Broccoli's own network. */
-const MANAGED_SMTP_PORT = "587";
-
-function smtpPort(url: string): string {
+/**
+ * Whether the URL is smtp:// on port 587, where TLS starts after connecting. It is the only mail
+ * port a managed instance reaches; any other could probe Broccoli's own network.
+ */
+function isStartTlsUrl(url: string): boolean {
   const { port, protocol } = new URL(url);
-  return port || (protocol === "smtps:" ? "465" : "587");
+  return protocol === "smtp:" && (port === "" || port === "587");
 }
 
 function isSmtpUrl(text: string): boolean {

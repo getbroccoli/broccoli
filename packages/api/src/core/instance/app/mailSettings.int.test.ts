@@ -322,7 +322,8 @@ test.for([
   "smtp://smtp.example.com:443",
   "smtps://smtp.example.com",
   "smtps://smtp.example.com:465",
-])("a managed instance refuses an SMTP URL off port 587: %s", async (secret, { orm }) => {
+  "smtps://smtp.example.com:587",
+])("a managed instance takes only smtp:// on port 587, not %s", async (secret, { orm }) => {
   const mail = fakeMail();
 
   await expect(

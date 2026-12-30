@@ -35,7 +35,7 @@ export function EmailForm({ mail, managed }: Props) {
   };
   const keepsSecret = newSecret === null && source === mail.source && mail.hasSecret;
   const failure = payloadError
-    ? failureOf(payloadError, source)
+    ? failureOf(payloadError, source, managed)
     : error
       ? { message: "settings.email.failed" as const, field: null }
       : null;
@@ -154,7 +154,7 @@ export function EmailForm({ mail, managed }: Props) {
         <Button type="submit" disabled={saving}>
           {t(saveLabel(source, saving))}
         </Button>
-        {(mail.source === "SMTP_SERVER" || mail.source === "RESEND_API") && (
+        {source === mail.source && (source === "SMTP_SERVER" || source === "RESEND_API") && (
           <TestEmailButton disabled={saving} />
         )}
       </div>
