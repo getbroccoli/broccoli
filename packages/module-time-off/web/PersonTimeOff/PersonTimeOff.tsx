@@ -1,6 +1,6 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
 import type { PersonTabPerson } from "@getbroccoli/web-sdk/people";
-import { Button } from "@getbroccoli/web-sdk/ui";
+import { Button, Skeleton } from "@getbroccoli/web-sdk/ui";
 
 import { PersonTimeOffDocument } from "../__generated__/graphql";
 
@@ -26,7 +26,8 @@ export function PersonTimeOff({ employee }: Props) {
       </p>
     );
   }
-  // Shown once read; a person the viewer may not see the time off of has none.
+  if (!data) return <Skeleton className="h-40 shrink-0 rounded-xl" />;
+  // A person the viewer may not see the time off of has none.
   if (!timeOff?.timeOffTypes) return null;
   return (
     <TimeOffSection

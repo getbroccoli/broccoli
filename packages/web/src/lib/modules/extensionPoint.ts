@@ -1,10 +1,13 @@
 import { notFound, useRouteContext } from "@tanstack/react-router";
 
+import { sentenceCase } from "@/lib/sentenceCase";
+
 /** A place modules extend, declared by the feature that hosts it; `src/modules.ts` adds the parts at page load. */
 export function extensionPoint<Part>(name: string) {
   const added: { moduleId: string; part: Part }[] = [];
   const partsOf = (enabledModules: ReadonlySet<string>): Part[] =>
     added.filter(({ moduleId }) => enabledModules.has(moduleId)).map(({ part }) => part);
+  const moduleOf = (part: Part): string => added.find((each) => each.part === part)!.moduleId;
   return {
     /** Adds a module's part, once per module. */
     add(moduleId: string, part: Part): void {
@@ -20,8 +23,9 @@ export function extensionPoint<Part>(name: string) {
     /** Every module's part, run or not: what a module wrote stays readable. */
     allParts: (): Part[] => added.map(({ part }) => part),
     /** The module that added the part, for the log. */
-    moduleOf: (part: Part): string | undefined =>
-      added.find((each) => each.part === part)?.moduleId,
+    moduleOf,
+    /** The same module in words, without its scope: `acme.fleetVans` reads Fleet vans. */
+    moduleNameOf: (part: Part): string => sentenceCase(moduleOf(part).split(".").at(-1)!),
   };
 }
 

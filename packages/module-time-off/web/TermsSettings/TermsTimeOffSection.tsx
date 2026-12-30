@@ -60,7 +60,13 @@ export function TermsTimeOffSection({ terms, edit, requestOpen }: TermsSectionPr
           </Button>
         </p>
       ) : (
-        !rows && <Skeleton className="h-32 w-full rounded-xl" />
+        !rows && (
+          <div className="flex flex-col gap-2.5">
+            {Array.from({ length: 4 }, (_, row) => (
+              <Skeleton key={row} className="h-20 rounded-xl" />
+            ))}
+          </div>
+        )
       )}
       <fieldset disabled={changes.busy} className="flex min-w-0 flex-col gap-2.5">
         <ul className="flex flex-col gap-2.5">

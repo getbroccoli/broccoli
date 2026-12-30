@@ -13,6 +13,7 @@ import { PageHeader } from "@/shell";
 
 import { ComingUpCard } from "./ComingUpCard";
 import { partOfDay } from "./partOfDay";
+import { TodayCardFailed } from "./TodayCardFailed";
 import { todayCards } from "./todayCards";
 
 /** The home page: what needs the person, each module's cards, and who starts soon. */
@@ -48,6 +49,7 @@ export function TodayPage() {
                   key={i}
                   name={`Today main card ${todayCards.moduleOf(card)}`}
                   loading={null}
+                  failed={<TodayCardFailed title={todayCards.moduleNameOf(card)} />}
                 >
                   <card.Main viewerId={viewerId} today={today} />
                 </ModulePart>
@@ -62,6 +64,7 @@ export function TodayPage() {
                   key={i}
                   name={`Today side card ${todayCards.moduleOf(card)}`}
                   loading={null}
+                  failed={<TodayCardFailed title={todayCards.moduleNameOf(card)} />}
                 >
                   <card.Side viewerId={viewerId} today={today} />
                 </ModulePart>

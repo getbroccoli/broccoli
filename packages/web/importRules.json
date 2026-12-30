@@ -256,7 +256,7 @@
     "src/lib/useFavicon": [],
     "src/lib/tenure": ["src/i18n"],
     "src/lib/useFragmentToken": [],
-    "src/lib/modules": ["src/i18n"],
+    "src/lib/modules": ["src/i18n", "src/lib/sentenceCase"],
     "src/features/appPages": [
       "src/__generated__",
       "src/apollo",

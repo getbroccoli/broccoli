@@ -5,7 +5,7 @@ import type { EmployeePanel_EmployeeFragment } from "@/__generated__/graphql";
 import { EmployeeDocuments } from "@/features/documents";
 import { FieldValue } from "@/features/records";
 import { t } from "@/i18n";
-import { ModulePart } from "@/lib/modules";
+import { ModulePart, ModulePartFailed } from "@/lib/modules";
 
 import { EMPLOYEE_DESCRIPTION } from "./employeeDescription";
 import { shownTab } from "./employeePanelSearch";
@@ -131,11 +131,12 @@ export function EmployeeTabs({
 
         <EmployeeDetails employee={employee} draft={draft} canEdit={canEdit} canTest={canTest} />
       </VisitedPanel>
-      {moduleTabs.map(({ id, Component }) => (
+      {moduleTabs.map(({ id, label, Component }) => (
         <VisitedPanel key={id} value={id} shown={shown} className="flex flex-col gap-6">
           <ModulePart
             name={`person tab ${id}`}
             loading={<Skeleton className="h-40 shrink-0 rounded-xl" />}
+            failed={<ModulePartFailed title={label} />}
           >
             <Component employee={person} />
           </ModulePart>

@@ -166,6 +166,8 @@ export function TermsCard({
                 key={index}
                 name={`employment terms note ${employmentTermsParts.moduleOf(part)}`}
                 loading={null}
+                // Only an extra line under the rows, so a failure leaves it out.
+                failed={null}
               >
                 <part.Note employeeId={employeeId} />
               </ModulePart>

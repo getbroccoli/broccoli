@@ -1,12 +1,10 @@
 import { Component, type ReactNode, Suspense } from "react";
 
-import { ModulePartFailed } from "./ModulePartFailed";
-
 type Props = {
   /** Which part this is, for the log when it fails: its place, and its module, record or tab. */
   name: string;
   loading: ReactNode;
-  failed?: ReactNode;
+  failed: ReactNode;
   children: ReactNode;
 };
 
@@ -24,7 +22,7 @@ export class ModulePart extends Component<Props, { failed: boolean }> {
   }
 
   render() {
-    const { loading, failed = <ModulePartFailed />, children } = this.props;
+    const { loading, failed, children } = this.props;
     return this.state.failed ? failed : <Suspense fallback={loading}>{children}</Suspense>;
   }
 }

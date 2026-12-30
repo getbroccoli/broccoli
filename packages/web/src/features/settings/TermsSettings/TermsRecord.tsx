@@ -14,7 +14,7 @@ import type { EmploymentTermsStackQuery } from "@/__generated__/graphql";
 import { RecordHistory } from "@/features/records";
 import { WeekEditor } from "@/features/termsDisplay";
 import { t } from "@/i18n";
-import { ModulePart } from "@/lib/modules";
+import { ModulePart, ModulePartFailed } from "@/lib/modules";
 
 import { DefaultPill } from "./DefaultPill";
 import { PublishDialog } from "./PublishDialog";
@@ -112,7 +112,15 @@ export function TermsRecord({ terms }: Props) {
               <ModulePart
                 key={index}
                 name={`employment terms settings ${termsSettingsParts.moduleOf(part)}`}
-                loading={<Skeleton className="h-40 rounded-xl" />}
+                loading={
+                  <div className="flex flex-col gap-2.5">
+                    <Skeleton className="h-12 w-60 max-w-full" />
+                    {Array.from({ length: 4 }, (_, row) => (
+                      <Skeleton key={row} className="h-20 rounded-xl" />
+                    ))}
+                  </div>
+                }
+                failed={<ModulePartFailed title={termsSettingsParts.moduleNameOf(part)} />}
               >
                 <part.Section terms={terms} edit={edit} requestOpen={editing.requestOpen} />
               </ModulePart>
