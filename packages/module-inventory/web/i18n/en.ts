@@ -41,7 +41,7 @@ export const bulkEn = {
   "bulk.clearDay": "Clear",
   "bulk.conditionOut": "Condition",
   "bulk.conditionIn": "Condition back",
-  "bulk.condition.hint": "Leave empty if you didn't check it.",
+  "bulk.condition.hint": "Leave empty if you didn’t check it.",
   "bulk.condition.none": "None",
   "bulk.condition.NEW": "New",
   "bulk.condition.GOOD": "Good",
@@ -51,7 +51,8 @@ export const bulkEn = {
   "bulk.location": "Location",
   "bulk.location.none": "No location",
   "bulk.location.hint": "An admin adds locations in Settings.",
-  "bulk.emailNote": "They get one email about it if they have joined Broccoli.",
+  "bulk.emailNote":
+    "If you hand them to someone else who has joined Broccoli, that person gets one email.",
   "bulk.count.handOut": "{count} of {total} assets will be handed out.",
   "bulk.count.handOut.one": "{count} of 1 asset will be handed out.",
   "bulk.count.takeBack": "{count} of {total} assets will be taken back.",

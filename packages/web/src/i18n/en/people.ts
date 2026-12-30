@@ -29,7 +29,7 @@ export const peopleEn = {
   "people.add.location": "Location (optional)",
   "people.add.locationsFailed": "Couldn’t load your locations. Reload the page to try again.",
   "people.add.invite": "Invite them to sign in",
-  "people.add.inviteHint": "Leave this off for someone without a work email.",
+  "people.add.inviteHint": "Turn this off for someone without a work email.",
   "people.add.submit": "Add person",
   "people.add.submitSend": "Add and send invite",
   "people.add.submitLink": "Add and create link",

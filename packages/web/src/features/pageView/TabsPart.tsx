@@ -50,6 +50,8 @@ export function TabsPart({ element, children }: ComponentRenderProps) {
             to: ".",
             search: (prev: Record<string, unknown>) => ({ ...prev, tab: slug }),
             replace: true,
+            // Keeps where the page was opened from, for its link back.
+            state: true,
           });
         }}
       >

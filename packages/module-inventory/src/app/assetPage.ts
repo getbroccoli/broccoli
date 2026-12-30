@@ -54,7 +54,9 @@ export const assetPage: AppPageDeclaration = {
         returnBy: "For a loan. Empty: as reserved, or theirs until taken back.",
         conditionOut: "Leave empty if you didn't check it.",
       }),
-      handOutNote: note("They get an email when it becomes theirs, if they have joined Broccoli."),
+      handOutNote: note(
+        "If you hand it to someone else who has joined Broccoli, they get an email when it becomes theirs.",
+      ),
       handOutSave: callButton("Hand out", "primary", "inventory.handOut", {
         holder: { $state: "/form/handOut/holder" },
         from: { $state: "/form/handOut/from" },
@@ -206,7 +208,7 @@ export const assetPage: AppPageDeclaration = {
           columns: ["holder", "from", "heldUntil", "conditionChange", "returned"],
           filter: [{ field: "asset", equals: ASSET_ID }],
           order: HOLDERS_ORDER,
-          empty: "No holders to show.",
+          empty: "No holders yet.",
         },
         children: [],
         slots: { actions: ["handOutFromHolders"] },

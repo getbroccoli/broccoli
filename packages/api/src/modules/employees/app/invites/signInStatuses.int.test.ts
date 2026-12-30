@@ -71,6 +71,20 @@ test("cannot invite a person without an email until they get one", async ({ orm,
   ).toMatchObject([{ employee: { id } }]);
 });
 
+test("reports not invited once an invited person's email is cleared", async ({ orm, seed }) => {
+  const owner = await seed.owner();
+  const { id } = await seed.employee({ email: "sam@example.com" });
+  const invites = employeeInviteService(orm);
+  await invites.send(owner, { employeeIds: [id] }, "https://copy.example.com");
+
+  await employeeServices(orm).updateEmployee(owner, { id, email: null });
+
+  expect((await invites.readStatuses(owner, [id])).get(id)).toMatchObject({
+    state: "not_invited",
+    expiresAt: null,
+  });
+});
+
 test("reports not invited before a person has an invite", async ({ orm, seed }) => {
   const owner = await seed.owner();
   const employee = await seed.employee();

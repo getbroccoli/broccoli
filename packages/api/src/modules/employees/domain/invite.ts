@@ -121,7 +121,10 @@ export function isExpired(invite: Invite): boolean {
   return invite.expiresAt.getTime() <= Date.now();
 }
 
-/** A person's sign-in state from whether they joined and their open invite. */
+/**
+ * A person's sign-in state from whether they joined and their open invite, which nobody can accept
+ * while they have no email.
+ */
 export function signInStatus(
   invitee: Invitee,
   open: Invite | undefined,
@@ -137,7 +140,7 @@ export function signInStatus(
   if (invitee.employee.userId) {
     return { state: "joined", expiresAt: null, notSent: false, ...known };
   }
-  return open
+  return open && invitee.employee.email
     ? { state: "pending", expiresAt: open.expiresAt, notSent: !!open.sendFailedAt, ...known }
     : { state: "not_invited", expiresAt: null, notSent: false, ...known };
 }

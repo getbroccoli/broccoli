@@ -17,7 +17,7 @@ export interface LeftOutAsset {
   reason: LeftOutReason;
 }
 
-/** What `change`, to `location` if any, would do to these assets, by the same rules the action applies again. */
+/** What `change`, to the location `target` if any, would do to these assets, by the same rules the action applies again. */
 export function previewOf(
   change: BulkChange,
   rows: readonly AssetRow[],

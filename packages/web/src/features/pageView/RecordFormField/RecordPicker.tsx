@@ -169,7 +169,9 @@ export function RecordPicker({
                   )}
                 </CommandItem>
               ))}
-              {(found.failed || records.length === 0) && <RecordSearchNote {...found} />}
+              {(found.failed || (records.length === 0 && newTitle === null)) && (
+                <RecordSearchNote {...found} />
+              )}
               {newTitle !== null && (
                 <AddRecordItem
                   title={newTitle}
