@@ -34,13 +34,13 @@ call '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"who_am_i",
 - [ ] Name "Factory", tick Time off, choose Read and write, keep 90 days, Create token: "Copy Factory" shows the token once, its **Copy** button, named Copy token, copies it, and the example MCP config holds this address plus `/api/mcp` with `Authorization: Bearer <token>`, above "You will not see it again." and **Done**.
 - [ ] Done: the list shows Factory with "Time off · Read and write", "Expires in 90 days" and "Never used"; the secret is gone, also after a reload.
 - [ ] With no token calls yet, the page has no "Recent activity".
-- [ ] As the owner, ticking Sandboxes shows a "Can publish" box under it, unticked; unticking Sandboxes takes it away and the token is made without it. A token made with it lists "Sandboxes · Read and write · Can publish". A person who is not the owner sees no such box.
+- [ ] As the owner, ticking Sandboxes shows a "Can publish" box under it, unticked; unticking Sandboxes takes it away and the token is made without it. A token made with it lists "Sandboxes · Read and write · Can publish", and "Can publish" stays beside Sandboxes when more areas follow. A person who is not the owner sees no such box.
 
 ## The token's calls
 
-- [ ] `tools/list` lists `my_leave_balance`, `preview_leave`, `request_leave`, `who_am_i` and `sandbox_module_guide`, and no other tool.
+- [ ] `tools/list` lists `my_leave_balance`, `preview_leave`, `request_leave`, `who_am_i`, `list_labels` and `sandbox_module_guide`, and no other tool.
 - [ ] `who_am_i` answers with the person, and `my_leave_balance` answers their Annual leave figures.
-- [ ] `find_people` with `{"query":"Sam"}` answers 403 "This token does not reach employees.", and `tools/list` never listed it.
+- [ ] `find_people` with `{"search":"Sam"}` answers 403 "This token does not reach employees.", and `tools/list` never listed it.
 - [ ] `claude mcp add --transport http --header "Authorization: Bearer $TOKEN" broccoli $URL/api/mcp`, then `/mcp`, shows the same tools, and "Who am I in Broccoli?" names the person.
 - [ ] With Personal tokens open, another `who_am_i` call appears at the top of "Recent activity" within a second with a soft tint that fades once over about 1.2 s; the hidden polite status line says "1 new call".
 - [ ] After that call the token's row says "Last used just now", and a minute later "Last used today, 17:21", both without a reload. A call made while another page is open shows on the row when Personal tokens is opened again.
@@ -60,7 +60,7 @@ call '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"who_am_i",
 
 ## Creator's rights
 
-- [ ] As an admin who is not the owner, create "Admin" with Module options on Read and write: `list_module_options` answers. As the owner, take their admin profile away: the next `list_module_options` call says they may not, without a new token, and the token's row stays as it was. `find_people` with a token that omits People stays refused.
+- [ ] As an admin who is not the owner, create "Admin" with Module options on Read and write. As the owner, take their admin profile away: with the same token, `update_module_options` answers "You can't change this module's settings.", and the token's row stays as it was. `find_people` with a token that omits People stays refused.
 
 ## Read only
 

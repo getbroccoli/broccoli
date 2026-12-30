@@ -49,8 +49,18 @@ it("keeps which areas the token writes in", () => {
   });
 });
 
-it("refuses PUBLISH without the sandboxes area", () => {
-  expect(() => parseNewAgentToken({ ...input, permissions: ["PUBLISH"] }, AREAS)).toThrowError(
+it.each<[string, NewAgentTokenInput["areas"]]>([
+  ["without the sandboxes area", input.areas],
+  ["when it only reads the sandboxes", [{ id: "sandboxes", access: "READ_ONLY" }]],
+])("refuses PUBLISH %s", (_case, areas) => {
+  const offered: AgentTokenArea[] = [
+    ...AREAS,
+    { id: "sandboxes", name: "Sandboxes", accessChoices: ["READ_ONLY", "READ_AND_WRITE"] },
+  ];
+
+  expect(() =>
+    parseNewAgentToken({ ...input, areas, permissions: ["PUBLISH"] }, offered),
+  ).toThrowError(
     expect.objectContaining({
       code: "INVALID_INPUT",
       fieldErrors: [{ field: "permissions", code: "needs_sandboxes" }],

@@ -52,8 +52,8 @@ export const mcpAgentsEn = {
   "mcpAgents.tokens.name": "Name",
   "mcpAgents.tokens.nameHint": "1 to 60 characters.",
   "mcpAgents.tokens.namePlaceholder": "Factory",
-  "mcpAgents.tokens.modules": "Areas",
-  "mcpAgents.tokens.modulesHint": "The token reaches nothing outside these.",
+  "mcpAgents.tokens.areas": "Areas",
+  "mcpAgents.tokens.areasHint": "The token reaches nothing outside these.",
   "mcpAgents.tokens.setAll": "Set all:",
   "mcpAgents.tokens.areaAccess": "Access to {area}",
   "mcpAgents.tokens.accessReadOnly": "Read only",
@@ -72,8 +72,8 @@ export const mcpAgentsEn = {
   "mcpAgents.tokens.nameRequired": "Give the token a name.",
   "mcpAgents.tokens.nameTaken": "A live token already has this name.",
   "mcpAgents.tokens.nameTooLong": "Use 60 characters or fewer.",
-  "mcpAgents.tokens.modulesRequired": "Choose at least one area.",
-  "mcpAgents.tokens.modulesInvalid":
+  "mcpAgents.tokens.areasRequired": "Choose at least one area.",
+  "mcpAgents.tokens.areasInvalid":
     "One of these areas isn’t available. Reload the page and try again.",
   "mcpAgents.tokens.expiryInvalid": "Choose one of the offered expiries.",
   "mcpAgents.tokens.secretTitle": "Copy {name}",

@@ -4,7 +4,7 @@ import type { AgentTokenAccess, AgentTokensQuery } from "@/__generated__/graphql
 import { t } from "@/i18n";
 
 import { AgentTokenAreaAccess } from "./AgentTokenAreaAccess";
-import { AGENT_TOKEN_ACCESS_LABELS } from "./agentTokenText";
+import { AGENT_TOKEN_ACCESS_LABELS, SANDBOXES_AREA } from "./agentTokenText";
 
 type Props = {
   areas: AgentTokensQuery["agentTokenOptions"]["areas"];
@@ -16,9 +16,6 @@ type Props = {
   onPublish: (publish: boolean) => void;
 };
 
-/** The area whose tools publishing belongs to: the server refuses PUBLISH without it. */
-const SANDBOXES_AREA = "sandboxes";
-
 /** The areas a new token reaches, each with its own access, and whether it may publish. */
 export function AgentTokenAreas({
   areas,
@@ -28,9 +25,7 @@ export function AgentTokenAreas({
   publish,
   onPublish,
 }: Props) {
-  const settable = areas.filter(({ id, accessChoices }) => {
-    return chosen.has(id) && accessChoices.length > 1;
-  });
+  const settable = areas.filter((area) => chosen.has(area.id) && area.accessChoices.length > 1);
   const setAll = (access: AgentTokenAccess) =>
     onChoose(new Map([...chosen, ...settable.map(({ id }) => [id, access] as const)]));
 
@@ -47,9 +42,9 @@ export function AgentTokenAreas({
     <div role="group" aria-labelledby="agent-token-areas" className="flex flex-col gap-1">
       <div className="grid items-center gap-x-2 gap-y-1 text-sm sm:mb-1 sm:grid-cols-[1fr_auto]">
         <span id="agent-token-areas" className="font-medium">
-          {t("mcpAgents.tokens.modules")}
+          {t("mcpAgents.tokens.areas")}
         </span>
-        <p className="text-muted-foreground sm:col-span-2">{t("mcpAgents.tokens.modulesHint")}</p>
+        <p className="text-muted-foreground sm:col-span-2">{t("mcpAgents.tokens.areasHint")}</p>
         <div
           role="group"
           aria-label={t("mcpAgents.tokens.setAll")}
