@@ -1,10 +1,8 @@
-import { useFragment, useQuery } from "@apollo/client/react";
+import { useFragment } from "@apollo/client/react";
 import { useRouteContext } from "@tanstack/react-router";
 import { weekdayDayMonth } from "@getbroccoli/web-sdk/format";
-import { LoadFailed } from "@getbroccoli/web-sdk/today";
-import { Card } from "@getbroccoli/web-sdk/ui";
 
-import { Today_EmployeeFragmentDoc, TodayPeopleDocument } from "@/__generated__/graphql";
+import { Today_EmployeeFragmentDoc } from "@/__generated__/graphql";
 import { DecidedForYouCard, TasksNeedingYouCard } from "@/features/tasks";
 import { t } from "@/i18n";
 import { ModulePart } from "@/lib/modules";
@@ -26,8 +24,6 @@ export function TodayPage() {
   const part = partOfDay(new Date());
   const today = useToday();
   const cards = todayCards.useParts();
-  const { data, error, refetch } = useQuery(TodayPeopleDocument);
-  const people = data?.employees.edges.map(({ node }) => node);
 
   return (
     <div className="flex max-w-6xl flex-col">
@@ -71,15 +67,7 @@ export function TodayPage() {
               ),
           )}
           <DecidedForYouCard />
-          {people ? (
-            <ComingUpCard people={people} today={today} />
-          ) : (
-            error && (
-              <Card title={t("today.comingUp.title")}>
-                <LoadFailed onRetry={() => void refetch()} />
-              </Card>
-            )
-          )}
+          <ComingUpCard today={today} />
         </div>
       </div>
     </div>

@@ -4,13 +4,14 @@ import { forgetHistory } from "@getbroccoli/web-sdk/people";
 import { TimeOffSettingsDocument } from "./__generated__/graphql";
 
 /**
- * Drops a person's cached time off: who's out for every month read, their figures and requests,
+ * Drops a person's cached time off: who's out for every range read, their figures and requests,
  * and whether the viewer may book for them, so whatever shows them reads them again. After a
  * change to their time off.
  */
 export function forgetPersonTimeOff(cache: ApolloCache, employeeId: string): void {
   const id = cache.identify({ __typename: "Employee", id: employeeId });
   cache.evict({ id, fieldName: "whosOut" });
+  cache.evict({ fieldName: "peopleOut" });
   forgetPersonTimeOffFigures(cache, employeeId);
 }
 

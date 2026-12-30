@@ -34,6 +34,7 @@ A manual check of the home page against a development stack: what needs you, who
 - [ ] A person with no manager and no reports sees no "Your team" / "Everyone" choice.
 - [ ] With nobody out, the card reads "Nobody on your team is out in the next 2 weeks." on Your team and "Nobody is out in the next 2 weeks." on Everyone.
 - [ ] Clicking a person, anywhere on their row, opens their panel on People.
+- [ ] As the owner, with Today already visited, book a day off this week on Time off for someone who had none, then open Today again: they show without a reload.
 - [ ] "Time off" opens the Time off page on this month.
 
 ## Your time off
@@ -55,10 +56,11 @@ A manual check of the home page against a development stack: what needs you, who
 
 - [ ] Someone with a start date in the next 13 days shows "Starts" with the date; someone with a work anniversary in the next 13 days shows "{n} years here" with the date.
 - [ ] Without either, the card is not there.
+- [ ] As the owner, with Today already visited, give another person a start date tomorrow on People, then open Today again: they show without a reload.
 
 ## Failures
 
-- [ ] Open People after a reload, switch the browser's dev tools to Offline, then open Today: Who's out and Your time off show "This couldn't load. Try again" (Needs you keeps the tasks the menu's count already loaded). Back online, "Try again" fills each card.
+- [ ] Open People after a reload, switch the browser's dev tools to Offline, then open Today: Who's out, Your time off and Coming up show "This couldn't load. Try again" (Needs you keeps the tasks the menu's count already loaded). Back online, "Try again" fills each card.
 
 ## Phone width
 

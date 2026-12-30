@@ -5,7 +5,7 @@ import { type CalendarDate, daysBetween, isWithin, todayInLondon } from "@getbro
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import type { BankHolidays } from "@getbroccoli/sdk/bankHolidays";
-import { type Employees, parseDateField } from "@getbroccoli/sdk/employees";
+import { type Employee, type Employees, parseDateField } from "@getbroccoli/sdk/employees";
 
 import {
   allowanceRepository,
@@ -36,6 +36,11 @@ export interface WhosOutService {
     ctx: SecurityContext,
     input: { employeeIds: readonly string[]; from: string; until: string },
   ): Promise<Map<string, WhosOut>>;
+  /**
+   * The people the caller may read who have approved time off on a day from `from` to `until`, at
+   * most 62 days, in no set order.
+   */
+  listPeopleOut(ctx: SecurityContext, input: { from: string; until: string }): Promise<Employee[]>;
   /** Every time off type, for anyone reading bookings: names and looks are not private. */
   readTypes(ctx: SecurityContext): Promise<TimeOffType[]>;
 }
@@ -109,6 +114,11 @@ export function createWhosOutService({
           ]),
         );
       });
+    },
+    async listPeopleOut(ctx, input) {
+      const range = parseRange(input);
+      const employeeIds = await transact((tx) => timeOffRepository(tx).findPeopleOut(range));
+      return [...(await employees.read(ctx, employeeIds)).values()];
     },
     readTypes: () => transact((tx) => timeOffPolicyRepository(tx).findAllTypes()),
   };

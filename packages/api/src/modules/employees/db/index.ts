@@ -7,6 +7,11 @@ export { findDemoEmployeeIdsWithUsers } from "./findDemoEmployeeIdsWithUsers";
 export { findEmployeeNamesByUserIds } from "./findEmployeeNamesByUserIds";
 export { findEmployeesWithUsers } from "./findEmployeesWithUsers";
 export { findSandboxSampleUserId } from "./findSandboxSampleUserId";
+export {
+  findWorkAnniversaries,
+  WORK_ANNIVERSARY_SORT_VALUES,
+  type WorkAnniversary,
+} from "./findWorkAnniversaries";
 export { employeeSortValues } from "./employeeOrder";
 export type { DepartmentCount, EmployeeCondition, EmployeeFilterQuery } from "./employeePageQuery";
 export { employmentRepository, type EmploymentRepository } from "./employmentRepository";

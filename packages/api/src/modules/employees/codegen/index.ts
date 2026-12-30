@@ -6,6 +6,7 @@ export const codegenMappers = {
   Location: "./modules/employees/app#LocationWithPeopleCount as LocationModel",
   Department: "./modules/employees/app#DepartmentWithPeopleCount as DepartmentModel",
   EmployeeDepartmentGroup: "./modules/employees/db#DepartmentCount",
+  WorkAnniversary: "./modules/employees/db#WorkAnniversary as WorkAnniversaryModel",
   Terms: "./modules/employees/app#TermsOverview as TermsModel",
   WorkingWeekVersion: "./modules/employees/app#DatedWorkingWeek as WorkingWeekVersionModel",
   UnpublishedWorkingWeek:

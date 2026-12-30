@@ -9,16 +9,18 @@ import { Button, Card } from "@getbroccoli/web-sdk/ui";
 import { TodayWhosOutDocument, type TodayWhosOutQuery } from "../__generated__/graphql";
 
 import { t } from "../i18n";
-import { teamOf } from "./teamOf";
+import { teamOf, type TeamMember } from "./teamOf";
 import { whosOutSoon } from "./whosOutSoon";
 
-type Person = TodayWhosOutQuery["employees"]["edges"][number]["node"];
+type Person = TodayWhosOutQuery["peopleOut"][number];
 type Scope = "team" | "everyone";
 
-/** Today's Who's out, once everyone's fortnight has loaded. */
+/** Today's Who's out, once the fortnight has loaded. */
 export function WhosOutCard({ viewerId, today }: TodayCardProps) {
   const { data, error, refetch } = useQuery(TodayWhosOutDocument, {
     variables: fortnightFrom(today),
+    // The cached list names people, not time off, so a nudge about new time off does not drop it.
+    fetchPolicy: "cache-and-network",
   });
   if (!data) {
     return (
@@ -27,30 +29,34 @@ export function WhosOutCard({ viewerId, today }: TodayCardProps) {
       </Card>
     );
   }
+  const managerId = data.me?.employee?.manager?.id ?? null;
+  const hasTeam = managerId !== null || data.directReports.edges.length > 0;
   return (
     <WhosOut
-      people={data.employees.edges.map(({ node }) => node)}
-      viewerId={viewerId}
+      people={data.peopleOut.filter(({ id }) => id !== viewerId)}
+      viewer={viewerId && hasTeam ? { id: viewerId, managerId } : null}
       today={today}
     />
   );
 }
 
-type Props = TodayCardProps & { people: readonly Person[] };
+type Props = {
+  people: readonly Person[];
+  /** Null for a viewer without a team. */
+  viewer: TeamMember | null;
+  today: string;
+};
 
 /**
  * Others' approved time off today and in the next two weeks, for the viewer's team or everyone;
  * each person opens their panel.
  */
-function WhosOut({ people, viewerId, today }: Props) {
-  const team = viewerId ? teamOf(people, viewerId) : new Set<string>();
+function WhosOut({ people, viewer, today }: Props) {
   const [chosen, setScope] = useState<Scope>("team");
   // Without a team, or once it is gone, everyone is the only choice.
-  const scope = team.size > 0 ? chosen : "everyone";
-  const others = people.filter(
-    ({ id }) => id !== viewerId && (scope === "everyone" || team.has(id)),
-  );
-  const out = whosOutSoon(others, today);
+  const scope = viewer ? chosen : "everyone";
+  const team = viewer && scope === "team" ? teamOf(people, viewer) : null;
+  const out = whosOutSoon(team ? people.filter(({ id }) => team.has(id)) : people, today);
   const nobody = out.today.length === 0 && out.upcoming.length === 0;
 
   return (
@@ -58,7 +64,7 @@ function WhosOut({ people, viewerId, today }: Props) {
       title={t("today.out.title")}
       action={
         <>
-          {team.size > 0 && (
+          {viewer && (
             <div
               role="group"
               aria-label={t("today.out.scope")}

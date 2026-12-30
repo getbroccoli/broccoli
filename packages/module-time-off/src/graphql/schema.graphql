@@ -551,6 +551,8 @@ type LocationCalendarSuggestion {
 }
 
 type Query {
+  "The people the caller may read who are out: with approved time off on a day from `from` to `until`, at most 62 days. In no set order."
+  peopleOut(from: Date!, until: Date!): [Employee!]!
   "Every time off type, as Settings lists them; admins only."
   timeOffSettings: TimeOffSettings!
   "Admins, and the browser holding setup."

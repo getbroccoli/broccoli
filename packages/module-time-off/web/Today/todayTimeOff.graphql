@@ -1,29 +1,39 @@
-# Everyone the viewer may read, with their time off in Today's fortnight and who manages them.
-# shortcut: like Time off, this reads every readable person's range in the browser; move it to a
-# server-side summary when companies of thousands find Today slow.
+# The people who are out in Today's fortnight, with their time off, and who is on the viewer's team.
 query TodayWhosOut($from: Date!, $until: Date!) {
-  employees(first: 10000) {
+  me {
+    id
+    employee {
+      id
+      manager {
+        id
+      }
+    }
+  }
+  directReports: employees(first: 1, filter: { fields: [{ field: "manager", isMe: true }] }) {
     edges {
       node {
         id
-        firstName
-        lastName
-        avatarUrl
-        managerId
-        whosOut(from: $from, until: $until) {
-          timeOff {
-            id
-            status
-            startDate
-            endDate
-            days {
-              date
-            }
-            timeOffType {
-              id
-              name
-            }
-          }
+      }
+    }
+  }
+  peopleOut(from: $from, until: $until) {
+    id
+    firstName
+    lastName
+    avatarUrl
+    managerId
+    whosOut(from: $from, until: $until) {
+      timeOff {
+        id
+        status
+        startDate
+        endDate
+        days {
+          date
+        }
+        timeOffType {
+          id
+          name
         }
       }
     }
