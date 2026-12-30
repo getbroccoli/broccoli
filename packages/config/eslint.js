@@ -62,6 +62,12 @@ const HARD_CODED_TEXT = {
   message: "Show text to people through t().",
 };
 
+// RULE82 in docs/code-quality.md.
+export const IMPORT_FOR_EFFECT = {
+  selector: "ImportDeclaration[specifiers.length=0][source.value!=/\\.css$/]",
+  message: "Export a named function and call it; importing a web file does nothing by itself.",
+};
+
 // RULE78 in docs/code-quality.md.
 const TRUSTED_CALL = {
   selector: "CallExpression[callee.property.name='trusted']",
@@ -196,8 +202,12 @@ export function webCodeConfig({ folder, schema, apolloHooks = [], cacheWriters =
   return defineConfig(
     { files: [`${folder}/**/*.{ts,tsx}`], extends: [reactHooks.configs.flat.recommended] },
     {
+      files: [`${folder}/**/*.ts`],
+      rules: { "no-restricted-syntax": restrictedSyntax(IMPORT_FOR_EFFECT) },
+    },
+    {
       files: [`${folder}/**/*.tsx`],
-      rules: { "no-restricted-syntax": restrictedSyntax(HARD_CODED_TEXT) },
+      rules: { "no-restricted-syntax": restrictedSyntax(IMPORT_FOR_EFFECT, HARD_CODED_TEXT) },
     },
     apolloHooksConfig({ folder, ignores: apolloHooks }),
     cacheWritesConfig({ folder, ignores: cacheWriters }),

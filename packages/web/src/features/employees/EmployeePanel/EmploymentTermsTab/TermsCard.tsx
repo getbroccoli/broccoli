@@ -9,6 +9,7 @@ import { Button, cn } from "@getbroccoli/web-sdk/ui";
 
 import type { EmploymentTermsTab_TermsFragment } from "@/__generated__/graphql";
 import { t } from "@/i18n";
+import { ModulePart } from "@/lib/modules";
 
 import { ChangeTermsForm } from "../../ChangeTermsForm";
 import { plannedNoTerms, termsPeriodsOn } from "./employmentTermsView";
@@ -158,7 +159,20 @@ export function TermsCard({
           }
           move={change?.move ?? null}
         />
-        {parts.map(({ Note }, index) => Note && <Note key={index} employeeId={employeeId} />)}
+        {parts.map(
+          (part, index) =>
+            part.Note && (
+              <ModulePart
+                key={index}
+                name={`employment terms note ${employmentTermsParts.moduleOf(part)}`}
+                loading={null}
+                // Only an extra line under the rows, so a failure leaves it out.
+                failed={null}
+              >
+                <part.Note employeeId={employeeId} />
+              </ModulePart>
+            ),
+        )}
         {earlier.length > 0 && (
           <details className="border-t border-border/60 px-3 py-2 text-[13px]">
             <summary className="cursor-pointer text-muted-foreground">

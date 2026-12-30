@@ -4,7 +4,7 @@ import {
   type EmploymentTermsRowsProps,
   ruleSourceLabel,
 } from "@getbroccoli/web-sdk/terms";
-import { Button } from "@getbroccoli/web-sdk/ui";
+import { Button, Skeleton } from "@getbroccoli/web-sdk/ui";
 
 import { PersonTermsTimeOffDocument } from "../__generated__/graphql";
 
@@ -46,6 +46,13 @@ export function TimeOffTermsRows({
         </Button>
       </li>
     );
+  }
+  if (!data) {
+    return Array.from({ length: 4 }, (_, row) => (
+      <li key={row} className="border-b border-border/60 px-3 py-2.5 last:border-b-0">
+        <Skeleton className="h-8 max-sm:h-23" />
+      </li>
+    ));
   }
   if (!timeOff) return null;
   const sourceOf = (version: { source: "FROM_THEIR_TERMS" | "THEIR_OWN"; startDate: string }) =>

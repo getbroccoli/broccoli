@@ -6,6 +6,7 @@ import { defineConfig } from "vitest/config";
 
 import { exactCaseResolve } from "./exactCaseResolve";
 import { sharedLibraries } from "./sharedLibraries";
+import { startupLimit } from "./startupLimit";
 
 export default defineConfig(({ mode }) => {
   // `pnpm dev` points the proxy at the api container; otherwise the API runs on this host.
@@ -22,6 +23,7 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       sharedLibraries(),
+      startupLimit(),
     ],
     resolve: { tsconfigPaths: true },
     test: {

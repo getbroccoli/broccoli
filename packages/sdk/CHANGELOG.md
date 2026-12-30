@@ -1,5 +1,21 @@
 # @getbroccoli/sdk
 
+## 0.2.33
+
+### Added
+
+- Uploading a module package answers `startupBytes`, what the module adds to the first page everyone loads, and `warnings` when that is over 35 kB or its web entry imports a large shared library. A warning refuses nothing.
+- A person tab, the rows, note and settings section of employment terms, an approval preview and Today's cards may be React `lazy` components: the app shows a placeholder while one loads, or nothing for a note or a Today card, and carries on without one that fails.
+
+### Changed
+
+- The app loads the web entries of module packages together instead of one after another.
+- The module guide covers what loads first, and says to choose an app page before a web entry.
+
+### What to change in your module
+
+- Nothing has to change. If an upload warns, load what the first page doesn't need with `lazy`; see "What loads first" in the guide.
+
 ## 0.2.32
 
 ### Added

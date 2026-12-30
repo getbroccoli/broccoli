@@ -4,6 +4,7 @@
     "public/favicon.svg": [],
     "src/main": [
       "src/apollo",
+      "src/features/appPages",
       "src/features/recordImport",
       "src/features/tasks",
       "src/modulePackages",
@@ -217,6 +218,7 @@
       "src/i18n",
       "src/lib/listPage",
       "src/lib/modules",
+      "src/lib/sentenceCase",
       "src/lib/useCopyToClipboard",
       "src/lib/useDebouncedValue",
       "src/lib/useSessionChange",
@@ -255,7 +257,7 @@
     "src/lib/useFavicon": [],
     "src/lib/tenure": ["src/i18n"],
     "src/lib/useFragmentToken": [],
-    "src/lib/modules": [],
+    "src/lib/modules": ["src/i18n", "src/lib/sentenceCase"],
     "src/features/appPages": [
       "src/__generated__",
       "src/apollo",

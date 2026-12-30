@@ -7,12 +7,14 @@ import {
   DiscardPrompt,
   SheetClose,
   SheetTitle,
+  Skeleton,
 } from "@getbroccoli/web-sdk/ui";
 
 import type { EmploymentTermsStackQuery } from "@/__generated__/graphql";
 import { RecordHistory } from "@/features/records";
 import { WeekEditor } from "@/features/termsDisplay";
 import { t } from "@/i18n";
+import { ModulePart, ModulePartFailed } from "@/lib/modules";
 
 import { DefaultPill } from "./DefaultPill";
 import { PublishDialog } from "./PublishDialog";
@@ -22,7 +24,7 @@ import { useDiscardChanges } from "./useDiscardChanges";
 import { usePlannedChanges } from "./usePlannedChanges";
 import { usePublishTerms } from "./usePublishTerms";
 import { useTermsEditing } from "./useTermsEditing";
-import { useModulePublish, useTermsParts } from "./termsSettingsParts";
+import { termsSettingsParts, useModulePublish, useTermsParts } from "./termsSettingsParts";
 import { WorkingWeekSection } from "./WorkingWeekSection";
 
 type Props = {
@@ -106,8 +108,22 @@ export function TermsRecord({ terms }: Props) {
                 discarding.discardWeek(terms.unpublishedWorkingWeek.id)
               }
             />
-            {parts.map(({ part: { Section }, edit }, index) => (
-              <Section key={index} terms={terms} edit={edit} requestOpen={editing.requestOpen} />
+            {parts.map(({ part, edit }, index) => (
+              <ModulePart
+                key={index}
+                name={`employment terms settings ${termsSettingsParts.moduleOf(part)}`}
+                loading={
+                  <div className="flex flex-col gap-2.5">
+                    <Skeleton className="h-12 w-60 max-w-full" />
+                    {Array.from({ length: 4 }, (_, row) => (
+                      <Skeleton key={row} className="h-20 rounded-xl" />
+                    ))}
+                  </div>
+                }
+                failed={<ModulePartFailed title={termsSettingsParts.moduleNameOf(part)} />}
+              >
+                <part.Section terms={terms} edit={edit} requestOpen={editing.requestOpen} />
+              </ModulePart>
             ))}
           </fieldset>
           <RecordHistory recordType="TERMS" recordId={terms.id} description={TERMS_DESCRIPTION} />

@@ -42,6 +42,7 @@ test("connecting an agent and disconnecting each send the person's stream one nu
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toMatch(/^text\/event-stream/);
     expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("content-encoding")).toBeNull();
 
     await connectAgent(env, browser, { clientId });
 

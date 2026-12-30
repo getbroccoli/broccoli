@@ -263,13 +263,16 @@ describe("with Example selected in the web app", () => {
     expect(response.headers.get("content-type")).toBe("text/css; charset=utf-8");
   });
 
-  test("serves the lazy Example page imported by the packed entry", async () => {
+  test("serves the lazy Example page imported by the packed entry, compressed", async () => {
     const chunk = /import\(\s*["']\.\/(ExamplePage-[\w-]+\.js)["']\s*\)/.exec(entry.toString());
     expect(chunk).not.toBeNull();
 
-    const response = await fetch(`${env.url}${prefix}/web/${chunk![1]}`);
+    const response = await fetch(`${env.url}${prefix}/web/${chunk![1]}`, {
+      headers: { "Accept-Encoding": "gzip" },
+    });
 
     expect(response.status).toBe(200);
+    expect(response.headers.get("content-encoding")).toBe("gzip");
     const packed = execFileSync("tar", ["-xOzf", built.path, `web/${chunk![1]}`]);
     expect(Buffer.from(await response.arrayBuffer())).toEqual(packed);
   });

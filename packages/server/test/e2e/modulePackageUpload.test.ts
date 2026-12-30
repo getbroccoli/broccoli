@@ -110,6 +110,20 @@ test("a committed ticket expires and a fresh ticket for the same archive returns
   expect(await orm.select().from(modulePackages)).toHaveLength(1);
 });
 
+test("the answer says how much code the package adds to the first page", async ({
+  env,
+  slotAgent,
+}) => {
+  const { url, ticket } = await uploadLink(env, slotAgent.accessToken);
+
+  const response = await uploadPackage(url, ticket, bytes);
+  const answer = (await response.json()) as { startupBytes: number; warnings: string[] };
+
+  // With its page, which loads later, Example is over 1 kB.
+  expect(answer.startupBytes).toBeLessThan(1000);
+  expect(answer.warnings).toEqual([]);
+});
+
 test("only one of two concurrent uses of the same ticket commits", async ({
   env,
   slotAgent,

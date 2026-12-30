@@ -23,7 +23,17 @@ it("reads the manifest from Example's packaged archive", async () => {
       "utf8",
     ),
   );
-  expect(await readPackageManifest(archive)).toEqual({ manifest });
+  expect(await readPackageManifest(archive)).toMatchObject({ manifest });
+});
+
+it("warns about a huge web entry instead of refusing its package", async () => {
+  const imports = Array.from({ length: 900_000 }, (_, i) => `import("./f${i}.js");`);
+  const { bytes } = migrationPackage("acme.example", "none", {
+    webCode: imports.join("\n"),
+  });
+  expect(await readPackageManifest(bytes)).toMatchObject({
+    startup: { warnings: [expect.stringContaining("first page everyone loads")] },
+  });
 });
 
 it.each(["declared", "none"] as const)(

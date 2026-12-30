@@ -55,35 +55,36 @@ it("loads no resources for an empty selection", async () => {
   expect(fetch).not.toHaveBeenCalled();
 });
 
-it("waits for each stylesheet and entry in metadata order", async () => {
-  const second = { ...jobs, stylesheet: "/module-packages/jobs/web/styles.css" };
-  const packages = [fleet, second];
-  const definitions = packages.map(({ id }) =>
-    defineWebModule({ id, webSdkRange: "^0.1.4", parts: {} }),
-  );
-  const calls: string[] = [];
+it("loads packages together and keeps their order", async () => {
+  const first = Promise.withResolvers<unknown>();
+  const definitions = [webModule(fleet.id), webModule(jobs.id)];
 
-  const loaded = await loadModulePackages(packages, {
-    async addStylesheet(url) {
-      calls.push("start " + url);
-      await Promise.resolve();
-      calls.push(url);
-    },
-    async importEntry(url) {
-      calls.push("start " + url);
-      await Promise.resolve();
-      calls.push(url);
-      return { default: definitions[packages.findIndex(({ entry }) => entry === url)] };
+  const loading = loadModulePackages([fleet, jobs], {
+    addStylesheet: () => Promise.resolve(),
+    importEntry(url) {
+      if (url === fleet.entry) return first.promise;
+      // Only the second package lets the first one finish.
+      first.resolve({ default: definitions[0] });
+      return Promise.resolve({ default: definitions[1] });
     },
   });
 
-  expect(calls).toEqual(
-    [fleet.stylesheet, fleet.entry, second.stylesheet, second.entry].flatMap((url) => [
-      "start " + url,
-      url,
-    ]),
-  );
-  expect(loaded).toEqual(definitions);
+  expect(await loading).toEqual(definitions);
+});
+
+it("imports an entry only once its stylesheet has loaded", async () => {
+  const stylesheet = Promise.withResolvers<void>();
+  const importEntry = vi.fn(() => Promise.resolve({ default: webModule(fleet.id) }));
+
+  const loading = loadModulePackages([fleet], {
+    addStylesheet: () => stylesheet.promise,
+    importEntry,
+  });
+  expect(importEntry).not.toHaveBeenCalled();
+  stylesheet.resolve();
+  await loading;
+
+  expect(importEntry).toHaveBeenCalledOnce();
 });
 
 it.each([

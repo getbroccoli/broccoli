@@ -55,8 +55,8 @@ export function removeLeftOutStylesheets(): void {
 }
 
 /**
- * Adds each package's stylesheet, then imports its entry, in order; leaves out a package that
- * fails or takes too long, as the app opens only after this.
+ * Loads the packages together, each entry after its own stylesheet, and answers them in their
+ * order; leaves out a package that fails or takes too long, as the app opens only after this.
  */
 export async function loadModulePackages(
   packages: readonly ModulePackage[],
@@ -68,19 +68,19 @@ export async function loadModulePackages(
     addStylesheet: (url: string, id: string) => Promise<void>;
   },
 ): Promise<WebModuleDefinition[]> {
-  const definitions: WebModuleDefinition[] = [];
-  for (const { id, entry, stylesheet } of packages) {
-    const load = async () => {
-      if (stylesheet !== undefined) await addStylesheet(stylesheet, id);
-      return webModuleOf(id, await importEntry(entry));
-    };
-    try {
-      definitions.push(await Promise.race([load(), loadTimeout(id)]));
-    } catch (error) {
-      leaveOutWebModule(id, error);
-    }
-  }
-  return definitions;
+  const load = async ({ id, entry, stylesheet }: ModulePackage) => {
+    if (stylesheet !== undefined) await addStylesheet(stylesheet, id);
+    return webModuleOf(id, await importEntry(entry));
+  };
+  const definitions = await Promise.all(
+    packages.map((each) =>
+      Promise.race([load(each), loadTimeout(each.id)]).catch((error: unknown) => {
+        leaveOutWebModule(each.id, error);
+        return null;
+      }),
+    ),
+  );
+  return definitions.filter((definition) => definition !== null);
 }
 
 /** Long enough for a slow phone connection, as nobody sees the app until it passes. */

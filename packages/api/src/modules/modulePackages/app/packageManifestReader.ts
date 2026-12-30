@@ -1,10 +1,15 @@
 import { Worker } from "node:worker_threads";
 
-import { MAX_PACKAGE_BYTES, type ModulePackageRefusal, type PackageManifest } from "../domain";
+import {
+  MAX_PACKAGE_BYTES,
+  type ModulePackageRefusal,
+  type PackageManifest,
+  type StartupCode,
+} from "../domain";
 
-/** What the worker answers: the package's manifest, or why it cannot be read. */
+/** What the worker answers: the package's manifest and startup code, or why it cannot be read. */
 type Refusal = { refusal: ModulePackageRefusal };
-type ManifestResult = { manifest: PackageManifest };
+type ManifestResult = { manifest: PackageManifest; startup: StartupCode };
 type MeasuredPlan = { unpackedBytes: number } & ({ encodedBytes: number } | { legacy: true });
 export type ManifestReading = ManifestResult | Refusal;
 export type PlanReading = MeasuredPlan | Refusal;
@@ -14,9 +19,10 @@ export type ArchiveInspection = { bytes: Uint8Array; expectedDigest?: string };
 const READ_TIMEOUT_MS = 10_000;
 
 /**
- * Reads an uploaded package's manifest in a worker with capped memory and a timeout, so a package
- * that unpacks too large or too slowly ends the worker, never live. It unpacks within the package
- * format's bounds and imports nothing from the package. Callers bound how many run at once.
+ * Reads an uploaded package's manifest and startup code in a worker with capped memory and a
+ * timeout, so a package that unpacks too large or too slowly ends the worker, never live. It
+ * unpacks within the package format's bounds and imports nothing from the package. Callers bound
+ * how many run at once.
  */
 export function readPackageManifest(
   bytes: Buffer,

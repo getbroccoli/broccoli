@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
   "description": "Inventory: the company's assets and their models, who holds each and where it is, built on @getbroccoli/sdk with app pages, and its labels screen, built on @getbroccoli/web-sdk.",
   "imports": {
     "#test/support": "./test/support/index.ts"

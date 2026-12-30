@@ -8,6 +8,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { createApolloClient, forgetSession, LiveTables } from "./apollo";
+import { forgetAppPagesOnRecordChange } from "./features/appPages";
 import { useRecordImportSheet } from "./features/recordImport";
 import { useTaskActions } from "./features/tasks";
 import { loadPackagedWebModules, removeLeftOutStylesheets } from "./modulePackages";
@@ -28,6 +29,7 @@ if (
 // Package caches and pages must be known before the one-shot client and router are created.
 const { routeTree, moduleCaches } = composeWebModules(await loadPackagedWebModules());
 removeLeftOutStylesheets();
+forgetAppPagesOnRecordChange();
 // The client tells the router to re-check the session when the API refuses a request
 // for want of one; the gates then send the user to sign in.
 const apolloClient = createApolloClient({

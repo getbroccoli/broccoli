@@ -1,5 +1,5 @@
 import { importMapHash } from "@getbroccoli/api";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
@@ -17,6 +17,8 @@ let database: TestDatabase;
 const INDEX_HTML =
   '<html><head><script type="importmap">\n {"imports": {}} \n</script></head><body></body></html>';
 const ASSET = "console.log('app');";
+const HASHED_FILE = "/assets/index-a1b2c3d4.js";
+const LARGE_ASSET = ASSET.repeat(100);
 
 beforeAll(async () => {
   database = await createTestDatabase(run);
@@ -32,6 +34,8 @@ describe("with a web app folder", () => {
     webDir = await mkdtemp(join(tmpdir(), "broccoli-web-"));
     await writeFile(join(webDir, "index.html"), INDEX_HTML);
     await writeFile(join(webDir, "app.js"), ASSET);
+    await mkdir(join(webDir, "assets"));
+    await writeFile(join(webDir, HASHED_FILE), LARGE_ASSET);
     server = await startTestBroccoliServer(database.url, { webDir });
   });
 
@@ -67,6 +71,26 @@ describe("with a web app folder", () => {
     expect(response.status).toBe(200);
     expect(await response.text()).toBe(ASSET);
   });
+
+  it("sends a built file compressed, to be kept for a year", async () => {
+    const response = await fetch(server.url + HASHED_FILE, {
+      headers: { "Accept-Encoding": "gzip" },
+    });
+
+    expect(response.headers.get("content-encoding")).toBe("gzip");
+    expect(response.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(await response.text()).toBe(LARGE_ASSET);
+  });
+
+  it.each(["/", "/index.html", "/app.js", "/assets/laptop-1"])(
+    "keeps no copy of %s, whose contents change under the same address",
+    async (path) => {
+      const response = await fetch(server.url + path);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control") ?? "").not.toContain("immutable");
+    },
+  );
 
   it("returns 404 instead of the web app for an unknown API path", async () => {
     const response = await fetch(`${server.url}/api/unknown`);

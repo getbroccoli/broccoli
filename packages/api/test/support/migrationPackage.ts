@@ -22,10 +22,12 @@ export function migrationPackage(
     sdk = SDK_VERSION,
     dependsOn = [],
     migrationSql,
+    webCode = "export {};",
   }: {
     sdk?: string;
     dependsOn?: readonly string[];
     migrationSql?: string;
+    webCode?: string;
   } = {},
 ): PackageCandidate {
   using folder = mkdtempDisposableSync(join(tmpdir(), "broccoli-migration-package-"));
@@ -49,7 +51,7 @@ export function migrationPackage(
   const files: Record<string, string> = {
     "broccoli-module.json": JSON.stringify(manifest),
     [manifest.server]: `export default { definition: { ...${JSON.stringify(definition)}, create() { return {}; } } };`,
-    [manifest.web]: "export {};",
+    [manifest.web]: webCode,
   };
   if (manifest.migrations?.journal) {
     files["drizzle/meta/_journal.json"] = JSON.stringify({
@@ -71,7 +73,11 @@ export function migrationPackage(
     execFileSync(
       "tar",
       ["--format=gnu", "--mtime=@0", "--owner=0", "--group=0", "-cf", "-", ...Object.keys(files)],
-      { cwd: folder.path, env: { ...process.env, TAR_OPTIONS: undefined } },
+      {
+        cwd: folder.path,
+        env: { ...process.env, TAR_OPTIONS: undefined },
+        maxBuffer: Infinity,
+      },
     ),
   );
   const digest = "sha256:" + createHash("sha256").update(bytes).digest("hex");

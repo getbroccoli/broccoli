@@ -3,6 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "sideEffects": [
+    "*.css",
+    "./src/main.tsx"
+  ],
   "description": "Broccoli web app.",
   "scripts": {
     "codegen": "tsr generate && graphql-codegen",

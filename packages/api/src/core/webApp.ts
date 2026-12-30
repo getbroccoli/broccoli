@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { join, posix, resolve } from "node:path";
+import { join, posix, resolve, sep } from "node:path";
 
 import express from "express";
 
@@ -34,8 +34,9 @@ export function webAppRouter(
     packageWeb,
   );
   const router = express.Router();
+  const setHeaders = keepHashedFiles(root);
   if (shell !== indexHtml) {
-    const files = express.static(root, { index: false });
+    const files = express.static(root, { index: false, setHeaders });
     // Static files would send `index.html` without the packages, also at an alias like `/%69ndex.html`.
     router.use((request, response, next) => {
       if (READ_METHODS.has(request.method) && namesShell(request.path)) {
@@ -45,13 +46,23 @@ export function webAppRouter(
       }
     });
   } else {
-    router.use(express.static(root));
+    router.use(express.static(root, { setHeaders }));
   }
   // API paths never get the web app, so an unknown one answers 404.
   router.use("/api", (_request, _response, next) => next("router"));
   return router.get("/{*path}", (_request, response) => {
     response.type("html").send(shell);
   });
+}
+
+/** Lets browsers keep the files under `assets/` for a year: a new build gives them new names. */
+function keepHashedFiles(root: string) {
+  const hashedFiles = join(root, "assets") + sep;
+  return (response: express.Response, path: string) => {
+    if (path.startsWith(hashedFiles)) {
+      response.set("Cache-Control", "public, max-age=31536000, immutable");
+    }
+  };
 }
 
 /** Whether a request path, decoded and normalized as static serving does, names the shell. */
