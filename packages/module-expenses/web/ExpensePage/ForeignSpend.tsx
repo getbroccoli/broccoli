@@ -18,6 +18,7 @@ import {
 } from "../__generated__/graphql";
 import { linesSum } from "../expenseText";
 import { differencePercentText, shownRate } from "../foreignText";
+import { useFieldProblem } from "../fieldProblem";
 import { t } from "../i18n";
 
 import type { ExpenseValues, ForeignDraft } from "./expenseValues";
@@ -44,6 +45,7 @@ export function ForeignSpend({ values, onChange, companyCurrency, disabled }: Pr
     fetchPolicy: "cache-first",
   });
   const { data: settings } = useQuery(ExpenseSettingsDocument, { fetchPolicy: "cache-first" });
+  const problemOf = useFieldProblem();
   if (!foreign) return null;
 
   const reference = quote?.expenseExchangeRate ?? null;
@@ -59,6 +61,8 @@ export function ForeignSpend({ values, onChange, companyCurrency, disabled }: Pr
     tolerance !== undefined &&
     isUsableRate(rateShown) &&
     differsFromReference(rateShown, reference.rate, tolerance);
+  const amount = problemOf("lines.0.amount");
+  const charged = problemOf("chargedTotal");
   const apply = (next: ForeignDraft) => onChange({ ...values, foreign: next });
 
   return (
@@ -108,7 +112,9 @@ export function ForeignSpend({ values, onChange, companyCurrency, disabled }: Pr
             readOnly={values.split}
             disabled={disabled}
             onChange={(event) => onChange(withLineAmount(values, event.target.value))}
+            {...(!values.split && amount.input)}
           />
+          {!values.split && amount.note}
         </Field>
       </div>
       <Field label={companyLabel(companyCurrency)} id="expense-foreign-charged">
@@ -122,7 +128,9 @@ export function ForeignSpend({ values, onChange, companyCurrency, disabled }: Pr
               chargedDraft(values, foreign, companyCurrency, reference?.rate, event.target.value),
             )
           }
+          {...charged.input}
         />
+        {charged.note}
       </Field>
       <RateCopy
         values={values}
@@ -183,6 +191,7 @@ function RateCopy({
   disabled: boolean;
   onRate: (rate: string) => void;
 }) {
+  const problem = useFieldProblem()("rate");
   if (!reference) {
     if (!loaded) return null;
     return (
@@ -195,30 +204,36 @@ function RateCopy({
             value={rateShown}
             disabled={disabled}
             onChange={(event) => onRate(event.target.value)}
+            {...problem.input}
           />
+          {problem.note}
         </Field>
       </div>
     );
   }
   return (
-    <p className="text-xs text-muted-foreground">
-      {t("expense.foreign.ecbBefore", { foreign: moneyText(values, foreign.currency) })}{" "}
-      <input
-        id="expense-foreign-rate"
-        aria-label={rateLabel}
-        inputMode="decimal"
-        value={rateShown}
-        disabled={disabled}
-        onChange={(event) => onRate(event.target.value)}
-        className="mx-0.5 w-28 rounded border border-input bg-background px-1.5 py-0.5 text-sm tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
-      />
-      {foreign.source === "ECB_DAILY"
-        ? t("expense.foreign.ecbAfter", { rateDay: dayMonthYear(reference.rateDate) })
-        : t("expense.foreign.ownAfter", {
-            rateDay: dayMonthYear(reference.rateDate),
-            rate: shownRate(reference.rate),
-          })}
-    </p>
+    <>
+      <p className="text-xs text-muted-foreground">
+        {t("expense.foreign.ecbBefore", { foreign: moneyText(values, foreign.currency) })}{" "}
+        <input
+          id="expense-foreign-rate"
+          aria-label={rateLabel}
+          inputMode="decimal"
+          value={rateShown}
+          disabled={disabled}
+          onChange={(event) => onRate(event.target.value)}
+          {...problem.input}
+          className="mx-0.5 w-28 rounded border border-input bg-background px-1.5 py-0.5 text-sm tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+        />
+        {foreign.source === "ECB_DAILY"
+          ? t("expense.foreign.ecbAfter", { rateDay: dayMonthYear(reference.rateDate) })
+          : t("expense.foreign.ownAfter", {
+              rateDay: dayMonthYear(reference.rateDate),
+              rate: shownRate(reference.rate),
+            })}
+      </p>
+      {problem.note}
+    </>
   );
 }
 

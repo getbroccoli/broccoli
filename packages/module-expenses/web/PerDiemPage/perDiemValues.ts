@@ -134,7 +134,7 @@ export function perDiemPeriods(
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** The server refuses a longer trip, so splitting a mistyped year stops one period past it. */
-const MAX_DAYS = 31;
+export const MAX_DAYS = 31;
 
 function localText(ms: number): string {
   return new Date(ms).toISOString().slice(0, 16);

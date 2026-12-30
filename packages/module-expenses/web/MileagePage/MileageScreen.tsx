@@ -1,8 +1,6 @@
 import { companyToday } from "@getbroccoli/web-sdk/terms";
-import { Button } from "@getbroccoli/web-sdk/ui";
 import { type FormEvent, type ReactNode, useState } from "react";
 
-import { ExpenseLayoutHeader } from "../ExpensePage/ExpenseLayout";
 import type { Money } from "../expenseText";
 import { t } from "../i18n";
 
@@ -19,66 +17,37 @@ type StoredLine = {
   amount: Money;
 };
 
-type FormProps = {
-  initial: MileageValues;
+type Journey = {
   expenseId: string | null;
   claimed: boolean;
-  /** Why the fields can't change; without one they can. */
-  lockedReason?: string;
   stored: readonly StoredLine[];
   storedTotal: Money | null;
+  warnings?: readonly { text: string }[];
+};
+
+type FormProps = Journey & {
+  initial: MileageValues;
   saving: boolean;
   failure: string | undefined;
-  warnings?: readonly { text: string }[];
   onSave: (values: MileageValues) => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
-  /** Names the form for buttons outside it, such as a dialog's footer; its own Save then hides. */
-  formId?: string;
+  /** Names the form for the button that saves it, in the dialog's footer. */
+  formId: string;
 };
 
-type Props = FormProps & {
-  back: ReactNode;
-  /** Where the journey stands, under its title. */
-  state: ReactNode;
-  actions?: ReactNode;
-};
-
-/** A mileage journey: its places on the left, the priced bands on the right, no receipt. */
-export function MileageScreen({ back, state, actions, ...form }: Props) {
-  const [title, setTitle] = useState(() => mileageTitle(form.initial));
-  return (
-    <>
-      <ExpenseLayoutHeader back={back} title={title} subtitle={state} actions={actions} />
-      <MileageForm {...form} onValues={(values) => setTitle(mileageTitle(values))} />
-    </>
-  );
-}
-
-/** A journey's fields beside its priced bands. */
+/** A new journey, saved by its dialog's button. */
 export function MileageForm({
   initial,
-  expenseId,
-  claimed,
-  lockedReason,
-  stored,
-  storedTotal,
   saving,
   failure,
-  warnings = [],
   onSave,
   onDirtyChange,
   formId,
-  onValues,
-}: FormProps & { onValues?: (values: MileageValues) => void }) {
+  ...journey
+}: FormProps) {
   const [values, setValues] = useState(initial);
-  const quote: ReturnType<typeof quoteVariables> = quoteVariables(
-    values,
-    expenseId,
-    companyToday(),
-  );
   const change = (next: MileageValues) => {
     setValues(next);
-    onValues?.(next);
     onDirtyChange?.(JSON.stringify(next) !== JSON.stringify(initial));
   };
   const submit = (event: FormEvent) => {
@@ -87,35 +56,47 @@ export function MileageForm({
   };
 
   return (
-    <div className={quote || stored.length > 0 ? "grid min-w-0 gap-8 lg:grid-cols-2" : "min-w-0"}>
-      <form id={formId} onSubmit={submit} className="flex min-w-0 flex-col gap-4">
-        <WarningChips warnings={warnings} />
-        <MileageFields values={values} onChange={change} disabled={!!lockedReason || saving} />
-        {lockedReason && <p className="text-sm text-muted-foreground">{lockedReason}</p>}
+    <form id={formId} onSubmit={submit}>
+      <MileageScreen {...journey} values={values} onChange={change} disabled={saving}>
         {failure && (
           <p role="alert" className="text-sm text-destructive">
             {t("expense.saveFailed", { message: failure })}
           </p>
         )}
-        {!lockedReason && !formId && JSON.stringify(values) !== JSON.stringify(initial) && (
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" disabled={saving} onClick={() => change(initial)}>
-              {t("settings.expenses.cancel")}
-            </Button>
-            <Button type="submit" disabled={saving}>
-              {t("expense.save")}
-            </Button>
-          </div>
-        )}
-      </form>
-      <MileageAmount input={quote} claimed={claimed} stored={stored} storedTotal={storedTotal} />
-    </div>
+      </MileageScreen>
+    </form>
   );
 }
 
-function mileageTitle(values: MileageValues): string {
-  const origin = values.origin.trim();
-  const destination = values.destination.trim();
-  if (origin === "" || destination === "") return t("mileage.new");
-  return t("mileage.route", { origin, destination });
+type Props = Journey & {
+  values: MileageValues;
+  onChange: (values: MileageValues) => void;
+  disabled: boolean;
+  /** What stands under the fields, such as why they can't change. */
+  children: ReactNode;
+};
+
+/** A journey's fields beside its priced bands. */
+export function MileageScreen({
+  values,
+  onChange,
+  disabled,
+  expenseId,
+  claimed,
+  stored,
+  storedTotal,
+  warnings = [],
+  children,
+}: Props) {
+  const quote = quoteVariables(values, expenseId, companyToday());
+  return (
+    <div className={quote || stored.length > 0 ? "grid min-w-0 gap-8 lg:grid-cols-2" : "min-w-0"}>
+      <div className="flex min-w-0 flex-col gap-4">
+        <WarningChips warnings={warnings} />
+        <MileageFields values={values} onChange={onChange} disabled={disabled} />
+        {children}
+      </div>
+      <MileageAmount input={quote} claimed={claimed} stored={stored} storedTotal={storedTotal} />
+    </div>
+  );
 }

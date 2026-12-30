@@ -1,5 +1,5 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
-import { Button, Skeleton } from "@getbroccoli/web-sdk/ui";
+import { Skeleton } from "@getbroccoli/web-sdk/ui";
 import { type FormEvent, useEffect, useState } from "react";
 
 import {
@@ -11,7 +11,7 @@ import {
 import type { Money } from "../expenseText";
 import { t } from "../i18n";
 
-import { ExpenseFields } from "./ExpenseFields";
+import { ExpenseFields, limitCutText } from "./ExpenseFields";
 import { receiptBoxFieldsHeld } from "./receiptMarks";
 import {
   type ExpenseValues,
@@ -41,11 +41,11 @@ type Props = {
   receiptTotal?: Money | null;
   /** The saved expense's warnings: a limit's cut shows here until something changes. */
   warnings?: ExpensePartsFragment["warnings"];
-  /** Names the form for buttons outside it, such as a dialog's footer; its own Save then hides. */
-  formId?: string;
+  /** Names the form for the button that saves it, in the dialog's footer. */
+  formId: string;
 };
 
-/** An expense's fields with Save, which shows once something changed. A refetch keeps what was typed. */
+/** An expense's fields in a dialog, saved by the dialog's button. A refetch keeps what was typed. */
 export function ExpenseEditor({
   initial,
   currency,
@@ -123,31 +123,8 @@ export function ExpenseEditor({
           {t("expense.saveFailed", { message: failure })}
         </p>
       )}
-      {!lockedReason && dirty && !formId && (
-        <div className="flex justify-end gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={saving}
-            onClick={() => {
-              setTouched(new Set());
-              setValues(initial);
-              onDirtyChange?.(false);
-            }}
-          >
-            {t("settings.expenses.cancel")}
-          </Button>
-          <Button type="submit" disabled={saving}>
-            {t("expense.save")}
-          </Button>
-        </div>
-      )}
     </form>
   );
-}
-
-function limitCutText(warnings: ExpensePartsFragment["warnings"]): string | null {
-  return warnings.find(({ code }) => code === "CUT_TO_LIMIT")?.text ?? null;
 }
 
 function addTouched(

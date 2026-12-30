@@ -2,6 +2,7 @@ import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { DatePicker, Input, Label, Switch } from "@getbroccoli/web-sdk/ui";
 import type { ReactNode } from "react";
 
+import { useFieldProblem } from "../fieldProblem";
 import { t } from "../i18n";
 import { drivingDistanceText, eachWayMiles } from "../mileageText";
 import { SELECT_CLASS } from "../ExpensePage/fieldStyles";
@@ -22,6 +23,7 @@ export function MileageFields({ values, onChange, disabled }: Props) {
   const eachWay = values.returnJourney ? eachWayMiles(values.miles) : null;
   const { sendsAddresses, loading, distance, lookUp } = useDrivingDistance(values);
   const hasBothAddresses = values.origin.trim() !== "" && values.destination.trim() !== "";
+  const problemOf = useFieldProblem();
   const passengersLocked = disabled || values.vehicle !== "CAR_OR_VAN";
 
   return (
@@ -35,7 +37,9 @@ export function MileageFields({ values, onChange, disabled }: Props) {
           disabled={disabled}
           onChange={(event) => set({ origin: event.target.value })}
           onBlur={lookUp}
+          {...problemOf("origin").input}
         />
+        {problemOf("origin").note}
       </Field>
       <Field id="mileage-to" label={t("mileage.to")}>
         <Input
@@ -46,7 +50,9 @@ export function MileageFields({ values, onChange, disabled }: Props) {
           disabled={disabled}
           onChange={(event) => set({ destination: event.target.value })}
           onBlur={lookUp}
+          {...problemOf("destination").input}
         />
+        {problemOf("destination").note}
       </Field>
       {sendsAddresses && !disabled && <AddressesSent />}
       {hasBothAddresses && <MapsLink journey={values} />}
@@ -72,11 +78,13 @@ export function MileageFields({ values, onChange, disabled }: Props) {
             disabled={disabled}
             className="pr-16"
             onChange={(event) => set({ miles: event.target.value })}
+            {...problemOf("miles").input}
           />
           <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">
             {t("mileage.milesUnit")}
           </span>
         </div>
+        {problemOf("miles").note}
         {eachWay && (
           <p className="text-xs text-muted-foreground">
             {t("mileage.eachWay", { miles: eachWay })}
@@ -117,7 +125,9 @@ export function MileageFields({ values, onChange, disabled }: Props) {
             value={passengersLocked ? "0" : values.passengers}
             disabled={passengersLocked}
             onChange={(event) => set({ passengers: event.target.value })}
+            {...problemOf("passengers").input}
           />
+          {problemOf("passengers").note}
         </Field>
       </div>
       <Field id="mileage-date" label={t("expense.date")}>
@@ -130,8 +140,10 @@ export function MileageFields({ values, onChange, disabled }: Props) {
             toDate={companyToday()}
             disabled={disabled}
             onChange={(spendDate) => set({ spendDate })}
+            {...problemOf("spendDate").input}
           />
         </div>
+        {problemOf("spendDate").note}
       </Field>
       <Field id="mileage-purpose" label={t("expense.description")}>
         <textarea

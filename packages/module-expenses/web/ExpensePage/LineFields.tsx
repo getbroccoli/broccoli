@@ -1,6 +1,7 @@
 import { Input } from "@getbroccoli/web-sdk/ui";
 
 import type { ExpenseCategoryPartsFragment } from "../__generated__/graphql";
+import { useFieldProblem } from "../fieldProblem";
 import { t } from "../i18n";
 
 import { CategorySelect } from "./CategorySelect";
@@ -27,6 +28,9 @@ export function LineFields({
   showVat = true,
 }: Props) {
   const label = (field: string) => t("expense.line.label", { position: String(position), field });
+  const problemOf = useFieldProblem();
+  const category = problemOf(`lines.${position - 1}.category`);
+  const amount = problemOf(`lines.${position - 1}.amount`);
   return (
     <>
       <LineCell caption={t("expense.category")} wide>
@@ -36,7 +40,9 @@ export function LineFields({
           onChange={(categoryId) => onChange({ categoryId })}
           categories={categories}
           disabled={disabled}
+          {...category.input}
         />
+        {category.note}
       </LineCell>
       <LineCell caption={t("expense.line.description")} wide>
         <Input
@@ -56,7 +62,9 @@ export function LineFields({
           onChange={(event) => onChange({ amount: event.target.value })}
           className="text-right tabular-nums"
           disabled={disabled}
+          {...amount.input}
         />
+        {amount.note}
       </LineCell>
       {showVat && (
         <LineCell caption={t("expense.vat")}>

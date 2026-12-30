@@ -188,6 +188,16 @@ export function saveFailureText(error: SaveFailure | null | undefined): string |
   return explained.size > 0 ? [...explained].join(" ") : error.message;
 }
 
+/** What a refused save says of each field, under the field's name in the form. */
+export function fieldFailureTexts({ message, fields }: SaveFailure): Record<string, string> {
+  return Object.fromEntries(
+    (fields ?? []).map(({ field, code }) => [
+      field.replace(/\.original$/, ".amount"),
+      fieldText(field, code)[0] ?? message,
+    ]),
+  );
+}
+
 /** Why a mileage or per diem quote failed: the refused fields the API sends in `fieldErrors`, else the error's message. */
 export function quoteFailureText(error: {
   message: string;

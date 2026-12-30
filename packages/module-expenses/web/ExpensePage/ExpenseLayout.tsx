@@ -7,6 +7,8 @@ type Props = {
   back: ReactNode;
   title: string;
   subtitle?: ReactNode;
+  /** What is said under the subtitle, such as whether changes are saved. */
+  note?: ReactNode;
   /** The buttons at the header's right, such as Delete and Claim. */
   actions?: ReactNode;
   attachments: ReactNode;
@@ -26,11 +28,12 @@ export function ExpenseLayout({ attachments, children, ...header }: Props) {
   );
 }
 
-/** The link back, title, subtitle and actions of an expense's or a claim's page. */
+/** The link back, title, subtitle, note and actions of an expense's or a claim's page. */
 export function ExpenseLayoutHeader({
   back,
   title,
   subtitle,
+  note,
   actions,
 }: Omit<Props, "attachments" | "children">) {
   return (
@@ -46,6 +49,7 @@ export function ExpenseLayoutHeader({
             {title}
           </h1>
           {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
+          {note}
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </header>

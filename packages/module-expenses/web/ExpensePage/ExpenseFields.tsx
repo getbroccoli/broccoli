@@ -3,8 +3,13 @@ import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { Button, DatePicker, Input } from "@getbroccoli/web-sdk/ui";
 import { CheckCircle } from "@phosphor-icons/react";
 
-import type { ExpenseCategoryPartsFragment, ExpenseReceiptField } from "../__generated__/graphql";
+import type {
+  ExpenseCategoryPartsFragment,
+  ExpensePartsFragment,
+  ExpenseReceiptField,
+} from "../__generated__/graphql";
 import type { Money } from "../expenseText";
+import { useFieldProblem } from "../fieldProblem";
 import { t } from "../i18n";
 import { LimitNotice } from "../LimitNotice";
 
@@ -18,6 +23,7 @@ import { LinesEditor } from "./LinesEditor";
 import { PeopleRow } from "./PeopleRow";
 import { Row } from "./Row";
 import { SplitButton } from "./SplitButton";
+import { TotalRow } from "./TotalRow";
 import { VatRateSelect } from "./VatRateSelect";
 
 type Props = {
@@ -54,6 +60,9 @@ export function ExpenseFields({
   const set = (change: Partial<ExpenseValues>) => onChange({ ...values, ...change });
   const setLine = (change: Partial<LineValues>) => set({ lines: [{ ...line, ...change }] });
   const notes = receiptNotes(values, baseline, marks, receiptTotal, moneyCurrency);
+  const problemOf = useFieldProblem();
+  const [merchant, spendDate] = [problemOf("merchant"), problemOf("spendDate")];
+  const category = problemOf("lines.0.category");
 
   return (
     <div className="flex flex-col gap-4">
@@ -66,7 +75,9 @@ export function ExpenseFields({
           value={values.merchant}
           onChange={(event) => set({ merchant: event.target.value })}
           disabled={disabled}
+          {...merchant.input}
         />
+        {merchant.note}
         <Mark text={notes.merchant} />
       </Row>
       <Row id="expense-date" label={t("expense.date")} field="DATE">
@@ -80,8 +91,10 @@ export function ExpenseFields({
             toDate={companyToday()}
             onChange={(spendDate) => set({ spendDate })}
             disabled={disabled}
+            {...spendDate.input}
           />
         </div>
+        {spendDate.note}
         <Mark text={notes.date} />
       </Row>
       {!values.split && (
@@ -93,7 +106,9 @@ export function ExpenseFields({
               onChange={(categoryId) => setLine({ categoryId })}
               categories={categories}
               disabled={disabled}
+              {...category.input}
             />
+            {category.note}
             <Mark text={notes.category} />
           </Row>
           {values.foreign ? (
@@ -112,22 +127,16 @@ export function ExpenseFields({
               )}
             </>
           ) : (
-            <Row id="expense-total" label={t("expense.total")} field="TOTAL">
-              <Input
-                id="expense-total"
-                inputMode="decimal"
-                required
-                value={line.amount}
-                onChange={(event) => setLine({ amount: event.target.value })}
-                disabled={disabled}
-              />
-              <Mark text={notes.total} />
-              <Note text={paysUpToLimit(line, categories) ? t("expense.totalHint") : null} />
-              <Note text={notes.mismatch} />
-              {!disabled && (
-                <LineActions values={values} currency={currency} onChange={onChange} line={line} />
-              )}
-            </Row>
+            <TotalRow
+              values={values}
+              line={line}
+              onChange={onChange}
+              categories={categories}
+              currency={currency}
+              disabled={disabled}
+              fromReceipt={notes.total}
+              mismatch={notes.mismatch}
+            />
           )}
           {showVat && (
             <VatRow
@@ -203,12 +212,9 @@ export function ExpenseFields({
   );
 }
 
-function paysUpToLimit(
-  line: LineValues,
-  categories: readonly ExpenseCategoryPartsFragment[],
-): boolean {
-  const category = categories.find(({ id }) => id === line.categoryId);
-  return category?.limit?.action === "PAY_UP_TO_LIMIT";
+/** What a category limit leaves of a saved expense, from its warnings. */
+export function limitCutText(warnings: ExpensePartsFragment["warnings"]): string | null {
+  return warnings.find(({ code }) => code === "CUT_TO_LIMIT")?.text ?? null;
 }
 
 function VatRow({
@@ -230,25 +236,6 @@ function VatRow({
       <Mark text={fromReceipt ? t("expense.fromReceiptVat") : null} />
       {vat && <p className="text-xs text-muted-foreground tabular-nums">{formatMoneyValue(vat)}</p>}
     </Row>
-  );
-}
-
-function LineActions({
-  values,
-  currency,
-  onChange,
-  line,
-}: {
-  values: ExpenseValues;
-  currency: string;
-  onChange: (values: ExpenseValues) => void;
-  line: LineValues;
-}) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      <SplitButton onClick={() => onChange({ ...values, split: true, lines: [line, NEW_LINE] })} />
-      <ForeignButton values={values} currency={currency} onChange={onChange} />
-    </div>
   );
 }
 

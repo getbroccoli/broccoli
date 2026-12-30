@@ -19,7 +19,7 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] In New expense with a receipt, change the merchant, choose "Split into lines" and leave an Amount empty. × and Escape ask "Discard your changes?": "Keep editing" keeps everything typed, "Discard" closes and the receipt's draft stays as it was. The footer's Discard closes at once and deletes the draft. Save and Claim now still point at the empty field and save nothing.
 - [ ] "Paid in another currency" asks "How many pounds for 1 EUR" and works out the pounds.
 - [ ] In "In pounds", delete and type digits: the field keeps what you type, and the line below says "your rate" beside the ECB rate. With what the card charged and several lines, the claim pays exactly that amount.
-- [ ] Turn a category off in settings, then save a draft that has it: it says the category can no longer be used and to choose another.
+- [ ] Turn a category off in settings, then change the merchant of a draft that has it: the page says "Couldn’t save." and that the category can no longer be used, and marks it. Choosing another saves both changes.
 - [ ] With a Meals limit of £25.00 a person that pays up to the limit, picking Meals asks "How many people?", starting at 1. A £120.00 lunch for 4 saves with "You get £100.00 of £120.00"; the approver reads "People" 4. Another category doesn't ask.
 - [ ] Switching on "Return journey" for mileage renames the field "Distance, there and back".
 - [ ] A journey is named by its miles and where it went, such as "Mileage · 38 miles to York", or "… to York and back" for a return journey.
@@ -28,12 +28,25 @@ A manual check of recording, claiming, approving and paying expenses against a d
 - [ ] Without receipt reading, a receipt with no details says "Broccoli isn’t set up to read receipts here."; the owner gets the link "Check receipt reading in Settings", an employee is told to ask an admin. Typing the details and saving works.
 - [ ] In a workspace set up with an OpenRouter key or its own agent, Settings › AI opens with "Receipt reading is not available here." and why; the switch reads "Not available" and is disabled.
 - [ ] With receipt reading on, an unreadable receipt, such as a blank page, first reads "Reading your receipt…", then "Broccoli couldn’t read this receipt." with "Read again". What you typed stays, and the expense can be claimed.
-- [ ] Upload an itemised receipt with delivery and an order number. Check its description, editable lines, categories, total and VAT at desktop and phone widths. Change a category, save and reopen. The total and VAT stay the same.
-- [ ] Remove a scanned receipt. Untouched items and the order number clear. Repeat after saving an edited line and description. Both edits stay.
+- [ ] Upload an itemised receipt with delivery and an order number. Check its description, editable lines, categories, total and VAT at desktop and phone widths. Change a category, wait for "Saved" and reopen. The total and VAT stay the same.
+- [ ] Remove a scanned receipt. Untouched items and the order number clear. Repeat after editing a line and the description. Both edits stay.
 - [ ] A receipt whose items miss the printed total by a penny opens with one line for the total.
-- [ ] Change the merchant, then follow a menu link: "Discard your changes?" keeps you on the page with "Keep editing" and leaves with "Discard".
 - [ ] Type a journey in New expense › Mileage, then press the browser's Back: the same question; "Keep editing" keeps what was typed.
-- [ ] Save a change offline and leave at once: a message says the expense couldn’t be saved.
+
+## Changes save by themselves
+
+Open an expense that isn't claimed. Repeat the first three checks on a receipt, a mileage and a per diem expense.
+
+- [ ] There is no Save button. Picking a category, a date or a switch says "Saving…", then "Saved" under the title. Typing saves nothing until you leave the field or press Enter. A reload shows the change.
+- [ ] Type in one field, press Tab and type on in the next on a slow connection: no field is disabled, nothing typed is replaced, and one save at a time carries the newest values.
+- [ ] Claim is disabled while something is unsaved or saving, and works right after "Saved".
+- [ ] Clear the merchant and leave the field: "Not saved yet. Check the marked fields." with the reason under the field; a reload brings the old name back. Typing a name saves everything changed since.
+- [ ] "Split into lines" adds an empty line and saves nothing until its amount and category are filled in.
+- [ ] Offline, change the merchant: "Couldn’t save." with the reason, "Try again" and "Undo". "Undo" brings the saved name back; online, "Try again" saves.
+- [ ] Change the merchant and follow a menu link without leaving the field first: the page opens at once and the change is saved. Offline, a message says the expense couldn’t be saved.
+- [ ] With an empty merchant, follow a menu link: "Discard your changes?" keeps you on the page with "Keep editing" and leaves with "Discard". Closing the browser tab asks too.
+- [ ] Type a description while "Reading your receipt…" shows: the reading fills in the other fields and keeps the description. "From receipt" stays on what the reading wrote and leaves a field you changed.
+- [ ] Open a draft whose receipt has a date after today and change a line's category: the category stays on screen, the date is marked "The date can’t be after today.", and nothing else changes. Correcting the date saves both.
 
 ## Mileage distance
 

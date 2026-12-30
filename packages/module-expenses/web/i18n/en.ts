@@ -88,8 +88,6 @@ export const expensesEn = {
   "expense.deleteTitle": "Delete this expense?",
   "expense.deleteHint": "It goes with its receipts. You can’t undo this.",
   "expense.deleteCancel": "Cancel",
-  "expense.save": "Save",
-  "expense.saved": "Expense saved",
   "expense.saveFailed": "The expense couldn’t be saved. {message}",
   "expense.merchant": "Merchant",
   "expense.date": "Date",

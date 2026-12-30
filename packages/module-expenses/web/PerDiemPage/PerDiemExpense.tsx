@@ -1,79 +1,70 @@
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { useViewer } from "@getbroccoli/web-sdk/people";
 import { DiscardPrompt } from "@getbroccoli/web-sdk/ui";
-import { useState } from "react";
-import { toast } from "sonner";
 
-import {
-  type ExpensePartsFragment,
-  MyExpensesDocument,
-  UpdatePerDiemDocument,
-} from "../__generated__/graphql";
+import { type ExpensePartsFragment, UpdatePerDiemDocument } from "../__generated__/graphql";
 import { BackLink } from "../BackLink";
 import { ExpenseActions } from "../ExpensePage/ExpenseActions";
 import { ExpenseClaimState } from "../ExpensePage/ExpenseClaimState";
 import { ExpenseLayoutHeader } from "../ExpensePage/ExpenseLayout";
 import { isClaimable, lockedReason } from "../ExpensePage/lockedReason";
-import { invalidPerDiemTimes } from "../expenseText";
-import { failureText } from "../failureText";
+import { FieldProblems } from "../fieldProblem";
 import { t } from "../i18n";
-import { useClosedPageFailure } from "../useClosedPageFailure";
+import { SaveNote } from "../SaveNote";
+import { useAutosave } from "../useAutosave";
 import { WarningChips } from "../WarningChips";
 
-import { PerDiemForm } from "./PerDiemForm";
+import { perDiemAutosave } from "./perDiemAutosave";
+import { PerDiemFields } from "./PerDiemFields";
 import { perDiemInput, perDiemValuesOf } from "./perDiemValues";
 
 type Props = {
   expense: ExpensePartsFragment & { perDiem: NonNullable<ExpensePartsFragment["perDiem"]> };
 };
 
-/** A saved per diem trip: changed while it is not claimed or rejected, then deleted or claimed. */
+/** A saved per diem trip: its changes save by themselves until it is claimed; then deleted or claimed. */
 export function PerDiemExpense({ expense }: Props) {
-  const [dirty, setDirty] = useState(false);
-  const reportIfClosed = useClosedPageFailure();
-  const [update, { loading, error, payloadError }] = usePayloadMutation(UpdatePerDiemDocument, {
-    refetch: [MyExpensesDocument],
-  });
+  const [update] = usePayloadMutation(UpdatePerDiemDocument);
   const claimable = isClaimable(expense);
-  const viewer = useViewer();
-  const initial = perDiemValuesOf(expense);
+  const locked = lockedReason(expense, useViewer().employee?.id);
+  const autosave = useAutosave({
+    stored: perDiemValuesOf(expense),
+    rules: perDiemAutosave,
+    save: async (values) => {
+      const input = { id: expense.id, ...perDiemInput(values) };
+      const { expense: saved } = await update({ variables: { input } });
+      return saved?.perDiem ? perDiemValuesOf({ ...saved, perDiem: saved.perDiem }) : values;
+    },
+  });
 
   return (
     <>
-      <DiscardPrompt unsaved={dirty} saving={loading} />
+      <DiscardPrompt unsaved={autosave.unsaved} saving={autosave.keepsOnLeaving} />
       <ExpenseLayoutHeader
         back={<BackLink kind="expenses" employeeId={expense.employeeId} />}
         title={expense.description ?? t("perDiem.new")}
         subtitle={<ExpenseClaimState expense={expense} />}
-        actions={claimable && <ExpenseActions expense={expense} claimBlocked={dirty} />}
+        note={!locked && <SaveNote save={autosave} />}
+        actions={claimable && <ExpenseActions expense={expense} claimBlocked={autosave.unsaved} />}
       />
       {expense.warnings.length > 0 && (
         <div className="mb-6">
           <WarningChips warnings={expense.warnings} />
         </div>
       )}
-      <PerDiemForm
-        key={JSON.stringify(initial)}
-        initial={initial}
-        expenseId={expense.id}
-        stored={{ lines: expense.lines, total: expense.total }}
-        lockedReason={lockedReason(expense, viewer.employee?.id)}
-        saving={loading}
-        failure={failureText({ payloadError, error })}
-        invalidTimes={invalidPerDiemTimes(payloadError)}
-        onDirtyChange={setDirty}
-        onSave={async (values) => {
-          const input = perDiemInput(values);
-          try {
-            await update({ variables: { input: { id: expense.id, ...input } } });
-            setDirty(false);
-            toast(t("expense.saved"));
-          } catch (failure) {
-            // The form shows the failure while it is open.
-            reportIfClosed(failure);
-          }
-        }}
-      />
+      <div {...autosave.fieldEvents}>
+        <FieldProblems value={autosave.problems}>
+          <PerDiemFields
+            values={autosave.values}
+            onChange={autosave.change}
+            disabled={!!locked}
+            expenseId={expense.id}
+            stored={locked ? { lines: expense.lines, total: expense.total } : undefined}
+          >
+            {locked && <p className="text-sm text-muted-foreground">{locked}</p>}
+          </PerDiemFields>
+        </FieldProblems>
+      </div>
     </>
   );
 }
