@@ -1,15 +1,17 @@
 import { createHash, randomBytes } from "node:crypto";
-import { ApplicationError } from "@getbroccoli/sdk";
+import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import type { Logger } from "@getbroccoli/sdk";
 import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
 import type { SecretBox } from "@getbroccoli/sdk/module";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import type {
-  SlackApi,
-  SlackAuthorization,
-  SlackGrant,
-  SlackMember,
+import type { Mode } from "../../../core/env";
+import {
+  SlackRefusedError,
+  type SlackApi,
+  type SlackAuthorization,
+  type SlackGrant,
+  type SlackMember,
 } from "../../../integrations/slack";
 import { slackConnectionRepository } from "../db";
 import { readSlackPeople, type SlackPerson } from "./readSlackPeople";
@@ -31,10 +33,14 @@ export interface SlackConnectionService {
     ctx: SecurityContext,
     slackReturn: SlackConnectionReturn,
   ) => Promise<SlackConnectionFailure | null>;
+  /**
+   * Connects the workspace of a bot token from the company's own Slack app, in place of any
+   * earlier one. Self-hosted only; refuses a token Slack does not accept or that cannot read
+   * members and their emails.
+   */
+  connectWithBotToken: (ctx: SecurityContext, pastedToken: string) => Promise<SlackWorkspace>;
   /** The connected workspace, or null. */
-  getSlackConnection: (
-    ctx: SecurityContext,
-  ) => Promise<{ teamId: string; teamName: string } | null>;
+  getSlackConnection: (ctx: SecurityContext) => Promise<SlackWorkspace | null>;
   /**
    * The people of the connected workspace with their photos, downloading only those whose
    * link `knownPhotos` does not hold; refuses when Slack is not connected or does not answer.
@@ -45,6 +51,12 @@ export interface SlackConnectionService {
   ) => Promise<SlackMembersRead>;
   /** Forgets the connected workspace and its token inside the caller's transaction. */
   disconnectSlack: (ctx: SecurityContext, tx: Tx) => Promise<void>;
+}
+
+/** The connected workspace, without its token. */
+export interface SlackWorkspace {
+  teamId: string;
+  teamName: string;
 }
 
 /** Where to send the browser to connect Slack, and what the browser keeps until it returns. */
@@ -78,6 +90,7 @@ export interface SlackMembersRead {
 }
 
 export function createSlackConnectionService({
+  mode,
   orm,
   transact,
   logger,
@@ -86,6 +99,7 @@ export function createSlackConnectionService({
   slackApi,
   clock = () => new Date(),
 }: {
+  mode: Mode;
   orm: Orm;
   transact: Transact;
   logger: Logger;
@@ -136,19 +150,32 @@ export function createSlackConnectionService({
       if (!grant) {
         return "failed";
       }
-      await transact((tx) =>
-        slackConnectionRepository(tx).save({
-          teamId: grant.team.id,
-          teamName: grant.team.name,
-          encryptedToken: secretBox.encrypt(grant.accessToken),
-        }),
-      );
+      await saveGrant({ transact, secretBox }, grant);
       return null;
     },
 
-    getSlackConnection: async (
+    connectWithBotToken: async (
       ctx: SecurityContext,
-    ): Promise<{ teamId: string; teamName: string } | null> => {
+      pastedToken: string,
+    ): Promise<SlackWorkspace> => {
+      ctx.requireOwnIdentity();
+      ctx.requireSetupAccess("MANAGE_WORKSPACE");
+      if (mode !== "self_hosted") {
+        throw new ApplicationError("CONFLICT", "Only a self-hosted instance uses its own app.");
+      }
+      const botToken = pastedToken.trim();
+      if (!BOT_TOKEN_PATTERN.test(botToken)) {
+        throw invalidInput([{ field: "botToken", code: "invalid" }]);
+      }
+      const grant = await readGrant({ slackApi, logger }, botToken);
+      if (!coversRequiredScopes(grant)) {
+        throw invalidInput([{ field: "botToken", code: "missing_scopes" }]);
+      }
+      await saveGrant({ transact, secretBox }, grant);
+      return { teamId: grant.team.id, teamName: grant.team.name };
+    },
+
+    getSlackConnection: async (ctx: SecurityContext): Promise<SlackWorkspace | null> => {
       ctx.requireSetupAccess("MANAGE_WORKSPACE");
       const connection = await connections.read();
       return connection && { teamId: connection.teamId, teamName: connection.teamName };
@@ -204,6 +231,42 @@ async function listMembers(
   }
 }
 
+/** What the bot token gives access to; refused as invalid or, when Slack cannot say, unavailable. */
+async function readGrant(
+  { slackApi, logger }: { slackApi: SlackApi; logger: Logger },
+  botToken: string,
+): Promise<SlackGrant> {
+  try {
+    return await slackApi.readGrant(botToken);
+  } catch (error) {
+    const refusal = error instanceof SlackRefusedError ? error : null;
+    logger.warn(
+      { kind: (error as Error | undefined)?.constructor?.name, slackError: refusal?.code },
+      "Connecting Slack with a bot token failed",
+    );
+    throw refusal?.tokenRefused
+      ? invalidInput([{ field: "botToken", code: "invalid" }])
+      : new ApplicationError("UNAVAILABLE", "Could not reach Slack.");
+  }
+}
+
+/** A bot token as Slack writes it, which is also safe to send in a header. */
+const BOT_TOKEN_PATTERN = /^xoxb-[\w-]+$/;
+
+/** Stores the granted workspace with its token encrypted, in place of any earlier one. */
+async function saveGrant(
+  { transact, secretBox }: { transact: Transact; secretBox: SecretBox },
+  { team, accessToken }: SlackGrant,
+): Promise<void> {
+  await transact((tx) =>
+    slackConnectionRepository(tx).save({
+      teamId: team.id,
+      teamName: team.name,
+      encryptedToken: secretBox.encrypt(accessToken),
+    }),
+  );
+}
+
 /** Exchanges the code and checks the scopes; null when Slack refused. */
 async function exchangeCode(
   { slackAuthorization, logger }: { slackAuthorization: SlackAuthorization; logger: Logger },
@@ -212,7 +275,7 @@ async function exchangeCode(
 ): Promise<SlackGrant | null> {
   try {
     const grant = await slackAuthorization.exchange({ code, codeVerifier });
-    if (!REQUIRED_SCOPES.every((scope) => grant.scopes.includes(scope))) {
+    if (!coversRequiredScopes(grant)) {
       throw new Error(`Slack granted ${grant.scopes.join(",")}, not ${REQUIRED_SCOPES.join(",")}`);
     }
     return grant;
@@ -223,6 +286,10 @@ async function exchangeCode(
     );
     return null;
   }
+}
+
+function coversRequiredScopes({ scopes }: SlackGrant): boolean {
+  return REQUIRED_SCOPES.every((scope) => scopes.includes(scope));
 }
 
 /** Scopes Broccoli needs: the member list and each member's email. */

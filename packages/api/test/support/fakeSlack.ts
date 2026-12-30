@@ -34,6 +34,11 @@ export async function startFakeSlack() {
       team: { id: "T1", name: "Acme Workspace" },
     });
   });
+  app.post("/auth.test", (_request, response) => {
+    response
+      .set("x-oauth-scopes", "users:read,users:read.email")
+      .json({ ok: true, team: "Acme Workspace", team_id: "T1" });
+  });
   app.get("/users.list", (request, response) => {
     if (nextUsersListBody !== undefined) {
       response.json(nextUsersListBody);

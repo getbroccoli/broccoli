@@ -8,8 +8,8 @@ type Props = {
   children?: ReactNode;
 };
 
-/** One numbered step of setting up an agent, inside an ordered list. */
-export function SetupStep({ number, title, description, children }: Props) {
+/** One numbered step of a how-to, inside an ordered list. */
+export function NumberedStep({ number, title, description, children }: Props) {
   return (
     <li className="flex gap-3.5">
       <span

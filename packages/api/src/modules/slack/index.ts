@@ -12,6 +12,7 @@ import {
 import { createSlackConnectionService, type SlackConnectionService } from "./app";
 import { createResolvers } from "./graphql";
 import { slackRouter } from "./http";
+import type { Mode } from "../../core/env";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
 // Public values.
@@ -34,6 +35,7 @@ export function createSlack({
   slack,
   ...dependencies
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger" | "secretBox"> & {
+  mode: Mode;
   slack: SlackUrls | null;
 }): SlackConnectionService {
   return createSlackConnectionService({
@@ -54,7 +56,7 @@ const refuseSlack = (): never => {
 /** Slack for an instance that reaches no integration. */
 const SLACK_UNREACHED: { slackAuthorization: SlackAuthorization; slackApi: SlackApi } = {
   slackAuthorization: { authorizeUrl: refuseSlack, exchange: refuseSlack },
-  slackApi: { listMembers: refuseSlack, readPhoto: refuseSlack },
+  slackApi: { readGrant: refuseSlack, listMembers: refuseSlack, readPhoto: refuseSlack },
 };
 
 /** The connection to the company's Slack workspace: connecting it and reading it for other modules. */

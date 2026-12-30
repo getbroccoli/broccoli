@@ -3,11 +3,11 @@ import { Button, StatusPill } from "@getbroccoli/web-sdk/ui";
 
 import type { AgentPluginClient } from "@/__generated__/graphql";
 import { t } from "@/i18n";
+import { NumberedStep } from "@/lib/NumberedStep";
 
 import { AGENT_APPS } from "./agentApps";
 import { AgentTile } from "./AgentTile";
 import { CopyAndOpen } from "./CopyAndOpen";
-import { SetupStep } from "./SetupStep";
 import { TeamPluginForm } from "./TeamPluginForm";
 
 type Props = { client: AgentPluginClient; saved: string | null; address: string };
@@ -53,32 +53,32 @@ export function TeamPluginCard({ client, saved, address }: Props) {
         <ol className="flex flex-col gap-6 border-t p-6 max-sm:px-4 max-sm:py-5">
           {client === "CHATGPT" ? (
             <>
-              <SetupStep
+              <NumberedStep
                 number={1}
                 title={t("mcpAgents.plugin.create")}
                 description={t("mcpAgents.plugin.createHow")}
               >
                 <CopyAndOpen text={address} client={client} url={connectUrl} />
-              </SetupStep>
-              <SetupStep
+              </NumberedStep>
+              <NumberedStep
                 number={2}
                 title={t("mcpAgents.plugin.share")}
                 description={t("mcpAgents.plugin.shareHow")}
               />
-              <SetupStep number={3} title={t("mcpAgents.plugin.paste")}>
+              <NumberedStep number={3} title={t("mcpAgents.plugin.paste")}>
                 {form}
-              </SetupStep>
+              </NumberedStep>
             </>
           ) : (
             <>
-              <SetupStep
+              <NumberedStep
                 number={1}
                 title={t("mcpAgents.team.addClaude")}
                 description={t("mcpAgents.team.addClaudeHow")}
               >
                 <CopyAndOpen text={address} client={client} url={CLAUDE_ADMIN_URL} />
-              </SetupStep>
-              <SetupStep
+              </NumberedStep>
+              <NumberedStep
                 number={2}
                 title={t("mcpAgents.team.connectClaude")}
                 description={t("mcpAgents.team.connectClaudeHow")}

@@ -236,11 +236,13 @@ export function importServices(
 export function slackServices(
   orm: Parameters<typeof createSlackConnectionService>[0]["orm"],
   {
+    mode = "self_hosted",
     secretBox = TEST_SECRET_BOX,
     slackAuthorization = {},
     slackApi = {},
     clock = () => new Date(),
   }: {
+    mode?: Mode;
     slackAuthorization?: Partial<SlackAuthorization>;
     slackApi?: Partial<SlackApi>;
     secretBox?: SecretBox;
@@ -249,6 +251,7 @@ export function slackServices(
 ) {
   const logger = createLogger("silent");
   return createSlackConnectionService({
+    mode,
     orm,
     transact: testTransactor(orm),
     logger,
@@ -272,6 +275,9 @@ export function slackServices(
     slackApi: {
       listMembers: () => {
         throw new Error("Unexpected Slack read");
+      },
+      readGrant: () => {
+        throw new Error("Unexpected Slack token check");
       },
       readPhoto: () => {
         throw new Error("Unexpected Slack photo download");

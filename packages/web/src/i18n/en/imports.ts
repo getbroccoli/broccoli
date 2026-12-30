@@ -21,6 +21,29 @@ export const importsEn = {
   "imports.slack.cancelled": "Slack wasn’t connected: the request was cancelled.",
   "imports.slack.state": "Connecting Slack took too long or started in another browser. Try again.",
   "imports.slack.failed": "Couldn’t connect Slack. Try again.",
+  "imports.ownSlackApp.open": "Use your own Slack app",
+  "imports.ownSlackApp.close": "Close",
+  "imports.ownSlackApp.description":
+    "Import people without Broccoli’s Slack app. Broccoli can only read your member list.",
+  "imports.ownSlackApp.create": "Create the app",
+  "imports.ownSlackApp.createDetail":
+    "The link fills in the name and permissions. Pick your workspace, then choose Create.",
+  "imports.ownSlackApp.createLink": "Create app in Slack",
+  "imports.ownSlackApp.install": "Install it",
+  "imports.ownSlackApp.installDetail":
+    "In the app’s settings, open OAuth & Permissions and choose Install to Workspace. A Slack admin may need to approve it.",
+  "imports.ownSlackApp.paste": "Paste the token",
+  "imports.ownSlackApp.pasteDetail": "Copy the Bot User OAuth Token from the same page.",
+  "imports.ownSlackApp.token": "Bot token",
+  "imports.ownSlackApp.tokenPlaceholder": "xoxb-...",
+  "imports.ownSlackApp.cancel": "Cancel",
+  "imports.ownSlackApp.connect": "Connect",
+  "imports.ownSlackApp.connecting": "Connecting…",
+  "imports.ownSlackApp.refused":
+    "Slack didn’t accept this token. Copy the Bot User OAuth Token again. It starts with xoxb-.",
+  "imports.ownSlackApp.missingScopes":
+    "This app can’t read members and their emails. Create it again with the link in step 1.",
+  "imports.ownSlackApp.unreached": "Couldn’t reach Slack. Try again.",
   "imports.files.title": "Add your files",
   "imports.files.line":
     "Staff lists and exports fill in what your tools don’t know, like start dates and job titles.",

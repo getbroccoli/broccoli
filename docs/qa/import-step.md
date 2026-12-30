@@ -7,7 +7,7 @@ A manual check of bringing people in from Slack during setup, on a development s
 1. Run `pnpm dev` and follow [setup](setup.md) up to and including naming the company. Choose "Import your people" on "How to start" and "Continue", then continue through Setup AI.
 2. Have a Slack workspace with a few members, including a bot and a guest, and an account that may install apps there.
 
-Instances connect through the relay at `SLACK_RELAY_URL`; the default needs no setting.
+Instances connect through the relay at `SLACK_RELAY_URL`; the default needs no setting. A self-hosted one can use its own Slack app instead, without the relay.
 
 ## Connect
 
@@ -18,6 +18,19 @@ Instances connect through the relay at `SLACK_RELAY_URL`; the default needs no s
 - [ ] `query { import { sources { name employeeCount } employees { edges { node { firstName lastName email jobTitle } } } } }` lists them with names and titles as in Slack.
 
 - [ ] If that first import fails, the row shows the error and an "Import members" button that tries again.
+
+## Your own Slack app
+
+On a self-hosted instance; a managed one shows neither the button nor the menu item.
+
+- [ ] "Use your own Slack app", under the Slack hint, opens a dialog with three steps: "Create the app", "Install it" and "Paste the token". "Connect" stays disabled until a token is typed.
+- [ ] "Create app in Slack" opens Slack in a new tab with a manifest that names the app Broccoli and asks only for `users:read` and `users:read.email`. The labels in step 2 and 3 match Slack's pages.
+- [ ] Pasting the Bot User OAuth Token, hidden while typed, and "Connect" shows "Connecting…", closes the dialog and imports the members by itself. No request goes to `SLACK_RELAY_URL`.
+- [ ] A made-up or revoked token shows "Slack didn’t accept this token. Copy the Bot User OAuth Token again. It starts with xoxb-." at the field; the dialog keeps the token.
+- [ ] A token of an app without `users:read.email` shows "This app can’t read members and their emails. Create it again with the link in step 1."
+- [ ] With Slack out of reach, "Couldn’t reach Slack. Try again." shows above the buttons.
+- [ ] The same item in the connected row's "⋯" menu connects another workspace, whose members replace the imported ones.
+- [ ] After a failed "Connect Slack", connecting your own app removes that error from the page.
 
 ## Refresh and reconnect
 
@@ -69,6 +82,7 @@ With Broccoli AI, then again with OpenRouter, on a self-hosted instance:
 ## Layout
 
 - [ ] At 320px wide the Slack row fits without scrolling sideways, and its text never runs under the buttons, which move to their own line when connected, importing or failed.
+- [ ] At 320px wide "Use your own Slack app" and its dialog fit without scrolling sideways, and the dialog's buttons stay reachable.
 - [ ] Screenshots of `/setup/import` (not connected, connected, with an error, with files; desktop and narrow) go in the pull request description.
 
 ## Your own agent

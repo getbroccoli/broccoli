@@ -144,7 +144,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
   const core = { ...dependencies, orm };
   const { deployment, brandLookupUrl, slack, openRouter, broccoliAiUrl, resendApiUrl } = settings;
   // Built once: the Slack module serves it and the import reads Slack through it.
-  const slackConnection = createSlack({ ...core, slack });
+  const slackConnection = createSlack({ ...core, mode: deployment.mode, slack });
   const aiSettings = createAiSettingsService({ ...core, deployment, openRouter, broccoliAiUrl });
   const mail = createInstanceMail(core, { deployment, resendApiUrl });
   const company = createCompany({ ...core, brandLookupUrl });
